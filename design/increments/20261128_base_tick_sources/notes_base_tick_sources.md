@@ -29,6 +29,15 @@ When the prototype settles it takes the record sections of
   the prototyper's. No mutant has been run.
 - The prototyper ended at 351k tokens of its 450k stop. It answers only
   the session `redstone-jl-2c`, which coordinates.
+- Landed since, all local and none pushed: the record as `3a973add`, the
+  row's `Δt` as `854c98d1` and the rest as `7137d984`. The coordinator ran
+  the routed runners on the real tree: `discrete show` after the first,
+  539 of 539, and `discrete diagnostics show descriptor build` after the
+  second, 3086 of 3086. The full gate on the landed commits is the cold
+  reviewer's.
+- The cold review runs in the worktree
+  `/Users/miguel/.julia/dev/Redstone.jl-worktrees/base_tick_review`, at
+  `7137d984`, by section 14's charter.
 - The user left on 2026-11-28 after ruling U1 to U4 and delegated the rest:
   "please work autonomously. Record any findings or decisions you consider
   relevant, I'll review them later." The coordinator's rulings are section

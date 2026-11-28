@@ -13,11 +13,14 @@ is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
 - **`Δt_base` without the frame's default** (§9.2, §13.9, D-484, D-485).
-  Stage reached: the spec and the log are settled, and the prototype is
-  launched. The rulings, the order of the work and the state of the run are
+  Stage reached: landed locally and not pushed, the row's `Δt` as
+  `854c98d1` and the rest as `7137d984`, with the cold review launched. The
+  record, the rulings taken while the user was away and the state of the
+  run are
   `design/increments/20261128_base_tick_sources/notes_base_tick_sources.md`.
-  The code still falls to `Δt_frame` when the keyword is absent, still
-  takes `Δt_base = :derive` and still raises `GridUtilization`. It owes:
+  Left: the review's fixes, the user's review of the record and diff of
+  the arc, the push, and the hash to the inspector's session. What the
+  code owed, now built:
   - a schedule row's `Δt` as the float nearest its exact period (§9.2,
     D-454), ahead of the rest. `bind_schedule` writes
     `D * Float64(Δt_base)`, so three base ticks of `1//10` read
