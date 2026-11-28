@@ -380,12 +380,11 @@ function test_show()
             @test split(line)[7:8] == [repr(D_0 * 1//200), repr(Φ_0 * 1//200)]
         end
         # Three base ticks of 1//10: the deployment prints the period exact,
-        # where the schedule's row holds a float that is not the nearest to it.
+        # where the schedule's row prints the float nearest it (D-454).
         thirds = Deployment(build(Group((; a = TickCounter()); sample_times = (; a = Relative(3))));
                             Δt_frame = 1//10)
         @test schedule_block(thirds)[7] == "    a     A₀      3   0   3   0   3//10  0//1"
-        @test occursin("0.30000000000000004", plain(thirds.schedule))
-        @test !occursin("0.30000000000000004", plain(thirds))
+        @test occursin("\n  a     A₀      3   0   0.3  a = Relative(3, 0)\n", plain(thirds.schedule))
         # A base tick coarser than the frame: the anchors' counts are in base
         # ticks, never in `Δt_unit`.
         coarse = schedule_block(Deployment(multirate; Δt_frame = 1//500, Δt_base = 1//100))

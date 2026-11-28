@@ -467,6 +467,23 @@ function discrete_deployment()
         @test warnings(deployment) == Diagnostic[]
     end
 
+    @testset "a row's `Δt` is the float nearest its exact period, whatever base tick binds it (§9.2, D-454)" begin
+        # Three base ticks of `1//10`: the nearest float to `3//10` is `0.3`, where
+        # three times the float of `1//10` is `0.30000000000000004`.
+        thirds = Deployment(build(Group((; a = TickCounter()); sample_times = (; a = Relative(3))));
+                            Δt_frame = 1//10, Δt_base = 1//10)
+        @test only(thirds.schedule.rows).Δt === 0.3
+        # An anchor at `3//10` reads one float at either base tick that binds it.
+        anchored = build(Group((; a = TickCounter()); sample_times = (; a = Absolute(3//10))))
+        @test [only(Deployment(anchored; Δt_frame = 1//10, Δt_base = Δt_base).schedule.rows).Δt
+               for Δt_base in (1//10, 3//10)] == [0.3, 0.3]
+        # A count whose exact product with the base tick's numerator leaves `Int`:
+        # `(3·2^60 + 1)·3//10`, against the probed nearest float.
+        wide = Deployment(build(Group((; a = TickCounter()); sample_times = (; a = Relative(3 * 2^60 + 1))));
+                          Δt_frame = 3//10, Δt_base = 3//10)
+        @test only(wide.schedule.rows).Δt === 1.0376293541461623e18
+    end
+
     @testset "two deployments compare as values; the build is not compared (§12.7)" begin
         multirate_build = build(MultiRate())
         deployment = Deployment(multirate_build; Δt_frame = 1//500)

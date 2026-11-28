@@ -296,15 +296,16 @@ function bind_schedule(build::Build, Δt_frame, Δt_base, h_max, h_min, proposin
     # The law runs in checked `Int`, and a schedule it cannot hold is `nothing`:
     # `Φ₀ < D₀`, so a divisor past `Int` counts a period in base ticks, and so in
     # units, past it, the lattices' refusal below. `_timing_counts` is the
-    # trial binding's law too (structure.jl).
-    Δtb = Float64(Δt_r)
+    # trial binding's law too (structure.jl). A row's `Δt` is the float nearest
+    # its exact period `D₀·Δt_base` (D-454), the product of two `Int`s in `Int128`.
     schedule = _exact_or_nothing() do
         rows = ScheduleEntry[]
         for entry in structure.components
             entry.tier === DISCRETE || continue
             D, Φ = _timing_counts(entry.timing, D_anchors, Φ_anchors)
+            Δt = _nearest(Int128(D) * numerator(Δt_r), Int128(denominator(Δt_r)))   # store.jl's
             # the rates vector itself: the structure is immutable, so no copy
-            push!(rows, ScheduleEntry(entry.path, entry.timing.anchor, D, Φ, D * Δtb, entry.rates))
+            push!(rows, ScheduleEntry(entry.path, entry.timing.anchor, D, Φ, Δt, entry.rates))
         end
         scopes = [ScopeEntry(scope.path, scope.key, scope.timing.anchor,
                              _timing_counts(scope.timing, D_anchors, Φ_anchors)...)
