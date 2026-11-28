@@ -1,0 +1,33 @@
+Deployment(Δt_frame = 1//100, h_max = 1//100, RK4())
+Deployment: Δt_frame = 1//100, h_max = 1//100, RK4(); firing_budget = 4, localization_tol = 1.0e-6, localization_budget = 8, attempt_budget = 7
+  steps per frame: 1
+  build: Build(1 component, activations: Float64)
+  schedule: no rows, 1 rate scope
+    anchors:
+      anchor  Δt       τ     D₀  Φ₀
+      A₀      Δt_base  0//1  1   0
+    rate scopes:
+      path  key  anchor  Dₐ  Φₐ  D₀  Φ₀  Δt  τ
+      s     s    A₀      2   1   2   1   —   —
+  warnings: none
+Deployment: Δt_frame = 1//100, Δt_base = 1//300, h_max = 1//100, RK4(); firing_budget = 4, localization_tol = 1.0e-6, localization_budget = 8, attempt_budget = 7
+  steps per frame: 1
+  build: Build(1 component, activations: Float64)
+  schedule: no rows, 1 rate scope
+    anchors:
+      anchor  Δt      τ     D₀  Φ₀
+      A₀      1//300  0//1  1   0
+    rate scopes:
+      path  key  anchor  Dₐ  Φₐ  D₀  Φ₀  Δt      τ
+      s     s    A₀      2   1   2   1   1//150  1//300
+  warnings: none
+DiagnosticError: 1 diagnostics
+  DeploymentInvalid: deployment needs the base tick: `a` is/are unanchored, with period `Dₐ·Δt_base`, and a domain rate is not a framework default. Pass it, `Simulation(…; Δt_base = 1//100)`, or anchor the scope that holds them with `Absolute` (§9.2)
+DiagnosticError: 1 diagnostics
+  DeploymentInvalid: deployment needs the base tick: `b` is/are unanchored, with period `Dₐ·Δt_base`, and a domain rate is not a framework default. Pass it, `Simulation(…; Δt_base = 1//100)`, or anchor the scope that holds them with `Absolute` (§9.2)
+  admissible: gcd(pool)/Q, coarsest 1//500
+  pool:
+    `sample_times` at the root component, key `a`  period 1//500  ×1
+  primes: 500 = 2²·5³
+    2²  a period
+    5³  a period

@@ -1,0 +1,6 @@
+Schedule: 1 row, hyperperiod 3 base ticks
+  path  anchor  D₀  Φ₀  Δt   rates
+  a     A₀      3   0   0.3  a = Relative(3, 0)
+  hyperperiod chart, 3 base ticks:
+       0
+    a  ●··

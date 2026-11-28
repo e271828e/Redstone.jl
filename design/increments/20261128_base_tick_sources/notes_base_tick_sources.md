@@ -13,9 +13,22 @@ When the prototype settles it takes the record sections of
 ## 1. The state on 2026-11-28
 
 - The docs are settled in two commits, local and not pushed: `3c61361e`
-  for D-484 and the commit that carries this file for D-485.
-- The code is not started. The prototype is launched from the session
-  `redstone-jl-2c`, which coordinates, in the worktree of section 7.
+  for D-484 and `cb47c437` for D-485.
+- The prototype is settled after one round of rulings (section 9). It is
+  the implementation, so this file is the increment's record and no brief
+  is written. The patches beside this file are
+  `prototype_row_period.patch`, the worktree's commit `92aad7bf` against
+  `cb47c437`, 3 files, +23 −6, and `prototype_base_tick_sources.patch`,
+  the worktree's diff against `92aad7bf`, 33 files, +574 −529.
+- The prototyper's gates, in the worktree on Julia 1.13: the core's gate
+  reads 11079 of 11079 at `cb47c437`, 11081 after the first patch and
+  11093 after the second; the examples read 215 of 215; the docs build
+  exits 0.
+- The coordinator checked only that each patch equals the worktree's diff
+  and that the first applies to the real tree. Every gate and figure is
+  the prototyper's. No mutant has been run.
+- The prototyper ended at 351k tokens of its 450k stop. It answers only
+  the session `redstone-jl-2c`, which coordinates.
 - The user left on 2026-11-28 after ruling U1 to U4 and delegated the rest:
   "please work autonomously. Record any findings or decisions you consider
   relevant, I'll review them later." The coordinator's rulings are section
@@ -91,8 +104,9 @@ objection. The rest are for the user's review.
 - It pins a commit of the core only once that commit is on GitHub master
   with the four workflows green: `CI`, `Coverage`, `Documenter` and
   `Examples`. The coordinator owes it the hash then.
-- It has the spec and log locations of D-484 as of `3c61361e`. It does not
-  yet know of D-485. Its fixture `timing_deployment` carries a
+- It has the spec and log locations of D-484 as of `3c61361e` and of D-485
+  as of `cb47c437`, the second sent after the prototype's launch. Its
+  fixture `timing_deployment` carries a
   `GridUtilization` warning, which `frontend/e2e/drawer.spec.ts` and
   `frontend/src/lib/diagnostics.test.ts` read, so the bump drops those two
   checks or points them at a build warning.
@@ -148,3 +162,148 @@ code, before any of this increment's code.
   `base_tick_notes.md` and its probes `base_tick_probes/` beside it.
 - The coordinator's two probes are `probes/` here, each with its output.
   Its copies in the session's scratch directory are disposable.
+
+## 8. The shape built
+
+The patches are the reference. Per file:
+
+- **`src/deployment.jl`, first patch.** A row's `Δt` is
+  `_nearest(Int128(D) * numerator(Δt_r), Int128(denominator(Δt_r)))`.
+  `_nearest` is `store.jl`'s helper for the float nearest an exact
+  quotient (D-458), so no mechanism is added. Both factors fit `Int`, so
+  the product fits `Int128`.
+- **`src/deployment.jl`, second patch.** `bind_schedule`'s branch on
+  `Δt_base` never reads `Δt_frame`. A given value passes `_exact` and
+  `_positive_finite` as before. Absent with an unanchored discrete
+  component, it pushes `:unanchored` with the paths and the grid. Absent
+  otherwise, it takes `grid.admissible`, which is `gcd(pool)` or `nothing`
+  for an empty pool. The branch's failure is read off the growth of the
+  diagnostics list, as the anchor loop's is. Gone: the `:derive` arm,
+  `:no_constraint`, the `grid` and `derived` fields of the returned tuple,
+  the `@info` line, the `GridUtilization` block, and the constructor's
+  local `raised` list with its logging loop. `Deployment.Δt_base` is a
+  `Union{Nothing,Rational{Int}}` and `_lattice` takes it. `==` and `hash`
+  are unchanged.
+- **`src/diagnostics.jl`.** `GridUtilization` goes whole, and the
+  `:no_constraint` arm. The `:unanchored` message says that the deployment
+  needs the base tick, names the components, and gives the two repairs:
+  pass `Δt_base = …`, or anchor the scope with `Absolute`. The grid block
+  follows.
+- **`src/show.jl`.** The parameter line omits `Δt_base` where none is
+  bound. The `A₀` row then prints `Δt_base` symbolic, and
+  `_seconds_label(::Int, ::Nothing)` gives the dash under `Δt` and `τ`.
+- **`src/descriptor.jl`, `src/descriptor.json`.** The writer merges
+  `dt_base` only where one is bound. The schema takes it out of `required`
+  and says why. The format stays at 1.0.
+- **`src/structure.jl`.** One docstring.
+- **`test/`.** `fixtures.jl` gains `unticked_scope()`, a `Relative(2, 1)`
+  key on an assembly that holds one `Gain`, with no anchor. `imports.jl`
+  drops `GridUtilization`. The testsets on the three cases, the given
+  value, derivation and the grid attribution are rewritten in
+  `test_discrete.jl`. Twenty files take the keyword of C1.
+- **`examples/test/test_longitudinal.jl`.** One comment.
+- **`design/code_map.md`**, five entries. **`design/increments/roadmap_tutorial.md`**,
+  R27's one stale sentence.
+- Not reached: the README, whose loop is anchored and derives `1//50`, and
+  `docs/src`, which holds no sentence on why the tutorial passes
+  `Δt_base`, since the pages of chapter 5 do not exist yet.
+
+## 9. The readings and their rulings
+
+The prototyper's nine readings, ruled by the coordinator for the user.
+
+| | The seam | Ruling |
+|---|---|---|
+| R1 | the constructor's local `raised` list and its logging loop | removed, as taken. Nothing fills the list, and the coverage rules flag a loop that never runs. The `warnings` field and `warnings(::Deployment)` stay (D-485) |
+| R2 | the carrier of the branch's failure | the growth of the diagnostics list, as taken, since the anchor loop already reads it so |
+| R3 | four anchored fixtures whose test asserts a refusal only the old default produced | each passes `Δt_base` at its old frame, as taken, so the refusal under test still happens |
+| R4 | unanchored refusal tests with an unsound frame | each passes a sound `Δt_base`, as taken, and keeps its one refusal |
+| R5 | three helpers that deploy discrete and continuous models through one call | the call gains the keyword, as taken. The continuous deployments carry a given base tick that nothing reads or pins |
+| R6 | the "anchors sever" test, re-pinned to `(3, 0)` under C1 | **changed.** It passes `Δt_base = 1//500` and keeps `(30, 0)`. At the derived `1//50` the anchor's count is 1 and the row cannot show the composition law |
+| R7 | the `:unanchored` message | **changed in one place.** The wording stands, and the literal example `Δt_base = 1//100` became `Δt_base = …`, since a pool with an anchor at `1//30` does not admit `1//100` |
+| R8 | the fixture for a deployment with no base tick | `unticked_scope()` in `fixtures.jl`, as taken. `test_show.jl`'s older local `scoped` is the same case and stays where it is |
+| R9 | `_admissible_line` | its signature takes the union, as taken |
+
+## 10. Measurements
+
+- **The required keyword reaches 253 test call sites**, in 20 files. The
+  largest are `test_library.jl` with 51, `test_trace.jl` with 46 and
+  `test_discrete.jl` with 42. The count comes from an instrumented run of
+  the suite that logged every deployment with no keyword:
+  254 lines unanchored, 12 anchored, 698 with neither, 14 with `:derive`
+  (`probes/prototype/p05_sites_summary.txt`).
+- **The examples have no unanchored deployment without the keyword.**
+  Three anchored ones move from `1//200` to the derived `1//50`, and all
+  215 assertions hold.
+- **The first patch moved one pin**, `test_show.jl`'s three base ticks of
+  `1//10`, which print `0.3` where they printed `0.30000000000000004`. No
+  trajectory figure moved, in the suite or the examples.
+- **Derivation moved two pins**: `test_descriptor.jl`'s `held`, from
+  `(10, 5)` to `(2, 1)`, and the precompile workload's base tick, which
+  nothing pins.
+- **No allocation figure changed.** Six allocation testsets gained the
+  keyword in their setup.
+
+## 11. What the tests pin
+
+The mutants are the prototyper's, named and not run. The cold review runs
+them.
+
+- A row's `Δt`: `Relative(3)` at `1//10` reads `0.3`; a `3//10` anchor
+  reads `0.3` at two base ticks; `Relative(3·2^60+1)` at `3//10` reads
+  `1.0376293541461623e18`. Mutant: `D * Float64(Δt_r)`, and for the last
+  also `Float64(D * Δt_r)`, which overflows.
+- The unanchored refusal carries the paths and the grid. Mutants: the
+  frame default restored; `grid = grid` dropped.
+- Anchors at 50 Hz and 30 Hz derive `1//150` with rows `[3, 5]` at frames
+  of `1//500` and `1//10`. Mutant: the frame default.
+- That path logs nothing and warns nothing. Mutant: the `@info` line or the
+  advisory restored.
+- With neither, `Δt_base === nothing`, and two such deployments are equal
+  and hash alike. Mutant: `something(grid.admissible, Δt_frame_r)`.
+- A given value: `1//300` is kept, `1//100` is refused as `:anchor_period`,
+  and `1//7` on a continuous model is kept and differs from the unbound
+  deployment. Mutants: the anchor loop skipped for a given value; a given
+  value dropped where nothing is discrete.
+- An absent keyword ignores an unsound frame. Mutant: the absent branch
+  reading `Δt_frame_r`.
+- `Δt_base = :derive` is `:not_a_quantity`. Mutant: the arm restored.
+- `show`: the compact form omits the base tick; the `scoped` block prints
+  `A₀ Δt_base` and dashes; a given base tick on `unticked_scope` prints its
+  seconds. Mutants: `Δt_base` always printed; `repr(nothing)` on the `A₀`
+  row.
+- The descriptor: the unbound body has no `dt_base`, empty `anchors` and
+  `rows`, one scope row, and validates against the schema; the derived
+  body has no warning. Mutants: `dt_base` always written; `dt_base` kept
+  in `required`.
+- The `:unanchored` message is pinned whole. The trace's header check on a
+  continuous model reports no `Δt_base` mismatch.
+
+## 12. Bookkeeping
+
+- The record's commit carries this file, the two patches and `probes/`.
+- The code lands as two commits, the row's `Δt` first.
+- `../../pending.md`'s first bullet is retired by the user after the
+  review of this record, as the tutorial's bullets were.
+- The tutorial's friction lists are records and stay as they are: item 13
+  of increment 1 and item 4 of increment 1b are closed by D-484.
+
+## 13. Out of scope
+
+- The inspector's third pin bump, which is its session's (section 5).
+- The pages of the tutorial's chapter 5, which increment 3 writes. They
+  pass `Δt_base` because the cascade is unanchored, and R27 now says so.
+- The `§` references in diagnostic messages, a later item of
+  `../../pending.md`. The new message cites §9.2 as the others do.
+
+## 14. The cold review
+
+One independent high-tier agent over both code commits, on the Julia
+floor, with probes outside the tree and "empty is acceptable". It runs the
+gate, the examples and the docs build. It runs each mutant of section 11
+on a scratch copy and reports any survivor. It checks the code against
+§9.2, §13.9, D-484 and D-485, and sweeps `src/`, `test/`, `examples/`,
+`docs/` and `README.md` for what still states the old default, `:derive`,
+`:no_constraint` or `GridUtilization`. It weighs R1 and R8 afresh, and
+whether any of the 253 placed keywords hides a test that should have
+exercised derivation.
