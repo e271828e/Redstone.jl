@@ -5215,9 +5215,8 @@ seconds in the component tree anchors the scope that holds those components
 derives `Δt_base` as `gcd(pool)`** ([D-484][d-484]). Every period is then a whole
 multiple of an anchor's, and the build already knows it in seconds.
 `Δt_base` is bookkeeping that no period depends on, and `gcd(pool)` is the
-coarsest value that binds. The derivation prints nothing.
-`show(::Deployment)` states the value, and the `GridUtilization` advisory
-reports a grid finer than the fastest declared work (below).
+coarsest value that binds. The derivation prints nothing and raises no
+warning ([D-485][d-485]). `show(::Deployment)` states the value (below).
 
 **With neither, the deployment binds no base tick** ([D-484][d-484]). The structure
 then holds no discrete component. The `Deployment`'s `Δt_base` is `nothing`,
@@ -5354,9 +5353,11 @@ and rate-chain columns. It also has the rate-scope rows, each with its own
 `(D₀, Φ₀)`. The per-component `(D₀, Φ₀, Δt)` the executor compiles over are
 derived from the rows at `compile`, never stored beside them
 ([D-261][d-261]). The `Schedule` is the single source of truth for `Δt`
-([§8.7][s8-7]). It is also what the `GridUtilization` advisory reads
-(below), and the table that answers "when does what run, and what coincides
-with what".
+([§8.7][s8-7]). A row's `Δt` is the `Float64` nearest its exact period
+`D₀·Δt_base`, as every time the loop reads in seconds is
+([D-454][d-454]). It therefore does not depend on the base tick the
+deployment binds. The `Schedule` is also the table that answers "when does
+what run, and what coincides with what".
 
 The example worked in [§6.3][s6-3] has three discrete components under two
 scopes, and that section's code block gives their `sample_times`. The root holds
@@ -5484,8 +5485,8 @@ report is the coarsest admissible `Δt_base` with the admissible set
 `gcd(pool)/Q`, and per-entry attribution. No artifact holds it, as none holds
 the feedthrough graph ([§9.1][s9-1], [D-261][d-261]). `show(::Structure)` prints it, so
 a user reads which base ticks a component tree admits before choosing one.
-The `Deployment` constructor's grid diagnostics carry it. They are the
-refusal path's suggestion message and the `GridUtilization` advisory. The `Deployment` holds no report.
+The `Deployment` constructor's refusals carry it in their suggestion
+message. The `Deployment` holds no report.
 `show(::Deployment)` prints none, only its base tick against the report's
 coarsest admissible one (above). Attribution has two forms:
 
@@ -5521,14 +5522,13 @@ A built structure always has a grid report. The build's trial holds
 `Int` ([§9.1][s9-1], [D-465][d-465]). Each refinement factor is at most one of those counts,
 since the gcd of the rest of the pool divides some other entry.
 
-The derivation path carries the one advisory, `GridUtilization`
-([Appendix C][sC]). It prints nothing else, since `show(::Structure)` gives
-the pool with its drivers and `show(::Deployment)` the derived value
-([D-484][d-484]). The advisory reports `min D₀(i)`, the
-base ticks between the fastest component's ticks, as "grid is N× finer than
-the fastest declared work" with the drivers named. It is information rather
-than scolding, since a scope deliberately declared finer than its fastest
-member to buy stagger room ([§6.3][s6-3]) legitimately inflates the metric.
+**The derivation path prints nothing and raises no warning**
+([D-484][d-484], [D-485][d-485]). `show(::Structure)` gives the pool with its
+drivers, and `show(::Deployment)` the derived value and each component's
+`D₀`. A grid finer than the fastest declared work costs nothing at run time,
+since a base tick at which nothing is due is no boundary ([§6.3][s6-3]). Two
+rates in no whole ratio derive such a grid, and so does a scope declared
+finer than its fastest member to buy stagger room.
 
 #### Warnings
 
@@ -5543,8 +5543,8 @@ without knowing the build. The same helper called standalone, outside any
 build, logs directly. That is how `EmptyFaceSelection` ([§8.8][s8-8]) reaches
 the `Build`'s list.
 
-The `GridUtilization` advisory is a deployment warning, so it lives on the
-`Deployment`'s list and the constructor logs it once at return ([D-250][d-250]).
+A deployment warning lives on the `Deployment`'s list, and the constructor
+logs it once at return ([D-250][d-250]). No diagnostic is one today ([D-485][d-485]).
 
 **`warnings(x)` is defined on `Build` and `Deployment`**, and on `Simulation` as
 the concatenation of its artifacts' lists ([D-250][d-250]). It reads the
@@ -11408,7 +11408,7 @@ The build produces artifacts, so its warnings live on them. [§9.2][s9-2] states
 artifacts carry them, how `warnings(x)` reads the list, and how a step that throws
 or completes presents them. The build's warning set holds `EmptyFaceSelection`
 ([§8.8][s8-8], [D-251][d-251]). The warning set of the [`Deployment`](#g-deployment) (the scalar-free artifact the
-grid parameters fix) holds `GridUtilization` ([D-254][d-254]). The unconnected-output
+grid parameters fix) is empty ([D-485][d-485]). The unconnected-output
 warning stays rejected ([§6.1][s6-1], [D-084][d-084]), so the *collected*-warning category stays
 open and empty. A warnings-as-errors switch is rejected, since a warning is a
 fact about the model, not a defect ([D-250][d-250]).
@@ -15932,8 +15932,11 @@ activation):
   discrete components, their paths in hand, [D-484][d-484]). A
   non-dividing anchor period or offset is `:anchor_period` or
   `:anchor_offset`, the anchor named with its declaring scope and key. The
-  anchor and `:unanchored` refusals carry the grid attribution
-  `GridUtilization` names, which every built structure has ([D-465][d-465]).
+  anchor and `:unanchored` refusals carry the grid attribution, which every
+  built structure has ([D-465][d-465]). It is the pool with each entry's
+  anchor and refinement factor, the coarsest admissible `Δt_base` and the
+  prime attribution, with a cofactor at or above `2^40` printed as
+  unfactored ([D-459][d-459]).
   Arguments that are not deployment parameters
   validate under `ArgumentInvalid`.
 - **`AttachUnknownFace`** ([§11.3][s11-3]). Error · service · fail-fast. The
@@ -16061,14 +16064,6 @@ activation):
   type and the observed one, or for `:prefix` the node position and both
   strings. The message states the remedy, that a condition function returns
   one shape for every decision.
-- **`GridUtilization`** ([§9.2][s9-2]). Warning · service, at
-  the `Deployment` constructor (derivation path only) · logged, on the
-  deployment's warnings ([D-254][d-254]). The derived `Δt_base`, the grid
-  attribution (the pool with each entry's anchor and refinement factor,
-  the coarsest admissible `Δt_base`, the prime attribution, with a cofactor
-  at or above `2^40` printed as unfactored, [D-459][d-459]) and `min D₀(i)`,
-  the grid rendered as "N× finer than the fastest declared work", with that
-  work's path.
 - **`CheckpointMismatch`** ([§12.6][s12-6], [§12.7][s12-7]).
   Error · service · collected, but the scalar case throws alone on
   `restore!`, by dispatch. One kind for the replay entry pass and for
@@ -16832,8 +16827,7 @@ Under a proposing method a `t*` ends its step ([§10.2][s10-2]).
 <a id="g-schedule"></a>**schedule / `Schedule`** — the typed [tick](#g-tick) timing the
 `Deployment` carries. The `Deployment` constructor builds it, one row per
 discrete [component](#g-component) carrying `(D₀, Φ₀, Δt)`, plus the rate-scope rows. It is the
-single source of truth for `Δt`, and the substrate of the `GridUtilization`
-advisory and the hyperperiod chart ([§8.7][s8-7], [§9.2][s9-2], [D-258][d-258],
+single source of truth for `Δt`, and the substrate of the hyperperiod chart ([§8.7][s8-7], [§9.2][s9-2], [D-258][d-258],
 [D-261][d-261]).
 
 <a id="g-state-event"></a>**state event** — an event whose instant is unknown in advance and must be
@@ -18003,6 +17997,7 @@ worked C172 cruise problem of [§14.7][s14-7].
 [d-482]: log.md#d-482--host-every-stretch-of-model-code-under-one-catch-on-the-model-the-services-included
 [d-483]: log.md#d-483--bind-the-formats-bump-rules-from-the-inspectors-first-release
 [d-484]: log.md#d-484--require-δt_base-under-an-unanchored-component-and-derive-it-otherwise
+[d-485]: log.md#d-485--retire-the-gridutilization-advisory
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

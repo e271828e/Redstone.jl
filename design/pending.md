@@ -12,14 +12,21 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **`Δt_base` without the frame's default** (§9.2, §13.9, D-484). Stage
-  reached: the spec and the log are settled, and the code is not started.
-  The code still falls to `Δt_frame` when the keyword is absent and still
-  takes `Δt_base = :derive`. It owes:
+- **`Δt_base` without the frame's default** (§9.2, §13.9, D-484, D-485).
+  Stage reached: the spec and the log are settled, and the prototype is
+  launched. The rulings, the order of the work and the state of the run are
+  `design/increments/20261128_base_tick_sources/notes_base_tick_sources.md`.
+  The code still falls to `Δt_frame` when the keyword is absent, still
+  takes `Δt_base = :derive` and still raises `GridUtilization`. It owes:
+  - a schedule row's `Δt` as the float nearest its exact period (§9.2,
+    D-454), ahead of the rest. `bind_schedule` writes
+    `D * Float64(Δt_base)`, so three base ticks of `1//10` read
+    `0.30000000000000004`, and the float depends on the base tick bound;
   - `bind_schedule`'s three cases, with another carrier for its failure
     signal than a `nothing` base tick;
   - `Deployment.Δt_base` as a `Union{Nothing,Rational{Int}}`, the
-    `:unanchored` message, the retired `:no_constraint` and info line;
+    `:unanchored` message, the retired `:no_constraint`, info line and
+    `GridUtilization`;
   - `show(::Deployment)`'s parameter line and schedule block with no base
     tick;
   - the descriptor's writer and `src/descriptor.json`, where `dt_base`
@@ -96,12 +103,6 @@ Items with no order among them. Nothing prevents any of them before the
 first release, but each is low priority, additive, and lands without
 breaking user code, and each may benefit from user feedback first.
 
-- **A schedule row's `Δt` is not the float nearest its exact period**
-  (§6.3, §9.2, §10.5). `bind_schedule` writes `D * Float64(Δt_base)`, so
-  three base ticks of `1//10` read `0.30000000000000004`, which
-  `show(::Schedule)` prints and every discrete bundle receives. The exact
-  value is `D·Δt_base` as a rational, which `show(::Deployment)` prints
-  (D-471).
 - **A framework throw inside a step is framed as a component's** (§13.4).
   A `StepError`'s message names the cursor as the catch found it, so a
   throw from the framework's own step code reads as the last stage entered;

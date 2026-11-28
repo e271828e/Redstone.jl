@@ -1,0 +1,4 @@
+50 Hz and 30 Hz, derived      : Δt_base = 1//150, rows = [("a", 3, 0, 0.02), ("b", 5, 0, 0.03333333333333333)], warnings = [:GridUtilization]
+50 Hz twice, one offset by half: Δt_base = 1//100, rows = [("a", 2, 0, 0.02), ("b", 2, 1, 0.02)], warnings = [:GridUtilization]
+3//10 anchors, frame default   : Δt_base = 1//10, rows = [("a", 3, 0, 0.30000000000000004), ("b", 3, 0, 0.30000000000000004)], warnings = Any[]
+3//10 anchors, derived         : Δt_base = 3//10, rows = [("a", 1, 0, 0.3), ("b", 1, 0, 0.3)], warnings = Any[]

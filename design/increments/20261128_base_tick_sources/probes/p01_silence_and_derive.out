@@ -1,0 +1,20 @@
+┌ Info: Δt_base derived as 1//50 s, no entry refines another (§9.2)
+│   admissible: gcd(pool)/Q, coarsest 1//50
+│   pool:
+│     `sample_times` at the root component, key `ctl`  period 1//50  ×1
+│   primes: 50 = 2·5²
+│     2   ctl period
+└     5²  ctl period
+┌ Info: Δt_base derived as 1//200 s, no entry refines another (§9.2)
+│   admissible: gcd(pool)/Q, coarsest 1//200
+│   pool:
+│     `sample_times` at the root component, key `fcs`  period 1//200  ×1
+│   primes: 200 = 2³·5²
+│     2³  fcs period
+└     5²  fcs period
+README loop, frame 1//1000, silence: binds, Δt_base = 1//1000, rows = [("ctl", 20, 0, 0.02)]
+README loop, frame 1//10, silence  : refused, [(:Δt_base, :anchor_period)]
+README loop, frame 1//10, :derive  : binds, Δt_base = 1//50, rows = [("ctl", 1, 0, 0.02)]
+nested timings: [("plant", (0, 1, 0)), ("fcs/inner", (1, 1, 0)), ("fcs/outer", (1, 5, 2))]
+nested, frame 1//100, :derive : binds, Δt_base = 1//200, rows = [("fcs/inner", 1, 0, 0.005), ("fcs/outer", 5, 2, 0.025)]
+nested, frame 1//100, silence : refused, [(:Δt_base, :anchor_period)]

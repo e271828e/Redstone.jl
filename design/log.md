@@ -483,6 +483,7 @@ were derived.
 | [D-482][d-482] | Host every stretch of model code under one catch on the `Model`, the services' included | ratified |
 | [D-483][d-483] | Bind the format's bump rules from the inspector's first release | ratified |
 | [D-484][d-484] | Require `Δt_base` under an unanchored component and derive it otherwise | ratified |
+| [D-485][d-485] | Retire the `GridUtilization` advisory | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -7675,6 +7676,9 @@ Annotation (2026-11-28): amended by [D-484][d-484]. The derivation path prints n
 line. An absent keyword enters it where an anchor exists and no discrete
 component is unanchored, and `GridUtilization` stays on it.
 
+Annotation (2026-11-28): amended by [D-485][d-485]. `GridUtilization` retires, and
+the derivation path raises no warning.
+
 **Rejected.**
 - *The simple-fraction-of-its-period offset test as the engine's warning:*
   authoring guidance only — demand is relational: `τ = T/10` can cost nothing
@@ -10554,6 +10558,9 @@ Annotation (2026-11-26): a trim report is the exception to the artifact rule. It
 holds the facts its warnings report, and `trim!` logs `TrimCommitEvents`,
 `TrimCommitResiduals` and `TrimCommitChecks` beside it ([§13.2][s13-2]).
 
+Annotation (2026-11-28): `GridUtilization` retires ([D-485][d-485]). A deployment
+warning still lives on the `Deployment`'s list, which is empty today.
+
 **Rejected.**
 - *The logger as the home:* a CI run, a test and a second session read the
   artifact, never the log; a warning that lives only in a log line is lost
@@ -10805,6 +10812,9 @@ rows. The `D`, `Φ`, `Δt` vectors are derived from the rows at `compile` ([D-26
 
 Annotation (2026-11-28): amended by [D-484][d-484]. The derivation line retires, and
 the `Deployment`'s `Δt_base` is `nothing` where no base tick binds.
+
+Annotation (2026-11-28): amended by [D-485][d-485]. `GridUtilization` retires, and
+the deployment's warnings list stays, empty today.
 
 **Rejected.**
 - *Binding inside the `Simulation` constructor, as today:* the products
@@ -20530,6 +20540,10 @@ Annotation (2026-11-21): [D-471][d-471] rules the question left to the rewrite.
 `show(::Deployment)` prints its `Δt_base` against the coarsest admissible
 one in one line, and still no grid block.
 
+Annotation (2026-11-28): amended by [D-484][d-484] and [D-485][d-485]. The derivation line and
+`GridUtilization` retire, so the refusal's message is the one grid
+diagnostic the deployment keeps.
+
 **Rejected.**
 - *The report kept on the `Deployment` ([D-254][d-254]'s third bullet, [D-261][d-261]'s last):*
   [D-254][d-254] bundled it there with the three things that do depend on the
@@ -21899,6 +21913,48 @@ assembly that holds only continuous components. Its counts are base ticks of
 - *`:missing` as the refusal's reason:* `:unanchored` names the cause and
   already carries the paths.
 
+Annotation (2026-11-28): the sixth bullet's second sentence is superseded by
+[D-485][d-485]. `GridUtilization` retires, and derivation raises no warning.
+
+### D-485 — Retire the `GridUtilization` advisory
+
+**Status.** ratified
+
+**Position.** The `GridUtilization` advisory retires, and derivation raises
+no warning. The `Deployment` keeps its warnings list, which no diagnostic
+fills today.
+
+Supersedes the advisory of [D-187][d-187] and [D-254][d-254], and the second sentence of
+[D-484][d-484]'s sixth bullet.
+
+**Spec.** [§9.2][s9-2], [§13.2][s13-2], [Appendix C][sC], [Appendix D][sD]
+
+**Rationale.** The advisory rode the explicit `:derive`, where the caller
+had asked the framework to choose a grid. Under [D-484][d-484] an absent keyword
+derives, so the advisory would fire at every such deployment whose derived
+grid is finer than its fastest component. Two anchors at 50 Hz and 30 Hz
+derive `1//150`, three times finer than the faster. Two anchors at 50 Hz,
+one offset by half a period, derive `1//100`, twice as fine. Both are
+ordinary models. The author could quiet the warning only by passing
+`Δt_base`, which would make the keyword a way to silence it.
+
+The figure also reports no cost on this path. A base tick at which nothing
+is due is no boundary ([§6.3][s6-3]), so a finer grid adds no work to a run, and a
+count that leaves `Int` is refused on its own ([D-459][d-459]). What the advisory
+said stays readable. `show(::Deployment)` prints each component's `D₀`, the
+least of which is the figure, and `show(::Structure)` prints the pool with
+its refinement factors ([D-466][d-466], [D-471][d-471]).
+
+**Rejected.**
+- *Keep it on the derivation path:* it warns on ordinary models at every
+  deployment that leaves the keyword out.
+- *A narrower condition:* nothing separates a grid made fine on purpose from
+  one made fine by accident, which is why [D-187][d-187] called the advisory
+  information and not a scold.
+- *Remove the `Deployment`'s warnings list with it:* the list is where [D-250][d-250]
+  puts a deployment warning, the descriptor's `warnings` array follows it,
+  and removing both would break the format a second time for no gain.
+
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
 [d-002]: #d-002--adopt-the-causal-port-based-paradigm
@@ -22358,6 +22414,7 @@ assembly that holds only continuous components. Its counts are base ticks of
 [d-482]: #d-482--host-every-stretch-of-model-code-under-one-catch-on-the-model-the-services-included
 [d-483]: #d-483--bind-the-formats-bump-rules-from-the-inspectors-first-release
 [d-484]: #d-484--require-δt_base-under-an-unanchored-component-and-derive-it-otherwise
+[d-485]: #d-485--retire-the-gridutilization-advisory
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property
