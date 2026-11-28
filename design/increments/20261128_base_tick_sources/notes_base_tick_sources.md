@@ -35,9 +35,14 @@ When the prototype settles it takes the record sections of
   539 of 539, and `discrete diagnostics show descriptor build` after the
   second, 3086 of 3086. The full gate on the landed commits is the cold
   reviewer's.
-- The cold review runs in the worktree
-  `/Users/miguel/.julia/dev/Redstone.jl-worktrees/base_tick_review`, at
-  `7137d984`, by section 14's charter.
+- The cold review, its fixes as `f1176882` and its delta check are
+  section 15. The gate at `f1176882` reads 11095 of 11095 by the fixer's
+  run on the real tree. The coordinator ran the examples there, 215 of
+  215, and the docs build, which exits 0.
+- What is left is the user's: the review of this record and of sections 4,
+  9 and 15, the diff of the arc from `08c38aa1` to the tip, the push, the
+  hash to the inspector's session (section 5), and then the scratch of
+  section 7.
 - The user left on 2026-11-28 after ruling U1 to U4 and delegated the rest:
   "please work autonomously. Record any findings or decisions you consider
   relevant, I'll review them later." The coordinator's rulings are section
@@ -316,3 +321,78 @@ on a scratch copy and reports any survivor. It checks the code against
 `:no_constraint` or `GridUtilization`. It weighs R1 and R8 afresh, and
 whether any of the 253 placed keywords hides a test that should have
 exercised derivation.
+
+## 15. The review's record
+
+One cold reviewer, a high-tier agent, on Julia 1.13.3 in the worktree
+`/Users/miguel/.julia/dev/Redstone.jl-worktrees/base_tick_review`, with
+its probes in `base_tick_review_probes/` beside it. Its conformance probe,
+its mutant scripts with their summary and its notes are copied to
+`probes/review/` here. It read the spec, the log and the two diffs before
+this file.
+
+**No conformance defect.** Its gate at `31b46826` read 11093 of 11093, the
+examples 215 of 215, and the docs build exited 0. Every case of §9.2 it
+probed conforms: the three cases with and without the keyword, an anchor
+over continuous components, `:derive`, and a derived base tick the lattice
+refuses. Its sweep of `src/`, `test/`, `examples/`, `docs/` and the README
+found nothing that still states the old default, `:no_constraint` or
+`GridUtilization`. Of the second commit's 308 test hunks, 242 only add the
+keyword at the old frame, and it read every other one: the tests whose
+subject was the default or `:derive` were rewritten in the open. It counts
+265 occurrences of the keyword in the diff, where section 10's 253 counts
+call sites from the instrumented run.
+
+**The mutants.** 25 run, section 11's sixteen among them. 23 died on the
+first run. Two survived the full gate and are F1 and F2.
+
+**Fixed in `f1176882`**, by a separate fixer, with the gate at 11095 of
+11095.
+
+- F1, a missing test. `Float64(Rational{Int128}(D) * Δt_r)` survived as
+  the row's `Δt`, though that conversion does not round to nearest: 32,892
+  of 200,000 random wide products differ from the nearest float. The new
+  case is `Relative(2^54 + 5)` at `1//10`, which reads
+  `1.801439850948199e15`, confirmed with the real code.
+- F2, a missing test. A lattice whose unit read a given base tick with no
+  discrete row survived. The new pin is `given.lattice == unbound.lattice`.
+- F3, a stale docstring. `warnings(::Deployment)` and the comment above it
+  said the constructor logged each warning. They now say the list is empty
+  today and nothing is logged.
+- F5, one fixture for one case, against R8. The schedule block's pin moved
+  onto `unticked_scope()`, whose `Φ₀ = 1` separates the columns, and
+  `test_show.jl`'s local `inner` and `scoped` are deleted. The second
+  commit had rewritten that pin's lines already, so keeping them was no
+  reason to keep the fixture.
+- F6. A clause of `code_map.md` that recorded a removal is dropped, and two
+  overlong lines are rewrapped.
+
+**Left for the user.**
+
+- F4. When the lattice refuses a derived base tick, the message advises
+  coarsening a `Δt_base` the caller never passed, and only `Δt_frame`
+  repairs it. A fix needs the refusal to know the value was derived, which
+  touches Appendix C. It is a bullet of `../../pending.md`'s unordered
+  list.
+- §9.2's sentence that a deployment warning is logged once at return
+  stands beside "no diagnostic is one today". The code has no loop to log
+  one, by R1. The coordinator read the sentence as the rule for the next
+  deployment warning, which must bring the loop back, and left it.
+
+**Rejected.** A test of derivation through `Model(build; Δt_frame)`
+itself, which the reviewer named as a possible gap: `Simulation` forwards
+the same keywords and is pinned.
+
+**Noted, out of scope.** `code_map.md`'s `src/diagnostics.jl` entry holds
+another clause that records a removal, about the reasons D-445, D-449 and
+D-450 retired. The fixer left it.
+
+**The delta check**, by the same reviewer at `f1176882`. F1, F2, F3, F5
+and F6 are closed as proposed. Its two survivors now die, each on the line
+of its new pin, and the two `show` mutants still die on the moved pin. It
+found nothing left behind.
+
+**Not checked by the review.** The gate at one thread, on Linux or under
+coverage. Allocations beyond the gate's own testsets. The docs commits
+`3c61361e` and `cb47c437`, beyond a search for the retired names. The
+inspector's tree.

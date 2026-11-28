@@ -1,0 +1,114 @@
+== 1 unanchored, no keyword, frame 1//10
+  REFUSED DeploymentInvalid parameter=Δt_base reason=unanchored paths=["a"] value=nothing related=nothing grid=nothing
+  MESSAGE: deployment needs the base tick: `a` is/are unanchored, with period `Dₐ·Δt_base`, and a domain rate is not a framework default. Pass it, `Simulation(…; Δt_base = …)`, or anchor the scope that holds them with `Absolute` (§9.2)
+== 1b unanchored, no keyword, unsound frame 1e-3
+  REFUSED DeploymentInvalid parameter=Δt_frame reason=inexact paths=String[] value=0.001 related=nothing grid=nothing
+  MESSAGE: `Δt_frame` must be exact — an integer or a Rational (`Δt_frame = 1//100`): grid derivation is GCD arithmetic, ill-defined over floats (§9.2, §10.5)
+  REFUSED DeploymentInvalid parameter=Δt_base reason=unanchored paths=["a"] value=nothing related=nothing grid=nothing
+  MESSAGE: deployment needs the base tick: `a` is/are unanchored, with period `Dₐ·Δt_base`, and a domain rate is not a framework default. Pass it, `Simulation(…; Δt_base = …)`, or anchor the scope that holds them with `Absolute` (§9.2)
+== 1c mixed (one anchored, one unanchored), no keyword
+  REFUSED DeploymentInvalid parameter=Δt_base reason=unanchored paths=["b"] value=nothing related=nothing grid=1//50
+  MESSAGE: deployment needs the base tick: `b` is/are unanchored, with period `Dₐ·Δt_base`, and a domain rate is not a framework default. Pass it, `Simulation(…; Δt_base = …)`, or anchor the scope that holds them with `Absolute` (§9.2)
+== 2 anchored 50/30 Hz, no keyword, frame 1//10
+  Δt_base = 1//150  rows = [("a", 3, 0, 0.02), ("b", 5, 0, 0.03333333333333333)]  scopes = Tuple{String, Int64, Int64}[]  warnings = Diagnostic[]
+  compact: Deployment(Δt_frame = 1//10, Δt_base = 1//150, h_max = 1//10, RK4())
+  descriptor keys: (:build, :dt_frame, :dt_base, :h_max)  schedule: (anchors = [(D = 3, phi = 0), (D = 5, phi = 0)], rows = [(path = "a", D = 3, phi = 0), (path = "b", D = 5, phi = 0)], scopes = @NamedTuple{path::String, key::String, D::Int64, phi::Int64}[])
+== 2b anchored, no keyword, unsound frame 1e-3
+  REFUSED DeploymentInvalid parameter=Δt_frame reason=inexact paths=String[] value=0.001 related=nothing grid=nothing
+  MESSAGE: `Δt_frame` must be exact — an integer or a Rational (`Δt_frame = 1//100`): grid derivation is GCD arithmetic, ill-defined over floats (§9.2, §10.5)
+== 2c anchored, no keyword, frame missing
+  REFUSED DeploymentInvalid parameter=Δt_frame reason=missing paths=String[] value=nothing related=nothing grid=nothing
+  MESSAGE: deployment needs the frame period: `Simulation(…; Δt_frame = 1//100)` — a domain rate is not a framework default (§9.2)
+== 3 neither, no keyword
+  Δt_base = nothing  rows = Tuple{String, Int64, Int64, Float64}[]  scopes = Tuple{String, Int64, Int64}[]  warnings = Diagnostic[]
+  compact: Deployment(Δt_frame = 1//10, h_max = 1//10, RK4())
+  descriptor keys: (:build, :dt_frame, :h_max, :algorithm)  schedule: (anchors = Any[], rows = @NamedTuple{path::String, D::Int64, phi::Int64}[], scopes = @NamedTuple{path::String, key::String, D::Int64, phi::Int64}[])
+== 3b neither, unticked_scope, no keyword
+  Δt_base = nothing  rows = Tuple{String, Int64, Int64, Float64}[]  scopes = [("s", 2, 1)]  warnings = Diagnostic[]
+  compact: Deployment(Δt_frame = 1//10, h_max = 1//10, RK4())
+  descriptor keys: (:build, :dt_frame, :h_max, :algorithm)  schedule: (anchors = Any[], rows = @NamedTuple{path::String, D::Int64, phi::Int64}[], scopes = [(path = "s", key = "s", D = 2, phi = 1)])
+== 4a unanchored, given 1//20
+  Δt_base = 1//20  rows = [("a", 3, 0, 0.15)]  scopes = Tuple{String, Int64, Int64}[]  warnings = Diagnostic[]
+  compact: Deployment(Δt_frame = 1//10, Δt_base = 1//20, h_max = 1//10, RK4())
+  descriptor keys: (:build, :dt_frame, :dt_base, :h_max)  schedule: (anchors = Any[], rows = [(path = "a", D = 3, phi = 0)], scopes = @NamedTuple{path::String, key::String, D::Int64, phi::Int64}[])
+== 4b anchored, given 1//300
+  Δt_base = 1//300  rows = [("a", 6, 0, 0.02), ("b", 10, 0, 0.03333333333333333)]  scopes = Tuple{String, Int64, Int64}[]  warnings = Diagnostic[]
+  compact: Deployment(Δt_frame = 1//10, Δt_base = 1//300, h_max = 1//10, RK4())
+  descriptor keys: (:build, :dt_frame, :dt_base, :h_max)  schedule: (anchors = [(D = 6, phi = 0), (D = 10, phi = 0)], rows = [(path = "a", D = 6, phi = 0), (path = "b", D = 10, phi = 0)], scopes = @NamedTuple{path::String, key::String, D::Int64, phi::Int64}[])
+== 4c anchored, given 1//100 (inadmissible)
+  REFUSED DeploymentInvalid parameter=Δt_base reason=anchor_period paths=String[] value=1//30 related=1//100 grid=1//150
+  MESSAGE: `sample_times` at the root component, key `b`: period 1//30 is not an integer multiple of Δt_base = 1//100 (§9.1)
+== 4d neither, given 1//7
+  Δt_base = 1//7  rows = Tuple{String, Int64, Int64, Float64}[]  scopes = Tuple{String, Int64, Int64}[]  warnings = Diagnostic[]
+  compact: Deployment(Δt_frame = 1//10, Δt_base = 1//7, h_max = 1//10, RK4())
+  descriptor keys: (:build, :dt_frame, :dt_base, :h_max)  schedule: (anchors = Any[], rows = @NamedTuple{path::String, D::Int64, phi::Int64}[], scopes = @NamedTuple{path::String, key::String, D::Int64, phi::Int64}[])
+== 4e neither, given 0.1 (inexact)
+  REFUSED DeploymentInvalid parameter=Δt_base reason=inexact paths=String[] value=0.1 related=nothing grid=nothing
+  MESSAGE: `Δt_base` must be exact — an integer or a Rational (`Δt_base = 1//100`): grid derivation is GCD arithmetic, ill-defined over floats (§9.2, §10.5)
+== 4f neither, given -1 (range)
+  REFUSED DeploymentInvalid parameter=Δt_base reason=range paths=String[] value=-1//1 related=nothing grid=nothing
+  MESSAGE: `Δt_base` must be positive and finite in `Rational{Int}`, got -1//1 (§9.2)
+== 4g unanchored, given 2^70 (range)
+  REFUSED DeploymentInvalid parameter=Δt_base reason=range paths=String[] value=1180591620717411303424 related=nothing grid=nothing
+  MESSAGE: `Δt_base` must be positive and finite in `Rational{Int}`, got 1180591620717411303424 (§9.2)
+== 5 anchor over continuous only, no keyword
+  Δt_base = 1//20  rows = Tuple{String, Int64, Int64, Float64}[]  scopes = [("s", 2, 1)]  warnings = Diagnostic[]
+  compact: Deployment(Δt_frame = 1//10, Δt_base = 1//20, h_max = 1//10, RK4())
+  descriptor keys: (:build, :dt_frame, :dt_base, :h_max)  schedule: (anchors = [(D = 2, phi = 1)], rows = @NamedTuple{path::String, D::Int64, phi::Int64}[], scopes = [(path = "s", key = "s", D = 2, phi = 1)])
+== 5b anchor over continuous only, given 1//40
+  Δt_base = 1//40  rows = Tuple{String, Int64, Int64, Float64}[]  scopes = [("s", 4, 2)]  warnings = Diagnostic[]
+  compact: Deployment(Δt_frame = 1//10, Δt_base = 1//40, h_max = 1//10, RK4())
+  descriptor keys: (:build, :dt_frame, :dt_base, :h_max)  schedule: (anchors = [(D = 4, phi = 2)], rows = @NamedTuple{path::String, D::Int64, phi::Int64}[], scopes = [(path = "s", key = "s", D = 4, phi = 2)])
+== 5c anchor over continuous only, given 1//30 (inadmissible)
+  REFUSED DeploymentInvalid parameter=Δt_base reason=anchor_offset paths=String[] value=1//20 related=1//30 grid=1//20
+  MESSAGE: `sample_times` at the root component, key `s`: offset 1//20 does not land on the base grid at Δt_base = 1//30 (§9.1)
+== 6 :derive on anchored
+  REFUSED DeploymentInvalid parameter=Δt_base reason=not_a_quantity paths=String[] value=Symbol related=nothing grid=nothing
+  MESSAGE: `Δt_base` must be an integer or a Rational, got Symbol
+== 6b :derive on neither
+  REFUSED DeploymentInvalid parameter=Δt_base reason=not_a_quantity paths=String[] value=Symbol related=nothing grid=nothing
+  MESSAGE: `Δt_base` must be an integer or a Rational, got Symbol
+== 6c :derive on unanchored
+  REFUSED DeploymentInvalid parameter=Δt_base reason=not_a_quantity paths=String[] value=Symbol related=nothing grid=nothing
+  MESSAGE: `Δt_base` must be an integer or a Rational, got Symbol
+== 7 derived 1//2^40 against frame 1//3^25
+  REFUSED DeploymentInvalid parameter=Δt_base reason=range paths=String[] value=1//1099511627776 related=1//847288609443 grid=nothing
+  MESSAGE: Δt_unit = gcd(Δt_frame, Δt_base) for Δt_base = 1//1099511627776 and Δt_frame = 1//847288609443, is too fine to index one frame, or to count a component's period, in an `Int` — coarsen `Δt_base` or `Δt_frame` (§9.2, §10.5)
+== 7b same at frame 1
+  Δt_base = 1//1099511627776  rows = [("a", 1, 0, 9.094947017729282e-13)]  scopes = Tuple{String, Int64, Int64}[]  warnings = Diagnostic[]
+  compact: Deployment(Δt_frame = 1//1, Δt_base = 1//1099511627776, h_max = 1//1, RK4())
+  descriptor keys: (:build, :dt_frame, :dt_base, :h_max)  schedule: (anchors = [(D = 1, phi = 0)], rows = [(path = "a", D = 1, phi = 0)], scopes = @NamedTuple{path::String, key::String, D::Int64, phi::Int64}[])
+== 7c given gcd(pool) at frame 1//3^25
+  REFUSED DeploymentInvalid parameter=Δt_base reason=range paths=String[] value=1//1099511627776 related=1//847288609443 grid=nothing
+  MESSAGE: Δt_unit = gcd(Δt_frame, Δt_base) for Δt_base = 1//1099511627776 and Δt_frame = 1//847288609443, is too fine to index one frame, or to count a component's period, in an `Int` — coarsen `Δt_base` or `Δt_frame` (§9.2, §10.5)
+== 8 derivation logs
+  logs: LogRecord[]
+== 9 Simulation with no base tick runs
+  lifecycle stopped  y 1.0
+Deployment: Δt_frame = 1//10, h_max = 1//10, RK4(); firing_budget = 4, localization_tol = 1.0e-6, localization_budget = 8, attempt_budget = 7
+  steps per frame: 1
+  build: Build(1 component, activations: Float64)
+  schedule: no rows, 1 rate scope
+    anchors:
+      anchor  Δt       τ     D₀  Φ₀
+      A₀      Δt_base  0//1  1   0
+    rate scopes:
+      path  key  anchor  Dₐ  Φₐ  D₀  Φ₀  Δt  τ
+      s     s    A₀      2   1   2   1   —   —
+  warnings: none
+== 10 show anchor over continuous
+Deployment: Δt_frame = 1//10, Δt_base = 1//20, h_max = 1//10, RK4(); firing_budget = 4, localization_tol = 1.0e-6, localization_budget = 8, attempt_budget = 7
+  steps per frame: 1
+  build: Build(1 component, activations: Float64)
+  schedule: no rows, 1 rate scope
+    Δt_base: 1//20, the coarsest admissible
+    anchors:
+      anchor  Δt     τ      D₀  Φ₀
+      A₀      1//20  0//1   1   0
+      A₁      1//10  1//20  2   1
+    rate scopes:
+      path  key  anchor  Dₐ  Φₐ  D₀  Φ₀  Δt     τ
+      s     s    A₁      1   0   2   1   1//10  1//20
+  warnings: none
+== 11 equality none vs none, none vs given
+  a==b true hash true  a==c false

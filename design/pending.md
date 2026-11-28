@@ -14,12 +14,13 @@ item changes what the spec says, the spec edit is part of the item.
 
 - **`Δt_base` without the frame's default** (§9.2, §13.9, D-484, D-485).
   Stage reached: landed locally and not pushed, the row's `Δt` as
-  `854c98d1` and the rest as `7137d984`, with the cold review launched. The
+  `854c98d1`, the rest as `7137d984` and the cold review's fixes as
+  `f1176882`, with the gate at 11095 of 11095. The
   record, the rulings taken while the user was away and the state of the
   run are
   `design/increments/20261128_base_tick_sources/notes_base_tick_sources.md`.
-  Left: the review's fixes, the user's review of the record and diff of
-  the arc, the push, and the hash to the inspector's session. What the
+  Left: the user's review of the record and diff of the arc, the push,
+  and the hash to the inspector's session. What the
   code owed, now built:
   - a schedule row's `Δt` as the float nearest its exact period (§9.2,
     D-454), ahead of the rest. `bind_schedule` writes
@@ -106,6 +107,17 @@ Items with no order among them. Nothing prevents any of them before the
 first release, but each is low priority, additive, and lands without
 breaking user code, and each may benefit from user feedback first.
 
+- **The lattice's refusal of a derived base tick advises the wrong
+  repair** (§9.2, Appendix C, D-484). A structure whose derived `Δt_base`
+  is too fine for its frame is refused as `:range` on `Δt_base`, and the
+  message says to coarsen `Δt_base` or `Δt_frame`. The caller passed no
+  `Δt_base`, and `gcd(pool)` is already the coarsest admissible one, so
+  only `Δt_frame` repairs it. Saying so needs the refusal to know that the
+  value was derived, a field Appendix C does not give it. The case is rare:
+  an anchor at `1//2^40` under a frame of `1//3^25`. Found by the cold
+  review of the increment on the base tick's sources, as its F4
+  (`design/increments/20261128_base_tick_sources/notes_base_tick_sources.md`,
+  section 15).
 - **A framework throw inside a step is framed as a component's** (§13.4).
   A `StepError`'s message names the cursor as the catch found it, so a
   throw from the framework's own step code reads as the last stage entered;
