@@ -369,7 +369,7 @@ function test_lattices()
     end
 
     @testset "a frame whose positions leave `Int` is refused, and an unbounded run stops before it (§10.5, §12.6, D-445)" begin
-        deployment = Deployment(build(long_period_rig()); Δt_frame = 1)
+        deployment = Deployment(build(long_period_rig()); Δt_frame = 1, Δt_base = 1)
         @test deployment.lattice.max_frame == 1000
         model = Model(deployment)
         init!(model)

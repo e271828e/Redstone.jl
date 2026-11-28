@@ -11,12 +11,11 @@ plain(x) = sprint(show, MIME("text/plain"), x)
 compact(x) = sprint(show, x)
 
 # The anchored group of `test_discrete.jl`'s attribution test, derived at
-# `h = 1//1500`: `H = lcm D₀(i) = 150`, past the chart guard.
+# `h = 1//1500` with no keyword: `H = lcm D₀(i) = 150`, past the chart guard.
 function anchored_group()
     comp = Group((; a = TickCounter(), b = TickCounter());
                  sample_times = (; a = Absolute(1//500), b = Absolute(1//10, 1//150)))
-    @test_logs (:info, r"derived") (:warn, r"^GridUtilization") Deployment(
-        build(comp); Δt_frame = 1//1500, Δt_base = :derive)
+    @test_logs Deployment(build(comp); Δt_frame = 1//1500)
 end
 
 # The framework status built by hand (§11.8), no run needed: a counter record
@@ -133,7 +132,7 @@ end
 
 function test_show()
     multirate = build(MultiRate())
-    deployed = Deployment(multirate; Δt_frame = 1//500)
+    deployed = Deployment(multirate; Δt_frame = 1//500, Δt_base = 1//500)
     pendulum = build(Pendulum())
     pendulum_deployed = Deployment(pendulum; Δt_frame = 1//100)
     group = anchored_group()
@@ -286,7 +285,7 @@ function test_show()
         coprime = Deployment(build(Group((; a = TickCounter(), b = TickCounter());
                                          sample_times = (; a = Relative(2^40 + 15),
                                                            b = Relative(2^40 + 61))));
-                             Δt_frame = 1)
+                             Δt_frame = 1, Δt_base = 1)
         hyperperiod = lcm(big(2^40 + 15), big(2^40 + 61))
         @test hyperperiod > typemax(Int)
         @test compact(coprime.schedule) == "Schedule(2 rows, hyperperiod $hyperperiod base ticks)"
@@ -300,7 +299,7 @@ function test_show()
         @test plain(pendulum_deployed.schedule) == "Schedule: no rows"
         # A hyperperiod of one base tick takes the singular, in both forms and
         # on the chart's heading.
-        single_tick = Deployment(build(TickCounter()); Δt_frame = 1//10)
+        single_tick = Deployment(build(TickCounter()); Δt_frame = 1//10, Δt_base = 1//10)
         @test compact(single_tick.schedule) == "Schedule(1 row, hyperperiod 1 base tick)"
         @test split(plain(single_tick.schedule), '\n')[[1, 4]] ==
               ["Schedule: 1 row, hyperperiod 1 base tick", "  hyperperiod chart, 1 base tick:"]
@@ -340,14 +339,27 @@ function test_show()
         # The block is the deployment's own: the `Schedule`'s lines, with their
         # float `Δt` and their rate chains, are not nested in it.
         @test !occursin("Schedule:", text) && !occursin("0.002", text) && !occursin("Relative", text)
-        # An advisory still carries the block, as its own message's lines.
+        # A derived base tick prints as a given one, and raises no warning (D-485).
         text = plain(group)
-        @test occursin("    chart omitted: 150 columns of 1//1500 s over 150 base ticks and 150 frames\n" *
-                       "  warnings:\n    GridUtilization: Δt_base derived as 1//1500 s: the grid is 3× finer", text)
+        @test endswith(text, "    chart omitted: 150 columns of 1//1500 s over 150 base ticks and 150 frames\n" *
+                             "  warnings: none")
         @test !occursin("\n  grid:", text)
         text = plain(pendulum_deployed)
         @test endswith(text, "\n  build: Build(1 component, activations: Float64)\n  schedule: no rows\n" *
                              "  warnings: none")
+    end
+
+    @testset "Deployment: with no base tick, the parameters omit it and its schedule prints it symbolic (§9.2, D-484)" begin
+        # The schedule block's symbolic `A₀` row and dashes are pinned on
+        # `scoped` below.
+        unbound = Deployment(build(unticked_scope()); Δt_frame = 1//100)
+        @test compact(unbound) == "Deployment(Δt_frame = 1//100, h_max = 1//100, RK4())"
+        @test startswith(plain(unbound), "Deployment: Δt_frame = 1//100, h_max = 1//100, RK4(); ")
+        # A given base tick is printed and gives the scope its seconds.
+        given = Deployment(build(unticked_scope()); Δt_frame = 1//100, Δt_base = 1//300)
+        @test startswith(compact(given), "Deployment(Δt_frame = 1//100, Δt_base = 1//300, h_max")
+        @test schedule_block(given)[[4, 7]] == ["    A₀      1//300  0//1  1   0",
+                                                "    s     s    A₀      2   1   2   1   1//150  1//300"]
     end
 
     @testset "Deployment: each row under the four frames' symbols, the seconds exact (§9.2, D-471, D-478)" begin
@@ -382,7 +394,7 @@ function test_show()
         # Three base ticks of 1//10: the deployment prints the period exact,
         # where the schedule's row prints the float nearest it (D-454).
         thirds = Deployment(build(Group((; a = TickCounter()); sample_times = (; a = Relative(3))));
-                            Δt_frame = 1//10)
+                            Δt_frame = 1//10, Δt_base = 1//10)
         @test schedule_block(thirds)[7] == "    a     A₀      3   0   3   0   3//10  0//1"
         @test occursin("\n  a     A₀      3   0   0.3  a = Relative(3, 0)\n", plain(thirds.schedule))
         # A base tick coarser than the frame: the anchors' counts are in base
@@ -394,35 +406,36 @@ function test_show()
                                "    fcs/outer  A₀      5   2   5   2   1//20   1//50",
                                "    gnss       A₁      1   0   2   0   1//50   0//1"]
         # A rate scope with no discrete member: the anchors and the scope's
-        # row, no component table and no chart.
+        # row, no component table and no chart. No base tick binds, so `A₀`
+        # prints it symbolic and the row's seconds are dashes (D-484).
         inner = Group((; c = Plant()); input_wires = ("in" => "c/u",))
         scoped = build(Group((; g = inner); input_wires = ("in" => "g/in",),
                              sample_times = (; g = Relative(2))))
         @test schedule_block(Deployment(scoped; Δt_frame = 1//100)) ==
               ["schedule: no rows, 1 rate scope",
                "  anchors:",
-               "    anchor  Δt      τ     D₀  Φ₀",
-               "    A₀      1//100  0//1  1   0",
+               "    anchor  Δt       τ     D₀  Φ₀",
+               "    A₀      Δt_base  0//1  1   0",
                "  rate scopes:",
-               "    path  key  anchor  Dₐ  Φₐ  D₀  Φ₀  Δt     τ",
-               "    g     g    A₀      2   0   2   0   1//50  0//1"]
+               "    path  key  anchor  Dₐ  Φₐ  D₀  Φ₀  Δt  τ",
+               "    g     g    A₀      2   0   2   0   —   —"]
         # Two rate scopes on two anchors, each off `(1, 0)`: a scope's row
         # takes its own `(Dₐ, Φₐ)`, never its neighbour's.
         two = build(Group((; g = Group((; a = TickCounter()); sample_times = (; a = Relative(2))),
                              h = Group((; b = TickCounter()); sample_times = (; b = Relative(1))));
                           sample_times = (; g = Relative(3, 1), h = Absolute(1//25, 1//50))))
-        @test schedule_block(Deployment(two; Δt_frame = 1//100))[12:14] ==
+        @test schedule_block(Deployment(two; Δt_frame = 1//100, Δt_base = 1//100))[12:14] ==
               ["    path  key  anchor  Dₐ  Φₐ  D₀  Φ₀  Δt      τ",
                "    g     g    A₀      3   1   3   1   3//100  1//100",
                "    h     h    A₁      1   0   4   2   1//25   1//50"]
         # A period whose seconds leave `Int`: the product is taken wide.
         wide = Deployment(build(Group((; a = TickCounter()); sample_times = (; a = Relative(2^40 + 15))));
-                          Δt_frame = (2^31 - 1)//2^31)
+                          Δt_frame = (2^31 - 1)//2^31, Δt_base = (2^31 - 1)//2^31)
         @test split(schedule_block(wide)[7])[7] == repr(big(2^40 + 15) * ((2^31 - 1)//2^31))
         @test_throws OverflowError (2^40 + 15) * ((2^31 - 1)//2^31)
         # A discrete primitive at the root reads `root`, in the table and on
         # the chart, whose one column is a base tick and a frame top.
-        @test schedule_block(Deployment(build(TickCounter()); Δt_frame = 1//10))[5:end] ==
+        @test schedule_block(Deployment(build(TickCounter()); Δt_frame = 1//10, Δt_base = 1//10))[5:end] ==
               ["  components:",
                "    path  anchor  Dₐ  Φₐ  D₀  Φ₀  Δt     τ",
                "    root  A₀      1   0   1   0   1//10  0//1",
@@ -448,7 +461,7 @@ function test_show()
               "  Δt_base: 1//300, the coarsest admissible 1//100 divided by 3"
         # No anchors: every base tick is admissible, and the block has no line.
         thirds = Deployment(build(Group((; a = TickCounter()); sample_times = (; a = Relative(3))));
-                            Δt_frame = 1//10)
+                            Δt_frame = 1//10, Δt_base = 1//10)
         @test admissible(thirds) == "  anchors:"
         @test !occursin("coarsest admissible", plain(thirds))
     end
@@ -496,12 +509,12 @@ function test_show()
         # The guard is binary, at 100 columns: the chart prints whole at 100
         # and its place holds one line at 101.
         ticking(D) = build(Group((; a = TickCounter()); sample_times = (; a = Relative(D))))
-        @test chart(Deployment(ticking(100); Δt_frame = 1)) ==
+        @test chart(Deployment(ticking(100); Δt_frame = 1, Δt_base = 1)) ==
               ["  chart, 100 columns of 1//1 s over 100 base ticks and 100 frames:",
                "                " * join(rpad(string(k), 10) for k in 0:10:80) * "90",
                "    frame tops  " * "│"^100,
                "    a           ●" * "·"^99]
-        @test chart(Deployment(ticking(101); Δt_frame = 1)) ==
+        @test chart(Deployment(ticking(101); Δt_frame = 1, Δt_base = 1)) ==
               ["  chart omitted: 101 columns of 1//1 s over 101 base ticks and 101 frames"]
         # The guard counts the joint period's columns, not the hyperperiod's
         # base ticks: one base tick, and a frame of 150.
@@ -625,7 +638,7 @@ function test_show()
     end
 
     @testset "Simulation: the state, the input mode, the deployment's compact form, the outcome, the log and the devices (§9.2, §12.6, D-476)" begin
-        deployment_line = "  deployment: Deployment(Δt_frame = 1//10, Δt_base = 1//10, h_max = 1//10, RK4())"
+        deployment_line = "  deployment: Deployment(Δt_frame = 1//10, h_max = 1//10, RK4())"
         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
         @test plain(sim) == join(["Simulation: built", "  input mode: live", deployment_line, "  log: no snapshots",
                                   "  devices: none", "  warnings: none"], "\n")
@@ -636,11 +649,13 @@ function test_show()
                                   "  log: off", "  devices: device 1 (TailProbe)", "  warnings: none"], "\n")
         # Each termination source with what it holds; `HookedRamp` and `Tripwire`
         # are test_failures.jl's.
-        requested = Simulation(tick_alarmed(); Δt_frame = 1//10)
+        requested = Simulation(tick_alarmed(); Δt_frame = 1//10, Δt_base = 1//10)
         init!(requested)
         run!(requested; t_end = 5.0)
+        # a discrete model, so its deployment binds the base tick it was given
+        ticked_line = "  deployment: Deployment(Δt_frame = 1//10, Δt_base = 1//10, h_max = 1//10, RK4())"
         @test plain(requested) ==
-              join(["Simulation: stopped, frame 9 at t = 0.9", "  input mode: live", deployment_line,
+              join(["Simulation: stopped, frame 9 at t = 0.9", "  input mode: live", ticked_line,
                     "  termination: ModelRequestedStop at t = 0.9, by stop/y, reason \"three ticks counted\"",
                     "  log: 10 snapshots", "  devices: none", "  warnings: none"], "\n")
         @test compact(requested) == "Simulation(stopped, frame 9 at t = 0.9)"

@@ -1235,6 +1235,17 @@ pinned_fanout() =
           input_wires = ("in" => ("g/e", "acc/e", "p/e"), "free" => "h/e"))
 
 """
+    unticked_scope()
+
+A rate scope with no base tick (§9.2, D-484): a `Relative` key on an assembly
+that holds only continuous components, and no anchor anywhere. Deployed with no
+`Δt_base`, it binds none, and its scope row has counts and no seconds.
+"""
+unticked_scope() =
+    Group((; s = Group((; g = Gain(1.0)); input_wires = ("in" => "g/e",)));
+          input_wires = ("in" => "s/in",), sample_times = (; s = Relative(2, 1)))
+
+"""
     FannedLoops(n)
 
 `n` sampled loops in one container field, under one `"ref"` face fanned out to

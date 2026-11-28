@@ -63,8 +63,8 @@ function pitch_hold_at_trim(solution; discrete = false, θ_step = 0.0)
 end
 
 # The deployment of chapters 5 to 8: the frame, the plant's step, at 2.5 ms and the base tick at
-# 5 ms. The models state no seconds, so the base tick sets every rate: without it the base tick
-# would be the frame.
+# 5 ms. The models state no seconds, so the base tick sets every rate: without it the deployment
+# is refused.
 loop_deployment = (Δt_frame = 1//400, Δt_base = 1//200)
 
 # Every sensor's noise off.

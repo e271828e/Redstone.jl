@@ -473,7 +473,6 @@ function diagnostics_kind_set()
             DeploymentInvalid(parameter = :algorithm, reason = :range, value = Int),
             DeploymentInvalid(parameter = :Δt_base, reason = :unanchored, paths = ["a/b"],
                               grid = grid),
-            DeploymentInvalid(parameter = :Δt_base, reason = :no_constraint),
             DeploymentInvalid(parameter = :Δt_base, reason = :range, value = 0//1),
             DeploymentInvalid(parameter = :Δt_base, reason = :range, value = 1//(10^10 + 1),
                               related = 1//10^10),
@@ -483,8 +482,6 @@ function diagnostics_kind_set()
                               related = 1//100, scope = "a", key = :b, grid = grid),
             DeploymentInvalid(parameter = :Δt_base, reason = :anchor_offset, value = 1//7,
                               related = 1//100, scope = "a", key = :b, grid = grid),
-            GridUtilization(Δt_base = 1//300, utilization = 3, fastest = "a/b",
-                            grid = grid),
             AttachUnknownFace(device = "Pad", binding = "Enumerated", face = :q,
                               candidates = [:a, :b]),
             AlreadyAttached(device = "Pad", incumbent = "device 1 (Pad)", binding = "Enumerated"),
@@ -752,7 +749,7 @@ function diagnostics_kind_set()
                                       MalformedDatum, OutOfClaimEntry, ClaimedFaceEntry,
                                       EntryTypeMismatch, ChatteringBudget, FiringBudget, StepFloor,
                                       DebtReanchor, UnboundedRun, ThreadBudget, DeviceCrash,
-                                      DeviceJoinTimeout, GridUtilization, ReplayDiscardedStaging])
+                                      DeviceJoinTimeout, ReplayDiscardedStaging])
         for d in occurrences
             @test severity(d) === (typeof(d) in warning_kinds ? :warning : :error)
             @test path(d) isa String
@@ -773,11 +770,10 @@ function diagnostics_kind_set()
         @test occursin("offset 1//7   ×3   declaring 7//50 or 3//20 keeps 1//100", rendered)
         @test occursin("\n  primes: 300 = 2²·3·5²\n", rendered)
         @test occursin("\n    2²  b period\n    3   b period\n    5²  b offset", rendered)
-        # The advisory keeps its first line and appends the same block.
-        rendered = message(only(d for d in occurrences if d isa GridUtilization))
-        @test startswith(rendered,
-                          "Δt_base derived as 1//300 s: the grid is 3× finer than the " *
-                          "fastest declared work (`a/b` at D₀ = 3) (§9.2)\n  admissible:")
+        # The required base tick keeps its first line and appends the same block.
+        rendered = message(only(d for d in occurrences
+                                if d isa DeploymentInvalid && d.reason === :unanchored))
+        @test endswith(first(split(rendered, '\n')), "with `Absolute` (§9.2)")
         @test occursin("\n    5²  b offset", rendered)
         # A label `series` reserves names itself and the four fields (D-474).
         rendered = message(only(d for d in occurrences
@@ -848,12 +844,14 @@ function diagnostics_kind_set()
                          "Δt_unit = gcd(Δt_frame, Δt_base) for Δt_base = " *
                          "1//10000000001 and Δt_frame = 1//10000000000, is too fine to index " *
                          "one frame, or to count a component's period, in an `Int`")
-        # An unanchored component's period is a multiple of the base tick it
-        # would derive, `Dₐ·Δt_base` (§9.1, D-478).
-        @test startswith(message(DeploymentInvalid(parameter = :Δt_base, reason = :unanchored,
-                                                   paths = ["a/b"])),
-                         "Δt_base cannot be derived: `a/b` is/are unanchored, with period " *
-                         "`Dₐ·Δt_base` — an anchor edit")
+        # An unanchored component's period is a multiple of the base tick, so the
+        # deployment states it, or the author anchors the scope (§9.2, D-478, D-484).
+        @test message(DeploymentInvalid(parameter = :Δt_base, reason = :unanchored,
+                                        paths = ["a/b", "c"])) ==
+              "deployment needs the base tick: `a/b`, `c` is/are unanchored, with period " *
+              "`Dₐ·Δt_base`, and a domain rate is not a framework default. Pass it, " *
+              "`Simulation(…; Δt_base = …)`, or anchor the scope that holds them with " *
+              "`Absolute` (§9.2)"
         # A bound too fine to count one frame's steps names itself and the frame (D-449).
         @test startswith(message(DeploymentInvalid(parameter = :h_max, reason = :range,
                                                    value = 1//2^60, related = 1//1)),

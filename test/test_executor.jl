@@ -180,7 +180,7 @@ function test_executor()
             end
         wide = zero(SVector{100, Float64})
         sim = Simulation(Group((; k = Constant(wide), d = UnitDelay(wide));
-                               local_wires = ("k/y" => "d/u",)); Δt_frame = 1//100)
+                               local_wires = ("k/y" => "d/u",)); Δt_frame = 1//100, Δt_base = 1//100)
         init!(sim)
         ticks = phase_bodies(sim).ticks
         @test invokes_barrier(only(ticks.boundary), (Int,))
@@ -226,7 +226,7 @@ function test_executor()
         @test d.reason === :return_type && d.observed === Float64
         # Over bare stores, and a stateless leaf marked `nothing`, the phase
         # bodies allocate nothing, the always-on check folded away.
-        sim = Simulation(bare_world(); Δt_frame = 1//100)
+        sim = Simulation(bare_world(); Δt_frame = 1//100, Δt_base = 1//100)
         init!(sim, set(u = (u = 0.5, p = 0.0)))
         step!(sim)
         bodies = phase_bodies(sim)
@@ -250,7 +250,7 @@ function test_executor()
         # Over bare contracts at depth, under a `Dual` activation too, the phase
         # bodies allocate nothing, the check folded away.
         for T in (Float64, LinearizeDual)
-            model = Model(bare_ports_world(), T; Δt_frame = 1//100)
+            model = Model(bare_ports_world(), T; Δt_frame = 1//100, Δt_base = 1//100)
             init!(model, set(u = (u = 0.5,)))
             bodies = phase_bodies(model)
             for name in BLOCKS

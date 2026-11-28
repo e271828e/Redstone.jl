@@ -838,8 +838,8 @@ factor `Qₚ = gcd(pool ∖ p)/gcd(pool)`, the prime attribution of `gcd(pool)`'
 denominator, and, for a driving offset, the nearest offsets the rest of the pool
 already supports, those whose arithmetic fits `Int`. No artifact holds it
 (D-466). `bind_schedule` computes one per `Deployment` call, ahead of the
-`Δt_base` branch, for the refusal path's suggestion, the derivation path's line
-and the advisory, and `show(::Structure)` derives its own where it prints.
+`Δt_base` branch, for the refusal path's suggestion and the derived base tick,
+and `show(::Structure)` derives its own where it prints.
 A built structure always has one: the trial binding fits the
 gcd and every anchor's count at it, and each factor is at most one of those
 counts (D-465).

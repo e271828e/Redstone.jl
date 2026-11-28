@@ -389,12 +389,14 @@ D-459, D-478.
   stepper.jl's.
 - The `Deployment` holds the build plus the grid parameters `Δt_frame` and
   `Δt_base`, the step bound `h_max` resolved to the lesser of itself and
-  `Δt_frame` (D-449), the three each a `Rational{Int}` (D-454), the floor
+  `Δt_frame` (D-449), the three each a `Rational{Int}` (D-454), `Δt_base`
+  `nothing` where no source gives one (D-484), the floor
   `h_min`, a `Rational{Int}` or `nothing` (D-460), the algorithm token, the
   three event parameters `firing_budget`, `localization_tol` and
   `localization_budget`, and `attempt_budget` (D-460).
   It is scalar-free. The `Deployment` constructor has one throw per call
-  (§9.2, D-229). It also holds the `Lattice`, the frame loop's index-to-time
+  (§9.2, D-229), and fills its warnings list with nothing, since no
+  diagnostic is a deployment warning (D-485). It also holds the `Lattice`, the frame loop's index-to-time
   map, derived from the exact periods once (§10.5, D-445).
 - The `Lattice`: the exact unit `Δt_unit = gcd(Δt_frame, Δt_base)` (`Δt_frame` alone
   when no discrete component exists), the frame and base tick as whole
@@ -411,6 +413,13 @@ D-459, D-478.
   `:h_max` when a frame's step count, or that count times the unit's
   denominator, would.
   The bound is not in the unit's gcd (D-449).
+- `bind_schedule`'s `Δt_base` branch never reads `Δt_frame` (D-484): the
+  keyword is checked on its own; its absence is `:unanchored` with the paths
+  and the grid where a discrete component is unanchored, and otherwise the
+  grid report's `admissible`, `gcd(pool)`, which is `nothing` for an empty
+  pool. Since `nothing` is then a bound base tick, the branch's refusal is
+  read off the list's growth, as the anchor loop's is. A schedule row's `Δt`
+  is store.jl's `_nearest` over `D₀·Δt_base` in `Int128` (§9.2, D-454).
 - `bind_schedule` is strict under D-229: `Δt_frame`, `Δt_base` and `h_max`
   are each a premise of its own, positive and finite (`_positive_finite`),
   every check whose premise holds runs, and nothing relates them (D-445,
@@ -435,15 +444,13 @@ D-459, D-478.
 - structure.jl's `_grid_report` runs once per call, ahead of the `Δt_base`
   branch, with no catch: a built structure always has a report (D-465). The
   call hands its result to the three refusals whose remedy is a `Δt_base`
-  the pool admits, and to the derivation path's info line and advisory. The
-  `Deployment` holds none (D-466). `:derive` has no `:range` refusal.
-- The derivation path's info line shows the derived value over the same block,
-  with both attribution forms. The derivation path also raises the
-  `GridUtilization` advisory at `min D₀(i) > 1`.
+  the pool admits, and its `admissible` is the derived base tick. The
+  `Deployment` holds none (D-466). Derivation prints nothing and raises no
+  warning (D-484, D-485).
 
 Spec: §6.3, §8.7, §9.2, §10.2, §10.5, §12.6, §12.7, Appendix B, Appendix C, D-187, D-229,
 D-250, D-254, D-256, D-261, D-442, D-443, D-444, D-445, D-449, D-450, D-454,
-D-459, D-460, D-461, D-463, D-465, D-466.
+D-459, D-460, D-461, D-463, D-465, D-466, D-484, D-485.
 
 ### `src/descriptor.jl`
 
@@ -454,7 +461,8 @@ D-459, D-460, D-461, D-463, D-465, D-466.
   `_structure_section`, `_outputs_section` and `_events_section` with its
   `warnings`, the deployment body `_deployment_body`, flat after the build's,
   with `_schedule_section` and the anchors' counts through structure.jl's
-  `_anchor_counts` (D-467), and the failure body
+  `_anchor_counts` (D-467), `dt_base` omitted where the deployment binds no
+  base tick (D-484), and the failure body
   `_failure_body` with `policy` off the type parameter and `structure` when
   the carrier holds one.
 - A diagnostic as data `_diagnostic`: kind, severity, path and the rendered
@@ -487,7 +495,7 @@ D-459, D-460, D-461, D-463, D-465, D-466.
   JSON and JSONSchema as the suite's dependencies alone.
 
 Spec: §8.5, §9.1, §9.2, §13.2, §13.8, §13.9, D-168, D-211, D-237, D-261, D-432,
-D-433, D-434, D-437, D-439, D-466, D-467, D-468, D-478.
+D-433, D-434, D-437, D-439, D-466, D-467, D-468, D-478, D-484.
 
 ### `src/devices.jl`
 
@@ -562,13 +570,15 @@ D-256, D-261, D-268, D-270, D-315.
   `_grid_report` fills, `_unfactored`, the one test of a cofactor left
   whole, which `_supplies`, `_grid_block` and descriptor.jl's grid section
   call (D-459), and `_anchor_label`.
-- `DeploymentInvalid`'s and `GridUtilization`'s `grid` payloads, rendered by
-  `_grid_block`, which prints a cofactor at or above `PRIME_DIVISOR_CAP`'s
-  square as unfactored (D-187, D-459).
+- `DeploymentInvalid`'s `grid` payload, rendered by `_grid_block`, which
+  prints a cofactor at or above `PRIME_DIVISOR_CAP`'s square as unfactored
+  (D-187, D-459). Its `:unanchored` arm says the deployment needs the base
+  tick and how to repair it, by `Δt_base` or an `Absolute` anchor; the
+  `:no_constraint` arm and `GridUtilization` are gone (D-484, D-485).
 - The time doors' `:range` arms: `RatesViolation`'s on a `Relative`, a
   composed divisor, and on an `Absolute`, an anchor no base tick counts in an
   `Int`, and `ArgumentInvalid`'s on `Absolute` (§8.7,
-  §9.1, §9.2, D-459, D-465). `DeploymentInvalid` has no `:derive` `:range`.
+  §9.1, §9.2, D-459, D-465).
 - `ArgumentInvalid`'s arms off the deployment surface (D-256, D-261).
 - The `Trim*` kinds `TrimProblemInvalid`, `TrimCommitEvents`,
   `TrimCommitResiduals` and `TrimCommitChecks` (D-262).
@@ -627,7 +637,7 @@ Appendix C, D-027, D-058, D-059, D-157, D-187, D-203, D-214, D-215, D-222,
 D-225, D-250, D-255, D-256,
 D-261, D-262, D-263, D-272, D-274, D-276, D-277, D-316, D-318, D-319, D-320,
 D-406, D-437, D-438, D-444, D-445, D-449, D-450, D-452, D-459, D-460, D-462,
-D-463, D-465.
+D-463, D-465, D-484, D-485.
 
 ### `src/executor.jl`
 
@@ -1188,7 +1198,8 @@ D-261.
     the whole factor between them, dropped at 1, and no line where the
     structure has no anchors;
   - `_seconds_label` prints a count of base ticks as exact seconds, the
-    product taken in `Int128`;
+    product taken in `Int128`, and a dash where no base tick is bound, whose
+    `A₀` row then prints `Δt_base` symbolic (D-484);
   - `_chart_lines` draws one column per unit of the `Lattice` over the joint
     period, `lcm(hyperperiod·base, frame)` units, with the frame tops' row
     first and the binary guard at 100 columns. A row's column is blank
@@ -1197,7 +1208,7 @@ D-261.
     own form.
 - The `Deployment` prints no grid block (D-466). Its
   parameters line names `h_max` resolved and prints the three time
-  quantities exact (D-454), `h_min` where one is set, and the long form
+  quantities exact (D-454), `Δt_base` only where one is bound (D-484), `h_min` where one is set, and the long form
   adds `firing_budget`, `localization_tol`, `localization_budget` and
   `attempt_budget` (D-460). `_steps_line` states the steps of
   a frame no due instant falls inside, one `cld` over the bound's ratio to
@@ -1231,7 +1242,7 @@ D-261.
     `_column_table` builds `_table`'s rows from such columns.
 
 Spec: §9.2, §10.5, §11.2, §11.8, §12.6, §13.7, §14.8, §14.10, D-136, D-257, D-261, D-315, D-437,
-D-449, D-454, D-460, D-466, D-468, D-471, D-476, D-478.
+D-449, D-454, D-460, D-466, D-468, D-471, D-476, D-478, D-484.
 
 ### `src/sim.jl`
 
@@ -1582,6 +1593,8 @@ The suite's fixtures:
   bare ports two levels down, wired by their faces `u` and `y` (D-437).
 - `pinned_fanout()`, a root input pinned by tier and by declaration beside a
   tolerant consumer, and one pinned by nothing (D-468).
+- `unticked_scope()`, a `Relative` key on an assembly of continuous
+  components and no anchor, which deploys with no base tick (D-484).
 - `tick_alarmed`, the tick-detected stop request over `TickAlarm` (§6.3,
   §13.5, D-316).
 - The `ForgottenImport` module and the forgotten-import fixtures `Inventory`,

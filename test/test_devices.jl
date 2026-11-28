@@ -1170,7 +1170,7 @@ function test_devices()
     end
 
     @testset "port views resolve every port across levels, and liveness follows the claim (§11.7)" begin
-        sim = Simulation(panel_model(); Δt_frame = 1//10)
+        sim = Simulation(panel_model(); Δt_frame = 1//10, Δt_base = 1//10)
         enumerated_handle = attach!(sim, Pad("a"), Enumerated("in"))
         alone_views = port_views(enumerated_handle)   # before the second claim exists
         greedy_handle = attach!(sim, Pad("b"), Greedy())
@@ -1227,7 +1227,7 @@ function test_devices()
     end
 
     @testset "pending reads the cell without taking it, and the peek composes it with the snapshot (§11.7, §11.4)" begin
-        sim = Simulation(panel_model(); Δt_frame = 1//10)
+        sim = Simulation(panel_model(); Δt_frame = 1//10, Δt_base = 1//10)
         dev = Pad("a")
         enumerated_handle = attach!(sim, dev, Enumerated("in"))
         greedy_handle = attach!(sim, Pad("b"), Greedy())
@@ -1253,7 +1253,7 @@ function test_devices()
     end
 
     @testset "an edge widget counts multi-click through the pending peek (§11.7)" begin
-        sim = Simulation(panel_model(); Δt_frame = 1//10)
+        sim = Simulation(panel_model(); Δt_frame = 1//10, Δt_base = 1//10)
         handle = attach!(sim, Pad("a"), Enumerated("in"))
         init!(sim, set(u = (in = 1.0, gain_in = 2.0)))
         view = port_views(handle)[("ctl", :e)]
@@ -1266,7 +1266,7 @@ function test_devices()
     end
 
     @testset "a staged edit shows through the peek while paused, and through the snapshot after the un-pause drain (§11.7, §12.1)" begin
-        sim = Simulation(panel_model(); Δt_frame = 1//10)
+        sim = Simulation(panel_model(); Δt_frame = 1//10, Δt_base = 1//10)
         handle = attach!(sim, Pad("a"), Enumerated("in"))
         init!(sim, set(u = (in = 1.0, gain_in = 2.0)))
         view = port_views(handle)[("ctl", :e)]
@@ -1294,7 +1294,7 @@ function test_devices()
     end
 
     @testset "incumbent_status joins the view to the writer record, and orphaned reads the task state (§11.7, §12.2)" begin
-        sim = Simulation(panel_model(); Δt_frame = 1//10)
+        sim = Simulation(panel_model(); Δt_frame = 1//10, Δt_base = 1//10)
         handle = attach!(sim, Pad("a"), Enumerated("in"))
         attach!(sim, Pad("b"), Greedy())
         init!(sim, set(u = (in = 1.0, gain_in = 2.0)))
@@ -1307,7 +1307,7 @@ function test_devices()
         step!(sim)
         record = incumbent_status(views[("inner/g", :e)], latest(sim))
         @test latest(sim).frame == 1 && record.task_state === :none && !orphaned(record)
-        alone_sim = Simulation(panel_model(); Δt_frame = 1//10)
+        alone_sim = Simulation(panel_model(); Δt_frame = 1//10, Δt_base = 1//10)
         alone_handle = attach!(alone_sim, Pad("a"), Enumerated("in"))
         init!(alone_sim, set(u = (in = 1.0, gain_in = 2.0)))
         harness_record = incumbent_status(port_views(alone_handle)[("inner/g", :e)], latest(alone_sim))
@@ -1316,7 +1316,7 @@ function test_devices()
         # During a run: the Pad's loop returns at once, the Crasher's throws. The
         # wrapper catches the crash, so both tasks end `:done`, and the crash
         # count tells them apart.
-        run_sim = Simulation(panel_model(); Δt_frame = 1//10)
+        run_sim = Simulation(panel_model(); Δt_frame = 1//10, Δt_base = 1//10)
         run_handle = attach!(run_sim, Pad("a"), Enumerated("in"))
         attach!(run_sim, Crasher(), Enumerated("gain_in"))
         init!(run_sim, set(u = (in = 1.0, gain_in = 2.0)))
@@ -1349,7 +1349,7 @@ function test_devices()
         # Pad's body returns at once, and the BadInit's `init!` throws so no
         # task is spawned. `run!` returns only when the loop ends, so the
         # observer stops the sim.
-        dead_sim = Simulation(panel_model(); Δt_frame = 1//10)
+        dead_sim = Simulation(panel_model(); Δt_frame = 1//10, Δt_base = 1//10)
         dead_handle = attach!(dead_sim, Pad("p"), Enumerated("in"))
         attach!(dead_sim, BadInit(), Enumerated("gain_in"))
         init!(dead_sim, set(u = (in = 1.0, gain_in = 2.0)))

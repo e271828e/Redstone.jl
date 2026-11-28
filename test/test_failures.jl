@@ -349,7 +349,7 @@ function failures_runtime()
     end
 
     @testset "a throw in `s_update` or in `x_projection` names its own component (§13.4)" begin
-        sim = Simulation(fed(Sapper(), "sig"); Δt_frame = 1//10)
+        sim = Simulation(fed(Sapper(), "sig"); Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim, set(u = (in = false,)))
         stage!(sim, "in" => true)
         err = failure(() -> step!(sim; t_end = 5.0))
@@ -789,7 +789,7 @@ function failures_runtime()
         @test !(err.cause isa DomainError) && d.path != "con"
         @test lifecycle(sim) === :errored
         # A bare state's leaf is named by its field `x` (D-438).
-        bare = Model(bare_world(); Δt_frame = 1//10)
+        bare = Model(bare_world(); Δt_frame = 1//10, Δt_base = 1//10)
         init!(bare, set(u = (u = NaN, p = 0.0)))
         err = failure(() -> frames!(bare, 1))
         @test err isa StepError{NonfiniteState} && err.cause.path == "acc" && err.cause.leaf == "x"
@@ -1013,7 +1013,7 @@ function failures_conformance()
     end
 
     @testset "a discrete successor of another type on a late tick is refused (§9.5)" begin
-        sim = Simulation(single(LateSuccessor()); Δt_frame = 1//100)
+        sim = Simulation(single(LateSuccessor()); Δt_frame = 1//100, Δt_base = 1//100)
         init!(sim)
         err = failure(() -> run!(sim; t_end = 0.2))
         @test err isa StepError{ConformanceFailure}

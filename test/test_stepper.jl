@@ -119,7 +119,8 @@ function test_stepper()
     @testset "h_max bounds the step, divides nothing, and is recorded resolved against the frame (§9.2, §10.5, D-449)" begin
         feedback_build = build(feedback_model())
         multirate_build = build(MultiRate())   # discrete work: three rows
-        refused(; kw...) = diagnostics(failure(() -> Deployment(multirate_build; kw...)))
+        refused(; kw...) = diagnostics(failure(() -> Deployment(multirate_build;
+                                                              merge((; Δt_base = 1//500), NamedTuple(kw))...)))
         # No bound, a bound at the frame and one above it are one trajectory, so
         # they deploy as one value, the bound resolved to the frame.
         unbounded = Deployment(feedback_build; Δt_frame = 1//100)
@@ -544,7 +545,7 @@ function test_seam_protocol()
 
     @testset "a model with no continuous state never asks its stepper for a proposal (§10.2, D-156, D-452)" begin
         # One step a frame, though the backend's standing proposal is 0.03.
-        model = Model(Group((; a = TickCounter())); Δt_frame = 1//10, h_min = 1//2^20, algorithm = Scheduled(0.03))
+        model = Model(Group((; a = TickCounter())); Δt_frame = 1//10, Δt_base = 1//10, h_min = 1//2^20, algorithm = Scheduled(0.03))
         init!(model)
         hooks = RecordingHooks(model, 0, Float64[], false)
         frame!(model, 1, hooks)

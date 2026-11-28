@@ -58,12 +58,13 @@ _build_body(build::Build) =
 # --- the deployment body (D-467) ------------------------------------------------
 
 # Flat, in the order of the `Deployment`'s fields: the build, the three time
-# quantities exact, the floor where one is set, the algorithm as its token's
-# `show` prints it with whether it proposes, the four budgets, the schedule and
-# the deployment's own warnings.
+# quantities exact, the base tick where one is bound (D-484), the floor where
+# one is set, the algorithm as its token's `show` prints it with whether it
+# proposes, the four budgets, the schedule and the deployment's own warnings.
 function _deployment_body(deployment::Deployment)
-    body = (build = _build_body(deployment.build), dt_frame = _rational(deployment.Δt_frame),
-            dt_base = _rational(deployment.Δt_base), h_max = _rational(deployment.h_max))
+    body = (build = _build_body(deployment.build), dt_frame = _rational(deployment.Δt_frame))
+    deployment.Δt_base === nothing || (body = merge(body, (dt_base = _rational(deployment.Δt_base),)))
+    body = merge(body, (h_max = _rational(deployment.h_max),))
     deployment.h_min === nothing || (body = merge(body, (h_min = _rational(deployment.h_min),)))
     merge(body,
           (algorithm = (text = sprint(show, deployment.algorithm),
@@ -78,7 +79,8 @@ end
 
 # The `Schedule`'s rows and scopes, beside each anchor's `(D₀(a), Φ₀(a))` in the order
 # of the structure's anchors, which the writer computes as `bind_schedule` does,
-# the `Schedule` holding none (D-261). A bound schedule fits every count.
+# the `Schedule` holding none (D-261). A bound schedule fits every count, and a
+# deployment with no base tick has no anchor (D-484).
 function _schedule_section(deployment::Deployment)
     schedule = deployment.schedule
     anchor_counts = [_anchor_counts(anchor, deployment.Δt_base)

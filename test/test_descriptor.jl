@@ -249,12 +249,13 @@ client_events(events) =
                   isempty(row["bundle"]) ? "—" : "(" * join(row["bundle"], ", ") * ")"], " "))
      for row in events["components"] if !isempty(row["events"])]
 
-# The deployment's first two lines: the parameters, then the steps per frame,
-# a count or, under a proposing method, a range, and the rows whose due instants
-# split frames.
+# The deployment's first two lines: the parameters, the base tick where the
+# body holds one, then the steps per frame, a count or, under a proposing
+# method, a range, and the rows whose due instants split frames.
 function client_deployment(body)
     exact(key) = _rational_of(body[key])
-    parameters = "Δt_frame = $(repr(exact("dt_frame"))), Δt_base = $(repr(exact("dt_base"))), " *
+    parameters = "Δt_frame = $(repr(exact("dt_frame"))), " *
+                 (haskey(body, "dt_base") ? "Δt_base = $(repr(exact("dt_base"))), " : "") *
                  "h_max = $(repr(exact("h_max"))), " *
                  (haskey(body, "h_min") ? "h_min = $(repr(exact("h_min"))), " : "") * body["algorithm"]["text"]
     first_line = "Deployment: " * parameters * "; firing_budget = $(body["firing_budget"]), " *
@@ -277,12 +278,14 @@ end
 # back as token lines: the heading with the hyperperiod over the rows' `D`, the
 # base tick against the grid report's coarsest where the structure has
 # anchors, the anchors' rows, and the component and rate-scope rows under the four frames'
-# symbols, each `Δt` and `τ` its count times `dt_base`, exact. The chart comes
+# symbols, each `Δt` and `τ` its count times `dt_base`, exact, or a dash where
+# the body holds no `dt_base`, whose `A₀` row then reads it symbolic. The chart comes
 # back as its heading and each row's label and marks: one column per gcd of the
 # two periods over the joint period, the frame tops first, and no row past the
 # guard. No rows is no chart.
 function client_schedule(body)
-    dt_base, dt_frame = _rational_of(body["dt_base"]), _rational_of(body["dt_frame"])
+    dt_base = haskey(body, "dt_base") ? _rational_of(body["dt_base"]) : nothing
+    dt_frame = _rational_of(body["dt_frame"])
     structure, schedule = body["build"]["structure"], body["schedule"]
     nodes = Dict(node["path"] => node for node in structure["nodes"])
     rows, scopes = schedule["rows"], schedule["scopes"]
@@ -300,14 +303,15 @@ function client_schedule(body)
                             (Q == 1 ? "" : " $(repr(admissible)) divided by $Q")))
     end
     push!(lines, ["anchors:"], ["anchor", "Δt", "τ", "D₀", "Φ₀"],
-          ["A₀", repr(dt_base), "0//1", "1", "0"])
+          ["A₀", dt_base === nothing ? "Δt_base" : repr(dt_base), "0//1", "1", "0"])
     for (k, (anchor, counts)) in enumerate(zip(structure["anchors"], schedule["anchors"]))
         push!(lines, [_anchor_text(k), _rational_text(anchor["dt"]), _rational_text(anchor["tau"]),
                       string(counts["D"]), string(counts["phi"])])
     end
+    seconds(count) = dt_base === nothing ? "—" : repr(count * dt_base)
     timing_cells(timing, row) =
         [_anchor_text(timing["anchor"]), string(timing["D"]), string(timing["phi"]),
-         string(row["D"]), string(row["phi"]), repr(row["D"] * dt_base), repr(row["phi"] * dt_base)]
+         string(row["D"]), string(row["phi"]), seconds(row["D"]), seconds(row["phi"])]
     if !isempty(rows)
         push!(lines, ["components:"], ["path", "anchor", "Dₐ", "Φₐ", "D₀", "Φ₀", "Δt", "τ"])
         for row in rows
@@ -545,7 +549,7 @@ function test_descriptor()
 
     @testset "a service's carrier is a failure descriptor with the list alone (§13.9, D-434)" begin
         anchored_build = build(AnchoredBank((TickCounter(), TickCounter()), TickCounter()))
-        err = failure(() -> Deployment(anchored_build; Δt_frame = 1//500))
+        err = failure(() -> Deployment(anchored_build; Δt_frame = 1//500, Δt_base = 1//500))
         value = descriptor(err)
         round_trip(value)
         @test value.failure.policy == "collected"
@@ -810,7 +814,7 @@ function test_descriptor()
     end
 
     @testset "the deployment body is flat: the parameters, the schedule with the anchors' counts, the warnings (§9.2, §13.9, D-467)" begin
-        value = descriptor(Deployment(build(MultiRate()); Δt_frame = 1//500))
+        value = descriptor(Deployment(build(MultiRate()); Δt_frame = 1//500, Δt_base = 1//500))
         round_trip(value)
         body = value.deployment
         @test (body.dt_frame, body.dt_base, body.h_max) == ((num = 1, den = 500), (num = 1, den = 500), (num = 1, den = 500))
@@ -827,7 +831,7 @@ function test_descriptor()
         @test descriptor(coarse).deployment.schedule.anchors == [(D = 2, phi = 0)]
         # A proposing method sets its floor, which follows `h_max`; the bound is
         # the resolved one, and every parameter is its own.
-        adaptive = Deployment(build(MultiRate()); Δt_frame = 1//500, h_max = 1//1000, h_min = 1//100000,
+        adaptive = Deployment(build(MultiRate()); Δt_frame = 1//500, Δt_base = 1//500, h_max = 1//1000, h_min = 1//100000,
                               algorithm = BS3(reltol = 1e-6, abstol = 1e-9), firing_budget = 3,
                               localization_tol = 1e-5, localization_budget = 5, attempt_budget = 9)
         value = descriptor(adaptive)
@@ -838,19 +842,28 @@ function test_descriptor()
         @test body.algorithm == (text = "BS3(reltol = 1.0e-6, abstol = 1.0e-9)", proposes = true)
         @test (body.firing_budget, body.localization_tol, body.localization_budget, body.attempt_budget) == (3, 1e-5, 5, 9)
         # The anchors' counts at a derived base tick, against the exact quotients,
-        # and the deployment's own warnings.
-        derived = @test_logs (:info, r"derived") (:warn, r"^GridUtilization") Deployment(
-            build(Group((; a = TickCounter(), b = TickCounter());
-                        sample_times = (; a = Absolute(1//500), b = Absolute(1//10, 1//150))));
-            Δt_frame = 1//1500, Δt_base = :derive)
+        # and the deployment's own warnings, which derivation leaves empty (D-485).
+        derived = Deployment(build(Group((; a = TickCounter(), b = TickCounter());
+                                         sample_times = (; a = Absolute(1//500), b = Absolute(1//10, 1//150))));
+                             Δt_frame = 1//1500)
         value = descriptor(derived)
         round_trip(value)
         body = value.deployment
+        @test body.dt_base == (num = 1, den = 1500)
         @test body.schedule.anchors ==
               [(D = Int(anchor.Δt / derived.Δt_base), phi = Int(anchor.τ / derived.Δt_base))
                for anchor in derived.build.structure.anchors] == [(D = 3, phi = 0), (D = 150, phi = 10)]
-        @test [(row.kind, row.severity) for row in body.warnings] == [("GridUtilization", "warning")]
-        @test only(body.warnings).message == message(only(warnings(derived)))
+        @test body.warnings == [] && JSON.json(body.warnings) == "[]"
+        # With no base tick bound, `dt_base` is absent, and the scope row keeps its
+        # counts while `anchors` and `rows` are empty arrays (D-484).
+        unbound = Deployment(build(unticked_scope()); Δt_frame = 1//100)
+        value = descriptor(unbound)
+        parsed = round_trip(value)
+        @test keys(value.deployment)[1:3] == (:build, :dt_frame, :h_max) &&
+              !haskey(parsed["deployment"], "dt_base")
+        @test value.deployment.schedule == (anchors = [], rows = [],
+                                            scopes = [(path = "s", key = "s", D = 2, phi = 1)])
+        @test occursin("\"schedule\":{\"anchors\":[],\"rows\":[],", JSON.json(value))
         # An anchor with no discrete primitive beneath it has counts and no row: a
         # client could not solve them back (D-467).
         held = Deployment(build(Group((; s = Group((; g = Gain(1.0)); input_wires = ("in" => "g/e",)));
@@ -859,15 +872,15 @@ function test_descriptor()
                           Δt_frame = 1//100)
         value = descriptor(held)
         round_trip(value)
-        @test value.deployment.schedule == (anchors = [(D = 10, phi = 5)], rows = [],
-                                            scopes = [(path = "s", key = "s", D = 10, phi = 5)])
+        @test value.deployment.schedule == (anchors = [(D = 2, phi = 1)], rows = [],
+                                            scopes = [(path = "s", key = "s", D = 2, phi = 1)])
         # The rows stand in walk order and the scopes in the structure's order,
         # here declared against the alphabet, so a client pairs each list with
         # its nodes and scopes by position (§13.9).
         reversed = Deployment(build(Group((; h = Group((; b = TickCounter()); sample_times = (; b = Relative(1))),
                                              g = Group((; a = TickCounter()); sample_times = (; a = Relative(2))));
                                           sample_times = (; h = Absolute(1//25, 1//50), g = Relative(3, 1))));
-                              Δt_frame = 1//100)
+                              Δt_frame = 1//100, Δt_base = 1//100)
         body = descriptor(reversed).deployment
         @test [row.path for row in body.schedule.rows] ==
               [node.path for node in body.build.structure.nodes if node.class == "primitive"] == ["h/b", "g/a"]
@@ -922,7 +935,7 @@ function test_descriptor()
             @test client_structure(file["structure"]) == printed_structure(built.structure)
             @test client_events(file["events"]) == tokens.(split(sprint(show, MIME("text/plain"), built.events), '\n')[3:end])
         end
-        for deployment in (Deployment(multirate; Δt_frame = 1//500),
+        for deployment in (Deployment(multirate; Δt_frame = 1//500, Δt_base = 1//500),
                            Deployment(multirate; Δt_frame = 1//1000, Δt_base = 1//500, h_max = 1//3000,
                                       h_min = 1//100000, algorithm = BS3()),
                            Deployment(build(anchored); Δt_frame = 1//100, Δt_base = 1//1500),
@@ -931,7 +944,9 @@ function test_descriptor()
                            # component, then two rate scopes on two anchors
                            Deployment(multirate; Δt_frame = 3//1000, Δt_base = 1//500),
                            Deployment(build(Plant()); Δt_frame = 1//100),
-                           Deployment(build(two_scopes); Δt_frame = 1//100))
+                           Deployment(build(two_scopes); Δt_frame = 1//100, Δt_base = 1//100),
+                           # a rate scope with no base tick (D-484)
+                           Deployment(build(unticked_scope()); Δt_frame = 1//100))
             file = round_trip(descriptor(deployment))["deployment"]
             printed = split(sprint(show, MIME("text/plain"), deployment), '\n')
             @test client_deployment(file) == printed[1:2]

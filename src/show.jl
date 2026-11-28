@@ -286,10 +286,11 @@ end
 # --- Deployment -------------------------------------------------------------------
 
 # The time quantities print exact, as the deployment compares them (D-454),
-# the bound resolved (D-449), the floor where one is set (D-460), and the
-# algorithm by its token's `show` (D-442).
+# the base tick where one is bound (D-484), the bound resolved (D-449), the
+# floor where one is set (D-460), and the algorithm by its token's `show` (D-442).
 _deployment_parameters(deployment::Deployment) =
-    "Δt_frame = $(repr(deployment.Δt_frame)), Δt_base = $(repr(deployment.Δt_base)), " *
+    "Δt_frame = $(repr(deployment.Δt_frame)), " *
+    (deployment.Δt_base === nothing ? "" : "Δt_base = $(repr(deployment.Δt_base)), ") *
     "h_max = $(repr(deployment.h_max)), " *
     (deployment.h_min === nothing ? "" : "h_min = $(repr(deployment.h_min)), ") *
     sprint(show, deployment.algorithm)
@@ -327,8 +328,10 @@ function _steps_line(deployment::Deployment)
 end
 
 # A count of base ticks in seconds, exact (D-471). The product of two `Int`s
-# fits `Int128`, and a `Rational` prints alike at every width.
+# fits `Int128`, and a `Rational` prints alike at every width. With no base tick
+# bound, a count has no seconds, and prints a dash (D-484).
 _seconds_label(ticks::Int, Δt_base::Rational{Int}) = repr(ticks * Rational{Int128}(Δt_base))
+_seconds_label(::Int, ::Nothing) = "—"
 
 # The chart against the frame tops (§9.2, D-471): one column per `Δt_unit`
 # over the joint period, the least common multiple of the hyperperiod and the
@@ -364,8 +367,8 @@ end
 # by, the clause dropped at `Q = 1`. A structure with no anchors admits every
 # base tick and gets no line. A bound deployment's base tick divides every pool
 # entry, so `Q` is whole, and the division runs in `Int128` as the anchors'
-# counts do.
-function _admissible_line(structure::Structure, Δt_base::Rational{Int})
+# counts do. A deployment with no base tick has no anchors (D-484).
+function _admissible_line(structure::Structure, Δt_base::Union{Nothing,Rational{Int}})
     admissible = _grid_report(structure.anchors).admissible
     admissible === nothing && return nothing
     Q = something(_as_int(Rational{Int128}(admissible) / Δt_base))
@@ -376,7 +379,8 @@ end
 # The schedule under the four frames' symbols (§9.2, D-471, D-478), the
 # deployment's own block: the base tick against the coarsest admissible one,
 # where the structure has anchors; the anchor table with each anchor's seconds
-# pair and its counts, `A₀` at `Δt_base` by its value; one row per discrete component
+# pair and its counts, `A₀` at `Δt_base` by its value, or symbolic where none
+# is bound, a rate scope's seconds then dashes (D-484); one row per discrete component
 # with `(Dₐ, Φₐ)`, `(D₀, Φ₀)` and `(Δt, τ)`, the seconds exact; the rate-scope rows
 # under the same columns; and the chart. `(Dₐ, Φₐ)` are the structure's, whose
 # discrete components and scopes stand in the schedule's order, and the
@@ -388,7 +392,8 @@ function _schedule_lines(deployment::Deployment)
     isempty(schedule.rows) && isempty(schedule.scopes) && return lines
     admissible_line = _admissible_line(structure, Δt_base)
     admissible_line === nothing || push!(lines, "  " * admissible_line)
-    anchor_rows =[[_anchor_name(0), repr(Δt_base), string(zero(Rational{Int})), "1", "0"]]
+    anchor_rows = [[_anchor_name(0), Δt_base === nothing ? "Δt_base" : repr(Δt_base),
+                    string(zero(Rational{Int})), "1", "0"]]
     for (k, anchor) in enumerate(structure.anchors)
         D_anchor, Φ_anchor = _anchor_counts(anchor, Δt_base)   # whole on a bound deployment
         push!(anchor_rows, [_anchor_name(k), string(anchor.Δt), string(anchor.τ),

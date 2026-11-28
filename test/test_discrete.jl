@@ -27,7 +27,7 @@ function discrete_one_rate()
         end
         snext = s + kI * Δt * (r - q[1])   # the update boundary n_samples itself performs
 
-        sim = Simulation(sampled_loop(; kI, ω, ζ); Δt_frame = 1//50)   # Δt_frame = Δt: one rate, one frame per tick
+        sim = Simulation(sampled_loop(; kI, ω, ζ); Δt_frame = 1//50, Δt_base = 1//50)   # Δt_frame = Δt: one rate, one frame per tick
         init!(sim, set(u = (ref = r,)))
         run!(sim; t_end = n_samples * Δt)
 
@@ -44,7 +44,7 @@ function discrete_one_rate()
     end
 
     @testset "the ZOH holds by compile-time absence (§10.5)" begin
-        sim = Simulation(sampled_loop(); Δt_frame = 1//50)
+        sim = Simulation(sampled_loop(); Δt_frame = 1//50, Δt_base = 1//50)
         init!(sim, set(u = (ref = 1.0,)))    # excite the loop, or nothing moves at all
 
         # Structural: the interior variants carry continuous entries only, so there
@@ -77,7 +77,7 @@ function discrete_frozen_activation()
         # zero's wide gate included (D-205 admits entries, and a frozen component
         # has none). `init!` establishes its cell once at `Float64` from the
         # authored `s` (D-481), and the cell holds that value for the whole run.
-        dual_model = Model(sampled_loop(), D8; Δt_frame = 1//50)
+        dual_model = Model(sampled_loop(), D8; Δt_frame = 1//50, Δt_base = 1//50)
         @test isempty(walked(dual_model.exec.bodies.ticks))
         @test length(walked(dual_model.exec.bodies.sweep_1)) == 1          # plant only; ctl frozen
         @test port(dual_model, "ctl", :u) isa Float64
@@ -137,7 +137,7 @@ function discrete_frozen_init()
     nested = ForwardDiff.Dual{Nothing,ForwardDiff.Dual{Nothing,Float64,1},1}
     @testset "at a `Dual`, `init!` establishes a frozen cell as the `Float64` model's boundary zero does (§9.4, §14.5, D-481)" begin
         for T in (Float64, D8, nested)
-            model = Model(frozen_pair(), T; Δt_frame = 1//10)
+            model = Model(frozen_pair(), T; Δt_frame = 1//10, Δt_base = 1//10)
             @test port(model, "zoh", :out) === 0.0            # the probe's product, before `init!`
             init!(model, set(u = (r = 2.0,)))
             @test port(model, "zoh", :out) === 2.0
@@ -149,12 +149,12 @@ function discrete_frozen_init()
         end
         # Boundary zero's own sweep reads the established cell, so a continuous
         # reader of it publishes from the authored value.
-        model = Model(negated_hold(), D8; Δt_frame = 1//10)
+        model = Model(negated_hold(), D8; Δt_frame = 1//10, Δt_base = 1//10)
         init!(model, set(u = (r = 2.0,)))
         @test ForwardDiff.value(port(model, "neg", :y)) == -2.0
         # A hold not due at `t₀` is established all the same, as at `Float64`.
         for T in (Float64, D8)
-            model = Model(offset_holds(), T; Δt_frame = 1//10)
+            model = Model(offset_holds(), T; Δt_frame = 1//10, Δt_base = 1//10)
             init!(model, set(u = (r = 2.0,)))
             @test port(model, "zoh", :out) === 2.0 && port(model, "base", :out) === 2.0
         end
@@ -167,7 +167,7 @@ function discrete_frozen_init()
 
     @testset "the nominal round takes each walking value alone, and leaves the model's partials (§9.4, D-481)" begin
         directions = ForwardDiff.Partials(ntuple(Float64, 8))
-        model = Model(walking_holds(), D8; Δt_frame = 1//10)
+        model = Model(walking_holds(), D8; Δt_frame = 1//10, Δt_base = 1//10)
         init!(model, combine(at("lag", set(x = D8(3.0, directions))),
                              set(u = (r = D8(2.0, directions), e = D8(5.0, directions)))))
         @test port(model, "hold", :out) === 3.0
@@ -177,14 +177,14 @@ function discrete_frozen_init()
     end
 
     @testset "the nominal round reads the authored `s`, `m` and clock (§9.4, §14.5, D-481)" begin
-        sampled = Model(sampled_loop(), D8; Δt_frame = 1//50)
+        sampled = Model(sampled_loop(), D8; Δt_frame = 1//50, Δt_base = 1//50)
         init!(sampled, combine(at("ctl", set(s = (acc = 2.0,))), set(u = (ref = 0.0,))))
         @test port(sampled, "ctl", :u) === 2.0
         geared = Model(Group((; gm = GearMode(), hold = ZOH()); local_wires = ("gm/y" => "hold/in",)),
-                       D8; Δt_frame = 1//10)
+                       D8; Δt_frame = 1//10, Δt_base = 1//10)
         init!(geared, at("gm", set(m = (gear = down,))))
         @test port(geared, "hold", :out) === 1.0
-        stamp_model = Model(single(ClockStamp()), D8; Δt_frame = 1//10)
+        stamp_model = Model(single(ClockStamp()), D8; Δt_frame = 1//10, Δt_base = 1//10)
         init!(stamp_model; t0 = 1//4)
         @test port(stamp_model, "c", :stamp) === 0.25
     end
@@ -193,7 +193,7 @@ function discrete_frozen_init()
         # Authored off the unit circle at `(2, 0)`, the rotor projects to `(1, 0)`.
         off_circle = at("rot", set(x = (r = SVector(2.0, 0.0),)))
         for T in (Float64, D8)
-            model = Model(rotor_hold(), T; Δt_frame = 1//10)
+            model = Model(rotor_hold(), T; Δt_frame = 1//10, Δt_base = 1//10)
             init!(model, off_circle)
             @test port(model, "zoh", :out) === 1.0
             @test ForwardDiff.value(port(model, "rot", :c)) == port(model, "zoh", :out)
@@ -206,7 +206,7 @@ function discrete_frozen_init()
                  (primed_hold, at("p", set(x = (q = 1.0,))), Detonated,
                   CursorFrame("p", :x_projection, :project, 0)))
         for (world, condition, cause, frame) in cases, T in (Float64, D8)
-            model = Model(world(), T; Δt_frame = 1//10)
+            model = Model(world(), T; Δt_frame = 1//10, Δt_base = 1//10)
             err = failure(() -> init!(model, condition; t0 = 1//4))
             @test model.status === :built
             @test err isa StepError{cause}
@@ -277,7 +277,7 @@ function discrete_rate_fold()
 
         # A bare container field name applies one declaration to every element.
         sim = Simulation(Group((; c1 = TickCounter(), c2 = TickCounter());
-                               sample_times = (; children = Relative(2, 1))); Δt_frame = 1//10)
+                               sample_times = (; children = Relative(2, 1))); Δt_frame = 1//10, Δt_base = 1//10)
         rows = sim.model.deployment.schedule.rows
         @test length(rows) == 2
         @test all(e.D == 2 && e.Φ == 1 for e in rows)
@@ -329,10 +329,10 @@ function discrete_rate_fold()
 
     @testset "bare rate keys drive the grid the composite ones did (§8.7, D-211)" begin
         bare = Simulation(Group((; a = TickCounter(), b = TickCounter());
-                                sample_times = (; a = Relative(2), b = Relative(3, 1))); Δt_frame = 1//10)
+                                sample_times = (; a = Relative(2), b = Relative(3, 1))); Δt_frame = 1//10, Δt_base = 1//10)
         opaque = Simulation(OpaqueRoster((a = TickCounter(), b = TickCounter()),
                                          (; var"kids/a" = Relative(2),
-                                            var"kids/b" = Relative(3, 1))); Δt_frame = 1//10)
+                                            var"kids/b" = Relative(3, 1))); Δt_frame = 1//10, Δt_base = 1//10)
         bare_rows, opaque_rows =
             bare.model.deployment.schedule.rows, opaque.model.deployment.schedule.rows
         @test [(e.D, e.Φ) for e in bare_rows] == [(2, 0), (3, 1)]
@@ -346,7 +346,7 @@ function discrete_rate_fold()
     @testset "the worked example compiles to the spec's pairs (§9.2)" begin
         # Three discrete components under two scopes, deployed at Δt_base = 2 ms:
         # inner (1, 0), outer (5, 2), gnss (10, 0) — §9.2's table, exactly.
-        sim = Simulation(MultiRate(); Δt_frame = 1//500)
+        sim = Simulation(MultiRate(); Δt_frame = 1//500, Δt_base = 1//500)
         deployment = sim.model.deployment
         @test deployment.Δt_frame === deployment.Δt_base === 1//500   # exact (D-454)
         @test [(e.path, e.D, e.Φ) for e in deployment.schedule.rows] ==
@@ -364,7 +364,7 @@ function discrete_rate_fold()
         # The ramp makes every sample carry its acquisition time (1 + t), so each
         # cell says when its owner last ticked — the chart's dots, and the
         # deterministic aging of the stagger, in the spec's own numbers.
-        sim = Simulation(MultiRate(); Δt_frame = 1//500)
+        sim = Simulation(MultiRate(); Δt_frame = 1//500, Δt_base = 1//500)
         init!(sim)                                       # boundary zero: Φ₀ = 0 is due
         @test port(sim, "fcs/inner", :out) == 1.0
         @test port(sim, "gnss", :out) == 1.0
@@ -386,7 +386,7 @@ function discrete_rate_fold()
         inner_group = Group((; a = TickCounter(), b = TickCounter());
                             sample_times = (; a = Relative(1), b = Relative(5, 2)))
         sim = Simulation(Group((; f = inner_group);
-                               sample_times = (; f = Relative(2, 1))); Δt_frame = 1//100)
+                               sample_times = (; f = Relative(2, 1))); Δt_frame = 1//100, Δt_base = 1//100)
         @test [(e.D, e.Φ) for e in sim.model.deployment.schedule.rows] == [(2, 1), (10, 5)]
 
         # Neither has Φ₀ = 0, so boundary zero admits neither; over base ticks 1…10,
@@ -402,14 +402,15 @@ function discrete_rate_fold()
         gps = Group((; rx = TickCounter());
                     sample_times = (; rx = Relative(3)))
         sim = Simulation(Group((; gps = gps);
-                               sample_times = (; gps = Absolute(1//50))); Δt_frame = 1//500)
+                               sample_times = (; gps = Absolute(1//50))); Δt_frame = 1//500,
+                         Δt_base = 1//500)
         @test [(e.D, e.Φ) for e in sim.model.deployment.schedule.rows] == [(30, 0)]
 
         # Under a scope at Relative(5, 2), D₀(s) = 5 differs from Φ₀(s) + 1 = 3, so
         # the phase law scales Φₛ(i) by D₀(s): Φ₀ = 2 + 1·5 = 7.
         phased_group = Group((; c = TickCounter()); sample_times = (; c = Relative(3, 1)))
         sim = Simulation(Group((; f = phased_group);
-                               sample_times = (; f = Relative(5, 2))); Δt_frame = 1//100)
+                               sample_times = (; f = Relative(5, 2))); Δt_frame = 1//100, Δt_base = 1//100)
         @test [(e.D, e.Φ) for e in sim.model.deployment.schedule.rows] == [(15, 7)]
     end
 end
@@ -422,7 +423,7 @@ function discrete_deployment()
     # `Model` materializes it, and the two convenience forms compose the two.
     @testset "the Deployment is the artifact the grid parameters fix (§9.1, D-254)" begin
         multirate_build = build(MultiRate())
-        deployment = Deployment(multirate_build; Δt_frame = 1//500)
+        deployment = Deployment(multirate_build; Δt_frame = 1//500, Δt_base = 1//500)
         @test deployment isa Deployment
         @test deployment.Δt_frame === deployment.Δt_base === 1//500   # exact (D-454)
         # the default algorithm, and no bound below the frame, the bound resolved
@@ -486,31 +487,31 @@ function discrete_deployment()
 
     @testset "two deployments compare as values; the build is not compared (§12.7)" begin
         multirate_build = build(MultiRate())
-        deployment = Deployment(multirate_build; Δt_frame = 1//500)
-        @test deployment == Deployment(multirate_build; Δt_frame = 1//500) &&
-              hash(deployment) == hash(Deployment(multirate_build; Δt_frame = 1//500))
+        deployment = Deployment(multirate_build; Δt_frame = 1//500, Δt_base = 1//500)
+        @test deployment == Deployment(multirate_build; Δt_frame = 1//500, Δt_base = 1//500) &&
+              hash(deployment) == hash(Deployment(multirate_build; Δt_frame = 1//500, Δt_base = 1//500))
         # Each compared field moves the trajectory, so each one differing severs.
         @test deployment != Deployment(multirate_build; Δt_frame = 1//500, Δt_base = 1//250)
-        @test deployment != Deployment(multirate_build; Δt_frame = 1//250)
-        @test deployment != Deployment(multirate_build; Δt_frame = 1//500, algorithm = Heun())
-        @test deployment != Deployment(multirate_build; Δt_frame = 1//500, firing_budget = 8)
-        @test deployment != Deployment(multirate_build; Δt_frame = 1//500, localization_tol = 1e-8)
-        @test deployment != Deployment(multirate_build; Δt_frame = 1//500, localization_budget = 4)
+        @test deployment != Deployment(multirate_build; Δt_frame = 1//250, Δt_base = 1//250)
+        @test deployment != Deployment(multirate_build; Δt_frame = 1//500, Δt_base = 1//500, algorithm = Heun())
+        @test deployment != Deployment(multirate_build; Δt_frame = 1//500, Δt_base = 1//500, firing_budget = 8)
+        @test deployment != Deployment(multirate_build; Δt_frame = 1//500, Δt_base = 1//500, localization_tol = 1e-8)
+        @test deployment != Deployment(multirate_build; Δt_frame = 1//500, Δt_base = 1//500, localization_budget = 4)
         # The build is not compared: a what-if replay re-drives a recording against
         # a modified model of the same structure, so comparing it would refuse what
         # §12.7 admits. Two builds of one model therefore deploy equal.
-        deployment2 = Deployment(build(MultiRate()); Δt_frame = 1//500)
+        deployment2 = Deployment(build(MultiRate()); Δt_frame = 1//500, Δt_base = 1//500)
         @test deployment2.build !== deployment.build && deployment2 == deployment &&
               hash(deployment2) == hash(deployment)
     end
 
     @testset "materializing fixes the scalar; one deployment backs many (§9.2, D-254)" begin
         multirate_build = build(MultiRate())
-        deployment = Deployment(multirate_build; Δt_frame = 1//500)
+        deployment = Deployment(multirate_build; Δt_frame = 1//500, Δt_base = 1//500)
         sim = Simulation(deployment)
         @test sim.model.deployment === deployment
         # the sugar, *defined as* the composition
-        reference = Simulation(multirate_build; Δt_frame = 1//500)
+        reference = Simulation(multirate_build; Δt_frame = 1//500, Δt_base = 1//500)
         @test sim.model.deployment == reference.model.deployment
         init!(sim); run!(sim; t_end = 12 * 0.002)
         init!(reference); run!(reference; t_end = 12 * 0.002)
@@ -557,34 +558,67 @@ function discrete_deployment()
               warnings(deployment) == Diagnostic[]
     end
 
-    @testset "one Build backs many Simulations; Δt_base has three sources (§9.1)" begin
+    @testset "one Build backs many Simulations; Δt_base comes from the keyword or the anchors, never the frame (§9.1, §9.2, D-484)" begin
         multirate_build = build(MultiRate())
 
-        # `Δt_frame` (the default path) and the explicit keyword (an integer or a
-        # `Rational`): the anchored divisor is deployment's, not the build's — the
-        # same Build lands gnss at D₀ = 10 or D₀ = 5.
-        default_sim = Simulation(multirate_build; Δt_frame = 1//500)
+        # The keyword, an integer or a `Rational`: the anchored divisor is the
+        # deployment's, not the build's — the same Build lands gnss at D₀ = 10 or
+        # D₀ = 5.
+        fine_sim = Simulation(multirate_build; Δt_frame = 1//500, Δt_base = 1//500)
         Δt_base_sim = Simulation(multirate_build; Δt_frame = 1//500, Δt_base = 1//250)
-        @test [e.D for e in default_sim.model.deployment.schedule.rows] == [1, 5, 10]
+        @test [e.D for e in fine_sim.model.deployment.schedule.rows] == [1, 5, 10]
         @test [e.D for e in Δt_base_sim.model.deployment.schedule.rows] == [1, 5, 5]
-        # Silence means `Δt_frame`: the default deploys equal to the spelled value.
-        @test default_sim.model.deployment ==
-              Deployment(multirate_build; Δt_frame = 1//500, Δt_base = 1//500)
 
         # Nothing writable is shared: each `Model` materializes its own buffers.
-        init!(default_sim); run!(default_sim; t_end = 0.02)
+        init!(fine_sim); run!(fine_sim; t_end = 0.02)
         init!(Δt_base_sim)
-        @test port(default_sim, "fcs/inner", :out) ≈ 1.02
+        @test port(fine_sim, "fcs/inner", :out) ≈ 1.02
         @test port(Δt_base_sim, "fcs/inner", :out) == 1.0
+
+        # Under an unanchored discrete component the keyword is required: silence
+        # is refused with the components' paths and the grid attribution, at any
+        # frame, never bound to it (D-484).
+        d = only(diagnostics(failure(() -> Deployment(multirate_build; Δt_frame = 1//500))))
+        @test d isa DeploymentInvalid && d.parameter === :Δt_base && d.reason === :unanchored
+        @test d.paths == ["fcs/inner", "fcs/outer"] && d.grid.admissible == 1//50
+        # With every discrete component anchored, silence derives `gcd(pool)` at
+        # any frame, a frame that does not divide it included, and prints and
+        # raises nothing (D-484, D-485). Anchors at 50 Hz and 30 Hz derive 1//150,
+        # three times finer than the faster.
+        anchored = build(Group((; a = TickCounter(), b = TickCounter());
+                               sample_times = (; a = Absolute(1//50), b = Absolute(1//30))))
+        for Δt_frame in (1//500, 1//10)
+            deployment = @test_logs Deployment(anchored; Δt_frame)
+            @test deployment.Δt_base === 1//150 &&
+                  [row.D for row in deployment.schedule.rows] == [3, 5]
+            @test warnings(deployment) == Diagnostic[]
+        end
+        # With no anchor and no discrete component, silence binds no base tick,
+        # and two such deployments compare and hash alike (D-484).
+        continuous = build(feedback_model())
+        unbound = Deployment(continuous; Δt_frame = 1//500)
+        @test unbound.Δt_base === nothing && isempty(unbound.schedule.rows)
+        @test unbound == Deployment(continuous; Δt_frame = 1//500) &&
+              hash(unbound) == hash(Deployment(continuous; Δt_frame = 1//500))
+        # A given value is checked against the pool and recorded as given in all
+        # three cases: refused where an anchor's period is no multiple of it, and
+        # held unread where nothing is discrete, so it parts two deployments
+        # (D-484).
+        @test Deployment(anchored; Δt_frame = 1//500, Δt_base = 1//300).Δt_base === 1//300
+        d = only(diagnostics(failure(() -> Deployment(anchored; Δt_frame = 1//500,
+                                                      Δt_base = 1//100))))
+        @test d.parameter === :Δt_base && d.reason === :anchor_period && d.key === :b
+        given = Deployment(continuous; Δt_frame = 1//500, Δt_base = 1//7)
+        @test given.Δt_base === 1//7 && given != unbound
 
         # Cross-validation: one `DeploymentInvalid` per refused deployment, the
         # parameter and the failed relation on the payload.
         for (f, param, reason) in
-            ((() -> Simulation(multirate_build),                       :Δt_frame, :missing),
-             (() -> Simulation(multirate_build; Δt_frame = 1e-3),      :Δt_frame, :inexact),
-             (() -> Simulation(multirate_build; Δt_frame = 0),         :Δt_frame, :range),
-             (() -> Simulation(multirate_build; Δt_frame = 1//0),      :Δt_frame, :range),
-             (() -> Simulation(multirate_build; Δt_frame = "1//500"),  :Δt_frame, :not_a_quantity))
+            ((() -> Simulation(multirate_build; Δt_base = 1//500),                      :Δt_frame, :missing),
+             (() -> Simulation(multirate_build; Δt_frame = 1e-3, Δt_base = 1//500),     :Δt_frame, :inexact),
+             (() -> Simulation(multirate_build; Δt_frame = 0, Δt_base = 1//500),        :Δt_frame, :range),
+             (() -> Simulation(multirate_build; Δt_frame = 1//0, Δt_base = 1//500),     :Δt_frame, :range),
+             (() -> Simulation(multirate_build; Δt_frame = "1//500", Δt_base = 1//500), :Δt_frame, :not_a_quantity))
             d = only(diagnostics(failure(f)))
             @test d isa DeploymentInvalid && d.parameter === param && d.reason === reason
         end
@@ -597,28 +631,33 @@ function discrete_deployment()
 
         # The call is the barrier (§9.1, D-229): `Δt_frame` and the event
         # parameters are independent premises, so both refusals arrive in one throw.
-        err = failure(() -> Simulation(multirate_build; Δt_frame = 1e-3, firing_budget = 0))
+        err = failure(() -> Simulation(multirate_build; Δt_frame = 1e-3, Δt_base = 1//500,
+                                       firing_budget = 0))
         @test Set((d.parameter, d.reason) for d in diagnostics(err)) ==
               Set([(:Δt_frame, :inexact), (:firing_budget, :range)])
 
         # Deploying, materializing and initializing are separate calls (§9.2,
         # D-254, D-256, D-261), each with its own barrier: `log_every` is the
         # door's keyword, refused under `ArgumentInvalid` before any write.
-        sim = Simulation(multirate_build; Δt_frame = 1//500)
+        sim = Simulation(multirate_build; Δt_frame = 1//500, Δt_base = 1//500)
         d = only(diagnostics(failure(() -> init!(sim; log_every = 0))))
         @test d isa ArgumentInvalid && d.call === :init! && d.argument === :log_every
         @test lifecycle(sim) === :built
 
         # `Δt_base` is an independent premise: the explicit keyword reads only
-        # itself and derivation reads the tiers and the anchors, so neither is
-        # suppressed by an unsound `Δt_frame` or bound.
+        # itself and its absence reads the tiers and the anchors, so neither is
+        # suppressed by an unsound `Δt_frame` or bound (D-484).
         err = failure(() -> Simulation(multirate_build; Δt_frame = 1e-3, Δt_base = 1e-3))
         @test Set((d.parameter, d.reason) for d in diagnostics(err)) ==
               Set([(:Δt_frame, :inexact), (:Δt_base, :inexact)])
-        err = failure(() -> Simulation(multirate_build; Δt_frame = 1//500, Δt_base = :derive,
-                                       h_max = 0))
+        err = failure(() -> Simulation(multirate_build; Δt_frame = 1e-3, h_max = 0))
         @test Set((d.parameter, d.reason) for d in diagnostics(err)) ==
-              Set([(:h_max, :range), (:Δt_base, :unanchored)])
+              Set([(:Δt_frame, :inexact), (:h_max, :range), (:Δt_base, :unanchored)])
+        # `Δt_base = :derive` is no longer a source: a `Symbol` is no quantity
+        # (D-484).
+        d = only(diagnostics(failure(() -> Deployment(multirate_build; Δt_frame = 1//500,
+                                                      Δt_base = :derive))))
+        @test (d.parameter, d.reason, d.value) == (:Δt_base, :not_a_quantity, Symbol)
 
         # A non-dividing anchor is refused with its declaring scope and key, and the
         # attribution is named off the pool (§9.2, D-187). `MultiRate`'s pool is the
@@ -634,7 +673,7 @@ function discrete_deployment()
         # grid the rest of the pool already supports (§9.2, D-187).
         offset = Group((; a = TickCounter(), b = TickCounter());
                        sample_times = (; a = Absolute(1//500), b = Absolute(1//10, 1//150)))
-        d = only(diagnostics(failure(() -> Simulation(offset; Δt_frame = 1//500))))
+        d = only(diagnostics(failure(() -> Simulation(offset; Δt_frame = 1//500, Δt_base = 1//500))))
         @test d isa DeploymentInvalid && d.reason === :anchor_offset
         @test d.grid.admissible == 1//1500
         @test only(e.alternatives for e in d.grid.pool if e.kind === :offset) ==
@@ -647,7 +686,8 @@ function discrete_deployment()
         @test length(anchored_build.structure.anchors) == 2
         @test [Tuple(e.timing) for e in anchored_build.structure.components] ==
               [(1, 1, 0), (1, 1, 0), (2, 1, 0)]
-        d = only(diagnostics(failure(() -> Deployment(anchored_build; Δt_frame = 1//500))))
+        d = only(diagnostics(failure(() -> Deployment(anchored_build; Δt_frame = 1//500,
+                                                      Δt_base = 1//500))))
         @test d isa DeploymentInvalid && d.reason === :anchor_offset
         @test [(e.kind, e.factor) for e in d.grid.pool] ==
               [(:period, 1), (:period, 10), (:offset, 3)]
@@ -706,10 +746,11 @@ function discrete_deployment()
               Set([(:Δt_base, :range), (:firing_budget, :range)])
     end
 
-    @testset "Δt_base derivation demands an all-anchored model (§9.1)" begin
-        # Derivation with an unanchored component present is action at a distance:
-        # refused constructively, naming the components whose periods would rescale.
-        d = only(diagnostics(failure(() -> Simulation(build(MultiRate()); Δt_frame = 1//500, Δt_base = :derive))))
+    @testset "an absent Δt_base derives only under an all-anchored model (§9.1, §9.2, D-484)" begin
+        # Deriving with an unanchored component present would be action at a
+        # distance: refused constructively, naming the components whose periods
+        # would rescale.
+        d = only(diagnostics(failure(() -> Simulation(build(MultiRate()); Δt_frame = 1//500))))
         @test d isa DeploymentInvalid
         @test d.parameter === :Δt_base && d.reason === :unanchored
         @test "fcs/inner" in d.paths
@@ -718,31 +759,27 @@ function discrete_deployment()
         # derived value is its GCD — the offset drives the grid 2× finer here.
         anchored = Group((; c = TickCounter());
                          sample_times = (; c = Absolute(1//50, 1//100)))
-        sim = @test_logs (:info, r"derived") (:warn, r"^GridUtilization") Simulation(
-            anchored; Δt_frame = 1//500, Δt_base = :derive)
+        sim = @test_logs Simulation(anchored; Δt_frame = 1//500)
         @test sim.model.deployment.Δt_base === 1//100
         @test [(e.D, e.Φ) for e in sim.model.deployment.schedule.rows] == [(2, 1)]
 
-        # The offset alone refines, so the grid is twice the fastest declared work
-        # and the advisory says so, with the repair: no offset keeps the 50 Hz grid
-        # (§9.2, D-187). The advisory lives on the deployment (D-250).
-        warning = only(warnings(sim.model.deployment))
-        @test warning isa GridUtilization && warning.Δt_base == 1//100 &&
-              warning.utilization == 2
-        @test warning.fastest == "c"
-        driver = only(e for e in warning.grid.pool if e.factor > 1)
+        # The offset alone refines, so the grid is twice the fastest declared work.
+        # The report names it with the repair, no offset keeping the 50 Hz grid
+        # (§9.2, D-187), and the deployment warns nothing (D-485).
+        @test warnings(sim.model.deployment) == Diagnostic[]
+        driver = only(e for e in _grid_report(sim.model.deployment.build.structure.anchors).pool
+                      if e.factor > 1)
         @test driver.kind === :offset && driver.factor == 2
         @test driver.alternatives == [0//1]
     end
 
-    @testset "the grid attribution is exact, and derivation prints it (§9.2, D-187)" begin
+    @testset "the grid attribution is exact, and derivation prints nothing (§9.2, D-187, D-484)" begin
         # The companion's worked case: a 500 Hz anchor and a 10 Hz one offset by
         # 1//150 s. The offset's denominator brings the prime 3 the rest of the pool
         # has not, so the derived grid is three times finer than the 500 Hz period.
         comp = Group((; a = TickCounter(), b = TickCounter());
                      sample_times = (; a = Absolute(1//500), b = Absolute(1//10, 1//150)))
-        deployment = @test_logs (:info, r"derived") (:warn, r"^GridUtilization") Deployment(
-            build(comp); Δt_frame = 1//1500, Δt_base = :derive)
+        deployment = @test_logs Deployment(build(comp); Δt_frame = 1//1500)
         # No artifact holds the report: it is derived from the structure's
         # anchors where it is read (D-466).
         grid = _grid_report(deployment.build.structure.anchors)
@@ -773,33 +810,27 @@ function discrete_deployment()
         @test grid.pool[3].alternatives == [3//500, 1//125]
         @test isempty(grid.pool[1].alternatives) && isempty(grid.pool[2].alternatives)
 
-        # The advisory the derivation path carries: the fastest declared work ticks
-        # every third base tick, so two boundaries in three are empty.
-        warning = only(warnings(deployment))
-        @test warning isa GridUtilization && warning.Δt_base == 1//1500 &&
-              warning.utilization == 3
-        @test warning.fastest == "a"
-        @test [e.value for e in warning.grid.pool if e.factor > 1] == [1//500, 1//150]
+        # The fastest declared work ticks every third base tick, so two
+        # boundaries in three are empty, and the deployment warns nothing (D-485).
+        @test warnings(deployment) == Diagnostic[]
+        @test [e.value for e in grid.pool if e.factor > 1] == [1//500, 1//150]
 
         # Drop the offset and the prime 3 goes with it: the grid is the 500 Hz
-        # period itself, the fastest work fills every base tick, and `u == 1` is no
-        # information — the line prints, nothing warns.
+        # period itself, and the fastest work fills every base tick.
         plain = Group((; a = TickCounter(), b = TickCounter());
                       sample_times = (; a = Absolute(1//500), b = Absolute(1//10)))
-        deployment2 = @test_logs (:info, r"derived") Deployment(build(plain); Δt_frame = 1//500,
-                                                                Δt_base = :derive)
+        deployment2 = @test_logs Deployment(build(plain); Δt_frame = 1//500)
         grid2 = _grid_report(deployment2.build.structure.anchors)
         @test grid2.admissible == 1//500 && [e.factor for e in grid2.pool] == [50, 1]
         @test [row.D for row in deployment2.schedule.rows] == [1, 50] &&
               warnings(deployment2) == Diagnostic[]
 
         # Where every entry divides what the others already give, no entry refines
-        # another and the line says exactly that.
+        # another.
         harmonic = Group((; a = TickCounter(), b = TickCounter(), c = TickCounter());
                          sample_times = (; a = Absolute(1//4), b = Absolute(1//6),
                                     c = Absolute(1//12)))
-        deployment3 = @test_logs (:info, r"no entry refines another") Deployment(
-            build(harmonic); Δt_frame = 1//12, Δt_base = :derive)
+        deployment3 = @test_logs Deployment(build(harmonic); Δt_frame = 1//12)
         grid3 = _grid_report(deployment3.build.structure.anchors)
         @test grid3.admissible == 1//12 && [e.factor for e in grid3.pool] == [1, 1, 1]
         @test [row.D for row in deployment3.schedule.rows] == [3, 2, 1] &&
@@ -814,11 +845,10 @@ function discrete_deployment()
         # never wraps: a prime denominator near `2^61` derives at once, one
         # near `2^63` is refused rather than hung.
         prime = 2^61 - 1
-        deployment = @test_logs (:info, r"derived") Deployment(
-            anchored((; a = Absolute(1//prime))); Δt_frame = 1, Δt_base = :derive)
+        deployment = Deployment(anchored((; a = Absolute(1//prime))); Δt_frame = 1)
         @test primes_of(deployment) == [(prime = prime, power = 1, suppliers = [1])]
         d = only(diagnostics(failure(() -> Deployment(
-            anchored((; a = Absolute(1//(typemax(Int) - 24)))); Δt_frame = 1))))
+            anchored((; a = Absolute(1//(typemax(Int) - 24)))); Δt_frame = 1, Δt_base = 1))))
         @test d.reason === :anchor_period
         # Two primes past the cap stay one cofactor; the primes below it split.
         (p, q) = (1_048_583, 1_048_589)
@@ -828,18 +858,13 @@ function discrete_deployment()
         # Two anchors that supply one prime of that cofactor each: it divides
         # neither denominator, and both are its suppliers. So is an entry that
         # supplies one prime beside an entry that supplies the whole cofactor.
-        one_each = @test_logs (:info, r"derived") (:warn, r"^GridUtilization") Deployment(
-            anchored((; a = Absolute(1//p), b = Absolute(1//q)));
-            Δt_frame = 1, Δt_base = :derive)
+        one_each = Deployment(anchored((; a = Absolute(1//p), b = Absolute(1//q))); Δt_frame = 1)
         @test primes_of(one_each) == [(prime = p * q, power = 1, suppliers = [1, 2])]
-        part_and_whole = @test_logs (:info, r"derived") Deployment(
-            anchored((; a = Absolute(1//p), b = Absolute(1//(p * q))));
-            Δt_frame = 1, Δt_base = :derive)
+        part_and_whole = Deployment(anchored((; a = Absolute(1//p), b = Absolute(1//(p * q))));
+                                    Δt_frame = 1)
         @test primes_of(part_and_whole) == [(prime = p * q, power = 1, suppliers = [1, 2])]
         # A prime power keeps the divisibility rule: `2^2` is the first entry's alone.
-        powers = @test_logs (:info, r"derived") Deployment(
-            anchored((; a = Absolute(1//4), b = Absolute(1//2)));
-            Δt_frame = 1, Δt_base = :derive)
+        powers = Deployment(anchored((; a = Absolute(1//4), b = Absolute(1//2))); Δt_frame = 1)
         @test primes_of(powers) == [(prime = 2, power = 2, suppliers = [1])]
     end
 
@@ -991,9 +1016,7 @@ function discrete_deployment()
         g = 2^20 // (3E)
         reviewed = pool(2^21 // 3, E)
         deployments = (Deployment(reviewed; Δt_frame = g, Δt_base = g),
-                       Deployment(reviewed; Δt_frame = g),
-                       @test_logs (:info, r"derived") (:warn, r"^GridUtilization") Deployment(
-                           reviewed; Δt_frame = g, Δt_base = :derive))
+                       Deployment(reviewed; Δt_frame = g))
         for deployment in deployments
             @test deployment.Δt_base === g
         end
@@ -1032,7 +1055,7 @@ function discrete_deployment()
                      local_wires = ("src/out" => "z/in",),
                      output_wires = ("z/out" => "y",),
                      sample_times = (; z = Relative(2, 1)))
-        sim = Simulation(late; Δt_frame = 1//100)
+        sim = Simulation(late; Δt_frame = 1//100, Δt_base = 1//100)
         init!(sim)
         @test port(sim, "", :y) == 5.0                   # the ramp at t₀, evaluated
         step!(sim)                                       # base tick 1: the first tick
@@ -1097,7 +1120,7 @@ function discrete_deployment()
     end
 
     @testset "the gated boundary walk does not allocate (§9.8)" begin
-        sim = Simulation(MultiRate(); Δt_frame = 1//500)
+        sim = Simulation(MultiRate(); Δt_frame = 1//500, Δt_base = 1//500)
         init!(sim)
         bodies = phase_bodies(sim)
         for name in (:sweep_1, :sweep_2, :rhs, :ticks)
@@ -1114,7 +1137,7 @@ function discrete_deployment()
     end
 
     @testset "an overlaid store is the next tick's state, its held cell kept until then (§12.6, §14.5, D-273, D-429)" begin
-        sim = Simulation(single(TickCounter()); Δt_frame = 1//10)
+        sim = Simulation(single(TickCounter()); Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim)
         step!(sim; frames = 3)
         @test port(sim, "c", :n) == 3 && state(sim, "c").n == 4     # the rest reading
@@ -1125,7 +1148,7 @@ function discrete_deployment()
         step!(sim)
         @test port(sim, "c", :n) == 10 && state(sim, "c").n == 11
         # `init!` from the same copy decodes it at boundary zero, one tick ahead
-        fresh = Simulation(single(TickCounter()); Δt_frame = 1//10)
+        fresh = Simulation(single(TickCounter()); Δt_frame = 1//10, Δt_base = 1//10)
         init!(fresh, at("c", set(s = (n = 10,))); t0 = 3//10)
         @test port(fresh, "c", :n) == 10 && state(fresh, "c").n == 11
     end

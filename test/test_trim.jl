@@ -768,7 +768,7 @@ function test_trim()
         # nominal half's establishment round: `asin(4/g_l)` is reachable exactly
         # when it holds the authored `s`'s output, and the probe's synthesized zero
         # would put the solution at 0 instead.
-        sim = Simulation(sampled_pend(); Δt_frame = 1//10)
+        sim = Simulation(sampled_pend(); Δt_frame = 1//10, Δt_base = 1//10)
         report = trim!(sim, θ_alone_problem(); baseline = sampled_base(4.0))
         @test report.converged
         @test report.solution.θ ≈ asin(4.0 / PEND_G_L)
@@ -777,7 +777,7 @@ function test_trim()
 
         # The same model with a *different* authored `s` moves the solution with it,
         # which is what makes the copy decisive rather than incidental.
-        other = Simulation(sampled_pend(); Δt_frame = 1//10)
+        other = Simulation(sampled_pend(); Δt_frame = 1//10, Δt_base = 1//10)
         @test trim!(other, θ_alone_problem(); baseline = sampled_base(2.0)).solution.θ ≈
               asin(2.0 / PEND_G_L)
 
@@ -785,7 +785,7 @@ function test_trim()
         # resolution, by the seeded half's own `ConditionResolution` — the tier
         # cannot carry partials, and the refusal says so rather than folding into
         # the problem's kind.
-        refused = Simulation(sampled_pend(); Δt_frame = 1//10)
+        refused = Simulation(sampled_pend(); Δt_frame = 1//10, Δt_base = 1//10)
         err = failure(() -> trim!(refused, TrimProblem(
             guess = (θ = 0.1, acc = 4.0), lower = (θ = -π/2, acc = -Inf),
             upper = (θ = π/2, acc = Inf),
@@ -1089,7 +1089,7 @@ function test_trim()
 
         # Mounted where a discrete producer feeds that face, the condition's entry
         # is refused naming the producer, and nothing is written.
-        refused = Simulation(sampled_pend(); Δt_frame = 1//10)
+        refused = Simulation(sampled_pend(); Δt_frame = 1//10, Δt_base = 1//10)
         err = failure(() -> trim!(refused, at("c", pendulum_problem()); baseline = sampled_base()))
         d = only(diagnostics(err))
         @test err isa DiagnosticError && d isa ConditionResolution && d.reason === :internally_wired

@@ -165,7 +165,7 @@ function assembly_container_children()
         # `Group` names them bare, its `children` being transparent (D-211); the
         # naming rule itself is the undeclared containers' below.
         sim = Simulation(Group((; c1 = TickCounter(), c2 = TickCounter()));
-                         Δt_frame = 1//10)
+                         Δt_frame = 1//10, Δt_base = 1//10)
         @test paths(sim.model.deployment.build.structure) == ["c1", "c2"]
         @test state(sim, "c2") === (n = 0,)
 
@@ -464,7 +464,7 @@ function assembly_paths()
     @testset "a wiring endpoint names one child and one of its faces (§6.1, D-207)" begin
         # Routed through the sub-assembly's own face: legal, the routed input is fed
         # exactly once, and the re-exported face aliases the port behind it.
-        sim = Simulation(ConcreteHold(SampledLoop()); Δt_frame = 1//50)
+        sim = Simulation(ConcreteHold(SampledLoop()); Δt_frame = 1//50, Δt_base = 1//50)
         init!(sim, set(u = (ref = 1.0,)))
         @test port(sim, "", :y) === port(sim, "inner/plant", :y)
 
@@ -472,7 +472,7 @@ function assembly_paths()
         # generically: substitutability now holds at *every* boundary, so the
         # generic holder builds too, and the concrete/generic distinction has left
         # this case entirely.
-        generic_sim = Simulation(GenericHold(SampledLoop()); Δt_frame = 1//50)
+        generic_sim = Simulation(GenericHold(SampledLoop()); Δt_frame = 1//50, Δt_base = 1//50)
         init!(generic_sim, set(u = (ref = 1.0,)))
         @test paths(generic_sim.model.deployment.build.structure) ==
               paths(sim.model.deployment.build.structure)
@@ -689,7 +689,7 @@ function assembly_two_level()
             q, s = Ad * q + Bd * s, s + kI * Δt * (k * r - q[1])
         end
 
-        sim = Simulation(Vehicle(; k, kI, ω, ζ); Δt_frame = 1//50)
+        sim = Simulation(Vehicle(; k, kI, ω, ζ); Δt_frame = 1//50, Δt_base = 1//50)
         @test paths(sim.model.deployment.build.structure) == ["loop/plant", "loop/ctl", "loop/sum", "trim"]
         init!(sim, set(u = (ref = r,)))
         run!(sim; t_end = n_steps * Δt)
@@ -698,7 +698,7 @@ function assembly_two_level()
     end
 
     @testset "a face's type and tier are its internal endpoint's (§8.6)" begin
-        sim = Simulation(Vehicle(); Δt_frame = 1//50)
+        sim = Simulation(Vehicle(); Δt_frame = 1//50, Δt_base = 1//50)
         init!(sim, set(u = (ref = 1.0,)))
         run!(sim; t_end = 0.1)
         # A face is its endpoint: no cell of its own, at any level of re-export.
@@ -713,7 +713,7 @@ function assembly_two_level()
 
         # Tier-neutral, and the tiers are *derived*: at a non-nominal activation the
         # continuous-sourced face walks while the discrete-sourced one stays pinned.
-        dual_model = Model(Vehicle(), D8; Δt_frame = 1//50)
+        dual_model = Model(Vehicle(), D8; Δt_frame = 1//50, Δt_base = 1//50)
         @test port(dual_model, "", :y) isa D8
         @test port(dual_model, "", :cmd) isa Float64
     end

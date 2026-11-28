@@ -121,7 +121,7 @@ world(sim::Simulation) = world(sim.model)
 function test_readers()
     @testset "the five selectors read what they name, at either activation (§14.4)" begin
         for T in (Float64, D8)
-            model = Model(readable(), T; Δt_frame = 1//10)
+            model = Model(readable(), T; Δt_frame = 1//10, Δt_base = 1//10)
             init!(model, readable_condition())
             evaluate!(model.exec)                     # `ẋ` is integrator scratch: fill it first
             r = _compile_reads(readable_reads(), model.deployment.build, T)
@@ -155,7 +155,7 @@ function test_readers()
         end
 
         # A discrete `s` field takes a `.name` step and a chain of two index steps.
-        store_sim = Simulation(single(PoseStore()); Δt_frame = 1//10)
+        store_sim = Simulation(single(PoseStore()); Δt_frame = 1//10, Δt_base = 1//10)
         init!(store_sim)
         stored = gather_reads(_compile_reads(reads(m12 = get_state("c", "pose.m[1,2]"),
                                                    w21 = get_state("c", "w[2][1]")),
@@ -164,7 +164,7 @@ function test_readers()
     end
 
     @testset "the reader is the gather twin: allocation-free over an executor (§14.4, §9.8)" begin
-        sim = Simulation(readable(); Δt_frame = 1//10)
+        sim = Simulation(readable(); Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim, readable_condition())
         evaluate!(sim.model.exec)
         reader, exec = _compile_reads(readable_reads(), sim.model.deployment.build), sim.model.exec
@@ -281,7 +281,7 @@ function test_readers()
         # instance two ways (`test_assembly.jl`).
         deep = reads(q = get_state("inner/plant", :q))
         for holder in (ConcreteHold(SampledLoop()), GenericHold(SampledLoop()))
-            sim = Simulation(holder; Δt_frame = 1//50)
+            sim = Simulation(holder; Δt_frame = 1//50, Δt_base = 1//50)
             init!(sim, combine(at("inner/plant", set(x = (q = SVector(0.3, 0.1),))),
                                set(u = (ref = 1.0,))))
             evaluate!(sim.model.exec)
@@ -307,7 +307,7 @@ function test_readers()
         # A mount *to* a generic child is legal, and the authored path below it
         # is walked from the mount level: the read `deep` names resolves mounted
         # at `inner` as it does at the root (§13.3, D-277).
-        generic_sim = Simulation(GenericHold(SampledLoop()); Δt_frame = 1//50)
+        generic_sim = Simulation(GenericHold(SampledLoop()); Δt_frame = 1//50, Δt_base = 1//50)
         init!(generic_sim, combine(at("inner", at("plant", set(x = (q = SVector(0.3, 0.1),)))),
                                    set(u = (ref = 1.0,))))
         evaluate!(generic_sim.model.exec)
@@ -345,7 +345,7 @@ function test_readers()
         end
 
         for T in (Float64, D8)
-            model = Model(wrapped_readable(), T; Δt_frame = 1//10)
+            model = Model(wrapped_readable(), T; Δt_frame = 1//10, Δt_base = 1//10)
             init!(model, at("inner", readable_condition()))
             evaluate!(model.exec)
             wrapped_build = model.deployment.build
@@ -442,7 +442,7 @@ function test_readers()
     end
 
     @testset "the source rule: a snapshot-bound reader may not name a store selector (§14.4)" begin
-        sim = Simulation(readable(); Δt_frame = 1//10)
+        sim = Simulation(readable(); Δt_frame = 1//10, Δt_base = 1//10)
         d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(q = get_state("plant", :q))))))
         @test d isa ReadResolution && d.reason === :store_selector && d.label === :q &&
               d.selector == "get_state(\"plant\", :q)"
@@ -552,8 +552,8 @@ function test_readers()
         # both scalars named — before anything is touched. §14.4 makes that pairing
         # an invariant the services uphold, so the refusal is an internal assertion
         # and carries no kind name.
-        nominal = Simulation(readable(); Δt_frame = 1//10)
-        seeded = Model(readable(), D8; Δt_frame = 1//10)
+        nominal = Simulation(readable(); Δt_frame = 1//10, Δt_base = 1//10)
+        seeded = Model(readable(), D8; Δt_frame = 1//10, Δt_base = 1//10)
         init!(seeded, readable_condition())
         before = world(seeded)
 
@@ -575,7 +575,7 @@ function test_readers()
     @testset "the origin is exact, so a seeded model takes `t0` (§12.6, D-260, D-457)" begin
         # `t₀` is the grid's anchor, held exact on the clock while `t` stays in
         # the model's scalar. A `T`-typed keyword refused `t0 = 0.25` here.
-        seeded = Model(readable(), D8; Δt_frame = 1//10)
+        seeded = Model(readable(), D8; Δt_frame = 1//10, Δt_base = 1//10)
         init!(seeded, readable_condition(); t0 = 0.25)
         @test seeded.exec.clock.t₀ === 1//4
         @test seeded.exec.clock.t isa D8 && ForwardDiff.value(seeded.exec.clock.t) === 0.25
@@ -588,7 +588,7 @@ function test_readers()
         @test Redstone.parse_leaf("q[2]") == (:q, Redstone.AccessStep[(2,)])
         @test get_state("acc") == get_state("acc", "") && get_deriv("acc").leaf == ""
 
-        model = Model(bare_world(); Δt_frame = 1//10)
+        model = Model(bare_world(); Δt_frame = 1//10, Δt_base = 1//10)
         init!(model, combine(set(u = (u = 0.5, p = 0.0)), at("tick", set(s = 4))))
         evaluate!(model.exec)
         r = _compile_reads(reads(acc = get_state("acc"), acc_x = get_state("acc", "x"),
@@ -603,7 +603,7 @@ function test_readers()
         @test v.tick === 5 === v.tick_s        # a bare discrete store, read whole, past `t₀`'s tick
         @test v.q === SVector(0.0, 0.0)
         # A field step into a bare isbits struct in `s`.
-        held = Model(Group((; hold = BarePoseHold()); input_wires = ("pose" => "hold/u",)); Δt_frame = 1//10)
+        held = Model(Group((; hold = BarePoseHold()); input_wires = ("pose" => "hold/u",)); Δt_frame = 1//10, Δt_base = 1//10)
         init!(held, set(u = (pose = LeafPose(SVector(0.1, 0.2, 0.3), SMatrix{2,2}(0.0, 0.0, 0.0, 0.0)),)))
         r = _compile_reads(reads(v2 = get_state("hold", ".v[2]"), m = get_state("hold", "s.m[2,1]")),
                            held.deployment.build)
@@ -630,7 +630,7 @@ function test_readers()
         @test _compile_reads(reads(a = get_state("c", :q)), one_field.deployment.build) isa Reader
     end
     @testset "a bare port's face is `u` or `y`, which a headless address supplies (§14.4, §14.9, D-437)" begin
-        model = Model(bare_ports_world(); Δt_frame = 1//100)
+        model = Model(bare_ports_world(); Δt_frame = 1//100, Δt_base = 1//100)
         init!(model, set(u = (u = 0.5,)))
         r = _compile_reads(reads(spin = get_output("plant/spin"), spin_y = get_output("plant/spin", "y"),
                                  y = get_output("plant/spin", "[2]"),
@@ -641,7 +641,7 @@ function test_readers()
         @test v.total === port(model, "plant/summer") === port(model, "", :total)
         # `port`'s name left out is the bare output's `y`, on all three homes.
         @test port(model, "plant/loop/flow") === 1.0 === port(model, "plant/loop/flow", :y)
-        sim = Simulation(build(bare_ports_world()); Δt_frame = 1//100)
+        sim = Simulation(build(bare_ports_world()); Δt_frame = 1//100, Δt_base = 1//100)
         init!(sim, set(u = (u = 0.5,)))
         @test port(sim, "plant/spin") === port(sim, "plant/spin", :y) === SVector(1.0, 0.0)
         @test port(latest(sim), "plant/spin") === port(latest(sim), "plant/spin", :y)
@@ -655,7 +655,7 @@ function test_readers()
         @test b_.reason === :assembly_path
         @test c.reason === :index_bounds && c.step == "[3]"
         # A headless address against named ports, one port or two: the shape triggers.
-        named = Model(bare_world(); Δt_frame = 1//100)
+        named = Model(bare_world(); Δt_frame = 1//100, Δt_base = 1//100)
         (d, e) = diagnostics(failure(() -> _compile_reads(reads(a = get_output("plant"),
                                                                 b = get_output("acc")),
                                                           named.deployment.build)))
@@ -674,7 +674,7 @@ function test_readers()
         acc_root = Model(BareAccumulator(); Δt_frame = 1//10)
         @test_throws "the root component declares no bare output" port(acc_root, "")
         # At a primitive mount and at a primitive root, the bare input and output.
-        held = Model(Group((; hold = BarePoseHold()); input_wires = ("pose" => "hold/u",)); Δt_frame = 1//10)
+        held = Model(Group((; hold = BarePoseHold()); input_wires = ("pose" => "hold/u",)); Δt_frame = 1//10, Δt_base = 1//10)
         init!(held, set(u = (pose = LeafPose(SVector(0.1, 0.2, 0.3), SMatrix{2,2}(0.0, 0.0, 0.0, 0.0)),)))
         r = _compile_reads(at("hold", reads(u = get_input(), v1 = get_input(".v[1]"), y = get_face(),
                                             m12 = get_face("[1,2]"), m12_y = get_face("y[1,2]"))),

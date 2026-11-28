@@ -265,7 +265,7 @@ function test_linearize()
     end
 
     @testset "the default form's frozen cells are the checkpoint's held cells (§14.10, D-213, D-274)" begin
-        sim = Simulation(lin_sampled(); Δt_frame = 1//10)
+        sim = Simulation(lin_sampled(); Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim, resume_condition())
         step!(sim; frames = 3)
         # at rest the store is one tick ahead of the cell it publishes (D-273)
@@ -446,7 +446,7 @@ function test_linearize()
     end
 
     @testset "the frozen discrete tier holds, and its cell is the established one (§14.10, D-213, D-197)" begin
-        sim = Simulation(lin_sampled(); Δt_frame = 1//10)
+        sim = Simulation(lin_sampled(); Δt_frame = 1//10, Δt_base = 1//10)
         state_taps = (θ = get_state("c", :θ), ω = get_state("c", :ω))
         linearization = linearize(sim, taps(x = state_taps); about = lin_sampled_point())
         @test linearization.x_labels == (:θ, :ω)
@@ -595,7 +595,7 @@ function test_linearize()
 
     @testset "a bare discrete consumer pins a root input by the meet, read in its declared shape (§14.10, D-437)" begin
         pair = Group((; int = Integrator(), del = UnitDelay(0.0)); input_wires = ("u" => ("int/u", "del/u"),))
-        sim = Simulation(pair; Δt_frame = 1//10)
+        sim = Simulation(pair; Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim, set(u = (u = 0.0,)))
         d = only(diagnostics(failure(() -> linearize(sim, taps(x = (x = get_state("int"),),
                                                               u = (u = get_input(:u),))))))
@@ -617,7 +617,7 @@ function test_linearize()
         # takes its frozen cells from there (D-213): a stamp of the clock reads
         # the nominal half's clock, the same float.
         stamped = Model(Group((; c = TimedDecay(), s = ClockStamp()); input_wires = ("in" => "c/u",),
-                              output_wires = ("s/stamp" => "stamp",)); Δt_frame = 1//10)
+                              output_wires = ("s/stamp" => "stamp",)); Δt_frame = 1//10, Δt_base = 1//10)
         linearization = linearize(stamped, taps(x = (q = get_state("c", :q),),
                                                 y = (stamp = get_face(:stamp),));
                                   about = set(u = (in = 0.0,)), t0 = t₀)

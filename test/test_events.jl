@@ -357,7 +357,7 @@ function test_events()
         # 0.02.
         model = Group((; saw = Sawtooth(0.3), ctl = DiscreteAccumulator(1.0));
                       local_wires = ("saw/q" => "ctl/e",))
-        sim = Simulation(model; Δt_frame = 1//10)
+        sim = Simulation(model; Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim)
         run!(sim; t_end = 4.0)
         q, acc = 0.0, 0.0

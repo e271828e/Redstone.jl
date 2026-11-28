@@ -555,12 +555,12 @@ function test_adaptive()
         deployment = Deployment(build(feedback_model()); Δt_frame = 1//100, h_max = 1//400,
                                 h_min = 1//10^5, algorithm = BS3())
         text = sprint(show, MIME"text/plain"(), deployment)
-        @test startswith(text, "Deployment: Δt_frame = 1//100, Δt_base = 1//100, " *
+        @test startswith(text, "Deployment: Δt_frame = 1//100, " *
                                "h_max = 1//400, h_min = 1//100000, " *
                                "BS3(reltol = 0.001, abstol = 1.0e-6); firing_budget = 4, " *
                                "localization_tol = 1.0e-6, localization_budget = 8, " *
                                "attempt_budget = 7\n  steps per frame: 4 to 1000, as proposed\n")
-        @test sprint(show, deployment) == "Deployment(Δt_frame = 1//100, Δt_base = 1//100, " *
+        @test sprint(show, deployment) == "Deployment(Δt_frame = 1//100, " *
                                           "h_max = 1//400, h_min = 1//100000, " *
                                           "BS3(reltol = 0.001, abstol = 1.0e-6))"
     end

@@ -603,7 +603,7 @@ function test_lifecycle()
     @testset "a tick-detected request stops at the tick's own boundary (§6.3, D-316)" begin
         # Ignored, the run shows where the detector first holds: the third tick
         # at `Relative(3)`, frame 9, with the request already publishing there.
-        free = Simulation(tick_alarmed(); Δt_frame = 1//10)
+        free = Simulation(tick_alarmed(); Δt_frame = 1//10, Δt_base = 1//10)
         init!(free)
         step!(free; frames = 12, ignore_stop_requests = :all)
         snapshots = logged(free)
@@ -613,7 +613,7 @@ function test_lifecycle()
         @test port(tick, "stop") === STOP_REQUESTED
         @test port(snapshots[first_alarm - 1], "stop") === NO_STOP
         # Honoured, the run ends at that boundary, not one later.
-        sim = Simulation(tick_alarmed(); Δt_frame = 1//10)
+        sim = Simulation(tick_alarmed(); Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim)
         run!(sim; t_end = 5.0)
         record = termination(sim)
@@ -869,7 +869,7 @@ function test_lifecycle()
     end
 
     @testset "the resume identity: `restore!` continues a sampled trajectory bitwise (§12.6, D-274)" begin
-        sim = Simulation(resume_pend(); Δt_frame = 1//10)
+        sim = Simulation(resume_pend(); Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim, resume_condition())
         step!(sim; frames = 3)
         # at rest the store holds the state the next tick decodes, the cell the
@@ -877,7 +877,7 @@ function test_lifecycle()
         @test port(sim, "ctl", :u) ≈ 4.15 && state(sim, "ctl").acc ≈ 4.20
         cp = checkpoint(sim)
 
-        twin = Simulation(resume_pend(); Δt_frame = 1//10)
+        twin = Simulation(resume_pend(); Δt_frame = 1//10, Δt_base = 1//10)
         restore!(twin, cp)
         run!(sim; t_end = 0.6)
         run!(twin; t_end = 0.6)
@@ -915,11 +915,11 @@ function test_lifecycle()
     end
 
     @testset "`overlay!` is legal where `checkpoint` is, and refuses before any write (§12.6, §14, D-429)" begin
-        built = Simulation(resume_pend(); Δt_frame = 1//10)
+        built = Simulation(resume_pend(); Δt_frame = 1//10, Δt_base = 1//10)
         d = carried(@test_throws DiagnosticError{ServiceLifecycle} overlay!(built, set()))
         @test d.op === :overlay! && d.status === :built && d.legal == [:initialized, :stopped]
 
-        sim = Simulation(resume_pend(); Δt_frame = 1//10)
+        sim = Simulation(resume_pend(); Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim, resume_condition())
         before = checkpoint(sim)
         d = only(diagnostics(failure(() -> overlay!(sim, set(); log_every = 0))))
@@ -965,7 +965,7 @@ function test_lifecycle()
     end
 
     @testset "the model's `overlay!`: the state alone, and a claimed model refuses it (§12.6, §14, D-318, D-429)" begin
-        model = Model(single(TickCounter()); Δt_frame = 1//10)
+        model = Model(single(TickCounter()); Δt_frame = 1//10, Δt_base = 1//10)
         init!(model)
         frames!(model, 3)
         @test state(model, "c").n == 4 && port(model, "c", :n) == 3
@@ -978,10 +978,10 @@ function test_lifecycle()
         overlay!(model, plan)
         @test state(model, "c").n == 20
 
-        cold = Model(single(TickCounter()); Δt_frame = 1//10)
+        cold = Model(single(TickCounter()); Δt_frame = 1//10, Δt_base = 1//10)
         d = carried(@test_throws DiagnosticError{ServiceLifecycle} overlay!(cold, set()))
         @test d.op === :overlay! && d.status === :built && d.legal == [:consistent]
-        sim = Simulation(Model(single(TickCounter()); Δt_frame = 1//10))
+        sim = Simulation(Model(single(TickCounter()); Δt_frame = 1//10, Δt_base = 1//10))
         init!(sim)
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} overlay!(sim.model, set()))
         @test d.reason === :claimed && d.call === :overlay!

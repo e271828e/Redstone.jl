@@ -259,7 +259,7 @@ function test_localization()
         model = Group((; src = Sawtooth(1.0), s = Stamper(0.315), ctl = DiscreteAccumulator(1.0));
                       local_wires = ("src/q" => "s/sig",
                                "src/q" => "ctl/e"))
-        sim = Simulation(model; Δt_frame = 1//10)
+        sim = Simulation(model; Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim)
         run!(sim; t_end = 0.5)
         @test modes(sim, "s").count == 1               # the event did localize
@@ -329,7 +329,7 @@ function test_localization()
                                                ctl = DiscreteAccumulator(1.0));
                                             local_wires = ("src/q" => "s/sig",
                                                            "src/q" => "ctl/e")));
-                                Δt_frame = 1//10)
+                                Δt_frame = 1//10, Δt_base = 1//10)
         model = Model(deployment)
         init!(model)
         frames!(model, 10)

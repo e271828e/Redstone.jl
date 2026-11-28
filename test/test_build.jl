@@ -768,7 +768,7 @@ function build_wire_clauses()
         for src in (PinnedOffsetSource(), DiscreteOffsetSource())
             frozen_build = build(offset_model(src))
             @test frozen_build isa Build
-            frozen_model = Model(frozen_build, D8; Δt_frame = 1//100)
+            frozen_model = Model(frozen_build, D8; Δt_frame = 1//100, Δt_base = 1//100)
             @test port(frozen_model, "src", :terrain) isa OffsetField{Float64}
             @test port(frozen_model, "q", :h) isa D8
         end
@@ -1459,7 +1459,7 @@ function build_label_ports()
         model = Group((; sel = GearSelector(), rd = GearReader());
                       local_wires = ("sel/gear" => "rd/gear",), input_wires = ("x" => "rd/x",))
         gear_build = build(model)
-        sim = Simulation(gear_build; Δt_frame = 1//10)
+        sim = Simulation(gear_build; Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim, set(u = (x = 1.0,)))
         @test port(sim, "sel", :gear) === up
         @test port(sim, "rd", :code) == 1
@@ -1470,7 +1470,7 @@ function build_label_ports()
         # At the walking activation the real walks and the enum pins; the
         # discrete producer is outside that activation's executable set (D-052),
         # so its cell holds the nominal probe's product.
-        dual_model = Model(gear_build, D8; Δt_frame = 1//10)
+        dual_model = Model(gear_build, D8; Δt_frame = 1//10, Δt_base = 1//10)
         init!(dual_model, set(u = (x = 1.0,)))
         @test port(dual_model, "rd", :drag) isa D8
         @test port(dual_model, "sel", :gear) === up
@@ -1503,7 +1503,7 @@ function build_label_ports()
     @testset "a Symbol port is one opaque leaf, with no synthesis at a root (§4.3, §8.2, D-243)" begin
         model = Group((; sel = PhaseSelector(), rd = PhaseReader());
                       local_wires = ("sel/phase" => "rd/phase",))
-        sim = Simulation(build(model); Δt_frame = 1//10)
+        sim = Simulation(build(model); Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim, set())
         @test port(sim, "sel", :phase) === :idle && !port(sim, "rd", :armed)
         run!(sim; t_end = 0.1)
@@ -1657,10 +1657,10 @@ function build_tier()
         # binds because `Δt`, `D₀` and `Φ₀` are entry-field data (§9.1, §9.7).
         counter_build = build(single(DiscreteCounter()))
         @test counter_build isa Build
-        d = only(diagnostics(failure(() -> Simulation(counter_build))))
+        d = only(diagnostics(failure(() -> Simulation(counter_build; Δt_base = 1//10))))
         @test d isa DeploymentInvalid
         @test d.parameter === :Δt_frame && d.reason === :missing
-        @test Simulation(counter_build; Δt_frame = 1//10) isa Simulation
+        @test Simulation(counter_build; Δt_frame = 1//10, Δt_base = 1//10) isa Simulation
     end
 end
 
@@ -1844,7 +1844,7 @@ function build_bare_contracts()
             @test act.layout.bare_outputs ⊇ Set(["plant/loop/flow", "plant/spin", "ramp"])
         end
         # The run: `ẋ = -2x` from 1, the summer counting `u` per tick.
-        sim = Simulation(built; Δt_frame = 1//100)
+        sim = Simulation(built; Δt_frame = 1//100, Δt_base = 1//100)
         init!(sim, set(u = (u = 0.5,)))
         run!(sim; t_end = 1.0)
         @test port(sim, "plant/loop/flow") ≈ exp(-2.0) rtol = 1e-8
@@ -2091,7 +2091,7 @@ function build_activations()
         # The frozen reader's cells hold what the *nominal* probe computed from its
         # real upstream value — 2·(3.0 + 0.0) — not a value synthesized off its
         # declaration. Its cell pins while its producer's walks.
-        dual_model = Model(pair_build, D8; Δt_frame = 1//100)
+        dual_model = Model(pair_build, D8; Δt_frame = 1//100, Δt_base = 1//100)
         @test port(dual_model, "src", :val) isa D8
         @test port(dual_model, "rd", :out) === 6.0
 
@@ -2099,7 +2099,7 @@ function build_activations()
         # executable set): `t` in a discrete bundle is lawful, because it is a
         # `Float64` whenever the stage actually runs — so this must not detonate
         # as a `Dual` arriving at a pinned declaration.
-        stamp_model = Model(single(ClockStamp()), D8; Δt_frame = 1//100)
+        stamp_model = Model(single(ClockStamp()), D8; Δt_frame = 1//100, Δt_base = 1//100)
         @test port(stamp_model, "c", :stamp) === 0.0
 
         # The same world holds for scratch: a discrete allocator receives
@@ -2488,16 +2488,15 @@ function build_warnings()
     end
 
     @testset "warnings(sim) concatenates its artifacts' lists (§9.2, D-250)" begin
-        # A producer on each side: the empty selection on the build, and the
-        # derivation path's `GridUtilization` on the deployment — the offset drives
-        # the grid twice as fine as the one discrete child's own period. Each
-        # artifact logs its own once at return, in the order the two steps run.
-        sim = @test_logs (:warn, r"^EmptyFaceSelection") (:info, r"derived") (:warn, r"^GridUtilization") Simulation(
-            EmptySelectionRated(Gain(2.0), Gain(3.0), TickCounter()); Δt_frame = 1//500,
-            Δt_base = :derive)
+        # The empty selection on the build, logged once at return, and the
+        # deployment's own list, which no diagnostic fills (D-485): derivation
+        # raises nothing, though the offset drives the grid twice as fine as the
+        # one discrete child's own period.
+        sim = @test_logs (:warn, r"^EmptyFaceSelection") Simulation(
+            EmptySelectionRated(Gain(2.0), Gain(3.0), TickCounter()); Δt_frame = 1//500)
         @test only(warnings(sim.model.deployment.build)) isa EmptyFaceSelection
-        @test only(warnings(sim.model.deployment)) isa GridUtilization
-        @test [typeof(w) for w in warnings(sim)] == [EmptyFaceSelection, GridUtilization]
+        @test warnings(sim.model.deployment) == Diagnostic[]
+        @test [typeof(w) for w in warnings(sim)] == [EmptyFaceSelection]
     end
 
     @testset "outside a build the helper logs directly (D-250)" begin

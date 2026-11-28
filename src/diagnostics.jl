@@ -1339,7 +1339,7 @@ message(d::StopRequestInvalid) =
 # Structure substrate rather than diagnostics: the report is a function of the
 # structure's anchors, filled by `structure.jl`'s `_grid_report` and derived
 # where it is used, held by no artifact (D-466). They are defined here because
-# the two payloads below name them and this file is included first.
+# `DeploymentInvalid`'s payload below names them and this file is included first.
 
 """
 One constraint-pool entry (§9.1, §9.2): an anchor's period or its nonzero offset,
@@ -1367,8 +1367,8 @@ _anchor_label(scope::String, key::Symbol) =
 """
 The grid attribution (§9.2, D-187): the pool, the coarsest admissible `Δt_base`
 and each prime power of its denominator traced to the entries supplying it. A
-pure function of the structure's anchors, printed by `show(::Structure)`, the
-refusal path's suggestion and the derivation path's line alike.
+pure function of the structure's anchors, printed by `show(::Structure)` and
+the refusal path's suggestion alike.
 """
 struct GridReport
     pool::Vector{GridEntry}
@@ -1379,7 +1379,7 @@ end
 "§9.1: a deployment parameter outside its constraint, or a grid that does not close."
 Base.@kwdef struct DeploymentInvalid <: Diagnostic
     parameter::Symbol
-    reason::Symbol   # :range|:inexact|:not_a_quantity|:missing|:unanchored|:no_constraint|:anchor_period|:anchor_offset
+    reason::Symbol   # :range|:inexact|:not_a_quantity|:missing|:unanchored|:anchor_period|:anchor_offset
     value::Any = nothing
     related::Any = nothing                   # the value it is measured against; `Δt_frame`, on the lattices' `:range`
     paths::Vector{String} = String[]         # the unanchored components
@@ -1411,9 +1411,8 @@ _deployment_section(parameter::Symbol) =
     (parameter === :Δt_frame || parameter === :Δt_base) ? " (§9.2)" : ""
 
 # The grid block (§9.2, D-187), appended to the first line of every consumer that
-# names the grid: the three grid refusals, the derivation path's info line and
-# the `GridUtilization` advisory. `show(::Structure)` sets its lines under
-# `grid:` (D-466). Its rows are the admissible set with the
+# names the grid, the three grid refusals. `show(::Structure)` sets its lines
+# under `grid:` (D-466). Its rows are the admissible set with the
 # coarsest value; the pool table, every entry and not only the drivers, since a
 # ×1 beside a ×10 tells the reader which entry is innocent, with a driving
 # offset's repair on its row's tail; and the prime attribution, one prime power
@@ -1488,13 +1487,10 @@ function message(d::DeploymentInvalid)
         return "deployment needs the frame period: `Simulation(…; Δt_frame = 1//100)` — a " *
                "domain rate is not a framework default (§9.2)"
     d.reason === :unanchored &&
-        return "Δt_base cannot be derived: `$(join(d.paths, "`, `"))` is/are unanchored, " *
-               "with period `Dₐ·Δt_base` — an anchor edit anywhere in the tree would " *
-               "silently rescale it. Declare the base tick period instead: `Δt_base = …` " *
-               "(§9.1)" * _grid_block(d.grid)
-    d.reason === :no_constraint &&
-        return "Δt_base cannot be derived: no anchor declares a constraint to derive it " *
-               "from (§9.1)"
+        return "deployment needs the base tick: `$(join(d.paths, "`, `"))` is/are unanchored, " *
+               "with period `Dₐ·Δt_base`, and a domain rate is not a framework default. " *
+               "Pass it, `Simulation(…; Δt_base = …)`, or anchor the scope that holds " *
+               "them with `Absolute` (§9.2)" * _grid_block(d.grid)
     d.reason === :anchor_period &&
         return "$(_anchor_label(d.scope, d.key)): period $(d.value) is not an integer " *
                "multiple of Δt_base = $(d.related) (§9.1)" * _grid_block(d.grid)
@@ -1504,18 +1500,6 @@ function message(d::DeploymentInvalid)
     "`$(d.parameter)` $(_deployment_constraint(d.parameter)), got $(d.value)" *
     _deployment_section(d.parameter)
 end
-
-"§9.1, §9.2: the derived grid is finer than the fastest declared work."
-Base.@kwdef struct GridUtilization <: Diagnostic
-    Δt_base::Rational{Int}
-    utilization::Int                     # min D₀(i) over the discrete rows
-    fastest::String                      # the path attaining it
-    grid::GridReport                     # the attribution the block renders
-end
-severity(::GridUtilization) = :warning  # COV_EXCL_LINE
-message(d::GridUtilization) =
-    "Δt_base derived as $(d.Δt_base) s: the grid is $(d.utilization)× finer than the " *
-    "fastest declared work (`$(d.fastest)` at D₀ = $(d.utilization)) (§9.2)" * _grid_block(d.grid)
 
 "§11.3: a claim naming no root input face."
 Base.@kwdef struct AttachUnknownFace <: Diagnostic

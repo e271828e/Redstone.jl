@@ -295,7 +295,7 @@ The cascade then runs at three rates, where R4 has two.
 take the default and share the root's grid, so a sensor and its
 controller tick together by construction. The model states no seconds.
 The tick's length is the deployment's `Δt_base`, which by the spec's §9.2
-is `Δt_frame` when the keyword is absent. The pages therefore pass
+the deployment must pass, since the model holds unanchored components. The pages therefore pass
 `Δt_base` from chapter 5 on and say why: the model states how the rates
 relate, and the deployment how long a tick is. Rejected: `Absolute` on
 both assemblies at one period, to show the form. They would be two clocks

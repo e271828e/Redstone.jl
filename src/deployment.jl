@@ -110,8 +110,8 @@ end
 # no required ratio, so the loop reads them as integer multiples of one exact
 # unit, `Δt_unit = gcd(Δt_frame, Δt_base)`: the nearest mandatory instant and
 # every coincidence are integer comparisons, never float ones. A tree with no
-# discrete component has no due instant, so `Δt_base` then constrains nothing
-# and the unit is the frame. The bound `h_max` is no lattice: it stays a ratio
+# discrete component has no due instant, so `Δt_base` then constrains nothing,
+# bound or not (D-484), and the unit is the frame. The bound `h_max` is no lattice: it stays a ratio
 # to the unit, and a span's step count is one `cld`. The instants themselves are
 # written by model.jl's grid, each from its own index and stride.
 """
@@ -146,7 +146,7 @@ end
 # door checks the clock's whole formula (model.jl's `_clock_integers`, D-457),
 # so this check refuses some bounds whose clocks `Int128` would carry from a
 # zero origin.
-function _lattice(Δt_frame::Rational{Int}, Δt_base::Rational{Int}, h_max::Rational{Int},
+function _lattice(Δt_frame::Rational{Int}, Δt_base::Union{Nothing,Rational{Int}}, h_max::Rational{Int},
                   h_min::Union{Nothing,Rational{Int}}, rows::Vector{ScheduleEntry})
     wide(value) = Rational{Int128}(value)
     fits(value) = value ≤ typemax(Int)
@@ -185,15 +185,16 @@ end
 """
 Deployment binding (§9.1, §9.2): `Δt_frame`, `Δt_base` and the step bound
 `h_max`, each a premise of its own, then the anchors against `Δt_base`, the
-`Schedule` and the lattices. `Δt_base` comes from one of three
-cross-validated sources, the explicit keyword, `Δt_frame` by default, or GCD
-derivation over the constraint pool, requested as `Δt_base = :derive` and
-permitted only with every discrete component anchored. `h_max` is resolved
+`Schedule` and the lattices. `Δt_base` comes from the keyword or from the
+anchors, never from `Δt_frame` (D-484). Absent, it is refused as
+`:unanchored` where an unanchored discrete component exists, derived as
+`gcd(pool)` where an anchor exists, and left unbound otherwise. Given, it is
+checked against the pool whatever the structure holds. `h_max` is resolved
 to the lesser of itself and `Δt_frame`, and to `Δt_frame` when absent, since
 a bound at the frame splits no span (D-449). Returns the bound grid:
-`Δt_frame`, `Δt_base` and the resolved `h_max`, each exact (D-454), the
-`Schedule` (§9.2's typed artifact), the `Lattice`, the grid attribution and
-whether the derivation path produced the value.
+`Δt_frame`, `Δt_base` and the resolved `h_max`, each exact (D-454), `Δt_base`
+`nothing` where none binds, the `Schedule` (§9.2's typed artifact) and the
+`Lattice`.
 
 Every check whose premise holds runs, and the pass records into the call's list
 and returns `nothing` on any fault; the caller owns the one throw per
@@ -241,30 +242,27 @@ function bind_schedule(build::Build, Δt_frame, Δt_base, h_max, h_min, proposin
     anchors = structure.anchors
     # The attribution over the constraint pool — every anchor's period and every
     # nonzero offset (§9.1) — computed once, ahead of the branch, and handed to
-    # every refusal that names the grid, and to the caller for the derivation
-    # path (§9.2, D-187, D-466). The build's trial binding fits its arithmetic
-    # in `Int` (D-465).
+    # every refusal that names the grid (§9.2, D-187, D-466). The build's trial
+    # binding fits its arithmetic in `Int` (D-465).
     grid = _grid_report(anchors)
 
-    # The Δt_base branch is its own premise: derivation reads the tiers and the
-    # anchors, the explicit keyword reads only itself, and only the default path
-    # reads `Δt_frame`, which is why it alone is skipped when that is unsound.
-    Δt_r, derived = nothing, false
-    if Δt_base === :derive
-        unanchored = [entry.path for entry in structure.components
-                      if entry.tier === DISCRETE && entry.timing.anchor == 0]
-        if !isempty(unanchored)
-            push!(diags, DeploymentInvalid(parameter = :Δt_base, reason = :unanchored,
-                                           paths = unanchored, grid = grid))
-        elseif grid.admissible === nothing
-            push!(diags, DeploymentInvalid(parameter = :Δt_base, reason = :no_constraint))
-        else
-            Δt_r, derived = grid.admissible, true    # the coarsest admissible value
-        end
-    elseif Δt_base !== nothing
-        Δt_r = _positive_finite(:Δt_base, _exact(:Δt_base, Δt_base, diags), diags)
+    # The Δt_base branch is its own premise, and never reads `Δt_frame` (D-484):
+    # the keyword reads only itself, and its absence reads the tiers and the
+    # anchors. Absent, an unanchored discrete component refuses; otherwise the
+    # base tick is `gcd(pool)`, which is `nothing` for an empty pool, where no
+    # component is discrete and nothing binds. A `nothing` base tick is then a
+    # bound one, so the branch's refusal is read off the list's growth.
+    base_on_entry = length(diags)
+    unanchored = [entry.path for entry in structure.components
+                  if entry.tier === DISCRETE && entry.timing.anchor == 0]
+    Δt_r = if Δt_base !== nothing
+        _positive_finite(:Δt_base, _exact(:Δt_base, Δt_base, diags), diags)
+    elseif !isempty(unanchored)
+        push!(diags, DeploymentInvalid(parameter = :Δt_base, reason = :unanchored,
+                                       paths = unanchored, grid = grid))
+        nothing
     else
-        Δt_r = Δt_frame_r                                 # the default path (§9.2)
+        grid.admissible                                   # the coarsest admissible value
     end
 
     # Per anchor, one exact division pair; anchor 0 is the base grid itself. The
@@ -272,8 +270,9 @@ function bind_schedule(build::Build, Δt_frame, Δt_base, h_max, h_min, proposin
     # grid cannot express is named, so the coarsest admissible value is chosen
     # against the whole list. It reads `Δt_base` alone (D-229). A count of base
     # ticks past `Int` is refused as its anchor, never as a raw `OverflowError`
-    # (`_anchor_counts`, structure.jl's, the trial binding's too).
-    Δt_r === nothing && return nothing
+    # (`_anchor_counts`, structure.jl's, the trial binding's too). An unbound
+    # base tick has no anchor to count.
+    length(diags) == base_on_entry || return nothing
     anchors_on_entry = length(diags)
     D_anchors, Φ_anchors = [1], [0]
     for anchor in anchors
@@ -329,7 +328,7 @@ function bind_schedule(build::Build, Δt_frame, Δt_base, h_max, h_min, proposin
         return nothing
     end
     (Δt_frame = Δt_frame_r, Δt_base = Δt_r, h_max = h_max_r, h_min = h_min_r,
-     schedule = schedule, lattice = lattice, grid = grid, derived = derived)
+     schedule = schedule, lattice = lattice)
 end
 
 # --- the integration algorithm (§10.2, D-442, D-449) ---------------------------
@@ -446,10 +445,11 @@ Base.show(io::IO, algorithm::BS3) =
 # --- the artifact (§9.1, §9.2, D-254) -------------------------------------------
 
 # Design: §9.1, §9.2, §10.2, §10.4, §10.6, §12.7, D-254, D-442, D-443, D-449, D-454,
-# D-460, D-463.
-# `Δt_base` has exactly one of three cross-validated sources (§9.1): explicit,
-# `Δt_frame` by default, or GCD derivation over the anchors' constraint pool.
-# `Δt_frame` is required because a domain rate is not a framework default. The
+# D-460, D-463, D-484.
+# `Δt_base` comes from the keyword or from GCD derivation over the anchors'
+# constraint pool, never from `Δt_frame`, and is `nothing` where neither gives
+# one (D-484). `Δt_frame` is required because a domain rate is not a framework
+# default, and so is `Δt_base` under an unanchored discrete component. The
 # algorithm, the step bound and the three event parameters are
 # trajectory-determining: each validates on its own terms, and nothing relates
 # the bound to either period (§10.2, D-449). The bound is recorded resolved,
@@ -491,11 +491,14 @@ to one `Float64` are different deployments. The bound is recorded as the lesser
 of `h_max` and `Δt_frame`, so a deployment with no `h_max` and one whose
 `h_max` is at or above the frame compare equal.
 
-`Δt_base = :derive` derives the base tick from the discrete
-[components](@ref g-component)' sample times. It is refused as
-`DeploymentInvalid` unless every discrete component is [anchored](@ref g-anchor)
-by an [`Absolute`](@ref) entry and the tree declares at least one. A derived
-`Δt_base` finer than the fastest declared sample time warns `GridUtilization`.
+`Δt_base` comes from the keyword or from the tree's sample times, never from
+`Δt_frame`. A tree with a discrete [component](@ref g-component) that no
+[`Absolute`](@ref) entry [anchors](@ref g-anchor) needs the keyword, and is
+refused as `DeploymentInvalid` without it. Where every discrete component is
+anchored, an absent `Δt_base` is the coarsest base tick the anchors' periods
+and offsets admit. A tree with no discrete component and no anchor binds no
+base tick, and the deployment's `Δt_base` is `nothing`. A given `Δt_base` is checked against the
+anchors and kept as given, whatever the tree holds.
 
 A keyword outside its range is refused as `DeploymentInvalid`, and so is a
 `Δt_base` that does not divide an anchor's period or offset.
@@ -515,8 +518,8 @@ One throw reports the faults found together. Exhausting `firing_budget` warns
 - `Δt_frame`: the frame period in seconds, a `Rational` or an integer,
   required and refused as `DeploymentInvalid` when absent, given as a float, or
   past what `Rational{Int}` holds.
-- `Δt_base`: the base tick period as a `Rational` or an integer, `Δt_frame` by
-  default, or `:derive`.
+- `Δt_base`: the base tick period in seconds, taking the values `Δt_frame`
+  takes, required where a discrete component is unanchored.
 - `h_max`: the longest step in seconds, taking the values `Δt_frame` takes and
   refused alike, or `nothing` for no bound below the frame.
 - `h_min`: the floor of an adaptive method's steps in seconds, taking the
@@ -540,7 +543,7 @@ See also [`build`](@ref), [`Model`](@ref), [`Simulation`](@ref).
 struct Deployment
     build::Build
     Δt_frame::Rational{Int}       # the frame period, exact (§9.2, D-443, D-454)
-    Δt_base::Rational{Int}
+    Δt_base::Union{Nothing,Rational{Int}}   # the base tick, exact; `nothing` where none binds (§9.2, D-484)
     h_max::Rational{Int}          # the step bound, resolved against the frame (§10.5, D-449)
     h_min::Union{Nothing,Rational{Int}}   # the step floor, a proposing method's (§10.2, D-460)
     algorithm::AbstractAlgorithm  # the method, bound at `Model` construction (D-442)
@@ -558,7 +561,7 @@ function Deployment(build::Build; Δt_frame = nothing, Δt_base = nothing, h_max
                     localization_tol = 1e-6, localization_budget = 8, attempt_budget = 7)
     # The event parameters and the algorithm validate on their own terms, ahead
     # of the grid; all of it lands in one list and one throw (§9.1, D-229).
-    diags, raised = Diagnostic[], Diagnostic[]
+    diags = Diagnostic[]
     algorithm isa AbstractAlgorithm ||
         push!(diags, DeploymentInvalid(parameter = :algorithm, reason = :range, value = algorithm))
     firing_budget isa Integer && firing_budget ≥ 1 ||
@@ -572,40 +575,15 @@ function Deployment(build::Build; Δt_frame = nothing, Δt_base = nothing, h_max
     # The token's trait says whether the method needs a floor (D-460).
     proposing = algorithm isa AbstractAlgorithm && proposes(algorithm)
     bound = bind_schedule(build, Δt_frame, Δt_base, h_max, h_min, proposing, diags)
-    # One throw per call (§9.1, D-229), carrying the warnings raised so far: the
-    # artifact that would have held them never returns (D-250).
-    isempty(diags) || throw(DiagnosticError(diags, raised))
-    # Derivation is the one place refinement happens silently (§9.2, D-187), so it
-    # always prints the derived value over the grid block, both attribution forms;
-    # a pool where nothing refines says so on the first line. The line is
-    # presentation, never a home (§9.1, D-250).
-    if bound.derived
-        grid = bound.grid
-        @info "Δt_base derived as $(grid.admissible) s" *
-              (all(e.factor == 1 for e in grid.pool) ? ", no entry refines another" : "") *
-              " (§9.2)" * _grid_block(grid)
-        # The advisory rides the same path, when the grid is finer than the fastest
-        # declared work. `utilization == 1` is no information. No user body runs
-        # inside this constructor, so the warning goes straight onto its own list,
-        # not through `_warn!`'s channel.
-        rows = bound.schedule.rows
-        utilization = isempty(rows) ? 1 : minimum(row.D for row in rows)
-        utilization > 1 && push!(raised,
-            GridUtilization(Δt_base = grid.admissible, utilization = utilization,
-                            fastest =
-                                rows[findfirst(row -> row.D == utilization, rows)].path,
-                            grid = grid))
-    end
-    deployment = Deployment(build, bound.Δt_frame, bound.Δt_base, bound.h_max, bound.h_min,
-                            algorithm, Int(firing_budget), Float64(localization_tol),
-                            Int(localization_budget), Int(attempt_budget), bound.schedule,
-                            bound.lattice, raised)
-    # The completed constructor carries the record, and logs each warning once at
-    # return through the standard backend (Appendix C's `logged`), as `build` does.
-    for warning in raised
-        @warn logline(warning)
-    end
-    deployment
+    # One throw per call (§9.1, D-229).
+    isempty(diags) || throw(DiagnosticError(diags))
+    # Derivation prints nothing and raises no warning (§9.2, D-484, D-485). The
+    # list stays the home of a deployment warning, which no diagnostic is today
+    # (D-250), so a completed constructor carries it empty and logs nothing.
+    Deployment(build, bound.Δt_frame, bound.Δt_base, bound.h_max, bound.h_min,
+               algorithm, Int(firing_budget), Float64(localization_tol),
+               Int(localization_budget), Int(attempt_budget), bound.schedule,
+               bound.lattice, Diagnostic[])
 end
 
 # §12.7's header check is the consumer, and a what-if replay re-drives a
