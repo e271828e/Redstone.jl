@@ -4428,8 +4428,8 @@ of [§6.3][s6-3], the keys, and a composition past `Int`.
 #### What the declaration never holds
 
 `Δt_frame`, `Δt_base` and the step bound `h_max` appear in no declaration.
-They are deployment decisions fixed at deployment ([D-254][d-254]). [§9.2][s9-2] gives the three
-sources for `Δt_base`.
+They are deployment decisions fixed at deployment ([D-254][d-254]). [§9.2][s9-2] says where
+`Δt_base` comes from.
 
 The declaration belongs to the assembly type, not to the child instance
 ([D-042][d-042], [D-299][d-299]). The reason is that a sample time is a design ratio or a
@@ -5188,21 +5188,45 @@ the frame, never the frame. `Δt_frame` has no default and is required of the
 caller, since a domain rate is not a framework default. An adaptive method
 adds a fourth, the floor `h_min`, below.
 
-**`Δt_base` has exactly one of three sources**, cross-validated
-([D-283][d-283], [D-443][d-443]):
+**`Δt_base` comes from the keyword or from the structure's anchors, and
+never from `Δt_frame`** ([D-484][d-484]). The keyword takes an integer or a
+`Rational`. What its absence means depends on what the structure holds:
 
-- the explicit keyword, an integer or a `Rational`;
-- `Δt_frame`, when the keyword is absent;
-- derivation, permitted only when every discrete component is anchored, that
-  is, with `A₀` unpopulated.
+| the structure holds | keyword absent | keyword given |
+|---|---|---|
+| an unanchored discrete component | refused | bound |
+| an anchor, and no unanchored discrete component | derived as `gcd(pool)` | bound |
+| neither | no base tick | recorded |
 
-Derivation is requested explicitly:
+`pool` is the constraint pool, every anchor's period and nonzero offset
+(below).
 
-```julia
-Δt_base = :derive
-```
+**If any unanchored discrete component exists, the deployment must declare
+`Δt_base`** ([D-484][d-484]). An unanchored component hangs from the base grid `A₀`,
+so its period is `Dₐ(i)·Δt_base`. That period is a domain rate, and a domain
+rate is not a framework default. Deriving it would let an anchor edit
+anywhere in the tree rescale that period, which is action at a distance
+([D-283][d-283]). The refusal names the unanchored components and carries the
+suggestion message of the grid diagnostics below. An author who wants
+seconds in the component tree anchors the scope that holds those components
+([§6.3][s6-3]).
 
-It is never entered by default, so `Δt_frame` stays what silence means.
+**With an anchor and no unanchored discrete component, an absent keyword
+derives `Δt_base` as `gcd(pool)`** ([D-484][d-484]). Every period is then a whole
+multiple of an anchor's, and the build already knows it in seconds.
+`Δt_base` is bookkeeping that no period depends on, and `gcd(pool)` is the
+coarsest value that binds. The derivation prints nothing.
+`show(::Deployment)` states the value, and the `GridUtilization` advisory
+reports a grid finer than the fastest declared work (below).
+
+**With neither, the deployment binds no base tick** ([D-484][d-484]). The structure
+then holds no discrete component. The `Deployment`'s `Δt_base` is `nothing`,
+and the loop counts in `Δt_frame` ([§10.5][s10-5]).
+
+**A given `Δt_base` is checked against the pool and recorded as given,
+whatever the structure holds** ([D-484][d-484]). Where no discrete component reads
+it, the deployment still records and compares it, as it does `h_min` under a
+fixed-step method.
 
 **`h_max` is an optional exact time that need divide neither period**
 ([D-449][d-449]). It takes the values `Δt_frame` takes. A fixed-step method
@@ -5240,14 +5264,6 @@ its value, and refuses one that `Rational{Int}` cannot hold finitely**
 ([D-459][d-459]). A float is refused as `:inexact`, since a step count and a
 coincidence are exact arithmetic. A `Rational{Int32}` and a `BigInt` that fits
 are the values they spell, and `big(2)^70` or `1//0` is refused as `:range`.
-
-**If any unanchored component exists, deployment must declare `Δt_base`**
-([D-283][d-283]). The refusal is constructive, carrying the suggestion message
-of the grid diagnostics below. Under the anchored-only restriction, `Δt_base`
-is pure bookkeeping that no component's period depends on. An unanchored
-component's period is `Dₐ(i)·Δt_base`, since its anchor is the base grid.
-Deriving with one present would let an anchor edit anywhere in the tree
-silently rescale it, which is action at a distance.
 
 Admissibility is exact GCD arithmetic over the constraint pool:
 
@@ -5402,8 +5418,9 @@ A `Deployment`'s one-line form gives its time quantities and its algorithm.
   `N to M, as proposed`. `N` is the fixed-step count, and `M` is
   `⌊Δt_frame / h_min⌋`, raised to `N` where it falls below ([D-460][d-460]).
 - **`show(::Deployment)` prints the three time quantities exact**, as the
-  deployment holds and compares them ([D-454][d-454]). It prints `h_min` exact
-  where one is set, then the algorithm. The REPL heading adds `firing_budget`,
+  deployment holds and compares them ([D-454][d-454]). It prints `Δt_base`
+  where the deployment binds one and `h_min` exact where one is set, then the
+  algorithm. The REPL heading adds `firing_budget`,
   `localization_tol`, `localization_budget` and `attempt_budget`. Two
   deployments that compare unequal never print alike.
 - **`show(::Deployment)` prints the schedule under the symbols above**, in
@@ -5416,6 +5433,11 @@ A `Deployment`'s one-line form gives its time quantities and its algorithm.
   from the structure and derives each anchor's counts, since the `Schedule`
   holds neither ([D-261][d-261]). The rate chains stay on the structure's
   table and on `show(::Schedule)`'s.
+- **A deployment with no base tick prints `Δt_base` symbolic on its `A₀`
+  row**, as the structure's table does ([D-484][d-484]). A rate-scope row then
+  prints its counts and a dash under `Δt` and `τ`, since a count of base
+  ticks has no seconds there. Such a row comes from a `Relative` key on an
+  assembly that holds only continuous components.
 - **`show(::Deployment)` prints each `Δt` and `τ` exact**, as `D₀·Δt_base`
   and `Φ₀·Δt_base` ([D-471][d-471]). `show(::Schedule)` prints the float its row
   holds.
@@ -5463,8 +5485,7 @@ report is the coarsest admissible `Δt_base` with the admissible set
 the feedthrough graph ([§9.1][s9-1], [D-261][d-261]). `show(::Structure)` prints it, so
 a user reads which base ticks a component tree admits before choosing one.
 The `Deployment` constructor's grid diagnostics carry it. They are the
-refusal path's suggestion message, the derivation path's info line and the
-`GridUtilization` advisory. The `Deployment` holds no report.
+refusal path's suggestion message and the `GridUtilization` advisory. The `Deployment` holds no report.
 `show(::Deployment)` prints none, only its base tick against the report's
 coarsest admissible one (above). Attribution has two forms:
 
@@ -5500,9 +5521,10 @@ A built structure always has a grid report. The build's trial holds
 `Int` ([§9.1][s9-1], [D-465][d-465]). Each refinement factor is at most one of those counts,
 since the gcd of the rest of the pool divides some other entry.
 
-The derivation path is the one place refinement happens silently. It always
-prints the derived value with its drivers, and it carries the one advisory,
-`GridUtilization` ([Appendix C][sC]). The advisory reports `min D₀(i)`, the
+The derivation path carries the one advisory, `GridUtilization`
+([Appendix C][sC]). It prints nothing else, since `show(::Structure)` gives
+the pool with its drivers and `show(::Deployment)` the derived value
+([D-484][d-484]). The advisory reports `min D₀(i)`, the
 base ticks between the fastest component's ticks, as "grid is N× finer than
 the fastest declared work" with the drivers named. It is information rather
 than scolding, since a scope deliberately declared finer than its fastest
@@ -12763,6 +12785,7 @@ subtracts where its own arrays count from 0.
 **The deployment body is flat, in the order of the `Deployment`'s fields**
 ([D-467][d-467]). After `build` it holds `dt_frame`, `dt_base` and `h_max`,
 each exact as a numerator and a denominator, and `h_min` when one is set.
+`dt_base` is absent where the deployment binds no base tick ([D-484][d-484]).
 `h_max` is the resolved bound ([§9.2][s9-2]). `algorithm` holds the text the
 token's `show` prints and `proposes`, whether the method proposes its steps,
 which decides whether a client states the steps per frame as a count or as a
@@ -12780,7 +12803,8 @@ each discrete primitive's path with its `D₀` and `Φ₀` under the keys `D` an
 `D₀` and `Φ₀` under the same keys, in the order of
 `structure`'s `scopes`. A row carries no anchor and no
 rate chain, which its node holds, and no `Δt`, which a client computes exact
-as `D` times `dt_base`.
+as `D` times `dt_base`. With `dt_base` absent, `anchors` and `rows` are
+empty, and a scope row's counts have no seconds ([§9.2][s9-2]).
 
 **Each primitive face carries a kind marker computed in the core** ([D-432][d-432]). The
 [kind marker](#g-kind-marker) (a small object telling a client with no Julia
@@ -15220,7 +15244,7 @@ Authoring list above carries it.
   |---|---|---|---|
   | `algorithm` | `RK4()` | the integration method, `RK4()`, `Heun()` or `BS3(…)`, bound against the state buffer at [`Model`](#g-model) construction ([D-442][d-442], [D-461][d-461]) | [§10.2][s10-2] |
   | [`Δt_frame`](#g-dt_frame) | — | the frame period (an integer or a `Rational` of any integer type, held as a `Rational{Int}`, [D-459][d-459]), required, refused as `DeploymentInvalid` when absent ([D-443][d-443]) | [§9.2][s9-2] |
-  | [`Δt_base`](#g-dt_base) | `nothing` | the base tick period (an integer or a `Rational` of any integer type, held as a `Rational{Int}`, [D-459][d-459]), positive and finite, in no required ratio to `Δt_frame` or `h_max` ([D-445][d-445]), `Δt_frame` when absent, or `:derive` | [§9.2][s9-2] |
+  | [`Δt_base`](#g-dt_base) | `nothing` | the base tick period (an integer or a `Rational` of any integer type, held as a `Rational{Int}`, [D-459][d-459]), positive and finite, in no required ratio to `Δt_frame` or `h_max` ([D-445][d-445]). When absent it is refused where an unanchored discrete component exists, derived as `gcd(pool)` where an anchor exists and none is unanchored, and unbound otherwise ([D-484][d-484]) | [§9.2][s9-2] |
   | `h_max` | `nothing` | the step bound (an integer or a `Rational` of any integer type, held as a `Rational{Int}`, [D-459][d-459]), positive and finite, in no required ratio to either period, recorded as the lesser of itself and `Δt_frame`, which it is when absent ([D-449][d-449]) | [§9.2][s9-2], [§10.5][s10-5] |
   | `h_min` | `nothing` | the step [floor](#g-floor), taking the values `h_max` takes, required by a proposing method and unused by a fixed-step one, refused above half the resolved `h_max` ([D-460][d-460], [D-463][d-463]) | [§10.2][s10-2], [§10.5][s10-5] |
   | `attempt_budget` | `7` | the attempts a proposing method's step makes before its next is at the floor, an integer ≥ 1; the floor warns `StepFloor` | [§10.2][s10-2] |
@@ -15903,10 +15927,9 @@ activation):
   one frame in an `Int`, or under which a component's divisor leaves `Int`
   after composition with its anchor, and an `h_max` too fine to count the
   steps of one frame in an `Int`, each with `Δt_frame` in hand
-  ([§10.5][s10-5], [D-445][d-445], [D-449][d-449], [D-459][d-459]). Two more
-  are on `Δt_base`'s grid,
-  `:unanchored` (derivation with unanchored discrete components, their paths
-  in hand) and `:no_constraint` (derivation with no anchored work). A
+  ([§10.5][s10-5], [D-445][d-445], [D-449][d-449], [D-459][d-459]). One more
+  is on `Δt_base`'s grid, `:unanchored` (no `Δt_base` with unanchored
+  discrete components, their paths in hand, [D-484][d-484]). A
   non-dividing anchor period or offset is `:anchor_period` or
   `:anchor_offset`, the anchor named with its declaring scope and key. The
   anchor and `:unanchored` refusals carry the grid attribution
@@ -16658,9 +16681,10 @@ seconds is `Δt(i) = D₀(i)·Δt_base`, with [`Δt_base`](#g-dt_base) the base
 tick period ([§6.3][s6-3], [D-478][d-478]).
 
 <a id="g-dt_base"></a>**`Δt_base`** — the base [tick](#g-tick) period, in no required ratio to
-`Δt_frame` or `h_max`. It is bound at the `Deployment` constructor from one of three
-sources: an explicit keyword, `Δt_frame`, or derivation from the constraint
-pool (fully anchored models only). Every discrete [component's](#g-component) period is an
+`Δt_frame` or `h_max`. The `Deployment` constructor binds it from the keyword,
+which a structure with an unanchored discrete component requires, or by
+derivation from the constraint pool where an anchor exists and no discrete
+component is unanchored. A structure with neither binds none. Every discrete [component's](#g-component) period is an
 integer multiple of it ([§3.2][s3-2], [§9.2][s9-2]).
 
 <a id="g-dt_frame"></a>**`Δt_frame`** — the [frame](#g-frame) period, the spacing of the frame tops,
@@ -17978,6 +18002,7 @@ worked C172 cruise problem of [§14.7][s14-7].
 [d-481]: log.md#d-481--establish-the-frozen-cells-at-init-on-a-model-at-a-non-nominal-scalar
 [d-482]: log.md#d-482--host-every-stretch-of-model-code-under-one-catch-on-the-model-the-services-included
 [d-483]: log.md#d-483--bind-the-formats-bump-rules-from-the-inspectors-first-release
+[d-484]: log.md#d-484--require-δt_base-under-an-unanchored-component-and-derive-it-otherwise
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

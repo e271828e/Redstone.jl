@@ -20,8 +20,10 @@ It is also the unit `step!` counts and the trace's ordinal.
 
 **`Δt_base` is the discrete tier's schedule.** It is the tick every
 `Relative` multiplier counts. A model that declares only ratios states no
-seconds, and this keyword gives them. When it is absent the base tick is the
-frame.
+seconds, and this keyword gives them, so such a model requires it. Where
+every discrete component hangs from an `Absolute` entry, the keyword may be
+absent and the deployment derives the base tick from those entries
+([§9.2][s9-2]).
 
 **`h_max` is the method's.** It is the longest step the integrator may take,
 under every method, and it is optional. It need divide neither period.
@@ -128,9 +130,9 @@ Every tick falls on a frame top of both, so they take the same steps.
 Over chapter 5's 120 s climb the plant's five outputs agree to the bit at all
 48001 instants the two share. Against the run with no bound, which takes
 half the steps, they differ by up to 1.7e-7. The bound is the cheaper of the
-two because it skips the added frame tops. The frame is the one that makes
-`Δt_base` matter: left out, the base tick falls to 2.5 ms and every rate
-doubles.
+two because it skips the added frame tops. The frame is the one that shows
+why `Δt_base` is stated apart from it. A base tick that followed the frame
+to 2.5 ms would double every rate.
 
 The tutorial takes the frame. Its reader has no reason to avoid frame tops in
 a batch run, and `h_max` stays the subject of the chapter on linearization,

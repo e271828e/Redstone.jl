@@ -321,9 +321,9 @@ The demo, line by line:
   avionics and systems, and re-routes it at each level below ([§6.1][s6-1]).
   Today's mapping writes flaps/brakes directly into `act`, bypassing avionics.
   That bypass becomes a declared route.
-- `Simulation(world; Δt_frame = 1//50, algorithm = RK4())`.
-  `Δt_base` defaults to `Δt_frame` ([§9.2][s9-2]), which puts
-  a base tick on every frame top. The entire build pipeline runs here:
+- `Simulation(world; Δt_frame = 1//50, Δt_base = 1//50, algorithm = RK4())`.
+  A `Δt_base` equal to `Δt_frame` puts a base tick on every frame top
+  ([§9.2][s9-2]). The entire build pipeline runs here:
   class resolution, path validation, face derivation (computed
   interface connections expanded, printable), the two-producers and
   unconnected checks, topological sort, probe passes, rate

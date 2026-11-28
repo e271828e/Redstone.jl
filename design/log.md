@@ -482,6 +482,7 @@ were derived.
 | [D-481][d-481] | Establish the frozen cells at `init!` on a model at a non-nominal scalar | ratified |
 | [D-482][d-482] | Host every stretch of model code under one catch on the `Model`, the services' included | ratified |
 | [D-483][d-483] | Bind the format's bump rules from the inspector's first release | ratified |
+| [D-484][d-484] | Require `Δt_base` under an unanchored component and derive it otherwise | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -7602,6 +7603,10 @@ an integer or a `Rational`, and `Period` and `Hz` retire.
 Annotation (2026-11-24): an anchor `a`'s pair is written `(Δt(a), τ(a))`, and
 the pair a relative child holds under it `(Dₐ, Φₐ)` ([D-478][d-478]).
 
+Annotation (2026-11-28): amended by [D-484][d-484]. With an unanchored discrete
+component the keyword alone declares `Δt_base`, and where every discrete
+component is anchored an absent keyword derives it.
+
 **Rejected.**
 - *Root-only absolute declaration (the superseded [§6.3][s6-3] clause):* right about
   deployment preferences, wrong for device-intrinsic rates; kept only as the
@@ -7665,6 +7670,10 @@ diagnostics, `GridUtilization` alone reads the `Schedule`'s rows.
 
 Annotation (2026-11-24): the admissible set is written `gcd(pool)/Q`, and the
 leave-one-out factor `Qₚ` ([D-479][d-479]).
+
+Annotation (2026-11-28): amended by [D-484][d-484]. The derivation path prints no
+line. An absent keyword enters it where an anchor exists and no discrete
+component is unanchored, and `GridUtilization` stays on it.
 
 **Rejected.**
 - *The simple-fraction-of-its-period offset test as the engine's warning:*
@@ -10794,6 +10803,9 @@ derivation line and `GridUtilization` stay the deployment's.
 Annotation (2026-11-26): the `Schedule` holds its component rows and rate-scope
 rows. The `D`, `Φ`, `Δt` vectors are derived from the rows at `compile` ([D-261][d-261]).
 
+Annotation (2026-11-28): amended by [D-484][d-484]. The derivation line retires, and
+the `Deployment`'s `Δt_base` is `nothing` where no base tick binds.
+
 **Rejected.**
 - *Binding inside the `Simulation` constructor, as today:* the products
   have no type, cannot be compared or printed on their own, and the
@@ -13121,6 +13133,12 @@ and a component's phase in seconds is `τ = Φ·Δt_base` ([D-464][d-464]).
 
 Annotation (2026-11-20): amended by [D-469][d-469]. The explicit keyword is an integer
 or a `Rational`, and `Period` and `Hz` retire.
+
+Annotation (2026-11-28): amended by [D-484][d-484]. `Δt_base` has two sources, the
+keyword and derivation, and `Δt_frame` is neither. The fourth bullet's
+declaration is the keyword. `Δt_base = :derive` retires, and derivation is
+what an absent keyword means where an anchor exists and no discrete
+component is unanchored.
 
 Annotation (2026-11-24): the triple is written `(a, Dₐ, Φₐ)`, the per-anchor
 division `D₀(a) = Δt(a)/Δt_base`, and a component's phase in seconds `τ(i) =
@@ -18885,6 +18903,9 @@ Annotation (2026-11-26): [D-449][d-449] supersedes the fourth bullet whole, the 
 form [D-444][d-444] left standing included. Nothing relates `h_max` to `Δt_frame` or
 `Δt_base`, and no `:not_harmonic` refusal exists ([§9.2][s9-2], [§10.5][s10-5]).
 
+Annotation (2026-11-28): the second bullet is superseded by [D-484][d-484].
+`Δt_base` takes no default from `Δt_frame`, and `:derive` retires.
+
 **Rejected.**
 - *The frame on the `Simulation`:* the frame moves the trajectory, and a
   value outside the recorded deployment would let replay accept a run at a
@@ -20721,6 +20742,10 @@ Annotation (2026-11-27): amended by [D-483][d-483]. The bump rules bind from
 `RedstoneInspector.jl`'s first release, where the second bullet's "the
 first release" was Redstone's.
 
+Annotation (2026-11-28): amended by [D-484][d-484]. The deployment body holds
+`dt_base` where the deployment binds a base tick, and the schema no longer
+requires it.
+
 ### D-468 — Show and carry a root input's pin with the consumers that cause it
 
 **Status.** ratified
@@ -21791,6 +21816,89 @@ API audit in it, may yet break the format.
   and that rule is dead at 1.0. The plain rule costs the number alone: the
   format may stand at 2.0 or later when Redstone is released.
 
+### D-484 — Require `Δt_base` under an unanchored component and derive it otherwise
+
+**Status.** ratified
+
+**Position.** A deployment takes `Δt_base` from the keyword or from the
+structure's anchors, never from `Δt_frame`. The bundled rulings:
+
+- With an unanchored discrete component, the keyword is required. Its
+  absence is `DeploymentInvalid` with reason `:unanchored`, the components'
+  paths and the grid attribution in hand.
+- With an anchor and no unanchored discrete component, an absent keyword
+  derives `gcd(pool)`.
+- With neither, an absent keyword binds no base tick. The `Deployment` holds
+  `nothing` and the descriptor omits `dt_base`.
+- A given value is checked against the pool and recorded as given in all
+  three cases.
+- `Δt_base = :derive` retires, and the reason `:no_constraint` with it.
+- Derivation prints no info line. `GridUtilization` stays on the derivation
+  path.
+- `show(::Deployment)` omits `Δt_base` from its parameters where none is
+  bound. Its schedule block then prints `Δt_base` symbolic on the `A₀` row
+  and a dash under a rate-scope row's `Δt` and `τ`.
+
+Amends the three sources of [D-186][d-186] and [D-283][d-283], [D-443][d-443]'s second bullet, the
+derivation line of [D-187][d-187] and [D-254][d-254], and [D-467][d-467]'s deployment body.
+
+**Spec.** [§8.7][s8-7], [§9.2][s9-2], [§13.9][s13-9], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+
+**Rationale.** `Δt_frame` is required because a domain rate is not a
+framework default ([D-443][d-443]). Under `A₀` the base tick is such a rate, since
+every unanchored period is a multiple of it. The default came from
+`N_base = 1`, kept so that a deployment spelling `h` alone held its schedule
+([D-443][d-443]). Since [D-445][d-445] and [D-449][d-449] the frame and the base tick stand in no
+required ratio, and the frame is tuned for the plant's step and the run's
+I/O. A frame edit then rescaled every unanchored period with no warning,
+which is the action at a distance [D-283][d-283] refuses in derivation. The
+tutorial's rates met it: a deployment of its cascade at half the frame ran
+every loop at twice its rate, with an empty warnings list.
+
+Where nothing is unanchored, no period depends on the base tick. The caller
+has nothing to decide, and `gcd(pool)` binds wherever any base tick does
+([D-465][d-465]). Derivation
+needed a request so that silence kept one meaning, and that meaning is gone.
+Its info line announced a refinement the caller had not asked for. With
+derivation the meaning of silence, the line would print at every anchored
+deployment. `show(::Structure)` gives the pool with its drivers, and
+`show(::Deployment)` the derived value against `gcd(pool)` ([D-466][d-466], [D-471][d-471]).
+
+The field is `nothing` where no source gave a value, as `h_min` is ([D-460][d-460]).
+The loop reads the lattice, which already ignores the base tick when the
+schedule has no rows ([§10.5][s10-5]), so the field costs the loop nothing. The
+descriptor follows the field, as it follows `h_min`. The change breaks a
+reader, and the format admits it at 1.0 until the inspector's first release
+([D-483][d-483]).
+
+A rate scope can exist with no base tick, from a `Relative` key on an
+assembly that holds only continuous components. Its counts are base ticks of
+`A₀`, which has no period there, so `show` prints them with no seconds.
+
+**Rejected.**
+- *Keep the default and narrow [§9.2][s9-2]'s sentence to derivation:* the silent
+  rescaling stays.
+- *A warning on the default path:* it fires on the simplest models, and a
+  warning that asks for a keyword is a refusal the user learns to ignore.
+- *Require the keyword only under a multiplier above 1:* a component at
+  `(A₀, 1, 0)` depends on the tick as much, and one `Relative(2)` would turn
+  a working deployment into a refused one.
+- *`Δt_frame` as silence in an anchored structure:* it refuses a sound
+  deployment whenever the frame does not divide `gcd(pool)`, as an anchor at
+  `1//50` under a frame of `1//10`.
+- *A refusal as silence in an anchored structure, `:derive` kept:* the
+  caller writes a keyword that changes no period.
+- *`Δt_frame` recorded where no base tick binds:* the deployment would
+  record a value no source gave and print a tick for a model with none.
+- *A given value dropped or refused where no discrete component reads it:*
+  one deployment tuple shared by a continuous and a discrete variant would
+  break, and `h_min` is already recorded unused ([D-460][d-460]).
+- *`nothing` wherever no discrete component exists, an anchor over
+  continuous components included:* the anchors' counts in the descriptor
+  need a base tick, and "an anchor exists, so derive" stays one rule.
+- *`:missing` as the refusal's reason:* `:unanchored` names the cause and
+  already carries the paths.
+
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
 [d-002]: #d-002--adopt-the-causal-port-based-paradigm
@@ -22249,6 +22357,7 @@ API audit in it, may yet break the format.
 [d-481]: #d-481--establish-the-frozen-cells-at-init-on-a-model-at-a-non-nominal-scalar
 [d-482]: #d-482--host-every-stretch-of-model-code-under-one-catch-on-the-model-the-services-included
 [d-483]: #d-483--bind-the-formats-bump-rules-from-the-inspectors-first-release
+[d-484]: #d-484--require-δt_base-under-an-unanchored-component-and-derive-it-otherwise
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property

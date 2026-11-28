@@ -12,11 +12,29 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
+- **`Δt_base` without the frame's default** (§9.2, §13.9, D-484). Stage
+  reached: the spec and the log are settled, and the code is not started.
+  The code still falls to `Δt_frame` when the keyword is absent and still
+  takes `Δt_base = :derive`. It owes:
+  - `bind_schedule`'s three cases, with another carrier for its failure
+    signal than a `nothing` base tick;
+  - `Deployment.Δt_base` as a `Union{Nothing,Rational{Int}}`, the
+    `:unanchored` message, the retired `:no_constraint` and info line;
+  - `show(::Deployment)`'s parameter line and schedule block with no base
+    tick;
+  - the descriptor's writer and `src/descriptor.json`, where `dt_base`
+    leaves `required`;
+  - the tests and examples that deploy an unanchored model without the
+    keyword, `code_map.md`, and the tutorial pages' sentence on why they
+    pass `Δt_base`.
+
+  It lands before the inspector's release, which takes it in a third pin
+  bump, since the descriptor's change breaks a reader (D-483).
 - **The inspector, stage 1**: the static inspector over the descriptor,
   built in the separate repo `RedstoneInspector.jl`. Its
   `design/pending.md` holds its state and work order, its
-  `design/roadmap.md` the staging. This repo owes it nothing before the
-  release, and the later stages after.
+  `design/roadmap.md` the staging. Before the release this repo owes it the
+  item above, and after it the later stages.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3 is next
@@ -84,19 +102,6 @@ breaking user code, and each may benefit from user feedback first.
   `show(::Schedule)` prints and every discrete bundle receives. The exact
   value is `D·Δt_base` as a rational, which `show(::Deployment)` prints
   (D-471).
-- **§9.2's sentence on declaring `Δt_base` reads against its default**
-  (§9.2, D-283, D-443). §9.2 names `Δt_frame` as the base tick's source
-  when the keyword is absent, which is D-443's ruling and what the code
-  does. Further down, a bold sentence still states D-283's rule, that a
-  deployment must declare `Δt_base` if any unanchored component exists.
-  Either the sentence narrows to what survives, that derivation is refused
-  while an unanchored component exists, or the default is withdrawn for a
-  model with unanchored components. The second would end the silent case
-  the tutorial's increment 1b recorded as friction: a deployment that
-  leaves the keyword out runs every `Relative` rate at the frame's grid,
-  with no warning. Found by that increment's cold review
-  (`design/increments/20261127_tutorial_rates/notes_tutorial_rates.md`,
-  sections 6 and 11).
 - **A framework throw inside a step is framed as a component's** (§13.4).
   A `StepError`'s message names the cursor as the catch found it, so a
   throw from the framework's own step code reads as the last stage entered;
