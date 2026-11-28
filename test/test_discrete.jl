@@ -483,6 +483,11 @@ function discrete_deployment()
         wide = Deployment(build(Group((; a = TickCounter()); sample_times = (; a = Relative(3 * 2^60 + 1))));
                           Δt_frame = 3//10, Δt_base = 3//10)
         @test only(wide.schedule.rows).Δt === 1.0376293541461623e18
+        # A count past `2^53` at `1//10`, where converting the exact `Int128`
+        # product reads an ulp below the probed nearest float.
+        past = Deployment(build(Group((; a = TickCounter()); sample_times = (; a = Relative(2^54 + 5))));
+                          Δt_frame = 1//10, Δt_base = 1//10)
+        @test only(past.schedule.rows).Δt === 1.801439850948199e15
     end
 
     @testset "two deployments compare as values; the build is not compared (§12.7)" begin
@@ -610,6 +615,7 @@ function discrete_deployment()
         @test d.parameter === :Δt_base && d.reason === :anchor_period && d.key === :b
         given = Deployment(continuous; Δt_frame = 1//500, Δt_base = 1//7)
         @test given.Δt_base === 1//7 && given != unbound
+        @test given.lattice == unbound.lattice
 
         # Cross-validation: one `DeploymentInvalid` per refused deployment, the
         # parameter and the failed relation on the payload.

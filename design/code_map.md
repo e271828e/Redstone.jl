@@ -573,8 +573,7 @@ D-256, D-261, D-268, D-270, D-315.
 - `DeploymentInvalid`'s `grid` payload, rendered by `_grid_block`, which
   prints a cofactor at or above `PRIME_DIVISOR_CAP`'s square as unfactored
   (D-187, D-459). Its `:unanchored` arm says the deployment needs the base
-  tick and how to repair it, by `Δt_base` or an `Absolute` anchor; the
-  `:no_constraint` arm and `GridUtilization` are gone (D-484, D-485).
+  tick and how to repair it, by `Δt_base` or an `Absolute` anchor.
 - The time doors' `:range` arms: `RatesViolation`'s on a `Relative`, a
   composed divisor, and on an `Absolute`, an anchor no base tick counts in an
   `Int`, and `ArgumentInvalid`'s on `Absolute` (§8.7,

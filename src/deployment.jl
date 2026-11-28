@@ -111,9 +111,10 @@ end
 # unit, `Δt_unit = gcd(Δt_frame, Δt_base)`: the nearest mandatory instant and
 # every coincidence are integer comparisons, never float ones. A tree with no
 # discrete component has no due instant, so `Δt_base` then constrains nothing,
-# bound or not (D-484), and the unit is the frame. The bound `h_max` is no lattice: it stays a ratio
-# to the unit, and a span's step count is one `cld`. The instants themselves are
-# written by model.jl's grid, each from its own index and stride.
+# bound or not (D-484), and the unit is the frame. The bound `h_max` is no
+# lattice: it stays a ratio to the unit, and a span's step count is one `cld`.
+# The instants themselves are written by model.jl's grid, each from its own
+# index and stride.
 """
 The index-to-time map of a deployment's lattices (§2.1, §10.5, D-445, D-449):
 the exact `unit`, the frame period and the base tick as whole units (`base`
@@ -497,8 +498,8 @@ of `h_max` and `Δt_frame`, so a deployment with no `h_max` and one whose
 refused as `DeploymentInvalid` without it. Where every discrete component is
 anchored, an absent `Δt_base` is the coarsest base tick the anchors' periods
 and offsets admit. A tree with no discrete component and no anchor binds no
-base tick, and the deployment's `Δt_base` is `nothing`. A given `Δt_base` is checked against the
-anchors and kept as given, whatever the tree holds.
+base tick, and the deployment's `Δt_base` is `nothing`. A given `Δt_base` is
+checked against the anchors and kept as given, whatever the tree holds.
 
 A keyword outside its range is refused as `DeploymentInvalid`, and so is a
 `Δt_base` that does not divide an anchor's period or offset.
@@ -608,16 +609,16 @@ Base.hash(deployment::Deployment, seed::UInt) =
                 hash(deployment.h_min, hash(deployment.h_max, hash(deployment.Δt_base,
                     hash(deployment.Δt_frame, seed))))))))))
 
-# Design: §9.2, D-250. The constructor produces an artifact, so its warnings
-# live on it; the log line each one got at return is presentation, never the
-# home.
+# Design: §9.2, D-250, D-485. The constructor produces an artifact, so its
+# warnings live on it. No diagnostic is a deployment warning today, so the
+# list stays empty and the constructor logs nothing.
 """
     warnings(deployment::Deployment) -> Vector{Diagnostic}
 
 Return the warnings the deployment's construction raised.
 
-The constructor also logged each warning once as it returned. The list on
-the deployment is where they stay, so a caller never has to capture the log.
+No construction raises a warning today, so the list is empty, and the
+constructor logs nothing.
 For a build's, a model's or a simulation's list, see the other methods of
 `warnings`.
 """

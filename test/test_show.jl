@@ -350,11 +350,20 @@ function test_show()
     end
 
     @testset "Deployment: with no base tick, the parameters omit it and its schedule prints it symbolic (§9.2, D-484)" begin
-        # The schedule block's symbolic `A₀` row and dashes are pinned on
-        # `scoped` below.
         unbound = Deployment(build(unticked_scope()); Δt_frame = 1//100)
         @test compact(unbound) == "Deployment(Δt_frame = 1//100, h_max = 1//100, RK4())"
         @test startswith(plain(unbound), "Deployment: Δt_frame = 1//100, h_max = 1//100, RK4(); ")
+        # A rate scope with no discrete member: the anchors and the scope's
+        # row, no component table and no chart. `A₀` prints the base tick
+        # symbolic and the row's seconds are dashes.
+        @test schedule_block(unbound) ==
+              ["schedule: no rows, 1 rate scope",
+               "  anchors:",
+               "    anchor  Δt       τ     D₀  Φ₀",
+               "    A₀      Δt_base  0//1  1   0",
+               "  rate scopes:",
+               "    path  key  anchor  Dₐ  Φₐ  D₀  Φ₀  Δt  τ",
+               "    s     s    A₀      2   1   2   1   —   —"]
         # A given base tick is printed and gives the scope its seconds.
         given = Deployment(build(unticked_scope()); Δt_frame = 1//100, Δt_base = 1//300)
         @test startswith(compact(given), "Deployment(Δt_frame = 1//100, Δt_base = 1//300, h_max")
@@ -405,20 +414,6 @@ function test_show()
         @test coarse[9:11] == ["    fcs/inner  A₀      1   0   1   0   1//100  0//1",
                                "    fcs/outer  A₀      5   2   5   2   1//20   1//50",
                                "    gnss       A₁      1   0   2   0   1//50   0//1"]
-        # A rate scope with no discrete member: the anchors and the scope's
-        # row, no component table and no chart. No base tick binds, so `A₀`
-        # prints it symbolic and the row's seconds are dashes (D-484).
-        inner = Group((; c = Plant()); input_wires = ("in" => "c/u",))
-        scoped = build(Group((; g = inner); input_wires = ("in" => "g/in",),
-                             sample_times = (; g = Relative(2))))
-        @test schedule_block(Deployment(scoped; Δt_frame = 1//100)) ==
-              ["schedule: no rows, 1 rate scope",
-               "  anchors:",
-               "    anchor  Δt       τ     D₀  Φ₀",
-               "    A₀      Δt_base  0//1  1   0",
-               "  rate scopes:",
-               "    path  key  anchor  Dₐ  Φₐ  D₀  Φ₀  Δt  τ",
-               "    g     g    A₀      2   0   2   0   —   —"]
         # Two rate scopes on two anchors, each off `(1, 0)`: a scope's row
         # takes its own `(Dₐ, Φₐ)`, never its neighbour's.
         two = build(Group((; g = Group((; a = TickCounter()); sample_times = (; a = Relative(2))),
