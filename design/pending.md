@@ -180,6 +180,17 @@ breaking user code, and each may benefit from user feedback first.
   wrapper steps without allocating, and what trim and linearization need
   from it, pinned inputs or a local derivative rule. The Simulink
   explainer's page describes the workflow as not built until this lands.
+- **`show(::Deployment)`'s schedule block where nothing ticks** (§9.2,
+  D-484). With no schedule row the block still prints the anchors and the
+  rate scopes, and with no base tick it prints `Δt_base` symbolic on the
+  `A₀` row and a dash under a scope's `Δt` and `τ`. None of it bears on
+  the run: the loop reads no base tick without a row, and a rate scope
+  frames only the discrete components beneath it. `show(::Structure)`
+  prints the anchors and the scopes as declared. To rule: whether the
+  block prints its heading alone where the schedule has no rows, which
+  retires D-484's last bullet. The inspector ruled so for its timing tab
+  on 2026-11-29 (`RedstoneInspector.jl/design/deployment_overlay.md`
+  answer 9) and does not wait on this.
 
 ## Deviations
 
