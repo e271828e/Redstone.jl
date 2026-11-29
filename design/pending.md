@@ -31,6 +31,17 @@ item changes what the spec says, the spec edit is part of the item.
   README keeps its quick start, shows three of the chapters condensed with
   the plot and the diagram, and links to the tutorial; the interactive part
   is the binding's few lines until the live inspector gives a recording.
+- **The value reads against the selectors** (§7.3, §14.4, D-406, D-440).
+  `port`, `state` and `modes` read a value now, by the paths the selectors
+  take, and the two families disagree. `port` reads an assembly's output
+  faces and the root inputs by path, where `get_output` refuses an assembly
+  (D-406). `get_output` takes a leaf address, where `port` takes a plain
+  name. `get_state` reads one leaf, where `state` returns the whole state.
+  `modes` has no selector beside it. Only a device handle's `gather`
+  evaluates a read set at an instant. To rule: whether the value reads
+  become the selectors evaluated now, under one address grammar and one
+  resolver. The tutorial's first chapter raised it on 2026-11-29, and the
+  API audit's friction review rules it.
 - **The API audit.** The API is reviewed as a whole before the release: the
   friction review first, then the exported-name audit. Until the second
   runs the module exports nothing (D-226). It decides the export list, the
