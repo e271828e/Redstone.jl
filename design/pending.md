@@ -14,8 +14,9 @@ item changes what the spec says, the spec edit is part of the item.
 
 - **`Δt_base` without the frame's default** (§9.2, §13.9, D-484, D-485).
   Stage reached: landed locally and not pushed, the row's `Δt` as
-  `854c98d1`, the rest as `7137d984` and the cold review's fixes as
-  `f1176882`, with the gate at 11095 of 11095. The
+  `854c98d1`, the rest as `7137d984`, the cold review's fixes as
+  `f1176882` and its fourth finding's fix as `51ff7d98` (D-486), with the
+  gate at 11099 of 11099. The
   record, the rulings taken while the user was away and the state of the
   run are
   `design/increments/20261128_base_tick_sources/notes_base_tick_sources.md`.

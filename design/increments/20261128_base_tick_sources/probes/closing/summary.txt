@@ -1,0 +1,14 @@
+Mutants of the fix for the review's F4 (D-486), run on 2026-11-29 on a scratch
+copy of the working tree that became 51ff7d98, Julia 1.13.3. Each ran the
+routed set `discrete diagnostics lattices` under the gate's flags. The
+unmutated set reads 1629 of 1629.
+
+m1_always_base    the refusal always on Δt_base (the code before the fix)
+                  dies, 1 failure: test_discrete.jl:626
+m2_always_frame   the refusal always on Δt_frame
+                  dies, 7 failures: test_discrete.jl:630, :755, :765,
+                  test_lattices.jl:513, :517, :520, :540
+m3_swapped        value and related swapped in the derived arm
+                  dies, 1 failure: test_discrete.jl:626
+m4_no_arm         the message arm for Δt_frame's :range removed
+                  dies, 1 failure: test_diagnostics.jl:849

@@ -49,6 +49,10 @@ When the prototype settles it takes the record sections of
   4. Nothing is pushed while the user is away.
 - The coordinator stood at about 240k tokens of context at the launch,
   against the stopping point of 450k.
+- On 2026-11-29 a closing session of the coordinator fixed the review's F4
+  as `51ff7d98`, local and not pushed, with D-486. Section 16 holds it. The
+  gate there reads 11099 of 11099. What is left is still the user's, as two
+  bullets above, with `51ff7d98` now inside the arc.
 
 ## 2. The user's rulings
 
@@ -374,6 +378,7 @@ first run. Two survived the full gate and are F1 and F2.
   repairs it. A fix needs the refusal to know the value was derived, which
   touches Appendix C. It is a bullet of `../../pending.md`'s unordered
   list.
+  Closed on 2026-11-29 by another shape, with no such field (section 16).
 - §9.2's sentence that a deployment warning is logged once at return
   stands beside "no diagnostic is one today". The code has no loop to log
   one, by R1. The coordinator read the sentence as the rule for the next
@@ -396,3 +401,123 @@ found nothing left behind.
 coverage. Allocations beyond the gate's own testsets. The docs commits
 `3c61361e` and `cb47c437`, beyond a search for the retired names. The
 inspector's tree.
+
+## 16. The closing session, 2026-11-29
+
+A new session of the coordinator, `redstone-jl-2c`, with the user present
+at its start. It read this file, gave its view on the open points, and
+fixed the review's F4.
+
+**The user's rulings.**
+
+- **U5. F4 is fixed before the push**, in the shape of finding G3 below.
+- **U6. The clause of `code_map.md` that section 15 noted goes with it.**
+- The user then left and delegated the rest in section 1's words.
+
+**The coordinator's view on the review's points, given to the user and not
+ruled on.** It would accept each as it stands.
+
+- R5. D-484 lets a given `Δt_base` stand on any structure, and the review's
+  pin `given.lattice == unbound.lattice` shows nothing reads it. Splitting
+  the shared calls would add test code that checks nothing.
+- R6. At the derived `1//50` the row is `(3, 0)` with or without the
+  anchor's law. Only `(30, 0)` separates them.
+- R1 and §9.2's sentence on logging. The sentence is a rule with no
+  instance, and the code conforms while the list is empty.
+- F5 over R8. One fixture for one case.
+- The rejected test. `Model(build; kw...)` and `Simulation(build; kw...)`
+  are each one line that forwards to `Deployment(build; kw...)`
+  (`src/model.jl`, `src/sim.jl`).
+- C2 to C5.
+
+**Findings.**
+
+- **G1. F4 broke a rule of §9.2, not only a message.** §9.2 says that every
+  `DeploymentInvalid` names a keyword the caller can change to repair it
+  (D-465). Under a derived base tick the lattices' refusal named `Δt_base`.
+  The keyword admits only `gcd(pool)/Q`, and a finer base tick makes
+  `gcd(Δt_frame, Δt_base)` finer or leaves it. So no value of the named
+  keyword repaired it.
+- **G2. Under derivation the frame is the only cause.** The build's trial
+  binding fits every count at `Δt_frame = Δt_base = gcd(pool)` (D-465). A
+  schedule the checked multiply-add cannot hold therefore never reaches the
+  lattices' refusal with a derived tick, and a frame that binds always
+  exists.
+- **G3. The fix needs no field.** The pending bullet said the refusal had
+  to know that the value was derived. `bind_schedule` knows, since it holds
+  the keyword as passed. The refusal then lands on `Δt_frame` with the
+  derived tick as `related`, and the parameter itself says which case it
+  is.
+- **G4. The fix changes no descriptor.** A refusal reaches one only as its
+  kind and its rendered message, in a failure body (D-434). The format and
+  the inspector's fixtures do not depend on D-486.
+- **G5. Not fixed, as found.** `code_map.md`'s `src/deployment.jl` entry
+  calls the lattices' two refusals "the two `:range`s that carry a related
+  value". `h_min`'s has been a third since D-463, and D-486 adds a fourth.
+
+**The coordinator's rulings.**
+
+- **C6. The fix takes an entry of its own, D-486.** It rejects three
+  alternatives, which is C3's reason. No older entry's Position names the
+  parameter of this refusal under derivation, so none is annotated.
+- **C7. The clause of `code_map.md` shares the fix's commit.** The fix
+  rewrites the sentence that held it.
+- **C8. No cold review of the fix.** It is a loose fix under
+  `code_rules.md`, which asks its author for the gate. The coordinator ran
+  the gate and four mutants itself.
+- **C9. Nothing is pushed.** The delegation named no push, and the review
+  of the arc is still the user's.
+
+**The shape built**, as `51ff7d98`.
+
+- `src/deployment.jl`. At the lattices' `:Δt_base`, `bind_schedule` pushes
+  `DeploymentInvalid(parameter = :Δt_frame, reason = :range)` with the
+  frame as value and the derived tick as `related` where the keyword was
+  absent, and the refusal as it was otherwise. One docstring sentence.
+- `src/diagnostics.jl`. One message arm for `:range` on `Δt_frame` with a
+  related value, ahead of the unit's arm, and the comment on `related`.
+- `test/test_discrete.jl`. An anchor at `1//2^40` under a frame of
+  `1//3^25`: the refusal's four fields with no keyword, the same with the
+  tick given, and a binding at a frame of `1//2^10`.
+- `test/test_diagnostics.jl`. The message, pinned whole.
+- `design/spec.md`, §9.2's list of refusals and Appendix C's row.
+  `design/log.md`, D-486. `design/code_map.md`, two entries and the dropped
+  clause. `design/pending.md`, F4's bullet retired.
+
+**The gates**, all by the coordinator on the real tree, Julia 1.13.3, on the
+working tree that became `51ff7d98`.
+
+- The routed set `discrete diagnostics lattices`: 1629 of 1629.
+- The gate: 11099 of 11099, the 11095 of `f1176882` and the four new tests.
+- The examples: 215 of 215. The docs build exits 0. The battery passes.
+- One line of `code_map.md` was rewrapped after the gate and before the
+  commit, with the battery run again.
+- A slip: the coordinator stashed the tree for a few seconds while the
+  routed set ran, to compare a battery tool against the commit. The gate
+  ran later on the restored tree, so no figure rests on that routed run
+  alone.
+
+**The mutants.** Four, on a scratch copy, each against the routed set. All
+die. `probes/closing/` holds the script and the summary.
+
+- The refusal always on `Δt_base`, which is the code before the fix: dies
+  at `test_discrete.jl:626`.
+- The refusal always on `Δt_frame`: dies at `test_discrete.jl:630` and on
+  six older pins.
+- Value and `related` swapped in the derived arm: dies at
+  `test_discrete.jl:626`.
+- The new message arm removed: dies at `test_diagnostics.jl:849`.
+
+**Not checked.** The gate at one thread, on Linux or under coverage, as in
+section 15. The fix by anyone but its author.
+
+**The scratch.** Section 7's two worktrees and the files beside them stand
+as they were. The prototyper's and the reviewer's notes and the two patches
+there are byte-identical to the copies committed here. What exists only
+there is gate outputs, edit scripts, two tree copies and the mutants'
+directory. The `base_tick` worktree is dirty with the prototype, which
+`prototype_base_tick_sources.patch` holds, so its removal needs `--force`.
+
+**The inspector.** The hash it is owed is the tip the user pushes, once the
+four workflows are green on it. The session `inspector-increment-11` was
+idle and reachable on 2026-11-29.
