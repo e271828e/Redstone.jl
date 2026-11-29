@@ -12,41 +12,11 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **`Δt_base` without the frame's default** (§9.2, §13.9, D-484, D-485).
-  Stage reached: landed locally and not pushed, the row's `Δt` as
-  `854c98d1`, the rest as `7137d984`, the cold review's fixes as
-  `f1176882` and its fourth finding's fix as `51ff7d98` (D-486), with the
-  gate at 11099 of 11099. The
-  record, the rulings taken while the user was away and the state of the
-  run are
-  `design/increments/20261128_base_tick_sources/notes_base_tick_sources.md`.
-  Left: the user's review of the record and diff of the arc, the push,
-  and the hash to the inspector's session. What the
-  code owed, now built:
-  - a schedule row's `Δt` as the float nearest its exact period (§9.2,
-    D-454), ahead of the rest. `bind_schedule` writes
-    `D * Float64(Δt_base)`, so three base ticks of `1//10` read
-    `0.30000000000000004`, and the float depends on the base tick bound;
-  - `bind_schedule`'s three cases, with another carrier for its failure
-    signal than a `nothing` base tick;
-  - `Deployment.Δt_base` as a `Union{Nothing,Rational{Int}}`, the
-    `:unanchored` message, the retired `:no_constraint`, info line and
-    `GridUtilization`;
-  - `show(::Deployment)`'s parameter line and schedule block with no base
-    tick;
-  - the descriptor's writer and `src/descriptor.json`, where `dt_base`
-    leaves `required`;
-  - the tests and examples that deploy an unanchored model without the
-    keyword, `code_map.md`, and the tutorial pages' sentence on why they
-    pass `Δt_base`.
-
-  It lands before the inspector's release, which takes it in a third pin
-  bump, since the descriptor's change breaks a reader (D-483).
 - **The inspector, stage 1**: the static inspector over the descriptor,
   built in the separate repo `RedstoneInspector.jl`. Its
   `design/pending.md` holds its state and work order, its
-  `design/roadmap.md` the staging. Before the release this repo owes it the
-  item above, and after it the later stages.
+  `design/roadmap.md` the staging. This repo owes it nothing before the
+  release, and the later stages after.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3 is next

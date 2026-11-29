@@ -53,6 +53,10 @@ When the prototype settles it takes the record sections of
   as `51ff7d98`, local and not pushed, with D-486. Section 16 holds it. The
   gate there reads 11099 of 11099. What is left is still the user's, as two
   bullets above, with `51ff7d98` now inside the arc.
+- Closed on 2026-11-29. The arc is pushed as `08c38aa1..ecae8cb9`, the four
+  workflows are green on `ecae8cb9`, the inspector's session has the hash,
+  the bullet is retired and the scratch is gone. Section 16 ends with the
+  close.
 
 ## 2. The user's rulings
 
@@ -523,3 +527,27 @@ directory. The `base_tick` worktree is dirty with the prototype, which
 **The inspector.** The hash it is owed is the tip the user pushes, once the
 four workflows are green on it. The session `inspector-increment-11` was
 idle and reachable on 2026-11-29.
+
+**The close.** The user reviewed the record and the arc on 2026-11-29,
+asked for no change, and asked for the push, the hash, the closing commit
+and the removal of the scratch.
+
+- Pushed: `08c38aa1..ecae8cb9`, eleven commits, the last being the fix of
+  G5.
+- The four workflows are green on `ecae8cb9`: `CI`, on Linux and Windows,
+  `Coverage`, `Documenter` and `Examples`. That closes the first line of
+  what sections 15 and 16 list as not checked, but for the gate at one
+  thread.
+- The hash went to the session `inspector-increment-11` with a line on
+  D-486, which it had not heard of. It was told to pin `ecae8cb9` and not
+  the later tip, which is docs only.
+- The scratch of section 7 is removed: the worktrees `base_tick` and
+  `base_tick_review`, the two probe folders, the two notes and the two
+  patches beside them. Before the removal the `base_tick` worktree's diff
+  was checked equal to `prototype_base_tick_sources.patch`.
+- `../../pending.md`'s first bullet is retired, and the inspector's bullet
+  reads again that this repo owes it nothing before the release.
+- The inspector's session committed `a1649857` to local master meanwhile,
+  one bullet of `../../pending.md`'s unordered list on `show(::Deployment)`'s
+  schedule block where nothing ticks. It is pushed with the commit that
+  carries this paragraph.
