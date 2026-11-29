@@ -451,9 +451,11 @@ ruled on.** It would accept each as it stands.
 - **G4. The fix changes no descriptor.** A refusal reaches one only as its
   kind and its rendered message, in a failure body (D-434). The format and
   the inspector's fixtures do not depend on D-486.
-- **G5. Not fixed, as found.** `code_map.md`'s `src/deployment.jl` entry
-  calls the lattices' two refusals "the two `:range`s that carry a related
+- **G5. A stale count in `code_map.md`.** Its `src/deployment.jl` entry
+  called the lattices' two refusals "the two `:range`s that carry a related
   value". `h_min`'s has been a third since D-463, and D-486 adds a fourth.
+  Left as found in `51ff7d98`. The user asked for the fix the same day, and
+  the commit after `3b034a1f` drops the clause.
 
 **The coordinator's rulings.**
 

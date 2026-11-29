@@ -431,12 +431,11 @@ D-459, D-478.
   The lattices come last, with every other check as their premise:
   `_lattice`'s `:Δt_base` is `DeploymentInvalid` on `Δt_base` with reason
   `:range` and `Δt_frame` as `related`, and its `:h_max` the same on
-  `h_max`, the two `:range`s that carry a related value, collected with the
-  event parameters' faults (§9.2, §10.5, D-445, D-449). Under a derived
-  `Δt_base` the first is on `Δt_frame`, with the derived value as `related`
-  (D-486). The schedule's multiply-add runs in checked `Int` under one
-  catch, and a schedule it cannot hold is the lattices' `:Δt_base` refusal
-  (D-459).
+  `h_max`, collected with the event parameters' faults (§9.2, §10.5, D-445,
+  D-449). Under a derived `Δt_base` the first is on `Δt_frame`, with the
+  derived value as `related` (D-486). The schedule's multiply-add runs in
+  checked `Int` under one catch, and a schedule it cannot hold is the
+  lattices' `:Δt_base` refusal (D-459).
 - `==`/`hash` on a `Deployment` compare by value over everything but the
   build, the `Lattice` and the warnings (§12.7), the
   bound resolved and the time quantities exact, so two that round to
