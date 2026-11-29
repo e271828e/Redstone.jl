@@ -5326,7 +5326,10 @@ violated constraint:
 - a non-dividing anchor period or offset;
 - a `Δt_base` under which `Δt_unit` is too fine to index one frame in an
   `Int`, or under which a component's divisor leaves `Int`
-  ([§10.5][s10-5], [D-445][d-445], [D-459][d-459]);
+  ([§10.5][s10-5], [D-445][d-445], [D-459][d-459]). **Under a derived
+  `Δt_base` this refusal names `Δt_frame`**, with the derived value in hand
+  ([D-486][d-486]). No coarser base tick is admissible there, so the frame is the
+  keyword that repairs it;
 - an `h_max` too fine to count the steps of one frame in an `Int`
   ([§10.5][s10-5], [D-449][d-449]);
 - an `h_min` taken as `h_max` is and refused alike, one absent under a
@@ -15927,7 +15930,9 @@ activation):
   one frame in an `Int`, or under which a component's divisor leaves `Int`
   after composition with its anchor, and an `h_max` too fine to count the
   steps of one frame in an `Int`, each with `Δt_frame` in hand
-  ([§10.5][s10-5], [D-445][d-445], [D-449][d-449], [D-459][d-459]). One more
+  ([§10.5][s10-5], [D-445][d-445], [D-449][d-449], [D-459][d-459]). Where
+  `Δt_base` was derived, the unit's refusal is a `:range` on `Δt_frame`
+  instead, with the derived `Δt_base` in hand ([D-486][d-486]). One more
   is on `Δt_base`'s grid, `:unanchored` (no `Δt_base` with unanchored
   discrete components, their paths in hand, [D-484][d-484]). A
   non-dividing anchor period or offset is `:anchor_period` or
@@ -17998,6 +18003,7 @@ worked C172 cruise problem of [§14.7][s14-7].
 [d-483]: log.md#d-483--bind-the-formats-bump-rules-from-the-inspectors-first-release
 [d-484]: log.md#d-484--require-δt_base-under-an-unanchored-component-and-derive-it-otherwise
 [d-485]: log.md#d-485--retire-the-gridutilization-advisory
+[d-486]: log.md#d-486--name-δt_frame-in-the-lattices-refusal-of-a-derived-base-tick
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

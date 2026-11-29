@@ -844,6 +844,14 @@ function diagnostics_kind_set()
                          "Δt_unit = gcd(Δt_frame, Δt_base) for Δt_base = " *
                          "1//10000000001 and Δt_frame = 1//10000000000, is too fine to index " *
                          "one frame, or to count a component's period, in an `Int`")
+        # Under a derived base tick the same refusal names the frame, and the
+        # repair is the frame's (§9.2, D-486).
+        @test message(DeploymentInvalid(parameter = :Δt_frame, reason = :range,
+                                        value = 1//3^25, related = 1//2^40)) ==
+              "Δt_unit = gcd(Δt_frame, Δt_base) for Δt_frame = 1//847288609443 and the " *
+              "Δt_base = 1//1099511627776 the anchors derive, is too fine to index one " *
+              "frame, or to count a component's period, in an `Int` — choose a " *
+              "`Δt_frame` that shares a coarser divisor with it (§9.2, §10.5)"
         # An unanchored component's period is a multiple of the base tick, so the
         # deployment states it, or the author anchors the scope (§9.2, D-478, D-484).
         @test message(DeploymentInvalid(parameter = :Δt_base, reason = :unanchored,

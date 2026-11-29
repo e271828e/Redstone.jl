@@ -432,9 +432,11 @@ D-459, D-478.
   `_lattice`'s `:Δt_base` is `DeploymentInvalid` on `Δt_base` with reason
   `:range` and `Δt_frame` as `related`, and its `:h_max` the same on
   `h_max`, the two `:range`s that carry a related value, collected with the
-  event parameters' faults (§9.2, §10.5, D-445, D-449). The schedule's
-  multiply-add runs in checked `Int` under one catch, and a schedule it
-  cannot hold is the lattices' `:Δt_base` refusal (D-459).
+  event parameters' faults (§9.2, §10.5, D-445, D-449). Under a derived
+  `Δt_base` the first is on `Δt_frame`, with the derived value as `related`
+  (D-486). The schedule's multiply-add runs in checked `Int` under one
+  catch, and a schedule it cannot hold is the lattices' `:Δt_base` refusal
+  (D-459).
 - `==`/`hash` on a `Deployment` compare by value over everything but the
   build, the `Lattice` and the warnings (§12.7), the
   bound resolved and the time quantities exact, so two that round to
@@ -450,7 +452,7 @@ D-459, D-478.
 
 Spec: §6.3, §8.7, §9.2, §10.2, §10.5, §12.6, §12.7, Appendix B, Appendix C, D-187, D-229,
 D-250, D-254, D-256, D-261, D-442, D-443, D-444, D-445, D-449, D-450, D-454,
-D-459, D-460, D-461, D-463, D-465, D-466, D-484, D-485.
+D-459, D-460, D-461, D-463, D-465, D-466, D-484, D-485, D-486.
 
 ### `src/descriptor.jl`
 
@@ -622,10 +624,10 @@ D-256, D-261, D-268, D-270, D-315.
   (model.jl's `_last_frame`), and that refusal's message arm.
   `DeploymentInvalid`'s `:range` on `Δt_base` and on `h_max`, each with a
   message arm for the lattices' refusal, a `:range` with `Δt_frame` as
-  `related`, and `:inexact`'s wording for `h_max`. The reasons
-  `:subcycling`, `:not_frame_multiple` and `:not_harmonic`, the parameter
-  `:h` and the tokens' `:inexact` are gone (§9.2, §10.5, D-445, D-449,
-  D-450). `DeploymentInvalid`'s `h_min` arms, `:missing` under a proposing
+  `related`, and `:inexact`'s wording for `h_max` (§9.2, §10.5, D-445,
+  D-449, D-450). Its `:range` on `Δt_frame` with a derived `Δt_base` as
+  `related`, the unit's refusal under derivation, with its own message arm
+  (D-486). `DeploymentInvalid`'s `h_min` arms, `:missing` under a proposing
   method and `:range` with `h_max` related, a floor above half the bound,
   and `attempt_budget`'s `:range`; `CheckpointMismatch`'s message counts
   nine parameters (D-460, D-462, D-463).
@@ -636,7 +638,7 @@ Appendix C, D-027, D-058, D-059, D-157, D-187, D-203, D-214, D-215, D-222,
 D-225, D-250, D-255, D-256,
 D-261, D-262, D-263, D-272, D-274, D-276, D-277, D-316, D-318, D-319, D-320,
 D-406, D-437, D-438, D-444, D-445, D-449, D-450, D-452, D-459, D-460, D-462,
-D-463, D-465, D-484, D-485.
+D-463, D-465, D-484, D-485, D-486.
 
 ### `src/executor.jl`
 

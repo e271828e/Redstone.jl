@@ -107,17 +107,6 @@ Items with no order among them. Nothing prevents any of them before the
 first release, but each is low priority, additive, and lands without
 breaking user code, and each may benefit from user feedback first.
 
-- **The lattice's refusal of a derived base tick advises the wrong
-  repair** (§9.2, Appendix C, D-484). A structure whose derived `Δt_base`
-  is too fine for its frame is refused as `:range` on `Δt_base`, and the
-  message says to coarsen `Δt_base` or `Δt_frame`. The caller passed no
-  `Δt_base`, and `gcd(pool)` is already the coarsest admissible one, so
-  only `Δt_frame` repairs it. Saying so needs the refusal to know that the
-  value was derived, a field Appendix C does not give it. The case is rare:
-  an anchor at `1//2^40` under a frame of `1//3^25`. Found by the cold
-  review of the increment on the base tick's sources, as its F4
-  (`design/increments/20261128_base_tick_sources/notes_base_tick_sources.md`,
-  section 15).
 - **A framework throw inside a step is framed as a component's** (§13.4).
   A `StepError`'s message names the cursor as the catch found it, so a
   throw from the framework's own step code reads as the last stage entered;

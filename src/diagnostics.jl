@@ -1381,7 +1381,7 @@ Base.@kwdef struct DeploymentInvalid <: Diagnostic
     parameter::Symbol
     reason::Symbol   # :range|:inexact|:not_a_quantity|:missing|:unanchored|:anchor_period|:anchor_offset
     value::Any = nothing
-    related::Any = nothing                   # the value it is measured against; `Δt_frame`, on the lattices' `:range`
+    related::Any = nothing                   # the value it is measured against; `Δt_frame`, on the lattices' `:range`, or the derived `Δt_base` where it is on `Δt_frame`
     paths::Vector{String} = String[]         # the unanchored components
     scope::String = ""                       # the anchor's declaring scope path, on the two anchor arms
     key::Union{Nothing,Symbol} = nothing     # the anchor's declaring key, on the two anchor arms
@@ -1467,6 +1467,13 @@ function message(d::DeploymentInvalid)
     d.reason === :range && d.related !== nothing && d.parameter === :h_max &&
         return "the step bound h_max = $(d.value) is too fine to count the steps of one " *
                "frame of Δt_frame = $(d.related) in an `Int` — coarsen `h_max` (§9.2, §10.5)"
+    # Under a derived base tick the unit's refusal names the frame, the one
+    # keyword that repairs it, with the derived value related (D-486).
+    d.reason === :range && d.related !== nothing && d.parameter === :Δt_frame &&
+        return "Δt_unit = gcd(Δt_frame, Δt_base) for Δt_frame = $(d.value) and the " *
+               "Δt_base = $(d.related) the anchors derive, is too fine to index one frame, " *
+               "or to count a component's period, in an `Int` — choose a `Δt_frame` that " *
+               "shares a coarser divisor with it (§9.2, §10.5)"
     d.reason === :range && d.related !== nothing &&
         return "Δt_unit = gcd(Δt_frame, Δt_base) for Δt_base = $(d.value) " *
                "and Δt_frame = $(d.related), is too fine to index one frame, or to count " *

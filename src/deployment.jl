@@ -205,6 +205,8 @@ every check above their premise: a unit too fine to index one frame in an
 `Int`, or under which a component's period in units leaves `Int`, is
 `Δt_base`'s `:range`, `Δt_frame` its related value, and a bound
 whose step counts or exact steps leave `Int` is `h_max`'s (§10.5, D-445).
+Under a derived `Δt_base` the first is `Δt_frame`'s `:range`, the derived
+value related (D-486).
 
 The floor `h_min` takes the door `h_max` takes, and is required where the
 method proposes, `proposing` the token's trait. One above half the resolved
@@ -320,7 +322,13 @@ function bind_schedule(build::Build, Δt_frame, Δt_base, h_max, h_min, proposin
     lattice = schedule === nothing ? :Δt_base :
               _lattice(Δt_frame_r, Δt_r, h_max_r, proposing ? h_min_r : nothing, schedule.rows)
     if lattice === :Δt_base
-        push!(diags, DeploymentInvalid(parameter = :Δt_base, reason = :range,
+        # A derived base tick is the coarsest the pool admits, and the structure
+        # binds at `Δt_frame = gcd(pool)` (D-465). The frame is then the one
+        # keyword that repairs the refusal, which names it (D-486).
+        push!(diags, Δt_base === nothing ?
+                     DeploymentInvalid(parameter = :Δt_frame, reason = :range,
+                                       value = Δt_frame_r, related = Δt_r) :
+                     DeploymentInvalid(parameter = :Δt_base, reason = :range,
                                        value = Δt_r, related = Δt_frame_r))
         return nothing
     elseif lattice === :h_max

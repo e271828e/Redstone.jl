@@ -616,6 +616,20 @@ function discrete_deployment()
         given = Deployment(continuous; Δt_frame = 1//500, Δt_base = 1//7)
         @test given.Δt_base === 1//7 && given != unbound
         @test given.lattice == unbound.lattice
+        # A derived base tick whose unit with the frame is too fine is the
+        # frame's refusal, the derived value related: `gcd(pool)` is the coarsest
+        # tick the pool admits, so only `Δt_frame` repairs it. The same tick
+        # given keeps the refusal on `Δt_base` (§9.2, D-465, D-486).
+        fine_anchored = build(Group((; a = TickCounter());
+                                    sample_times = (; a = Absolute(1//2^40))))
+        d = only(diagnostics(failure(() -> Deployment(fine_anchored; Δt_frame = 1//3^25))))
+        @test d isa DeploymentInvalid && d.parameter === :Δt_frame && d.reason === :range &&
+              d.value == 1//3^25 && d.related == 1//2^40
+        d = only(diagnostics(failure(() -> Deployment(fine_anchored; Δt_frame = 1//3^25,
+                                                      Δt_base = 1//2^40))))
+        @test d.parameter === :Δt_base && d.reason === :range &&
+              d.value == 1//2^40 && d.related == 1//3^25
+        @test Deployment(fine_anchored; Δt_frame = 1//2^10).Δt_base === 1//2^40
 
         # Cross-validation: one `DeploymentInvalid` per refused deployment, the
         # parameter and the failed relation on the payload.
