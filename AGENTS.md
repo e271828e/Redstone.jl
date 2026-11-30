@@ -83,3 +83,5 @@ never a restatement.
   release, except for path sweeps.
 - A local, unversioned post-commit hook rebuilds the PDFs
   (`make -C design/tools/pdf`) when a commit touches the spec or the log.
+  On every push that touches either, CI rebuilds `spec-log.pdf` and
+  publishes it to the `design-pdf` release (`.github/workflows/DesignPDF.yml`).

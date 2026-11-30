@@ -131,6 +131,10 @@ first chapters of a tutorial, the API reference and a glossary. The design is wr
 - [`design/pending.md`](https://github.com/e271828e/Redstone.jl/blob/master/design/pending.md)
   is the work order toward the first release.
 
+The spec and the log are also published together as one PDF,
+[spec-log.pdf](https://github.com/e271828e/Redstone.jl/releases/download/design-pdf/spec-log.pdf),
+rebuilt on every push.
+
 [`examples/`](https://github.com/e271828e/Redstone.jl/tree/master/examples)
 is a separate package with a larger worked model, a longitudinal aircraft
 under LQR and PID control.
