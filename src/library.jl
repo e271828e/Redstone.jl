@@ -444,13 +444,13 @@ stop_reason(c::StopRequest) = c.reason
 # --- the reset form (§5.3, D-141, D-437) ----------------------------------------
 
 # A component's reset form, `R = true`, names its input side `(u, reset)` and
-# keeps the data port's face `u` (D-437); the plain form is bare. `signal` reads
+# keeps the data port's face `u` (D-437); the plain form is bare. `data_input` reads
 # the data port under either form, and `reset_guard` is the continuous
 # components' guard.
 reset_ports(::Type{V}, ::Val{false}) where {V} = V
 reset_ports(::Type{V}, ::Val{true}) where {V} = (u = V, reset = Bool)
-signal(u) = u
-signal(u::NamedTuple) = u.u
+data_input(u) = u
+data_input(u::NamedTuple) = u.u
 reset_guard(_, (; u)) = u.reset
 
 # --- the keyword shape (§13.7, D-313) -------------------------------------------
@@ -607,7 +607,7 @@ u_types(::DiscreteIntegrator{V, R}) where {V, R} = reset_ports(V, Val(R))
 y_types(::DiscreteIntegrator{V}) where {V} = V
 y_state(::DiscreteIntegrator, (; s)) = s
 s_update(::DiscreteIntegrator{V, false}, (; s, u, Δt)) where {V} = s + Δt * u
-s_update(c::DiscreteIntegrator{V, true}, (; s, u, Δt)) where {V} = ifelse(u.reset, c.s0, s + Δt * signal(u))
+s_update(c::DiscreteIntegrator{V, true}, (; s, u, Δt)) where {V} = ifelse(u.reset, c.s0, s + Δt * data_input(u))
 
 # Design: D-437, D-438.
 # `R` is the `reset` keyword as a type parameter.
@@ -670,7 +670,7 @@ y_state(c::DiscreteLimitedIntegrator, (; s)) =
     (out = s, saturation = saturation_code.(s, c.lower, c.upper))
 s_update(c::DiscreteLimitedIntegrator{V, false}, (; s, u, Δt)) where {V} = clamp.(s + Δt * u, c.lower, c.upper)
 s_update(c::DiscreteLimitedIntegrator{V, true}, (; s, u, Δt)) where {V} =
-    clamp.(ifelse(u.reset, c.s0, s + Δt * signal(u)), c.lower, c.upper)
+    clamp.(ifelse(u.reset, c.s0, s + Δt * data_input(u)), c.lower, c.upper)
 
 # Design: §5.3, §5.5, §6.3, D-437, D-438.
 # A form publishing the stored value from stage 1 would break that loop, but it
@@ -960,7 +960,7 @@ x_init(c::Integrator) = c.x0
 u_types(::Integrator{V, R}) where {V, R} = reset_ports(V, Val(R))
 y_types(::Integrator{V}) where {V} = V
 y_state(::Integrator, (; x)) = x
-x_deriv(::Integrator, (; u)) = signal(u)
+x_deriv(::Integrator, (; u)) = data_input(u)
 reset_handler(c::Integrator, _) = (x = c.x0,)
 state_events(::Integrator{V, true}) where {V} = (reset = StateEvent(reset_guard, reset_handler),)
 
@@ -1842,14 +1842,14 @@ m_init(c::LimitedIntegrator) = Int8.(zero(c.x0))    # the saturation: -1 lower, 
 u_types(::LimitedIntegrator{V, L, R}) where {V, L, R} = reset_ports(V, Val(R))
 y_types(::LimitedIntegrator{V}) where {V} = (out = V, saturation = saturation_type(V))
 y_state(::LimitedIntegrator, (; x, m)) = (out = x, saturation = m)
-x_deriv(::LimitedIntegrator, (; u, m)) = (v = signal(u); ifelse.(m .== 0, v, zero(v)))
+x_deriv(::LimitedIntegrator, (; u, m)) = (v = data_input(u); ifelse.(m .== 0, v, zero(v)))
 # The hit guards are not gated by the free code on purpose. Gated, one on
 # `x - limit` alone would read `0` the instant a leave handler frees the mode,
 # present a fresh edge and saturate the component again. On the limit they read
 # `u`. Reading `x - limit` alone, a component freed on the limit holds at `0`,
 # so a return within one step shows no edge and it runs past the stop.
-hit_upper_guard(c::LimitedIntegrator, (; x, u)) = first_nonzero(x - c.upper, signal(u))
-hit_lower_guard(c::LimitedIntegrator, (; x, u)) = first_nonzero(c.lower - x, -signal(u))
+hit_upper_guard(c::LimitedIntegrator, (; x, u)) = first_nonzero(x - c.upper, data_input(u))
+hit_lower_guard(c::LimitedIntegrator, (; x, u)) = first_nonzero(c.lower - x, -data_input(u))
 # The leave guards gate on strictly inward input. Gated on the mode alone, an
 # input of exactly zero reads `-0.0`, which holds, and frees the mode with `x`
 # on the limit. The gate `u < 0` reads a wired signal, so §10.4's argument
@@ -1858,15 +1858,15 @@ hit_lower_guard(c::LimitedIntegrator, (; x, u)) = first_nonzero(c.lower - x, -si
 # converges on that crossing, since only the sign drives it, but ITP falls back
 # to about bisection's count, some 15 extra interior sweeps per leave.
 leave_upper_guard(::LimitedIntegrator{V, true}, (; m, u)) where {V} =
-    (v = signal(u); m == 1 && v < 0 ? -v : -one(v))
+    (v = data_input(u); m == 1 && v < 0 ? -v : -one(v))
 leave_lower_guard(::LimitedIntegrator{V, true}, (; m, u)) where {V} =
-    (v = signal(u); m == -1 && v > 0 ? v : -one(v))
+    (v = data_input(u); m == -1 && v > 0 ? v : -one(v))
 # The `Bool` forms are the same predicates, non-localized and strict by
 # construction.
 leave_upper_guard(::LimitedIntegrator{V, false}, (; m, u)) where {V} =
-    m == 1 && signal(u) < 0
+    m == 1 && data_input(u) < 0
 leave_lower_guard(::LimitedIntegrator{V, false}, (; m, u)) where {V} =
-    m == -1 && signal(u) > 0
+    m == -1 && data_input(u) > 0
 hit_upper_handler(c::LimitedIntegrator, _) = (x = c.upper, m = Int8(1))
 hit_lower_handler(c::LimitedIntegrator, _) = (x = c.lower, m = Int8(-1))
 leave_handler(::LimitedIntegrator, _) = (m = Int8(0),)
@@ -1889,23 +1889,23 @@ limit_events(::LimitedIntegrator{V}) where {V <: Real} =
 function limit_events(::LimitedIntegrator{V, L}) where {V <: StaticArray, L}
     N = length(V)
     hit_upper = ntuple(N) do i
-        StateEvent((c, (; x, u)) -> first_nonzero(x[i] - c.upper[i], signal(u)[i]),
+        StateEvent((c, (; x, u)) -> first_nonzero(x[i] - c.upper[i], data_input(u)[i]),
                    (c, (; x, m)) -> (x = Base.setindex(x, c.upper[i], i),
                                      m = Base.setindex(m, Int8(1), i)))
     end
     hit_lower = ntuple(N) do i
-        StateEvent((c, (; x, u)) -> first_nonzero(c.lower[i] - x[i], -signal(u)[i]),
+        StateEvent((c, (; x, u)) -> first_nonzero(c.lower[i] - x[i], -data_input(u)[i]),
                    (c, (; x, m)) -> (x = Base.setindex(x, c.lower[i], i),
                                      m = Base.setindex(m, Int8(-1), i)))
     end
     leave_upper = ntuple(N) do i
-        guard = L ? ((c, (; m, u)) -> (v = signal(u)[i]; m[i] == 1 && v < 0 ? -v : -one(v))) :
-                    ((c, (; m, u)) -> m[i] == 1 && signal(u)[i] < 0)
+        guard = L ? ((c, (; m, u)) -> (v = data_input(u)[i]; m[i] == 1 && v < 0 ? -v : -one(v))) :
+                    ((c, (; m, u)) -> m[i] == 1 && data_input(u)[i] < 0)
         StateEvent(guard, (c, (; m)) -> (m = Base.setindex(m, Int8(0), i),))
     end
     leave_lower = ntuple(N) do i
-        guard = L ? ((c, (; m, u)) -> (v = signal(u)[i]; m[i] == -1 && v > 0 ? v : -one(v))) :
-                    ((c, (; m, u)) -> m[i] == -1 && signal(u)[i] > 0)
+        guard = L ? ((c, (; m, u)) -> (v = data_input(u)[i]; m[i] == -1 && v > 0 ? v : -one(v))) :
+                    ((c, (; m, u)) -> m[i] == -1 && data_input(u)[i] > 0)
         StateEvent(guard, (c, (; m)) -> (m = Base.setindex(m, Int8(0), i),))
     end
     names = (ntuple(i -> Symbol(:hit_upper_, i), N)..., ntuple(i -> Symbol(:hit_lower_, i), N)...,
@@ -2296,7 +2296,7 @@ const PID_PARAMETERS = (:Kp, :Ki, :Kd, :τd, :Tt, :u_min, :u_max, :b, :c)
 
 # Design: The parent carries what reads the axes alone. That is the axis ports,
 # the gate on the integrator's input and the correction's reference. Each family
-# carries its signal ports, its parameters and its controllers' stages.
+# carries its data ports, its parameters and its controllers' stages.
 """
     AbstractAntiWindupController{Hold, Track}
 
@@ -2374,13 +2374,13 @@ in the order `Kp`, `Ki`, `Kd`, `τd`, `Tt`, `u_min`, `u_max`, `b`, `c`.
 abstract type AbstractPID{V, Hold, Track, Fixed} <: AbstractAntiWindupController{Hold, Track}
 end
 
-# The methods both PIDs share live here: `signal_ports`, `u_types`, `y_types`
+# The methods both PIDs share live here: `data_ports`, `u_types`, `y_types`
 # and the parameters' fetch. `DiscretePID` adds its code to `y_types`.
-signal_ports(c::AbstractPID{V}) where {V} =
+data_ports(c::AbstractPID{V}) where {V} =
     merge((r = V, y = V), axis_ports(c, saturation_type(V), channel_type(V, Bool), V))
 function u_types(c::AbstractPID{V, Hold, Track, Fixed}) where {V, Hold, Track, Fixed}
     scheduled = filter(∉(fieldnames(Fixed)), PID_PARAMETERS)
-    merge(signal_ports(c), NamedTuple{scheduled}(ntuple(_ -> V, length(scheduled))))
+    merge(data_ports(c), NamedTuple{scheduled}(ntuple(_ -> V, length(scheduled))))
 end
 y_types(::AbstractPID{V}) where {V} = (u = V, u_raw = V)
 # The nine parameters in roster order, each from the field or from its port.
@@ -2742,15 +2742,15 @@ parameter_types(NX, NU, NZ) =
                                 SVector{NX, Float64}, SVector{NU, Float64}, SVector{NZ, Float64},
                                 SVector{NU, Float64}, SVector{NU, Float64}, SVector{NU, Float64}))
 
-# The methods both trackers share live here: `signal_ports`, `u_types`,
+# The methods both trackers share live here: `data_ports`, `u_types`,
 # `y_types` and the parameters' fetch. `DiscreteLQRTracker` adds its code to
 # `y_types`.
-signal_ports(c::AbstractLQRTracker{NX, NU, NZ}) where {NX, NU, NZ} =
+data_ports(c::AbstractLQRTracker{NX, NU, NZ}) where {NX, NU, NZ} =
     merge((x = SVector{NX, Float64}, z = SVector{NZ, Float64}, z_ref = SVector{NZ, Float64}),
           axis_ports(c, SVector{NU, Int8}, SVector{NU, Bool}, SVector{NU, Float64}))
 function u_types(c::AbstractLQRTracker{NX, NU, NZ}) where {NX, NU, NZ}
     scheduled = filter(∉(keys(c.fixed)), LQR_PARAMETERS)
-    merge(signal_ports(c), NamedTuple{scheduled}(map(name -> parameter_types(NX, NU, NZ)[name], scheduled)))
+    merge(data_ports(c), NamedTuple{scheduled}(map(name -> parameter_types(NX, NU, NZ)[name], scheduled)))
 end
 y_types(::AbstractLQRTracker{NX, NU}) where {NX, NU} = (u = SVector{NU, Float64}, u_raw = SVector{NU, Float64})
 # The nine parameters in roster order, each from the field or from its port.

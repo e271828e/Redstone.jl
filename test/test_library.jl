@@ -175,7 +175,7 @@ noise_model(noise; sample_times = (;)) = Group((; c = noise); sample_times = sam
 function noise_samples(model, n)
     sim = Simulation(model; Δt_frame = 1//100, Δt_base = 1//100)
     init!(sim, set())
-    [(step!(sim; t_plus = 1//100); port(sim, "c")) for _ in 1:n]
+    [(step!(sim; t_plus = 1//100); signal(sim, "c")) for _ in 1:n]
 end
 
 # The mean of a sample, and its variance and kurtosis over its length.
@@ -303,7 +303,7 @@ step_events(model) = only(row for row in build(model).events.components if row.p
 component_linearization(comp) =
     (sim = Simulation(fed(comp); Δt_frame = 1//100);
      init!(sim, set(u = (in = 0.0,)));
-     linearize(sim, taps(x = (q = get_state("c"),), u = (in = get_input(:in),))))
+     linearize(sim, taps(x = (q = get_state("c"),), u = (in = get_input_face(:in),))))
 
 # A limited integrator fed by a step from `1` down to `-1`.
 limited_model(localized) =
@@ -575,7 +575,7 @@ function pid_linearization(model, inputs)
     init!(sim, set(u = inputs))
     real_names = filter(!=(:saturation), keys(inputs))
     linearize(sim, taps(x = (q = get_state("controller", :q), yf = get_state("controller", :yf)),
-                        u = NamedTuple{real_names}(map(get_input, real_names)), y = (u = get_face(:u),)))
+                        u = NamedTuple{real_names}(map(get_input_face, real_names)), y = (u = get_output_face(:u),)))
 end
 
 # A tracking PID whose `v` is a memoryless clamp of its own `u`, the clamp also
@@ -745,10 +745,10 @@ function switchover_bump(model)
     sim = Simulation(model; Δt_frame = 1//100, Δt_base = 1//100)
     init!(sim, set(u = (mode = false,)))
     step!(sim; frames = 200)
-    before = port(sim, "sel")
+    before = signal(sim, "sel")
     poke!(sim, "mode", true)
     step!(sim; frames = 1)
-    abs(port(sim, "sel") - before)
+    abs(signal(sim, "sel") - before)
 end
 
 # A cascade run `n` frames at `h = 1//100` from the root inputs `inputs`: after
@@ -758,7 +758,7 @@ function cascade_frames(model, n; outer = "outer", inputs = (;))
     sim = Simulation(model; Δt_frame = 1//100, Δt_base = 1//100)
     init!(sim, set(u = inputs))
     [(step!(sim; frames = 1);
-      (u_raw = port(sim, "inner", :u_raw), saturated = port(sim, "inner", :saturated), q = state(sim, outer).q))
+      (u_raw = signal(sim, "inner", :u_raw), saturated = signal(sim, "inner", :saturated), q = state(sim, outer).q))
      for _ in 1:n]
 end
 
@@ -799,7 +799,7 @@ plant_state(model, t_end) = last(loop_samples(sim -> state(sim, "plant"), model,
 function tracker_linearization(controller, state_taps)
     sim = Simulation(tracker_loop(controller; stepped = false); Δt_frame = 1//100)
     init!(sim, set(u = (z_ref = SVector(0.0, 0.0),)))
-    linearize(sim, taps(x = state_taps, u = (z_ref1 = get_input("z_ref[1]"), z_ref2 = get_input("z_ref[2]"))))
+    linearize(sim, taps(x = state_taps, u = (z_ref1 = get_input_face("z_ref[1]"), z_ref2 = get_input_face("z_ref[2]"))))
 end
 
 # A tracker whose input `name`, `z_ref` or `v`, is a memoryless function of its
@@ -864,7 +864,7 @@ function test_library()
                        (false, false, false))
             sim = Simulation(gate_model(gate, inputs); Δt_frame = 1//100)
             init!(sim, set())
-            @test port(sim, "g") === truth(inputs)
+            @test signal(sim, "g") === truth(inputs)
         end
     end
 
@@ -872,9 +872,9 @@ function test_library()
         sim = Simulation(sum_model(); Δt_frame = 1//100, Δt_base = 1//100)
         init!(sim, set())
         step!(sim; t_plus = 3//100)
-        cells = (port(sim, "r", :out), port(sim, "k"), port(sim, "d"))
-        @test port(sim, "s") == +(cells...)
-        @test port(sim, "d") ≈ 1.02 atol = 1e-12    # the ramp one tick back
+        cells = (signal(sim, "r", :out), signal(sim, "k"), signal(sim, "d"))
+        @test signal(sim, "s") == +(cells...)
+        @test signal(sim, "d") ≈ 1.02 atol = 1e-12    # the ramp one tick back
         # The pinned producers feed the tolerant entries under a `Dual` activation.
         @test build(sum_model(); activations = (Float64, LinearizeDual)) isa Build
     end
@@ -888,33 +888,33 @@ function test_library()
         sim = Simulation(pack_model(Pack{Float64, 2}()); Δt_frame = 1//10)
         init!(sim, set())
         step!(sim; t_plus = 0.3)
-        @test isapprox(port(sim, "p"), SVector(0.3, 2.0); atol = 1e-12)
+        @test isapprox(signal(sim, "p"), SVector(0.3, 2.0); atol = 1e-12)
         @test build(pack_model(Pack{Float64, 2}()); activations = (Float64, LinearizeDual)) isa Build
         root_sim = Simulation(pack_root_model(); Δt_frame = 1//100)
         init!(root_sim, set(u = (a = 1.0, b = 2.0)))
-        linearization = linearize(root_sim, taps(u = (a = get_input(:a), b = get_input(:b)),
-                                                 y = (v1 = get_face("v[1]"), v2 = get_face("v[2]"))))
+        linearization = linearize(root_sim, taps(u = (a = get_input_face(:a), b = get_input_face(:b)),
+                                                 y = (v1 = get_output_face("v[1]"), v2 = get_output_face("v[2]"))))
         @test isapprox(linearization.D, [1 0; 0 1]; atol = 1e-12)
     end
 
     @testset "the unpack splits a static vector into scalar ports, named `out1` on (§13.7, D-313)" begin
         sim = Simulation(unpack_model(); Δt_frame = 1//10)
         init!(sim, set())
-        @test (port(sim, "c", :out1), port(sim, "c", :out2), port(sim, "c", :out3)) == (1.0, -2.0, 3.5)
+        @test (signal(sim, "c", :out1), signal(sim, "c", :out2), signal(sim, "c", :out3)) == (1.0, -2.0, 3.5)
         @test y_types(Unpack{Float64, 3}()) == (out1 = Float64, out2 = Float64, out3 = Float64)
         @test y_types(Unpack{Float64, 1}()) == (out1 = Float64,)
         @test Redstone.has_stage(y_direct, Unpack{Float64, 3}()) && !Redstone.has_stage(y_state, Unpack{Float64, 3}())
         @test build(unpack_model(); activations = (Float64, LinearizeDual)) isa Build
         root_sim = Simulation(unpack_root_model(); Δt_frame = 1//100)
         init!(root_sim, set(u = (v = SVector(1.0, 2.0),)))
-        linearization = linearize(root_sim, taps(u = (v1 = get_input("v[1]"), v2 = get_input("v[2]")),
-                                                 y = (a = get_face(:a), b = get_face(:b))))
+        linearization = linearize(root_sim, taps(u = (v1 = get_input_face("v[1]"), v2 = get_input_face("v[2]")),
+                                                 y = (a = get_output_face(:a), b = get_output_face(:b))))
         @test isapprox(linearization.D, [1 0; 0 1]; atol = 1e-12)
         round_sim = Simulation(round_trip_model(); Δt_frame = 1//10)
         init!(round_sim, set())
         step!(round_sim; t_plus = 0.3)
-        @test port(round_sim, "u", :out1) ≈ 0.3 atol = 1e-12
-        @test port(round_sim, "u", :out2) == 2.0
+        @test signal(round_sim, "u", :out1) ≈ 0.3 atol = 1e-12
+        @test signal(round_sim, "u", :out2) == 2.0
         @test build(round_trip_model(); activations = (Float64, LinearizeDual)) isa Build
     end
 
@@ -922,15 +922,15 @@ function test_library()
         for (select, out, row) in ((true, 1.0, [1 0]), (false, -1.0, [0 1]))
             sim = Simulation(switch_root(); Δt_frame = 1//100)
             init!(sim, set(u = (in1 = 1.0, in2 = -1.0, select = select)))
-            @test port(sim, "s") == out
-            linearization = linearize(sim, taps(u = (in1 = get_input(:in1), in2 = get_input(:in2)),
-                                                y = (out = get_face(:out),)))
+            @test signal(sim, "s") == out
+            linearization = linearize(sim, taps(u = (in1 = get_input_face(:in1), in2 = get_input_face(:in2)),
+                                                y = (out = get_output_face(:out),)))
             @test isapprox(linearization.D, row; atol = 1e-12)
         end
         @test build(switch_root(); activations = (Float64, LinearizeDual)) isa Build
         vector_sim = Simulation(vector_switch_model(); Δt_frame = 1//10)
         init!(vector_sim, set())
-        @test port(vector_sim, "s") == SVector(-1.0, -2.0)
+        @test signal(vector_sim, "s") == SVector(-1.0, -2.0)
         @test u_types(Switch{SVector{2, Float64}}()) ==
               (in1 = SVector{2, Float64}, in2 = SVector{2, Float64}, select = Bool)
         @test build(vector_switch_model(); activations = (Float64, LinearizeDual)) isa Build
@@ -959,13 +959,13 @@ function test_library()
         @test Redstone.has_stage(y_direct, triple) && !Redstone.has_stage(y_state, triple)
         sim = Simulation(fed_by(Constant(2.0), triple); Δt_frame = 1//10)
         init!(sim, set())
-        @test port(sim, "c") == 5.0
+        @test signal(sim, "c") == 5.0
         # Alone at the root, its input is the root input `u` (D-210, D-437).
         @test build(triple) isa Build
         @test build(triple; activations = (Float64, LinearizeDual)) isa Build
         root_sim = Simulation(fed(triple); Δt_frame = 1//100)
         init!(root_sim, set(u = (in = 2.0,)))
-        linearization = linearize(root_sim, taps(u = (in = get_input(:in),), y = (y = get_output("c"),)))
+        linearization = linearize(root_sim, taps(u = (in = get_input_face(:in),), y = (y = get_output("c"),)))
         @test isapprox(linearization.D, [3.0;;]; atol = 1e-12)
         # The output type is the parameter, never `f`'s: nothing converts.
         d = only(diagnostics(failure(() -> build(fed(Fn{Float64}(v -> 1))))))
@@ -980,9 +980,9 @@ function test_library()
             @test model_build isa Build
             sim = Simulation(model_build; Δt_frame = 1//10)
             init!(sim, set(u = (a = 1.5,)))
-            @test port(sim, "g", :along) == 1.5
-            linearization = linearize(sim, taps(u = (a = get_input(:a),),
-                                                y = (along = get_face(:along), cross2 = get_face("cross[2]"))))
+            @test signal(sim, "g", :along) == 1.5
+            linearization = linearize(sim, taps(u = (a = get_input_face(:a),),
+                                                y = (along = get_output_face(:along), cross2 = get_output_face("cross[2]"))))
             @test isapprox(linearization.D[:, 1], column; atol = 1e-12)
         end
         # An identity at the pinned output keeps the partials. The nominal build
@@ -992,8 +992,8 @@ function test_library()
         refusals = (failure(() -> build(kept; activations = (Float64, LinearizeDual))),
                     let sim = Simulation(kept; Δt_frame = 1//10)
                         init!(sim, set(u = (a = 1.5,)))
-                        @test port(sim, "g", :along) == 1.5
-                        failure(() -> linearize(sim, taps(u = (a = get_input(:a),), y = (along = get_face(:along),))))
+                        @test signal(sim, "g", :along) == 1.5
+                        failure(() -> linearize(sim, taps(u = (a = get_input_face(:a),), y = (along = get_output_face(:along),))))
                     end)
         for err in refusals
             d = only(diagnostics(err))
@@ -1009,12 +1009,12 @@ function test_library()
         @test Redstone.has_stage(y_direct, Select{Float64, FlightLeg}())
         @test !Redstone.has_stage(y_state, Select{Float64, FlightLeg}())
         inputs = (climb = 1.0, cruise = 2.0, descent = 3.0)
-        selector_taps = taps(u = (climb = get_input(:climb), cruise = get_input(:cruise), descent = get_input(:descent)),
-                             y = (out = get_face(:out),))
+        selector_taps = taps(u = (climb = get_input_face(:climb), cruise = get_input_face(:cruise), descent = get_input_face(:descent)),
+                             y = (out = get_output_face(:out),))
         for (leg, out, row) in ((CLIMB, 1.0, [1 0 0]), (CRUISE, 2.0, [0 1 0]), (DESCENT, 3.0, [0 0 1]))
             sim = Simulation(select_root(); Δt_frame = 1//100)
             init!(sim, set(u = (; inputs..., leg)))
-            @test port(sim, "s") == out
+            @test signal(sim, "s") == out
             @test isapprox(linearize(sim, selector_taps).D, row; atol = 1e-12)
         end
         # The selector is held: its cell keeps the enum type, and no tap seeds it.
@@ -1022,11 +1022,11 @@ function test_library()
         @test (FlightLeg => 1) in activation(select_build, LinearizeDual).layout.sizes
         sim = Simulation(select_build; Δt_frame = 1//100)
         init!(sim, set(u = (; inputs..., leg = CRUISE)))
-        err = failure(() -> linearize(sim, taps(u = (leg = get_input(:leg),), y = (out = get_face(:out),))))
+        err = failure(() -> linearize(sim, taps(u = (leg = get_input_face(:leg),), y = (out = get_output_face(:out),))))
         @test only(diagnostics(err)) isa TapResolution
         vector_sim = Simulation(vector_select_model(); Δt_frame = 1//10)
         init!(vector_sim, set())
-        @test port(vector_sim, "s") == SVector(3.0, 4.0)
+        @test signal(vector_sim, "s") == SVector(3.0, 4.0)
         @test build(vector_select_model(); activations = (Float64, LinearizeDual)) isa Build
         # Alone at the root, every input is a root input (D-210).
         @test build(Select{Float64, FlightLeg}(); activations = (Float64, LinearizeDual)) isa Build
@@ -1045,17 +1045,17 @@ function test_library()
         @test !Redstone.has_stage(y_state, Fields{Course{Float64}}())
         sim = Simulation(course_model(); Δt_frame = 1//10)
         init!(sim, set(u = (a = 1.5,)))
-        @test (port(sim, "g", :along), port(sim, "g", :cross), port(sim, "g", :lap), port(sim, "g", :leg)) ==
+        @test (signal(sim, "g", :along), signal(sim, "g", :cross), signal(sim, "g", :lap), signal(sim, "g", :leg)) ==
               (1.5, SVector(3.0, -1.5), 3, CRUISE)
         nested_sim = Simulation(nested_course_model(); Δt_frame = 1//10)
         init!(nested_sim, set(u = (a = 1.5,)))
-        @test port(nested_sim, "g", :gain) == 3.0 && port(nested_sim, "g", :course) == course_of(1.5)
+        @test signal(nested_sim, "g", :gain) == 3.0 && signal(nested_sim, "g", :course) == course_of(1.5)
         # Under `Dual` the `Float64` leaves walk, and the `Int` and the enum hold.
         dual_model = Model(build(course_model(); activations = (Float64, LinearizeDual)), LinearizeDual; Δt_frame = 1//10)
         init!(dual_model, set(u = (a = LinearizeDual(1.5),)))
-        @test port(dual_model, "g", :along) isa LinearizeDual
-        @test port(dual_model, "g", :cross) isa SVector{2, LinearizeDual}
-        @test port(dual_model, "g", :lap) === 3 && port(dual_model, "g", :leg) === CRUISE
+        @test signal(dual_model, "g", :along) isa LinearizeDual
+        @test signal(dual_model, "g", :cross) isa SVector{2, LinearizeDual}
+        @test signal(dual_model, "g", :lap) === 3 && signal(dual_model, "g", :leg) === CRUISE
         @test build(nested_course_model(); activations = (Float64, LinearizeDual)) isa Build
         # Alone at the root, the course is a root input with its probe value (D-210).
         @test build(Fields{Course{Float64}}(); activations = (Float64, LinearizeDual)) isa Build
@@ -1072,7 +1072,7 @@ function test_library()
         init!(sim, set())
         step!(sim; t_plus = 1)
         @test state(sim, "c") ≈ 1 - cos(1) atol = 1e-10
-        @test port(sim, "k") == sin(1.0)    # a frame-top stamp of the grid time
+        @test signal(sim, "k") == sin(1.0)    # a frame-top stamp of the grid time
         @test y_types(Source(sin)) == Pinned{Float64}
         @test typeof(Source(sin)) === Source{Float64, typeof(sin)}
         @test build(fed_by(Source(sin), Integrator()); activations = (Float64, LinearizeDual)) isa Build
@@ -1083,13 +1083,13 @@ function test_library()
         @test build(vector_source_model(); activations = (Float64, LinearizeDual)) isa Build
         start_sim = Simulation(single(Source(t -> 2t)); Δt_frame = 1//10)
         init!(start_sim, set(); t0 = 1.0)
-        @test port(start_sim, "c") == 2.0
+        @test signal(start_sim, "c") == 2.0
         # The pinned source feeds a pinned entry, which a walking `out` could not.
         model = Group((; s = Source(sin), e = PinnedEntry()); local_wires = ("s/y" => "e/u",))
         @test build(model; activations = (Float64, LinearizeDual)) isa Build
         integer_sim = Simulation(single(Source{Int}(t -> 1)); Δt_frame = 1//10)
         init!(integer_sim, set())
-        @test port(integer_sim, "c") === 1
+        @test signal(integer_sim, "c") === 1
         @test Redstone.has_stage(y_state, Source(sin))
         @test !Redstone.has_stage(y_direct, Source(sin))
     end
@@ -1137,10 +1137,10 @@ function test_library()
     @testset "the delay publishes its input one tick late, and `v0` first (§13.7, D-312)" begin
         sim = Simulation(delay_model(UnitDelay(-1)); Δt_frame = 1//100, Δt_base = 1//100)
         init!(sim, set())
-        @test port(sim, "c", :n) == 0 && port(sim, "d") == -1
+        @test signal(sim, "c", :n) == 0 && signal(sim, "d") == -1
         for k in 1:4
             step!(sim; t_plus = 1//100)
-            @test port(sim, "c", :n) == k && port(sim, "d") == k - 1
+            @test signal(sim, "c", :n) == k && signal(sim, "d") == k - 1
         end
         # The store is isbits by rule (D-231), which bounds `V`.
         err = failure(() -> build(delay_model(UnitDelay([1.0]))))
@@ -1150,28 +1150,28 @@ function test_library()
     @testset "the delay line publishes its input `K` ticks late, `v0` before, from a ring (§7.3, §13.7, D-313)" begin
         sim = Simulation(delay_model(Delay(K = 3, v0 = -1)); Δt_frame = 1//100, Δt_base = 1//100)
         init!(sim, set())
-        @test port(sim, "c", :n) == 0 && port(sim, "d") == -1
+        @test signal(sim, "c", :n) == 0 && signal(sim, "d") == -1
         # Past tick 5 the cursor has turned the three slots twice.
         for k in 1:8
             step!(sim; t_plus = 1//100)
-            @test port(sim, "c", :n) == k && port(sim, "d") == (k < 3 ? -1 : k - 3)
+            @test signal(sim, "c", :n) == k && signal(sim, "d") == (k < 3 ? -1 : k - 3)
         end
         # `K = 1` is `UnitDelay` in keyword spelling.
         line_sim = Simulation(delay_model(Delay(K = 1, v0 = -1)); Δt_frame = 1//100, Δt_base = 1//100)
         unit_sim = Simulation(delay_model(UnitDelay(-1)); Δt_frame = 1//100, Δt_base = 1//100)
         init!(line_sim, set()); init!(unit_sim, set())
-        @test port(line_sim, "d") == port(unit_sim, "d")
+        @test signal(line_sim, "d") == signal(unit_sim, "d")
         for _ in 1:4
             step!(line_sim; t_plus = 1//100); step!(unit_sim; t_plus = 1//100)
-            @test port(line_sim, "d") == port(unit_sim, "d")
+            @test signal(line_sim, "d") == signal(unit_sim, "d")
         end
         vector_sim = Simulation(fed_by(Constant(SVector(1.0, -2.0)), Delay(K = 2, v0 = SVector(0.0, 0.0)));
                                 Δt_frame = 1//100, Δt_base = 1//100)
         init!(vector_sim, set())
-        @test port(vector_sim, "c") == SVector(0.0, 0.0)
+        @test signal(vector_sim, "c") == SVector(0.0, 0.0)
         for k in 1:4
             step!(vector_sim; t_plus = 1//100)
-            @test port(vector_sim, "c") == (k < 2 ? SVector(0.0, 0.0) : SVector(1.0, -2.0))
+            @test signal(vector_sim, "c") == (k < 2 ? SVector(0.0, 0.0) : SVector(1.0, -2.0))
         end
         # The store is isbits by rule (D-231), so an array `v0` is converted to an `SArray`.
         @test Delay(K = 2, v0 = [1.0]).v0 === SVector(1.0)
@@ -1183,25 +1183,25 @@ function test_library()
     @testset "the tapped delay line publishes the last `K` inputs newest first, `y` the oldest, from stage 1 (§7.3, §13.7, D-313, D-437)" begin
         sim = Simulation(window_model(3); Δt_frame = 1//100, Δt_base = 1//100)
         init!(sim, set())
-        @test port(sim, "d", :y) == -1 && port(sim, "d", :taps) == SVector(-1.0, -1.0, -1.0)
+        @test signal(sim, "d", :y) == -1 && signal(sim, "d", :taps) == SVector(-1.0, -1.0, -1.0)
         for k in 1:8
             step!(sim; t_plus = 1//100)
             window = SVector{3}(max(k - i, -1) for i in 1:3)    # `k - 1` first, `v0` before the line fills
-            @test port(sim, "d", :taps) == window
-            @test port(sim, "d", :y) == window[end]
-            @test port(sim, "m") ≈ sum(window) / 3 rtol = 1e-12
+            @test signal(sim, "d", :taps) == window
+            @test signal(sim, "d", :y) == window[end]
+            @test signal(sim, "m") ≈ sum(window) / 3 rtol = 1e-12
         end
         # The named output side keeps the face `y`, so a headless read refuses.
-        @test_throws ArgumentError port(sim, "d")
+        @test_throws ArgumentError signal(sim, "d")
         vector_sim = Simulation(fed_by(Constant(SVector(1.0, -2.0)), Delay(K = 2, v0 = SVector(0.0, 0.0), taps = true));
                                 Δt_frame = 1//100, Δt_base = 1//100)
         init!(vector_sim, set())
         step!(vector_sim; t_plus = 1//100)
-        @test port(vector_sim, "c", :taps) == SVector(SVector(1.0, -2.0), SVector(0.0, 0.0))
-        @test port(vector_sim, "c", :y) == SVector(0.0, 0.0)
+        @test signal(vector_sim, "c", :taps) == SVector(SVector(1.0, -2.0), SVector(0.0, 0.0))
+        @test signal(vector_sim, "c", :y) == SVector(0.0, 0.0)
         step!(vector_sim; t_plus = 1//100)
-        @test port(vector_sim, "c", :taps) == SVector(SVector(1.0, -2.0), SVector(1.0, -2.0))
-        @test port(vector_sim, "c", :y) == SVector(1.0, -2.0)
+        @test signal(vector_sim, "c", :taps) == SVector(SVector(1.0, -2.0), SVector(1.0, -2.0))
+        @test signal(vector_sim, "c", :y) == SVector(1.0, -2.0)
         # The taps are the store's, from stage 1, so a loop through the line still builds,
         # closed through `y` or through the taps.
         @test build(feedback_loop(Delay(K = 2, v0 = 0.0, taps = true))) isa Build
@@ -1213,20 +1213,20 @@ function test_library()
     @testset "the discrete integrator accumulates `Δt in` per tick from `s0`, at its own period, and breaks a loop from stage 1 (§7.3, §6.3, §5.5, D-313)" begin
         sim = Simulation(fed_by(Constant(1.0), DiscreteIntegrator()); Δt_frame = 1//100, Δt_base = 1//100)
         init!(sim, set())
-        @test port(sim, "c") == 0.0
+        @test signal(sim, "c") == 0.0
         step!(sim; t_plus = 1//10)
-        @test port(sim, "c") ≈ 0.1 atol = 1e-12    # ten additions of 0.01
+        @test signal(sim, "c") ≈ 0.1 atol = 1e-12    # ten additions of 0.01
         # `Δt` is the component's own period, so half the rate reaches the same value.
         halved = Simulation(fed_by(Constant(1.0), DiscreteIntegrator(); sample_times = (c = Relative(2),));
                             Δt_frame = 1//100, Δt_base = 1//100)
         init!(halved, set())
         step!(halved; t_plus = 1//10)
-        @test port(halved, "c") ≈ 0.1 atol = 1e-12
+        @test signal(halved, "c") ≈ 0.1 atol = 1e-12
         vector_model = fed_by(Constant(SVector(1.0, -2.0)), DiscreteIntegrator(s0 = SVector(0.0, 1.0)))
         vector_sim = Simulation(vector_model; Δt_frame = 1//100, Δt_base = 1//100)
         init!(vector_sim, set())
         step!(vector_sim; t_plus = 1//10)
-        @test isapprox(port(vector_sim, "c"), SVector(0.1, 0.8); atol = 1e-12)
+        @test isapprox(signal(vector_sim, "c"), SVector(0.1, 0.8); atol = 1e-12)
         @test build(vector_model; activations = (Float64, LinearizeDual)) isa Build
         @test !Redstone.has_stage(y_direct, DiscreteIntegrator())
         @test Redstone.has_stage(y_state, DiscreteIntegrator())
@@ -1234,18 +1234,18 @@ function test_library()
         loop_sim = Simulation(feedback_loop(DiscreteIntegrator()); Δt_frame = 1//100, Δt_base = 1//100)
         init!(loop_sim, set())
         step!(loop_sim; t_plus = 1)
-        @test port(loop_sim, "p") ≈ 1 - 0.99^100 rtol = 1e-12
+        @test signal(loop_sim, "p") ≈ 1 - 0.99^100 rtol = 1e-12
     end
 
     @testset "the discrete limited integrator clamps in one line and publishes its code off the state (§7.3, §13.7, D-313)" begin
         sim = Simulation(discrete_limited_model(); Δt_frame = 1//100, Δt_base = 1//100)
         init!(sim, set())
-        @test port(sim, "c", :out) == 0.0 && port(sim, "c", :saturation) === Int8(0)
+        @test signal(sim, "c", :out) == 0.0 && signal(sim, "c", :saturation) === Int8(0)
         # Up at 1 to the upper limit by tick 5; the step flips at tick 10, where
         # the code still reads the state on the limit; down at 1 from tick 11.
         for k in 1:16
             step!(sim; t_plus = 1//100)
-            out, code = port(sim, "c", :out), port(sim, "c", :saturation)
+            out, code = signal(sim, "c", :out), signal(sim, "c", :saturation)
             if 5 <= k <= 10
                 @test out == 0.05 && code === Int8(1)
             else
@@ -1258,8 +1258,8 @@ function test_library()
         vector_sim = Simulation(vector_model; Δt_frame = 1//100, Δt_base = 1//100)
         init!(vector_sim, set())
         step!(vector_sim; t_plus = 1//10)
-        @test port(vector_sim, "c", :out) == SVector(0.03, -0.02)
-        @test port(vector_sim, "c", :saturation) === SVector{2, Int8}(1, -1)
+        @test signal(vector_sim, "c", :out) == SVector(0.03, -0.02)
+        @test signal(vector_sim, "c", :saturation) === SVector{2, Int8}(1, -1)
         @test y_types(vector_integrator) == (out = SVector{2, Float64}, saturation = SVector{2, Int8})
         @test build(vector_model; activations = (Float64, LinearizeDual)) isa Build
         @test !Redstone.has_stage(y_direct, vector_integrator)
@@ -1270,20 +1270,20 @@ function test_library()
                                                local_wires = ("k/y" => "d/u",)); Δt_frame = 1//10, Δt_base = 1//10);
                         init!(sim, set()); sim)
         above = at_t₀(DiscreteLimitedIntegrator(lower = -1, upper = 0.5, s0 = 5.0))
-        @test port(above, "d", :out) === 0.5 && port(above, "d", :saturation) === Int8(1)
+        @test signal(above, "d", :out) === 0.5 && signal(above, "d", :saturation) === Int8(1)
         @test state(above, "d") === 0.5
         below = at_t₀(DiscreteLimitedIntegrator(lower = -1, upper = 0.5, s0 = -3.0))
-        @test port(below, "d", :out) === -1.0 && port(below, "d", :saturation) === Int8(-1)
+        @test signal(below, "d", :out) === -1.0 && signal(below, "d", :saturation) === Int8(-1)
         # The default `s0` is zero, which these limits leave out.
         default_s0 = at_t₀(DiscreteLimitedIntegrator(lower = 0.5, upper = 1.0))
-        @test port(default_s0, "d", :out) === 0.5 && port(default_s0, "d", :saturation) === Int8(-1)
+        @test signal(default_s0, "d", :out) === 0.5 && signal(default_s0, "d", :saturation) === Int8(-1)
         # Inside the limits, and componentwise over an `SArray`.
         inside = at_t₀(DiscreteLimitedIntegrator(lower = -1, upper = 0.5, s0 = 0.25))
-        @test port(inside, "d", :out) === 0.25 && port(inside, "d", :saturation) === Int8(0)
+        @test signal(inside, "d", :out) === 0.25 && signal(inside, "d", :saturation) === Int8(0)
         vector_integrator = at_t₀(DiscreteLimitedIntegrator(lower = SVector(-1, -1), upper = SVector(0.5, 0.5),
                                                        s0 = SVector(5.0, 0.25)))
-        @test port(vector_integrator, "d", :out) === SVector(0.5, 0.25)
-        @test port(vector_integrator, "d", :saturation) === SVector(Int8(1), Int8(0))
+        @test signal(vector_integrator, "d", :out) === SVector(0.5, 0.25)
+        @test signal(vector_integrator, "d", :saturation) === SVector(Int8(1), Int8(0))
     end
 
     @testset "the discrete integrators' reset is a level: the state lands at the next tick, the output at the reset tick stale (§5.3, D-313)" begin
@@ -1292,13 +1292,13 @@ function test_library()
             @test u_types(integrator) == (u = Float64, reset = Bool)
             sim = Simulation(discrete_reset_model(integrator, h); Δt_frame = h, Δt_base = h)
             init!(sim, set())
-            out = integrator isa DiscreteLimitedIntegrator ? (sim -> port(sim, "d", :out)) : (sim -> port(sim, "d"))
+            out = integrator isa DiscreteLimitedIntegrator ? (sim -> signal(sim, "d", :out)) : (sim -> signal(sim, "d"))
             # The flag rises at `5h`, where the output is still the integral, and
             # falls at `7h`, where the update first sums from `s0` again.
             for (t_plus, reset, value) in ((4h, false, 0.54), (h, true, 0.55), (h, true, 0.5), (h, false, 0.5),
                                            (h, false, 0.51), (h, false, 0.52))
                 step!(sim; t_plus = t_plus)
-                @test port(sim, "c") === reset
+                @test signal(sim, "c") === reset
                 @test out(sim) ≈ value atol = 1e-12
             end
             @test build(discrete_reset_model(integrator, h); activations = (Float64, LinearizeDual, ProbeDual)) isa Build
@@ -1307,7 +1307,7 @@ function test_library()
         clamped = Simulation(held_reset_model(DiscreteLimitedIntegrator(lower = 0, upper = 1, s0 = 2, reset = true), 1.0); Δt_frame = h, Δt_base = h)
         init!(clamped, set())
         step!(clamped; t_plus = h)
-        @test port(clamped, "i", :out) === 1.0 && port(clamped, "i", :saturation) === Int8(1)
+        @test signal(clamped, "i", :out) === 1.0 && signal(clamped, "i", :saturation) === Int8(1)
         vector_models = (held_reset_model(DiscreteIntegrator(s0 = SVector(0.0, 1.0), reset = true), SVector(1.0, -1.0)),
                          held_reset_model(DiscreteLimitedIntegrator(lower = SVector(0, 0), upper = SVector(1, 1), reset = true), SVector(1.0, -1.0)))
         for model in vector_models
@@ -1319,27 +1319,27 @@ function test_library()
         rising_sim = Simulation(limiter_model(0.0, 1.0); Δt_frame = 1//100, Δt_base = 1//100)
         init!(rising_sim, set())
         step!(rising_sim; t_plus = 1//10)
-        @test port(rising_sim, "c") == 0.02
+        @test signal(rising_sim, "c") == 0.02
         step!(rising_sim; t_plus = 1//100)
-        @test port(rising_sim, "c") == 0.04
+        @test signal(rising_sim, "c") == 0.04
         step!(rising_sim; t_plus = 1//4)
-        @test port(rising_sim, "c") ≈ 0.54 atol = 1e-12
+        @test signal(rising_sim, "c") ≈ 0.54 atol = 1e-12
         step!(rising_sim; t_plus = 1//4)
-        @test port(rising_sim, "c") == 1.0
+        @test signal(rising_sim, "c") == 1.0
         falling_sim = Simulation(limiter_model(1.0, 0.0); Δt_frame = 1//100, Δt_base = 1//100)
         init!(falling_sim, set())
         step!(falling_sim; t_plus = 1//10)
-        @test port(falling_sim, "c") == 0.95
+        @test signal(falling_sim, "c") == 0.95
         step!(falling_sim; t_plus = 1//10)
-        @test port(falling_sim, "c") ≈ 0.45 atol = 1e-12
+        @test signal(falling_sim, "c") ≈ 0.45 atol = 1e-12
         step!(falling_sim; t_plus = 1//10)
-        @test port(falling_sim, "c") == 0.0
+        @test signal(falling_sim, "c") == 0.0
         # `s0` is the previous output at the first tick, so `t₀` is one slew in.
         startup_sim = Simulation(fed_by(Constant(10.0), RateLimiter(rising = 2.0)); Δt_frame = 1//100, Δt_base = 1//100)
         init!(startup_sim, set())
-        @test port(startup_sim, "c") == 0.02
+        @test signal(startup_sim, "c") == 0.02
         step!(startup_sim; t_plus = 1//100)
-        @test port(startup_sim, "c") == 0.04
+        @test signal(startup_sim, "c") == 0.04
         @test Redstone.has_stage(y_direct, RateLimiter(rising = 1.0))
         @test !Redstone.has_stage(y_state, RateLimiter(rising = 1.0))
         err = failure(() -> build(feedback_loop(RateLimiter(rising = 1.0))))
@@ -1351,39 +1351,39 @@ function test_library()
         vector_sim = Simulation(vector_model; Δt_frame = 1//100, Δt_base = 1//100)
         init!(vector_sim, set())
         step!(vector_sim; t_plus = 1//10)
-        @test isapprox(port(vector_sim, "c"), SVector(0.22, -0.55); atol = 1e-12)
+        @test isapprox(signal(vector_sim, "c"), SVector(0.22, -0.55); atol = 1e-12)
         @test build(vector_model; activations = (Float64, LinearizeDual)) isa Build
         # The rates broadcast with `s0`, so each component slews at its own.
         rates_sim = Simulation(fed_by(Constant(SVector(1.0, -1.0)),
                                       RateLimiter(rising = SVector(2.0, 1.0), falling = SVector(5.0, 3.0))); Δt_frame = 1//100, Δt_base = 1//100)
         init!(rates_sim, set())
         step!(rates_sim; t_plus = 1//10)
-        @test isapprox(port(rates_sim, "c"), SVector(0.22, -0.33); atol = 1e-12)
+        @test isapprox(signal(rates_sim, "c"), SVector(0.22, -0.33); atol = 1e-12)
     end
 
     @testset "the backlash holds its output inside its deadband, follows the input at half a width outside it, and is feedthrough (§7.3, §5.3, D-313)" begin
         sim = Simulation(backlash_model(); Δt_frame = 1//100, Δt_base = 1//100)
         init!(sim, set())
-        @test port(sim, "c") == 0.0
+        @test signal(sim, "c") == 0.0
         step!(sim; t_plus = 1//10)
-        @test port(sim, "c") ≈ 0.9 atol = 1e-12
+        @test signal(sim, "c") ≈ 0.9 atol = 1e-12
         # 0.95 sits within 0.1 of 0.9, so the output holds.
         step!(sim; t_plus = 1//10)
-        @test port(sim, "c") ≈ 0.9 atol = 1e-12
+        @test signal(sim, "c") ≈ 0.9 atol = 1e-12
         step!(sim; t_plus = 1//10)
-        @test port(sim, "c") ≈ 0.6 atol = 1e-12
+        @test signal(sim, "c") ≈ 0.6 atol = 1e-12
         step!(sim; t_plus = 1//10)
-        @test port(sim, "c") ≈ 0.6 atol = 1e-12
+        @test signal(sim, "c") ≈ 0.6 atol = 1e-12
         # `s0` is the previous output at the first tick, so `t₀` already reads
         # within half a width of the input, or holds if it sat there.
         outside_sim = Simulation(fed_by(Constant(0.0), Backlash(width = 0.2, s0 = 0.5)); Δt_frame = 1//100, Δt_base = 1//100)
         init!(outside_sim, set())
-        @test port(outside_sim, "c") ≈ 0.1 atol = 1e-12
+        @test signal(outside_sim, "c") ≈ 0.1 atol = 1e-12
         step!(outside_sim; t_plus = 1//100)
-        @test port(outside_sim, "c") ≈ 0.1 atol = 1e-12
+        @test signal(outside_sim, "c") ≈ 0.1 atol = 1e-12
         inside_sim = Simulation(fed_by(Constant(0.0), Backlash(width = 0.2, s0 = 0.05)); Δt_frame = 1//100, Δt_base = 1//100)
         init!(inside_sim, set())
-        @test port(inside_sim, "c") == 0.05
+        @test signal(inside_sim, "c") == 0.05
         @test Redstone.has_stage(y_direct, Backlash(width = 1.0))
         @test !Redstone.has_stage(y_state, Backlash(width = 1.0))
         err = failure(() -> build(feedback_loop(Backlash(width = 1.0))))
@@ -1395,20 +1395,20 @@ function test_library()
                               Backlash(width = SVector(0.2, 0.4), s0 = SVector(0.0, 0.0)))
         vector_sim = Simulation(vector_model; Δt_frame = 1//100, Δt_base = 1//100)
         init!(vector_sim, set())
-        @test isapprox(port(vector_sim, "c"), SVector(0.9, -0.8); atol = 1e-12)
+        @test isapprox(signal(vector_sim, "c"), SVector(0.9, -0.8); atol = 1e-12)
         @test build(vector_model; activations = (Float64, LinearizeDual)) isa Build
         width_sim = Simulation(fed_by(Constant(SVector(1.0, -1.0)),
                                       Backlash(width = 0.2, s0 = SVector(0.0, 0.0))); Δt_frame = 1//100, Δt_base = 1//100)
         init!(width_sim, set())
-        @test isapprox(port(width_sim, "c"), SVector(0.9, -0.9); atol = 1e-12)
+        @test isapprox(signal(width_sim, "c"), SVector(0.9, -0.9); atol = 1e-12)
     end
 
     @testset "the Gaussian white noise is a pure function of its seed and tick, with the moments it claims (§7.3, §2.5, D-231, D-313)" begin
         sim = Simulation(noise_model(GaussianWhiteNoise(seed = 42, σ = 1.0)); Δt_frame = 1//100, Δt_base = 1//100)
         init!(sim, set())
-        @test port(sim, "c") == Redstone.Library.gaussian(42, 0)
+        @test signal(sim, "c") == Redstone.Library.gaussian(42, 0)
         @test Redstone.Library.gaussian(42, 0) ≈ 0.882248906222269 atol = 1e-12
-        samples = [(step!(sim; t_plus = 1//100); port(sim, "c")) for _ in 1:1000]
+        samples = [(step!(sim; t_plus = 1//100); signal(sim, "c")) for _ in 1:1000]
         @test samples == [Redstone.Library.gaussian(42, k) for k in 1:1000]
         # The store counts the ticks run, `t₀`'s included: the next sample's index.
         @test state(sim, "c") === UInt64(1001)
@@ -1424,12 +1424,12 @@ function test_library()
         @test y_types(vector_noise) == SVector{2, Float64}
         vector_sim = Simulation(noise_model(vector_noise); Δt_frame = 1//100, Δt_base = 1//100)
         init!(vector_sim, set())
-        @test isapprox(port(vector_sim, "c"), SVector(1.9884743323187353, -4.728511613462453); atol = 1e-12)
+        @test isapprox(signal(vector_sim, "c"), SVector(1.9884743323187353, -4.728511613462453); atol = 1e-12)
         # Three ticks on, `out` is sample 3, read over the sub-counters 6 and 7.
         for _ in 1:3
             step!(vector_sim; t_plus = 1//100)
         end
-        @test port(vector_sim, "c") ==
+        @test signal(vector_sim, "c") ==
               SVector(1.0, -1.0) .+ SVector(1.0, 2.0) .* SVector(Redstone.Library.gaussian(7, 6), Redstone.Library.gaussian(7, 7))
         # A matrix is four components in column-major order: sample 3 reads the
         # sub-counters 12 to 15.
@@ -1440,7 +1440,7 @@ function test_library()
         for _ in 1:3
             step!(matrix_sim; t_plus = 1//100)
         end
-        @test port(matrix_sim, "c") ==
+        @test signal(matrix_sim, "c") ==
               SMatrix{2, 2}(1.0, 2.0, 3.0, 4.0) .* SMatrix{2, 2}(ntuple(i -> Redstone.Library.gaussian(7, 11 + i), 4))
         # A scalar pairs with a vector, `μ` defaults to the scale's zero, and
         # `Float32` widens.
@@ -1540,10 +1540,10 @@ function test_library()
     @testset "the freeze drops the partials, and nothing else (§13.7, D-312)" begin
         sim = Simulation(freeze_model(); Δt_frame = 1//10)
         init!(sim, combine(at("p", condition(Pendulum(); θ = 0.3)), set(u = (τ = 0.0,))))
-        @test port(sim, "f") == port(sim, "p", :θ) == 0.3
+        @test signal(sim, "f") == signal(sim, "p", :θ) == 0.3
         linearization = linearize(sim, taps(x = (θ = get_state("p", :θ), ω = get_state("p", :ω)),
-                                            u = (τ = get_input(:τ),),
-                                            y = (direct = get_face(:direct), frozen = get_face(:frozen))))
+                                            u = (τ = get_input_face(:τ),),
+                                            y = (direct = get_output_face(:direct), frozen = get_output_face(:frozen))))
         @test linearization.y_labels == (:direct, :frozen)
         @test isapprox(linearization.C[1, :], [1, 0]; atol = 1e-12)
         @test iszero(linearization.C[2, :])
@@ -1569,9 +1569,9 @@ function test_library()
         for (value, flag) in ((true, STOP_REQUESTED), (false, NO_STOP))
             sim = Simulation(requested(value, "x"); Δt_frame = 1//100)
             init!(sim, set())
-            @test port(sim, "stop") === flag
+            @test signal(sim, "stop") === flag
             step!(sim; t_plus = 1//100)
-            @test port(sim, "stop") === flag
+            @test signal(sim, "stop") === flag
         end
         @test stop_reason(StopRequest(reason = "x")) == "x"
         @test stop_reason(StopRequest()) == ""
@@ -1597,7 +1597,7 @@ function test_library()
         init!(sim, set())
         step!(sim; t_plus = 0.5)
         @test state(sim, "i") ≈ 2.0 atol = 1e-12
-        @test port(sim, "i") == state(sim, "i")
+        @test signal(sim, "i") == state(sim, "i")
         vector_sim = Simulation(integrator_model(SVector(0.0, 1.0), SVector(1.0, -1.0)); Δt_frame = 1//100)
         init!(vector_sim, set())
         step!(vector_sim; t_plus = 0.5)
@@ -1649,11 +1649,11 @@ function test_library()
     @testset "the reset form linearizes as the plain one about a held `reset`, which no tap can seed (§14.10, D-168)" begin
         sim = Simulation(reset_root_model(); Δt_frame = 1//100)
         init!(sim, set(u = (in = 0.0, reset = false)))
-        linearization = linearize(sim, taps(x = (q = get_state("c"),), u = (in = get_input(:in),)))
+        linearization = linearize(sim, taps(x = (q = get_state("c"),), u = (in = get_input_face(:in),)))
         @test isapprox(linearization.A, [0.0;;]; atol = 1e-12)
         @test isapprox(linearization.B, [1.0;;]; atol = 1e-12)
         d = only(diagnostics(failure(() -> linearize(sim, taps(x = (q = get_state("c"),),
-                                                              u = (in = get_input(:in), r = get_input(:reset)))))))
+                                                              u = (in = get_input_face(:in), r = get_input_face(:reset)))))))
         @test d isa TapResolution && d.reason === :unseedable && d.tap === :u && d.declared === Bool
     end
 
@@ -1748,7 +1748,7 @@ function test_library()
         init!(sim, set())
         step!(sim; t_plus = 1.0)
         @test state(sim, "l") ≈ 1 - exp(-2) rtol = 1e-7
-        @test port(sim, "l") == state(sim, "l")
+        @test signal(sim, "l") == state(sim, "l")
         vector_sim = Simulation(lag_model(SVector(1.0, -2.0)); Δt_frame = 1//100)
         init!(vector_sim, set())
         step!(vector_sim; t_plus = 1.0)
@@ -1770,16 +1770,16 @@ function test_library()
         init!(sim, set(u = (in = SVector(1.0, -1.0),)))
         step!(sim; t_plus = 0.3)
         linearization = linearize(sim, taps(x = (q1 = get_state("c", "[1]"), q2 = get_state("c", "[2]")),
-                                            u = (in1 = get_input("in[1]"), in2 = get_input("in[2]")),
-                                            y = (out1 = get_face("out[1]"), out2 = get_face("out[2]"))))
+                                            u = (in1 = get_input_face("in[1]"), in2 = get_input_face("in[2]")),
+                                            y = (out1 = get_output_face("out[1]"), out2 = get_output_face("out[2]"))))
         @test isapprox(linearization.A, [-1 0.5; 0 -2]; atol = 1e-12)
         @test isapprox(linearization.B, [1 0.5; 0 1]; atol = 1e-12)
         @test isapprox(linearization.C, [1 2; 0 1]; atol = 1e-12)
         @test isapprox(linearization.D, zeros(2, 2); atol = 1e-12)
         # The bare state's headless `"[1]"` is its field `x` stepped, the one site (D-438).
         headed = linearize(sim, taps(x = (q1 = get_state("c", "x[1]"), q2 = get_state("c", "x[2]")),
-                                     u = (in1 = get_input("in[1]"), in2 = get_input("in[2]")),
-                                     y = (out1 = get_face("out[1]"), out2 = get_face("out[2]"))))
+                                     u = (in1 = get_input_face("in[1]"), in2 = get_input_face("in[2]")),
+                                     y = (out1 = get_output_face("out[1]"), out2 = get_output_face("out[2]"))))
         @test (headed.A, headed.B, headed.C, headed.D) ==
               (linearization.A, linearization.B, linearization.C, linearization.D)
         # The state is an `SVector` at every size, so a scalar system's tap
@@ -1787,7 +1787,7 @@ function test_library()
         scalar_sim = Simulation(fed(StateSpace(A = [-2.0;;], B = [3.0;;], C = [1.0;;])); Δt_frame = 1//100)
         init!(scalar_sim, set(u = (in = 0.0,)))
         scalar_linearization = linearize(scalar_sim, taps(x = (q = get_state("c", "[1]"),),
-                                                          u = (in = get_input(:in),)))
+                                                          u = (in = get_input_face(:in),)))
         @test isapprox(scalar_linearization.A, [-2.0;;]; atol = 1e-12)
         @test isapprox(scalar_linearization.B, [3.0;;]; atol = 1e-12)
         # The ports are scalars one wide and `SVector`s wider, by the matrix shapes.
@@ -1815,7 +1815,7 @@ function test_library()
         init!(sim, set())
         step!(sim; t_plus = 1.0)
         @test state(sim, "c")[1] ≈ 1 + exp(-1) rtol = 1e-7
-        @test port(sim, "c") == state(sim, "c")[1]
+        @test signal(sim, "c") == state(sim, "c")[1]
         @test build(scalar_model; activations = (Float64, LinearizeDual)) isa Build
         @test build(fed_by(Constant(SVector(1.0, -1.0)), two_state_system()); activations = (Float64, LinearizeDual)) isa Build
         @test build(linear_root_model(two_state_system()); activations = (Float64, LinearizeDual)) isa Build
@@ -1841,9 +1841,9 @@ function test_library()
         sim = Simulation(lag_pair_model(); Δt_frame = 1//100)
         init!(sim, set())
         step!(sim; t_plus = 0.3)
-        @test port(sim, "tf") ≈ port(sim, "l") rtol = 1e-12
+        @test signal(sim, "tf") ≈ signal(sim, "l") rtol = 1e-12
         step!(sim; t_plus = 0.7)
-        @test port(sim, "tf") ≈ port(sim, "l") rtol = 1e-12
+        @test signal(sim, "tf") ≈ signal(sim, "l") rtol = 1e-12
         # The realized state is the lag's scaled by `τ`.
         @test state(sim, "tf")[1] ≈ 0.5 * state(sim, "l") rtol = 1e-12
         @test build(lag_pair_model(); activations = (Float64, LinearizeDual)) isa Build
@@ -1852,8 +1852,8 @@ function test_library()
     @testset "the lead-lag and the second-order system linearize to their transfer functions (§14.10, D-313)" begin
         sim = Simulation(linear_root_model(lead_lag()); Δt_frame = 1//100)
         init!(sim, set(u = (in = 0.0,)))
-        linearization = linearize(sim, taps(x = (q = get_state("c", "[1]"),), u = (in = get_input(:in),),
-                                            y = (out = get_face(:out),)))
+        linearization = linearize(sim, taps(x = (q = get_state("c", "[1]"),), u = (in = get_input_face(:in),),
+                                            y = (out = get_output_face(:out),)))
         @test isapprox(linearization.A, [-5.0;;]; atol = 1e-12)
         @test isapprox(linearization.B, [1.0;;]; atol = 1e-12)
         @test isapprox(linearization.C, [-3.0;;]; atol = 1e-12)
@@ -1861,7 +1861,7 @@ function test_library()
         second_sim = Simulation(linear_root_model(second_order()); Δt_frame = 1//100)
         init!(second_sim, set(u = (in = 0.0,)))
         (; A, B, C, D) = linearize(second_sim, taps(x = (q1 = get_state("c", "[1]"), q2 = get_state("c", "[2]")),
-                                                    u = (in = get_input(:in),), y = (out = get_face(:out),)))
+                                                    u = (in = get_input_face(:in),), y = (out = get_output_face(:out),)))
         for s in (0, im, 2im, 1 + 3im)
             H = (C * ((s * I - A) \ B) + D)[1]
             @test abs(H - 4 / (s^2 + 1.2s + 4)) < 1e-12
@@ -1871,16 +1871,16 @@ function test_library()
     @testset "the transfer function starts at rest or at the steady state for `u0`, and refuses an improper function or an origin pole with `u0` (§13.7)" begin
         sim = Simulation(linear_root_model(TransferFunction(num = (1,), den = (0.5, 1), u0 = 3.0)); Δt_frame = 1//100)
         init!(sim, set(u = (in = 3.0,)))
-        @test port(sim, "c") == 3.0
+        @test signal(sim, "c") == 3.0
         step!(sim; t_plus = 1.0)
-        @test port(sim, "c") ≈ 3.0 rtol = 1e-12
+        @test signal(sim, "c") ≈ 3.0 rtol = 1e-12
         # A pole at the origin starts at rest.
         origin_pole = TransferFunction(num = (1,), den = (1, 0))
         @test origin_pole isa TransferFunction{1, false}
         origin_sim = Simulation(fed_by(Constant(1.0), origin_pole); Δt_frame = 1//100)
         init!(origin_sim, set())
         step!(origin_sim; t_plus = 1.0)
-        @test port(origin_sim, "c") ≈ 1.0 rtol = 1e-12
+        @test signal(origin_sim, "c") ≈ 1.0 rtol = 1e-12
         @test_throws ArgumentError TransferFunction(num = (1, 1, 1), den = (1, 1))
         @test_throws ArgumentError TransferFunction(num = (1,), den = (1, 0), u0 = 1.0)
         @test_throws ArgumentError TransferFunction(num = (1,), den = (0, 1))
@@ -1906,7 +1906,7 @@ function test_library()
         @test scaled.num == (6.0, 6.0) && scaled.den == (1.0, 5.0, 6.0)
         sim = Simulation(linear_root_model(scaled); Δt_frame = 1//100)
         init!(sim, set(u = (in = 2.0,)))
-        @test port(sim, "c") ≈ 2.0 rtol = 1e-12
+        @test signal(sim, "c") ≈ 2.0 rtol = 1e-12
         # The discrete pair take the same spelling, the roots in `z` and in `s`.
         in_z = DiscreteTransferFunction(zeros = (0.9,), poles = (0.5,))
         @test in_z.num == (1.0, -0.9) && in_z.den == (1.0, -0.5)
@@ -1973,7 +1973,7 @@ function test_library()
         sim = Simulation(fed_by(Constant(1.0), system); Δt_frame = 1//100, Δt_base = 1//100)
         init!(sim, set())
         step!(sim; t_plus = 5//100)
-        @test port(sim, "c") == 2(1 - 0.5^5)
+        @test signal(sim, "c") == 2(1 - 0.5^5)
         @test build(fed_by(Constant(1.0), system); activations = (Float64, LinearizeDual)) isa Build
         @test build(feedback_loop(system)) isa Build
         err = failure(() -> build(feedback_loop(DiscreteStateSpace(A = [0.5;;], B = [1.0;;], C = [1.0;;], D = [1.0;;]))))
@@ -1990,7 +1990,7 @@ function test_library()
         two_state_sim = Simulation(two_state_model; Δt_frame = 1//100, Δt_base = 1//100)
         init!(two_state_sim, set())
         step!(two_state_sim; t_plus = 3//100)
-        @test isapprox(port(two_state_sim, "c"), SVector(1.98, 2.44); atol = 1e-12)
+        @test isapprox(signal(two_state_sim, "c"), SVector(1.98, 2.44); atol = 1e-12)
         @test build(two_state_model; activations = (Float64, LinearizeDual)) isa Build
     end
 
@@ -2002,22 +2002,22 @@ function test_library()
         sim = Simulation(fed_by(Constant(1.0), strict); Δt_frame = 1//100, Δt_base = 1//100)
         init!(sim, set())
         step!(sim; t_plus = 5//100)
-        @test port(sim, "c") == 0.96875
+        @test signal(sim, "c") == 0.96875
         @test build(fed_by(Constant(1.0), strict); activations = (Float64, LinearizeDual)) isa Build
         # The steady state solves `(I - A) q = B u0`, so `out` starts at `G(1) u0`.
         steady = DiscreteTransferFunction(num = (0.5,), den = (1, -0.5), u0 = 2.0)
         @test Redstone.Library.held(steady).s0 == SVector(4.0)
         steady_sim = Simulation(fed_by(Constant(2.0), steady); Δt_frame = 1//100, Δt_base = 1//100)
         init!(steady_sim, set())
-        @test port(steady_sim, "c") == 2.0
+        @test signal(steady_sim, "c") == 2.0
         step!(steady_sim; t_plus = 1)
-        @test port(steady_sim, "c") == 2.0
+        @test signal(steady_sim, "c") == 2.0
         # At this pole `I - A` differs from `A`, which the pole at 0.5 cannot show.
         slow = DiscreteTransferFunction(num = (0.2,), den = (1, -0.8), u0 = 2.0)
         @test isapprox(Redstone.Library.held(slow).s0, SVector(10.0); atol = 1e-12)
         slow_sim = Simulation(fed_by(Constant(2.0), slow); Δt_frame = 1//100, Δt_base = 1//100)
         init!(slow_sim, set())
-        @test port(slow_sim, "c") ≈ 2.0 atol = 1e-12
+        @test signal(slow_sim, "c") ≈ 2.0 atol = 1e-12
         proper = DiscreteTransferFunction(num = (1, -0.9), den = (1, -0.5))
         @test typeof(proper) === DiscreteTransferFunction{1, true, 2, 2, 1}
         # The third denominator sums to about 5.6e-17, which an exact test would pass.
@@ -2034,12 +2034,12 @@ function test_library()
             sim = Simulation(fed_by(Constant(1.0), scalar_hold(); sample_times); Δt_frame = 1//100, Δt_base = 1//100)
             init!(sim, set())
             step!(sim; t_plus = 1)
-            @test port(sim, "c") ≈ 1 - exp(-1) atol = 1e-12
+            @test signal(sim, "c") ≈ 1 - exp(-1) atol = 1e-12
         end
         from_x0 = Simulation(fed_by(Constant(1.0), scalar_hold(x0 = 2.0)); Δt_frame = 1//100, Δt_base = 1//100)
         init!(from_x0, set())
         step!(from_x0; t_plus = 1)
-        @test port(from_x0, "c") ≈ 1 + exp(-1) atol = 1e-12
+        @test signal(from_x0, "c") ≈ 1 + exp(-1) atol = 1e-12
         (; A, B) = Redstone.Library.realization(scalar_hold(), 0.01)
         @test A[1] ≈ exp(-0.01) && B[1] ≈ 1 - exp(-0.01)
         # The two-state hold against the continuous system it wraps, RK4 at the
@@ -2051,27 +2051,27 @@ function test_library()
             init!(sim, set())
             step!(sim; t_plus = 3//10)
         end
-        @test isapprox(port(hold_sim, "c"), port(continuous_sim, "c"); atol = 1e-8)
+        @test isapprox(signal(hold_sim, "c"), signal(continuous_sim, "c"); atol = 1e-8)
         lag_sim = Simulation(hold_pair_model((1,), (0.5, 1), FirstOrderLag(τ = 0.5)); Δt_frame = 1//100, Δt_base = 1//100)
         init!(lag_sim, set())
         step!(lag_sim; t_plus = 1)
-        @test port(lag_sim, "d") ≈ 1 - exp(-2) atol = 1e-12
-        @test port(lag_sim, "d") ≈ port(lag_sim, "c") atol = 1e-8
+        @test signal(lag_sim, "d") ≈ 1 - exp(-2) atol = 1e-12
+        @test signal(lag_sim, "d") ≈ signal(lag_sim, "c") atol = 1e-8
         slow_sim = Simulation(hold_pair_model((1,), (0.5, 1), FirstOrderLag(τ = 0.5);
                                               sample_times = (d = Relative(5),)); Δt_frame = 1//100, Δt_base = 1//100)
         init!(slow_sim, set())
         step!(slow_sim; t_plus = 1)
-        @test port(slow_sim, "d") ≈ 1 - exp(-2) atol = 1e-12
+        @test signal(slow_sim, "d") ≈ 1 - exp(-2) atol = 1e-12
         steady_sim = Simulation(fed_by(Constant(3.0), DiscretizedTransferFunction(num = (1,), den = (0.5, 1), u0 = 3.0));
                                 Δt_frame = 1//100, Δt_base = 1//100)
         init!(steady_sim, set())
-        @test port(steady_sim, "c") == 3.0
+        @test signal(steady_sim, "c") == 3.0
         step!(steady_sim; t_plus = 1)
-        @test port(steady_sim, "c") ≈ 3.0 rtol = 1e-12
+        @test signal(steady_sim, "c") ≈ 3.0 rtol = 1e-12
         second_sim = Simulation(hold_pair_model((4,), (1, 1.2, 4), second_order()); Δt_frame = 1//100, Δt_base = 1//100)
         init!(second_sim, set())
         step!(second_sim; t_plus = 1)
-        @test port(second_sim, "d") ≈ port(second_sim, "c") atol = 1e-9
+        @test signal(second_sim, "d") ≈ signal(second_sim, "c") atol = 1e-9
         # The class is the continuous one: the lag breaks a loop, the lead-lag closes one.
         lag = DiscretizedTransferFunction(num = (1,), den = (0.5, 1))
         lead_lag_hold = DiscretizedTransferFunction(num = (1, 2), den = (1, 5))
@@ -2091,11 +2091,11 @@ function test_library()
         sim = Simulation(step_model(Step(t_step = 0.25)); Δt_frame = 1//10)
         init!(sim, set())
         step!(sim; t_plus = 0.2)
-        @test port(sim, "s") == 0.0 && state(sim, "i") == 0.0
+        @test signal(sim, "s") == 0.0 && state(sim, "i") == 0.0
         step!(sim; t_plus = 0.1)
         bracket_width = sim.model.deployment.localization_tol * sim.model.deployment.Δt_frame    # in time (§10.4)
         @test state(sim, "i") ≈ 0.05 atol = bracket_width
-        @test port(sim, "s") == 1.0
+        @test signal(sim, "s") == 1.0
         @test step_events(step_model(Step(t_step = 0.25))).policies === (fire = :localized,)
     end
 
@@ -2103,10 +2103,10 @@ function test_library()
         sim = Simulation(step_model(Step(t_step = 0.25, localized = false)); Δt_frame = 1//10)
         init!(sim, set())
         step!(sim; t_plus = 0.2)
-        @test port(sim, "s") == 0.0
+        @test signal(sim, "s") == 0.0
         step!(sim; t_plus = 0.1)
         @test state(sim, "i") == 0.0    # nothing lands inside the step
-        @test port(sim, "s") == 1.0
+        @test signal(sim, "s") == 1.0
         step!(sim; t_plus = 0.1)
         @test state(sim, "i") ≈ 0.1 atol = 1e-12
         @test step_events(step_model(Step(t_step = 0.25, localized = false))).policies === (fire = :non_localized,)
@@ -2116,7 +2116,7 @@ function test_library()
         for localized in (true, false), t_step in (0.0, -1.0)
             sim = Simulation(single(Step(t_step = t_step, localized = localized)); Δt_frame = 1//10)
             init!(sim, set())
-            @test modes(sim, "c") && port(sim, "c") == 1.0
+            @test modes(sim, "c") && signal(sim, "c") == 1.0
         end
     end
 
@@ -2125,9 +2125,9 @@ function test_library()
         source = Step(t_step = 0.25, before = SVector(0.0, 0.0), after = SVector(1.0, -1.0))
         sim = Simulation(single(source); Δt_frame = 1//10)
         init!(sim, set())
-        @test port(sim, "c") == SVector(0.0, 0.0)
+        @test signal(sim, "c") == SVector(0.0, 0.0)
         step!(sim; t_plus = 0.3)
-        @test port(sim, "c") == SVector(1.0, -1.0)
+        @test signal(sim, "c") == SVector(1.0, -1.0)
         @test Step(t_step = 0.25, after = 2) isa Step{Float64, true}
         @test build(step_model(Step(t_step = 0.25)); activations = (Float64, LinearizeDual)) isa Build
     end
@@ -2163,7 +2163,7 @@ function test_library()
             init!(sim, set())
             for (t_plus, out, passed) in ((2h, 0.0, 0), (h, 1.0, 1), (2h, -1.0, 2), (3h, 2.0, 3))
                 step!(sim; t_plus = t_plus)
-                @test port(sim, "s") === out && modes(sim, "s") === passed
+                @test signal(sim, "s") === out && modes(sim, "s") === passed
             end
             step!(sim; t_plus = 2h)
             @test state(sim, "i") ≈ integral atol = atol
@@ -2182,7 +2182,7 @@ function test_library()
             sim = Simulation(step_model(Sequence(times = (0.23, 0.27), values = (0, 1, 3), localized = localized)); Δt_frame = h)
             init!(sim, set())
             step!(sim; t_plus = 3h)
-            @test modes(sim, "s") === 2 && port(sim, "s") === 3.0
+            @test modes(sim, "s") === 2 && signal(sim, "s") === 3.0
             step!(sim; t_plus = h)
             @test state(sim, "i") ≈ integral atol = atol
         end
@@ -2191,12 +2191,12 @@ function test_library()
         for localized in (true, false)
             sim = Simulation(single(Sequence(times = (-1.0, 0.0, 0.5), values = (1, 2, 3, 4), localized = localized)); Δt_frame = h)
             init!(sim, set())
-            @test modes(sim, "c") === 2 && port(sim, "c") === 3.0
+            @test modes(sim, "c") === 2 && signal(sim, "c") === 3.0
             step!(sim; t_plus = 6h)
-            @test modes(sim, "c") === 3 && port(sim, "c") === 4.0
+            @test modes(sim, "c") === 3 && signal(sim, "c") === 4.0
             at_start = Simulation(single(Sequence(times = (0.0,), values = (1, 2), localized = localized)); Δt_frame = h)
             init!(at_start, set())
-            @test modes(at_start, "c") === 1 && port(at_start, "c") === 2.0
+            @test modes(at_start, "c") === 1 && signal(at_start, "c") === 2.0
         end
     end
 
@@ -2215,10 +2215,10 @@ function test_library()
         @test y_types(sequence) == Pinned{SVector{2, Float64}}
         sim = Simulation(single(sequence); Δt_frame = h)
         init!(sim, set())
-        @test port(sim, "c") === SVector(0.0, 0.0)
+        @test signal(sim, "c") === SVector(0.0, 0.0)
         for (t_plus, out) in ((3h, SVector(1.0, -1.0)), (2h, SVector(2.0, 3.0)))
             step!(sim; t_plus = t_plus)
-            @test port(sim, "c") === out
+            @test signal(sim, "c") === out
         end
         @test build(single(sequence); activations = (Float64, LinearizeDual, ProbeDual)) isa Build
     end
@@ -2251,15 +2251,15 @@ function test_library()
             init!(sim, set())
             step!(sim; t_plus = 0.7)
             @test state(sim, "li") == 0.5 && modes(sim, "li") === Int8(1)
-            @test port(sim, "li", :saturation) === modes(sim, "li")
+            @test signal(sim, "li", :saturation) === modes(sim, "li")
             step!(sim; t_plus = 1.3)
             bracket_width = sim.model.deployment.localization_tol * sim.model.deployment.Δt_frame    # in time (§10.4)
             @test state(sim, "li") ≈ -0.45 atol = bracket_width
             @test modes(sim, "li") === Int8(0)
-            @test port(sim, "li", :saturation) === modes(sim, "li")
+            @test signal(sim, "li", :saturation) === modes(sim, "li")
             step!(sim; t_plus = 1.0)
             @test state(sim, "li") == -1.0 && modes(sim, "li") === Int8(-1)
-            @test port(sim, "li", :saturation) === modes(sim, "li")
+            @test signal(sim, "li", :saturation) === modes(sim, "li")
         end
         # The derivative reads the mode, so the Jacobian does too.
         @test isapprox(component_linearization(LimitedIntegrator(lower = -1.0, upper = 0.5)).B, [1.0;;]; atol = 1e-12)
@@ -2267,7 +2267,7 @@ function test_library()
         init!(rig, set(u = (in = 1.0,)))
         step!(rig; t_plus = 0.7)
         @test state(rig, "c") == 0.5 && modes(rig, "c") === Int8(1)
-        linearization = linearize(rig, taps(x = (q = get_state("c"),), u = (in = get_input(:in),)))
+        linearization = linearize(rig, taps(x = (q = get_state("c"),), u = (in = get_input_face(:in),)))
         @test isapprox(linearization.B, [0.0;;]; atol = 1e-12)
         # An `x0` outside the limits is clamped at boundary zero (§10.6).
         clamped = Simulation(fed(LimitedIntegrator(x0 = 2.0, lower = -1.0, upper = 0.5)); Δt_frame = 1//10)
@@ -2305,21 +2305,21 @@ function test_library()
             @test state(sim, "li")[1] ≈ 0.4 atol = 1e-12
             @test state(sim, "li")[2] == 0.8
             @test modes(sim, "li") == SVector{2, Int8}(0, 1)
-            @test port(sim, "li", :saturation) === modes(sim, "li")
+            @test signal(sim, "li", :saturation) === modes(sim, "li")
             step!(sim; t_plus = 0.3)
             @test state(sim, "li") == SVector(0.5, 0.8)
             @test modes(sim, "li") == SVector{2, Int8}(1, 1)
-            @test port(sim, "li", :saturation) === modes(sim, "li")
+            @test signal(sim, "li", :saturation) === modes(sim, "li")
             step!(sim; t_plus = 1.3)
             bracket_width = sim.model.deployment.localization_tol * sim.model.deployment.Δt_frame    # in time (§10.4)
             @test state(sim, "li")[1] ≈ -0.45 atol = bracket_width
             @test state(sim, "li")[2] == 0.8
             @test modes(sim, "li") == SVector{2, Int8}(0, 1)
-            @test port(sim, "li", :saturation) === modes(sim, "li")
+            @test signal(sim, "li", :saturation) === modes(sim, "li")
             step!(sim; t_plus = 1.0)
             @test state(sim, "li") == SVector(-1.0, 0.8)
             @test modes(sim, "li") == SVector{2, Int8}(-1, 1)
-            @test port(sim, "li", :saturation) === modes(sim, "li")
+            @test signal(sim, "li", :saturation) === modes(sim, "li")
         end
         @test y_types(LimitedIntegrator(lower = SVector(-1.0, -1.0), upper = SVector(0.5, 0.8))) ==
               (out = SVector{2, Float64}, saturation = SVector{2, Int8})
@@ -2332,7 +2332,7 @@ function test_library()
         init!(rig, set(u = (in = SVector(1.0, 0.0),)))
         step!(rig; t_plus = 0.7)
         linearization = linearize(rig, taps(x = (q1 = get_state("c", "[1]"), q2 = get_state("c", "[2]")),
-                                            u = (in1 = get_input("in[1]"), in2 = get_input("in[2]"))))
+                                            u = (in1 = get_input_face("in[1]"), in2 = get_input_face("in[2]"))))
         @test isapprox(linearization.A, zeros(2, 2); atol = 1e-12)
         @test isapprox(linearization.B, diagm([0.0, 1.0]); atol = 1e-12)
     end
@@ -2444,20 +2444,20 @@ function test_library()
             init!(sim, set())
             step!(sim; t_plus = 1.0)
             @test state(sim, "li") === (q = 0.5, v = 0.0) && modes(sim, "li") === Int8(1)
-            @test port(sim, "li", :velocity) === 0.0
-            @test port(sim, "li", :saturation) === modes(sim, "li")
+            @test signal(sim, "li", :velocity) === 0.0
+            @test signal(sim, "li", :saturation) === modes(sim, "li")
             step!(sim; t_plus = 1.0)
             bracket_width = sim.model.deployment.localization_tol * sim.model.deployment.Δt_frame    # in time (§10.4)
             @test state(sim, "li").q ≈ 0.5 - 0.95^2 / 2 atol = bracket_width
             @test state(sim, "li").v ≈ -0.95 atol = bracket_width
             @test modes(sim, "li") === Int8(0)
-            @test port(sim, "li", :velocity) === state(sim, "li").v
+            @test signal(sim, "li", :velocity) === state(sim, "li").v
             step!(sim; t_plus = 1.0)
             @test state(sim, "li") === (q = -1.0, v = 0.0) && modes(sim, "li") === Int8(-1)
-            @test port(sim, "li", :saturation) === modes(sim, "li")
+            @test signal(sim, "li", :saturation) === modes(sim, "li")
         end
         # The derivative reads the mode, so the Jacobian does too.
-        double_taps = taps(x = (q = get_state("c", "q"), v = get_state("c", "v")), u = (in = get_input(:in),))
+        double_taps = taps(x = (q = get_state("c", "q"), v = get_state("c", "v")), u = (in = get_input_face(:in),))
         free_rig = Simulation(fed(LimitedDoubleIntegrator(lower = -1.0, upper = 0.5)); Δt_frame = 1//10)
         init!(free_rig, set(u = (in = 0.0,)))
         free_linearization = linearize(free_rig, double_taps)
@@ -2583,7 +2583,7 @@ function test_library()
             @test state(sim, "li").v[1] ≈ 0.9 atol = 1e-12
             @test state(sim, "li").q[2] == 0.8 && state(sim, "li").v[2] == 0.0
             @test modes(sim, "li") == SVector{2, Int8}(0, 1)
-            @test port(sim, "li", :saturation) === modes(sim, "li")
+            @test signal(sim, "li", :saturation) === modes(sim, "li")
             step!(sim; t_plus = 0.1)
             @test state(sim, "li") === (q = SVector(0.5, 0.8), v = SVector(0.0, 0.0))
             @test modes(sim, "li") == SVector{2, Int8}(1, 1)
@@ -2593,11 +2593,11 @@ function test_library()
             @test state(sim, "li").v[1] ≈ -0.95 atol = bracket_width
             @test state(sim, "li").q[2] == 0.8 && state(sim, "li").v[2] == 0.0
             @test modes(sim, "li") == SVector{2, Int8}(0, 1)
-            @test port(sim, "li", :velocity) === state(sim, "li").v
+            @test signal(sim, "li", :velocity) === state(sim, "li").v
             step!(sim; t_plus = 1.0)
             @test state(sim, "li") === (q = SVector(-1.0, 0.8), v = SVector(0.0, 0.0))
             @test modes(sim, "li") == SVector{2, Int8}(-1, 1)
-            @test port(sim, "li", :saturation) === modes(sim, "li")
+            @test signal(sim, "li", :saturation) === modes(sim, "li")
         end
         # At 0.9 only component 2 is clamped, at its lower limit, while
         # component 1 is free and checked.
@@ -2672,7 +2672,7 @@ function test_library()
         for (t_plus, out, relay_state) in ((0.5, 0.0, Int8(0)), (0.4, 1.0, Int8(1)), (0.6, 1.0, Int8(1)),
                                             (0.4, 0.0, Int8(0)))
             step!(sim; t_plus = t_plus)
-            @test port(sim, "r") == out && modes(sim, "r") === relay_state
+            @test signal(sim, "r") == out && modes(sim, "r") === relay_state
         end
         for (value, relay_state) in ((1.0, Int8(1)), (0.5, Int8(0)))
             model = Group((; k = Constant(value), r = Relay(lower = 0.2, upper = 0.8));
@@ -2694,7 +2694,7 @@ function test_library()
                                            (0.6, SVector(1.0, 0.0), SVector{2, Int8}(1, 0)),
                                            (0.4, SVector(0.0, 0.0), SVector{2, Int8}(0, 0)))
             step!(sim; t_plus = t_plus)
-            @test port(sim, "r") == out && modes(sim, "r") == relay_state
+            @test signal(sim, "r") == out && modes(sim, "r") == relay_state
         end
         model = Group((; k = Constant(SVector(1.0, 0.5)), r = Relay(lower = SVector(0.2, 0.2), upper = SVector(0.8, 0.8)));
                       local_wires = ("k/y" => "r/u",))
@@ -2708,9 +2708,9 @@ function test_library()
         sim = Simulation(Group((; k = Constant(0.0), r = Relay(lower = 0, upper = 0)); local_wires = ("k/y" => "r/u",));
                          Δt_frame = h)
         init!(sim, set())
-        @test modes(sim, "r") === Int8(1) && port(sim, "r") === 1.0
+        @test modes(sim, "r") === Int8(1) && signal(sim, "r") === 1.0
         step!(sim; t_plus = 3h)
-        @test modes(sim, "r") === Int8(1) && port(sim, "r") === 1.0
+        @test modes(sim, "r") === Int8(1) && signal(sim, "r") === 1.0
         @test isempty(writer_status(latest(sim), "loop").recent)
         vector_sim = Simulation(Group((; k = Constant(SVector(0.0, 0.0)), r = Relay(lower = SVector(0, 0), upper = SVector(0, 0)));
                                       local_wires = ("k/y" => "r/u",)); Δt_frame = h)
@@ -2729,7 +2729,7 @@ function test_library()
             init!(sim, set())
             for (t_plus, out) in ((4h, false), (h, true), (10h, true), (h, false))
                 step!(sim; t_plus = t_plus)
-                @test port(sim, "c") === out && modes(sim, "c") === Int8(out)
+                @test signal(sim, "c") === out && modes(sim, "c") === Int8(out)
             end
             # Hysteresis: on at 0.75, off past 1.75. At 0.5, 0.9, 1.5 (inside
             # the band, still on) and 1.9.
@@ -2737,21 +2737,21 @@ function test_library()
             init!(sim, set())
             for (t_plus, out) in ((5h, false), (4h, true), (6h, true), (4h, false))
                 step!(sim; t_plus = t_plus)
-                @test port(sim, "c") === out && modes(sim, "c") === Int8(out)
+                @test signal(sim, "c") === out && modes(sim, "c") === Int8(out)
             end
             # From boundary zero: above switches on, inside the band stays off.
             for (value, out) in ((1.0, true), (0.5, false))
                 constant_sim = Simulation(constant_comparator(value, Comparator(lower = 0.25, upper = 0.75, localized = localized));
                                           Δt_frame = h)
                 init!(constant_sim, set())
-                @test port(constant_sim, "c") === out
+                @test signal(constant_sim, "c") === out
             end
             # An input exactly on a plain threshold reads above, once: the fall
             # is strict, so the two switches do not re-enable each other.
             on_sim = Simulation(constant_comparator(0.0, Comparator(threshold = 0.0, localized = localized)); Δt_frame = h)
             init!(on_sim, set())
             step!(on_sim; t_plus = h)
-            @test port(on_sim, "c") === true
+            @test signal(on_sim, "c") === true
             @test isempty(writer_status(latest(on_sim), "loop").recent)
         end
     end
@@ -2786,7 +2786,7 @@ function test_library()
                                 Δt_frame = h)
             init!(on_sim, set())
             step!(on_sim; t_plus = h)
-            @test port(on_sim, "c") === SVector(true, true)
+            @test signal(on_sim, "c") === SVector(true, true)
             @test modes(on_sim, "c") === SVector{2, Int8}(1, 1)
             @test isempty(writer_status(latest(on_sim), "loop").recent)
         end
@@ -2798,7 +2798,7 @@ function test_library()
             for (t_plus, out) in ((5h, SVector(false, false)), (2h, SVector(false, true)), (2h, SVector(true, true)),
                                   (6h, SVector(true, false)), (4h, SVector(false, false)))
                 step!(sim; t_plus = t_plus)
-                @test port(sim, "c") === out && modes(sim, "c") === Int8.(out)
+                @test signal(sim, "c") === out && modes(sim, "c") === Int8.(out)
             end
             @test build(vector_comparator_model(localized); activations = (Float64, LinearizeDual, ProbeDual)) isa Build
         end
@@ -2923,10 +2923,10 @@ function test_library()
             @test build(model; activations = (Float64, LinearizeDual)) isa Build
             sim = Simulation(model; Δt_frame = 1//100)
             init!(sim, set(u = inputs))
-            real_inputs = tracking ? (r = get_input(:r), y = get_input(:y), v = get_input(:v)) :
-                                     (r = get_input(:r), y = get_input(:y))
+            real_inputs = tracking ? (r = get_input_face(:r), y = get_input_face(:y), v = get_input_face(:v)) :
+                                     (r = get_input_face(:r), y = get_input_face(:y))
             linearization = linearize(sim, taps(x = (q = get_state("controller", :q), yf = get_state("controller", :yf)),
-                                                u = real_inputs, y = (u = get_face(:u),)))
+                                                u = real_inputs, y = (u = get_output_face(:u),)))
             @test isapprox(linearization.A, expected.A; atol = 1e-12)
             @test isapprox(linearization.B, expected.B; atol = 1e-12)
             @test isapprox(linearization.C, expected.C; atol = 1e-12)
@@ -2976,8 +2976,8 @@ function test_library()
         d = only(diagnostics(err))
         @test d isa AlgebraicCycle && d.classification === :artificial
         @test d.dead == [("controller", :Ki, :u)]
-        samples = loop_samples(sim -> port(sim, "", :y), scheduled_pid_loop(), 20)
-        plain_samples = loop_samples(sim -> port(sim, "", :y), pid_single_loop(pid_controller(false, false)), 20)
+        samples = loop_samples(sim -> signal(sim, "", :y), scheduled_pid_loop(), 20)
+        plain_samples = loop_samples(sim -> signal(sim, "", :y), pid_single_loop(pid_controller(false, false)), 20)
         @test maximum(abs.(samples .- plain_samples)) <= 1e-12
     end
 
@@ -3014,9 +3014,9 @@ function test_library()
             end
         end
         @test build(vector_pid_loop(); activations = (Float64, LinearizeDual)) isa Build
-        samples = loop_samples(sim -> port(sim, "", :y), vector_pid_loop(), 20)
-        first_samples = loop_samples(sim -> port(sim, "", :y), pid_single_loop(pid_controller(false, false)), 20)
-        second_samples = loop_samples(sim -> port(sim, "", :y), pid_single_loop(PID(; second_gains...); level = 3.0), 20)
+        samples = loop_samples(sim -> signal(sim, "", :y), vector_pid_loop(), 20)
+        first_samples = loop_samples(sim -> signal(sim, "", :y), pid_single_loop(pid_controller(false, false)), 20)
+        second_samples = loop_samples(sim -> signal(sim, "", :y), pid_single_loop(PID(; second_gains...); level = 3.0), 20)
         @test maximum(abs.(getindex.(samples, 1) .- first_samples)) <= 1e-12
         @test maximum(abs.(getindex.(samples, 2) .- second_samples)) <= 1e-12
     end
@@ -3043,19 +3043,19 @@ function test_library()
             @test state(sim, "controller") ≤ 1.2
             @test modes(sim, "controller") === saturation
         end
-        @test port(sim, "plant") ≈ 1.0 atol = 1e-3
+        @test signal(sim, "plant") ≈ 1.0 atol = 1e-3
         # Non-localized, the departure moves by up to one step.
         non_localized_sim = Simulation(servo_loop(false); Δt_frame = 1//100)
         init!(non_localized_sim, set())
         step!(non_localized_sim; t_plus = 40.0)
-        @test port(non_localized_sim, "plant") ≈ 1.0 atol = 1e-3
+        @test signal(non_localized_sim, "plant") ≈ 1.0 atol = 1e-3
     end
 
     @testset "the PID's correction against its own limits stops a single loop's windup (§13.7, D-313)" begin
         gains = (Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, u_min = -1.0, u_max = 1.0)
         @test build(pid_single_loop(PID(; gains..., Tt = 1.0)); activations = (Float64, LinearizeDual)) isa Build
         uncorrected, corrected =
-            (loop_samples(sim -> (y = port(sim, "", :y), q = state(sim, "controller").q),
+            (loop_samples(sim -> (y = signal(sim, "", :y), q = state(sim, "controller").q),
                           pid_single_loop(PID(; gains..., Tt = Tt)), 40) for Tt in (Inf, 1.0))
         @test maximum(sample.y for sample in uncorrected) > 8.0    # 8.18
         @test maximum(sample.y for sample in corrected) < 5.5      # 5.33
@@ -3072,10 +3072,10 @@ function test_library()
         # its child `int`, and its `u` a face. At `Tt = 2.0` the division by `Tt`
         # changes the correction.
         for Tt in (1.0, 2.0)
-            primitive_samples = loop_samples(sim -> (y = port(sim, "", :y), u = port(sim, "controller", :u),
+            primitive_samples = loop_samples(sim -> (y = signal(sim, "", :y), u = signal(sim, "controller", :u),
                                                  q = state(sim, "controller").q),
                                          pid_single_loop(PID(; gains..., Tt = Tt)), 40)
-            assembly_samples = loop_samples(sim -> (y = port(sim, "", :y), u = port(sim, "controller", :u),
+            assembly_samples = loop_samples(sim -> (y = signal(sim, "", :y), u = signal(sim, "controller", :u),
                                                     q = state(sim, "controller/int")),
                                             pid_single_loop(pid_assembly(; gains..., Tt = Tt)), 40)
             for name in (:y, :u, :q)
@@ -3091,8 +3091,8 @@ function test_library()
             @test build(model; activations = (Float64, LinearizeDual)) isa Build
             sim = Simulation(model; Δt_frame = 1//100)
             init!(sim, set(u = (r = 0.0, y = 0.0)))
-            linearization = linearize(sim, taps(x = state_taps, u = (r = get_input(:r), y = get_input(:y)),
-                                                y = (u = get_face(:u),)))
+            linearization = linearize(sim, taps(x = state_taps, u = (r = get_input_face(:r), y = get_input_face(:y)),
+                                                y = (u = get_output_face(:u),)))
             @test isapprox(linearization.A, plain_matrices.A; atol = 1e-12)
             @test isapprox(linearization.B, plain_matrices.B; atol = 1e-12)
             @test isapprox(linearization.C, plain_matrices.C; atol = 1e-12)
@@ -3104,7 +3104,7 @@ function test_library()
         # The positive half of the artificial-cycle refusal above.
         gains = (Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1)
         @test build(pid_servo_loop(PID(; gains..., tracking = true, Tt = 1.0)); activations = (Float64, LinearizeDual)) isa Build
-        untracked, tracked = (loop_samples(sim -> port(sim, "", :y), pid_servo_loop(controller), 40)
+        untracked, tracked = (loop_samples(sim -> signal(sim, "", :y), pid_servo_loop(controller), 40)
                               for controller in (PID(; gains...), PID(; gains..., tracking = true, Tt = 1.0)))
         @test maximum(untracked) > 8.5    # 8.71
         @test maximum(tracked) < 6.5      # 5.96
@@ -3119,7 +3119,7 @@ function test_library()
         @test build(pid_cascade(PID(; gains..., Tt = 2.0, hold = true, tracking = true); hold = true, tracking = true);
                     activations = (Float64, LinearizeDual)) isa Build
         plain, held, tracking_long, tracking_short, gated_long, gated_short =
-            (loop_samples(sim -> port(sim, "", :y),
+            (loop_samples(sim -> signal(sim, "", :y),
                           pid_cascade(PID(; gains..., Tt = Tt, hold = hold, tracking = tracking);
                                       hold = hold, tracking = tracking), 60)
              for (hold, tracking, Tt) in ((false, false, Inf), (true, false, Inf), (false, true, 2.0),
@@ -3221,7 +3221,7 @@ function test_library()
                  (pid_servo_loop(DiscretePID(; gains..., Tt = 1.0, tracking = true)), 40, 5.935, 23.6),
                  (pid_cascade(DiscretePID(Kp = 0.5, Ki = 0.1, Tt = 2.0, hold = true, tracking = true);
                               hold = true, tracking = true), 60, 5.202, 27.0))
-            samples = loop_samples(sim -> port(sim, "", :y), model, t_end)
+            samples = loop_samples(sim -> signal(sim, "", :y), model, t_end)
             @test maximum(samples) ≈ peak atol = 0.005
             @test settling_time(samples) == settled
         end
@@ -3290,7 +3290,7 @@ function test_library()
                                  Δt_frame = 1//100, Δt_base = 1//100)
         init!(limited_sim, set(u = (mode = false,)))
         limited_frames = [(step!(limited_sim; frames = 1);
-                           (u_raw = port(limited_sim, "a", :u_raw), q = state(limited_sim, "a").q)) for _ in 1:200]
+                           (u_raw = signal(limited_sim, "a", :u_raw), q = state(limited_sim, "a").q)) for _ in 1:200]
         moved = [limited_frames[k].q !== (k == 1 ? 0.0 : limited_frames[k - 1].q) for k in 1:200]
         @test findall(moved) == findall(frame -> frame.u_raw > 1.0, limited_frames) == 50:86
         @test limited_frames[end].q ≈ -2.9858991837419993 atol = 1e-9
@@ -3448,7 +3448,7 @@ function test_library()
         sim = Simulation(tracker_loop(DiscreteLQRTracker(; plain..., u_max = SVector(0.4, Inf))); Δt_frame = 1//100, Δt_base = 1//100)
         init!(sim, set())
         samples = [(step!(sim; frames = 1);
-                    (u_raw = port(sim, "controller", :u_raw), saturated = port(sim, "controller", :saturated)))
+                    (u_raw = signal(sim, "controller", :u_raw), saturated = signal(sim, "controller", :saturated)))
                    for _ in 1:100]
         first_saturated = findfirst(sample -> sample.u_raw[1] > 0.4, samples)
         @test samples[first_saturated].saturated === SVector{2, Int8}(0, 0)
@@ -3792,6 +3792,6 @@ function test_library()
         @test build(rig).structure.root_inputs == [:var"dut.k"]
         sim = Simulation(rig; Δt_frame = 1//100)
         init!(sim, set(u = (var"dut.k" = 2.0,)))
-        @test port(sim, "dut", :h) == rig.stub.value.h0 * 2
+        @test signal(sim, "dut", :h) == rig.stub.value.h0 * 2
     end
 end

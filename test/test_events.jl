@@ -261,7 +261,7 @@ function test_events()
         stage!(sim, "in" => 1.0)                     # the input epoch seam, staged (§11.4)
         step!(sim; t_plus = 0.3)                     # drained at the frame top: the first boundary sees the edge
         @test modes(sim, "c") === (state = :fired, count = 1)
-        @test port(sim, "c", :on) === true  # the settled sweep published the new mode
+        @test signal(sim, "c", :on) === true  # the settled sweep published the new mode
         step!(sim; t_plus = 0.9)                     # sticky: holding presents no further edge
         @test modes(sim, "c").count == 1
 
@@ -312,7 +312,7 @@ function test_events()
             @test modes(sim, "trig").state === :fired
             @test modes(sim, "f1").state === :on
             @test modes(sim, "f2").state === :on
-            @test port(sim, "f2", :on) === true
+            @test signal(sim, "f2", :on) === true
         end
     end
 
@@ -346,7 +346,7 @@ function test_events()
             @test state(sim, "c").q ≈ q_ref(67) rtol = 1e-9
             step!(sim; t_plus = 0.3)
             @test state(sim, "c").q ≈ q_ref(70) rtol = 1e-9
-            @test port(sim, "c", :q) ≈ q_ref(70) rtol = 1e-9   # the post-fire re-sweep published it
+            @test signal(sim, "c", :q) ≈ q_ref(70) rtol = 1e-9   # the post-fire re-sweep published it
         end
     end
 
@@ -419,7 +419,7 @@ function test_events()
         # Boundary zero already projects (§14.5), and the sweep decodes the
         # projected state — a wrong order would publish c = 2.0.
         @test state(sim, "c").r ≈ SVector(1.0, 0.0) atol = 1e-15
-        @test port(sim, "c", :c) == 1.0
+        @test signal(sim, "c", :c) == 1.0
         run!(sim; t_end = 1.0)
         r = state(sim, "c").r
         @test r[1]^2 + r[2]^2 ≈ 1.0 atol = 1e-14             # pinned to the manifold
@@ -437,7 +437,7 @@ function test_events()
         step!(sim; frames = 1)
         @test modes(sim, "c") == (resets = 1, leaks = 0)
         @test state(sim, "c").q ≈ 0.5 atol = 1e-12
-        @test port(sim, "c", :q) ≈ 0.5 atol = 1e-12
+        @test signal(sim, "c", :q) ≈ 0.5 atol = 1e-12
         step!(sim; frames = 3)
         @test modes(sim, "c") == (resets = 1, leaks = 0)     # the edge is spent, and `q` stays pinned
         @test state(sim, "c").q ≈ 0.5 atol = 1e-12
@@ -480,14 +480,14 @@ function test_events()
         # carries the flip.
         sim = Simulation(overloaded(); Δt_frame = 1//10)
         init!(sim)
-        @test port(sim, "mon", :tripped) === false       # before the crossing
+        @test signal(sim, "mon", :tripped) === false       # before the crossing
         run!(sim; t_end = 5.0)
         record = termination(sim)
         @test record.source === ModelRequestedStop("stop", :y, "overload tripped")
         @test record.t ≈ 0.315 atol = 1e-6               # the localized crossing
         @test modes(sim, "mon").tripped === true
-        @test port(sim, "mon", :tripped) === true
-        @test port(latest(sim), "mon", :tripped) === true
+        @test signal(sim, "mon", :tripped) === true
+        @test signal(latest(sim), "mon", :tripped) === true
     end
 
     @testset "an overlay fires the guard it moves into holding, at the overlay boundary (§12.6, D-429)" begin
@@ -498,8 +498,8 @@ function test_events()
         step!(sim; frames = 2)
         @test modes(sim, "c") === (state = :armed, count = 0)
         overlay!(sim, set(u = (in = 1.0,)))
-        @test port(sim, "", :in) == 1.0 && latest(sim).t == 0.2
-        @test modes(sim, "c") === (state = :fired, count = 1) && port(sim, "c", :on) === true
+        @test signal(sim, "", :in) == 1.0 && latest(sim).t == 0.2
+        @test modes(sim, "c") === (state = :fired, count = 1) && signal(sim, "c", :on) === true
         step!(sim)
         @test modes(sim, "c") === (state = :fired, count = 1)
 
@@ -509,7 +509,7 @@ function test_events()
         init!(saw)
         step!(saw; frames = 2)
         overlay!(saw, at("c", set(x = (q = 1.5,))))
-        @test state(saw, "c").q ≈ 0.5 && port(saw, "c", :q) ≈ 0.5
+        @test state(saw, "c").q ≈ 0.5 && signal(saw, "c", :q) ≈ 0.5
         step!(saw)
         @test state(saw, "c").q ≈ 0.6
     end
@@ -533,7 +533,7 @@ function test_events()
         step!(sim)
         overlay!(sim, at("c", set(x = (r = SVector(3.0, 0.0),))))
         @test state(sim, "c").r ≈ SVector(1.0, 0.0) atol = 1e-15
-        @test port(sim, "c", :c) == 1.0
+        @test signal(sim, "c", :c) == 1.0
     end
 
     @testset "a handler's `x` and `m` replace a bare state and a bare mode store whole (§5.2, §9.5)" begin
@@ -542,9 +542,9 @@ function test_events()
         sim = Simulation(single(BareLatch()); Δt_frame = 1//10)
         init!(sim)
         step!(sim; t_plus = 0.5)
-        @test modes(sim, "c") === false && port(sim, "c", :latched) === false
+        @test modes(sim, "c") === false && signal(sim, "c", :latched) === false
         step!(sim; t_plus = 1.0)
-        @test modes(sim, "c") === true && port(sim, "c", :latched) === true
+        @test modes(sim, "c") === true && signal(sim, "c", :latched) === true
         @test state(sim, "c") ≈ SVector(0.5, -1.0) atol = 1e-9
         @test build(single(BareLatch()); activations = (Float64, LinearizeDual)) isa Build
     end

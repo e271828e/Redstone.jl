@@ -159,7 +159,7 @@ Traps the code does not warn about, each hit more than once while building.
   typed decimal on the lattice is that float; `k * Float64(Δt_frame)` is
   not, and can sit an ulp off. A step's length is the difference of its two
   clocks (D-455); a derived index takes the helper its sibling door uses;
-- **a test that stages a root input reads it back with `get_input`** and
+- **a test that stages a root input reads it back with `get_input_face`** and
   pins the snapshot where it changes: `stage!` reports a misspelled face
   to the harness writer's diagnostic cell, never to the caller, and a
   write staged after `step!` to a boundary reaches that boundary's tick

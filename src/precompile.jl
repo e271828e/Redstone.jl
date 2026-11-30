@@ -33,7 +33,7 @@ workload_loop() = Group((
     workload()
 
 The workload's body: `workload_loop` through `build`, the build's `show`,
-`Simulation`, `init!`, `step!`, `run!`, `port`, `state`, `series` and a
+`Simulation`, `init!`, `step!`, `run!`, `signal`, `state`, `series` and a
 `checkpoint` restored, a run under `BS3`, then `trim!` and `linearize` on a
 further simulation of the same build. `@compile_workload` runs it once while
 the package precompiles.
@@ -45,7 +45,7 @@ function workload()
     init!(sim, set(u = (disturbance = 0.0,)))
     step!(sim)
     run!(sim; t_end = 0.1)
-    port(sim, "plant")
+    signal(sim, "plant")
     state(sim, "plant")
     series(sim, reads(y = get_output("plant")))
     restore!(sim, checkpoint(sim))
@@ -61,7 +61,7 @@ function workload()
         tolerances = (q̇₂ = 1e-9,)); baseline = set(u = (disturbance = 0.0,)))
     linearize(trim_sim, taps(
         x = (q₁ = get_state("plant", "[1]"), q₂ = get_state("plant", "[2]")),
-        u = (d = get_input(:disturbance),), y = (y = get_output("plant"),)))
+        u = (d = get_input_face(:disturbance),), y = (y = get_output("plant"),)))
     nothing
 end
 

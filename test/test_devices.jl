@@ -295,7 +295,7 @@ function test_devices()
         # The staged batch was applied by a drain the stop did not beat, or still
         # pends in the cell — exactly one of the two, timing's choice — and init!
         # clears whatever pends with the trajectory it predates (§12.6).
-        @test (port(sim, "", :a) === 0.7) ⊻
+        @test (signal(sim, "", :a) === 0.7) ⊻
               ((@atomic handle.writer.cell.pending) !== nothing)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         @test (@atomic handle.writer.cell.pending) === nothing
@@ -1165,7 +1165,7 @@ function test_devices()
             attach!(sim, Pad("p"), Enumerated("a"))
             init!(sim, set(u = (a = 0.0, b = 0.0)))
             run!(sim; t_end = 0.5)
-            port(sim, "s", :e)
+            signal(sim, "s", :e)
         end
         @test trajectories[1] === trajectories[2]
     end
@@ -1241,14 +1241,14 @@ function test_devices()
         @test pending(greedy_handle, 1) === nothing       # another device's write is invisible
         snapshot = latest(sim)
         @test peek(views[("ctl", :e)], enumerated_handle, snapshot) === 3.0
-        @test port(snapshot, "", :in) === 1.0
+        @test signal(snapshot, "", :in) === 1.0
         @test peek(views[("inner/g", :e)], enumerated_handle, snapshot) === 2.0
         @test peek(views[("inner/g", :out)], enumerated_handle, snapshot) === 4.0
         stage!(enumerated_handle, "in" => 4.0)
         @test pending(enumerated_handle, 1) === Some(4.0) # newest wins
         run!(sim; t_end = 0.3)
         @test pending(enumerated_handle, 1) === nothing   # the drain took it
-        @test port(latest(sim), "", :in) === 4.0
+        @test signal(latest(sim), "", :in) === 4.0
         detach!(sim, dev)
         @test pending(enumerated_handle, 1) === nothing   # a read, legal on a retired handle
     end
@@ -1263,7 +1263,7 @@ function test_devices()
             stage!(handle, "in" => peek(view, handle, snapshot) + 1.0)
         end
         @test pending(handle, 1) === Some(4.0)
-        @test port(latest(sim), "", :in) === 1.0
+        @test signal(latest(sim), "", :in) === 1.0
     end
 
     @testset "a staged edit shows through the peek while paused, and through the snapshot after the un-pause drain (§11.7, §12.1)" begin
@@ -1278,9 +1278,9 @@ function test_devices()
             parked = timedwait(() -> parked_in(loop_task, sim.control.wake), 10.0) === :ok
             stage!(handle, "in" => 7.0)
             peeked = peek(view, handle, latest(sim))
-            held_back = port(latest(sim), "", :in)
+            held_back = signal(latest(sim), "", :in)
             resume!(sim)
-            applied = timedwait(() -> port(latest(sim), "", :in) == 7.0, 10.0) === :ok
+            applied = timedwait(() -> signal(latest(sim), "", :in) == 7.0, 10.0) === :ok
             after = pending(handle, 1)
             stop!(sim)
             (parked, peeked, held_back, applied, after)

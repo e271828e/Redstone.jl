@@ -274,7 +274,7 @@ function conditions_algebra()
         # All-or-nothing: the plan's x write and its root-input write both stayed home.
         @test state(sim, "plant").q === q
         @test state(sim, "ctl").acc === acc
-        @test port(sim, "", :u) === 1.0
+        @test signal(sim, "", :u) === 1.0
         @test lifecycle(sim) === initial_lifecycle && latest(sim) === snapshot
 
         # Every uncovered face, in declaration order (§14.6).
@@ -298,10 +298,10 @@ function conditions_algebra()
                            set(u = (u = 1.0, e = 0.0))))
         # Authored fields land; the fields no fragment named hold their declared
         # defaults, the overlay being `merge(defaults, overlay)` and nothing more.
-        @test port(sim, "ctl", :u) === 4.0              # `s`, published before `s_update`
+        @test signal(sim, "ctl", :u) === 4.0              # `s`, published before `s_update`
         @test state(sim, "plant").q === SVector(0.0, 0.0)
         @test modes(sim, "trig") === (state = :armed, count = 7)
-        @test port(sim, "", :u) === 1.0
+        @test signal(sim, "", :u) === 1.0
     end
 
     @testset "fresh run: `init!` restarts from the declared defaults, not the trajectory (D-063)" begin
@@ -317,7 +317,7 @@ function conditions_algebra()
         # trajectory's final state: bitwise the `*_init` values again.
         init!(sim, set(u = (u = 0.0, e = 0.0)))
         @test state(sim, "plant").q === SVector(0.0, 0.0)
-        @test port(sim, "ctl", :u) === 0.0
+        @test signal(sim, "ctl", :u) === 0.0
         @test modes(sim, "trig") === (state = :armed, count = 0)
     end
 
@@ -330,10 +330,10 @@ function conditions_algebra()
                         set(u = (in = 3.0,)))
         sim = Simulation(offset_pair(); Δt_frame = 1//100, Δt_base = 1//100)
         init!(sim, total)
-        @test port(sim, "", :held) === 3.0             # u(t₀), not the probe's 0.0
-        @test port(sim, "", :acc) === 7.0              # the authored `s`, published
-        @test port(latest(sim), "", :held) === 3.0     # and the t₀ snapshot carries both
-        @test port(latest(sim), "", :acc) === 7.0
+        @test signal(sim, "", :held) === 3.0             # u(t₀), not the probe's 0.0
+        @test signal(sim, "", :acc) === 7.0              # the authored `s`, published
+        @test signal(latest(sim), "", :held) === 3.0     # and the t₀ snapshot carries both
+        @test signal(latest(sim), "", :acc) === 7.0
 
         # `s_update` stays gated by Φ₀ (§6.3): the evaluation above is establishment, not a
         # scheduled sample, so the authored `s` survives boundary zero untouched and
@@ -347,7 +347,7 @@ function conditions_algebra()
         run!(sim; t_end = 0.5)
         @test state(sim, "off").acc > 7.0     # the run moved the store
         init!(sim, total)
-        @test port(sim, "", :held) === 3.0 && port(sim, "", :acc) === 7.0
+        @test signal(sim, "", :held) === 3.0 && signal(sim, "", :acc) === 7.0
         @test state(sim, "off").acc === 7.0
     end
 
@@ -360,7 +360,7 @@ function conditions_algebra()
         init!(sim, combine(at("plant", condition(model.children.plant; y = 1.0)),
                            set(u = (u = 0.0, e = 0.0))))
         @test modes(sim, "trig") === (state = :fired, count = 1)
-        @test port(sim, "trig", :on) === true
+        @test signal(sim, "trig", :on) === true
         @test latest(sim).t == 0.0 && sim.run.frame == 0
     end
 
@@ -371,12 +371,12 @@ function conditions_algebra()
         # Deep paths are compiled derivatives of the nesting `at` recorded: the
         # owner wrote "loop", the loop wrote "plant", and nothing wrote "loop/plant".
         @test state(sim, "loop/plant").q === SVector(0.3, -0.2)
-        @test port(sim, "loop", :cmd) === 2.0
-        @test port(sim, "", :ref) === 1.0
+        @test signal(sim, "loop", :cmd) === 2.0
+        @test signal(sim, "", :ref) === 1.0
 
         # And the baseline-plus-tweak spelling the same function supports (§14.6).
         init!(sim, override(condition(vehicle; ref = 1.0), set(u = (ref = 5.0,))))
-        @test port(sim, "", :ref) === 5.0
+        @test signal(sim, "", :ref) === 5.0
         @test state(sim, "loop/plant").q === SVector(0.0, 0.0)   # the baseline's own defaults
     end
 end
@@ -496,7 +496,7 @@ ledger_tree(a, b) = override(at("led", set(s = (a = a,))),
 landed(sim) = (copy(sim.model.exec.xbuf),
                [s === nothing ? nothing : s[] for s in sim.model.exec.sstores],
                [m === nothing ? nothing : m[] for m in sim.model.exec.mstores],
-               [port(sim, "", f) for f in sim.model.deployment.build.structure.root_inputs])
+               [signal(sim, "", f) for f in sim.model.deployment.build.structure.root_inputs])
 
 function conditions_specialized_apply()
     @testset "a shape-compiled plan lands what the dynamic walk lands (§14.4, D-066)" begin
@@ -515,7 +515,7 @@ function conditions_specialized_apply()
         @test specialized.model.exec.xbuf == [9.0, 8.0]
         @test state(specialized, "ctl") === (acc = 7.0,)
         @test modes(specialized, "trig") === (state = :armed, count = 0)
-        @test port(specialized, "", :u) === 6.0 && port(specialized, "", :e) === 5.5
+        @test signal(specialized, "", :u) === 6.0 && signal(specialized, "", :e) === 5.5
 
         # The tree type is the plan's own type parameter, and the positions the
         # flattening recorded are the step tuples down to the authored values.
@@ -614,7 +614,7 @@ function conditions_specialized_apply()
         apply!(sim.model.exec, plan, computed)             # other objects, same paths: the sweep passes
         @test sim.model.exec.xbuf == [9.0, 8.0]
         @test state(sim, "ctl") === (acc = 7.0,)
-        @test port(sim, "", :u) === 6.0
+        @test signal(sim, "", :u) === 6.0
     end
 
     @testset "the converters are baked per leaf, at the activation (§14.3)" begin
@@ -713,13 +713,13 @@ function conditions_bare_stores()
         world_build = build(bare_ports_world())
         model = Model(world_build; Δt_frame = 1//100, Δt_base = 1//100)
         init!(model, at("plant/summer", set(u = 0.75)))
-        @test port(model, "", :u) === 0.75
+        @test signal(model, "", :u) === 0.75
         init!(model, at("plant/summer", set(u = (u = 0.25,))))
-        @test port(model, "", :u) === 0.25
+        @test signal(model, "", :u) === 0.25
         # At the root primitive the bare payload is the root input `u` itself.
         root = Model(BareScale(); Δt_frame = 1//10)
         init!(root, set(u = 1.5))
-        @test port(root, "", :u) === 1.5 && port(root, "") === -3.0
+        @test signal(root, "", :u) === 1.5 && signal(root, "") === -3.0
         # A bare payload at a named level or an assembly is the shape's refusal;
         # a named one at a bare input is the ordinary missing face.
         diags = diagnostics(failure(() -> resolve_condition(

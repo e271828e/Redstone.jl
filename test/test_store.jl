@@ -24,9 +24,9 @@ function store_pinned_leaf()
         dual_model = Model(single(PinnedLeaf()), D8; Δt_frame = 1//100)
         @test Set(keys(dual_model.exec.store.stores)) == Set([_cell_key(D8), _cell_key(Float64)])
         init!(dual_model)
-        @test port(dual_model, "c", :a) isa D8
-        @test port(dual_model, "c", :frozen) isa Float64
-        @test port(dual_model, "c", :frozen) == 2.0  # a stored constant, not a computed product
+        @test signal(dual_model, "c", :a) isa D8
+        @test signal(dual_model, "c", :frozen) isa Float64
+        @test signal(dual_model, "c", :frozen) == 2.0  # a stored constant, not a computed product
     end
 end
 
@@ -60,7 +60,7 @@ function store_mixed_cell()
         sim = Simulation(single(MixedCell()); Δt_frame = 1//100)
         @test Set(keys(sim.model.exec.store.stores)) == Set([_cell_key(Float64), _cell_key(Int)])
         init!(sim)
-        out = port(sim, "c", :out)
+        out = signal(sim, "c", :out)
         @test out isa TaggedValue{Float64} && out.n === 1
         integrate!(sim, 1e-2)
         @test @ballocated(integrate!($sim, 1e-2)) == 0
@@ -73,7 +73,7 @@ function store_mixed_cell()
         dual_model = Model(single(PinnedInside()), D8; Δt_frame = 1//100)
         @test Set(keys(dual_model.exec.store.stores)) == Set([_cell_key(D8), _cell_key(Float64)])
         init!(dual_model)
-        out = port(dual_model, "c", :out)
+        out = signal(dual_model, "c", :out)
         @test out isa PinnedPair{D8}
         @test out.a isa D8 && out.ref === 2.0
     end
@@ -100,13 +100,13 @@ function store_discrete_cells()
 
         init!(sim)
         @test state(sim, "counter") === (n = 1,)   # boundary zero is a tick
-        @test port(sim, "counter", :n) === 0       # the cell holds what it published
-        @test port(sim, "counter", :even) === true
+        @test signal(sim, "counter", :n) === 0       # the cell holds what it published
+        @test signal(sim, "counter", :even) === true
         run!(sim; t_end = 0.5)
         # Six boundaries: zero, then one per step. The store leads the cell by one,
         # the update having run after the output stage at each of them.
         @test state(sim, "counter") === (n = 6,)
-        @test port(sim, "counter", :n) === 5
+        @test signal(sim, "counter", :n) === 5
     end
 end
 
@@ -117,9 +117,9 @@ function store_read_refusals()
         sim = Simulation(Group((; counter = TickCounter(), moded = ModedSource())); Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim)
         snapshot = latest(sim)
-        for read in (() -> port(sim, "counterr", :n), () -> state(sim, "counterr"),
-                     () -> modes(sim, "counterr"), () -> port(snapshot, "counterr", :n),
-                     () -> port(sim.model, "counterr"))
+        for read in (() -> signal(sim, "counterr", :n), () -> state(sim, "counterr"),
+                     () -> modes(sim, "counterr"), () -> signal(snapshot, "counterr", :n),
+                     () -> signal(sim.model, "counterr"))
             err = try read(); nothing catch e; e end
             @test err isa DiagnosticError
             d = diagnostic(err)
@@ -131,11 +131,11 @@ function store_read_refusals()
         err = try state(sim, "counter/n"); nothing catch e; e end
         @test diagnostic(err).owner == "`counter`" && diagnostic(err).candidates == String[]
         # An unknown name on a known component lists the ports it has.
-        for read in (() -> port(sim, "counter", :m), () -> port(snapshot, "counter", :m))
+        for read in (() -> signal(sim, "counter", :m), () -> signal(snapshot, "counter", :m))
             err = try read(); nothing catch e; e end
             @test err isa ArgumentError && occursin("`even`", err.msg)
         end
-        @test_throws ArgumentError port(sim, "", :m)     # the root has no root input `m`
+        @test_throws ArgumentError signal(sim, "", :m)     # the root has no root input `m`
         # A component with no store of the kind reads `nothing`, never a `MethodError`.
         @test modes(sim, "counter") === nothing
         @test state(sim, "moded") === nothing
@@ -157,13 +157,13 @@ function store_portless_reads()
         sim = Simulation(root; Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim, set(u = (in = 1.0,)))
         snapshot = latest(sim)
-        for path in ("inner", "sink"), read in (() -> port(sim, path, :nope), () -> port(snapshot, path, :nope),
-                                                () -> port(sim.model, path, :nope))
+        for path in ("inner", "sink"), read in (() -> signal(sim, path, :nope), () -> signal(snapshot, path, :nope),
+                                                () -> signal(sim.model, path, :nope))
             err = try read(); nothing catch e; e end
             @test err isa ArgumentError && occursin("has no port `nope`", err.msg)
         end
         for path in ("inner", "sink")
-            @test_throws "declares no bare output" port(sim, path)
+            @test_throws "declares no bare output" signal(sim, path)
         end
         # An assembly is a component with no store of either kind.
         @test state(sim, "inner") === nothing && modes(sim, "inner") === nothing
@@ -171,14 +171,14 @@ function store_portless_reads()
         @test modes(sim, "sink") === nothing && state(sim, "sink") == (n = 1,)
         @test state(sim, "inner/g") === nothing
         # A typo below an assembly stops at the assembly, whose children it lists.
-        for read in (() -> port(sim, "inner/zz", :y), () -> state(sim, "inner/zz"),
-                     () -> modes(sim, "inner/zz"), () -> port(snapshot, "inner/zz", :y))
+        for read in (() -> signal(sim, "inner/zz", :y), () -> state(sim, "inner/zz"),
+                     () -> modes(sim, "inner/zz"), () -> signal(snapshot, "inner/zz", :y))
             d = diagnostic(try read(); nothing catch e; e end)
             @test d isa PathResolution && d.reason === :unknown_child && d.segment == "zz"
             @test d.owner == "`inner`" && d.candidates == ["g", "k"]
         end
         # A sibling of a portless component lists it among the root's children.
-        d = diagnostic(try port(snapshot, "sinkk", :y); nothing catch e; e end)
+        d = diagnostic(try signal(snapshot, "sinkk", :y); nothing catch e; e end)
         @test d isa PathResolution && d.owner == "the root component" &&
               d.candidates == ["inner", "sink"]
     end
@@ -194,7 +194,7 @@ function store_workspace()
                                         "src/out" => "wg/in"));
                          Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim)
-        @test port(sim, "wg", :out) == 0.0      # 2 × the idle-phase constant
+        @test signal(sim, "wg", :out) == 0.0      # 2 × the idle-phase constant
         run!(sim; t_end = 0.3)
         @test state(sim, "sm").v isa SVector{2,Float64}
 
@@ -309,20 +309,20 @@ function store_opaque_leaf()
               Set([_cell_key(Float64), _cell_key(HeightField)])
 
         init!(sim)
-        @test port(sim, "src", :terrain) isa HeightField
-        @test port(sim, "q", :h) == 3.0
+        @test signal(sim, "src", :terrain) isa HeightField
+        @test signal(sim, "q", :h) == 3.0
 
         # The cell hands out the one reference: the bulk data is shared, never
         # rebuilt, which is what makes the handle a handle.
-        @test port(sim, "src", :terrain).z === port(sim, "src", :terrain).z
+        @test signal(sim, "src", :terrain).z === signal(sim, "src", :terrain).z
 
         # The handle's declaration carries no `T`, so its cell is the same type
         # at every activation while the numeric ports follow the scalar.
         dual_model = Model(build(handle_model()), D8; Δt_frame = 1//10, Δt_base = 1//10)
         init!(dual_model)
         @test _cell_key(HeightField) in keys(dual_model.exec.store.stores)
-        @test port(dual_model, "src", :terrain) isa HeightField
-        @test port(dual_model, "q", :h) isa D8
+        @test signal(dual_model, "src", :terrain) isa HeightField
+        @test signal(dual_model, "q", :h) isa D8
 
         # One load and one store: the sweep that gathers and scatters a handle
         # allocates nothing (§9.7's canary, `test_executor.jl`).
@@ -337,19 +337,19 @@ function store_opaque_leaf()
         # The log and the trace: a snapshot copies the buffer whole, so the
         # handle cell is one struct copy sharing the bulk reference (§9.7).
         run!(sim; t_end = 0.5)
-        @test port(latest(sim), "src", :terrain) isa HeightField
+        @test signal(latest(sim), "src", :terrain) isa HeightField
         trc = trace(sim)
         twin = Simulation(handle_model(); Δt_frame = 1//10, Δt_base = 1//10)
         init!(twin)
         replay!(twin, trc)
-        @test port(twin, "q", :h) == 3.0
+        @test signal(twin, "q", :h) == 3.0
 
         # The abstract entry admits the handle by the bound clause (D-236).
         abstract_model = Group((; src = Terrain(), q = AbstractTerrainQuery());
                                local_wires = ("src/terrain" => "q/terrain",))
         abstract_sim = Simulation(abstract_model; Δt_frame = 1//10, Δt_base = 1//10)
         init!(abstract_sim)
-        @test port(abstract_sim, "q", :h) == 3.0
+        @test signal(abstract_sim, "q", :h) == 3.0
     end
 end
 

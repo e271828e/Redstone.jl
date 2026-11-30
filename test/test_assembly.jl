@@ -91,12 +91,12 @@ function assembly_class()
 
         sim = Simulation(Plant(; ω, ζ); Δt_frame = 1//1000)
         init!(sim, set(u = (u = u,)))
-        @test port(sim, "", :u) === u              # the root input's own cell
+        @test signal(sim, "", :u) === u              # the root input's own cell
         run!(sim; t_end = 2.0)
 
         @test state(sim, "").q ≈ exact(2.0) rtol = 1e-8
-        @test port(sim, "", :y) ≈ exact(2.0)[1] rtol = 1e-8
-        @test port(sim, "", :power) ≈ u * exact(2.0)[2] rtol = 1e-8
+        @test signal(sim, "", :y) ≈ exact(2.0)[1] rtol = 1e-8
+        @test signal(sim, "", :power) ≈ u * exact(2.0)[2] rtol = 1e-8
 
         # Totality reaches it like any other root input, and the condition's own
         # vocabulary composes at the root with no `at` prefix in sight.
@@ -185,8 +185,8 @@ function assembly_container_children()
         tuple_sim = Simulation(TupleRoster((Gain(2.0), Gain(3.0))); Δt_frame = 1//10)
         @test paths(tuple_sim.model.deployment.build.structure) == ["units/1", "units/2"]
         init!(tuple_sim, set(u = (in = 1.0,)))
-        @test port(tuple_sim, "units/2", :out) === 6.0
-        @test port(tuple_sim, "", :y) === port(tuple_sim, "units/2", :out)
+        @test signal(tuple_sim, "units/2", :out) === 6.0
+        @test signal(tuple_sim, "", :y) === signal(tuple_sim, "units/2", :out)
 
         # The mixing rule is form-blind.
         err = failure(() -> build(TupleRoster((Gain(1.0), 2.0))))
@@ -282,8 +282,8 @@ function assembly_transparent_containers()
         sim = Simulation(TransparentRoster((a = Gain(2.0), b = Gain(3.0))); Δt_frame = 1//10)
         @test paths(sim.model.deployment.build.structure) == ["a", "b"]
         init!(sim, set(u = (in = 1.0,)))
-        @test port(sim, "b", :out) === 6.0
-        @test port(sim, "", :y) === port(sim, "b", :out)
+        @test signal(sim, "b", :out) === 6.0
+        @test signal(sim, "", :y) === signal(sim, "b", :out)
 
         # The undeclared container keeps its key segment: `TupleRoster` above wires
         # and reads the same topology as `"units/1"`, and the default is `nothing`.
@@ -337,8 +337,8 @@ function assembly_transparent_containers()
         sim = Simulation(Shadowed((units = Gain(2.0),), (), Gain(3.0)); Δt_frame = 1//10)
         @test paths(sim.model.deployment.build.structure) == ["units", "trim"]     # the bare child, and nothing under it
         init!(sim, set(u = (in = 1.0,)))
-        @test port(sim, "units", :out) === 6.0             # reads resolve `units` bare
-        @test port(sim, "", :y) === 6.0                    # and so does wiring resolution
+        @test signal(sim, "units", :out) === 6.0             # reads resolve `units` bare
+        @test signal(sim, "", :y) === 6.0                    # and so does wiring resolution
 
         # And the declaration must name one container field of the type — a component
         # field, an absent name and a tuple of names are refused alike.
@@ -370,7 +370,7 @@ function assembly_transparent_containers()
         # The normalized declarations are the ones that build.
         sim = Simulation(pair_group; Δt_frame = 1//10)
         init!(sim, set(u = (in = 2.0,)))
-        @test port(sim, "", :y) === 4.0
+        @test signal(sim, "", :y) === 4.0
     end
 
     @testset "`Group` is the core's, known to the package through the assembly declarations alone (§8.5, §13.7, D-472)" begin
@@ -466,7 +466,7 @@ function assembly_paths()
         # exactly once, and the re-exported face aliases the port behind it.
         sim = Simulation(ConcreteHold(SampledLoop()); Δt_frame = 1//50, Δt_base = 1//50)
         init!(sim, set(u = (ref = 1.0,)))
-        @test port(sim, "", :y) === port(sim, "inner/plant", :y)
+        @test signal(sim, "", :y) === signal(sim, "inner/plant", :y)
 
         # The identical declarations against the identical instance, held
         # generically: substitutability now holds at *every* boundary, so the
@@ -481,7 +481,7 @@ function assembly_paths()
         run!(sim; t_end = 0.2)                       # equal wiring, and equal trajectories:
         run!(generic_sim; t_end = 0.2)  # the t₀ table alone would prove nothing
         @test state(generic_sim, "inner/plant").q === state(sim, "inner/plant").q
-        @test port(generic_sim, "", :y) === port(sim, "", :y)
+        @test signal(generic_sim, "", :y) === signal(sim, "", :y)
 
         # One segment further — the grandchild's own port, bypassing `inner`'s face
         # — is the build error, whatever the field's declared type.
@@ -612,8 +612,8 @@ function assembly_wires()
         sim = Simulation(collision_build; Δt_frame = 1//10)
         init!(sim, set(u = (in = 1.5,)))
         step!(sim; frames = 1)
-        @test port(sim, "c", :u) === 3.0
-        @test port(sim, "", :in) === 1.5
+        @test signal(sim, "c", :u) === 3.0
+        @test signal(sim, "", :in) === 1.5
     end
 
     @testset "an `input_wires` entry routes to at least one endpoint (§8.6, D-210)" begin
@@ -694,7 +694,7 @@ function assembly_two_level()
         init!(sim, set(u = (ref = r,)))
         run!(sim; t_end = n_steps * Δt)
         @test state(sim, "loop/plant").q ≈ q rtol = 1e-6
-        @test port(sim, "loop", :cmd) ≈ s rtol = 1e-6
+        @test signal(sim, "loop", :cmd) ≈ s rtol = 1e-6
     end
 
     @testset "a face's type and tier are its internal endpoint's (§8.6)" begin
@@ -702,20 +702,20 @@ function assembly_two_level()
         init!(sim, set(u = (ref = 1.0,)))
         run!(sim; t_end = 0.1)
         # A face is its endpoint: no cell of its own, at any level of re-export.
-        @test port(sim, "loop", :y) === port(sim, "loop/plant", :y)
-        @test port(sim, "", :y) === port(sim, "loop/plant", :y)
-        @test port(sim, "", :cmd) === port(sim, "loop/ctl", :u)
+        @test signal(sim, "loop", :y) === signal(sim, "loop/plant", :y)
+        @test signal(sim, "", :y) === signal(sim, "loop/plant", :y)
+        @test signal(sim, "", :cmd) === signal(sim, "loop/ctl", :u)
         # And a two-level chain aliases the one cell all the way down: the vehicle's
         # `power` re-exports the loop's own `power` face, which re-exports the
         # plant's port — one alias per level, no cell of its own at either (D-207).
-        @test port(sim, "", :power) === port(sim, "loop", :power) ===
-              port(sim, "loop/plant", :power)
+        @test signal(sim, "", :power) === signal(sim, "loop", :power) ===
+              signal(sim, "loop/plant", :power)
 
         # Tier-neutral, and the tiers are *derived*: at a non-nominal activation the
         # continuous-sourced face walks while the discrete-sourced one stays pinned.
         dual_model = Model(Vehicle(), D8; Δt_frame = 1//50, Δt_base = 1//50)
-        @test port(dual_model, "", :y) isa D8
-        @test port(dual_model, "", :cmd) isa Float64
+        @test signal(dual_model, "", :y) isa D8
+        @test signal(dual_model, "", :cmd) isa Float64
     end
 
     @testset "each face routes down to the terminal, at every level (§9.1, §9.2, §13.7, D-257, D-315)" begin
@@ -1005,9 +1005,9 @@ function assembly_obligations()
                          Δt_frame = 1//100)
         @test sim.model.deployment.build.structure.root_inputs == [:in]
         init!(sim, set(u = (in = 0.0,)))
-        @test port(sim, "c", :out) == 0.0
+        @test signal(sim, "c", :out) == 0.0
         init!(sim, set(u = (in = 3.0,)))
-        @test port(sim, "c", :out) == 6.0
+        @test signal(sim, "c", :out) == 6.0
     end
 end
 
@@ -1238,9 +1238,9 @@ function assembly_primitives()
         passed_sim, wired_sim = Simulation(passed; Δt_frame = 1//10), Simulation(wired; Δt_frame = 1//10)
         authored = set(u = (var"inner.b" = 1.0, e = 2.0))
         init!(passed_sim, authored); init!(wired_sim, authored)
-        @test port(passed_sim, "", :var"inner.scaled") ===
-              port(wired_sim, "", :var"inner.scaled")
-        @test port(passed_sim, "", :var"inner.scaled") === 2.0 * (3.0 * 2.0 - 1.0)
+        @test signal(passed_sim, "", :var"inner.scaled") ===
+              signal(wired_sim, "", :var"inner.scaled")
+        @test signal(passed_sim, "", :var"inner.scaled") === 2.0 * (3.0 * 2.0 - 1.0)
     end
 
     @testset "a primitive hands out a copy of the walk's face list (§13.3)" begin
@@ -1289,7 +1289,7 @@ function assembly_primitives()
         wired_sim = Simulation(wired; Δt_frame = 1//10)
         authored = set(u = (var"inner.b" = 1.0, e = 2.0))
         init!(computed_sim, authored); init!(wired_sim, authored)
-        @test port(computed_sim, "", :var"inner.scaled") === port(wired_sim, "", :var"inner.scaled")
+        @test signal(computed_sim, "", :var"inner.scaled") === signal(wired_sim, "", :var"inner.scaled")
 
         # The function runs inside the build. A selector that keeps nothing
         # warns on the build's list, the child named under its owner's path.
@@ -1427,7 +1427,7 @@ function assembly_primitives()
         sim = Simulation(group; Δt_frame = 1//10)
         @test paths(sim.model.deployment.build.structure) == ["inner/s", "inner/g", "trim"]
         init!(sim, set(u = (var"inner.b" = 1.0, e = 2.0)))
-        @test port(sim, "", :var"inner.scaled") === 2.0 * (3.0 * 2.0 - 1.0)
+        @test signal(sim, "", :var"inner.scaled") === 2.0 * (3.0 * 2.0 - 1.0)
     end
 
     @testset "the feed-list idiom: one authored list, two declarations (§8.8, D-251)" begin
@@ -1464,11 +1464,11 @@ function assembly_primitives()
         sim = Simulation(systems; Δt_frame = 1//10)
         init!(sim, set(u = (var"aero.alpha" = 0.5, var"ldg.right.brake" = 1.0,
                             cmd = 2.0)))
-        @test port(sim, "", :wrench) === 6 * 2.0 + 0.5
-        @test port(sim, "ldg/left", :out) === 4 * 2.0
-        @test port(sim, "ldg/right", :out) === 1.0
+        @test signal(sim, "", :wrench) === 6 * 2.0 + 0.5
+        @test signal(sim, "ldg/left", :out) === 4 * 2.0
+        @test signal(sim, "ldg/right", :out) === 1.0
         # `brake_right` is unwired under this list: an unconnected output, legal.
-        @test port(sim, "act", :brake_right) === 5 * 2.0
+        @test signal(sim, "act", :brake_right) === 5 * 2.0
 
         # Adding a channel is one edit to the authored list. The new pair creates
         # the wire and removes the face from the input surface at the same time,
@@ -1685,7 +1685,7 @@ function assembly_bare_contracts()
         @test Set(k for k in keys(activation(root, Float64).layout.addr)) == Set([("", :u), ("", :y)])
         sim = Simulation(root; Δt_frame = 1//100)
         init!(sim, set(u = (u = 1.5,)))
-        @test port(sim, "") == -3.0 && port(sim, "", :u) == 1.5
+        @test signal(sim, "") == -3.0 && signal(sim, "", :u) == 1.5
         # A named key `u` beside a bare `u_types` collides as any shared key.
         d = only(diagnostics(failure(() -> build(UNamedOut()))))
         @test d isa FaceNameCollision && d.site === :root && d.faces == ["u"]

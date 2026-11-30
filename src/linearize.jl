@@ -64,9 +64,9 @@ failures.
 # Keywords
 
 - `x`: the continuous state leaves to seed, as [`get_state`](@ref) selectors.
-- `u`: the [root inputs](@ref g-root-input) to seed, as [`get_input`](@ref)
+- `u`: the [root inputs](@ref g-root-input) to seed, as [`get_input_face`](@ref)
   selectors.
-- `y`: the outputs to read, as [`get_output`](@ref) or [`get_face`](@ref)
+- `y`: the outputs to read, as [`get_output`](@ref) or [`get_output_face`](@ref)
   selectors.
 """
 taps(; x = (;), u = (;), y = (;)) = Taps(_tap_list(:x, x), _tap_list(:u, u), _tap_list(:y, y))
@@ -410,13 +410,13 @@ end
 
 # What each list admits (§14.10, D-272).
 _tap_kind(::Val{:x}) = GetState
-_tap_kind(::Val{:u}) = GetInput
-_tap_kind(::Val{:y}) = Union{GetOutput,GetFace}
+_tap_kind(::Val{:u}) = GetInputFace
+_tap_kind(::Val{:y}) = Union{GetOutput,GetOutputFace}
 
 # Which of `x`/`u`/`y` a selector addresses, by its kind (§14.10).
 _tap(::Union{GetState,GetDeriv}) = :x  # COV_EXCL_LINE
-_tap(::Union{GetOutput,GetFace}) = :y  # COV_EXCL_LINE
-_tap(::GetInput) = :u  # COV_EXCL_LINE
+_tap(::Union{GetOutput,GetOutputFace}) = :y  # COV_EXCL_LINE
+_tap(::GetInputFace) = :u  # COV_EXCL_LINE
 
 # One `TapResolution` off a tap, for the tap set's own reasons: the read as
 # authored, as readers.jl's `_reader_violation` spells it, and the tap set. A
@@ -445,7 +445,7 @@ its seed would overwrite the first; `y` taps are reads and may repeat.
 
 Each list is mounted (§14.9, D-277). The kind check reads the selector as
 authored and runs before the rebase, and everything after it reads the rebased
-selector: a `get_face` in the `y` list is admitted, and seeded, as the
+selector: a `get_output_face` in the `y` list is admitted, and seeded, as the
 `get_output` of its producer. A mount chain that fails is reported once, for
 every list that carries it.
 """
@@ -538,7 +538,7 @@ end
 # activation's scalar, named with its tier and its declared entry: a continuous
 # one pins by declaration (D-263), a discrete one by tier (§8.2). The face is the
 # root input the mount step landed on, so the meet is right at a mount (D-277).
-function _seeded_tap(::Val{:u}, entry::CellRead{A,C}, ::GetInput, read::MountedRead,
+function _seeded_tap(::Val{:u}, entry::CellRead{A,C}, ::GetInputFace, read::MountedRead,
                      build::Build, act::Activation{T}, diags::Vector{Diagnostic}) where {A,C,T}
     structure = build.structure
     face = read.head
@@ -567,7 +567,7 @@ function _seeded_tap(::Val{:u}, entry::CellRead{A,C}, ::GetInput, read::MountedR
 end
 
 # The `y` list: any `Real` leaf is readable, `Float64` or not, since a row is a
-# read and not a seed. A `get_face` arrives rebased to its producer's port.
+# read and not a seed. A `get_output_face` arrives rebased to its producer's port.
 function _seeded_tap(::Val{:y}, entry::CellRead{A,C}, selector::GetOutput, read::MountedRead,
                      ::Build, act::Activation, diags::Vector{Diagnostic}) where {A,C}
     leaf_type = _resolved_type(_port_type(entry.addr), C)

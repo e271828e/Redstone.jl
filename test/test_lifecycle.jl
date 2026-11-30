@@ -554,7 +554,7 @@ function test_lifecycle()
         @test termination(sim).source === ModelRequestedStop("b/stop", :y, "b at level")
         @test sim.run.frame == 4
         # the ignored request is still a cell in the snapshot
-        @test port(latest(sim), "a/stop") === STOP_REQUESTED
+        @test signal(latest(sim), "a/stop") === STOP_REQUESTED
         init!(sim)
         run!(sim; t_end = 1.0, ignore_stop_requests = ("b/stop", "a/stop"))
         @test termination(sim).source === EndTimeReached() && termination(sim).t == 1.0
@@ -571,7 +571,7 @@ function test_lifecycle()
         run!(sim; t_end = 1.0)
         @test termination(sim).source === ModelRequestedStop("a/stop", :y, "a at level")
         @test sim.run.frame == 4
-        @test port(latest(sim), "b/stop") === STOP_REQUESTED     # both hold there
+        @test signal(latest(sim), "b/stop") === STOP_REQUESTED     # both hold there
         # The declaration order swapped, the roster and the record follow it.
         swapped = Simulation(two_ramps_swapped(0.35, 0.35); Δt_frame = 1//10)
         init!(swapped)
@@ -590,8 +590,8 @@ function test_lifecycle()
         init!(sim)
         run!(sim; t_end = 0.5, ignore_stop_requests = ("tf",))
         @test termination(sim).source === EndTimeReached() && termination(sim).t == 0.5
-        @test port(latest(sim), "tf", :fa) === STOP_REQUESTED &&
-              port(latest(sim), "tf", :fb) === STOP_REQUESTED
+        @test signal(latest(sim), "tf", :fa) === STOP_REQUESTED &&
+              signal(latest(sim), "tf", :fb) === STOP_REQUESTED
         init!(sim)
         d = only(diagnostics(failure(() -> run!(sim; t_end = 0.5, ignore_stop_requests = ("nope",)))))
         @test d isa StopRequestInvalid && d.candidates == ["tf"]
@@ -607,11 +607,11 @@ function test_lifecycle()
         init!(free)
         step!(free; frames = 12, ignore_stop_requests = :all)
         snapshots = logged(free)
-        first_alarm = findfirst(snapshot -> port(snapshot, "counter", :alarm), snapshots)
+        first_alarm = findfirst(snapshot -> signal(snapshot, "counter", :alarm), snapshots)
         tick = snapshots[first_alarm]
         @test tick.frame == 9
-        @test port(tick, "stop") === STOP_REQUESTED
-        @test port(snapshots[first_alarm - 1], "stop") === NO_STOP
+        @test signal(tick, "stop") === STOP_REQUESTED
+        @test signal(snapshots[first_alarm - 1], "stop") === NO_STOP
         # Honoured, the run ends at that boundary, not one later.
         sim = Simulation(tick_alarmed(); Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim)
@@ -740,7 +740,7 @@ function test_lifecycle()
         reference = Simulation(feedback_model(); Δt_frame = 1//50)
         init!(reference, set(u = (ref = 0.0,)))
         run!(reference; t_end = 1.0)
-        @test port(sim, "plant", :y) === port(reference, "plant", :y)
+        @test signal(sim, "plant", :y) === signal(reference, "plant", :y)
         @test state(sim, "plant").q === state(reference, "plant").q
 
         sim2 = Simulation(feedback_model(); Δt_frame = 1//50)
@@ -874,7 +874,7 @@ function test_lifecycle()
         step!(sim; frames = 3)
         # at rest the store holds the state the next tick decodes, the cell the
         # sample the last tick published (D-273)
-        @test port(sim, "ctl", :u) ≈ 4.15 && state(sim, "ctl").acc ≈ 4.20
+        @test signal(sim, "ctl", :u) ≈ 4.15 && state(sim, "ctl").acc ≈ 4.20
         cp = checkpoint(sim)
 
         twin = Simulation(resume_pend(); Δt_frame = 1//10, Δt_base = 1//10)
@@ -888,7 +888,7 @@ function test_lifecycle()
         from_checkpoint = [x for x in logged(sim) if x.boundary ≥ cp.boundary - 1]
         @test same_trajectory(logged(twin), from_checkpoint)
         @test [x.boundary for x in logged(twin)] == [x.boundary for x in from_checkpoint]
-        @test port(sim, "ctl", :u) ≈ 4.30 && port(twin, "ctl", :u) === port(sim, "ctl", :u)
+        @test signal(sim, "ctl", :u) ≈ 4.30 && signal(twin, "ctl", :u) === signal(sim, "ctl", :u)
     end
 
     @testset "a throw inside boundary zero returns a warm simulation to `built` (§12.6, D-223)" begin
@@ -968,12 +968,12 @@ function test_lifecycle()
         model = Model(single(TickCounter()); Δt_frame = 1//10, Δt_base = 1//10)
         init!(model)
         frames!(model, 3)
-        @test state(model, "c").n == 4 && port(model, "c", :n) == 3
+        @test state(model, "c").n == 4 && signal(model, "c", :n) == 3
         overlay!(model, at("c", set(s = (n = 10,))))
         @test (@atomic model.status) === :consistent
-        @test state(model, "c").n == 10 && port(model, "c", :n) == 3
+        @test state(model, "c").n == 10 && signal(model, "c", :n) == 3
         frames!(model, 1)
-        @test port(model, "c", :n) == 10
+        @test signal(model, "c", :n) == 10
         plan = resolve_condition(at("c", set(s = (n = 20,))), model.deployment.build, Float64)
         overlay!(model, plan)
         @test state(model, "c").n == 20

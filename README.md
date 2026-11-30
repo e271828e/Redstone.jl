@@ -57,7 +57,7 @@ A continuous plant under a discrete PI controller running at 50 Hz:
 using Redstone
 import Redstone: AbstractComponent, x_init, s_init, u_types, y_types,
     y_state, y_direct, x_deriv, s_update            # extended by components
-import Redstone: Absolute, Group, Simulation, init!, run!, set, port, state, build
+import Redstone: Absolute, Group, Simulation, init!, run!, set, signal, state, build
 
 struct Plant <: AbstractComponent
     ω::Float64
@@ -95,7 +95,7 @@ sim = Simulation(loop("y"); Δt_frame = 1//1000)   # frames of 1 ms
 init!(sim, set(u = (ref = 1.0,)))
 run!(sim; t_end = 10.0)
 
-port(sim, "plant", :y)    # 0.9654…
+signal(sim, "plant", :y)    # 0.9654…
 state(sim, "plant")       # (q = 0.9654…, v = 0.0120…)
 ```
 

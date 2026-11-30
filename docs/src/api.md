@@ -66,7 +66,7 @@ NoHooks
 frame_top!
 settled!
 frame!
-port
+signal
 state
 modes
 ModelState
@@ -141,14 +141,14 @@ labeled
 get_state
 get_deriv
 get_output
-get_input
-get_face
+get_input_face
+get_output_face
 taps
 GetState
 GetDeriv
 GetOutput
-GetInput
-GetFace
+GetInputFace
+GetOutputFace
 Taps
 Reads
 ```

@@ -273,7 +273,7 @@ function test_lattices()
         stage!(sim, "in" => 3.0)                  # frame 2's drain
         step!(sim)
         Δt_frame, Δt_base = sim.model.deployment.Δt_frame, sim.model.deployment.Δt_base
-        samples = [(s.t, port(s, "", :in), port(s, "z", :out)) for s in logged(sim)]
+        samples = [(s.t, signal(s, "", :in), signal(s, "z", :out)) for s in logged(sim)]
         @test samples == [(0.0, 1.0, 1.0), (Float64(7 * Δt_base), 2.0, 2.0),
                           (Float64(1 * Δt_frame), 2.0, 2.0), (Float64(14 * Δt_base), 3.0, 3.0),
                           (Float64(2 * Δt_frame), 3.0, 3.0)]
@@ -288,7 +288,7 @@ function test_lattices()
         @test [s.boundary for s in snapshots] == collect(0:10)
         @test [s.t for s in snapshots] ==
               [0.0, 0.035, 0.07, 0.1, 0.14, 0.17, 0.2, 0.21, 0.245, 0.28, 0.3]
-        @test [port(s, "a", :n) for s in snapshots] == [0, 0, 1, 1, 2, 2, 2, 3, 3, 4, 4]
+        @test [signal(s, "a", :n) for s in snapshots] == [0, 0, 1, 1, 2, 2, 2, 3, 3, 4, 4]
     end
 
     @testset "a first stage over a fresh table is the sweep's, bitwise, and a continued frame whose drain wrote nothing arms it (§10.3, D-447, D-452)" begin
@@ -700,7 +700,7 @@ function test_lattices()
             run!(sim; t_end = 1.2)
             snapshots = logged(sim)
             @test [snapshot.t for snapshot in snapshots] == [0.0, 0.3, 0.6, 0.9, 1.2]
-            @test [port(snapshot, "s") for snapshot in snapshots] == [0.0, 0.0, 0.0, 1.0, 1.0]
+            @test [signal(snapshot, "s") for snapshot in snapshots] == [0.0, 0.0, 0.0, 1.0, 1.0]
         end
     end
 

@@ -147,8 +147,8 @@ end
 # compiled `Reader` runs over a snapshot's store (dataplane.jl's
 # `gather_reads`). `get_output` is an inspection read of a primitive's own port
 # — deep paths, zero promises, free access, right for looking at *this* build —
-# and `get_face` an integration read: a root-exported output face, named,
-# curated, meaning-stable under substitution (§11.2). `get_input` reads a root
+# and `get_output_face` an integration read: a root-exported output face, named,
+# curated, meaning-stable under substitution (§11.2). `get_input_face` reads a root
 # input back, the source cell it is.
 
 """

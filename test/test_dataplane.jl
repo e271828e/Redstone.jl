@@ -19,9 +19,9 @@ function dataplane_exchange()
         init!(sim, set(u = (in = 0.0,)))
         step!(sim; t_plus = 0.3)
         stage!(sim, "in" => 1.0)
-        @test port(sim, "", :in) === 0.0    # staging never touches a live root input (§11.1)
+        @test signal(sim, "", :in) === 0.0    # staging never touches a live root input (§11.1)
         step!(sim; t_plus = 0.5)
-        @test port(sim, "", :in) === 1.0         # the next frame's drain applied it
+        @test signal(sim, "", :in) === 1.0         # the next frame's drain applied it
 
         # The frame's outcome is a pure function of the drained batch: the same
         # write applied directly at the same stopped point is the same trajectory,
@@ -32,8 +32,8 @@ function dataplane_exchange()
         # the counterfactual, under the data plane
         poke!(reference, "in", 1.0)
         step!(reference; t_plus = 0.5)
-        @test port(sim, "c", :y) === port(reference, "c", :y)
-        @test port(sim, "c", :power) === port(reference, "c", :power)
+        @test signal(sim, "c", :y) === signal(reference, "c", :y)
+        @test signal(sim, "c", :power) === signal(reference, "c", :power)
     end
 
     @testset "a staged batch waits for the first frame top; one predating init! clears with it (§11.3, §12.6)" begin
@@ -61,9 +61,9 @@ function dataplane_exchange()
         stage!(sim, "b" => 2.0)                  # sparse: must not clobber the pending `a`
         stage!(sim, "a" => 3.0)                  # re-staged: the newest level, the per-face ZOH
         run!(sim; t_end = 0.1)
-        @test port(sim, "", :a) === 3.0
-        @test port(sim, "", :b) === 2.0
-        @test port(sim, "s", :e) === 5.0
+        @test signal(sim, "", :a) === 3.0
+        @test signal(sim, "", :b) === 2.0
+        @test signal(sim, "s", :e) === 5.0
     end
 
     @testset "every check runs at staging, on the writer's side; the drain is pure (§11.4)" begin
@@ -78,8 +78,8 @@ function dataplane_exchange()
         # A rejected entry is discarded; the rest of its batch stands.
         stage!(sim, "b" => 4.0, "gear" => 1.0)
         run!(sim; t_end = 0.1)
-        @test port(sim, "", :a) === 0.0          # nothing surviving ever named `a`
-        @test port(sim, "", :b) === 4.0
+        @test signal(sim, "", :a) === 0.0          # nothing surviving ever named `a`
+        @test signal(sim, "", :b) === 4.0
         status = writer_status(latest(sim), "harness")
         @test status.totals.out_of_claim == 2 && status.totals.type_mismatch == 1
         @test length(status.recent) == 3             # the one frame's snapshot carries the delta
@@ -108,13 +108,13 @@ function dataplane_exchange()
         # the root inputs riding along as the source cells they are (§11.2).
         for (path, name) in (("p", :y), ("p", :power),
                              ("g1", :out), ("g2", :out), ("", :u))
-            @test port(snapshot, path, name) === port(sim, path, name)
+            @test signal(snapshot, path, name) === signal(sim, path, name)
         end
 
         # The binding rule: the run moves on, the published snapshot holds.
-        y5 = port(snapshot, "p", :y)
+        y5 = signal(snapshot, "p", :y)
         step!(sim; t_plus = 0.5)
-        @test port(snapshot, "p", :y) === y5
+        @test signal(snapshot, "p", :y) === y5
         @test latest(sim).frame == 10
 
         # Every frame top publishes, the off-tick boundary included.
@@ -149,7 +149,7 @@ function dataplane_exchange()
                     seen += 1
                     # In-lockstep within one snapshot: g2 was computed as 2·g1 in
                     # the same sweep, so any mix of two boundaries breaks it.
-                    port(snapshot, "g2", :out) === 2.0 * port(snapshot, "g1", :out) ||
+                    signal(snapshot, "g2", :out) === 2.0 * signal(snapshot, "g1", :out) ||
                         (bad += 1)
                     snapshot.t ≥ tprev || (mono = false)
                     tprev = snapshot.t
@@ -179,8 +179,8 @@ function dataplane_exchange()
         end
         wait(writer)
         step!(sim; frames = 1)                   # one more frame drains whatever still pends
-        @test port(sim, "", :a) === 1000.0       # the last staged level is what stands
-        @test port(sim, "", :b) === 0.0          # never staged, never touched
+        @test signal(sim, "", :a) === 1000.0       # the last staged level is what stands
+        @test signal(sim, "", :b) === 0.0          # never staged, never touched
     end
 
     @testset "an empty drain is free: the frame top adds no work to a quiet loop (§11.1)" begin
@@ -226,13 +226,13 @@ function dataplane_wide_surface()
         stage!(sim, "a3" => 1.5)
         stage!(sim, "b9" => -2.0, "a3" => 2.5)           # merge: newest wins, untouched survive
         drain!(sim, sim.plane.roster)
-        @test port(sim, "", :a3) === 2.5
-        @test port(sim, "", :b9) === -2.0
-        @test port(sim, "", :a1) === 0.0                 # never staged, never touched
+        @test signal(sim, "", :a3) === 2.5
+        @test signal(sim, "", :b9) === -2.0
+        @test signal(sim, "", :a1) === 0.0                 # never staged, never touched
         dense = () -> stage!(sim, ("a$i" => Float64(i) for i in 1:17)...,
                                   ("b$i" => -Float64(i) for i in 1:17)...)
         dense(); drain!(sim, sim.plane.roster)            # warm the wide scatter
-        @test port(sim, "", :b17) === -17.0
+        @test signal(sim, "", :b17) === -17.0
         @test @ballocated(drain!($sim, $(sim.plane.roster)), setup = (stage!($sim, "a7" => 1.0)), evals = 1) == 0
         @test @ballocated(drain!($sim, $(sim.plane.roster)), setup = ($dense()), evals = 1) == 0
     end

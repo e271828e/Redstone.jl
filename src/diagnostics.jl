@@ -1834,8 +1834,8 @@ function message(d::BindingContractMismatch)
     d.reason === :reads_not_namedtuple &&
         return "$(d.binding)'s `reads` must return a NamedTuple of labeled selectors — " *
                "(; label = get_output(...), ...) — got $(d.observed) (§11.6, §14.4)"
-    "$(d.binding)'s `reads` entries must be read selectors — get_output, get_input or " *
-    "get_face (§14.4) — got $(d.observed)"
+    "$(d.binding)'s `reads` entries must be read selectors — get_output, get_input_face or " *
+    "get_output_face (§14.4) — got $(d.observed)"
 end
 
 "§11.6: the device twin of `BindingContractMismatch` — no `loop` method, `gather` against a binding with no output side, or a write through a detached handle (D-244)."
@@ -1896,7 +1896,7 @@ function message(d::ReadResolution)
     d.reason === :assembly_path &&
         return _read_message(d, "$(_at_path(d.path)) is an assembly — a path selector addresses " *
                            "a component's own declarations, and a level's exported face is " *
-                           "read with `get_face`")
+                           "read with `get_output_face`")
     d.reason in LEAF_REASONS && return _read_message(d, _leaf_clause(d), "§14.4, D-276")
     d.reason === :discrete_deriv &&
         return _read_message(d, "$(_at_path(d.path)) is a discrete component — a discrete `s` " *
@@ -1939,8 +1939,8 @@ function message(d::ReadResolution)
                            "chain, and a face the world computes is not free", "§14.9")
     d.reason === :input_face_not_output &&
         return _read_message(d, "`$(d.field)` is an *input* face of $(_at_path(d.mount)) — " *
-                           "`get_face` reads the output faces a level exports, and an input " *
-                           "face is read back with `get_input`")
+                           "`get_output_face` reads the output faces a level exports, and an input " *
+                           "face is read back with `get_input_face`")
     isempty(d.mount) ||
         return _read_message(d, "`$(d.field)` is no output face of `$(d.mount)` — its " *
                            "output faces are $(_namelist(d.candidates))", "§14.4, D-277")
@@ -2114,7 +2114,7 @@ path(d::TapResolution) = d.path
 
 # What each tap list admits (§14.10, D-272).
 _tap_list_kinds(list) = list === :x ? "`get_state` alone" :
-                        list === :u ? "`get_input` alone" : "`get_output` and `get_face`"
+                        list === :u ? "`get_input_face` alone" : "`get_output` and `get_output_face`"
 
 # The message both read kinds share. A mounted read names its mount after the
 # selector as authored (D-277). A `TapResolution` carries the tap set, which of
@@ -2545,7 +2545,7 @@ message(d::ReadSetMisuse) =
     (isempty(d.in_hand) ? "" :
      ", and the selector kind(s) in hand are $(_plainlist(d.in_hand))") *
     " — a read set is labeled *selectors*, " *
-    "get_state / get_deriv / get_output / get_input / get_face (§14.4)" :
+    "get_state / get_deriv / get_output / get_input_face / get_output_face (§14.4)" :
     "$(d.observed) is not a read set — wrap the labeled selectors in `reads(…)`: " *
     "reads(name = get_deriv(\"path\", :field), …) (§14.4, §14.7)"
 

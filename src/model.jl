@@ -1028,10 +1028,10 @@ warnings(model::Model) = vcat(warnings(model.deployment.build), warnings(model.d
 
 # Design: §7.3, Appendix B, D-317, D-440.
 """
-    port(model::Model, path::String, name::Union{Nothing,Symbol} = nothing) -> Any
-    port(sim::Simulation, path::String, name::Union{Nothing,Symbol} = nothing) -> Any
+    signal(model::Model, path::String, name::Union{Nothing,Symbol} = nothing) -> Any
+    signal(sim::Simulation, path::String, name::Union{Nothing,Symbol} = nothing) -> Any
 
-Return a [port](@ref g-port)'s current value in the model's
+Return a [signal](@ref g-signal)'s current value in the model's
 [signal table](@ref g-signal-table).
 
 Address an output by its [component](@ref g-component)'s path and its name. An
@@ -1048,11 +1048,11 @@ the level it stopped at. A name the component has no port of is refused as an
 [contract](@ref g-contract) is named, or at an assembly, is an `ArgumentError`
 too, which tells the caller to name the port.
 
-A simulation's `port(sim, path, name)` reads its model's. To read a port off a
-published [snapshot](@ref g-snapshot) instead, use `port(snapshot, path, name)`.
+A simulation's `signal(sim, path, name)` reads its model's. To read a signal off a
+published [snapshot](@ref g-snapshot) instead, use `signal(snapshot, path, name)`.
 """
-port(model::Model, path::String, name::Union{Nothing,Symbol} = nothing) =
-    gather_cell(model.exec.store, port_addr(model.exec.act.layout, path, name))
+signal(model::Model, path::String, name::Union{Nothing,Symbol} = nothing) =
+    gather_cell(model.exec.store, signal_addr(model.exec.act.layout, path, name))
 
 # Design: §7.3, Appendix B, D-317, D-440.
 """

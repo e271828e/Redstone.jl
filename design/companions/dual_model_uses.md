@@ -172,7 +172,7 @@ read at the far end.
 **Output-error identification.** Gauss–Newton on measured data needs
 $\partial y(t_k)/\partial\theta$ at every sample, for the unknown parameters
 $\theta$. Feed the parameters as root inputs, seed one direction each, and
-read the partials of the measured outputs at each frame top with `port`.
+read the partials of the measured outputs at each frame top with `signal`.
 
 **Second order.** The `Model` constructor accepts a `Dual` over a `Dual` at
 any depth ([D-320][d-320]). A nested seed gives the Hessian of a terminal cost for a

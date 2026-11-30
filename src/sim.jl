@@ -2883,8 +2883,8 @@ before anything is published.
 
 A reader on any task may hold a snapshot for as long as it likes without
 coordinating with the loop, since nothing in it is ever written again. Read a
-[port](@ref g-port) off it with `port(snapshot, path, name)`, one of the methods
-of [`port`](@ref).
+[signal](@ref g-signal) off it with `signal(snapshot, path, name)`, one of the methods
+of [`signal`](@ref).
 """
 latest(sim::Simulation) = @atomic :acquire sim.plane.published.latest
 
@@ -3057,18 +3057,18 @@ end
 # The table's reads on the simulation, each forwarded to its model (model.jl, D-317).
 
 # Design: §7.3, Appendix B, D-317, D-440.
-# Its line sits on `port(model, ...)`'s docstring, as `state` and `modes` do. It
-# returns a port's current value in the simulation's signal table. Address an
+# Its line sits on `signal(model, ...)`'s docstring, as `state` and `modes` do. It
+# returns a signal's current value in the simulation's signal table. Address an
 # output by its component's path and its name. An input face below the root has
 # no address. Address a bare port, the port `y`, by that name or by the path
 # alone. An assembly's own path addresses its output faces. The empty path
 # addresses the root inputs and the outputs the root exports, or a primitive
-# root's own ports. The read is its model's, as `port(model, path, name)` gives
-# it. To read a port off a published snapshot instead, use
-# `port(snapshot, path, name)`. A path naming no component is refused as
+# root's own ports. The read is its model's, as `signal(model, path, name)` gives
+# it. To read a signal off a published snapshot instead, use
+# `signal(snapshot, path, name)`. A path naming no component is refused as
 # `PathResolution`, with the children of the level it stopped at, and a name the
 # component has no port of as an `ArgumentError` listing its ports.
-port(sim::Simulation, path::String, name::Union{Nothing,Symbol} = nothing) =
-    port(sim.model, path, name)
+signal(sim::Simulation, path::String, name::Union{Nothing,Symbol} = nothing) =
+    signal(sim.model, path, name)
 state(sim::Simulation, path::String) = state(sim.model, path)
 modes(sim::Simulation, path::String) = modes(sim.model, path)

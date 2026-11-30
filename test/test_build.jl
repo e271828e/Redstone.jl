@@ -519,14 +519,14 @@ function build_root_input_type()
         for model in (_fanned_root(RealEntry(), PinnedEntry()),
                       _fanned_root(PinnedEntry(), RealEntry()))
             dual_model = Model(build(model), D8; Δt_frame = 1//100)
-            @test port(dual_model, "", :in) isa Float64
-            @test port(dual_model, "a", :y) isa D8
+            @test signal(dual_model, "", :in) isa Float64
+            @test signal(dual_model, "a", :y) isa D8
         end
 
         # With every consumer tolerant the root input follows the scalar.
         tolerant_model = Model(build(_fanned_root(RealEntry(), RealEntry())),
                                D8; Δt_frame = 1//100)
-        @test port(tolerant_model, "", :in) isa D8
+        @test signal(tolerant_model, "", :in) isa D8
     end
 end
 
@@ -664,13 +664,13 @@ function build_wire_clauses()
             init!(sim)
             run!(sim; t_end = 0.02)
             # the bundle field carried the concrete type, not the bound
-            @test port(sim, "r", :out) == want
+            @test signal(sim, "r", :out) == want
             # and likewise at the walking activation, two frames standing for
             # `run!` to `0.02` at `h = 1//100`
             dual_model = Model(field_build, D8; Δt_frame = 1//100)
             init!(dual_model)
             frames!(dual_model, 2)
-            @test port(dual_model, "r", :out) == want
+            @test signal(dual_model, "r", :out) == want
         end
 
         # An abstract numeric entry: `Real` takes the activation scalar, and the
@@ -678,7 +678,7 @@ function build_wire_clauses()
         real_build = build(Group((; src = NomSource(), r = RealReader());
                                  local_wires = ("src/val" => "r/u",)))
         @test real_build isa Build
-        @test port(Model(real_build, D8; Δt_frame = 1//100), "r", :out) isa D8
+        @test signal(Model(real_build, D8; Δt_frame = 1//100), "r", :out) isa D8
 
         # An abstract container entry: the walking producer matches as declared,
         # the pinned one through the lifted candidate. Its `Float64` sum embeds at
@@ -686,7 +686,7 @@ function build_wire_clauses()
         for src in (VecSource(), PinnedVecSource())
             model = Group((; s = src, r = VecReader()); local_wires = ("s/v" => "r/v",))
             dual_model = Model(build(model), D8; Δt_frame = 1//100)
-            @test port(dual_model, "r", :n) isa D8
+            @test signal(dual_model, "r", :n) isa D8
         end
 
         # An open tuple entry follows the scalar through its `Vararg` tail, so a
@@ -694,7 +694,7 @@ function build_wire_clauses()
         variadic_build = build(Group((; s = TupleOut(), r = VariadicReader());
                                      local_wires = ("s/out" => "r/pair",)))
         @test variadic_build isa Build
-        @test port(Model(variadic_build, D8; Δt_frame = 1//100), "r", :n) isa D8
+        @test signal(Model(variadic_build, D8; Δt_frame = 1//100), "r", :n) isa D8
     end
 
     @testset "a root input with no concrete entry is refused (§8.2, D-236)" begin
@@ -718,12 +718,12 @@ function build_wire_clauses()
         # it and takes part in the meet, so no `RootInputTypeConflict`.
         vec_build = build(_fanned_v(VecReader(), SVecEntry()))
         @test vec_build isa Build
-        @test port(Model(vec_build, D8; Δt_frame = 1//100), "", :in) isa SVector{3,D8}
+        @test signal(Model(vec_build, D8; Δt_frame = 1//100), "", :in) isa SVector{3,D8}
 
         # Beside a pinning co-consumer the whole root input pins (D-168's meet).
         pinned_model = Model(build(_fanned_v(VecReader(), PinnedSVecEntry())),
                              D8; Δt_frame = 1//100)
-        @test port(pinned_model, "", :in) isa SVector{3,Float64}
+        @test signal(pinned_model, "", :in) isa SVector{3,Float64}
 
         # An abstract co-consumer whose bound fails is the bound clause's, named
         # against the root input rather than a producing component.
@@ -769,8 +769,8 @@ function build_wire_clauses()
             frozen_build = build(offset_model(src))
             @test frozen_build isa Build
             frozen_model = Model(frozen_build, D8; Δt_frame = 1//100, Δt_base = 1//100)
-            @test port(frozen_model, "src", :terrain) isa OffsetField{Float64}
-            @test port(frozen_model, "q", :h) isa D8
+            @test signal(frozen_model, "src", :terrain) isa OffsetField{Float64}
+            @test signal(frozen_model, "q", :h) isa D8
         end
 
         # The habit that used to fail now walks: a bare `Float64` entry fed by a
@@ -778,7 +778,7 @@ function build_wire_clauses()
         walked_build = build(Group((; src = NomSource(), c = RealEntry());
                                    local_wires = ("src/val" => "c/u",)))
         @test walked_build isa Build
-        @test port(Model(walked_build, D8; Δt_frame = 1//100), "c", :y) isa D8
+        @test signal(Model(walked_build, D8; Δt_frame = 1//100), "c", :y) isa D8
 
         # D-263's tier scope: a discrete consumer takes the bound clause alone, so
         # a continuous producer feeding a pinned discrete entry stays legal.
@@ -977,8 +977,8 @@ function build_port_type_refusals()
         # carries partials.
         dual_model = Model(offset_model(OffsetAtT()), D8; Δt_frame = 1//10)
         init!(dual_model)
-        @test port(dual_model, "src", :terrain) isa OffsetField{D8}
-        @test port(dual_model, "q", :h) isa D8
+        @test signal(dual_model, "src", :terrain) isa OffsetField{D8}
+        @test signal(dual_model, "q", :h) isa D8
 
         # Built from a literal, the nominal build runs and the `Dual` activation
         # is refused at the probe with both types named, where the tip before
@@ -986,7 +986,7 @@ function build_port_type_refusals()
         model = offset_model(OffsetAtLiteral())
         sim = Simulation(model; Δt_frame = 1//10)
         init!(sim)
-        @test port(sim, "q", :h) == 2.0
+        @test signal(sim, "q", :h) == 2.0
         d = only(diagnostics(failure(() -> Model(model, D8; Δt_frame = 1//10))))
         @test d isa ConformanceFailure && d.reason === :field_type && d.field === :terrain
         @test d.observed === OffsetField{Float64} && d.declared === OffsetField{D8}
@@ -1461,19 +1461,19 @@ function build_label_ports()
         gear_build = build(model)
         sim = Simulation(gear_build; Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim, set(u = (x = 1.0,)))
-        @test port(sim, "sel", :gear) === up
-        @test port(sim, "rd", :code) == 1
+        @test signal(sim, "sel", :gear) === up
+        @test signal(sim, "rd", :code) == 1
         # The producer's tick moves the store, and the cell follows it whole.
         run!(sim; t_end = 0.1)
-        @test port(sim, "sel", :gear) === down
-        @test port(sim, "rd", :code) == 2
+        @test signal(sim, "sel", :gear) === down
+        @test signal(sim, "rd", :code) == 2
         # At the walking activation the real walks and the enum pins; the
         # discrete producer is outside that activation's executable set (D-052),
         # so its cell holds the nominal probe's product.
         dual_model = Model(gear_build, D8; Δt_frame = 1//10, Δt_base = 1//10)
         init!(dual_model, set(u = (x = 1.0,)))
-        @test port(dual_model, "rd", :drag) isa D8
-        @test port(dual_model, "sel", :gear) === up
+        @test signal(dual_model, "rd", :drag) isa D8
+        @test signal(dual_model, "sel", :gear) === up
     end
 
     @testset "an enum root input is synthesized as the first instance (§9.3, D-051)" begin
@@ -1485,8 +1485,8 @@ function build_label_ports()
         # authored, and an enum converts through the condition apply as itself.
         sim = Simulation(gear_root_build; Δt_frame = 1//10)
         init!(sim, set(u = (gear = down, x = 1.0)))
-        @test port(sim, "", :gear) === down
-        @test port(sim, "rd", :code) == 2
+        @test signal(sim, "", :gear) === down
+        @test signal(sim, "rd", :code) == 2
     end
 
     @testset "an enum mode is returned from stage 1 (§11.2)" begin
@@ -1497,7 +1497,7 @@ function build_label_ports()
               (gear = up, y = 0.0)
         @test keys(activation(gear_mode_build, D8).products[ci][stage1]) === (:gear, :y)
         dual_model = Model(gear_mode_build, D8; Δt_frame = 1//10)
-        @test port(dual_model, "c", :gear) === up
+        @test signal(dual_model, "c", :gear) === up
     end
 
     @testset "a Symbol port is one opaque leaf, with no synthesis at a root (§4.3, §8.2, D-243)" begin
@@ -1505,9 +1505,9 @@ function build_label_ports()
                       local_wires = ("sel/phase" => "rd/phase",))
         sim = Simulation(build(model); Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim, set())
-        @test port(sim, "sel", :phase) === :idle && !port(sim, "rd", :armed)
+        @test signal(sim, "sel", :phase) === :idle && !signal(sim, "rd", :armed)
         run!(sim; t_end = 0.1)
-        @test port(sim, "sel", :phase) === :armed && port(sim, "rd", :armed)
+        @test signal(sim, "sel", :phase) === :armed && signal(sim, "rd", :armed)
 
         # The mode label is returned (§11.2's remedy on the idiomatic label).
         mode_build = build(single(PhaseMode()))
@@ -1847,11 +1847,11 @@ function build_bare_contracts()
         sim = Simulation(built; Δt_frame = 1//100, Δt_base = 1//100)
         init!(sim, set(u = (u = 0.5,)))
         run!(sim; t_end = 1.0)
-        @test port(sim, "plant/loop/flow") ≈ exp(-2.0) rtol = 1e-8
-        @test port(sim, "plant/loop/flow", :y) === port(sim, "plant/loop/flow")
-        @test port(sim, "plant/loop/echo") ≈ 4 * port(sim, "plant/loop/flow") rtol = 1e-12
-        @test port(sim, "", :total) === port(sim, "plant/summer")
-        @test state(sim, "plant/summer") ≈ port(sim, "plant/summer") + 0.5
+        @test signal(sim, "plant/loop/flow") ≈ exp(-2.0) rtol = 1e-8
+        @test signal(sim, "plant/loop/flow", :y) === signal(sim, "plant/loop/flow")
+        @test signal(sim, "plant/loop/echo") ≈ 4 * signal(sim, "plant/loop/flow") rtol = 1e-12
+        @test signal(sim, "", :total) === signal(sim, "plant/summer")
+        @test state(sim, "plant/summer") ≈ signal(sim, "plant/summer") + 0.5
     end
     @testset "a bare port's return is its value, held to its type alone (§9.3, §9.5, D-437)" begin
         d = only(diagnostics(failure(() -> build(BareWrongPort()))))
@@ -2032,9 +2032,9 @@ function build_embed_accept()
                            D8; Δt_frame = 1//100)
         init!(dual_model, set(u = (in = 0.0,)))
         # What the table holds is the cell's type, the constant embedded into it.
-        @test port(dual_model, "c", :out) isa D8
-        @test port(dual_model, "c", :vec) isa SVector{2,D8}
-        @test ForwardDiff.value(port(dual_model, "c", :vec)[2]) == 1.0
+        @test signal(dual_model, "c", :out) isa D8
+        @test signal(dual_model, "c", :vec) isa SVector{2,D8}
+        @test ForwardDiff.value(signal(dual_model, "c", :vec)[2]) == 1.0
 
         # The converse is not accepted: a `Dual` at a pinned leaf is an error, with
         # the hint that names the one honest cause. It fails at the `Dual`
@@ -2092,15 +2092,15 @@ function build_activations()
         # real upstream value — 2·(3.0 + 0.0) — not a value synthesized off its
         # declaration. Its cell pins while its producer's walks.
         dual_model = Model(pair_build, D8; Δt_frame = 1//100, Δt_base = 1//100)
-        @test port(dual_model, "src", :val) isa D8
-        @test port(dual_model, "rd", :out) === 6.0
+        @test signal(dual_model, "src", :val) isa D8
+        @test signal(dual_model, "rd", :out) === 6.0
 
         # A discrete stage is never probed at a non-nominal activation (§9.4's
         # executable set): `t` in a discrete bundle is lawful, because it is a
         # `Float64` whenever the stage actually runs — so this must not detonate
         # as a `Dual` arriving at a pinned declaration.
         stamp_model = Model(single(ClockStamp()), D8; Δt_frame = 1//100, Δt_base = 1//100)
-        @test port(stamp_model, "c", :stamp) === 0.0
+        @test signal(stamp_model, "c", :stamp) === 0.0
 
         # The same world holds for scratch: a discrete allocator receives
         # `Float64` at every activation (§7.3, D-263).

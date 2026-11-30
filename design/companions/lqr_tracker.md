@@ -220,7 +220,7 @@ reference rule apply to it channel by channel, over the same two axes
 
 Own windup goes through the correction against the tracker's own fresh `u`
 with `Tt`, as for the PID; `Tt = Inf` switches it off and `Tt = 0` is the
-clamping scheme on the discrete tier. The signal ports are `x` at
+clamping scheme on the discrete tier. The data ports are `x` at
 `SVector{NX, Float64}` and `z` and `z_ref` at `SVector{NZ, Float64}`, the
 FlightPhysics names, because `z` is a chosen command subset and not the
 measurement the PID's `y` names. The outputs `u` and `u_raw` come from stage

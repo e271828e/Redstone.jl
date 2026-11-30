@@ -525,11 +525,11 @@ as it likes.
 
 [`latest`](@ref) returns the newest snapshot, [`wait_next_snapshot`](@ref) the
 newest once an unseen one is published and [`logged`](@ref) the retained ones.
-Read a root input or an output off a snapshot with `port(snapshot, path, name)`,
-a method of [`port`](@ref) addressed exactly as the live table. Read a
+Read a root input or an output off a snapshot with `signal(snapshot, path, name)`,
+a method of [`signal`](@ref) addressed exactly as the live table. Read a
 [device](@ref g-device)'s [read set](@ref g-read-set) with [`gather`](@ref).
 
-A snapshot holds these fields, beside the table that `port` reads.
+A snapshot holds these fields, beside the table that `signal` reads.
 
 - `t`: the boundary time.
 - `frame`: the [frame](@ref g-frame) index, the frames completed since the
@@ -552,9 +552,9 @@ end
 
 # Design: §11.2, D-440.
 """
-    port(snapshot::Snapshot, path::String, name::Union{Nothing,Symbol} = nothing) -> Any
+    signal(snapshot::Snapshot, path::String, name::Union{Nothing,Symbol} = nothing) -> Any
 
-Return a [port](@ref g-port)'s value in the [snapshot](@ref g-snapshot)'s
+Return a [signal](@ref g-signal)'s value in the [snapshot](@ref g-snapshot)'s
 [signal table](@ref g-signal-table), as published at its
 [boundary](@ref g-boundary).
 
@@ -576,12 +576,12 @@ table. A name left out at a component whose output
 [contract](@ref g-contract) is named, or at an assembly, is an `ArgumentError`
 too, which tells the caller to name the port.
 
-A snapshot carries no state, only ports. For a port's live value, see
-`port(sim, path, name)` and `port(model, path, name)`, and for snapshots
+A snapshot carries no state, only ports. For a signal's live value, see
+`signal(sim, path, name)` and `signal(model, path, name)`, and for snapshots
 themselves, [`latest`](@ref) and [`logged`](@ref).
 """
-port(snapshot::Snapshot, path::String, name::Union{Nothing,Symbol} = nothing) =
-    gather_cell(snapshot.store, port_addr(snapshot.layout, path, name))
+signal(snapshot::Snapshot, path::String, name::Union{Nothing,Symbol} = nothing) =
+    gather_cell(snapshot.store, signal_addr(snapshot.layout, path, name))
 
 # A compiled read set's gather over a snapshot's store (§11.2, §14.4): a
 # binding's reads, compiled at attach for a table source, run per snapshot on

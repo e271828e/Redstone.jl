@@ -262,7 +262,7 @@ function test_trim()
         @test lifecycle(sim) === :initialized
         @test sim.model.exec.clock.t === 0.25 && sim.model.exec.clock.t₀ === 1//4
         @test state(sim, "c") === (θ = 0.5, ω = 0.0)
-        @test port(sim, "", :in) === report.solution.u
+        @test signal(sim, "", :in) === report.solution.u
 
         # And the committed-state residuals are the same numbers here, boundary zero
         # having moved nothing: no projection to run, no guard to fire.
@@ -512,7 +512,7 @@ function test_trim()
         @test report.solution.u === 4.0                  # the projection assigns the bound itself
         @test report.saturated == [(:u, :upper)]
         @test abs(report.residuals.torque) ≤ report.tolerances.torque
-        @test port(sim, "", :in) === 4.0                 # and it committed, at the bound
+        @test signal(sim, "", :in) === 4.0                 # and it committed, at the bound
 
         # An unsaturated solve of the same shape names nothing.
         unbounded = trim!(Simulation(fed(Pendulum(), :u); Δt_frame = 1//10), u_problem();
@@ -714,7 +714,7 @@ function test_trim()
         @test report.converged                            # the box point meets the loose tolerance
         @test report.solution.u === 1.0                   # projected, not the 100.0 it was given
         @test report.saturated == [(:u, :upper)]          # and honestly named as saturated
-        @test port(sim, "", :in) === 1.0                  # the committed root input is the box's
+        @test signal(sim, "", :in) === 1.0                  # the committed root input is the box's
 
         # A degenerate box pins the decision outright: `lower == upper`, and the
         # projected guess is that one point. `_saturated` tests `lower` first, so a
@@ -726,7 +726,7 @@ function test_trim()
         degenerate_report = trim!(pinned, degenerate; baseline = pend_base())
         @test degenerate_report.converged && degenerate_report.solution.u === 2.0
         @test degenerate_report.saturated == [(:u, :lower)]
-        @test port(pinned, "", :in) === 2.0
+        @test signal(pinned, "", :in) === 2.0
     end
 
     @testset "the residual return is re-checked at the first seeded point (§14.7, §14.8)" begin
@@ -927,7 +927,7 @@ function test_trim()
         @test lifecycle(sim) === :initialized
         @test sim.model.exec.clock.t === 0.4 && sim.model.exec.clock.t₀ === Rational(0.4) && sim.run.frame == 0
         @test state(sim, "c") === (θ = 0.5, ω = 0.0)      # the problem's condition won
-        @test port(sim, "", :in) === report.solution.u
+        @test signal(sim, "", :in) === report.solution.u
     end
 
     @testset "the per-iteration write and read are free at the seeded activation (§9.8)" begin
@@ -1099,7 +1099,7 @@ function test_trim()
         sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
         report = trim!(sim, at("c", pendulum_problem()); baseline = pend_base())
         @test report.converged && report.solution.u ≈ PEND_G_L * sin(0.5)
-        @test port(sim, "", :in) === report.solution.u
+        @test signal(sim, "", :in) === report.solution.u
 
         # Mounted where a discrete producer feeds that face, the condition's entry
         # is refused naming the producer, and nothing is written.

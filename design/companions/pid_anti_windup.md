@@ -473,7 +473,7 @@ scheduled the merge reads `(:Kp, :Kd, :τd, :Tt, :u_max, :b, :c, :r, :y,
 :Ki, :u_min)`, the bundle's order last; the selection reads the same nine
 whichever way the bundle lists them. Port and parameter names never
 collide, so merging the whole input bundle is safe. The ports are section
-4's four arms, now `signal_ports`, merged by `u_types` with one `V` port
+4's four arms, now `data_ports`, merged by `u_types` with one `V` port
 per scheduled name.
 
 **Nothing dispatches on the scheduled set.** Each set is one `Fixed` type,

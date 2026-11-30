@@ -6,8 +6,8 @@
 # Verified: 2026-11-26, on the tree of commit 4ee82793.
 
 using Redstone, ForwardDiff, LinearAlgebra, Printf
-using Redstone: AbstractComponent, Group, Model, init!, frame!, state, port, set, at, combine,
-                linearize, taps, get_state, get_input
+using Redstone: AbstractComponent, Group, Model, init!, frame!, state, signal, set, at, combine,
+                linearize, taps, get_state, get_input_face
 import Redstone: x_init, s_init, u_types, y_types, y_state, y_direct, x_deriv
 
 # --- the components ---------------------------------------------------------------
@@ -81,7 +81,7 @@ fd = hcat((fly(1.0 + h, 0.0, 0.5) - fly(1.0 - h, 0.0, 0.5)) / 2h,
 # --- 2. one period: the discretized plant -----------------------------------------
 
 println("\n== 2. one period: the discretized plant")
-tap_set = taps(x = (θ = get_state("c", :θ), ω = get_state("c", :ω)), u = (τ = get_input(:τ),))
+tap_set = taps(x = (θ = get_state("c", :θ), ω = get_state("c", :ω)), u = (τ = get_input_face(:τ),))
 
 function one_period(θ, ω, τ)
     model = Model(open_loop(), D; Δt_frame = 1//50)
@@ -109,13 +109,13 @@ held = Model(open_loop(); Δt_frame = 1//50)                    # the pendulum u
 init!(nominal, at("c", set(x = (θ = 0.5, ω = 0.0))))
 init!(dual, at("c", set(x = (θ = seed(0.5, 1), ω = seed(0.0, 2)))))
 init!(held, point(0.5, 0.0, -4.0 * 0.5))
-println("after init!: u nominal = ", port(nominal, "ctl", :u), ", u dual = ", port(dual, "ctl", :u))
+println("after init!: u nominal = ", signal(nominal, "ctl", :u), ", u dual = ", signal(dual, "ctl", :u))
 println("frame   θ nominal        θ dual           difference   u nominal   u dual   dual == held system")
 for k in 1:50
     frame!(nominal, k); frame!(dual, k); frame!(held, k)
     θn, θd = state(nominal, "c").θ, ForwardDiff.value(state(dual, "c").θ)
     k in (1, 2, 3, 5, 10, 50) || continue
     @printf("%5d   %.12f   %.12f   %10.2e   %9.5f   %6.2f   %s\n", k, θn, θd, θd - θn,
-            port(nominal, "ctl", :u), port(dual, "ctl", :u),
+            signal(nominal, "ctl", :u), signal(dual, "ctl", :u),
             values_of(state(dual, "c")) == vec2(state(held, "c")))
 end

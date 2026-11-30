@@ -97,7 +97,7 @@ parses and checks the address when it resolves the selector.
 `GetOutput` resolves against the [signal table](@ref g-signal-table) or a
 published [snapshot](@ref g-snapshot) alike. It is an
 [inspection read](@ref g-inspection-read). For an output [face](@ref g-face) the
-root exports, see [`GetFace`](@ref).
+root exports, see [`GetOutputFace`](@ref).
 """
 struct GetOutput
     path::String
@@ -109,19 +109,19 @@ end
 # a primitive's bare face. It reads back the value of a root input, the source
 # cell the input is.
 """
-    GetInput
+    GetInputFace
 
 The [selector](@ref g-selector) that reads one leaf of a
 [root input](@ref g-root-input)'s value back.
 
-[`get_input`](@ref) returns it, and [`reads`](@ref) labels it in a
+[`get_input_face`](@ref) returns it, and [`reads`](@ref) labels it in a
 [read set](@ref g-read-set). A selector holds its address as authored. A reader
 parses and checks the address when it resolves the selector.
 
-`GetInput` resolves against the [signal table](@ref g-signal-table) or a
+`GetInputFace` resolves against the [signal table](@ref g-signal-table) or a
 published [snapshot](@ref g-snapshot) alike.
 """
-struct GetInput
+struct GetInputFace
     leaf::Union{Symbol,String}
 end
 
@@ -129,26 +129,26 @@ end
 # The address is a leaf address that starts with the face name, or headless for
 # a primitive's bare port.
 """
-    GetFace
+    GetOutputFace
 
 The [selector](@ref g-selector) that reads one leaf of an exported output
 [face](@ref g-face).
 
-[`get_face`](@ref) returns it, and [`reads`](@ref) labels it in a
+[`get_output_face`](@ref) returns it, and [`reads`](@ref) labels it in a
 [read set](@ref g-read-set). A selector holds its address as authored. A reader
 parses and checks the address when it resolves the selector.
 
-`GetFace` resolves against the [signal table](@ref g-signal-table) or a
+`GetOutputFace` resolves against the [signal table](@ref g-signal-table) or a
 published [snapshot](@ref g-snapshot) alike. It is an
 [integration read](@ref g-inspection-read). For a
 [component](@ref g-component)'s own [port](@ref g-port), see
 [`GetOutput`](@ref).
 """
-struct GetFace
+struct GetOutputFace
     leaf::Union{Symbol,String}
 end
 
-const ReadSelector = Union{GetState,GetDeriv,GetOutput,GetInput,GetFace}
+const ReadSelector = Union{GetState,GetDeriv,GetOutput,GetInputFace,GetOutputFace}
 const StoreSelector = Union{GetState,GetDeriv}
 
 _authored_leaf(leaf::Symbol) = leaf
@@ -182,8 +182,8 @@ path that names an [assembly](@ref g-assembly), a field the component does not
 declare, or a step the field's type cannot take is refused as `ReadResolution`
 when the read set is resolved.
 
-See also [`get_deriv`](@ref), [`get_output`](@ref), [`get_input`](@ref),
-[`get_face`](@ref).
+See also [`get_deriv`](@ref), [`get_output`](@ref), [`get_input_face`](@ref),
+[`get_output_face`](@ref).
 """
 get_state(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") =
     GetState(String(path), _authored_leaf(leaf))
@@ -208,7 +208,7 @@ discrete component has no derivative, so a path that names one is refused as
 `ReadResolution`, as are an undeclared field and a step the field's type cannot
 take.
 
-See also [`get_output`](@ref), [`get_input`](@ref), [`get_face`](@ref).
+See also [`get_output`](@ref), [`get_input_face`](@ref), [`get_output_face`](@ref).
 """
 get_deriv(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") =
     GetDeriv(String(path), _authored_leaf(leaf))
@@ -232,20 +232,20 @@ selector is labeled in a [read set](@ref g-read-set) built with [`reads`](@ref).
 against the [signal table](@ref g-signal-table) or a published
 [snapshot](@ref g-snapshot) alike. For a named output the root exports, which
 keeps its meaning when the component behind it is replaced, use
-[`get_face`](@ref).
+[`get_output_face`](@ref).
 
 A path that names an [assembly](@ref g-assembly), a port the component does not
 declare, or a step the port's type cannot take is refused as `ReadResolution`,
 and so is an address that leaves the port out where the ports are named.
 
-See also [`get_state`](@ref), [`get_input`](@ref).
+See also [`get_state`](@ref), [`get_input_face`](@ref).
 """
 get_output(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") =
     GetOutput(String(path), _authored_leaf(leaf))
 
 # Design: §14.4, §14.9, D-276, D-277.
 """
-    get_input(leaf::Union{Symbol,AbstractString} = "") -> GetInput
+    get_input_face(leaf::Union{Symbol,AbstractString} = "") -> GetInputFace
 
 Return a [selector](@ref g-selector) that reads one leaf of a
 [root input](@ref g-root-input)'s value back.
@@ -255,22 +255,22 @@ Return a [selector](@ref g-selector) that reads one leaf of a
 [read set](@ref g-read-set) mounted below the root with [`at`](@ref), it is an
 input face of the mounted level that reaches a root input. Where that level is a
 [primitive](@ref g-primitive) whose `u_types` is [bare](@ref g-bare-contract),
-the face `u` may be left out. `get_input()` reads it whole, and
-`get_input(".field")` reads one field of it. A selector is labeled in a read set
+the face `u` may be left out. `get_input_face()` reads it whole, and
+`get_input_face(".field")` reads one field of it. A selector is labeled in a read set
 built with [`reads`](@ref).
 
-`get_input` resolves against the [signal table](@ref g-signal-table) or a
+`get_input_face` resolves against the [signal table](@ref g-signal-table) or a
 published [snapshot](@ref g-snapshot) alike. A face that names no input there is
 refused as `ReadResolution`, and so is an input face a
 [component](@ref g-component) feeds, since only a root input is read back.
 
-See also [`get_face`](@ref), [`get_output`](@ref).
+See also [`get_output_face`](@ref), [`get_output`](@ref).
 """
-get_input(leaf::Union{Symbol,AbstractString} = "") = GetInput(_authored_leaf(leaf))
+get_input_face(leaf::Union{Symbol,AbstractString} = "") = GetInputFace(_authored_leaf(leaf))
 
 # Design: §11.2, §14.4, §14.9, D-276, D-277.
 """
-    get_face(leaf::Union{Symbol,AbstractString} = "") -> GetFace
+    get_output_face(leaf::Union{Symbol,AbstractString} = "") -> GetOutputFace
 
 Return a [selector](@ref g-selector) that reads one leaf of an exported output
 [face](@ref g-face).
@@ -280,17 +280,17 @@ the root, the face is one the root exports. In a [read set](@ref g-read-set)
 mounted below the root with [`at`](@ref), it is an output face of the mounted
 level. At a [primitive](@ref g-primitive) root the faces are its own
 [ports](@ref g-port), and a [bare](@ref g-bare-contract) one, the port `y`, may
-be left out, as in `get_face()` or `get_face("[1,2]")`. A selector is labeled in
+be left out, as in `get_output_face()` or `get_output_face("[1,2]")`. A selector is labeled in
 a read set built with [`reads`](@ref).
 
-`get_face` is an [integration read](@ref g-inspection-read). It resolves against
+`get_output_face` is an [integration read](@ref g-inspection-read). It resolves against
 the [signal table](@ref g-signal-table) or a published
 [snapshot](@ref g-snapshot) alike. A name that is no output face there,
 including an input face, is refused as `ReadResolution`.
 
-See also [`get_output`](@ref), [`get_input`](@ref).
+See also [`get_output`](@ref), [`get_input_face`](@ref).
 """
-get_face(leaf::Union{Symbol,AbstractString} = "") = GetFace(_authored_leaf(leaf))
+get_output_face(leaf::Union{Symbol,AbstractString} = "") = GetOutputFace(_authored_leaf(leaf))
 
 # The selector as authored, for the diagnostics: a refusal names the read the
 # way its author wrote it, which is what makes a collected list readable. A
@@ -300,8 +300,8 @@ _spell(selector::GetState) = "get_state(\"$(selector.path)\"$(_spell_leaf(select
 _spell(selector::GetDeriv) = "get_deriv(\"$(selector.path)\"$(_spell_leaf(selector.leaf)))"
 _spell_leaf(leaf) = isempty(String(leaf)) ? "" : ", $(repr(leaf))"
 _spell(selector::GetOutput) = "get_output(\"$(selector.path)\"$(_spell_leaf(selector.leaf)))"
-_spell(selector::GetInput) = "get_input($(_spell_face_leaf(selector.leaf)))"
-_spell(selector::GetFace) = "get_face($(_spell_face_leaf(selector.leaf)))"
+_spell(selector::GetInputFace) = "get_input_face($(_spell_face_leaf(selector.leaf)))"
+_spell(selector::GetOutputFace) = "get_output_face($(_spell_face_leaf(selector.leaf)))"
 _spell_face_leaf(leaf) = isempty(String(leaf)) ? "" : repr(leaf)
 
 # The address as authored, without the quotes: the payloads' `leaf`.
@@ -511,7 +511,7 @@ mount chain `at` builds.
 
 Every selector comes from a closed family of five, one address space for every
 reader of the model. The five are [`get_state`](@ref), [`get_deriv`](@ref),
-[`get_output`](@ref), [`get_input`](@ref) and [`get_face`](@ref). Only declared
+[`get_output`](@ref), [`get_input_face`](@ref) and [`get_output_face`](@ref). Only declared
 state and [ports](@ref g-port) are addressable. A value a
 [component](@ref g-component) computes without declaring it has no selector. The
 remedy is always for the component to export it.
@@ -805,11 +805,11 @@ function _read_shape(selector::GetOutput, build::Build)
      _ports(build.outputs.components[ci]))
 end
 
-# `get_input` names an input face of the mount level and follows the export
+# `get_input_face` names an input face of the mount level and follows the export
 # chain to the root input it lands on, the matched steps after that input's
 # name (§14.9, D-277). A face fed by a component is refused with the producer,
 # as a condition's `u` entry is (§14.2).
-function _rebase(authored::GetInput, label::Symbol, mount::String, level, build::Build,
+function _rebase(authored::GetInputFace, label::Symbol, mount::String, level, build::Build,
                  diags::Vector{Diagnostic})
     structure, decls = build.structure, activation(build, Float64).decls
     faces = _input_faces_at(structure, decls, mount)
@@ -833,15 +833,15 @@ function _rebase(authored::GetInput, label::Symbol, mount::String, level, build:
     isempty(first(producer)) ||
         return (push!(diags, _reader_violation(label, authored, mount, :internally_wired;
                                                field = face, producer = producer)); nothing)
-    MountedRead(label, authored, mount, GetInput(last(producer)), face, last(producer), steps)
+    MountedRead(label, authored, mount, GetInputFace(last(producer)), face, last(producer), steps)
 end
 
-# `get_face` names an output face of the mount level and reads its producer's
+# `get_output_face` names an output face of the mount level and reads its producer's
 # port (§14.9, D-277): an assembly's face through `terminal_producer`, whose
 # answer is a primitive's port, and a primitive's own port directly. At an
 # assembly root the faces are the root-exported ones, and at a primitive root
 # its own ports, a bare one the port `y` (§8.6, D-437).
-function _rebase(authored::GetFace, label::Symbol, mount::String, level, build::Build,
+function _rebase(authored::GetOutputFace, label::Symbol, mount::String, level, build::Build,
                  diags::Vector{Diagnostic})
     structure = build.structure
     ci = findfirst(component -> component.path == mount, structure.components)
@@ -875,7 +875,7 @@ end
 # where it is headless the default face `letter` of the primitive level's bare
 # `contract` (D-437). A headless address at a named contract, or at an assembly,
 # whose `contract` is `nothing`, is the shape's refusal, the faces in hand.
-function _face_leaf(authored::Union{GetInput,GetFace}, label::Symbol, mount::String, contract,
+function _face_leaf(authored::Union{GetInputFace,GetOutputFace}, label::Symbol, mount::String, contract,
                     letter::Symbol, declares::Symbol, faces, diags::Vector{Diagnostic})
     _headless(authored.leaf) || return authored.leaf
     head = contract === nothing ? nothing : _supplied_head(contract, letter)
@@ -886,14 +886,14 @@ function _face_leaf(authored::Union{GetInput,GetFace}, label::Symbol, mount::Str
     nothing
 end
 
-# The output faces the assembly at `path` exports, the names a `get_face` may
+# The output faces the assembly at `path` exports, the names a `get_output_face` may
 # take there, off its row's wires; at the root, the root-exported faces.
 function _exported_faces(structure::Structure, path::String)
     row = _level_index(structure, path)
     row === nothing ? Symbol[] : _boundary_outputs(structure.levels[row])
 end
 
-# The export chain's lookup, shared by the mount step's `get_input` rebase and a
+# The export chain's lookup, shared by the mount step's `get_input_face` rebase and a
 # condition's `u` entry (conditions.jl, D-277), each side pushing its own kind.
 # The chain is `terminal_producer` over the declared wires, total at every
 # level (§9.2, D-207, D-315).
@@ -956,11 +956,11 @@ _leaf_violation(read::MountedRead, refusal::LeafRefusal) =
                       declared = refusal.declared, candidates = refusal.candidates)
 
 _selpath(selector::Union{GetState,GetDeriv,GetOutput}) = selector.path
-_selpath(::Union{GetInput,GetFace}) = ""  # COV_EXCL_LINE
+_selpath(::Union{GetInputFace,GetOutputFace}) = ""  # COV_EXCL_LINE
 
 # A face selector's head is matched against the faces it may name (§14.4,
 # D-276): the face its address names, or the whole address where none matches.
-_field(selector::Union{GetInput,GetFace}, faces) =
+_field(selector::Union{GetInputFace,GetOutputFace}, faces) =
     something(match_face(selector.leaf, faces), Symbol(selector.leaf))
 
 # The chain the read's steps resolve to under the declared type `P`, or
@@ -1057,7 +1057,7 @@ end
 
 # The mount step matched the face and followed its chain, so the head is a root
 # input and what is left is the address's steps against its cell.
-function _resolve_selector(::GetInput, read::MountedRead, build::Build,
+function _resolve_selector(::GetInputFace, read::MountedRead, build::Build,
                            act::Activation, diags::Vector{Diagnostic})
     addr = act.layout.addr[("", read.head)]
     chain = _leaf_chain(read, _port_type(addr), diags)

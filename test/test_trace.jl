@@ -442,7 +442,7 @@ function trace_entry_pass()
 
         # The thunks *are* the recording, applied to this build's cells: sparse, so
         # an untouched face keeps whatever the target's own `init!` put there.
-        cells() = (port(target, "", :a), port(target, "", :b), port(target, "", :c))
+        cells() = (signal(target, "", :a), signal(target, "", :b), signal(target, "", :c))
         @test cells() == (0.0, 0.0, 0.0)
         feed.records[1].thunk()
         @test cells() == (0.0, 1.0, 0.0)
@@ -777,7 +777,7 @@ function trace_replay_loop()
         # run — the same object, with the same log and the same trace (D-260)
         @test sim2.run === run && sim2.run.log === run.log && sim2.run.trace === run.trace
         @test same_trajectory(logged(sim2), logged(sim))    # the recording's own trajectory
-        @test port(sim2, "", :ref) == 2.0                   # never the 99.0 staged into it
+        @test signal(sim2, "", :ref) == 2.0                   # never the 99.0 staged into it
         seen = [d for snapshot in logged(sim2) for w in snapshot.status.writers
                   if w.who == "harness" for d in w.recent if d isa ReplayDiscardedStaging]
         @test length(seen) == 1 && only(seen).faces == [:ref] && only(seen).frame == 6
@@ -786,7 +786,7 @@ function trace_replay_loop()
         stage!(sim2, "ref" => 7.0)
         run!(sim2; t_end = 1.0)
         @test lifecycle(sim2) === :stopped && mode(sim2) === :live
-        @test port(sim2, "", :ref) == 7.0
+        @test signal(sim2, "", :ref) == 7.0
     end
 
     @testset "a `step!` past the recording's end advances only to it (§12.7, D-218)" begin
@@ -815,7 +815,7 @@ function trace_replay_loop()
         @test sim2.run.frame == 0
         stage!(sim2, "ref" => 3.0)
         @test step!(sim2) == 1
-        @test port(sim2, "", :ref) == 3.0
+        @test signal(sim2, "", :ref) == 3.0
     end
 
     @testset "a continuation is a live session from the replayed boundary (§12.7)" begin
@@ -825,7 +825,7 @@ function trace_replay_loop()
         @test mode(sim2) === :live                  # a full replay exhausts the records
         stage!(sim2, "rate" => 4.0)                 # so this batch is applied, not discarded
         run!(sim2; t_end = 1.4)                     # `run!` after `replay!`
-        @test mode(sim2) === :live && port(sim2, "", :rate) == 4.0
+        @test mode(sim2) === :live && signal(sim2, "", :rate) == 4.0
         @test lifecycle(sim2) === :stopped && termination(sim2).source === EndTimeReached()
         @test sim2.run.frame == 14           # it proceeded from frame 8, not from zero
         # The session leaves behind a complete, valid trace of *itself*, with the
@@ -867,7 +867,7 @@ function trace_replay_loop()
         run!(sim2; t_end = 0.8)
         @test lifecycle(sim2) === :stopped && mode(sim2) === :live
         @test termination(sim2).source === EndTimeReached()
-        @test port(sim2, "", :rate) == 9.0
+        @test signal(sim2, "", :rate) == 9.0
         @test sim2.run.frame == trc.frames
         @test snap_cells(at_frame(logged(sim2), 8)) != snap_cells(at_frame(logged(sim), 8))
         @test same_trajectory([snapshot for snapshot in logged(sim2) if snapshot.frame ≤ 5],
@@ -1102,7 +1102,7 @@ function trace_discarded_harness()
         # recorded — the header's `ref` survives to the end.
         @test same_trajectory(logged(sim2), logged(sim))
         @test trace(sim2).batches == trc.batches
-        @test port(sim2, "", :ref) == 2.0
+        @test signal(sim2, "", :ref) == 2.0
 
         # …and the drop is loud on the *harness* cell (§11.8's attribution), naming
         # the faces it cost — the device's own account untouched, it never staged.
@@ -1327,7 +1327,7 @@ function trace_checkpoints()
 
         # The staged batch is gone, and the next frame is the original's next frame.
         @test step!(twin) == 1 && step!(sim) == 1
-        @test port(twin, "", :ref) == 2.0
+        @test signal(twin, "", :ref) == 2.0
         @test snap_cells(latest(twin)) == snap_cells(latest(sim))
         @test latest(twin).boundary == latest(sim).boundary
 
@@ -1356,8 +1356,8 @@ function trace_checkpoints()
         @test (state(twin, "stores/acc"), state(twin, "stores/latch"), state(twin, "stores/tick")) ===
               (state(sim, "stores/acc"), state(sim, "stores/latch"), state(sim, "stores/tick"))
         @test state(twin, "stores/plant").q === state(sim, "stores/plant").q
-        @test (port(twin, "ports/plant/spin"), port(twin, "ports", :total)) ===
-              (port(sim, "ports/plant/spin"), port(sim, "ports", :total))
+        @test (signal(twin, "ports/plant/spin"), signal(twin, "ports", :total)) ===
+              (signal(sim, "ports/plant/spin"), signal(sim, "ports", :total))
         # Restored at frame 3 and fed the same, the run lands on the same cells.
         restored = Simulation(mixed_bare_model(); Δt_frame = 1//10, Δt_base = 1//10)
         restore!(restored, cp)
@@ -1830,7 +1830,7 @@ function trace_overlay()
         sim = Simulation(resume_pend(); Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim, resume_condition())
         step!(sim; frames = 3)
-        @test port(sim, "ctl", :u) ≈ 4.15 && state(sim, "ctl").acc ≈ 4.20
+        @test signal(sim, "ctl", :u) ≈ 4.15 && state(sim, "ctl").acc ≈ 4.20
         stage!(sim, "in" => 99.0)                  # staged before the door: dropped by it
         old_run = sim.run
         last_ordinal = latest(sim).boundary
@@ -1844,8 +1844,8 @@ function trace_overlay()
         @test length(logged(sim)) == 1
         @test latest(sim).t === 0.3 && latest(sim).frame == 3
         @test latest(sim).boundary == last_ordinal && sim.run.boundary == last_ordinal + 1
-        @test port(sim, "ctl", :u) ≈ 4.15 && state(sim, "ctl").acc == 9.0
-        @test state(sim, "c").θ == 0.0 && port(sim, "c", :θ) == 0.0
+        @test signal(sim, "ctl", :u) ≈ 4.15 && state(sim, "ctl").acc == 9.0
+        @test state(sim, "c").θ == 0.0 && signal(sim, "c", :θ) == 0.0
 
         # The header is the checkpoint after the settling, field by field.
         cp = checkpoint(sim)
@@ -1859,7 +1859,7 @@ function trace_overlay()
 
         # The staged batch is gone; the next tick decodes the overlaid store.
         step!(sim)
-        @test port(sim, "", :in) == 0.5 && port(sim, "ctl", :u) ≈ 9.0
+        @test signal(sim, "", :in) == 0.5 && signal(sim, "ctl", :u) ≈ 9.0
         run!(sim; t_end = 0.8)
         @test lifecycle(sim) === :stopped
 

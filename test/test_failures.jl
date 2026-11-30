@@ -967,14 +967,14 @@ function failures_conformance()
         sim = Simulation(single(ScrambledPorts()); Δt_frame = 1//100)
         init!(sim)
         run!(sim; t_end = 0.05)
-        @test port(sim, "c", :a) == 1.0
-        @test port(sim, "c", :b) == 2.0
+        @test signal(sim, "c", :a) == 1.0
+        @test signal(sim, "c", :b) == 2.0
 
         rate_sim = Simulation(single(ScrambledRate()); Δt_frame = 1//100)
         init!(rate_sim)
         run!(rate_sim; t_end = 0.1)
-        @test port(rate_sim, "c", :pa) ≈ 1.1    # ȧ = 1, over 0.1 s
-        @test port(rate_sim, "c", :pb) == 2.0   # ḃ = 0, untouched
+        @test signal(rate_sim, "c", :pa) ≈ 1.1    # ȧ = 1, over 0.1 s
+        @test signal(rate_sim, "c", :pb) == 2.0   # ḃ = 0, untouched
     end
 
     @testset "an integer derivative leaf on a late branch is refused (§7.1, §9.5)" begin
@@ -1006,7 +1006,7 @@ function failures_conformance()
         dual_model = Model(single(DecayingBranch()), D8; Δt_frame = 1//100)
         init!(dual_model)
         frames!(dual_model, 20)                 # `run!` to 0.2; `a` decays under 0.5 mid-run
-        value = port(dual_model, "c", :q)
+        value = signal(dual_model, "c", :q)
         @test value isa D8
         @test ForwardDiff.value(value) == 0.0
         @test iszero(ForwardDiff.partials(value))

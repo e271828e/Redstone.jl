@@ -21,8 +21,8 @@ function test_log()
         # The t* snapshot is the settled boundary's: the re-sweep after the firing
         # is what it captures, so `armed` has already dropped — while the boundary
         # before it still shows the armed value. Boundary-consistency at t*.
-        @test port(snapshots[i], "s", :armed) === false
-        @test port(snapshots[i-1], "s", :armed) === true
+        @test signal(snapshots[i], "s", :armed) === false
+        @test signal(snapshots[i-1], "s", :armed) === true
         ts = [snapshot.t for snapshot in snapshots]
         @test issorted(ts) && allunique(ts)    # t never decreases, t* strictly inside
     end
@@ -34,9 +34,9 @@ function test_log()
         snapshots = logged(sim)
         @test [snapshot.frame for snapshot in snapshots] == collect(0:10)      # boundary zero + every frame top
         @test snapshots[end] === latest(sim)                     # the same object publication handed out
-        ys = [port(snapshot, "c", :y) for snapshot in snapshots]
+        ys = [signal(snapshot, "c", :y) for snapshot in snapshots]
         @test issorted(ys) && allunique(ys)                  # the step response, one value per boundary
-        @test ys[end] === port(sim, "c", :y)        # the terminal endpoint is the live boundary
+        @test ys[end] === signal(sim, "c", :y)        # the terminal endpoint is the live boundary
         step!(sim; t_plus = 1.0)
         @test length(logged(sim)) == 21                      # the session accumulates: one trajectory, one log
     end
@@ -217,8 +217,8 @@ function test_log()
         run!(sim; t_end = 1.0)
         snapshots = logged(sim)
         columns = series(sim, reads(q = get_output("c", :q), power = get_output("c", :power))).columns
-        @test columns.q == [port(snapshot, "c", :q) for snapshot in snapshots]
-        @test columns.power == [port(snapshot, "c", :power) for snapshot in snapshots]
+        @test columns.q == [signal(snapshot, "c", :q) for snapshot in snapshots]
+        @test columns.power == [signal(snapshot, "c", :power) for snapshot in snapshots]
         @test allunique(columns.power)                       # the stage-2 port moves with the state
         @test typeof(columns.q) === Vector{SVector{2,Float64}}
         @test typeof(columns.power) === Vector{Float64}
@@ -233,7 +233,7 @@ function test_log()
         @test stamped_series.t == [snapshot.t for snapshot in snapshots]
         @test stamped_series.frame == [0, 1, 2, 3, 4, 4, 5]
         @test stamped_series.boundary == [snapshot.boundary for snapshot in snapshots] == 0:6
-        @test stamped_series.columns.armed == [port(snapshot, "s", :armed) for snapshot in snapshots]
+        @test stamped_series.columns.armed == [signal(snapshot, "s", :armed) for snapshot in snapshots]
         @test typeof(stamped_series.columns.armed) === Vector{Bool}
     end
 
@@ -241,7 +241,7 @@ function test_log()
         sim = Simulation(fed(VectorPlant(), "u"); Δt_frame = 1//10)
         init!(sim, set(u = (in = 1.0,)))
         run!(sim; t_end = 1.0)
-        qs = [port(snapshot, "c", :q) for snapshot in logged(sim)]
+        qs = [signal(snapshot, "c", :q) for snapshot in logged(sim)]
         columns = series(sim, reads(q2 = get_output("c", "q[2]"))).columns
         @test columns.q2 == getindex.(qs, 2)
         @test typeof(columns.q2) === Vector{Float64}
@@ -249,7 +249,7 @@ function test_log()
         posed = Simulation(pose_model(); Δt_frame = 1//10)
         init!(posed)
         run!(posed; t_end = 0.5)
-        poses = [port(snapshot, "c", :pose) for snapshot in logged(posed)]
+        poses = [signal(snapshot, "c", :pose) for snapshot in logged(posed)]
         columns = series(posed, reads(v = get_output("c", "pose.v"), m12 = get_output("c", "pose.m[1,2]"))).columns
         @test columns.v == getfield.(poses, :v)
         @test typeof(columns.v) === Vector{SVector{3,Float64}}
@@ -262,7 +262,7 @@ function test_log()
         init!(sim, set(u = (in = 1.0,)))
         run!(sim; t_end = 0.5)
         columns = series(sim, reads(power = get_output("c", :power), q = get_output("c", :q),
-                                    input = get_input(:in))).columns
+                                    input = get_input_face(:in))).columns
         @test keys(columns) === (:power, :q, :input)
         @test columns.input == fill(1.0, 6)
     end
@@ -287,7 +287,7 @@ function test_log()
             d = carried(@test_throws DiagnosticError{ReadSetMisuse} series(sim, read_set))
             @test d.reason === :reserved_label && d.label === label && d.observed === GetOutput
         end
-        d = carried(@test_throws DiagnosticError{ReadSetMisuse} series(sim, at("c", reads(frame = get_face(:q)))))
+        d = carried(@test_throws DiagnosticError{ReadSetMisuse} series(sim, at("c", reads(frame = get_output_face(:q)))))
         @test d.reason === :reserved_label && d.label === :frame
     end
 
@@ -304,10 +304,10 @@ function test_log()
         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
         init!(sim, set(u = (in = 1.0,)))
         run!(sim; t_end = 1.0)
-        mounted = series(sim, at("c", reads(h = get_face(:y), p = get_face(:power)))).columns
+        mounted = series(sim, at("c", reads(h = get_output_face(:y), p = get_output_face(:power)))).columns
         rooted = series(sim, reads(h = get_output("c", :y), p = get_output("c", :power))).columns
         @test mounted == rooted
-        @test mounted.h == [port(snapshot, "c", :y) for snapshot in logged(sim)]
+        @test mounted.h == [signal(snapshot, "c", :y) for snapshot in logged(sim)]
     end
 
     @testset "refusals are the resolver's, collected (§14.4, §13.1, D-406, D-407)" begin
@@ -323,7 +323,7 @@ function test_log()
         @test d isa PathResolution && d.reason === :unknown_child && d.segment == "nope"
         diags = diagnostics(failure(() -> series(sim, reads(a = get_output("c", :nope),
                                                             b = get_state("c", :q),
-                                                            c = get_face(:nope)))))
+                                                            c = get_output_face(:nope)))))
         @test all(d -> d isa ReadResolution, diags)
         @test [d.label for d in diags] == [:a, :b, :c]
         @test [d.reason for d in diags] == [:undeclared, :store_selector, :unknown_output_face]
@@ -376,7 +376,7 @@ function test_log()
         series(sim, reads(q = get_output("c", :q), power = get_output("c", :power)))
         counts = specialization_counts((series, Redstone._column))
         series(sim, reads(b = get_output("c", :power), a = get_output("c", :q)))   # new labels, new order
-        series(sim, reads(input = get_input(:in)))           # a new entry of a seen type
+        series(sim, reads(input = get_input_face(:in)))           # a new entry of a seen type
         @test specialization_counts((series, Redstone._column)) == counts
         series(sim, reads(q1 = get_output("c", "q[1]")))    # a new chain
         @test specialization_counts((series, Redstone._column)) ==

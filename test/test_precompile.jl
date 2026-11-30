@@ -12,8 +12,8 @@
 const CHILD_SCRIPT = """
 Base.cumulative_compile_timing(true)
 using Redstone
-import Redstone: build, Simulation, init!, step!, run!, set, port, state, series, reads, get_output,
-    checkpoint, restore!, trim!, TrimProblem, get_deriv, linearize, taps, get_state, get_input, BS3
+import Redstone: build, Simulation, init!, step!, run!, set, signal, state, series, reads, get_output,
+    checkpoint, restore!, trim!, TrimProblem, get_deriv, linearize, taps, get_state, get_input_face, BS3
 compile_ns = Base.cumulative_compile_time_ns()[1]
 loop_build = build(Redstone.workload_loop())
 sprint(show, MIME"text/plain"(), loop_build)
@@ -21,7 +21,7 @@ sim = Simulation(loop_build; Δt_frame = 1//1000)
 init!(sim, set(u = (disturbance = 0.0,)))
 step!(sim)
 run!(sim; t_end = 0.1)
-port(sim, "plant")
+signal(sim, "plant")
 state(sim, "plant")
 series(sim, reads(y = get_output("plant")))
 restore!(sim, checkpoint(sim))
@@ -37,7 +37,7 @@ trim!(trim_sim, TrimProblem(
     tolerances = (q̇₂ = 1e-9,)); baseline = set(u = (disturbance = 0.0,)))
 linearize(trim_sim, taps(
     x = (q₁ = get_state("plant", "[1]"), q₂ = get_state("plant", "[2]")),
-    u = (d = get_input(:disturbance),), y = (y = get_output("plant"),)))
+    u = (d = get_input_face(:disturbance),), y = (y = get_output("plant"),)))
 println(Base.cumulative_compile_time_ns()[1] - compile_ns)
 """
 

@@ -155,7 +155,7 @@ Spec: §11.2, §11.4, §11.6, §14.4.
   `x` ranges every offset is read from (D-261). `Requester` is one entry of the
   layout's `requesters`, the roster of the `StopFlag` buffer (D-316). The
   layout's `bare_outputs` are the primitives whose `y_types` is bare, which
-  `port_addr` reads for `port`'s defaulted name (D-437). Its `component_paths`
+  `signal_addr` reads for `signal`'s defaulted name (D-437). Its `component_paths`
   hold every component's path, assemblies and the root included. `refuse_path`
   beside it refuses a value read's path naming none of them as
   `PathResolution` (D-440). Its alias
@@ -307,7 +307,7 @@ D-256, D-268, D-269, D-317.
 - Snapshots, and the log with re-decimation. The log stores the box
   publication made, which `log!` takes `@nospecialize`d beside its concrete
   type, so the two `boundary` reads stay static (§9.8).
-- `port(snapshot, path, name)`, a published snapshot's read by address, as on
+- `signal(snapshot, path, name)`, a published snapshot's read by address, as on
   the live table (§11.2, D-440).
 - `Published`, the holder of §11.2's one `@atomic latest` reference, which the
   plane and every handle share (D-256).
@@ -805,7 +805,7 @@ The standard component library, the submodule `Redstone.Library`:
   D-313).
 - `Integrator{V, R}` and `LimitedIntegrator{V, L, R}`, their reset form
   `R = true` adding the `Bool` input `reset` and one non-localized event
-  (D-141), over the helpers `reset_ports` and `signal`, shared with the
+  (D-141), over the helpers `reset_ports` and `data_input`, shared with the
   discrete pair, and `reset_guard`; `LimitedDoubleIntegrator{V, L}`, the
   stop on the double integral over the named state `(q, v)`, its four events
   under `limit_events` as `LimitedIntegrator`'s; `FirstOrderLag`, `Step`,
@@ -826,14 +826,14 @@ The standard component library, the submodule `Redstone.Library`:
 - `AbstractAntiWindupController{Hold, Track}`, carrying `axis_ports`,
   `gated_error` and `correction_reference`, over
   `AbstractPID{V, Hold, Track, Fixed}` over `Float64` and static vectors,
-  carrying `signal_ports`, `u_types`, `y_types` and `parameters`, over `PID` and
+  carrying `data_ports`, `u_types`, `y_types` and `parameters`, over `PID` and
   `DiscretePID`, with the marker `AsPort`, the roster `PID_PARAMETERS`, the
   helper `shape_type`, the helpers `fixed_parameters`, `check_tracking`,
   `check_output_limits` and `check_time_constant`, shared with the trackers,
   the last also with `FirstOrderLag`, and `channel_type`, shared with
   `Comparator` (D-313, D-383, D-384, D-385).
 - `AbstractLQRTracker{NX, NU, NZ, Hold, Track, Fixed}`, an
-  `AbstractAntiWindupController`, carrying `signal_ports`, `u_types`, `y_types`
+  `AbstractAntiWindupController`, carrying `data_ports`, `u_types`, `y_types`
   and `parameters`, over `LQRTracker` and `DiscreteLQRTracker`, with the roster
   `LQR_PARAMETERS`, the helpers `parameter_types`, `tracker_sizes` and
   `check_shapes`, and `fixed_parameters`, `check_tracking`,
@@ -1033,7 +1033,7 @@ soon as nothing in it names a `Simulation` in a signature, and below
   one step toward `t + h`. `_check_finite!`'s `NonfiniteState` names the
   loop's frame or, off the loop, the frame top the clock rounds to (D-157,
   D-445).
-- `warnings(::Model)` (D-250), and the reads `port`, `state` and `modes` on
+- `warnings(::Model)` (D-250), and the reads `signal`, `state` and `modes` on
   the model, which refuse an unknown path through `_component_index` and
   `refuse_path` (D-440).
 - The one host of model code `_hosted`, which runs a stretch on the model it
@@ -1074,7 +1074,7 @@ Spec: §9.7, D-289.
 ### `src/readers.jl`
 
 - The closed read-selector family `get_state`, `get_deriv`, `get_output`,
-  `get_input` and `get_face`, each taking a leaf address as its `leaf`, a
+  `get_input_face` and `get_output_face`, each taking a leaf address as its `leaf`, a
   `Symbol` the short form of a plain name (D-276).
 - The mount step (§14.9, D-277). `Reads` carries its mount chain as
   `prefixes`, and `_mount` walks it from the root's level row, each prefix
@@ -1083,13 +1083,13 @@ Spec: §9.7, D-289.
   into a `MountedRead`: the selector as authored, the mount, the
   root-authored selector and the head and steps of its leaf. A path
   selector's path is walked from the mount level and joined to the mount.
-  `get_input` matches an input face of the mount level and follows the
-  export chain to its root input. `get_face` matches an output face of the
+  `get_input_face` matches an input face of the mount level and follows the
+  export chain to its root input. `get_output_face` matches an output face of the
   mount level and becomes `get_output` of the port behind it. The callers
   rebase and resolve one selector at a time, so the collected list keeps the
   authored order, and the resolvers read the rebased selector.
 - The export chain's lookup, `_input_faces_at` and `_face_producer`, shared
-  by `get_input`'s rebase and a condition's `u` entry in conditions.jl
+  by `get_input_face`'s rebase and a condition's `u` entry in conditions.jl
   (D-277), over `terminal_producer` (D-315).
 - The leaf address (D-276). `parse_leaf` splits it at resolution, a headless
   address, empty or beginning at a step, with no head, and every selector's
@@ -1100,7 +1100,7 @@ Spec: §9.7, D-289.
   headless address against a named store is `:store_shape`, against a named
   contract or an assembly `:port_shape`, the names in hand (D-437, D-438). On a
   face selector `match_leaf` matches the head against the face list instead,
-  since a face name may hold a dot. `get_face` at a primitive level, the root
+  since a face name may hold a dot. `get_output_face` at a primitive level, the root
   included, reads its ports. `StoreRead`'s field is a bare store's letter, read
   whole. `resolve_leaf` checks each step against the declared type and returns the
   chain or a `LeafRefusal`, the six leaf reasons any kind wraps, and
@@ -1353,7 +1353,7 @@ D-449, D-454, D-460, D-466, D-468, D-471, D-476, D-478, D-484.
   properties after its four fields, `_SERIES_FIELDS`, which `series`
   refuses as labels with `ReadSetMisuse` `:reserved_label` (D-474).
 - A one-line forwarding method on the simulation for each of the model's
-  `port`, `state`, `modes`, `phase_bodies`, `apply!`, `evaluate!`,
+  `signal`, `state`, `modes`, `phase_bodies`, `apply!`, `evaluate!`,
   `integrate!`, `boundary!`, `offtick_boundary!` and `boundary_zero!`, which
   are model.jl's (D-317). `apply!` forwards to the ungated `_apply_plan!`
   (D-318).

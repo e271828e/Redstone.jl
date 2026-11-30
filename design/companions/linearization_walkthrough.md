@@ -2,8 +2,8 @@
 
 *A companion explainer, not normative text. The ground truth is `spec.md`
 [§14.10][s14-10] (the tap set, the seeded pass, the frozen tier) and [§14.4][s14-4] (the
-read-selector family), with decisions [D-271][d-271] (the index on `get_input` and
-`get_face`) and [D-272][d-272] (the calling convention). If this document and the
+read-selector family), with decisions [D-271][d-271] (the index on `get_input_face` and
+`get_output_face`) and [D-272][d-272] (the calling convention). If this document and the
 spec ever disagree, the spec wins. It was written on 2026-09-28 as the
 study note for increment 54, which built `src/linearize.jl`, and kept
 because the question it answers, how one evaluation yields four exact
@@ -363,13 +363,13 @@ result will carry:
 
 ```julia
 tp = taps(x = (θ = get_state("c", :θ), ω = get_state("c", :ω)),
-          u = (τ = get_input(:τ), d = get_input(:d)),
-          y = (θ = get_face(:θ), u_eff = get_face(:u_eff)))
+          u = (τ = get_input_face(:τ), d = get_input_face(:d)),
+          y = (θ = get_output_face(:θ), u_eff = get_output_face(:u_eff)))
 ```
 
 The selectors are [§14.4][s14-4]'s closed family. `get_state(path, leaf)` names
 a state leaf, and a leaf address such as `"q[1]"` picks one component of a
-vector leaf. `get_input(leaf)` names a root input and `get_face(leaf)` a
+vector leaf. `get_input_face(leaf)` names a root input and `get_output_face(leaf)` a
 root-exported output face, taking the same leaf address since [D-276][d-276].
 `get_output(path, leaf)` names a component's own output port. `taps`
 returns a `Taps` value holding three `Reads`, so a bare NamedTuple handed to
@@ -380,8 +380,8 @@ Membership is closed per list, because each list has one job:
 | list | admits | job in the pass |
 |---|---|---|
 | `x` | `get_state` | a state leaf to seed, and the row of $\dot x$ to read |
-| `u` | `get_input` | a root-input cell to seed |
-| `y` | `get_output`, `get_face` | a cell to read after the sweep |
+| `u` | `get_input_face` | a root-input cell to seed |
+| `y` | `get_output`, `get_output_face` | a cell to read after the sweep |
 
 The labels are the axes: `x` labels index the rows and columns of $A$, `u`
 labels the columns of $B$ and $D$, `y` labels the rows of $C$ and $D$.
@@ -445,7 +445,7 @@ reader's own, each a `ReadResolution`. The tap set adds five, each a
 - **A vector leaf without an index.** A Jacobian column is one scalar
   direction. `get_state("plant", :q)` on an `SVector{2}` state is refused; the
   author writes `get_state("plant", "q[1]")` and `get_state("plant", "q[2]")`
-  as two labeled taps, and likewise `get_input("wind[1]")` for a vector root
+  as two labeled taps, and likewise `get_input_face("wind[1]")` for a vector root
   input (the leaf address, [§14.4][s14-4], [D-276][d-276]).
 - **A selector of the wrong kind in a list**, such as `get_deriv` in `x` or
   `get_state` in `y`.

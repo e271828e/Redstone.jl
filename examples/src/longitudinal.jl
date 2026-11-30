@@ -136,7 +136,7 @@ command variables of the tracker in `closed_loop`.
 longitudinal_taps() = taps(
     x = (V = get_state("plant", :V), γ = get_state("plant", :γ), θ = get_state("plant", :θ),
          q = get_state("plant", :q), h = get_state("plant", :h)),
-    u = (δe = get_input(:δe), δt = get_input(:δt)),
+    u = (δe = get_input_face(:δe), δt = get_input_face(:δt)),
     y = (h = get_output("plant", :h), V = get_output("plant", :V)))
 
 """
@@ -186,7 +186,7 @@ const sensor_noise_psd = (q = 2.0e-8, θ = 5.0e-9, h = 1.8e-3, V = 4.0e-5)
 """
     Measurement()
 
-A sensor's measurement: the measured `signal` plus the sensor's error `noise`,
+A sensor's measurement: the measured `truth` plus the sensor's error `noise`,
 published as the bare output `y`. A stateless discrete leaf, so it computes its
 output only at its ticks and holds it in between (§3.2): beside a noise at the
 sensor's rate, the whole measurement is sampled and held there, as a sensor
@@ -195,9 +195,9 @@ delivers it.
 struct Measurement <: AbstractComponent end
 
 s_init(::Measurement) = nothing
-u_types(::Measurement) = (signal = Float64, noise = Float64)
+u_types(::Measurement) = (truth = Float64, noise = Float64)
 y_types(::Measurement) = Float64
-y_direct(::Measurement, (; u)) = u.signal + u.noise
+y_direct(::Measurement, (; u)) = u.truth + u.noise
 
 """
     sensing(; noise_psd = sensor_noise_psd)
@@ -213,16 +213,16 @@ already band-limited to its sensor's rate.
 """
 function sensing(; noise_psd = sensor_noise_psd)
     imu = Group((; q_noise = GaussianWhiteNoise(seed = 3, psd = noise_psd.q), q_meas = Measurement());
-                input_wires = ("q" => "q_meas/signal",),
+                input_wires = ("q" => "q_meas/truth",),
                 local_wires = ("q_noise/y" => "q_meas/noise",),
                 output_wires = ("q_meas/y" => "q_meas",))
     ins = Group((; θ_noise = GaussianWhiteNoise(seed = 5, psd = noise_psd.θ), θ_meas = Measurement());
-                input_wires = ("θ" => "θ_meas/signal",),
+                input_wires = ("θ" => "θ_meas/truth",),
                 local_wires = ("θ_noise/y" => "θ_meas/noise",),
                 output_wires = ("θ_meas/y" => "θ_meas",))
     air_data = Group((; h_noise = GaussianWhiteNoise(seed = 7, psd = noise_psd.h), h_meas = Measurement(),
                         V_noise = GaussianWhiteNoise(seed = 11, psd = noise_psd.V), V_meas = Measurement());
-                     input_wires = ("h" => "h_meas/signal", "V" => "V_meas/signal"),
+                     input_wires = ("h" => "h_meas/truth", "V" => "V_meas/truth"),
                      local_wires = ("h_noise/y" => "h_meas/noise", "V_noise/y" => "V_meas/noise"),
                      output_wires = ("h_meas/y" => "h_meas", "V_meas/y" => "V_meas"))
     Group((; imu, ins, air_data);

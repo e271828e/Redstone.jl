@@ -114,7 +114,7 @@ plant_outputs(sim, path) = series(sim, reads(h = get_output(path, :h), θ = get_
                                              V = get_output(path, :V), q = get_output(path, :q))).columns
 
 # The instants at which a logged signal changes value.
-change_times(sim, signal) = logged_times(sim)[2:end][diff(signal) .!= 0]
+change_times(sim, column) = logged_times(sim)[2:end][diff(column) .!= 0]
 
 # Whether `t` sits on the grid of `rate` hertz.
 on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
@@ -167,7 +167,7 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
         init!(open_loop, at_trim(solution, set(x = (V = 55.0, θ = solution.θ))))
         run!(open_loop; t_end = 120.0)
         times = logged_times(open_loop)
-        Vs = logged_port(open_loop, "plant", :V)
+        Vs = logged_signal(open_loop, "plant", :V)
         @test length(times) == 12001
         @test minimum(Vs) < 47
         # The probe's crossings: 6.62, 20.12, 33.9, 47.45, 61.19, 74.78.
@@ -188,11 +188,11 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
                             set(u = (δe = 0.025058, δt = 0.37234))))
         run!(page; t_end = 120.0)
         times = logged_times(page)
-        Vs = logged_port(page, "plant", :V)
+        Vs = logged_signal(page, "plant", :V)
         @test length(times) == 12001
         @test minimum(Vs) ≈ 45.872 atol = 1e-3
         @test maximum(Vs) == 55.0
-        @test maximum(logged_port(page, "plant", :h)) ≈ 1046.016 atol = 1e-3
+        @test maximum(logged_signal(page, "plant", :h)) ≈ 1046.016 atol = 1e-3
         # The probe's upward crossings: 20.12, 47.45, 74.78, 102.11.
         upward = [times[i] for i in 2:length(Vs) if Vs[i - 1] < 50.0 ≤ Vs[i]]
         @test length(upward) == 4
@@ -206,8 +206,8 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
         @test all(name -> isapprox(unbased.solution[name], solution[name]; atol = 1e-12), keys(solution))
         # The probe's largest departures over 120 s: 1.07e-9 m/s and 1.67e-8 m.
         run!(resting; t_end = 120.0)
-        @test maximum(abs, logged_port(resting, "plant", :V) .- 50.0) < 1e-8
-        @test maximum(abs, logged_port(resting, "plant", :h) .- 1000.0) < 1e-7
+        @test maximum(abs, logged_signal(resting, "plant", :V) .- 50.0) < 1e-8
+        @test maximum(abs, logged_signal(resting, "plant", :h) .- 1000.0) < 1e-7
         slow_sim = Simulation(aircraft(); Δt_frame = 1//100)
         slow = trim!(slow_sim, level_flight(V = 20.0); baseline = set())
         @test slow.status == :stalled
@@ -267,9 +267,9 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
         for cascade in (true, false)
             resting = fly_closed_loop(solution, gains; cascade, h_step = 0.0, noise_σ = 0.0, t_end = 60.0)
             # The probe's largest drift: 2.6e-10 m, 3.8e-11 m/s and 3.7e-12 rad.
-            @test all(h -> abs(h - 1000) <= 1e-6, logged_port(resting, "plant", :h))
-            @test all(V -> abs(V - 50) <= 1e-6, logged_port(resting, "plant", :V))
-            @test all(θ -> abs(θ - solution.θ) <= 1e-6, logged_port(resting, "plant", :θ))
+            @test all(h -> abs(h - 1000) <= 1e-6, logged_signal(resting, "plant", :h))
+            @test all(V -> abs(V - 50) <= 1e-6, logged_signal(resting, "plant", :V))
+            @test all(θ -> abs(θ - solution.θ) <= 1e-6, logged_signal(resting, "plant", :θ))
         end
     end
 
@@ -282,7 +282,7 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
     @testset "the staged reference and mode land on their ticks (§11.3)" begin
         # Snapshot k + 1 is the frame top t = k h, so the step lands at snapshot 1001 and the
         # switches at snapshots 12001 and 2001.
-        staged(sim) = series(sim, reads(h_ref = get_input("h_ref"), mode = get_input("mode")))
+        staged(sim) = series(sim, reads(h_ref = get_input_face("h_ref"), mode = get_input_face("mode")))
         @test findfirst(==(1050.0), staged(runs.cascade).h_ref) == 1001
         @test all(staged(runs.cascade).mode)
         @test findfirst(!, staged(runs.switch_at_60).mode) == 12001
@@ -296,12 +296,12 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
         for flown in runs
             @test termination(flown).source isa EndTimeReached
             late = logged_times(flown) .>= 80
-            @test all(h -> abs(h - 1050) <= 0.2, logged_port(flown, "plant", :h)[late])
-            @test all(V -> abs(V - 50) <= 0.05, logged_port(flown, "plant", :V)[late])
+            @test all(h -> abs(h - 1050) <= 0.2, logged_signal(flown, "plant", :h)[late])
+            @test all(V -> abs(V - 50) <= 0.05, logged_signal(flown, "plant", :V)[late])
         end
         # The probe's peaks: 1050.064 under the cascade and 1052.309 under the tracker.
-        @test maximum(logged_port(runs.cascade, "plant", :h)) < 1050.5
-        @test maximum(logged_port(runs.tracker, "plant", :h)) > 1051.5
+        @test maximum(logged_signal(runs.cascade, "plant", :h)) < 1050.5
+        @test maximum(logged_signal(runs.tracker, "plant", :h)) > 1051.5
     end
 
     @testset "the controller not in command tracks the one that is (§13.7, D-385)" begin
@@ -318,9 +318,9 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
                           tracker, 15, 60) <= 0.03
         @test largest_gap(logged_face(tracker, "pid_controller", :δt), logged_face(tracker, "selection", :δt),
                           tracker, 15, 60) <= 0.005
-        @test largest_gap(logged_port(tracker, "pid_controller/h_ctl", :u), logged_port(tracker, "plant", :θ),
+        @test largest_gap(logged_signal(tracker, "pid_controller/h_ctl", :u), logged_signal(tracker, "plant", :θ),
                           tracker, 15, 60) <= 0.03
-        @test largest_gap(logged_port(tracker, "pid_controller/θ_ctl", :u), logged_port(tracker, "plant", :q),
+        @test largest_gap(logged_signal(tracker, "pid_controller/θ_ctl", :u), logged_signal(tracker, "plant", :q),
                           tracker, 15, 60) <= 0.08
     end
 
@@ -340,14 +340,14 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
 
     @testset "the sensed altitude carries white noise of the declared deviation (§7.3)" begin
         # The probe's standard deviation: 0.2981.
-        noise = logged_face(runs.cascade, "sensing", :h_meas) .- logged_port(runs.cascade, "plant", :h)
+        noise = logged_face(runs.cascade, "sensing", :h_meas) .- logged_signal(runs.cascade, "plant", :h)
         @test isapprox(std(noise), 0.3; rtol = 0.1)
     end
 
     @testset "chapter 4: the continuous pitch hold linearizes with unit DC gain, the discrete one refuses (§14.10, D-272)" begin
         loop_taps = taps(x = (V = get_state("plant", :V), γ = get_state("plant", :γ), θ = get_state("plant", :θ),
                               q = get_state("plant", :q), ξ = get_state("θ_ctl", :q)),
-                         u = (θ_ref = get_input(:θ_ref),), y = (θ = get_output("plant", :θ),))
+                         u = (θ_ref = get_input_face(:θ_ref),), y = (θ = get_output("plant", :θ),))
         closed = linearize(pitch_hold_at_trim(solution), loop_taps)
         # The probe's eigenvalues: -2.047 ± 8.064im, -1.392, -0.642 and -0.052.
         λs = eigvals(closed.A)
@@ -372,7 +372,7 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
         θs = map((false, true)) do discrete
             sim = pitch_hold_at_trim(solution; discrete, θ_step = 0.05)
             run!(sim; t_end = 9.0)
-            logged_port(sim, "plant", :θ)
+            logged_signal(sim, "plant", :θ)
         end
         # The probe's peaks: 0.07991 continuous and 0.08200 discrete; the largest gap 0.00211.
         @test maximum(θs[1]) ≈ 0.0799086028202168 atol = 1e-4
@@ -383,9 +383,9 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
     @testset "chapter 5: the autopilot rests at the trim (§14.5)" begin
         resting = fly_autopilot(solution; h_step = 0.0, noise_psd = quiet, t_end = 60.0)
         # The probe's largest drift: 2.4e-10 m, 4.0e-11 m/s and 3.7e-12 rad.
-        @test all(h -> abs(h - 1000) <= 1e-6, logged_port(resting, "plant", :h))
-        @test all(V -> abs(V - 50) <= 1e-6, logged_port(resting, "plant", :V))
-        @test all(θ -> abs(θ - solution.θ) <= 1e-6, logged_port(resting, "plant", :θ))
+        @test all(h -> abs(h - 1000) <= 1e-6, logged_signal(resting, "plant", :h))
+        @test all(V -> abs(V - 50) <= 1e-6, logged_signal(resting, "plant", :V))
+        @test all(θ -> abs(θ - solution.θ) <= 1e-6, logged_signal(resting, "plant", :θ))
     end
 
     @testset "chapters 5 to 7: with every noise off, each model's measurements equal the plant's outputs at their sensors' ticks (§3.2, §7.3)" begin
@@ -402,7 +402,7 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
             for (face, port, rate) in ((:q_meas, :q, 200), (:θ_meas, :θ, 50), (:h_meas, :h, 10), (:V_meas, :V, 10))
                 ticks = on_grid.(times, rate)
                 @test logged_face(noiseless, "$(prefix)sensing", face)[ticks] ==
-                      logged_port(noiseless, "$(prefix)plant", port)[ticks]
+                      logged_signal(noiseless, "$(prefix)plant", port)[ticks]
             end
         end
     end
@@ -442,7 +442,7 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
         # pitch-rate loop shows no change at any of them.
         @test count(t -> !on_grid(t, 200), logged_times(climb)) == 24000
         for (loop, rate, coarser) in (("q_ctl", 200, 50), ("θ_ctl", 50, 10), ("h_ctl", 10, nothing), ("V_ctl", 10, nothing))
-            changes = change_times(climb, logged_port(climb, "cascade/$loop", :u))
+            changes = change_times(climb, logged_signal(climb, "cascade/$loop", :u))
             @test !isempty(changes)
             @test all(t -> on_grid(t, rate), changes)
             coarser === nothing || @test !all(t -> on_grid(t, coarser), changes)
@@ -454,10 +454,10 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
         # airspeed excursion over the climb 3.9244 m/s.
         @test termination(climb).source isa EndTimeReached
         late = logged_times(climb) .>= 75
-        @test all(h -> abs(h - 1050) <= 0.12, logged_port(climb, "plant", :h)[late])
-        @test all(V -> abs(V - 50) <= 0.035, logged_port(climb, "plant", :V)[late])
-        @test maximum(logged_port(climb, "plant", :h)) < 1050.2
-        @test maximum(abs, logged_port(climb, "plant", :V) .- 50) ≈ 3.9244 atol = 0.02
+        @test all(h -> abs(h - 1050) <= 0.12, logged_signal(climb, "plant", :h)[late])
+        @test all(V -> abs(V - 50) <= 0.035, logged_signal(climb, "plant", :V)[late])
+        @test maximum(logged_signal(climb, "plant", :h)) < 1050.2
+        @test maximum(abs, logged_signal(climb, "plant", :V) .- 50) ≈ 3.9244 atol = 0.02
     end
 
     @testset "chapter 5: each sensor samples and holds at its rate, each noise of its declared density and its own seed (§3.2, §7.3)" begin
@@ -471,7 +471,7 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
             changes = change_times(climb, measured)
             @test all(t -> on_grid(t, rate), changes)
             coarser === nothing || @test !all(t -> on_grid(t, coarser), changes)
-            noise = (measured .- logged_port(climb, "plant", port))[on_grid.(times, rate)]
+            noise = (measured .- logged_signal(climb, "plant", port))[on_grid.(times, rate)]
             @test isapprox(std(noise), σ; rtol = 0.1)
         end
         # The four noises draw from distinct seeds: each leaf's draws, read at its sensor's ticks, are
@@ -479,7 +479,7 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
         # pairs: -0.057, the IMU's against the altitude's.
         draws = map((("imu/q_noise", 200), ("ins/θ_noise", 50), ("air_data/h_noise", 10),
                      ("air_data/V_noise", 10))) do (leaf, rate)
-            logged_port(climb, "sensing/$leaf", "")[on_grid.(times, rate)]
+            logged_signal(climb, "sensing/$leaf", "")[on_grid.(times, rate)]
         end
         for i in 1:4, j in (i + 1):4
             n = min(length(draws[i]), length(draws[j]))
@@ -516,14 +516,14 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
     @testset "chapter 6: the pilot's staged commands and the engage land on their ticks (§11.3)" begin
         # Snapshot k + 1 is the frame top t = k h, and a write staged at t applies from the frame
         # after it, so the pull shows at snapshot 2002, its release at 2802 and the engage at 12002.
-        staged = series(hand, reads(δe = get_input("δe_pilot"), engage = get_input("engage")))
+        staged = series(hand, reads(δe = get_input_face("δe_pilot"), engage = get_input_face("engage")))
         @test findfirst(!=(solution.δe), staged.δe) == 2002
         @test findfirst(==(solution.δe), staged.δe[2002:end]) + 2001 == 2802
         @test findfirst(identity, staged.engage) == 12002
         by_hand = window(hand, 0, 30)
         @test logged_face(hand, "selection", :δe)[by_hand] == staged.δe[by_hand]
         # The probe's altitudes by hand: up to 1016.7 m, down to 988.0 m.
-        @test maximum(logged_port(hand, "plant", :h)[by_hand]) > 1015
+        @test maximum(logged_signal(hand, "plant", :h)[by_hand]) > 1015
     end
 
     @testset "chapter 6: the standby cascade tracks the pilot and the engage is bumpless (D-385)" begin
@@ -540,14 +540,14 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
         # between the attitude loop's and the measured q, at most 0.0093 and 0.0227 over 20
         # alignments of each write 2.5 ms apart.
         θ_meas, q_meas = logged_face(hand, "sensing", :θ_meas), logged_face(hand, "sensing", :q_meas)
-        @test largest_gap(logged_port(hand, "cascade/h_ctl", :u), θ_meas, hand, 8, 30) <= 0.015
-        @test largest_gap(logged_port(hand, "cascade/θ_ctl", :u), q_meas, hand, 8, 30) <= 0.03
+        @test largest_gap(logged_signal(hand, "cascade/h_ctl", :u), θ_meas, hand, 8, 30) <= 0.015
+        @test largest_gap(logged_signal(hand, "cascade/θ_ctl", :u), q_meas, hand, 8, 30) <= 0.03
         switch = findfirst(identity, logged_face(hand, "selection", :engaged))
         @test logged_times(hand)[switch] == 30.2
         # The switches act at the same tick, where the selected elevator command first leaves the
         # pilot's.
         times = logged_times(hand)
-        δe_pilot = series(hand, reads(δe = get_input("δe_pilot"))).δe
+        δe_pilot = series(hand, reads(δe = get_input_face("δe_pilot"))).δe
         handover = findfirst(k -> times[k] > 29.9 && δe_selected[k] != δe_pilot[k], eachindex(times))
         @test times[handover] == 30.2
         # Until the latch publishes, each controller computes exactly what it computes in the same
@@ -560,8 +560,8 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
         init!(unengaged, hand_flown(solution))
         fly_by_hand!(unengaged, solution; until = 30.4, engage = false)
         for loop in ("h_ctl", "θ_ctl", "q_ctl", "V_ctl")
-            @test logged_port(hand, "cascade/$loop", :u)[window(hand, 0, 30.20125)] ==
-                  logged_port(unengaged, "cascade/$loop", :u)[window(unengaged, 0, 30.20125)]
+            @test logged_signal(hand, "cascade/$loop", :u)[window(hand, 0, 30.20125)] ==
+                  logged_signal(unengaged, "cascade/$loop", :u)[window(unengaged, 0, 30.20125)]
         end
         @test abs(δe_selected[switch] - δe_selected[switch - 1]) <= 0.005
         @test abs(δt_selected[switch] - δt_selected[switch - 1]) <= 0.015
@@ -569,7 +569,7 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
 
     @testset "chapter 6: once engaged the autopilot recaptures the reference altitude (§13.7)" begin
         # The probe's largest error over [80, 90): 0.060 m.
-        @test all(h -> abs(h - 1000) <= 0.12, logged_port(hand, "plant", :h)[window(hand, 80, 90)])
+        @test all(h -> abs(h - 1000) <= 0.12, logged_signal(hand, "plant", :h)[window(hand, 80, 90)])
     end
 
     flight = Simulation(approach(solution); loop_deployment...)
@@ -591,12 +591,12 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
         @test record.source.reason == "touchdown"
         @test abs(state(flight, "vehicle/plant").h) <= 1e-6
         @test modes(flight, "gear").contact === true
-        h_refs = series(flight, reads(h_ref = get_input("h_ref"))).h_ref
+        h_refs = series(flight, reads(h_ref = get_input_face("h_ref"))).h_ref
         # The last staged reference, read back: the probe's -0.04999999989 m, 1000 m less 6667 writes.
         @test h_refs[end] ≈ -0.05 atol = 1e-6
         # The probe's largest tracking error over [160 s, the last second): 0.246 m.
         descending = window(flight, 160, record.t - 1)
-        @test maximum(abs, (logged_port(flight, "vehicle/plant", :h) .- h_refs)[descending]) <= 0.35
+        @test maximum(abs, (logged_signal(flight, "vehicle/plant", :h) .- h_refs)[descending]) <= 0.35
     end
 
     @testset "chapter 8: the whole flight replays bit-identically from its trace, touchdown included (§12.7)" begin

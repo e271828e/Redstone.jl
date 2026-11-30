@@ -360,21 +360,21 @@ struct Layout
     sizes::Vector{Pair{DataType,Int}}        # leaf eltype => buffer length, name-sorted
     xblocks::Vector{UnitRange{Int}}          # per component: its range in the flat `x` buffer, empty where it owns none
     requesters::Vector{Requester}            # entry `i` owns offset `i - 1` of the `StopFlag` buffer (§13.5, D-316)
-    bare_outputs::Set{String}                # the primitives whose `y_types` is bare, `port`'s default (D-437)
+    bare_outputs::Set{String}                # the primitives whose `y_types` is bare, `signal`'s default (D-437)
     component_paths::Vector{String}          # every component's path, assemblies and the root included, what a read's path resolves against (D-440)
 end
 
-# The address `port` reads (§11.2, D-437): the port `name`, or where the name is
+# The address `signal` reads (§11.2, D-437): the port `name`, or where the name is
 # left out the bare output's face `y`, by the declared shape alone. A component
 # with no port at all takes the same `ArgumentError` as any name it lacks.
-function port_addr(layout::Layout, path::String, name::Union{Nothing,Symbol})
+function signal_addr(layout::Layout, path::String, name::Union{Nothing,Symbol})
     names = Symbol[last(key) for key in keys(layout.addr) if first(key) == path]
-    isempty(names) && refuse_path(:port, layout.component_paths, path)
+    isempty(names) && refuse_path(:signal, layout.component_paths, path)
     if name === nothing
         face = default_name(y_types)
         path in layout.bare_outputs ||
             throw(ArgumentError("$(_at_path(path)) declares no bare output, whose face `$face` a " *
-                                "`port` read with no name reads — name the port (§11.2, D-437)"))
+                                "`signal` read with no name reads — name the port (§11.2, D-437)"))
         return layout.addr[(path, face)]
     end
     name in names || throw(ArgumentError("$(_at_path(path)) has no port `$name`" *

@@ -873,7 +873,7 @@ The one declaration it adds is [`transparent_container`](@ref). `children` is
 everywhere a child name appears. That is `"ctl/out" => "plant/u"` for a wire,
 `(ctl = Relative(2),)` for a rate, `at("ctl", …)` for a
 [condition](@ref g-condition) prefix and `"plant"` for a read path, as in
-`port(sim, "plant", :y)`. A `Group`'s declarations are then textually identical
+`signal(sim, "plant", :y)`. A `Group`'s declarations are then textually identical
 to a named assembly's. The rate declaration's field-name sugar, keying on the
 field rather than on a path segment, keeps working as
 `(children = Relative(2),)` for the uniform case.

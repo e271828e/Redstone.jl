@@ -39,7 +39,7 @@ function discrete_one_rate()
         # The cell holds `s[n_samples]` — the output stage ran at this boundary — while
         # the store already holds `s[n_samples+1]`. That gap *is* the sampled-data
         # ordering: output stages before updates, within one boundary (§6.3).
-        @test port(sim, "ctl", :u) ≈ s rtol = 1e-6
+        @test signal(sim, "ctl", :u) ≈ s rtol = 1e-6
         @test state(sim, "ctl").acc ≈ snext rtol = 1e-6
     end
 
@@ -60,11 +60,11 @@ function discrete_one_rate()
         # boundaries first — the loop starts at rest with `u` held at zero, so the
         # very first interval moves nothing at all.
         run!(sim; t_end = 0.1)
-        u₀, y₀ = port(sim, "ctl", :u), port(sim, "plant", :y)
+        u₀, y₀ = signal(sim, "ctl", :u), signal(sim, "plant", :y)
         @test u₀ != 0.0
         integrate!(sim, 0.02)
-        @test port(sim, "ctl", :u) == u₀   # untouched: never gathered, never written
-        @test port(sim, "plant", :y) != y₀
+        @test signal(sim, "ctl", :u) == u₀   # untouched: never gathered, never written
+        @test signal(sim, "plant", :y) != y₀
     end
 
 end
@@ -80,12 +80,12 @@ function discrete_frozen_activation()
         dual_model = Model(sampled_loop(), D8; Δt_frame = 1//50, Δt_base = 1//50)
         @test isempty(walked(dual_model.exec.bodies.ticks))
         @test length(walked(dual_model.exec.bodies.sweep_1)) == 1          # plant only; ctl frozen
-        @test port(dual_model, "ctl", :u) isa Float64
+        @test signal(dual_model, "ctl", :u) isa Float64
 
         init!(dual_model, set(u = (ref = 0.0,)))
         frames!(dual_model, 2)                                # `run!` to 0.04
         @test state(dual_model, "plant").q isa SVector{2,D8}
-        @test port(dual_model, "ctl", :u) == 0.0              # established from `acc = 0`, then held
+        @test signal(dual_model, "ctl", :u) == 0.0              # established from `acc = 0`, then held
     end
 end
 
@@ -138,9 +138,9 @@ function discrete_frozen_init()
     @testset "at a `Dual`, `init!` establishes a frozen cell as the `Float64` model's boundary zero does (§9.4, §14.5, D-481)" begin
         for T in (Float64, D8, nested)
             model = Model(frozen_pair(), T; Δt_frame = 1//10, Δt_base = 1//10)
-            @test port(model, "zoh", :out) === 0.0            # the probe's product, before `init!`
+            @test signal(model, "zoh", :out) === 0.0            # the probe's product, before `init!`
             init!(model, set(u = (r = 2.0,)))
-            @test port(model, "zoh", :out) === 2.0
+            @test signal(model, "zoh", :out) === 2.0
             T === nested && continue
             evaluate!(model)
             @test ForwardDiff.value(model.exec.ẋbuf[1]) ≈ 1.0   # 2 - 1, never 0 - 1
@@ -151,18 +151,18 @@ function discrete_frozen_init()
         # reader of it publishes from the authored value.
         model = Model(negated_hold(), D8; Δt_frame = 1//10, Δt_base = 1//10)
         init!(model, set(u = (r = 2.0,)))
-        @test ForwardDiff.value(port(model, "neg", :y)) == -2.0
+        @test ForwardDiff.value(signal(model, "neg", :y)) == -2.0
         # A hold not due at `t₀` is established all the same, as at `Float64`.
         for T in (Float64, D8)
             model = Model(offset_holds(), T; Δt_frame = 1//10, Δt_base = 1//10)
             init!(model, set(u = (r = 2.0,)))
-            @test port(model, "zoh", :out) === 2.0 && port(model, "base", :out) === 2.0
+            @test signal(model, "zoh", :out) === 2.0 && signal(model, "base", :out) === 2.0
         end
         # A model with no discrete component has nothing to establish.
         model = Model(fed(BareAccumulator()), D8; Δt_frame = 1//10)
         init!(model, set(u = (in = 2.0,)))
         @test model.status === :consistent
-        @test ForwardDiff.value(port(model, "c", :y)) == 1.0
+        @test ForwardDiff.value(signal(model, "c", :y)) == 1.0
     end
 
     @testset "the nominal round takes each walking value alone, and leaves the model's partials (§9.4, D-481)" begin
@@ -170,23 +170,23 @@ function discrete_frozen_init()
         model = Model(walking_holds(), D8; Δt_frame = 1//10, Δt_base = 1//10)
         init!(model, combine(at("lag", set(x = D8(3.0, directions))),
                              set(u = (r = D8(2.0, directions), e = D8(5.0, directions)))))
-        @test port(model, "hold", :out) === 3.0
-        @test port(model, "echo", :out) === -5.0
+        @test signal(model, "hold", :out) === 3.0
+        @test signal(model, "echo", :out) === -5.0
         @test state(model, "lag") === D8(3.0, directions)
-        @test port(model, "neg", :y) === D8(-5.0, -directions)
+        @test signal(model, "neg", :y) === D8(-5.0, -directions)
     end
 
     @testset "the nominal round reads the authored `s`, `m` and clock (§9.4, §14.5, D-481)" begin
         sampled = Model(sampled_loop(), D8; Δt_frame = 1//50, Δt_base = 1//50)
         init!(sampled, combine(at("ctl", set(s = (acc = 2.0,))), set(u = (ref = 0.0,))))
-        @test port(sampled, "ctl", :u) === 2.0
+        @test signal(sampled, "ctl", :u) === 2.0
         geared = Model(Group((; gm = GearMode(), hold = ZOH()); local_wires = ("gm/y" => "hold/in",)),
                        D8; Δt_frame = 1//10, Δt_base = 1//10)
         init!(geared, at("gm", set(m = (gear = down,))))
-        @test port(geared, "hold", :out) === 1.0
+        @test signal(geared, "hold", :out) === 1.0
         stamp_model = Model(single(ClockStamp()), D8; Δt_frame = 1//10, Δt_base = 1//10)
         init!(stamp_model; t0 = 1//4)
-        @test port(stamp_model, "c", :stamp) === 0.25
+        @test signal(stamp_model, "c", :stamp) === 0.25
     end
 
     @testset "the nominal half projects `x` as boundary zero does, so a frozen cell agrees with the projected state (§9.4, §14.5, D-481)" begin
@@ -195,8 +195,8 @@ function discrete_frozen_init()
         for T in (Float64, D8)
             model = Model(rotor_hold(), T; Δt_frame = 1//10, Δt_base = 1//10)
             init!(model, off_circle)
-            @test port(model, "zoh", :out) === 1.0
-            @test ForwardDiff.value(port(model, "rot", :c)) == port(model, "zoh", :out)
+            @test signal(model, "zoh", :out) === 1.0
+            @test ForwardDiff.value(signal(model, "rot", :c)) == signal(model, "zoh", :out)
         end
     end
 
@@ -366,19 +366,19 @@ function discrete_rate_fold()
         # deterministic aging of the stagger, in the spec's own numbers.
         sim = Simulation(MultiRate(); Δt_frame = 1//500, Δt_base = 1//500)
         init!(sim)                                       # boundary zero: Φ₀ = 0 is due
-        @test port(sim, "fcs/inner", :out) == 1.0
-        @test port(sim, "gnss", :out) == 1.0
+        @test signal(sim, "fcs/inner", :out) == 1.0
+        @test signal(sim, "gnss", :out) == 1.0
 
         step!(sim; frames = 2)                           # base tick 2: outer's first tick
-        @test port(sim, "fcs/inner", :out) ≈ 1.004       # fresh at every tick
-        @test port(sim, "fcs/outer", :out) == 1.0        # gnss's k = 0 sample: two ticks old
+        @test signal(sim, "fcs/inner", :out) ≈ 1.004       # fresh at every tick
+        @test signal(sim, "fcs/outer", :out) == 1.0        # gnss's k = 0 sample: two ticks old
         step!(sim; frames = 5)                           # base tick 7
-        @test port(sim, "fcs/outer", :out) == 1.0        # the same sample, seven ticks old
-        @test port(sim, "gnss", :out) == 1.0             # gnss itself holds until k = 10
+        @test signal(sim, "fcs/outer", :out) == 1.0        # the same sample, seven ticks old
+        @test signal(sim, "gnss", :out) == 1.0             # gnss itself holds until k = 10
         step!(sim; frames = 3)                           # base tick 10
-        @test port(sim, "gnss", :out) ≈ 1.02             # its second tick
+        @test signal(sim, "gnss", :out) ≈ 1.02             # its second tick
         run!(sim; t_end = 12 * 0.002)
-        @test port(sim, "fcs/outer", :out) ≈ 1.02        # re-aged two ticks at k = 12
+        @test signal(sim, "fcs/outer", :out) ≈ 1.02        # re-aged two ticks at k = 12
     end
 
     @testset "relative scopes compose affinely; anchors sever (§6.3, §9.1)" begin
@@ -520,8 +520,8 @@ function discrete_deployment()
         @test sim.model.deployment == reference.model.deployment
         init!(sim); run!(sim; t_end = 12 * 0.002)
         init!(reference); run!(reference; t_end = 12 * 0.002)
-        @test port(sim, "fcs/outer", :out) == port(reference, "fcs/outer", :out)
-        @test port(sim, "gnss", :out) == port(reference, "gnss", :out)
+        @test signal(sim, "fcs/outer", :out) == signal(reference, "fcs/outer", :out)
+        @test signal(sim, "gnss", :out) == signal(reference, "gnss", :out)
 
         # The same deployment at a second scalar: scalar-free means one backs many.
         dual = Model(deployment, D8)
@@ -577,8 +577,8 @@ function discrete_deployment()
         # Nothing writable is shared: each `Model` materializes its own buffers.
         init!(fine_sim); run!(fine_sim; t_end = 0.02)
         init!(Δt_base_sim)
-        @test port(fine_sim, "fcs/inner", :out) ≈ 1.02
-        @test port(Δt_base_sim, "fcs/inner", :out) == 1.0
+        @test signal(fine_sim, "fcs/inner", :out) ≈ 1.02
+        @test signal(Δt_base_sim, "fcs/inner", :out) == 1.0
 
         # Under an unanchored discrete component the keyword is required: silence
         # is refused with the components' paths and the grid attribution, at any
@@ -1077,11 +1077,11 @@ function discrete_deployment()
                      sample_times = (; z = Relative(2, 1)))
         sim = Simulation(late; Δt_frame = 1//100, Δt_base = 1//100)
         init!(sim)
-        @test port(sim, "", :y) == 5.0                   # the ramp at t₀, evaluated
+        @test signal(sim, "", :y) == 5.0                   # the ramp at t₀, evaluated
         step!(sim)                                       # base tick 1: the first tick
-        @test port(sim, "", :y) ≈ 5.01
+        @test signal(sim, "", :y) ≈ 5.01
         step!(sim)                                       # base tick 2: not due, holds
-        @test port(sim, "", :y) ≈ 5.01
+        @test signal(sim, "", :y) ≈ 5.01
     end
 
     @testset "a multi-rate sampled loop matches its exact discretization" begin
@@ -1110,7 +1110,7 @@ function discrete_deployment()
         init!(sim, set(u = (ref = r,)))
         run!(sim; t_end = n_samples * Δt_ctl)
         @test state(sim, "plant").q ≈ q rtol = 1e-6
-        @test port(sim, "ctl", :u) ≈ s rtol = 1e-6
+        @test signal(sim, "ctl", :u) ≈ s rtol = 1e-6
     end
 
     @testset "a restore continues the controller on the original lattice (§6.3, §12.6, D-274)" begin
@@ -1135,7 +1135,7 @@ function discrete_deployment()
         # came with the checkpoint, never re-anchored at the restore
         snapshots = logged(twin)
         moves = [later.frame for (earlier, later) in zip(snapshots, snapshots[2:end])
-                 if port(later, "ctl", :u) != port(earlier, "ctl", :u)]
+                 if signal(later, "ctl", :u) != signal(earlier, "ctl", :u)]
         @test moves == collect(8:4:40)
     end
 
@@ -1160,17 +1160,17 @@ function discrete_deployment()
         sim = Simulation(single(TickCounter()); Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim)
         step!(sim; frames = 3)
-        @test port(sim, "c", :n) == 3 && state(sim, "c").n == 4     # the rest reading
+        @test signal(sim, "c", :n) == 3 && state(sim, "c").n == 4     # the rest reading
         overlay!(sim, at("c", set(s = (n = 10,))))
         @test latest(sim).t === 0.3 && latest(sim).frame == 3
-        @test port(sim, "c", :n) == 3                        # the held cell stays
+        @test signal(sim, "c", :n) == 3                        # the held cell stays
         @test state(sim, "c").n == 10                        # the store is the next tick's state
         step!(sim)
-        @test port(sim, "c", :n) == 10 && state(sim, "c").n == 11
+        @test signal(sim, "c", :n) == 10 && state(sim, "c").n == 11
         # `init!` from the same copy decodes it at boundary zero, one tick ahead
         fresh = Simulation(single(TickCounter()); Δt_frame = 1//10, Δt_base = 1//10)
         init!(fresh, at("c", set(s = (n = 10,))); t0 = 3//10)
-        @test port(fresh, "c", :n) == 10 && state(fresh, "c").n == 11
+        @test signal(fresh, "c", :n) == 10 && state(fresh, "c").n == 11
     end
 
     @testset "an overlay keeps the lattice: the controller moves at its own ticks (§6.3, §12.6, D-429)" begin
@@ -1179,13 +1179,13 @@ function discrete_deployment()
         sim = Simulation(SampledLoop(; ctl_rate = Relative(2)); Δt_frame = 1//200, Δt_base = 1//100)
         init!(sim, set(u = (ref = 0.7,)))
         step!(sim; frames = 6)
-        held = port(sim, "ctl", :u)
+        held = signal(sim, "ctl", :u)
         overlay!(sim, at("ctl", set(s = (acc = 0.0,))))
-        @test port(sim, "ctl", :u) === held && state(sim, "ctl").acc == 0.0
+        @test signal(sim, "ctl", :u) === held && state(sim, "ctl").acc == 0.0
         @test step!(sim; frames = 34) == 34
         snapshots = logged(sim)
         moves = [later.frame for (earlier, later) in zip(snapshots, snapshots[2:end])
-                 if port(later, "ctl", :u) != port(earlier, "ctl", :u)]
+                 if signal(later, "ctl", :u) != signal(earlier, "ctl", :u)]
         @test moves == collect(8:4:40)
     end
 end

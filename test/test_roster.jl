@@ -97,10 +97,10 @@ function test_roster()
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         stage!(handle_a, "a" => 1.0)
         stage!(handle_b, "b" => 2)                       # the shim converts to the root input's Float64
-        @test port(sim, "", :a) === 0.0                  # staged is pending, never applied (§11.1)
+        @test signal(sim, "", :a) === 0.0                  # staged is pending, never applied (§11.1)
         step!(sim; frames = 1)
-        @test port(sim, "", :a) === 1.0
-        @test port(sim, "", :b) === 2.0
+        @test signal(sim, "", :a) === 1.0
+        @test signal(sim, "", :b) === 2.0
         # Out-of-claim is always OutOfClaimEntry for a device — naming the incumbent
         # when the face is claimed elsewhere — and the rest of the batch stands.
         # The rejection lands in the *staging* device's own cell (§11.8), folded
@@ -108,8 +108,8 @@ function test_roster()
         stage!(handle_a, "b" => 9.0, "a" => 3.0)
         stage!(handle_a, "flaps" => 1.0)
         step!(sim; frames = 1)
-        @test port(sim, "", :a) === 3.0
-        @test port(sim, "", :b) === 2.0
+        @test signal(sim, "", :a) === 3.0
+        @test signal(sim, "", :b) === 2.0
         status = writer_status(latest(sim), "device 1 (Pad)")
         @test status.totals.out_of_claim == 2
         out_of_claim = only(d for d in status.recent if d.face === :b)
@@ -134,7 +134,7 @@ function test_roster()
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         stage!(greedy_handle, "b" => 5.0)
         run!(sim; t_end = 0.1)
-        @test port(sim, "", :b) === 5.0
+        @test signal(sim, "", :b) === 5.0
         # Past the attach point nothing downstream tells the sources apart.
         stage!(greedy_handle, "a" => 9.0)
         @test only((@atomic greedy_handle.diag_cell.batch).ring) isa OutOfClaimEntry
@@ -172,8 +172,8 @@ function test_roster()
         stage!(sim, "a" => 1.0)                          # claimed: rejected into the harness cell
         stage!(sim, "b" => 2.0)
         step!(sim; frames = 1)
-        @test port(sim, "", :a) === 0.0
-        @test port(sim, "", :b) === 2.0
+        @test signal(sim, "", :a) === 0.0
+        @test signal(sim, "", :b) === 2.0
         entry = only(writer_status(latest(sim), "harness").recent)
         @test entry isa ClaimedFaceEntry && entry.face === :a
         @test entry.incumbent == "device 1 (Pad)" && entry.site === :staging
@@ -182,7 +182,7 @@ function test_roster()
         @test sim.plane.harness.faces == [:a, :b]
         stage!(sim, "a" => 3.0)
         step!(sim; frames = 1)
-        @test port(sim, "", :a) === 3.0
+        @test signal(sim, "", :a) === 3.0
     end
 
     @testset "the recompilation seam: a pending harness batch is renormalized at attach (§11.4)" begin
@@ -194,8 +194,8 @@ function test_roster()
         # site named.
         attach!(sim, Pad("d"), Enumerated("a"))
         run!(sim; t_end = 0.1)
-        @test port(sim, "", :a) === 0.0                  # discarded at the attach, never drained
-        @test port(sim, "", :b) === 2.0                  # reshaped, re-staged, drained
+        @test signal(sim, "", :a) === 0.0                  # discarded at the attach, never drained
+        @test signal(sim, "", :b) === 2.0                  # reshaped, re-staged, drained
         entry = only(writer_status(latest(sim), "harness").recent)
         @test entry isa ClaimedFaceEntry && entry.face === :a
         @test entry.incumbent == "device 1 (Pad)" && entry.site === :renormalization
@@ -207,7 +207,7 @@ function test_roster()
         stage!(sim2, "b" => 4.0)
         detach!(sim2, dev)
         run!(sim2; t_end = 0.1)
-        @test port(sim2, "", :b) === 4.0
+        @test signal(sim2, "", :b) === 4.0
     end
 
     @testset "device ids are monotonic per Simulation and never reused (§11.3)" begin
@@ -285,7 +285,7 @@ function test_roster()
         poke!(reference, "a", 0.7)
         poke!(reference, "b", -1.3)
         step!(reference; t_plus = 0.5)
-        @test port(sim, "s", :e) === port(reference, "s", :e)
+        @test signal(sim, "s", :e) === signal(reference, "s", :e)
     end
 
     @testset "an empty drain stays free with a populated roster (§11.1, §11.4)" begin
