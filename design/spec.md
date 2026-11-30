@@ -2564,8 +2564,10 @@ type**, its type parameters included, and never by its field *values*
 
 The value-discarding signature `u_types(::Engine)` is the visible form of the
 rule (`Engine` is the example component of [§8.2][s8-2]). The idiom for a
-contract that genuinely varies is the type parameter, not the field, as in
-`SumJunction{Wrench{Float64}, 3}` and `Or{N}` ([§13.7][s13-7]). Arity is spelled in
+contract that genuinely varies is the type parameter, not the field. Two
+library components show it ([§13.7][s13-7]). `SumJunction{Wrench{Float64}, 3}`
+sums three inputs of the illustrative force-and-torque type `Wrench`, and
+`Or{N}` is an `N`-input OR gate. Arity is spelled in
 the type, at the price [§6.2][s6-2] states openly.
 
 The reason is how entries of the [executor](#g-executor) (the compiled form of the stage
@@ -2989,9 +2991,9 @@ Entries come in three forms.
 | `Pinned{Float64}`, or `Pinned{P}` around any leaf type | demanding frozen | never partials |
 | `Int`/`Bool`/enum leaves, abstract reference-typed entries | as it always was | what the declared bound admits |
 
-`RQuat` is a domain wrapper type ([§7.1][s7-1]). It stands for FlightPhysics'
-rotation quaternion, which takes no type parameter. `RQuat{Float64}` is the
-spec's form of it.
+`RQuat` is a domain wrapper type ([§7.1][s7-1]), an illustrative unit
+rotation quaternion. It takes its scalar as a type parameter, as in
+`RQuat{Float64}`.
 
 An unpinned entry is what a promoting consumer writes, and it is the
 overwhelmingly common case. A walking producer, a frozen discrete producer and
@@ -3014,8 +3016,11 @@ entry through the `Freeze` component ([§13.7][s13-7]).
 `Int`/`Bool`/enum leaves and abstract reference-typed entries stand as they always
 were, admitting what their declared bound admits. **[Abstract entries](#g-abstract-entry) state
 structural substitutability** ([D-078][d-078], [D-296][d-296]). Several concrete producer types are
-admissible behind one stable face. The field handles ([§4.4][s4-4]) are the demonstrated
-client, as in `terrain = AbstractTerrainField`. They carry no scalar position,
+admissible behind one stable face. The field handles ([§4.4][s4-4]) are the
+demonstrated client. A field handle is an immutable query object a consumer
+evaluates at arguments of its own choosing. The entry
+`terrain = AbstractTerrainField` admits any concrete terrain handle. Field
+handles carry no scalar position,
 because they are references rather than numbers. They are still never the tool
 for eltype genericity. That tool is exactly an unpinned entry, a promoting
 consumer writing `SVector{3, Float64}` rather than an abstract bound.
@@ -3226,7 +3231,8 @@ leaf and legible on the page. The leaf forms read as follows.
   Its cell carries the activation scalar. Value parameters are structure rather
   than number, and they never take it ([D-079][d-079]). The bounds in
   `Ranged{Float64, -1, 1}` are not scalars to re-type. `Ranged` is a domain
-  wrapper type too ([§7.1][s7-1]).
+  wrapper type too ([§7.1][s7-1]), an illustrative clamped scalar whose bounds
+  are type parameters.
 - `Pinned{P}` means the leaf is deliberately pinned, and the pin is
   schema-visible. The wrapper is stripped at nominal, so the cell is `P` at
   every activation. It is whole-leaf freezing, declared and
@@ -3359,11 +3365,11 @@ fixes, scalars and `SArray`s at the common eltype ([D-094][d-094]). On the
 discrete tier, the stores answer to the isbits rule of [§7.3][s7-3], checked
 field by field ([D-231][d-231]). The structure step checks both vocabularies
 ([§9.1][s9-1]). It reports a failure in the didactic style, as these messages
-show.
+show. In the second, `q` is an attitude-quaternion field.
 
 - "`x_init` field `gear_count::Int` is not a continuous state — integers,
   `Bool`s and enums belong in `m_init`";
-- "`x_init` field `q_nb::RQuat` is not a state leaf — declare the `SVector`
+- "`x_init` field `q::RQuat` is not a state leaf — declare the `SVector`
   backing and cast where the domain semantics are wanted ([§7.1][s7-1])";
 - "`x_init` field `pose::NamedTuple` is not a state leaf — a field is one
   scalar or `SArray`; split it into fields, structure comes from the component
@@ -3416,9 +3422,11 @@ A field-emitting component publishes a [field handle](#g-field-handle) (an
 immutable query object a consumer evaluates at arguments of its own choosing,
 [§4.4][s4-4]). **Every field-emitting component must expose the map
 (component, input values) → handle as a plain, pure, public function**, its [value-level constructor](#g-value-level-constructor)
-([D-139][d-139]). Take `SimpleAtmosphere`, the parametric atmosphere of
-FlightPhysics, Flight.jl's physics library. For its successor, that function is
-`atmospheric_field(atm; T_sl, p_sl, wind)`. The field-emitting component's
+([D-139][d-139]). Take `SimpleAtmosphere`, an illustrative parametric
+atmosphere component. Its inputs are the sea-level temperature `T_sl`, the
+sea-level pressure `p_sl` and the wind. Its value-level constructor is
+`atmospheric_field(atm; T_sl, p_sl, wind)`, which returns the illustrative
+atmosphere handle `ISAField`. The field-emitting component's
 swept output stage must be a one-line call to that function, never the other
 way round. The other way round puts the query math in the output stage, where
 only a sweep can reach it.
@@ -3428,9 +3436,9 @@ to construct, outside any sweep, bit-for-bit the same handle the sweep would
 produce from the same values of the root inputs. One implementation serves
 two call sites, so there is no drift. The drift avoided here is the silent
 drift that [§5.3][s5-3] exists to kill. The value-level constructor is a
-*shipped component's obligation*, not something a consumer can retrofit. The
-real component composes environment sub-models, and anyone else
-reconstructing the map has re-created that drift.
+*shipped component's obligation*, not something a consumer can retrofit. Only
+the component's author can write it. The component composes environment
+sub-models, and anyone else reconstructing the map has re-created that drift.
 
 For bulk-data components the obligation is only that the query math be
 reachable as a plain function ([D-139][d-139], [D-363][d-363]). They own their
@@ -3573,8 +3581,7 @@ declared port like any other ([§5.2][s5-2]).
 
 The inspection path for an intermediate is declaration ([D-194][d-194]). That follows
 from the visibility rule above. One line in `y_types` makes it public, checked
-and visible everywhere at once. FlightCore is the precedent. There an
-intermediate could be inspected only by putting it in the model's output.
+and visible everywhere at once.
 Publicity is never implicit ([D-297][d-297]). Even the minimal component writes
 `y_types(::LowPassFilter) = (x = Float64,)`, one line, in exchange for "public"
 always meaning someone wrote it down.
@@ -3616,9 +3623,10 @@ artificial loop ([§5.4][s5-4], [D-343][d-343]). Every intermediate shared acros
 in `y_types`, and is therefore public, connectable and substitution-relevant.
 The mitigating idiom is the granularity guideline ([§4.3][s4-3]), which the
 split case satisfies trivially, with one producing stage and one consumer. It
-spells out as one struct-valued bundle port, not N loose ports. In
-Flight.jl's landing-gear strut that port would carry a `StrutGeometry`-shaped
-value. The bundle port's type is then contract. That is a real cost, but a
+spells out as one struct-valued bundle port, not N loose ports. A
+landing-gear strut component split this way, for example, would publish its
+geometry as one struct on that port. The bundle port's type is then contract.
+That is a real cost, but a
 bounded and honest one. No visibility level is added for the orphaned
 intermediates ([D-194][d-194]). [D-034][d-034] and [D-055][d-055] stay
 closed, and with them the `Private(T)` wrapper and the `unlisted` flag below.
@@ -3633,12 +3641,15 @@ and the GUI but leave it connectable ([D-363][d-363]).
 The five mistakes below decided the choice between declaration and
 inference-by-evaluation as the schema authority ([§8.1][s8-1]). They ground
 [error locality](#g-error-locality) (the property that a mistake fails at the site of the mistake).
-The list gives each with its failure site under this layer. Each was traced
+The list gives each with its failure site under this layer. All five are
+made on the engine primitive `Engine` of [§8.2][s8-2], held as a child named
+`eng`. Each was traced
 under inference-by-evaluation too, and in every case the failure surfaced inside
 *correct* code, later, or never. [D-032][d-032] carries the traces.
 
 1. A typo'd wire (`:throtle`) is a build error at the connection,
-   "`eng/throtle` names no `throtle` on `eng` — its faces are throttle, mixture, P".
+   "`eng/throtle` names no `throtle` on `eng` — its faces are throttle,
+   starter, fuel_available, M_load, M_shaft, P, ω".
 2. A forgotten wire, such as `fuel_available` read only by a
    [guard](#g-guard) (the declared function defining an event's predicate),
    fails as the [§6.1][s6-1] unconnected-input error at build.
@@ -3648,11 +3659,11 @@ under inference-by-evaluation too, and in every case the failure surfaced inside
 4. A type mismatch, such as a `Float64` fraction wired into a `Bool` input,
    fails as a wiring-time error naming both endpoints and both
    [faces](#g-face) (the names ports wear on their component's boundary).
-5. A typo'd return field, such as `P_shft = …` for a declared shaft power
-   `P_shaft`, fails as a probe error with [did-you-mean](#g-did-you-mean) (the offending name plus
+5. A typo'd return field, such as `M_shft = …` for the declared shaft torque
+   `M_shaft`, fails as a probe error with [did-you-mean](#g-did-you-mean) (the offending name plus
    the list-in-hand it should have matched) against `y_types`. That one error is
    the whole report. The probe chain stops at the port check ([§13.1][s13-1], [D-239][d-239]),
-   and an unproduced-`P_shaft` error would only restate it from the other side,
+   and an unproduced-`M_shaft` error would only restate it from the other side,
    since renaming the field produces the port. A declared port no stage returns,
    on a component whose returns are all declared, is `DeclaredNotProduced`, with
    the stage-product and state-field lists in hand ([§8.3][s8-3]). Every returned
@@ -3694,8 +3705,10 @@ gives its definition.
 parameters.
 
 Field names are path segments. Substitutability and variants use ordinary
-parametric fields, exactly the shape of `Cessna172X{K, A}`, Flight.jl's Cessna
-172 model. Alongside the struct come the well-known declarations.
+parametric fields. An illustrative aircraft root `Aircraft{K, A}` shows the
+shape. Two of its children have the types `K` and `A`, so one struct serves
+every choice of those two children. Alongside the struct come the well-known
+declarations.
 `local_wires(::A)` is mandatory even when empty, and
 `input_wires(::A)`, `output_wires(::A)` and `sample_times(::A)` join it.
 One more is optional, `transparent_container(::A)`, with default `nothing`.
@@ -3707,9 +3720,10 @@ names, as "Container children" below states.
 **There is no `AbstractAssembly`, only one root `AbstractComponent`** ([D-039][d-039]). Two
 reasons rule out a supertype for [class](#g-class) (a component's primitive-vs-assembly
 status). First, the domain hierarchies have to carry both classes. In an
-aircraft library, for example, these are `AbstractAircraft` and the engine
-families. A field declared `E <: AbstractEngine` must accept a primitive
-`PistonEngine` and a composite turbofan assembly alike. Second, class is
+illustrative aircraft library, for example, these are an abstract aircraft
+type `AbstractAircraft` and the engine families under `AbstractEngine`. A
+field declared `E <: AbstractEngine` must accept a primitive piston engine
+`PistonEngine` and a turbofan engine built as an assembly alike. Second, class is
 implementation detail behind the [contract](#g-contract) (a component's declared interface,
 [§8.3][s8-3]).
 
@@ -3883,7 +3897,9 @@ calling it, and the declaration calls it with the `Group` at each read. A
 build reads the declarations, so the function runs where a named assembly's
 declaration body runs. `input_passthrough` and its sibling ([§8.8][s8-8]) then have
 the assembly they take, which does not exist while the constructor's
-arguments are written.
+arguments are written. In the sketch below, the assembly holds an illustrative
+vehicle `Vehicle` and its landing gear `Gear`. It passes up the vehicle's input
+faces under their own names and feeds the vehicle's height `h` to the gear.
 
 ```julia
 approach = Group(
@@ -3909,7 +3925,7 @@ the fields travels with the copy and computes its entries from the copy's
 children.
 
 What is given up relative to a named type is exactly what named types are
-*for*. That is dispatching domain code on `::Cessna172X`, and a reusable
+*for*. That is dispatching domain code on `::Aircraft`, and a reusable
 identity for the topology. A model that domain code does not dispatch on
 does not want it ([D-298][d-298]).
 
@@ -3958,8 +3974,10 @@ endpoint names a child and no port, and is `UnknownPort` with the child's
 face list in hand. A container
 child keeps its key segment as part of that child segment, so
 `"aircraft/2/face"` is one level and not two. The read side
-walks the full depth, as `"systems/ldg/left/trn"` does in a [snapshot](#g-snapshot) (the
-immutable per-boundary publication) or the log tree. Snapshot and log
+walks the full depth, as `"systems/ldg/left/trn_field"` does in a [snapshot](#g-snapshot) (the
+immutable per-boundary publication) or the log tree. That path descends
+through an aircraft's systems assembly `systems`, its landing gear `ldg` and
+the gear's left strut `left` to the strut's terrain face `trn_field`. Snapshot and log
 inspection read the address table ([§13.3][s13-3]). One fact behind the rejection of instance navigation is
 relied on downstream. Symmetric immutable siblings are `===`-identical, so a
 path is unrecoverable from an instance. That is why the helpers
@@ -3973,8 +3991,10 @@ an immediate child and one of its faces, container key segments included.
 **The assembly's boundary is declared by two further methods, one per
 direction** ([D-170][d-170]). `input_wires(::A)` is an ordered collection of
 pairs, face name => internal endpoint path. An input face routed to several
-immediate children takes a tuple of paths instead, as in
-`"trn" => ("left/trn_field", "right/trn_field", …)`. This is fan-out through
+immediate children takes a tuple of paths instead. A landing gear, for
+example, hands its terrain face `trn` to the terrain input `trn_field` of each
+strut, as in `"trn" => ("left/trn_field", "right/trn_field", …)`. This is
+fan-out through
 the boundary. **Every entry routes to at least one internal endpoint**
 ([D-210][d-210]). An empty tuple is a declaration error, because a face
 feeding nothing declares nothing ([D-210][d-210]). The build refuses it as `UnknownPort`
@@ -4068,8 +4088,33 @@ their producers' cells and place nothing. Non-root primitives are left alone.
 A strapdown inertial measurement unit (IMU) is the strongest challenge
 mounted against the two-tier split of [§3.4][s3-4]. It is spelled here in
 full, as a [worked](#g-worked) example (a full spelling of a mechanism against
-a concrete case). It is a mixed-tier assembly. It exercises paths, faces and
-sample times together:
+a concrete case).
+
+An IMU senses a vehicle's motion. Its gyroscopes measure angular velocity
+relative to inertial space. Its accelerometers measure specific force, the
+acceleration that non-gravitational forces produce. A strapdown IMU has its
+sensors fixed to the vehicle's body rather than to a stabilized platform. Each
+sample reports the two quantities integrated over the sample interval, an
+angular increment and a velocity increment. The IMU's inputs are the vehicle's
+true motion, which the example calls kinematic truth.
+
+The example names reference frames by subscript letters, `i` for an inertial
+frame, `e` for the Earth-fixed frame, `b` for the vehicle's body frame and `c`
+for the frame of the IMU's case. A letter pair gives the second frame relative
+to the first, and a last letter names the axes a vector is resolved in. So
+`ω_eb_b` is the angular velocity of the b frame relative to the e frame in b
+axes, and `q_eb` is the attitude of the b frame relative to the e frame. A
+single letter before the axes names the frame at whose origin a quantity acts,
+so `f_c_c` is the specific force at the c frame's origin in c axes. The
+increments `ϑ_c` and `υ_c` carry their axes letter alone, and the suffixes `cc`
+and `sc` mark a coning or a sculling correction, not frames. The formulas
+raise the axes letter to a superscript, as in $\omega^{c}_{ic}$ and $f^{c}$.
+They write $c_k$ for the inertially fixed frame that coincides with the c
+frame at $t_k$. The attitude of the c frame relative to $c_0$ is the matrix
+$R^{c_0}_{c}$ or the quaternion $q_{c_0 \to c}$.
+
+It is a mixed-tier assembly. It exercises paths, faces and sample times
+together:
 
 ```julia
 struct IMU <: AbstractComponent
@@ -4120,10 +4165,15 @@ pair.
 #### The primitives: integrate-and-difference
 
 The IMU's direct formulation is integrate-and-dump. It integrates raw
-increments continuously, as `ẋ.ϑ_c = ω_ic_c`, `ẋ.υ_c = f_c_c`, the coning
-attitude increment `q_c_cc` and the sculling integral
-`ẋ.υ_c_sc = q_c_cc(f_c_c)`. Then, at the IMU's own `Δt`,
-a discrete step reads the integrals, publishes the sample, and *zeroes them*.
+increments continuously, as `ẋ.ϑ_c = ω_ic_c` and `ẋ.υ_c = f_c_c`. It also
+integrates two corrected forms. The coning attitude increment `q_c_cc` is the
+case's rotation since the interval start. It captures coning, the error a
+plain integral of the rate makes when the rate's axis turns. The sculling
+integral `ẋ.υ_c_sc = q_c_cc(f_c_c)` resolves the specific force in the
+interval-start axes. It captures sculling, the error a plain velocity
+increment makes when the case rotates while it accelerates. Then, at the
+IMU's own `Δt`, a discrete step reads the integrals, publishes the sample, and
+*zeroes them*.
 
 In interval terms, these piecewise quantities are integrals over
 $[t_{k-1}, t_k]$ with their weights re-anchored at each reset. `ϑ_c`
@@ -4155,9 +4205,11 @@ term.
   $\upsilon_c = \Upsilon(t_k) - \Upsilon(t_{k-1})$.
 - *Coning*. The cumulative attitude $q(t) = q_{c_0 \to c(t)}$ follows
   $\dot{q} = \tfrac{1}{2} \, q \otimes \omega^{c}_{ic}$ from identity at
-  $t_0$. The interval rotation is $\Delta q = q(t_{k-1})' \circ q(t_k)$. It is
-  exact by right-invariance, because $\Delta q$ satisfies the same ODE with
-  the same body rate.
+  $t_0$. Here $\otimes$ is the quaternion product, which takes the rate as a
+  pure quaternion. The interval rotation is
+  $\Delta q = q(t_{k-1})' \circ q(t_k)$, where a prime inverts a rotation and
+  $\circ$ composes two. It is exact by right-invariance, because $\Delta q$
+  satisfies the same ODE with the same case rate.
 - *Sculling*.
   $\int_{t_{k-1}}^{t_k} R^{c_{k-1}}_{c} f^{c} \, dt = q(t_{k-1})' \, ( V(t_k) - V(t_{k-1}) )$
   with $\dot{V} = q(t)(f^{c})$. The derivation takes two steps. First,
@@ -4174,7 +4226,8 @@ term.
   = q(t_{k-1})' \, \big( V(t_k) - V(t_{k-1}) \big)$$
 
 In code, the sculling result is the sampler line `υ_c_sc = q_s'(u.V - s.V)`,
-with `q_s` the latched `s.q` cast to `RQuat`. The
+with `q_s` the latched `s.q` cast to `RQuat`, a rotation-quaternion wrapper
+type ([§7.1][s7-1]). The
 factor leaving the integral is the *anchor change between two inertially-fixed
 frames*. It is constant because $t_{k-1}$ is in the past and latched. The
 physical intra-interval rotation stays inside the integrand via $q(t)$. That
@@ -4214,8 +4267,15 @@ A few names in the code below need an introduction. `RQuat` is the domain
 wrapper an attitude `SVector{4}` is cast to where rotation semantics are wanted
 ([§7.1][s7-1]). `Attitude.dt` gives the coning bullet's quaternion derivative, and `RVec`
 turns the interval rotation `Δq` into the vector the sample carries. `IMUSample`
-is the type of the sampler's `sample` output. `FrameTransform` is one of the
-payload types [§7.2][s7-2] lists as walked.
+is the type of the sampler's `sample` output. A bar over a name, as in
+`ω̄_ic_c`, marks an average over the sample interval. `FrameTransform` is a
+rigid transform between two reference frames, one of the payload types
+[§7.2][s7-2] lists as walked. The field `t_bc` holds the IMU's mounting, the
+transform that places the c frame relative to the b frame. The elided
+`y_direct` turns the kinematic truth into the sensed `ω_ic_c` and `f_c_c`. It
+accounts for the lever arm, the case's offset from the b frame's origin. It
+also accounts for gravitational attraction and for Earth rate, the Earth's
+rotation relative to inertial space.
 
 ```julia
 struct IMUIntegrals <: AbstractComponent
@@ -4234,7 +4294,7 @@ y_types(::IMUIntegrals) =
 # the four integrals are state, so stage 1 returns them (§5.3)
 y_state(::IMUIntegrals, (; x)) = (; x.Θ, x.q, x.Υ, x.V)
 
-# y_direct: strapdown kinematics (lever arm, gravity, Earth rate) → (; ω_ic_c, f_c_c)
+# y_direct: strapdown kinematics (lever arm, gravitation, Earth rate) → (; ω_ic_c, f_c_c)
 function x_deriv(imu::IMUIntegrals, (; x, y))
     q = RQuat(x.q, normalization = false)              # §7.1's explicit cast
     (Θ = y.ω_ic_c, q = SVector{4}(Attitude.dt(q, y.ω_ic_c)), Υ = y.f_c_c, V = q(y.f_c_c))
@@ -4260,8 +4320,9 @@ s_update(smp::IMUSampler, (; u)) = (Θ = u.Θ, q = u.q, Υ = u.Υ, V = u.V)   # 
 ```
 
 The `IMU` assembly wires the four integral ports across. It holds the error
-model as a discrete sibling consuming `sample`, and it leaves the sampler at
-`Dₛ = 1` (its `sample_times` entry is `Relative(1)`) in its own scope. The
+model as a discrete sibling consuming `sample`. It leaves the sampler's
+[divisor](#g-divisor) `Dₛ` (its period in ticks of the enclosing scope) at 1,
+through the `sample_times` entry `Relative(1)`. The
 parent sets the IMU's rate ([§8.7][s8-7]). `Δt` arrives in the stage
 [bundle](#g-bundle) (the NamedTuple of zero-copy views a component function
 receives) from its single source of truth, the deployment's `Schedule`
@@ -4361,8 +4422,9 @@ stages.
 
 #### The declaration and its keys
 
-The declaration maps each child name to a `Relative` or `Absolute` entry, as
-in this one.
+The declaration maps each child name to a `Relative` or `Absolute` entry. In
+this one, the children are an illustrative navigation component `nav` and a
+satellite-navigation (GNSS) receiver `gnss`.
 
 ```julia
 sample_times(::A) = (nav = Relative(5), gnss = Absolute(1//10))
@@ -4447,8 +4509,8 @@ They are deployment decisions fixed at deployment ([D-254][d-254]). [§9.2][s9-2
 The declaration belongs to the assembly type, not to the child instance
 ([D-042][d-042], [D-299][d-299]). The reason is that a sample time is a design ratio or a
 modeled instrument's intrinsic rate, never a per-instance value. An
-instance wrapper in the style of FlightCore's `Subsampled` is rejected
-([D-042][d-042]).
+instance wrapper, a component wrapped around a child to set its rate, is
+rejected ([D-042][d-042]).
 
 Relative is the default form because, in a layered control architecture,
 the *ratios* are intrinsic to the design and travel with the assembly type.
@@ -4466,8 +4528,10 @@ than the fastest member's period, and the second one that does. Only
 relative members count here, since an anchored child may tick faster than
 its scope ([§6.3][s6-3], [D-186][d-186]).
 
-At `Δt_base = 2 ms`, these two declarations run `inner` every 4 ms and
-`outer` every 20 ms.
+The sketch below takes a vehicle assembly `Vehicle` whose flight control
+system `fcs`, of type `FCS`, holds an inner and an outer control loop. At
+`Δt_base = 2 ms`, these two declarations run `inner` every 4 ms and `outer`
+every 20 ms.
 
 ```julia
 # the scope at its fastest member
@@ -4500,7 +4564,7 @@ encapsulation, since the root would have to know instrument internals to
 re-declare them.
 
 "Run the controller at 400 Hz in this study" remains a deployment choice,
-and the existing idiom remains its answer. The assembly exposes its
+and the exposed-multiplier idiom remains its answer. The assembly exposes its
 multiplier as a constructor parameter. Absolute pinning *from outside* a
 subtree's [contract](#g-contract) (its declared interface) stays rejected as
 action at a distance.
@@ -4558,12 +4622,21 @@ declarations, which [§8.2][s8-2] blesses. The section covers the passthrough he
 the single authored feed list and [generic holding](#g-generic-holding) (a parent holding a child
 through a non-concrete field type), in that order.
 
+The examples share one illustrative aircraft model. Its top assembly `World`
+holds an `aircraft` and an `atmosphere`. The aircraft reads the atmosphere and
+the terrain through its inputs `atm` and `trn`. Inside the aircraft, the
+assembly `Systems` holds the aerodynamics `aero`, the landing gear `ldg` and
+the actuators `act`, which move the control surfaces and the wheel brakes.
+
 #### The passthrough helpers
 
 The framework helper `input_passthrough` is sketched below. The sketch ends with
 a `World` [assembly](#g-assembly), a [component](#g-component) that holds and wires children. It passes up the input
 [faces](#g-face) (the names [ports](#g-port) wear on component boundaries) of its `aircraft` and
-`atmosphere` children.
+`atmosphere` children. The `except` leaves out `atm` and `trn`, which `World`
+wires itself. Each comment shows one face its call produces.
+`pilot.throttle_axis` is the aircraft's throttle input from the pilot, and
+`wind_N` is the atmosphere's north wind component.
 
 ```julia
 # the two shapes of `declaration_error` used below:
@@ -4676,8 +4749,9 @@ pass-through case, where an assembly hands a child's unfed requirements up
 one level. **`output_passthrough` is its sibling** ([D-209][d-209]). It is
 splatted into `output_wires`, reads `output_faces(child)`, and has the same
 `prefix`/`sep` surface, the same three exclusive selectors and the same
-declaration-time error set. In the block below, `Systems` is an assembly
-whose children include `aero` and `ldg`.
+declaration-time error set. In the block below, `Systems` passes up the
+landing gear's output `damaged` and wires out the aerodynamic force and
+torque, `wrench`.
 
 ```julia
 output_wires(sys::Systems) = (
@@ -4707,17 +4781,19 @@ declarations.
 The `World` example's two-entry `except` understates the real shape. Every
 level of a realistic tree is a generic [seam](#g-seam) (a narrow, named
 interface kept deliberately thin). An assembly that feeds some of a child's
-input faces while passing the rest up must name the fed ones in `except`. At
-the scale of Flight.jl's C172X demo, that is four seams and roughly ten names
-at the innermost one. Each `except` tuple restates the wire list sitting in
+input faces while passing the rest up must name the fed ones in `except`. A
+light-aircraft model can reach four seams, with roughly ten fed faces at the
+innermost one. Each `except` tuple restates the wire list sitting in
 the same assembly's `local_wires`. That is structure kept in two
 artifacts ([D-039][d-039]), the shape this design refuses elsewhere.
 
 **Removing the duplication needs no vocabulary** ([D-145][d-145]). Declaration
 bodies are ordinary code ([§8.5][s8-5]), so the author writes the feed list
 *once* and both declarations compute their share of it. In the block below,
-`Systems` also holds an actuator child `act` whose output faces feed `aero`
-and `ldg`.
+the actuators `act` feed `aero` and `ldg`. Their faces `e`, `a` and `r`
+command the elevator, aileron and rudder. `brake_left` drives the left wheel
+brake, the landing gear's face `left.brake`. `wr_sum` is a summing junction
+that adds the force-and-torque outputs.
 
 ```julia
 # one authored artifact: actuator output face => destination child input face
@@ -4726,7 +4802,7 @@ const ACT_FEEDS = (
     "a"          => "aero/a",
     "r"          => "aero/r",
     "brake_left" => "ldg/left.brake",
-    …                                            # ~10 entries for the C172X
+    …                                            # ~10 entries in all
 )
 
 # the face names of `child` the feed list targets
@@ -4786,8 +4862,10 @@ structural typing with no new vocabulary. A formal required-faces declaration on
 domain abstract types remains possible sugar ([D-251][d-251]).
 
 Scalar faces make partial scripting compose ([D-207][d-207], [D-299][d-299]). A guidance
-[scenario component](#g-scenario-component) (the home of a sim-time script) wires `mode_req` and `EAS_ref`,
-the equivalent-airspeed reference. The remaining faces stay exported for GUI or
+[scenario component](#g-scenario-component) (the home of a sim-time script) wires a mode request
+`mode_req` and `EAS_ref`, the equivalent-airspeed reference. Equivalent
+airspeed is the airspeed scaled to sea-level air density. The remaining faces
+stay exported for GUI or
 defaults. That is impossible with a bundled face, under the write-side rule of
 [§4.3][s4-3].
 
