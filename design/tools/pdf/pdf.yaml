@@ -1,5 +1,5 @@
 # Pandoc defaults for rendering the design documents to PDF.
-# Page geometry and fonts live here; other styling lives in style.typ.
+# Page geometry and font size live here; fonts and other styling live in style.typ.
 # Build through the Makefile, which supplies the theme path.
 from: gfm+tex_math_dollars
 pdf-engine: typst
@@ -15,6 +15,4 @@ variables:
     x: 2cm
     y: 2.2cm
   fontsize: 12pt
-  mainfont: Libertinus Serif
-  codefont: JetBrainsMono NF
   linkcolor: '\#1F4E9E'

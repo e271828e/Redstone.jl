@@ -3,7 +3,10 @@
 // Makefile; the Julia grammar is the patched julia.sublime-syntax.
 // Typst ignores the theme's default foreground, so unscoped code takes the fill set here.
 #set raw(theme: sys.inputs.at("theme"), syntaxes: "julia.sublime-syntax")
-#show raw: set text(size: 8.5pt)
+// Each font list ends in fonts typst bundles. A glyph the first font lacks,
+// such as ⊇, ⱼ, ᵢ or ⟺, then comes from the same font on every machine.
+#set text(font: ("Libertinus Serif", "New Computer Modern Math"))
+#show raw: set text(font: ("JetBrainsMono NF", "DejaVu Sans Mono", "New Computer Modern Math"), size: 8.5pt)
 #show raw.where(block: true): it => block(
   fill: luma(247), inset: 8pt, radius: 3pt, width: 100%,
   text(fill: rgb("#333A45"), it))
