@@ -416,9 +416,9 @@ the real tree while no agent ran on it.
 
 A successor reads this file, the bullet and the rules, never the
 transcript. The design is settled: sections 2, 3 and 5 hold every ruling,
-and section 4 the positions dropped. Section 11 holds the state since the
-user delegated the increment overnight: the docs draft, the coordinator's
-rulings, and the worktree, patch and agent by path.
+and section 4 the positions dropped. Sections 11 to 16 hold the night of
+2026-11-30, which the user delegated. Section 16 is the handover: the
+state at its end, what waits for the user, and the order of the landing.
 
 ## 11. Delegated overnight on 2026-11-30
 
@@ -1044,4 +1044,105 @@ the examples' runner 225 of 225, the Documenter build exit 0.
 
 Finding 3 is not fixed, as ruled. The reviewer checks the delta next, on
 its own copy.
+
+## 16. The delta check, and the state at the end of the night
+
+**The delta check.** The reviewer, resumed, applied the fix patch over
+stage 3 on its own copy on 2026-11-30. Its verdict: each fix does what
+its finding asked, every message it read again is true and names its
+fix, and the delta brings no new fault.
+
+- The battery is green on the fixed tree, `linkify.jl` a no-op.
+- Its probes for findings 2, 4 and 5 pass on the fixed tree.
+- Its mutants A to H, M and U, re-anchored and applied alone on the
+  readers, store and diagnostics runners, all go red, with 1, 6, 3, 1, 1,
+  1, 1, 1, 2 and 3 failures. None survives.
+- It did not rerun the gate, the examples or the docs build, which the
+  fixer ran on the same tree (section 15).
+
+It adds three points, none fixed:
+
+- Appendix C owes two more lines: the side `:signal` under `:port_shape`,
+  beside the family under `:undeclared`, and the reason `:tap_set` of
+  `ReadSetMisuse`.
+- `series` on a whole tap set still advises `reads(…)`. The new wording
+  lives in `gather`'s refusal, which `series` does not use. One method
+  would cover it. It is outside this increment's ruled scope.
+- A feeder named under a mount is spelled by its root path. For
+  `at("w", reads(a = get_output("trig", :sig)))` the refusal suggests
+  `get_output("w/plant", :y)`, right as a lone read and wrong pasted back
+  inside the mount. The payload carries the mount beside it.
+
+**The state.**
+
+- Master is at the commit that adds this section. `origin/master` is at
+  `b6bf28ba`, so the night's commits are local, all of them to this
+  folder and to `../../pending.md`. Nothing is pushed.
+- No code has landed. The docs draft is uncommitted in the real tree,
+  in `design/spec.md` and `design/log.md`, battery green, and waits for
+  the user's review (section 11). It carries one correction since it was
+  first shown (section 14).
+- The increment is built, reviewed, fixed and delta-checked in scratch.
+  It is four patches beside this file, which apply in order over the docs
+  draft: stage 1 the renames, stage 2 `gather` on a source and the leaf
+  address, stage 3 the tutorial, stage 4 the review's fixes. On the fixed
+  tree the gate reads 11 185 of 11 185, the examples 225 of 225, and the
+  Documenter build exits 0.
+- No agent is running. The two prototypers and the reviewer answered the
+  session `redstone-jl-8c` alone, at about 405k, 400k and 370k tokens, so
+  a successor resumes none of them.
+
+**What waits for the user**, in the order it blocks the landing.
+
+1. **The docs draft**, to review and commit.
+2. **R1**, a snapshot holding its `Build` (sections 12, 13 and 14). The
+   coordinator and the reviewer both recommend it as built, with §11.2
+   amended.
+3. **R8**, the lifecycle gate on the reads through a simulation. Both
+   recommend the gate in this increment. It is not in the patches. The
+   scratch copy `read_surface_probe_r8_gated` holds it and passed the
+   gate; landing it needs a fixer, a testset and a docstring sentence.
+4. **Finding 3**, a dotted port name under `get_output` (section 14).
+5. **R7**, a `gather` method on a whole tap set, and with it `series` on
+   one.
+6. **The coordinator's rulings**, to ratify or reverse: C1 to C12, the
+   readings R2 to R6 and R9, and the review's findings as ruled.
+7. **The spec's loose ends**: the first-use sweep of "signal", a glossary
+   entry for "value read" (section 11), a model at `:built` reading zeros
+   (section 14), and D-407's wording on a new label set's compile
+   (section 13).
+8. **Three commits and a fix commit, or one commit**, for the code.
+
+**The landing, once the user has ruled.**
+
+1. Commit the docs draft from the real tree, battery first.
+2. Write and commit the readings' amendments as a second docs commit:
+   the lists in sections 12, 14, 15 and this one.
+3. Apply the four patches in order with `git apply`. Before each commit
+   run `linkify.jl` and the battery, since stage 1's sweep renames inside
+   one generated link definition that `linkify.jl` restores (section 14,
+   finding 1), then the routed runners. A ruling that changes the code
+   goes to a fresh fixer first, and a fresh reviewer checks its delta.
+4. The gate on the real tree, then the user's diff of the arc and the
+   push.
+5. Retire the `../../pending.md` bullet, and clear the scratch.
+
+**The scratch**, all under
+`/Users/miguel/.julia/dev/Redstone.jl-worktrees/`, to clear after the
+push and not before:
+
+- two git worktrees, `read_surface`, the prototype's, at the stage 4
+  state, and `read_surface_review`, the reviewer's, at the same state,
+  both detached at `8293a7fb`;
+- the cumulative patches `read_surface_stage1.patch` to
+  `read_surface_stage4.patch`, and `read_surface_docs_draft.patch`;
+- the prototypers' notes `read_surface_prototype_notes.md` and their
+  probes, logs and copies under `read_surface_probe_`, the gated copy
+  `read_surface_probe_r8_gated` among them;
+- the reviewer's notes `read_surface_review_notes.md` and its probes,
+  logs and copies under `read_surface_review_`.
+
+The coordinator's context watch is
+`/private/tmp/claude-501/-Users-miguel--julia-dev-Redstone-jl/de7ca27e-734d-42b8-9ff4-e4444c57ee6a/scratchpad/context_watch.py`,
+a session file a reboot clears.
 
