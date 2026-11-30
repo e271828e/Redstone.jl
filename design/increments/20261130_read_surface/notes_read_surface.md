@@ -612,6 +612,13 @@ three sources.
   glossary's entry. `data_ports` sits beside the helper `data_input`
   without differing from it by one letter. The first prototyper left it,
   reading it as the glossary's sense.
+- **C12. `get_output` on a root input points to the reads that reach
+  it.** At a primitive root the input port is itself a root input, which
+  is a signal, so the message "an input holds no signal of its own" was
+  false there. It now says the name is a root input of the root component
+  and gives `get_input_face(:δe)` and `signal(source, "", :δe)`. The
+  reason and the payload are unchanged, and an input fed from elsewhere
+  keeps its message. The second prototyper found the contradiction.
 - **C11. The sweep also takes `design/rules/code_rules.md` line 199 and
   `design/prototypes/dual_model_uses.jl`**, as the prototyper did. The
   first is a living rule that names a selector, the second a runnable
@@ -630,8 +637,10 @@ lands as its own docs commit, after the draft's.
 - §14.4 could say that at a primitive root the root inputs are the
   primitive's own input ports, so `get_output("", :δe)` is refused with
   the root input as its feeder.
-- D-407 says a new label set compiles nothing. That holds only since
-  `_labeled`.
+- D-407 and a new label set's compile: section 13's measurements correct
+  what this bullet first said.
+- D-487's Rationale names the library's helper and the example's port as
+  the names that gave up the word. Under C10 `signal_ports` joins them.
 
 **Handed to the successor**, a second high-tier agent in the same
 worktree: C10; stage 3 whole, after the probe
@@ -643,4 +652,238 @@ the two reports asked for under R1 and R9.
 Also seen and left alone: a `tail -f` from nine days ago on
 `Redstone.jl-worktrees/descriptor_fix_notes/mutants.log`, another unit's
 file that no longer exists.
+
+## 13. The record
+
+The prototype is the implementation. Two high-tier agents built it on
+2026-11-30 in the worktree of section 11, the second from the first's
+notes, and the second reported with nothing handed on. This section is
+the increment's record by `../../rules/increment_rules.md`. Every figure
+is the prototype's, and each probe and log it names sits under
+`/Users/miguel/.julia/dev/Redstone.jl-worktrees/` with the prefix
+`read_surface_probe_`. The prototypers' notes hold each command.
+
+### The shape built
+
+Three patches beside this file, `read_surface_stage1.patch`,
+`read_surface_stage2.patch` and `read_surface_stage3.patch`. Each applies
+over the one before, the first over the docs draft, and the three rebuild
+the prototype's final tree exactly. So the stages land as three commits
+or as one, and each stage's tree passed its runners alone. The scratch
+holds the prototypers' cumulative patches under the same names.
+
+- **Stage 1, the renames**, 52 files, 862 lines each way. The two selectors and their holder
+  types; `port` to `signal` with its relatives, `port_addr` to
+  `signal_addr` and the examples' `logged_port` to `logged_signal`; the
+  library's `signal(u)` to `data_input(u)` and `signal_ports` to
+  `data_ports` (C10); the examples' port `signal` to `truth`; the test
+  helpers' argument to `column`. It sweeps `src/`, `test/`, `examples/`,
+  `docs/src/`, `README.md`, `design/code_map.md`, five companions,
+  `design/rules/code_rules.md` and `design/prototypes/dual_model_uses.jl`.
+- **Stage 2, `gather` on a source and the leaf address**, 14 files, 514
+  lines added and 136 removed.
+  - `src/readers.jl`: `_resolve_reads` is split, and `_resolve_entries`
+    is the one loop that runs the mount, the rebase, the source rule and
+    the resolution for the compiled reader and the hand evaluation alike.
+    The sources are `:executor`, `:table` and the new `:model`, which
+    refuses `get_deriv` as `:deriv_at_rest`. The hand evaluation resolves
+    each selector to its typed entry, reads the value at its home and
+    walks the entry's chain as data. `signal_addr` moves here from
+    `src/build.jl` and matches the head of the address. `_labeled` turns a
+    label set into a vector before the loop.
+  - `src/model.jl`, `src/sim.jl`, `src/dataplane.jl`: `gather` on each
+    source, `signal` and `state` with a leaf. A `Snapshot` holds its
+    `Build` in place of its layout (R1).
+  - `src/diagnostics.jl`: `ReadResolution`'s label is
+    `Union{Nothing,Symbol}`, with a message form without it, the family
+    `:signal` under `:undeclared`, and the reasons
+    `:input_port_not_output` and `:deriv_at_rest`.
+  - `docs/src/api.md` takes the usage rule of ruling 9. There is no
+    separate user guide under `docs/src`.
+- **Stage 3, the tutorial**, 10 files, 102 lines added and 137 removed. Chapters 1 to 3 run
+  `Longitudinal()`; chapter 1's section "A name for the plant" becomes one
+  paragraph at the head of "The root and the frame"; the conditions are
+  one `set`; the `""` reads count 4, 5 and 8, as section 7 predicted.
+  `aircraft()` leaves the examples, `level_flight()` and
+  `longitudinal_taps()` read at `""`, and the test helper `at_trim` takes
+  the state values and returns one `set`. Three companions and
+  `../roadmap_tutorial.md` follow. No pin in
+  `examples/test/test_longitudinal.jl` moved.
+
+### The runs
+
+- The gate on the final worktree, C12 and the two tests added against
+  surviving mutants included: 11 162 of 11 162, in 11 min 14 s
+  (`gate_c12.log`). After stage 3 alone it read 11 159 of 11 159.
+- The examples' runner: 225 of 225 after each stage and on the final
+  worktree.
+- The Documenter build: exit 0, its one warning the skipped deployment of
+  a local build. The rendered numbers match the pages' prose.
+
+### Measurements
+
+- **The bare primitive against the grouped model**, run before
+  `aircraft()` went (`bare_primitive.jl`): chapter 1's `V` and `h` and the
+  state, the trim's solution and state, and `A`, `B`, `C` and `D` are
+  equal bit for bit. At `V = 20` the two trims give the same solution and
+  neither converges.
+- **The scope** by word-bounded grep at `8293a7fb` equals section 7's
+  table for `src`, `test`, `examples`, `docs/src`, the code map and the
+  companions. Calls to `port`: 585 by `\bport\(`, 19 in `src`, 565 in
+  `test` and one in the README, 119 of them passing `""`. Section 7's
+  "about 538" came from another pattern.
+- **First calls**, through the public entry points in a fresh process
+  with `--startup-file=no`, on a `Longitudinal()` root (`latency5.jl`):
+  `signal(sim)` 38 to 39 ms, then 0.01 ms for another name; `state(sim,
+  "")` 68 to 70 ms; `state(sim, "", :V)` 62 to 63 ms, then 0.02 ms for
+  another leaf; `signal(snapshot)` 4.7 ms, then 0.007 ms. `gather` of one
+  selector 38 ms, of a read set 33.5 ms (`latency.jl`), and a new label
+  set 0.02 to 0.04 ms since `_labeled` (`latency4.jl`).
+- **`_labeled` and the services** (`labeled.jl`, three runs a tree). A
+  new label set costs trim 262 to 270 ms on the worktree and 262 to 275 ms
+  at `8293a7fb`, `series` 4.9 to 5.6 ms against 5.8 to 6.9 ms, and attach
+  34.5 to 36.3 ms against 36.3 to 37.7 ms. So `_labeled` removes the hand
+  evaluation's own 4.7 ms and about a millisecond elsewhere, and the first
+  prototyper's guess that it removed 4.7 ms from the services is not
+  confirmed. Every service compiles per new label set in both trees, which
+  D-407's Rationale words otherwise. That wording is older than this
+  increment and is left to the user.
+- **The derivative at rest** (`deriv_at_rest.jl`): after `init!` the
+  buffer is zero where `x_deriv` gives −0.19543 for `V̇`; after one
+  `step!` it reads −0.19678264878 against −0.19678208933; after a second
+  `init!` it still holds the first run's −0.40238990370 where `x_deriv`
+  gives 1.35168. Point 5 is confirmed.
+- **The matched head** (C4): on a model with faces `pose` and `pose.v`,
+  `signal(src, "", "pose.v")` reads the longer face and `"pose.v[2]"` its
+  component, on all three sources.
+- **A primitive root's input** (`root_feeder.jl`): `gather(sim,
+  get_output("", :δe))` is refused as `:input_port_not_output`, and
+  `signal(sim, "", :δe)`, `get_input_face(:δe)` and `signal(latest(sim),
+  "", :δe)` read the value.
+
+### What the tests pin, with the mutant that turns each red
+
+In `test/test_readers.jl`, under `test_gather_by_hand`:
+
+- **The hand walk equals the compiled reader on every source**, on a
+  state whole and by index, a discrete `s`, an output, both faces, a
+  mounted set and a `.name` and `[k,l]` address. Mutants: the walk drops
+  its last step, 18 failures; `signal` on a model or on a snapshot drops
+  the chain, 8 and 4.
+- **The source rule.** A snapshot refuses a store selector and a model
+  refuses `get_deriv`. Mutants: the model's source admits `get_deriv`, 2;
+  a model's or a snapshot's lone selector resolved as `:executor`, 1
+  each; a model's read set resolved as `:executor`, 1; a snapshot's read
+  set resolved as `:executor` survived, and the test added for it reads a
+  collected `[(:a, :store_selector)]`.
+- **A lone selector throws alone, a read set collects in authored order,
+  a bare NamedTuple is `ReadSetMisuse`.** Mutants: the misuse fallback
+  returns, on a model and on a snapshot, 1 each.
+- **The head of `signal`'s address is the longest name.** Mutant: the
+  longer face dropped so the shorter matches, 9.
+- **An input's name is refused with what feeds it**, by `get_output` and
+  by `signal`. Mutants: the branch of `get_output` dropped, 3; `signal`'s
+  dropped, 3.
+
+In `test/test_store.jl`, `test/test_library.jl` and
+`test/test_diagnostics.jl`:
+
+- **`state` with a leaf is `get_state` evaluated now**, behind the path
+  check. Mutants: the leaf form taking the leafless shortcut, 11; the
+  path gate dropped survived, and the test added for it reads the
+  `PathResolution`'s entry as `state`.
+- **The value reads' refusals are `ReadResolution`** where they were
+  `ArgumentError`, `:port_shape` and the family `:signal` among them.
+- **The messages.** Mutants: the label kept as a symbol where there is
+  none, 3; a root feeder rendered as a port, 1; the arm for
+  `:deriv_at_rest` dropped, 1; the feeder dropped from the input-port
+  message, 2; the arm for the family `:signal` dropped, 1.
+
+A further mutant drops C12's branch of the message and turns one
+rendering assertion red. Twenty-one mutants ran. Nineteen went red at
+once, two survived, and both are red since the two added tests. Each mutant was reverted, and the
+worktree's source matches the saved patch.
+
+### Readings the second prototyper took
+
+- **Chapter 1 says a primitive may be the whole tree in one paragraph**,
+  with the root's path, and names neither `Group` nor chapter 4, by the
+  roadmap's page rules. Accepted.
+- **`at_trim` takes the state values** and returns one `set`. Accepted, a
+  test helper's shape.
+- **Chapter 3's page says the framework names "the state, the instant and
+  the component, here the root component"**, which is what the printed
+  `StepError` says of a primitive root. Accepted.
+
+### For the user's ruling on R1 and R8
+
+- **R1.** On a snapshot the resolver reads the build's structure, its
+  outputs and the nominal activation's layout and declarations. All are
+  filled before `build` returns and never written again. The one thing
+  written later is the activations dictionary, which gains other scalar
+  types' entries under its lock, while the nominal entry never changes.
+  The alternatives: the resolver taking the three frozen parts in place
+  of the build, which changes 19 signatures in `src/readers.jl`, every
+  caller and the `Snapshot` struct; a second `Build` value per model with
+  the nominal activation alone, frozen by convention only; or a snapshot
+  limited to what a layout resolves, which is two resolvers again. The
+  coordinator recommends the shape as built, with §11.2 saying that a
+  snapshot shares its build and that the binding rule covers what a
+  reader reaches through it.
+- **R8.** A read through a simulation from another task while the loop
+  runs sees a stage's value or a torn cell, never a crash. `latest(sim)`
+  is the read that keeps §10.3. Gating the four reads costs three or four
+  forwarder hunks in `src/sim.jl`, a sentence in three docstrings,
+  Appendix B's bullets and one testset of about ten assertions. The
+  second prototyper put `assert_stopped` on the four forwarders in a
+  scratch copy, `read_surface_probe_r8_gated`, and ran the gate there:
+  11 162 of 11 162, with a probe showing the three reads refused as
+  `ServiceLifecycle` during a run and admitted after it. No test reads
+  through a simulation in mid-run, and a read at `:errored` still passes.
+  The coordinator recommends the gate, in this increment: it costs no
+  test, `series` already carries it, and `gather` is a new door that
+  would otherwise open ungated.
+
+### Bookkeeping
+
+- `design/code_map.md`: the entries of `build.jl`, `dataplane.jl`,
+  `diagnostics.jl`, `model.jl`, `readers.jl`, `sim.jl` and `library.jl`.
+- The companions `linearization_walkthrough.md`,
+  `trim_environment_walkthrough.md`, `dual_model_uses.md`,
+  `pid_anti_windup.md`, `lqr_tracker.md`, `longitudinal_aircraft.md`,
+  `time_quantities.md` and `examples_inventory.md`.
+- `../roadmap_tutorial.md`: the arc's opening line and page rule 6.
+- `../../pending.md`: this increment's bullet, retired at the close. It
+  names the renames themselves and was not swept.
+- The docs draft and the amendments section 12 lists, as two docs commits
+  ahead of the code.
+
+### Out of scope
+
+- The inspector's side, which waits for its pin bump (section 6).
+- An empty address reading a whole named store or contract (point 1).
+- A `gather` method on a whole tap set (R7), the user's call.
+- The first-use sweep of "signal" and a glossary entry for "value read"
+  (section 11).
+- D-407's wording on a new label set's compile.
+
+### The cold review
+
+Launched on 2026-11-30 while the user was away, on the scratch copy
+`/Users/miguel/.julia/dev/Redstone.jl-worktrees/read_surface_review`, with
+its notes and probes beside it under the prefix `read_surface_review_`.
+One independent high-tier agent, with an open mind, probe scripts outside
+the tree, and "empty is acceptable". It reviews the final stage 3 patch
+on its own scratch copy of `8293a7fb`, since the docs draft waits for the
+user and nothing has landed. It runs the gate on the Julia floor
+`Project.toml` declares, the examples' runner and the Documenter build.
+It probes what the tests above do not: the hand walk against the compiled
+reader on address shapes the testset omits; every refusal's message read
+as a user would; the three sources' docstrings against what the calls do;
+the renames' sweep for a missed or a wrong hit, the word "port" kept
+wherever it means the declared thing; the tutorial's three pages read
+cold against the roadmap's page rules; and the spec and log draft against
+the code. It gives its own view on R1 and R8. It reverts each fix alone to
+show a test goes red, and a surviving mutant is a missing test or an
+acceptable survivor named with its reason.
 

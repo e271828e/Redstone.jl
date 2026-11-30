@@ -1,0 +1,586 @@
+diff --git a/design/companions/examples_inventory.md b/design/companions/examples_inventory.md
+index c866482b..86384814 100644
+--- a/design/companions/examples_inventory.md
++++ b/design/companions/examples_inventory.md
+@@ -182,10 +182,10 @@ functions the tutorial's chapters call:
+   to the measured signal and holds the sum at its sensor's rate;
+ - the constants `sensor_multipliers`, each sensor's period in base ticks,
+   and `sensor_noise_psd`, the default density of each measurement's noise;
+-- `aircraft()`, the plant alone under the root inputs `δe` and `δt`;
+ - `level_flight(; V, h)`, the trim problem of level flight, and
+   `longitudinal_taps()`, the tap set of the five states, the two inputs
+-  and the outputs `h` and `V`;
++  and the outputs `h` and `V`, both on `Longitudinal()` as the model's
++  root, whose path is `""`;
+ - `pitch_hold(; discrete)`, one PID on the pitch angle, on either tier,
+   under the root inputs `θ_ref` and `δt`;
+ - the groups `sensing(; noise_psd)`, `cascade(; standby)`,
+@@ -209,12 +209,12 @@ functions the tutorial's chapters call:
+   condition, with the cascade in command.
+ 
+ **The chapters.** The tutorial builds the one model in order, and each
+-chapter ends at a function of this file. The arc, with what each chapter
++chapter ends at a name of this file. The arc, with what each chapter
+ teaches and shows, is `increments/roadmap_tutorial.md`.
+ 
+ | Chapter | Ends at |
+ |---|---|
+-| 1. The aircraft | `aircraft()` |
++| 1. The aircraft | `Longitudinal` |
+ | 2. Trim | `level_flight()` |
+ | 3. Linearize | `longitudinal_taps()` |
+ | 4. A first loop | `pitch_hold()` |
+diff --git a/design/companions/longitudinal_aircraft.md b/design/companions/longitudinal_aircraft.md
+index 4cc46183..ecb69098 100644
+--- a/design/companions/longitudinal_aircraft.md
++++ b/design/companions/longitudinal_aircraft.md
+@@ -109,14 +109,14 @@ reads themselves. It converges in four iterations to
+ within one percent of the estimate, the difference being the small component
+ of thrust along the lift.
+ 
+-The problem runs on `aircraft()`, the plant as the one child `plant` of a
+-`Group` whose `input_wires` hand it the root inputs. A leaf may be the root
+-on its own ([D-208][d-208]), with its `u_types` as the root inputs and the empty
+-path as its address. The wrapper is there only for the path: in the closed
+-loops the plant must sit under a group, at `"plant"`, and
+-with the open loop placing it there too, the trim condition, the taps and
+-every reader in the tutorial and the testset keep one spelling across the
+-chapters. `approach` alone moves the plant, to `"vehicle/plant"`.
++The problem runs on `Longitudinal()` alone, the plant as the model's root
++([D-208][d-208]), with its `u_types` as the root inputs and the empty path as
++its address. The condition is one `set` of the state and the root inputs,
++and the reads and the taps of the tutorial's first three chapters, and the
++testset's runs of them, name the plant by `""`. The closed loops of
++section 4 put the plant under a group beside its controllers, at `"plant"`,
++and write their own conditions and taps there. `approach` moves it to
++`"vehicle/plant"`.
+ 
+ ## 3. Linearization and the modes
+ 
+diff --git a/design/companions/time_quantities.md b/design/companions/time_quantities.md
+index 41db04d5..a5eff5c7 100644
+--- a/design/companions/time_quantities.md
++++ b/design/companions/time_quantities.md
+@@ -87,7 +87,7 @@ frame top is a mandatory instant, so a step must end there. A bound only
+ clamps the step the method proposes.
+ 
+ ```julia
+-Simulation(aircraft(); Δt_frame = 1, algorithm = BS3(), h_min = 1//1000, h_max = 1//10)
++Simulation(Longitudinal(); Δt_frame = 1, algorithm = BS3(), h_min = 1//1000, h_max = 1//10)
+ ```
+ 
+ With a 1 s frame the method chooses its steps from its error estimate. The
+diff --git a/design/increments/roadmap_tutorial.md b/design/increments/roadmap_tutorial.md
+index d3ed800c..53e770ab 100644
+--- a/design/increments/roadmap_tutorial.md
++++ b/design/increments/roadmap_tutorial.md
+@@ -36,8 +36,8 @@ to one increment goes to that increment's notes.
+ ## The arc
+ 
+ One model, the longitudinal aircraft, built from scratch. Each chapter
+-ends at a named function of the examples package, so a reader who skipped
+-a chapter imports its end state.
++ends at a name of the examples package, a function or chapter 1's
++component, so a reader who skipped a chapter imports its end state.
+ 
+ | # | Chapter | The reader builds | Domain idea | Framework features | Evidence shown |
+ |---|---|---|---|---|---|
+@@ -461,8 +461,8 @@ the coordinator's guess, and the user confirmed it on the pilot.
+ 6. **A page has one shape.** It opens with what the chapter builds and the
+    result it ends at. Then come the steps, each a need, the code that
+    meets it and its output. A check against a hand result follows the
+-   step it checks. The page closes by naming the chapter-end function and
+-   how to import it.
++   step it checks. The page closes by naming the chapter's end in the
++   examples package and how to import it.
+ 7. **The arc's table fixes the content.** A page carries its row's domain
+    idea and framework features and no others.
+ 8. **A concept gets one paragraph before the code that uses it.** The
+diff --git a/docs/src/tutorial/aircraft.md b/docs/src/tutorial/aircraft.md
+index c54f932a..420bf8c5 100644
+--- a/docs/src/tutorial/aircraft.md
++++ b/docs/src/tutorial/aircraft.md
+@@ -6,8 +6,8 @@ CurrentModule = Redstone
+ 
+ This chapter builds the model the rest of the tutorial flies, an aircraft
+ moving in its vertical plane. You write its five equations of motion as one
+-[component](@ref g-component), give that component a name inside a group, and
+-fly it for two minutes from a state that is not an equilibrium. The chapter
++[component](@ref g-component), make that component the whole model, and fly it
++for two minutes from a state that is not an equilibrium. The chapter
+ ends at a plot of the oscillation that follows, in which the aircraft trades
+ airspeed for altitude every 27 seconds.
+ 
+@@ -136,30 +136,14 @@ returns the derivative at the default state with the elevator centered and
+ half throttle. The airspeed, the flight path and the pitch rate all have a
+ rate there, so this state is not an equilibrium.
+ 
+-## A name for the plant
++## The root and the frame
+ 
+ A model is a tree of components. A component with no children, such as
+-`Longitudinal`, is a [primitive](@ref g-primitive). An
+-[assembly](@ref g-assembly) holds child components and wires them together,
+-as a Simulink subsystem does, and [`Group`](@ref) is the ready-made one.
+-
+-The aircraft could be the whole tree. You wrap it in a group all the same, as
+-its one child `plant`. Every part of a tree is addressed by its path, and
+-`"plant"` is the path the aircraft keeps in every later chapter, where
+-controllers sit beside it.
+-
+-The group's `input_wires` name the [root inputs](@ref g-root-input), the
+-inputs the model takes from outside. Each entry routes one of them to an input
+-of a child.
+-
+-```@example aircraft
+-import Redstone: Group
+-
+-aircraft() = Group((; plant = Longitudinal());
+-                   input_wires = ("δe" => "plant/δe", "δt" => "plant/δt"))
+-```
+-
+-## The frame
++`Longitudinal`, is a [primitive](@ref g-primitive), and a primitive may be the
++whole tree, its root. The root's inputs are the
++[root inputs](@ref g-root-input), the inputs the model takes from outside.
++Every part of a tree is addressed by its path, and the root's path is the
++empty string `""`.
+ 
+ A simulation advances in [frames](@ref g-frame) of a fixed period,
+ [`Δt_frame`](@ref g-dt_frame). At the start of each frame the values written
+@@ -174,7 +158,7 @@ instants are exact.
+ ```@example aircraft
+ import Redstone: Simulation
+ 
+-sim = Simulation(aircraft(); Δt_frame = 1//100)
++sim = Simulation(Longitudinal(); Δt_frame = 1//100)
+ ```
+ 
+ The simulation is built and holds no state yet. Its deployment line shows the
+@@ -196,28 +180,23 @@ you must give each one a value.
+ 
+ You give values through a [condition](@ref g-condition), which says what to
+ set and where. A condition is sparse. It names only what differs from the
+-declared defaults. Three functions build it.
+-
+-- [`set`](@ref) sets values at one level of the tree, in that level's own
+-  names. At the root, `set(u = …)` names the root inputs.
+-- [`at`](@ref) moves a condition down to a child, so that
+-  `at("plant", set(x = …))` names the aircraft's states.
+-- [`combine`](@ref) collects conditions into one.
++declared defaults. [`set`](@ref) builds one. It sets values at one level of
++the tree, in that level's own names. At this model's root, `set(x = …)` names
++the aircraft's states and `set(u = …)` the root inputs.
+ 
+ The flight starts 5 m/s fast. The pitch angle, the elevator and the throttle
+ are those that hold level flight at 50 m/s. They are typed in here, and
+ [chapter 2](trim.md) computes them.
+ 
+ ```@example aircraft
+-import Redstone: set, at, combine, state
++import Redstone: set, state
+ 
+-start = combine(at("plant", set(x = (V = 55.0, θ = 0.019930))),
+-                set(u = (δe = 0.025058, δt = 0.37234)))
++start = set(x = (V = 55.0, θ = 0.019930), u = (δe = 0.025058, δt = 0.37234))
+ init!(sim, start)
+-state(sim, "plant")
++state(sim, "")
+ ```
+ 
+-[`state`](@ref) reads the aircraft's state back. The condition set two of its
++[`state`](@ref) reads the aircraft's state back at the root's path. The condition set two of its
+ fields, and the other three kept their defaults.
+ 
+ ## The flight
+@@ -238,12 +217,13 @@ initial one and one per frame.
+ [`series`](@ref) gathers the log into columns. It takes a
+ [read set](@ref g-read-set), which [`reads`](@ref) builds from labeled
+ [selectors](@ref g-selector). A selector names one value in the tree, and
+-[`get_output`](@ref) names an output of a component by its path.
++[`get_output`](@ref) names an output of a component by its path, here the
++root's.
+ 
+ ```@example aircraft
+ import Redstone: series, reads, get_output
+ 
+-flight = series(sim, reads(V = get_output("plant", :V), h = get_output("plant", :h)))
++flight = series(sim, reads(V = get_output("", :V), h = get_output("", :h)))
+ ```
+ 
+ Each label is a column, read as a property beside the time `t`.
+@@ -279,21 +259,20 @@ period of the oscillation.
+ 
+ ## Where this chapter ends
+ 
+-The examples package ships this chapter's model as the function `aircraft`,
+-and the component as `Longitudinal`. The same flight on the shipped model
+-gives the same airspeed, bit for bit.
++The examples package ships this chapter's component as `Longitudinal`. The
++same flight on the shipped component gives the same airspeed, bit for bit.
+ 
+ ```@example aircraft
+ import RedstoneExamples
+ 
+-shipped = Simulation(RedstoneExamples.aircraft(); Δt_frame = 1//100)
++shipped = Simulation(RedstoneExamples.Longitudinal(); Δt_frame = 1//100)
+ init!(shipped, start)
+ run!(shipped; t_end = 120.0)
+-series(shipped, reads(V = get_output("plant", :V))).V == flight.V
++series(shipped, reads(V = get_output("", :V))).V == flight.V
+ ```
+ 
+-The next chapters start from the shipped names.
++The next chapters start from the shipped name.
+ 
+ ```julia
+-import RedstoneExamples: Longitudinal, aircraft
++import RedstoneExamples: Longitudinal
+ ```
+diff --git a/docs/src/tutorial/index.md b/docs/src/tutorial/index.md
+index 76d17dc3..0eaee25e 100644
+--- a/docs/src/tutorial/index.md
++++ b/docs/src/tutorial/index.md
+@@ -6,7 +6,7 @@ beside the output the build of this site produced. The physics is stated,
+ not derived. Each result is checked against a hand estimate or a second
+ computation of it.
+ 
+-Every chapter ends at a function of the examples package,
++Every chapter ends at a name of the examples package,
+ `RedstoneExamples`, so you can start any chapter from the one before
+ without writing it. The package lives in the `examples` folder of the
+ repository. Add it beside Redstone:
+diff --git a/docs/src/tutorial/linearize.md b/docs/src/tutorial/linearize.md
+index 3297a242..401db701 100644
+--- a/docs/src/tutorial/linearize.md
++++ b/docs/src/tutorial/linearize.md
+@@ -20,9 +20,9 @@ starts by trimming.
+ 
+ ```@example linearize
+ import Redstone: Simulation, trim!, set
+-import RedstoneExamples: Longitudinal, aircraft, level_flight
++import RedstoneExamples: Longitudinal, level_flight
+ 
+-sim = Simulation(aircraft(); Δt_frame = 1//100)
++sim = Simulation(Longitudinal(); Δt_frame = 1//100)
+ solution = trim!(sim, level_flight(); baseline = set()).solution
+ ```
+ 
+@@ -55,11 +55,10 @@ input that you leave out stays fixed at the operating point.
+ import Redstone: taps, get_state, get_input_face, get_output
+ 
+ longitudinal_taps() = taps(
+-    x = (V = get_state("plant", :V), γ = get_state("plant", :γ),
+-         θ = get_state("plant", :θ), q = get_state("plant", :q),
+-         h = get_state("plant", :h)),
++    x = (V = get_state("", :V), γ = get_state("", :γ), θ = get_state("", :θ),
++         q = get_state("", :q), h = get_state("", :h)),
+     u = (δe = get_input_face(:δe), δt = get_input_face(:δt)),
+-    y = (h = get_output("plant", :h), V = get_output("plant", :V)))
++    y = (h = get_output("", :h), V = get_output("", :V)))
+ ```
+ 
+ [`linearize`](@ref) takes the simulation and the tap set. With nothing else it
+@@ -151,14 +150,14 @@ The flight is the one of chapter 1, started 5 m/s fast at the trim's controls.
+ A function flies it under any deployment and returns the airspeed.
+ 
+ ```@example linearize
+-import Redstone: init!, run!, at, combine, series, reads
++import Redstone: init!, run!, series, reads
+ 
+ function fly(; deployment...)
+-    sim = Simulation(aircraft(); deployment...)
+-    init!(sim, combine(at("plant", set(x = (V = 55.0, θ = solution.θ))),
+-                       set(u = (δe = solution.δe, δt = solution.δt))))
++    sim = Simulation(Longitudinal(); deployment...)
++    init!(sim, set(x = (V = 55.0, θ = solution.θ),
++                   u = (δe = solution.δe, δt = solution.δt)))
+     run!(sim; t_end = 120.0)
+-    series(sim, reads(V = get_output("plant", :V)))
++    series(sim, reads(V = get_output("", :V)))
+ end
+ 
+ reference = fly(Δt_frame = 1//100)
+@@ -173,7 +172,8 @@ fly(Δt_frame = 1)
+ One step per frame is now a step of 1 s, most of a short period. A step that
+ long cannot follow an oscillation of 1.40 s, and the state diverges within
+ four frames. The framework stops the run at the first
+-value that is not finite, and names the component, the state and the instant.
++value that is not finite, and names the state, the instant and the component,
++here the root component.
+ 
+ The step does not have to follow the frame. `h_max` bounds the step, and the
+ method then divides each frame into the fewest equal steps that respect the
+@@ -263,5 +263,5 @@ linearize(sim, RedstoneExamples.longitudinal_taps()).A == A
+ The next chapter starts from the shipped names.
+ 
+ ```julia
+-import RedstoneExamples: aircraft, level_flight, longitudinal_taps
++import RedstoneExamples: Longitudinal, level_flight, longitudinal_taps
+ ```
+diff --git a/docs/src/tutorial/trim.md b/docs/src/tutorial/trim.md
+index 75299ae7..a23d8ca9 100644
+--- a/docs/src/tutorial/trim.md
++++ b/docs/src/tutorial/trim.md
+@@ -29,7 +29,7 @@ flight is the pitch angle. A zero pitching moment gives the elevator. Thrust
+ equal to drag gives the throttle.
+ 
+ ```@example trim
+-import RedstoneExamples: Longitudinal, aircraft, g
++import RedstoneExamples: Longitudinal, g
+ 
+ plant = Longitudinal()
+ q̄ = 0.5 * plant.ρ * 50.0^2
+@@ -58,18 +58,17 @@ The problem has as many residuals as decisions, and the solver looks for
+ their common root.
+ 
+ ```@example trim
+-import Redstone: TrimProblem, set, at, combine, reads, get_deriv
++import Redstone: TrimProblem, set, reads, get_deriv
+ 
+ level_flight(; V = 50.0, h = 1000.0) = TrimProblem(
+     guess = (θ = 0.0, δe = 0.0, δt = 0.5),
+     lower = (θ = -0.3, δe = -0.5, δt = 0.0),
+     upper = (θ = 0.3, δe = 0.5, δt = 1.0),
+-    condition = d -> combine(
+-        at("plant", set(x = (V = V, γ = 0.0, θ = d.θ, q = 0.0, h = h))),
+-        set(u = (δe = d.δe, δt = d.δt))),
+-    reads = reads(V̇ = get_deriv("plant", :V),
+-                  γ̇ = get_deriv("plant", :γ),
+-                  q̇ = get_deriv("plant", :q)),
++    condition = d -> set(x = (V = V, γ = 0.0, θ = d.θ, q = 0.0, h = h),
++                         u = (δe = d.δe, δt = d.δt)),
++    reads = reads(V̇ = get_deriv("", :V),
++                  γ̇ = get_deriv("", :γ),
++                  q̇ = get_deriv("", :q)),
+     residuals = (derivatives, d) -> (V̇ = derivatives.V̇,
+                                      γ̇ = derivatives.γ̇,
+                                      q̇ = derivatives.q̇),
+@@ -91,7 +90,7 @@ alone, so its baseline is the empty `set()`.
+ ```@example trim
+ import Redstone: Simulation, trim!
+ 
+-sim = Simulation(aircraft(); Δt_frame = 1//100)
++sim = Simulation(Longitudinal(); Δt_frame = 1//100)
+ report = trim!(sim, level_flight(); baseline = set())
+ ```
+ 
+@@ -125,7 +124,7 @@ run should go nowhere.
+ import Redstone: run!, series, get_output
+ 
+ run!(sim; t_end = 120.0)
+-flight = series(sim, reads(V = get_output("plant", :V), h = get_output("plant", :h)))
++flight = series(sim, reads(V = get_output("", :V), h = get_output("", :h)))
+ 
+ (V = extrema(flight.V), h = extrema(flight.h))
+ ```
+@@ -147,7 +146,7 @@ CL_slow = plant.m * g / (0.5 * plant.ρ * 20.0^2 * plant.S)
+ It needs 0.44 rad, and the problem bounds the pitch angle at 0.3 rad.
+ 
+ ```@example trim
+-slow_sim = Simulation(aircraft(); Δt_frame = 1//100)
++slow_sim = Simulation(Longitudinal(); Δt_frame = 1//100)
+ slow = trim!(slow_sim, level_flight(V = 20.0); baseline = set())
+ ```
+ 
+@@ -167,7 +166,7 @@ trims to the same point.
+ ```@example trim
+ import RedstoneExamples
+ 
+-shipped_sim = Simulation(aircraft(); Δt_frame = 1//100)
++shipped_sim = Simulation(Longitudinal(); Δt_frame = 1//100)
+ shipped = trim!(shipped_sim, RedstoneExamples.level_flight(); baseline = set())
+ shipped.solution == report.solution
+ ```
+@@ -175,5 +174,5 @@ shipped.solution == report.solution
+ The next chapter starts from the shipped names.
+ 
+ ```julia
+-import RedstoneExamples: Longitudinal, aircraft, level_flight
++import RedstoneExamples: Longitudinal, level_flight
+ ```
+diff --git a/examples/src/longitudinal.jl b/examples/src/longitudinal.jl
+index faa8a3a9..d3dda7cb 100644
+--- a/examples/src/longitudinal.jl
++++ b/examples/src/longitudinal.jl
+@@ -94,50 +94,38 @@ contact_guard(gear::GroundContact, (; u)) = gear.h_ground - u.h     # sign form:
+ contact_handler(::GroundContact, _) = (m = (contact = true,),)
+ state_events(::GroundContact) = (touchdown = StateEvent(contact_guard, contact_handler),)
+ 
+-"""
+-    aircraft()
+-
+-The plant alone, `Longitudinal()` as the child `plant`, under the root inputs
+-`δe` and `δt`. A leaf may be the root on its own (D-208); the `Group` is there
+-only to give the plant the path `"plant"` it has in `pitch_hold`, `autopilot`,
+-`piloted` and `closed_loop`, so the trim problem, the taps and every reader
+-address it the same way in each.
+-"""
+-aircraft() = Group((; plant = Longitudinal());
+-                   input_wires = ("δe" => "plant/δe", "δt" => "plant/δt"))
+-
+ """
+     level_flight(; V = 50.0, h = 1000.0)
+ 
+ The trim problem of level flight at airspeed `V` and altitude `h` on
+-`aircraft()` (§14.7). The decisions are the pitch angle `θ`, the elevator `δe`
+-and the throttle `δt`. The condition writes `θ` into the plant's state beside
+-the held `V`, `γ = 0`, `q = 0` and `h`, and `δe`, `δt` into the root inputs.
+-The reads are the derivatives of `V`, `γ` and `q`, and the residuals are the
+-reads themselves, each to `1e-9`. `longitudinal_aircraft.md`, section 2.
++`Longitudinal()` as the root, whose inputs are the root inputs and whose path
++is `""` (§14.7, D-208). The decisions are the pitch angle `θ`, the elevator
++`δe` and the throttle `δt`. The condition writes `θ` into the state beside the
++held `V`, `γ = 0`, `q = 0` and `h`, and `δe`, `δt` into the root inputs. The
++reads are the derivatives of `V`, `γ` and `q`, and the residuals are the reads
++themselves, each to `1e-9`. `longitudinal_aircraft.md`, section 2.
+ """
+ level_flight(; V = 50.0, h = 1000.0) = TrimProblem(
+     guess = (θ = 0.0, δe = 0.0, δt = 0.5),
+     lower = (θ = -0.3, δe = -0.5, δt = 0.0),
+     upper = (θ = 0.3, δe = 0.5, δt = 1.0),
+-    condition = d -> combine(at("plant", set(x = (V = V, γ = 0.0, θ = d.θ, q = 0.0, h = h))),
+-                             set(u = (δe = d.δe, δt = d.δt))),
+-    reads = reads(V̇ = get_deriv("plant", :V), γ̇ = get_deriv("plant", :γ), q̇ = get_deriv("plant", :q)),
++    condition = d -> set(x = (V = V, γ = 0.0, θ = d.θ, q = 0.0, h = h), u = (δe = d.δe, δt = d.δt)),
++    reads = reads(V̇ = get_deriv("", :V), γ̇ = get_deriv("", :γ), q̇ = get_deriv("", :q)),
+     residuals = (derivatives, d) -> (V̇ = derivatives.V̇, γ̇ = derivatives.γ̇, q̇ = derivatives.q̇),
+     tolerances = (V̇ = 1e-9, γ̇ = 1e-9, q̇ = 1e-9))
+ 
+ """
+     longitudinal_taps()
+ 
+-The tap set of `aircraft()` (§14.10): the five states in the order
+-`(V, γ, θ, q, h)`, the two inputs `(δe, δt)`, and the outputs `(h, V)`, the
+-command variables of the tracker in `closed_loop`.
++The tap set of `Longitudinal()` as the root (§14.10, D-208): the five states in
++the order `(V, γ, θ, q, h)`, the two inputs `(δe, δt)`, and the outputs
++`(h, V)`, the command variables of the tracker in `closed_loop`.
+ """
+ longitudinal_taps() = taps(
+-    x = (V = get_state("plant", :V), γ = get_state("plant", :γ), θ = get_state("plant", :θ),
+-         q = get_state("plant", :q), h = get_state("plant", :h)),
++    x = (V = get_state("", :V), γ = get_state("", :γ), θ = get_state("", :θ),
++         q = get_state("", :q), h = get_state("", :h)),
+     u = (δe = get_input_face(:δe), δt = get_input_face(:δt)),
+-    y = (h = get_output("plant", :h), V = get_output("plant", :V)))
++    y = (h = get_output("", :h), V = get_output("", :V)))
+ 
+ """
+     pitch_hold(; discrete = false)
+diff --git a/examples/test/test_longitudinal.jl b/examples/test/test_longitudinal.jl
+index ff6cfbbf..21e5a276 100644
+--- a/examples/test/test_longitudinal.jl
++++ b/examples/test/test_longitudinal.jl
+@@ -1,19 +1,19 @@
+ # The longitudinal aircraft's testset, pinning what `longitudinal_aircraft.md` claims. The
+ # pins are probed values.
+ 
+-import RedstoneExamples: Longitudinal, aircraft, level_flight, longitudinal_taps, lqr_gains, closed_loop,
++import RedstoneExamples: Longitudinal, level_flight, longitudinal_taps, lqr_gains, closed_loop,
+     trimmed, pitch_hold, autopilot, cruise, piloted, hand_flown, approach, sensor_noise_psd
+ 
+ 
+ # The aircraft trimmed at level flight, the simulation left at the commit.
+ function trimmed_aircraft()
+-    sim = Simulation(aircraft(); Δt_frame = 1//100)
++    sim = Simulation(Longitudinal(); Δt_frame = 1//100)
+     report = trim!(sim, level_flight(); baseline = set(u = (δe = 0.0, δt = 0.5)))
+     (sim, report)
+ end
+ 
+-# The aircraft's state from `plant_state` at the trim controls.
+-at_trim(solution, plant_state) = combine(at("plant", plant_state), set(u = (δe = solution.δe, δt = solution.δt)))
++# The aircraft at the state values `x`, the rest at their defaults, under the trim controls.
++at_trim(solution, x) = set(; x, u = (δe = solution.δe, δt = solution.δt))
+ 
+ # The closed loop flown from the trim, the cascade or the tracker in command, the altitude
+ # reference stepped at 5 s and command handed to the other controller at `switch_at`. A staged
+@@ -38,10 +38,10 @@ end
+ # Chapter 3's flight: chapter 1's open loop from 55 m/s at the trim controls under the deployment
+ # keywords given, its airspeed logged.
+ function fly_open_loop(solution; deployment...)
+-    sim = Simulation(aircraft(); deployment...)
+-    init!(sim, at_trim(solution, set(x = (V = 55.0, θ = solution.θ))))
++    sim = Simulation(Longitudinal(); deployment...)
++    init!(sim, at_trim(solution, (V = 55.0, θ = solution.θ)))
+     run!(sim; t_end = 120.0)
+-    series(sim, reads(V = get_output("plant", :V)))
++    series(sim, reads(V = get_output("", :V)))
+ end
+ 
+ # The largest airspeed gap between two flights at the whole seconds of chapter 3's comparison.
+@@ -126,7 +126,7 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
+     gains = lqr_gains(linearization)
+ 
+     @testset "the aircraft, the chapters' loops and the closed loop build under both activations (§9.4)" begin
+-        for model in (aircraft(), pitch_hold(), pitch_hold(discrete = true), autopilot(solution), piloted(solution),
++        for model in (Longitudinal(), pitch_hold(), pitch_hold(discrete = true), autopilot(solution), piloted(solution),
+                       approach(solution), closed_loop(solution, gains))
+             @test build(model; activations = (Float64, ProbeDual)) isa Build
+         end
+@@ -139,7 +139,7 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
+         @test solution.δe ≈ 0.025058167737049112 atol = 1e-6
+         @test solution.δt ≈ 0.37233719527321874 atol = 1e-6
+         @test all(residual -> abs(residual) < 1e-9, report.residuals)
+-        plant_state = state(sim, "plant")
++        plant_state = state(sim, "")
+         @test plant_state.V == 50.0
+         @test plant_state.γ == 0.0
+         @test plant_state.q == 0.0
+@@ -163,11 +163,11 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
+     end
+ 
+     @testset "the open loop from 55 m/s crosses the trim airspeed every half phugoid period (§10.2)" begin
+-        open_loop = Simulation(aircraft(); Δt_frame = 1//100)
+-        init!(open_loop, at_trim(solution, set(x = (V = 55.0, θ = solution.θ))))
++        open_loop = Simulation(Longitudinal(); Δt_frame = 1//100)
++        init!(open_loop, at_trim(solution, (V = 55.0, θ = solution.θ)))
+         run!(open_loop; t_end = 120.0)
+         times = logged_times(open_loop)
+-        Vs = logged_signal(open_loop, "plant", :V)
++        Vs = logged_signal(open_loop, "", :V)
+         @test length(times) == 12001
+         @test minimum(Vs) < 47
+         # The probe's crossings: 6.62, 20.12, 33.9, 47.45, 61.19, 74.78.
+@@ -183,16 +183,15 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
+         @test ẋ.q ≈ 1.020833 atol = 1e-6
+         @test ẋ.θ == 0.0
+         @test ẋ.h == 0.0
+-        page = Simulation(aircraft(); Δt_frame = 1//100)
+-        init!(page, combine(at("plant", set(x = (V = 55.0, θ = 0.019930))),
+-                            set(u = (δe = 0.025058, δt = 0.37234))))
++        page = Simulation(Longitudinal(); Δt_frame = 1//100)
++        init!(page, set(x = (V = 55.0, θ = 0.019930), u = (δe = 0.025058, δt = 0.37234)))
+         run!(page; t_end = 120.0)
+         times = logged_times(page)
+-        Vs = logged_signal(page, "plant", :V)
++        Vs = logged_signal(page, "", :V)
+         @test length(times) == 12001
+         @test minimum(Vs) ≈ 45.872 atol = 1e-3
+         @test maximum(Vs) == 55.0
+-        @test maximum(logged_signal(page, "plant", :h)) ≈ 1046.016 atol = 1e-3
++        @test maximum(logged_signal(page, "", :h)) ≈ 1046.016 atol = 1e-3
+         # The probe's upward crossings: 20.12, 47.45, 74.78, 102.11.
+         upward = [times[i] for i in 2:length(Vs) if Vs[i - 1] < 50.0 ≤ Vs[i]]
+         @test length(upward) == 4
+@@ -200,15 +199,15 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
+     end
+ 
+     @testset "chapter 2: an empty baseline trims to the same point, the aircraft rests on the committed trim, and at 20 m/s the trim stalls on the pitch bound and commits nothing (§14.8)" begin
+-        resting = Simulation(aircraft(); Δt_frame = 1//100)
++        resting = Simulation(Longitudinal(); Δt_frame = 1//100)
+         unbased = trim!(resting, level_flight(); baseline = set())
+         @test unbased.n_iterations == 4
+         @test all(name -> isapprox(unbased.solution[name], solution[name]; atol = 1e-12), keys(solution))
+         # The probe's largest departures over 120 s: 1.07e-9 m/s and 1.67e-8 m.
+         run!(resting; t_end = 120.0)
+-        @test maximum(abs, logged_signal(resting, "plant", :V) .- 50.0) < 1e-8
+-        @test maximum(abs, logged_signal(resting, "plant", :h) .- 1000.0) < 1e-7
+-        slow_sim = Simulation(aircraft(); Δt_frame = 1//100)
++        @test maximum(abs, logged_signal(resting, "", :V) .- 50.0) < 1e-8
++        @test maximum(abs, logged_signal(resting, "", :h) .- 1000.0) < 1e-7
++        slow_sim = Simulation(Longitudinal(); Δt_frame = 1//100)
+         slow = trim!(slow_sim, level_flight(V = 20.0); baseline = set())
+         @test slow.status == :stalled
+         @test slow.saturated == [(:θ, :upper)]
