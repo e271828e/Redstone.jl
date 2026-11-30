@@ -15,9 +15,9 @@ item changes what the spec says, the spec edit is part of the item.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
-  chapters 4 to 8, are prototyped and ruled, and its record and patch are
-  committed. What is left is the pages' commit, the cold review and the
-  push, by section 6 of
+  chapters 4 to 8, are ruled and committed as `974a49ae`, unpushed, and
+  the cold review is running. What is left is its adjudication, the fix
+  commit, the delta check, the push and the scratch, by section 6 of
   `design/increments/20261130_tutorial_chapters/notes_tutorial_chapters.md`.
   The plan, the arc's rulings, the open decisions and the rules for the
   pages are `design/increments/roadmap_tutorial.md`; the increments'
