@@ -996,3 +996,52 @@ Three of the eleven route to the full suite and ran on subsets only.
   silent today. The gate leaves a `:built` model reading zeros, and reads
   through `sim.model` stay ungated.
 
+## 15. The fixes to the review's findings
+
+The second prototyper, resumed as the fixer, applied section 14's rulings
+in the prototype's worktree on 2026-11-30. The fixes are a fourth patch
+beside this file, `read_surface_stage4.patch`, 13 files, 153 lines added
+and 54 removed, which applies over stage 3. The four patches rebuild the
+fixed tree exactly. It lands as the commit that fixes the review's
+findings.
+
+**The runs on the fixed tree**: the gate 11 185 of 11 185 in 10 min 42 s,
+the examples' runner 225 of 225, the Documenter build exit 0.
+
+**By finding.**
+
+- **1.** `linkify.jl` restored the anchor in the companion and touched
+  neither the spec nor the log. The battery is green in the worktree.
+- **2.** `_resolve_entries` raises `:deriv_at_rest` only after the read
+  resolved. A test gathers two derivatives on a model and reads
+  `:discrete_deriv` and `:undeclared`. The mutant that puts the check back
+  first turns it red.
+- **4.** A headless `signal` at a primitive refuses under the family
+  `:signal`, with its own wording and one for an empty list, so two pins
+  moved from `:output_port` to `:signal`. The general
+  `:input_port_not_output` message ends with the read that reaches the
+  value, `get_output` or `signal` for a producer's port and
+  `get_input_face` for a root input. Five rendering assertions, three
+  mutants, all red.
+- **5.** `gather` on a `Taps` is `ReadSetMisuse` with a new reason,
+  `:tap_set`, whose message names the lists `x`, `u` and `y`. No method on
+  `Taps` was added. **Appendix C does not list `:tap_set` yet**, which
+  joins what the docs draft owes the readings (section 12).
+- **6.** The locals are `read_values` and `signal_names`. The helpers
+  `_evaluate`, `_evaluate_one` and `_evaluate_set` are `gather_labeled`,
+  `gather_selector` and `gather_read_set`, each with the verb of the call
+  it serves and a target, as the rule on a prefixed twin asks.
+- **7 and 8.** The two comments, the three docstrings, the README's
+  column and `api.md`'s colon.
+- **The dead condition** in C12's arm is dropped. A probe shows that only
+  the producer `("", name)` reaches the empty path, on all three sources
+  of a primitive root.
+- **The ten missing tests** are in `test/test_readers.jl`. Each of the
+  reviewer's mutants A to H, M and U now fails between one and six
+  assertions on the readers, store and diagnostics runners. The test for
+  a bare store's stepped read sits beside `hand_reads()` and not in it,
+  whose model has no bare store.
+
+Finding 3 is not fixed, as ruled. The reviewer checks the delta next, on
+its own copy.
+

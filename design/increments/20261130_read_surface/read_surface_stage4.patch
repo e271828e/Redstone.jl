@@ -1,0 +1,503 @@
+diff --git a/README.md b/README.md
+index 63109d50..00bd451a 100644
+--- a/README.md
++++ b/README.md
+@@ -96,7 +96,7 @@ init!(sim, set(u = (ref = 1.0,)))
+ run!(sim; t_end = 10.0)
+ 
+ signal(sim, "plant", :y)    # 0.9654…
+-state(sim, "plant")       # (q = 0.9654…, v = 0.0120…)
++state(sim, "plant")         # (q = 0.9654…, v = 0.0120…)
+ ```
+ 
+ A component adds methods to the framework's functions. Julia accepts a new
+diff --git a/design/code_map.md b/design/code_map.md
+index 88382078..bc87a57c 100644
+--- a/design/code_map.md
++++ b/design/code_map.md
+@@ -589,10 +589,11 @@ D-256, D-261, D-268, D-270, D-315.
+   the message it shares with `TapResolution` (§14.4, D-406).
+ - `ReadResolution`'s optional label, `nothing` on a lone read, which
+   `_read_message` leaves out, its reasons `:input_port_not_output`, with
+-  `_feeder`, and `:deriv_at_rest`, and its family `:signal` on `:undeclared`
+-  (D-488).
++  `_feeder` and `_feeder_reads`, and `:deriv_at_rest`, and its family
++  `:signal` on `:undeclared` and on `:port_shape` (D-488).
+ - `TapResolution`'s tap-set reasons alone, with the `tap`, `list`, `pinning`
+-  and `duplicate_of` fields; `ReadSetMisuse`'s `:not_a_tap_list`;
++  and `duplicate_of` fields; `ReadSetMisuse`'s `:not_a_tap_list`, and its
++  `:tap_set`, a whole tap set given to `gather` (D-488);
+   `ArgumentInvalid`'s `:not_a_tap_set`, `:t0_without_about`,
+   `:nonpositive_width` and `:non_nominal` (D-272, D-406).
+ - `ReadResolution`'s leaf reasons `LEAF_REASONS`, with the `leaf` and `step`
+@@ -879,7 +880,9 @@ Spec: §2.3, §5.4, §5.5, §6.2, §6.3, §8.1, §8.7, §10.4, §13.5, §13.7, D
+ ### `src/linearize.jl`
+ 
+ - `Taps` and `taps`, three labeled selector lists with closed membership.
+-  `at` on a `Taps` mounts the three lists (D-277).
++  `at` on a `Taps` mounts the three lists (D-277). `gather` on a whole tap set
++  is refused as `ReadSetMisuse` `:tap_set` through `_not_a_read_set`'s `Taps`
++  method (D-488).
+ - `LinearizeTag`, `LINEARIZE_WIDTH` and `LinearizeDual`, the default width's
+   pre-materializable scalar.
+ - `Linearization`, the operating point and the four matrices under the tap
+@@ -1137,8 +1140,8 @@ Spec: §9.7, D-289.
+ - `_resolve_entries`, the one loop of mount, rebase, source rule and resolution
+   that `_resolve_reads` and the evaluation by hand share, its sources
+   `:executor`, `:table` and `:model`, the last refusing `get_deriv` (D-488).
+-- The evaluation by hand (§14.4, D-488): `_evaluate`, `_evaluate_one` and
+-  `_evaluate_set` over `_home_value` and `_walk_data`, an entry's chain read off
++- The evaluation by hand (§14.4, D-488): `gather_labeled`, `gather_selector` and
++  `gather_read_set` over `_home_value` and `_walk_data`, an entry's chain read off
+   its type and walked as data, so no `Reader` is compiled; `signal_addr`,
+   `signal`'s head matched against the layout's names at a path, its refusals
+   `ReadResolution` with no label.
+diff --git a/design/companions/linearization_walkthrough.md b/design/companions/linearization_walkthrough.md
+index c2742950..9b8969e5 100644
+--- a/design/companions/linearization_walkthrough.md
++++ b/design/companions/linearization_walkthrough.md
+@@ -671,7 +671,7 @@ width the build already holds an activation for adds none.
+ [d-197]: ../log.md#d-197--reject-discrete-stores-in-linearizations-x-tap-list
+ [d-213]: ../log.md#d-213--establish-a-services-frozen-cells-from-the-authored-discrete-state
+ [d-266]: ../log.md#d-266--two-doors-for-an-ad-opaque-implementation-the-local-rule-and-the-freeze-block
+-[d-271]: ../log.md#d-271--admit-the-component-index-on-get_input_face-and-get_output_face
++[d-271]: ../log.md#d-271--admit-the-component-index-on-get_input-and-get_face
+ [d-272]: ../log.md#d-272--fix-linearizes-surface-the-tap-set-the-chunk-width-the-operating-point-and-the-return
+ [d-274]: ../log.md#d-274--checkpoints-the-executors-state-as-one-value-restored-without-boundary-zero
+ [d-276]: ../log.md#d-276--address-a-leaf-inside-a-port-value-by-a-dotted-leaf-address
+diff --git a/docs/src/api.md b/docs/src/api.md
+index 8c0c65e4..55be2314 100644
+--- a/docs/src/api.md
++++ b/docs/src/api.md
+@@ -56,10 +56,10 @@ output_passthrough
+ 
+ A model and a simulation are read two ways. [`signal`](@ref) and
+ [`state`](@ref) look at one value, however deep its path. [`gather`](@ref)
+-evaluates [selectors](@ref g-selector): several values in one call, a
+-[read set](@ref g-read-set) already in hand such as a trim problem's or a tap
+-set's, a read no value read makes such as an inner assembly's input face, and
+-reads under a shared prefix, which a mount states once.
++evaluates [selectors](@ref g-selector). It takes several values in one call, a
++[read set](@ref g-read-set) already in hand such as a trim problem's or one of
++a tap set's lists, a read no value read makes such as an inner assembly's input
++face, and reads under a shared prefix, which a mount states once.
+ 
+ ```@docs
+ Deployment
+diff --git a/src/build.jl b/src/build.jl
+index 53061a30..f0f91547 100644
+--- a/src/build.jl
++++ b/src/build.jl
+@@ -367,8 +367,8 @@ end
+ # A value read's path against the paths in hand (Appendix B, D-440): a path
+ # naming none is refused as `PathResolution`, the did-you-mean computed from the
+ # longest known prefix and the children it has, so a typo never reads as a
+-# `KeyError` or as a framework fault. A snapshot holds a layout and no
+-# structure, so the paths are the layout's.
++# `KeyError` or as a framework fault. Every source passes its layout's paths, a
++# snapshot those of the build it holds (D-488).
+ function refuse_path(call::Symbol, paths::Vector{String}, path::String)
+     path in paths && return nothing
+     segments = split(path, '/')
+diff --git a/src/dataplane.jl b/src/dataplane.jl
+index dd8632bd..1fbe3808 100644
+--- a/src/dataplane.jl
++++ b/src/dataplane.jl
+@@ -509,9 +509,12 @@ end
+ # one — the log, a post-run inspector — indexes it without consulting the loop.
+ # The framework status is the per-writer diagnostic account, frozen. Built in
+ # private memory by copying the cell buffers, then handed out through one
+-# release-store; nothing reachable from a published snapshot is ever written
+-# again, which is what makes the lock-free read sound. The state stores (`x`,
+-# `s`, `m`) are deliberately not carried (§11.2).
++# release-store; nothing a published snapshot holds of its own is ever written
++# again, which is what makes the read of its table lock-free. A read by hand
++# also resolves against the build it holds, whose activation lookup takes the
++# build's lock; the nominal activation it reads was settled by the build and
++# never changes (D-488). The state stores (`x`, `s`, `m`) are deliberately not
++# carried (§11.2).
+ """
+     Snapshot
+ 
+@@ -526,8 +529,9 @@ as it likes.
+ [`latest`](@ref) returns the newest snapshot, [`wait_next_snapshot`](@ref) the
+ newest once an unseen one is published and [`logged`](@ref) the retained ones.
+ Read a root input or an output off a snapshot with `signal(snapshot, path, leaf)`,
+-a method of [`signal`](@ref) addressed exactly as the live table. Read a
+-[device](@ref g-device)'s [read set](@ref g-read-set) with [`gather`](@ref).
++a method of [`signal`](@ref) addressed exactly as the live table. Evaluate a
++[selector](@ref g-selector) or a [read set](@ref g-read-set) on it with
++[`gather`](@ref).
+ 
+ A snapshot holds these fields, beside the table that `signal` reads.
+ 
+@@ -574,7 +578,8 @@ Nothing in a published snapshot is written again, so the read is safe from any
+ task.
+ 
+ A path naming no component is refused as `PathResolution`, and any other
+-address that does not resolve as `ReadResolution`, as on the live table.
++address that does not resolve as `ReadResolution`, as on the live table. An
++input port's name is refused with the port or root input that feeds it.
+ 
+ A snapshot carries no state, only ports. For a signal's live value, see
+ `signal(sim, path, leaf)` and `signal(model, path, leaf)`, and for snapshots
+@@ -609,9 +614,9 @@ lone selector's refusal is thrown alone, and a read set's are collected into one
+ throw. For one value by path, use [`signal`](@ref).
+ """
+ gather(snapshot::Snapshot{T}, selector::ReadSelector) where {T} =
+-    _evaluate_one(selector, snapshot.build, T, :table, snapshot.store)
++    gather_selector(selector, snapshot.build, T, :table, snapshot.store)
+ gather(snapshot::Snapshot{T}, @nospecialize(read_set::Reads)) where {T} =
+-    _evaluate_set(read_set, snapshot.build, T, :table, snapshot.store)
++    gather_read_set(read_set, snapshot.build, T, :table, snapshot.store)
+ gather(::Snapshot, @nospecialize(other)) = _not_a_read_set(other)
+ 
+ # A compiled read set's gather over a snapshot's store (§11.2, §14.4): a
+diff --git a/src/diagnostics.jl b/src/diagnostics.jl
+index 1f4a2973..d41747d1 100644
+--- a/src/diagnostics.jl
++++ b/src/diagnostics.jl
+@@ -1887,9 +1887,12 @@ path(d::ReadResolution) = d.path
+ 
+ _declares_noun(declares) = declares === :output_port ? "output port" : "state field"
+ 
+-# What feeds an input, a producer's port or a root input (D-488).
++# What feeds an input, a producer's port or a root input (D-488), and the reads
++# that reach it.
+ _feeder(producer) = isempty(first(producer)) ? "the root input `$(last(producer))`" :
+                                                _at_port(producer...)
++_feeder_reads((path, name)) = isempty(path) ? "`get_input_face($(repr(name)))`" :
++    "`get_output(\"$path\", $(repr(name)))` or `signal(source, \"$path\", $(repr(name)))`"
+ 
+ function message(d::ReadResolution)
+     d.reason === :store_selector &&
+@@ -1903,7 +1906,7 @@ function message(d::ReadResolution)
+                            "integrator stage left, or zeros after `init!`; `trim!` and " *
+                            "`linearize` evaluate the model before they read one", "§14.4, D-488")
+     # At a primitive root the input port is itself a root input, which is a signal.
+-    d.reason === :input_port_not_output && isempty(d.path) && d.producer == ("", d.field) &&
++    d.reason === :input_port_not_output && isempty(d.path) &&
+         return _read_message(d, "`$(d.field)` is a root input of $(_at_path(d.path)), which " *
+                            "`get_output` does not read — read it with " *
+                            "`get_input_face($(repr(d.field)))` or " *
+@@ -1911,7 +1914,7 @@ function message(d::ReadResolution)
+     d.reason === :input_port_not_output &&
+         return _read_message(d, "`$(d.field)` is an *input* of $(_at_path(d.path)), fed by " *
+                            "$(_feeder(d.producer)) — an input holds no signal of its own, so read " *
+-                           "the one it carries there", "§14.4, D-488")
++                           "the one it carries there, with $(_feeder_reads(d.producer))", "§14.4, D-488")
+     d.reason === :undeclared && d.declares === :signal &&
+         return _read_message(d, "the signal table holds no signal `$(d.field)` at " *
+                            "$(_at_path(d.path)) — the signals there are " *
+@@ -1932,11 +1935,25 @@ function message(d::ReadResolution)
+                            "leaves out, and $(_at_path(d.path))'s state is not bare — its state " *
+                            "field names are $(_namelist(d.candidates)); name the field at the " *
+                            "head of the address", "§14.4, D-438")
++    d.reason === :port_shape && d.declares === :signal &&
++        return _read_message(d, isempty(d.candidates) ?
++                           "the address names no signal, and $(_at_path(d.path)) declares no " *
++                           "output port" :
++                           "the address names no signal, which only a bare output leaves out, " *
++                           "and the signals the table holds at $(_at_path(d.path)) are " *
++                           "$(_namelist(d.candidates)); name the signal at the head of the " *
++                           "address", "§14.4, D-437, D-488")
+     d.reason === :port_shape && d.declares === :assembly_face &&
+         return _read_message(d, "the address names no face, which only a primitive's bare " *
+                            "contract leaves out, and $(_at_path(d.path)) is an assembly, whose " *
+                            "faces are named — they are $(_namelist(d.candidates)); name the " *
+                            "face at the head of the address", "§14.9, D-437")
++    d.reason === :port_shape && isempty(d.candidates) &&
++        return _read_message(d, "the address names no " *
++                           (d.declares === :input_face ? "input face" : "output port") *
++                           ", and $(_at_path(d.path)) declares no " *
++                           (d.declares === :input_face ? "input face" : "output port"),
++                           "§14.4, D-437")
+     d.reason === :port_shape &&
+         return _read_message(d, "the address names no " *
+                            (d.declares === :input_face ? "input face" : "output port") *
+@@ -2548,7 +2565,7 @@ end
+ "§11.2, §14.4, §14.10, D-215, D-272, D-278, D-474: a non-selector in a read set or a tap list, a tap list that is no NamedTuple, a non-`Reads` where one is expected, an empty `at` prefix on a read set, or a read `series` is given under a `Series` field's name — `ConditionNodeMisuse`'s twin."
+ Base.@kwdef struct ReadSetMisuse <: Diagnostic
+     observed::Any                            # the offending argument's type
+-    reason::Symbol = :not_a_read_set         # :not_a_selector | :not_a_read_set | :not_a_tap_list | :empty_prefix | :reserved_label
++    reason::Symbol = :not_a_read_set         # :not_a_selector | :not_a_read_set | :tap_set | :not_a_tap_list | :empty_prefix | :reserved_label
+     label::Union{Nothing,Symbol} = nothing   # the read's label, or the tap list's (`x`/`u`/`y`)
+     in_hand::Vector{Symbol} = Symbol[]       # the selector kinds in hand
+ end
+@@ -2560,6 +2577,9 @@ message(d::ReadSetMisuse) =
+     d.reason === :empty_prefix ?
+     "`at` was given an empty prefix for a read set, which names no child — a read set " *
+     "meant for the level where it is authored stays unwrapped (§14.9)" :
++    d.reason === :tap_set ?
++    "a tap set is three read sets, not one — `gather` takes each of its lists, `x`, `u` " *
++    "and `y`, as in gather(source, tap_set.x) (§14.4, §14.10)" :
+     d.reason === :not_a_tap_list ?
+     "the tap list `$(d.label)` is $(d.observed) — a tap list is a NamedTuple of labeled " *
+     "selectors: taps(x = (θ = get_state(\"path\", :θ),), u = (…), y = (…)) (§14.10)" :
+diff --git a/src/linearize.jl b/src/linearize.jl
+index 90baf72d..e478a2d3 100644
+--- a/src/linearize.jl
++++ b/src/linearize.jl
+@@ -86,6 +86,10 @@ lists.
+ at(prefix::AbstractString, tap_set::Taps) =
+     Taps(at(prefix, tap_set.x), at(prefix, tap_set.u), at(prefix, tap_set.y))
+ 
++# `gather` on a whole tap set is refused with its three lists named, each of
++# which `gather` takes (§14.4, D-488).
++_not_a_read_set(::Taps) = throw(DiagnosticError(ReadSetMisuse(observed = Taps, reason = :tap_set)))
++
+ _tap_list(::Symbol, selectors::NamedTuple) = _reads(selectors)
+ _tap_list(list::Symbol, other) = throw(DiagnosticError(
+     ReadSetMisuse(observed = typeof(other), reason = :not_a_tap_list, label = list)))
+diff --git a/src/model.jl b/src/model.jl
+index 37528590..577d7883 100644
+--- a/src/model.jl
++++ b/src/model.jl
+@@ -1179,9 +1179,9 @@ A simulation's `gather` reads its model's. A published
+ [device](@ref g-device)'s `gather(handle, snapshot)` runs its binding's reads.
+ """
+ gather(model::Model{T}, selector::ReadSelector) where {T} =
+-    _evaluate_one(selector, model.deployment.build, T, :model, model.exec)
++    gather_selector(selector, model.deployment.build, T, :model, model.exec)
+ gather(model::Model{T}, @nospecialize(read_set::Reads)) where {T} =
+-    _evaluate_set(read_set, model.deployment.build, T, :model, model.exec)
++    gather_read_set(read_set, model.deployment.build, T, :model, model.exec)
+ gather(::Model, @nospecialize(other)) = _not_a_read_set(other)
+ 
+ # The primitive a read names, or `nothing` at an assembly, which holds no store.
+diff --git a/src/readers.jl b/src/readers.jl
+index 02096328..a9648327 100644
+--- a/src/readers.jl
++++ b/src/readers.jl
+@@ -236,7 +236,8 @@ keeps its meaning when the component behind it is replaced, use
+ 
+ A path that names an [assembly](@ref g-assembly), a port the component does not
+ declare, or a step the port's type cannot take is refused as `ReadResolution`,
+-and so is an address that leaves the port out where the ports are named.
++and so is an address that leaves the port out where the ports are named. An
++input port's name is refused with the port or root input that feeds it.
+ 
+ See also [`get_state`](@ref), [`get_input_face`](@ref).
+ """
+@@ -710,17 +711,20 @@ Base.@nospecializeinfer function _resolve_entries(@nospecialize(labeled), prefix
+         read = _rebase(authored, label, mount_point..., build, diags)
+         read === nothing && continue
+         # §14.4's source rule: a table source holds no stores (§11.2), so a
+-        # store selector is refused before any state resolution, and a model
+-        # at rest refuses the derivative it does not hold (D-488).
++        # store selector is refused before any state resolution.
+         if source === :table && read.selector isa StoreSelector
+             push!(diags, _reader_violation(read, :store_selector))
+             continue
+-        elseif source === :model && read.selector isa GetDeriv
++        end
++        entry = _resolve_selector(read.selector, read, build, act, diags)
++        entry === nothing && continue
++        # A model at rest refuses the derivative it does not hold, once the read
++        # resolved, so a wrong address keeps its own reason (D-488).
++        if source === :model && read.selector isa GetDeriv
+             push!(diags, _reader_violation(read, :deriv_at_rest))
+             continue
+         end
+-        entry = _resolve_selector(read.selector, read, build, act, diags)
+-        entry === nothing || push!(entries, entry)
++        push!(entries, entry)
+     end
+     (entries, diags)
+ end
+@@ -1119,14 +1123,14 @@ function _walk_data(@nospecialize(value), chain::Tuple)
+ end
+ 
+ """
+-    _evaluate(labeled, prefixes, build, T, source, holder) → (values, diags)
++    gather_labeled(labeled, prefixes, build, T, source, holder) → (read_values, diags)
+ 
+ Evaluate labeled selectors now on `holder`, an executor or a snapshot's store,
+ through `_resolve_entries` for `source` (D-488). The values come in the authored
+ order, and are empty when anything was refused.
+ """
+-Base.@nospecializeinfer function _evaluate(@nospecialize(labeled), prefixes::Tuple{Vararg{String}}, build::Build,
+-                   ::Type{T}, source::Symbol, holder) where {T}
++Base.@nospecializeinfer function gather_labeled(@nospecialize(labeled), prefixes::Tuple{Vararg{String}},
++                                                build::Build, ::Type{T}, source::Symbol, holder) where {T}
+     entries, diags = _resolve_entries(labeled, prefixes, build, T, source)
+     isempty(diags) || return (Any[], diags)
+     (Any[_walk_data(_home_value(entry, holder), _entry_chain(entry)) for entry in entries], diags)
+@@ -1134,16 +1138,16 @@ end
+ 
+ # One selector, refused alone; a read set, its refusals collected and its values
+ # labeled as it labels them (D-488).
+-function _evaluate_one(selector::ReadSelector, build::Build, ::Type{T}, source::Symbol, holder) where {T}
+-    values, diags = _evaluate(((nothing, selector),), (), build, T, source, holder)
++function gather_selector(selector::ReadSelector, build::Build, ::Type{T}, source::Symbol, holder) where {T}
++    read_values, diags = gather_labeled(((nothing, selector),), (), build, T, source, holder)
+     isempty(diags) || throw(DiagnosticError(only(diags)))
+-    only(values)
++    only(read_values)
+ end
+-Base.@nospecializeinfer function _evaluate_set(@nospecialize(read_set::Reads), build::Build, ::Type{T}, source::Symbol,
+-                       holder) where {T}
+-    values, diags = _evaluate(_labeled(read_set.selectors), read_set.prefixes, build, T, source, holder)
++Base.@nospecializeinfer function gather_read_set(@nospecialize(read_set::Reads), build::Build, ::Type{T},
++                                                 source::Symbol, holder) where {T}
++    read_values, diags = gather_labeled(_labeled(read_set.selectors), read_set.prefixes, build, T, source, holder)
+     isempty(diags) || throw(DiagnosticError(diags))
+-    NamedTuple{keys(read_set.selectors)}(Tuple(values))
++    NamedTuple{keys(read_set.selectors)}(Tuple(read_values))
+ end
+ 
+ # What `gather` on a source refuses as no selector and no read set, a bare
+@@ -1160,30 +1164,30 @@ _not_a_read_set(@nospecialize(other)) = throw(DiagnosticError(
+ # an input's name refused with what feeds it.
+ function signal_addr(build::Build, layout::Layout, path::String, leaf::Union{Symbol,String})
+     refuse_path(:signal, layout.component_paths, path)
+-    names = sort!(Symbol[last(key) for key in keys(layout.addr) if first(key) == path])
++    signal_names = sort!(Symbol[last(key) for key in keys(layout.addr) if first(key) == path])
+     refusal(reason; kw...) = throw(DiagnosticError(ReadResolution(;
+         selector = "signal(\"$path\"$(_spell_leaf(leaf)))", reason = reason, path = path,
+         leaf = String(leaf), kw...)))
+     if _headless(leaf)
+         is_primitive = any(entry -> entry.path == path, build.structure.components)
+         path in layout.bare_outputs ||
+-            refusal(:port_shape; declares = is_primitive ? :output_port : :assembly_face,
+-                    candidates = names)
++            refusal(:port_shape; declares = is_primitive ? :signal : :assembly_face,
++                    candidates = signal_names)
+         parsed = parse_leaf(leaf)
+         parsed isa LeafRefusal && refusal(parsed.reason; step = parsed.step)
+         head, steps = default_name(y_types), last(parsed)
+     else
+-        matched = match_leaf(leaf, names)
++        matched = match_leaf(leaf, signal_names)
+         if matched === nothing
+             decls = activation(build, Float64).decls
+             input = match_face(leaf, _input_faces_at(build.structure, decls, path))
+             input === nothing &&
+-                refusal(:undeclared; field = Symbol(leaf), declares = :signal, candidates = names)
++                refusal(:undeclared; field = Symbol(leaf), declares = :signal, candidates = signal_names)
+             refusal(:input_port_not_output; field = input,
+                     producer = _face_producer(build.structure, decls, path, input))
+         end
+         matched isa LeafRefusal &&
+-            refusal(matched.reason; field = match_face(leaf, names), step = matched.step)
++            refusal(matched.reason; field = match_face(leaf, signal_names), step = matched.step)
+         head, steps = matched
+     end
+     addr = layout.addr[(path, head)]
+diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
+index 24613fd1..0d65c719 100644
+--- a/test/test_diagnostics.jl
++++ b/test/test_diagnostics.jl
+@@ -1069,8 +1069,29 @@ function diagnostics_kind_set()
+         @test message(ReadResolution(selector = "get_output(\"c\", :u)", reason = :input_port_not_output,
+                                      path = "c", field = :u, producer = ("", :u))) ==
+               "the read is get_output(\"c\", :u), and `u` is an *input* of `c`, fed by the root " *
+-              "input `u` — an input holds no signal of its own, so read the one it carries there " *
+-              "(§14.4, D-488)"
++              "input `u` — an input holds no signal of its own, so read the one it carries there, " *
++              "with `get_input_face(:u)` (§14.4, D-488)"
++        @test endswith(message(ReadResolution(selector = "signal(\"t\", :sig)", reason = :input_port_not_output,
++                                              path = "t", field = :sig, producer = ("a/b", :y))),
++                       "carries there, with `get_output(\"a/b\", :y)` or `signal(source, \"a/b\", :y)` " *
++                       "(§14.4, D-488)")
++        # A headless `signal`: the table's names at a primitive, or none declared.
++        @test message(ReadResolution(selector = "signal(\"\")", reason = :port_shape, path = "",
++                                     declares = :signal, candidates = [:power, :u, :y])) ==
++              "the read is signal(\"\"), and the address names no signal, which only a bare output " *
++              "leaves out, and the signals the table holds at the root component are `power`, `u`, " *
++              "`y`; name the signal at the head of the address (§14.4, D-437, D-488)"
++        @test message(ReadResolution(selector = "signal(\"sink\")", reason = :port_shape, path = "sink",
++                                     declares = :signal)) ==
++              "the read is signal(\"sink\"), and the address names no signal, and `sink` declares no " *
++              "output port (§14.4, D-437, D-488)"
++        @test message(ReadResolution(selector = "get_output(\"sink\")", reason = :port_shape, path = "sink",
++                                     declares = :output_port)) ==
++              "the read is get_output(\"sink\"), and the address names no output port, and `sink` " *
++              "declares no output port (§14.4, D-437)"
++        @test message(ReadSetMisuse(observed = Taps, reason = :tap_set)) ==
++              "a tap set is three read sets, not one — `gather` takes each of its lists, `x`, `u` " *
++              "and `y`, as in gather(source, tap_set.x) (§14.4, §14.10)"
+         # At a primitive root the input port is a root input, itself a signal.
+         @test message(ReadResolution(selector = "get_output(\"\", :δe)", reason = :input_port_not_output,
+                                      path = "", field = :δe, producer = ("", :δe))) ==
+diff --git a/test/test_readers.jl b/test/test_readers.jl
+index 1feeac8c..9cf3afbc 100644
+--- a/test/test_readers.jl
++++ b/test/test_readers.jl
+@@ -663,7 +663,7 @@ function test_readers()
+         @test e.reason === :port_shape && e.candidates == [:y]
+         @test d.selector == "get_output(\"plant\")"
+         d = diagnostic(failure(() -> signal(named, "acc")))
+-        @test (d.reason, d.declares, d.candidates) == (:port_shape, :output_port, [:y])
++        @test (d.reason, d.declares, d.candidates) == (:port_shape, :signal, [:y])
+         # A path naming no component is refused as `PathResolution` with the
+         # root's children (D-440), and the refusal below names a primitive root
+         # as every diagnostic does.
+@@ -748,6 +748,9 @@ function test_gather_by_hand()
+         @test err isa DiagnosticError{ReadResolution} && diagnostic(err).reason === :deriv_at_rest
+         err = failure(() -> gather(model, reads(a = get_deriv("plant", :q), b = get_output("plant", :zz))))
+         @test [(d.label, d.reason) for d in diagnostics(err)] == [(:a, :deriv_at_rest), (:b, :undeclared)]
++        # The derivative is refused only once it resolves, so a wrong one keeps its own reason.
++        err = failure(() -> gather(model, reads(c = get_deriv("ctl", :acc), z = get_deriv("plant", :zz))))
++        @test [(d.label, d.reason) for d in diagnostics(err)] == [(:c, :discrete_deriv), (:z, :undeclared)]
+         @test diagnostic(failure(() -> gather(model, get_state("plantt", :q)))) isa PathResolution
+         @test diagnostic(failure(() -> gather(sim, (a = get_output("plant", :y),)))) isa ReadSetMisuse
+         @test diagnostic(failure(() -> gather(latest(sim), (a = get_output("plant", :y),)))) isa ReadSetMisuse
+@@ -790,5 +793,44 @@ function test_gather_by_hand()
+         d = only(diagnostics(failure(() -> _compile_reads(reads(a = get_output("trig", :sig)),
+                                                           sim.model.deployment.build))))
+         @test (d.label, d.reason) == (:a, :input_port_not_output)
++        # A stepped address names the port, and a mounted read the feeder under its mount.
++        d = diagnostic(failure(() -> signal(sim, "plant", "u[1]")))
++        @test (d.reason, d.field, d.producer) == (:input_port_not_output, :u, ("", :u))
++        wrapped = Simulation(Group((; w = sibling_fed()); input_wires = ("u" => "w/u",)); Δt_frame = 1//10, Δt_base = 1//10)
++        init!(wrapped, set(u = (u = 1.0,)))
++        d = only(diagnostics(failure(() -> gather(wrapped, at("w", reads(a = get_output("trig", :sig)))))))
++        @test (d.reason, d.mount, d.producer) == (:input_port_not_output, "w", ("w/plant", :y))
++        # A matched head with a bad step keeps the head it matched.
++        d = diagnostic(failure(() -> signal(sim, "plant", "y[1")))
++        @test (d.reason, d.field) == (:leaf_syntax, :y)
++    end
++    @testset "a value read and `gather` keep a bare store's or output's steps, a lone read's wording and the source rule (§14.4, D-437, D-438, D-488)" begin
++        held_sim = Simulation(Group((; hold = BarePoseHold()); input_wires = ("pose" => "hold/u",)); Δt_frame = 1//10, Δt_base = 1//10)
++        init!(held_sim, set(u = (pose = LeafPose(SVector(0.1, 0.2, 0.3), SMatrix{2,2}(0.0, 0.0, 0.0, 0.0)),)))
++        held = held_sim.model
++        # A stepped leaf into a bare store reads the component, on the model and by `gather`.
++        @test state(held, "hold", ".v[2]") === 2.0 === state(held_sim, "hold", ".v[2]")
++        @test gather(held, get_state("hold", ".v[2]")) === 2.0
++        stepped = reads(v2 = get_state("hold", ".v[2]"), m = get_state("hold", ".m[2,1]"))
++        @test gather(held, stepped) == gather_reads(_compile_reads(stepped, held.deployment.build), held.exec) ==
++              (v2 = 2.0, m = 6.0)
++        # A headless `signal` steps into a bare output on every source, and a bad step is the syntax's.
++        for source in (held_sim, held, latest(held_sim))
++            @test signal(source, "hold", "[1,2]") === 7.0
++            @test diagnostic(failure(() -> signal(source, "hold", "[1"))).reason === :leaf_syntax
++        end
++        # The simulation's `state` passes its leaf.
++        sim = Simulation(readable(); Δt_frame = 1//10, Δt_base = 1//10)
++        init!(sim, readable_condition())
++        @test state(sim, "plant", "q[2]") === -0.2
++        # A lone selector's path refusal does not call it labeled.
++        d = diagnostic(failure(() -> gather(sim, get_state("plantt", :q))))
++        @test d isa PathResolution && startswith(d.entry, "the read get_state(")
++        # A snapshot refuses every store selector, a derivative included.
++        @test diagnostic(failure(() -> gather(latest(sim), get_deriv("plant", :q)))).reason === :store_selector
++        # A whole tap set is refused with its lists named; each list is a read set `gather` takes.
++        tap_set = taps(x = (q1 = get_state("plant", "q[1]"),), y = (y = get_output("plant", :y),))
++        @test diagnostic(failure(() -> gather(sim, tap_set))).reason === :tap_set
++        @test gather(sim, tap_set.y) == (y = gather(sim, get_output("plant", :y)),)
+     end
+ end
+diff --git a/test/test_store.jl b/test/test_store.jl
+index 39b4b9fe..72a5cbb3 100644
+--- a/test/test_store.jl
++++ b/test/test_store.jl
+@@ -171,7 +171,7 @@ function store_portless_reads()
+         # A name left out at a component with no bare output is the shape's refusal.
+         @test [(d.reason, d.declares) for d in (diagnostic(failure(() -> signal(sim, path)))
+                                                 for path in ("inner", "sink"))] ==
+-              [(:port_shape, :assembly_face), (:port_shape, :output_port)]
++              [(:port_shape, :assembly_face), (:port_shape, :signal)]
+         # An assembly is a component with no store of either kind.
+         @test state(sim, "inner") === nothing && modes(sim, "inner") === nothing
+         @test state(sim, "") === nothing && modes(sim, "") === nothing
