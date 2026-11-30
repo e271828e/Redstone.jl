@@ -1,0 +1,934 @@
+diff --git a/design/code_map.md b/design/code_map.md
+index bc87a57c..87316348 100644
+--- a/design/code_map.md
++++ b/design/code_map.md
+@@ -155,7 +155,7 @@ Spec: §11.2, §11.4, §11.6, §14.4.
+   `x` ranges every offset is read from (D-261). `Requester` is one entry of the
+   layout's `requesters`, the roster of the `StopFlag` buffer (D-316). The
+   layout's `bare_outputs` are the primitives whose `y_types` is bare, which
+-  readers.jl's `signal_addr` reads for `signal`'s defaulted head (D-437). Its `component_paths`
++  readers.jl's `signal_addr` reads for `signal` with its name left out (D-437). Its `component_paths`
+   hold every component's path, assemblies and the root included. `refuse_path`
+   beside it refuses a value read's path naming none of them as
+   `PathResolution` (D-440). Its alias
+@@ -307,10 +307,10 @@ D-256, D-268, D-269, D-317.
+ - Snapshots, and the log with re-decimation. The log stores the box
+   publication made, which `log!` takes `@nospecialize`d beside its concrete
+   type, so the two `boundary` reads stay static (§9.8).
+-- `signal(snapshot, path, leaf)`, a published snapshot's read by address, as on
++- `signal(snapshot, path, name)`, a published snapshot's read by name, as on
+   the live table, and `gather(snapshot, selector)` and `gather(snapshot,
+   read_set)`, the evaluation by hand for a table source (§11.2, §14.4, D-440,
+-  D-488). A `Snapshot` holds the `Build` it was published from, which both
++  D-488). The method on a tap set is linearize.jl's. A `Snapshot` holds the `Build` it was published from, which both
+   resolve against (D-488).
+ - `Published`, the holder of §11.2's one `@atomic latest` reference, which the
+   plane and every handle share (D-256).
+@@ -591,9 +591,11 @@ D-256, D-261, D-268, D-270, D-315.
+   `_read_message` leaves out, its reasons `:input_port_not_output`, with
+   `_feeder` and `_feeder_reads`, and `:deriv_at_rest`, and its family
+   `:signal` on `:undeclared` and on `:port_shape` (D-488).
++- `ServiceLifecycle`'s pointer to `latest(sim)` while running, for the reads
++  with a snapshot form, `_snapshot_read` (D-488).
+ - `TapResolution`'s tap-set reasons alone, with the `tap`, `list`, `pinning`
+   and `duplicate_of` fields; `ReadSetMisuse`'s `:not_a_tap_list`, and its
+-  `:tap_set`, a whole tap set given to `gather` (D-488);
++  `:tap_set`, a whole tap set given to `series` (D-488);
+   `ArgumentInvalid`'s `:not_a_tap_set`, `:t0_without_about`,
+   `:nonpositive_width` and `:non_nominal` (D-272, D-406).
+ - `ReadResolution`'s leaf reasons `LEAF_REASONS`, with the `leaf` and `step`
+@@ -880,8 +882,9 @@ Spec: §2.3, §5.4, §5.5, §6.2, §6.3, §8.1, §8.7, §10.4, §13.5, §13.7, D
+ ### `src/linearize.jl`
+ 
+ - `Taps` and `taps`, three labeled selector lists with closed membership.
+-  `at` on a `Taps` mounts the three lists (D-277). `gather` on a whole tap set
+-  is refused as `ReadSetMisuse` `:tap_set` through `_not_a_read_set`'s `Taps`
++  `at` on a `Taps` mounts the three lists (D-277). `gather` on a tap set, on a
++  model or a snapshot, gathers its three lists in turn, and `series` on one is
++  refused as `ReadSetMisuse` `:tap_set` through `_not_a_read_set`'s `Taps`
+   method (D-488).
+ - `LinearizeTag`, `LINEARIZE_WIDTH` and `LinearizeDual`, the default width's
+   pre-materializable scalar.
+@@ -1047,8 +1050,9 @@ soon as nothing in it names a `Simulation` in a signature, and below
+   D-445).
+ - `warnings(::Model)` (D-250), and the reads `signal`, `state` and `modes` on
+   the model, which refuse an unknown path through `_component_index` and
+-  `refuse_path` (D-440). `state` with a leaf is `gather` of `get_state`, and
+-  `gather` on a model evaluates for the source `:model` (§14.4, D-488).
++  `refuse_path` (D-440). A value read takes no leaf address, and `gather` on a
++  model evaluates for the source `:model` (§14.4, D-488). The method on a tap
++  set is linearize.jl's.
+ - The one host of model code `_hosted`, which runs a stretch on the model it
+   is given, a service's scratch included, and on a throw writes that model's
+   status by the host and rethrows the `StepError`. Its callers are the
+@@ -1143,8 +1147,9 @@ Spec: §9.7, D-289.
+ - The evaluation by hand (§14.4, D-488): `gather_labeled`, `gather_selector` and
+   `gather_read_set` over `_home_value` and `_walk_data`, an entry's chain read off
+   its type and walked as data, so no `Reader` is compiled; `signal_addr`,
+-  `signal`'s head matched against the layout's names at a path, its refusals
+-  `ReadResolution` with no label.
++  `signal`'s name looked up whole among the layout's names at a path, or a bare
++  output's `y` where it is left out, its refusals `ReadResolution` with no
++  label.
+ - Activation identity on readers, checked as an internal invariant. The same
+   check on plans sits in conditions.jl's `apply!`.
+ 
+@@ -1285,7 +1290,8 @@ D-449, D-454, D-460, D-466, D-468, D-471, D-476, D-478, D-484.
+ - `warnings` on the simulation, forwarding to the model's (D-250).
+ - The two lifecycle gates `assert_stopped` and `assert_configurable`, one for
+   the readers and one for the roster, beside the advances' gate
+-  `_assert_advanceable` (§11.3, D-232, D-317).
++  `_assert_advanceable` (§11.3, D-232, D-317). The readers' gate also holds
++  the simulation's `signal`, `state`, `gather` and `modes` (D-488).
+ - `init!`, `overlay!`, `restore!`, `run!`/`step!` and `replay!`, with the
+   run body `_run_body!` and the door body `_enter_checkpoint!` (D-274). The
+   simulation's `init!` and `overlay!` are the gate and the run's bookkeeping
+@@ -1370,14 +1376,15 @@ D-449, D-454, D-460, D-466, D-468, D-471, D-476, D-478, D-484.
+   `trace`.
+ - `series` and `Series`, the post-run extraction from the log through the
+   read resolver for a table source, with the `ReadSetMisuse` fallback for
+-  a bare NamedTuple, and `_column`, the function barrier that gathers one
++  a bare NamedTuple or a whole tap set, through readers.jl's
++  `_not_a_read_set`, and `_column`, the function barrier that gathers one
+   entry over the log (§11.2, D-407). A `Series` forwards its columns as
+   properties after its four fields, `_SERIES_FIELDS`, which `series`
+   refuses as labels with `ReadSetMisuse` `:reserved_label` (D-474).
+ - A one-line forwarding method on the simulation for each of the model's
+   `signal`, `state`, `gather`, `modes`, `phase_bodies`, `apply!`, `evaluate!`,
+   `integrate!`, `boundary!`, `offtick_boundary!` and `boundary_zero!`, which
+-  are model.jl's (D-317). `apply!` forwards to the ungated `_apply_plan!`
++  are model.jl's (D-317). The first four pass `assert_stopped` first (D-488). `apply!` forwards to the ungated `_apply_plan!`
+   (D-318).
+ 
+ Spec: §6.3, §10.2–§10.7, §11.1–§11.5, §11.8, §12.1–§12.7, §13.4–§13.6,
+diff --git a/docs/src/api.md b/docs/src/api.md
+index 55be2314..ea691c9b 100644
+--- a/docs/src/api.md
++++ b/docs/src/api.md
+@@ -54,12 +54,17 @@ output_passthrough
+ 
+ ## Deployment and the model
+ 
+-A model and a simulation are read two ways. [`signal`](@ref) and
+-[`state`](@ref) look at one value, however deep its path. [`gather`](@ref)
+-evaluates [selectors](@ref g-selector). It takes several values in one call, a
+-[read set](@ref g-read-set) already in hand such as a trim problem's or one of
+-a tap set's lists, a read no value read makes such as an inner assembly's input
+-face, and reads under a shared prefix, which a mount states once.
++A model and a simulation are read two ways. [`signal`](@ref), [`state`](@ref)
++and [`modes`](@ref) each return what one home holds, and Julia's own access
++walks the value, as in `state(sim, "plant").q[2]`. A
++[selector](@ref g-selector) takes an address instead, and [`gather`](@ref)
++evaluates a selector, a [read set](@ref g-read-set) or a
++[tap set](@ref g-taps) now. It takes several values in one call, a read set or
++a tap set already in hand such as a trim problem's, a read only a selector
++names such as an inner assembly's input face, and reads under a shared prefix,
++which a mount states once. While a simulation runs, these reads through it are
++refused, and the snapshot [`latest`](@ref) returns serves `signal` and
++`gather` instead.
+ 
+ ```@docs
+ Deployment
+diff --git a/src/dataplane.jl b/src/dataplane.jl
+index 1fbe3808..0d60e729 100644
+--- a/src/dataplane.jl
++++ b/src/dataplane.jl
+@@ -528,7 +528,7 @@ as it likes.
+ 
+ [`latest`](@ref) returns the newest snapshot, [`wait_next_snapshot`](@ref) the
+ newest once an unseen one is published and [`logged`](@ref) the retained ones.
+-Read a root input or an output off a snapshot with `signal(snapshot, path, leaf)`,
++Read a root input or an output off a snapshot with `signal(snapshot, path, name)`,
+ a method of [`signal`](@ref) addressed exactly as the live table. Evaluate a
+ [selector](@ref g-selector) or a [read set](@ref g-read-set) on it with
+ [`gather`](@ref).
+@@ -558,43 +558,46 @@ end
+ # The snapshot holds the build it was published from, so its reads resolve
+ # exactly as on the live table, an input's feeder named included (D-488).
+ """
+-    signal(snapshot::Snapshot, path::String, leaf::Union{Symbol,AbstractString} = "") -> Any
++    signal(snapshot::Snapshot, path::String, name::Union{Nothing,Symbol} = nothing) -> Any
+ 
+ Return a [signal](@ref g-signal)'s value in the [snapshot](@ref g-snapshot)'s
+ [signal table](@ref g-signal-table), as published at its
+-[boundary](@ref g-boundary), or one leaf of it.
++[boundary](@ref g-boundary).
+ 
+ A snapshot carries the whole signal table, [root inputs](@ref g-root-input)
+ included. Address a signal exactly as in the live table, by its
+-[component](@ref g-component)'s path and a [leaf address](@ref g-leaf-address)
+-that starts with a name the table holds there. An input [face](@ref g-face)
+-below the root has no address. Address a [bare](@ref g-bare-contract) port, the
+-port `y`, by that name or by leaving the name out. An
++[component](@ref g-component)'s path and a name the table holds there, matched
++whole. An input [face](@ref g-face) below the root has no address. Leave the
++name out to read a [bare](@ref g-bare-contract) port, the port `y`. An
+ [assembly](@ref g-assembly)'s own path addresses its output faces. The empty
+ path addresses the root inputs and the outputs the root exports, or a
+ [primitive](@ref g-primitive) root's own ports.
+ 
++`signal` returns what one cell holds, and Julia's own access walks the value,
++as in `signal(snapshot, "plant", :pose).q[2]`. A [selector](@ref g-selector)
++takes a [leaf address](@ref g-leaf-address) instead, and [`gather`](@ref)
++evaluates one on the snapshot.
++
+ Nothing in a published snapshot is written again, so the read is safe from any
+-task.
++task, a running simulation's included.
+ 
+ A path naming no component is refused as `PathResolution`, and any other
+-address that does not resolve as `ReadResolution`, as on the live table. An
+-input port's name is refused with the port or root input that feeds it.
++miss as `ReadResolution`, as on the live table. An input port's name is
++refused with the port or root input that feeds it.
+ 
+ A snapshot carries no state, only ports. For a signal's live value, see
+-`signal(sim, path, leaf)` and `signal(model, path, leaf)`, and for snapshots
++`signal(sim, path, name)` and `signal(model, path, name)`, and for snapshots
+ themselves, [`latest`](@ref) and [`logged`](@ref).
+ """
+-function signal(snapshot::Snapshot{T}, path::String, leaf::Union{Symbol,AbstractString} = "") where {T}
+-    addr, chain = signal_addr(snapshot.build, activation(snapshot.build, T).layout, path,
+-                              _authored_leaf(leaf))
+-    _walk_data(gather_cell(snapshot.store, addr), chain)
+-end
++signal(snapshot::Snapshot{T}, path::String, name::Union{Nothing,Symbol} = nothing) where {T} =
++    gather_cell(snapshot.store, signal_addr(snapshot.build, activation(snapshot.build, T).layout, path, name))
+ 
+-# Design: §11.2, §14.4, D-406, D-488.
++# Design: §11.2, §14.4, §14.10, D-406, D-488.
+ # A snapshot is a table source, so the resolution is `_resolve_entries`' for
+ # `:table` and refuses a store selector (D-406). The read walks each address as
+-# data over the snapshot's store and compiles no `Reader` (D-488).
++# data over the snapshot's store and compiles no `Reader` (D-488). A tap set is
++# its three read sets gathered in turn, the method linearize.jl's, where `Taps`
++# is defined; its `x` list's store selectors are refused here as anywhere.
+ """
+     gather(snapshot::Snapshot, selector) -> Any
+     gather(snapshot::Snapshot, read_set::Reads) -> NamedTuple
+@@ -605,13 +608,16 @@ Evaluate a [selector](@ref g-selector), or each selector of a
+ 
+ A selector returns its value, and a read set a `NamedTuple` labeled as
+ [`reads`](@ref) labels it, a read set mounted with [`at`](@ref) resolving below
+-its prefix. The addresses mean what they mean on a live model.
++its prefix. The addresses mean what they mean on a live model. The read is safe
++from any task, a running simulation's included.
+ 
+ A snapshot carries no state, so [`get_state`](@ref) and [`get_deriv`](@ref) are
+ refused as `ReadResolution`, as is any other selector that does not resolve. A
+ path naming no [component](@ref g-component) is refused as `PathResolution`. A
+ lone selector's refusal is thrown alone, and a read set's are collected into one
+-throw. For one value by path, use [`signal`](@ref).
++throw. A [tap set](@ref g-taps) is evaluated list by list as on a model, so
++the `get_state` selectors of its `x` list are refused. For one value by path,
++use [`signal`](@ref).
+ """
+ gather(snapshot::Snapshot{T}, selector::ReadSelector) where {T} =
+     gather_selector(selector, snapshot.build, T, :table, snapshot.store)
+diff --git a/src/diagnostics.jl b/src/diagnostics.jl
+index d41747d1..751e856b 100644
+--- a/src/diagnostics.jl
++++ b/src/diagnostics.jl
+@@ -1303,13 +1303,19 @@ end
+ # other refusal at this status is a stopped-sim operation meeting a running loop.
+ _advance_entry(op::Symbol) = op === :run! || op === :step!
+ 
++# A read with a snapshot form points to the snapshot that serves a running
++# simulation (D-488); `state` and `modes` have none.
++_snapshot_read(op::Symbol) = op === :signal || op === :gather
++
+ message(d::ServiceLifecycle) =
+     d.status === :running ?
+     (_advance_entry(d.op) ?
+      "`$(d.op)`: the simulation is already running — one advance owns the stores between " *
+      "drains, and a second one from another thread would race it (§12.6)" :
+      "`$(d.op)` is a stopped-sim operation and the simulation is running — the roster is " *
+-     "frozen per run and the loop owns the stores between drains (§11.3, §12.5, §12.6)") :
++     "frozen per run and the loop owns the stores between drains" *
++     (_snapshot_read(d.op) ? "; read the published snapshot instead, `$(d.op)(latest(sim), …)`" : "") *
++     " (§11.3, §12.5, §12.6)") :
+     d.status === :errored ?
+     "`$(d.op)` on a simulation that ended `errored` — terminally stopped, never resumable " *
+     "or re-initialized; reproduction is replaying its trace on a fresh `Simulation` " *
+@@ -1937,12 +1943,11 @@ function message(d::ReadResolution)
+                            "head of the address", "§14.4, D-438")
+     d.reason === :port_shape && d.declares === :signal &&
+         return _read_message(d, isempty(d.candidates) ?
+-                           "the address names no signal, and $(_at_path(d.path)) declares no " *
++                           "the read leaves the name out, and $(_at_path(d.path)) declares no " *
+                            "output port" :
+-                           "the address names no signal, which only a bare output leaves out, " *
++                           "the read leaves the name out, which only a bare output admits, " *
+                            "and the signals the table holds at $(_at_path(d.path)) are " *
+-                           "$(_namelist(d.candidates)); name the signal at the head of the " *
+-                           "address", "§14.4, D-437, D-488")
++                           "$(_namelist(d.candidates)); name one of them", "§14.4, D-437, D-488")
+     d.reason === :port_shape && d.declares === :assembly_face &&
+         return _read_message(d, "the address names no face, which only a primitive's bare " *
+                            "contract leaves out, and $(_at_path(d.path)) is an assembly, whose " *
+@@ -2578,8 +2583,8 @@ message(d::ReadSetMisuse) =
+     "`at` was given an empty prefix for a read set, which names no child — a read set " *
+     "meant for the level where it is authored stays unwrapped (§14.9)" :
+     d.reason === :tap_set ?
+-    "a tap set is three read sets, not one — `gather` takes each of its lists, `x`, `u` " *
+-    "and `y`, as in gather(source, tap_set.x) (§14.4, §14.10)" :
++    "a tap set is three read sets, not one — `series` takes its `u` or `y` list, as in " *
++    "series(sim, tap_set.y), and the log keeps no state for its `x` list (§11.2, §14.10)" :
+     d.reason === :not_a_tap_list ?
+     "the tap list `$(d.label)` is $(d.observed) — a tap list is a NamedTuple of labeled " *
+     "selectors: taps(x = (θ = get_state(\"path\", :θ),), u = (…), y = (…)) (§14.10)" :
+diff --git a/src/linearize.jl b/src/linearize.jl
+index e478a2d3..0714a9c1 100644
+--- a/src/linearize.jl
++++ b/src/linearize.jl
+@@ -86,8 +86,15 @@ lists.
+ at(prefix::AbstractString, tap_set::Taps) =
+     Taps(at(prefix, tap_set.x), at(prefix, tap_set.u), at(prefix, tap_set.y))
+ 
+-# `gather` on a whole tap set is refused with its three lists named, each of
+-# which `gather` takes (§14.4, D-488).
++# `gather` on a tap set evaluates its three read sets in turn, each refused as
++# `gather` on a read set refuses it, so a snapshot refuses the `x` list's store
++# selectors (§14.4, D-488). The simulation's method is sim.jl's forwarder.
++gather(model::Model, tap_set::Taps) =
++    (x = gather(model, tap_set.x), u = gather(model, tap_set.u), y = gather(model, tap_set.y))
++gather(snapshot::Snapshot, tap_set::Taps) =
++    (x = gather(snapshot, tap_set.x), u = gather(snapshot, tap_set.u), y = gather(snapshot, tap_set.y))
++
++# `series` on a whole tap set is refused with its lists named (§11.2, D-488).
+ _not_a_read_set(::Taps) = throw(DiagnosticError(ReadSetMisuse(observed = Taps, reason = :tap_set)))
+ 
+ _tap_list(::Symbol, selectors::NamedTuple) = _reads(selectors)
+diff --git a/src/model.jl b/src/model.jl
+index 577d7883..bd170008 100644
+--- a/src/model.jl
++++ b/src/model.jl
+@@ -1027,84 +1027,73 @@ warnings(model::Model) = vcat(warnings(model.deployment.build), warnings(model.d
+ # which resolve to the cells they derive from.
+ 
+ # Design: §7.3, §11.2, §14.4, Appendix B, D-317, D-418, D-437, D-440, D-488.
+-# The head is matched against the names the table holds at the path, never
+-# parsed, so a face name holding a dot reads whole (D-418); `signal_addr` in
+-# readers.jl resolves the address and walks no compiled reader (D-488).
++# A value read takes no leaf address (D-488). The name is looked up whole among
++# the names the table holds at the path, so a face name holding a dot is one
++# name (D-418); `signal_addr` in readers.jl resolves it. The simulation's method
++# is behind the readers' gate, as `series` is (§11.3).
+ """
+-    signal(model::Model, path::String, leaf::Union{Symbol,AbstractString} = "") -> Any
+-    signal(sim::Simulation, path::String, leaf::Union{Symbol,AbstractString} = "") -> Any
++    signal(model::Model, path::String, name::Union{Nothing,Symbol} = nothing) -> Any
++    signal(sim::Simulation, path::String, name::Union{Nothing,Symbol} = nothing) -> Any
+ 
+ Return a [signal](@ref g-signal)'s current value in the model's
+-[signal table](@ref g-signal-table), or one leaf of it.
+-
+-`path` names a [component](@ref g-component), and `leaf` is a
+-[leaf address](@ref g-leaf-address) that starts with a name the table holds
+-there, as in `signal(sim, "plant", "pose.q[2]")`. A bare `Symbol` is the short
+-form of a plain name. At a [primitive](@ref g-primitive)'s path the names are its
+-output [ports](@ref g-port). An [assembly](@ref g-assembly)'s own path addresses
+-its output faces, which resolve to the [cells](@ref g-cell) they derive from.
+-The empty path addresses the [root inputs](@ref g-root-input) and the outputs the
+-root exports, or a primitive root's own ports. A name may hold a dot, so the
+-address starts at the longest name the table holds there that it begins with.
+-Address a [bare](@ref g-bare-contract) port, the port `y`, by that name or by
+-leaving the name out, as in `signal(sim, "integrator")` or
+-`signal(sim, "integrator", "[2]")`. An input [face](@ref g-face) below the root
+-holds no signal of its own.
+-
+-`signal` and [`state`](@ref) look at one value, however deep its path. To
+-evaluate several values in one call, a [read set](@ref g-read-set) already in
+-hand, or a read neither makes, such as an inner assembly's input face, use
+-[`gather`](@ref).
++[signal table](@ref g-signal-table).
++
++`path` names a [component](@ref g-component), and `name` is a name the table
++holds there, matched whole. At a [primitive](@ref g-primitive)'s path the names
++are its output [ports](@ref g-port). An [assembly](@ref g-assembly)'s own path
++addresses its output faces, which resolve to the [cells](@ref g-cell) they
++derive from. The empty path addresses the [root inputs](@ref g-root-input) and
++the outputs the root exports, or a primitive root's own ports. A face name may
++hold a dot, as in `signal(sim, "", Symbol("pose.v"))`. Leave the name out to
++read a [bare](@ref g-bare-contract) port, the port `y`, as in
++`signal(sim, "integrator")`. An input [face](@ref g-face) below the root holds
++no signal of its own.
++
++`signal`, [`state`](@ref) and [`modes`](@ref) each return what one home holds,
++and Julia's own access walks the value, as in
++`signal(sim, "plant", :pose).q[2]`. A [selector](@ref g-selector) takes a
++[leaf address](@ref g-leaf-address) instead, and [`gather`](@ref) evaluates
++one now.
+ 
+ A path naming no component is refused as `PathResolution`, with the children of
+-the level it stopped at. Any other address that does not resolve is refused as
+-`ReadResolution`: a name the table does not hold there, a name left out where
+-the output [contract](@ref g-contract) is named or at an assembly, and a step
+-the value's type cannot take. A name that is an input of the component is
+-refused with what feeds it, where the signal can be read.
+-
+-A simulation's `signal(sim, path, leaf)` reads its model's. To read a signal off
+-a published [snapshot](@ref g-snapshot) instead, use
+-`signal(snapshot, path, leaf)`.
++the level it stopped at. Any other miss is refused as `ReadResolution`, a name
++the table does not hold there or a name left out where the output
++[contract](@ref g-contract) is named or at an assembly. A name that is an input
++of the component is refused with what feeds it, where the signal can be read.
++
++A simulation's `signal(sim, path, name)` reads its model's, and is refused as
++`ServiceLifecycle` while the simulation runs. A published
++[snapshot](@ref g-snapshot) serves a running simulation, as in
++`signal(latest(sim), path, name)`.
+ """
+-function signal(model::Model, path::String, leaf::Union{Symbol,AbstractString} = "")
+-    addr, chain = signal_addr(model.deployment.build, model.exec.act.layout, path, _authored_leaf(leaf))
+-    _walk_data(gather_cell(model.exec.store, addr), chain)
+-end
++signal(model::Model, path::String, name::Union{Nothing,Symbol} = nothing) =
++    gather_cell(model.exec.store, signal_addr(model.deployment.build, model.exec.act.layout, path, name))
+ 
+ # Design: §7.3, §14.4, Appendix B, D-317, D-440, D-488.
+-# With a leaf the read is `get_state(path, leaf)` evaluated now, through the
+-# resolver every reader shares (D-488); the path is refused first under the
+-# value read's own name, as with the leaf left out (D-440).
++# A value read takes no leaf address (D-488): one leaf of a state is
++# `get_state` through `gather`. The simulation's method is behind the readers'
++# gate (§11.3).
+ """
+-    state(model::Model, path::String, leaf::Union{Symbol,AbstractString} = "") -> Any
+-    state(sim::Simulation, path::String, leaf::Union{Symbol,AbstractString} = "") -> Any
++    state(model::Model, path::String) -> Any
++    state(sim::Simulation, path::String) -> Any
+ 
+ Return the state of the [component](@ref g-component) at `path`, from whichever
+-[store](@ref g-store) holds it, or one leaf of it.
++[store](@ref g-store) holds it.
+ 
+ A [continuous component](@ref g-continuous-component)'s state is its `x`, read
+ from the model's flat state [buffer](@ref g-buffer). A discrete component's is
+-its `s`, read from its own store. With `leaf` left out the state is read whole,
+-and a component with no state reads `nothing`. A simulation's state is its
+-model's. For a component's modes, see [`modes`](@ref).
+-
+-`leaf` is a [leaf address](@ref g-leaf-address) into the state, read exactly as
+-[`get_state`](@ref) reads it, as in `state(sim, "plant", "q[2]")`. A bare
+-`Symbol` is the short form of a plain field name. `state` looks at one value;
+-to evaluate several in one call, use [`gather`](@ref).
++its `s`, read from its own store. The state is read whole, and Julia's own
++access walks it, as in `state(sim, "plant").q[2]`. A component with no state
++reads `nothing`. For a component's modes, see [`modes`](@ref). A
++[selector](@ref g-selector) such as [`get_state`](@ref) takes a
++[leaf address](@ref g-leaf-address), and [`gather`](@ref) evaluates one now.
+ 
+ A path naming no component is refused as `PathResolution`, with the children of
+-the level it stopped at. With a leaf, an address that does not resolve is
+-refused as `ReadResolution`, as `get_state` is, and so is a leaf at a component
+-with no state.
+-"""
+-function state(model::Model, path::String, leaf::Union{Symbol,AbstractString})
+-    isempty(String(leaf)) && return state(model, path)
+-    _component_index(model, :state, path)
+-    gather(model, get_state(path, leaf))
+-end
++the level it stopped at.
+ 
++A simulation's state is its model's, and the read is refused as
++`ServiceLifecycle` while the simulation runs.
++"""
+ function state(model::Model{T}, path::String) where {T}
+     ci = _component_index(model, :state, path)
+     ci === nothing && return nothing
+@@ -1119,6 +1108,7 @@ function state(model::Model{T}, path::String) where {T}
+ end
+ 
+ # Design: §7.3, Appendix B, D-317, D-440.
++# The simulation's method is behind the readers' gate (§11.3, D-488).
+ """
+     modes(model::Model, path::String) -> Any
+     modes(sim::Simulation, path::String) -> Any
+@@ -1128,11 +1118,14 @@ Return the modes of the [component](@ref g-component) at `path`, from its `m`
+ 
+ The read changes nothing. Within a [frame](@ref g-frame) only the component's
+ event handlers write its modes, and `init!`, `overlay!` and `restore!` write
+-them at rest. A component with no modes reads `nothing`. A simulation's modes
+-are its model's. For the rest of a component's state, see [`state`](@ref).
++them at rest. A component with no modes reads `nothing`. For the rest of a
++component's state, see [`state`](@ref).
+ 
+ A path naming no component is refused as `PathResolution`, with the children of
+ the level it stopped at.
++
++A simulation's modes are its model's, and the read is refused as
++`ServiceLifecycle` while the simulation runs.
+ """
+ function modes(model::Model, path::String)
+     ci = _component_index(model, :modes, path)
+@@ -1141,42 +1134,53 @@ function modes(model::Model, path::String)
+     store === nothing ? nothing : store[]
+ end
+ 
+-# Design: §11.2, §14.4, §14.9, D-406, D-407, D-488.
+-# Both forms resolve through readers.jl's `_resolve_entries` for a model at rest,
+-# the source `:model`, and walk each address as data, so neither compiles a
+-# `Reader`: one evaluation cannot repay its codegen (D-488). A model at rest holds
+-# no derivative of its state, so `get_deriv` is refused as `:deriv_at_rest`.
++# Design: §11.2, §14.4, §14.9, §14.10, D-406, D-407, D-488.
++# Every form resolves through readers.jl's `_resolve_entries` for a model at
++# rest, the source `:model`, and walks each address as data, so none compiles a
++# `Reader`: one evaluation cannot repay its codegen (D-488). A model at rest
++# holds no derivative of its state, so `get_deriv` is refused as
++# `:deriv_at_rest`. A tap set is its three read sets gathered in turn, the
++# method linearize.jl's, where `Taps` is defined. The simulation's method is
++# behind the readers' gate (§11.3).
+ """
+     gather(model::Model, selector) -> Any
+     gather(model::Model, read_set::Reads) -> NamedTuple
++    gather(model::Model, tap_set::Taps) -> NamedTuple
+     gather(sim::Simulation, selector) -> Any
+     gather(sim::Simulation, read_set::Reads) -> NamedTuple
++    gather(sim::Simulation, tap_set::Taps) -> NamedTuple
+ 
+-Evaluate a [selector](@ref g-selector), or each selector of a
+-[read set](@ref g-read-set), on the model now.
++Evaluate a [selector](@ref g-selector), a [read set](@ref g-read-set) or a
++[tap set](@ref g-taps) on the model now.
+ 
+ A selector returns its value. A read set returns a `NamedTuple` of values
+ labeled as [`reads`](@ref) labels them, and a read set mounted with
+-[`at`](@ref) resolves below its prefix. An address means here what it means in
+-a trim problem or a [binding](@ref g-binding), so `gather` shows what such a
+-read set reads at the model's current state.
+-
+-`gather` serves several values in one call, a read set already in hand such as
+-a trim problem's or a list of a [tap set](@ref g-taps), a read no value read
+-makes such as an inner assembly's input face, and reads under a shared prefix,
+-which a mount states once. For one value by path, use [`signal`](@ref) or
+-[`state`](@ref).
++[`at`](@ref) resolves below its prefix. A tap set returns
++`(x = …, u = …, y = …)`, each of its lists' labeled values. An address means
++here what it means in a trim problem or a [binding](@ref g-binding), so
++`gather` shows what such a read set reads at the model's current state.
++
++A selector takes a [leaf address](@ref g-leaf-address), and `gather` evaluates
++it now. [`signal`](@ref), [`state`](@ref) and [`modes`](@ref) each return what
++one home holds, and Julia's own access walks the value. `gather` serves several
++values in one call, a read set or a tap set already in hand such as a trim
++problem's, a read only a selector names such as an inner assembly's input
++face, and reads under a shared prefix, which a mount states once.
+ 
+ A path naming no [component](@ref g-component) is refused as `PathResolution`,
+ and any other selector that does not resolve as `ReadResolution`. A lone
+ selector's refusal is thrown alone, and a read set's are collected into one
+-throw. [`get_deriv`](@ref) is refused, since a model between frames holds no
+-derivative of its state; [`trim!`](@ref) and [`linearize`](@ref) read it. A bare
+-`NamedTuple` of selectors in place of a read set is refused as `ReadSetMisuse`.
+-
+-A simulation's `gather` reads its model's. A published
+-[snapshot](@ref g-snapshot) takes the same calls, and a
+-[device](@ref g-device)'s `gather(handle, snapshot)` runs its binding's reads.
++throw. A tap set's lists are evaluated in the order `x`, `u`, `y`, and the
++first list with a refusal throws its own. [`get_deriv`](@ref) is refused,
++since a model between frames holds no derivative of its state;
++[`trim!`](@ref) and [`linearize`](@ref) read it. A bare `NamedTuple` of
++selectors in place of a read set is refused as `ReadSetMisuse`.
++
++A simulation's `gather` reads its model's, and is refused as
++`ServiceLifecycle` while the simulation runs. A published
++[snapshot](@ref g-snapshot) takes the same calls and serves a running
++simulation, as in `gather(latest(sim), selector)`. A [device](@ref g-device)'s
++`gather(handle, snapshot)` runs its binding's reads.
+ """
+ gather(model::Model{T}, selector::ReadSelector) where {T} =
+     gather_selector(selector, model.deployment.build, T, :model, model.exec)
+diff --git a/src/readers.jl b/src/readers.jl
+index a9648327..1a6c58bd 100644
+--- a/src/readers.jl
++++ b/src/readers.jl
+@@ -1095,9 +1095,9 @@ function _resolve_selector(::GetInputFace, read::MountedRead, build::Build,
+ end
+ 
+ # --- reads evaluated by hand (§14.4, D-488) -----------------------------------
+-# `gather` on a source and the value reads evaluate one read now. They resolve
+-# through the loop above and build no `Reader`: each entry's value is read at its
+-# home, and its chain is walked as data, so a new address compiles nothing.
++# `gather` on a source evaluates its reads now. It resolves them through the
++# loop above and builds no `Reader`: each entry's value is read at its home, and
++# its chain is walked as data, so a new address compiles nothing.
+ 
+ # The chain an entry bakes, its type's last parameter, as a value.
+ _entry_chain(@nospecialize(entry)) = last(typeof(entry).parameters)
+@@ -1156,44 +1156,26 @@ _not_a_read_set(@nospecialize(other)) = throw(DiagnosticError(
+     ReadSetMisuse(observed = typeof(other), reason = :not_a_read_set)))
+ 
+ # The value read `signal` (§11.2, D-488): the cell the table holds at `path`
+-# whose name heads `leaf`, and the chain its steps resolve to against the
+-# cell's type. The names are the layout's at the path. The head is matched, the
+-# longest name followed by the end, a `.` or a `[` (D-418), and a headless
+-# address takes a bare output's face `y` (D-437). A path naming no component is
+-# `PathResolution`; every other miss is a `ReadResolution` with no label,
+-# an input's name refused with what feeds it.
+-function signal_addr(build::Build, layout::Layout, path::String, leaf::Union{Symbol,String})
++# under `name`, looked up exactly among the layout's names there, or a bare
++# output's face `y` where the name is left out (D-437). A value read takes no
++# leaf address, so a name holding a dot is one name. A path naming no component
++# is `PathResolution`; every other miss is a `ReadResolution` with no label, an
++# input's name refused with what feeds it.
++function signal_addr(build::Build, layout::Layout, path::String, name::Union{Nothing,Symbol})
+     refuse_path(:signal, layout.component_paths, path)
+     signal_names = sort!(Symbol[last(key) for key in keys(layout.addr) if first(key) == path])
+     refusal(reason; kw...) = throw(DiagnosticError(ReadResolution(;
+-        selector = "signal(\"$path\"$(_spell_leaf(leaf)))", reason = reason, path = path,
+-        leaf = String(leaf), kw...)))
+-    if _headless(leaf)
++        selector = "signal(\"$path\"$(name === nothing ? "" : ", $(repr(name))"))", reason = reason,
++        path = path, field = name, kw...)))
++    if name === nothing
+         is_primitive = any(entry -> entry.path == path, build.structure.components)
+         path in layout.bare_outputs ||
+             refusal(:port_shape; declares = is_primitive ? :signal : :assembly_face,
+                     candidates = signal_names)
+-        parsed = parse_leaf(leaf)
+-        parsed isa LeafRefusal && refusal(parsed.reason; step = parsed.step)
+-        head, steps = default_name(y_types), last(parsed)
+-    else
+-        matched = match_leaf(leaf, signal_names)
+-        if matched === nothing
+-            decls = activation(build, Float64).decls
+-            input = match_face(leaf, _input_faces_at(build.structure, decls, path))
+-            input === nothing &&
+-                refusal(:undeclared; field = Symbol(leaf), declares = :signal, candidates = signal_names)
+-            refusal(:input_port_not_output; field = input,
+-                    producer = _face_producer(build.structure, decls, path, input))
+-        end
+-        matched isa LeafRefusal &&
+-            refusal(matched.reason; field = match_face(leaf, signal_names), step = matched.step)
+-        head, steps = matched
++        return layout.addr[(path, default_name(y_types))]
+     end
+-    addr = layout.addr[(path, head)]
+-    resolved = resolve_leaf(_port_type(addr), steps)
+-    resolved isa LeafRefusal &&
+-        refusal(resolved.reason; field = head, step = resolved.step, declared = resolved.declared,
+-                candidates = resolved.candidates)
+-    (addr, first(resolved))
++    name in signal_names && return layout.addr[(path, name)]
++    producer = _face_producer(build.structure, activation(build, Float64).decls, path, name)
++    producer === nothing && refusal(:undeclared; declares = :signal, candidates = signal_names)
++    refusal(:input_port_not_output; producer = producer)
+ end
+diff --git a/src/sim.jl b/src/sim.jl
+index 89d9bc47..1781e539 100644
+--- a/src/sim.jl
++++ b/src/sim.jl
+@@ -2881,8 +2881,13 @@ before anything is published.
+ 
+ A reader on any task may hold a snapshot for as long as it likes without
+ coordinating with the loop, since nothing in it is ever written again. Read a
+-[signal](@ref g-signal) off it with `signal(snapshot, path, leaf)`, one of the methods
+-of [`signal`](@ref).
++[signal](@ref g-signal) off it with `signal(snapshot, path, name)`, one of the
++methods of [`signal`](@ref), and evaluate a [selector](@ref g-selector) or a
++[read set](@ref g-read-set) on it with [`gather`](@ref).
++
++`latest` serves a running simulation. While the simulation runs, `signal`,
++`state`, `gather` and `modes` on the simulation itself are refused as
++`ServiceLifecycle`, since the loop owns its table and its stores.
+ """
+ latest(sim::Simulation) = @atomic :acquire sim.plane.published.latest
+ 
+@@ -2977,11 +2982,12 @@ and `boundary` beside `columns`, a `NamedTuple` keyed as the read set labels its
+ entries. Before anything is published the columns are empty, typed all the same.
+ 
+ `series` is refused as `ServiceLifecycle` while `running`, as `logged` is. A
+-bare `NamedTuple` of [selectors](@ref g-selector) in place of a read set is
+-refused as `ReadSetMisuse`, and so is a read labeled `t`, `frame`, `boundary`
+-or `columns`, the names of the series' own fields. A selector or mount whose
+-path names no [component](@ref g-component) is refused as `PathResolution`, and
+-any other selector that does not resolve as `ReadResolution`.
++bare `NamedTuple` of [selectors](@ref g-selector) or a whole
++[tap set](@ref g-taps) in place of a read set is refused as `ReadSetMisuse`,
++and so is a read labeled `t`, `frame`, `boundary` or `columns`, the names of
++the series' own fields. A selector or mount whose path names no
++[component](@ref g-component) is refused as `PathResolution`, and any other
++selector that does not resolve as `ReadResolution`.
+ """
+ function series(sim::Simulation, @nospecialize(read_set::Reads))
+     # a label the series' fields already take could not read as a property
+@@ -3000,9 +3006,9 @@ end
+ 
+ # A bare NamedTuple of selectors is the read side's §14.2 misuse, refused with
+ # the directive `reads` names rather than a `MethodError`, as `_compile_reads`
+-# and `taps` refuse it (readers.jl).
+-series(::Simulation, other) = throw(DiagnosticError(
+-    ReadSetMisuse(observed = typeof(other), reason = :not_a_read_set)))
++# and `taps` refuse it (readers.jl). A whole tap set is refused with its lists
++# named, through `_not_a_read_set`'s `Taps` method (linearize.jl, D-488).
++series(::Simulation, other) = _not_a_read_set(other)
+ 
+ # One column, the function barrier: specialized on the entry's leaf type and
+ # chain alone, the eltype read off the resolved chain so an empty log yields
+@@ -3054,17 +3060,18 @@ end
+ 
+ # The table's reads on the simulation, each forwarded to its model (model.jl, D-317).
+ 
+-# Design: §7.3, §14.4, Appendix B, D-317, D-440, D-488.
++# Design: §7.3, §11.3, §14.4, Appendix B, D-317, D-440, D-488.
+ # Their lines sit on the model's docstrings, as `modes`' does. Each reads its
+ # model's: `signal` a signal's current value in the simulation's signal table,
+-# `state` a component's state, and `gather` a selector or a read set evaluated
+-# now. To read a signal off a published snapshot instead, use
+-# `signal(snapshot, path, leaf)`. A path naming no component is refused as
+-# `PathResolution`, with the children of the level it stopped at, and any other
+-# read that does not resolve as `ReadResolution`.
+-signal(sim::Simulation, path::String, leaf::Union{Symbol,AbstractString} = "") =
+-    signal(sim.model, path, leaf)
+-state(sim::Simulation, path::String, leaf::Union{Symbol,AbstractString} = "") =
+-    state(sim.model, path, leaf)
+-gather(sim::Simulation, @nospecialize(read)) = gather(sim.model, read)
+-modes(sim::Simulation, path::String) = modes(sim.model, path)
++# `state` a component's state, `gather` a selector, a read set or a tap set
++# evaluated now, and `modes` a component's modes. Each is a stopped-sim read
++# behind the readers' gate, as `series` is: while the loop runs it owns the
++# table and the stores, and `latest(sim)` serves `signal` and `gather` instead.
++# A path naming no component is refused as `PathResolution`, with the children
++# of the level it stopped at, and any other read that does not resolve as
++# `ReadResolution`.
++signal(sim::Simulation, path::String, name::Union{Nothing,Symbol} = nothing) =
++    (assert_stopped(sim, :signal); signal(sim.model, path, name))
++state(sim::Simulation, path::String) = (assert_stopped(sim, :state); state(sim.model, path))
++gather(sim::Simulation, @nospecialize(read)) = (assert_stopped(sim, :gather); gather(sim.model, read))
++modes(sim::Simulation, path::String) = (assert_stopped(sim, :modes); modes(sim.model, path))
+diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
+index 0d65c719..3443f093 100644
+--- a/test/test_diagnostics.jl
++++ b/test/test_diagnostics.jl
+@@ -1078,20 +1078,20 @@ function diagnostics_kind_set()
+         # A headless `signal`: the table's names at a primitive, or none declared.
+         @test message(ReadResolution(selector = "signal(\"\")", reason = :port_shape, path = "",
+                                      declares = :signal, candidates = [:power, :u, :y])) ==
+-              "the read is signal(\"\"), and the address names no signal, which only a bare output " *
+-              "leaves out, and the signals the table holds at the root component are `power`, `u`, " *
+-              "`y`; name the signal at the head of the address (§14.4, D-437, D-488)"
++              "the read is signal(\"\"), and the read leaves the name out, which only a bare output " *
++              "admits, and the signals the table holds at the root component are `power`, `u`, " *
++              "`y`; name one of them (§14.4, D-437, D-488)"
+         @test message(ReadResolution(selector = "signal(\"sink\")", reason = :port_shape, path = "sink",
+                                      declares = :signal)) ==
+-              "the read is signal(\"sink\"), and the address names no signal, and `sink` declares no " *
++              "the read is signal(\"sink\"), and the read leaves the name out, and `sink` declares no " *
+               "output port (§14.4, D-437, D-488)"
+         @test message(ReadResolution(selector = "get_output(\"sink\")", reason = :port_shape, path = "sink",
+                                      declares = :output_port)) ==
+               "the read is get_output(\"sink\"), and the address names no output port, and `sink` " *
+               "declares no output port (§14.4, D-437)"
+         @test message(ReadSetMisuse(observed = Taps, reason = :tap_set)) ==
+-              "a tap set is three read sets, not one — `gather` takes each of its lists, `x`, `u` " *
+-              "and `y`, as in gather(source, tap_set.x) (§14.4, §14.10)"
++              "a tap set is three read sets, not one — `series` takes its `u` or `y` list, as in " *
++              "series(sim, tap_set.y), and the log keeps no state for its `x` list (§11.2, §14.10)"
+         # At a primitive root the input port is a root input, itself a signal.
+         @test message(ReadResolution(selector = "get_output(\"\", :δe)", reason = :input_port_not_output,
+                                      path = "", field = :δe, producer = ("", :δe))) ==
+@@ -1504,6 +1504,17 @@ function diagnostics_kind_set()
+                                             legal = [:consistent]))
+         @test startswith(rendered, "`checkpoint` on a model whose status is `:built` — a " *
+                                    "model's state is read at `:consistent`")
++        # A read through a running simulation points to the snapshot where one serves it.
++        mid_run(op) = message(ServiceLifecycle(op = op, status = :running,
++                                               legal = [:built, :initialized, :stopped, :errored]))
++        @test mid_run(:signal) ==
++              "`signal` is a stopped-sim operation and the simulation is running — the roster is frozen " *
++              "per run and the loop owns the stores between drains; read the published snapshot " *
++              "instead, `signal(latest(sim), …)` (§11.3, §12.5, §12.6)"
++        @test endswith(mid_run(:gather), "; read the published snapshot instead, `gather(latest(sim), …)` " *
++                                         "(§11.3, §12.5, §12.6)")
++        @test !occursin("latest", mid_run(:state)) && !occursin("latest", mid_run(:modes)) &&
++              !occursin("latest", mid_run(:series))
+ 
+         # Every report names the trait at fault (§11.6).
+         for (reason, traits) in ((:claims_missing, ("is_input",)), (:reads_missing, ("is_output",)),
+diff --git a/test/test_lifecycle.jl b/test/test_lifecycle.jl
+index b7d6fd7f..e74e98f0 100644
+--- a/test/test_lifecycle.jl
++++ b/test/test_lifecycle.jl
+@@ -265,6 +265,38 @@ function test_lifecycle()
+         @test termination(sim).source === ModelRequestedStop("stop", :y, "input at level")
+     end
+ 
++    @testset "a simulation's `signal`, `state`, `gather` and `modes` are refused while it runs, and admitted in every other state (§11.3, §12.6, D-488)" begin
++        # The four reads through a source, at a primitive `c` and its port `name`.
++        four_reads(source, name) = (signal(source, "c", name), state(source, "c"),
++                              gather(source, get_output("c", name)), modes(source, "c"))
++        # The run holds until the input arming its stop request is staged, as in
++        # the freeze's testset above, so the reads made while it runs race nothing.
++        sim = Simulation(armed(); Δt_frame = 1//100)
++        @test lifecycle(sim) === :built && four_reads(sim, :on) == four_reads(sim.model, :on)
++        init!(sim, set(u = (in = 0.0,)))
++        @test lifecycle(sim) === :initialized && four_reads(sim, :on) == (false, nothing, false, (state = :armed, count = 0))
++        attach!(sim, TailProbe(), NoClaim())   # the loop yields every frame (§12.2)
++        task = Threads.@spawn run!(sim; t_end = 3.0e5)
++        while lifecycle(sim) !== :running && !istaskdone(task)   # a missed start fails below, never hangs
++            yield()
++        end
++        refusals = [failure(read) for read in (() -> signal(sim, "c", :on), () -> state(sim, "c"),
++                                               () -> gather(sim, get_output("c", :on)), () -> modes(sim, "c"))]
++        stage!(sim, "in" => 1.0)
++        wait(task)
++        @test all(err -> err isa DiagnosticError{ServiceLifecycle}, refusals)
++        @test [(diagnostic(err).op, diagnostic(err).status) for err in refusals] ==
++              [(:signal, :running), (:state, :running), (:gather, :running), (:modes, :running)]
++        @test diagnostic(first(refusals)).legal == [:built, :initialized, :stopped, :errored]
++        @test lifecycle(sim) === :stopped && four_reads(sim, :on) == four_reads(sim.model, :on)
++        # A post-mortem read is admitted, and reads what the throw left.
++        crashed = Simulation(fed(Exploder(), "arm"); Δt_frame = 1//10)
++        init!(crashed, set(u = (in = false,)))
++        stage!(crashed, "in" => true)
++        @test_throws StepError run!(crashed; t_end = 5.0)
++        @test lifecycle(crashed) === :errored && isequal(four_reads(crashed, :q), four_reads(crashed.model, :q))
++    end
++
+     @testset "`lifecycle(sim)` is derived from the model's status, the running flag and the closed run (§12.6, D-317)" begin
+         sim = Simulation(feedback_model(); Δt_frame = 1//50)
+         @test lifecycle(sim) === :built && sim.model.status === :built
+diff --git a/test/test_readers.jl b/test/test_readers.jl
+index 9cf3afbc..52af1f55 100644
+--- a/test/test_readers.jl
++++ b/test/test_readers.jl
+@@ -755,30 +755,29 @@ function test_gather_by_hand()
+         @test diagnostic(failure(() -> gather(sim, (a = get_output("plant", :y),)))) isa ReadSetMisuse
+         @test diagnostic(failure(() -> gather(latest(sim), (a = get_output("plant", :y),)))) isa ReadSetMisuse
+     end
+-    @testset "`signal` and `state` take a leaf address, `signal`'s head matched against the table (§14.4, D-418, D-488)" begin
++    @testset "a value read takes no leaf address: `signal` looks its name up whole, `state` reads the whole state (§14.4, D-418, D-488)" begin
+         sim = Simulation(dotted_model(); Δt_frame = 1//10, Δt_base = 1//10)
+         init!(sim, dotted_condition())
+         for source in (sim, sim.model, latest(sim))
+-            @test signal(source, "", "pose.v") === SVector(7.0, 8.0, 9.0)      # the longest name wins
+-            @test signal(source, "", "pose.v[2]") === 8.0
+-            @test signal(source, "", "pose.v[3]") === 9.0
++            @test signal(source, "", Symbol("pose.v")) === SVector(7.0, 8.0, 9.0)   # a dot is part of the name
+             @test signal(source, "", :pose).v === SVector(0.5, -0.25, 3.0)
+-            @test signal(source, "", "att.theta") === 0.5 === signal(source, "c", "θ")
+-            @test signal(source, "c", "pose.m[1,2]") === 3.0
+-            @test signal(source, "", "left.brake[2]") === 2.5
+-            d = diagnostic(failure(() -> signal(source, "c", "pose.w")))
+-            @test (d.reason, d.field, d.step) == (:no_such_field, :pose, ".w")
+-            d = diagnostic(failure(() -> signal(source, "", "pose.v[4]")))
+-            @test (d.reason, d.label) == (:index_bounds, nothing)
++            @test signal(source, "", Symbol("att.theta")) === 0.5 === signal(source, "c", :θ)
++            @test signal(source, "c", :pose).m[1, 2] === 3.0
++            @test signal(source, "", Symbol("left.brake"))[2] === 2.5
++            # A name with steps is no name the table holds: nothing matches a head.
++            for name in (Symbol("pose.v[2]"), Symbol("pose.m"))
++                d = diagnostic(failure(() -> signal(source, "", name)))
++                @test (d.reason, d.declares, d.field, d.label) == (:undeclared, :signal, name, nothing)
++                @test d.candidates == [Symbol("att.theta"), Symbol("left.brake"), :pose, Symbol("pose.v")]
++            end
++            @test_throws MethodError signal(source, "", "pose.v")
+         end
+         model = Model(readable(); Δt_frame = 1//10, Δt_base = 1//10)
+         init!(model, readable_condition())
+-        @test state(model, "plant", "q[2]") === -0.2 && state(model, "ctl", :acc) === 4.0
+-        @test state(model, "plant", "") == state(model, "plant") == (q = SVector(0.3, -0.2),)
+-        d = diagnostic(failure(() -> state(model, "src", :x)))       # a leaf where no state is
+-        @test d isa ReadResolution && d.reason === :undeclared && d.candidates == Symbol[]
+-        @test diagnostic(failure(() -> state(model, "plantt", :q))) isa PathResolution
+-        @test diagnostic(failure(() -> state(model, "", :q))).reason === :assembly_path
++        @test state(model, "plant") == (q = SVector(0.3, -0.2),) && state(model, "plant").q[2] === -0.2
++        @test state(model, "ctl") === (acc = 4.0,)
++        @test_throws MethodError state(model, "plant", :q)
++        @test_throws MethodError state(sim, "c", "q[2]")
+     end
+     @testset "an input port's name is refused with what feeds it, on every value read and `get_output` (§14.4, D-488)" begin
+         sim = Simulation(sibling_fed(); Δt_frame = 1//10, Δt_base = 1//10)
+@@ -793,44 +792,57 @@ function test_gather_by_hand()
+         d = only(diagnostics(failure(() -> _compile_reads(reads(a = get_output("trig", :sig)),
+                                                           sim.model.deployment.build))))
+         @test (d.label, d.reason) == (:a, :input_port_not_output)
+-        # A stepped address names the port, and a mounted read the feeder under its mount.
+-        d = diagnostic(failure(() -> signal(sim, "plant", "u[1]")))
++        # A root input feeds an input port by name, and a mounted read names the feeder under its mount.
++        d = diagnostic(failure(() -> signal(sim, "plant", :u)))
+         @test (d.reason, d.field, d.producer) == (:input_port_not_output, :u, ("", :u))
+         wrapped = Simulation(Group((; w = sibling_fed()); input_wires = ("u" => "w/u",)); Δt_frame = 1//10, Δt_base = 1//10)
+         init!(wrapped, set(u = (u = 1.0,)))
+         d = only(diagnostics(failure(() -> gather(wrapped, at("w", reads(a = get_output("trig", :sig)))))))
+         @test (d.reason, d.mount, d.producer) == (:input_port_not_output, "w", ("w/plant", :y))
+-        # A matched head with a bad step keeps the head it matched.
+-        d = diagnostic(failure(() -> signal(sim, "plant", "y[1")))
+-        @test (d.reason, d.field) == (:leaf_syntax, :y)
+     end
+-    @testset "a value read and `gather` keep a bare store's or output's steps, a lone read's wording and the source rule (§14.4, D-437, D-438, D-488)" begin
++    @testset "`gather` keeps a bare store's steps, a lone read's wording and the source rule; a value read takes the bare whole (§14.4, D-437, D-438, D-488)" begin
+         held_sim = Simulation(Group((; hold = BarePoseHold()); input_wires = ("pose" => "hold/u",)); Δt_frame = 1//10, Δt_base = 1//10)
+         init!(held_sim, set(u = (pose = LeafPose(SVector(0.1, 0.2, 0.3), SMatrix{2,2}(0.0, 0.0, 0.0, 0.0)),)))
+         held = held_sim.model
+-        # A stepped leaf into a bare store reads the component, on the model and by `gather`.
+-        @test state(held, "hold", ".v[2]") === 2.0 === state(held_sim, "hold", ".v[2]")
++        # A stepped leaf into a bare store reads the component by `gather`; `state` reads it whole.
++        @test state(held, "hold") === state(held_sim, "hold") ===
++              LeafPose(SVector(1.0, 2.0, 3.0), SMatrix{2,2}(5.0, 6.0, 7.0, 8.0))
+         @test gather(held, get_state("hold", ".v[2]")) === 2.0
+         stepped = reads(v2 = get_state("hold", ".v[2]"), m = get_state("hold", ".m[2,1]"))
+         @test gather(held, stepped) == gather_reads(_compile_reads(stepped, held.deployment.build), held.exec) ==
+               (v2 = 2.0, m = 6.0)
+-        # A headless `signal` steps into a bare output on every source, and a bad step is the syntax's.
++        # `signal` with the name left out reads a bare output whole, on every source.
+         for source in (held_sim, held, latest(held_sim))
+-            @test signal(source, "hold", "[1,2]") === 7.0
+-            @test diagnostic(failure(() -> signal(source, "hold", "[1"))).reason === :leaf_syntax
++            @test signal(source, "hold") === signal(source, "hold", :y) === SMatrix{2,2}(5.0, 6.0, 7.0, 8.0)
+         end
+-        # The simulation's `state` passes its leaf.
+         sim = Simulation(readable(); Δt_frame = 1//10, Δt_base = 1//10)
+         init!(sim, readable_condition())
+-        @test state(sim, "plant", "q[2]") === -0.2
+         # A lone selector's path refusal does not call it labeled.
+         d = diagnostic(failure(() -> gather(sim, get_state("plantt", :q))))
+         @test d isa PathResolution && startswith(d.entry, "the read get_state(")
+         # A snapshot refuses every store selector, a derivative included.
+         @test diagnostic(failure(() -> gather(latest(sim), get_deriv("plant", :q)))).reason === :store_selector
+-        # A whole tap set is refused with its lists named; each list is a read set `gather` takes.
+-        tap_set = taps(x = (q1 = get_state("plant", "q[1]"),), y = (y = get_output("plant", :y),))
+-        @test diagnostic(failure(() -> gather(sim, tap_set))).reason === :tap_set
+-        @test gather(sim, tap_set.y) == (y = gather(sim, get_output("plant", :y)),)
++    end
++    @testset "`gather` evaluates a whole tap set list by list, and `series` refuses one with its lists named (§14.4, §14.10, D-488)" begin
++        sim = Simulation(readable(); Δt_frame = 1//10, Δt_base = 1//10)
++        init!(sim, readable_condition())
++        tap_set = taps(x = (q1 = get_state("plant", "q[1]"), q2 = get_state("plant", "q[2]")),
++                       u = (u = get_input_face(:u),), y = (y = get_output("plant", :y), face = get_output_face(:y)))
++        whole = (x = (q1 = 0.3, q2 = -0.2), u = (u = 1.5,), y = (y = 0.3, face = 0.3))
++        @test gather(sim, tap_set) === gather(sim.model, tap_set) === whole
++        @test gather(sim, tap_set) === (x = gather(sim, tap_set.x), u = gather(sim, tap_set.u), y = gather(sim, tap_set.y))
++        wrapped = Model(wrapped_readable(); Δt_frame = 1//10, Δt_base = 1//10)
++        init!(wrapped, at("inner", readable_condition()))
++        @test gather(wrapped, at("inner", tap_set)) === whole
++        # A snapshot refuses the `x` list's store selectors, collected as that read set's.
++        err = failure(() -> gather(latest(sim), tap_set))
++        @test [(d.label, d.reason) for d in diagnostics(err)] == [(:q1, :store_selector), (:q2, :store_selector)]
++        @test gather(latest(sim), taps(u = tap_set.u.selectors, y = tap_set.y.selectors)) ==
++              (x = (;), u = (u = 1.5,), y = (y = 0.3, face = 0.3))
++        # The first list with a refusal throws its own.
++        err = failure(() -> gather(sim, taps(x = (a = get_state("plant", :zz),), y = (b = get_output("plant", :zz),))))
++        @test [(d.label, d.reason) for d in diagnostics(err)] == [(:a, :undeclared)]
++        d = diagnostic(failure(() -> series(sim, tap_set)))
++        @test d isa ReadSetMisuse && d.reason === :tap_set && d.observed === Taps
+     end
+ end
+diff --git a/test/test_store.jl b/test/test_store.jl
+index 72a5cbb3..bafd6b89 100644
+--- a/test/test_store.jl
++++ b/test/test_store.jl
+@@ -127,9 +127,8 @@ function store_read_refusals()
+             @test d.spelling == "counterr" && d.segment == "counterr"
+             @test d.owner == "the root component" && d.candidates == ["counter", "moded"]
+         end
+-        # With a leaf, `state` refuses the path under its own name, as it does without one.
+-        @test diagnostic(failure(() -> state(sim, "counterr", :n))).entry ==
+-              diagnostic(failure(() -> state(sim, "counterr"))).entry == "`state`"
++        # `state` refuses the path under its own name.
++        @test diagnostic(failure(() -> state(sim, "counterr"))).entry == "`state`"
+         # A deep typo stops at the longest known prefix and lists its children.
+         err = try state(sim, "counter/n"); nothing catch e; e end
+         @test diagnostic(err).owner == "`counter`" && diagnostic(err).candidates == String[]

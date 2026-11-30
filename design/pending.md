@@ -21,12 +21,11 @@ item changes what the spec says, the spec edit is part of the item.
   primitive, with `Group` deferred to chapter 4. Ruled in conversation on 2026-11-29 and
   2026-11-30, as one increment. Stage reached: the user ruled the
   prototype's readings at the wrap-up on 2026-11-30, and dropped the leaf
-  address on the value reads among them. The docs draft sits uncommitted
-  in the real tree and is being revised to those rulings, as one docs
-  commit. The code is four patches in the increment's folder, built,
-  cold-reviewed, fixed and delta-checked in scratch. A fifth and a sixth
-  are owed for the rulings, then a review of their delta. Nothing has
-  landed, and the commit shape is open. The rulings with their reasons, what is open, the
+  address on the value reads among them. The docs landed as `032592cd`.
+  The code is five patches in the increment's folder: four built,
+  cold-reviewed, fixed and delta-checked in scratch, and a fifth built to
+  the rulings. A sixth is owed for `get_mode`, then a review of the fifth
+  and sixth. No code has landed, and the commit shape is open. The rulings with their reasons, what is open, the
   record and the order of the landing are
   `design/increments/20261130_read_surface/notes_read_surface.md`, whose
   section 17 holds the wrap-up.

@@ -1326,3 +1326,104 @@ tip, checked in a throwaway worktree.
 3. A fresh reviewer checks the fifth and sixth patches and the docs
    against the code.
 4. The patches then apply as section 16 says, in the shape the user rules.
+
+## 18. The fifth patch, and the docs commit
+
+**The fixer's record.** A fresh high-tier agent built section 17's
+rulings 3, 4 and 5 in the prototype's worktree on 2026-11-30. Its delta
+is `read_surface_stage5.patch` beside this file, 934 lines, which applies
+over stage 4. The five patches rebuild its tree exactly, checked on two
+exports of `8293a7fb`. Its notes, probes and logs are in the scratch
+under the prefix `read_surface_fixer_`.
+
+- **The value reads** (ruling 4). `signal_addr(build, layout, path, name)`
+  looks a `Symbol` up exactly among the names the layout holds at the
+  path. A name left out reads a bare output, or is refused as
+  `:port_shape`. An input's name is refused with its feeder, and any
+  other as `:undeclared` under the family `:signal`. The head match, the
+  parse and the chain walk are gone from `signal`. `state` has no method
+  with a leaf. `signal_addr` stays in `src/readers.jl`.
+- **The gate** (ruling 3). The four forwarders in `src/sim.jl` call
+  `assert_stopped`. The `ServiceLifecycle` message at `running` gains a
+  clause for `signal` and `gather`, "read the published snapshot instead",
+  with the call on `latest(sim)`.
+- **The tap set** (ruling 5). `gather` on a model and on a snapshot takes
+  a `Taps` in `src/linearize.jl`, where the type is defined. `series`
+  routes a tap set to the reason `:tap_set`, whose message names `series`
+  and the `u` and `y` lists.
+- **The runs** on its final tree: the gate 11 198 of 11 198, the examples'
+  runner 225 of 225, the Documenter build exit 0, the battery green.
+- **The mutants**: twenty, all red, each reverted. They cover the exact
+  lookup, the two removed methods, the gate on each of the four reads and
+  its admission at `:built` and `:errored`, the pointer's two ops, the
+  tap set's order, values and snapshot refusal, the `series` reason, the
+  three reworded messages, and the feeder.
+
+**Its readings, each accepted by the coordinator.**
+
+- A tap set's lists are gathered in turn, `x`, `u`, `y`, and the first
+  list with a refusal throws its own. Collecting all three into one throw
+  would need its own dedup of a failed shared mount.
+- A snapshot refuses a tap set only through its `x` list's store
+  selectors, so a tap set with an empty `x` reads on a snapshot. Section
+  17's ruling 5 said a snapshot refuses a tap set, and the docs now say
+  what is built.
+- A name left out is refused under `:assembly_face` at an assembly and
+  under `:signal` at a primitive, as stage 4 had it.
+- The pointer to `latest(sim)` is a clause on the shared message and no
+  message of its own.
+
+**Ruling 7's fact was wrong, and the user ruled the correction.** The
+fixer stopped on the docstrings of ruling 7. A fresh model does not read
+zeros (`read_surface_fixer_probe_status.jl`). Its stores hold their
+declared initial values, and its table holds what the build's probe left,
+which §9.3 calls garbage once the build finishes (D-051). The reviewer's
+"zeros" was true of its own fixture alone. The probe confirms the other
+half: after a failed `init!` the status is `:built`, the state is the one
+the plan applied, and the cells hold what the sweep wrote. The
+coordinator put the correction to the user, who kept the ruling: no read
+is refused for a model's status, and the text says what a read returns
+before the first `init!`. The docstrings are owed, and go to the second
+fixer with this wording: "The value follows the model's status. Before
+the first `init!` the stores hold their declared initial values and the
+table what the build's probe evaluation left. At `:consistent` it holds a
+settled boundary. After a throw it holds what the throw left, so the read
+explains a failed `init!` or a failed frame."
+
+**Seen by the fixer and left alone.** `_compile_reads`'s fallback in
+`src/readers.jl` builds the `:not_a_read_set` refusal itself, beside
+`_not_a_read_set`. `signal` at an assembly with the name left out renders
+the selectors' message, which speaks of an address.
+
+**The docs.** A high-tier agent revised the draft to section 17 in the
+real tree, in two rounds, and the coordinator read its diff. The draft
+and every amendment landed as one docs commit, `032592cd`, battery green,
+with these beyond the first draft: D-488 rewritten, D-489 for the snapshot's build, D-490 for
+`get_mode`, annotations under D-023, D-095, D-098, D-124 and D-317, the
+gate and the model's status in §14.4, §5.2's sentence, the entry for
+"value read", the first-use sweep of "signal", and D-407's annotation.
+The reviser lists what a prototype must confirm for `get_mode`: the
+refusal's kind in a tap set, the behavior at a component with no modes,
+on an assembly's path and under a bare `m` store, the message that points
+to an output port, and trim's validation against `m_init`.
+
+**The peers on the real tree.** Three sessions share it, and each commits
+by pathspec, `git commit -m "…" -- <paths>`, since they share one index.
+
+- `code-rules` rewrote `design/rules/code_rules.md` and landed it as
+  `40cd2d09`. The trap that names `get_input` is kept word for word under
+  "Authoring caveats", "Tests", so stage 1's hunk there no longer applies
+  and is redone at the landing. A second commit of its own follows, a
+  source fix in `src/store.jl`, `src/executor.jl`, `src/trim.jl` and
+  `src/linearize.jl` with testsets. It sends the hash when the tree is
+  free. Neither session applies a patch or edits while the other's gate
+  runs on the real tree.
+- The inspector's session edited `design/pending.md` and
+  `design/increments/roadmap_tutorial.md`, outside this increment's
+  bullet, and committed them as `71995cc5`. Stage 3's two hunks in the
+  roadmap sit elsewhere in the file.
+
+**Next.** The second fixer works in a new worktree at master's tip, with
+the five patches refitted on it, and builds `get_mode` and ruling 7's
+docstrings as a sixth patch. A fresh reviewer then takes the fifth and
+sixth patches and the docs against the code.
