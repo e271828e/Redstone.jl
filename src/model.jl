@@ -1026,35 +1026,63 @@ warnings(model::Model) = vcat(warnings(model.deployment.build), warnings(model.d
 # §8.6's canonical strings, and an assembly's own path addresses its faces —
 # which resolve to the cells they derive from.
 
-# Design: §7.3, Appendix B, D-317, D-440.
+# Design: §7.3, §11.2, §14.4, Appendix B, D-317, D-418, D-437, D-440, D-488.
+# A value read takes no leaf address (D-488). The name is looked up whole among
+# the names the table holds at the path, so a face name holding a dot is one
+# name (D-418); `signal_addr` in readers.jl resolves it. The simulation's method
+# is behind the readers' gate, as `series` is (§11.3).
 """
-    signal(model::Model, path::String, name::Union{Nothing,Symbol} = nothing) -> Any
-    signal(sim::Simulation, path::String, name::Union{Nothing,Symbol} = nothing) -> Any
+    signal(model::Model, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) -> Any
+    signal(sim::Simulation, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) -> Any
 
 Return a [signal](@ref g-signal)'s current value in the model's
 [signal table](@ref g-signal-table).
 
-Address an output by its [component](@ref g-component)'s path and its name. An
-input [face](@ref g-face) below the root has no address. Address a
-[bare](@ref g-bare-contract) port, the port `y`, by that name or by the path
-alone. An [assembly](@ref g-assembly)'s own path addresses its output faces,
-which resolve to the [cells](@ref g-cell) they derive from. The empty path
-addresses the [root inputs](@ref g-root-input) and the outputs the root exports,
-or a [primitive](@ref g-primitive) root's own ports.
+`path` names a [component](@ref g-component), and `name` is a name the table
+holds there, a `Symbol` or a string, matched whole. At a
+[primitive](@ref g-primitive)'s path the names are its output
+[ports](@ref g-port). An [assembly](@ref g-assembly)'s own path addresses its
+output faces, which resolve to the [cells](@ref g-cell) they derive from. The
+empty path addresses the [root inputs](@ref g-root-input) and the outputs the
+root exports, or a primitive root's own ports. A string is the name itself,
+never an address. So `signal(sim, "", "pose.v")` reads the face named
+`pose.v`, and `signal(sim, "", "pose.q[2]")` is refused as a name the table
+does not hold. Leave the name out to read a [bare](@ref g-bare-contract) port,
+the port `y`, as in
+`signal(sim, "integrator")`. An input [face](@ref g-face) below the root holds
+no signal of its own.
+
+`signal`, [`state`](@ref) and [`modes`](@ref) are the
+[value reads](@ref g-value-read). Each returns what one home holds, and Julia's
+own access walks the value, as in `signal(sim, "plant", :pose).q[2]`. A
+[selector](@ref g-selector) takes a [leaf address](@ref g-leaf-address) instead,
+and [`gather`](@ref) evaluates one now.
+
+The value follows the model's status. Before the first [`init!`](@ref) the
+[stores](@ref g-store) hold their declared initial values and the table what the
+build's [probe](@ref g-probe) evaluation left. At `:consistent` it holds a
+settled [boundary](@ref g-boundary). After a throw it holds what the throw left,
+so the read explains a failed `init!` or a failed [frame](@ref g-frame).
 
 A path naming no component is refused as `PathResolution`, with the children of
-the level it stopped at. A name the component has no port of is refused as an
-`ArgumentError` listing its ports. A name left out at a component whose output
-[contract](@ref g-contract) is named, or at an assembly, is an `ArgumentError`
-too, which tells the caller to name the port.
+the level it stopped at. Any other miss is refused as `ReadResolution`, a name
+the table does not hold there or a name left out where the output
+[contract](@ref g-contract) is named or at an assembly. Below the root, a name
+that is an input of the component is refused with what feeds it, where the
+signal can be read. At the root, a root input reads.
 
-A simulation's `signal(sim, path, name)` reads its model's. To read a signal off a
-published [snapshot](@ref g-snapshot) instead, use `signal(snapshot, path, name)`.
+A simulation's `signal(sim, path, name)` reads its model's, and is refused as
+`ServiceLifecycle` while the simulation runs. A published
+[snapshot](@ref g-snapshot) serves a running simulation, as in
+`signal(latest(sim), path, name)`.
 """
-signal(model::Model, path::String, name::Union{Nothing,Symbol} = nothing) =
-    gather_cell(model.exec.store, signal_addr(model.exec.act.layout, path, name))
+signal(model::Model, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) =
+    gather_cell(model.exec.store, signal_addr(model.deployment.build, model.exec.act.layout, path, name))
 
-# Design: §7.3, Appendix B, D-317, D-440.
+# Design: §7.3, §14.4, Appendix B, D-317, D-440, D-488.
+# A value read takes no leaf address (D-488): one leaf of a state is
+# `get_state` through `gather`. The simulation's method is behind the readers'
+# gate (§11.3).
 """
     state(model::Model, path::String) -> Any
     state(sim::Simulation, path::String) -> Any
@@ -1064,12 +1092,25 @@ Return the state of the [component](@ref g-component) at `path`, from whichever
 
 A [continuous component](@ref g-continuous-component)'s state is its `x`, read
 from the model's flat state [buffer](@ref g-buffer). A discrete component's is
-its `s`, read from its own store. A component with no state reads `nothing`. A
-simulation's state is its model's. For a component's modes, see
-[`modes`](@ref).
+its `s`, read from its own store. `state` is a [value read](@ref g-value-read),
+so the state is read whole, and Julia's own access walks it, as in
+`state(sim, "plant").q[2]`. A component with no state reads `nothing`. For a
+component's modes, see [`modes`](@ref). A [selector](@ref g-selector) such as
+[`get_state`](@ref) takes a [leaf address](@ref g-leaf-address), and
+[`gather`](@ref) evaluates one now.
+
+The value follows the model's status. Before the first [`init!`](@ref) the
+stores hold their declared initial values and the
+[table](@ref g-signal-table) what the build's [probe](@ref g-probe) evaluation
+left. At `:consistent` it holds a settled [boundary](@ref g-boundary). After a
+throw it holds what the throw left, so the read explains a failed `init!` or a
+failed [frame](@ref g-frame).
 
 A path naming no component is refused as `PathResolution`, with the children of
 the level it stopped at.
+
+A simulation's state is its model's, and the read is refused as
+`ServiceLifecycle` while the simulation runs.
 """
 function state(model::Model{T}, path::String) where {T}
     ci = _component_index(model, :state, path)
@@ -1084,7 +1125,8 @@ function state(model::Model{T}, path::String) where {T}
     reconstruct(typeof(_decls(ci).x), model.exec.xbuf, x_offset)
 end
 
-# Design: §7.3, Appendix B, D-317, D-440.
+# Design: §7.3, §14.4, Appendix B, D-317, D-440, D-488, D-490.
+# The simulation's method is behind the readers' gate (§11.3, D-488).
 """
     modes(model::Model, path::String) -> Any
     modes(sim::Simulation, path::String) -> Any
@@ -1094,11 +1136,25 @@ Return the modes of the [component](@ref g-component) at `path`, from its `m`
 
 The read changes nothing. Within a [frame](@ref g-frame) only the component's
 event handlers write its modes, and `init!`, `overlay!` and `restore!` write
-them at rest. A component with no modes reads `nothing`. A simulation's modes
-are its model's. For the rest of a component's state, see [`state`](@ref).
+them at rest. A component with no modes reads `nothing`. For the rest of a
+component's state, see [`state`](@ref).
+
+`modes` is a [value read](@ref g-value-read), so the modes are read whole, and
+Julia's own access walks them, as in `modes(sim, "engine").phase`. The
+[selector](@ref g-selector) [`get_mode`](@ref) takes a
+[leaf address](@ref g-leaf-address) instead, and [`gather`](@ref) evaluates one
+now.
+
+The value follows the model's status. Before the first [`init!`](@ref) the
+stores hold their declared initial values. At `:consistent` they hold a settled
+[boundary](@ref g-boundary). After a throw they hold what the throw left, so the
+read explains a failed `init!` or a failed frame.
 
 A path naming no component is refused as `PathResolution`, with the children of
 the level it stopped at.
+
+A simulation's modes are its model's, and the read is refused as
+`ServiceLifecycle` while the simulation runs.
 """
 function modes(model::Model, path::String)
     ci = _component_index(model, :modes, path)
@@ -1106,6 +1162,68 @@ function modes(model::Model, path::String)
     store = model.exec.mstores[ci]
     store === nothing ? nothing : store[]
 end
+
+# Design: §11.2, §14.4, §14.9, §14.10, D-406, D-407, D-488.
+# Every form resolves through readers.jl's `_resolve_entries` for a model at
+# rest, the source `:model`, and walks each address as data, so none compiles a
+# `Reader`: one evaluation cannot repay its codegen (D-488). A model at rest
+# holds no derivative of its state, so `get_deriv` is refused as
+# `:deriv_at_rest`. A tap set is its three read sets gathered in turn, the
+# method linearize.jl's, where `Taps` is defined. The simulation's method is
+# behind the readers' gate (§11.3).
+"""
+    gather(model::Model, selector) -> Any
+    gather(model::Model, read_set::Reads) -> NamedTuple
+    gather(model::Model, tap_set::Taps) -> NamedTuple
+    gather(sim::Simulation, selector) -> Any
+    gather(sim::Simulation, read_set::Reads) -> NamedTuple
+    gather(sim::Simulation, tap_set::Taps) -> NamedTuple
+
+Evaluate a [selector](@ref g-selector), a [read set](@ref g-read-set) or a
+[tap set](@ref g-taps) on the model now.
+
+A selector returns its value. A read set returns a `NamedTuple` of values
+labeled as [`reads`](@ref) labels them, and a read set mounted with
+[`at`](@ref) resolves below its prefix. A tap set returns
+`(x = …, u = …, y = …)`, each of its lists' labeled values. An address means
+here what it means in a trim problem or a [binding](@ref g-binding), so
+`gather` shows what such a read set reads at the model's current state.
+
+A selector takes a [leaf address](@ref g-leaf-address), and `gather` evaluates
+it now. [`signal`](@ref), [`state`](@ref) and [`modes`](@ref), the
+[value reads](@ref g-value-read), each return what one home holds, and Julia's
+own access walks the value. `gather` serves several
+values in one call, a read set or a tap set already in hand such as a trim
+problem's, a read only a selector names such as an inner assembly's input
+face, and reads under a shared prefix, which a mount states once.
+
+The value follows the model's status. Before the first [`init!`](@ref) the
+[stores](@ref g-store) hold their declared initial values and the
+[table](@ref g-signal-table) what the build's [probe](@ref g-probe) evaluation
+left. At `:consistent` it holds a settled [boundary](@ref g-boundary). After a
+throw it holds what the throw left, so the read explains a failed `init!` or a
+failed [frame](@ref g-frame).
+
+A path naming no [component](@ref g-component) is refused as `PathResolution`,
+and any other selector that does not resolve as `ReadResolution`. A lone
+selector's refusal is thrown alone, and a read set's are collected into one
+throw. A tap set's lists are evaluated in the order `x`, `u`, `y`, and the
+first list with a refusal throws its own. [`get_deriv`](@ref) is refused,
+since a model between frames holds no derivative of its state;
+[`trim!`](@ref) and [`linearize`](@ref) read it. A bare `NamedTuple` of
+selectors in place of a read set is refused as `ReadSetMisuse`.
+
+A simulation's `gather` reads its model's, and is refused as
+`ServiceLifecycle` while the simulation runs. A published
+[snapshot](@ref g-snapshot) takes the same calls and serves a running
+simulation, as in `gather(latest(sim), selector)`. A [device](@ref g-device)'s
+`gather(handle, snapshot)` runs its binding's reads.
+"""
+gather(model::Model{T}, selector::ReadSelector) where {T} =
+    gather_selector(selector, model.deployment.build, T, :model, model.exec)
+gather(model::Model{T}, @nospecialize(read_set::Reads)) where {T} =
+    gather_read_set(read_set, model.deployment.build, T, :model, model.exec)
+gather(::Model, @nospecialize(other)) = _not_a_read_set(other)
 
 # The primitive a read names, or `nothing` at an assembly, which holds no store.
 # A path naming no component is refused as `PathResolution` (D-440).

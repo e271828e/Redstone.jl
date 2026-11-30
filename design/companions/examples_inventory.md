@@ -182,10 +182,10 @@ functions the tutorial's chapters call:
   to the measured signal and holds the sum at its sensor's rate;
 - the constants `sensor_multipliers`, each sensor's period in base ticks,
   and `sensor_noise_psd`, the default density of each measurement's noise;
-- `aircraft()`, the plant alone under the root inputs `δe` and `δt`;
 - `level_flight(; V, h)`, the trim problem of level flight, and
   `longitudinal_taps()`, the tap set of the five states, the two inputs
-  and the outputs `h` and `V`;
+  and the outputs `h` and `V`, both on `Longitudinal()` as the model's
+  root, whose path is `""`;
 - `pitch_hold(; discrete)`, one PID on the pitch angle, on either tier,
   under the root inputs `θ_ref` and `δt`;
 - the groups `sensing(; noise_psd)`, `cascade(; standby)`,
@@ -209,12 +209,12 @@ functions the tutorial's chapters call:
   condition, with the cascade in command.
 
 **The chapters.** The tutorial builds the one model in order, and each
-chapter ends at a function of this file. The arc, with what each chapter
+chapter ends at a name of this file. The arc, with what each chapter
 teaches and shows, is `increments/roadmap_tutorial.md`.
 
 | Chapter | Ends at |
 |---|---|
-| 1. The aircraft | `aircraft()` |
+| 1. The aircraft | `Longitudinal` |
 | 2. Trim | `level_flight()` |
 | 3. Linearize | `longitudinal_taps()` |
 | 4. A first loop | `pitch_hold()` |

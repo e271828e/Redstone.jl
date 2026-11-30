@@ -1,19 +1,19 @@
 # The longitudinal aircraft's testset, pinning what `longitudinal_aircraft.md` claims. The
 # pins are probed values.
 
-import RedstoneExamples: Longitudinal, aircraft, level_flight, longitudinal_taps, lqr_gains, closed_loop,
+import RedstoneExamples: Longitudinal, level_flight, longitudinal_taps, lqr_gains, closed_loop,
     trimmed, pitch_hold, autopilot, cruise, piloted, hand_flown, approach, sensor_noise_psd
 
 
 # The aircraft trimmed at level flight, the simulation left at the commit.
 function trimmed_aircraft()
-    sim = Simulation(aircraft(); Δt_frame = 1//100)
+    sim = Simulation(Longitudinal(); Δt_frame = 1//100)
     report = trim!(sim, level_flight(); baseline = set(u = (δe = 0.0, δt = 0.5)))
     (sim, report)
 end
 
-# The aircraft's state from `plant_state` at the trim controls.
-at_trim(solution, plant_state) = combine(at("plant", plant_state), set(u = (δe = solution.δe, δt = solution.δt)))
+# The aircraft at the state values `x`, the rest at their defaults, under the trim controls.
+at_trim(solution, x) = set(; x, u = (δe = solution.δe, δt = solution.δt))
 
 # The closed loop flown from the trim, the cascade or the tracker in command, the altitude
 # reference stepped at 5 s and command handed to the other controller at `switch_at`. A staged
@@ -38,10 +38,10 @@ end
 # Chapter 3's flight: chapter 1's open loop from 55 m/s at the trim controls under the deployment
 # keywords given, its airspeed logged.
 function fly_open_loop(solution; deployment...)
-    sim = Simulation(aircraft(); deployment...)
-    init!(sim, at_trim(solution, set(x = (V = 55.0, θ = solution.θ))))
+    sim = Simulation(Longitudinal(); deployment...)
+    init!(sim, at_trim(solution, (V = 55.0, θ = solution.θ)))
     run!(sim; t_end = 120.0)
-    series(sim, reads(V = get_output("plant", :V)))
+    series(sim, reads(V = get_output("", :V)))
 end
 
 # The largest airspeed gap between two flights at the whole seconds of chapter 3's comparison.
@@ -126,7 +126,7 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
     gains = lqr_gains(linearization)
 
     @testset "the aircraft, the chapters' loops and the closed loop build under both activations (§9.4)" begin
-        for model in (aircraft(), pitch_hold(), pitch_hold(discrete = true), autopilot(solution), piloted(solution),
+        for model in (Longitudinal(), pitch_hold(), pitch_hold(discrete = true), autopilot(solution), piloted(solution),
                       approach(solution), closed_loop(solution, gains))
             @test build(model; activations = (Float64, ProbeDual)) isa Build
         end
@@ -139,7 +139,7 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
         @test solution.δe ≈ 0.025058167737049112 atol = 1e-6
         @test solution.δt ≈ 0.37233719527321874 atol = 1e-6
         @test all(residual -> abs(residual) < 1e-9, report.residuals)
-        plant_state = state(sim, "plant")
+        plant_state = state(sim, "")
         @test plant_state.V == 50.0
         @test plant_state.γ == 0.0
         @test plant_state.q == 0.0
@@ -163,11 +163,11 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
     end
 
     @testset "the open loop from 55 m/s crosses the trim airspeed every half phugoid period (§10.2)" begin
-        open_loop = Simulation(aircraft(); Δt_frame = 1//100)
-        init!(open_loop, at_trim(solution, set(x = (V = 55.0, θ = solution.θ))))
+        open_loop = Simulation(Longitudinal(); Δt_frame = 1//100)
+        init!(open_loop, at_trim(solution, (V = 55.0, θ = solution.θ)))
         run!(open_loop; t_end = 120.0)
         times = logged_times(open_loop)
-        Vs = logged_signal(open_loop, "plant", :V)
+        Vs = logged_signal(open_loop, "", :V)
         @test length(times) == 12001
         @test minimum(Vs) < 47
         # The probe's crossings: 6.62, 20.12, 33.9, 47.45, 61.19, 74.78.
@@ -183,16 +183,15 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
         @test ẋ.q ≈ 1.020833 atol = 1e-6
         @test ẋ.θ == 0.0
         @test ẋ.h == 0.0
-        page = Simulation(aircraft(); Δt_frame = 1//100)
-        init!(page, combine(at("plant", set(x = (V = 55.0, θ = 0.019930))),
-                            set(u = (δe = 0.025058, δt = 0.37234))))
+        page = Simulation(Longitudinal(); Δt_frame = 1//100)
+        init!(page, set(x = (V = 55.0, θ = 0.019930), u = (δe = 0.025058, δt = 0.37234)))
         run!(page; t_end = 120.0)
         times = logged_times(page)
-        Vs = logged_signal(page, "plant", :V)
+        Vs = logged_signal(page, "", :V)
         @test length(times) == 12001
         @test minimum(Vs) ≈ 45.872 atol = 1e-3
         @test maximum(Vs) == 55.0
-        @test maximum(logged_signal(page, "plant", :h)) ≈ 1046.016 atol = 1e-3
+        @test maximum(logged_signal(page, "", :h)) ≈ 1046.016 atol = 1e-3
         # The probe's upward crossings: 20.12, 47.45, 74.78, 102.11.
         upward = [times[i] for i in 2:length(Vs) if Vs[i - 1] < 50.0 ≤ Vs[i]]
         @test length(upward) == 4
@@ -200,15 +199,15 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
     end
 
     @testset "chapter 2: an empty baseline trims to the same point, the aircraft rests on the committed trim, and at 20 m/s the trim stalls on the pitch bound and commits nothing (§14.8)" begin
-        resting = Simulation(aircraft(); Δt_frame = 1//100)
+        resting = Simulation(Longitudinal(); Δt_frame = 1//100)
         unbased = trim!(resting, level_flight(); baseline = set())
         @test unbased.n_iterations == 4
         @test all(name -> isapprox(unbased.solution[name], solution[name]; atol = 1e-12), keys(solution))
         # The probe's largest departures over 120 s: 1.07e-9 m/s and 1.67e-8 m.
         run!(resting; t_end = 120.0)
-        @test maximum(abs, logged_signal(resting, "plant", :V) .- 50.0) < 1e-8
-        @test maximum(abs, logged_signal(resting, "plant", :h) .- 1000.0) < 1e-7
-        slow_sim = Simulation(aircraft(); Δt_frame = 1//100)
+        @test maximum(abs, logged_signal(resting, "", :V) .- 50.0) < 1e-8
+        @test maximum(abs, logged_signal(resting, "", :h) .- 1000.0) < 1e-7
+        slow_sim = Simulation(Longitudinal(); Δt_frame = 1//100)
         slow = trim!(slow_sim, level_flight(V = 20.0); baseline = set())
         @test slow.status == :stalled
         @test slow.saturated == [(:θ, :upper)]

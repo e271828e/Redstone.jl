@@ -20,9 +20,9 @@ starts by trimming.
 
 ```@example linearize
 import Redstone: Simulation, trim!, set
-import RedstoneExamples: Longitudinal, aircraft, level_flight
+import RedstoneExamples: Longitudinal, level_flight
 
-sim = Simulation(aircraft(); Δt_frame = 1//100)
+sim = Simulation(Longitudinal(); Δt_frame = 1//100)
 solution = trim!(sim, level_flight(); baseline = set()).solution
 ```
 
@@ -55,11 +55,10 @@ input that you leave out stays fixed at the operating point.
 import Redstone: taps, get_state, get_input_face, get_output
 
 longitudinal_taps() = taps(
-    x = (V = get_state("plant", :V), γ = get_state("plant", :γ),
-         θ = get_state("plant", :θ), q = get_state("plant", :q),
-         h = get_state("plant", :h)),
+    x = (V = get_state("", :V), γ = get_state("", :γ), θ = get_state("", :θ),
+         q = get_state("", :q), h = get_state("", :h)),
     u = (δe = get_input_face(:δe), δt = get_input_face(:δt)),
-    y = (h = get_output("plant", :h), V = get_output("plant", :V)))
+    y = (h = get_output("", :h), V = get_output("", :V)))
 ```
 
 [`linearize`](@ref) takes the simulation and the tap set. With nothing else it
@@ -151,14 +150,14 @@ The flight is the one of chapter 1, started 5 m/s fast at the trim's controls.
 A function flies it under any deployment and returns the airspeed.
 
 ```@example linearize
-import Redstone: init!, run!, at, combine, series, reads
+import Redstone: init!, run!, series, reads
 
 function fly(; deployment...)
-    sim = Simulation(aircraft(); deployment...)
-    init!(sim, combine(at("plant", set(x = (V = 55.0, θ = solution.θ))),
-                       set(u = (δe = solution.δe, δt = solution.δt))))
+    sim = Simulation(Longitudinal(); deployment...)
+    init!(sim, set(x = (V = 55.0, θ = solution.θ),
+                   u = (δe = solution.δe, δt = solution.δt)))
     run!(sim; t_end = 120.0)
-    series(sim, reads(V = get_output("plant", :V)))
+    series(sim, reads(V = get_output("", :V)))
 end
 
 reference = fly(Δt_frame = 1//100)
@@ -173,7 +172,8 @@ fly(Δt_frame = 1)
 One step per frame is now a step of 1 s, most of a short period. A step that
 long cannot follow an oscillation of 1.40 s, and the state diverges within
 four frames. The framework stops the run at the first
-value that is not finite, and names the component, the state and the instant.
+value that is not finite, and names the state, the instant and the component,
+here the root component.
 
 The step does not have to follow the frame. `h_max` bounds the step, and the
 method then divides each frame into the fewest equal steps that respect the
@@ -263,5 +263,5 @@ linearize(sim, RedstoneExamples.longitudinal_taps()).A == A
 The next chapter starts from the shipped names.
 
 ```julia
-import RedstoneExamples: aircraft, level_flight, longitudinal_taps
+import RedstoneExamples: Longitudinal, level_flight, longitudinal_taps
 ```

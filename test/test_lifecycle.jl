@@ -265,6 +265,38 @@ function test_lifecycle()
         @test termination(sim).source === ModelRequestedStop("stop", :y, "input at level")
     end
 
+    @testset "a simulation's `signal`, `state`, `gather` and `modes` are refused while it runs, and admitted in every other state (§11.3, §12.6, D-488)" begin
+        # The four reads through a source, at a primitive `c` and its port `name`.
+        four_reads(source, name) = (signal(source, "c", name), state(source, "c"),
+                              gather(source, get_output("c", name)), modes(source, "c"))
+        # The run holds until the input arming its stop request is staged, as in
+        # the freeze's testset above, so the reads made while it runs race nothing.
+        sim = Simulation(armed(); Δt_frame = 1//100)
+        @test lifecycle(sim) === :built && four_reads(sim, :on) == four_reads(sim.model, :on)
+        init!(sim, set(u = (in = 0.0,)))
+        @test lifecycle(sim) === :initialized && four_reads(sim, :on) == (false, nothing, false, (state = :armed, count = 0))
+        attach!(sim, TailProbe(), NoClaim())   # the loop yields every frame (§12.2)
+        task = Threads.@spawn run!(sim; t_end = 3.0e5)
+        while lifecycle(sim) !== :running && !istaskdone(task)   # a missed start fails below, never hangs
+            yield()
+        end
+        refusals = [failure(read) for read in (() -> signal(sim, "c", :on), () -> state(sim, "c"),
+                                               () -> gather(sim, get_output("c", :on)), () -> modes(sim, "c"))]
+        stage!(sim, "in" => 1.0)
+        wait(task)
+        @test all(err -> err isa DiagnosticError{ServiceLifecycle}, refusals)
+        @test [(diagnostic(err).op, diagnostic(err).status) for err in refusals] ==
+              [(:signal, :running), (:state, :running), (:gather, :running), (:modes, :running)]
+        @test diagnostic(first(refusals)).legal == [:built, :initialized, :stopped, :errored]
+        @test lifecycle(sim) === :stopped && four_reads(sim, :on) == four_reads(sim.model, :on)
+        # A post-mortem read is admitted, and reads what the throw left.
+        crashed = Simulation(fed(Exploder(), "arm"); Δt_frame = 1//10)
+        init!(crashed, set(u = (in = false,)))
+        stage!(crashed, "in" => true)
+        @test_throws StepError run!(crashed; t_end = 5.0)
+        @test lifecycle(crashed) === :errored && isequal(four_reads(crashed, :q), four_reads(crashed.model, :q))
+    end
+
     @testset "`lifecycle(sim)` is derived from the model's status, the running flag and the closed run (§12.6, D-317)" begin
         sim = Simulation(feedback_model(); Δt_frame = 1//50)
         @test lifecycle(sim) === :built && sim.model.status === :built

@@ -2824,7 +2824,7 @@ function publish!(sim::Simulation, roster::Vector{RosterEntry},
     run = sim.run
     snapshot = Snapshot(sim.model.exec.clock.t, run.frame, run.boundary,
                         capture_stores(sim.model.exec.store),
-                        sim.model.exec.act.layout, _status(sim, roster, pacer))
+                        sim.model.deployment.build, _status(sim, roster, pacer))
     run.boundary += 1
     @atomic :release sim.plane.published.latest = snapshot
     # reloaded, so the log stores the box the release-store made (§9.8)
@@ -2883,8 +2883,13 @@ before anything is published.
 
 A reader on any task may hold a snapshot for as long as it likes without
 coordinating with the loop, since nothing in it is ever written again. Read a
-[signal](@ref g-signal) off it with `signal(snapshot, path, name)`, one of the methods
-of [`signal`](@ref).
+[signal](@ref g-signal) off it with `signal(snapshot, path, name)`, one of the
+methods of [`signal`](@ref), and evaluate a [selector](@ref g-selector) or a
+[read set](@ref g-read-set) on it with [`gather`](@ref).
+
+`latest` serves a running simulation. While the simulation runs, `signal`,
+`state`, `gather` and `modes` on the simulation itself are refused as
+`ServiceLifecycle`, since the loop owns its table and its stores.
 """
 latest(sim::Simulation) = @atomic :acquire sim.plane.published.latest
 
@@ -2979,11 +2984,12 @@ and `boundary` beside `columns`, a `NamedTuple` keyed as the read set labels its
 entries. Before anything is published the columns are empty, typed all the same.
 
 `series` is refused as `ServiceLifecycle` while `running`, as `logged` is. A
-bare `NamedTuple` of [selectors](@ref g-selector) in place of a read set is
-refused as `ReadSetMisuse`, and so is a read labeled `t`, `frame`, `boundary`
-or `columns`, the names of the series' own fields. A selector or mount whose
-path names no [component](@ref g-component) is refused as `PathResolution`, and
-any other selector that does not resolve as `ReadResolution`.
+bare `NamedTuple` of [selectors](@ref g-selector) or a whole
+[tap set](@ref g-taps) in place of a read set is refused as `ReadSetMisuse`,
+and so is a read labeled `t`, `frame`, `boundary` or `columns`, the names of
+the series' own fields. A selector or mount whose path names no
+[component](@ref g-component) is refused as `PathResolution`, and any other
+selector that does not resolve as `ReadResolution`.
 """
 function series(sim::Simulation, @nospecialize(read_set::Reads))
     # a label the series' fields already take could not read as a property
@@ -3002,9 +3008,9 @@ end
 
 # A bare NamedTuple of selectors is the read side's §14.2 misuse, refused with
 # the directive `reads` names rather than a `MethodError`, as `_compile_reads`
-# and `taps` refuse it (readers.jl).
-series(::Simulation, other) = throw(DiagnosticError(
-    ReadSetMisuse(observed = typeof(other), reason = :not_a_read_set)))
+# and `taps` refuse it (readers.jl). A whole tap set is refused with its lists
+# named, through `_not_a_read_set`'s `Taps` method (linearize.jl, D-488).
+series(::Simulation, other) = _not_a_read_set(other)
 
 # One column, the function barrier: specialized on the entry's leaf type and
 # chain alone, the eltype read off the resolved chain so an empty log yields
@@ -3056,19 +3062,18 @@ end
 
 # The table's reads on the simulation, each forwarded to its model (model.jl, D-317).
 
-# Design: §7.3, Appendix B, D-317, D-440.
-# Its line sits on `signal(model, ...)`'s docstring, as `state` and `modes` do. It
-# returns a signal's current value in the simulation's signal table. Address an
-# output by its component's path and its name. An input face below the root has
-# no address. Address a bare port, the port `y`, by that name or by the path
-# alone. An assembly's own path addresses its output faces. The empty path
-# addresses the root inputs and the outputs the root exports, or a primitive
-# root's own ports. The read is its model's, as `signal(model, path, name)` gives
-# it. To read a signal off a published snapshot instead, use
-# `signal(snapshot, path, name)`. A path naming no component is refused as
-# `PathResolution`, with the children of the level it stopped at, and a name the
-# component has no port of as an `ArgumentError` listing its ports.
-signal(sim::Simulation, path::String, name::Union{Nothing,Symbol} = nothing) =
-    signal(sim.model, path, name)
-state(sim::Simulation, path::String) = state(sim.model, path)
-modes(sim::Simulation, path::String) = modes(sim.model, path)
+# Design: §7.3, §11.3, §14.4, Appendix B, D-317, D-440, D-488.
+# Their lines sit on the model's docstrings, as `modes`' does. Each reads its
+# model's: `signal` a signal's current value in the simulation's signal table,
+# `state` a component's state, `gather` a selector, a read set or a tap set
+# evaluated now, and `modes` a component's modes. Each is a stopped-sim read
+# behind the readers' gate, as `series` is: while the loop runs it owns the
+# table and the stores, and `latest(sim)` serves `signal` and `gather` instead.
+# A path naming no component is refused as `PathResolution`, with the children
+# of the level it stopped at, and any other read that does not resolve as
+# `ReadResolution`.
+signal(sim::Simulation, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) =
+    (assert_stopped(sim, :signal); signal(sim.model, path, name))
+state(sim::Simulation, path::String) = (assert_stopped(sim, :state); state(sim.model, path))
+gather(sim::Simulation, @nospecialize(read)) = (assert_stopped(sim, :gather); gather(sim.model, read))
+modes(sim::Simulation, path::String) = (assert_stopped(sim, :modes); modes(sim.model, path))

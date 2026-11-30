@@ -95,49 +95,37 @@ contact_handler(::GroundContact, _) = (m = (contact = true,),)
 state_events(::GroundContact) = (touchdown = StateEvent(contact_guard, contact_handler),)
 
 """
-    aircraft()
-
-The plant alone, `Longitudinal()` as the child `plant`, under the root inputs
-`δe` and `δt`. A leaf may be the root on its own (D-208); the `Group` is there
-only to give the plant the path `"plant"` it has in `pitch_hold`, `autopilot`,
-`piloted` and `closed_loop`, so the trim problem, the taps and every reader
-address it the same way in each.
-"""
-aircraft() = Group((; plant = Longitudinal());
-                   input_wires = ("δe" => "plant/δe", "δt" => "plant/δt"))
-
-"""
     level_flight(; V = 50.0, h = 1000.0)
 
 The trim problem of level flight at airspeed `V` and altitude `h` on
-`aircraft()` (§14.7). The decisions are the pitch angle `θ`, the elevator `δe`
-and the throttle `δt`. The condition writes `θ` into the plant's state beside
-the held `V`, `γ = 0`, `q = 0` and `h`, and `δe`, `δt` into the root inputs.
-The reads are the derivatives of `V`, `γ` and `q`, and the residuals are the
-reads themselves, each to `1e-9`. `longitudinal_aircraft.md`, section 2.
+`Longitudinal()` as the root, whose inputs are the root inputs and whose path
+is `""` (§14.7, D-208). The decisions are the pitch angle `θ`, the elevator
+`δe` and the throttle `δt`. The condition writes `θ` into the state beside the
+held `V`, `γ = 0`, `q = 0` and `h`, and `δe`, `δt` into the root inputs. The
+reads are the derivatives of `V`, `γ` and `q`, and the residuals are the reads
+themselves, each to `1e-9`. `longitudinal_aircraft.md`, section 2.
 """
 level_flight(; V = 50.0, h = 1000.0) = TrimProblem(
     guess = (θ = 0.0, δe = 0.0, δt = 0.5),
     lower = (θ = -0.3, δe = -0.5, δt = 0.0),
     upper = (θ = 0.3, δe = 0.5, δt = 1.0),
-    condition = d -> combine(at("plant", set(x = (V = V, γ = 0.0, θ = d.θ, q = 0.0, h = h))),
-                             set(u = (δe = d.δe, δt = d.δt))),
-    reads = reads(V̇ = get_deriv("plant", :V), γ̇ = get_deriv("plant", :γ), q̇ = get_deriv("plant", :q)),
+    condition = d -> set(x = (V = V, γ = 0.0, θ = d.θ, q = 0.0, h = h), u = (δe = d.δe, δt = d.δt)),
+    reads = reads(V̇ = get_deriv("", :V), γ̇ = get_deriv("", :γ), q̇ = get_deriv("", :q)),
     residuals = (derivatives, d) -> (V̇ = derivatives.V̇, γ̇ = derivatives.γ̇, q̇ = derivatives.q̇),
     tolerances = (V̇ = 1e-9, γ̇ = 1e-9, q̇ = 1e-9))
 
 """
     longitudinal_taps()
 
-The tap set of `aircraft()` (§14.10): the five states in the order
-`(V, γ, θ, q, h)`, the two inputs `(δe, δt)`, and the outputs `(h, V)`, the
-command variables of the tracker in `closed_loop`.
+The tap set of `Longitudinal()` as the root (§14.10, D-208): the five states in
+the order `(V, γ, θ, q, h)`, the two inputs `(δe, δt)`, and the outputs
+`(h, V)`, the command variables of the tracker in `closed_loop`.
 """
 longitudinal_taps() = taps(
-    x = (V = get_state("plant", :V), γ = get_state("plant", :γ), θ = get_state("plant", :θ),
-         q = get_state("plant", :q), h = get_state("plant", :h)),
+    x = (V = get_state("", :V), γ = get_state("", :γ), θ = get_state("", :θ),
+         q = get_state("", :q), h = get_state("", :h)),
     u = (δe = get_input_face(:δe), δt = get_input_face(:δt)),
-    y = (h = get_output("plant", :h), V = get_output("plant", :V)))
+    y = (h = get_output("", :h), V = get_output("", :V)))
 
 """
     pitch_hold(; discrete = false)

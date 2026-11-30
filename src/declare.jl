@@ -960,7 +960,8 @@ not known here; `at_component` fills it.
 
 A few reads stay bare because the build already invoked the same declaration
 through this accessor and it returned: `conditions.jl`'s `_resolve_entries`,
-`_store_bases` and `_declared_workspace`, build.jl's `establish_defaults!`,
+`_store_bases` and `_declared_workspace`, readers.jl's `get_mode` resolution
+(`_read_shape` and `_resolve_selector`), build.jl's `establish_defaults!`,
 `children` reaching `assembly.jl`'s `_children`, and
 `tracer.jl`'s sampled `_trace_direct`.
 """

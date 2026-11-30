@@ -509,9 +509,12 @@ end
 # one — the log, a post-run inspector — indexes it without consulting the loop.
 # The framework status is the per-writer diagnostic account, frozen. Built in
 # private memory by copying the cell buffers, then handed out through one
-# release-store; nothing reachable from a published snapshot is ever written
-# again, which is what makes the lock-free read sound. The state stores (`x`,
-# `s`, `m`) are deliberately not carried (§11.2).
+# release-store; nothing a published snapshot holds of its own is ever written
+# again, which is what makes the read of its table lock-free. A read by hand
+# also resolves against the build it holds, whose activation lookup takes the
+# build's lock; the nominal activation it reads was settled by the build and
+# never changes (D-489). The state stores (`x`, `s`, `m`) are deliberately not
+# carried (§11.2).
 """
     Snapshot
 
@@ -526,8 +529,9 @@ as it likes.
 [`latest`](@ref) returns the newest snapshot, [`wait_next_snapshot`](@ref) the
 newest once an unseen one is published and [`logged`](@ref) the retained ones.
 Read a root input or an output off a snapshot with `signal(snapshot, path, name)`,
-a method of [`signal`](@ref) addressed exactly as the live table. Read a
-[device](@ref g-device)'s [read set](@ref g-read-set) with [`gather`](@ref).
+a method of [`signal`](@ref) addressed exactly as the live table. Evaluate a
+[selector](@ref g-selector), a [read set](@ref g-read-set) or a
+[tap set](@ref g-taps) on it with [`gather`](@ref).
 
 A snapshot holds these fields, beside the table that `signal` reads.
 
@@ -546,42 +550,85 @@ struct Snapshot{T,S<:StoreBundle}
     frame::Int
     boundary::Int     # the trajectory's published-boundary ordinal (§12.3, D-230); boundary zero = 0
     store::S
-    layout::Layout    # build-frozen addressing, shared, never copied
+    build::Build      # the build it was published from, its addressing, shared, never copied (D-489)
     status::FrameworkStatus
 end
 
-# Design: §11.2, D-440.
+# Design: §11.2, §14.4, D-418, D-437, D-440, D-488, D-489.
+# The snapshot holds the build it was published from, so its reads resolve
+# exactly as on the live table, an input's feeder named included (D-489).
 """
-    signal(snapshot::Snapshot, path::String, name::Union{Nothing,Symbol} = nothing) -> Any
+    signal(snapshot::Snapshot, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) -> Any
 
 Return a [signal](@ref g-signal)'s value in the [snapshot](@ref g-snapshot)'s
 [signal table](@ref g-signal-table), as published at its
 [boundary](@ref g-boundary).
 
 A snapshot carries the whole signal table, [root inputs](@ref g-root-input)
-included. Address an output exactly as in the live table, by its
-[component](@ref g-component)'s path and its name. An input [face](@ref g-face)
-below the root has no address. Address a [bare](@ref g-bare-contract) port, the
-port `y`, by that name or by the path alone. An [assembly](@ref g-assembly)'s
-own path addresses its output faces. The empty path addresses the root inputs
-and the outputs the root exports, or a [primitive](@ref g-primitive) root's own
-ports.
+included. Address a signal exactly as in the live table, by its
+[component](@ref g-component)'s path and a name the table holds there, a
+`Symbol` or a string, matched whole. An input [face](@ref g-face) below the root
+has no address. Leave the name out to read a [bare](@ref g-bare-contract) port,
+the port `y`. An [assembly](@ref g-assembly)'s own path addresses its output
+faces. The empty path addresses the root inputs and the outputs the root
+exports, or a [primitive](@ref g-primitive) root's own ports.
+
+`signal` is a [value read](@ref g-value-read). It returns what one cell holds,
+and Julia's own access walks the value, as in
+`signal(snapshot, "plant", :pose).q[2]`. A [selector](@ref g-selector)
+takes a [leaf address](@ref g-leaf-address) instead, and [`gather`](@ref)
+evaluates one on the snapshot.
 
 Nothing in a published snapshot is written again, so the read is safe from any
-task.
+task, a running simulation's included.
 
-A path naming no component is refused as `PathResolution`, and a name the
-component has no port of as an `ArgumentError` listing its ports, as on the live
-table. A name left out at a component whose output
-[contract](@ref g-contract) is named, or at an assembly, is an `ArgumentError`
-too, which tells the caller to name the port.
+A path naming no component is refused as `PathResolution`, and any other
+miss as `ReadResolution`, as on the live table. Below the root, an input's
+name is refused with the port or root input that feeds it. At the root, a root
+input reads.
 
 A snapshot carries no state, only ports. For a signal's live value, see
 `signal(sim, path, name)` and `signal(model, path, name)`, and for snapshots
 themselves, [`latest`](@ref) and [`logged`](@ref).
 """
-signal(snapshot::Snapshot, path::String, name::Union{Nothing,Symbol} = nothing) =
-    gather_cell(snapshot.store, signal_addr(snapshot.layout, path, name))
+signal(snapshot::Snapshot{T}, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) where {T} =
+    gather_cell(snapshot.store, signal_addr(snapshot.build, activation(snapshot.build, T).layout, path, name))
+
+# Design: §11.2, §14.4, §14.10, D-406, D-488, D-490.
+# A snapshot is a table source, so the resolution is `_resolve_entries`' for
+# `:table` and refuses a store selector (D-406). The read walks each address as
+# data over the snapshot's store and compiles no `Reader` (D-488). A tap set is
+# its three read sets gathered in turn, the method linearize.jl's, where `Taps`
+# is defined; its `x` list's store selectors are refused here as anywhere.
+"""
+    gather(snapshot::Snapshot, selector) -> Any
+    gather(snapshot::Snapshot, read_set::Reads) -> NamedTuple
+    gather(snapshot::Snapshot, tap_set::Taps) -> NamedTuple
+
+Evaluate a [selector](@ref g-selector), or each selector of a
+[read set](@ref g-read-set), on the [snapshot](@ref g-snapshot)'s
+[signal table](@ref g-signal-table).
+
+A selector returns its value, and a read set a `NamedTuple` labeled as
+[`reads`](@ref) labels it, a read set mounted with [`at`](@ref) resolving below
+its prefix. The addresses mean what they mean on a live model. The read is safe
+from any task, a running simulation's included.
+
+A snapshot carries no [stores](@ref g-store), so [`get_state`](@ref),
+[`get_deriv`](@ref) and [`get_mode`](@ref) are refused as `ReadResolution`, as
+is any other selector that does not resolve. A mode reaches the log only
+through an output port that returns it. A
+path naming no [component](@ref g-component) is refused as `PathResolution`. A
+lone selector's refusal is thrown alone, and a read set's are collected into one
+throw. A [tap set](@ref g-taps) is evaluated list by list as on a model, so
+the `get_state` selectors of its `x` list are refused. For one value by path,
+use [`signal`](@ref).
+"""
+gather(snapshot::Snapshot{T}, selector::ReadSelector) where {T} =
+    gather_selector(selector, snapshot.build, T, :table, snapshot.store)
+gather(snapshot::Snapshot{T}, @nospecialize(read_set::Reads)) where {T} =
+    gather_read_set(read_set, snapshot.build, T, :table, snapshot.store)
+gather(::Snapshot, @nospecialize(other)) = _not_a_read_set(other)
 
 # A compiled read set's gather over a snapshot's store (§11.2, §14.4): a
 # binding's reads, compiled at attach for a table source, run per snapshot on

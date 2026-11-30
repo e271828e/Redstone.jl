@@ -6,7 +6,7 @@ beside the output the build of this site produced. The physics is stated,
 not derived. Each result is checked against a hand estimate or a second
 computation of it.
 
-Every chapter ends at a function of the examples package,
+Every chapter ends at a name of the examples package,
 `RedstoneExamples`, so you can start any chapter from the one before
 without writing it. The package lives in the `examples` folder of the
 repository. Add it beside Redstone:

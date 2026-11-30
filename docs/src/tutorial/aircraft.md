@@ -6,8 +6,8 @@ CurrentModule = Redstone
 
 This chapter builds the model the rest of the tutorial flies, an aircraft
 moving in its vertical plane. You write its five equations of motion as one
-[component](@ref g-component), give that component a name inside a group, and
-fly it for two minutes from a state that is not an equilibrium. The chapter
+[component](@ref g-component), make that component the whole model, and fly it
+for two minutes from a state that is not an equilibrium. The chapter
 ends at a plot of the oscillation that follows, in which the aircraft trades
 airspeed for altitude every 27 seconds.
 
@@ -136,30 +136,14 @@ returns the derivative at the default state with the elevator centered and
 half throttle. The airspeed, the flight path and the pitch rate all have a
 rate there, so this state is not an equilibrium.
 
-## A name for the plant
+## The root and the frame
 
 A model is a tree of components. A component with no children, such as
-`Longitudinal`, is a [primitive](@ref g-primitive). An
-[assembly](@ref g-assembly) holds child components and wires them together,
-as a Simulink subsystem does, and [`Group`](@ref) is the ready-made one.
-
-The aircraft could be the whole tree. You wrap it in a group all the same, as
-its one child `plant`. Every part of a tree is addressed by its path, and
-`"plant"` is the path the aircraft keeps in every later chapter, where
-controllers sit beside it.
-
-The group's `input_wires` name the [root inputs](@ref g-root-input), the
-inputs the model takes from outside. Each entry routes one of them to an input
-of a child.
-
-```@example aircraft
-import Redstone: Group
-
-aircraft() = Group((; plant = Longitudinal());
-                   input_wires = ("δe" => "plant/δe", "δt" => "plant/δt"))
-```
-
-## The frame
+`Longitudinal`, is a [primitive](@ref g-primitive), and a primitive may be the
+whole tree, its root. The root's inputs are the
+[root inputs](@ref g-root-input), the inputs the model takes from outside.
+Every part of a tree is addressed by its path, and the root's path is the
+empty string `""`.
 
 A simulation advances in [frames](@ref g-frame) of a fixed period,
 [`Δt_frame`](@ref g-dt_frame). At the start of each frame the values written
@@ -174,7 +158,7 @@ instants are exact.
 ```@example aircraft
 import Redstone: Simulation
 
-sim = Simulation(aircraft(); Δt_frame = 1//100)
+sim = Simulation(Longitudinal(); Δt_frame = 1//100)
 ```
 
 The simulation is built and holds no state yet. Its deployment line shows the
@@ -196,28 +180,23 @@ you must give each one a value.
 
 You give values through a [condition](@ref g-condition), which says what to
 set and where. A condition is sparse. It names only what differs from the
-declared defaults. Three functions build it.
-
-- [`set`](@ref) sets values at one level of the tree, in that level's own
-  names. At the root, `set(u = …)` names the root inputs.
-- [`at`](@ref) moves a condition down to a child, so that
-  `at("plant", set(x = …))` names the aircraft's states.
-- [`combine`](@ref) collects conditions into one.
+declared defaults. [`set`](@ref) builds one. It sets values at one level of
+the tree, in that level's own names. At this model's root, `set(x = …)` names
+the aircraft's states and `set(u = …)` the root inputs.
 
 The flight starts 5 m/s fast. The pitch angle, the elevator and the throttle
 are those that hold level flight at 50 m/s. They are typed in here, and
 [chapter 2](trim.md) computes them.
 
 ```@example aircraft
-import Redstone: set, at, combine, state
+import Redstone: set, state
 
-start = combine(at("plant", set(x = (V = 55.0, θ = 0.019930))),
-                set(u = (δe = 0.025058, δt = 0.37234)))
+start = set(x = (V = 55.0, θ = 0.019930), u = (δe = 0.025058, δt = 0.37234))
 init!(sim, start)
-state(sim, "plant")
+state(sim, "")
 ```
 
-[`state`](@ref) reads the aircraft's state back. The condition set two of its
+[`state`](@ref) reads the aircraft's state back at the root's path. The condition set two of its
 fields, and the other three kept their defaults.
 
 ## The flight
@@ -238,12 +217,13 @@ initial one and one per frame.
 [`series`](@ref) gathers the log into columns. It takes a
 [read set](@ref g-read-set), which [`reads`](@ref) builds from labeled
 [selectors](@ref g-selector). A selector names one value in the tree, and
-[`get_output`](@ref) names an output of a component by its path.
+[`get_output`](@ref) names an output of a component by its path, here the
+root's.
 
 ```@example aircraft
 import Redstone: series, reads, get_output
 
-flight = series(sim, reads(V = get_output("plant", :V), h = get_output("plant", :h)))
+flight = series(sim, reads(V = get_output("", :V), h = get_output("", :h)))
 ```
 
 Each label is a column, read as a property beside the time `t`.
@@ -279,21 +259,20 @@ period of the oscillation.
 
 ## Where this chapter ends
 
-The examples package ships this chapter's model as the function `aircraft`,
-and the component as `Longitudinal`. The same flight on the shipped model
-gives the same airspeed, bit for bit.
+The examples package ships this chapter's component as `Longitudinal`. The
+same flight on the shipped component gives the same airspeed, bit for bit.
 
 ```@example aircraft
 import RedstoneExamples
 
-shipped = Simulation(RedstoneExamples.aircraft(); Δt_frame = 1//100)
+shipped = Simulation(RedstoneExamples.Longitudinal(); Δt_frame = 1//100)
 init!(shipped, start)
 run!(shipped; t_end = 120.0)
-series(shipped, reads(V = get_output("plant", :V))).V == flight.V
+series(shipped, reads(V = get_output("", :V))).V == flight.V
 ```
 
-The next chapters start from the shipped names.
+The next chapters start from the shipped name.
 
 ```julia
-import RedstoneExamples: Longitudinal, aircraft
+import RedstoneExamples: Longitudinal
 ```

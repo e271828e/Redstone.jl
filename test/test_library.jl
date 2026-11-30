@@ -1192,7 +1192,7 @@ function test_library()
             @test signal(sim, "m") ≈ sum(window) / 3 rtol = 1e-12
         end
         # The named output side keeps the face `y`, so a headless read refuses.
-        @test_throws ArgumentError signal(sim, "d")
+        @test diagnostic(failure(() -> signal(sim, "d"))).reason === :port_shape
         vector_sim = Simulation(fed_by(Constant(SVector(1.0, -2.0)), Delay(K = 2, v0 = SVector(0.0, 0.0), taps = true));
                                 Δt_frame = 1//100, Δt_base = 1//100)
         init!(vector_sim, set())

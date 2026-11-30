@@ -538,6 +538,14 @@ function diagnostics_kind_set()
                            path = "a/b", field = :q, declares = :state_field, candidates = [:p]),
             ReadResolution(label = :r, selector = "get_state(\"a/b\")", reason = :store_shape,
                            path = "a/b", declares = :state_field, candidates = [:p]),
+            ReadResolution(label = :r, selector = "get_mode(\"a/b\", :p)", reason = :store_selector,
+                           path = "a/b", field = :p, declares = :mode_field),
+            ReadResolution(label = :r, selector = "get_mode(\"a/b\", :q)", reason = :undeclared,
+                           path = "a/b", field = :q, declares = :mode_field, candidates = [:p]),
+            ReadResolution(label = :r, selector = "get_mode(\"a/b\")", reason = :store_shape,
+                           path = "a/b", declares = :mode_field, candidates = [:p]),
+            ReadResolution(label = :r, selector = "get_mode(\"a/b\")", reason = :store_shape,
+                           path = "a/b", declares = :mode_field),
             ReadResolution(label = :r, selector = "get_state(\"a/b\", :q)", reason = :undeclared,
                            path = "a/b", field = :q, declares = :state_field, candidates = [:x]),
             ReadResolution(label = :r, selector = "get_output(\"a/b\")", reason = :port_shape,
@@ -1063,6 +1071,72 @@ function diagnostics_kind_set()
               "the read labeled `a` is get_state(\"p\"), and the address names no field, which only " *
               "a bare store leaves out, and `p`'s state is not bare — its state field names are " *
               "`q`, `v`; name the field at the head of the address (§14.4, D-438)"
+        # The same against modes, named or absent, and a mode's unknown name (D-490).
+        @test message(ReadResolution(label = :a, selector = "get_mode(\"p\")", reason = :store_shape,
+                                     path = "p", declares = :mode_field, candidates = [:phase])) ==
+              "the read labeled `a` is get_mode(\"p\"), and the address names no mode, which only " *
+              "a bare `m` store leaves out, and `p`'s modes are named — they are `phase`; name the " *
+              "mode at the head of the address (§14.4, D-438, D-490)"
+        @test message(ReadResolution(selector = "get_mode(\"p\")", reason = :store_shape, path = "p",
+                                     declares = :mode_field)) ==
+              "the read is get_mode(\"p\"), and the address names no mode, and `p` declares no " *
+              "modes (§14.4, D-438, D-490)"
+        @test message(ReadResolution(selector = "get_mode(\"p\", :z)", reason = :undeclared, path = "p",
+                                     field = :z, declares = :mode_field, candidates = [:phase])) ==
+              "the read is get_mode(\"p\", :z), and `p` declares no mode `z` — its mode names are " *
+              "`phase` (§14.4)"
+        # A lone read carries no label (D-488), and the three reasons it brings.
+        @test message(ReadResolution(selector = "signal(\"p\", :z)", reason = :undeclared, path = "p",
+                                     field = :z, declares = :signal, candidates = [:y])) ==
+              "the read is signal(\"p\", :z), and the signal table holds no signal `z` at `p` — " *
+              "the signals there are `y` (§14.4, D-488)"
+        @test message(ReadResolution(selector = "get_output(\"c\", :u)", reason = :input_port_not_output,
+                                     path = "c", field = :u, producer = ("", :u))) ==
+              "the read is get_output(\"c\", :u), and `u` is an *input* of `c`, fed by the root " *
+              "input `u` — an input holds no signal of its own, so read the one it carries there, " *
+              "with `get_input_face(:u)` or `signal(source, \"\", :u)` (§14.4, D-488)"
+        @test endswith(message(ReadResolution(selector = "signal(\"t\", :sig)", reason = :input_port_not_output,
+                                              path = "t", field = :sig, producer = ("a/b", :y))),
+                       "carries there, with `get_output(\"a/b\", :y)` or `signal(source, \"a/b\", :y)` " *
+                       "(§14.4, D-488)")
+        # A headless `signal`: the table's names at a primitive, or none declared.
+        @test message(ReadResolution(selector = "signal(\"\")", reason = :port_shape, path = "",
+                                     declares = :signal, candidates = [:power, :u, :y])) ==
+              "the read is signal(\"\"), and the read leaves the name out, which only a bare output " *
+              "admits, and the signals the table holds at the root component are `power`, `u`, " *
+              "`y`; name one of them (§14.4, D-437, D-488)"
+        # At an assembly the name left out speaks of a name too, the faces in hand,
+        # or that it exports none.
+        @test message(ReadResolution(selector = "signal(\"plant/loop\")", reason = :port_shape,
+                                     path = "plant/loop", declares = :assembly_face, candidates = [:flow])) ==
+              "the read is signal(\"plant/loop\"), and the read leaves the name out, which only a " *
+              "primitive's bare output admits, and `plant/loop` is an assembly — the signals the " *
+              "table holds there are `flow`; name one of them (§14.4, D-437, D-488)"
+        @test message(ReadResolution(selector = "signal(\"plant/loop\")", reason = :port_shape,
+                                     path = "plant/loop", declares = :assembly_face)) ==
+              "the read is signal(\"plant/loop\"), and the read leaves the name out, and `plant/loop` " *
+              "is an assembly that exports no output face (§14.4, D-437, D-488)"
+        @test message(ReadResolution(selector = "signal(\"sink\")", reason = :port_shape, path = "sink",
+                                     declares = :signal)) ==
+              "the read is signal(\"sink\"), and the read leaves the name out, and `sink` declares no " *
+              "output port (§14.4, D-437, D-488)"
+        @test message(ReadResolution(selector = "get_output(\"sink\")", reason = :port_shape, path = "sink",
+                                     declares = :output_port)) ==
+              "the read is get_output(\"sink\"), and the address names no output port, and `sink` " *
+              "declares no output port (§14.4, D-437)"
+        @test message(ReadSetMisuse(observed = Taps, reason = :tap_set)) ==
+              "a tap set is three read sets, not one — `series` takes its `u` or `y` list, as in " *
+              "series(sim, tap_set.y), and the log keeps no state for its `x` list (§11.2, §14.10)"
+        # At a primitive root the input port is a root input, itself a signal.
+        @test message(ReadResolution(selector = "get_output(\"\", :δe)", reason = :input_port_not_output,
+                                     path = "", field = :δe, producer = ("", :δe))) ==
+              "the read is get_output(\"\", :δe), and `δe` is a root input of the root component, " *
+              "which `get_output` does not read — read it with `get_input_face(:δe)` or " *
+              "`signal(source, \"\", :δe)` (§14.4, D-488)"
+        @test occursin("fed by `a/b/y`", message(ReadResolution(selector = "s", reason = :input_port_not_output,
+                                                                 path = "c", field = :u, producer = ("a/b", :y))))
+        @test startswith(message(ReadResolution(selector = "get_deriv(\"p\", :q)", reason = :deriv_at_rest)),
+                         "the read is get_deriv(\"p\", :q), and it is `get_deriv` on a model or a simulation at rest")
         @test message(ReadResolution(label = :a, selector = "get_output(\"p\")", reason = :port_shape,
                                      path = "p", declares = :output_port, candidates = [:y, :power])) ==
               "the read labeled `a` is get_output(\"p\"), and the address names no output port, " *
@@ -1224,6 +1298,22 @@ function diagnostics_kind_set()
         @test startswith(rendered, "the read labeled `q` is get_state(\"p\", :q), and it is a " *
                                    "*store* selector") &&
               occursin("the remedy is to declare the field public", rendered)
+        # A value that is no read set is shown a read `gather` takes on every source.
+        @test endswith(message(ReadSetMisuse(observed = NamedTuple, reason = :not_a_read_set)),
+                       "wrap the labeled selectors in `reads(…)`: reads(name = get_output(\"path\", :port), …) " *
+                       "(§14.4, §14.7)")
+        # A read set's misuse lists the six selectors (§14.4, D-490).
+        @test endswith(message(ReadSetMisuse(observed = Int, reason = :not_a_selector, label = :r)),
+                       "get_state / get_deriv / get_mode / get_output / get_input_face / get_output_face (§14.4)")
+        # A mode's refusal names the output port as its one way into the log (D-490).
+        @test message(ReadResolution(label = :p, selector = "get_mode(\"p\", :phase)",
+                                     reason = :store_selector, path = "p", field = :phase,
+                                     declares = :mode_field)) ==
+              "the read labeled `p` is get_mode(\"p\", :phase), and it is a *store* selector — the " *
+              "store selectors resolve only against live stores, and this reader reads a published " *
+              "snapshot, which deliberately carries none; a mode reaches the log only through an " *
+              "output port, so the remedy is to declare one that returns the mode and read it " *
+              "(§14.4, §11.2, D-490)"
         # A tap-set refusal names the tap the read sits in (§14.10).
         rendered = message(TapResolution(label = :r, selector = "get_deriv(\"a/b\", :q)",
                                          reason = :tap_kind, tap = :x, path = "a/b", list = :x))
@@ -1465,6 +1555,22 @@ function diagnostics_kind_set()
                                             legal = [:consistent]))
         @test startswith(rendered, "`checkpoint` on a model whose status is `:built` — a " *
                                    "model's state is read at `:consistent`")
+        # A read through a running simulation points to the snapshot where one serves it.
+        mid_run(op) = message(ServiceLifecycle(op = op, status = :running,
+                                               legal = [:built, :initialized, :stopped, :errored]))
+        @test mid_run(:signal) ==
+              "`signal` is a stopped-sim operation and the simulation is running — the loop owns " *
+              "the stores between drains; read the published snapshot instead, " *
+              "`signal(latest(sim), …)` (§11.3, §12.5, §12.6)"
+        # The four reads freeze no roster, and the other operations keep its reason.
+        @test !any(op -> occursin("roster", mid_run(op)), (:signal, :state, :gather, :modes))
+        @test occursin("the roster is frozen per run", mid_run(:series)) &&
+              occursin("the roster is frozen per run",
+                       message(ServiceLifecycle(op = :attach!, status = :running, legal = [:built])))
+        @test endswith(mid_run(:gather), "; read the published snapshot instead, `gather(latest(sim), …)` " *
+                                         "(§11.3, §12.5, §12.6)")
+        @test !occursin("latest", mid_run(:state)) && !occursin("latest", mid_run(:modes)) &&
+              !occursin("latest", mid_run(:series))
 
         # Every report names the trait at fault (§11.6).
         for (reason, traits) in ((:claims_missing, ("is_input",)), (:reads_missing, ("is_output",)),

@@ -96,7 +96,7 @@ init!(sim, set(u = (ref = 1.0,)))
 run!(sim; t_end = 10.0)
 
 signal(sim, "plant", :y)    # 0.9654…
-state(sim, "plant")       # (q = 0.9654…, v = 0.0120…)
+state(sim, "plant")         # (q = 0.9654…, v = 0.0120…)
 ```
 
 A component adds methods to the framework's functions. Julia accepts a new

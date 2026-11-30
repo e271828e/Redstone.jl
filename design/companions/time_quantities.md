@@ -87,7 +87,7 @@ frame top is a mandatory instant, so a step must end there. A bound only
 clamps the step the method proposes.
 
 ```julia
-Simulation(aircraft(); Δt_frame = 1, algorithm = BS3(), h_min = 1//1000, h_max = 1//10)
+Simulation(Longitudinal(); Δt_frame = 1, algorithm = BS3(), h_min = 1//1000, h_max = 1//10)
 ```
 
 With a 1 s frame the method chooses its steps from its error estimate. The

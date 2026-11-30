@@ -86,6 +86,17 @@ lists.
 at(prefix::AbstractString, tap_set::Taps) =
     Taps(at(prefix, tap_set.x), at(prefix, tap_set.u), at(prefix, tap_set.y))
 
+# `gather` on a tap set evaluates its three read sets in turn, each refused as
+# `gather` on a read set refuses it, so a snapshot refuses the `x` list's store
+# selectors (§14.4, D-488). The simulation's method is sim.jl's forwarder.
+gather(model::Model, tap_set::Taps) =
+    (x = gather(model, tap_set.x), u = gather(model, tap_set.u), y = gather(model, tap_set.y))
+gather(snapshot::Snapshot, tap_set::Taps) =
+    (x = gather(snapshot, tap_set.x), u = gather(snapshot, tap_set.u), y = gather(snapshot, tap_set.y))
+
+# `series` on a whole tap set is refused with its lists named (§11.2, D-488).
+_not_a_read_set(::Taps) = throw(DiagnosticError(ReadSetMisuse(observed = Taps, reason = :tap_set)))
+
 _tap_list(::Symbol, selectors::NamedTuple) = _reads(selectors)
 _tap_list(list::Symbol, other) = throw(DiagnosticError(
     ReadSetMisuse(observed = typeof(other), reason = :not_a_tap_list, label = list)))
@@ -417,6 +428,8 @@ _tap_kind(::Val{:y}) = Union{GetOutput,GetOutputFace}
 _tap(::Union{GetState,GetDeriv}) = :x  # COV_EXCL_LINE
 _tap(::Union{GetOutput,GetOutputFace}) = :y  # COV_EXCL_LINE
 _tap(::GetInputFace) = :u  # COV_EXCL_LINE
+# A mode has no derivative, so no list takes `get_mode` and it addresses none (D-490).
+_tap(::GetMode) = nothing  # COV_EXCL_LINE
 
 # One `TapResolution` off a tap, for the tap set's own reasons: the read as
 # authored, as readers.jl's `_reader_violation` spells it, and the tap set. A
@@ -458,7 +471,7 @@ function _resolve_taps(tap_set::Taps, build::Build, ::Type{T}) where {T}
         resolved = Any[]
         read_set = getfield(tap_set, list)
         read_set.prefixes in failed_prefixes && return resolved
-        mount_point = _mount(read_set, build, diags)
+        mount_point = _mount(read_set.prefixes, build, diags)
         mount_point === nothing && (push!(failed_prefixes, read_set.prefixes); return resolved)
         for (label, authored) in pairs(read_set.selectors)
             if !(authored isa _tap_kind(Val(list)))

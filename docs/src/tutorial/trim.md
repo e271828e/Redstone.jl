@@ -29,7 +29,7 @@ flight is the pitch angle. A zero pitching moment gives the elevator. Thrust
 equal to drag gives the throttle.
 
 ```@example trim
-import RedstoneExamples: Longitudinal, aircraft, g
+import RedstoneExamples: Longitudinal, g
 
 plant = Longitudinal()
 q̄ = 0.5 * plant.ρ * 50.0^2
@@ -58,18 +58,17 @@ The problem has as many residuals as decisions, and the solver looks for
 their common root.
 
 ```@example trim
-import Redstone: TrimProblem, set, at, combine, reads, get_deriv
+import Redstone: TrimProblem, set, reads, get_deriv
 
 level_flight(; V = 50.0, h = 1000.0) = TrimProblem(
     guess = (θ = 0.0, δe = 0.0, δt = 0.5),
     lower = (θ = -0.3, δe = -0.5, δt = 0.0),
     upper = (θ = 0.3, δe = 0.5, δt = 1.0),
-    condition = d -> combine(
-        at("plant", set(x = (V = V, γ = 0.0, θ = d.θ, q = 0.0, h = h))),
-        set(u = (δe = d.δe, δt = d.δt))),
-    reads = reads(V̇ = get_deriv("plant", :V),
-                  γ̇ = get_deriv("plant", :γ),
-                  q̇ = get_deriv("plant", :q)),
+    condition = d -> set(x = (V = V, γ = 0.0, θ = d.θ, q = 0.0, h = h),
+                         u = (δe = d.δe, δt = d.δt)),
+    reads = reads(V̇ = get_deriv("", :V),
+                  γ̇ = get_deriv("", :γ),
+                  q̇ = get_deriv("", :q)),
     residuals = (derivatives, d) -> (V̇ = derivatives.V̇,
                                      γ̇ = derivatives.γ̇,
                                      q̇ = derivatives.q̇),
@@ -91,7 +90,7 @@ alone, so its baseline is the empty `set()`.
 ```@example trim
 import Redstone: Simulation, trim!
 
-sim = Simulation(aircraft(); Δt_frame = 1//100)
+sim = Simulation(Longitudinal(); Δt_frame = 1//100)
 report = trim!(sim, level_flight(); baseline = set())
 ```
 
@@ -125,7 +124,7 @@ run should go nowhere.
 import Redstone: run!, series, get_output
 
 run!(sim; t_end = 120.0)
-flight = series(sim, reads(V = get_output("plant", :V), h = get_output("plant", :h)))
+flight = series(sim, reads(V = get_output("", :V), h = get_output("", :h)))
 
 (V = extrema(flight.V), h = extrema(flight.h))
 ```
@@ -147,7 +146,7 @@ CL_slow = plant.m * g / (0.5 * plant.ρ * 20.0^2 * plant.S)
 It needs 0.44 rad, and the problem bounds the pitch angle at 0.3 rad.
 
 ```@example trim
-slow_sim = Simulation(aircraft(); Δt_frame = 1//100)
+slow_sim = Simulation(Longitudinal(); Δt_frame = 1//100)
 slow = trim!(slow_sim, level_flight(V = 20.0); baseline = set())
 ```
 
@@ -167,7 +166,7 @@ trims to the same point.
 ```@example trim
 import RedstoneExamples
 
-shipped_sim = Simulation(aircraft(); Δt_frame = 1//100)
+shipped_sim = Simulation(Longitudinal(); Δt_frame = 1//100)
 shipped = trim!(shipped_sim, RedstoneExamples.level_flight(); baseline = set())
 shipped.solution == report.solution
 ```
@@ -175,5 +174,5 @@ shipped.solution == report.solution
 The next chapter starts from the shipped names.
 
 ```julia
-import RedstoneExamples: Longitudinal, aircraft, level_flight
+import RedstoneExamples: Longitudinal, level_flight
 ```

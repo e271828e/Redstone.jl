@@ -109,14 +109,14 @@ reads themselves. It converges in four iterations to
 within one percent of the estimate, the difference being the small component
 of thrust along the lift.
 
-The problem runs on `aircraft()`, the plant as the one child `plant` of a
-`Group` whose `input_wires` hand it the root inputs. A leaf may be the root
-on its own ([D-208][d-208]), with its `u_types` as the root inputs and the empty
-path as its address. The wrapper is there only for the path: in the closed
-loops the plant must sit under a group, at `"plant"`, and
-with the open loop placing it there too, the trim condition, the taps and
-every reader in the tutorial and the testset keep one spelling across the
-chapters. `approach` alone moves the plant, to `"vehicle/plant"`.
+The problem runs on `Longitudinal()` alone, the plant as the model's root
+([D-208][d-208]), with its `u_types` as the root inputs and the empty path as
+its address. The condition is one `set` of the state and the root inputs,
+and the reads and the taps of the tutorial's first three chapters, and the
+testset's runs of them, name the plant by `""`. The closed loops of
+section 4 put the plant under a group beside its controllers, at `"plant"`,
+and write their own conditions and taps there. `approach` moves it to
+`"vehicle/plant"`.
 
 ## 3. Linearization and the modes
 

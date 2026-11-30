@@ -36,8 +36,8 @@ to one increment goes to that increment's notes.
 ## The arc
 
 One model, the longitudinal aircraft, built from scratch. Each chapter
-ends at a named function of the examples package, so a reader who skipped
-a chapter imports its end state.
+ends at a name of the examples package, a function or chapter 1's
+component, so a reader who skipped a chapter imports its end state.
 
 | # | Chapter | The reader builds | Domain idea | Framework features | Evidence shown |
 |---|---|---|---|---|---|
@@ -465,8 +465,8 @@ the coordinator's guess, and the user confirmed it on the pilot.
 6. **A page has one shape.** It opens with what the chapter builds and the
    result it ends at. Then come the steps, each a need, the code that
    meets it and its output. A check against a hand result follows the
-   step it checks. The page closes by naming the chapter-end function and
-   how to import it.
+   step it checks. The page closes by naming the chapter's end in the
+   examples package and how to import it.
 7. **The arc's table fixes the content.** A page carries its row's domain
    idea and framework features and no others.
 8. **A concept gets one paragraph before the code that uses it.** The

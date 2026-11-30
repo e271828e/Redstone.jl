@@ -1303,13 +1303,22 @@ end
 # other refusal at this status is a stopped-sim operation meeting a running loop.
 _advance_entry(op::Symbol) = op === :run! || op === :step!
 
+# A read with a snapshot form points to the snapshot that serves a running
+# simulation (D-488); `state` and `modes` have none. The four reads freeze no
+# roster, so their refusal gives the loop owning the stores alone.
+_snapshot_read(op::Symbol) = op === :signal || op === :gather
+_hand_read(op::Symbol) = _snapshot_read(op) || op === :state || op === :modes
+
 message(d::ServiceLifecycle) =
     d.status === :running ?
     (_advance_entry(d.op) ?
      "`$(d.op)`: the simulation is already running — one advance owns the stores between " *
      "drains, and a second one from another thread would race it (§12.6)" :
-     "`$(d.op)` is a stopped-sim operation and the simulation is running — the roster is " *
-     "frozen per run and the loop owns the stores between drains (§11.3, §12.5, §12.6)") :
+     "`$(d.op)` is a stopped-sim operation and the simulation is running — " *
+     (_hand_read(d.op) ? "" : "the roster is frozen per run and ") *
+     "the loop owns the stores between drains" *
+     (_snapshot_read(d.op) ? "; read the published snapshot instead, `$(d.op)(latest(sim), …)`" : "") *
+     " (§11.3, §12.5, §12.6)") :
     d.status === :errored ?
     "`$(d.op)` on a simulation that ended `errored` — terminally stopped, never resumable " *
     "or re-initialized; reproduction is replaying its trace on a fresh `Simulation` " *
@@ -1854,16 +1863,16 @@ function message(d::DeviceContractMismatch)
     "`reads` enumeration (§11.6)"
 end
 
-"§14.4: a read selector that does not resolve against this build (D-406)."
+"§14.4: a read selector that does not resolve against this build (D-406), or a value read that does not (D-488)."
 Base.@kwdef struct ReadResolution <: Diagnostic
     # The payload Appendix C names for the kind.
-    label::Symbol                            # the read's label in the set
-    selector::String                         # the selector as authored
+    label::Union{Nothing,Symbol} = nothing   # the read's label in the set; `nothing` for a lone read (D-488)
+    selector::String                         # the selector as authored, or the value read's call
     mount::String = ""                       # the joined mount path it was authored at (D-277)
-    reason::Symbol   # :assembly_path|:undeclared|:discrete_deriv|
+    reason::Symbol   # :assembly_path|:undeclared|:discrete_deriv|:input_port_not_output|
                      # :unknown_root_input|:no_input_face|:internally_wired|
                      # :input_face_not_output|:unknown_output_face|
-                     # the source rule's (§14.4): :store_selector|
+                     # the source rule's (§14.4): :store_selector|:deriv_at_rest|
                      # the leaf address's (§14.4, D-276): :leaf_syntax|:no_such_field|
                      # :opaque_leaf|:not_indexable|:index_arity|:index_bounds|
                      # a headless address against a declaration not bare (D-437, D-438): :port_shape|:store_shape
@@ -1878,21 +1887,59 @@ Base.@kwdef struct ReadResolution <: Diagnostic
     field::Union{Nothing,Symbol} = nothing
     leaf::String = ""                        # the leaf address as authored
     step::String = ""                        # the step at fault, as spelled
-    declares::Union{Nothing,Symbol} = nothing  # :state_field | :output_port | :input_face | :assembly_face
+    declares::Union{Nothing,Symbol} = nothing  # :state_field | :mode_field | :output_port | :signal | :input_face | :assembly_face
     declared::Any = nothing
     candidates::Vector{Symbol} = Symbol[]
-    producer::Union{Nothing,Tuple{String,Symbol}} = nothing  # :internally_wired — the port feeding the face
+    producer::Union{Nothing,Tuple{String,Symbol}} = nothing  # :internally_wired, :input_port_not_output — what feeds the input
 end
 path(d::ReadResolution) = d.path
 
-_declares_noun(declares) = declares === :output_port ? "output port" : "state field"
+# The value read `signal`, told by the call as `signal_addr` spells it (D-488).
+_signal_call(d::ReadResolution) = startswith(d.selector, "signal(")
+
+_declares_noun(declares) = declares === :output_port ? "output port" :
+                           declares === :mode_field ? "mode" : "state field"
+
+# What feeds an input, a producer's port or a root input (D-488), and the reads
+# that reach it.
+_feeder(producer) = isempty(first(producer)) ? "the root input `$(last(producer))`" :
+                                               _at_port(producer...)
+_feeder_reads((path, name)) = isempty(path) ?
+    "`get_input_face($(repr(name)))` or `signal(source, \"\", $(repr(name)))`" :
+    "`get_output(\"$path\", $(repr(name)))` or `signal(source, \"$path\", $(repr(name)))`"
 
 function message(d::ReadResolution)
+    # A mode reaches the log only through an output port that returns it (D-490).
+    d.reason === :store_selector && d.declares === :mode_field &&
+        return _read_message(d, "it is a *store* selector — the store selectors resolve only " *
+                           "against live stores, and this reader reads a published snapshot, " *
+                           "which deliberately carries none; a mode reaches the log only through " *
+                           "an output port, so the remedy is to declare one that returns the mode " *
+                           "and read it", "§14.4, §11.2, D-490")
     d.reason === :store_selector &&
         return _read_message(d, "it is a *store* selector — the store selectors resolve only " *
                            "against live stores, and this reader reads a published snapshot, " *
                            "which deliberately carries none; the remedy is to declare the field " *
                            "public and read the port published from it", "§14.4, §11.2")
+    d.reason === :deriv_at_rest &&
+        return _read_message(d, "it is `get_deriv` on a model or a simulation at rest, which holds " *
+                           "no derivative of its state — the `ẋ` buffer holds what the last " *
+                           "integrator stage left, or zeros after `init!`; `trim!` and " *
+                           "`linearize` evaluate the model before they read one", "§14.4, D-488")
+    # At a primitive root the input port is itself a root input, which is a signal.
+    d.reason === :input_port_not_output && isempty(d.path) &&
+        return _read_message(d, "`$(d.field)` is a root input of $(_at_path(d.path)), which " *
+                           "`get_output` does not read — read it with " *
+                           "`get_input_face($(repr(d.field)))` or " *
+                           "`signal(source, \"\", $(repr(d.field)))`", "§14.4, D-488")
+    d.reason === :input_port_not_output &&
+        return _read_message(d, "`$(d.field)` is an *input* of $(_at_path(d.path)), fed by " *
+                           "$(_feeder(d.producer)) — an input holds no signal of its own, so read " *
+                           "the one it carries there, with $(_feeder_reads(d.producer))", "§14.4, D-488")
+    d.reason === :undeclared && d.declares === :signal &&
+        return _read_message(d, "the signal table holds no signal `$(d.field)` at " *
+                           "$(_at_path(d.path)) — the signals there are " *
+                           "$(_namelist(d.candidates))", "§14.4, D-488")
     d.reason === :assembly_path &&
         return _read_message(d, "$(_at_path(d.path)) is an assembly — a path selector addresses " *
                            "a component's own declarations, and a level's exported face is " *
@@ -1904,16 +1951,43 @@ function message(d::ReadResolution)
                            "§7.1, §14.4, D-195")
     # A headless address, its head left to a bare declaration's letter, against a
     # declaration that is not bare (D-437, D-438).
+    d.reason === :store_shape && d.declares === :mode_field &&
+        return _read_message(d, isempty(d.candidates) ?
+                           "the address names no mode, and $(_at_path(d.path)) declares no modes" :
+                           "the address names no mode, which only a bare `m` store leaves out, " *
+                           "and $(_at_path(d.path))'s modes are named — they are " *
+                           "$(_namelist(d.candidates)); name the mode at the head of the address",
+                           "§14.4, D-438, D-490")
     d.reason === :store_shape &&
         return _read_message(d, "the address names no field, which only a bare store " *
                            "leaves out, and $(_at_path(d.path))'s state is not bare — its state " *
                            "field names are $(_namelist(d.candidates)); name the field at the " *
                            "head of the address", "§14.4, D-438")
+    # `signal` with the name left out speaks of a name, at a primitive and at an
+    # assembly alike, the side read off `declares` (D-437, D-488).
+    d.reason === :port_shape && _signal_call(d) &&
+        return _read_message(d, isempty(d.candidates) ?
+                           "the read leaves the name out, and $(_at_path(d.path)) " *
+                           (d.declares === :assembly_face ? "is an assembly that exports no output face" :
+                                                            "declares no output port") :
+                           d.declares === :assembly_face ?
+                           "the read leaves the name out, which only a primitive's bare output " *
+                           "admits, and $(_at_path(d.path)) is an assembly — the signals the " *
+                           "table holds there are $(_namelist(d.candidates)); name one of them" :
+                           "the read leaves the name out, which only a bare output admits, " *
+                           "and the signals the table holds at $(_at_path(d.path)) are " *
+                           "$(_namelist(d.candidates)); name one of them", "§14.4, D-437, D-488")
     d.reason === :port_shape && d.declares === :assembly_face &&
         return _read_message(d, "the address names no face, which only a primitive's bare " *
                            "contract leaves out, and $(_at_path(d.path)) is an assembly, whose " *
                            "faces are named — they are $(_namelist(d.candidates)); name the " *
                            "face at the head of the address", "§14.9, D-437")
+    d.reason === :port_shape && isempty(d.candidates) &&
+        return _read_message(d, "the address names no " *
+                           (d.declares === :input_face ? "input face" : "output port") *
+                           ", and $(_at_path(d.path)) declares no " *
+                           (d.declares === :input_face ? "input face" : "output port"),
+                           "§14.4, D-437")
     d.reason === :port_shape &&
         return _read_message(d, "the address names no " *
                            (d.declares === :input_face ? "input face" : "output port") *
@@ -2121,7 +2195,7 @@ _tap_list_kinds(list) = list === :x ? "`get_state` alone" :
 # `x`/`u`/`y` the read addresses, and the prefix shows it (§14.10); a
 # `ReadResolution` has none. The citation is the clause's own, one group per message.
 _read_message(d, what, citation = "§14.4") =
-    "the read labeled `$(d.label)` is $(d.selector)" *
+    "the read " * (d.label === nothing ? "" : "labeled `$(d.label)` ") * "is $(d.selector)" *
     (isempty(d.mount) ? "" : ", mounted at `$(d.mount)`") *
     (d isa TapResolution && d.tap !== nothing ? " (tap `$(d.tap)`)" : "") *
     ", and $what ($citation)"
@@ -2525,7 +2599,7 @@ end
 "§11.2, §14.4, §14.10, D-215, D-272, D-278, D-474: a non-selector in a read set or a tap list, a tap list that is no NamedTuple, a non-`Reads` where one is expected, an empty `at` prefix on a read set, or a read `series` is given under a `Series` field's name — `ConditionNodeMisuse`'s twin."
 Base.@kwdef struct ReadSetMisuse <: Diagnostic
     observed::Any                            # the offending argument's type
-    reason::Symbol = :not_a_read_set         # :not_a_selector | :not_a_read_set | :not_a_tap_list | :empty_prefix | :reserved_label
+    reason::Symbol = :not_a_read_set         # :not_a_selector | :not_a_read_set | :tap_set | :not_a_tap_list | :empty_prefix | :reserved_label
     label::Union{Nothing,Symbol} = nothing   # the read's label, or the tap list's (`x`/`u`/`y`)
     in_hand::Vector{Symbol} = Symbol[]       # the selector kinds in hand
 end
@@ -2537,6 +2611,9 @@ message(d::ReadSetMisuse) =
     d.reason === :empty_prefix ?
     "`at` was given an empty prefix for a read set, which names no child — a read set " *
     "meant for the level where it is authored stays unwrapped (§14.9)" :
+    d.reason === :tap_set ?
+    "a tap set is three read sets, not one — `series` takes its `u` or `y` list, as in " *
+    "series(sim, tap_set.y), and the log keeps no state for its `x` list (§11.2, §14.10)" :
     d.reason === :not_a_tap_list ?
     "the tap list `$(d.label)` is $(d.observed) — a tap list is a NamedTuple of labeled " *
     "selectors: taps(x = (θ = get_state(\"path\", :θ),), u = (…), y = (…)) (§14.10)" :
@@ -2545,9 +2622,9 @@ message(d::ReadSetMisuse) =
     (isempty(d.in_hand) ? "" :
      ", and the selector kind(s) in hand are $(_plainlist(d.in_hand))") *
     " — a read set is labeled *selectors*, " *
-    "get_state / get_deriv / get_output / get_input_face / get_output_face (§14.4)" :
+    "get_state / get_deriv / get_mode / get_output / get_input_face / get_output_face (§14.4)" :
     "$(d.observed) is not a read set — wrap the labeled selectors in `reads(…)`: " *
-    "reads(name = get_deriv(\"path\", :field), …) (§14.4, §14.7)"
+    "reads(name = get_output(\"path\", :port), …) (§14.4, §14.7)"
 
 "§11.3, D-215: `detach!` offered a device the roster does not hold — `AlreadyAttached`'s mirror."
 Base.@kwdef struct NotAttached <: Diagnostic

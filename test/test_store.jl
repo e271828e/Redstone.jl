@@ -113,7 +113,7 @@ end
 # --- the reads on a bad path (§7.3, Appendix B, D-440) --------------------------
 
 function store_read_refusals()
-    @testset "a value read refuses an unknown path as `PathResolution` and an unknown name as `ArgumentError` (D-440)" begin
+    @testset "a value read refuses an unknown path as `PathResolution` and an unknown name as an unlabeled `ReadResolution` (D-440, D-488)" begin
         sim = Simulation(Group((; counter = TickCounter(), moded = ModedSource())); Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim)
         snapshot = latest(sim)
@@ -127,15 +127,20 @@ function store_read_refusals()
             @test d.spelling == "counterr" && d.segment == "counterr"
             @test d.owner == "the root component" && d.candidates == ["counter", "moded"]
         end
+        # `state` refuses the path under its own name.
+        @test diagnostic(failure(() -> state(sim, "counterr"))).entry == "`state`"
         # A deep typo stops at the longest known prefix and lists its children.
         err = try state(sim, "counter/n"); nothing catch e; e end
         @test diagnostic(err).owner == "`counter`" && diagnostic(err).candidates == String[]
-        # An unknown name on a known component lists the ports it has.
+        # An unknown name on a known component lists the signals the table holds there.
         for read in (() -> signal(sim, "counter", :m), () -> signal(snapshot, "counter", :m))
-            err = try read(); nothing catch e; e end
-            @test err isa ArgumentError && occursin("`even`", err.msg)
+            d = diagnostic(failure(read))
+            @test d isa ReadResolution && d.label === nothing && d.reason === :undeclared
+            @test d.declares === :signal && d.field === :m && :even in d.candidates
+            @test d.selector == "signal(\"counter\", :m)"
         end
-        @test_throws ArgumentError signal(sim, "", :m)     # the root has no root input `m`
+        d = diagnostic(failure(() -> signal(sim, "", :m)))     # the root has no root input `m`
+        @test d isa ReadResolution && d.reason === :undeclared && d.path == ""
         # A component with no store of the kind reads `nothing`, never a `MethodError`.
         @test modes(sim, "counter") === nothing
         @test state(sim, "moded") === nothing
@@ -159,12 +164,13 @@ function store_portless_reads()
         snapshot = latest(sim)
         for path in ("inner", "sink"), read in (() -> signal(sim, path, :nope), () -> signal(snapshot, path, :nope),
                                                 () -> signal(sim.model, path, :nope))
-            err = try read(); nothing catch e; e end
-            @test err isa ArgumentError && occursin("has no port `nope`", err.msg)
+            d = diagnostic(failure(read))
+            @test d isa ReadResolution && d.reason === :undeclared && d.candidates == Symbol[]
         end
-        for path in ("inner", "sink")
-            @test_throws "declares no bare output" signal(sim, path)
-        end
+        # A name left out at a component with no bare output is the shape's refusal.
+        @test [(d.reason, d.declares) for d in (diagnostic(failure(() -> signal(sim, path)))
+                                                for path in ("inner", "sink"))] ==
+              [(:port_shape, :assembly_face), (:port_shape, :signal)]
         # An assembly is a component with no store of either kind.
         @test state(sim, "inner") === nothing && modes(sim, "inner") === nothing
         @test state(sim, "") === nothing && modes(sim, "") === nothing

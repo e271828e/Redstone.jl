@@ -155,7 +155,7 @@ Spec: §11.2, §11.4, §11.6, §14.4.
   `x` ranges every offset is read from (D-261). `Requester` is one entry of the
   layout's `requesters`, the roster of the `StopFlag` buffer (D-316). The
   layout's `bare_outputs` are the primitives whose `y_types` is bare, which
-  `signal_addr` reads for `signal`'s defaulted name (D-437). Its `component_paths`
+  readers.jl's `signal_addr` reads for `signal` with its name left out (D-437). Its `component_paths`
   hold every component's path, assemblies and the root included. `refuse_path`
   beside it refuses a value read's path naming none of them as
   `PathResolution` (D-440). Its alias
@@ -307,8 +307,11 @@ D-256, D-268, D-269, D-317.
 - Snapshots, and the log with re-decimation. The log stores the box
   publication made, which `log!` takes `@nospecialize`d beside its concrete
   type, so the two `boundary` reads stay static (§9.8).
-- `signal(snapshot, path, name)`, a published snapshot's read by address, as on
-  the live table (§11.2, D-440).
+- `signal(snapshot, path, name)`, a published snapshot's read by name, as on
+  the live table, and `gather(snapshot, selector)` and `gather(snapshot,
+  read_set)`, the evaluation by hand for a table source (§11.2, §14.4, D-440,
+  D-488). The method on a tap set is linearize.jl's. A `Snapshot` holds the `Build` it was published from, which both
+  resolve against (D-489).
 - `Published`, the holder of §11.2's one `@atomic latest` reference, which the
   plane and every handle share (D-256).
 - `gather_reads` over a snapshot, a compiled `Reader`'s gather over the
@@ -584,8 +587,21 @@ D-256, D-261, D-268, D-270, D-315.
   `TrimCommitResiduals` and `TrimCommitChecks` (D-262).
 - `ReadResolution`, the read-selector family's refusals, and `_read_message`,
   the message it shares with `TapResolution` (§14.4, D-406).
+- `ReadResolution`'s optional label, `nothing` on a lone read, which
+  `_read_message` leaves out, its reasons `:input_port_not_output`, with
+  `_feeder` and `_feeder_reads`, and `:deriv_at_rest`, and its family
+  `:signal` on `:undeclared` and on `:port_shape` (D-488). `_signal_call` tells
+  `signal` by its spelling, so its name left out speaks of a name at a
+  primitive and at an assembly alike.
+- `ReadResolution`'s family `:mode_field`, on `:undeclared`, on
+  `:store_shape` and on `:store_selector`, whose message for a mode names an
+  output port as its one way into the log (D-490).
+- `ServiceLifecycle`'s pointer to `latest(sim)` while running, for the reads
+  with a snapshot form, `_snapshot_read`, and the four reads' refusal without
+  the roster's reason, `_hand_read` (D-488).
 - `TapResolution`'s tap-set reasons alone, with the `tap`, `list`, `pinning`
-  and `duplicate_of` fields; `ReadSetMisuse`'s `:not_a_tap_list`;
+  and `duplicate_of` fields; `ReadSetMisuse`'s `:not_a_tap_list`, and its
+  `:tap_set`, a whole tap set given to `series` (D-488);
   `ArgumentInvalid`'s `:not_a_tap_set`, `:t0_without_about`,
   `:nonpositive_width` and `:non_nominal` (D-272, D-406).
 - `ReadResolution`'s leaf reasons `LEAF_REASONS`, with the `leaf` and `step`
@@ -637,7 +653,7 @@ Appendix C, D-027, D-058, D-059, D-157, D-187, D-203, D-214, D-215, D-222,
 D-225, D-250, D-255, D-256,
 D-261, D-262, D-263, D-272, D-274, D-276, D-277, D-316, D-318, D-319, D-320,
 D-406, D-437, D-438, D-444, D-445, D-449, D-450, D-452, D-459, D-460, D-462,
-D-463, D-465, D-484, D-485, D-486.
+D-463, D-465, D-484, D-485, D-486, D-490.
 
 ### `src/executor.jl`
 
@@ -870,7 +886,10 @@ Spec: §2.3, §5.4, §5.5, §6.2, §6.3, §8.1, §8.7, §10.4, §13.5, §13.7, D
 ### `src/linearize.jl`
 
 - `Taps` and `taps`, three labeled selector lists with closed membership.
-  `at` on a `Taps` mounts the three lists (D-277).
+  `at` on a `Taps` mounts the three lists (D-277). `gather` on a tap set, on a
+  model or a snapshot, gathers its three lists in turn, and `series` on one is
+  refused as `ReadSetMisuse` `:tap_set` through `_not_a_read_set`'s `Taps`
+  method (D-488).
 - `LinearizeTag`, `LINEARIZE_WIDTH` and `LinearizeDual`, the default width's
   pre-materializable scalar.
 - `Linearization`, the operating point and the four matrices under the tap
@@ -910,6 +929,8 @@ Spec: §2.3, §5.4, §5.5, §6.2, §6.3, §8.1, §8.7, §10.4, §13.5, §13.7, D
 - `_tap_violation`, the tap-set builder: each of the five refusals is a
   `TapResolution`, its tap set read off the selector's kind by `_tap`. A
   read's own refusal stays the `ReadResolution` readers.jl raised (D-406).
+  `get_mode` sits in no list, so its `:tap_kind` refusal names the list and
+  no tap set (D-490).
 - At a mount the collecting tap resolution mounts each list. The kind check
   reads the selector as authored, and a chain that fails is reported once
   across the three lists. The pinning meet sees the root input the chain
@@ -925,7 +946,8 @@ Spec: §2.3, §5.4, §5.5, §6.2, §6.3, §8.1, §8.7, §10.4, §13.5, §13.7, D
   face `u` (D-437).
 
 Spec: §9.7, §14.4, §14.10, D-036, D-168, D-197, D-213, D-263, D-272, D-274,
-D-276, D-277, D-317, D-319, D-406, D-428, D-437, D-438, D-458, D-468, D-475.
+D-276, D-277, D-317, D-319, D-406, D-428, D-437, D-438, D-458, D-468, D-475,
+D-490.
 
 ### `src/model.jl`
 
@@ -1035,7 +1057,9 @@ soon as nothing in it names a `Simulation` in a signature, and below
   D-445).
 - `warnings(::Model)` (D-250), and the reads `signal`, `state` and `modes` on
   the model, which refuse an unknown path through `_component_index` and
-  `refuse_path` (D-440).
+  `refuse_path` (D-440). A value read takes no leaf address, and `gather` on a
+  model evaluates for the source `:model` (§14.4, D-488). The method on a tap
+  set is linearize.jl's.
 - The one host of model code `_hosted`, which runs a stretch on the model it
   is given, a service's scratch included, and on a throw writes that model's
   status by the host and rethrows the `StepError`. Its callers are the
@@ -1073,9 +1097,19 @@ Spec: §9.7, D-289.
 
 ### `src/readers.jl`
 
-- The closed read-selector family `get_state`, `get_deriv`, `get_output`,
-  `get_input_face` and `get_output_face`, each taking a leaf address as its `leaf`, a
-  `Symbol` the short form of a plain name (D-276).
+- The closed read-selector family `get_state`, `get_deriv`, `get_mode`,
+  `get_output`, `get_input_face` and `get_output_face`, each taking a leaf
+  address as its `leaf`, a `Symbol` the short form of a plain name (D-276).
+  The store selectors are `get_state`, `get_deriv` and `get_mode`.
+- `get_mode` reads a mode through `get_state`'s store path (D-490).
+  `_store_leaf` looks a store read's head up and resolves its steps for the
+  three store selectors, and `StoreRead`'s first parameter is the store's letter, `:s` or `:m`, which
+  `_stores` turns into the executor's store vector, as conditions.jl's
+  `StoreWrite` does. The declared modes are `m_init`'s, read bare as conditions.jl
+  reads them, so a component with no modes declares `nothing`: a headless
+  address there is `:store_shape` with no names and a named one `:undeclared`
+  with none. A refusal's `declares` names the family, `:state_field` or
+  `:mode_field`, on the store selectors' `:store_selector` too.
 - The mount step (§14.9, D-277). `Reads` carries its mount chain as
   `prefixes`, and `_mount` walks it from the root's level row, each prefix
   from the level the previous one reached (§13.3), to the mount path and the
@@ -1122,12 +1156,22 @@ Spec: §9.7, D-289.
 - `gather_reads`, `apply!`'s twin over an executor. It reads its entries
   through the generated `_read_entries`, which the snapshot method in
   dataplane.jl shares.
-- The output-port candidates, read off the `Outputs`.
+- The output-port candidates, read off the `Outputs`. `get_output` on an input
+  port is refused with its producer, through `_face_producer` (D-488).
+- `_resolve_entries`, the one loop of mount, rebase, source rule and resolution
+  that `_resolve_reads` and the evaluation by hand share, its sources
+  `:executor`, `:table` and `:model`, the last refusing `get_deriv` (D-488).
+- The evaluation by hand (§14.4, D-488): `gather_labeled`, `gather_selector` and
+  `gather_read_set` over `_home_value` and `_walk_data`, an entry's chain read off
+  its type and walked as data, so no `Reader` is compiled; `signal_addr`,
+  `signal`'s name looked up whole among the layout's names at a path, or a bare
+  output's `y` where it is left out, its refusals `ReadResolution` with no
+  label.
 - Activation identity on readers, checked as an internal invariant. The same
   check on plans sits in conditions.jl's `apply!`.
 
 Spec: §11.2, §13.1, §13.3, §14.1, §14.4, §14.7, §14.9, §14.10, D-125, D-130, D-253,
-D-276, D-277, D-315, D-406, D-407, D-437, D-438.
+D-276, D-277, D-315, D-406, D-407, D-437, D-438, D-488, D-490.
 
 ### `src/roster.jl`
 
@@ -1263,7 +1307,8 @@ D-449, D-454, D-460, D-466, D-468, D-471, D-476, D-478, D-484.
 - `warnings` on the simulation, forwarding to the model's (D-250).
 - The two lifecycle gates `assert_stopped` and `assert_configurable`, one for
   the readers and one for the roster, beside the advances' gate
-  `_assert_advanceable` (§11.3, D-232, D-317).
+  `_assert_advanceable` (§11.3, D-232, D-317). The readers' gate also holds
+  the simulation's `signal`, `state`, `gather` and `modes` (D-488).
 - `init!`, `overlay!`, `restore!`, `run!`/`step!` and `replay!`, with the
   run body `_run_body!` and the door body `_enter_checkpoint!` (D-274). The
   simulation's `init!` and `overlay!` are the gate and the run's bookkeeping
@@ -1348,14 +1393,15 @@ D-449, D-454, D-460, D-466, D-468, D-471, D-476, D-478, D-484.
   `trace`.
 - `series` and `Series`, the post-run extraction from the log through the
   read resolver for a table source, with the `ReadSetMisuse` fallback for
-  a bare NamedTuple, and `_column`, the function barrier that gathers one
+  a bare NamedTuple or a whole tap set, through readers.jl's
+  `_not_a_read_set`, and `_column`, the function barrier that gathers one
   entry over the log (§11.2, D-407). A `Series` forwards its columns as
   properties after its four fields, `_SERIES_FIELDS`, which `series`
   refuses as labels with `ReadSetMisuse` `:reserved_label` (D-474).
 - A one-line forwarding method on the simulation for each of the model's
-  `signal`, `state`, `modes`, `phase_bodies`, `apply!`, `evaluate!`,
+  `signal`, `state`, `gather`, `modes`, `phase_bodies`, `apply!`, `evaluate!`,
   `integrate!`, `boundary!`, `offtick_boundary!` and `boundary_zero!`, which
-  are model.jl's (D-317). `apply!` forwards to the ungated `_apply_plan!`
+  are model.jl's (D-317). The first four pass `assert_stopped` first (D-488). `apply!` forwards to the ungated `_apply_plan!`
   (D-318).
 
 Spec: §6.3, §10.2–§10.7, §11.1–§11.5, §11.8, §12.1–§12.7, §13.4–§13.6,
