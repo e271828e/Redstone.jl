@@ -409,7 +409,7 @@ function diagnostics_kind_set()
             IllegalStateLeaf(path = "a/b", name = :gear_count, declared = Int, reason = :mode_value),
             IllegalStateLeaf(path = "a/b", name = :q, declared = Float32, reason = :eltype),
             IllegalStateLeaf(path = "a/b", name = :pose, declared = NamedTuple, reason = :nested),
-            IllegalStateLeaf(path = "a/b", name = :q_nb, declared = Symbol, reason = :wrapper),
+            IllegalStateLeaf(path = "a/b", name = :q, declared = Symbol, reason = :wrapper),
             # the nominal evaluation and activation
             AlgebraicCycle(members = ["a/b", "a/c"],
                            wires = ["a/b/y" => "a/c/u", "a/c/y" => "a/b/u"]),
@@ -572,8 +572,8 @@ function diagnostics_kind_set()
             ReadResolution(label = :r, selector = "get_state(\"b\", :q)", mount = "a", reason = :undeclared,
                            path = "a/b", field = :q, declares = :state_field, candidates = [:p]),
             # the leaf address's six (§14.4, D-276), each branch of its clause once
-            ReadResolution(label = :r, selector = "get_output(\"a/b\", \"pose.q_eb[\")",
-                           reason = :leaf_syntax, path = "a/b", leaf = "pose.q_eb[",
+            ReadResolution(label = :r, selector = "get_output(\"a/b\", \"pose.q[\")",
+                           reason = :leaf_syntax, path = "a/b", leaf = "pose.q[",
                            step = "["),
             ReadResolution(label = :r, selector = "get_input_face(\"\")", reason = :leaf_syntax),
             ReadResolution(label = :r, selector = "get_output(\"a/b\", \"gs.q\")",

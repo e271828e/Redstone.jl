@@ -281,7 +281,7 @@ Return a [selector](@ref g-selector) that reads one leaf of a
 
 `path` names the component, and `leaf` is a
 [leaf address](@ref g-leaf-address) that starts with the port name, as in
-`get_output("plant", "pose.q_eb[2]")`. A
+`get_output("plant", "pose.q[2]")`. A
 [port declared bare](@ref g-bare-contract) is the port `y`, which an address may
 leave out. `get_output("integrator")` reads it whole, and
 `get_output("integrator", "[2]")` reads one component of an `SVector` port. A
@@ -403,8 +403,8 @@ _name_end(leaf::String, start::Int) =
 """
     parse_leaf(leaf) → (head, steps) | LeafRefusal
 
-Split a leaf address into its head name and its steps, `"pose.q_eb[2,3]"` into
-`(:pose, [:q_eb, (2, 3)])`. A `Symbol` is its string. A name is a Julia
+Split a leaf address into its head name and its steps, `"pose.q[2,3]"` into
+`(:pose, [:q, (2, 3)])`. A `Symbol` is its string. A name is a Julia
 identifier; an index step is one or more decimal integers of at least one,
 separated by `,`. A headless address has no head, `nothing`: `""` is
 `(nothing, [])` and `"[2]"` is `(nothing, [(2,)])`, the head supplied at

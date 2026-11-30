@@ -295,9 +295,10 @@ of input name => internal endpoint path pairs.
 
 Each input name is a [face](@ref g-face), and it routes inward to an input of an
 immediate child, as in `"throttle" => "engine/throttle"`. A face that feeds
-several children takes a tuple of paths, `"trn" => ("left/trn", "right/trn")`,
-fanning out through the boundary. The default declares no input face. At the
-root of a build these faces are the [root inputs](@ref g-root-input).
+several children takes a tuple of paths,
+`"trn" => ("left/trn_field", "right/trn_field")`, fanning out through the
+boundary. The default declares no input face. At the root of a build these
+faces are the [root inputs](@ref g-root-input).
 
 Face names contain no `/`, and are unique across `input_wires` and
 [`output_wires`](@ref) together. The build refuses a face name holding `/` as
