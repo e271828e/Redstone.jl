@@ -163,18 +163,18 @@ These feed the log entry's rejected list.
   the root.** The chapter stays heavy and explains the group by a chapter
   the reader has not seen.
 
-## 5. Open
+## 5. The seven points, ruled
 
-The seven points the session raised, as they stood after the user's
-answers of 2026-11-30. Points 2 and 7 are ruled. Point 5 is checked, and
-it opens a ruling of its own. The others carry the session's
-recommendation and wait for the user.
+The seven points the session raised as open. The user ruled points 2 and
+7 outright on 2026-11-30 and accepted the session's recommendation on
+every other the same day, the reading of a relative in point 2 included.
+Nothing is open on the design.
 
 1. **An empty address at a named store or contract.** Whether it reads
    the whole of it in both families, so that `get_state(path)` returns
    what `state(source, path)` does. Today the selector refuses it (D-437,
-   D-438), and `state` returns the whole state. The session recommends
-   leaving it out of the increment: it reverses a refusal the log chose,
+   D-438), and `state` returns the whole state. **Ruled:** it stays out of
+   the increment. It reverses a refusal the log chose,
    each reader would need its own rule for a value that is not a leaf, a
    whole contract needs a new kind of compiled entry, since each port has
    its own cell, and nothing in the increment depends on it. It turns a
@@ -184,16 +184,15 @@ recommendation and wait for the user.
    whose `port` means the value read, such as the internal `port_addr`
    and the examples' test helper `logged_port`. `port_views` and
    `PortView` are not relatives: they describe a build's ports and faces,
-   inputs included, and keep their names. The user has not yet confirmed
-   that reading.
-3. **What chapter 1 ends at.** The session recommends `Longitudinal`
-   itself, with `aircraft()` leaving the examples. A function that only
+   inputs included, and keep their names.
+3. **What chapter 1 ends at. Ruled:** `Longitudinal` itself, with
+   `aircraft()` leaving the examples. A function that only
    returns `Longitudinal()` is the kind of wrapper the chapter is
    dropping. The tutorial's index then says each chapter ends at a name
    of the examples package, and the inspector's fixture script changes
    one import and two calls at its pin bump.
-4. **How `gather(source, read_set)` runs.** The session recommends the
-   same walk as the value reads, one selector at a time, with no compiled
+4. **How `gather(source, read_set)` runs. Ruled:** by the same walk as
+   the value reads, one selector at a time, with no compiled
    reader. The compiled reader pays a compile per new label set and earns
    nothing on one evaluation. A test pins the walk against the compiled
    reader on one read set, so the two paths cannot drift.
@@ -204,14 +203,14 @@ recommendation and wait for the user.
    stage's derivative, which differs from the current one in the sixth to
    eighth digit. After a second `init!` it still holds the first run's.
    So `gather(source, get_deriv(...))` cannot read the buffer as it
-   stands, and ruling 9's example of a derivative falls. The session
-   recommends that `gather` on a simulation or a model refuse
-   `get_deriv`, the derivative staying a read of trim and linearization,
-   which evaluate before they read. The alternative is an evaluation
-   inside `gather`: `evaluate!` on the live model moves its cursor and
+   stands, and ruling 9's example of a derivative falls. **Ruled:**
+   `gather` on a simulation or a model refuses `get_deriv`, and the
+   derivative stays a read of trim and linearization, which evaluate
+   before they read. The alternative rejected is an evaluation inside
+   `gather`: `evaluate!` on the live model moves its cursor and
    clears its fresh-table flag, and a scratch model is heavy for a read.
-6. **What `signal` and `state` refuse with.** The session recommends
-   `PathResolution` for a path naming no component, as today and as the
+6. **What `signal` and `state` refuse with. Ruled:** `PathResolution`
+   for a path naming no component, as today and as the
    selectors' path walk gives, and `ReadResolution` for every other
    refusal: an unknown name, a name left out, a bad step. It replaces
    D-440's `ArgumentError`. `ReadResolution` requires a label today, and
@@ -384,6 +383,8 @@ the real tree while no agent ran on it.
 ## 10. The handover
 
 A successor reads this file, the bullet and the rules, never the
-transcript. No worktree, log or agent exists for this unit. The next step
-is the docs commit of section 6, drafted for the user's review, then the
+transcript. No worktree, log or agent exists for this unit, and no ruling
+is recorded anywhere but here. The design is settled: sections 2, 3 and 5
+hold every ruling, and section 4 the positions dropped. The next step is
+the docs commit of section 6, drafted for the user's review, then the
 prototype in a scratch worktree under `../Redstone.jl-worktrees/`.
