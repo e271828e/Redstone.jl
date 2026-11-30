@@ -12,6 +12,17 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
+- **The read surface** (§7.3, §14.4, D-095, D-406, D-440): two selectors
+  renamed, `get_input` to `get_input_face` and `get_face` to
+  `get_output_face`; `port` renamed `signal`; `gather` evaluating a
+  selector or a read set on a simulation, a model or a snapshot; a leaf
+  address for `signal` and `state`; and the tutorial's first three
+  chapters on a bare primitive, with `Group` deferred to chapter 4. Ruled
+  in conversation on 2026-11-29 and 2026-11-30, as one increment. Stage
+  reached: the rulings are recorded, and no docs commit or prototype
+  exists yet. The rulings with their reasons, the rule for when each read
+  is used, what is open and the probes are
+  `design/increments/20261130_read_surface/notes_read_surface.md`.
 - **The inspector, stage 1**: the static inspector over the descriptor,
   built in the separate repo `RedstoneInspector.jl`. Its
   `design/pending.md` holds its state and work order, its
@@ -31,41 +42,6 @@ item changes what the spec says, the spec edit is part of the item.
   README keeps its quick start, shows three of the chapters condensed with
   the plot and the diagram, and links to the tutorial; the interactive part
   is the binding's few lines until the live inspector gives a recording.
-- **The value reads against the selectors** (§7.3, §14.4, D-406, D-440).
-  `port`, `state` and `modes` read a value now, by the paths the selectors
-  take, and the two families disagree. `port` reads an assembly's output
-  faces and the root inputs by path, where `get_output` refuses an assembly
-  (D-406). `get_output` takes a leaf address, where `port` takes a plain
-  name. `get_state` reads one leaf, where `state` returns the whole state.
-  A mounted `get_input` reads an inner assembly's input face that reaches a
-  root input, where `port` has no entry for an input below the root.
-  `modes` has no selector beside it. Only a device handle's `gather`
-  evaluates a read set at an instant. The tutorial's first chapter raised
-  it on 2026-11-29. Ruled on 2026-11-30, and owed:
-  - `gather(source, selector)` and `gather(source, read_set)` evaluate a
-    selector or a read set now, on a simulation, a model or a snapshot,
-    through the one read resolver. A read set returns its labeled values.
-  - `port` and `state` take a leaf address. `state(source, path, leaf)` is
-    `get_state(path, leaf)` evaluated now. `port`'s address starts with a
-    name the signal table holds at that path, and its steps walk into the
-    value.
-  - `port` keeps reading whatever cell the table holds at a path, a
-    primitive's output, an assembly's output face or a root input. It
-    mirrors no selector, and a ruling of the same day renames it `signal`.
-  - The usage rule, for the docstrings and the user guide. `port` and
-    `state` are for looking at one value, however deep its path. `gather`
-    is for evaluating selectors: several values in one call, a read set
-    already in hand, such as a trim problem's or a tap set's, a read no
-    value read makes, such as a derivative or an inner assembly's input
-    face, and reads under a shared prefix, which a mount states once.
-  - The build intended: a value read resolves one selector and walks its
-    steps as data, which compiles nothing per read. On the tutorial's
-    aircraft the compiled reader cost about 3 ms once per new label set and
-    nothing per new leaf.
-
-  Open: whether an empty address reads a whole named store or contract in
-  both families, so that `get_state(path)` returns what
-  `state(source, path)` does, and whether `modes` gains a selector.
 - **The API audit.** The API is reviewed as a whole before the release: the
   friction review first, then the exported-name audit. Until the second
   runs the module exports nothing (D-226). It decides the export list, the

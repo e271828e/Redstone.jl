@@ -1,0 +1,349 @@
+# Notes: the read surface
+
+The increment that renames two selectors and the value read `port`, gives
+`gather` a form that evaluates a selector on a source, gives the value
+reads a leaf address, and moves the tutorial's first three chapters to a
+bare primitive. The user ruled all of it in one conversation on 2026-11-29
+and 2026-11-30, which began as a question on the tutorial's first chapter.
+The item is the first bullet of `../../pending.md`. This file holds the
+state reached, the rulings with their reasons, the positions dropped, what
+is open, the findings behind the rulings, and the handover. When the
+prototype settles it takes the record sections of
+`../../rules/brief_rules.md`'s template, and a brief is drafted from the
+prototype if the stages of section 6 stand.
+
+## 1. The state on 2026-11-30
+
+- Nothing is built. No prototype has run, no worktree exists, and no
+  spec or log text is written.
+- The tip is `48833670`. Three commits of this session sit on it, local
+  and not pushed, all to `pending.md`: `d6a9c205`, `c8db63bd` and
+  `48833670`. The commit that adds this file replaces their bullet with
+  one that points here.
+- The session ran six read-only probes against the real tree, in the docs
+  environment. They sit beside this file (section 9). Every figure in
+  section 7 is theirs, so each is a session figure and none is the
+  prototype's. `increment_rules.md` wants the record's figures from the
+  prototype, which repeats them.
+- The session wrote this file at about 290k tokens of context, against
+  the coordinator's stop of 450k.
+
+## 2. The user's rulings
+
+Each is the user's, made in conversation, with the reason given at the
+time.
+
+1. **The path selectors keep their path argument** (2026-11-29).
+   `get_state`, `get_deriv` and `get_output` take a path, and `""` names
+   the level a read stands at. A side-by-side comparison over six
+   scenarios showed the path argument reads better for a flat query over
+   several components, for a single read, and beside the value reads. The
+   mounted form, which reads better for one component with many leaves,
+   exists today through `at` on a read set. The user found `""`
+   acceptable.
+2. **The selector family** (2026-11-30).
+
+   | Today | Ruled | Reads |
+   |---|---|---|
+   | `get_state(path, leaf)` | unchanged | a primitive's state |
+   | `get_deriv(path, leaf)` | unchanged | its derivative |
+   | `get_output(path, leaf)` | unchanged | a primitive's output port |
+   | `get_input(leaf)` | `get_input_face(leaf)` | an input face of the level |
+   | `get_face(leaf)` | `get_output_face(leaf)` | an output face of the level |
+
+   The three path selectors read data a primitive stores. `get_output`
+   reads outputs only, so the name is exact. `get_input` and `get_output`
+   looked like a pair and were not one, and `get_face` sounded two-sided
+   while it read output faces only. The suffix now marks the pathless
+   selectors of the contract, and the names sit beside `input_faces` and
+   `output_faces`. No name is reused.
+3. **The family stays at five.** `get_face` is not folded into
+   `get_output` (2026-11-29).
+4. **`port` is renamed `signal`** (2026-11-30), on a model, a simulation
+   and a snapshot. What it reads is a cell: a primitive's output or a root
+   input, and an assembly's output face stands for one. The name is the
+   natural one for a reader coming from Simulink. `cell` was the
+   alternative.
+5. **The word `signal` keeps one meaning in the repo.** The library's
+   helper `signal(u)`, the examples' port named `signal` and the two test
+   helpers' argument named `signal` are renamed, and the glossary gains an
+   entry for "signal".
+6. **`gather` evaluates a selector or a read set on a source**
+   (2026-11-30): `gather(source, selector)` and
+   `gather(source, read_set)`, on a simulation, a model or a snapshot,
+   through the one read resolver. A read set returns its labeled values.
+7. **`signal` and `state` take a leaf address** (2026-11-30).
+   `state(source, path, leaf)` is `get_state(path, leaf)` evaluated now.
+   `signal`'s address starts with a name the signal table holds at that
+   path, and its steps walk into the value.
+8. **`signal` keeps its reach.** It reads by path whatever cell the table
+   holds, and it mirrors no selector. It is not narrowed to a primitive's
+   outputs. The docstring states the rule.
+9. **The usage rule**, for the docstrings and the user guide. `signal` and
+   `state` are for looking at one value, however deep its path. `gather`
+   is for evaluating selectors: several values in one call, a read set
+   already in hand, such as a trim problem's or a tap set's, a read no
+   value read makes, such as a derivative or an inner assembly's input
+   face, and reads under a shared prefix, which a mount states once.
+10. **No value read merges with its selector** under one function name.
+    The user dropped the idea completely.
+11. **The tutorial's first chapter runs the bare primitive**
+    (2026-11-30), and `Group` arrives in chapter 4, where there is a
+    controller to wire. The wrapper gave the reader no visible reason,
+    and the page never said that a primitive may be the root. This
+    supersedes R23 of `../roadmap_tutorial.md` on the group, and rows 1
+    and 4 of the arc.
+12. **All of it lands as one increment, at once**, and the rulings are
+    recorded here and not in a brief written ahead of the prototype.
+
+## 3. The session's readings, confirmed
+
+Each was the session's proposal, and the user confirmed them all on
+2026-11-30, with the bullet's place at the head of the work order.
+
+- **The three small names.** The helper becomes `data_input(u)`, the
+  examples' port becomes `truth`, and the test helpers' argument becomes
+  `column`. All three are free where they would land.
+- **The glossary entry's draft.** "**signal** — the value a cell holds: a
+  primitive's output, or a root input. An output face of an assembly is
+  another name for the signal behind it. A wired input carries a signal
+  and is none itself. `signal(sim, path, name)` reads one." It is to be
+  checked against `../../rules/spec_rules.md` when written.
+- **The renames are ordinary ones.** No name is reused, so
+  `../../rules/log_rules.md` rule 2 applies as it stands: the spec and the
+  companions are swept, the log keeps its vocabulary, and the entries the
+  rename touches are annotated.
+- **The internal types follow**: `GetInput` to `GetInputFace` and
+  `GetFace` to `GetOutputFace`.
+- **Chapter 1 reads its outputs with `get_output("", :V)`**, which grows
+  into `get_output("plant", :V)` in chapter 4 with no change of selector.
+  The pathless `get_output_face(:V)` would put the word "face" in the
+  first chapter.
+- **The value reads walk their steps as data.** A value read resolves one
+  selector through the shared resolver and builds no compiled reader, so
+  it compiles nothing per read.
+- **`modes` gains no selector.** A store selector is refused wherever the
+  source is a snapshot, so only trim's reads and `gather` on a live model
+  could use it, and a mode's history in the log is served by publishing
+  the mode as an output port.
+- **Two log entries**: one for the renames, one for `gather` on a source
+  and the leaf address.
+
+## 4. The positions dropped
+
+These feed the log entry's rejected list.
+
+- **A pathless form of the path selectors for a `Symbol` leaf**, as in
+  `get_state(:V)`. A lone string already means a path with the leaf left
+  out, so the form could take no address with a step, such as `"q[2]"`,
+  and a `Symbol` and a string would stop being interchangeable in that
+  position.
+- **Selectors relative to their level, with `at` the one carrier of a
+  path**, as conditions are. It reads worse for a flat query over several
+  components and for a single read, it breaks the parallel with the value
+  reads, and it changes about 260 call sites.
+- **`get_face` folded into `get_output` through an assembly's path.**
+  D-406 rejected it for the selectors, a face's type and tier being its
+  producer's.
+- **`get_port` for structure and `get_output` for the contract**, the
+  first arrangement. It reused a name in another sense, which needed a
+  rename in two steps, a sweep of the log and an exception to log rule 2.
+  `get_port` also suggested input ports, which no selector reads.
+- **A `get_face` reading either side.** A primitive below the root may
+  share a key between its two contracts (D-210).
+- **`state` merged with `get_state`, and `port` with its selector**, by
+  dispatch on the first argument. A forgotten simulation would return a
+  selector in place of an error.
+- **`port` narrowed to what its selector reads.** With no selector
+  sharing its noun the reason went, and about 113 test calls read a root
+  input or a face through it.
+- **`cell` as the new name of `port`.** It is the spec's exact term, and
+  the less familiar word.
+- **The tutorial's group kept, with a sentence saying a primitive may be
+  the root.** The chapter stays heavy and explains the group by a chapter
+  the reader has not seen.
+
+## 5. Open
+
+1. Whether an empty address reads a whole named store or contract in
+   both families, so that `get_state(path)` returns what
+   `state(source, path)` does. Today the selector refuses it at a named
+   store (D-437, D-438), and `state` returns the whole state. Not in this
+   increment unless ruled.
+2. `port`'s relatives. The internal `port_addr`, the public `port_views`
+   and the examples' test helper `logged_port` keep the old noun. The
+   session proposed renaming the public read alone and letting the
+   prototype report which relatives read wrongly afterwards.
+3. What chapter 1 ends at: `Longitudinal` itself, or an `aircraft()` that
+   returns it.
+4. Whether `gather(source, read_set)` uses the compiled reader, which
+   costs a compile per new label set, or the same walk as the value reads.
+5. Whether a stopped simulation holds a current derivative for
+   `gather(sim, get_deriv(...))`. Not checked.
+6. What `signal` refuses with once its address is a leaf address. D-440
+   gave `port` a `PathResolution` and an `ArgumentError`, and the shared
+   resolver raises `ReadResolution`.
+7. Whether the refusal of `get_output` at an input port names the
+   producer, as the refusal of `get_input` does. Today it says only that
+   no output port has that name.
+
+## 6. The order of the work
+
+The docs land first, as their own commit: the log entry or entries, the
+spec's text in §7.3, §11.2, §14.4, §14.7, §14.9, §14.10 and Appendix B,
+the glossary's entry for "signal" and its entry on the two kinds of read,
+and the ruling in `../roadmap_tutorial.md`. Then three stages, each
+separable:
+
+1. **The renames.** The two selectors, `port`, the three small names,
+   mechanical throughout.
+2. **`gather` on a source and the leaf address.** New code in
+   `src/readers.jl`, `src/model.jl`, `src/sim.jl` and `src/dataplane.jl`.
+3. **The tutorial.** Chapters 1 to 3, `aircraft()`, `level_flight()` and
+   `longitudinal_taps()` in the examples with their testsets, and section
+   2 of `../../companions/longitudinal_aircraft.md`.
+
+The renames go first so that the pages are rewritten once, with the final
+names.
+
+The inspector waits. The user proposed on 2026-11-30 that its side wait
+for the first pin bump after the inspector's release, and nothing found
+speaks against it: the inspector pins the core at `ecae8cb9`, a commit
+older than this increment, and its fixtures are generated from the pinned
+core, so nothing here reaches it until the pin moves. Section 7 lists what
+that bump meets.
+
+## 7. Findings
+
+Session figures, from the probes of section 9 and from greps at the tip.
+The prototype repeats each before it enters the record.
+
+**A primitive as the root** (D-208).
+
+- Chapter 1's flight from the bare `Longitudinal()` equals the grouped
+  model's, bit for bit, with the condition written as one
+  `set(x = ..., u = ...)`.
+- The trim gives the same solution and the same state, and the
+  linearization the same `A`, `B` and `C`, bit for bit.
+- With the group deferred, `""` appears four times in chapter 2, in three
+  `get_deriv("", ...)` and one `state(sim, "")`, and five times in chapter
+  3, in `get_state("", ...)`.
+- `get_face(:V)` and `get_output("", :V)` are the same read at a primitive
+  root, and `at("plant", reads(V = get_output("", :V)))` on the grouped
+  model equals `get_output("plant", :V)`.
+
+**What each read accepts**, on a loop nested one level down.
+
+| Read | Result |
+|---|---|
+| `port(sim, "inner/plant", :y)`, `get_output("inner/plant", :y)` | the plant's output |
+| `port(sim, "inner", :y)`, `port(sim, "", :out)` | the same cell |
+| `get_output("inner", :y)`, `get_output("", :out)` | refused, the path names an assembly |
+| `get_face(:out)`, `at("inner", reads(a = get_face(:y)))` | the same cell |
+| `port(sim, "", :ref)`, `get_input(:ref)` | the root input |
+| `at("inner", reads(a = get_input(:ref)))` | the root input |
+| `port(sim, "inner", :ref)` | refused, `inner` has no port `ref` |
+| `at("inner/ctl", reads(a = get_input(:meas)))` | refused, `meas` is fed by `inner/plant/y` |
+| `get_output("inner/ctl", :meas)`, `port(sim, "inner/ctl", :meas)` | refused, no output port `meas` |
+| `get_face(:ref)` | refused, `ref` is an input face |
+
+**How `port` reaches storage.** `port_addr` looks `(path, name)` up in the
+layout's dictionary, and `gather_cell` loads the value from the store.
+`cell_layout` in `src/build.jl` gives a cell to every output port of
+every primitive and to every root input, and enters every output face of
+an assembly as a copy of its producer's address. No input below the root
+has an entry.
+
+**Compile cost**, first calls on the tutorial's aircraft, one run.
+
+| Read | Time |
+|---|---|
+| `port`, first call | 14.8 ms |
+| `port`, later calls | 0.01 ms |
+| the compiled reader, first read set | 18.1 ms |
+| the compiled reader, another leaf under the same label | 0.02 ms |
+| the compiled reader, a new label | 2.6 ms |
+| the compiled reader, two leaves under new labels | 4.1 ms |
+| resolution alone, after the first | 0.02 ms |
+| a step walk with the chain as a value | not measurable |
+
+`increment_rules.md` wants compile latency through the real entry point,
+in a fresh process with `--startup-file=no`. The probe ran in a fresh
+process with the user's startup file, and it called the internal
+`_compile_reads` and `gather_reads`.
+
+**The scope**, by word-bounded grep at the tip.
+
+| Name | `src` | `test` | `examples` | `docs/src` | spec | code map | companions | log | increments | reports |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `get_input` | 21 | 109 | 11 | 5 | 19 | 3 | 7 | 26 | 255 | 369 |
+| `get_face` | 23 | 86 | 2 | 1 | 24 | 3 | 26 | 40 | 184 | 262 |
+| `GetInput` | 16 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 31 | 44 |
+| `GetFace` | 14 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 29 | 48 |
+
+- Calls to `port` on a named source: about 538 across `src`, `test`,
+  `examples` and `docs/src`, by a pattern that needs a recount. Of these,
+  113 pass `""`, all in `test/`, and about 49 read a snapshot.
+- `README.md:98` and `docs/src/index.md:98` call `port`.
+- The helper `signal(u)`: 2 definitions and 16 calls in `src/library.jl`,
+  and `design/code_map.md:810`.
+- The port `signal`: `examples/src/longitudinal.jl` lines 189, 198, 200,
+  216, 220 and 225.
+- The argument `signal`: `examples/test/utils.jl:16` and
+  `examples/test/test_longitudinal.jl:117`.
+- `get_input_face`, `get_output_face`, `data_input` and `truth` occur
+  nowhere in the repo.
+- Twenty log entries name `get_output` or `get_face`: D-095, D-098,
+  D-124, D-125, D-129, D-144, D-199, D-206, D-271, D-272, D-276, D-277,
+  D-406, D-407, D-409, D-414, D-418, D-436, D-437 and D-486. D-095 chose
+  the family's spellings and D-144 argues from the name `get_face`. The
+  entries naming `get_input` are not yet listed.
+
+**The inspector**, at its pin `ecae8cb9`. Its Julia code calls no value
+read and names no selector, so the renames break nothing there. The pin
+bump that takes this increment meets four things, the first two routine:
+
+- 21 of its 25 fixtures under `frontend/fixtures/` embed `Group`'s
+  docstring, which cites `port(sim, "plant", :y)` at
+  `src/assembly.jl:875`. The bump regenerates them.
+- 2 fixtures hold the examples' port name `signal`, which becomes `truth`.
+- `scripts/fixtures.jl` imports `aircraft`, `level_flight` and
+  `longitudinal_taps` from the examples, trims and linearizes on
+  `aircraft()`, and writes the fixture `aircraft` from it. Stage 3 changes
+  all three, so the fixture becomes a primitive root or its source goes,
+  by open point 3. Ten of the frontend's test files name that fixture.
+- `frontend/src/lib/help.ts:105` maps the Simulink word "signal" to the
+  core's "port". The core's glossary gains "signal" as a term of its own,
+  so the row wants a second look.
+
+## 8. The records the work touches
+
+- The spec: §7.3, §11.2, §14.4, §14.7, §14.9, §14.10, Appendix B, and the
+  glossary's entries for the two kinds of read and for the signal table,
+  beside the new entry.
+- The log: an entry for the renames, which supersedes D-095's spellings
+  in part, and an entry for `gather` on a source and the leaf address,
+  which amends D-440. Annotations under the entries the renames touch.
+- `../../code_map.md`, `../../companions/longitudinal_aircraft.md` and the
+  other companions that name `get_face`, and `../roadmap_tutorial.md`.
+- `../../pending.md`: this increment's bullet, retired at the close.
+- The frozen reports and increments keep the old names.
+
+## 9. The probes
+
+Beside this file, each with its command in its header. They ran against
+the real tree while no agent ran on it.
+
+- `probe_bare_root.jl`: chapter 1 on the bare primitive.
+- `probe_bare_trim.jl`: the trim and the linearization on it.
+- `probe_faces.jl`: the reads of section 7's table on the nested loop.
+- `probe_input_ports.jl`: a primitive's input port through each read.
+- `probe_address_table.jl`: the layout's dictionary, printed.
+- `probe_compile_cost.jl`: the first-call timings.
+
+## 10. The handover
+
+A successor reads this file, the bullet and the rules, never the
+transcript. No worktree, log or agent exists for this unit. The next step
+is the docs commit of section 6, drafted for the user's review, then the
+prototype in a scratch worktree under `../Redstone.jl-worktrees/`.
