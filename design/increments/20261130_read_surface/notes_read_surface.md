@@ -20,7 +20,7 @@ prototype if the stages of section 6 stand.
   and not pushed, all to `pending.md`: `d6a9c205`, `c8db63bd` and
   `48833670`. The commit that adds this file replaces their bullet with
   one that points here.
-- The session ran six read-only probes against the real tree, in the docs
+- The session ran seven read-only probes against the real tree, in the docs
   environment. They sit beside this file (section 9). Every figure in
   section 7 is theirs, so each is a session figure and none is the
   prototype's. `increment_rules.md` wants the record's figures from the
@@ -165,27 +165,66 @@ These feed the log entry's rejected list.
 
 ## 5. Open
 
-1. Whether an empty address reads a whole named store or contract in
-   both families, so that `get_state(path)` returns what
-   `state(source, path)` does. Today the selector refuses it at a named
-   store (D-437, D-438), and `state` returns the whole state. Not in this
-   increment unless ruled.
-2. `port`'s relatives. The internal `port_addr`, the public `port_views`
-   and the examples' test helper `logged_port` keep the old noun. The
-   session proposed renaming the public read alone and letting the
-   prototype report which relatives read wrongly afterwards.
-3. What chapter 1 ends at: `Longitudinal` itself, or an `aircraft()` that
-   returns it.
-4. Whether `gather(source, read_set)` uses the compiled reader, which
-   costs a compile per new label set, or the same walk as the value reads.
-5. Whether a stopped simulation holds a current derivative for
-   `gather(sim, get_deriv(...))`. Not checked.
-6. What `signal` refuses with once its address is a leaf address. D-440
-   gave `port` a `PathResolution` and an `ArgumentError`, and the shared
-   resolver raises `ReadResolution`.
-7. Whether the refusal of `get_output` at an input port names the
-   producer, as the refusal of `get_input` does. Today it says only that
-   no output port has that name.
+The seven points the session raised, as they stood after the user's
+answers of 2026-11-30. Points 2 and 7 are ruled. Point 5 is checked, and
+it opens a ruling of its own. The others carry the session's
+recommendation and wait for the user.
+
+1. **An empty address at a named store or contract.** Whether it reads
+   the whole of it in both families, so that `get_state(path)` returns
+   what `state(source, path)` does. Today the selector refuses it (D-437,
+   D-438), and `state` returns the whole state. The session recommends
+   leaving it out of the increment: it reverses a refusal the log chose,
+   each reader would need its own rule for a value that is not a leaf, a
+   whole contract needs a new kind of compiled entry, since each port has
+   its own cell, and nothing in the increment depends on it. It turns a
+   refusal into a value, so it can land later without breaking a call.
+2. **`port`'s relatives. Ruled:** every relative found during the
+   increment takes the new noun. The session reads a relative as a name
+   whose `port` means the value read, such as the internal `port_addr`
+   and the examples' test helper `logged_port`. `port_views` and
+   `PortView` are not relatives: they describe a build's ports and faces,
+   inputs included, and keep their names. The user has not yet confirmed
+   that reading.
+3. **What chapter 1 ends at.** The session recommends `Longitudinal`
+   itself, with `aircraft()` leaving the examples. A function that only
+   returns `Longitudinal()` is the kind of wrapper the chapter is
+   dropping. The tutorial's index then says each chapter ends at a name
+   of the examples package, and the inspector's fixture script changes
+   one import and two calls at its pin bump.
+4. **How `gather(source, read_set)` runs.** The session recommends the
+   same walk as the value reads, one selector at a time, with no compiled
+   reader. The compiled reader pays a compile per new label set and earns
+   nothing on one evaluation. A test pins the walk against the compiled
+   reader on one read set, so the two paths cannot drift.
+5. **A derivative at rest. Checked: a simulation at rest holds none.**
+   `probe_deriv_at_rest.jl` reads the derivative buffer against `x_deriv`
+   called on the state and inputs of that instant. After `init!` the
+   buffer is all zeros. After a `step!` or a `run!` it holds the last
+   stage's derivative, which differs from the current one in the sixth to
+   eighth digit. After a second `init!` it still holds the first run's.
+   So `gather(source, get_deriv(...))` cannot read the buffer as it
+   stands, and ruling 9's example of a derivative falls. The session
+   recommends that `gather` on a simulation or a model refuse
+   `get_deriv`, the derivative staying a read of trim and linearization,
+   which evaluate before they read. The alternative is an evaluation
+   inside `gather`: `evaluate!` on the live model moves its cursor and
+   clears its fresh-table flag, and a scratch model is heavy for a read.
+6. **What `signal` and `state` refuse with.** The session recommends
+   `PathResolution` for a path naming no component, as today and as the
+   selectors' path walk gives, and `ReadResolution` for every other
+   refusal: an unknown name, a name left out, a bad step. It replaces
+   D-440's `ArgumentError`. `ReadResolution` requires a label today, and
+   a value read has none, so the label becomes optional and the message
+   gains a form without it.
+7. **The refusal of `get_output` at an input port. Ruled:** it names
+   what feeds the port, if that is not cumbersome. It is not: the
+   resolver holds the build, `_face_producer` already finds the producer
+   for `get_input`'s refusal, and the change is one branch in
+   `_resolve_selector` for `GetOutput`, a new reason with its message, a
+   line in Appendix C and two tests. `signal` on a simulation or a model
+   gets the same. `signal` on a snapshot cannot, a snapshot holding a
+   layout and no structure, and keeps the plain refusal.
 
 ## 6. The order of the work
 
@@ -340,6 +379,7 @@ the real tree while no agent ran on it.
 - `probe_input_ports.jl`: a primitive's input port through each read.
 - `probe_address_table.jl`: the layout's dictionary, printed.
 - `probe_compile_cost.jl`: the first-call timings.
+- `probe_deriv_at_rest.jl`: the derivative buffer at rest against `x_deriv`.
 
 ## 10. The handover
 
