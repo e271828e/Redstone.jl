@@ -887,3 +887,112 @@ the code. It gives its own view on R1 and R8. It reverts each fix alone to
 show a test goes red, and a surviving mutant is a missing test or an
 acceptable survivor named with its reason.
 
+## 14. The cold review's record
+
+The reviewer reported on 2026-11-30, having reviewed the final patch on
+its own copy. Its notes, probes and mutant logs are in the scratch under
+the prefix `read_surface_review_`. The user was away, so the coordinator
+ruled each finding. None is ratified.
+
+**Its runs**, on Julia 1.13.3: the gate 11 162 of 11 162, the examples'
+runner 225 of 225, the Documenter build exit 0, the rendered numbers of
+the three chapters read against their prose.
+
+**What it verified by running code.**
+
+- The hand walk equals the compiled reader on a model, a simulation and a
+  snapshot for nested `.name` chains, `[k,l]` and a linear index on matrix
+  leaves, a bare store and a bare contract with headless addresses, a
+  discrete `s`, a mount chain two levels deep, a face carried through
+  three export levels, opaque leaves and a set of 40 labels. `gather` on
+  each logged snapshot equals the row `series` gives.
+- Sixteen calls of `gather`, `signal` and `state`, refusals included,
+  leave the model unmoved: buffers, stores, cells, clock, cursor, status,
+  the fresh-table flag and the build's activations.
+- C4 holds on primitives, assemblies and the root on all three sources,
+  with face names such as `w[1]`, `w]` and `w x` read whole.
+- The sweep left no stale name, and "port" for the declared thing,
+  `port_views` and `PortView` are intact. Chapter 1 reads cold and never
+  names `Group`.
+
+**Findings, each with the coordinator's ruling.** A fixer, the second
+prototyper resumed, applies those marked to fix, as one patch after
+stage 3.
+
+1. **The battery is red on the patch.** Stage 1's sweep renamed inside a
+   generated link definition of
+   `../../companions/linearization_walkthrough.md`, and `check_refs.jl`
+   reports one dangling anchor. To fix, by `linkify.jl`. At landing the
+   battery runs before each stage's commit, so stage 1's commit takes the
+   corrected line.
+2. **`get_deriv` on a model is refused before it is resolved**, so a
+   discrete component's derivative and an undeclared field both read
+   `:deriv_at_rest`, whose message sends the user to trim, which refuses
+   them otherwise. To fix: resolve first, and raise `:deriv_at_rest` for
+   an entry that resolved.
+3. **A port name with a dot splits `signal` from `get_output`.** `signal`
+   matches its head (C4) and `get_output` parses its own, as D-418 keeps
+   it for the path selectors, a field name being an identifier. With ports
+   `a` and `a.b` on one primitive the two read different cells. Not fixed:
+   it is a design call, to extend D-418's match to `get_output` or to
+   state the split in §14.4, and it needs a port name no identifier
+   spells. For the user.
+4. **Three messages**: a headless `signal` at a primitive with no outputs
+   says its ports "are named, none"; a headless `signal` at a primitive
+   root lists a root input among "output ports"; and the general
+   `:input_port_not_output` message names no call. To fix.
+5. **`gather` on a whole tap set advises `reads(…)`**, where the fix is
+   one of its lists. To fix in the refusal's wording, with
+   `docs/src/api.md` saying "a tap set's lists". The method on a whole tap
+   set stays the user's call (R7).
+6. **Two locals shadow Base functions `src` calls**, `values` and `names`,
+   and `_evaluate_one` and `_evaluate_set` sit beside the API verb
+   `evaluate!`. To fix, by `../../rules/code_rules.md`.
+7. **Text R1 left stale**: two comments and three docstrings that still
+   describe a snapshot holding a layout, or lock-free reads. To fix, to
+   say what the code does.
+8. **Cosmetic**: the README's comment column and a colon in `api.md`. To
+   fix.
+
+**Its mutants.** A control that drops the walk's last step went red with
+18 failures, the record's own count, and three mutants were confirmed in
+their files during their runs. Eleven mutants of its own all survived:
+
+- ten want a test each, on a headless `state` and `signal` at a bare
+  store, a headless address with bad syntax, the `field` of two refusals'
+  payloads, a mounted read's feeder, a lone selector's `PathResolution`
+  message, `get_deriv` on a snapshot, the leaf a simulation's `state`
+  forwards, and a bare store's stepped read by hand. To fix, each test
+  checked against its mutant.
+- one is an equivalent: C12's arm tests a producer that the empty path
+  already implies. To fix by dropping the dead condition, once a probe
+  confirms no other producer reaches the arm.
+
+Three of the eleven route to the full suite and ran on subsets only.
+
+**Where the docs draft and the code disagree**, beyond section 12's list.
+
+- §14.4 said a value read refuses "a name left out where the component
+  has several". A primitive with one named output is refused too, as
+  Appendix B says. This was the draft's error and depends on no reading,
+  so the coordinator corrected the sentence in the real tree's draft and
+  regenerated `read_surface_docs_draft.patch`. The scratch commit
+  `8293a7fb` keeps the old sentence, which no code reads.
+- §14.4 says "the table of a `Model` at a settled boundary", and nothing
+  enforces it: a model at `:built` reads zeros. Left for the user, beside
+  R8.
+- §11.2 says reading is lock-free and that nothing reachable from a
+  snapshot is written again. Under R1 both are false to the letter.
+
+**Its view on R1 and R8**, which agrees with the coordinator's.
+
+- R1: keep it as built and amend §11.2. On one task it made 20 000
+  snapshot reads while another made six new activations, all correct. A
+  hand read on a snapshot takes the build's lock briefly, the loop never
+  takes it, and publication stays wait-free. To keep `signal(snapshot)`
+  lock-free, the snapshot could also carry its activation.
+- R8: add the gate in this increment. It made 4 148 reads from another
+  task during `run!` with no error and no warning, so a torn read is
+  silent today. The gate leaves a `:built` model reading zeros, and reads
+  through `sim.model` stay ungated.
+
