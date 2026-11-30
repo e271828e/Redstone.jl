@@ -31,9 +31,10 @@ item changes what the spec says, the spec edit is part of the item.
   is the binding's few lines until the live inspector gives a recording.
 - **The spec without Flight.jl.** `design/rules/spec_rules.md` requires the
   spec to stand without Flight.jl and its examples to introduce themselves,
-  and the spec does not conform yet. Stage reached: every rewrite is
-  proposed and merged into one diff, which the owner accepted, and applying
-  it is next. The record and the handover are
+  and the spec conforms by name: the accepted rewrites are applied, and
+  the predecessor's names stand only in Origins. Stage reached: applied
+  and read by cold readers. The owner's rulings on the readers' findings
+  and on the drafted guard check are next. The record and the handover are
   `design/increments/20261130_flight_strip/notes_flight_strip.md`.
 - **The API audit.** The API is reviewed as a whole before the release: the
   friction review first, then the exported-name audit. Until the second

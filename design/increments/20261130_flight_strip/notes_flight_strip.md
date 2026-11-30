@@ -13,19 +13,27 @@ comes next and what is out of scope. The stage brief is
 - The rule is landed. `rules/spec_rules.md` carries "The spec stands
   without Flight.jl", "An example introduces itself" and "A size is stated
   in framework units" since `1d355064`.
-- The spec, the log and the companions are untouched. Every line number in
-  this folder is the spec's at `1d355064`.
-- Every proposal is written: the body, §12.5's full text, the appendices,
-  the notation revision, the log debts, the four consistency fixes and the
-  coordinator's repairs. No agent is out.
-- `apply_proposals.py` merges them onto a copy of the spec: 202 spans, 180
-  hunks, +710 −503. `spec_proposed.diff` beside this file is that merge.
-- On the merged copy the predecessor's names stand only in Origins, lines
-  208 to 216, and the subscripted notation only in §8.6.
-- The owner read `spec_proposed.diff` and accepted it on 2026-11-30, R19.
-  Nothing of it is applied yet.
+- The sweep is applied. The log annotations and the two companion
+  paragraphs are in `88cfc3ce`. The spec went in as eight commits by range,
+  `41a02625` to `2ea4c453`, the battery green after each. At `2ea4c453` the
+  spec equals the accepted merge byte for byte.
+- The accepted merge had a defect, which the owner has not seen: thirteen
+  span ends lost words and one doubled a word. `dde0956e` restores them.
+  Section 9 lists them.
+- The predecessor's names stand only in Origins, and the subscripted
+  notation only in §8.6.
+- Six mid-tier cold readers read the 63 changed subsections,
+  `verify_readers.txt`. Their other findings wait for the owner, section 6.
+  None is applied.
+- The gate ran green once for the increment, 11294 of 11294, on the code of `bb75870e` with the spec at `2ea4c453`.
+- The guard is drafted as `check_predecessor.jl` beside this file. It is
+  not in `tools/` and not in the battery.
+- Line numbers in the proposal files and in `inventory.txt` are the spec's
+  at `1d355064`, before the apply. Those in `verify_readers.txt` are the
+  spec's at `2ea4c453`. Section 6 cites the spec at `dde0956e`, where §14's
+  lines sit up to three below the readers'.
 - The code spots of R17 are committed, `bb75870e`.
-- The next step is step 3 of section 7.
+- The next step is the owner's reading of section 6.
 
 ## 2. The rulings
 
@@ -114,10 +122,12 @@ coordinator's.
 3. **The owner reads the diff.** Done, R19.
 4. **Apply.** The log annotations and the companion paragraphs first, then
    the spec by ranges from the last to the first, the battery after each,
-   one commit each. Next.
+   one commit each. Done, with the repair of section 9.
 5. **Verify.** Mid-tier cold readers over the changed subsections, and a
-   per-subsection diff of D-citations and glossary links.
+   per-subsection diff of D-citations, glossary links and bold spans. Done.
+   The findings are in section 6.
 6. **Guard.** A check that allows the predecessor's names only in Origins.
+   Drafted, waiting for the owner.
 
 ## 4. The figures
 
@@ -155,6 +165,8 @@ supersession and each skip, and writes only where it is told.
 | `proposals_coordinator.txt` | the coordinator's repairs, which win over every other file |
 | `apply_proposals.py` | the merge, with an optional line range |
 | `spec_proposed.diff` | the merge as a diff against the spec at `1d355064` |
+| `verify_readers.txt` | the six cold readers' reports of stage 5, on the spec at `2ea4c453` |
+| `check_predecessor.jl` | the guard of stage 6, a draft that is not in `tools/` yet |
 
 The passages the coordinator dropped from `inventory.txt` are P001, P002,
 P007, P014, P019, P023, P025 to P027, P030, P031, P033 to P035, P067 to
@@ -163,43 +175,90 @@ P110, P112, P119, P121, P136, P159, P163, P172 to P174 and P177 to P182.
 
 ## 6. Open
 
-For the owner:
+For the owner, from before the apply:
 
 - **Readings taken from names**: `h` as height, `wind_N` as the north
   wind, `e`, `a`, `r` as elevator, aileron and rudder, `damaged` as a
   gear-damage output, `J` as an inertia matrix.
-
-For whoever applies:
-
-- P124 leaves two bold spans citing D-060 in one sentence pair. Check it
-  against the spec rules on bold, and every other `restate` with it.
-- The companion paragraph of `proposals_S12_5.txt` holds one sentence that
-  is not from the old span, "a `u`-write in disguise", quoted from D-031.
-- `docs/src/glossary.md` carries glossary entries. Find what generates it
-  and regenerate it after Appendix D changes.
 - `rules/spec_rules.md` could gain one line saying the kinematic notation
-  stands only in §8.6. Not proposed to the owner yet.
+  stands only in §8.6. The drafted guard checks it already.
+
+For the owner, from the cold readers. Each is a reader's finding the
+coordinator checked against the text and judged real. None is applied.
+
+- **A size in a named model's scale.** §8.8, line 4806: "A light-aircraft
+  model can reach four seams, with roughly ten fed faces". The rule asks
+  for framework units.
+- **Referents the new text cut loose.** §8.6, line 4137: "It is a
+  mixed-tier assembly" now follows the reading key, and "It" no longer
+  points at the IMU assembly. §14.2, line 13300: "Its child `aero`" reads
+  as the powerplant's child, and the code makes it a child of
+  `AircraftSystems`.
+- **One thing under two names.** `α_a` and then "α" at lines 13245 and
+  13246. "air-flow component" in prose against the path `airflow` in §14.7
+  and §14.10. "browser inspector" at line 9125 against "browser cockpit" at
+  lines 9127 and 9718. `A` as the second parameter of `Aircraft{K, A}` at
+  line 3729 and as the generic assembly of `local_wires(::A)` at line 3733.
+- **§8.6's reading key** says what `q`, `ω` and `f` denote and how the
+  subscripts read. It does not say what `r`, `a` and `α` denote, and §8.6
+  uses `r_eb_e`, `a_ib_b` and `α_ib_b`.
+- **§12.5.** The lead-in "The component mapping is strictly richer than a
+  per-step callback holding the same script" heads four bullets, and the
+  last two compare with no callback. "Corresponding widgets" at line 10604
+  and "Cheap composition" at line 10611 point at nothing in the subsection.
+- **A gloss that misstates.** §14.7 glosses the pitch constraint as "the
+  attitude that the angle of attack and the requested..." where the
+  subsection derives the pitch angle from it.
+- **How far a gloss must go.** The readers ask for more on about thirty
+  aircraft words that the new text uses with a short gloss or none:
+  center of gravity, body frame, throttle, elevator, flaps, avionics,
+  pre-stall and post-stall lift, NED kinematics, `m.crashed`, `fallen`,
+  the engine's face names in the quoted `UnknownPort` message. Most are
+  marked mild. The rule says "a reader who knows dynamical systems but not
+  aircraft"; where that reader stops is the owner's call.
+- **§14.10 lost its only glossary link for *component*.** The strict
+  glossary check passes.
+
+Found by the readers in lines the sweep did not change:
+
+- Line 13398: "and is no longer named after it", a rule stated as a rename.
+- Lines 4587 and 4588: "remains a deployment choice" and "remains its
+  answer", which a reader took for persistence from an earlier system.
+- Line 9717: "The built-in GUI's parking (D-310) made the client the
+  browser cockpit" presupposes a GUI the subsection never introduces.
+- Line 4553: "these two declarations" above a block of four.
+- Line 8726: the pointer to "the worked example at the end of this
+  section" for the `flaps` and `gear` hazard, where the worked example is
+  a first-order filter.
+- §14.6, line 14060: "contains no call to it", where "it" is the
+  `probe_value` synthesis two sentences back. The sweep lengthened the
+  sentence between them.
+- Appendix A, line 15495: "and on one the condition writes directly from
+  a decision it is always zero" does not parse.
+
+Settled while applying:
+
+- P124's two bold spans both stand. D-060's Position chains three rulings
+  with semicolons, and the two spans mark two of them. The spec had two
+  spans there before the sweep. Every `restate` swaps one bold span for one
+  bold span, and the bold check passes.
+- The companion paragraph keeps "a `u`-write in disguise", cited to D-031.
+- `docs/src/glossary.md` is ignored by git. `docs/make.jl` writes it from
+  Appendix D through `docs/glossary.jl` at every docs build. A run on the
+  new appendix gives 200 entries, no dangling link and no predecessor
+  name. Nothing is committed for it.
 
 ## 7. What comes next
 
-1. Done: the owner accepted `spec_proposed.diff`. A later ruling goes into
-   section 2, and into `proposals_coordinator.txt` as a span where it
-   changes text.
-2. Regenerate the merge after any change:
-   `python3 apply_proposals.py OUTDIR` from this folder. Read what it
-   prints: a skip or an unexpected supersession is a defect to fix in
-   `proposals_coordinator.txt`, never in an agent's file.
-3. Apply the log annotations (D-069, D-058) under `rules/log_rules.md`,
-   and the two companion paragraphs. Battery, commit.
-4. Apply the spec by ranges from the last to the first, for instance the
-   appendices `14999-17840`, then §14, and so on up. Each run is
-   `python3 apply_proposals.py OUTDIR LO-HI` against the spec as it then
-   stands, the output copied over `design/spec.md`. Battery after each,
-   one commit each. `linkify.jl` runs first, since the new text adds
-   citations.
-5. Stages 5 and 6 of section 3. The pattern `BAD` in `apply_proposals.py`
-   is the seed of the guard.
-6. Bring this file and the `pending.md` bullet up to date at each stop.
+1. The owner reads section 9's repairs and section 6's findings. Each
+   finding taken becomes a small spec edit: battery, commit.
+2. The owner rules on the guard: its file, its name list, whether it joins
+   the battery in `rules/spec_rules.md`, `rules/log_rules.md` and
+   `AGENTS.md`, and whether the notation line goes into the spec rules.
+3. `apply_proposals.py` is spent. Its line numbers are the spec's before
+   the apply, and it replaces whole lines where an anchor marks part of
+   one. Do not run it against the spec again.
+4. Retire the `pending.md` bullet once 1 and 2 are done.
 
 Nothing is pushed unless the owner asks. Peer sessions share this working
 tree, so stage explicit paths only.
@@ -213,3 +272,40 @@ tree, so stage explicit paths only.
   and `test/test_diagnostics.jl` lines 412, 575 and 576 used the
   subscripted names, and the `input_wires` docstring at `src/declare.jl`
   line 298 wrote `"left/trn"`.
+
+## 9. The apply, and the defect it carried
+
+`apply_proposals.py` replaces whole lines `a` to `z`. A proposal's two
+quoted anchors mark where its passage starts on line `a` and ends on line
+`z`. Where the passage started or ended in the middle of a line, and the
+proposal's new text covered only the passage, the words outside the anchors
+were lost. The diff showed each loss as part of a changed line, and nobody
+caught it in reading. Verification caught it twice over: the readers
+reported cut sentences in §11.5 and §14, and the citation diff showed §14.10
+one D-072 short.
+
+A check of every anchored span against the spec at `1d355064` found
+thirteen lost ends in eleven spans. `dde0956e` restores each word for word
+and rewraps the lines it touches.
+
+| Span | Section | Restored |
+|---|---|---|
+| P097 | §11.5 | "The init/trim" before "services own root-input initialization" |
+| P146 | §14.4 | "face `a.b`." |
+| P153 | §14.7 | "The service packs and" before "unpacks by field order" |
+| P154 | §14.7 | "The assignment is the" before "pure `trim_condition(ac, params, d)`" |
+| P160 | §14.8 | "It is a well-scaled valley where a raw" |
+| P161 | §14.8 | "`(:elevator, :upper)`." |
+| P162 | §14.8 | "including \"never initialized\"." |
+| P165 | §14.9 | "wired from provider components." and "There is one mechanism. The \"root\" case is the shallowest world, and" |
+| P168 | §14.10 | "(D-072)." after "`at(prefix, taps)`" |
+| P170 | §14.10 | "component matrix with no rows or no columns." and "Without" |
+| P171 | §14.10 | "The coordinate choice" before "belongs to the tap author" |
+
+The same commit removes one doubled word. P159's new text ended "one
+keyword away from the default" and the next line still opened with "away".
+P165's rewrap also takes a `+` off the start of a line, where Markdown
+would have read a list item.
+
+The three spans without anchors, §12.5's full text, fix-4's line in §13.7
+and P148, replace whole lines by design and lost nothing.

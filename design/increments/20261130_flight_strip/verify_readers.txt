@@ -1,0 +1,329 @@
+Cold readers over the 63 changed subsections of design/spec.md at 2ea4c453, stage 5 of the sweep.
+Six mid-tier agents, one manifest each. Each report is the agent's own final text, extracted from its transcript.
+Reader 4 handed back twice: its first report left §11.7 unread, and the second covers it.
+
+# READER 1
+
+Cold read of manifest_1, all 19 subsections read in full. I report few firm defects. The edit is largely clean.
+
+§2.3: clean (see Unsure on the stall sentence, line 464)
+
+§2.5: clean
+
+§3.1: clean (see Unsure on line 732)
+
+§3.3: clean
+
+§4.2: clean
+
+§4.3
+line 1053 | B | `output_wires(::Vehicle) = ("kin/pose" => "pose", "kin/q" => "q")` | The prose never says `kin` is the child that holds `Kinematics`. The reader must guess the link between `kin` and `Kinematics`.
+
+§4.4: clean (see Unsure on `ray_intersect(field, p, u)`, line 1090)
+
+§5.3: clean
+
+§5.4: clean
+
+§5.5: clean (see Unsure on the α-filter, line 1634)
+
+§6.1: clean
+
+§6.2: clean
+
+§7.1: clean
+
+§7.2: clean
+
+§Appendix A
+line 15473 | B | "scales the conditioned stick axis by a gain into a pitch-rate reference for the control laws" | "stick axis", "pitch-rate reference" and "control laws" are aircraft terms. Nothing in the bullet explains them. The heading's "aircraft semantics" is also never defined.
+line 15489 | B | "A check reading EAS (equivalent airspeed) from the world's airdata at the committed state" | "airdata" is unexplained in this appendix. It is introduced only as an illustrative query function in §4.4, and the bullet does not cite §4.4.
+line 15492 | C | "and on one the condition writes directly from a decision it is always zero" | The clause is garbled. A relative clause or "because" is missing, and the sentence is hard to parse. This line is next to the edit at 15481-15485.
+line 15468 | E | "strength (how sharply the axis's response curves)" | "curves" is a verb here, and the first reading takes it as a noun. A reader parses it slowly.
+
+§D.2: clean
+
+§D.3: clean
+
+§D.8
+line 17755 | E | "such as an aircraft-shipped function returns, layered under tweaks by `override`" | Hard to parse. "an aircraft-shipped function returns" reads as a broken phrase. It probably means a condition returned by a function the aircraft ships.
+line 17791 | B | "\"Aircraft as root\" is the shallowest world, not a special case" | The quoted phrase appears without introduction. The entry does not say that the aircraft is the root component. The `which mounts an aircraft component` clause above it also attaches ambiguously.
+
+§D.10: clean (see Unsure on the IMU acronym)
+
+Unsure
+- Line 464, §2.3. "stall entry and exit, for an aerodynamics component whose stall flag sets as the angle of attack rises past a threshold". The sentence glosses stall itself. A reader who does not know aircraft may still not know "angle of attack". I did not count it as class B.
+- Line 732, §3.1. "an aerodynamics component whose stall flag sets at one angle of attack and clears at a lower one". It has the same doubt as line 464. It also describes hysteresis, while §2.3 describes clearing at the same threshold. They are different examples, so I did not flag it.
+- Line 1090, §4.4. `ray_intersect(field, p, u)` uses `p` and `u` with no gloss. `airdata(field, pos, vel)` is clearer. The block is marked illustrative.
+- Line 1634, §5.5. "The α-filter idiom (a low-pass filter state inserted in the loop)". The name "α" is unexplained. The phrase "already standard practice in flight simulation" cites a domain, not an earlier system, so I did not flag it as class A.
+- Line 15485, §Appendix A. "If the two disagree". "The two" probably means the atmosphere in `params` and the atmosphere the baseline wrote. The reference is slightly distant.
+- Lines 15192, 18030 and 18036. "inertial measurement unit (IMU)" is expanded three times in the document. It is redundant but not wrong.
+- Line 1053 (kin). I put the missing `kin` gloss in B. It may be acceptable if the example is read as obvious from `Kinematics`.
+
+No class A instance found in the lines read. No class F instance found. The mentions of Simulink and Modelica (lines 1577, 15273-15274) name other tools, not a predecessor, and are in unchanged lines. I did not flag them.
+
+Counts: A 0, B 4, C 1, D 0, E 2, F 0.
+
+# READER 2
+
+Cold read of manifest_2 (§8.1 to §8.8). Line numbers are those of spec.md as read.
+
+§8.1: clean (lines 2588-2591: Engine cites §8.2, Wrench is glossed as illustrative, Or{N} is glossed).
+
+§8.2
+line 3015 | none | "`RQuat` is a domain wrapper type ([§7.1][s7-1]), an illustrative unit rotation quaternion." | Clean. Note that the table at line 3011 uses `RQuat` before this gloss, but the gloss follows at once. Not reported.
+line 3043 | B | "`terrain = AbstractTerrainField` admits any concrete terrain handle." | "terrain" and `AbstractTerrainField` are never said to be an illustrative height or terrain query. The sentence before it defines only "field handle". See Unsure.
+line 3389 | none | "In the second, `q` is an attitude-quaternion field." | Clean. `gear_count`, `pose` and `label` in the sibling messages are not glossed, but those lines are unchanged.
+lines 3446-3450, 3460-3462: clean. SimpleAtmosphere, T_sl, p_sl, wind and ISAField are all introduced as illustrative before use. "environment sub-models" at 3461 is vague but not a defect.
+
+§8.3
+line 3650 | E | "The bundle port's type is then contract." | Hard to parse on first reading. It is missing an article or a verb ("part of the contract").
+line 3648 | B (weak) | "A landing-gear strut component split this way, for example, would publish its" | The example does not say what a strut is or what its "geometry" struct holds. See Unsure.
+line 3605: clean.
+
+§8.4: clean. Lines 3665-3667, 3672-3673, 3683-3684 and 3687 agree with the Engine example (the face list matches) and with `M_shaft`. The em dash at 3672 is inside a quoted diagnostic, so it is allowed.
+
+§8.5
+line 3729 | B | "An illustrative aircraft root `Aircraft{K, A}` shows the" | The type parameters K and A are never said to be anything. Line 3730 only says "Two of its children have the types K and A".
+line 3734 | C | "`local_wires(::A)` is mandatory even when empty, and" | `A` now reads as the second type parameter of `Aircraft{K, A}` introduced at 3729. Before the edit it was a generic assembly placeholder. The two uses of `A` clash.
+line 3744 | B (weak) | "illustrative aircraft library, for example, these are an abstract aircraft" | PistonEngine and AbstractEngine are named but not glossed, apart from "primitive piston engine" and "turbofan engine built as an assembly". "these" is also distant from "domain hierarchies" two sentences earlier.
+lines 3921-3923: clean. Vehicle, Gear and h are all explained.
+line 3949 | none | "That is dispatching domain code on `::Aircraft`" | Clean. It refers to the illustrative Aircraft of line 3729.
+
+§8.6
+line 4137 | C | "It is a mixed-tier assembly. It exercises paths, faces and sample times" | "It" has lost its antecedent. The paragraph before it is now the reading key, so "It" points at the attitude matrix or quaternion. It should name the IMU assembly.
+line 4169 | B (key gap) | "`ω_eb_b`, `a_ib_b`, `α_ib_b`) is a bare splat with nothing to say about" | `a_ib_b` and `α_ib_b` are not covered by the key (4122-4135). The key defines only q, ω and f, plus ϑ, υ and the letter pattern. It never says what a, α or r denote (acceleration, angular acceleration, position). The same list is at 4308-4309.
+line 4168 | B (key gap) | "pass-through of the integrals' kinematic-truth inputs (`q_eb`, `r_eb_e`," | `r_eb_e` is not covered by the key. The letter pattern is explained but not what r stands for.
+line 4333 | B (weak) | "q_s = RQuat(s.q, normalization = false);  q_u = RQuat(u.q, normalization = false)" | `q_u` is never explained. `q_s` is explained at 4250. This line is unchanged.
+lines 3998-4001: clean. `systems`, `ldg`, `left` and `trn_field` are glossed inline. The "terrain face" is not explained, but the sentence is understandable.
+lines 4015-4018: clean.
+lines 4112-4135: the key covers q_eb, ω_eb_b, f_c_c, ϑ_c, υ_c, the suffixes cc and sc, ω_ic_c (by the letter pattern), the c_k frames, and R and q_{c0→c}. Only the gaps above remain.
+lines 4189-4197, 4229-4233, 4250-4251, 4291-4299, 4318, 4344-4346: clean. The prose matches the code. q_s, the bar notation, t_bc and `Dₛ`/`Relative(1)` are all consistent.
+
+§8.7
+line 4587-4588 | A | "remains a deployment choice, and the exposed-multiplier idiom remains its answer." | "remains" (twice) reads as persistence from an earlier state. See Unsure.
+lines 4553-4555 | C | "these two declarations run `inner` every 4 ms and `outer`" | The code block has four declarations, two pairs. "these two declarations" does not match it. The timings do check out (4 ms and 20 ms in both pairs).
+lines 4446-4448, 4533-4534: clean.
+
+§8.8
+line 4806 | F | "light-aircraft model can reach four seams, with roughly ten fed faces at the" | A size is stated as the scale of a named kind of model. It should be stated in framework units, such as "a tree of four seams can have about ten fed faces at one seam".
+line 4826 | none | "# ~10 entries in all" | Consistent with the sentence above. Clean, but it shares the F problem if the prose is rewritten.
+lines 4888-4890 | C | "The remaining faces stay exported for GUI or defaults." | "The remaining faces" has no antecedent. The sentence before it says the scenario component wires `mode_req` and `EAS_ref`, but not onto which component. "stay exported" also reads as a carry-over.
+line 4887 | D (weak) | "Equivalent airspeed is the airspeed scaled to sea-level air density." | Imprecise but does not contradict the use. Not counted as a finding.
+lines 4646-4651, 4657-4660, 4773-4775, 4805-4807, 4814-4817: clean otherwise. World, aircraft, atmosphere, Systems, aero, ldg, act, `pilot.throttle_axis`, `wind_N`, `wrench`, e/a/r, `brake_left` and `wr_sum` are all introduced and match the code.
+
+Unsure
+- line 3043 (and 3278-3296 unchanged): "terrain" is used as if known. The sentence says "any concrete terrain handle". A newcomer may not know it is a ground-height query. You may want one gloss word.
+- line 3648: "landing-gear strut" may need "(an illustrative part with geometry)". Counted as weak B only.
+- lines 3013 and 3037 (unchanged): "as it always was" and "as they always were" could be read as comparing with an earlier system. They probably mean Redstone's own existing rule. Not counted.
+- line 2745 (unchanged): "`exports` named a consequence and is retired". "retired" refers to a name from the design history, not clearly to an earlier codebase. Not counted.
+- line 4590 (unchanged): "stays rejected as action at a distance". "stays" probably refers to the log's rejection, not an earlier system. Not counted.
+- lines 4587-4588: whether "remains" refers to an earlier system or only to the design's own stance. I counted it under A for caution.
+- line 4333: whether a local name like `q_u` counts against the key. I counted it under B (weak).
+
+Findings per class: A 1, B 5 (4 plus 2 weak counted separately: 3043, 3729, 4168, 4169, plus weak 3744, 4333, 3648 listed but not counted), C 4, D 0, E 1, F 1. Counted rows only: A1 B4 C4 D0 E1 F1.
+
+# READER 3
+
+Cold read of manifest_3 (§9.2, §9.3, §9.6, §10.1, §10.2, §10.4, §10.6, §10.7). I read every listed subsection in full and found no clear defect in a changed line range.
+
+§9.2: clean. The changed lines 5480-5483 introduce `fcs`, `inner`, `outer`, `gnss` and the FCS abbreviation before use. The table and the arithmetic (D₀(A₁) = 10, gnss at 20 ms) match the prose.
+§9.3: clean. `RQuat` (5733) and `Ranged{Float64, -1, 1}` (5743) are marked illustrative. The landing-gear lead-in (5803-5805) matches its three bullets. The em dash at line 5745 sits inside a quoted diagnostic, which is allowed.
+§9.6: clean.
+§10.1: clean.
+§10.2: clean. Lines 6914-6920 name the domain and explain "avionics" inline. The deletion after line 6939 leaves item 3 ending properly.
+§10.4: clean. Line 7357-7359 explains "wheel struts" and "landing gear" before use.
+§10.6: clean. Line 7615 is the only changed line, and the one doubt on it is listed below.
+§10.7: clean.
+
+Unsure
+- line 5742: `pilot.elevator_axis` is glossed only as "the pilot's pitch-stick position". The text never says what `pilot` is, for example a component whose output is that face. A newcomer can still follow it, so I did not count it as a class B defect.
+- line 7615: "Cascades are not a corner case either." The word "either" follows a sentence that has no negative for it to echo, so the seam is slightly loose. It reads acceptably.
+- line 5665: "No diagnostic is one today ([D-485][d-485])." "Today" is a signal word, but it refers to the current state of the design and not to an earlier system. I did not count it as class A.
+- line 6672: "The framework does not depend on `OrdinaryDiffEq`". This names a third-party package, not a predecessor, so it is not class A. It is a bare negative rule, which is acceptable here.
+- lines 7054 and 7856 are unchanged. The piston engine and the "50 Hz flight control system (FCS)" example are each introduced in place, and the FCS abbreviation is defined at 7857.
+
+Findings per class: A 0, B 0, C 0, D 0, E 0, F 0.
+
+# READER 4, hand-back 1
+
+§11: clean
+
+§11.1:
+line 8057 | F? no | (none) | clean. The "reference frame" gloss at lines 8057-8059 is correct and joins the surrounding text.
+§11.1: clean (see Unsure)
+
+§11.2:
+line 8384 | B | "an external flight-simulator visualizer" | "Flight-simulator visualizer" is an aircraft-domain example that the subsection never explains. It is named only as a bare example of an output device.
+line 8414 | B | "a substituted aircraft model publishes the" | The subsection never says what an aircraft model is. "Velocity of the center of gravity" and "airframe" are also unexplained.
+line 8416 | B | "carries the velocity of the center of gravity under a name consumers read as the" | "Center of gravity" is unexplained. The "body frame" at 8417 is defined only in §11.1 (lines 8057-8059), and the sentence does not cite that.
+line 8421 | B | "needs pose (position and attitude), and every aircraft model has one. Aircraft" | The sentence presupposes aircraft models and "aircraft families" without introducing them. The reader never learns what a family is or why it exports a "conventional surface".
+line 8425 | B | "defined *at the type* as body-origin velocity (relative to the Earth, in body" | "Body-origin" and "body axes" rely on the "body frame" notion, which is not explained here or cited.
+
+§11.3:
+line 8594 | B | "such as the throttle and elevator settings that hold an" | "Throttle" and "elevator" are unexplained aircraft inputs, and the sentence ends "an aircraft in steady flight". The sentence never says what a trim service is for in framework terms.
+
+§11.4:
+line 8723 | B (mild) | "Take an aircraft model with two root inputs, its wing-flap setting" | The introduction is adequate. But line 8726 promises "The worked example at the end of this section works that hazard through". The worked example (lines 8899-8956) uses a first-order filter with `u_cmd` and `τ`, not `flaps` and `gear`. This is a seam, class C: the pointer no longer matches the example.
+line 8726 | C | "The worked example at the end of this section works that hazard through" | The worked example concerns `u_cmd`/`τ`. It never treats the `flaps`/`gear` clobbering. It mentions the sparse-writer lost-write hazard only briefly under "Corrections the exercise forced".
+line 8736 | B (mild) | "such as a pitch-trim offset or the notch a flap lever sits" | "Pitch-trim offset" and "flap lever notch" are unexplained aircraft terms. "Flap lever" is also a different name from the `flaps` setting used at lines 8723-8724.
+line 8759 | B | "Aircraft-semantic derivation must *not* ride along" | "Aircraft-semantic derivation" is not defined. The next sentence defines it only by example.
+line 8762 | B (mild) | "a pitch-rate reference" | "Pitch rate" and "control laws" assume aircraft or control background. They are glossed only as "FCS design".
+
+§11.5:
+line 9039 | B (mild) | "such as an engine's fuel-air mixture setting" | The gloss is adequate and marked illustrative.
+line 9041 | C | "so replay is broken without the root inputs ([D-047][d-047])." | The sentence ends and the next line starts in lowercase, "services own root-input initialization". The start of that sentence is missing (probably "The init/trim"). The first sentence is also garbled: "so replay is broken without the root inputs" reads as if the unfed input breaks replay.
+line 9042 | C | "services own root-input initialization ([§14.6][s14-6]), and the checkpoint's table holds" | Same seam. The sentence has no subject and starts in lowercase.
+
+§11.6:
+line 9126 | C | "The browser inspector is a client outside the Julia process" | The same thing is later called "browser cockpit" (9127) and "The inspector's bridge" (9479). Two or three names for one object.
+line 9127 | C | "running simulation over a socket to the browser cockpit, is one." | "is one" has an unclear referent. It follows the sentence about the browser inspector being a client, while the earlier sentence says "an ordinary device". It should say the bridge is a device.
+line 9393 | B | "aircraft library, an illustrative `AbstractAircraft` and the engine families)" | "Engine families" is unexplained. "Aircraft library" is presupposed rather than introduced. The parenthetical sits inside a longer sentence that is hard to parse.
+line 9453 | B | "motors drive them back to the notches the model last set" | The motorized board is a new example with no setup of what its levers command. "Notches the model last set" is unclear.
+line 9454 | B | "The same `Joystick` binds differently for each aircraft model" | "Aircraft model" is not introduced in this subsection. It also reads as if the device binds, when the binding differs.
+line 9469 | B | "aircraft model whose root inputs include autopilot settings, the wing-flap" | "Autopilot settings", "wing-flap setting" and "landing-gear lever" are named without a gloss. They use different wording from the `flaps`/`gear` of §11.4.
+line 9471 | E | "With explicit claims they are simply two enumerated devices, partitioning" | The line was not wrapped, so the sentence is joined to the previous one on one very long line. The sentence is also hard to parse at first reading, with "they" and "partitioning ... rather than sharing".
+line 9506 | B | "constructed per device × aircraft-model pairing, where configurations are made" | "Aircraft-model pairing" presupposes aircraft. The phrase "where configurations are made" is vague.
+line 9507 | B (mild) | "The stick's fore-aft axis drives the `elevator` face (the pitch" | "Stick", "throttle lever", "brake presses" and "pitch control" are explained only through the example. "Elevator" is glossed as "pitch control", which is acceptable. "Trigger" and "brake_count" are fine.
+
+§11.7: not in the lines I read. The Read range covered 9214-9528 only. §11.7 begins at line 9529, so I did not read any of it. Please re-run it as a separate read. I read chunk end at 9528.
+
+Unsure
+- line 8095 | "Two exposures are residual and pre-existing, GC pauses and OS scheduling" | "pre-existing" could be read as relating to an earlier system. It is probably "exists independently of the design", and the line is not in a changed range.
+- line 8949-8952 | "The sparse-writer lost-write hazard is specific to one-cell-per-device layouts" | I could not decide whether this is meant to be the hazard that line 8726 refers to. If so, the 8726 pointer is only loosely wrong.
+- line 8057-8059 | "A kinematic *reference frame* ... always appears compounded, as in 'the body frame'" | This is the only place "body frame" is defined, and it is not cited at 8417 or 8425. I counted that under B.
+- line 9125 | "The browser inspector is a client outside the Julia process" | I could not tell whether "inspector" is the "browser cockpit" or a different thing.
+
+Findings per class: A 0, B 15, C 6, D 0, E 1, F 0. The B count includes the mild ones. The 8726 pointer mismatch is counted once under C, and the 8723 row's note is not counted separately. §11.7 was not read.
+
+# READER 4, hand-back 2
+
+§11.7 (lines 9529-9728, all read):
+line 9555 | B (mild) | "driven by `avionics/throttle_cmd`" | The path appears in a changed-adjacent bullet. Its component `avionics` is glossed only at 9560 ("the onboard flight systems"), after first use.
+line 9559 | B (mild) | "Take an aircraft model whose engine panel holds a throttle slider" | The example does introduce itself (engine panel, throttle slider, `throttle_cmd` driving the engine). Nothing is missing, but "aircraft model" and "engine" assume the reader accepts them as given.
+line 9622 | B (mild) | "A button that lowers an aircraft's wing flaps one notch peeks the current press" | Fine as an illustration. The "notch" and "press counter `k`" link is implicit: the counter counts presses, not notches. Not a defect of fact.
+line 9643 | none | "claimed by `Joystick` — task dead" | The em dash sits inside a quoted label, so it is allowed. `Joystick` is introduced in the next sentence ("an illustrative joystick device type"), after first use. This is a mild B.
+line 9718 | A (possible) | "The built-in GUI's parking ([D-310][d-310]) made" | "Parking" presupposes an earlier built-in GUI that was set aside. It reads as a change from a predecessor and "the built-in GUI" is never introduced. Rewrite to say what the client is.
+line 9718 | C | "the client the browser cockpit, a front end that runs in a web browser" | Same thing is called "browser inspector" in §11.6 line 9126 and "the inspector's bridge" at line 9479. Two or three names for one object across the chapter.
+line 9721 | C | "That half covers what the client" | "That half" points back to "the client's half", but the bridge and cockpit sentences now sit between them, so the pronoun's referent is distant and ambiguous.
+
+Unsure
+- line 9718 | "built-in GUI's parking": I could not tell whether "the built-in GUI" is a predecessor (A) or a current component that D-310 deferred. I counted it under A.
+- line 9643 | Ordering of "`Joystick`" before its introduction: kept as mild B.
+
+Findings per class (§11.7 only): A 1, B 3 (all mild), C 2, D 0, E 0, F 0.
+
+# READER 5
+
+Cold read of manifest 5 (design/spec.md, commit 2ea4c453). Each listed subsection was read from first to last line.
+
+§12.2
+line 10086 | E | "No scheduler stall can occur here, for two reasons. The loop yields every frame." | "here" has no clear referent and the two "reasons" are one fragment each. "Nothing couples a stall to anyone else" (10087) is hard to parse at first reading.
+
+§12.4
+(No finding in the changed lines 10246-10248, 10268, 10283-10284 or 10347-10349. See Unsure for 10349.)
+
+§12.5
+line 10570 | B | "such as an elevator offset (a bias on the command to the pitch control surface)" | The gloss still needs aircraft knowledge ("pitch control surface"). Same for "flap settings and wind" at 10572, which are never explained.
+line 10588-10607 | C | "The component mapping is strictly richer than a per-step callback holding the same script." | The lead-in promises a comparison with a callback. Bullets 3 and 4 (timetable one-liner, avionics input ports) compare with no callback, so the list no longer matches its lead-in.
+line 10604 | C | "[§11.7] therefore renders a front end's corresponding widgets read-only" | "corresponding widgets" has no antecedent in this subsection, and "front end" is never introduced here. "therefore" does not follow from the previous clause.
+line 10603 | B | "the input ports of the avionics (the onboard flight systems a pilot commands)" | "avionics" and "a pilot" are aircraft vocabulary. The gloss is brief and leans on aircraft knowledge.
+line 10611 | E | "Cheap composition leaves it without justification." | Hard to parse. "Cheap composition" points at nothing in this subsection.
+line 10620 | B | "An engine's start and stop buttons, for instance, are writes to a root input" | "engine" and its buttons appear in an example with no introduction.
+
+§12.6
+line 10805: clean. The §12.6 text is also clean of predecessor reliance.
+
+§13
+clean.
+
+§13.2
+line 11515-11519 | B | "reads "`eng/throtle` names no `throtle` on `eng` — its faces are throttle, starter, fuel_available, M_load, M_shaft, P, ω"" | The face names `starter`, `fuel_available`, `M_load`, `M_shaft` and `P` are never explained. Only "engine primitive `Engine`" is glossed, and it only cites §8.2. The em dash sits inside a quoted message, so it is allowed.
+line 11508-11510, 11630: clean.
+
+§13.5
+line 12058 | B | "the handler sets the strut's mode flag `m.crashed`" | `m` is not introduced here. "mode flag" is the only gloss. Unsure whether this is enough.
+line 12071-12073 | E | "`Ldg` ORs the three through a junction (the ownership idiom, [§6.2]; the library, [§13.7])" | The parenthetical packs two citations after a semicolon. "junction" is not explained, so the sentence is hard to parse.
+line 12259 | B | "feeds `fallen` to a stop request" | `fallen` is never introduced. The text only says "declares the fall as an event".
+line 12206 | C | "ignore_stop_requests = ("ldg/stop",))  # the gear's request ignored, by path" | The path `ldg/stop` and `world` are not tied to the `Ldg` assembly of the prose. The reader must infer that the instance is named `ldg`.
+line 12031-12032, 12069, 12074: clean.
+
+§13.7
+line 12395-12397 | E | "A root face `crashed` that an aircraft child `aircraft` surfaces from the output `out` of its crash monitor `monitor` prints as" | A string of five invented names in one sentence. Hard to parse at first reading.
+line 12505-12509 | B | "the aerodynamics, landing-gear and powerplant children of the aircraft's systems assembly `Systems`" | The contract keys `aero`, `ldg` and `pwp` are matched to children only by position. "powerplant" is aircraft jargon. `Systems` is only cited to §6.2.
+line 12440, 12445-12446, 12491, 12674-12676: clean.
+
+§13.8
+line 12727-12728 | B | "a blend between pre-stall and post-stall lift models" | "pre-stall" and "post-stall lift" are aerodynamics terms with no gloss.
+line 12706-12709, 12814-12816: clean. `aero`, `dyn`, `F`, `a` and `systems` are introduced inline.
+
+§13.9
+line 12994-12995: clean. `Pose` and `FlightPhase` are introduced as "a pose struct" and "an enum of flight phases".
+
+Unsure
+- line 12436 (not a changed line): "Simulink's library is a language, while this is a toolbox." This argues from another system by contrast. It is not a predecessor, but it may fall under rule 1. Line 12440 also names "the Simulink mapping".
+- line 10349-10350: "spawns fresh tasks against the [§12.3] counter, which is never re-armed". The counter and `last_seen` are not explained here. They are cited only to §12.3, and 10351 is unchanged.
+- line 12208 (unchanged): the comment "# unbounded: UnboundedRun, then fly". Line 10807 (unchanged) reads "fly a while, inspect, continue". "fly" is an aircraft idiom in domain-neutral prose.
+- line 10625 (unchanged): "No concurrency perimeter exists there." The word "perimeter" is unclear.
+- line 10629-10630 (changed): "so that no consumer ever observes un-decoded state". "un-decoded" and "project → sweep → publish" are not explained here.
+- line 12071: the text says `Ldg` is "of §6.1". I could not verify that.
+
+Findings per class: A 0, B 8, C 4, D 0, E 4, F 0
+
+# READER 6
+
+Cold-read report for manifest 6 (§14.1 to §14.10, spec.md at commit 2ea4c453). I read every listed range in full.
+
+§14.1
+line 13245 | C | "to the angle of attack `α_a` (the angle between the oncoming air" | The next sentence, line 13246, says "There α is a *decision variable*". The name is `α_a` in the previous sentences and plain `α` there, so the same thing has two names.
+
+§14.2
+line 13300 | C | "Its child `aero` is the aerodynamics component." | "Its" follows the sentence about `pwp` and `engine`. It reads as `pwp`'s child, but the code makes `aero` a child of `sys` (AircraftSystems). It is also hard to parse at first reading (class E).
+line 13398 | A | "**The combinator is not `Base.merge`**, and is no longer named after it" | "No longer named after it" states a rule as a rename from an earlier name. This line is outside the changed ranges, reported under the any-line rule for class A.
+
+§14.3
+clean (the `RQuat` gloss at line 13489 introduces the type).
+
+§14.4
+line 13643 | C | "`"a.b"` names the" | The sentence stops mid-clause and a blank line follows. The end of the "longest declared face name" example is missing, so the changed example paragraph (lines 13639-13643) is cut off.
+line 13602 | B | "These illustrative addresses name a vehicle's attitude quaternion `q` inside a pose" | `pose` is explained here, but `"pose.q[2]"` is shown before the gloss. This is mild and acceptable. Listed under Unsure.
+
+§14.5
+line 13939 | B | "A stall flag authored on an" | "Stall flag" and "aerodynamics component" are not explained here. The reader is told only that a guard predicate lands in holding territory. See Unsure.
+
+§14.6
+line 14060 | C | "The services path simply contains no call to it." | The inserted `mixture` sentence now sits between this sentence and `probe_value`. "It" no longer points at `probe_value`.
+
+§14.7
+line 14153 | C | "unpacks by field order, and that order is the `guess` NamedTuple's own." | The sentence has no subject and starts in lowercase. It follows "the service's job ([D-069][d-069])." A subject such as "The service" is missing, next to the changed lines 14151-14152.
+line 14168 | C | "pure `trim_condition(ac, params, d)` [fragment](#g-fragment)-tree function" | The sentence starts in lowercase with no subject. Its start is missing after the `TrimParameters` sentence (changed lines 14164-14167).
+line 14123 | C | "the air-flow component at `"vehicle/airflow"`" | The prose says "air-flow" and the path and code say `airflow`. The same spelling split appears at line 14881.
+line 14265 | D | "pitch constraint (the attitude that the angle of attack and the requested" | A constraint is glossed as an attitude. Elsewhere (lines 14118-14119) the pitch angle is what is derived.
+
+§14.8
+line 14389 | C | "sit one keyword away from the default away, and leave" | The word "away" is doubled.
+line 14395 | C | "$\|r\|^2$ sums forces against moments." | After the citation on line 14394 this is an orphan sentence. It is unclear what it justifies, and "forces against moments" is not explained.
+line 14418 | C | "is listed in the report's saturated list, as" | The sentence is cut off. The next line starts a new sentence, "An elevator (the tail surface...". The rest of the clause is missing.
+line 14491 | C | "No commit means the sim is bit-for-bit untouched," | A comma ends the sentence and the next line starts "A failed solve...". The text reads as a comma splice or a cut.
+
+§14.9
+line 14812 | C | "Its environment inputs are function-valued signals ([§4.4][s4-4])," | The sentence ends in a comma, and the next sentence starts "The rig is". There is a comma splice or a missing clause.
+line 14817 | C | "the trim problem mounts at `"aircraft"` like anywhere else." | The sentence starts in lowercase, detached from what comes before. It follows the `SimpleAtmosphere` and `HorizontalTerrain` gloss, so its lead-in is missing (a "so" or "Then" clause).
+
+§14.10
+line 14901 | C | "relocate whole via `at(prefix, taps)`" | The sentence has no final period, and "That compiled writer/reader pair" follows. This is next to the changed lines 14902-14904.
+line 15020 | C | "A matrix with one empty list is a" | The sentence is cut off. Lines 15021-15024 then jump to the example "An entry or a block then reads by label.". Line 15024 begins "the package, the call fails with a hint that names it." The text between is missing, including the sentence about what happens when the package is not loaded.
+line 15056 | B | "linearized in one with Euler angles, such as the one built on NED" | "NED kinematics" is not explained here or cited. A newcomer does not know the term.
+line 15058 | C | "an aircraft for trim and linearization) rigs that mechanization." | "Rigs that mechanization" does not parse. The `design_world` gloss is attached to a sentence with no clear meaning.
+line 15059 | C | "belongs to the tap author, not the framework." | The sentence has no subject and starts in lowercase. The start is missing after the `design_world` sentence.
+
+Unsure
+- line 13602: `pose` and `q` are used in the address examples before they are glossed. The gloss comes in the next sentence of the same paragraph. I judged it acceptable.
+- line 13939: "stall flag" and "landing-gear strut" are domain objects. They are not explained at this point, but they are plain illustrations of a guard predicate. This may need one clause.
+- line 15090: "graceful migration with no flag day". It does not refer to an earlier system, but "migration" is a signal word. It is in an unchanged line.
+- lines 14273-14276: "the assignment math" is not defined in the subsection. It is probably an old reference, in changed lines.
+- line 14329: "such as an aircraft-shipped function returns" reads ungrammatically. It is in an unchanged line.
+- line 14500: "counterpart" refers to the loop's boundary masking, not a predecessor. I treat it as fine.
+- The aircraft symbols `α_a`, `β_a`, `α_filt`, `β_filt`, `ω_rated` and `ω_idle` are subscripted. They are not kinematic symbols of the `q_eb` kind, so I did not count them as class F.
+
+Findings per class: A 1, B 1, C 15, D 1, E 0, F 0. (B counts only line 15056, and the two borderline cases are in Unsure.) The class C count includes line 13300, which is also hard to parse (E).
