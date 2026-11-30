@@ -461,7 +461,9 @@ predicate holds when the function's value `σ` satisfies `σ ≥ 0`.
 [§10.6][s10-6] states the bookkeeping of the [prior](#g-prior). The prior is each event's predicate
 sample stored at the previous [boundary](#g-boundary) (a published consistency point). The
 opposite crossing direction is declared as a second event with the negated guard
-([D-082][d-082], [D-361][d-361]). Stall entry and exit are one such pair. [D-180][d-180] records a
+([D-082][d-082], [D-361][d-361]). One such pair is stall entry and exit, for an
+aerodynamics component whose stall flag sets as the angle of attack rises past
+a threshold and clears as it falls back below it. [D-180][d-180] records a
 per-event `direction` keyword as a [guarded addition](#g-guarded-addition) (a capability the design
 admits but does not build).
 
@@ -676,7 +678,8 @@ compiled at another optimization level agrees with it only to round-off
   actual need is state manifolds, and [projection](#g-projection), the optional
   per-component hook `x ← x_projection(x)`, covers it ([D-001][d-001]).
 - No stochastic differential equations (SDEs) or stochastic integrators. Noise
-  processes, such as sensor noise and Dryden/von Kármán turbulence, are modeled
+  processes, such as sensor noise and atmospheric turbulence given by a power
+  spectrum (the Dryden and von Kármán models), are modeled
   as shaping filters ([D-001][d-001]), that is, as ordinary discrete processes driven by
   a random number generator (RNG). That modeling is faithful to how the noise
   processes are specified, and it is cheap. One consequence is elevated to a
@@ -726,8 +729,9 @@ Any facet may be empty. In particular, a component with *no* continuous state,
 only modes, events and mode-valued outputs, is a finite-state machine (FSM). **A
 single primitive supports both factorings of mode logic** ([D-003][d-003]).
 
-- Internal modes suit tightly coupled cases, such as stall hysteresis inside
-  the aero component. They preserve cohesion and enable reset maps
+- Internal modes suit tightly coupled cases, such as an aerodynamics component
+  whose stall flag sets at one angle of attack and clears at a lower one. They
+  preserve cohesion and enable reset maps
   ([D-003][d-003], [D-362][d-362]).
 - An external FSM component feeding modes through a [port](#g-port) (the addressable unit
   of the model) gives maximal purity, independent testability and swappable
@@ -815,7 +819,8 @@ An [assembly](#g-assembly) is a component built from child components. It
 holds those children, [local wires](#g-local-wire) and boundary [faces](#g-face) (the names ports
 wear on a component's boundary). It has no dynamics of its own. Hybridness
 emerges at the assembly level. An aircraft is continuous vehicle parts plus
-discrete avionics parts. The two-tier split was upheld against the
+discrete avionics parts (the onboard computers, which run at fixed rates). The
+two-tier split was upheld against the
 integrate-and-dump challenge ([§3.4][s3-4], [D-056][d-056]). Assemblies are
 flattened away for ordering ([D-019][d-019]). They are retained as the
 navigation and introspection hierarchy (GUI, logging, paths) and as
@@ -925,7 +930,9 @@ The signal requirement has four consequences.
 
 The [port](#g-port) is the addressable unit. A [component](#g-component)'s
 outputs appear to consumers, the GUI and logs as one flat namespace of ports,
-such as the illustrative paths `"dyn/vel"` and `"dyn/f_c_c"` ([D-040][d-040]). A reader
+such as the illustrative paths `"dyn/vel"` and `"dyn/acc"` ([D-040][d-040]). Here
+`dyn` is a vehicle-dynamics child, `vel` its velocity and `acc` its
+acceleration. A reader
 can reach any leaf inside a port value ([§14.4][s14-4], [D-276][d-276]). Which output stage
 computes which port is an ordering annotation, invisible outside the component.
 Moving an output between stages is non-breaking *for consumers*. No wire, log or
@@ -987,7 +994,9 @@ port's value under a bare contract ([D-437][d-437]). **A custom struct is
 a first-class port value** ([D-036][d-036]). It is one field of the returned tuple, one
 declared port, one cell (`pose = KinPose{T}`, where `KinPose` is an illustrative
 struct). Nested fields get no cells of their own. A reader reaches a nested
-field through the port's [leaf address](#g-leaf-address), as in `"pose.q_eb"` ([§14.4][s14-4], [D-276][d-276]). A wired
+field through the port's [leaf address](#g-leaf-address), as in `"pose.q"`, the
+attitude quaternion `q` inside the pose bundle ([§14.4][s14-4],
+[D-276][d-276]). A wired
 consumer takes the bundle (the struct-valued port) whole. Bare-struct returns
 are rejected ([D-036][d-036], [D-363][d-363]). A bare contract's return is one
 cell, never a splat ([D-437][d-437]).
@@ -1028,7 +1037,7 @@ mixing pose, which is stage 1 ([§5.2][s5-2]), with velocity-derived
 quantities, which are stage 2, must split.
 
 Fan-out is free ([§6.1][s6-1]), so publishing both a bundle and a hot loose
-field (`pose` *and* `q_eb`) is legitimate ([D-276][d-276]). It costs one extra isbits cell.
+field (`pose` *and* `q`) is legitimate ([D-276][d-276]). It costs one extra isbits cell.
 
 The sketch below shows the bundle, the loose hot field and a face aliasing an
 interior port, in declaration form. `Kinematics` and `Vehicle` are illustrative
@@ -1038,10 +1047,10 @@ names. An `output_wires` entry sources a face from an immediate child's face
 ```julia
 # a continuous primitive: one bundle port and the hot field published loose,
 # two cells
-y_types(::Kinematics) = (pose = KinPose{Float64}, q_eb = RQuat{Float64})
+y_types(::Kinematics) = (pose = KinPose{Float64}, q = RQuat{Float64})
 
 #the enclosing assembly: each face aliases an interior port, creating no endpoint
-output_wires(::Vehicle) = ("kin/pose" => "pose", "kin/q_eb" => "q_eb")
+output_wires(::Vehicle) = ("kin/pose" => "pose", "kin/q" => "q")
 ```
 
 #### Granularity, write side
@@ -1050,7 +1059,8 @@ Under the write-side rule, **data written by different external writers, or at
 different cadences, must not share a port** ([D-045][d-045], [D-346][d-346], [D-363][d-363]). In short,
 bundle what is written together.
 
-Pilot commands are the case in point. They are scalar faces under a namespace
+Pilot commands, the stick, pedal and throttle positions that input devices
+write, are the case in point. They are scalar faces under a namespace
 prefix. The convenient bundle is assembled *downstream*, inside the graph, by
 an ordinary component. Assembling it there is legal by the read-side
 guideline, since the bundle has a single producer and is consumed together.
@@ -1065,15 +1075,16 @@ stays unbuilt.
 ### 4.4 Function-valued signals: environment access
 
 Atmosphere and terrain are query-shaped. Consumers evaluate them at arguments of
-their own choosing, such as each gear strut at its own contact point, or airflow
-at the vehicle pose. **Ordinary [ports](#g-port) carry them as immutable query objects**,
+their own choosing, such as each landing-gear strut at the point where its wheel
+meets the ground, or airflow at the vehicle pose. **Ordinary [ports](#g-port) carry them as immutable query objects**,
 called [field handles](#g-field-handle), because of that shape ([D-008][d-008]). A port is one declared name
 with its cell.
 
 - An environment [component](#g-component) (the unit of modeling, primitive or
   assembly) emits a field value, such as the illustrative
-  `ISAField(T_sl, p_sl, wind)` or `TerrainField(…)`. Consumers receive it
-  through ordinary input ports. Inside their own
+  `ISAField(T_sl, p_sl, wind)` or `TerrainField(…)`. `ISAField` is a standard
+  atmosphere set by its sea-level temperature `T_sl` and pressure `p_sl`, plus
+  a wind. Consumers receive it through ordinary input ports. Inside their own
   [stage functions](#g-stage-function) (`y_state`/`y_direct`) they call query
   functions on it, such as the illustrative `airdata(field, pos, vel)` and
   `ray_intersect(field, p, u)`.
@@ -1082,7 +1093,8 @@ with its cell.
   environment models use the handle pattern. The handle is an immutable struct
   combining isbits parameters with references to bulk data loaded at build
   time and frozen. Such bulk data includes heightmaps, wind grids and the geoid
-  undulation grid (the geoid's height above the reference ellipsoid).
+  undulation grid (the height of mean sea level above the ellipsoid that
+  approximates the Earth's shape).
 - Bulk data reaches a [signal](#g-signal) (the value a cell holds) only
   through a component that emits its handle, never through a
   [root input](#g-root-input) (a source cell the
@@ -1110,7 +1122,8 @@ any sweep, the same handle the sweep would produce ([§8.2][s8-2],
 Pre-sampling is an idiom built on top, used where natural, not a separate
 mechanism ([D-008][d-008], [D-363][d-363]). In it, a component consumes the
 field and a pose and emits plain data, as an illustrative `Airflow` component
-emits FlightPhysics' `AirData` for the whole vehicle.
+emits air-relative quantities, such as the equivalent airspeed `EAS`, for the
+whole vehicle.
 
 A consumer may accept any handle type below a declared bound, so environment
 models substitute behind a stable [face](#g-face) (the name a port wears on
@@ -1393,13 +1406,13 @@ instead of recomputing them."*
 The reason for this departure is that derivative/output overlap is the *norm* in
 physical and control models. Newton–Euler dynamics computes accelerations that
 are at once published outputs and state derivatives. Kinematics, engine models,
-gear friction and every discrete compensator show the same overlap. That overlap
+landing-gear friction and every discrete compensator show the same overlap. That overlap
 is what makes the orthodox split expensive here ([D-015][d-015], [D-342][d-342]).
 
 Shared expensive computations are solved uniformly by the fused idiom above.
 Compute once in stage 2, publish, and let `x_deriv`/`s_update` consume the
 ports. External consumers read the same ports, as an accelerometer model reads
-`f_c_c` (see the strapdown IMU example in [§8.6][s8-6]). The
+the published accelerations (see the strapdown IMU example in [§8.6][s8-6]). The
 computer/integrator split remains fully expressible without framework support
 ([D-015][d-015]). [§7.4][s7-4] carries the full statement, including when the
 factoring earns its keep. Purity rules forbid the classic resolution by mutable
@@ -1551,10 +1564,11 @@ stage is therefore the *only* same-tick path.
 no input spelling at all, because only handlers reset `x` ([§3.4][s3-4]). A commanded
 reset of continuous state, whose condition arrives as an ordinary `Bool` input,
 is therefore an edge-triggered event owned by the reset component. A landing
-gear's friction regulator, re-initialized at touchdown by weight-on-wheels, is
-the canonical case ([D-141][d-141]). The gear wires the strut's `wow` port to the
-regulator `frc`'s `reset` input, `strut.wow → frc.reset`, so the reset fires on
-the touchdown edge.
+gear's tire-friction regulator, a continuous PI controller that restarts at
+each touchdown, is the canonical case ([D-141][d-141]). The gear wires the
+wheel strut's weight-on-wheels port `wow`, a flag that rises when the wheel
+takes load, to the regulator `frc`'s `reset` input, `strut.wow → frc.reset`, so
+the reset fires on the touchdown edge.
 
 ### 5.4 Artificial loops and the escape hatch
 
@@ -1563,8 +1577,9 @@ with an instantaneous input→output dependence) in one atomic evaluation unit c
 be [port](#g-port)-level acyclic yet admit no evaluation order ([D-343][d-343]). Simulink calls this
 an "artificial algebraic loop". A genuine cycle in the instantaneous dependency
 graph is a different case, the [algebraic loop](#g-algebraic-loop) of [§5.5][s5-5]. The canonical artificial
-loop in this domain is rigid-body dynamics. Velocity out is pure state, and
-acceleration out is feedthrough from total force. **The remedy ladder for
+loop in vehicle simulation is rigid-body dynamics. Velocity out is pure state,
+and acceleration out is feedthrough from total force, which force models such
+as aerodynamics compute from that velocity. **The remedy ladder for
 artificial loops has three rungs** ([D-140][d-140]). The [two-stage split](#g-stage-function) (the two output
 stages every primitive provides) resolves the rigid-body case, and it is the
 rung that absorbs most artificial loops.
@@ -1588,9 +1603,10 @@ they apply in this order.
   belong on the component's own side of the boundary. Move the branch to its
   natural owner and the wire disappears ([D-343][d-343]). A re-factoring
   records structure, rather than dodging the diagnostic, when it survives
-  substitution ([D-140][d-140], [D-343][d-343]). The canonical instance is the
-  strut and steering pair of Flight.jl's landing gear, worked in
-  [D-140][d-140].
+  substitution ([D-140][d-140], [D-343][d-343]). The canonical instance is a
+  landing-gear strut and its steering model, worked in [D-140][d-140]. The
+  steering reads the wheel's direction of travel only to let the wheel swivel
+  freely when steering is disengaged, a fallback that belongs to the strut.
 - Split the component. This is the residual remedy, taken when both halves
   genuinely belong to the component and the split documents real structure.
   Its cost is binary visibility. Every intermediate shared across the new
@@ -1616,8 +1632,8 @@ A genuine cycle in the instantaneous dependency graph is an
 
 The user breaks the cycle explicitly, by one of three routes. They can insert
 dynamics, insert an explicit unit delay, or restructure. The α-filter idiom (a
-filter state inserted in the loop) is one way to insert dynamics, and it is
-already standard practice in the domain.
+low-pass filter state inserted in the loop) is one way to insert dynamics, and
+it is already standard practice in flight simulation.
 
 **A unit delay is a modeling decision, not a transparent wire**
 ([D-348][d-348]). The library's `UnitDelay` ([§13.7][s13-7]) changes the model's
@@ -1628,7 +1644,8 @@ period, the step of the lattice all discrete rates share). Implicit delays and p
 numerical loop solving are both closed ([D-005][d-005], [D-343][d-343]).
 
 **Implicit *algebraic balances* inside a [component](#g-component) remain the
-component author's business** ([D-348][d-348]). A turbomachinery operating point is one.
+component author's business** ([D-348][d-348]). A turbomachinery operating point is one,
+the state at which a gas turbine's compressor and turbine match in flow and power.
 They are local, owned and bounded. Rejecting framework-level loops does not
 forbid such models.
 
@@ -1686,15 +1703,15 @@ assembly speaking only of its own children. This restriction is named the
 locality law ([D-065][d-065]). [Fragments](#g-fragment) of the condition algebra follow the same law
 as authoring guidance, with no check behind it ([§14.2][s14-2], [D-414][d-414]).
 
-The sketch below shows such routing in an aircraft. The root `Cessna172` holds a
+The sketch below shows such routing in an illustrative aircraft. Its root `Aircraft` holds a
 systems assembly `Systems`, which holds the landing gear `Ldg`, whose three legs
 are `left`, `right` and `nose`. The root's input `trn` is a terrain [field handle](#g-field-handle)
-(an immutable query object its consumers evaluate, [§4.4][s4-4]). `Cessna172` hands its
+(an immutable query object its consumers evaluate, [§4.4][s4-4]). `Aircraft` hands its
 `trn` input to `systems`, `Systems` hands it to `ldg`, and `Ldg` fans it out to
 its three legs. The fan-out is declared at the level where the paths diverge.
 
 ```julia
-input_wires(::Cessna172) = ("trn" => "systems/trn", …)
+input_wires(::Aircraft)  = ("trn" => "systems/trn", …)
 input_wires(::Systems)   = ("trn" => "ldg/trn", …)
 input_wires(::Ldg)       = ("trn" => ("left/trn_field", "right/trn_field",
                                       "nose/trn_field"), …)
@@ -1768,8 +1785,8 @@ component's own input face ([§11.3][s11-3], [D-208][d-208]).
 
 Several physical quantities are totals over many contributors. Total wrench
 (force and torque), total mass properties and total internal angular momentum
-are the examples. `companions/flight_case_studies.md` compares the junctions
-below with the tree walks Flight.jl uses for the same totals. This section
+are the examples. Internal angular momentum is that of parts spinning relative
+to the vehicle's body, such as rotors and propellers. This section
 states the rule and the junction that carries it. It
 then covers what the explicit form buys, the hierarchical aggregation idiom,
 zero contributors and the cost.
@@ -1795,7 +1812,7 @@ include the aerodynamics `aero`, the powerplant `pwp` and the landing gear
 `ldg`, and a child `dynamics` that consumes the total.
 `wr_sum::SumJunction{Wrench{Float64}, 3}` is a field of `Systems` like any other
 child ([§8.5][s8-5]). It sums three `Wrench` inputs, `Wrench` being
-FlightPhysics' force-and-torque type.
+an illustrative force-and-torque type.
 
 ```julia
 local_wires(::Systems) = (
@@ -1846,21 +1863,23 @@ rigid-body equations of motion. The
 `local_wires(::Systems)` block earlier in this section places the `dynamics`
 child inside `Systems` instead, and both shapes are legal.
 
-Junctions placed this way replace a walk over the component tree. Each
-recursion step of such a walk becomes one visible junction at the level that
-owns the contributors. Written once, the junctions read as a manifest of what weighs,
+Each total is one visible junction at the level that owns the contributors.
+Written once, the junctions read as a manifest of what weighs,
 what pushes and what spins. Only physical contributors publish the ports a junction sums. A
-strut publishes `wrench`, and avionics publishes nothing.
+landing-gear strut publishes `wrench`, and avionics (the onboard computers)
+publishes nothing.
 
-Contributors publish in the common body frame. Each applies its own mounting
-transform at source.
+Contributors publish in the common body frame, the axes fixed to the vehicle.
+Each applies at source its own mounting transform, the rigid transform from its
+own axes to the body's.
 
 #### Zero contributors
 
 Contributors are ragged, each having only some of the summed quantities, and
 the raggedness bottoms out at none. Some configuration has a consumer whose
 required aggregate input has *no* physical contributors at all. A
-bare-propagation vehicle with no systems is one. Nothing contributes to its
+bare-propagation vehicle, a rigid body with no aerodynamics, engine or landing
+gear attached, is one. Nothing contributes to its
 external wrench or to its internal angular momentum, yet its rigid-body
 dynamics component requires both unconditionally.
 
@@ -2212,8 +2231,8 @@ vocabulary**, plain real scalars and `SArray`s (static vectors and matrices) of
 a common eltype `T`, and nothing else ([D-094][d-094]). **`Int`s, enums and
 `Bool`s belong in modes** ([D-308][d-308]). Domain wrapper types are not state leaves
 either. Two
-such types are `RQuat`, a rotation quaternion type with a `normalization`
-keyword, and `Ranged`, a clamped scalar. An attitude state is an
+illustrative examples are `RQuat`, a unit-quaternion type whose constructor
+normalizes, and `Ranged`, a clamped scalar. An attitude state is an
 `SVector{4,T}`, cast where rotation semantics are wanted, as described below.
 
 **The declaration is flat** ([D-094][d-094], [D-304][d-304]). Each field is one leaf, never a
@@ -2313,11 +2332,13 @@ partials enter, and how lookup tables fit them.
 Scoping, meaning what actually needs genericity, has three classes ([D-011][d-011]).
 
 - *[Walked](#g-walked)*, the payload and value types constructed during
-  evaluation. One example is `FrameTransform`, a FlightPhysics payload type.
+  evaluation. One example is `FrameTransform`, an illustrative payload type
+  holding a rigid transform between two reference frames.
   Its constructors infer the scalar ([§8.2][s8-2]).
 - *Pinned*, the parameters and definitions. They stay `Float64`, since
   promotion handles mixing.
-- *Exempt*, the discrete side (compensators, avionics). Linearization and trim
+- *Exempt*, the discrete side, such as compensators and avionics (onboard
+  computers). Linearization and trim
   differentiate continuous dynamics only.
 
 For consumer 1, the *discrete* side's exemption is not a limitation but the
