@@ -1,0 +1,442 @@
+diff --git a/design/code_map.md b/design/code_map.md
+index c17a82bc..88e3cdf8 100644
+--- a/design/code_map.md
++++ b/design/code_map.md
+@@ -311,7 +311,7 @@ D-256, D-268, D-269, D-317.
+   the live table, and `gather(snapshot, selector)` and `gather(snapshot,
+   read_set)`, the evaluation by hand for a table source (§11.2, §14.4, D-440,
+   D-488). The method on a tap set is linearize.jl's. A `Snapshot` holds the `Build` it was published from, which both
+-  resolve against (D-488).
++  resolve against (D-489).
+ - `Published`, the holder of §11.2's one `@atomic latest` reference, which the
+   plane and every handle share (D-256).
+ - `gather_reads` over a snapshot, a compiled `Reader`'s gather over the
+@@ -590,12 +590,15 @@ D-256, D-261, D-268, D-270, D-315.
+ - `ReadResolution`'s optional label, `nothing` on a lone read, which
+   `_read_message` leaves out, its reasons `:input_port_not_output`, with
+   `_feeder` and `_feeder_reads`, and `:deriv_at_rest`, and its family
+-  `:signal` on `:undeclared` and on `:port_shape` (D-488).
++  `:signal` on `:undeclared` and on `:port_shape` (D-488). `_signal_call` tells
++  `signal` by its spelling, so its name left out speaks of a name at a
++  primitive and at an assembly alike.
+ - `ReadResolution`'s family `:mode_field`, on `:undeclared`, on
+   `:store_shape` and on `:store_selector`, whose message for a mode names an
+   output port as its one way into the log (D-490).
+ - `ServiceLifecycle`'s pointer to `latest(sim)` while running, for the reads
+-  with a snapshot form, `_snapshot_read` (D-488).
++  with a snapshot form, `_snapshot_read`, and the four reads' refusal without
++  the roster's reason, `_hand_read` (D-488).
+ - `TapResolution`'s tap-set reasons alone, with the `tap`, `list`, `pinning`
+   and `duplicate_of` fields; `ReadSetMisuse`'s `:not_a_tap_list`, and its
+   `:tap_set`, a whole tap set given to `series` (D-488);
+@@ -1101,8 +1104,8 @@ Spec: §9.7, D-289.
+   address as its `leaf`, a `Symbol` the short form of a plain name (D-276).
+   The store selectors are `get_state`, `get_deriv` and `get_mode`.
+ - `get_mode` reads a mode through `get_state`'s store path (D-490).
+-  `_store_leaf` looks a store read's head up and resolves its steps for both,
+-  and `StoreRead`'s first parameter is the store's letter, `:s` or `:m`, which
++  `_store_leaf` looks a store read's head up and resolves its steps for the
++  three store selectors, and `StoreRead`'s first parameter is the store's letter, `:s` or `:m`, which
+   `_stores` turns into the executor's store vector, as conditions.jl's
+   `StoreWrite` does. The declared modes are `m_init`'s, read bare as conditions.jl
+   reads them, so a component with no modes declares `nothing`: a headless
+diff --git a/src/build.jl b/src/build.jl
+index f0f91547..c0345114 100644
+--- a/src/build.jl
++++ b/src/build.jl
+@@ -368,7 +368,7 @@ end
+ # naming none is refused as `PathResolution`, the did-you-mean computed from the
+ # longest known prefix and the children it has, so a typo never reads as a
+ # `KeyError` or as a framework fault. Every source passes its layout's paths, a
+-# snapshot those of the build it holds (D-488).
++# snapshot those of the build it holds (D-489).
+ function refuse_path(call::Symbol, paths::Vector{String}, path::String)
+     path in paths && return nothing
+     segments = split(path, '/')
+diff --git a/src/dataplane.jl b/src/dataplane.jl
+index bd9ee56d..d9b316d0 100644
+--- a/src/dataplane.jl
++++ b/src/dataplane.jl
+@@ -513,7 +513,7 @@ end
+ # again, which is what makes the read of its table lock-free. A read by hand
+ # also resolves against the build it holds, whose activation lookup takes the
+ # build's lock; the nominal activation it reads was settled by the build and
+-# never changes (D-488). The state stores (`x`, `s`, `m`) are deliberately not
++# never changes (D-489). The state stores (`x`, `s`, `m`) are deliberately not
+ # carried (§11.2).
+ """
+     Snapshot
+@@ -530,8 +530,8 @@ as it likes.
+ newest once an unseen one is published and [`logged`](@ref) the retained ones.
+ Read a root input or an output off a snapshot with `signal(snapshot, path, name)`,
+ a method of [`signal`](@ref) addressed exactly as the live table. Evaluate a
+-[selector](@ref g-selector) or a [read set](@ref g-read-set) on it with
+-[`gather`](@ref).
++[selector](@ref g-selector), a [read set](@ref g-read-set) or a
++[tap set](@ref g-taps) on it with [`gather`](@ref).
+ 
+ A snapshot holds these fields, beside the table that `signal` reads.
+ 
+@@ -550,13 +550,13 @@ struct Snapshot{T,S<:StoreBundle}
+     frame::Int
+     boundary::Int     # the trajectory's published-boundary ordinal (§12.3, D-230); boundary zero = 0
+     store::S
+-    build::Build      # the build it was published from, its addressing, shared, never copied (D-488)
++    build::Build      # the build it was published from, its addressing, shared, never copied (D-489)
+     status::FrameworkStatus
+ end
+ 
+-# Design: §11.2, §14.4, D-418, D-437, D-440, D-488.
++# Design: §11.2, §14.4, D-418, D-437, D-440, D-488, D-489.
+ # The snapshot holds the build it was published from, so its reads resolve
+-# exactly as on the live table, an input's feeder named included (D-488).
++# exactly as on the live table, an input's feeder named included (D-489).
+ """
+     signal(snapshot::Snapshot, path::String, name::Union{Nothing,Symbol} = nothing) -> Any
+ 
+@@ -583,8 +583,9 @@ Nothing in a published snapshot is written again, so the read is safe from any
+ task, a running simulation's included.
+ 
+ A path naming no component is refused as `PathResolution`, and any other
+-miss as `ReadResolution`, as on the live table. An input port's name is
+-refused with the port or root input that feeds it.
++miss as `ReadResolution`, as on the live table. Below the root, an input's
++name is refused with the port or root input that feeds it. At the root, a root
++input reads.
+ 
+ A snapshot carries no state, only ports. For a signal's live value, see
+ `signal(sim, path, name)` and `signal(model, path, name)`, and for snapshots
+@@ -602,6 +603,7 @@ signal(snapshot::Snapshot{T}, path::String, name::Union{Nothing,Symbol} = nothin
+ """
+     gather(snapshot::Snapshot, selector) -> Any
+     gather(snapshot::Snapshot, read_set::Reads) -> NamedTuple
++    gather(snapshot::Snapshot, tap_set::Taps) -> NamedTuple
+ 
+ Evaluate a [selector](@ref g-selector), or each selector of a
+ [read set](@ref g-read-set), on the [snapshot](@ref g-snapshot)'s
+diff --git a/src/diagnostics.jl b/src/diagnostics.jl
+index 7566b652..66eebbc2 100644
+--- a/src/diagnostics.jl
++++ b/src/diagnostics.jl
+@@ -1304,16 +1304,19 @@ end
+ _advance_entry(op::Symbol) = op === :run! || op === :step!
+ 
+ # A read with a snapshot form points to the snapshot that serves a running
+-# simulation (D-488); `state` and `modes` have none.
++# simulation (D-488); `state` and `modes` have none. The four reads freeze no
++# roster, so their refusal gives the loop owning the stores alone.
+ _snapshot_read(op::Symbol) = op === :signal || op === :gather
++_hand_read(op::Symbol) = _snapshot_read(op) || op === :state || op === :modes
+ 
+ message(d::ServiceLifecycle) =
+     d.status === :running ?
+     (_advance_entry(d.op) ?
+      "`$(d.op)`: the simulation is already running — one advance owns the stores between " *
+      "drains, and a second one from another thread would race it (§12.6)" :
+-     "`$(d.op)` is a stopped-sim operation and the simulation is running — the roster is " *
+-     "frozen per run and the loop owns the stores between drains" *
++     "`$(d.op)` is a stopped-sim operation and the simulation is running — " *
++     (_hand_read(d.op) ? "" : "the roster is frozen per run and ") *
++     "the loop owns the stores between drains" *
+      (_snapshot_read(d.op) ? "; read the published snapshot instead, `$(d.op)(latest(sim), …)`" : "") *
+      " (§11.3, §12.5, §12.6)") :
+     d.status === :errored ?
+@@ -1891,6 +1894,9 @@ Base.@kwdef struct ReadResolution <: Diagnostic
+ end
+ path(d::ReadResolution) = d.path
+ 
++# The value read `signal`, told by the call as `signal_addr` spells it (D-488).
++_signal_call(d::ReadResolution) = startswith(d.selector, "signal(")
++
+ _declares_noun(declares) = declares === :output_port ? "output port" :
+                            declares === :mode_field ? "mode" : "state field"
+ 
+@@ -1898,7 +1904,8 @@ _declares_noun(declares) = declares === :output_port ? "output port" :
+ # that reach it.
+ _feeder(producer) = isempty(first(producer)) ? "the root input `$(last(producer))`" :
+                                                _at_port(producer...)
+-_feeder_reads((path, name)) = isempty(path) ? "`get_input_face($(repr(name)))`" :
++_feeder_reads((path, name)) = isempty(path) ?
++    "`get_input_face($(repr(name)))` or `signal(source, \"\", $(repr(name)))`" :
+     "`get_output(\"$path\", $(repr(name)))` or `signal(source, \"$path\", $(repr(name)))`"
+ 
+ function message(d::ReadResolution)
+@@ -1956,8 +1963,14 @@ function message(d::ReadResolution)
+                            "leaves out, and $(_at_path(d.path))'s state is not bare — its state " *
+                            "field names are $(_namelist(d.candidates)); name the field at the " *
+                            "head of the address", "§14.4, D-438")
+-    d.reason === :port_shape && d.declares === :signal &&
+-        return _read_message(d, isempty(d.candidates) ?
++    # `signal` with the name left out speaks of a name, at a primitive and at an
++    # assembly alike, the side read off `declares` (D-437, D-488).
++    d.reason === :port_shape && _signal_call(d) &&
++        return _read_message(d, d.declares === :assembly_face ?
++                           "the read leaves the name out, which only a primitive's bare output " *
++                           "admits, and $(_at_path(d.path)) is an assembly — the signals the " *
++                           "table holds there are $(_namelist(d.candidates)); name one of them" :
++                           isempty(d.candidates) ?
+                            "the read leaves the name out, and $(_at_path(d.path)) declares no " *
+                            "output port" :
+                            "the read leaves the name out, which only a bare output admits, " *
+@@ -2610,7 +2623,7 @@ message(d::ReadSetMisuse) =
+     " — a read set is labeled *selectors*, " *
+     "get_state / get_deriv / get_mode / get_output / get_input_face / get_output_face (§14.4)" :
+     "$(d.observed) is not a read set — wrap the labeled selectors in `reads(…)`: " *
+-    "reads(name = get_deriv(\"path\", :field), …) (§14.4, §14.7)"
++    "reads(name = get_output(\"path\", :port), …) (§14.4, §14.7)"
+ 
+ "§11.3, D-215: `detach!` offered a device the roster does not hold — `AlreadyAttached`'s mirror."
+ Base.@kwdef struct NotAttached <: Diagnostic
+diff --git a/src/model.jl b/src/model.jl
+index 68bd3783..24254bc6 100644
+--- a/src/model.jl
++++ b/src/model.jl
+@@ -1064,8 +1064,9 @@ so the read explains a failed `init!` or a failed [frame](@ref g-frame).
+ A path naming no component is refused as `PathResolution`, with the children of
+ the level it stopped at. Any other miss is refused as `ReadResolution`, a name
+ the table does not hold there or a name left out where the output
+-[contract](@ref g-contract) is named or at an assembly. A name that is an input
+-of the component is refused with what feeds it, where the signal can be read.
++[contract](@ref g-contract) is named or at an assembly. Below the root, a name
++that is an input of the component is refused with what feeds it, where the
++signal can be read. At the root, a root input reads.
+ 
+ A simulation's `signal(sim, path, name)` reads its model's, and is refused as
+ `ServiceLifecycle` while the simulation runs. A published
+@@ -1142,11 +1143,9 @@ Julia's own access walks them, as in `modes(sim, "engine").phase`. The
+ now.
+ 
+ The value follows the model's status. Before the first [`init!`](@ref) the
+-stores hold their declared initial values and the
+-[table](@ref g-signal-table) what the build's [probe](@ref g-probe) evaluation
+-left. At `:consistent` it holds a settled [boundary](@ref g-boundary). After a
+-throw it holds what the throw left, so the read explains a failed `init!` or a
+-failed frame.
++stores hold their declared initial values. At `:consistent` they hold a settled
++[boundary](@ref g-boundary). After a throw they hold what the throw left, so the
++read explains a failed `init!` or a failed frame.
+ 
+ A path naming no component is refused as `PathResolution`, with the children of
+ the level it stopped at.
+diff --git a/src/readers.jl b/src/readers.jl
+index 2297359d..25c7abd8 100644
+--- a/src/readers.jl
++++ b/src/readers.jl
+@@ -236,9 +236,10 @@ get_deriv(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") =
+     GetDeriv(String(path), _authored_leaf(leaf))
+ 
+ # Design: §7.3, §14.4, §14.7, §14.10, D-276, D-406, D-438, D-490.
+-# A trim problem's read set takes it, validated against `m_init`; a tap set
+-# takes it in no list, since a mode has no derivative. A snapshot's refusal
+-# names an output port as the way to a mode's history in the log.
++# A trim problem's read set takes it, validated against `m_init`; `linearize`
++# refuses it in a tap list, since a mode has no derivative, and `gather` on a
++# tap set checks no list's membership. A snapshot's refusal names an output port
++# as the way to a mode's history in the log.
+ """
+     get_mode(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") -> GetMode
+ 
+@@ -259,9 +260,10 @@ does.
+ model and a trim problem's read set resolve it. A reader over published
+ [snapshots](@ref g-snapshot), such as [`series`](@ref) or a
+ [binding](@ref g-binding)'s [`reads`](@ref), refuses it as `ReadResolution`. A
+-mode reaches the log only through an output port that returns it. A
+-[tap set](@ref g-taps) takes it in no list, since a mode has no derivative. A
+-path that names an [assembly](@ref g-assembly), a mode the component does not
++mode reaches the log only through an output port that returns it.
++[`linearize`](@ref) refuses it in a [tap set](@ref g-taps)'s list, since a
++mode has no derivative, while `gather` on a tap set checks no list's
++membership. A path that names an [assembly](@ref g-assembly), a mode the component does not
+ declare, or a step the mode's type cannot take is refused as `ReadResolution`
+ when the read set is resolved.
+ 
+@@ -1093,8 +1095,9 @@ _undeclared_violation(read::MountedRead, declares::Symbol, declared::Vector{Symb
+     _reader_violation(read, :undeclared; declares = declares, candidates = declared)
+ 
+ # A store read's head looked up in `declared`, the store of the letter `letter`,
+-# and its steps resolved: the field's type and the chain, or `nothing` with the
+-# refusal collected, an unknown head `:undeclared` under the family `declares`.
++# and its steps resolved, for `get_state`, `get_deriv` and `get_mode` alike: the
++# field's type and the chain, or `nothing` with the refusal collected, an unknown
++# head `:undeclared` under the family `declares`.
+ function _store_leaf(read::MountedRead, declared, letter::Symbol, declares::Symbol,
+                      diags::Vector{Diagnostic})
+     field_type = _store_field_type(declared, read.head, letter)
+@@ -1144,19 +1147,12 @@ function _resolve_selector(selector::GetDeriv, read::MountedRead, build::Build,
+         push!(diags, _reader_violation(read, :discrete_deriv))
+         return nothing
+     end
+-    letter = default_name(x_init)
+-    candidates = _store_names(decl.x, letter)
+-    head = read.head
+-    field_type = _store_field_type(decl.x, head, letter)
+-    field_type === nothing &&
+-        (push!(diags, _reader_violation(read, :undeclared; declares = :state_field,
+-                                        candidates = candidates));
+-         return nothing)
+-    chain = _leaf_chain(read, field_type, diags)
+-    chain === nothing && return nothing
++    resolved = _store_leaf(read, decl.x, default_name(x_init), :state_field, diags)
++    resolved === nothing && return nothing
++    field_type, chain = resolved
+     # `ẋ` has `x`'s shape at the activation scalar (§7.1), so the derivative of
+     # a state field sits at the state field's own offset in the other buffer.
+-    DerivRead{field_type,chain}(first(act.layout.xblocks[ci]) - 1 + _leaf_offset(decl.x, head))
++    DerivRead{field_type,chain}(first(act.layout.xblocks[ci]) - 1 + _leaf_offset(decl.x, read.head))
+ end
+ 
+ function _resolve_selector(selector::GetOutput, read::MountedRead, build::Build,
+diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
+index 80e9cef7..fb661f15 100644
+--- a/test/test_diagnostics.jl
++++ b/test/test_diagnostics.jl
+@@ -1094,7 +1094,7 @@ function diagnostics_kind_set()
+                                      path = "c", field = :u, producer = ("", :u))) ==
+               "the read is get_output(\"c\", :u), and `u` is an *input* of `c`, fed by the root " *
+               "input `u` — an input holds no signal of its own, so read the one it carries there, " *
+-              "with `get_input_face(:u)` (§14.4, D-488)"
++              "with `get_input_face(:u)` or `signal(source, \"\", :u)` (§14.4, D-488)"
+         @test endswith(message(ReadResolution(selector = "signal(\"t\", :sig)", reason = :input_port_not_output,
+                                               path = "t", field = :sig, producer = ("a/b", :y))),
+                        "carries there, with `get_output(\"a/b\", :y)` or `signal(source, \"a/b\", :y)` " *
+@@ -1105,6 +1105,12 @@ function diagnostics_kind_set()
+               "the read is signal(\"\"), and the read leaves the name out, which only a bare output " *
+               "admits, and the signals the table holds at the root component are `power`, `u`, " *
+               "`y`; name one of them (§14.4, D-437, D-488)"
++        # At an assembly the name left out speaks of a name too, the faces in hand.
++        @test message(ReadResolution(selector = "signal(\"plant/loop\")", reason = :port_shape,
++                                     path = "plant/loop", declares = :assembly_face, candidates = [:flow])) ==
++              "the read is signal(\"plant/loop\"), and the read leaves the name out, which only a " *
++              "primitive's bare output admits, and `plant/loop` is an assembly — the signals the " *
++              "table holds there are `flow`; name one of them (§14.4, D-437, D-488)"
+         @test message(ReadResolution(selector = "signal(\"sink\")", reason = :port_shape, path = "sink",
+                                      declares = :signal)) ==
+               "the read is signal(\"sink\"), and the read leaves the name out, and `sink` declares no " *
+@@ -1287,6 +1293,10 @@ function diagnostics_kind_set()
+         @test startswith(rendered, "the read labeled `q` is get_state(\"p\", :q), and it is a " *
+                                    "*store* selector") &&
+               occursin("the remedy is to declare the field public", rendered)
++        # A value that is no read set is shown a read `gather` takes on every source.
++        @test endswith(message(ReadSetMisuse(observed = NamedTuple, reason = :not_a_read_set)),
++                       "wrap the labeled selectors in `reads(…)`: reads(name = get_output(\"path\", :port), …) " *
++                       "(§14.4, §14.7)")
+         # A read set's misuse lists the six selectors (§14.4, D-490).
+         @test endswith(message(ReadSetMisuse(observed = Int, reason = :not_a_selector, label = :r)),
+                        "get_state / get_deriv / get_mode / get_output / get_input_face / get_output_face (§14.4)")
+@@ -1544,9 +1554,14 @@ function diagnostics_kind_set()
+         mid_run(op) = message(ServiceLifecycle(op = op, status = :running,
+                                                legal = [:built, :initialized, :stopped, :errored]))
+         @test mid_run(:signal) ==
+-              "`signal` is a stopped-sim operation and the simulation is running — the roster is frozen " *
+-              "per run and the loop owns the stores between drains; read the published snapshot " *
+-              "instead, `signal(latest(sim), …)` (§11.3, §12.5, §12.6)"
++              "`signal` is a stopped-sim operation and the simulation is running — the loop owns " *
++              "the stores between drains; read the published snapshot instead, " *
++              "`signal(latest(sim), …)` (§11.3, §12.5, §12.6)"
++        # The four reads freeze no roster, and the other operations keep its reason.
++        @test !any(op -> occursin("roster", mid_run(op)), (:signal, :state, :gather, :modes))
++        @test occursin("the roster is frozen per run", mid_run(:series)) &&
++              occursin("the roster is frozen per run",
++                       message(ServiceLifecycle(op = :attach!, status = :running, legal = [:built])))
+         @test endswith(mid_run(:gather), "; read the published snapshot instead, `gather(latest(sim), …)` " *
+                                          "(§11.3, §12.5, §12.6)")
+         @test !occursin("latest", mid_run(:state)) && !occursin("latest", mid_run(:modes)) &&
+diff --git a/test/test_readers.jl b/test/test_readers.jl
+index a57e93ed..aa5de91f 100644
+--- a/test/test_readers.jl
++++ b/test/test_readers.jl
+@@ -464,6 +464,9 @@ function test_readers()
+         d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(q = get_state("plant", :q))))))
+         @test d isa ReadResolution && d.reason === :store_selector && d.label === :q &&
+               d.selector == "get_state(\"plant\", :q)"
++        # The family is the state's, so the message gives the state's remedy, not a mode's.
++        @test d.declares === :state_field && occursin("declare the field public", message(d)) &&
++              !occursin("mode", message(d))
+         @test isempty(sim.plane.roster)              # the rejection left the roster untouched
+ 
+         # Every table member takes a leaf address, and a binding gather is the
+@@ -663,7 +666,10 @@ function test_readers()
+         init!(sim, set(u = (u = 0.5,)))
+         @test signal(sim, "plant/spin") === signal(sim, "plant/spin", :y) === SVector(1.0, 0.0)
+         @test signal(latest(sim), "plant/spin") === signal(latest(sim), "plant/spin", :y)
+-        @test diagnostic(failure(() -> signal(model, "plant/loop"))).reason === :port_shape
++        d = diagnostic(failure(() -> signal(model, "plant/loop")))
++        @test (d.reason, d.declares) == (:port_shape, :assembly_face)
++        @test startswith(message(d), "the read is signal(\"plant/loop\"), and the read leaves the name out") &&
++              !occursin("address", message(d))
+         err = failure(() -> _compile_reads(reads(a = get_output("plant/spin", "q"),
+                                                  b = get_output("plant/loop"),
+                                                  c = get_output("plant/spin", "[3]")),
+@@ -690,6 +696,15 @@ function test_readers()
+             @test err isa DiagnosticError && diagnostic(err) isa PathResolution
+             @test diagnostic(err).segment == "zzz" && "plant" in diagnostic(err).candidates
+         end
++        # The refusal names the call it came from, on every source.
++        named_sim = Simulation(bare_world(); Δt_frame = 1//100, Δt_base = 1//100)
++        init!(named_sim, set(u = (u = 0.5, p = 0.0)))
++        for (call, read) in (("signal", () -> signal(named, "zzz")), ("signal", () -> signal(named_sim, "zzz")),
++                             ("signal", () -> signal(latest(named_sim), "zzz")),
++                             ("modes", () -> modes(named, "zzz")), ("modes", () -> modes(named_sim, "zzz")),
++                             ("state", () -> state(named, "zzz")), ("state", () -> state(named_sim, "zzz")))
++            @test diagnostic(failure(read)).entry == "`$call`"
++        end
+         acc_root = Model(BareAccumulator(); Δt_frame = 1//10)
+         @test diagnostic(failure(() -> signal(acc_root, ""))).reason === :port_shape
+         # At a primitive mount and at a primitive root, the bare input and output.
+@@ -728,6 +743,12 @@ end
+ 
+ # --- reads evaluated by hand (§14.4, D-488) ------------------------------------
+ 
++# A plant off its zero state, a discrete store and a mine whose event throws once
++# `sig` is set, so `init!` fails inside boundary zero after the plan and the sweep.
++status_world() = Group((; plant = Plant(q₀ = SVector(1.0, 2.0)), ctl = DiscreteAccumulator(3.0), mine = Mine());
++                       input_wires = ("u" => "plant/u", "e" => "ctl/e", "sig" => "mine/sig"))
++status_condition() = combine(at("plant", set(x = (q = SVector(5.0, 6.0),))), set(u = (u = 2.0, e = 0.0, sig = true)))
++
+ # Every home `gather` reads at rest, a mount included: the walk as data against
+ # the compiled reader, so the two paths cannot drift.
+ hand_reads() = reads(q = get_state("plant", :q), v = get_state("plant", "q[2]"),
+@@ -770,6 +791,7 @@ function test_gather_by_hand()
+         # The derivative is refused only once it resolves, so a wrong one keeps its own reason.
+         err = failure(() -> gather(model, reads(c = get_deriv("ctl", :acc), z = get_deriv("plant", :zz))))
+         @test [(d.label, d.reason) for d in diagnostics(err)] == [(:c, :discrete_deriv), (:z, :undeclared)]
++        @test (last(diagnostics(err)).declares, last(diagnostics(err)).candidates) == (:state_field, [:q])
+         @test diagnostic(failure(() -> gather(model, get_state("plantt", :q)))) isa PathResolution
+         @test diagnostic(failure(() -> gather(sim, (a = get_output("plant", :y),)))) isa ReadSetMisuse
+         @test diagnostic(failure(() -> gather(latest(sim), (a = get_output("plant", :y),)))) isa ReadSetMisuse
+@@ -840,7 +862,8 @@ function test_gather_by_hand()
+         d = diagnostic(failure(() -> gather(sim, get_state("plantt", :q))))
+         @test d isa PathResolution && startswith(d.entry, "the read get_state(")
+         # A snapshot refuses every store selector, a derivative included.
+-        @test diagnostic(failure(() -> gather(latest(sim), get_deriv("plant", :q)))).reason === :store_selector
++        d = diagnostic(failure(() -> gather(latest(sim), get_deriv("plant", :q))))
++        @test (d.reason, d.declares) == (:store_selector, :state_field) && !occursin("mode", message(d))
+     end
+     @testset "`gather` evaluates a whole tap set list by list, and `series` refuses one with its lists named (§14.4, §14.10, D-488)" begin
+         sim = Simulation(readable(); Δt_frame = 1//10, Δt_base = 1//10)
+@@ -864,6 +887,25 @@ function test_gather_by_hand()
+         d = diagnostic(failure(() -> series(sim, tap_set)))
+         @test d isa ReadSetMisuse && d.reason === :tap_set && d.observed === Taps
+     end
++    @testset "a read by hand follows the model's status and is refused for none (§14.4, §9.3, D-488)" begin
++        # Before the first `init!` the stores hold their declared initial values,
++        # and the table what the build's probe left: `y_state` at the initial
++        # state, and the stage-2 `power` off the root input's probe value, zero.
++        fresh = Model(status_world(); Δt_frame = 1//10, Δt_base = 1//10)
++        @test fresh.status === :built
++        @test state(fresh, "plant") == (q = SVector(1.0, 2.0),) && state(fresh, "ctl") === (acc = 0.0,)
++        @test modes(fresh, "mine") === (blown = false,) === gather(fresh, reads(blown = get_mode("mine", :blown)))
++        @test signal(fresh, "plant", :y) === 1.0 && signal(fresh, "plant", :power) === 0.0
++        @test signal(fresh, "", :u) === 0.0 && gather(fresh, get_input_face(:sig)) === false
++        # A throw inside `init!` leaves `:built`, the state the plan applied and
++        # the cells the sweep wrote before it, and every read still serves.
++        failed = Simulation(status_world(); Δt_frame = 1//10, Δt_base = 1//10)
++        @test failure(() -> init!(failed, status_condition())) isa StepError
++        @test failed.model.status === :built && lifecycle(failed) === :built
++        @test state(failed, "plant") == (q = SVector(5.0, 6.0),) && modes(failed, "mine") === (blown = false,)
++        @test signal(failed, "plant", :y) === 5.0 && signal(failed, "plant", :power) === 12.0
++        @test signal(failed, "", :sig) === true && gather(failed, get_state("plant", "q[2]")) === 6.0
++    end
+     @testset "`get_mode` reads a mode as `get_state` reads a discrete field, on the readers of live stores alone (§14.4, §14.7, §14.10, D-490)" begin
+         # The full address on a mode, by hand and compiled alike, at either
+         # activation: the `m` store keeps `m_init`'s type under a `Dual` world.

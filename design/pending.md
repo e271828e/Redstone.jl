@@ -22,11 +22,12 @@ item changes what the spec says, the spec edit is part of the item.
   2026-11-30, as one increment. Stage reached: the user ruled the
   prototype's readings at the wrap-up on 2026-11-30, and dropped the leaf
   address on the value reads among them. The docs landed as `032592cd` and
-  `d1f23a64`. The code is six patches in the increment's folder, cut
-  against master's tip: four built, cold-reviewed, fixed and delta-checked
-  in scratch, a fifth built to the rulings and a sixth for `get_mode`. A
-  review of the fifth and sixth is owed. No code has landed, and the
-  commit shape is open. The rulings with their reasons, what is open, the
+  `d1f23a64`. The code is seven patches in the increment's folder, cut
+  against master's tip, built, cold-reviewed twice, fixed and
+  delta-checked in scratch, the gate green on the landing tree. No code
+  has landed. Two rulings wait for the user, a string name on `signal`
+  and the commit shape, and the notes' section 21 is the handover with
+  the order of the landing. The rulings with their reasons, what is open, the
   record and the order of the landing are
   `design/increments/20261130_read_surface/notes_read_surface.md`, whose
   section 17 holds the wrap-up.

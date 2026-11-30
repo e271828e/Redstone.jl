@@ -1583,3 +1583,83 @@ rechecked three of the builders' mutants, and their logs are honest.
 
 **Not reached**: the first-call latency of `gather` and `get_mode`, the
 gate under `live!`, `replay!` and an interrupt.
+
+## 21. The seventh patch, the delta check, and the handover
+
+**The seventh patch.** The second fixer, resumed, applied section 20's
+rulings in `read_surface_tip`. Its delta is
+`read_surface_tip_stage7.patch` beside this file, 442 lines, over the
+sixth. All twelve fixes are in. `_store_leaf` now serves the three store
+selectors. `_hand_read` gives the four reads their own `running` message.
+A testset pins the status passage on a fresh model and after a failed
+`init!`. Thirteen mutants are red, the reviewer's two survivors among
+them. One reading: the `:port_shape` message recognises `signal` by its
+spelling, `_signal_call`, since `signal` at an assembly and the face
+selector there both carry `:assembly_face`. The reviewer would keep it,
+and the coordinator accepts it.
+
+**The delta check.** The reviewer, resumed, applied the seventh patch on
+its own tree, `3a64923c` with the six, which holds both commits of
+`code-rules`. Its verdict: the patch does what section 20 asks and can
+land. Each fix checks, both survivors go red, and the delta brings no
+fault. **On that tree, the landing tree, the gate reads 11 271 of
+11 271**, the examples' runner 225 of 225, and the Documenter build
+exits 0, on Julia 1.13.3.
+
+Two leftovers, both wording, neither fixed:
+
+- `series` and `logged` still give the roster's reason at `running`. The
+  ruling scoped the change to the four reads.
+- `signal` with the name left out at an assembly that exports nothing
+  reads "the signals the table holds there are none; name one of them".
+  The reviewer suggests "is an assembly that exports no output face". It
+  is a message-sized fix the landing session may make, with its pin.
+
+**The state at the handover.**
+
+- Master is at the commit that adds this section. `origin/master` is at
+  `eadfa9ed`: another session's push carried this increment's first docs
+  commit and its notes up to `77d18b82`. The commits after are local.
+- The docs are in: `032592cd` and `d1f23a64`.
+- No code has landed. The seven `read_surface_tip_stage*.patch` beside
+  this file are the increment. They apply in order with plain
+  `git apply` on master.
+- No agent is running. The fixer and the reviewer answered the session
+  `read-surface` alone, at about 360k and 330k tokens, so a successor
+  resumes neither.
+- The real tree is free. `code-rules` and the inspector's session have
+  committed their work and plan no further edit. Every session commits
+  by pathspec, `git commit -m "…" -- <paths>`.
+
+**What waits for the user.**
+
+1. **A string name on `signal`** (section 20, finding 12). The
+   coordinator recommends that `signal` take a string as an exact name,
+   with no parsing, one method per source, so that `signal(sim, "plant",
+   "y")` reads and `"pose.q[2]"` is refused as an unknown name. If ruled
+   in, it is a small eighth patch with its tests, a line in Appendix B,
+   D-488's bullet, and a look by a fresh reviewer.
+2. **The commit shape.** The coordinator recommends two commits: the
+   renames alone, which are stage 1, and stages 2 to 7 as one, since the
+   fifth removes the leaf address the second adds.
+
+**What the landing session does**, in order.
+
+1. A third docs commit, small: §14.4 says that `gather` on a tap set
+   checks neither a list's membership nor linearization's rule of one
+   scalar per tap. Finding 12's text joins it if ruled in. Battery first.
+2. Apply the patches on the real tree in the ruled shape. Before each
+   commit run `linkify.jl` and the battery, then the routed runners.
+   Stage 1's sweep once renamed inside a generated link definition that
+   `linkify.jl` restores (section 14, finding 1).
+3. The gate on the real tree, then the user's diff of the arc, then the
+   push when the user asks.
+4. Retire the bullet in `../../pending.md`. The inspector's side of
+   section 7 waits for its next pin bump, as section 6 says.
+5. Clear the scratch after the push, by `increment_rules.md` step 8:
+   the worktrees `read_surface`, `read_surface_review`, `read_surface_tip`
+   and `read_surface_review2`, and every file under
+   `/Users/miguel/.julia/dev/Redstone.jl-worktrees/` whose name starts
+   with `read_surface`. What the record rests on is first committed here:
+   the probes `read_surface_fixer_probe_status.jl` and
+   `read_surface_fixer2_probe_mode.jl` at least.
