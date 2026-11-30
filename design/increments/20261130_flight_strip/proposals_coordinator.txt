@@ -94,5 +94,48 @@ acceleration, component 2 of `ω̇`. A full six-degree-of-freedom trim has the
 same shape with more decisions and more equations.
 note: "an air-data component" becomes the air-flow component the read addresses.
 
+## C-12 | introduce | over P008, the owner's ruling on `"dyn/f"`
+old: 928-928 "such as the illustrative paths" … "[D-040][d-040]). A reader"
+new:
+such as the illustrative paths `"dyn/vel"` and `"dyn/acc"` ([D-040][d-040]). Here
+`dyn` is a vehicle-dynamics child, `vel` its velocity and `acc` its
+acceleration. A reader
+note: `f` is the spec's flow, so the path names an acceleration instead of a specific force.
+
+## C-13 | introduce | over P050 in proposals_notation.txt, the reading key in short sentences
+old: 4068-4072 "A strapdown inertial measurement unit" … "sample times together:"
+new:
+A strapdown inertial measurement unit (IMU) is the strongest challenge
+mounted against the two-tier split of [§3.4][s3-4]. It is spelled here in
+full, as a [worked](#g-worked) example (a full spelling of a mechanism against
+a concrete case).
+
+An IMU senses a vehicle's motion. Its gyroscopes measure angular velocity
+relative to inertial space. Its accelerometers measure specific force, the
+acceleration that non-gravitational forces produce. A strapdown IMU has its
+sensors fixed to the vehicle's body rather than to a stabilized platform. Each
+sample reports the two quantities integrated over the sample interval, an
+angular increment and a velocity increment. The IMU's inputs are the vehicle's
+true motion, which the example calls kinematic truth.
+
+The example names reference frames by subscript letters, `i` for an inertial
+frame, `e` for the Earth-fixed frame, `b` for the vehicle's body frame and `c`
+for the frame of the IMU's case. A letter pair gives the second frame relative
+to the first, and a last letter names the axes a vector is resolved in. So
+`ω_eb_b` is the angular velocity of the b frame relative to the e frame in b
+axes, and `q_eb` is the attitude of the b frame relative to the e frame. A
+single letter before the axes names the frame at whose origin a quantity acts,
+so `f_c_c` is the specific force at the c frame's origin in c axes. The
+increments `ϑ_c` and `υ_c` carry their axes letter alone, and the suffixes `cc`
+and `sc` mark a coning or a sculling correction, not frames. The formulas
+raise the axes letter to a superscript, as in $\omega^{c}_{ic}$ and $f^{c}$.
+They write $c_k$ for the inertially fixed frame that coincides with the c
+frame at $t_k$. The attitude of the c frame relative to $c_0$ is the matrix
+$R^{c_0}_{c}$ or the quaternion $q_{c_0 \to c}$.
+
+It is a mixed-tier assembly. It exercises paths, faces and sample times
+together:
+note: the agent's four sentences, split into eight with no change of content.
+
 Dropped by the coordinator: new-2 of proposals_F1.txt (13458-13459). It glosses
 `kf` as a Kalman filter on a guess, and the passage is no predecessor residue.

@@ -87,6 +87,14 @@ coordinator's.
   `airflow`, so §4.4 says `Airflow` emits air-relative quantities such as
   `EAS`, not one `AirData` bundle.
 
+- **R16. Accepted in the evening of 2026-11-30**, each on the
+  coordinator's recommendation: §8.6's reading key in short sentences
+  (C-13); "case rate" for "body rate" and "gravitational attraction" for
+  "gravity" in §8.6, the code comment at line 4237 included; `pitch_rate`
+  for §14.4's label `q`; `"dyn/acc"` for §4.2's path (C-12); R15.
+- **R17. The code follows.** The three code spots of section 8 are fixed
+  in their own commit, apart from the spec's.
+
 ## 3. The stages
 
 1. **Detect.** A grep for the predecessor's names, and ten mid-tier cold
@@ -146,26 +154,14 @@ P110, P112, P119, P121, P136, P159, P163, P172 to P174 and P177 to P182.
 
 ## 6. Open
 
-For the owner, each with the coordinator's recommendation:
+For the owner:
 
-- **§8.6's reading key**, block P050 in `proposals_notation.txt`. It has
-  four long sentences, each with more than one burden. Six short sentences
-  would follow the spec rules better. The check table at the end of that
-  file lists every symbol of §8.6 with its reading. Read both.
-- **Two corrections the notation agent made in §8.6**, both merged by
-  default. "The same body rate" becomes "the same case rate", since the
-  rate is the case's. "Gravity" becomes "gravitational attraction" in the
-  prose, since the source subtracts gravitation. The matching change to the
-  code comment at line 4237 is not merged. Recommended: take all three.
-- **§14.4's label `q`** for the pitch rate becomes `pitch_rate`, because
-  `q` is now the attitude quaternion in the same subsection. Recommended.
-- **§4.2's path `"dyn/f"`**. The map gives `f` for specific force, and `f`
-  is also the spec's flow. Recommended: `"dyn/acc"`, "its acceleration".
+- **The diff.** `spec_proposed.diff` is unread. Everything else the owner
+  was asked is ruled, R16.
 - **The LQR paragraph for the companion** claims the design "carries over
-  with cosmetic changes". Nobody verified that. Recommended: drop the
-  phrase when the paragraph is applied. The paragraph cites
-  `c172x_design.jl`, where the spec had said `c172x_ctl`.
-- **R15**, if the owner wants the bundle instead.
+  with cosmetic changes". Nobody verified that, so the phrase is dropped
+  when the paragraph is applied, unless the owner confirms it. The
+  paragraph cites `c172x_design.jl`, where the spec had said `c172x_ctl`.
 - **Readings taken from names**: `h` as height, `wind_N` as the north
   wind, `e`, `a`, `r` as elevator, aileron and rudder, `damaged` as a
   gear-damage output, `J` as an inertia matrix.
@@ -210,8 +206,7 @@ tree, so stage explicit paths only.
 - The log beyond R7's annotations, the companions beyond the two
   paragraphs, the reports and the increments' records.
 - `docs/` beyond the generated glossary, and the docstrings.
-- Code. Three places follow the spec's old spellings and would change only
-  in a later code commit: `src/readers.jl` lines 284, 406 and 407, and
-  `test/test_diagnostics.jl` lines 412, 575 and 576, use the subscripted
-  names; the `input_wires` docstring at `src/declare.jl` line 298 writes
-  `"left/trn"`.
+- Code, beyond R17's three spots: `src/readers.jl` lines 284, 406 and 407
+  and `test/test_diagnostics.jl` lines 412, 575 and 576 used the
+  subscripted names, and the `input_wires` docstring at `src/declare.jl`
+  line 298 wrote `"left/trn"`.

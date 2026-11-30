@@ -1,5 +1,5 @@
 diff --git a/Users/miguel/.julia/dev/Redstone.jl/design/spec.md b/private/tmp/claude-501/-Users-miguel--julia-dev-Redstone-jl/3f1c1656-a5ee-43b3-b325-288f1c988e74/scratchpad/merged/spec_proposed.md
-index 10d2f73..4eb899c 100644
+index 10d2f73..3730a42 100644
 --- a/Users/miguel/.julia/dev/Redstone.jl/design/spec.md
 +++ b/private/tmp/claude-501/-Users-miguel--julia-dev-Redstone-jl/3f1c1656-a5ee-43b3-b325-288f1c988e74/scratchpad/merged/spec_proposed.md
 @@ -462,5 +462,7 @@ predicate holds when the function's value `σ` satisfies `σ ≥ 0`.
@@ -41,9 +41,9 @@ index 10d2f73..4eb899c 100644
  The [port](#g-port) is the addressable unit. A [component](#g-component)'s
  outputs appear to consumers, the GUI and logs as one flat namespace of ports,
 -such as the illustrative paths `"dyn/vel"` and `"dyn/f_c_c"` ([D-040][d-040]). A reader
-+such as the illustrative paths `"dyn/vel"` and `"dyn/f"` ([D-040][d-040]). Here
-+`dyn` is a vehicle-dynamics child, `vel` its velocity and `f` its specific
-+force, the acceleration that non-gravitational forces produce. A reader
++such as the illustrative paths `"dyn/vel"` and `"dyn/acc"` ([D-040][d-040]). Here
++`dyn` is a vehicle-dynamics child, `vel` its velocity and `acc` its
++acceleration. A reader
  can reach any leaf inside a port value ([§14.4][s14-4], [D-276][d-276]). Which output stage
  computes which port is an ordering annotation, invisible outside the component.
 @@ -988,5 +995,7 @@ a first-class port value** ([D-036][d-036]). It is one field of the returned tup
@@ -473,16 +473,16 @@ index 10d2f73..4eb899c 100644
 +The example names reference frames by subscript letters, `i` for an inertial
 +frame, `e` for the Earth-fixed frame, `b` for the vehicle's body frame and `c`
 +for the frame of the IMU's case. A letter pair gives the second frame relative
-+to the first, and a last letter names the axes a vector is resolved in, so
++to the first, and a last letter names the axes a vector is resolved in. So
 +`ω_eb_b` is the angular velocity of the b frame relative to the e frame in b
-+axes and `q_eb` the attitude of the b frame relative to the e frame. A single
-+letter before the axes names the frame at whose origin a quantity acts, so
-+`f_c_c` is the specific force at the c frame's origin in c axes, while the
-+increments `ϑ_c` and `υ_c` carry their axes letter alone and the suffixes `cc`
++axes, and `q_eb` is the attitude of the b frame relative to the e frame. A
++single letter before the axes names the frame at whose origin a quantity acts,
++so `f_c_c` is the specific force at the c frame's origin in c axes. The
++increments `ϑ_c` and `υ_c` carry their axes letter alone, and the suffixes `cc`
 +and `sc` mark a coning or a sculling correction, not frames. The formulas
-+raise the axes letter to a superscript, as in $\omega^{c}_{ic}$ and $f^{c}$,
-+write $c_k$ for the inertially fixed frame that coincides with the c frame at
-+$t_k$, and write the attitude of the c frame relative to $c_0$ as the matrix
++raise the axes letter to a superscript, as in $\omega^{c}_{ic}$ and $f^{c}$.
++They write $c_k$ for the inertially fixed frame that coincides with the c
++frame at $t_k$. The attitude of the c frame relative to $c_0$ is the matrix
 +$R^{c_0}_{c}$ or the quaternion $q_{c_0 \to c}$.
 +
 +It is a mixed-tier assembly. It exercises paths, faces and sample times
