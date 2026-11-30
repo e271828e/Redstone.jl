@@ -11226,10 +11226,10 @@ should end"; [§13.6][s13-6] abnormal shutdown, one [tail](#g-tail) (the ordered
 every stop takes) with two entries; [§13.7][s13-7] the tooling and component library that
 follow; [§13.8][s13-8] the diagnosis of a rejected cycle; and [§13.9][s13-9] the
 descriptor, the artifacts rendered to data for a client outside the
-process. Two lessons FlightCore paid
-for ground this chapter. The first is the compact-backtrace discipline, needed
-because parameterized model types make rendered output unreadable. The second is
-the `SimulationTermination` machinery, which [§13.5][s13-5] replaces.
+process. Two disciplines ground this chapter. Diagnostics carry paths and
+names, never component types, because parameterized component types make
+rendered output unreadable ([§13.2][s13-2]). A model ends its own run
+through declared state, never by throwing ([§13.5][s13-5]).
 
 ### 13.1 Reporting policy: collect the checks, fail the evaluations fast
 
@@ -11381,15 +11381,18 @@ warnings, and the failure descriptor consumes it ([§13.9][s13-9],
 Two rendering rules are doctrine, not style ([D-058][d-058]).
 
 - The first rule is *paths and names, never instances*. Diagnostics carry paths and names,
-  never [component](#g-component) instances and never component types. This is the
-  lesson of FlightCore's `compact_backtrace`. Expected and observed *[port](#g-port)* types are
+  never [component](#g-component) instances and never component types. A
+  parameterized component type renders unreadably long and buries the message.
+  Expected and observed *[port](#g-port)* types are
   the one payload exception, and they are small. Examples are a `Float64` against
   a `Bool`, and a NamedTuple field diff.
 - The second rule is that the didactic style is policy. Every diagnostic states
   the fix or the lists-in-hand, not just the violation. Examples are "return
-  `zero(x.ω)`, not `0`" and "`eng/throtle` names no `throtle` on `eng` — its
-  faces are throttle, mixture, P", or the
-  child's face list shown alongside the unknown name given to `except`.
+  `zero(x.ω)`, not `0`" for an angular-rate state `ω`, or the child's face
+  list shown alongside the unknown name given to `except`. A misspelled face
+  on `eng`, a child holding the engine primitive `Engine` of [§8.2][s8-2],
+  reads "`eng/throtle` names no `throtle` on `eng` — its faces are throttle,
+  starter, fuel_available, M_load, M_shaft, P, ω".
 
 A user-code exception is wrapped in a framing diagnostic, `UserCodeFraming`, with
 the original exception as `cause`. The framing carries the component path, the
@@ -11500,7 +11503,7 @@ The committed runtime warnings, in one place, are these.
 - `MalformedDatum`, a tolerated datum failure on the side of a [device](#g-device) (any
   attached participant in the periphery) ([§11.6][s11-6], [§13.4][s13-4]). It is emitted by the
   author's loop via `report!(handle, …)` into the device's own diagnostic cell
-  ([§11.8][s11-8], [D-105][d-105]). It replaces FlightCore's `InputMappingError`.
+  ([§11.8][s11-8], [D-105][d-105]).
 - `ReplayDiscardedStaging`, staging discarded during [replay](#g-replay) (the ordinary loop
   re-driven from a recorded trace) ([§12.7][s12-7]). It reports a live batch found staged
   while the [trace](#g-trace) (the primary record of a session) feeds the drain.
@@ -11901,9 +11904,8 @@ two failure domains never mix.
 
 This section specifies how a model ends its own run, how an advance chooses
 which stop requests to honour, and what the run records when it ends.
-FlightCore's `SimulationTermination` idiom (model code throws, and the loop
-catches and logs it as informational) **has no counterpart here** ([D-060][d-060]). **Graceful
-termination is model state, never an exception** ([D-060][d-060]). It reaches the loop
+**The framework defines no termination exception type** ([D-060][d-060]).
+**Graceful termination is model state, never an exception** ([D-060][d-060]). It reaches the loop
 through declared machinery. The discipline is that **exceptions from model code
 are always abnormal** ([D-060][d-060]).
 
@@ -11924,9 +11926,12 @@ Detection is ordinary [guard](#g-guard) (the declared function defining an event
 predicate), handler and mode machinery ([D-060][d-060]). If the stop should be localized,
 declare the [predicate](#g-predicate) (a `Bool`-valued form, or the sign of a continuous
 function) as a sign-form event. Such an event is [localized](#g-localized) (the crossing instant
-bracketed by root-finding over trial sweeps). A landing-gear strut's touchdown
-overload is precisely a zero-crossing. The [boundary](#g-boundary) (a published consistency
-point) is localized to the crossing, and the handler sets `m.crashed`. The
+bracketed by root-finding over trial sweeps). Take an illustrative
+landing-gear strut, the sprung leg an aircraft lands on. Its touchdown
+overload (the load rising through a structural limit) is precisely a
+zero-crossing. The [boundary](#g-boundary) (a published consistency
+point) is localized to the crossing, and the handler sets the strut's mode
+flag `m.crashed`. The
 [snapshot](#g-snapshot) (the immutable per-boundary publication) at the crossing instant
 carries the touchdown state.
 
@@ -11937,10 +11942,12 @@ publishes it ([D-316][d-316]). The enum is `@enum StopFlag NO_STOP STOP_REQUESTE
 enum is one leaf, pinned at every activation ([§4.3][s4-3]), and [cells](#g-cell) (typed entries of
 the signal table) are stored per element type ([§9.7][s9-7]), so every request in the
 model lands in one `StopFlag` block. The stop's `Bool` is gathered at the
-boundary of the assembly that owns it, in one visible junction. The landing gear
-`Ldg` from the example of [§6.1][s6-1] ORs its three legs through a junction (the
-ownership idiom, [§6.2][s6-2]; the library, [§13.7][s13-7]). It wires the result into a
-`StopRequest` child, described below. No level above it re-exports anything,
+boundary of the assembly that owns it, in one visible junction. Take the
+illustrative landing-gear assembly `Ldg` of [§6.1][s6-1], whose three legs
+are struts like the one above, each with its own overload `Bool`. `Ldg` ORs
+the three through a junction (the ownership idiom, [§6.2][s6-2]; the library,
+[§13.7][s13-7]). It wires the result into a `StopRequest` child named `stop`,
+described below. No level above it re-exports anything,
 because the loop reads the request where it is.
 
 **The library spelling is `StopRequest`** ([D-316][d-316]). It is a stateless
@@ -12072,7 +12079,7 @@ sim = Simulation(world; Δt_frame = 1//50)   # no policy here: the deployment ha
 
 init!(sim, cond); run!(sim; t_end = 60)                     # every request honoured
 init!(sim, cond); run!(sim; t_end = 60,
-                        ignore_stop_requests = ("ldg/stop",))  # one requester ignored, by path
+                        ignore_stop_requests = ("ldg/stop",))  # the gear's request ignored, by path
 init!(sim, cond); step!(sim; frames = 100)                  # Inf and (), the defaults
 init!(sim, cond); run!(sim; ignore_stop_requests = :all)    # unbounded: UnboundedRun, then fly
 ```
@@ -12121,11 +12128,12 @@ validity broke even on a run that continued ([D-316][d-316]). Two uses share
 the mechanism, validity breakdown and scenario completion. The reason string
 is what tells a reader which, and the framework never will ([D-412][d-412]).
 
-Post-terminal dynamics are the model's job, and that is a feature. `robot2d`,
-FlightApps' self-balancing robot in Flight.jl, *throws* `LostBalance`, a
-`SimulationTermination`, past 45° of tilt, because it has no other way to say
-"my dynamics are no longer meaningful". Here it declares the fall as an event,
-switches to a frozen mode, and feeds `fallen` to a stop request. The frozen mode
+Post-terminal dynamics are the model's job, and that is a feature. Take an
+illustrative self-balancing robot, a body kept upright by feedback. Past 45°
+of tilt it has fallen, and its dynamics are no longer meaningful. A model
+with no terminal state could only say so by throwing. This one declares the
+fall as an event, switches to a frozen mode, and feeds `fallen` to a stop
+request. The frozen mode
 is a mode-dependent `x_deriv`, machinery the model already has. Honoured, the
 request ends the sim at the fall. Ignored, the sim integrates a frozen robot,
 which is well-defined, unlike an uncaught throw. The discipline forces models to
@@ -12259,8 +12267,10 @@ promoting an unconnected input automatically to a
 Every artifact renders itself through `show` ([§9.2][s9-2], [D-257][d-257]). [`Structure`](#g-structure) (the
 structure step's product, the components, wires, faces and tiers) has one.
 **`show(::Structure)` owes face routes** ([D-257][d-257]). For every root face, that means
-the resolved chain down to the producing terminal, printed as one line per chain
-(`crashed → aircraft/crashed → aircraft/monitor/out`). Once faces are computed
+the resolved chain down to the producing terminal, printed as one line per
+chain. A root face `crashed` that an aircraft child `aircraft` surfaces from
+the output `out` of its crash monitor `monitor` prints as
+`crashed → aircraft/crashed → aircraft/monitor/out`. Once faces are computed
 rather than hand-listed, "what does this face actually reach" is a question the
 artifact must answer, not the reader. `show(::Structure)` derives each face's
 routing chain from the declared wires and prints the root's routes ([D-257][d-257],
@@ -12303,12 +12313,13 @@ Simulink's library is a language, while this is a toolbox.
 
 The spec names a library component where a ruling spells it: the `Junction`, with
 `SumJunction{V, N}`, `Or{N}` and `And{N}` as its named forms, `UnitDelay{V}`,
-`Constant{V}`, `Freeze{V}` and `StopRequest`. The full inventory, and the Simulink mapping that prunes it, live
+`Constant{V}`, `Freeze{V}`, `StopRequest` and `StateSpace`. The full inventory, and the Simulink mapping that prunes it, live
 in `companions/library_inventory.md`. `UnitDelay` is the spelling the second
 loop-breaking remedy ([§5.5][s5-5]) needs. `Constant{V}` is the source component ([D-143][d-143]).
 `Freeze{V}` is the declared stop-gradient ([D-266][d-266]). `StopRequest` is the library
 spelling of a [stop request](#g-stop-request) (an output port of the framework enum `StopFlag`)
-([§13.5][s13-5], [D-316][d-316]).
+([§13.5][s13-5], [D-316][d-316]). `StateSpace` is the ordinary component a
+linearization's matrices build ([§14.10][s14-10], [D-072][d-072]).
 
 The library is the submodule `Redstone.Library`, written
 against the extension-only surface ([§8.1][s8-1]) as a user's component file
@@ -12353,7 +12364,7 @@ y_direct(j::Junction, (; u)) = j.f(u...)
 
 The parameters are the nominal port types and the arity, as in
 `SumJunction{Wrench{Float64}, 3}`, and the fold is instance data
-([D-311][d-311]). `Wrench` is FlightPhysics' force-and-torque type, here
+([D-311][d-311]). `Wrench` is an illustrative force-and-torque type, here
 parametrized by its scalar type as a walked type of [§7.2][s7-2].
 `SumJunction{V, N}` is the `Junction` at `+`. A custom fold, such as a
 weighted blend or a mass-properties composition, is written at the site as
@@ -12367,9 +12378,11 @@ frozen and root-input contributors are all admissible behind it.
 
 A named site-specific junction documents a fixed contributor set better than
 generated input ports, at the price of hard-coding it into a type ([D-037][d-037]). An
-example is `u_types(::VehicleWrenchSum) = (aero = …, ldg = …, pwp = …)`, whose
-input entries name the aerodynamics, landing-gear and powerplant children of the
-`Systems` assembly ([§6.2][s6-2]). The generic positional form remains the tool for
+example is `VehicleWrenchSum`, a junction that totals an aircraft's wrenches.
+Its contract `u_types(::VehicleWrenchSum) = (aero = …, ldg = …, pwp = …)`
+names one input entry per contributor, the aerodynamics, landing-gear and
+powerplant children of the aircraft's systems assembly `Systems`
+([§6.2][s6-2]). The generic positional form remains the tool for
 configuration-variable sites. Both are plain components, and the framework is
 not involved.
 
@@ -12534,8 +12547,9 @@ explicitly, as ordinary inspectable code. That is precisely the isolation the
 rig exists to provide.
 
 The rig is [`design_world`](#g-design_world)'s little sibling
-([§14.9][s14-9]). Where `design_world(ac)` mounts an aircraft in a minimal
-world for trim and linearization, the rig mounts one component behind its own
+([§14.9][s14-9]). Where `design_world(ac)` mounts an aircraft component `ac`
+in a minimal world for trim (the search for a steady operating point) and
+linearization, the rig mounts one component behind its own
 root faces for unit tests and open-loop probing. The machinery is deliberately
 ordinary end to end, with no framework support. That makes the rig, like the
 library's components, a standing ergonomics test of the declaration rules.
@@ -12565,7 +12579,10 @@ components (SCCs). **Each nontrivial SCC names one cyclic cluster exactly**
 ([D-012][d-012]). Each cluster becomes one diagnostic, an `AlgebraicCycle`
 error ([Appendix C][sC]). The diagnostic presents the cluster's members and
 the wires among them as one readable loop of terminal pairs in the canonical
-slash form ([§8.6][s8-6]), as in `aero/F → dyn/F, dyn/a → aero/a`. Neither
+slash form ([§8.6][s8-6]). A loop between an aerodynamics component `aero`
+and the rigid-body dynamics `dyn` it feeds reads
+`aero/F → dyn/F, dyn/a → aero/a`, force `F` one way and acceleration `a`
+the other. Neither
 the raw stall residue nor a single back edge names the cluster correctly
 ([D-012][d-012]).
 
@@ -12583,7 +12600,8 @@ indices, its tracer tags.
   *input-tainted* values.
 - The *sampled* set-tracer (the primal-carrying mode the log calls *local*) at
   sampled states is the fallback whenever the global tracer hits an undecidable
-  branch, such as piecewise friction, stall blending or any gridded lookup at an
+  branch, such as piecewise friction, a blend between pre-stall and
+  post-stall lift models, or any gridded lookup at an
   input-tainted coordinate. It reports the dependence pattern of the taken
   paths, sampled across randomized states. Its misses are untaken branches and
   the value-severing blind spot below ([D-012][d-012], [D-349][d-349]).
@@ -12669,8 +12687,9 @@ The hint itself is to split this component, *or* to narrow the neighbor's
 consumed only in a fallback branch. Those are the ladder's two remedies
 ([§5.4][s5-4], [D-140][d-140], [D-343][d-343]).
 
-The build diagnostic offers both exits explicitly ([D-140][d-140], [D-343][d-343]). For a loop
-between `systems/aero` and `systems/dyn` it reads "artificial at port level:
+The build diagnostic offers both exits explicitly ([D-140][d-140], [D-343][d-343]). Place
+the `aero` and `dyn` loop above inside a systems assembly `systems`. The
+diagnostic then reads "artificial at port level:
 `systems/aero`'s `F` does not route `a`; split `systems/aero`, or narrow the
 neighbor's contract if `a` is consumed only in a fallback branch". The dead hop
 runs from the member's input face that its stage-2 function does not route to
@@ -12848,7 +12867,8 @@ empty, and a scope row's counts have no seconds ([§9.2][s9-2]).
 **Each primitive face carries a kind marker computed in the core** ([D-432][d-432]). The
 [kind marker](#g-kind-marker) (a small object telling a client with no Julia
 what a face's type is) exists because a client cannot evaluate
-`Angle <: Real`, read `fieldnames(Pose)` or call `instances(FlightPhase)`,
+`Angle <: Real` for a user's angle type, read `fieldnames(Pose)` for a pose
+struct or call `instances(FlightPhase)` for an enum of flight phases,
 and printed type names are not stable keys. A `Pinned` entry unwraps to its
 primitive and sets the face's `pinned` flag. The marker is the first row that
 matches, tested in this order because `Bool` is an `Integer`:
