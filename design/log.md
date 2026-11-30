@@ -22357,7 +22357,9 @@ bundled rulings:
   `:store_selector`, as it refuses `get_state`, so `series` and a binding
   cannot use it. The refusal names an output port as the way to a mode's
   history.
-- A tap set refuses it, since a mode has no derivative.
+- `linearize` refuses it in a tap list as `TapResolution` with reason
+  `:tap_kind`, since a mode has no derivative. `gather` on a tap set
+  checks no list's membership, so it reads a mode placed in one.
 - Its address reads as `get_state`'s reads a discrete store. A mode's name
   heads it, a bare `m` store takes a headless address, and an unknown name
   is `:undeclared` under the family `:mode_field`.

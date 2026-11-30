@@ -13462,7 +13462,8 @@ way. The store selectors' `leaf` defaults to the empty address. A headless addre
 `ReadResolution` with reason `:store_shape`, the fields in hand, and against
 a stateless component, or under `get_mode` a component with no modes, the
 same with no fields, since anything not bare refuses by shape. A named head against a bare store is the ordinary
-`:undeclared`, its candidate the letter. A
+`:undeclared`, its candidate the letter, and against a component with no
+store of the kind it is `:undeclared` with no candidates. A
 [bare contract](#g-bare-contract) (a `u_types` or `y_types` declared as one
 type, one port with the default face `u` or `y`) may be read the same way.
 **Where the addressed component's contract on the reader's side is bare, a
@@ -13493,8 +13494,10 @@ named scalars. A step never enters an [opaque leaf](#g-opaque-leaf) (a field han
 `Symbol`), which is read whole. **`get_deriv`, and `get_state` on the continuous
 tier, take at most an index step**, since a continuous state field is flat ([§7.1][s7-1],
 [D-276][d-276]). A discrete `s` field is isbits or a `Symbol` ([§3.2][s3-2]), and `get_state` on
-it takes the full address. So does `get_mode` on either tier, since an
-`m` field is isbits or a `Symbol` too ([§7.3][s7-3]). The address is checked once and baked, and **the read
+it takes the full address. So does `get_mode`, since an
+`m` field is isbits or a `Symbol` too ([§7.3][s7-3]). Only a continuous
+component declares modes, so on a discrete one `get_mode` meets a component
+with no modes. The address is checked once and baked, and **the read
 runs as field loads and indexing unrolled at compile time** ([D-276][d-276]).
 
 **The names carry a deliberate `get_` prefix** ([D-095][d-095]). A selector is
