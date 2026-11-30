@@ -527,3 +527,120 @@ backtick, cut by the annotation inserted there. No real span is lost.
 
 The prototyper is a high-tier agent launched by the session
 `redstone-jl-8c`, and it answers that session alone.
+
+## 12. The prototype's first report, and the coordinator's rulings on it
+
+The first prototyper reported on 2026-11-30 at about 400k tokens, its
+worktree's diff saved. Its notes hold every command and figure:
+`/Users/miguel/.julia/dev/Redstone.jl-worktrees/read_surface_prototype_notes.md`.
+
+**The state it left.**
+
+- Stage 1, the renames: green. Gate 11 099 of 11 099, the examples'
+  runner 225 of 225. `read_surface_stage1.patch`, 50 files.
+- Stage 2, `gather` on a source and the leaf address: green. The first
+  gate read 11 128 passed and 31 errored, all from one test helper that
+  read the snapshot's removed field. After the fix the errored files and
+  the readers group read 7 717 of 7 717, and the examples 225 of 225.
+  `read_surface_stage2.patch`, cumulative. The full gate was not run again
+  after the fix.
+- Stage 3, the tutorial: not started. The Documenter build has not run.
+- Five mutants ran on the readers file and all went red. The mutants on
+  `model.jl`, `dataplane.jl` and `diagnostics.jl` did not run.
+
+**Its readings, R1 to R9, with the coordinator's ruling on each.** The
+user was away. None is ratified. All stand as built except where a
+ruling says otherwise.
+
+- **R1. A snapshot holds its `Build`, in place of its layout.** The one
+  resolver needs the build, so `gather(snapshot, ...)` could honor no
+  mount and read no face below the root from a layout alone. With the
+  build in hand, `signal` on a snapshot also names what feeds an input
+  port. **Stands as built for the night, and goes first to the user.** It
+  departs from point 7's last clause, which rested on a snapshot holding
+  no structure, in the direction the ruling wanted. It also needs a
+  ruling the coordinator does not make: a `Build` holds its activations
+  in a dictionary that grows under a lock, so a published snapshot now
+  reaches a value written after publication, against the letter of
+  D-023's binding rule (§11.2). The alternatives are a snapshot holding
+  the frozen parts the resolver reads in place of the whole build, and
+  `gather` on a snapshot limited to what a layout resolves. The successor
+  reports which fields of the build the resolver reads for a table
+  source, and builds neither.
+- **R2. `signal` refuses an unknown name as `:undeclared` under a new
+  family `:signal`**, at every kind of path, its candidates the names the
+  table holds there. Accepted: `signal` mirrors no selector (ruling 8),
+  and the root has no selector family that fits. Appendix C then names a
+  third family.
+- **R3. `signal` refuses any input face at its path with what feeds it**,
+  an assembly's as well as a primitive's. Accepted: one branch fewer, and
+  the plain refusal at an assembly would teach less.
+- **R4. `state` with a leaf at a component with no store is refused as
+  `get_state` refuses it**, and returns `nothing` only with the leaf left
+  out. Accepted: it is ruling 7 read literally, and `nothing` for a leaf
+  would hide a typo.
+- **R5. The label is `Union{Nothing,Symbol}`**, the message without it
+  begins "the read is", and a refusal of `state` with a leaf spells the
+  selector it evaluates, `get_state("p", :y)`. Accepted. The spelling of
+  `state`'s refusal is worth the user's eye.
+- **R6. `gather` refuses a bare labeled NamedTuple as `ReadSetMisuse`**,
+  as `series` does. Accepted: one shape of read set.
+- **R7. A tap set's three lists are `Reads` values already**, so
+  `gather(source, tap_set.x)` works with no new code, and ruling 9's "a
+  tap set's" holds as the user wrote it. A method on the whole tap set
+  would be three lines. Not built: the user's call. The spec draft's usage
+  paragraph can name the tap set's lists again.
+- **R8. `gather` on a simulation carries no lifecycle gate**, as `signal`
+  and `state` carry none today, where `series` asserts a stopped
+  simulation. Stands as built, and goes to the user: a read from another
+  task while the loop runs sees a table in mid-step, which §10.3 keeps
+  from external readers. The gap is older than this increment.
+- **R9. The hand evaluation shares the resolver's one loop** and walks
+  the typed entry's chain as data. Accepted, an implementation shape.
+  Its side fix `_labeled` removes a compile of about 4.7 ms per new label
+  set, which the shared loop paid at trim, `series` and attach as well.
+  The successor confirms that against `8293a7fb`.
+
+C4, the matched head of `signal`'s address, is confirmed by probe on all
+three sources.
+
+**Further rulings of the coordinator.**
+
+- **C10. The library's `signal_ports` becomes `data_ports`.** It names a
+  PID's and a tracker's data inputs against their parameter ports, which
+  is the sense ruling 5 retires, and an input port is no signal by the
+  glossary's entry. `data_ports` sits beside the helper `data_input`
+  without differing from it by one letter. The first prototyper left it,
+  reading it as the glossary's sense.
+- **C11. The sweep also takes `design/rules/code_rules.md` line 199 and
+  `design/prototypes/dual_model_uses.jl`**, as the prototyper did. The
+  first is a living rule that names a selector, the second a runnable
+  script.
+
+**What the docs draft owes the readings**, once the user rules them. It
+lands as its own docs commit, after the draft's.
+
+- §14.4 "Reads evaluated by hand" and D-488's bullet say a snapshot
+  refuses an input port's name as unknown. Under R1 it names the feeder.
+- §11.2 says what a snapshot carries. Under R1 that list and the binding
+  rule's reach change.
+- Appendix C's `ReadResolution` names two families under `:undeclared`
+  and a producer "for an internally wired face or an input port". R2 adds
+  `:signal`, and R3 an assembly's input face.
+- §14.4 could say that at a primitive root the root inputs are the
+  primitive's own input ports, so `get_output("", :δe)` is refused with
+  the root input as its feeder.
+- D-407 says a new label set compiles nothing. That holds only since
+  `_labeled`.
+
+**Handed to the successor**, a second high-tier agent in the same
+worktree: C10; stage 3 whole, after the probe
+`read_surface_probe_bare_primitive.jl`; the full gate, the examples'
+runner and the Documenter build; the mutants not run; the first calls of
+`signal` and `state` timed again; the derivative at rest repeated; and
+the two reports asked for under R1 and R9.
+
+Also seen and left alone: a `tail -f` from nine days ago on
+`Redstone.jl-worktrees/descriptor_fix_notes/mutants.log`, another unit's
+file that no longer exists.
+
