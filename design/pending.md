@@ -15,19 +15,21 @@ item changes what the spec says, the spec edit is part of the item.
 - **The read surface** (§7.3, §14.4, D-095, D-406, D-440): two selectors
   renamed, `get_input` to `get_input_face` and `get_face` to
   `get_output_face`; `port` renamed `signal`; `gather` evaluating a
-  selector or a read set on a simulation, a model or a snapshot; a leaf
-  address for `signal` and `state`; and the tutorial's first three
-  chapters on a bare primitive, with `Group` deferred to chapter 4. Ruled
-  in conversation on 2026-11-29 and 2026-11-30, as one increment. Stage
-  reached: the rulings are recorded and the tutorial's is R29 of its
-  roadmap; the spec and log text is drafted and uncommitted, waiting for
-  the user's review, and the increment is built, cold-reviewed, fixed and
-  delta-checked in scratch, as four patches in its folder, delegated
-  overnight on 2026-11-30. Nothing has landed: the user reviews the draft
-  and rules the readings first, R1 and R8 above all, and the notes'
-  section 16 gives what waits and the order of the landing. The rulings with their reasons, the rule for when each read
-  is used, what is open and the probes are
-  `design/increments/20261130_read_surface/notes_read_surface.md`.
+  selector, a read set or a tap set on a simulation, a model or a
+  snapshot; a lifecycle gate on the reads through a simulation; and the
+  tutorial's first three chapters on a bare primitive, with `Group`
+  deferred to chapter 4. Ruled in conversation on 2026-11-29 and
+  2026-11-30, as one increment. Stage reached: the user ruled the
+  prototype's readings at the wrap-up on 2026-11-30, and dropped the leaf
+  address on the value reads among them. The docs draft sits uncommitted
+  in the real tree and is being revised to those rulings, as one docs
+  commit. The code is four patches in the increment's folder, built,
+  cold-reviewed, fixed and delta-checked in scratch. A fifth is owed for
+  the rulings, then a review of its delta. Nothing has landed, and the
+  commit shape is open. The rulings with their reasons, what is open, the
+  record and the order of the landing are
+  `design/increments/20261130_read_surface/notes_read_surface.md`, whose
+  section 17 holds the wrap-up.
 - **The inspector, stage 1**: the static inspector over the descriptor,
   built in the separate repo `RedstoneInspector.jl`. Its
   `design/pending.md` holds its state and work order, its

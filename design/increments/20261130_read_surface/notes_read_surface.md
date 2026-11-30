@@ -419,6 +419,9 @@ transcript. The design is settled: sections 2, 3 and 5 hold every ruling,
 and section 4 the positions dropped. Sections 11 to 16 hold the night of
 2026-11-30, which the user delegated. Section 16 is the handover: the
 state at its end, what waits for the user, and the order of the landing.
+Section 17 holds the user's rulings at the wrap-up. It reverses ruling 7,
+closes what section 16 left waiting, and replaces the order of the
+landing.
 
 ## 11. Delegated overnight on 2026-11-30
 
@@ -1146,3 +1149,138 @@ The coordinator's context watch is
 `/private/tmp/claude-501/-Users-miguel--julia-dev-Redstone-jl/de7ca27e-734d-42b8-9ff4-e4444c57ee6a/scratchpad/context_watch.py`,
 a session file a reboot clears.
 
+## 17. The user's rulings at the wrap-up, 2026-11-30
+
+A second session, `redstone-jl-35`, took the wrap-up with the user on
+2026-11-30. Each ruling below is the user's, with the reason given at the
+time. They close section 16's list of what waits, the commit shape
+excepted, and they change what lands.
+
+1. **The docs commit is the coordinator's to judge.** Every reading is
+   now ruled, so the draft and its amendments land as one docs commit and
+   not as two.
+2. **R1 stands as built.** A snapshot holds its `Build`, and §11.2 says
+   that a snapshot shares its build and what the binding rule covers
+   through it. The reason is ruling 6's one resolver, which needs the
+   structure to honor a mount and to follow an input face to its root
+   input. A side effect is that `signal` on a snapshot names what feeds an
+   input, as a simulation and a model do, where point 7 left the snapshot
+   the plain refusal.
+3. **R8: the lifecycle gate lands in this increment**, on a simulation's
+   `signal`, `state`, `gather` and `modes`, as `ServiceLifecycle`. The
+   refusal of `signal` and of `gather` points to `latest(sim)`, the read
+   that serves a running simulation. `state` and `modes` have no form on a
+   snapshot, so theirs does not.
+4. **The value reads take no leaf address.** This reverses ruling 7 and
+   the reading of section 3 on the walk of a value read's steps.
+   `signal(source, path, name)` looks its name up exactly, a `Symbol`, or
+   left out at a bare port, as `port` did before the increment.
+   `state(source, path)` returns the whole state. The user set aside that
+   the leaf address was built and asked whether it would be built again
+   for coherence and simplicity. The reasons:
+   - A selector needs an address because it describes a read that has no
+     value yet. A value read returns a value, and Julia's own access walks
+     it: `state(sim, "plant").V`, `signal(sim, "plant", :pose).q[2]`.
+   - With `gather` in the same increment, the leaf form of `state` was a
+     third spelling of one read, and its body was the one line
+     `gather(model, get_state(path, leaf))`.
+   - It brought the address grammar's edge cases where nothing needs
+     them: the matched head (C4), the split with `get_output` on a dotted
+     name (finding 3), R4, and the spelling of `state`'s refusal in R5.
+   - Nobody used it. The tutorial, the README and the examples never call
+     a leaf form. The tests written for it do, about 10 calls of `state`
+     with a leaf and 12 of `signal` with steps.
+
+   The rule that results: a value read returns what one home holds, a
+   selector takes an address, and `gather` evaluates a selector now. The
+   name stays on `signal` because it is part of the table's key. The
+   table holds one cell per path and name, and a component has one state.
+   An assembly's and the root's names are faces, which may hold a dot, so
+   no field access spells them. Rejected: a name without steps on `state`,
+   for the parallel with `signal`. It is sugar for `.V`, and it invites
+   the steps back.
+
+   What falls with the ruling: C4, R4, R5's spelling of `state`'s refusal,
+   and finding 3 as a matter of this increment. `get_output` parses its
+   head and the face selectors match theirs, which is D-418's own
+   difference and older. What stays: R2's family `:signal`, R3's feeder
+   for any input's name, on all three sources, point 6's `ReadResolution`
+   with its optional label, and the name left out at a bare port.
+
+   The user asked who calls `state`, and whether `modes` should join the
+   value reads. `state` has about 330 calls in `test/`, three in the
+   examples' tests, and one each in the README and the tutorial. No
+   service and no library code calls it. `modes(source, path)` exists
+   already, on a model and a simulation, with about 200 calls in `test/`.
+   So the value reads are `signal`, `state` and `modes`, and they cover a
+   component's stored data. Only `signal` reads a snapshot, which holds no
+   store.
+5. **`gather` takes a whole tap set** (R7), and returns
+   `(x = …, u = …, y = …)`, each list's labeled values. On a snapshot it
+   is refused, since a tap set's `x` list holds store selectors. `series`
+   gains no method, for the same reason. Its refusal of a tap set names
+   the lists, which is the `ReadSetMisuse` reason `:tap_set` that stage 4
+   gave `gather`.
+6. **The coordinator's rulings are ratified**: C1 to C12, R2, R3, R5, R6
+   and R9, and the review's findings as section 14 ruled them. Ruling 4
+   above leaves C4 and R4 with nothing to rule.
+7. **The spec's loose ends.**
+   - The first-use rule applies to "signal" in every section. The sweep is
+     done and sits uncommitted in the real tree with the draft (below).
+   - "Value read" takes a glossary entry.
+   - D-407 takes an annotation, written and uncommitted. Section 13 said
+     that D-407's Rationale words the compile cost otherwise. That
+     overstated it: the Rationale already says a new label set costs a few
+     milliseconds, and the measurement confirms it for `series`. The
+     annotation qualifies the Position's "never on the label set", which
+     holds for the compiled bodies alone.
+   - **A model at `:built` is not refused.** §14.4 and the docstrings say
+     what a read returns at each status: zeros before the first `init!`, a
+     settled boundary at `:consistent`, and what a throw left otherwise.
+     The coordinator first recommended a refusal at `:built` and withdrew
+     it. A throw inside `init!` writes `:built`, the status of a fresh
+     model, and the simulation's lifecycle derives from it, so a refusal
+     closes every read after a failed `init!`. Those reads explain the
+     throw: the state the plan applied and the cells the sweep wrote
+     before it. A `StepError` carries the component, the function, the
+     time and the cause, and no value. Boundary zero is where a new model
+     fails first. Telling a fresh model from a failed door needs a new
+     status, which reopens D-441. The hazard guarded is narrow, since
+     `run!` and `step!` already refuse a simulation at `:built`.
+8. **§5.2's sentence on produced signals is reworded**, in the spec and
+   not in the log. The glossary's new entry counts a root input as a
+   signal, and the root input's entry says no component produces it. The
+   bold ruling under D-035 becomes "The signal table holds each signal
+   once, where it originates, and never a transported copy". Appendix A's
+   "One home per datum" and the glossary's entry of that name follow, and
+   the signal table's entry and its repeated gloss lose the word
+   "produced".
+9. **The commit shape waits** until the work above is done.
+
+One point of section 16 has no ruling and stays as built: a feeder named
+under a mount is spelled by its root path.
+
+**The sweep of "signal".** A high-tier agent applied the first-use rule in
+`design/spec.md` and committed nothing. It read a section as a numbered
+`###`, a chapter's opening text, or a whole appendix. Twenty-two sections
+took the gloss and the link, Appendix B took the gloss on the draft's
+link, and four glossary entries took a link. Ten sections that use the
+word carry no link, because every use there sits inside another term's
+gloss or in a compound such as "signal flow" or "signal path". Two
+sentences now carry two glosses, in §4.4 and §5.5, which the first-use
+rule forces. The battery is green, and the spec differs from the saved
+draft by the sweep alone, 102 lines.
+
+**Master moved.** A peer session committed `52d86731`, four lines of
+`test/test_diagnostics.jl`. The four patches still apply in order on that
+tip, checked in a throwaway worktree.
+
+**What changes in the landing**, against section 16's order.
+
+1. A fresh high-tier fixer applies rulings 3, 4 and 5 and ruling 7's
+   docstrings in the prototype's worktree, as a fifth patch over stage 4,
+   and runs the gate, the examples' runner and the Documenter build.
+2. The docs land as one commit: the draft, revised to rulings 2 to 8, with
+   the amendments sections 12, 14, 15 and 16 list.
+3. A fresh reviewer checks the fifth patch and the docs against the code.
+4. The patches then apply as section 16 says, in the shape the user rules.
