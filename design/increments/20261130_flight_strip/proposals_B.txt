@@ -1,0 +1,340 @@
+## P032 | introduce | log: n.a.
+old: 2567-2568 "contract that genuinely varies" … "Arity is spelled in"
+new:
+contract that genuinely varies is the type parameter, not the field. Two
+library components show it ([§13.7][s13-7]). `SumJunction{Wrench{Float64}, 3}`
+sums three inputs of the illustrative force-and-torque type `Wrench`, and
+`Or{N}` is an `N`-input OR gate. Arity is spelled in
+lost: none
+note: both are Redstone library components (§13.7, line 12305). Only the reader's uncertainty and the unglossed `Wrench` needed fixing.
+
+## P036 | regloss | log: n.a.
+old: 2992-2994 "`RQuat` is a domain wrapper" … "the spec's form of it."
+new:
+`RQuat` is a domain wrapper type ([§7.1][s7-1]), an illustrative unit
+rotation quaternion. It takes its scalar as a type parameter, as in
+`RQuat{Float64}`.
+lost: the claim that the source type takes no type parameter (a predecessor fact)
+note: this is RQuat's first use in §8.2, so the 3225 and 3366 uses need no further gloss.
+
+## P037 | introduce | log: n.a.
+old: 3017-3018 "admissible behind one stable face." … "They carry no scalar position,"
+new:
+admissible behind one stable face. The field handles ([§4.4][s4-4]) are the
+demonstrated client. A field handle is an immutable query object a consumer
+evaluates at arguments of its own choosing. The entry
+`terrain = AbstractTerrainField` admits any concrete terrain handle. Field
+handles carry no scalar position,
+lost: none
+note: §8.2 first mentions "field handle" here, but its glossary link sits at 3415. Moving the link here would follow the one-link rule. I left the link where it is.
+
+## P038 | introduce | log: n.a.
+old: 3228-3229 "`Ranged{Float64, -1, 1}` are not" … "wrapper type too ([§7.1][s7-1])."
+new:
+  `Ranged{Float64, -1, 1}` are not scalars to re-type. `Ranged` is a domain
+  wrapper type too ([§7.1][s7-1]), an illustrative clamped scalar whose bounds
+  are type parameters.
+lost: none
+note: `RQuat{Float64}` at 3225 stays, because P036 glosses it at 2992.
+
+## P039 | introduce | log: n.a.
+old: 3361-3362 "([§9.1][s9-1]). It reports a failure" … "show."
+new:
+([§9.1][s9-1]). It reports a failure in the didactic style, as these messages
+show. In the second, `q_nb` is an attitude-quaternion field.
+lost: none
+note: the quoted message stays verbatim. I did not spell out the frame letters `n` and `b`. §8.2 needs only to say the field is an attitude.
+
+## P040 | introduce | log: n.a.
+old: 3419-3421 "([D-139][d-139]). Take `SimpleAtmosphere`," … "The field-emitting component's"
+new:
+([D-139][d-139]). Take `SimpleAtmosphere`, an illustrative parametric
+atmosphere component. Its inputs are the sea-level temperature `T_sl`, the
+sea-level pressure `p_sl` and the wind. Its value-level constructor is
+`atmospheric_field(atm; T_sl, p_sl, wind)`, which returns the illustrative
+atmosphere handle `ISAField`. The field-emitting component's
+old: 3431-3433 "*shipped component's obligation*, not something" … "has re-created that drift."
+new:
+*shipped component's obligation*, not something a consumer can retrofit. Only
+the component's author can write it. The component composes environment
+sub-models, and anyone else reconstructing the map has re-created that drift.
+lost: none
+note: D-139's Position says "only the component's author can write it", which backs the added sentence. The `ISAField` in the sketch at 3445 had no gloss in §8.2, and the first pair now gives it one.
+
+## P041 | delete | log: D-194 carries
+old: 3576-3577 "and visible everywhere at once." … "in the model's output."
+new:
+and visible everywhere at once.
+lost: none
+note: D-194's Rationale records that FlightCore intermediates were inspected only by putting them in the model output.
+
+## P042 | introduce | log: n.a.
+old: 3619-3621 "spells out as one struct-valued" … "That is a real cost, but a"
+new:
+spells out as one struct-valued bundle port, not N loose ports. A
+landing-gear strut component split this way, for example, would publish its
+geometry as one struct on that port. The bundle port's type is then contract.
+That is a real cost, but a
+lost: `StrutGeometry` (retired by the cast)
+
+## P043 | introduce | log: n.a.
+old: 3636-3636 "The list gives each with" … "Each was traced"
+new:
+The list gives each with its failure site under this layer. All five are
+made on the engine primitive `Engine` of [§8.2][s8-2], held as a child named
+`eng`. Each was traced
+lost: none
+note: walkthroughs 2 to 4 match §8.2's `Engine`. Two details do not. Walkthrough 1's message lists a `mixture` face that `Engine` lacks, and walkthrough 5 says `P_shaft` where `Engine` declares `P`. See ruling (b1).
+
+## P044 | rename | log: n.a.
+old: 3696-3698 "Field names are path segments." … "come the well-known declarations."
+new:
+Field names are path segments. Substitutability and variants use ordinary
+parametric fields. An illustrative aircraft root `Aircraft{K, A}` shows the
+shape. Two of its children have the types `K` and `A`, so one struct serves
+every choice of those two children. Alongside the struct come the well-known
+declarations.
+lost: none
+note: I read "parametric fields" as children typed by the struct's parameters. The spec never says what `K` and `A` are, so the text names no roles for them.
+
+## P045 | introduce | log: n.a.
+old: 3709-3712 "status). First, the domain hierarchies" … "Second, class is"
+new:
+status). First, the domain hierarchies have to carry both classes. In an
+illustrative aircraft library, for example, these are an abstract aircraft
+type `AbstractAircraft` and the engine families under `AbstractEngine`. A
+field declared `E <: AbstractEngine` must accept a primitive piston engine
+`PistonEngine` and a turbofan engine built as an assembly alike. Second, class is
+lost: none
+
+## P046 | introduce | log: n.a.
+old: 3886-3886 "arguments are written."
+new:
+arguments are written. In the sketch below, an approach rig holds an
+illustrative vehicle `Vehicle` and its landing gear `Gear`. It passes up the
+vehicle's input faces under their own names and feeds the vehicle's height
+`h` to the gear.
+lost: none
+note: reading `h` as height is an inference from the name.
+
+## P047 | rename | log: n.a.
+old: 3912-3912 "*for*. That is dispatching" … "and a reusable"
+new:
+*for*. That is dispatching domain code on `::Aircraft`, and a reusable
+lost: none
+note: P044 introduces `Aircraft` earlier in §8.5.
+
+## P048 | introduce | log: n.a.
+old: 3961-3962 "walks the full depth, as" … "or the log tree. Snapshot and log"
+new:
+walks the full depth, as `"systems/ldg/left/trn"` does in a [snapshot](#g-snapshot) (the
+immutable per-boundary publication) or the log tree. That path descends
+through an aircraft's systems assembly `systems`, its landing gear `ldg` and
+the gear's left strut `left` to a terrain face `trn`. Snapshot and log
+lost: none
+note: §3's sketch at 1699 and line 3977 name the strut's terrain face `trn_field`, but this path ends in `trn`. See ruling (b2).
+
+## P049 | introduce | log: n.a.
+old: 3976-3977 "immediate children takes a tuple" … "This is fan-out through"
+new:
+immediate children takes a tuple of paths instead. A landing gear, for
+example, hands its terrain face `trn` to the terrain input `trn_field` of each
+strut, as in `"trn" => ("left/trn_field", "right/trn_field", …)`. This is
+fan-out through
+lost: none
+
+## P050 | introduce | log: n.a.
+old: 4068-4072 "A strapdown inertial measurement unit" … "sample times together:"
+new:
+A strapdown inertial measurement unit (IMU) is the strongest challenge
+mounted against the two-tier split of [§3.4][s3-4]. It is spelled here in
+full, as a [worked](#g-worked) example (a full spelling of a mechanism against
+a concrete case).
+
+An IMU senses a vehicle's motion. Its gyroscopes measure angular rate. Its
+accelerometers measure specific force, the acceleration less the pull of
+gravity. A strapdown IMU has its sensors fixed to the vehicle's body rather
+than to a stabilized platform. Each sample reports the two quantities
+integrated over the sample interval, an angular increment and a velocity
+increment. The IMU's inputs are the vehicle's true motion, which the example
+calls kinematic truth.
+
+The example names each kinematic quantity by its reference frames, a
+convention of inertial navigation. The `i` frame is inertial, the `e` frame is
+fixed to the Earth, the `b` frame to the vehicle body and the `c` frame to the
+IMU's sensors. In `ω_eb_b` the pair `eb` reads "`b` relative to `e`", and the
+trailing `b` names the frame the vector is resolved in. So `ω_eb_b` is the
+body's angular rate relative to the Earth, in body axes, and `r_eb_e` its
+position, in Earth axes. A quaternion carries the pair alone, as `q_eb`, the
+body's attitude relative to the Earth. `a` is linear acceleration, `α`
+angular acceleration and `f` specific force. A prime marks the inverse
+rotation, and `∘` composes two rotations.
+
+It is a mixed-tier assembly. It exercises paths, faces and sample times
+together:
+lost: none
+note: with this paragraph in place, 4102-4103 stay unchanged. The frame names follow g-frame's rule that reference frames are always written compounded ("the b frame"). g-frame (16828) is the run's scheduling frame and only marks reference frames as distinct, so it cannot serve as their link target. No glossary entry covers reference frames, and §10.1 (7954) glosses only "b frame" and ECEF, so the gloss is inline. I inferred `c` as the sensors' frame from `t_bc` and the sample contents.
+
+## P051 | introduce | log: n.a.
+old: 4122-4126 "The IMU's direct formulation is integrate-and-dump." … "and *zeroes them*."
+new:
+The IMU's direct formulation is integrate-and-dump. It integrates raw
+increments continuously. The angular increment follows `ẋ.ϑ_c = ω_ic_c`, the
+gyro rate. The velocity increment follows `ẋ.υ_c = f_c_c`, the specific force
+the sensors feel. Two further integrals correct for rotation inside the
+interval. The coning attitude increment `q_c_cc` tracks the sensor axes'
+rotation since the interval start. A plain sum of the rate misses part of that
+rotation when the rate's axis itself turns, tracing a cone. The sculling
+integral `ẋ.υ_c_sc = q_c_cc(f_c_c)` resolves the specific force in the
+interval-start axes. A plain velocity increment misses that when the sensors
+rotate while they accelerate. Then, at the IMU's own `Δt`,
+a discrete step reads the integrals, publishes the sample, and *zeroes them*.
+lost: none
+note: the glosses agree with the interval forms at 4129-4134.
+
+## P052 | introduce | log: n.a.
+old: 4177-4177 "with `q_s` the latched" … "to `RQuat`. The"
+new:
+with `q_s` the latched `s.q` cast to `RQuat`, a rotation-quaternion wrapper
+type ([§7.1][s7-1]). The
+lost: none
+note: this is RQuat's first use in §8.6. The introduction at 4213 comes 36 lines later and stays.
+
+## P053 | introduce | log: n.a.
+old: 4217-4218 "is the type of the sampler's" … "lists as walked."
+new:
+is the type of the sampler's `sample` output. `FrameTransform` is a rigid
+transform between two reference frames, one of the payload types [§7.2][s7-2]
+lists as walked. The field `t_bc` holds the sensors' mounting, the transform
+between the `b` frame and the `c` frame. The elided `y_direct` turns the
+kinematic truth into the sensed `ω_ic_c` and `f_c_c`. It accounts for the
+lever arm, the sensors' offset from the body's reference point. It also
+accounts for gravity and for Earth rate, the Earth's own rotation.
+lost: none
+note: 4207 stays, because it is a worked-example estimate in physical units and not the scale of a named model. 4227 is covered by P050, and 4213 and 4239 stay. The new text covers 4222 and 4237.
+
+## P054 | introduce | log: n.a.
+old: 4263-4264 "model as a discrete sibling" … "in its own scope. The"
+new:
+model as a discrete sibling consuming `sample`. It leaves the sampler's
+[divisor](#g-divisor) `Dₛ` (its period in ticks of the enclosing scope) at 1,
+through the `sample_times` entry `Relative(1)`. The
+lost: none
+note: 4252 stays, because RQuat is glossed earlier in §8.6. This is g-divisor's first link in §8.6.
+
+## P055 | introduce | log: n.a.
+old: 4364-4365 "The declaration maps each child" … "as in this one."
+new:
+The declaration maps each child name to a `Relative` or `Absolute` entry. In
+this one, the children are an illustrative navigation component `nav` and a
+satellite-navigation (GNSS) receiver `gnss`.
+lost: none
+
+## P056 | generalize | log: D-042 carries
+old: 4449-4451 "modeled instrument's intrinsic rate," … "([D-042][d-042])."
+new:
+modeled instrument's intrinsic rate, never a per-instance value. An
+instance wrapper, a component wrapped around a child to set its rate, is
+rejected ([D-042][d-042]).
+lost: none
+note: D-042's Rejected list carries the argument ("wraps the field type, pollutes paths/dispatch/contract; makes the type-intrinsic ratio a per-instance value").
+
+## P057 | introduce | log: n.a.
+old: 4469-4470 "At `Δt_base = 2 ms`, these" … "`outer` every 20 ms."
+new:
+The sketch below takes a vehicle assembly `Vehicle` whose flight control
+system `fcs`, of type `FCS`, holds an inner and an outer control loop. At
+`Δt_base = 2 ms`, these two declarations run `inner` every 4 ms and `outer`
+every 20 ms.
+lost: none
+
+## P058 | regloss | log: n.a.
+old: 4503-4503 "and the existing idiom remains" … "The assembly exposes its"
+new:
+and the exposed-multiplier idiom remains its answer. The assembly exposes its
+lost: none
+note: D-186's Rationale names the idiom ("deployment preferences keep the exposed-multiplier idiom"), and the next sentence defines it.
+
+## P059 | introduce | log: n.a.
+old: 4559-4559 "through a non-concrete field type), in that order."
+new:
+through a non-concrete field type), in that order.
+
+The examples share one illustrative aircraft model. Its top assembly `World`
+holds an `aircraft` and an `atmosphere`. The aircraft reads the atmosphere and
+the terrain through its inputs `atm` and `trn`. Inside the aircraft, the
+assembly `Systems` holds the aerodynamics `aero`, the landing gear `ldg` and
+the actuators `act`, which move the control surfaces and the wheel brakes.
+old: 4565-4566 "[faces](#g-face) (the names [ports](#g-port)" … "`atmosphere` children."
+new:
+[faces](#g-face) (the names [ports](#g-port) wear on component boundaries) of its `aircraft` and
+`atmosphere` children. The `except` leaves out `atm` and `trn`, which `World`
+wires itself. Each comment shows one face its call produces.
+`pilot.throttle_axis` is the aircraft's throttle input from the pilot, and
+`wind_N` is the atmosphere's north wind component.
+lost: none
+note: a single sentence at the head is not enough, because §8.8 uses two levels (World, then Systems) and three children. The four-sentence paragraph serves P059-P062. Face-level glosses stay local. Reading `wind_N` as the north component is an inference.
+
+## P060 | introduce | log: n.a.
+old: 4679-4680 "declaration-time error set. In the block below," … "include `aero` and `ldg`."
+new:
+declaration-time error set. In the block below, `Systems` passes up the
+landing gear's output `damaged` and wires out the aerodynamic force and
+torque, `wrench`.
+lost: none
+
+## P061 | rename | log: n.a.
+old: 4710-4712 "input faces while passing the rest" … "restates the wire list sitting in"
+new:
+input faces while passing the rest up must name the fed ones in `except`. A
+light-aircraft model can reach four seams, with roughly ten fed faces at the
+innermost one. Each `except` tuple restates the wire list sitting in
+lost: none
+note: the size is now given in framework units (seams and faces).
+
+## P062 | introduce | log: n.a.
+old: 4718-4720 "*once* and both declarations compute" … "and `ldg`."
+new:
+*once* and both declarations compute their share of it. In the block below,
+the actuators `act` feed `aero` and `ldg`. Their faces `e`, `a` and `r`
+command the elevator, aileron and rudder. `brake_left` drives the left wheel
+brake, the landing gear's face `left.brake`. `wr_sum` is a summing junction
+that adds the force-and-torque outputs.
+old: 4729-4729 "…" … "entries for the C172X"
+new:
+    …                                            # ~10 entries in all
+lost: none
+note: the last sentence covers new-1. `wr_sum` is a field of `Systems`, `SumJunction{Wrench{Float64}, 3}`, per §3 line 1796.
+
+## new-1 | introduce | log: n.a.
+old: 4739 `"aero/wrench" => "wr_sum/in1"`. `wr_sum` appears with no introduction in §8.8. P062's new text fixes it.
+
+## P063 | introduce | log: n.a.
+old: 4789-4790 "[scenario component](#g-scenario-component) (the home" … "stay exported for GUI or"
+new:
+[scenario component](#g-scenario-component) (the home of a sim-time script) wires a mode request
+`mode_req` and `EAS_ref`, the equivalent-airspeed reference. Equivalent
+airspeed is the airspeed scaled to sea-level air density. The remaining faces
+stay exported for GUI or
+lost: none
+
+---
+
+(a) Tally (29 passages + 1 extra): keep 0, delete 1 (P041), regloss 2 (P036, P058), rename 3 (P044, P047, P061), introduce 22 (+ new-1 folded into P062), generalize 1 (P056), restate 0, rebuild 0, raise 0.
+
+(b) Rulings needed:
+1. §8.4 against §8.2's `Engine`. Walkthrough 1's message lists faces "throttle, mixture, P", and `Engine` has no `mixture`. Walkthrough 5 uses `P_shaft`, and `Engine` declares `P`. The same message recurs outside my range at 11390, next to a FlightCore `compact_backtrace` reference at 11385. Should the list become `Engine`'s faces, or the walkthroughs move to `PistonEngine`?
+2. §8.6 line 3961. The path `"systems/ldg/left/trn"` ends in `trn`, but the strut's terrain face is `trn_field` at 1699 and 3977. Should the path read `left/trn_field`?
+3. Reference-frame notation. No glossary entry exists, and g-frame cannot serve. The same notation appears in §4.3 (990, 1041) and §14 (13451, 13629, 13962, 14704). Inline glosses per subsection, as proposed here, or a new glossary entry for the convention?
+4. Please confirm the meanings I inferred from names: `c` = the IMU sensors' frame, `h` = height, `wind_N` = north wind, `e/a/r` = elevator/aileron/rudder, `damaged` = a gear-damage output.
+
+(c) Cast changes recommended:
+- Keep as illustrative, glossed at first use. Types: `Engine` (§8.2's worked primitive), `AbstractAircraft`, `AbstractEngine`, `AbstractTerrainField`, `ISAField`, `Vehicle`, `Gear`, `FCS`, `World`, `Systems`, the `IMU*` types. Face names: `e`, `a`, `r`, `brake_left`, `damaged`, `wrench`, `mode_req`, `EAS_ref`. These are short and generic, or plain domain words.
+- Add `wr_sum` to the child-name list ("the summing junction of force-and-torque outputs").
+- Add a line to the cast, because "Kinematic notation stays" has no entry there: subscripted names such as `q_eb`, `q_nb` and `ω_ic_c` keep their notation, and their frames are glossed in words.
+
+(d) Unclear or guessed:
+- I took the class list as ordered lightest to heaviest. So P040 (regloss plus a new gloss) went to introduce, and P044 (a rename that also gains a gloss) stayed rename.
+- "regloss" assumes an attribution exists. Where a name had no attribution, only no gloss (RQuat at 4177, Ranged), I used introduce.
+- The one-glossary-link-per-section rule does not say whether "section" means `###` or `####`. I assumed `###`, which raised the field-handle link question in P037.
+- No spec glossary covers inertial-navigation terms (coning, sculling, lever arm, Earth rate). I glossed them from standard domain definitions, not from Redstone facts.

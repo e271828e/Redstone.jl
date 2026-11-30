@@ -1,0 +1,631 @@
+P001 §1 208-216
+  208 G Redstone began as a replacement for `FlightCore`, the simulation core of the
+  209 G Flight.jl package. Flight.jl also holds `FlightPhysics`, its physics library,
+  210 G and `FlightApps`, its applications. The early design read those two packages
+  212 R [c] Every capability they demonstrated had to survive, and none of their i | appeal to the predecessor package's capabilities, never desc
+  213 G (`log.md`) reason against `FlightCore` and cite that code. The case
+  213 R [c] Older entries in the decision log (`log.md`) reason against `FlightCor | appeals to the log and to external code (the case-studies fi
+  216 G Flight.jl.
+P002 §2 257-262
+  257 R? [f] direction cosine matrix (DCM) orthonormalization | why a DCM state exists is never said (the term is expanded)
+  262 R? [a] carry pilot controls, network data and other outside values | "pilot" is not introduced
+P003 §2.3 464-464
+  464 R [f] Stall entry and exit are one such pair. | "stall" is never explained
+P004 §2.5 677-677
+  677 R [f] Dryden/von Kármán turbulence | turbulence models used as an example, unexplained
+P005 §3.1 730-730
+  730 R [a] such as stall hysteresis inside the aero component | "stall" is unexplained, and "the aero component" is not intr
+P006 §3.3 819-819
+  819 R? [a] An aircraft is continuous vehicle parts plus discrete avionics parts. | "avionics" and the aircraft parts are not introduced
+P007 §3.4 857-862
+  857 R? [c] most bug-prone boundary in a flight-control stack | an experience claim about flight-control software, not backe
+  862 R? [f] A strapdown inertial measurement unit (IMU) integrates over each sampl | the IMU is introduced, but "strapdown" and which integrals i
+P008 §4.2 928-928
+  928 R [b] such as the illustrative paths `"dyn/vel"` and `"dyn/f_c_c"` | `f_c_c` is a domain quantity that is never defined
+P009 §4.3 988-990
+  988 G declared port, one cell (`pose = KinPose{T}`, where `KinPose` is an illustrative
+  990 R [b] `"pose.q_eb"` | `q_eb` is never defined (it is also the "hot field" at 1028 
+P010 §4.3 1036-1053
+  1036 G ([§6.1][s6-1]). `RQuat` is a rotation-quaternion type ([§7.1][s7-1]).
+  1041 G y_types(::Kinematics) = (pose = KinPose{Float64}, q_eb = RQuat{Float64})
+  1053 R? [a] Pilot commands are the case in point. | "pilot commands" are not introduced as a concrete case
+P011 §4.4 1068-1085
+  1068 R [a] such as each gear strut at its own contact point | "gear strut" and "contact point" are not introduced
+  1075 R [b] `ISAField(T_sl, p_sl, wind)` | `T_sl` and `p_sl` are never expanded (ISA is only expanded a
+  1085 R? [f] the geoid undulation grid (the geoid's height above the reference elli | geodesy jargon; the gloss does not explain it
+P012 §4.4 1113-1113
+  1113 G emits FlightPhysics' `AirData` for the whole vehicle.
+P013 §5.3 1395-1402
+  1395 R? [a] Kinematics, engine models, gear friction and every discrete compensato | asserts domain models without introducing them
+  1402 R [b] as an accelerometer model reads `f_c_c` | `f_c_c` is not defined (specific force?)
+P014 §5.3 1434-1434
+  1434 R? [b] A reset map is `(; x = (; x..., ω = 0.0))` | `ω` is not said to be an angular rate
+P015 §5.3 1545-1555
+  1545 R? [f] That one-tick-late command is exactly the bump that bumpless transfer  | "bumpless transfer" is control jargon doing real work, unexp
+  1555 R [a,d] A landing gear's friction regulator, re-initialized at touchdown by we | the gear, regulator and weight-on-wheels (`wow`, `frc`, `str
+P016 §5.4 1565-1565
+  1565 R? [d] The canonical artificial loop in this domain is rigid-body dynamics. | "canonical" is asserted, and the rigid-body split (velocity 
+P017 §5.4 1591-1592
+  1591 R [a,c,d] The canonical instance is the strut and steering pair of Flight.jl's l | the strut and steering are not introduced, the case is outsi
+  1592 G strut and steering pair of Flight.jl's landing gear, worked in
+P018 §5.5 1618-1618
+  1618 R? [f] The α-filter idiom ... already standard practice in the domain | "α-filter" is not explained, and "standard practice in the d
+P019 §5.5 1631-1631
+  1631 R? [f] A turbomachinery operating point is one. | domain example, unexplained
+P020 §6.1 1689-1697
+  1689 G The sketch below shows such routing in an aircraft. The root `Cessna172` holds a
+  1692 G (an immutable query object its consumers evaluate, [§4.4][s4-4]). `Cessna172` hands its
+  1697 G input_wires(::Cessna172) = ("trn" => "systems/trn", …)
+P021 §6.2 1770-1772
+  1770 R? [f] total internal angular momentum | the quantity is never explained (it is also used at 1864)
+  1771 R [c] compares the junctions below with the tree walks Flight.jl uses for th | appeal to outside code and a companion file
+  1772 G below with the tree walks Flight.jl uses for the same totals. This section
+P022 §6.2 1796-1798
+  1796 G `wr_sum::SumJunction{Wrench{Float64}, 3}` is a field of `Systems` like any other
+  1797 G child ([§8.5][s8-5]). It sums three `Wrench` inputs, `Wrench` being
+  1798 G FlightPhysics' force-and-torque type.
+P023 §6.2 1822-1822
+  1822 R? [f] mass-properties composition with its transport terms | "transport terms" are unexplained
+P024 §6.2 1853-1873
+  1853 R? [a] A strut publishes `wrench`, and avionics publishes nothing. | "strut" is not introduced (lowercase concrete object)
+  1855 R? [f] Contributors publish in the common body frame. Each applies its own mo | body frame and mounting transform are unexplained
+  1862 R? [a] A bare-propagation vehicle with no systems is one. | "bare-propagation vehicle" is not defined
+  1873 G consumer's input** ([D-143][d-143]), as in `Constant(Wrench())` →
+P025 §6.3 1989-1989
+  1989 R? [f] The intra-tick ordering of a flight control system (FCS) cascade, wher | the cascade is domain jargon, expanded only by abbreviation
+P026 §6.3 2148-2148
+  2148 R? [f] the structural expression of an acquisition pipeline's latency | "acquisition pipeline" is not introduced
+P027 §6.3 2169-2169
+  2169 R [c] Both patterns are worked in `reports/20260812_sample_time_proposal/rep | appeal to an outside dated report ("vocabulary of its day")
+P028 §7.1 2215-2216
+  2215 G such types are `RQuat`, a rotation quaternion type with a `normalization`
+  2216 G keyword, and `Ranged`, a clamped scalar. An attitude state is an
+P029 §7.2 2316-2327
+  2316 G evaluation. One example is `FrameTransform`, a FlightPhysics payload type.
+  2320 R? [a] Exempt, the discrete side (compensators, avionics). | "compensators" and "avionics" are not introduced here
+  2327 R [c] `frozen_discrete_walkthrough.md` works the chain through in detail. | cites an outside file by name
+P030 §7.3 2408-2408
+  2408 R? [e] such as an n≈20 Kalman filter | a size tied to a model the reader may not know (a Kalman fil
+P031 §7.4 2452-2463
+  2452 R? [c] The `companions/fused_evaluation_lineage.md` companion records how the | appeal to a companion file and to other frameworks' history
+  2459 R? [f] one Newton–Euler solver shared across vehicle variants, and swappable  | the examples assume a rigid-body model the subsection never 
+  2463 R? [e] the merged form has half the components and half the wiring | a size claim tied to a "rigid-body kinematics and dynamics c
+P032 §8.1 2568-2568
+  2568 G `SumJunction{Wrench{Float64}, 3}` and `Or{N}` ([§13.7][s13-7]). Arity is spelled in
+  2568 R? [b] `SumJunction{Wrench{Float64}, 3}` and `Or{N}` | Cannot tell whether SumJunction and Or are Redstone library 
+P033 §8.1 2590-2601
+  2590 R? [a] `ws_init(c::KF, ::Type{T})` reads `c.n` | KF is used before any sentence says it is a Kalman filter. 8
+  2601 R? [c] exported-name audit in `pending.md` records for the extension-only per | Appeals to an audit recorded in another file. The unit does 
+P034 §8.1 2727-2727
+  2727 R? [c] until the exported-name audit in `pending.md` runs | Same audit, cited again without content.
+P035 §8.2 2740-2740
+  2740 R [c] `#unread here; §14.2's shipped condition uses it` | "Shipped" points to a condition in code outside the spec.
+P036 §8.2 2988-2993
+  2988 G | `Float64`, alone or as a type parameter (`SVector{3, Float64}`, `RQuat{Float64}`) | tolerant | the activation scalar
+  2992 G `RQuat` is a domain wrapper type ([§7.1][s7-1]). It stands for FlightPhysics'
+  2993 G rotation quaternion, which takes no type parameter. `RQuat{Float64}` is the
+P037 §8.2 3017-3017
+  3017 R? [b] The field handles (§4.4) are the demonstrated client, as in `terrain = | AbstractTerrainField is a domain type that is never introduc
+P038 §8.2 3225-3228
+  3225 G `RQuat{Float64}`, `MyStruct{Float64}`), means the leaf participates ([D-263][d-263]).
+  3228 G `Ranged{Float64, -1, 1}` are not scalars to re-type. `Ranged` is a domain
+P039 §8.2 3364-3366
+  3364 R? [b] `x_init` field `q_nb::RQuat` is not a state leaf | The subscripted name q_nb is never explained. RQuat is on th
+  3366 G - "`x_init` field `q_nb::RQuat` is not a state leaf — declare the `SVector`
+P040 §8.2 3419-3433
+  3419 G ([D-139][d-139]). Take `SimpleAtmosphere`, the parametric atmosphere of
+  3420 G FlightPhysics, Flight.jl's physics library. For its successor, that function is
+  3421 R [b] `atmospheric_field(atm; T_sl, p_sl, wind)` | T_sl and p_sl (presumably sea-level temperature and pressure
+  3431 R [c] The value-level constructor is a *shipped component's obligation* | "Shipped component" refers to components in a released libra
+  3433 R? [c] The real component composes environment sub-models | "The real component" is an existing component outside the sp
+P041 §8.3 3576-3576
+  3576 G and visible everywhere at once. FlightCore is the precedent. There an
+  3576 R [c] FlightCore is the precedent. There an intermediate could be inspected  | Relies on a predecessor library's behaviour the reader never
+P042 §8.3 3620-3621
+  3620 G Flight.jl's landing-gear strut that port would carry a `StrutGeometry`-shaped
+  3621 R [c] In Flight.jl's landing-gear strut that port would carry a `StrutGeomet | StrutGeometry is not on the exclusion list and is never expl
+P043 §8.4 3640-3640
+  3640 R? [a] "`eng/throtle` names no `throtle` on `eng` — its faces are throttle, m | `eng` and its faces (mixture, P) have no introduction in 8.4
+P044 §8.5 3697-3697
+  3697 G parametric fields, exactly the shape of `Cessna172X{K, A}`, Flight.jl's Cessna
+  3697 R? [c] exactly the shape of `Cessna172X{K, A}`, Flight.jl's Cessna 172 model | The parameters K and A are never explained. The text relies 
+P045 §8.5 3710-3712
+  3710 R? [a] In an aircraft library, for example, these are `AbstractAircraft` and  | AbstractAircraft, AbstractEngine and "composite turbofan ass
+  3712 G `PistonEngine` and a composite turbofan assembly alike. Second, class is
+P046 §8.5 3891-3891
+  3891 R? [b] `input_wires = g -> input_passthrough(g, "vehicle"; prefix = "")`, wit | Vehicle, Gear and the quantity h are not explained.
+P047 §8.5 3912-3912
+  3912 G *for*. That is dispatching domain code on `::Cessna172X`, and a reusable
+P048 §8.6 3961-3961
+  3961 R [b] `"systems/ldg/left/trn"` | The abbreviations ldg and trn (likely landing gear and terra
+P049 §8.6 3977-3977
+  3977 R [b] `"trn" => ("left/trn_field", "right/trn_field", …)` | trn and trn_field are unexplained. Left and right children a
+P050 §8.6 4102-4102
+  4102 R [b] (`q_eb`, `r_eb_e`, `ω_eb_b`, `a_ib_b`, `α_ib_b`) | Subscripted kinematic quantities (frames e, b, i and what ea
+P051 §8.6 4123-4124
+  4123 R [b] `ẋ.ϑ_c = ω_ic_c`, `ẋ.υ_c = f_c_c`, the coning attitude increment `q_c_ | The names ϑ_c, υ_c, ω_ic_c, f_c_c, q_c_cc and the frame c ar
+  4124 R? [f] the coning attitude increment `q_c_cc` and the sculling integral | "Coning" and "sculling" are inertial-navigation jargon. They
+P052 §8.6 4177-4177
+  4177 G with `q_s` the latched `s.q` cast to `RQuat`. The
+P053 §8.6 4207-4239
+  4207 R? [e] After an hour of flight that loss is of order $10^{-11}\ \mathrm{m/s}$ | A precision figure tied to a flight duration and to 10^4 m/s
+  4213 G A few names in the code below need an introduction. `RQuat` is the domain
+  4217 G is the type of the sampler's `sample` output. `FrameTransform` is one of the
+  4222 G t_bc::FrameTransform
+  4222 R [b] `t_bc::FrameTransform` | t_bc is an unexplained subscripted quantity (a body-to-senso
+  4227 G (q_eb = RQuat{Float64}, r_eb_e = SVector{3,Float64}, ω_eb_b = SVector{3,Float64},
+  4237 R [f] `strapdown kinematics (lever arm, gravity, Earth rate) → (; ω_ic_c, f_ | Lever arm, gravity and Earth rate are specific terms. The un
+  4239 G q = RQuat(x.q, normalization = false)              # §7.1's explicit cast
+P054 §8.6 4252-4264
+  4252 G q_s = RQuat(s.q, normalization = false);  q_u = RQuat(u.q, normalization = false)
+  4264 R? [b] it leaves the sampler at `Dₛ = 1` | Dₛ is notation from 8.7 or §6.3, used here before the unit d
+P055 §8.7 4368-4368
+  4368 R? [b] `(nav = Relative(5), gnss = Absolute(1//10))` | nav and gnss are domain child names with no introduction. GP
+P056 §8.7 4450-4450
+  4450 G instance wrapper in the style of FlightCore's `Subsampled` is rejected
+P057 §8.7 4474-4474
+  4474 R? [b] `sample_times(::FCS)     = (inner = Relative(1), outer = Relative(5))` | FCS and Vehicle appear with no introduction. The prose does 
+P058 §8.7 4502-4502
+  4502 R [c] and the existing idiom remains its answer | "Existing idiom" refers to a pre-existing practice or code t
+P059 §8.8 4598-4598
+  4598 R [b] `except = ("atm", "trn")`, `# "aircraft.pilot.throttle_axis"`, `# "env | The abbreviations atm and trn, the face names pilot.throttle
+P060 §8.8 4680-4680
+  4680 R? [a] `Systems` is an assembly whose children include `aero` and `ldg`. | The aero and ldg children and their faces (damaged, wrench) 
+P061 §8.8 4711-4711
+  4711 G the scale of Flight.jl's C172X demo, that is four seams and roughly ten names
+  4711 R [c] At the scale of Flight.jl's C172X demo, that is four seams and roughly | Appeals to a demo in outside code and gives a size tied to i
+P062 §8.8 4725-4729
+  4725 R [f] `"e" => "aero/e", "a" => "aero/a", "r" => "aero/r", "brake_left" => "l | Face names e, a, r (elevator, aileron, rudder presumably) an
+  4729 G …                                            # ~10 entries for the C172X
+  4729 R [e] `…    # ~10 entries for the C172X` | A size tied to a concrete model (C172X) that the reader does
+P063 §8.8 4789-4789
+  4789 R? [f] wires `mode_req` and `EAS_ref`, the equivalent-airspeed reference | EAS_ref gets a gloss, but "equivalent airspeed" is aerospace
+P064 §9.2 5379-5389
+  5379 R? [other] The example worked in §6.3 has three discrete components under two sco | The example is only pointed to. The unit never says what `fc
+  5383 R? [f] The root holds a flight-control scope `fcs` and a discrete GNSS compon | GNSS (satellite navigation receiver) and "flight-control sco
+  5389 R? [b] `Relative(1)` under `fcs` ... `Relative(5, 2)` under `fcs` | `inner` and `outer` are names from a model the unit never de
+P065 §9.3 5633-5642
+  5633 G rotation-quaternion type, `RQuat()` is the identity. The `@kwdef`
+  5641 G `Ranged{Float64, -1, 1}` at face `pilot.elevator_axis` — define
+  5641 R? [b] no `probe_value` for `Ranged{Float64, -1, 1}` at face `pilot.elevator_ | `pilot` and `elevator_axis` are domain names (pilot input, e
+  5642 G `probe_value(::Type{Ranged{Float64, -1, 1}})` or a zero-argument
+P066 §9.3 5699-5714
+  5699 R [c] Three habits of shipped landing-gear code have sanctioned spellings | "Shipped" code and a landing-gear model are invoked, but the
+  5704 R? [a] A landing-gear strut model that throws on a touchdown overload | A landing gear, its strut and a touchdown overload are used 
+  5707 R [f] an author checking that their own contact algebra cancels a velocity c | "Contact algebra" and the velocity component it cancels belo
+  5714 R? [f] `else error("unrecognized surface type")` over a closed enum of ground | "Ground-surface kinds" and the friction-coefficient construc
+P067 §9.4 5799-5799
+  5799 R? [f] for interactive use, such as flying the model by hand | Assumes the model is an aircraft that someone can fly manual
+P068 §9.4 5865-5865
+  5865 R? [f] a gain schedule over a grid of flight conditions | "Flight conditions" is aerospace wording. A gain schedule is
+P069 §9.5 5933-5933
+  5933 R? [b] `(; P = M*ω, M_shaft = M)` | `M` and `ω` are not defined. The unit says only "a shaft's p
+P070 §9.6 6124-6124
+  6124 R [c] hand-written per-aircraft state-space mapping layer, so none remains | Refers to a legacy mapping layer in outside code that the re
+P071 §9.7 6178-6178
+  6178 R? [c] `design/prototypes/cellstore_bench` | Cites a prototype directory as the evidence that the choice 
+P072 §9.7 6325-6325
+  6325 R? [e] The components carry real arithmetic. Each figure is the minimum of th | The benchmark models (10, 128 and 64 components) are never d
+P073 §9.7 6368-6368
+  6368 R? [c] A closed loop of the library's components runs through `build`, `Simul | "The library's components" means a shipped inventory the rea
+P074 §10.1 6566-6566
+  6566 R? [c] `OrdinaryDiffEq` is dropped as a dependency of the new core | "new core" implies an older core that depended on it; the re
+P075 §10.2 6750-6750
+  6750 R? [c] The first cut ships in-house fixed-step RK4 and Heun | "first cut ships" appeals to a delivery state outside the sp
+P076 §10.2 6807-6813
+  6807 R? [c] The domain argument is recorded here because it is decisive for the ch | which domain, and what experience backs it, is not said
+  6813 R? [c] Every application beyond bare propagation runs periodic avionics (onbo | an experience claim about all applications, aerospace-flavou
+P077 §10.2 6836-6836
+  6836 G The Flight.jl evidence behind these claims lives in section 5 of
+  6836 R [c] The Flight.jl evidence behind these claims lives in section 5 of `comp | the sentence says the evidence comes from an outside code ba
+P078 §10.4 6952-6952
+  6952 R? [b] Take a piston engine whose modes include `starting` and `running`. Its | the example is introduced, but `ω`, `ω_idle` and `fuel_avail
+P079 §10.4 7255-7255
+  7255 R [d] Three landing-gear struts touching down inside one step is the referen | landing-gear struts are never introduced, and "reference cas
+P080 §10.6 7512-7512
+  7512 G per-step hook, such as FlightCore's `f_step!` ([D-020][d-020]). Cascades are
+P081 §10.7 7836-7836
+  7836 R? [c] Measured on the dev machine, idle, under Julia 1.13 (2026-11), Julia ` | timings from a specific machine and run outside the spec, wi
+P082 §10.7 7867-7867
+  7867 G - `margin = ∞` is pure busy-wait, FlightCore's behavior, with maximum frame
+P083 §11 7919-7919
+  7919 G inputs ([§8.6][s8-6]) as given. [§11.1][s11-1] covers the architecture that replaces FlightCore's
+  7919 R? [c] architecture that replaces FlightCore's shared mutable model | prior code appealed to
+P084 §11.1 7933-7933
+  7933 G is stepping. FlightCore's answer is one big lock. In FlightCore's `sim.jl`,
+  7933 R [c] In FlightCore's `sim.jl`, `SimControl` and the live `Model` are guarde | source file cited
+P085 §11.1 7956-7956
+  7956 R? [f] The b frame is the body frame, and ECEF stands for Earth-centered, Ear | aircraft frames named, not explained
+P086 §11.1 7989-7989
+  7989 G ([D-022][d-022]). FlightCore's pathologies are all "arbitrary code under a shared
+P087 §11.2 8136-8138
+  8136 G copies. The per-step `deepcopy` detour of FlightCore's `SavingCallback`
+  8138 R [c] The per-step `deepcopy` detour of FlightCore's `SavingCallback` disapp | old callback assumed known
+P088 §11.2 8156-8156
+  8156 G session lasts. At the scale of the C172X (FlightApps' Cessna 172X model) and 50
+  8156 R [e] At the scale of the C172X (FlightApps' Cessna 172X model) and 50 Hz | gigabytes/hour tied to an unknown model
+P089 §11.2 8282-8285
+  8282 G and the XPlane visualizer (FlightCore's `XPlane12Control` output device). An
+  8285 R [c] the XPlane visualizer (FlightCore's `XPlane12Control` output device) | existing device assumed known
+P090 §11.2 8312-8321
+  8312 R? [f] a substituted aircraft publishes the same path at the same type | aircraft substitution scenario unexplained
+  8314 R [f] a center-of-gravity velocity under a name read as body-origin velocity | cg vs body-origin velocity distinction does the work, unexpl
+  8317 R? [a] A visualizer needs pose, and every aircraft has one. | aircraft and pose assumed
+  8319 R [c] a library/migration deliverable (the migration outline companion) | migration deliverable implies outside code
+  8321 R? [b] `VelocityData`, an illustrative wrapper type, with its `v_eb_b` | subscripted notation not unpacked
+P091 §11.3 8340-8340
+  8340 R? [other] an assembly's `input_wires` key or a primitive's `u_types` key | Redstone API names, linked elsewhere. Listed for completenes
+P092 §11.3 8385-8389
+  8385 R? [a] a joystick axis and the GUI slider showing it | Joystick as a known device in the periphery; plausible gener
+  8389 R? [a] A UDP/JSON peer writes whichever subset of faces the incoming message  | UDP peer used without introduction (general vocabulary, not 
+P093 §11.3 8493-8493
+  8493 R? [f] such as throttle and elevator | aircraft controls unexplained
+P094 §11.4 8618-8653
+  8618 R? [f] a pending `flaps` edit is clobbered by an unrelated `gear` message | flaps and gear never introduced
+  8629 R? [f] Accumulators (trim offsets, flap detents) are model state | flap detents unexplained
+  8633 G **Mappings run on the device task** ([D-024][d-024]). Where FlightCore, the predecessor,
+  8636 R [c] Where FlightCore, the predecessor, had `assign_input!(mdl, mapping, da | predecessor API
+  8640 R? [c] The shipped `TableBinding` applies those parameters | "shipped"
+  8651 R? [f] Aircraft-semantic derivation must *not* ride along | aircraft semantics assumed
+  8652 R [b] the illustrative `q_ref = q_sf · axis` | q_ref and q_sf undefined
+  8653 R [a] It is flight control system (FCS) design and lives in-model, in the av | "the avionics" assumed
+P095 §11.4 8795-8795
+  8795 R? [other] a fictitious 100 Hz single-axis joystick streaming a slow ramp onto `u | Introduced in the same unit, so fine. Listed only as an exam
+P096 §11.5 8893-8893
+  8893 R? [e] At hundreds of faces, render-rate dragging would inflate the trace | Quantity tied to an unnamed concrete model scale. Weak case.
+P097 §11.5 8929-8929
+  8929 R? [f] An illustrative unfed root input such as `mixture = 0.5` | mixture unexplained
+P098 §11.6 9005-9011
+  9005 G FlightCore's input/output/GUI trichotomy is lock choreography, not modeling.
+  9005 R [c] FlightCore's input/output/GUI trichotomy is lock choreography | old taxonomy assumed known
+  9011 R [a] The inspector's bridge, which serves the browser cockpit, is one. | inspector, bridge, cockpit never introduced
+P099 §11.6 9132-9145
+  9132 G sketches, `T16000M` is FlightCore's type for the Thrustmaster T16000M joystick,
+  9132 R? [c] `T16000M` is FlightCore's type for the Thrustmaster T16000M joystick | existing type
+  9133 G and `UDPInput` is FlightCore's UDP input device type. `Telemetry` is an
+  9138 G function loop(dev::T16000M, handle)              # timer-driven, full write-set
+  9141 R? [b] poll_axes(dev) | The helper is unexplained, but it is code in an illustrative
+  9145 G function loop(dev::UDPInput, handle)             # source-driven, data-dependent
+P100 §11.6 9177-9177
+  9177 G FlightCore's device hook **`should_close` dissolves** ([D-102][d-102], [D-373][d-373]). A peer's EOT,
+  9177 R [c] FlightCore's device hook **`should_close` dissolves** | old hook assumed known
+P101 §11.6 9193-9193
+  9193 R? [f] A hardware-in-the-loop rig attaches its plant interface with it set | HIL rig and plant interface unexplained
+P102 §11.6 9208-9208
+  9208 G FlightCore's `InputMappingError` docstring assigned it the same way. What
+  9208 R [c] FlightCore's `InputMappingError` docstring assigned it the same way. | old docstring appealed to
+P103 §11.6 9229-9237
+  9229 G struct T16000MBinding <: AbstractBinding    # the roots are mandatory: attach! dispatches
+  9233 G is_input(::T16000MBinding)  = true     # sides are *declared*, never inferred; the root
+  9234 G is_output(::T16000MBinding) = false    # carries the false defaults, so silence = absent
+  9235 G is_greedy(::T16000MBinding) = false    # the claim source within the input side (§11.3)
+  9237 G claims(b::T16000MBinding)   = ...      # input side:  the enumerated face set → the claim
+P104 §11.6 9276-9276
+  9276 R? [b] domain hierarchies (`AbstractAircraft`, engine families) | unclear whether Redstone's or an application's
+P105 §11.6 9337-9339
+  9337 R? [f] a motorized control board whose detents must be driven back out | detents and board unexplained
+  9338 G argument, never a device field. The same `T16000M` binds differently per
+  9339 R? [a] The same `T16000M` binds differently per aircraft | aircraft as model family assumed
+P106 §11.6 9354-9354
+  9354 R [a] the autopilot faces beside a second front end claiming the flap and ge | autopilot, flap and gear faces assumed
+P107 §11.6 9386-9392
+  9386 R? [c] `TableBinding` is the one shipped binding type | "shipped"
+  9392 R? [f] `stick_y  = (face = "elevator", deadzone = 0.05, expo = 0.6)` | elevator, throttle, brake_count unexplained
+P108 §11.7 9435-9441
+  9435 R? [b] "driven by `avionics/throttle_cmd`" | avionics and throttle_cmd unexplained
+  9437 G This retires FlightCore's dead-slider convention and replaces it with checked
+  9437 R [c] This retires FlightCore's dead-slider convention | old convention assumed known
+  9440 G `Cessna172Xv1`, the first variant of FlightApps' Cessna 172X model. The engine
+  9440 R [c] The dead slider is the throttle of `Cessna172Xv1`, the first variant o | specific old-model variant
+  9441 R [a] The engine panel's slider is visually live and the avionics silently o | engine panel and avionics assumed
+P109 §11.7 9480-9481
+  9480 G **Unexported ports are unpokeable** ([D-045][d-045]). FlightCore's poke-any-`u` workflow
+  9481 R [c] FlightCore's poke-any-`u` workflow deliberately does not survive | old workflow assumed known
+P110 §11.7 9499-9499
+  9499 R? [f] A flaps button peeks the current counter `k` | flaps button unexplained
+P111 §11.7 9519-9520
+  9519 G source label, such as "claimed by `T16000M` — task dead". `T16000M` is
+  9519 R? [c] `T16000M` is FlightCore's type for the Thrustmaster T16000M joystick. | existing type, repeated
+  9520 G FlightCore's type for the Thrustmaster T16000M joystick. The [heartbeat](#g-heartbeat) is
+P112 §11.7 9593-9601
+  9593 R [c] The built-in GUI's parking ([D-310]) made the client the browser cockp | built-in GUI and cockpit assumed known
+  9601 R? [other] assembly panels compose children by path | "Panel convention" is a Redstone term and is explained. Not 
+P113 §12.2 9960-9960
+  9960 G The scheduler stall FlightCore's `nthreads` error prevented cannot reproduce
+  9960 R? [c] The scheduler stall FlightCore's `nthreads` error prevented cannot rep | Refers to behaviour of the predecessor codebase and an error
+P114 §12.4 10121-10121
+  10121 G treats it as shutdown ([D-402][d-402]). This demotes FlightCore's EOT convention from
+  10121 R [c] demotes FlightCore's EOT convention from essential shutdown mechanism  | EOT convention of the predecessor never explained (EOT is no
+P115 §12.4 10158-10158
+  10158 G to final. FlightCore's `SimulationTermination` catch path was the
+  10158 R? [c] FlightCore's `SimulationTermination` catch path was the precedent. | Appeal to predecessor code as precedent; what that path did 
+P116 §12.4 10223-10224
+  10223 R [c] The precedent is FlightCore's network device, `network.jl`, which crea | Cites an outside source file (.jl) and a predecessor device
+  10224 G precedent is FlightCore's network device, `network.jl`, which created a new
+P117 §12.5 10438-10498
+  10438 G participants are its [devices](#g-device). The section surveys FlightCore's mid-run
+  10439 R? [c] The section surveys FlightCore's mid-run mutations, states the clock c | Survey of predecessor code; reader not told what those mutat
+  10440 G modeling), eliminates FlightCore's per-step hook `user_callback!`, covers manual
+  10443 R [c] What the consumers demonstrably mutate mid-run is surveyed here. | "The consumers" meaning client code outside the spec
+  10444 G references are to `c172_demos.jl`, FlightCore's demo file. FlightCore's
+  10444 R [c] The line references are to `c172_demos.jl`, FlightCore's demo file. | Cites an outside demo source file
+  10445 G `user_callback!` has exactly two archetypes. The first is the timetable
+  10446 G script, `elevator_offset` as a function of `t` (c172_demos.jl:290). The second
+  10447 R [b] `elevator_offset` as a function of `t` (c172_demos.jl:290) | elevator_offset is an aircraft-model quantity never explaine
+  10448 G writing mode requests, references, flaps and wind (c172_demos.jl:423, 525).
+  10448 R [c] (c172_demos.jl:423, 525) | Source file line citations
+  10449 R [c] No demo, test or GUI path pokes `x`/`s` mid-run | Appeal to demos, tests and GUI of outside code
+  10451 G (c172_demos.jl:303).
+  10451 R [c] (c172_demos.jl:303) | Source file line citation
+  10461 G `dt = 0.02` callbacks FlightCore had, `Dₛ` being the multiplier in
+  10461 R [c] for the `dt = 0.02` callbacks FlightCore had | Refers to predecessor callbacks and their rate
+  10469 R [c] The callback's `Ref(:init)` phase closure becomes honest `s` | Refers to the predecessor callback's internals never shown
+  10474 R [c] The callback ran post-step, one boundary staler. | Describes the predecessor's old behaviour as comparison
+  10480 R? [f] the script drives the input ports of the avionics (the onboard flight  | Avionics is glossed only as "onboard flight systems"; what p
+  10483 G port-resolution rule resolves FlightCore's demo-vs-GUI dead-slider fight.
+  10483 R [c] resolves FlightCore's demo-vs-GUI dead-slider fight | Refers to a predecessor demo/GUI problem never described
+  10485 G **`user_callback!` is eliminated** ([D-031][d-031]). It is the periphery's
+  10486 G `f_step!`, FlightCore's unconditional per-step hook ([§2.5][s2-5]), and cheap
+  10486 R? [c] FlightCore's unconditional per-step hook ([§2.5]...), and cheap compos | Predecessor hook; "its call sites migrate" below implies exi
+  10488 R [c] Its call sites migrate to scenario components, not devices. | "Migrate" and "call sites" appeal to existing code outside t
+  10496 G engine start/stop buttons of FlightCore's demos were `u`-writes.
+  10496 R [a/c] The engine start/stop buttons of FlightCore's demos were `u`-writes. | Engine and demo buttons: an engine was never introduced and 
+  10498 R? [c] because it is not demonstrated. | Appeal to the absence of demonstrated use in outside code
+P118 §12.6 10679-10683
+  10679 R [c] which is the migration suite's advance-by-duration idiom. | "The migration suite" is outside code never introduced
+  10683 R? [f] It is equally the REPL mode of fly a while, inspect, continue. | "Fly a while" is aircraft-flavored phrasing, minor
+P119 §12.7 11006-11015
+  11006 R? [f] An interactive session is interrupted at t = 110, and the last ten sec | "Flown" aircraft phrasing, minor; example itself is generic
+  11015 R [other] live from t = 100, re-recording onward | No finding; generic
+P120 §13 11229-11232
+  11229 G process. Two lessons FlightCore paid
+  11229 R? [c] Two lessons FlightCore paid for ground this chapter | appeal to a predecessor's experience as justification; "comp
+  11232 G the `SimulationTermination` machinery, which [§13.5][s13-5] replaces.
+P121 §13.1 11251-11251
+  11251 R? [c] These failures also cluster in practice. | appeal to experience outside the spec as evidence
+P122 §13.2 11385-11391
+  11385 G lesson of FlightCore's `compact_backtrace`. Expected and observed *[port](#g-port)* types are
+  11391 R? [f] its faces are throttle, mixture, P | mixture and P are piston-engine notation, unexplained (throt
+P123 §13.2 11503-11503
+  11503 G ([§11.8][s11-8], [D-105][d-105]). It replaces FlightCore's `InputMappingError`.
+P124 §13.5 11904-11904
+  11904 G FlightCore's `SimulationTermination` idiom (model code throws, and the loop
+P125 §13.5 11928-11928
+  11928 R [a] A landing-gear strut's touchdown overload is precisely a zero-crossing | no landing-gear strut or touchdown overload has been introdu
+P126 §13.5 11941-11941
+  11941 R [a] The landing gear `Ldg` from the example of §6.1 ORs its three legs | `Ldg` and its three legs exist only in another unit's exampl
+P127 §13.5 12075-12075
+  12075 R? [b] ignore_stop_requests = ("ldg/stop",) | `ldg/stop` is a path in a model never shown in this unit (th
+P128 §13.5 12124-12126
+  12124 R [c] robot2d, FlightApps' self-balancing robot in Flight.jl, *throws* `Lost | cites code outside the spec as evidence; the 45 degree tilt 
+  12125 G FlightApps' self-balancing robot in Flight.jl, *throws* `LostBalance`, a
+  12126 G `SimulationTermination`, past 45° of tilt, because it has no other way to say
+P129 §13.7 12263-12263
+  12263 R? [b] crashed → aircraft/crashed → aircraft/monitor/out | `aircraft`, `monitor` and the `crashed` face belong to an un
+P130 §13.7 12355-12376
+  12355 G `SumJunction{Wrench{Float64}, 3}`, and the fold is instance data
+  12356 G ([D-311][d-311]). `Wrench` is FlightPhysics' force-and-torque type, here
+  12365 G `Wrench{Float64}` is the tolerant form a promoting consumer writes. Walking,
+  12370 G example is `u_types(::VehicleWrenchSum) = (aero = …, ldg = …, pwp = …)`, whose
+  12370 R [b] u_types(::VehicleWrenchSum) = (aero = …, ldg = …, pwp = …) | `aero`, `ldg`, `pwp` and the `Systems` assembly are never in
+  12376 G **Wrench, mass properties and internal angular momentum each get their own
+P131 §13.7 12509-12537
+  12509 G component under test is `Strut`, an illustrative landing-gear strut whose
+  12516 G struct StrutRig <: AbstractComponent    # the rig: component under test + stub
+  12517 G strut::Strut
+  12521 G local_wires(::StrutRig) = ("stub/y" => "strut/terrain",)
+  12522 G input_wires(rig::StrutRig) =
+  12527 R? [c] makes it the source component's first shipped instance | "shipped" refers to what the code does or shipped with, not 
+  12536 G The rig is [`design_world`](#g-design_world)'s little sibling
+  12537 G ([§14.9][s14-9]). Where `design_world(ac)` mounts an aircraft in a minimal
+  12537 R? [a] Where `design_world(ac)` mounts an aircraft in a minimal world | `ac`, the aircraft and the trim use are not introduced in th
+P132 §13.8 12568-12568
+  12568 R? [b] aero/F → dyn/F, dyn/a → aero/a | aero, dyn, and the F and a ports are not explained; the same
+P133 §13.8 12583-12583
+  12583 R? [f] piecewise friction, stall blending or any gridded lookup | "stall blending" is aircraft jargon with no explanation
+P134 §13.8 12673-12673
+  12673 R? [b] between `systems/aero` and `systems/dyn` it reads "artificial at port  | the example loop is built from unintroduced components and p
+P135 §13.9 12850-12851
+  12850 R [b] cannot evaluate `Angle <: Real`, read `fieldnames(Pose)` or call `inst | `Angle`, `Pose` and `FlightPhase` are domain types never int
+  12851 G `Angle <: Real`, read `fieldnames(Pose)` or call `instances(FlightPhase)`,
+P136 §13.9 12904-12909
+  12904 R? [c] The package exports nothing until the export audit | "audit" is a project process outside the spec (D-226 is cite
+  12909 R? [b] so a `DiscretePID`'s gains read one per line | `DiscretePID` and `fixed.Kp` are never introduced; it is unc
+P137 §14.1 13099-13099
+  13099 R? [b] trim's `α_filt = α_a` | α_filt and α_a are aircraft symbols, explained only later in
+P138 §14.2 13125-13125
+  13125 G `initialize(::C, spec)`, a declarative rebirth of `f_init!`, FlightCore's
+P139 §14.2 13143-13162
+  13143 G FlightPhysics' `PistonEngine`, and `Phase` an illustrative enum of its modes.
+  13146 G condition(eng::PistonEngine; n_eng) =
+  13150 G Fragments are composed by *pull* from the structure's owner, here `C172XSystems`
+  13150 R? [a] `C172XSystems` (the C172X aircraft's systems assembly, after FlightApp | What a C172X aircraft or its systems assembly is; "pwp" and 
+  13151 G (the C172X aircraft's systems assembly, after FlightApps' `C172X.Systems`). In
+  13156 G condition(sys::C172XSystems; n_eng, α_a, β_a) = combine(
+  13157 R? [b] at("pwp/engine", condition(sys.pwp.engine; n_eng)) | "pwp" is an unexplained child name for the powerplant
+  13161 R? [c] Flight.jl's two Cessna 172 variants, c172s and c172x, costs no upstrea | The variants are never described, and the sentence cites out
+  13162 G Flight.jl's two Cessna 172 variants, c172s and c172x, costs no upstream edits.
+P140 §14.2 13205-13206
+  13205 G Flight.jl's Cessna 172 model (`c172.jl`) writes each trial state through
+  13205 R [c] The trim of Flight.jl's Cessna 172 model (`c172.jl`) writes each trial | It cites a source file and an outside model's behavior as ev
+  13206 G FlightPhysics' `assign!`, a loop that allocates nothing. That property holds of
+P141 §14.2 13237-13237
+  13237 R? [a] a fragment reaching into one powerplant is defined for the aircraft th | "Powerplant" is never introduced as a component kind
+P142 §14.3 13339-13343
+  13339 G `RQuat` (FlightPhysics' rotation quaternion) of `Dual`s becomes the `SVector{4}`
+  13343 G ordinary `Float64` conversion. An authored `RQuat` value becomes the
+P143 §14.4 13386-13386
+  13386 G as the in-place writes of FlightPhysics' `assign!`, with no allocation, no
+P144 §14.4 13416-13418
+  13416 G computations, unchanged from Flight.jl's, plus building the tree, which with
+  13416 R [c] the domain computations, unchanged from Flight.jl's, plus building the | Told as "unchanged from" an earlier system the unit does not
+  13418 G `f_ode!` does in FlightCore, where it is the continuous-dynamics function a
+P145 §14.4 13451-13451
+  13451 R [b] `"pose.q_eb[2]"`, `"ω_eb_b[1]"` or `"J[1,3]"` | Aircraft kinematics symbols (q_eb, ω_eb_b) are never defined
+P146 §14.4 13486-13486
+  13486 R? [b] `get_input_face("wing.throttle")` and `get_input_face("wind[1]")` | "wing", "throttle" and "wind" are domain face names with no 
+P147 §14.4 13522-13522
+  13522 R? [b] `get_output("", :δe)` is refused too | δe (elevator deflection) is an aircraft symbol never explain
+P148 §14.4 13628-13628
+  13628 R [b] gather(sim, get_output("vehicle/airflow", :EAS)) | EAS is not defined in this unit; the paths "vehicle/airflow"
+P149 §14.4 13674-13674
+  13674 R? [b] signal(sim, "vehicle/kinematics", :pose).q_eb[2] | The `pose` port, its field q_eb and the component "kinematic
+P150 §14.5 13778-13778
+  13778 R? [f] An authored stall flag, or a strut authored into contact, does exactly | Stall flag and landing-gear strut contact do work in the exa
+P151 §14.5 13845-13855
+  13845 R [c] hand-written trim asserts (no gear strut in ground contact, engine spe | Cites Flight.jl's two Cessna variants and aircraft quantitie
+  13846 G Flight.jl's two Cessna 172 variants, c172s and c172x, become the model's own
+  13849 G Saying nothing would relocate warn-but-assign, where the trim of Flight.jl's
+  13849 R [c] the trim of Flight.jl's Cessna 172 model (`c172.jl`) warns on a failed | Cites a source file and an outside model's behavior
+  13850 G Cessna 172 model (`c172.jl`) warns on a failed optimization and assigns its
+  13855 R? [d] An attitude quaternion renormalized by a few ulps is the canonical cas | The case has not been introduced as canonical; the unit only
+P152 §14.6 13895-13908
+  13895 G setting of FlightPhysics' `PistonEngine`, kills the engine and sends the user
+  13905 G ([D-068][d-068]). Nobody hand-writes ~20 root-input values per script. In Flight.jl the
+  13905 R [c] Nobody hand-writes ~20 root-input values per script. In Flight.jl the  | A count tied to a specific outside model, and an appeal to i
+  13906 G `@kwdef` defaults of `SystemsInitializer`, the systems initializer of its Cessna
+  13906 R [c] `SystemsInitializer`, the systems initializer of its Cessna 172 model  | Cites an outside struct and a source file
+  13907 G 172 model (`c172.jl`), carry that load. Their successor is ordinary user math in
+  13908 R? [f] such as `ready_for_taxi(ac)` or `cold_and_dark(ac)` | Aircraft ground-state jargon, not explained
+P153 §14.7 13950-13977
+  13950 G cruise case of Flight.jl's Cessna 172 model (`c172.jl`), reduced to its
+  13950 R [c] It is the cruise case of Flight.jl's Cessna 172 model (`c172.jl`), red | Cites a source file and a model the reader has not seen
+  13952 R [c] the full 7-variable search, and the θ-constraint elimination survives  | Told as "survives" with no account of the earlier thing; the
+  13956 R? [f] throttle = 0.6, elevator = -0.05, α = 0.06 | The aircraft controls and the angle of attack α do work in t
+  13961 R [b] reads(v̇_b = get_deriv("vehicle/dynamics", :v_eb_b), ω̇_b = ... | Body-frame velocity and rate symbols (v_eb_b, ω_eb_b) and th
+  13964 R? [f] axial_force = r.v̇_b[1], normal_force = r.v̇_b[3], pitch_moment = r.ω̇ | The body-axis index convention behind axial, normal and pitc
+  13973 G against Flight.jl's `c172.jl`.
+  13973 R [c] against Flight.jl's `c172.jl` | Cites a source file
+  13977 G FlightPhysics' decision-variable supertype, `AbstractTrimState{N}`, is dropped. It
+  13977 R [c] FlightPhysics' decision-variable supertype, `AbstractTrimState{N}`, is | Told as a drop from an earlier thing the unit does not descr
+P154 §14.7 13991-13992
+  13991 G `TrimParameters` is the struct in Flight.jl's `c172.jl` that holds a trim's
+  13991 R? [c] `TrimParameters` is the struct in Flight.jl's `c172.jl` that holds | Cites a source file; "stays a plain user struct" is also tol
+  13992 G targets and settings. **`TrimParameters` stays a plain user struct** the
+P155 §14.7 14040-14040
+  14040 G value that *cannot* be closed over. `TrimParameters` stays behind the closure,
+P156 §14.7 14070-14070
+  14070 R? [f] pins the airspeed and the flight-path angle from the targets and the a | Aircraft trim jargon (flight-path angle, equivalent airspeed
+P157 §14.7 14086-14099
+  14086 G **Flight.jl's trim formulation is correct at its core and survives verbatim as
+  14086 R [c] Flight.jl's trim formulation is correct at its core and survives verba | "Survives verbatim" from an outside formulation never descri
+  14087 G user math** ([D-069][d-069]). That core is analytic elimination, namely FlightPhysics'
+  14087 R [c] FlightPhysics' `θ_constraint` substituting the pitch constraint, ... o | Outside names and a source file; "7-variable" is a size tied
+  14089 G imposed by construction, and the minimal 7-variable search over `c172.jl`'s
+  14090 G `TrimState`. The services hold the discrete tier through the solve
+  14096 G What changes is the numerics. Trim is a square root-find. The Cessna 172
+  14096 R [c] The Cessna 172 model's derivative-free scalar minimization over ‖r‖² a | Describes an earlier model's numerics as history
+  14099 G FlightCore's mutating `f_ode!` chain and the assignment math were out of reach
+P158 §14.7 14119-14133
+  14119 R [c] with Flight.jl's algorithm as its degenerate case | Appeals to an outside algorithm
+  14120 G Flight.jl's algorithm as its degenerate case ([D-069][d-069]). [§14.8][s14-8]
+  14130 R [c] structurally impossible under FlightCore's mutating `f_periodic!` | Appeals to an outside framework's limit
+  14132 G impossible under FlightCore's mutating `f_periodic!`. On-ground static equilibrium
+  14133 R [f] solves strut compressions and attitude against gear forces | Landing-gear jargon (strut compressions, gear forces) is not
+P159 §14.8 14189-14189
+  14189 R? [c] subject to the exported-name audit (`pending.md`) | "Audit" of a work item outside the spec
+P160 §14.8 14212-14216
+  14212 G It would pass `nothing` for the Jacobian, keep Flight.jl's algorithm one keyword
+  14212 R [c] keep Flight.jl's algorithm one keyword away | Appeals to the predecessor's algorithm
+  14215 R [c] the threshold in Flight.jl's Cessna 172 model (`c172.jl`) was hand-sca | Cites a source file and an outside model's threshold
+  14216 G dimensionless where the threshold in Flight.jl's Cessna 172 model (`c172.jl`) was
+P161 §14.8 14241-14243
+  14241 R [d] That is the classic CG-limit diagnostic (CG is the center of gravity), | "Classic" status without introduction; the elevator bound as
+  14243 G of gravity), which Flight.jl's trim leaves inferable only from mysterious
+P162 §14.8 14314-14314
+  14314 G including "never initialized". Flight.jl's warn-but-assign, where the Cessna 172
+  14314 R [c] Flight.jl's warn-but-assign, where the Cessna 172 trim warns on a fail | Describes an outside model's behavior the reader never saw
+P163 §14.8 14440-14440
+  14440 R? [f] When trims span the flight envelope, hitting the infeasible edge is in | "Flight envelope" is aircraft jargon
+P164 §14.8 14508-14526
+  14508 G A migration audit of Flight.jl's Cessna 172 model against this obligation took
+  14508 R [c] A migration audit of Flight.jl's Cessna 172 model against this obligat | Migration audit of outside code, plus a cost tied to it
+  14510 G two Flight.jl-only findings, on the landing gear and the `norm`-at-zero guards,
+  14510 R [c] two Flight.jl-only findings, on the landing gear and the `norm`-at-zer | The pointer says the file holds evidence from outside code
+  14513 R [c] `Interpolations.jl` tables (propeller coefficient maps, engine maps) . | Cites Flight.jl's tables as evidence of AD readiness; propel
+  14515 G `BSpline`/`scale`/`extrapolate` compositions in Flight.jl's tables. Prefer cubic
+  14521 R [c] FRC is the friction constraint compensator of FlightPhysics' piston en | Cites a source file; idle/FRC clamps are engine-model intern
+  14522 G when active. FRC is the friction constraint compensator of FlightPhysics'
+  14523 G piston engine (`piston.jl`). LM damping tolerates the rank deficiency ([D-070][d-070]).
+  14526 R? [f] Cruise trim leaves those saturations inactive. | Refers to an unintroduced model's cruise behavior (and, by i
+P165 §14.9 14626-14651
+  14626 G **The world wrapper dissolves** ([D-071][d-071]). FlightPhysics' world initializer, its
+  14626 R? [c] The world wrapper dissolves ... has no successor method. | Told as a change from an earlier initializer chain; the acco
+  14627 G method of FlightCore's `f_init!` on a FlightCore `Model{<:SimpleWorld}` (initialize
+  14631 R? [c] Method nesting became value layering. | Told as a change from earlier code
+  14635 G [`design_world(ac)`](#g-design_world)** ([D-071][d-071]). They need one because by default the aircraft is not
+  14637 G wired from provider components. The rig is `design_world(ac)` = aircraft +
+  14638 G `SimpleAtmosphere(wind = NoWind())` + `HorizontalTerrain`, where `SimpleAtmosphere`
+  14639 G and `NoWind` are FlightPhysics' atmosphere types. `design_world` promotes the ad-hoc
+  14640 G atmosphere and terrain FlightCore `Model`s inside Flight.jl's `linearize` to a named
+  14640 R [c] promotes the ad-hoc atmosphere and terrain FlightCore `Model`s inside  | Appeals to outside code and a "promotes" change from it
+  14651 G cannot be one ([D-237][d-237]). For design tasks the rig stays `design_world(ac)`. That
+P166 §14.10 14679-14679
+  14679 G Flight.jl's per-aircraft `XStateSpace`/`UStateSpace`/`YStateSpace` structs,
+  14679 R [c] Flight.jl's per-aircraft `XStateSpace`/`UStateSpace`/`YStateSpace` str | Outside structs and methods, with a line count tied to them
+P167 §14.10 14704-14704
+  14704 R [b] taps(x = (p = get_state("vehicle/dynamics", "ω_eb_b[1]"), θ = ... :θ_n | p (roll rate), θ, ω_eb_b, θ_nb, throttle_cmd, wind_n and EAS
+P168 §14.10 14722-14731
+  14722 R? [c] The shuttle layer's successor is that compiled writer/reader pair, and | Told as a successor to the earlier shuttle layer (described 
+  14731 G Flight.jl's restore-the-trim dance, the re-`assign!` after the `FiniteDiff`
+  14731 R [c] Flight.jl's restore-the-trim dance, the re-`assign!` after the `Finite | Describes outside code's workaround that the unit does not a
+P169 §14.10 14783-14783
+  14783 G That seeded evaluation replaces Flight.jl's four `FiniteDiff` Jacobians, their
+  14783 R [c] replaces Flight.jl's four `FiniteDiff` Jacobians, their step-size heur | "Replaces" an outside implementation, with a cost tied to it
+P170 §14.10 14844-14844
+  14844 R? [b] `A[:h, :γ]` and `A[(:V, :γ), (:V, :γ)]` | h, γ and V are flight symbols (altitude, flight-path angle, 
+P171 §14.10 14858-14873
+  14858 G axes. On the labeled form, **FlightPhysics' `subsystem`/`delete_vars` survive
+  14858 R [c] FlightPhysics' `subsystem`/`delete_vars` survive as pure label-indexed | "Survive" with no account of the earlier functions
+  14859 G as pure label-indexed matrix slicing** ([D-475][d-475]), with no model involvement. Flight.jl's `c172x_ctl` LQR (linea
+  14859 R [c] Flight.jl's `c172x_ctl` LQR (linear-quadratic regulator) pipeline cons | Cites an outside control pipeline as a consumer
+  14860 G pipeline consumes it with cosmetic changes. **FlightPhysics' `LinearizedSS`, the
+  14861 R? [c] FlightPhysics' `LinearizedSS`, the component, survives separately ...  | "Survives" and "migrated library" assume an earlier library
+  14871 G This is why Flight.jl's C172X design code linearizes the aircraft's `{NED}`
+  14871 R [c] This is why Flight.jl's C172X design code linearizes the aircraft's `{ | Appeals to outside design code's practice; NED is glossed, t
+  14872 G variant, the one built on north-east-down (NED) kinematics. [`design_world(ac)`](#g-design_world)
+  14873 R [c] promoting implicit practice to stated rule | A change from an earlier practice the unit does not describe
+P172 §14.10 14906-14906
+  14906 R? [c] which gives graceful migration with no flag day | "Migration" and "flag day" assume an existing user base
+P173 §14.10 14929-14929
+  14929 R? [c] Two consumers wait. The first is the closed-loop trim extension | "Consumers" here means features waiting on the extension; th
+P174 §14.10 14985-14985
+  14985 R? [c] Both are additive when a consumer shows up, with no flag day. | "Consumer" and "flag day" imply client code outside the spec
+P175 §AppA 15008-15008
+  15008 R? [a] The IMU's boundary-sampling note ([§8.6][s8-6]) is the archetype. | "The IMU" is a domain device that is never introduced. The §
+P176 §AppA 15278-15297
+  15278 R [f] Conditioning upstream, aircraft semantics in-model | "Aircraft semantics" is never said to mean anything specific
+  15283 R? [f] deadzone and expo strength. ... a curved stick delivers | Joystick axis conditioning (deadzone, expo, stick) is never 
+  15285 R [f] A command fan-out is the case in point. It is flight control system de | It is never said which command fans out or to what. "Flight 
+  15293 R? [b] the atmosphere the user's `params` record holds, while the world measu | The `params` record and the atmosphere (a domain model part)
+  15297 R [f] A check reading EAS (equivalent airspeed) from the world's airdata | "Airdata" is an aircraft component that is never introduced.
+P177 §AppB 15339-15339
+  15339 R? [c] The module exports nothing until the exported-name audit (`pending.md` | It appeals to an audit recorded in `pending.md`. The reader 
+P178 §AppB 15375-15375
+  15375 R [c] Shipped conditions. `condition(::C; kw)`, methods of the framework's | "Shipped" implies conditions that come with the library or o
+P179 §AppB 15403-15403
+  15403 R? [c] is reached by import from the submodule, as the examples do | "The examples" is an unnamed body of outside code (the `exam
+P180 §AppB 15614-15614
+  15614 R? [c] `TableBinding`. The shipped data-driven binding | "Shipped" appeals to what comes with the code. It is never s
+P181 §AppC 16370-16370
+  16370 R? [f] A `deadzone` outside $[0, 1)$ is `:deadzone`, and an `expo` outside $[ | `deadzone` and `expo` are joystick-axis conditioning paramet
+P182 §D.1 16607-16607
+  16607 R? [c] a component the standard library ships | "ships" appeals to a shipped library, though it is Redstone'
+P183 §D.2 16727-16727
+  16727 R [b] (`ISAField`, `TerrainField`) that consumers evaluate at | Never says what ISA (an aerospace atmosphere standard) or th
+P184 §D.3 16833-16833
+  16833 R [f] kinematic reference frames of the aircraft domain, which always appear | Aircraft kinematics and "the b frame" notation are never exp
+P185 §D.8 17563-17563
+  17563 R [a] aircraft-shipped function (`ready_for_taxi(ac)`, `cold_and_dark(ac)`)  | Aircraft model, its "taxi" and "cold and dark" states and th
+P186 §D.8 17592-17595
+  17592 G <a id="g-design_world"></a>**`design_world`** — the rig this design records for design-time
+  17592 R [a] aircraft + `SimpleAtmosphere(wind = NoWind())` + `HorizontalTerrain`,  | "The aircraft" is never introduced. The entry gives no point
+  17593 G work, aircraft + `SimpleAtmosphere(wind = NoWind())` + `HorizontalTerrain`,
+  17594 G which mounts an aircraft for trim and linearization. `SimpleAtmosphere` and
+  17595 G `NoWind` are FlightPhysics' atmosphere types. "Aircraft as root" is the
+P187 §D.8 17611-17611
+  17611 R [b] as in `"pose.q_eb[2]"` or `"J[1,3]"` | `pose`, `q_eb` (a quaternion subscript notation) and `J` bel
+P188 §D.10 17830-17839
+  17830 R? [a] the filter, joystick and GUI against the [§11] staging shapes, the str | "The filter", "the joystick" and "the strapdown IMU" are nam
+  17839 G worked C172 cruise problem of [§14.7][s14-7].
+  17839 R? [f] the worked C172 cruise problem of [§14.7] | "Cruise" is an aircraft flight condition, never explained. T

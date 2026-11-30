@@ -1,0 +1,256 @@
+## P153 | rebuild | log: D-069 carries
+old: 13949-13953 "The problem below is" … "calls `trim_condition`."
+new:
+The problem below is [worked](#g-worked) (spelled in full against a concrete case). It
+trims an illustrative aircraft in steady cruise, reduced to three equations.
+Its decisions are the throttle setting, the elevator deflection and the angle
+of attack `α` (the angle between the body's nose axis and the oncoming air).
+The user's `trim_condition` turns them, with the targets in `params`, into a
+condition on the aircraft. It also derives what need not be searched for, such
+as the pitch angle the angle of attack and the requested flight path imply.
+The reads take the derivatives of two states of the dynamics component at
+`"vehicle/dynamics"`. `v_eb_b` is the body's velocity and `ω_eb_b` its angular
+rate, both relative to the Earth and resolved in the body frame. `EAS` is the
+equivalent airspeed (the airspeed corrected to sea-level air density) that an
+air-data component publishes. The residuals ask for zero acceleration along
+the body's nose axis and its vertical axis, components 1 and 3 of `v̇_b`, and
+for zero pitch acceleration, component 2 of `ω̇_b`. A full six-degree-of-freedom
+trim has the same shape with more decisions and more equations.
+old: 13972-13973 "The rest of the" … "Flight.jl's `c172.jl`."
+new:
+The rest of the section takes what the author ships one piece at a time,
+against this example.
+old: 13977-13979 "FlightPhysics' decision-variable supertype, `AbstractTrimState{N}`," … "the service's ([D-069][d-069])."
+new:
+The decisions are a plain NamedTuple, and no framework type wraps them.
+Packing them into the solver's vector is the service's job ([D-069][d-069]).
+lost: `c172.jl`, the "7-variable" size, the θ-constraint "survives" clause (P157 carries elimination), the `FieldVector` alias sentence; all retired or predecessor contrast, D-069 Rejected carries the supertype.
+note: `condition` is already linked at 13936, so bare here. g-frame cannot serve as link target (see list d). §14.7 reads `"vehicle/airdata"` where §13 and §14.10 read `"vehicle/airflow"`; left alone.
+
+## P154 | restate | log: D-069 Position ("`TrimParameters` is a plain user struct") supports
+old: 13991-13993 "`TrimParameters` is the struct" … "[D-118][d-118])."
+new:
+The example's `params` is a `TrimParameters`, an illustrative record of the
+trim's targets and settings, such as the requested equivalent airspeed.
+**`TrimParameters` is a plain user struct** the framework never sees
+([D-069][d-069], [D-118][d-118]).
+lost: `c172.jl`, "stays"
+
+## P155 | keep | "stays behind the closure" means remains closed over; no predecessor contrast.
+
+## P156 | introduce | log: n.a.
+old: 14070-14071 "The reason for the" … "angle from the targets"
+new:
+The reason for the checks lies in analytic elimination (solving unknowns in
+closed form inside the condition instead of searching for them). Under it,
+the condition math pins the airspeed and the flight-path angle (the angle of
+the velocity above the horizon) from the targets
+lost: none
+note: elimination is used here before P157's paragraph defines it, hence the gloss.
+
+## P157 | restate | log: D-069 carries; Position bullet "analytic-elimination doctrine ... preserved verbatim as user math" supports the headline
+old: 14086-14094 "**Flight.jl's trim formulation is" … "condition ([D-063][d-063])."
+new:
+**Analytic elimination is user math, written into the condition function**
+([D-069][d-069]). The author solves in closed form whatever need not be
+searched for, and the condition writes it. The pitch angle follows from the
+pitch constraint (the attitude that the angle of attack and the requested
+flight path imply). Filter and actuator states sit at their equilibria by
+construction. The search then runs over the remaining decisions alone. The
+services hold the discrete tier through the solve ([§14.8][s14-8],
+[D-213][d-213]), so a controller's stores are not decisions, and the values
+that keep a closed loop at rest, such as each integrator's trim value, are
+the author's to derive and write into the condition ([D-063][d-063]).
+old: 14096-14100 "What changes is the" … "of reach ([D-069][d-069])."
+new:
+Trim is a square root-find, and its numerics follow from that. A
+derivative-free minimization of the scalar $\|r\|^2$ against a hand-scaled
+absolute threshold is the rational choice only where Jacobians through the
+model and the assignment math are out of reach ([D-069][d-069]).
+lost: `θ_constraint`, `c172.jl`'s `TrimState`, "7-variable", `f_ode!`, "correct at its core and survives verbatim" (retired; D-069 Position and Rejected "Scalar cost" carry the contrast)
+
+## P158 | restate | log: D-069 Position ("the service squaring the residuals") supports; the f_periodic! contrast: D-069 lacks it
+old: 14119-14122 "**The derivative-free scalar path" … "hand-scaled absolute threshold."
+new:
+**A derivative-free scalar path is designed as the fallback**, the service
+minimizing the squared residuals ([D-069][d-069]). [§14.8][s14-8] normalizes
+the residuals against the tolerances there, so the fallback's threshold is
+dimensionless.
+old: 14130-14133 "Closed-loop trim appends" … "against gear forces."
+new:
+Closed-loop trim appends `s_update(s) - s = 0` residuals via a nondestructive
+[scratch](#g-scratch) evaluation of `s_update`. On-ground static equilibrium
+finds how an aircraft rests on its landing gear. Its decisions are the
+compression of each gear leg and the attitude, balanced against the forces
+the gear exerts.
+lost: "Flight.jl's algorithm as its degenerate case" (D-069 carries); "structurally impossible under FlightCore's mutating `f_periodic!`" (D-069 owes: a nondestructive scratch `s_update` is what a mutating periodic update could not give)
+
+## P160 | generalize | log: D-070 Position ("today's algorithm one keyword away") and D-069 Rejected ("absolute stopval brittleness") carry
+old: 14212-14212 "It would pass `nothing`" … "algorithm one keyword"
+new:
+It would pass `nothing` for the Jacobian, sit one keyword away from the default
+old: 14216-14217 "dimensionless where the threshold" … "hand-scaled and absolute ([§14.7][s14-7])."
+new:
+dimensionless, where an absolute threshold on $\|r\|^2$ must be scaled by hand
+([§14.7][s14-7]).
+lost: none
+note: first pair ends before "away, and leave the framework core…" on 14213, which stays.
+
+## P161 | generalize | log: n.a. (argument kept in general form)
+old: 14242-14244 "That is the classic" … "from mysterious residuals."
+new:
+An elevator (the tail surface that sets an aircraft's pitching moment)
+pinned at a bound is the classic sign that the center of gravity lies
+outside the range the elevator can trim. The report names the bound, so the
+user need not infer the cause from residuals that will not vanish.
+lost: none
+
+## P162 | generalize | log: n.a. (kept in general form; D-070 Rejected names warn-but-assign)
+old: 14314-14316 "Flight.jl's warn-but-assign, where" … "is structurally impossible."
+new:
+A failed solve that warns and assigns its result anyway is structurally
+impossible.
+lost: none
+
+## P164 | rebuild | log: D-070 carries (Position audit bullet, 2026-10-20 annotation)
+old: 14508-14526 "A migration audit of" … "saturations inactive."
+new:
+Two common constructs show what the obligation asks of model code
+([D-070][d-070]).
+
+- Interpolated tables, such as a propeller's or an engine's performance maps,
+  must accept generic scalars. Tables built with `Interpolations.jl` (a Julia
+  package of interpolation schemes) do. A call `itp(x::Dual)` works through
+  its `BSpline`/`scale`/`extrapolate` compositions. Prefer cubic knots over
+  linear where partials matter, though, since linear knots make Jacobian
+  elements piecewise-constant. That is no regression against finite
+  differences ([D-307][d-307]). A manual chain rule via
+  `Interpolations.gradient` is the escape hatch for anything exotic, and the
+  pattern for wrapping non-Julia black boxes ([§14.10][s14-10], [D-266][d-266]).
+- In-model saturations, such as actuator limits or an engine model's idle
+  clamp, zero Jacobian columns when active. LM damping tolerates the rank
+  deficiency ([D-070][d-070]). The report's `saturated` list names a decision
+  only at its own bound, so an in-model saturation shows in the Jacobian's
+  zero columns rather than in the report. A trim away from every limit, such
+  as the cruise trim of [§14.7][s14-7], leaves them inactive.
+lost: the audit framing and "one afternoon"; the `migration_outline.md` pointer (its two findings are facts about the predecessor's model only, per that companion's own text); FRC and its gloss, `piston.jl`
+note: adds one citation, [§14.7][s14-7].
+
+## P165 | restate | log: D-071 Position (wrapper "dissolves into the `baseline` condition: method nesting becomes value layering"; `design_world` "promotes" ad-hoc models) supports and carries
+old: 14626-14632 "**The world wrapper dissolves** ([D-071][d-071])." … "Method nesting became value layering."
+new:
+**A world around a trimmed aircraft is initialized by the `baseline`
+condition alone** ([D-071][d-071]). The world needs no initialization method
+of its own. The environment, the other aircraft and all root inputs are
+covered by the `baseline` ([§14.6][s14-6]), applied once at setup. The commit
+is `override(baseline, at(mount, condition(d*)))`, so the world's
+initialization is a layering of values.
+old: 14637-14641 "The rig is `design_world(ac)`" … "to a named artifact."
+new:
+The rig is `design_world(ac)` = aircraft + `SimpleAtmosphere(wind = NoWind())`
++ `HorizontalTerrain`. `SimpleAtmosphere` is an illustrative atmosphere
+component, here given still air through the wind model `NoWind`, and
+`HorizontalTerrain` an illustrative level terrain.
+lost: `f_init!`, `SimpleWorld`, the "promotes the ad-hoc … `linearize`" sentence (D-071 carries)
+
+## P166 | generalize | log: D-072 Rejected ("Hand-written per-variant gather/scatter structs: ~150 lines") carries
+old: 14679-14682 "Flight.jl's per-aircraft `XStateSpace`/`UStateSpace`/`YStateSpace` structs," … "resolving against a source)."
+new:
+Linearization seeds states and inputs and reads outputs. The author declares
+all three as [selector](#g-selector) lists (the closed family of deferred
+reads resolving against a source).
+lost: the struct names and the ~150-line figure
+
+## P167 | introduce | log: n.a.
+old: 14701-14701 "second seed there would" … "[D-419][d-419])."
+new:
+second seed there would overwrite the first ([D-272][d-272], [D-419][d-419]).
+
+The sketch below declares taps on an illustrative aircraft. Its `x` list
+seeds the roll rate `p` and the pitch angle `θ`. The roll rate is the first
+component of `ω_eb_b`, the body's angular rate relative to the Earth in body
+axes. `θ_nb` is the pitch of the body relative to the local north-east-down
+(NED) frame. The `u` list seeds the throttle command and the north component
+of a wind input. The `y` list reads the equivalent airspeed `EAS` (the
+airspeed corrected to sea-level air density) of an air-flow component.
+lost: none
+
+## P168 | restate | log: D-072 carries; Position ("shuttle layer is deleted, discharging §7.1"; "no restore dance") supports
+old: 14721-14722 "The shuttle layer's successor" … "[D-072][d-072])."
+new:
+That compiled writer/reader pair maps the model's stores to the state-space
+vectors, and **a model carries no hand-written state-space mapping**
+([§7.1][s7-1], [D-072][d-072]).
+old: 14731-14732 "Flight.jl's restore-the-trim dance, the" … "has no successor."
+new:
+The simulation therefore needs no restoring after a linearization.
+lost: `assign!`, `FiniteDiff` dance (D-072 Rejected "Post-linearization trim restoration" carries)
+note: the old bold "remains" told a removal; the headline now states the present fact.
+
+## P169 | generalize | log: D-072 Rejected ("Four FiniteDiff jacobians: step-size heuristics, ~4n evaluations, exactness lost") carries
+old: 14783-14784 "That seeded evaluation replaces" … "~4n perturbed evaluations."
+new:
+(deleted; 14773-14774 already state "exact to machine precision")
+lost: the four-Jacobian contrast and its cost
+
+## P170 | introduce | log: n.a.
+old: 14843-14844 "An entry or a" … "(:V, :γ)]` do."
+new:
+An entry or a block then reads by label. With `x` taps labeled `V`, `γ` and
+`h` for airspeed, flight-path angle and altitude, `A[:h, :γ]` reads one entry
+and `A[(:V, :γ), (:V, :γ)]` one block.
+lost: none
+
+## P171 | restate | log: D-475 Position ("No `subsystem` function is added. The labeled form slices by label") and D-072 Position ("`LinearizedSS` survives as an ordinary continuous component"; "the `{NED}` rig practice, now stated") support; the LQR-pipeline evidence: log lacks
+old: 14858-14864 "On the labeled form," … "schema is everyone else's."
+new:
+On the labeled form, **extracting a subsystem is pure label-indexed matrix
+slicing** ([D-475][d-475]), with no model involvement. **A linear
+state-space model built from a linearization's matrices is an ordinary
+[continuous component](#g-continuous-component)** ([D-072][d-072]). Its
+`x_init` is the state vector, its faces are labeled, and the affine update
+lives in `y_direct`/`x_deriv`. It has no privileges, and its schema is
+everyone else's.
+old: 14871-14874 "This is why Flight.jl's" … "implicit practice to stated rule."
+new:
+An aircraft whose kinematics come in several mechanizations is therefore
+linearized in one with Euler angles, such as the one built on NED
+kinematics. [`design_world(ac)`](#g-design_world) (the thin rig that mounts
+an aircraft for trim and linearization) rigs that mechanization.
+lost: `[component](#g-component)` link (the continuous-component link covers it); the `c172x_ctl` LQR sentence (D-475 or D-072 would owe the evidence that a downstream LQR design consumed the labeled slices with cosmetic changes; only `flight_case_studies.md` names that code); "migrated library"; "promoting implicit practice to stated rule" (D-072 carries)
+note: NED is glossed at first use by P167, so bare here. The brief named D-475 for the `LinearizedSS` ruling; the spec cites D-072 for it, and I checked D-072.
+
+## new-1 | introduce | log: n.a.
+old: 14440-14441 "When trims span the" … "edge is information."
+new:
+When trims span the flight envelope (the range of speeds and altitudes an
+aircraft can fly), hitting the infeasible edge is information.
+lost: none
+
+(a) Tally
+- restate: 6 (P154, P157, P158, P165, P168, P171)
+- rebuild: 2 (P153, P164)
+- generalize: 5 (P160, P161, P162, P166, P169)
+- introduce: 4 (P156, P167, P170, new-1)
+- keep: 1 (P155)
+- rebuild-large, delete, regloss, rename, raise: 0
+
+No rebuild needed an outline. Each fits under about 1,500 characters.
+
+(b) Rulings needed
+1. P171, the state-space component. The library already ships `StateSpace(; A, B, C, D, x0)`, listed at `design/companions/library_inventory.md:243` and defined at `src/library.jl:1111`. §13.7 names a library component only where a ruling spells it, and D-072 spells only the retired `LinearizedSS`, so I left the component unnamed. The spec also says its "faces are labeled". The shipped component has scalar or `SVector` ports sized by the matrices. Should the spec name `StateSpace`, and should that sentence be corrected?
+2. The log owes two things. D-069 lacks the scratch-`s_update` argument cut from P158. D-475 or D-072 lacks the downstream-LQR evidence cut from P171.
+3. Outside my range, the glossary entry `g-design_world` (line 17592) still says "`SimpleAtmosphere` and `NoWind` are FlightPhysics' atmosphere types". It needs the same fix as P165.
+4. The longitudinal example. `examples/src/longitudinal.jl` has a real, tested trim (`level_flight`, line 108) and tap set (`longitudinal_taps`, line 124). §14.10's labels `A[:h, :γ]` already come from its states (V, γ, θ, q, h). It would ground §14.10's tap sketch and returned-value example better than an unnamed aircraft, with numbers in `longitudinal_aircraft.md` sections 2 and 3. It would serve §14.7 poorly. It has no atmosphere, no air-data component, no checks, and no elimination beyond writing γ = 0. Its plant also sits at the root under path `""`. So the check argument (D-139, D-262), analytic elimination and mounting would all lose their example.
+
+(c) Cast changes recommended
+- Retire `FRC`. It is an internal of the predecessor's engine model. I replaced it with "an engine model's idle clamp".
+- Retire the `{NED}` type-parameter spelling of an aircraft variant. Use "a mechanization built on NED kinematics" instead.
+- Retire spec pointers to `migration_outline.md`. Its subject is the predecessor.
+- Keep `trim_condition`, `params` and `Interpolations.jl`. The first two are the example's own user names. The third is a real third-party package, not predecessor machinery.
+
+(d) Unclear points or guesses
+- Rule 5 asks for a link target for kinematic notation. `g-frame` does not fit: it is the loop's time period and explicitly excludes "the kinematic reference frames of the aircraft domain". No glossary entry covers reference frames. §10 (lines 7954 to 7957) states the "b frame" convention in prose. So I glossed `_eb_b` and `_nb` in words. A glossary entry for the subscript notation would let these glosses link.
+- §14.7 uses the path `"vehicle/airdata"` where §13.3 and §14.10 use `"vehicle/airflow"`. This is unrelated to the predecessor, so I left it.
+- Where an unbuilt ruling had "would", I used "is designed as" (P158), following §14.8's "designed and not yet built".
+- Line 6123, outside my range, says the mapping layer is replaced "so none remains". That is the same pattern as P168, for the other agent.

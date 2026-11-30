@@ -1,0 +1,135 @@
+BRIEF: classify the flagged passages of the spec and propose their rewrites
+
+You classify passages of a specification and propose rewrites. The job is
+read-only on the repository: you edit no repo file and make no commit. Use
+`/bin/ls` or `fd` for listings, never `ls`. Not normative: if a shape below
+proves wrong at the keyboard, stop and report rather than deviate.
+
+THE FILES
+
+Repo /Users/miguel/.julia/dev/Redstone.jl at tip 1d355064.
+
+- design/spec.md: the specification of Redstone.jl, a Julia framework for
+  hybrid simulation. About 18,400 lines. Never read it whole.
+- design/rules/spec_rules.md: read it whole first (about 225 lines). Under
+  "Terms", the three bullets that begin "The spec stands without Flight.jl",
+  "An example introduces itself" and "A size is stated in framework units" are
+  the rule this job applies. Everything else in the file governs how a spec
+  sentence is written, and your proposed text must follow it.
+- design/log.md: the decision log. Entries are headed `## D-nnn`. Read only
+  the entries you need, found by grep on the heading.
+- The scratch directory
+  /private/tmp/claude-501/-Users-miguel--julia-dev-Redstone-jl/3f1c1656-a5ee-43b3-b325-288f1c988e74/scratchpad
+  holds `cast.txt`, the working cast of illustrative names (what stays, what
+  is renamed, what is retired), and your worklist, named in your prompt.
+  Follow the cast.
+
+BACKGROUND
+
+Redstone grew out of Flight.jl, an older aircraft-simulation project: its
+core FlightCore, its physics library FlightPhysics, its applications
+FlightApps. The spec was first written as a redesign of FlightCore. It still
+argues from that code in places, uses its types in examples, and refers to
+parts of its Cessna 172 model as if the reader knew them. The owner wants a
+spec that a reader who has never heard of Flight.jl can read with no loss.
+That reader knows dynamical systems, control and simulation, is not an
+aerospace specialist, and may land on any `### N.M` subsection cold. The one
+place that may name Flight.jl is the "Origins" paragraphs of §1.
+
+A grep for the predecessor's names and ten cold readers flagged the passages
+in your worklist. The coordinator has already removed the obvious noise. In
+the worklist, a `G` row is a grep hit and shows the start of the line. An `R`
+row is a reader's finding: shape, phrase, reason. `R?` means the reader
+thought it borderline. Line numbers are the file's own.
+
+THE TASK
+
+For every passage in your worklist, read its context in the spec: the
+paragraph at least, and the whole `### N.M` subsection whenever you need to
+know whether an example was introduced there or what a ruling says. Then
+give the passage one class and write the proposal.
+
+The classes, a closed list:
+
+- keep       no change is needed. Give the reason in one clause.
+- delete     a clause or a sentence goes and the rest stands.
+- regloss    the name stays, and a self-contained gloss replaces the
+             attribution to its source.
+- rename     a name changes as the cast says.
+- introduce  the example stays and gains an introduction in this subsection.
+- generalize an argument from the predecessor is restated as a general design
+             argument, or cut where the remaining text and its D-citation
+             carry the point.
+- restate    the headline clause of a bold ruling changes.
+- rebuild    an example, or a subsection organized around the predecessor,
+             needs reconstruction.
+- raise      you cannot decide. Say which ruling you need.
+
+A passage may need several edits. Give it the heaviest class among them.
+
+THE RULES OF A REWRITE
+
+1. Change only what the rule requires. Keep the other sentences of the
+   paragraph verbatim. Fix no unrelated style.
+2. Preserve what the spec norms. Every D-citation, § citation, glossary link
+   and bold ruling in the old span survives in the new text, or you list it
+   under `lost` with the reason. Keep link syntax exactly as the source has
+   it: `[§5.3][s5-3]`, `[D-141][d-141]`, `[port](#g-port)`.
+3. The log duty. Before you cut an argument that contrasts Redstone with the
+   predecessor, open the D-entry the passage cites and check that the entry
+   carries the argument. Report `log: carries`, or `log: lacks` with what the
+   entry would need, or `log: n.a.` when no argument is cut. For a `restate`,
+   check that the entry's Position supports your new headline, and say so.
+   You propose no log text. You only report what the log owes.
+4. The aerospace flavor is wanted. Do not swap an aircraft example for a
+   generic one where an introducing clause does the job. Replace an example
+   only when introducing it costs more than the example is worth, and say so
+   in the note.
+5. Kinematic notation such as `q_eb`, `ω_eb_b` or `f_c_c` stays. Its first
+   use in a subsection is glossed in words. Check whether the glossary entry
+   for frames (grep `g-frame` in the spec) can serve as the link target, and
+   say what you found.
+6. A fix may reach lines the worklist does not list, such as a later use of
+   the same example in the subsection. Include those lines and name them. If
+   the context you read holds a further instance the worklist lacks, report
+   it as an extra passage with the id `new-1`, `new-2` and so on. Every
+   instance counts, not only the kinds the worklist happens to show.
+7. Invent nothing about Redstone. If a rewrite needs a fact you cannot find
+   in the spec, the class is `raise`.
+8. Where a rebuild needs more than about 1,500 characters of new text, give
+   an outline instead: what the rebuilt passage says, in order, and which
+   claims and citations it keeps. Add its opening paragraph in full. Mark the
+   class `rebuild-large`.
+9. New text follows spec_rules.md: short active sentences, one burden per
+   sentence, no em-dashes, no colon as a mid-sentence connector, at most one
+   parenthetical per sentence, first use of a term in a subsection glossed
+   and linked. Wrap at 80 columns of rendered text.
+
+WHAT TO RETURN
+
+Your final message only, at most 28,000 characters, nothing written to disk.
+If you near the cap, shorten the `note` fields first. Never drop a passage.
+One block per passage, in worklist order:
+
+    ## P153 | rebuild | log: D-069 carries
+    old: 13950-13953 "It is the cruise" … "its condition function."
+    new:
+    <the full replacement for exactly that span>
+    lost: none
+    note: <one line at most, or omit>
+
+The `old` line names the span by its line numbers and its first and last
+four words. I pull the old text from the file. A passage may carry several
+old/new pairs. A `keep` is one line: `## P042 | keep | <reason>`.
+
+Close with four short lists:
+(a) the tally by class;
+(b) the rulings you need from the coordinator;
+(c) the cast changes you recommend, each with its reason;
+(d) anything in this brief that was unclear or forced a guess.
+
+CONTEXT BUDGET
+
+Stay below 250,000 tokens of context. Read the spec by subsection with the
+Read tool's `offset` and `limit`. Read a chapter whole only if your passages
+cover most of it.

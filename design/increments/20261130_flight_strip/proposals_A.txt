@@ -1,0 +1,358 @@
+## P003 | introduce | log: n.a.
+old: 464-464 "([D-082][d-082], [D-361][d-361]). Stall entry" … "[D-180][d-180] records a"
+new:
+([D-082][d-082], [D-361][d-361]). One such pair is stall entry and exit, for an
+aerodynamics component whose stall flag sets as the angle of attack rises past
+a threshold and clears as it falls back below it. [D-180][d-180] records a
+lost: none
+note: The negated guard shares one threshold, so this reads "a threshold", not P005's two angles.
+
+## P004 | introduce | log: n.a.
+old: 679-679 "processes, such as sensor" … "turbulence, are modeled"
+new:
+  processes, such as sensor noise and atmospheric turbulence given by a power
+  spectrum (the Dryden and von Kármán models), are modeled
+lost: none
+note: "Given by a power spectrum" also grounds the next sentence's "faithful to how the noise processes are specified".
+
+## P005 | introduce | log: n.a.
+old: 729-731 "- Internal modes suit tightly" … "[D-362][d-362])."
+new:
+- Internal modes suit tightly coupled cases, such as an aerodynamics component
+  whose stall flag sets at one angle of attack and clears at a lower one. They
+  preserve cohesion and enable reset maps
+  ([D-003][d-003], [D-362][d-362]).
+lost: none
+note: The new text is the exact phrasing from spec_rules.md.
+
+## P006 | introduce | log: n.a.
+old: 817-818 "emerges at the assembly level." … "The two-tier split was upheld against the"
+new:
+emerges at the assembly level. An aircraft is continuous vehicle parts plus
+discrete avionics parts (the onboard computers, which run at fixed rates). The
+two-tier split was upheld against the
+lost: none
+
+## P008 | introduce | log: n.a.
+old: 928-928 "such as the illustrative paths" … "[D-040][d-040]). A reader"
+new:
+such as the illustrative paths `"dyn/vel"` and `"dyn/f_c_c"` ([D-040][d-040]). Here
+`dyn` is a vehicle-dynamics child, `vel` its velocity and `f_c_c` its specific
+force, the non-gravitational acceleration an accelerometer senses. A reader
+lost: none
+note: Rule 5 check: `g-frame` cannot serve as a link target. It is the time frame (one loop period), and its entry says kinematic frames are "a different word", always compounded ("the b frame"). The only plain-words gloss of b and ECEF is in §11's intro (line 7954). The glosses therefore stay in words, unlinked. §8.6's IMU code (4123-4125) confirms that `f_c_c` is specific force.
+
+## P009 | introduce | log: n.a.
+old: 990-990 "field through the port's [leaf" … "[D-276][d-276]). A wired"
+new:
+field through the port's [leaf address](#g-leaf-address), as in `"pose.q_eb"`, the
+quaternion giving the body's attitude relative to the Earth ([§14.4][s14-4],
+[D-276][d-276]). A wired
+lost: none
+note: The G hit at 988 (`KinPose`) is already glossed as illustrative, as the cast says, so it stays. Later uses of `q_eb` at 1031, 1041 and 1044 stay bare.
+
+## P010 | introduce | log: n.a.
+old: 1053-1053 "Pilot commands are the case" … "under a namespace"
+new:
+Pilot commands, the stick, pedal and throttle positions that input devices
+write, are the case in point. They are scalar faces under a namespace
+lost: none
+note: 1036 and 1041 stay. `RQuat` is glossed there with no source, as the cast says.
+
+## P011 | introduce | log: n.a.
+old: 1067-1069 "Atmosphere and terrain are query-shaped." … "immutable query objects**,"
+new:
+Atmosphere and terrain are query-shaped. Consumers evaluate them at arguments of
+their own choosing, such as each landing-gear strut at the point where its wheel
+meets the ground, or airflow at the vehicle pose. **Ordinary [ports](#g-port) carry them as immutable query objects**,
+old: 1075-1076 "`ISAField(T_sl, p_sl, wind)` or `TerrainField(…)`." … "Inside their own"
+new:
+  `ISAField(T_sl, p_sl, wind)` or `TerrainField(…)`. `ISAField` is a standard
+  atmosphere set by its sea-level temperature `T_sl` and pressure `p_sl`, plus
+  a wind. Consumers receive it through ordinary input ports. Inside their own
+old: 1084-1085 "time and frozen. Such bulk" … "the reference ellipsoid)."
+new:
+  time and frozen. Such bulk data includes heightmaps, wind grids and the geoid
+  undulation grid (the height of mean sea level above the ellipsoid that
+  approximates the Earth's shape).
+lost: none
+note: ISA is spelled out two lines later (1080-1081). That line stays verbatim.
+
+## P012 | regloss | log: n.a.
+old: 1112-1113 "field and a pose and" … "for the whole vehicle."
+new:
+field and a pose and emits plain data, as an illustrative `Airflow` component
+emits `AirData`, a bundle of air-relative quantities such as airspeed, pressure
+and temperature, for the whole vehicle.
+lost: none
+
+## P013 | introduce | log: n.a.
+old: 1395-1396 "are at once published outputs" … "show the same overlap. That overlap"
+new:
+are at once published outputs and state derivatives. Kinematics, engine models,
+landing-gear friction and every discrete compensator show the same overlap. That overlap
+old: 1401-1402 "ports. External consumers read the" … "[§8.6][s8-6]). The"
+new:
+ports. External consumers read the same ports, as an accelerometer model reads
+`f_c_c`, the non-gravitational acceleration it senses (see the strapdown IMU
+example in [§8.6][s8-6]). The
+lost: none
+note: "Gear friction" was ambiguous (it could mean mechanical gears). The `f_c_c` gloss uses no parenthetical, because the sentence already has one.
+
+## P015 | introduce | log: n.a.
+old: 1553-1557 "is therefore an edge-triggered event" … "the touchdown edge."
+new:
+is therefore an edge-triggered event owned by the reset component. A landing
+gear's tire-friction regulator, a continuous PI controller that restarts at
+each touchdown, is the canonical case ([D-141][d-141]). The gear wires the
+wheel strut's weight-on-wheels port `wow`, a flag that rises when the wheel
+takes load, to the regulator `frc`'s `reset` input, `strut.wow → frc.reset`, so
+the reset fires on the touchdown edge.
+lost: none
+note: 1545 ("bumpless transfer") stays, because it is standard control vocabulary and the reader knows control. PI is spelled out in this subsection at 1530. D-141 confirms that the regulator is continuous and that its state resets at each contact episode.
+
+## P016 | introduce | log: n.a.
+old: 1565-1567 "graph is a different case," … "**The remedy ladder for"
+new:
+graph is a different case, the [algebraic loop](#g-algebraic-loop) of [§5.5][s5-5]. The canonical artificial
+loop in vehicle simulation is rigid-body dynamics. Velocity out is pure state,
+and acceleration out is feedthrough from total force, which force models such
+as aerodynamics compute from that velocity. **The remedy ladder for
+lost: none
+note: Without the velocity-to-force return path, a cold reader cannot see the loop.
+
+## P017 | introduce | log: n.a.
+old: 1590-1593 "records structure, rather than dodging" … "[D-140][d-140]."
+new:
+  records structure, rather than dodging the diagnostic, when it survives
+  substitution ([D-140][d-140], [D-343][d-343]). The canonical instance is a
+  landing-gear strut and its steering model, worked in [D-140][d-140]. The
+  steering reads the wheel's direction of travel only to let the wheel swivel
+  freely when steering is disengaged, a fallback that belongs to the strut.
+lost: none
+note: The added sentence restates D-140's Rationale (ψ_v used only in the castoring branch). The log keeps the code citations.
+
+## P018 | introduce | log: n.a.
+old: 1618-1620 "dynamics, insert an explicit unit" … "standard practice in the domain."
+new:
+dynamics, insert an explicit unit delay, or restructure. The α-filter idiom (a
+low-pass filter state inserted in the loop) is one way to insert dynamics, and
+it is already standard practice in flight simulation.
+lost: none
+note: "The domain" was undefined. See ruling (b3).
+
+## P020 | rename | log: n.a.
+old: 1689-1689 "The sketch below shows such" … "The root `Cessna172` holds a"
+new:
+The sketch below shows such routing in an illustrative aircraft. Its root `Aircraft` holds a
+old: 1692-1692 "(an immutable query object its" … "`Cessna172` hands its"
+new:
+(an immutable query object its consumers evaluate, [§4.4][s4-4]). `Aircraft` hands its
+old: 1697-1697 "input_wires(::Cessna172) = (" … "…)"
+new:
+input_wires(::Aircraft)  = ("trn" => "systems/trn", …)
+lost: none
+note: Two spaces after `(::Aircraft)` keep the `=` aligned with the `Systems` line.
+
+## P021 | introduce | log: D-037 carries
+old: 1769-1773 "Several physical quantities are totals" … "the junction that carries it. It"
+new:
+Several physical quantities are totals over many contributors. Total wrench
+(force and torque), total mass properties and total internal angular momentum
+are the examples. Internal angular momentum is that of parts spinning relative
+to the vehicle's body, such as rotors and propellers. This section
+states the rule and the junction that carries it. It
+lost: the pointer to `companions/flight_case_studies.md`. It names Flight.jl and argues by contrast. D-037's Rejected list and its 2026-10-12 annotation carry the tree-walk comparison.
+note: The gloss is a separate sentence, because the sentence already holds "(force and torque)".
+
+## P022 | regloss | log: n.a.
+old: 1797-1798 "child ([§8.5][s8-5]). It sums" … "force-and-torque type."
+new:
+child ([§8.5][s8-5]). It sums three `Wrench` inputs, `Wrench` being
+an illustrative force-and-torque type.
+lost: none
+
+## P024 | introduce | log: n.a.
+old: 1852-1856 "what pushes and what spins." … "transform at source."
+new:
+what pushes and what spins. Only physical contributors publish the ports a junction sums. A
+landing-gear strut publishes `wrench`, and avionics (the onboard computers)
+publishes nothing.
+
+Contributors publish in the common body frame, the axes fixed to the vehicle.
+Each applies at source its own mounting transform, the rigid transform from its
+own axes to the body's.
+old: 1862-1863 "required aggregate input has *no*" … "Nothing contributes to its"
+new:
+required aggregate input has *no* physical contributors at all. A
+bare-propagation vehicle, a rigid body with no aerodynamics, engine or landing
+gear attached, is one. Nothing contributes to its
+lost: none
+note: 1873 (`Constant(Wrench())`) stays, since P022 glosses `Wrench` earlier in §6.2. Rule 5 applies here as in P008: no glossary target for "body frame".
+
+## P028 | regloss | log: n.a.
+old: 2214-2216 "either. Two" … "a clamped scalar. An attitude state is an"
+new:
+either. Two
+illustrative examples are `RQuat`, a unit-quaternion type whose constructor
+normalizes, and `Ranged`, a clamped scalar. An attitude state is an
+lost: none
+note: The `normalization` keyword is the predecessor's spelling detail, and Part I wants the meaning. "Constructor normalizes" matches 2259-2261 ("nothing normalizes or clamps").
+
+## P029 | introduce | log: n.a.
+old: 2316-2316 "evaluation. One example is `FrameTransform`," … "payload type."
+new:
+  evaluation. One example is `FrameTransform`, an illustrative payload type
+  holding a rigid transform between two reference frames.
+old: 2320-2320 "- *Exempt*, the discrete side" … "Linearization and trim"
+new:
+- *Exempt*, the discrete side, such as compensators and avionics (onboard
+  computers). Linearization and trim
+lost: none
+note: 2327 stays. `frozen_discrete_walkthrough.md` is a Redstone companion, not outside code, and it does not mention Flight.jl.
+
+## P064 | introduce | log: n.a.
+old: 5379-5382 "The example worked in [§6.3][s6-3]" … "`gnss = Absolute(1//50)`. Deploy"
+new:
+The example worked in [§6.3][s6-3] has three discrete components under two
+scopes, and that section's code block gives their `sample_times`. The root holds
+a flight-control system (FCS) scope `fcs` and a discrete satellite-navigation
+component `gnss`, declared as `fcs = Relative(1)` and `gnss = Absolute(1//50)`.
+Under `fcs` sit `inner` and `outer`, the inner and outer loops of the FCS
+cascade. Deploy
+lost: none
+note: "Cascade" and "outer loops feed an inner loop" come from §6.3, line 1990.
+
+## P065 | introduce | log: n.a.
+old: 5632-5633 "well-behaved constrained types already put" … "The `@kwdef`"
+new:
+well-behaved constrained types already put their valid default. For `RQuat`,
+an illustrative unit-quaternion type, `RQuat()` is the identity rotation. The
+`@kwdef`
+old: 5640-5640 "and asks for one of the two fixes." … "no `probe_value` for"
+new:
+and asks for one of the two fixes. Take the root input `pilot.elevator_axis`,
+the pilot's pitch-stick position, typed as the illustrative clamped scalar
+`Ranged{Float64, -1, 1}`. With no method, the build reports "no `probe_value` for
+lost: none
+note: The quoted diagnostic (5641-5643) stays verbatim.
+
+## P066 | generalize | log: D-285 carries
+old: 5699-5699 "Three habits of shipped landing-gear" … "sanctioned spellings:"
+new:
+Three habits of model code that throws inside a stage have sanctioned
+spellings. A landing-gear model, the struts and wheels that carry an aircraft
+on the ground, shows all three:
+old: 5707-5708 "contact algebra cancels a velocity" … "Its home is the test suite"
+new:
+  vector algebra at a wheel's ground contact cancels a velocity component to a
+  hard tolerance, is a regression test about that algebra. Its home is the test suite
+old: 5714-5714 "kinds, or a friction-coefficient constructor" … "an ordering of its"
+new:
+  kinds, or a tire friction-coefficient constructor asserting an ordering of its
+lost: none
+note: Only the claim that the code was shipped goes. D-285's Rationale records it ("Three patterns in shipped landing-gear code"). 5704 reads cold once the new lead introduces the strut. I did not name which velocity component the algebra cancels, because the spec does not say.
+
+## P070 | generalize | log: D-072 carries
+old: 6122-6124 "([§14.10][s14-10]). Gather and scatter" … "Root inputs are the input surface."
+new:
+  ([§14.10][s14-10]). Gather and scatter over the canonical layout map the
+  state to and from its flat vector, so no model writes a state-space mapping
+  of its own ([§7.1][s7-1], [D-072][d-072]). Root inputs are the input surface.
+lost: none
+note: D-072's Position ("The `get_*_ss`/`assign_*_ss!` shuttle layer is deleted") carries the contrast. The new wording matches §7.1, line 2248.
+
+## P074 | restate | log: D-017 Position supports
+old: 6566-6567 "**`OrdinaryDiffEq` is dropped as a dependency**" … "([D-017][d-017])."
+new:
+**The framework does not depend on `OrdinaryDiffEq`** ([D-017][d-017]).
+lost: none
+note: D-017's Position reads "`OrdinaryDiffEq` dropped from dependency to possible future extension adapter", which supports the new headline. §10.2 (6801-6805) still states the optional extension.
+
+## P076 | generalize | log: n.a.
+old: 6809-6815 "The domain argument is recorded here" … "(the values that cells hold)."
+new:
+The argument from the home domain, aircraft guidance, navigation and control,
+is recorded here because it is decisive for the choice of integration method.
+It makes three claims, and they favour a low order under any step control.
+
+1. Closed-loop ticks cap the step. A closed-loop vehicle model runs periodic
+   avionics (onboard flight systems), whose commands are zero-order-held
+   [signals](#g-signal) (the values that cells hold).
+lost: none
+note: "Home domain" is §1 Purpose's phrase. The claim about every application (an appeal to the predecessor's applications) becomes a statement about closed-loop models. No D-entry carries the experience claim, so nothing is cut that the log would owe.
+
+## P077 | delete | log: n.a.
+old: 6836-6837 "The Flight.jl evidence behind these" … "`companions/flight_case_studies.md`."
+new:
+Section 5 of `companions/flight_case_studies.md` holds the evidence behind
+these claims.
+lost: none
+note: Only the attribution goes. If the pointer itself must go, delete both lines. See ruling (b1).
+
+## P079 | introduce | log: n.a.
+old: 7255-7256 "A legitimate multi-event frame needs" … "is the reference case."
+new:
+A legitimate multi-event frame needs three or four localizations. The
+reference case is a landing in which the three wheel struts of an aircraft's
+landing gear touch down inside one step, each touchdown a localized event.
+lost: none
+
+## P080 | delete | log: n.a.
+old: 7512-7512 "per-step hook, such as FlightCore's" … "Cascades are"
+new:
+per-step hook ([D-020][d-020]). Cascades are
+lost: none
+
+## P082 | delete | log: n.a.
+old: 7867-7867 "- `margin = ∞` is pure busy-wait," … "with maximum frame"
+new:
+- `margin = ∞` is pure busy-wait, with maximum frame
+lost: none
+
+## new-1 | generalize | log: D-037 carries
+§6.2, "The hierarchical aggregation idiom". The sentence argues by contrast with the predecessor's tree walks (named in D-037's 2026-10-12 annotation). A cold reader meets "a walk" that was never introduced.
+old: 1849-1851 "Junctions placed this way replace" … "a manifest of what weighs,"
+new:
+Each total is one visible junction at the level that owns the contributors.
+Written once, the junctions read as a manifest of what weighs,
+lost: none
+note: D-037's Rejected list carries the argument ("tree walks: silent omission — the zero-edit convenience *is* the hazard"). The span ends before P024's span (1852), so the two do not overlap.
+
+## new-2 | introduce | log: n.a.
+§5.5, line 1631: "A turbomachinery operating point is one." The domain object is not introduced.
+old: 1631-1631 "component author's business** ([D-348][d-348])." … "operating point is one."
+new:
+component author's business** ([D-348][d-348]). A turbomachinery operating point is one,
+the state at which a gas turbine's compressor and turbine match in flow and power.
+lost: none
+
+(a) Tally (32 blocks)
+- introduce 20: P003, P004, P005, P006, P008, P009, P010, P011, P013, P015, P016, P017, P018, P021, P024, P029, P064, P065, P079, new-2
+- regloss 3: P012, P022, P028
+- rename 1: P020
+- generalize 5: P066, P070, P076, new-1
+- restate 1: P074
+- delete 3: P077, P080, P082
+- keep 0 (keep-only lines inside passages: 1036, 1041, 1545, 1873, 2327, 988)
+- raise 0
+
+(b) Rulings needed
+1. Outside §1 Origins, may the spec still point at `companions/flight_case_studies.md` as neutral evidence? This affects P077, where I kept the pointer, and P021, where I cut it because the sentence was itself a Flight.jl comparison. spec_rules says "the evidence lives in" that companion, but not whether the spec may cite it.
+2. Should the reference-frame notation (`q_eb`, `f_c_c`, b frame, ECEF) get a glossary entry? `g-frame` is the time frame, and §11's intro (7954) holds the only plain gloss. Without an entry, each subsection glosses in words with no link.
+3. P018: keep "standard practice in flight simulation" as a domain claim, or drop the clause? The spec gives no source for it.
+4. P074: should the bold subject be "The framework" or "The core"? I used "The framework", since the optional `OrdinaryDiffEq` extension of §10.2 sits outside both.
+
+(c) Cast changes
+- Keep, glossed at first use: `dyn` (a vehicle-dynamics child, §4.2), `Kinematics` and `Vehicle` (§4.3), `Systems` and `Ldg` (§6.1, §6.2), `FCS`, `inner` and `outer` (§6.3, §9.2), `Airflow`, `ISAField` and `TerrainField` (§4.4), `PI` (§5.3). Each is short and generic, and the spec already uses it as illustrative.
+- Add `strut` and `wr_sum` to the child-name list. `strut.wow` appears in §5.3, and `strut` is the child-name form of the cast's `Strut`.
+- Keep the notation `q_eb`, `f_c_c`, `ω_eb_b`, `r_eb_e` (brief rule 5), each glossed in words at first use in a subsection.
+- `RQuat`: drop "a `normalization` keyword" as the gloss. The keyword is the predecessor's spelling, and "a unit quaternion whose constructor normalizes" states the invariant.
+
+(d) Unclear points and guesses
+- Spans: the coordinator pulls old text by line, so every span covers whole lines. A new text repeats verbatim any unchanged words that share those lines.
+- "Subsection" for rule 5 and for spec_rules' "first use per section": I read both as the `### N.M` unit, `####` headings included.
+- Part I's limit of "one clause or one sentence" made the introductions in §2 to §7 compact. Where an example needed two facts (P015, P017, P021), I used one added sentence or an appositive.
+- Class weight: I assumed the order of the class list is the order of weight (introduce outranks delete and regloss, generalize outranks introduce).
+- Rule 7: for illustrative domain facts not in the spec (the PI regulator restarting, the castoring fallback, the geoid as mean sea level), I took the facts from D-140 and D-141 or from standard domain knowledge. None of them is a claim about Redstone.
+- I left 1545 ("bumpless transfer") and 1395 ("compensator") as they are, because the target reader knows control.

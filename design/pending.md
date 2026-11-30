@@ -25,6 +25,12 @@ item changes what the spec says, the spec edit is part of the item.
   README keeps its quick start, shows three of the chapters condensed with
   the plot and the diagram, and links to the tutorial; the interactive part
   is the binding's few lines until the live inspector gives a recording.
+- **The spec without Flight.jl.** `design/rules/spec_rules.md` requires the
+  spec to stand without Flight.jl and its examples to introduce themselves,
+  and the spec does not conform yet. Stage reached: the flagged passages
+  are classified and their rewrites proposed, and nothing is applied. The
+  record is
+  `design/increments/20261130_flight_strip/notes_flight_strip.md`.
 - **The API audit.** The API is reviewed as a whole before the release: the
   friction review first, then the exported-name audit. Until the second
   runs the module exports nothing (D-226). It decides the export list, the

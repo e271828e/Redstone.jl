@@ -1,0 +1,270 @@
+## P113 | generalize | log: D-027 carries
+old: 9960-9962 "The scheduler stall FlightCore's" … "couples a stall to anyone else."
+new:
+No scheduler stall can occur here, for two reasons. The loop yields every
+frame. Nothing couples a stall to anyone else.
+lost: none
+note: D-027 Rejected *Hard `nthreads` error* carries the contrast ("no framework thread monopolist, no stall coupling").
+
+## P114 | generalize | log: D-030 carries
+old: 10121-10123 "treats it as shutdown ([D-402][d-402])." … "courtesy between remote peers."
+new:
+   treats it as shutdown ([D-402][d-402]). A remote peer's end-of-transmission
+   message (EOT) is therefore an optional courtesy of the wire protocol, never
+   the mechanism shutdown relies on.
+lost: none
+note: this also glosses the bare "at a peer's EOT" at 10143 in step 6. D-030's Position ("EOT demoted to wire courtesy") and its Rejected arm *EOT as the relied-on unblock mechanism* carry the point.
+
+## P115 | generalize | log: D-060 carries
+old: 10158-10160 "to final. FlightCore's `SimulationTermination` catch" … "([§13.5][s13-5], [D-060][d-060]). Devices therefore unwind cleanly"
+new:
+   to final. A model never ends a run by throwing, so this catch path serves
+   failures alone ([§13.5][s13-5], [D-060][d-060]). Devices therefore unwind cleanly
+lost: none
+note: the precedent sentence carried no argument. D-060 Rejected *Termination-by-exception* carries the contrast.
+
+## P116 | generalize | log: D-093 carries
+old: 10223-10225 "`init!`, since resource acquisition is" … "The next `run!` also spawns fresh tasks against the"
+new:
+`init!`, since resource acquisition is per-run ([D-093][d-093]). A
+network device, for instance, opens a new socket at each `init!`. The next
+`run!` also spawns fresh tasks against the
+lost: none
+note: the new example rests on step 3, where a network input closes its own socket. D-093's Position already records the predecessor precedent.
+
+## P117 | rebuild-large | log: D-031 carries
+old: 10436-10498 "This section settles what" … "because it is not demonstrated."
+Opening paragraph in full (replaces 10436-10441):
+This section settles what the [periphery](#g-periphery) (everything outside the loop that
+exchanges data with it) may do to a running model. The periphery's attached
+participants are its [devices](#g-device). The section names the two archetypes of
+mid-run script, states the clock criterion that maps scripts to [components](#g-component) (units of
+modeling), rules out a per-step hook on the periphery, covers manual
+events and mid-run re-initialization, and ends with the doctrine's final form.
+
+Outline, in order:
+1. 10443-10451, the survey, is replaced by this archetype paragraph:
+   "Two archetypes cover the scripts that act on a running model. The first
+   is the timetable script, such as an elevator offset (a bias on the command
+   to the pitch control surface) given as a function of `t`. The second is
+   the synthetic pilot, a phase FSM (finite-state machine) reading `y` and
+   writing mode requests, references, flap settings and wind. Both write only
+   inputs `u`. Neither writes the continuous state `x` or the discrete state
+   `s` mid-run."
+2. 10453-10458, the bold clock-criterion ruling with its three D-031 citations and the scenario-component link, stays verbatim. "Both archetypes" now points to item 1.
+3. 10460-10462 becomes: "A script mapped to a component is periodic discrete, its rate set by
+   `Dₛ`, the multiplier in `Relative(D)` ([§8.7][s8-7])." 10462-10465 stays verbatim from "It executes synchronously", with the trace link.
+4. 10467 becomes: "The component mapping is strictly richer than a per-step callback holding the same script."
+   - Bullet 1: "A callback keeps its phase in a closure that nothing outside it can read. The component keeps it as honest `s`, which a [port](#g-port) (one declared name with its cell) can publish to [snapshots](#g-snapshot), logs and plots. A snapshot is the immutable per-boundary publication."
+   - Bullet 2: the first sentence stays, with the boundary link. Its second sentence becomes "A callback run after the step reads them one boundary staler."
+   - Bullet 3, the timetable one-liner with the bundle and tick links, stays verbatim.
+   - Bullet 4: "In a scenario configuration the script drives the input ports of the avionics (the onboard flight systems a pilot commands). [§11.7][s11-7] therefore renders a front end's corresponding widgets read-only, each showing its source ([D-310][d-310]). Its port-resolution rule gives each such port one writer, so no widget looks live while the script overwrites it."
+5. 10485-10488 is restated: "**The periphery has no per-step hook** ([D-031][d-031]). Such a hook would be the periphery's copy of the unconditional per-step hook the formalism excludes ([§2.5][s2-5]), and cheap composition leaves it without justification. A script that would live in one is a scenario component, not a device."
+6. 10490-10495, the bold manual-event ruling with the root-input, non-localized, guard and levels-doctrine links and §11.4, stays verbatim. 10496 becomes: "An engine's start and stop buttons, for instance, are writes to a root input that a guard reads."
+7. 10498 becomes: "**Mid-run re-initialization is not built** ([D-031][d-031]), because neither archetype needs it." The rest of that paragraph stays verbatim, with the §14, stopped-sim, guarded-addition and sweep links.
+8. The final-form paragraph and the termination paragraph (10508-10521) are untouched.
+lost: the line citations into the predecessor's demo file, the `dt = 0.02` rate, the `Ref(:init)` closure detail, the names `elevator_offset` and `user_callback!`, and the "dead-slider fight" phrase. Every D-031, D-310, § citation and glossary link in the span survives.
+note: the restated headline is backed by D-031's Position ("`user_callback!` eliminated"). The survey's evidence has no home in `companions/flight_case_studies.md` (a grep finds neither `user_callback!` nor `c172_demos` archetypes). It should land there before the cut.
+
+## P118 | delete | log: n.a.
+old: 10680-10681 "first covers the duration, which" … "advance-by-duration idiom."
+new:
+first covers the duration.
+lost: none
+note: "fly a while, inspect, continue" (10684) stays. It is aerospace flavor and reads plainly.
+
+## P120 | generalize | log: D-058 lacks; D-060 carries
+old: 11229-11232 "process. Two lessons FlightCore paid" … "which [§13.5][s13-5] replaces."
+new:
+process. Two disciplines ground this chapter. Diagnostics carry paths and
+names, never component types, because parameterized component types make
+rendered output unreadable ([§13.2][s13-2]). A model ends its own run
+through declared state, never by throwing ([§13.5][s13-5]).
+lost: none
+note: "model types" becomes "component types", to match §13.2 and the `Model` naming rule. D-058's Rejected arm reads only "the `compact_backtrace` lesson". It should state the reason (rendered parameterized types bury the message).
+
+## P122 | generalize | log: D-058 lacks
+old: 11384-11385 "never [component](#g-component) instances and never" … "Expected and observed *[port](#g-port)* types are"
+new:
+  never [component](#g-component) instances and never component types. A
+  parameterized component type renders unreadably long and buries the message.
+  Expected and observed *[port](#g-port)* types are
+old: 11389-11392 "the fix or the lists-in-hand" … "unknown name given to `except`."
+new:
+  the fix or the lists-in-hand, not just the violation. Examples are "return
+  `zero(x.ω)`, not `0`" for an angular-rate state `ω`, or the child's face
+  list shown alongside the unknown name given to `except`. A misspelled face
+  on an engine component `eng`, whose faces are its throttle and mixture
+  levers and its power output `P`, reads "`eng/throtle` names no `throtle` on
+  `eng` — its faces are throttle, mixture, P".
+lost: none
+note: the quoted message stays verbatim, em dash included. D-058 needs the same Rejected fix as in P120. Rule 5: `g-frame` cannot gloss ω, see (d).
+
+## P123 | delete | log: D-105 carries
+old: 11503-11503 "([§11.8][s11-8], [D-105][d-105]). It replaces" … "`InputMappingError`."
+new:
+  ([§11.8][s11-8], [D-105][d-105]).
+lost: none
+
+## P124 | restate | log: D-060 carries
+old: 11904-11906 "FlightCore's `SimulationTermination` idiom (model code" … "never an exception** ([D-060][d-060]). It reaches the loop"
+new:
+**The framework defines no termination exception type** ([D-060][d-060]).
+**Graceful termination is model state, never an exception** ([D-060][d-060]). It reaches the loop
+lost: the description of the idiom (a throw caught and logged as informational). D-060's Rejected arm *Termination-by-exception* carries the contrast.
+note: D-060's Position clause "no `SimulationTermination` exception type" supports the new headline.
+
+## P125 | introduce | log: n.a.
+old: 11927-11929 "bracketed by root-finding over trial sweeps)." … "the handler sets `m.crashed`. The"
+new:
+bracketed by root-finding over trial sweeps). Take an illustrative
+landing-gear strut, the sprung leg an aircraft lands on. Its touchdown
+overload (the load rising through a structural limit) is precisely a
+zero-crossing. The [boundary](#g-boundary) (a published consistency
+point) is localized to the crossing, and the handler sets the strut's mode
+flag `m.crashed`. The
+lost: none
+
+## P126 | introduce | log: n.a.
+old: 11940-11943 "boundary of the assembly that owns" … "No level above it re-exports anything,"
+new:
+boundary of the assembly that owns it, in one visible junction. Take the
+illustrative landing-gear assembly `Ldg` of [§6.1][s6-1], whose three legs
+are struts like the one above, each with its own overload `Bool`. `Ldg` ORs
+the three through a junction (the ownership idiom, [§6.2][s6-2]; the library,
+[§13.7][s13-7]). It wires the result into a `StopRequest` child named `stop`,
+described below. No level above it re-exports anything,
+lost: none
+note: naming the child `stop` makes the path at 12075 (P127) readable.
+
+## P127 | introduce | log: n.a.
+old: 12075-12075 "ignore_stop_requests = (\"ldg/stop\",))" … "ignored, by path"
+new:
+                        ignore_stop_requests = ("ldg/stop",))  # the gear's request ignored, by path
+lost: none
+note: relies on P126. In §6.1 `ldg` sits under `systems`, under the aircraft root, so `"ldg/stop"` is short for that tree. See (b).
+
+## P128 | generalize | log: D-060 carries
+old: 12124-12128 "Post-terminal dynamics are the model's job" … "feeds `fallen` to a stop request. The frozen mode"
+new:
+Post-terminal dynamics are the model's job, and that is a feature. Take an
+illustrative self-balancing robot, a body kept upright by feedback. Past 45°
+of tilt it has fallen, and its dynamics are no longer meaningful. A model
+with no terminal state could only say so by throwing. This one declares the
+fall as an event, switches to a frozen mode, and feeds `fallen` to a stop
+request. The frozen mode
+lost: none
+note: the lines that follow (frozen robot, "unlike an uncaught throw", D-060) stay. D-060 Rejected *Termination-by-exception* carries the point ("models never state their terminal dynamics").
+
+## P129 | introduce | log: n.a.
+old: 12262-12263 "the resolved chain down to the" … "Once faces are computed"
+new:
+the resolved chain down to the producing terminal, printed as one line per
+chain. A root face `crashed` that an aircraft child `aircraft` surfaces from
+the output `out` of its crash monitor `monitor` prints as
+`crashed → aircraft/crashed → aircraft/monitor/out`. Once faces are computed
+lost: none
+
+## P130 | introduce | log: n.a.
+old: 12356-12357 "([D-311][d-311]). `Wrench` is FlightPhysics' force-and-torque" … "walked type of [§7.2][s7-2]."
+new:
+([D-311][d-311]). `Wrench` is an illustrative force-and-torque type, here
+parametrized by its scalar type as a walked type of [§7.2][s7-2].
+old: 12369-12372 "generated input ports, at the price" … "The generic positional form remains the tool for"
+new:
+generated input ports, at the price of hard-coding it into a type ([D-037][d-037]). An
+example is `VehicleWrenchSum`, a junction that totals an aircraft's wrenches.
+Its contract `u_types(::VehicleWrenchSum) = (aero = …, ldg = …, pwp = …)`
+names one input entry per contributor, the aerodynamics, landing-gear and
+powerplant children of the aircraft's systems assembly `Systems`
+([§6.2][s6-2]). The generic positional form remains the tool for
+lost: none
+note: the bold at 12376 needs no change once `Wrench` is glossed.
+
+## P131 | introduce | log: n.a.
+old: 12537-12538 "([§14.9][s14-9]). Where `design_world(ac)` mounts" … "the rig mounts one component behind its own"
+new:
+([§14.9][s14-9]). Where `design_world(ac)` mounts an aircraft component `ac`
+in a minimal world for trim (the search for a steady operating point) and
+linearization, the rig mounts one component behind its own
+lost: none
+note: the grep hits on `Strut` and `StrutRig` (12509-12522) need nothing, because 12509 already introduces `Strut` as the cast asks. "first shipped instance" (12527) refers to Redstone's own library, so it stays.
+
+## P132 | introduce | log: n.a.
+old: 12568-12568 "slash form ([§8.6][s8-6]), as in" … "Neither"
+new:
+slash form ([§8.6][s8-6]). A loop between an aerodynamics component `aero`
+and the rigid-body dynamics `dyn` it feeds reads
+`aero/F → dyn/F, dyn/a → aero/a`, force `F` one way and acceleration `a`
+the other. Neither
+lost: none
+note: the reading follows §5.4's canonical rigid-body case, where acceleration out is feedthrough from total force.
+
+## P133 | introduce | log: n.a.
+old: 12586-12586 "branch, such as piecewise friction, stall blending" … "gridded lookup at an"
+new:
+  branch, such as piecewise friction, a blend between pre-stall and
+  post-stall lift models, or any gridded lookup at an
+lost: none
+note: written without a parenthetical because the sentence already has one.
+
+## P134 | introduce | log: n.a.
+old: 12672-12673 "The build diagnostic offers both exits" … "it reads \"artificial at port level:"
+new:
+The build diagnostic offers both exits explicitly ([D-140][d-140], [D-343][d-343]). Place
+the `aero` and `dyn` loop above inside a systems assembly `systems`. The
+diagnostic then reads "artificial at port level:
+lost: none
+note: relies on P132.
+
+## P135 | introduce | log: n.a.
+old: 12850-12851 "what a face's type is) exists" … "call `instances(FlightPhase)`,"
+new:
+what a face's type is) exists because a client cannot evaluate
+`Angle <: Real` for a user's angle type, read `fieldnames(Pose)` for a pose
+struct or call `instances(FlightPhase)` for an enum of flight phases,
+lost: none
+
+## new-1 | generalize | log: D-373 carries
+old: 10143-10143 "returns, at a peer's EOT, for" … "hook exists ([§11.6][s11-6])."
+new:
+   returns, at a peer's EOT, for instance. The return alone signals the exit ([§11.6][s11-6]).
+lost: none
+note: `should_close` is a retired predecessor hook. D-373's Position ("`should_close` dissolves into the loop body returning") carries the point. EOT is glossed by P114.
+
+(a) Tally (21 passages plus new-1)
+- keep: 0
+- delete: 2 (P118, P123)
+- regloss: 0
+- rename: 0
+- introduce: 10 (P125, P126, P127, P129, P130, P131, P132, P133, P134, P135)
+- generalize: 7 (P113, P114, P115, P116, P120, P122, P128), plus new-1
+- restate: 1 (P124)
+- rebuild-large: 1 (P117)
+
+(b) Rulings needed
+1. P117: before §12.5 loses its survey, should the evidence move to `companions/flight_case_studies.md`? That means the two archetypes, the demo line citations, the absence of `x`/`s` pokes and the `u`-write engine buttons. Neither the companion nor D-031 holds it in that form. D-031's Rejected arms still argue from "demo archetypes" and "the codebase", which the log may keep.
+2. P127: `"ldg/stop"` assumes `ldg` is a child of the root. In §6.1, `Ldg` sits under `Systems`, under the aircraft root. Keep the short path, or spell out the full one?
+3. P125 and P126 now connect: `Ldg`'s legs are struts like the touchdown example's. Confirm that this framing is wanted.
+4. Out of range, seen in passing:
+   - The `g-design_world` glossary entry (about 17594) calls `SimpleAtmosphere` and `NoWind` "FlightPhysics' atmosphere types".
+   - §11.7 (9439-9441) names `Cessna172Xv1` and FlightApps.
+   - §11.6 (9177) names FlightCore's `should_close`.
+   - §8.8 (about 4710 and 4729) cites "Flight.jl's C172X demo".
+   - §5.4 (1592) cites "Flight.jl's landing gear".
+   Another worker's range should hold these.
+5. Log debts: D-058's Rejected arm *Instances/model types in diagnostics* should state its reason instead of "the `compact_backtrace` lesson" (P120, P122).
+
+(c) Cast changes recommended
+- Retire `elevator_offset` and `Ref(:init)`, which are predecessor variable and closure names. Describe them in words, as P117 does.
+- KEEP as illustrative, each glossed at first use in a subsection: `Systems` (the spec's §6 name; prefer it over the cast's `AircraftSystems` unless the owner wants one spelling everywhere), `Ldg`, `VehicleWrenchSum`, `eng`, `dyn`, `monitor`, `aircraft` (as a child name), `Angle`, `Pose`, `FlightPhase`, and "an illustrative self-balancing robot" (no type name).
+- KEEP EOT as a general term, glossed as end-of-transmission message. It is wire-protocol vocabulary, not predecessor machinery.
+
+(d) Unclear or guessed
+- Rule 5: `g-frame` (16828) is the loop's frame, one period of the run. Its own entry sets it apart from kinematic reference frames, so it cannot be the link target for kinematic notation. No glossary entry covers reference frames. I glossed `ω` in words only (P122).
+- "Heaviest class" has no stated order. I took the closed list's order as rising weight: keep < delete < regloss < rename < introduce < generalize < restate < rebuild.
+- I treated "X does not exist" sentences that name a predecessor hook (new-1, P117's bold) as generalize or restate. The rule says what Redstone does, never what it drops.
+- Several glosses describe a domain idea rather than a Redstone fact, so rule 7 did not apply. Please check them for taste:
+  - the strut overload as a load rising through a limit;
+  - mixture and `P` as engine levers and power;
+  - `F` and `a` as force and acceleration, following §5.4.

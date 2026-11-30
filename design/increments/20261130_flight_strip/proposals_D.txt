@@ -1,0 +1,290 @@
+## P083 | delete | log: n.a.
+old: 7919-7920 "inputs ([§8.6][s8-6]) as given." … "data channel, snapshot publication;"
+new:
+inputs ([§8.6][s8-6]) as given. [§11.1][s11-1] covers the architecture, in which the loop shares
+no mutable model with the periphery; [§11.2][s11-2] the outbound data channel, snapshot publication;
+lost: none
+
+## P084 | generalize | log: D-022 carries
+old: 7933-7938 "is stepping. FlightCore's answer" … "([D-022][d-022]). One of"
+new:
+is stepping. The obvious answer is one big lock. The live `Model` and the run's
+control state sit behind a single lock, and one task per attached interface
+reads or mutates the model while holding it. That lock does
+enforce the [boundary](#g-boundary)-visibility rule ([§10.3][s10-3]), because the lock is only ever free
+between steps. A boundary is a published consistency point. The design rejects
+the lock nevertheless, on three structural costs ([D-022][d-022]). One of
+lost: none
+note: D-022 Rejected "Transplanted io_lock" lists all three costs. Line 7943 "the five planes that replace the lock" now refers to the generic lock and stays.
+
+## P085 | keep | 7956 already glosses the b frame and ECEF, and a reader of dynamics knows what a reference frame is
+note on rule 5: `#g-frame` cannot be the link target for kinematic notation. It defines the loop's frame and mentions reference frames only to set them apart. No glossary entry defines reference frames or the subscript convention (`v_eb_b`, `q_eb`). Each gloss below is therefore in words, with no link.
+
+## P086 | generalize | log: D-022 carries
+old: 7989-7990 "([D-022][d-022]). FlightCore's pathologies are" … "rendering runs against"
+new:
+  ([D-022][d-022]). Arbitrary code under a shared lock makes the loop wait on that
+  code. Here mappings run on device tasks ([§11.4][s11-4]), rendering runs against
+lost: none
+note: D-022 Rejected says "loop budget hostage to arbitrary code under the lock".
+
+## P087 | generalize | log: D-023 carries
+old: 8136-8137 "copies. The per-step `deepcopy`" … "boundary. It falls on the"
+new:
+copies. The cost is one snapshot allocation per boundary. It falls on the
+lost: none
+note: D-023 Rejected "`deepcopy` `SavingCallback` logging: the capture *is* the publication mechanism". The preceding "zero extra copies" makes the point.
+
+## P088 | rename | log: n.a.
+old: 8156-8157 "session lasts. At the" … "nobody was warned"
+new:
+session lasts. At 50 Hz with one boundary per frame, the log gains 180,000
+snapshots an hour, so a snapshot of a few tens of kilobytes makes gigabytes per
+hour. It ends in an out-of-memory nobody was warned
+lost: none
+note: The spec states no snapshot size in ports or cells, so I give the cost as plain arithmetic per snapshot. A port count would need a figure the spec does not hold (rule 7). Bytes are not a framework unit; if the coordinator wants ports, that is a raise.
+
+## P089 | rename | log: n.a.
+old: 8281-8282 "consumes snapshots as [§12.3][s12-3]" … "output device). An"
+new:
+consumes snapshots as [§12.3][s12-3] specifies. Examples are telemetry, disk streaming
+and an external flight-simulator visualizer. An
+lost: none
+
+## P090 | introduce | log: n.a.
+old: 8312-8315 "*semantic* drift. In semantic" … "not in the schema."
+new:
+*semantic* drift. In semantic drift, a substituted aircraft model publishes the
+same path at the same type with a different meaning. Its velocity port, say,
+carries the velocity of the center of gravity under a name consumers read as the
+velocity of the body frame's origin, a reference point fixed to the airframe.
+Nothing else can protect against it, because meaning is not in the schema.
+old: 8317-8323 "Semantically generic consumers should" … "lie, not a drift."
+new:
+Semantically generic consumers should therefore bind faces ([D-083][d-083]). A visualizer
+needs pose (position and attitude), and every aircraft model has one. Aircraft
+families should export the conventional surface such consumers need, a library
+deliverable. Wrapper types make face semantics structurally checkable. An
+example is `VelocityData`, an illustrative wrapper type, with its field `v_eb_b`
+defined *at the type* as body-origin velocity (relative to the Earth, in body
+axes). A bare vector does not wire, and wrapping the wrong quantity is a
+deliberate lie, not a drift.
+lost: the parenthetical pointer "(the migration outline companion)". That companion covers moving Flight.jl's packages, so pointing to it argues from the predecessor.
+note: the `v_eb_b` gloss follows the predecessor's convention (b relative to e, in b axes). The spec never states that convention, so the coordinator should confirm it.
+
+## P094 | generalize | log: D-024 carries
+old: 8618-8619 "silently instead. Under overwrite," … "The worked example at the"
+new:
+silently instead. Take an aircraft model with two root inputs, its wing-flap
+setting `flaps` and its landing-gear lever `gear`. Under overwrite, a pending
+`flaps` edit is clobbered by an unrelated `gear` message, undrained and
+undiagnosable. The worked example at the
+old: 8628-8629 "ride as monotonic press counters," … "mapping state ([D-045][d-045])."
+new:
+ride as monotonic press counters, which devices stage. Accumulators (values built
+up press by press, such as a pitch-trim offset or the notch a flap lever sits
+in) are model state, not mapping state ([D-045][d-045]).
+old: 8633-8635 "**Mappings run on the device task**" … "User-extensible code thereby never executes"
+new:
+**Mappings run on the device task** ([D-024][d-024]). A mapping is the pure
+function `map_input(data, mapping) → batch`, which turns a device's datum into a
+batch and never touches the model. User-extensible code thereby never executes
+old: 8651-8653 "Aircraft-semantic derivation must *not*" … "in-model, in the avionics."
+new:
+Aircraft-semantic derivation must *not* ride along ([D-045][d-045]). A command fan-out
+such as the illustrative `q_ref = q_sf · axis` is the case in point. It scales
+the conditioned stick axis by a gain `q_sf` into `q_ref`, a pitch-rate reference
+for the control laws to track. It is flight control system (FCS) design and
+lives in-model, in the avionics (the onboard flight systems).
+lost: none
+note: D-024's Position says "mappings pure, on the device task". The cut contrast with `assign_input!` made no argument beyond the next sentence, which stays. The avionics gloss reuses the spec's own at 10481. "Pitch-trim" keeps aircraft trim apart from the trim service. Line 8640's "shipped" is the framework's own word, so it stays.
+
+## P097 | introduce | log: n.a.
+old: 8929-8930 "An illustrative unfed root input" … "without the root inputs ([D-047][d-047])."
+new:
+An illustrative unfed root input, such as an engine's fuel-air mixture setting
+`mixture = 0.5` that no device writes, never appears in any batch, so replay is
+broken without the root inputs ([D-047][d-047]).
+lost: none
+note: the new line 8931 must rejoin "The init/trim services own…" as the source has it.
+
+## P098 | generalize | log: D-025 carries
+old: 9005-9006 "FlightCore's input/output/GUI trichotomy is" … "([D-025][d-025]). A"
+new:
+A taxonomy of input, output and GUI devices encodes lock choreography, not
+modeling. Under one shared lock ([§11.1][s11-1]), each kind needs its own rules for when
+it may block and what it may touch while it holds the lock. With no lock, the
+protocol the taxonomy encoded has no referent ([D-025][d-025]). A
+old: 9012-9013 "too, and it uses every" … "A front end's one genuine"
+new:
+too, and it uses every capability of the handle below. The browser inspector is
+a client outside the Julia process ([§13.9][s13-9]). Its bridge, the device that serves a
+running simulation over a socket to the browser cockpit, is one. A front end's
+one genuine
+lost: none
+note: D-025 Rejected "lock choreography artifact, blocking rules … under io_lock". Both new citations are pointers. The bridge gloss comes from §13.9 (12688-12689). §11.6's later bare "the inspector's bridge" (9362) now rests on this gloss.
+
+## P099 | rename | log: n.a.
+old: 9131-9133 "structure is ordinary user code" … "`Telemetry` is an"
+new:
+structure is ordinary user code composed from handle primitives. In the
+sketches, `Joystick` is an illustrative joystick device type, and `UDPInput` is
+an illustrative UDP input device type. `Telemetry` is an
+old: 9138-9138 "function loop(dev::T16000M, handle)" … "full write-set"
+new:
+function loop(dev::Joystick, handle)             # timer-driven, full write-set
+lost: none
+note: line 9138 has 13 spaces before `#` and keeps the comment column. Line 9145's `UDPInput` stays per the cast. `poll_axes` reads plainly in an illustrative sketch, so it stays.
+
+## P100 | restate | log: D-373 carries
+old: 9177-9178 "FlightCore's device hook **`should_close` dissolves**" … "[§12.4][s12-4](6)'s case. The wrapper's"
+new:
+**A device's voluntary exit is its loop body returning** ([D-102][d-102], [D-373][d-373]). A peer's EOT,
+or any other end a device reaches by itself, is such an exit, which is [§12.4][s12-4](6)'s case. The wrapper's
+lost: none
+note: D-373's Position reads "`should_close` dissolves into the loop body returning, a voluntary exit". That supports the new headline in substance. D-102's Rationale says the same. The Position still names the predecessor's hook, so the log may owe a rewording, but it owes no new content.
+
+## P102 | generalize | log: D-105 carries
+old: 9208-9210 "FlightCore's `InputMappingError` docstring assigned" … "diagnostic channel, not the"
+new:
+Under the author-owned loop no framework per-iteration catch site exists, so
+the framework's contribution is the diagnostic channel, not the
+lost: none
+note: D-105's Rationale says the classification is the author's. Its Rejected entry says no per-iteration catch site exists.
+
+## P103 | rename | log: n.a.
+old: 9229-9229 "struct T16000MBinding <: AbstractBinding" … "attach! dispatches"
+new:
+struct JoystickBinding <: AbstractBinding   # the roots are mandatory: attach! dispatches
+old: 9233-9235 "is_input(::T16000MBinding)  = true" … "input side (§11.3)"
+new:
+is_input(::JoystickBinding)  = true    # sides are *declared*, never inferred; the root
+is_output(::JoystickBinding) = false   # carries the false defaults, so silence = absent
+is_greedy(::JoystickBinding) = false   # the claim source within the input side (§11.3)
+old: 9237-9237 "claims(b::T16000MBinding)   = ..." … "→ the claim"
+new:
+claims(b::JoystickBinding)   = ...     # input side:  the enumerated face set → the claim
+lost: none
+note: each comment loses one space, so the `#` column stays aligned with 9230 and 9238-9240.
+
+## P104 | introduce | log: n.a.
+old: 9278-9279 "slot is *already spoken for*" … "are vacant. Nothing else"
+new:
+slot is *already spoken for* by the domain hierarchies of a model library (in an
+aircraft library, an illustrative `AbstractAircraft` and the engine families),
+while a device's and a binding's are vacant. Nothing else
+lost: none
+note: this mirrors the wording at 3709-3711.
+
+## P105 | rename | log: n.a.
+old: 9336-9339 "Its plausible customer is" … "narrows the claim ([§11.3][s11-3])."
+new:
+Its plausible customer is a narrow-wire interactive surface, a motorized control
+board. Its levers take commands from the user, and motors drive them back to the
+notches the model last set. The binding stays an `attach!` argument, never a
+device field. The same `Joystick` binds differently for each aircraft model, and
+narrowing the binding narrows the claim ([§11.3][s11-3]).
+lost: none
+
+## P106 | introduce | log: n.a.
+old: 9352-9354 "**Several interactive front ends may be rostered at once**" … "two enumerated devices, partitioning"
+new:
+**Several interactive front ends may be rostered at once** ([D-174][d-174], [D-370][d-370]). Take an
+aircraft model whose root inputs include autopilot settings, the wing-flap
+setting and the landing-gear lever. A web console can claim the autopilot faces
+beside a second front end claiming the flap and gear faces. With explicit claims they are simply two enumerated devices, partitioning
+lost: none
+
+## P107 | introduce | log: n.a.
+old: 9387-9389 "The framework writes its `map_input` once." … "where configurations are made:"
+new:
+The framework writes its `map_input` once. A table value (axis/button entry →
+face, deadzone/expo parameters) is constructed per device × aircraft-model
+pairing, where configurations are made. The table below binds a joystick to an
+aircraft model. The stick's fore-aft axis drives the `elevator` face (the pitch
+control), its throttle lever the `throttle` face, and its trigger `brake_count`,
+a count of brake presses:
+lost: none
+note: "shipped" at 9386 is the framework's own word, so it stays.
+
+## P108 | generalize | log: D-026 carries
+old: 9437-9442 "This retires FlightCore's dead-slider convention" … "head. User-commandability is a"
+new:
+**A widget is live exactly when the underlying input is yours to command in
+this configuration** ([D-045][d-045]). Checked structure decides it, never a
+convention. Without the rule, a slider can be dead. Take an aircraft model whose
+engine panel holds a throttle slider, while the avionics (the onboard flight
+systems) compute the throttle command `throttle_cmd` that drives the engine. The
+slider is visually live and the avionics silently overwrite it every cycle, so
+who commands what lives in the user's head. The rule renders that slider
+read-only, with its source `avionics/throttle_cmd`. User-commandability is a
+lost: none
+note: D-026 Rejected "Always-hot widgets: FlightCore's dead slider, visually live, silently overwritten" holds the contrast. The example stays, introduced in three sentences. The label at 9435 still comes before this gloss, but the gloss follows in the next paragraph and explains it. Outside my range, 10483 (§12) cites "FlightCore's demo-vs-GUI dead-slider fight" and needs the same treatment.
+
+## P109 | generalize | log: n.a.
+old: 9480-9482 "**Unexported ports are unpokeable** ([D-045][d-045])." … "[§8.3][s8-3])."
+new:
+**Unexported ports are unpokeable** ([D-045][d-045]). To poke a port is to write it
+from outside the model at run time. A front end therefore cannot write an input
+`u` that no assembly above exports, by the visibility rule of the
+[contract](#g-contract) (the declared interface of a component, [§8.3][s8-3]).
+lost: none
+note: the cost moves inline in general terms, so no argument is cut. D-045's Position carries the ruling but does not list the loss as an accepted cost.
+
+## P111 | rename | log: n.a.
+old: 9519-9520 "source label, such as "claimed" … "The [heartbeat](#g-heartbeat) is"
+new:
+source label, such as "claimed by `Joystick` — task dead". `Joystick` is an
+illustrative joystick device type. The [heartbeat](#g-heartbeat) is
+lost: none
+note: the em-dash sits inside a quoted label, so it stays.
+
+## new-1 | introduce | log: n.a.
+old: 9498-9499 "widgets (buttons) stage on activation," … "The [levels doctrine](#g-levels-doctrine)"
+new:
+widgets (buttons) stage on activation, as a level computed from the peek. A
+button that lowers an aircraft's wing flaps one notch peeks the current press
+counter `k` and stages `k+1`. The [levels doctrine](#g-levels-doctrine)
+lost: none
+note: §11.7 used "a flaps button" with no introduction.
+
+## new-2 | introduce | log: n.a.
+old: 8489-8490 "constant could own that value," … "Export-entry defaults were"
+new:
+constant could own that value, because the trim service writes root-input values
+it *solved for*, such as the throttle and elevator settings that hold an
+aircraft in steady flight. Export-entry defaults were
+lost: none
+note: §11.3 used "throttle and elevator" bare.
+
+## new-3 | introduce | log: n.a.
+old: 9593-9594 "the implementation still owes) tracks it." … "reaches the simulation over the bridge."
+new:
+the implementation still owes) tracks it. The built-in GUI's parking ([D-310][d-310]) made
+the client the browser cockpit, a front end that runs in a web browser. The
+cockpit reaches the simulation over the bridge, the device that serves a running
+simulation over a socket ([§13.9][s13-9]).
+lost: none
+note: §11.7 is read cold, and "cockpit" and "bridge" had no gloss there. This is not a predecessor name.
+
+(a) Tally (22 worklist passages plus 3 new): keep 1, delete 1, rename 6, introduce 5 + 3 new = 8, generalize 8, restate 1, rebuild 0, raise 0.
+
+(b) Rulings needed:
+- P088: is bytes per snapshot acceptable as a size, or must it be ports or cells? The second needs a figure the spec does not hold.
+- P090: confirm that the `v_eb_b` gloss (velocity of b relative to e, in b axes) holds as Redstone's convention. The spec states the convention nowhere. Consider a glossary entry for the kinematic subscript convention and reference frames, so first uses can link instead of glossing in words. `#g-frame` cannot serve.
+- P100: whether D-373's Position, which names `should_close`, should be reworded in Redstone's own terms. It supports the new headline in substance.
+- P109: whether D-045 should record "no poke of unexported inputs" as an accepted cost.
+
+(c) Cast changes:
+- Add `AbstractAircraft` to KEEP, glossed as "an illustrative aircraft supertype in a model library". It is generic, and it is used at 3710 and 9278.
+- Add `Joystick` to the device-gloss list beside `UDPInput`, "an illustrative joystick device type". The coordinator already has the rename.
+- Add `avionics` to the child names that stay, glossed "the onboard flight systems". The spec already glosses it so at 10481. It appears at 8653 and in §11.7.
+- Add the root-input faces `flaps`, `gear`, `elevator`, `throttle`, `brake_count`, `mixture` and `throttle_cmd`, and the parameters `q_ref` and `q_sf`, to KEEP. Each needs a plain-words gloss at first use in each subsection.
+- `VelocityData`: KEEP. It is already glossed as illustrative at 8321.
+
+(d) Unclear or guessed:
+- The class order is not stated. I took the listed order (keep through rebuild) as lightest to heaviest.
+- Old spans are whole source lines. Where a span starts or ends mid-sentence, the new text repeats the unchanged words on those lines so the splice is exact.
+- The `R?` flags on "shipped" (8640, 9386) and on `poll_axes` (9141) are not predecessor material, so I kept them unchanged.
+- §11.6 and §11.7 use the inspector, the bridge and the browser cockpit. These belong to this project, not the predecessor, but a cold reader still needs them introduced. I treated them under "an example introduces itself" (P098, new-3).
+- 10483 in §12 cites the predecessor's dead slider. It lies outside my range, so I list it here rather than as a `new-` passage.

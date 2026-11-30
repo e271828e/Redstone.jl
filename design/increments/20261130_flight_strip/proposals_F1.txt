@@ -1,0 +1,208 @@
+## P137 | introduce | log: n.a.
+old: 13099-13099 "first case is trim's" … "*decision variable*, so"
+new:
+first case is trim's `α_filt = α_a` ([§14.2][s14-2]). It sets an aerodynamics
+component's filtered angle of attack `α_filt`, a state, to the angle of attack
+`α_a` (the angle between the oncoming air and the aircraft's longitudinal axis).
+There α is a *decision variable*, so
+lost: none
+
+## P138 | regloss | log: D-064 carries
+old: 13125-13126 "`initialize(::C, spec)`, a declarative" … "[assembly](#g-assembly)-level rule routing"
+new:
+`initialize(::C, spec)`, a per-component initialization hook taking a declared
+spec. It would also add an [assembly](#g-assembly)-level rule routing
+lost: none
+note: D-064's Rejected bullet carries the likeness as "call-tree composition reborn".
+
+## P139 | generalize | log: D-064 carries
+old: 13142-13143 "([D-316][d-316]). In the first" … "enum of its modes."
+new:
+([D-316][d-316]). In the first block, `PistonEngine` is an illustrative piston-engine
+component whose state `ω` is the engine speed. `Phase` is an illustrative enum
+of its modes.
+old: 13150-13153 "Fragments are composed by" … "the sideslip `β_a`."
+new:
+Fragments are composed by *pull* from the structure's owner, here
+`AircraftSystems` (an illustrative aircraft's systems assembly). Its child
+`pwp` is the powerplant, an assembly whose child `engine` is the `PistonEngine`.
+Its child `aero` is the aerodynamics component. In the block, `α_filt` and
+`β_filt` are the aerodynamics' filtered airflow angles, set to the angle of
+attack `α_a` and the sideslip `β_a`. These are the two angles at which the
+oncoming air meets the aircraft.
+old: 13156-13156 "condition(sys::C172XSystems; n_eng, α_a," … "β_a) = combine("
+new:
+condition(sys::AircraftSystems; n_eng, α_a, β_a) = combine(
+old: 13161-13162 "Dispatch selects variant-specific methods," … "costs no upstream edits."
+new:
+Dispatch selects variant-specific methods, so two aircraft variants that differ
+in their actuation each take their own method with no upstream edits.
+lost: none
+note: D-064's Position carries composition by dispatch on component types; the cut comparison argued no alternative.
+
+## P140 | generalize | log: D-065, D-066 carry
+old: 13204-13206 "A bare payload's shape" … "That property holds of"
+new:
+A bare payload's shape is checked at resolution ([§14.3][s14-3]). Writing each
+trial state of a trim allocates nothing. That property holds of
+lost: none
+note: D-065's Position carries "stack-only rebuild per iteration", D-066's "zero-alloc"; 13207-13209 stay verbatim.
+
+## P141 | keep | P139's rewrite introduces the powerplant `pwp` earlier in §14.2, so "powerplant" is defined before this use
+
+## P142 | regloss | log: n.a.
+old: 13339-13339 "`RQuat` (FlightPhysics' rotation quaternion)" … "becomes the `SVector{4}`"
+new:
+`RQuat` (an illustrative unit-quaternion type for rotations) of `Dual`s becomes the `SVector{4}`
+lost: none
+note: the second `RQuat` at 13343 stays bare.
+
+## P143 | generalize | log: D-066 carries
+old: 13385-13386 "through the baked [lenses](#g-lens)" … "with no allocation, no"
+new:
+  through the baked [lenses](#g-lens) and converters. Those are plain in-place
+  writes, with no allocation, no
+lost: none
+note: D-066's Position states "unrolled baked stores, zero-alloc".
+
+## P144 | generalize | log: n.a.
+old: 13415-13419 "node of the condition" … "a model extends."
+new:
+node of the condition algebra, built by `set`. The fragment math is the domain
+computations any initialization would perform, plus building the tree, which
+with literal prefixes allocates nothing ([§14.2][s14-2]). The sweep dominates,
+since it is one pass through the whole execution order.
+lost: none
+note: the cut text compared cost scale and argued no alternative. D-066 carries the ledger's cost claims.
+
+## P145 | introduce | log: n.a.
+old: 13451-13453 "steps in any order," … "has the field `x`,"
+new:
+steps in any order, as in `"pose.q_eb[2]"`, `"ω_eb_b[1]"` or `"J[1,3]"`. These
+illustrative addresses name a vehicle's attitude quaternion `q_eb` inside a pose
+bundle `pose`, its angular velocity `ω_eb_b` in body axes, and its inertia
+matrix `J`. **A bare
+`Symbol` is the short form of a plain name**, so `get_state("kin", :θ)` reads
+`get_state("kin", "θ")` ([D-276][d-276]). Here `kin` is a kinematics component
+and `θ` its pitch angle. A [bare store](#g-bare-store) (a store declared as one leaf) has the field `x`,
+lost: none
+note: this covers the extra lines 13452-13453 (`kin`, `θ`). `g-frame` cannot be the link target: it defines the loop's frame, and says it is distinct from the kinematic reference frames (16828-16834). The only words on reference frames are §11 prose at 7954-7957 (b frame, ECEF). No glossary entry or spec passage defines the `_eb`/`_b` subscript convention, so the gloss describes each quantity in words.
+
+## P146 | introduce | log: n.a.
+old: 13486-13488 "steps. So `get_input_face(\"wing.throttle\")` and" … "`\"a.b\"` names the"
+new:
+steps. Suppose a wingman aircraft mounted at `wing` surfaces its throttle as
+the root input face `wing.throttle` ([§14.9][s14-9]), and the root input face
+`wind` holds a wind-velocity vector. Then `get_input_face("wing.throttle")` and
+`get_input_face("wind[1]")` both resolve, and where faces `a` and `a.b` both
+exist, `"a.b"` names the
+lost: none
+note: the wingman at `"wing"` and its root input `"wing.throttle"` come from §14.9 (14599-14601). The new text adds the citation [§14.9][s14-9]. Line 13489 "face `a.b`." stays.
+
+## P147 | introduce | log: n.a.
+old: 13522-13522 "inputs are the primitive's" … "(\"\", :δe)` is"
+new:
+inputs are the primitive's own input ports, so `get_output("", :δe)` (with `δe`
+an elevator-deflection input) is
+lost: none
+
+## P148 | introduce | log: n.a.
+old: 13624-13624 "returns a read set's" … "NamedTuple** ([D-488][d-488])."
+new:
+returns a read set's values as a labeled NamedTuple** ([D-488][d-488]).
+
+In the block, `vehicle` is an illustrative aircraft assembly. Its child
+`airflow` publishes the equivalent airspeed `EAS` (the airspeed corrected to
+sea-level air density). Its child `dynamics` holds `ω_eb_b` as state, and the
+label `q` names its second component, the pitch rate. The last line reads the
+`pose` face of the wingman mounted at `wing`.
+lost: none
+note: `ω_eb_b` and the wingman are glossed earlier in §14.4 by P145 and P146, so here they stay bare.
+
+## P149 | introduce | log: n.a.
+old: 13670-13670 "own access walks into" … "into the value."
+new:
+own access walks into the value. The block reads the aircraft of the `gather`
+block above, whose child `kinematics` publishes the `pose` port holding `q_eb`.
+lost: none
+
+## P150 | introduce | log: n.a.
+old: 13776-13777 "→ holding transitions, never" … "The event then fires visibly"
+new:
+  → holding transitions, never bare sign changes). A stall flag authored on an
+  aerodynamics component, or a landing-gear strut authored into ground contact,
+  does exactly that. The event then fires visibly
+lost: none
+note: the worklist gives 13778. The phrase sits at 13776-13777 at 1d355064.
+
+## P151 | generalize | log: D-067, D-126 carry
+old: 13844-13851 "- A guard firing at" … "([§14.8][s14-8], [D-126][d-126])."
+new:
+- A guard firing at commit is a wanted failure signal. The physical
+  requirements of a trim point belong in the model's own event logic, surfaced
+  through the ordinary machinery. Two examples are that no landing-gear strut is
+  in ground contact and that the engine speed `ω` stays above its idle speed
+  `ω_idle`. A handler that fires at commit moves the committed stores off the
+  solved point. Saying nothing would relocate warn-but-assign, the practice of
+  warning on a failed optimization and assigning its result anyway. **The
+  channel that says it is the trim report** ([§14.8][s14-8], [D-126][d-126]).
+old: 13854-13855 "committed `x` is `x_projection(x*)`," … "That move is"
+new:
+  committed `x` is `x_projection(x*)`, not the solver's `x*`. The typical case
+  is the first bullet's, an attitude quaternion renormalized by a few ulps. That move is
+lost: none
+note: D-067's third bullet carries "a guard firing at commit replacing today's hand-written trim asserts", and D-126's Rationale carries the relocated warn-but-assign. The `@assert` contrast is cut because it says what Redstone replaces.
+
+## P152 | generalize | log: D-068 carries
+old: 13894-13896 "input and a terrible" … "contains no call to it. A root"
+new:
+input and a terrible flight condition. A silently zeroed `mixture`, the
+fuel-air mixture setting of an illustrative piston-engine component, kills the
+engine and sends the user debugging aerodynamics. The services path simply contains no call to it. A root
+old: 13905-13909 "([D-068][d-068]). Nobody hand-writes ~20" … "collides with the"
+new:
+([D-068][d-068]). Nobody hand-writes a value for every root input in every
+script. A baseline carries that load as ordinary user math in one authoritative
+home, returning a full-coverage condition. Two illustrative baselines of an
+aircraft `ac` are `ready_for_taxi(ac)`, engine running on the ground, and
+`cold_and_dark(ac)`, parked with every system off. But "baseline plus tweaks" collides with the
+lost: none
+note: D-068's second bullet carries the comparison: "`SystemsInitializer` defaults reborn as user math, one home". The count "~20" was the predecessor model's, so it is dropped. The bold ruling at 13904 is untouched (see (b)1).
+
+## new-1 | introduce | log: n.a.
+old: 13437-13437 "([D-490][d-490]), as in" … "A condition writes"
+new:
+([D-490][d-490]), as in `get_mode("engine", :phase)`, which reads an engine
+component's operating phase. A condition writes
+lost: none
+
+## new-2 | introduce | log: n.a.
+old: 13458-13459 "\"[2]\")` one component of" … "a bare `m` the same"
+new:
+"[2]")` one component of an `SArray` leaf, `get_state("kf", ".P")` the covariance
+field `P` of a Kalman filter `kf` whose `s` is one bare isbits struct, and
+`get_mode` reads a bare `m` the same
+lost: none
+note: this assumes `kf` is meant as a Kalman filter. If it is not, keep the original wording and gloss `kf` some other way.
+
+(a) Tally. keep 1, regloss 2, introduce 9 (seven listed and two new), generalize 6, delete 0, rename 0 (the `C172XSystems` rename sits inside P139), restate 0, rebuild 0, raise 0. That makes 18 blocks: 16 listed and 2 new.
+
+(b) Rulings needed
+1. "Aircraft-shipped" in a bold ruling. 13904 reads "**Baselines are aircraft-shipped condition functions**", the §14.6 roadmap gloss at 13869 repeats it, and so does the glossary entry `g-baseline` at 17562. All three assume the root is an aircraft. If the owner wants the ruling to cover any model, the change is a restate to "model-shipped". D-068's Position ("aircraft-shipped full-coverage condition functions") supports either reading. I left it as aerospace flavor.
+2. Subscript convention. P145 glosses `q_eb` and `ω_eb_b` in words. The spec never defines the `_eb`/`_b` convention, and `g-frame` cannot serve. Should one place, perhaps §4.3 or a glossary entry, define it once for §14 and §14.10 to link?
+3. Two dependencies. P141's keep depends on P139 being accepted. P151's gloss of warn-but-assign has to agree with whatever the §14.7–§14.10 agent writes at 14314, where §14.8 still introduces the term through Flight.jl.
+4. The longitudinal example. `examples/src/longitudinal.jl` has one primitive plant, `Longitudinal`. Its states are `V, γ, θ, q, h`, its inputs `δe, δt`, and its outputs are scalars only. Beside it sit `GroundContact`, with a `contact` mode and a `touchdown` event, and flat assemblies (actuators, cascade, selection). It grounds P147 exactly: `Longitudinal()` as a primitive root whose input `δe` is a root input, already read as `get_input_face(:δe)` in `longitudinal_taps`. It could also ground a touchdown-at-`t₀` case in §14.5. It has no engine with modes, no aerodynamics filter state, no quaternion or 3-D kinematics, no struct-valued ports and no nested systems assembly. So it cannot carry §14.2's pull, §14.3's `RQuat`, §14.4's leaf-address steps or §14.5's projection case. The unnamed illustrative aircraft stays the better ground there. The spec never cites the example package.
+
+(c) Cast changes recommended
+- Add to the child-name list, each expanded at first use per subsection: `kin` (a kinematics component), `vehicle`, `airflow`, `dynamics`, `kinematics` (an aircraft assembly and its children), `engine`, `kf`, and `wing` (a mounted wingman aircraft, §14.9). They recur in §14.4 and past it, and the cast does not cover them.
+- Add `Phase`, an illustrative enum of an engine's modes.
+- Add `ready_for_taxi(ac)` and `cold_and_dark(ac)` as illustrative baselines, glossed in plain words. The jargon was flagged.
+- Add a symbol rule beside the kinematic one: `α_a`, `β_a`, `α_filt`, `n_eng`, `δe`, `EAS`, `ω_idle` keep their names, each glossed in words at first use per subsection.
+- Add warn-but-assign as a coinage. It needs a self-contained gloss, since its only definition (14314) names Flight.jl.
+
+(d) Unclear or guessed
+- The brief gives no order of weight for "the heaviest class". I took the list order: keep < delete < regloss < rename < introduce < generalize < restate < rebuild.
+- Worklist line numbers. P150 is listed at 13778 but sits at 13776-13777, and I used the file's own numbers. Several spans start or end mid-sentence because they are whole lines, and their new text repeats the untouched remainder verbatim.
+- I read "a rule says what Redstone does, never what it replaces" as covering "instead of `@assert`" in P151, and cut it. If that contrast is ordinary practice and not the predecessor's, it could stay.
+- The `log:` header for several entries. I listed them, as in "D-067, D-126 carry".
+- The words for `q_eb`, `ω_eb_b`, `J` and `kf` come from reading the notation and the paths, not from any spec definition. They are flagged in their notes.

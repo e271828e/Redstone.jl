@@ -1,0 +1,68 @@
+CAST of illustrative names (ratified by the owner on 2026-11-30)
+
+Principle: an illustrative name stays when it is short, generic and self-explaining
+once glossed. A name that is a product, a model designation or a piece of the
+predecessor's machinery goes. Every instance follows the principle, including
+names this list does not mention; report those under "cast changes".
+
+KEEP as illustrative, glossed in plain words at first use in each subsection, no source named:
+  RQuat              a rotation-quaternion wrapper type (a unit quaternion with its invariant)
+  Ranged             a clamped-scalar wrapper type
+  KinPose            an illustrative pose bundle (already so glossed in §4.3)
+  Wrench             a force-and-torque pair
+  FrameTransform     a rigid transform between two reference frames
+  AirData            a bundle of air-relative quantities (airspeed, pressure, temperature)
+  PistonEngine       an illustrative piston-engine component
+  Strut              an illustrative landing-gear strut component
+  SimpleAtmosphere, NoWind, HorizontalTerrain
+                     illustrative atmosphere, wind and terrain components
+  UDPInput           an illustrative UDP input device
+  TrimParameters     an illustrative user struct holding a trim's targets and settings
+  design_world       the spec's own glossary term (g-design_world); stays
+  child names aero, ldg, pwp, trn, atm, act, frc, wow, fcs, gnss, nav
+                     stay, each expanded in words at first use in the subsection
+                     ("the landing gear `ldg`")
+
+RENAME:
+  T16000M, T16000MBinding         -> Joystick, JoystickBinding ("an illustrative joystick device")
+  Cessna172, Cessna172X{K, A}, Cessna172Xv1, C172X as a type
+                                  -> Aircraft (an illustrative aircraft root component);
+                                     Aircraft{K, A} where the parametric shape is the point
+  C172XSystems                    -> Systems (the aircraft's systems assembly, the name §6, §8.8
+                                     and §13.7 already use)
+  "C172X scale", "the C172 ..."   -> a size in framework units (leaves, ports, components,
+                                     ticks per second), or "a light-aircraft model" where
+                                     only the kind matters
+  XPlane12Control / the XPlane visualizer
+                                  -> "an external flight-simulator visualizer", no type name
+
+RETIRE from the spec (predecessor machinery; where the argument needs the idea, describe
+the idea in general terms, never the name):
+  FlightCore, FlightPhysics, FlightApps, Flight.jl (outside §1 Origins)
+  f_ode!, f_step!, f_init!, f_periodic!, user_callback!, Subsampled, SavingCallback,
+  SimControl, io_lock, io_start, should_close (as a predecessor hook), assign!, assign_input!,
+  SimulationTermination, InputMappingError, compact_backtrace, LostBalance, robot2d,
+  LinearizedSS, XStateSpace/UStateSpace/YStateSpace, AbstractTrimState, TrimState,
+  SystemsInitializer, θ_constraint (as a named function), StrutGeometry, c172s, c172x,
+  c172x_ctl, every source file name (*.jl) and line citation into the predecessor
+
+ADDED on 2026-11-30 from the classifiers' reports, each kept as illustrative and glossed in
+plain words at first use in a subsection:
+  types       Engine (§8.2's worked primitive), AbstractAircraft, AbstractEngine,
+              AbstractTerrainField, ISAField, TerrainField, Airflow, Vehicle, Gear, FCS, World,
+              Systems, Ldg, VehicleWrenchSum, VelocityData, Kinematics, the IMU types, Phase,
+              Angle, Pose, FlightPhase
+  children    avionics, vehicle, airflow, dynamics, kinematics, kin, dyn, engine, eng, kf, wing,
+              strut, wr_sum, monitor, aircraft, inner, outer
+  faces       flaps, gear, elevator, throttle, brake_count, mixture, throttle_cmd, e, a, r,
+              brake_left, damaged, wrench, mode_req, EAS_ref
+  symbols     α_a, β_a, α_filt, n_eng, δe, EAS, ω_idle, q_ref, q_sf
+  functions   ready_for_taxi(ac), cold_and_dark(ac), trim_condition, params
+  terms       EOT (end-of-transmission message), warn-but-assign (glossed where used)
+
+RETIRED on 2026-11-30: FRC, elevator_offset, Ref(:init), the `{NED}` type-parameter spelling of
+an aircraft variant, every pointer from the spec body to companions/flight_case_studies.md and
+companions/migration_outline.md.
+
+OPEN on 2026-11-30: the subscripted kinematic notation (q_eb, ω_eb_b, f_c_c and the like). The
+owner ruled out a glossary entry for it. Whether the notation stays anywhere is not yet ruled.
