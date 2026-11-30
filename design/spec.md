@@ -9038,7 +9038,7 @@ survive edits to declared defaults, the primary-data doctrine ([D-038][d-038]).
 
 An illustrative unfed root input, such as an engine's fuel-air mixture setting
 `mixture = 0.5` that no device writes, never appears in any batch, so replay is
-broken without the root inputs ([D-047][d-047]).
+broken without the root inputs ([D-047][d-047]). The init/trim
 services own root-input initialization ([§14.6][s14-6]), and the checkpoint's table holds
 the values they wrote. The fingerprint and the deployment are the parts of the
 header replay compares rather than restores ([§12.7][s12-7]).
@@ -13640,7 +13640,7 @@ steps. Suppose a wingman aircraft mounted at `wing` surfaces its throttle as
 the root input face `wing.throttle` ([§14.9][s14-9]), and the root input face
 `wind` holds a wind-velocity vector. Then `get_input_face("wing.throttle")` and
 `get_input_face("wind[1]")` both resolve, and where faces `a` and `a.b` both
-exist, `"a.b"` names the
+exist, `"a.b"` names the face `a.b`.
 
 **Each step is checked at resolution against the type resolved so far** ([D-276][d-276]). A
 `.name` step needs an isbits struct with that field. An index step needs an
@@ -14150,7 +14150,8 @@ against this example.
 
 The decisions are a plain NamedTuple, and no framework type wraps them.
 Packing them into the solver's vector is the service's job ([D-069][d-069]).
-unpacks by field order, and that order is the `guess` NamedTuple's own. This [seam](#g-seam)
+The service packs and unpacks by field order, and that order is the `guess`
+NamedTuple's own. This [seam](#g-seam)
 runs on the rule [§9.5][s9-5] states, "the names are the pairing, order carries no
 semantics" ([D-151][d-151]). `lower` and `upper` are checked at setup for key-set equality
 with `guess` and for `Float64` fields. They are then read out in `guess`'s field
@@ -14164,7 +14165,7 @@ wants a documented `@kwdef` struct keeps it privately and converts.
 The example's `params` is a `TrimParameters`, an illustrative record of the
 trim's targets and settings, such as the requested equivalent airspeed.
 **`TrimParameters` is a plain user struct** the framework never sees
-([D-069][d-069], [D-118][d-118]).
+([D-069][d-069], [D-118][d-118]). The assignment is the
 pure `trim_condition(ac, params, d)` [fragment](#g-fragment)-tree function
 ([§14.2][s14-2]), applied per iteration by the compiled plan ([§14.4][s14-4]).
 
@@ -14386,12 +14387,12 @@ loop of Levenberg–Marquardt (LM) tests exactly what the service will re-test.
 
 The derivative-free fallback is designed and not yet built, and `pending.md` lists
 it ([D-070][d-070]). In the design it is `NLoptBackend(:LN_BOBYQA)` in a package extension.
-It would pass `nothing` for the Jacobian, sit one keyword away from the default
-away, and leave the framework core carrying zero optimizer dependencies. For
+It would pass `nothing` for the Jacobian, sit one keyword away from the
+default, and leave the framework core carrying zero optimizer dependencies. For
 that fallback the service would square *and normalize*. The objective minimized
 would be $\sum_i (r_i/\mathit{tol}_i)^2$ with `stopval = 1`. That objective is
 dimensionless, where an absolute threshold on $\|r\|^2$ must be scaled by hand
-([§14.7][s14-7]).
+([§14.7][s14-7]). It is a well-scaled valley where a raw
 $\|r\|^2$ sums forces against moments.
 
 The two criteria cannot disagree in the dangerous direction, because of this
@@ -14416,10 +14417,11 @@ nearest point inside it, and every point the backend sees and returns lies in
 the box. Setup's evaluation of the guess reads the guess as authored. A
 decision variable saturated
 *at the solution* is listed in the report's saturated list, as
-An elevator (the tail surface that sets an aircraft's pitching moment)
-pinned at a bound is the classic sign that the center of gravity lies
-outside the range the elevator can trim. The report names the bound, so the
-user need not infer the cause from residuals that will not vanish.
+`(:elevator, :upper)`. An elevator (the tail surface that sets an aircraft's
+pitching moment) pinned at a bound is the classic sign that the center of
+gravity lies outside the range the elevator can trim. The report names the
+bound, so the user need not infer the cause from residuals that will not
+vanish.
 
 #### Scratch stores
 
@@ -14489,8 +14491,8 @@ one Dual-seeded sweep yielding `r` from the value parts and `J` from the partial
 together ([D-069][d-069]). No convergence means no commit. Non-convergence is the
 service's box test failing at the returned point, whatever status the backend
 attached to it ([D-150][d-150]). No commit means the sim is bit-for-bit untouched,
-A failed solve that warns and assigns its result anyway is structurally
-impossible.
+including "never initialized". A failed solve that warns and assigns its
+result anyway is structurally impossible.
 
 The same structure covers an interrupt. Ctrl-C during a long solve cuts a
 call operating on per-invocation scratch stores. No commit has
@@ -14810,10 +14812,11 @@ initialization is a layering of values.
 "Aircraft as root" is a thin rig. **Design tasks use the rig this design records,
 [`design_world(ac)`](#g-design_world)** ([D-071][d-071]). They need one because by default the aircraft is not
 literally the root. Its environment inputs are function-valued signals ([§4.4][s4-4]),
-The rig is `design_world(ac)` = aircraft + `SimpleAtmosphere(wind = NoWind())`
-+ `HorizontalTerrain`. `SimpleAtmosphere` is an illustrative atmosphere
-component, here given still air through the wind model `NoWind`, and
-`HorizontalTerrain` an illustrative level terrain.
+wired from provider components. The rig is `design_world(ac)` = aircraft +
+`SimpleAtmosphere(wind = NoWind())` + `HorizontalTerrain`. `SimpleAtmosphere`
+is an illustrative atmosphere component, here given still air through the
+wind model `NoWind`, and `HorizontalTerrain` an illustrative level terrain.
+There is one mechanism. The "root" case is the shallowest world, and
 the trim problem mounts at `"aircraft"` like anywhere else.
 
 Leaving an environment face *unconnected* is legal by construction, though, for an
@@ -14899,9 +14902,9 @@ the tap and its tier in hand ([D-197][d-197]). That is the no-silent-zeros rule 
 The discrete tier is frozen ([§8.2][s8-2]), so its only possible partials are zeros. The
 rejection's next-move guidance points at the recorded step-map extension below.
 The lists compile to offsets once, and relocate whole via `at(prefix, taps)`
-That compiled writer/reader pair maps the model's stores to the state-space
-vectors, and **a model carries no hand-written state-space mapping**
-([§7.1][s7-1], [D-072][d-072]).
+([D-072][d-072]). That compiled writer/reader pair maps the model's stores to
+the state-space vectors, and **a model carries no hand-written state-space
+mapping** ([§7.1][s7-1], [D-072][d-072]).
 
 #### The operating point
 
@@ -15018,10 +15021,10 @@ is a Julia package of arrays whose axes carry names. With it loaded,
 component arrays over axes built from the label tuples. An empty tap list is
 the exception. Its vector stays a plain vector, and a matrix both of whose
 lists are empty stays a plain matrix. A matrix with one empty list is a
-An entry or a block then reads by label. With `x` taps labeled `V`, `γ` and
-`h` for airspeed, flight-path angle and altitude, `A[:h, :γ]` reads one entry
-and `A[(:V, :γ), (:V, :γ)]` one block.
-the package, the call fails with a hint that names it.
+component matrix with no rows or no columns. An entry or a block then reads by
+label. With `x` taps labeled `V`, `γ` and `h` for airspeed, flight-path angle
+and altitude, `A[:h, :γ]` reads one entry and `A[(:V, :γ), (:V, :γ)]` one
+block. Without the package, the call fails with a hint that names it.
 
 **The plain and the labeled form are one type** ([D-475][d-475]). A `Linearization`'s
 eight arrays are typed `AbstractVector{Float64}` and `AbstractMatrix{Float64}`
@@ -15055,8 +15058,8 @@ meaningful where seeding quaternion components steps off the unit-norm manifold.
 An aircraft whose kinematics come in several mechanizations is therefore
 linearized in one with Euler angles, such as the one built on NED
 kinematics. [`design_world(ac)`](#g-design_world) (the thin rig that mounts
-an aircraft for trim and linearization) rigs that mechanization.
-belongs to the tap author, not the framework.
+an aircraft for trim and linearization) rigs that mechanization. The
+coordinate choice belongs to the tap author, not the framework.
 
 #### The sampled-data extension
 
