@@ -1427,3 +1427,83 @@ by pathspec, `git commit -m "…" -- <paths>`, since they share one index.
 the five patches refitted on it, and builds `get_mode` and ruling 7's
 docstrings as a sixth patch. A fresh reviewer then takes the fifth and
 sixth patches and the docs against the code.
+
+## 19. The move onto the tip, and the sixth patch
+
+**The patches to land are the six `read_surface_tip_stage*.patch` beside
+this file.** They replace `read_surface_stage1.patch` to
+`read_surface_stage5.patch`, which were cut against the scratch commit
+`8293a7fb` and are removed from the folder. Each tip patch applies over
+the one before with plain `git apply`, the first on master.
+
+A second fresh high-tier fixer built them on 2026-11-30 in a new scratch
+worktree, `read_surface_tip`, detached at `77d18b82`. Its notes, probes
+and logs are in the scratch under the prefix `read_surface_fixer2_`.
+
+**The move.** The five patches applied on `77d18b82` by offset alone,
+with no refit, the hunk in `design/rules/code_rules.md` among them.
+Outside the files master changed, the moved tree equals the old
+worktree's file for file. The routed runners read 2 865 of 2 865 on it.
+Master then moved to `eadfa9ed`, the second commit of `code-rules`. The
+six patches apply on that tip in order with no refit, checked by the
+fixer and by the coordinator in throwaway worktrees. No test has run on
+that base, which is the reviewer's to do.
+
+**The sixth patch**, 895 lines.
+
+- **`get_mode(path, leaf = "")`, holder `GetMode`**, in `src/readers.jl`.
+  One mechanism serves both stores: `StoreRead` takes the store's letter
+  as a parameter, `:s` or `:m`, as `StoreWrite` does in the conditions,
+  and `_store_leaf` holds the head lookup that `get_state` and `get_mode`
+  share. The `:store_selector` refusal carries the family, and the mode's
+  message says a mode reaches the log only through an output port.
+- **Ruling 7's docstrings**, in the wording section 18 gives, on `signal`,
+  `state`, `modes` and `gather`, with the links to the glossary's entry
+  for the value read.
+- **The runs** on its final tree: the gate 11 238 of 11 238, the examples'
+  runner 225 of 225, the Documenter build exit 0, the battery green. The
+  six patches rebuild the tree exactly.
+- **The mutants**: fifteen, all red, each reverted. They cover the store
+  each read takes, the family under each refusal, the message arms, the
+  tap kind, the declaration the modes are read from, and the chain.
+
+**The spec's statements, confirmed by the prototype.** `get_mode` resolves
+on a model and a simulation through `gather`, mounted or not, and in a
+trim problem's read set against `m_init`. A snapshot's `gather`, `series`
+and a binding refuse it as `:store_selector`. A mode's name heads the
+address, a bare `m` takes a headless one, and an unknown name is
+`:undeclared` under `:mode_field` with the declared modes as candidates.
+A component with no modes refuses a headless address as `:store_shape`
+with no fields. An assembly's path is `:assembly_path`. The full leaf
+address reads at `Float64` and under a `Dual`. The hand evaluation equals
+the compiled reader, and the compiled read allocates nothing.
+
+**Its readings, each accepted by the coordinator.**
+
+- A named head at a component with no modes is `:undeclared` with no
+  candidates, as `get_state` gives at a stateless component.
+- `linearize` refuses the selector in a tap list as `TapResolution` with
+  reason `:tap_kind`. `gather` on a tap set checks no list's membership,
+  for any selector, so it reads a mode placed in one. D-490 said "a tap
+  set refuses it", and now says which call does.
+- Only a continuous component declares modes, so the spec's "on either
+  tier" had no discrete case, and the sentence is corrected.
+- The `:store_selector` refusal carries its family for every store
+  selector, `get_state` and `get_deriv` included.
+- `m_init` is read bare in the resolver, as the conditions read it.
+
+The docs took these as a second docs commit, `d1f23a64`, battery green.
+
+**Seen by the fixer and left alone.** `_resolve_selector` for `get_deriv`
+keeps its own copy of the head lookup that `_store_leaf` now holds, about
+six lines. `get_state`'s docstring has no link to `state`. `get_state`'s
+`:store_shape` message at a stateless component reads "its state field
+names are none", where the mode's says "declares no modes". The code
+map's entry for `src/diagnostics.jl` lacks D-488.
+`design/companions/linearization_walkthrough.md` calls the family closed
+and describes four of its selectors.
+
+**Next.** A fresh reviewer takes the fifth and sixth patches and the two
+docs commits against the code, on a scratch copy of `eadfa9ed` with the
+six patches applied. Then the commit shape, with the user, and the
+landing.

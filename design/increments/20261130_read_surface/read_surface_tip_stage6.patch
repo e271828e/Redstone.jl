@@ -1,0 +1,895 @@
+diff --git a/design/code_map.md b/design/code_map.md
+index 87316348..c17a82bc 100644
+--- a/design/code_map.md
++++ b/design/code_map.md
+@@ -591,6 +591,9 @@ D-256, D-261, D-268, D-270, D-315.
+   `_read_message` leaves out, its reasons `:input_port_not_output`, with
+   `_feeder` and `_feeder_reads`, and `:deriv_at_rest`, and its family
+   `:signal` on `:undeclared` and on `:port_shape` (D-488).
++- `ReadResolution`'s family `:mode_field`, on `:undeclared`, on
++  `:store_shape` and on `:store_selector`, whose message for a mode names an
++  output port as its one way into the log (D-490).
+ - `ServiceLifecycle`'s pointer to `latest(sim)` while running, for the reads
+   with a snapshot form, `_snapshot_read` (D-488).
+ - `TapResolution`'s tap-set reasons alone, with the `tap`, `list`, `pinning`
+@@ -647,7 +650,7 @@ Appendix C, D-027, D-058, D-059, D-157, D-187, D-203, D-214, D-215, D-222,
+ D-225, D-250, D-255, D-256,
+ D-261, D-262, D-263, D-272, D-274, D-276, D-277, D-316, D-318, D-319, D-320,
+ D-406, D-437, D-438, D-444, D-445, D-449, D-450, D-452, D-459, D-460, D-462,
+-D-463, D-465, D-484, D-485, D-486.
++D-463, D-465, D-484, D-485, D-486, D-490.
+ 
+ ### `src/executor.jl`
+ 
+@@ -925,6 +928,8 @@ Spec: §2.3, §5.4, §5.5, §6.2, §6.3, §8.1, §8.7, §10.4, §13.5, §13.7, D
+ - `_tap_violation`, the tap-set builder: each of the five refusals is a
+   `TapResolution`, its tap set read off the selector's kind by `_tap`. A
+   read's own refusal stays the `ReadResolution` readers.jl raised (D-406).
++  `get_mode` sits in no list, so its `:tap_kind` refusal names the list and
++  no tap set (D-490).
+ - At a mount the collecting tap resolution mounts each list. The kind check
+   reads the selector as authored, and a chain that fails is reported once
+   across the three lists. The pinning meet sees the root input the chain
+@@ -940,7 +945,8 @@ Spec: §2.3, §5.4, §5.5, §6.2, §6.3, §8.1, §8.7, §10.4, §13.5, §13.7, D
+   face `u` (D-437).
+ 
+ Spec: §9.7, §14.4, §14.10, D-036, D-168, D-197, D-213, D-263, D-272, D-274,
+-D-276, D-277, D-317, D-319, D-406, D-428, D-437, D-438, D-458, D-468, D-475.
++D-276, D-277, D-317, D-319, D-406, D-428, D-437, D-438, D-458, D-468, D-475,
++D-490.
+ 
+ ### `src/model.jl`
+ 
+@@ -1090,9 +1096,19 @@ Spec: §9.7, D-289.
+ 
+ ### `src/readers.jl`
+ 
+-- The closed read-selector family `get_state`, `get_deriv`, `get_output`,
+-  `get_input_face` and `get_output_face`, each taking a leaf address as its `leaf`, a
+-  `Symbol` the short form of a plain name (D-276).
++- The closed read-selector family `get_state`, `get_deriv`, `get_mode`,
++  `get_output`, `get_input_face` and `get_output_face`, each taking a leaf
++  address as its `leaf`, a `Symbol` the short form of a plain name (D-276).
++  The store selectors are `get_state`, `get_deriv` and `get_mode`.
++- `get_mode` reads a mode through `get_state`'s store path (D-490).
++  `_store_leaf` looks a store read's head up and resolves its steps for both,
++  and `StoreRead`'s first parameter is the store's letter, `:s` or `:m`, which
++  `_stores` turns into the executor's store vector, as conditions.jl's
++  `StoreWrite` does. The declared modes are `m_init`'s, read bare as conditions.jl
++  reads them, so a component with no modes declares `nothing`: a headless
++  address there is `:store_shape` with no names and a named one `:undeclared`
++  with none. A refusal's `declares` names the family, `:state_field` or
++  `:mode_field`, on the store selectors' `:store_selector` too.
+ - The mount step (§14.9, D-277). `Reads` carries its mount chain as
+   `prefixes`, and `_mount` walks it from the root's level row, each prefix
+   from the level the previous one reached (§13.3), to the mount path and the
+@@ -1154,7 +1170,7 @@ Spec: §9.7, D-289.
+   check on plans sits in conditions.jl's `apply!`.
+ 
+ Spec: §11.2, §13.1, §13.3, §14.1, §14.4, §14.7, §14.9, §14.10, D-125, D-130, D-253,
+-D-276, D-277, D-315, D-406, D-407, D-437, D-438.
++D-276, D-277, D-315, D-406, D-407, D-437, D-438, D-488, D-490.
+ 
+ ### `src/roster.jl`
+ 
+diff --git a/docs/src/api.md b/docs/src/api.md
+index ea691c9b..80c7a716 100644
+--- a/docs/src/api.md
++++ b/docs/src/api.md
+@@ -152,12 +152,14 @@ Linearization
+ labeled
+ get_state
+ get_deriv
++get_mode
+ get_output
+ get_input_face
+ get_output_face
+ taps
+ GetState
+ GetDeriv
++GetMode
+ GetOutput
+ GetInputFace
+ GetOutputFace
+diff --git a/src/dataplane.jl b/src/dataplane.jl
+index 0d60e729..bd9ee56d 100644
+--- a/src/dataplane.jl
++++ b/src/dataplane.jl
+@@ -573,8 +573,9 @@ name out to read a [bare](@ref g-bare-contract) port, the port `y`. An
+ path addresses the root inputs and the outputs the root exports, or a
+ [primitive](@ref g-primitive) root's own ports.
+ 
+-`signal` returns what one cell holds, and Julia's own access walks the value,
+-as in `signal(snapshot, "plant", :pose).q[2]`. A [selector](@ref g-selector)
++`signal` is a [value read](@ref g-value-read). It returns what one cell holds,
++and Julia's own access walks the value, as in
++`signal(snapshot, "plant", :pose).q[2]`. A [selector](@ref g-selector)
+ takes a [leaf address](@ref g-leaf-address) instead, and [`gather`](@ref)
+ evaluates one on the snapshot.
+ 
+@@ -592,7 +593,7 @@ themselves, [`latest`](@ref) and [`logged`](@ref).
+ signal(snapshot::Snapshot{T}, path::String, name::Union{Nothing,Symbol} = nothing) where {T} =
+     gather_cell(snapshot.store, signal_addr(snapshot.build, activation(snapshot.build, T).layout, path, name))
+ 
+-# Design: §11.2, §14.4, §14.10, D-406, D-488.
++# Design: §11.2, §14.4, §14.10, D-406, D-488, D-490.
+ # A snapshot is a table source, so the resolution is `_resolve_entries`' for
+ # `:table` and refuses a store selector (D-406). The read walks each address as
+ # data over the snapshot's store and compiles no `Reader` (D-488). A tap set is
+@@ -611,8 +612,10 @@ A selector returns its value, and a read set a `NamedTuple` labeled as
+ its prefix. The addresses mean what they mean on a live model. The read is safe
+ from any task, a running simulation's included.
+ 
+-A snapshot carries no state, so [`get_state`](@ref) and [`get_deriv`](@ref) are
+-refused as `ReadResolution`, as is any other selector that does not resolve. A
++A snapshot carries no [stores](@ref g-store), so [`get_state`](@ref),
++[`get_deriv`](@ref) and [`get_mode`](@ref) are refused as `ReadResolution`, as
++is any other selector that does not resolve. A mode reaches the log only
++through an output port that returns it. A
+ path naming no [component](@ref g-component) is refused as `PathResolution`. A
+ lone selector's refusal is thrown alone, and a read set's are collected into one
+ throw. A [tap set](@ref g-taps) is evaluated list by list as on a model, so
+diff --git a/src/declare.jl b/src/declare.jl
+index 7b5ac936..2faacbd4 100644
+--- a/src/declare.jl
++++ b/src/declare.jl
+@@ -960,7 +960,8 @@ not known here; `at_component` fills it.
+ 
+ A few reads stay bare because the build already invoked the same declaration
+ through this accessor and it returned: `conditions.jl`'s `_resolve_entries`,
+-`_store_bases` and `_declared_workspace`, build.jl's `establish_defaults!`,
++`_store_bases` and `_declared_workspace`, readers.jl's `get_mode` resolution
++(`_read_shape` and `_resolve_selector`), build.jl's `establish_defaults!`,
+ `children` reaching `assembly.jl`'s `_children`, and
+ `tracer.jl`'s sampled `_trace_direct`.
+ """
+diff --git a/src/diagnostics.jl b/src/diagnostics.jl
+index 751e856b..7566b652 100644
+--- a/src/diagnostics.jl
++++ b/src/diagnostics.jl
+@@ -1884,14 +1884,15 @@ Base.@kwdef struct ReadResolution <: Diagnostic
+     field::Union{Nothing,Symbol} = nothing
+     leaf::String = ""                        # the leaf address as authored
+     step::String = ""                        # the step at fault, as spelled
+-    declares::Union{Nothing,Symbol} = nothing  # :state_field | :output_port | :signal | :input_face | :assembly_face
++    declares::Union{Nothing,Symbol} = nothing  # :state_field | :mode_field | :output_port | :signal | :input_face | :assembly_face
+     declared::Any = nothing
+     candidates::Vector{Symbol} = Symbol[]
+     producer::Union{Nothing,Tuple{String,Symbol}} = nothing  # :internally_wired, :input_port_not_output — what feeds the input
+ end
+ path(d::ReadResolution) = d.path
+ 
+-_declares_noun(declares) = declares === :output_port ? "output port" : "state field"
++_declares_noun(declares) = declares === :output_port ? "output port" :
++                           declares === :mode_field ? "mode" : "state field"
+ 
+ # What feeds an input, a producer's port or a root input (D-488), and the reads
+ # that reach it.
+@@ -1901,6 +1902,13 @@ _feeder_reads((path, name)) = isempty(path) ? "`get_input_face($(repr(name)))`"
+     "`get_output(\"$path\", $(repr(name)))` or `signal(source, \"$path\", $(repr(name)))`"
+ 
+ function message(d::ReadResolution)
++    # A mode reaches the log only through an output port that returns it (D-490).
++    d.reason === :store_selector && d.declares === :mode_field &&
++        return _read_message(d, "it is a *store* selector — the store selectors resolve only " *
++                           "against live stores, and this reader reads a published snapshot, " *
++                           "which deliberately carries none; a mode reaches the log only through " *
++                           "an output port, so the remedy is to declare one that returns the mode " *
++                           "and read it", "§14.4, §11.2, D-490")
+     d.reason === :store_selector &&
+         return _read_message(d, "it is a *store* selector — the store selectors resolve only " *
+                            "against live stores, and this reader reads a published snapshot, " *
+@@ -1936,6 +1944,13 @@ function message(d::ReadResolution)
+                            "§7.1, §14.4, D-195")
+     # A headless address, its head left to a bare declaration's letter, against a
+     # declaration that is not bare (D-437, D-438).
++    d.reason === :store_shape && d.declares === :mode_field &&
++        return _read_message(d, isempty(d.candidates) ?
++                           "the address names no mode, and $(_at_path(d.path)) declares no modes" :
++                           "the address names no mode, which only a bare `m` store leaves out, " *
++                           "and $(_at_path(d.path))'s modes are named — they are " *
++                           "$(_namelist(d.candidates)); name the mode at the head of the address",
++                           "§14.4, D-438, D-490")
+     d.reason === :store_shape &&
+         return _read_message(d, "the address names no field, which only a bare store " *
+                            "leaves out, and $(_at_path(d.path))'s state is not bare — its state " *
+@@ -2593,7 +2608,7 @@ message(d::ReadSetMisuse) =
+     (isempty(d.in_hand) ? "" :
+      ", and the selector kind(s) in hand are $(_plainlist(d.in_hand))") *
+     " — a read set is labeled *selectors*, " *
+-    "get_state / get_deriv / get_output / get_input_face / get_output_face (§14.4)" :
++    "get_state / get_deriv / get_mode / get_output / get_input_face / get_output_face (§14.4)" :
+     "$(d.observed) is not a read set — wrap the labeled selectors in `reads(…)`: " *
+     "reads(name = get_deriv(\"path\", :field), …) (§14.4, §14.7)"
+ 
+diff --git a/src/linearize.jl b/src/linearize.jl
+index 0714a9c1..8757e1b8 100644
+--- a/src/linearize.jl
++++ b/src/linearize.jl
+@@ -428,6 +428,8 @@ _tap_kind(::Val{:y}) = Union{GetOutput,GetOutputFace}
+ _tap(::Union{GetState,GetDeriv}) = :x  # COV_EXCL_LINE
+ _tap(::Union{GetOutput,GetOutputFace}) = :y  # COV_EXCL_LINE
+ _tap(::GetInputFace) = :u  # COV_EXCL_LINE
++# A mode has no derivative, so no list takes `get_mode` and it addresses none (D-490).
++_tap(::GetMode) = nothing  # COV_EXCL_LINE
+ 
+ # One `TapResolution` off a tap, for the tap set's own reasons: the read as
+ # authored, as readers.jl's `_reader_violation` spells it, and the tap set. A
+diff --git a/src/model.jl b/src/model.jl
+index bd170008..68bd3783 100644
+--- a/src/model.jl
++++ b/src/model.jl
+@@ -1049,11 +1049,17 @@ read a [bare](@ref g-bare-contract) port, the port `y`, as in
+ `signal(sim, "integrator")`. An input [face](@ref g-face) below the root holds
+ no signal of its own.
+ 
+-`signal`, [`state`](@ref) and [`modes`](@ref) each return what one home holds,
+-and Julia's own access walks the value, as in
+-`signal(sim, "plant", :pose).q[2]`. A [selector](@ref g-selector) takes a
+-[leaf address](@ref g-leaf-address) instead, and [`gather`](@ref) evaluates
+-one now.
++`signal`, [`state`](@ref) and [`modes`](@ref) are the
++[value reads](@ref g-value-read). Each returns what one home holds, and Julia's
++own access walks the value, as in `signal(sim, "plant", :pose).q[2]`. A
++[selector](@ref g-selector) takes a [leaf address](@ref g-leaf-address) instead,
++and [`gather`](@ref) evaluates one now.
++
++The value follows the model's status. Before the first [`init!`](@ref) the
++[stores](@ref g-store) hold their declared initial values and the table what the
++build's [probe](@ref g-probe) evaluation left. At `:consistent` it holds a
++settled [boundary](@ref g-boundary). After a throw it holds what the throw left,
++so the read explains a failed `init!` or a failed [frame](@ref g-frame).
+ 
+ A path naming no component is refused as `PathResolution`, with the children of
+ the level it stopped at. Any other miss is refused as `ReadResolution`, a name
+@@ -1082,11 +1088,19 @@ Return the state of the [component](@ref g-component) at `path`, from whichever
+ 
+ A [continuous component](@ref g-continuous-component)'s state is its `x`, read
+ from the model's flat state [buffer](@ref g-buffer). A discrete component's is
+-its `s`, read from its own store. The state is read whole, and Julia's own
+-access walks it, as in `state(sim, "plant").q[2]`. A component with no state
+-reads `nothing`. For a component's modes, see [`modes`](@ref). A
+-[selector](@ref g-selector) such as [`get_state`](@ref) takes a
+-[leaf address](@ref g-leaf-address), and [`gather`](@ref) evaluates one now.
++its `s`, read from its own store. `state` is a [value read](@ref g-value-read),
++so the state is read whole, and Julia's own access walks it, as in
++`state(sim, "plant").q[2]`. A component with no state reads `nothing`. For a
++component's modes, see [`modes`](@ref). A [selector](@ref g-selector) such as
++[`get_state`](@ref) takes a [leaf address](@ref g-leaf-address), and
++[`gather`](@ref) evaluates one now.
++
++The value follows the model's status. Before the first [`init!`](@ref) the
++stores hold their declared initial values and the
++[table](@ref g-signal-table) what the build's [probe](@ref g-probe) evaluation
++left. At `:consistent` it holds a settled [boundary](@ref g-boundary). After a
++throw it holds what the throw left, so the read explains a failed `init!` or a
++failed [frame](@ref g-frame).
+ 
+ A path naming no component is refused as `PathResolution`, with the children of
+ the level it stopped at.
+@@ -1107,7 +1121,7 @@ function state(model::Model{T}, path::String) where {T}
+     reconstruct(typeof(_decls(ci).x), model.exec.xbuf, x_offset)
+ end
+ 
+-# Design: §7.3, Appendix B, D-317, D-440.
++# Design: §7.3, §14.4, Appendix B, D-317, D-440, D-488, D-490.
+ # The simulation's method is behind the readers' gate (§11.3, D-488).
+ """
+     modes(model::Model, path::String) -> Any
+@@ -1121,6 +1135,19 @@ event handlers write its modes, and `init!`, `overlay!` and `restore!` write
+ them at rest. A component with no modes reads `nothing`. For the rest of a
+ component's state, see [`state`](@ref).
+ 
++`modes` is a [value read](@ref g-value-read), so the modes are read whole, and
++Julia's own access walks them, as in `modes(sim, "engine").phase`. The
++[selector](@ref g-selector) [`get_mode`](@ref) takes a
++[leaf address](@ref g-leaf-address) instead, and [`gather`](@ref) evaluates one
++now.
++
++The value follows the model's status. Before the first [`init!`](@ref) the
++stores hold their declared initial values and the
++[table](@ref g-signal-table) what the build's [probe](@ref g-probe) evaluation
++left. At `:consistent` it holds a settled [boundary](@ref g-boundary). After a
++throw it holds what the throw left, so the read explains a failed `init!` or a
++failed frame.
++
+ A path naming no component is refused as `PathResolution`, with the children of
+ the level it stopped at.
+ 
+@@ -1161,12 +1188,20 @@ here what it means in a trim problem or a [binding](@ref g-binding), so
+ `gather` shows what such a read set reads at the model's current state.
+ 
+ A selector takes a [leaf address](@ref g-leaf-address), and `gather` evaluates
+-it now. [`signal`](@ref), [`state`](@ref) and [`modes`](@ref) each return what
+-one home holds, and Julia's own access walks the value. `gather` serves several
++it now. [`signal`](@ref), [`state`](@ref) and [`modes`](@ref), the
++[value reads](@ref g-value-read), each return what one home holds, and Julia's
++own access walks the value. `gather` serves several
+ values in one call, a read set or a tap set already in hand such as a trim
+ problem's, a read only a selector names such as an inner assembly's input
+ face, and reads under a shared prefix, which a mount states once.
+ 
++The value follows the model's status. Before the first [`init!`](@ref) the
++[stores](@ref g-store) hold their declared initial values and the
++[table](@ref g-signal-table) what the build's [probe](@ref g-probe) evaluation
++left. At `:consistent` it holds a settled [boundary](@ref g-boundary). After a
++throw it holds what the throw left, so the read explains a failed `init!` or a
++failed [frame](@ref g-frame).
++
+ A path naming no [component](@ref g-component) is refused as `PathResolution`,
+ and any other selector that does not resolve as `ReadResolution`. A lone
+ selector's refusal is thrown alone, and a read set's are collected into one
+diff --git a/src/readers.jl b/src/readers.jl
+index 1a6c58bd..2297359d 100644
+--- a/src/readers.jl
++++ b/src/readers.jl
+@@ -25,7 +25,7 @@
+ # Design: §5.2, §8.3, §11.2, §14.4, Appendix B, D-276, D-406.
+ # The family is closed (§14.4). The names carry a deliberate `get_` prefix. A
+ # selector is a value describing the read the compiled gather will perform. The
+-# prefix names that action, and it keeps five short common nouns out of the
++# prefix names that action, and it keeps six short common nouns out of the
+ # namespace user declarations share with domain code.
+ #
+ # The family splits by **source**, not by client (§14.4's source rule). The
+@@ -51,8 +51,8 @@ resolves the selector.
+ 
+ `GetState` reads the live [stores](@ref g-store), so a service that evaluates
+ the model resolves it. A reader over published [snapshots](@ref g-snapshot)
+-refuses it as `ReadResolution`. [`GetDeriv`](@ref) is the other selector that
+-reads the live stores.
++refuses it as `ReadResolution`. [`GetDeriv`](@ref) and [`GetMode`](@ref) are
++the other selectors that read the live stores.
+ """
+ struct GetState
+     path::String
+@@ -81,6 +81,28 @@ struct GetDeriv
+     leaf::Union{Symbol,String}
+ end
+ 
++# Design: §14.4, Appendix B, D-276, D-406, D-490.
++# The address is the component's path and a leaf address into its `m` store,
++# read as `get_state` reads a discrete `s`.
++"""
++    GetMode
++
++The [selector](@ref g-selector) that reads one leaf of a
++[component](@ref g-component)'s modes.
++
++[`get_mode`](@ref) returns it, and [`reads`](@ref) labels it in a
++[read set](@ref g-read-set). A selector holds its address as authored. A reader
++parses and checks the address when it resolves the selector.
++
++`GetMode` reads the live [stores](@ref g-store), like [`GetState`](@ref). A
++reader over published [snapshots](@ref g-snapshot) refuses it as
++`ReadResolution`.
++"""
++struct GetMode
++    path::String
++    leaf::Union{Symbol,String}
++end
++
+ # Design: §11.2, §14.4, Appendix B, D-276.
+ # The address is the component's path and a leaf address that starts with the
+ # port name, or headless for a bare port.
+@@ -148,8 +170,8 @@ struct GetOutputFace
+     leaf::Union{Symbol,String}
+ end
+ 
+-const ReadSelector = Union{GetState,GetDeriv,GetOutput,GetInputFace,GetOutputFace}
+-const StoreSelector = Union{GetState,GetDeriv}
++const ReadSelector = Union{GetState,GetDeriv,GetMode,GetOutput,GetInputFace,GetOutputFace}
++const StoreSelector = Union{GetState,GetDeriv,GetMode}
+ 
+ _authored_leaf(leaf::Symbol) = leaf
+ _authored_leaf(leaf::AbstractString) = String(leaf)
+@@ -182,8 +204,8 @@ path that names an [assembly](@ref g-assembly), a field the component does not
+ declare, or a step the field's type cannot take is refused as `ReadResolution`
+ when the read set is resolved.
+ 
+-See also [`get_deriv`](@ref), [`get_output`](@ref), [`get_input_face`](@ref),
+-[`get_output_face`](@ref).
++See also [`get_deriv`](@ref), [`get_mode`](@ref), [`get_output`](@ref),
++[`get_input_face`](@ref), [`get_output_face`](@ref).
+ """
+ get_state(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") =
+     GetState(String(path), _authored_leaf(leaf))
+@@ -213,6 +235,41 @@ See also [`get_output`](@ref), [`get_input_face`](@ref), [`get_output_face`](@re
+ get_deriv(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") =
+     GetDeriv(String(path), _authored_leaf(leaf))
+ 
++# Design: §7.3, §14.4, §14.7, §14.10, D-276, D-406, D-438, D-490.
++# A trim problem's read set takes it, validated against `m_init`; a tap set
++# takes it in no list, since a mode has no derivative. A snapshot's refusal
++# names an output port as the way to a mode's history in the log.
++"""
++    get_mode(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") -> GetMode
++
++Return a [selector](@ref g-selector) that reads one leaf of a
++[component](@ref g-component)'s modes.
++
++`path` names the component, and `leaf` is a [leaf address](@ref g-leaf-address)
++that starts with the mode's name, as in `get_mode("engine", :phase)`. A bare
++`Symbol` is the short form of a plain name. A mode is an isbits value or a
++`Symbol`, so the address takes `.name` and index steps into an isbits one. A
++selector is labeled in a [read set](@ref g-read-set) built with [`reads`](@ref).
++
++A [bare store](@ref g-bare-store) of modes has the field `m`, which an address
++may leave out. `get_mode("latch")` reads it whole, as `get_mode("latch", "m")`
++does.
++
++`get_mode` reads the live [stores](@ref g-store), so [`gather`](@ref) on a
++model and a trim problem's read set resolve it. A reader over published
++[snapshots](@ref g-snapshot), such as [`series`](@ref) or a
++[binding](@ref g-binding)'s [`reads`](@ref), refuses it as `ReadResolution`. A
++mode reaches the log only through an output port that returns it. A
++[tap set](@ref g-taps) takes it in no list, since a mode has no derivative. A
++path that names an [assembly](@ref g-assembly), a mode the component does not
++declare, or a step the mode's type cannot take is refused as `ReadResolution`
++when the read set is resolved.
++
++See also [`modes`](@ref), [`get_state`](@ref).
++"""
++get_mode(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") =
++    GetMode(String(path), _authored_leaf(leaf))
++
+ # Design: §11.2, §14.4, D-276.
+ """
+     get_output(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") -> GetOutput
+@@ -299,6 +356,7 @@ get_output_face(leaf::Union{Symbol,AbstractString} = "") = GetOutputFace(_author
+ # left out, as its author wrote it.
+ _spell(selector::GetState) = "get_state(\"$(selector.path)\"$(_spell_leaf(selector.leaf)))"
+ _spell(selector::GetDeriv) = "get_deriv(\"$(selector.path)\"$(_spell_leaf(selector.leaf)))"
++_spell(selector::GetMode) = "get_mode(\"$(selector.path)\"$(_spell_leaf(selector.leaf)))"
+ _spell_leaf(leaf) = isempty(String(leaf)) ? "" : ", $(repr(leaf))"
+ _spell(selector::GetOutput) = "get_output(\"$(selector.path)\"$(_spell_leaf(selector.leaf)))"
+ _spell(selector::GetInputFace) = "get_input_face($(_spell_face_leaf(selector.leaf)))"
+@@ -510,10 +568,11 @@ and [`taps`](@ref) builds one from each list it is given. A read set holds the
+ labeled selectors as a `NamedTuple` in the order written. It also holds the
+ mount chain `at` builds.
+ 
+-Every selector comes from a closed family of five, one address space for every
+-reader of the model. The five are [`get_state`](@ref), [`get_deriv`](@ref),
+-[`get_output`](@ref), [`get_input_face`](@ref) and [`get_output_face`](@ref). Only declared
+-state and [ports](@ref g-port) are addressable. A value a
++Every selector comes from a closed family of six, one address space for every
++reader of the model. The six are [`get_state`](@ref), [`get_deriv`](@ref),
++[`get_mode`](@ref), [`get_output`](@ref), [`get_input_face`](@ref) and
++[`get_output_face`](@ref). Only declared state, modes and [ports](@ref g-port)
++are addressable. A value a
+ [component](@ref g-component) computes without declaring it has no selector. The
+ remedy is always for the component to export it.
+ 
+@@ -566,7 +625,7 @@ end
+ # *type*, so the gather is a tuple walk the compiler unrolls: no dictionary, no
+ # address arithmetic and no branch survives resolution. The four entry kinds
+ # are the four homes a read can come from — the flat state buffer, the
+-# derivative buffer beside it, a discrete component's own store, and the
++# derivative buffer beside it, a component's own `s` or `m` store, and the
+ # signal table. `C` is the chain `walk_steps` runs on the value read there; the
+ # empty chain reads it whole.
+ 
+@@ -578,7 +637,8 @@ struct DerivRead{P,C}
+     offset::Int
+ end
+ 
+-struct StoreRead{S,F,C}
++# `K` is the store's letter, `:s` or `:m`, as on conditions.jl's `StoreWrite`.
++struct StoreRead{K,S,F,C}
+     ci::Int
+ end
+ 
+@@ -590,15 +650,17 @@ end
+     walk_steps(reconstruct(P, exec.xbuf, entry.offset), Val(C))
+ @inline _read(entry::DerivRead{P,C}, exec::Executor) where {P,C} =
+     walk_steps(reconstruct(P, exec.ẋbuf, entry.offset), Val(C))
+-# The `s` stores are held by component index in a `Vector{Any}` — one store
+-# type per component type, not per model — so the baked store type is what
++# The `s` and `m` stores are held by component index in a `Vector{Any}` — one
++# store type per component type, not per model — so the baked store type is what
+ # keeps the read inferable. The assertion goes on the *reference*: asserting
+ # the dereferenced value instead leaves the `[]` a dynamic call, which boxes.
+-@inline _read(entry::StoreRead{S,F,C}, exec::Executor) where {S<:NamedTuple,F,C} =
+-    walk_steps(getfield((exec.sstores[entry.ci]::Base.RefValue{S})[], F), Val(C))
++@inline _read(entry::StoreRead{K,S,F,C}, exec::Executor) where {K,S<:NamedTuple,F,C} =
++    walk_steps(getfield((_stores(exec, K)[entry.ci]::Base.RefValue{S})[], F), Val(C))
+ # A bare store, its field `F` the letter, is read whole before the chain (D-438).
+-@inline _read(entry::StoreRead{S,F,C}, exec::Executor) where {S,F,C} =
+-    walk_steps((exec.sstores[entry.ci]::Base.RefValue{S})[], Val(C))
++@inline _read(entry::StoreRead{K,S,F,C}, exec::Executor) where {K,S,F,C} =
++    walk_steps((_stores(exec, K)[entry.ci]::Base.RefValue{S})[], Val(C))
++# The executor's stores of the letter `K`, a constant once `K` is in the type.
++@inline _stores(exec::Executor, K::Symbol) = K === :s ? exec.sstores : exec.mstores
+ # The signal table's read is store-level, so every gather over a table shares it.
+ @inline _read(entry::CellRead{A,C}, store::StoreBundle) where {A,C} =
+     walk_steps(gather_cell(store, entry.addr), Val(C))
+@@ -713,7 +775,8 @@ Base.@nospecializeinfer function _resolve_entries(@nospecialize(labeled), prefix
+         # §14.4's source rule: a table source holds no stores (§11.2), so a
+         # store selector is refused before any state resolution.
+         if source === :table && read.selector isa StoreSelector
+-            push!(diags, _reader_violation(read, :store_selector))
++            push!(diags, _reader_violation(read, :store_selector;
++                                           declares = _store_family(read.selector)))
+             continue
+         end
+         entry = _resolve_selector(read.selector, read, build, act, diags)
+@@ -780,7 +843,7 @@ _mounted_path(mount::String, path::String) = isempty(path) ? mount : _join(mount
+ # owning the unknown-segment refusal, and its address is parsed. The rebased selector is the same kind at the joined path, the leaf
+ # address as authored. A headless address takes its head here where the
+ # declaration it reads is bare (D-437, D-438), so every later step reads a name.
+-function _rebase(authored::Union{GetState,GetDeriv,GetOutput}, label::Union{Nothing,Symbol},
++function _rebase(authored::Union{GetState,GetDeriv,GetMode,GetOutput}, label::Union{Nothing,Symbol},
+                  mount::String, level, build::Build, diags::Vector{Diagnostic})
+     description = (label === nothing ? "the read " : "the read labeled `$label`, ") * _spell(authored) *
+                   (isempty(mount) ? "" : ", mounted at `$mount`")
+@@ -824,6 +887,16 @@ function _read_shape(selector::GetDeriv, build::Build)
+     (declared, letter, :store_shape, :state_field, _store_names(declared, letter))
+ end
+ 
++# A component with no modes has `nothing` declared, so a headless address there
++# is the shape's refusal with no names (D-438, D-490).
++function _read_shape(selector::GetMode, build::Build)
++    ci = findfirst(component -> component.path == selector.path, build.structure.components)
++    ci === nothing && return nothing
++    declared = m_init(build.structure.components[ci].instance)
++    letter = default_name(m_init)
++    (declared, letter, :store_shape, :mode_field, _store_names(declared, letter))
++end
++
+ function _read_shape(selector::GetOutput, build::Build)
+     ci = findfirst(component -> component.path == selector.path, build.structure.components)
+     ci === nothing && return nothing
+@@ -981,7 +1054,11 @@ _leaf_violation(read::MountedRead, refusal::LeafRefusal) =
+     _reader_violation(read, refusal.reason; step = refusal.step,
+                       declared = refusal.declared, candidates = refusal.candidates)
+ 
+-_selpath(selector::Union{GetState,GetDeriv,GetOutput}) = selector.path
++_selpath(selector::Union{GetState,GetDeriv,GetMode,GetOutput}) = selector.path
++
++# The family a store selector reads, a refusal's `declares`.
++_store_family(::Union{GetState,GetDeriv}) = :state_field
++_store_family(::GetMode) = :mode_field
+ _selpath(::Union{GetInputFace,GetOutputFace}) = ""  # COV_EXCL_LINE
+ 
+ # A face selector's head is matched against the faces it may name (§14.4,
+@@ -1010,33 +1087,52 @@ function _store_field_type(declared, head::Symbol, letter::Symbol)
+     haskey(fields, head) ? typeof(fields[head]) : nothing
+ end
+ 
+-# The port list in hand is the `Outputs`' row concatenated by `_ports`, a fresh
+-# vector the payload is free to hold (D-253).
++# The names in hand are a fresh vector the payload is free to hold, the
++# `Outputs`' row concatenated by `_ports` or a store's names (D-253).
+ _undeclared_violation(read::MountedRead, declares::Symbol, declared::Vector{Symbol}) =
+     _reader_violation(read, :undeclared; declares = declares, candidates = declared)
+ 
++# A store read's head looked up in `declared`, the store of the letter `letter`,
++# and its steps resolved: the field's type and the chain, or `nothing` with the
++# refusal collected, an unknown head `:undeclared` under the family `declares`.
++function _store_leaf(read::MountedRead, declared, letter::Symbol, declares::Symbol,
++                     diags::Vector{Diagnostic})
++    field_type = _store_field_type(declared, read.head, letter)
++    field_type === nothing &&
++        return (push!(diags, _undeclared_violation(read, declares, _store_names(declared, letter)));
++                nothing)
++    chain = _leaf_chain(read, field_type, diags)
++    chain === nothing ? nothing : (field_type, chain)
++end
++
+ function _resolve_selector(selector::GetState, read::MountedRead, build::Build,
+                            act::Activation, diags::Vector{Diagnostic})
+     ci = _read_component(read, build.structure, diags)
+     ci === nothing && return nothing
+     decl, tier = act.decls[ci], build.structure.components[ci].tier
+-    declared = state_decls(decl, tier)
+     letter = tier === CONTINUOUS ? default_name(x_init) : default_name(s_init)
+-    candidates = _store_names(declared, letter)
+-    head = read.head
+-    field_type = _store_field_type(declared, head, letter)
+-    field_type === nothing &&
+-        (push!(diags, _reader_violation(read, :undeclared; declares = :state_field,
+-                                        candidates = candidates));
+-         return nothing)
+     # A continuous field is flat, a scalar or an `SArray` (§7.1), so a `.name`
+     # step falls out of the walk as `:no_such_field`. A discrete `s` field is any
+     # isbits value and takes the full chain (§14.4, D-276).
+-    chain = _leaf_chain(read, field_type, diags)
+-    chain === nothing && return nothing
++    resolved = _store_leaf(read, state_decls(decl, tier), letter, :state_field, diags)
++    resolved === nothing && return nothing
++    field_type, chain = resolved
+     tier === CONTINUOUS ?
+-        StateRead{field_type,chain}(first(act.layout.xblocks[ci]) - 1 + _leaf_offset(decl.x, head)) :
+-        StoreRead{typeof(decl.s),head,chain}(ci)
++        StateRead{field_type,chain}(first(act.layout.xblocks[ci]) - 1 + _leaf_offset(decl.x, read.head)) :
++        StoreRead{:s,typeof(decl.s),read.head,chain}(ci)
++end
++
++# A mode is read as a discrete `s` field is, from its component's own store,
++# whose type is `m_init`'s on every activation (§7.3, D-490). A component with no
++# modes declares `nothing`, so any head is `:undeclared` with no candidates.
++function _resolve_selector(selector::GetMode, read::MountedRead, build::Build,
++                           act::Activation, diags::Vector{Diagnostic})
++    ci = _read_component(read, build.structure, diags)
++    ci === nothing && return nothing
++    declared = m_init(build.structure.components[ci].instance)
++    resolved = _store_leaf(read, declared, default_name(m_init), :mode_field, diags)
++    resolved === nothing && return nothing
++    StoreRead{:m,typeof(declared),read.head,last(resolved)}(ci)
+ end
+ 
+ function _resolve_selector(selector::GetDeriv, read::MountedRead, build::Build,
+@@ -1102,13 +1198,13 @@ end
+ # The chain an entry bakes, its type's last parameter, as a value.
+ _entry_chain(@nospecialize(entry)) = last(typeof(entry).parameters)
+ 
+-# The value at an entry's home, before its chain: the state buffer, a discrete
+-# store or a cell. A snapshot's holder is its store, which serves cells alone.
++# The value at an entry's home, before its chain: the state buffer, an `s` or
++# `m` store or a cell. A snapshot's holder is its store, which serves cells alone.
+ _home_value(@nospecialize(entry::StateRead), exec::Executor) =
+     reconstruct(first(typeof(entry).parameters), exec.xbuf, entry.offset)
+ function _home_value(@nospecialize(entry::StoreRead), exec::Executor)
+-    S, F = typeof(entry).parameters
+-    stored = exec.sstores[entry.ci][]
++    K, S, F = typeof(entry).parameters
++    stored = _stores(exec, K)[entry.ci][]
+     S <: NamedTuple ? getfield(stored, F) : stored
+ end
+ _home_value(@nospecialize(entry::CellRead), exec::Executor) = gather_cell(exec.store, entry.addr)
+diff --git a/test/imports.jl b/test/imports.jl
+index 4eefd7cd..52cf1e4a 100644
+--- a/test/imports.jl
++++ b/test/imports.jl
+@@ -21,7 +21,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
+     DuplicateConditionLeaf, EMPTY_DIAG, EmptyFaceSelection, EmptyGreedyClaim, EmptyStore,
+     EndTimeReached, EntryTypeMismatch, EventHalfMissing, Events,
+     Executor, FaceDirectionConflict, FaceNameCollision, FaceNameIllegal,
+-    FiringBudget, Fragment, FrameHooks, FrameworkStatus, Gated, GetDeriv, GetOutput, GridEntry, GridReport, Group,
++    FiringBudget, Fragment, FrameHooks, FrameworkStatus, Gated, GetDeriv, GetMode, GetOutput, GridEntry, GridReport, Group,
+     GuardForm,
+     HandlerReturnKey, Heun, HeunStepper, IllegalPortType, IllegalStateLeaf, IllegalStoreField, IllegalWireEntry, InternalInvariant,
+     KINDS, KindCounts, LEGAL_BUNDLE, LINEARIZE_WIDTH, LevelEntry, LevenbergMarquardt, Linearization, LinearizeDual,
+@@ -60,7 +60,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
+     condition, declarations, declarations_found, declared_at, descriptor,
+     detach!, diagnostic, diagnostics, drain!, evaluate!, event_bundle_names, face_routes, flatten!, flatten_tree!,
+     foreign_declarations, frame!, frame_top!, gather, gather_cell, gather_reads, get_deriv, get_input_face,
+-    get_output, get_output_face, get_state, has_stage, incumbent_status, index_of, init!, integrate!,
++    get_mode, get_output, get_output_face, get_state, has_stage, incumbent_status, index_of, init!, integrate!,
+     invoke_declaration, invoke_probed,
+     input_wires, input_faces, input_passthrough, linearize,
+     is_bare, is_greedy, is_input, is_output, keyed_ins, keyed_outs, kinds,
+diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
+index 8db29c9d..80e9cef7 100644
+--- a/test/test_diagnostics.jl
++++ b/test/test_diagnostics.jl
+@@ -538,6 +538,14 @@ function diagnostics_kind_set()
+                            path = "a/b", field = :q, declares = :state_field, candidates = [:p]),
+             ReadResolution(label = :r, selector = "get_state(\"a/b\")", reason = :store_shape,
+                            path = "a/b", declares = :state_field, candidates = [:p]),
++            ReadResolution(label = :r, selector = "get_mode(\"a/b\", :p)", reason = :store_selector,
++                           path = "a/b", field = :p, declares = :mode_field),
++            ReadResolution(label = :r, selector = "get_mode(\"a/b\", :q)", reason = :undeclared,
++                           path = "a/b", field = :q, declares = :mode_field, candidates = [:p]),
++            ReadResolution(label = :r, selector = "get_mode(\"a/b\")", reason = :store_shape,
++                           path = "a/b", declares = :mode_field, candidates = [:p]),
++            ReadResolution(label = :r, selector = "get_mode(\"a/b\")", reason = :store_shape,
++                           path = "a/b", declares = :mode_field),
+             ReadResolution(label = :r, selector = "get_state(\"a/b\", :q)", reason = :undeclared,
+                            path = "a/b", field = :q, declares = :state_field, candidates = [:x]),
+             ReadResolution(label = :r, selector = "get_output(\"a/b\")", reason = :port_shape,
+@@ -1063,6 +1071,20 @@ function diagnostics_kind_set()
+               "the read labeled `a` is get_state(\"p\"), and the address names no field, which only " *
+               "a bare store leaves out, and `p`'s state is not bare — its state field names are " *
+               "`q`, `v`; name the field at the head of the address (§14.4, D-438)"
++        # The same against modes, named or absent, and a mode's unknown name (D-490).
++        @test message(ReadResolution(label = :a, selector = "get_mode(\"p\")", reason = :store_shape,
++                                     path = "p", declares = :mode_field, candidates = [:phase])) ==
++              "the read labeled `a` is get_mode(\"p\"), and the address names no mode, which only " *
++              "a bare `m` store leaves out, and `p`'s modes are named — they are `phase`; name the " *
++              "mode at the head of the address (§14.4, D-438, D-490)"
++        @test message(ReadResolution(selector = "get_mode(\"p\")", reason = :store_shape, path = "p",
++                                     declares = :mode_field)) ==
++              "the read is get_mode(\"p\"), and the address names no mode, and `p` declares no " *
++              "modes (§14.4, D-438, D-490)"
++        @test message(ReadResolution(selector = "get_mode(\"p\", :z)", reason = :undeclared, path = "p",
++                                     field = :z, declares = :mode_field, candidates = [:phase])) ==
++              "the read is get_mode(\"p\", :z), and `p` declares no mode `z` — its mode names are " *
++              "`phase` (§14.4)"
+         # A lone read carries no label (D-488), and the three reasons it brings.
+         @test message(ReadResolution(selector = "signal(\"p\", :z)", reason = :undeclared, path = "p",
+                                      field = :z, declares = :signal, candidates = [:y])) ==
+@@ -1265,6 +1287,18 @@ function diagnostics_kind_set()
+         @test startswith(rendered, "the read labeled `q` is get_state(\"p\", :q), and it is a " *
+                                    "*store* selector") &&
+               occursin("the remedy is to declare the field public", rendered)
++        # A read set's misuse lists the six selectors (§14.4, D-490).
++        @test endswith(message(ReadSetMisuse(observed = Int, reason = :not_a_selector, label = :r)),
++                       "get_state / get_deriv / get_mode / get_output / get_input_face / get_output_face (§14.4)")
++        # A mode's refusal names the output port as its one way into the log (D-490).
++        @test message(ReadResolution(label = :p, selector = "get_mode(\"p\", :phase)",
++                                     reason = :store_selector, path = "p", field = :phase,
++                                     declares = :mode_field)) ==
++              "the read labeled `p` is get_mode(\"p\", :phase), and it is a *store* selector — the " *
++              "store selectors resolve only against live stores, and this reader reads a published " *
++              "snapshot, which deliberately carries none; a mode reaches the log only through an " *
++              "output port, so the remedy is to declare one that returns the mode and read it " *
++              "(§14.4, §11.2, D-490)"
+         # A tap-set refusal names the tap the read sits in (§14.10).
+         rendered = message(TapResolution(label = :r, selector = "get_deriv(\"a/b\", :q)",
+                                          reason = :tap_kind, tap = :x, path = "a/b", list = :x))
+diff --git a/test/test_readers.jl b/test/test_readers.jl
+index 52af1f55..a57e93ed 100644
+--- a/test/test_readers.jl
++++ b/test/test_readers.jl
+@@ -1,5 +1,5 @@
+ # --- the read-selector family and the compiled reader (§14.4; increment 21) ------
+-# The five deferred reads, their resolution against a build in §13.1's
++# The six deferred reads, their resolution against a build in §13.1's
+ # collecting form, and the gather twin of `apply!` over an executor. The fixtures
+ # live at top level for `code_rules.md`'s local-scope reason; `lin_vector`
+ # and `lin_vector_point` are test_linearize.jl's.
+@@ -24,8 +24,9 @@ readable_condition(q = SVector(0.3, -0.2), acc = 4.0) =
+ # The read set the two activations share.
+ readable_reads() = reads(q = get_state("plant", :q), v = get_state("plant", "q[2]"),
+                          acc = get_state("ctl", :acc), q̇ = get_deriv("plant", :q),
+-                         a = get_deriv("plant", "q[2]"), y = get_output("plant", :y),
+-                         u = get_input_face(:u), face = get_output_face(:y))
++                         a = get_deriv("plant", "q[2]"), phase = get_mode("src", :phase),
++                         y = get_output("plant", :y), u = get_input_face(:u),
++                         face = get_output_face(:y))
+ 
+ # A struct port holding a vector and a matrix, over a vector state: the leaf
+ # address's `.name`, `[k]` and `[k,l]` steps (§14.4, D-276). Every leaf is
+@@ -56,6 +57,21 @@ x_deriv(::PoseSource, (; x)) = (q = -x.q,)
+ 
+ pose_model() = single(PoseSource())
+ 
++# Modes holding a struct and a vector beside a name. A mode is any isbits value
++# or a `Symbol`, so `get_mode` takes the full leaf address (§7.3, §14.4, D-490).
++struct PoseModes <: AbstractComponent end
++x_init(::PoseModes) = (q = 0.5,)
++m_init(::PoseModes) = (phase = :idle, pose = LeafPose(SVector(1.0, 2.0, 3.0), SMatrix{2,2}(5.0, 6.0, 7.0, 8.0)),
++                       gains = SVector(2, 3))
++y_types(::PoseModes) = (q = Float64,)
++y_state(::PoseModes, (; x)) = (q = x.q,)
++x_deriv(::PoseModes, (; x)) = (q = -x.q,)
++
++# Each step kind into a mode, and the mode whole in both spellings.
++pose_mode_reads() = reads(v2 = get_mode("c", "pose.v[2]"), m12 = get_mode("c", "pose.m[1,2]"),
++                          g2 = get_mode("c", "gains[2]"), whole = get_mode("c", "pose"),
++                          short = get_mode("c", :pose), phase = get_mode("c", :phase))
++
+ # Each step kind, the port whole in both spellings, and an index on the state.
+ pose_reads() = reads(v2 = get_output("c", "pose.v[2]"), m12 = get_output("c", "pose.m[1,2]"),
+                      m3 = get_output("c", "pose.m[3]"), whole = get_output("c", "pose"),
+@@ -119,7 +135,7 @@ world(model::Model) = (copy(model.exec.xbuf),
+ world(sim::Simulation) = world(sim.model)
+ 
+ function test_readers()
+-    @testset "the five selectors read what they name, at either activation (§14.4)" begin
++    @testset "the six selectors read what they name, at either activation (§14.4)" begin
+         for T in (Float64, D8)
+             model = Model(readable(), T; Δt_frame = 1//10, Δt_base = 1//10)
+             init!(model, readable_condition())
+@@ -127,12 +143,13 @@ function test_readers()
+             r = _compile_reads(readable_reads(), model.deployment.build, T)
+             v = gather_reads(r, model.exec)
+ 
+-            @test keys(v) === (:q, :v, :acc, :q̇, :a, :y, :u, :face)
++            @test keys(v) === (:q, :v, :acc, :q̇, :a, :phase, :y, :u, :face)
+             @test v.q == SVector{2,T}(0.3, -0.2)     # the whole leaf, out of `xbuf`
+             @test v.v === v.q[2]                     # an index step reads one component
+             @test v.acc === 4.0                      # the discrete store, pinned Float64
+             @test v.q̇[1] === v.q[2]                  # `x_deriv`'s own output, out of `ẋbuf`
+             @test v.a === v.q̇[2]
++            @test v.phase === :running               # the `m` store, as the condition set it
+             @test v.y === v.q[1]                     # the stage-1 port's cell
+             @test v.u === T(1.5)                     # the root input cell
+             @test v.face === v.y                     # the exported face is its producer's cell
+@@ -356,8 +373,9 @@ function test_readers()
+             twin = gather_reads(_compile_reads(
+                 reads(q = get_state("inner/plant", :q), v = get_state("inner/plant", "q[2]"),
+                       acc = get_state("inner/ctl", :acc), q̇ = get_deriv("inner/plant", :q),
+-                      a = get_deriv("inner/plant", "q[2]"), y = get_output("inner/plant", :y),
+-                      u = get_input_face(:drive), face = get_output_face(:lift)), wrapped_build, T), model.exec)
++                      a = get_deriv("inner/plant", "q[2]"), phase = get_mode("inner/src", :phase),
++                      y = get_output("inner/plant", :y), u = get_input_face(:drive),
++                      face = get_output_face(:lift)), wrapped_build, T), model.exec)
+             @test mounted === twin                                # field by field, labels included
+             @test mounted.q == SVector{2,T}(0.3, -0.2) && mounted.u === T(1.5)
+             @test mounted.v === mounted.q[2]                      # the leaf address carried through
+@@ -713,8 +731,8 @@ end
+ # Every home `gather` reads at rest, a mount included: the walk as data against
+ # the compiled reader, so the two paths cannot drift.
+ hand_reads() = reads(q = get_state("plant", :q), v = get_state("plant", "q[2]"),
+-                     acc = get_state("ctl", :acc), y = get_output("plant", :y),
+-                     u = get_input_face(:u), face = get_output_face(:y))
++                     acc = get_state("ctl", :acc), phase = get_mode("src", :phase),
++                     y = get_output("plant", :y), u = get_input_face(:u), face = get_output_face(:y))
+ 
+ function test_gather_by_hand()
+     @testset "`gather` on a source walks what the compiled reader reads, on every source (§14.4, D-488)" begin
+@@ -722,7 +740,8 @@ function test_gather_by_hand()
+         init!(model, readable_condition())
+         @test gather(model, hand_reads()) ==
+               gather_reads(_compile_reads(hand_reads(), model.deployment.build), model.exec)
+-        @test gather(model, hand_reads()) == (q = SVector(0.3, -0.2), v = -0.2, acc = 4.0, y = 0.3, u = 1.5, face = 0.3)
++        @test gather(model, hand_reads()) ==
++              (q = SVector(0.3, -0.2), v = -0.2, acc = 4.0, phase = :running, y = 0.3, u = 1.5, face = 0.3)
+         @test gather(model, get_state("plant", "q[2]")) === -0.2
+         wrapped = Model(wrapped_readable(); Δt_frame = 1//10, Δt_base = 1//10)
+         init!(wrapped, at("inner", readable_condition()))
+@@ -845,4 +864,72 @@ function test_gather_by_hand()
+         d = diagnostic(failure(() -> series(sim, tap_set)))
+         @test d isa ReadSetMisuse && d.reason === :tap_set && d.observed === Taps
+     end
++    @testset "`get_mode` reads a mode as `get_state` reads a discrete field, on the readers of live stores alone (§14.4, §14.7, §14.10, D-490)" begin
++        # The full address on a mode, by hand and compiled alike, at either
++        # activation: the `m` store keeps `m_init`'s type under a `Dual` world.
++        for T in (Float64, D8)
++            model = Model(single(PoseModes()), T; Δt_frame = 1//10)
++            init!(model, at("c", set(m = (phase = :on, gains = SVector(4, 5)))))
++            compiled = gather_reads(_compile_reads(pose_mode_reads(), model.deployment.build, T), model.exec)
++            @test gather(model, pose_mode_reads()) == compiled
++            @test compiled.whole === compiled.short === LeafPose(SVector(1.0, 2.0, 3.0), SMatrix{2,2}(5.0, 6.0, 7.0, 8.0))
++            @test (compiled.v2, compiled.m12, compiled.g2, compiled.phase) === (2.0, 7.0, 5, :on)
++            @test gather(model, get_mode("c", "pose.m[2,1]")) === 6.0
++        end
++        # A bare `m` store takes a headless address, its head the letter.
++        bare = Model(bare_world(); Δt_frame = 1//10, Δt_base = 1//10)
++        init!(bare, combine(set(u = (u = 0.5, p = 0.0)), at("latch", set(m = true))))
++        bare_reads = reads(m = get_mode("latch"), m_named = get_mode("latch", :m))
++        @test gather(bare, bare_reads) == gather_reads(_compile_reads(bare_reads, bare.deployment.build), bare.exec) ==
++              (m = true, m_named = true)
++        # The compiled read of an `m` store allocates nothing.
++        reader = _compile_reads(bare_reads, bare.deployment.build)
++        gather_reads(reader, bare.exec)
++        @test @ballocated(gather_reads($reader, $bare.exec)) == 0
++        # The refusals, collected: a headless address against named modes, an
++        # unknown mode, a component with no modes and a discrete one, an
++        # assembly's path, a step into a `Symbol` and a named head on a bare `m`.
++        model = Model(readable(); Δt_frame = 1//10, Δt_base = 1//10)
++        init!(model, readable_condition())
++        err = failure(() -> gather(model, reads(a = get_mode("src"), b = get_mode("src", :phse),
++                                                c = get_mode("plant"), d = get_mode("plant", :phase),
++                                                e = get_mode("ctl"), f = get_mode("", :phase),
++                                                g = get_mode("src", "phase.x"))))
++        @test [(d.label, d.reason, d.declares, d.candidates) for d in diagnostics(err)] ==
++              [(:a, :store_shape, :mode_field, [:phase]), (:b, :undeclared, :mode_field, [:phase]),
++               (:c, :store_shape, :mode_field, Symbol[]), (:d, :undeclared, :mode_field, Symbol[]),
++               (:e, :store_shape, :mode_field, Symbol[]), (:f, :assembly_path, nothing, Symbol[]),
++               (:g, :opaque_leaf, nothing, Symbol[])]
++        d = diagnostic(failure(() -> gather(bare, get_mode("latch", :phase))))
++        @test (d.reason, d.declares, d.candidates, d.label) == (:undeclared, :mode_field, [:m], nothing)
++        # A simulation reads its model's; every snapshot-bound reader refuses it by source.
++        sim = Simulation(readable(); Δt_frame = 1//10, Δt_base = 1//10)
++        init!(sim, readable_condition())
++        @test gather(sim, get_mode("src", :phase)) === :running === modes(sim, "src").phase
++        wrapped = Model(wrapped_readable(); Δt_frame = 1//10, Δt_base = 1//10)
++        init!(wrapped, at("inner", readable_condition()))
++        @test gather(wrapped, at("inner", reads(p = get_mode("src", :phase)))) === (p = :running,)
++        for refused in (() -> gather(latest(sim), reads(p = get_mode("src", :phase))),
++                        () -> series(sim, reads(p = get_mode("src", :phase))),
++                        () -> attach!(sim, Pad("t"), Readout(p = get_mode("src", :phase))))
++            d = only(diagnostics(failure(refused)))
++            @test d isa ReadResolution && (d.reason, d.declares, d.field) == (:store_selector, :mode_field, :phase)
++        end
++        @test isempty(sim.plane.roster)
++        # No tap list takes it, a mode having no derivative.
++        err = failure(() -> linearize(sim, taps(x = (a = get_mode("src", :phase),), y = (b = get_mode("src", :phase),))))
++        @test [(d.label, d.reason, d.list, d.tap) for d in diagnostics(err)] ==
++              [(:a, :tap_kind, :x, nothing), (:b, :tap_kind, :y, nothing)]
++        # A trim problem's read set takes it, validated against `m_init`.
++        mode_problem(name) = TrimProblem(guess = (;), lower = (;), upper = (;),
++                                         condition = d -> readable_condition(),
++                                         reads = reads(p = get_mode("src", name), q = get_state("plant", :q)),
++                                         residuals = (r, d) -> (z = 0.0 * r.q[1],), tolerances = (z = 1e-9,),
++                                         checks = (r, d) -> (running = r.p === :running ? 0.0 : 1.0,),
++                                         check_tolerances = (running = 0.5,))
++        trimmed = Simulation(readable(); Δt_frame = 1//10, Δt_base = 1//10)
++        @test trim!(trimmed, mode_problem(:phase); baseline = readable_condition()).committed_checks === (running = 0.0,)
++        d = only(filter(d -> d isa ReadResolution, diagnostics(failure(() -> trim!(trimmed, mode_problem(:phse); baseline = readable_condition())))))
++        @test (d.label, d.reason, d.declares, d.candidates) == (:p, :undeclared, :mode_field, [:phase])
++    end
+ end

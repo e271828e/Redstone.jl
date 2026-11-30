@@ -385,10 +385,10 @@ index 02096328..a9648327 100644
      end
      addr = layout.addr[(path, head)]
 diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
-index 24613fd1..0d65c719 100644
+index 197c3546..1bc27d1a 100644
 --- a/test/test_diagnostics.jl
 +++ b/test/test_diagnostics.jl
-@@ -1069,8 +1069,29 @@ function diagnostics_kind_set()
+@@ -1071,8 +1071,29 @@ function diagnostics_kind_set()
          @test message(ReadResolution(selector = "get_output(\"c\", :u)", reason = :input_port_not_output,
                                       path = "c", field = :u, producer = ("", :u))) ==
                "the read is get_output(\"c\", :u), and `u` is an *input* of `c`, fed by the root " *

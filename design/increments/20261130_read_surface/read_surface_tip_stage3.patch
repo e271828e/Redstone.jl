@@ -71,7 +71,7 @@ index 41db04d5..a5eff5c7 100644
  
  With a 1 s frame the method chooses its steps from its error estimate. The
 diff --git a/design/increments/roadmap_tutorial.md b/design/increments/roadmap_tutorial.md
-index d3ed800c..53e770ab 100644
+index efd66dea..d9316a71 100644
 --- a/design/increments/roadmap_tutorial.md
 +++ b/design/increments/roadmap_tutorial.md
 @@ -36,8 +36,8 @@ to one increment goes to that increment's notes.
@@ -85,7 +85,7 @@ index d3ed800c..53e770ab 100644
  
  | # | Chapter | The reader builds | Domain idea | Framework features | Evidence shown |
  |---|---|---|---|---|---|
-@@ -461,8 +461,8 @@ the coordinator's guess, and the user confirmed it on the pilot.
+@@ -465,8 +465,8 @@ the coordinator's guess, and the user confirmed it on the pilot.
  6. **A page has one shape.** It opens with what the chapter builds and the
     result it ends at. Then come the steps, each a need, the code that
     meets it and its output. A check against a hand result follows the

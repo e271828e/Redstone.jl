@@ -617,10 +617,10 @@ index a9648327..1a6c58bd 100644
 +    refusal(:input_port_not_output; producer = producer)
  end
 diff --git a/src/sim.jl b/src/sim.jl
-index 89d9bc47..1781e539 100644
+index 8c3eb6eb..f285b577 100644
 --- a/src/sim.jl
 +++ b/src/sim.jl
-@@ -2881,8 +2881,13 @@ before anything is published.
+@@ -2883,8 +2883,13 @@ before anything is published.
  
  A reader on any task may hold a snapshot for as long as it likes without
  coordinating with the loop, since nothing in it is ever written again. Read a
@@ -636,7 +636,7 @@ index 89d9bc47..1781e539 100644
  """
  latest(sim::Simulation) = @atomic :acquire sim.plane.published.latest
  
-@@ -2977,11 +2982,12 @@ and `boundary` beside `columns`, a `NamedTuple` keyed as the read set labels its
+@@ -2979,11 +2984,12 @@ and `boundary` beside `columns`, a `NamedTuple` keyed as the read set labels its
  entries. Before anything is published the columns are empty, typed all the same.
  
  `series` is refused as `ServiceLifecycle` while `running`, as `logged` is. A
@@ -654,7 +654,7 @@ index 89d9bc47..1781e539 100644
  """
  function series(sim::Simulation, @nospecialize(read_set::Reads))
      # a label the series' fields already take could not read as a property
-@@ -3000,9 +3006,9 @@ end
+@@ -3002,9 +3008,9 @@ end
  
  # A bare NamedTuple of selectors is the read side's §14.2 misuse, refused with
  # the directive `reads` names rather than a `MethodError`, as `_compile_reads`
@@ -667,7 +667,7 @@ index 89d9bc47..1781e539 100644
  
  # One column, the function barrier: specialized on the entry's leaf type and
  # chain alone, the eltype read off the resolved chain so an empty log yields
-@@ -3054,17 +3060,18 @@ end
+@@ -3056,17 +3062,18 @@ end
  
  # The table's reads on the simulation, each forwarded to its model (model.jl, D-317).
  
@@ -699,10 +699,10 @@ index 89d9bc47..1781e539 100644
 +gather(sim::Simulation, @nospecialize(read)) = (assert_stopped(sim, :gather); gather(sim.model, read))
 +modes(sim::Simulation, path::String) = (assert_stopped(sim, :modes); modes(sim.model, path))
 diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
-index 0d65c719..3443f093 100644
+index 1bc27d1a..8db29c9d 100644
 --- a/test/test_diagnostics.jl
 +++ b/test/test_diagnostics.jl
-@@ -1078,20 +1078,20 @@ function diagnostics_kind_set()
+@@ -1080,20 +1080,20 @@ function diagnostics_kind_set()
          # A headless `signal`: the table's names at a primitive, or none declared.
          @test message(ReadResolution(selector = "signal(\"\")", reason = :port_shape, path = "",
                                       declares = :signal, candidates = [:power, :u, :y])) ==
@@ -729,7 +729,7 @@ index 0d65c719..3443f093 100644
          # At a primitive root the input port is a root input, itself a signal.
          @test message(ReadResolution(selector = "get_output(\"\", :δe)", reason = :input_port_not_output,
                                       path = "", field = :δe, producer = ("", :δe))) ==
-@@ -1504,6 +1504,17 @@ function diagnostics_kind_set()
+@@ -1506,6 +1506,17 @@ function diagnostics_kind_set()
                                              legal = [:consistent]))
          @test startswith(rendered, "`checkpoint` on a model whose status is `:built` — a " *
                                     "model's state is read at `:consistent`")

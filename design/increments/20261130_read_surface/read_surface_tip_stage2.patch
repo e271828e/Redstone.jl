@@ -766,10 +766,10 @@ index 6dc24d70..02096328 100644
 +    (addr, first(resolved))
 +end
 diff --git a/src/sim.jl b/src/sim.jl
-index 0f948d21..89d9bc47 100644
+index 2ac241a0..8c3eb6eb 100644
 --- a/src/sim.jl
 +++ b/src/sim.jl
-@@ -2822,7 +2822,7 @@ function publish!(sim::Simulation, roster::Vector{RosterEntry},
+@@ -2824,7 +2824,7 @@ function publish!(sim::Simulation, roster::Vector{RosterEntry},
      run = sim.run
      snapshot = Snapshot(sim.model.exec.clock.t, run.frame, run.boundary,
                          capture_stores(sim.model.exec.store),
@@ -778,7 +778,7 @@ index 0f948d21..89d9bc47 100644
      run.boundary += 1
      @atomic :release sim.plane.published.latest = snapshot
      # reloaded, so the log stores the box the release-store made (§9.8)
-@@ -2881,7 +2881,7 @@ before anything is published.
+@@ -2883,7 +2883,7 @@ before anything is published.
  
  A reader on any task may hold a snapshot for as long as it likes without
  coordinating with the loop, since nothing in it is ever written again. Read a
@@ -787,7 +787,7 @@ index 0f948d21..89d9bc47 100644
  of [`signal`](@ref).
  """
  latest(sim::Simulation) = @atomic :acquire sim.plane.published.latest
-@@ -3054,19 +3054,17 @@ end
+@@ -3056,19 +3056,17 @@ end
  
  # The table's reads on the simulation, each forwarded to its model (model.jl, D-317).
  
@@ -821,10 +821,10 @@ index 0f948d21..89d9bc47 100644
 +gather(sim::Simulation, @nospecialize(read)) = gather(sim.model, read)
  modes(sim::Simulation, path::String) = modes(sim.model, path)
 diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
-index 40d5afce..24613fd1 100644
+index 3fbe63aa..197c3546 100644
 --- a/test/test_diagnostics.jl
 +++ b/test/test_diagnostics.jl
-@@ -1061,6 +1061,26 @@ function diagnostics_kind_set()
+@@ -1063,6 +1063,26 @@ function diagnostics_kind_set()
                "the read labeled `a` is get_state(\"p\"), and the address names no field, which only " *
                "a bare store leaves out, and `p`'s state is not bare — its state field names are " *
                "`q`, `v`; name the field at the head of the address (§14.4, D-438)"

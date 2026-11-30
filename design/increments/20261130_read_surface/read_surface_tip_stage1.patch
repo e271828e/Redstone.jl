@@ -349,10 +349,10 @@ index de18d3eb..802eee90 100644
              values_of(state(dual, "c")) == vec2(state(held, "c")))
  end
 diff --git a/design/rules/code_rules.md b/design/rules/code_rules.md
-index 3c78f4bb..0625daeb 100644
+index abfb33e3..8bfb4ea9 100644
 --- a/design/rules/code_rules.md
 +++ b/design/rules/code_rules.md
-@@ -196,7 +196,7 @@ Traps the code does not warn about, each hit more than once while building:
+@@ -161,7 +161,7 @@ Traps the code does not warn about, each hit more than once while building.
    typed decimal on the lattice is that float; `k * Float64(Δt_frame)` is
    not, and can sit an ulp off. A step's length is the difference of its two
    clocks (D-455); a derived index takes the helper its sibling door uses;
@@ -1497,10 +1497,10 @@ index 47e44b46..6dc24d70 100644
      addr = act.layout.addr[("", read.head)]
      chain = _leaf_chain(read, _port_type(addr), diags)
 diff --git a/src/sim.jl b/src/sim.jl
-index 6657c456..0f948d21 100644
+index b2688613..2ac241a0 100644
 --- a/src/sim.jl
 +++ b/src/sim.jl
-@@ -2881,8 +2881,8 @@ before anything is published.
+@@ -2883,8 +2883,8 @@ before anything is published.
  
  A reader on any task may hold a snapshot for as long as it likes without
  coordinating with the loop, since nothing in it is ever written again. Read a
@@ -1511,7 +1511,7 @@ index 6657c456..0f948d21 100644
  """
  latest(sim::Simulation) = @atomic :acquire sim.plane.published.latest
  
-@@ -3055,18 +3055,18 @@ end
+@@ -3057,18 +3057,18 @@ end
  # The table's reads on the simulation, each forwarded to its model (model.jl, D-317).
  
  # Design: §7.3, Appendix B, D-317, D-440.
@@ -1538,10 +1538,10 @@ index 6657c456..0f948d21 100644
  state(sim::Simulation, path::String) = state(sim.model, path)
  modes(sim::Simulation, path::String) = modes(sim.model, path)
 diff --git a/test/imports.jl b/test/imports.jl
-index f2b61e2f..2edd4adf 100644
+index 4abe66b8..4eefd7cd 100644
 --- a/test/imports.jl
 +++ b/test/imports.jl
-@@ -60,8 +60,8 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
+@@ -59,8 +59,8 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
      classify, classify_bundle_field, classify_tier, closed, combine, compile, compile_plan,
      condition, declarations, declarations_found, declared_at, descriptor,
      detach!, diagnostic, diagnostics, drain!, evaluate!, event_bundle_names, face_routes, flatten!, flatten_tree!,
@@ -1552,7 +1552,7 @@ index f2b61e2f..2edd4adf 100644
      invoke_declaration, invoke_probed,
      input_wires, input_faces, input_passthrough, linearize,
      is_bare, is_greedy, is_input, is_output, keyed_ins, keyed_outs, kinds,
-@@ -69,12 +69,12 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
+@@ -68,12 +68,12 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
      logline, loop, m_init, map_input, map_output, margin, margin!, membership, message, mode, modes,
      mutable_position, nleaves, offtick_boundary!, orphaned,
      output_wires, output_faces, output_passthrough, overlay!,
@@ -2424,10 +2424,10 @@ index 173b1f31..83f0b52f 100644
          @test @ballocated(drain!($sim, $(sim.plane.roster)), setup = ($dense()), evals = 1) == 0
      end
 diff --git a/test/test_devices.jl b/test/test_devices.jl
-index 045f34d1..65373296 100644
+index 5a534e64..4d87b27d 100644
 --- a/test/test_devices.jl
 +++ b/test/test_devices.jl
-@@ -294,7 +294,7 @@ function test_devices()
+@@ -295,7 +295,7 @@ function test_devices()
          # The staged batch was applied by a drain the stop did not beat, or still
          # pends in the cell — exactly one of the two, timing's choice — and init!
          # clears whatever pends with the trajectory it predates (§12.6).
@@ -2436,7 +2436,7 @@ index 045f34d1..65373296 100644
                ((@atomic handle.writer.cell.pending) !== nothing)
          init!(sim, set(u = (a = 0.0, b = 0.0)))
          @test (@atomic handle.writer.cell.pending) === nothing
-@@ -1164,7 +1164,7 @@ function test_devices()
+@@ -1165,7 +1165,7 @@ function test_devices()
              attach!(sim, Pad("p"), Enumerated("a"))
              init!(sim, set(u = (a = 0.0, b = 0.0)))
              run!(sim; t_end = 0.5)
@@ -2445,7 +2445,7 @@ index 045f34d1..65373296 100644
          end
          @test trajectories[1] === trajectories[2]
      end
-@@ -1240,14 +1240,14 @@ function test_devices()
+@@ -1241,14 +1241,14 @@ function test_devices()
          @test pending(greedy_handle, 1) === nothing       # another device's write is invisible
          snapshot = latest(sim)
          @test peek(views[("ctl", :e)], enumerated_handle, snapshot) === 3.0
@@ -2462,7 +2462,7 @@ index 045f34d1..65373296 100644
          detach!(sim, dev)
          @test pending(enumerated_handle, 1) === nothing   # a read, legal on a retired handle
      end
-@@ -1262,7 +1262,7 @@ function test_devices()
+@@ -1263,7 +1263,7 @@ function test_devices()
              stage!(handle, "in" => peek(view, handle, snapshot) + 1.0)
          end
          @test pending(handle, 1) === Some(4.0)
@@ -2471,7 +2471,7 @@ index 045f34d1..65373296 100644
      end
  
      @testset "a staged edit shows through the peek while paused, and through the snapshot after the un-pause drain (§11.7, §12.1)" begin
-@@ -1277,9 +1277,9 @@ function test_devices()
+@@ -1278,9 +1278,9 @@ function test_devices()
              parked = timedwait(() -> parked_in(loop_task, sim.control.wake), 10.0) === :ok
              stage!(handle, "in" => 7.0)
              peeked = peek(view, handle, latest(sim))
@@ -2484,10 +2484,10 @@ index 045f34d1..65373296 100644
              stop!(sim)
              (parked, peeked, held_back, applied, after)
 diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
-index 0fd5272b..40d5afce 100644
+index 394b36a5..3fbe63aa 100644
 --- a/test/test_diagnostics.jl
 +++ b/test/test_diagnostics.jl
-@@ -94,7 +94,7 @@ function diagnostics_channel()
+@@ -96,7 +96,7 @@ function diagnostics_channel()
          # applied by a drain the stop did not beat, or still pending in the cell:
          # exactly one of the two, timing's choice.
          p = @atomic handle.writer.cell.pending
@@ -2496,7 +2496,7 @@ index 0fd5272b..40d5afce 100644
      end
  
      @testset "the ring's bound is the rate limit: 16 retained, excess to the counts (§11.8)" begin
-@@ -540,24 +540,24 @@ function diagnostics_kind_set()
+@@ -542,24 +542,24 @@ function diagnostics_kind_set()
                             path = "a/b", field = :q, declares = :state_field, candidates = [:x]),
              ReadResolution(label = :r, selector = "get_output(\"a/b\")", reason = :port_shape,
                             path = "a/b", declares = :output_port, candidates = [:y, :power]),
@@ -2529,7 +2529,7 @@ index 0fd5272b..40d5afce 100644
                             path = "a", field = :q, candidates = [:y]),
              ReadResolution(label = :r, selector = "get_state(\"b\", :q)", mount = "a", reason = :undeclared,
                             path = "a/b", field = :q, declares = :state_field, candidates = [:p]),
-@@ -565,7 +565,7 @@ function diagnostics_kind_set()
+@@ -567,7 +567,7 @@ function diagnostics_kind_set()
              ReadResolution(label = :r, selector = "get_output(\"a/b\", \"pose.q_eb[\")",
                             reason = :leaf_syntax, path = "a/b", leaf = "pose.q_eb[",
                             step = "["),
@@ -2538,7 +2538,7 @@ index 0fd5272b..40d5afce 100644
              ReadResolution(label = :r, selector = "get_output(\"a/b\", \"gs.q\")",
                             reason = :no_such_field, path = "a/b", field = :gs,
                             leaf = "gs.q", step = ".q", declared = GearState{Float64},
-@@ -576,15 +576,15 @@ function diagnostics_kind_set()
+@@ -578,15 +578,15 @@ function diagnostics_kind_set()
              ReadResolution(label = :r, selector = "get_output(\"a/b\", \"terrain.h0\")",
                             reason = :opaque_leaf, path = "a/b", field = :terrain,
                             leaf = "terrain.h0", step = ".h0", declared = OffsetField{Float64}),
@@ -2558,7 +2558,7 @@ index 0fd5272b..40d5afce 100644
                             field = :q, leaf = "q[4]", step = "[4]",
                             declared = SVector{3,Float64}),
              TapResolution(label = :r, selector = "get_deriv(\"a/b\", :q)", reason = :tap_kind,
-@@ -595,19 +595,19 @@ function diagnostics_kind_set()
+@@ -597,19 +597,19 @@ function diagnostics_kind_set()
                            tap = :x, path = "a/b", field = :q, declared = SVector{2,Float64}),
              TapResolution(label = :r, selector = "get_output(\"a/b\", :gs)", reason = :vector_tap,
                            tap = :y, path = "a/b", field = :gs, declared = GearState{Float64}),
@@ -2583,7 +2583,7 @@ index 0fd5272b..40d5afce 100644
                            tap = :u, field = :gs, leaf = "gs.h", step = ".h",
                            declared = GearState{Float64}),
              TrimProblemInvalid(field = :guess, reason = :not_a_namedtuple, observed = Int),
-@@ -991,7 +991,7 @@ function diagnostics_kind_set()
+@@ -993,7 +993,7 @@ function diagnostics_kind_set()
          @test message(WireTypeMismatch(path = "a/s", face = :u, declared = Float64,
                                         producer_path = "a/r", producer_port = :y, observed = Bool)) ==
                "`a/s/u` declared Float64, fed from `a/r/y`::Bool"
@@ -2592,7 +2592,7 @@ index 0fd5272b..40d5afce 100644
                                                reason = :internally_wired, field = :u,
                                                producer = ("p/g", :y))),
                         "`u` is fed by `p/g/y`, so no root input holds it — a mounted " *
-@@ -1066,10 +1066,10 @@ function diagnostics_kind_set()
+@@ -1068,10 +1068,10 @@ function diagnostics_kind_set()
                "the read labeled `a` is get_output(\"p\"), and the address names no output port, " *
                "which only a bare contract leaves out, and `p`'s are named, `y`, `power`; name the " *
                "port at the head of the address (§14.4, D-437)"
@@ -2605,7 +2605,7 @@ index 0fd5272b..40d5afce 100644
                "which only a primitive's bare contract leaves out, and `p` is an assembly, whose " *
                "faces are named — they are `out`; name the face at the head of the address (§14.9, D-437)"
          @test message(ConditionResolution(path = "a/b", store = :x, field = nothing,
-@@ -1091,7 +1091,7 @@ function diagnostics_kind_set()
+@@ -1093,7 +1093,7 @@ function diagnostics_kind_set()
                "faces it sets, `set(; u = (face = …,))` (§14.2, D-437) [at(\"bp\") → set(u)]"
          # A face name renders in backticks as spelled, never shell-quoted.
          @test occursin("`thr[2]` is no root input face",
