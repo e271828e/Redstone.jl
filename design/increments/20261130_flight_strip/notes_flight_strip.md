@@ -97,7 +97,10 @@ coordinator's.
   last sentence ends "carries over (D-475)". The paragraph cites
   `c172x_design.jl`, where the spec had said `c172x_ctl`.
 - **R17. The code follows.** The three code spots of section 8 are fixed
-  in their own commit, apart from the spec's.
+  in their own commit, apart from the spec's. Done in `bb75870e`: seven
+  lines in `src/readers.jl`, `src/declare.jl` and
+  `test/test_diagnostics.jl`. The routed subset ran green, 4464 of 4464,
+  as a stage commit asks. The gate is owed once for the increment.
 
 ## 3. The stages
 
