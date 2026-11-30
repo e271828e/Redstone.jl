@@ -9957,9 +9957,8 @@ structurally absent from framework tasks ([D-386][d-386]).
 **The thread budget is a documented sizing rule and a startup warning, not a
 hard error** ([D-027][d-027]).
 
-The scheduler stall FlightCore's `nthreads` error prevented cannot reproduce
-here, for two reasons. The loop yields every frame. Nothing couples a stall to
-anyone else.
+No scheduler stall can occur here, for two reasons. The loop yields every
+frame. Nothing couples a stall to anyone else.
 
 Undersized sessions degrade to laggy inputs and stale [snapshots](#g-snapshot) (the immutable
 per-boundary publications), which are visible, recoverable states.
@@ -10118,9 +10117,9 @@ device task or the loop itself ends first.
 3. Unblock device-specific blocking calls. The hook is `unblock!(device)`,
    default no-op. A network input's override closes its own socket, which
    raises in the blocked task. The framework wrapper catches that raise and
-   treats it as shutdown ([D-402][d-402]). This demotes FlightCore's EOT convention from
-   essential shutdown mechanism to an optional wire-protocol courtesy between
-   remote peers.
+   treats it as shutdown ([D-402][d-402]). A remote peer's end-of-transmission
+   message (EOT) is therefore an optional courtesy of the wire protocol, never
+   the mechanism shutdown relies on.
 4. Loop bodies exit. The exit is the author's own `while running(handle)`
    loop, the authoring contract of [§11.6][s11-6]. That authoring contract
    teaches two obligations, the predicate check and interruptible blocking
@@ -10140,7 +10139,7 @@ device task or the loop itself ends first.
    run ended). The logging backend presents the diagnostic, with the terminal
    snapshot preceding the join ([D-201][d-201], [D-203][d-203]).
 6. Device-initiated paths. A device exits voluntarily when its loop body
-   returns, at a peer's EOT, for instance. No `should_close` hook exists ([§11.6][s11-6]).
+   returns, at a peer's EOT, for instance. The return alone signals the exit ([§11.6][s11-6]).
    With [`should_abort`](#g-should_abort) (the per-attachment failure policy, an `attach!` keyword)
    set, the wrapper's exit path also requests a sim stop. Otherwise the sim
    continues with the device's *task* absent. Its [staging cell](#g-staging-cell) (where the
@@ -10155,9 +10154,8 @@ device task or the loop itself ends first.
 7. Loop-side failure. A failure on the loop's own side runs steps (1) through
    (5) from the catch path ([D-030][d-030]). [§13.6][s13-6] specifies that
    path, which discards the failed boundary and promotes the previous snapshot
-   to final. FlightCore's `SimulationTermination` catch path was the
-   precedent. The exception-based termination idiom itself has no place here
-   ([§13.5][s13-5], [D-060][d-060]). Devices therefore unwind cleanly
+   to final. A model never ends a run by throwing, so this catch path serves
+   failures alone ([§13.5][s13-5], [D-060][d-060]). Devices therefore unwind cleanly
    regardless of who died.
 
 The ordered part, in one line:
@@ -10220,9 +10218,9 @@ from any other's. Once stopped, `detach!` can remove a roster entry and
 release its claims ([D-106][d-106]).
 
 The next run re-acquires everything. The next `run!` re-runs device
-`init!`, since resource acquisition is per-run ([D-093][d-093]). The
-precedent is FlightCore's network device, `network.jl`, which created a new
-socket at each `init!`. The next `run!` also spawns fresh tasks against the
+`init!`, since resource acquisition is per-run ([D-093][d-093]). A
+network device, for instance, opens a new socket at each `init!`. The next
+`run!` also spawns fresh tasks against the
 [§12.3][s12-3] counter, which is never re-armed. Each task reads its
 `last_seen` off the counter at spawn ([D-403][d-403]). While stopped there are no device
 tasks at all, so voluntary exit and the [§12.2][s12-2] liveness [heartbeat](#g-heartbeat) are
@@ -10435,20 +10433,18 @@ the run. A forced throw that cuts a frame is the frame's failure, above.
 
 This section settles what the [periphery](#g-periphery) (everything outside the loop that
 exchanges data with it) may do to a running model. The periphery's attached
-participants are its [devices](#g-device). The section surveys FlightCore's mid-run
-mutations, states the clock criterion that maps scripts to [components](#g-component) (units of
-modeling), eliminates FlightCore's per-step hook `user_callback!`, covers manual
-events and mid-run re-initialization, and ends with the doctrine's final form.
+participants are its [devices](#g-device). The section names the two archetypes of
+mid-run scripts, states the clock criterion that maps scripts to
+[components](#g-component) (units of modeling), rules out a per-step hook on the
+periphery, covers manual events and mid-run re-initialization, and ends with
+the doctrine's final form.
 
-What the consumers demonstrably mutate mid-run is surveyed here. The line
-references are to `c172_demos.jl`, FlightCore's demo file. FlightCore's
-`user_callback!` has exactly two archetypes. The first is the timetable
-script, `elevator_offset` as a function of `t` (c172_demos.jl:290). The second
-is the synthetic pilot, a phase FSM (finite-state machine) reading `y` and
-writing mode requests, references, flaps and wind (c172_demos.jl:423, 525).
-Both write only `u` fields. No demo, test or GUI path pokes `x`/`s` mid-run,
-and `init!`/trim appear only between construction and `run!`
-(c172_demos.jl:303).
+Two archetypes cover the scripts that act on a running model. The first is the
+timetable script, such as an elevator offset (a bias on the command to the
+pitch control surface) given as a function of `t`. The second is the synthetic
+pilot, a phase FSM (finite-state machine) reading the outputs `y` and writing
+mode requests, references, flap settings and wind. Both write only the inputs
+`u`. Neither writes the continuous state `x` or the discrete state `s` mid-run.
 
 **A sim-time script becomes a [scenario component](#g-scenario-component), and a wall-clock interaction
 becomes a device** ([D-031][d-031]). A scenario component is an ordinary periodic
@@ -10457,53 +10453,56 @@ behavior, which is why they become scenario components. Both archetypes are
 clocked by *sim time*, `t`, the trajectory. Mapping them to devices is rejected
 ([D-031][d-031]). The clock is the criterion.
 
-A script mapped to a component is periodic discrete, with `Dₛ = 1` for the
-`dt = 0.02` callbacks FlightCore had, `Dₛ` being the multiplier in
-`Relative(D)` ([§8.7][s8-7]). It executes synchronously in the loop,
+A script mapped to a component is periodic discrete. Its rate is set by `Dₛ`,
+the multiplier in `Relative(D)` ([§8.7][s8-7]). It executes synchronously in the loop,
 deterministic paced or unpaced. It is replayed by recomputation, with no
 [trace](#g-trace) (the records of each frame's drained inputs). A device, by
 contrast, is traced and replayed from the trace.
 
-The component mapping is strictly richer than the callback it replaces.
+The component mapping is strictly richer than a per-step callback holding the
+same script.
 
-- The callback's `Ref(:init)` phase closure becomes honest `s`, which a
-  [port](#g-port) (one declared name with its cell) can publish to
-  [snapshots](#g-snapshot), logs and plots. A snapshot is the immutable
-  per-boundary publication.
+- A callback would keep its phase in a closure that nothing outside it can
+  read. The component keeps it as honest `s`, which a [port](#g-port) (one
+  declared name with its cell) can publish to [snapshots](#g-snapshot), logs
+  and plots. A snapshot is the immutable per-boundary publication.
 - Inputs arrive fresh from the same [boundary](#g-boundary) (a published consistency point), by
-  topological order. The callback ran post-step, one boundary staler.
+  topological order. A callback run after the step would read them one
+  boundary staler.
 - The pure timetable script is a one-liner reading the clock out of its
   [bundle](#g-bundle) (the NamedTuple of zero-copy views a component function
   receives). That one-liner is `y_direct(c, (; t)) = (; offset = profile(t))`,
   exact at its own [ticks](#g-tick), with no latch state of its own. A tick
   is an instant at which a discrete component's stages and update run.
 - In a scenario configuration the script drives the input ports of the avionics
-  (the onboard flight systems). [§11.7][s11-7] therefore renders a front end's
-  corresponding widgets read-only, each showing its source ([D-310][d-310]). Its
-  port-resolution rule resolves FlightCore's demo-vs-GUI dead-slider fight.
+  (the onboard flight systems a pilot commands). [§11.7][s11-7] therefore
+  renders a front end's corresponding widgets read-only, each showing its
+  source ([D-310][d-310]). Its port-resolution rule gives each such port one
+  writer, so no widget looks live while the script overwrites it.
 
-**`user_callback!` is eliminated** ([D-031][d-031]). It is the periphery's
-`f_step!`, FlightCore's unconditional per-step hook ([§2.5][s2-5]), and cheap
-composition leaves it without justification. Its call sites migrate to
-scenario components, not devices.
+**The periphery has no per-step hook** ([D-031][d-031]). Such a hook would be
+the periphery's copy of the unconditional per-step hook that the formalism
+excludes ([§2.5][s2-5]). Cheap composition leaves it without justification. A
+script that would live in one is a scenario component, not a device.
 
 **Manual event triggering needs no mechanism** ([D-031][d-031]). It takes a
 [root input](#g-root-input) (the root component's own input face) plus a
 [non-localized](#g-non-localized) [guard](#g-guard) (an edge check at
 step boundaries only, with no root-finding) reading that root input. That is
 already expressible in settled machinery. The [levels doctrine](#g-levels-doctrine) (staged values are
-levels, never deltas) applies ([§11.4][s11-4]), with latched commands or counters. The
-engine start/stop buttons of FlightCore's demos were `u`-writes.
+levels, never deltas) applies ([§11.4][s11-4]), with latched commands or counters.
+An engine's start and stop buttons, for instance, are writes to a root input
+that a guard reads.
 
-**Mid-run re-initialization is not built** ([D-031][d-031]), because it is not
-demonstrated. Initialization and trim are [stopped-sim](#g-stopped-sim) workflows, first-class
-services of [§14][s14]. No concurrency perimeter exists there. There is no loop and no
-devices, just plain single-task code. The shape of the [guarded addition](#g-guarded-addition) (a
-capability the design admits but does not build) is on record should demand
-appear. It would be a traced, boundary-executed intervention command applied
-through project → [sweep](#g-sweep) → publish, so that no consumer ever observes un-decoded
-state. A sweep is one pass through the execution order against the current
-state.
+**Mid-run re-initialization is not built** ([D-031][d-031]), because neither
+archetype needs it. Initialization and trim are [stopped-sim](#g-stopped-sim) workflows,
+first-class services of [§14][s14]. No concurrency perimeter exists there.
+There is no loop and no devices, just plain single-task code. The shape of the
+[guarded addition](#g-guarded-addition) (a capability the design admits but does not build) is on
+record should demand appear. It would be a traced, boundary-executed
+intervention command applied through project → [sweep](#g-sweep) → publish, so that no
+consumer ever observes un-decoded state. A sweep is one pass through the
+execution order against the current state.
 
 In the doctrine's final form, while a simulation runs, **the periphery stages
 root-input writes and issues control commands** ([§2.2][s2-2],
@@ -10677,8 +10676,7 @@ frames under `run!` ([§2.4][s2-4]), and it never waits on the pacer, whatever
 pace the control plane holds ([D-269][d-269]). `step!(sim; t_plus = 10.0)` is
 the duration spelling ([D-390][d-390]). It is mutually exclusive with `frames`, and passing
 both is `ArgumentInvalid`. It advances whole frames until the boundary time
-first covers the duration, which is the migration suite's advance-by-duration
-idiom.
+first covers the duration.
 
 Partial advance is the test-harness mode of advance, assert, advance. It is
 equally the REPL mode of fly a while, inspect, continue. Neither is a script,
