@@ -12,22 +12,6 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **The read surface** (§7.3, §14.4, D-095, D-406, D-440): two selectors
-  renamed, `get_input` to `get_input_face` and `get_face` to
-  `get_output_face`; `port` renamed `signal`; `gather` evaluating a
-  selector, a read set or a tap set on a simulation, a model or a
-  snapshot; a sixth selector, `get_mode`; a lifecycle gate on the reads
-  through a simulation; and the tutorial's first three chapters on a bare
-  primitive, with `Group` deferred to chapter 4. Ruled in conversation on 2026-11-29 and
-  2026-11-30, as one increment. Stage reached: the code landed on 2026-11-30 as
-  `5ad0fc7a`, the renames, and `eeb3be37`, the rest, eight patches built,
-  cold-reviewed and delta-checked in scratch, the gate green on the real
-  tree. The docs landed before them. What is left is the user's diff of
-  the arc, the push, and the clearing of the scratch, which the notes'
-  section 22 lists. The rulings with their reasons, what is open, the
-  record and the order of the landing are
-  `design/increments/20261130_read_surface/notes_read_surface.md`, whose
-  section 17 holds the wrap-up.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3 is next

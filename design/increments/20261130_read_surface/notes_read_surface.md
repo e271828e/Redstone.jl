@@ -1767,15 +1767,21 @@ figures.
   outside this folder.
 - The logs are in the scratch under the prefix `read_surface_land_`.
 
-**The probes kept.** Four probes the record rests on are copied beside
-this file under their scratch names: `read_surface_fixer_probe_status.jl`
-(section 18), `read_surface_fixer2_probe_mode.jl` (section 19),
+**The probes kept.** Five probes the record rests on are copied beside
+this file under their scratch names: `read_surface_probe_bare_primitive.jl`
+(section 12), `read_surface_fixer_probe_status.jl` (section 18),
+`read_surface_fixer2_probe_mode.jl` (section 19),
 `read_surface_fixer3_probe_messages.jl` and `read_surface_review3_probe.jl`.
 
-**What is left.** The user's diff of the arc, then the push when the user
-asks. After the push, the bullet in `../../pending.md` is retired and the
-scratch is cleared by `increment_rules.md` step 8: the worktrees
+**Closed.** The user pushed the arc on 2026-11-30, with `origin/master`
+at `d03667cc`. The bullet in `../../pending.md` is retired.
+The scratch is cleared by `increment_rules.md` step 8: the worktrees
 `read_surface`, `read_surface_review`, `read_surface_tip`,
-`read_surface_review2` and `read_surface_land`, and every file under
-`/Users/miguel/.julia/dev/Redstone.jl-worktrees/` whose name starts with
-`read_surface`. The inspector's side waits for its pin bump (section 6).
+`read_surface_review2` and `read_surface_land`, each read first and found
+to hold only the landed patches or the superseded prototype, and every
+file under `/Users/miguel/.julia/dev/Redstone.jl-worktrees/` whose name
+starts with `read_surface`. The agents' notes, the logs, the mutant
+scripts and the patches cut against `8293a7fb` went with it, so a path
+into the scratch in the sections above no longer resolves. The patches
+cut against `8293a7fb` stay in this folder's history at `77d18b82`. The
+inspector's side waits for its pin bump (section 6).
