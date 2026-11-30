@@ -650,9 +650,7 @@ D-463, D-465, D-484, D-485, D-486.
   phase body holds one pointer per chunk and a barrier call loads one
   pointer. Every tuple walk, over a chunk's entries, a body's chunks, or the
   event set's chunks and their entries, unrolls through one generated body,
-  `_unrolled`. Its twin `_unrolled_tuple` returns the elements as one tuple
-  and serves the value-building walks of readers.jl, bindings.jl and
-  conditions.jl.
+  store.jl's `_unrolled`.
 - The interior/boundary split `PhaseBody`. A body with no gated entry has two
   tuples of one type and walks its interior at a boundary.
 - The `(n − Φ₀) % D₀` gate `Gated`, with boundary zero's `ESTABLISH` beside
@@ -1394,8 +1392,13 @@ Spec: §10.2, §10.4, §12.6, §14.10, D-017, D-274, D-442, D-452, D-461.
 - Per-eltype cell stores `CellStore` and `CellAddr`. A handle type is its own
   eltype, as `leaf_types` in leaves.jl decides (D-237).
 - The `StoreBundle`.
+- `_unrolled`, the body of every generated tuple walk, and its twin
+  `_unrolled_tuple`, which returns the elements as one tuple and serves the
+  value-building walks of this file, readers.jl, bindings.jl and
+  conditions.jl. They sit in the first file that walks, since a generator
+  calls only functions defined before it.
 - `capture_stores`, one boundary's fresh copy of a bundle, a fresh buffer per
-  eltype store (§9.8).
+  eltype store, unrolled over the stores (§9.8).
 - Gather `gather_cell`/`gather_group` and the checked scatter
   `scatter_cell!`/`scatter_group!`. The scatter's check is §9.5's always-on
   check, decided at generation (D-235). A bare side is one cell: `gather_input`

@@ -541,6 +541,17 @@ function test_linearize()
         @test linearization.C == [1.0; 0.0;;]                    # the `Bool` row is zero
     end
 
+    @testset "a seed is free past 32 partials, in or out of its pass's group (§14.10, §9.8)" begin
+        T = ForwardDiff.Dual{LinearizeTag, Float64, 33}
+        seed = _seed(T, 1.5, 3)
+        @test ForwardDiff.value(seed) === 1.5
+        @test ForwardDiff.partials(seed).values === ntuple(j -> Float64(j == 3), 33)
+        @test iszero(ForwardDiff.partials(_seed(T, 1.5, 0)))
+        # The type is written out: an interpolated one reaches the call as a
+        # `DataType`, and the result comes back boxed.
+        @test (@ballocated _seed(ForwardDiff.Dual{LinearizeTag, Float64, 33}, 1.5, 3)) == 0
+    end
+
     @testset "the tap set is a type, and the misuses are directives (§14.2, D-272)" begin
         d = carried(@test_throws DiagnosticError{ReadSetMisuse} taps(x = 2.0))
         @test d.reason === :not_a_tap_list && d.label === :x

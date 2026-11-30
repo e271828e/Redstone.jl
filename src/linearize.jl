@@ -585,7 +585,7 @@ _site_value(exec::Executor, site::CellRead) = ForwardDiff.value(_read(site, exec
 # One seed: the site's value with the unit partial in slot `pos`, or all-zero
 # partials when `pos` is zero and the site is outside the pass's group.
 _seed(::Type{ForwardDiff.Dual{TG,Float64,W}}, site_value::Float64, pos::Int) where {TG,W} =
-    ForwardDiff.Dual{TG}(site_value, ntuple(j -> Float64(j == pos), Val(W))...)
+    ForwardDiff.Dual{TG}(site_value, ForwardDiff.Partials(ntuple(j -> Float64(j == pos), Val(W))))
 
 _seed_site!(exec::Executor, site::Int, seed) = (exec.xbuf[site] = seed; nothing)
 _seed_site!(exec::Executor, site::CellRead{A,()}, seed) where {A} =

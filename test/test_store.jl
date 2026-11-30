@@ -210,6 +210,22 @@ function store_workspace()
     end
 end
 
+
+# --- the capture past Base's tuple-`map` threshold (§9.8, D-289) ---------------
+
+function store_wide_capture()
+    @testset "a capture past 32 eltype stores keeps its concrete type (§9.8, D-289)" begin
+        # `map` over a tuple of 32 or more returns a type that is not concrete
+        # and dispatches per element, so the capture is a generated unroll.
+        wide = StoreBundle(NamedTuple{ntuple(k -> Symbol(:e, k), 33)}(
+            ntuple(k -> CellStore([zero(SVector{k, Float64})]), 33)))
+        captured = @inferred capture_stores(wide)
+        @test typeof(captured) === typeof(wide)
+        @test all(captured.stores[k].buffer == wide.stores[k].buffer &&
+                  captured.stores[k].buffer !== wide.stores[k].buffer for k in 1:33)
+    end
+end
+
 # --- one compiled body per component type (D-162) -----------------------------
 
 function store_shared_bodies()
@@ -344,6 +360,7 @@ function test_store()
     store_read_refusals()
     store_portless_reads()
     store_workspace()
+    store_wide_capture()
     store_shared_bodies()
     store_successor_type()
     store_opaque_leaf()

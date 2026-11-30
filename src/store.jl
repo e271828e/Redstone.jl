@@ -144,9 +144,26 @@ end
     end
 end
 
+# The body of a generated tuple walk: inlined into its caller, one
+# statement per element, then `nothing`. A `Base.tail` recursion allocates at
+# every call once the tuple passes 32 elements (§9.7). A generator calls only
+# functions defined before it, so this sits above every walk, in this file and
+# in the files included after it.
+_unrolled(statement, n::Int) =
+    Expr(:block, Expr(:meta, :inline), map(statement, 1:n)..., :nothing)
+
+# Its twin for a walk that builds a value: the elements' expressions as one
+# tuple, inlined. `map` over a tuple of 32 or more falls back to a
+# `Vector{Any}`, dispatches per element and returns a type that is not concrete.
+_unrolled_tuple(element, n::Int) =
+    Expr(:block, Expr(:meta, :inline), Expr(:tuple, map(element, 1:n)...))
+
 # One boundary's capture: a fresh buffer per eltype store — the framework side
-# of §9.8's scope, which carved publication and logging out.
-capture_stores(bundle::StoreBundle) = StoreBundle(map(cs -> CellStore(copy(cs.buffer)), bundle.stores))
+# of §9.8's scope, which carved publication and logging out. The bundle's width
+# is the model's count of leaf eltypes, so the walk is unrolled.
+capture_stores(bundle::StoreBundle{NT}) where {NT} = StoreBundle(NT(_captured_stores(bundle.stores)))
+@generated _captured_stores(stores::NamedTuple) =
+    _unrolled_tuple(i -> :(CellStore(copy(getfield(stores, $i).buffer))), fieldcount(stores))
 
 """
 The clock, in its own mutable cell so the zero-arg phase bodies can close over

@@ -727,7 +727,7 @@ _seeded(::Val{decision_names}, decisions,
         ::Type{ForwardDiff.Dual{TG,Float64,N}}) where {decision_names,TG,N} =
     NamedTuple{decision_names}(
         ntuple(i -> ForwardDiff.Dual{TG}(Float64(decisions[i]),
-                                         ntuple(j -> Float64(i == j), Val(N))...),
+                                         ForwardDiff.Partials(ntuple(j -> Float64(i == j), Val(N)))),
                Val(N)))
 
 # A returned `NamedTuple` reordered to the names the type carries.

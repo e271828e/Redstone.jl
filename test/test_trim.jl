@@ -973,6 +973,20 @@ function test_trim()
         @test probe.bytes[] == 0
     end
 
+    @testset "the seeded decisions are free past 32 of them (§14.7, §9.8)" begin
+        # Past 32, a splat of the partials into `Dual` dispatches per element.
+        decision_keys = Val(ntuple(i -> Symbol(:d, i), 33))
+        T = ForwardDiff.Dual{TrimTag, Float64, 33}
+        d = collect(range(0.0, 1.0; length = 33))
+        seeded = _seeded(decision_keys, d, T)
+        @test ForwardDiff.value(seeded.d7) === d[7]
+        @test ForwardDiff.partials(seeded.d7).values === ntuple(j -> Float64(j == 7), 33)
+        # The type is written out: an interpolated one reaches the call as a
+        # `DataType`, and the result comes back boxed.
+        @test (@ballocated _seeded($decision_keys, $d,
+                                   ForwardDiff.Dual{TrimTag, Float64, 33})) == 0
+    end
+
     @testset "`trim!` is a stopped-sim service on a nominal deployment (§14.8, §12.6)" begin
         dual = Model(fed(Pendulum(), :u), D8; Δt_frame = 1//10)
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} trim!(dual, u_problem(); baseline = pend_base()))

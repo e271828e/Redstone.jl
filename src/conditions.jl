@@ -808,7 +808,7 @@ StoreWrite{K,S,F}(ci::Int, defaults::S, authored::A) where {K,S,F,A<:Tuple} =
 end
 
 # One store's authored fields can number 32 or more, so their values are an
-# unrolled tuple rather than a `map` (executor.jl's `_unrolled_tuple`).
+# unrolled tuple rather than a `map` (store.jl's `_unrolled_tuple`).
 @generated _authored_values(authored::Tuple, tree) =
     _unrolled_tuple(i -> :(authored[$i](tree)), fieldcount(authored))
 
@@ -952,7 +952,7 @@ apply!(::Executor{S}, ::SpecializedPlan{T}, tree) where {S,T} =
     _activation_mismatch("plan", T, S)
 
 # A plan's writes and prefixes are as many as the tree authors, so both walks
-# are generated unrolls through executor.jl's `_unrolled` (§14.4).
+# are generated unrolls through store.jl's `_unrolled` (§14.4).
 @generated _writes!(writes::Tuple, exec::Executor, tree) =
     _unrolled(i -> :(_write!(writes[$i], exec, tree)), fieldcount(writes))
 

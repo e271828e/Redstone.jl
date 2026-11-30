@@ -631,7 +631,7 @@ gather_reads(::Reader{T}, ::Executor{S}) where {T,S} = _activation_mismatch("rea
 
 # One `_read` per entry over an executor or a snapshot's store, shared with
 # dataplane.jl's `gather_reads` over a snapshot. A read set can name 32 or more
-# labels, so the walk is an unrolled tuple rather than a `map` (executor.jl's
+# labels, so the walk is an unrolled tuple rather than a `map` (store.jl's
 # `_unrolled_tuple`).
 @generated _read_entries(entries::Tuple, source) =
     _unrolled_tuple(i -> :(_read(entries[$i], source)), fieldcount(entries))
