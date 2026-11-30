@@ -16,10 +16,11 @@ prototype if the stages of section 6 stand.
 
 - Nothing is built. No prototype has run, no worktree exists, and no
   spec or log text is written.
-- The tip is `48833670`. Three commits of this session sit on it, local
-  and not pushed, all to `pending.md`: `d6a9c205`, `c8db63bd` and
-  `48833670`. The commit that adds this file replaces their bullet with
-  one that points here.
+- Three commits of this session came before this file, local and not
+  pushed, all to `pending.md`: `d6a9c205`, `c8db63bd` and `48833670`. The
+  commit that adds this file replaces their bullet with one that points
+  here. Another session committed to the tutorial between this session's
+  commits, `c3ead6e7` and `b8f19950`, which section 7 covers.
 - The session ran seven read-only probes against the real tree, in the docs
   environment. They sit beside this file (section 9). Every figure in
   section 7 is theirs, so each is a session figure and none is the
@@ -263,9 +264,10 @@ The prototype repeats each before it enters the record.
   `set(x = ..., u = ...)`.
 - The trim gives the same solution and the same state, and the
   linearization the same `A`, `B` and `C`, bit for bit.
-- With the group deferred, `""` appears four times in chapter 2, in three
-  `get_deriv("", ...)` and one `state(sim, "")`, and five times in chapter
-  3, in `get_state("", ...)`.
+- With the group deferred, the pages of `b8f19950` take `""` in 17
+  reads: 4 in chapter 1, 5 in chapter 2 and 8 in chapter 3. Their 4
+  `at("plant", ...)` lose the path, and their 8 `aircraft()` become
+  `Longitudinal()`.
 - `get_face(:V)` and `get_output("", :V)` are the same read at a primitive
   root, and `at("plant", reads(V = get_output("", :V)))` on the grouped
   model equals `get_output("plant", :V)`.
@@ -322,7 +324,8 @@ process with the user's startup file, and it called the internal
 - Calls to `port` on a named source: about 538 across `src`, `test`,
   `examples` and `docs/src`, by a pattern that needs a recount. Of these,
   113 pass `""`, all in `test/`, and about 49 read a snapshot.
-- `README.md:98` and `docs/src/index.md:98` call `port`.
+- `README.md:98` calls `port`. `docs/src/index.md` is the docs build's
+  copy of the README and is not tracked.
 - The helper `signal(u)`: 2 definitions and 16 calls in `src/library.jl`,
   and `design/code_map.md:810`.
 - The port `signal`: `examples/src/longitudinal.jl` lines 189, 198, 200,
@@ -353,6 +356,31 @@ bump that takes this increment meets four things, the first two routine:
 - `frontend/src/lib/help.ts:105` maps the Simulink word "signal" to the
   core's "port". The core's glossary gains "signal" as a term of its own,
   so the row wants a second look.
+
+**The tutorial's rewrite by another session**, on 2026-11-30, while this
+one ran. `c3ead6e7` replaced chapters 1 to 3 with a rewrite made from the
+roadmap's rules, and `b8f19950` pinned their numbers in
+`examples/test/test_longitudinal.jl`. No file of theirs is one of this
+session's. Four things follow for this increment:
+
+- The rewrite keeps the group in chapter 1, because the roadmap still
+  carries R23 and ruling 11 is recorded only here. Any session that works
+  from the roadmap will do the same until the docs commit lands the
+  ruling there.
+- Chapter 1 now has a section "A name for the plant", which says "The
+  aircraft could be the whole tree. You wrap it in a group all the same",
+  and gives the path as the reason. So the reason recorded under ruling
+  11, that the page never said a primitive may be the root, describes the
+  page before the rewrite. The rewrite is the alternative section 4 lists
+  as dropped, the group kept with a sentence. Whether ruling 11 stands
+  against the new page is the user's to confirm.
+- Stage 3 rewrites part of that fresh work: the section above, the
+  conditions under `at` and `combine`, every `"plant"` path and every
+  `aircraft()`. The numbers the new pins hold survive, since the bare
+  primitive gives the same flight, trim and linearization bit for bit.
+- The new pins call `logged_port` and `aircraft()`. `examples/test/` now
+  holds 37 uses of `logged_port` and 9 of `aircraft()`, which stages 1
+  and 3 change.
 
 ## 8. The records the work touches
 
