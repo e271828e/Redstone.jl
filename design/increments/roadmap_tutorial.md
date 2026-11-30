@@ -43,7 +43,7 @@ component, so a reader who skipped a chapter imports its end state.
 |---|---|---|---|---|---|
 | 1 | The aircraft | `Longitudinal`, run off trim | five ODEs | continuous primitive, declarations, the primitive as the model's root, a condition, the frame, `run!`, `series` | the phugoid plot |
 | 2 | Trim | the level-flight problem | equilibrium, three unknowns | conditions, `TrimProblem`, the report | the solver within 1% of the hand estimate |
-| 3 | Linearize | the tap set | modes as eigenvalues | taps, exact Jacobians, `h_max`, fixed against adaptive steps | the Jacobian against finite differences, the eigenvalues against chapter 1's period |
+| 3 | Linearize | the tap set | modes as eigenvalues | taps, `labeled`, exact Jacobians, `h_max`, fixed against adaptive steps | the Jacobian against finite differences, the eigenvalues against chapter 1's period |
 | 4 | A first loop | pitch hold, continuous then discrete | one PID on pitch attitude | `Group`, wires, the path `"plant"`, sample time, the base tick | margins from `A` and `B`, the gap between the tiers |
 | 5 | The autopilot | the cascade, actuators, sensing | cascade, actuator, sensor noise | hierarchy, faces, the library, three rates as `Relative` multipliers, the base tick, the inspector's diagram | the altitude step |
 | 6 | Hands on and off | the engage switch, the tracking wires | bumpless engage | `stage!`, the loop error, `UnitDelay` | a bumpless engage |

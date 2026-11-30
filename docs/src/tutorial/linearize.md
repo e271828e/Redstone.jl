@@ -65,10 +65,17 @@ longitudinal_taps() = taps(
 takes the simulation's present state as the operating point, which is the trim
 that `trim!` just committed.
 
-```@example linearize
-import Redstone: linearize
+The matrices come back as plain arrays, in the tap set's order. With the
+ComponentArrays package loaded, [`labeled`](@ref) puts the labels on them, so
+you read an entry, a row or a column by name. The arithmetic on labeled arrays
+still goes by position, and it never checks that two operands carry the same
+labels.
 
-linearization = linearize(sim, longitudinal_taps())
+```@example linearize
+import Redstone: linearize, labeled
+import ComponentArrays
+
+linearization = labeled(linearize(sim, longitudinal_taps()))
 ```
 
 The result is a [`Linearization`](@ref). It prints the operating point and
@@ -80,24 +87,32 @@ Two entries of `A` can be read off the equations. Since
 ``V \cos\gamma``, which is 50 at the trim. The `h` column is zero, because the
 air density is constant and nothing in the model reads the altitude.
 
+```@example linearize
+(linearization.A[:h, :γ], linearization.A[:, :h])
+```
+
 ## An exact Jacobian
 
 `linearize` differentiates the model's own code. It runs the code once on
 numbers that carry their derivatives with them, so no step size enters and the
 result is exact to round-off. You can check it against central differences of
-the aircraft's `x_deriv`, called as the plain function it is.
+the aircraft's `x_deriv`, called as the plain function it is. The labeled
+`x₀` and `u₀` go in as they are, since a component reads its states and its
+inputs by name.
 
 ```@example linearize
 import Redstone: x_deriv
 using LinearAlgebra: I
 
-(; A, x₀, u₀, x_labels, u_labels) = linearization
+(; A, x₀, u₀) = linearization
 plant = Longitudinal()
-u = NamedTuple{u_labels}(u₀)
-f(x) = collect(x_deriv(plant, (x = NamedTuple{x_labels}(x), u)))
+f(x) = collect(x_deriv(plant, (; x, u = u₀)))
 
 ε = 1e-6
-A_fd = reduce(hcat, [(f(x₀ + ε * e) - f(x₀ - ε * e)) / 2ε for e in eachcol(I(5))])
+A_fd = similar(A)
+for (column, e) in zip(eachcol(A_fd), eachcol(I(5)))
+    column .= (f(x₀ + ε * e) - f(x₀ - ε * e)) / 2ε
+end
 
 maximum(abs, A_fd - A)
 ```
@@ -106,7 +121,7 @@ The two agree to 2e-10, which is the error of the differences. The entry read
 off the equations shows whose error it is.
 
 ```@example linearize
-(A[5, 2], A_fd[5, 2])
+(A[:h, :γ], A_fd[:h, :γ])
 ```
 
 One entry of `A` looks like noise and is not. In row `q` and column `V` the
