@@ -41,10 +41,10 @@ a chapter imports its end state.
 
 | # | Chapter | The reader builds | Domain idea | Framework features | Evidence shown |
 |---|---|---|---|---|---|
-| 1 | The aircraft | `Longitudinal`, run off trim | five ODEs | continuous primitive, declarations, a condition, the group that names the plant, the frame, `run!`, `series` | the phugoid plot |
+| 1 | The aircraft | `Longitudinal`, run off trim | five ODEs | continuous primitive, declarations, the primitive as the model's root, a condition, the frame, `run!`, `series` | the phugoid plot |
 | 2 | Trim | the level-flight problem | equilibrium, three unknowns | conditions, `TrimProblem`, the report | the solver within 1% of the hand estimate |
 | 3 | Linearize | the tap set | modes as eigenvalues | taps, exact Jacobians, `h_max`, fixed against adaptive steps | the Jacobian against finite differences, the eigenvalues against chapter 1's period |
-| 4 | A first loop | pitch hold, continuous then discrete | one PID on pitch attitude | `Group`, wires, root inputs, sample time, the base tick | margins from `A` and `B`, the gap between the tiers |
+| 4 | A first loop | pitch hold, continuous then discrete | one PID on pitch attitude | `Group`, wires, the path `"plant"`, sample time, the base tick | margins from `A` and `B`, the gap between the tiers |
 | 5 | The autopilot | the cascade, actuators, sensing | cascade, actuator, sensor noise | hierarchy, faces, the library, three rates as `Relative` multipliers, the base tick, the inspector's diagram | the altitude step |
 | 6 | Hands on and off | the engage switch, the tracking wires | bumpless engage | `stage!`, the loop error, `UnitDelay` | a bumpless engage |
 | 7 | Approach and touchdown | the ground and a stop request | a descent to the ground | localized event, `StopRequest`, the termination record, a boundary computed by `input_passthrough` through a function of the `Group` | `h = 0` at the stop |
@@ -317,6 +317,32 @@ its four, so each controller reads beside its sensor. The root, and the
 children inside each sensor, still show the default. Rejected: `map` over
 the constant for the sensing's entries, shorter but unlike the cascade's
 form.
+
+## Ruled on 2026-11-30
+
+The user's ruling on chapter 1's model, made in a session that began as a
+question on that chapter and grew into the read surface increment. That
+increment applies it. Its record, with the other rulings of the session,
+is `20261130_read_surface/notes_read_surface.md`.
+
+**R29. Chapters 1 to 3 run the bare primitive, and `Group` arrives in
+chapter 4.** `Longitudinal()` is the model's root (D-208). Its inputs are
+the root inputs, a condition is one `set` with no `at`, and a read names
+the root by the empty path, as in `get_deriv("", :V)`. Chapter 4 puts the
+aircraft under a group beside its controller, where it takes the path
+`"plant"`. A group with one child and two pass-through wires gave the
+reader of chapter 1 nothing to see, and it brought `Group`, wires, `at`
+and `combine` into the chapter that teaches the component. Chapter 1 ends
+at `Longitudinal` itself, and `aircraft()` leaves the examples: a function
+that only returns `Longitudinal()` is the wrapper again. This supersedes
+R23's clause that the first run cannot be written without the group, and
+rows 1 and 4 of the arc are amended. Rejected: the group kept, with a
+sentence saying the aircraft could be the whole tree, which the rewrite
+of `c3ead6e7` has. The chapter stays heavy, and the sentence explains the
+group by chapters the reader has not seen. Rejected: one spelling of the
+plant's path across all nine chapters, the reason the group was there. It
+serves the testset more than the reader, and chapter 4 writes its own
+conditions and taps in any case.
 
 ## Open decisions
 

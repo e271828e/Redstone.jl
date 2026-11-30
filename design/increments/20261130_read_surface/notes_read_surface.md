@@ -230,9 +230,9 @@ Nothing is open on the design.
 
 The docs land first, as their own commit: the log entry or entries, the
 spec's text in §7.3, §11.2, §14.4, §14.7, §14.9, §14.10 and Appendix B,
-the glossary's entry for "signal" and its entry on the two kinds of read,
-and the ruling in `../roadmap_tutorial.md`. Then three stages, each
-separable:
+and the glossary's entry for "signal" and its entry on the two kinds of
+read. The tutorial's ruling is already in `../roadmap_tutorial.md`, as
+R29. Then three stages, each separable:
 
 1. **The renames.** The two selectors, `port`, the three small names,
    mechanical throughout.
@@ -372,8 +372,11 @@ session's. Four things follow for this increment:
   and gives the path as the reason. So the reason recorded under ruling
   11, that the page never said a primitive may be the root, describes the
   page before the rewrite. The rewrite is the alternative section 4 lists
-  as dropped, the group kept with a sentence. Whether ruling 11 stands
-  against the new page is the user's to confirm.
+  as dropped, the group kept with a sentence. The user confirmed on
+  2026-11-30 that ruling 11 stands against the new page: the rewritten
+  chapters are updated as the old ones would have been. The ruling is R29
+  of `../roadmap_tutorial.md` since the commit after `dd7b8435`.
+- The other session is closed, so no arc runs beside this one.
 - Stage 3 rewrites part of that fresh work: the section above, the
   conditions under `at` and `combine`, every `"plant"` path and every
   `aircraft()`. The numbers the new pins hold survive, since the bare
