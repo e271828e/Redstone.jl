@@ -157,8 +157,7 @@ residuals are far from their tolerances, and nothing was committed, so
 `slow_sim` is as it was before the call.
 
 The bound does real work in this problem. The model's lift is linear in the
-angle of attack and has no stall, so without the bound the solver would return
-a level flight near that angle, one that no such aircraft can fly.
+angle of attack and has no stall.
 
 ## Where this chapter ends
 

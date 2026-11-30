@@ -175,7 +175,14 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
         @test isapprox((first_six[6] - first_six[1]) / 5, π / 0.23005; rtol = 0.01)
     end
 
-    @testset "chapter 1: from the companion's rounded trim the open loop swings between 46 and 55 m/s, 46 m up, at a 27.3 s period (§10.2)" begin
+    @testset "chapter 1: the declared defaults at half throttle are no equilibrium, and from the companion's rounded trim the open loop swings between 46 and 55 m/s, 46 m up, at a 27.3 s period (§10.2)" begin
+        # The page's first call: the derivative at the declared defaults, elevator centered.
+        ẋ = Redstone.x_deriv(Longitudinal(), (x = Redstone.x_init(Longitudinal()), u = (δe = 0.0, δt = 0.5)))
+        @test ẋ.V ≈ 0.40475 atol = 1e-6
+        @test ẋ.γ ≈ -0.0492 atol = 1e-6
+        @test ẋ.q ≈ 1.020833 atol = 1e-6
+        @test ẋ.θ == 0.0
+        @test ẋ.h == 0.0
         page = Simulation(aircraft(); Δt_frame = 1//100)
         init!(page, combine(at("plant", set(x = (V = 55.0, θ = 0.019930))),
                             set(u = (δe = 0.025058, δt = 0.37234))))
@@ -192,13 +199,15 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
         @test all(period -> isapprox(period, 27.33; atol = 0.01), diff(upward))
     end
 
-    @testset "chapter 2: an empty baseline trims to the same point, a trim at 2000 m commits that altitude, and at 20 m/s the trim stalls on the pitch bound and commits nothing (§14.8)" begin
-        unbased = trim!(Simulation(aircraft(); Δt_frame = 1//100), level_flight(); baseline = set())
+    @testset "chapter 2: an empty baseline trims to the same point, the aircraft rests on the committed trim, and at 20 m/s the trim stalls on the pitch bound and commits nothing (§14.8)" begin
+        resting = Simulation(aircraft(); Δt_frame = 1//100)
+        unbased = trim!(resting, level_flight(); baseline = set())
         @test unbased.n_iterations == 4
         @test all(name -> isapprox(unbased.solution[name], solution[name]; atol = 1e-12), keys(solution))
-        high_sim = Simulation(aircraft(); Δt_frame = 1//100)
-        trim!(high_sim, level_flight(h = 2000.0); baseline = set())
-        @test state(high_sim, "plant").h == 2000.0
+        # The probe's largest departures over 120 s: 1.07e-9 m/s and 1.67e-8 m.
+        run!(resting; t_end = 120.0)
+        @test maximum(abs, logged_port(resting, "plant", :V) .- 50.0) < 1e-8
+        @test maximum(abs, logged_port(resting, "plant", :h) .- 1000.0) < 1e-7
         slow_sim = Simulation(aircraft(); Δt_frame = 1//100)
         slow = trim!(slow_sim, level_flight(V = 20.0); baseline = set())
         @test slow.status == :stalled
@@ -211,6 +220,9 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
         @test A[5, 2] == 50.0
         @test A[3, 4] == 1.0
         @test all(iszero, A[:, 5])
+        # With no pitch rate `q̇` goes with `V²`, so the entry is twice the trim's residual over `V`.
+        @test A[4, 1] ≈ 2 * linearization.ẋ₀[4] / 50.0 rtol = 1e-8
+        @test abs(A[4, 1]) < 1e-12
         # Central differences of the plant's `x_deriv` at the trim, the page's in the plain form,
         # which names the vectors by the label tuples; the probe's largest gap is 1.53e-10.
         (; x₀, u₀, x_labels, u_labels) = linearization
@@ -229,7 +241,8 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
         reference = fly_open_loop(solution; Δt_frame = 1//100)
         bounded = fly_open_loop(solution; Δt_frame = 1, h_max = 1//10)
         @test length(bounded.t) - 1 == 1200
-        @test airspeed_gap(bounded, reference) < 1e-5
+        # The probe's largest gap: 9.30e-7 m/s.
+        @test airspeed_gap(bounded, reference) < 2e-6
         refusal = try
             fly_open_loop(solution; Δt_frame = 1, algorithm = Redstone.BS3())
             nothing
@@ -242,6 +255,12 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
         adaptive = fly_open_loop(solution; Δt_frame = 1, algorithm = Redstone.BS3(), h_min = 1//1000)
         @test 380 <= length(adaptive.t) - 1 <= 460
         @test airspeed_gap(adaptive, reference) < 1e-3
+        # The page's figure. The probe's steps: at most 0.0375 s before 0.25 s, and from 1/5 to
+        # 1/3 s between 3 and 10 s.
+        step_lengths = diff(adaptive.t)
+        step_starts = adaptive.t[1:end-1]
+        @test maximum(step_lengths[step_starts .< 0.25]) < 0.05
+        @test all(h -> 0.19 < h < 0.34, step_lengths[(step_starts .>= 3.0) .& (step_starts .< 10.0)])
     end
 
     @testset "the closed loop rests at the trim under either controller (§14.5)" begin
