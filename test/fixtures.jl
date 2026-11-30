@@ -917,7 +917,10 @@ sigint_pending() = unsafe_load(cglobal(:jl_signal_pending, Cint)) != 0
 # calling thread, which blocks SIGINT, so `kill` addresses the process. Every
 # caller sends inside the frame's mask, where the safepoint after `raise`
 # defers the signal as Unix's handler does: on Windows (1.13) a throw before
-# any safepoint, with the signal freshly armed, crashes the process.
+# any safepoint, with the signal freshly armed, crashes the process. The signal
+# lands on thread 1's current task, in a single-threaded process the sender
+# itself. While thread 1's task is parked masked, it lands on whichever task
+# runs next there.
 function interrupt_self()
     if Sys.iswindows()
         ccall(:raise, Cint, (Cint,), Cint(2))

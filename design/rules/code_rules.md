@@ -32,62 +32,54 @@ is `code_map.md`; what the code still owes the spec is `pending.md`.
 
 ## Authoring caveats
 
-Traps the code does not warn about, each hit more than once while building:
+Traps the code does not warn about, each hit more than once while building.
+
+### Declarations and shapes
 
 - **declarations in a local scope never reach the framework.** Inside a
   `let`, a function body or a `@testset`, `y_state(::MyComp, (; x)) = …`
-  binds a new local function, not a method of the global one, and the build
-  sees a component that declares nothing. The periphery's traits, the device
-  contract's four functions and the mapping conventions hit it identically; a
-  local `loop` leaves the global fallback in place and crashes the device by
-  name. Fixtures live at top level for this reason. Nothing names the trap:
-  the build refuses the component as having no class to read (§8.5), and
-  `DeadStage` does not reach it — a method the framework never sees is not a
-  method returning `(;)` (§5.2, §9.3);
-- **extending a declaration without importing it is silent.** After
-  `using Redstone`, a bare `y_state(::MyComp, …)` creates a local generic
-  with no error or warning, exported or not (Julia ≤1.11 raised; only `using
-  Redstone: y_state` still errors). The build sees the same
-  declares-nothing component, and an optional declaration (`state_events`,
-  `x_projection`, `m_init`, `ws_init`, `sample_times`, the
-  connection declarations) silently drops its feature. The diagnostic that
-  catches it is D-246's fail-fast `DeclarationShadowed`, raised by the walk
-  before the class is read, off a foreign binding of a D-220 name in
-  `parentmodule(typeof(c))`; the local-scope case above is the one it cannot
-  reach;
-- the suite reaches the framework through `test/imports.jl`'s `import Redstone:`
-  list, so a test that calls or extends a name not on it fails with an
-  `UndefVarError` — add the name there. A fixture reusing a framework name
-  collides loudly, where the old `Main` arrangement let it clobber silently;
-- a function `Core.eval`'d into the module inside a running call cannot be
-  called from that same world age — reach it through `Base.invokelatest`, or
-  build it at top level. `test_leaves.jl` compiles the mixed-cell expression
-  builders that way;
-- **an empty comprehension can be a `Vector{Union{}}`**, as over the `pairs`
-  of an empty `NamedTuple`, and JSON.jl encodes one as `{}`, not `[]`. A
-  vector the descriptor writes is typed where it can be empty (§13.9);
-- `===` has no curried form (`all(===(x), v)` fails — use a lambda); a
-  `where`-clause method's `.sig` is a `UnionAll` (`Base.unwrap_unionall`
-  before `.parameters`);
-- a local named `state_events` inside `compile` shadows the `state_events(c)`
-  accessor;
-- assert a store's type on the `Ref` — `(v[ci]::Base.RefValue{S})[]` — never
-  after `[]`, which boxes 16 bytes;
-- **a type's printed form depends on the printing module**, so never
-  interpolate one into a name a test or a trace compares (`string(typeof(x))`
-  reads `Pad` from `Main` and `Main.RedstoneTests.Pad` from the test module).
-  Every payload field and writer label naming a *user* type goes through
-  `_typename` (`diagnostics.jl`), which is `nameof` and so module-independent.
-  Five sites print a type directly: one `string(typeof(other))` in `trim.jl`
-  and one in `linearize.jl`, which render whatever type the caller passed, the
-  two `"Model{$T}"` values of the `:non_nominal` methods, which render a
-  *framework* type, parameters and all, and the `Series` table in `show.jl`,
-  whose `string(eltype(column))` renders a column's leaf type, a user's
-  included. `Symbol(::Type)` has the same
-  dependence — key buffers with `_cell_key`;
-- the init-service keyword is `t0` (the spec's signatures, D-110) while the
-  *concept* and `Clock`'s field stay `t₀` — `clock.t₀ = t0` inside `init!`
-  is that split, not a typo; don't unify them;
+  binds a new local function, and the build sees a component that declares
+  nothing. The periphery's traits, the device contract's four functions and
+  the mapping conventions hit it identically, and a local `loop` crashes the
+  device by name. Fixtures live at top level for this reason. Nothing names
+  the trap. The build refuses the component as having no class to read
+  (§8.5), and `DeadStage` does not reach it (§5.2, §9.3);
+- **extending a declaration without importing it creates a local generic**,
+  and Julia raises nothing. `DeclarationShadowed` catches it at the build
+  (D-246), off a foreign binding of a D-220 name in the component's module.
+  The local-scope case above is the one it cannot reach;
+- **bareness is read off the declared value with `is_bare`**, never off the
+  keyed names or a name list of length one. A bare `y_types` and a named
+  `(y = T,)` key alike, as `(y = T,)`, so a test of `length(names) == 1`
+  reads a one-field named store as bare. `Decls` keeps the value as
+  declared, and `keyed_ins`/`keyed_outs`, `declared_at`, `_contract` and
+  `store_fields` give the keyed form to everything that reads by name. The
+  headless sugar follows the declared shape. A one-field named store and a
+  primitive with one named output refuse a headless address, and a bare
+  payload, as `:store_shape` or `:port_shape`;
+- **a store is present iff it is not `nothing`** (§5.2). `isempty` is no
+  presence test, since an empty `SVector` is a declared store;
+- **`SMatrix{N, M, T}` is abstract**, since the length is a fourth parameter.
+  A field typed so boxes in every stage body, while the model still builds and
+  linearizes. A static `hvcat`, `[A B; C D]`, allocates about 1 KB per call.
+  `vcat(hcat(…), hcat(…))`, `exp` and `SOneTo`/`SUnitRange` slices allocate
+  nothing;
+- **a discrete member traces structurally (§13.8).** A cycle through a
+  discrete stage-2 component is `AlgebraicCycle` `:real` with an empty `dead`,
+  never `:artificial`.
+
+### Source
+
+- **a callee that needs one more value takes it as an argument.** Never add
+  a field to a container the callee already holds so the value can be
+  reached without one: that is how the plane came to hold the executor's
+  store and the cursor the loop's stop hit (§12.6, D-261). A struct holds
+  what it owns or must retain across calls;
+- **an artifact holds declared facts; compile at the consumer, once.** A
+  compiled form stored beside its declared one (the schedule's vectors
+  beside its rows, an ignore mask stored on the policy beside its paths) is
+  a second home with no enforcer but the constructor. `Layout` is the one
+  home for address facts (§9.2, D-261);
 - **a walk over a tuple whose width a model sets is a generated unroll**
   where it runs in the loop or in a service, through `_unrolled` or
   `_unrolled_tuple` in `executor.jl`. A walk that runs once per build or per
@@ -108,34 +100,36 @@ Traps the code does not warn about, each hit more than once while building:
   captures. It captures the `@nospecialize` argument itself, which it stores
   untyped, or reads the instance from an entry's or the draft's field.
   Code the executor runs stays specialized (§9.7, D-289);
-- **a callee that needs one more value takes it as an argument.** Never add
-  a field to a container the callee already holds so the value can be
-  reached without one: that is how the plane came to hold the executor's
-  store and the cursor the loop's stop hit (§12.6, D-261). A struct holds
-  what it owns or must retain across calls;
-- **an artifact holds declared facts; compile at the consumer, once.** A
-  compiled form stored beside its declared one (the schedule's vectors
-  beside its rows, an ignore mask stored on the policy beside its paths) is
-  a second home with no enforcer but the constructor. `Layout` is the one
-  home for address facts (§9.2, D-261);
-- **`checkpoint` is refused after a `t*` stop and after an abandoned
-  frame**, a stop at a step end inside a frame included. A test that
-  checkpoints a stopped run stops it at a frame top: `t_end`, a stop request
-  read at a frame top, or `stop!` (§12.6, D-274, D-445);
-- **a mask's two ends sit on one level, never split across a `try`.** On
-  1.13 a `try` exit restores the sigatomic count to its entry value, normal
-  exit included. A deferred interrupt raises at `sigatomic_end`, so a mask
-  that must not escape sits whole inside one retrying `try`. Verify a mask by
-  reading the count after every exit path, with no enclosing `try`. The count
-  is per task. A spawned task starts at 0, and a masked lock wait leaks
-  nothing to the thread's next task;
-- **a real SIGINT lands on thread 1's current task**, in a single-threaded
-  process the sender itself. While thread 1's task is parked masked, it lands
-  on whichever task runs next there. The suite's `interrupt_parked` raises in
-  a parked task through `schedule(task, exc; error = true)`. It can inject
-  into a masked park that a real SIGINT never reaches, so a probe there tests
-  a path the operator cannot take. A signal from inside the frame is reliable
-  only once `jl_signal_pending` is set;
+- assert a store's type on the `Ref` — `(v[ci]::Base.RefValue{S})[]` — never
+  after `[]`, which boxes 16 bytes;
+- **a type's printed form depends on the printing module**, so never
+  interpolate one into a name a test or a trace compares (`string(typeof(x))`
+  reads `Pad` from `Main` and `Main.RedstoneTests.Pad` from the test module).
+  Every payload field and writer label naming a *user* type goes through
+  `_typename` (`diagnostics.jl`), which is `nameof` and so module-independent.
+  Three kinds of site print a type in full, parameters included. They are a
+  refused argument's type in `trim.jl` and `linearize.jl`, the `Model{T}` of
+  their `:non_nominal` refusals, and a column's leaf type in `show.jl`'s
+  `Series` table. `Symbol(::Type)` has the same dependence, so key buffers
+  with `_cell_key`;
+- **an empty comprehension can be a `Vector{Union{}}`**, as over the `pairs`
+  of an empty `NamedTuple`, and JSON.jl encodes one as `{}`, not `[]`. A
+  vector the descriptor writes is typed where it can be empty (§13.9);
+- the services' keyword is `t0` (the spec's signatures, D-110), while the
+  concept and `Clock`'s field stay `t₀`. Don't unify them;
+- **the interrupt mask's traps are written at its sites.** The comment above
+  `_advance!` in `sim.jl` says how a `try` exit treats the sigatomic count
+  and how a mask is verified. Those above `interrupt_self`
+  (`test/fixtures.jl`) and `interrupt_parked` (`test/test_devices.jl`) say
+  where a real SIGINT lands and what an injected one cannot prove. Read them
+  before moving a mask or writing an interrupt test;
+- **"every call site" takes two greps**, the direct call and the function
+  passed as an argument, and a field's readers likewise (`\.id\b`). `\b` does
+  not close after `!`, so grep `run!\(`. `set` is an English word in half
+  the docstrings, so grep `set\(` and `\bset,` for the condition leaf.
+
+### Tests
+
 - **a test never passes by timing.** It parks on a condition and asserts
   against that, never after a `sleep`. A claim that no deterministic park
   exists is checked by listing every lock wait on the path, `_shutdown!`'s
@@ -147,54 +141,19 @@ Traps the code does not warn about, each hit more than once while building:
   nothing that depends on its frame count. One that reads a delta off the
   log passes `log_max = Inf` to its `init!`, since a thinned log keeps
   `totals` and drops the one snapshot that carries `recent` (§11.8);
-- **never assert `Int(Threads.nthreads() < n)`.** At `-t auto` it reduces to
-  `== 0`, and the mechanism can vanish unnoticed. Make the run tight on every
-  layout by rostering `Threads.nthreads()` claimless probes, and assert the
-  exact count and payload;
+- a test that blocks on a read (a socket, a channel) waits through a
+  spawned task under the bounded wait; otherwise the mutant that drops
+  the close hangs the gate past its timeout instead of failing it;
+- **a mechanism that depends on the thread layout is never pinned by
+  `Int(Threads.nthreads() < n)`.** At `-t auto` that is `== 0`, and the
+  mechanism can vanish unnoticed. Make the run tight on every layout by
+  rostering `Threads.nthreads()` claimless probes, and assert the exact
+  count and payload. A test of something else may count the layout's own
+  `ThreadBudget` warning that way, so that it passes under `-t 1` too;
 - **an allocation check on a long run measures past 1000 frames.** A dynamic
   read of an `Int` field, off a `@nospecialize`d or `Any` value, returns a
   boxed `Int`. Julia caches those boxes only in -512..511, so the read
   allocates 16 B from 512 on;
-- `something(@atomic x.f, default)` swallows the trailing argument; write
-  `something((@atomic x.f), default)`;
-- **`SMatrix{N, M, T}` is abstract**, since the length is a fourth parameter.
-  A field typed so boxes in every stage body, while the model still builds and
-  linearizes. A static `hvcat`, `[A B; C D]`, allocates about 1 KB per call.
-  `vcat(hcat(…), hcat(…))`, `exp` and `SOneTo`/`SUnitRange` slices allocate
-  nothing;
-- a fail-fast throw is `DiagnosticError{K}`, read with `diagnostic`, never
-  `diagnostics`;
-- **a discrete member traces structurally (§13.8).** A cycle through a
-  discrete stage-2 component is `AlgebraicCycle` `:real` with an empty `dead`,
-  never `:artificial`. A store counter reads `N + 1` after `N` steps, since
-  the `t₀` boundary runs the first tick;
-- a keyword default that depends on another keyword, such as `μ = zero(σ)`,
-  defaults to `nothing` and is resolved in the body;
-- **"every call site" takes two greps**, the direct call and the function
-  passed as an argument, and a field's readers likewise (`\.id\b`). `\b` does
-  not close after `!`, so grep `run!\(`. `set` is an English word in half
-  the docstrings, so grep `set\(` and `\bset,` for the condition leaf;
-- **a mutant survives a test whose parameter is an identity for the
-  operation**, such as `Tt = 1` for `/ Tt` or a pole at `0.5` for `I - A`, or
-  whose oracle shares the mutated code, such as a vector draw checked through
-  the vector helper. Pick values that separate the expressions, and assert
-  against the scalar form or probed literals. Sample times sit on the step
-  grid, since `step!` rounds up to the next frame;
-- **a bare declaration's shape is read off its declared value, never off the
-  keyed names**: a bare `y_types` and a named `(y = T,)` key alike, `(y = T,)`.
-  `is_bare` reads the declared value, a store's value or a contract's type,
-  which `Decls` keeps as declared; `keyed_ins`/`keyed_outs`, `declared_at`,
-  `_contract` and `store_fields` give the keyed form for everything that reads
-  by name. A bare contract is a `Type`, so `keys`, `pairs` and `isempty` on the
-  declared value throw on it;
-- **the headless sugar triggers on the declared shape, never on a name list
-  of length one.** A one-field named store and a primitive with one named
-  output refuse a headless address as `:store_shape` or `:port_shape`, and a
-  bare payload against them as the same; a test of `length(names) == 1` in
-  place of `is_bare` would read them as bare;
-- **`isempty` is no presence test for a store.** `isempty(nothing)` and
-  `isempty(:idle)` throw, and an empty `SVector` is a declared store, so a
-  store is present iff it is not `nothing` (§5.2);
 - **a test's clock value is the float nearest its exact instant**, bitwise:
   `Float64(t₀ + k * Δt_frame)` in exact arithmetic for a frame top, and
   likewise a due instant and a step end inside a span, the span's exact
@@ -207,20 +166,24 @@ Traps the code does not warn about, each hit more than once while building:
   to the harness writer's diagnostic cell, never to the caller, and a
   write staged after `step!` to a boundary reaches that boundary's tick
   one frame late;
-- a refusal that becomes collected throws
-  `DiagnosticError{Vector{Diagnostic}}`, so `carried(@test_throws
-  DiagnosticError{K} …)` cannot match it;
+- **`checkpoint` is refused after a `t*` stop and after an abandoned
+  frame**, a stop at a step end inside a frame included. A test that
+  checkpoints a stopped run stops it at a frame top: `t_end`, a stop request
+  read at a frame top, or `stop!` (§12.6, D-274, D-445);
+- **a mutant survives a test whose parameter is an identity for the
+  operation**, such as `Tt = 1` for `/ Tt` or a pole at `0.5` for `I - A`, or
+  whose oracle shares the mutated code, such as a vector draw checked through
+  the vector helper. Pick values that separate the expressions, and assert
+  against the scalar form or probed literals. Sample times sit on the step
+  grid, since `step!` rounds up to the next frame;
 - **a specialization pin uses `test_build.jl`'s `specialization_counts`
   and pins deltas across calls**, never absolute counts; a keyword
   method's specializations sit on its body function, out of its reach;
-- a test that blocks on a read (a socket, a channel) waits through a
-  spawned task under the bounded wait; otherwise the mutant that drops
-  the close hangs the gate past its timeout instead of failing it;
 - **a new zero-argument fixture joins `test_build.jl`'s `Dual` sweep**, so
-  it must build at `ProbeDual`; a concrete one that cannot takes an
-  argument and raises the sweep's pinned skipped count. A fixture pinning
-  a docsystem rule carries no docstring above the struct, or it registers
-  the very entry.
+  it must build at `ProbeDual`. A concrete one that cannot takes an
+  argument and raises the sweep's pinned skipped count;
+- a store counter reads `N + 1` after `N` steps, since the `t₀` boundary
+  runs the first tick.
 
 ## Naming
 

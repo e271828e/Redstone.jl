@@ -2108,9 +2108,11 @@ settled!(hooks::LoopHooks) =
 # disposition, a pending interrupt is consumed, and the run ends `errored`
 # (§12.4, §13.4). A bare interrupt reaching the arm is therefore a raise at an
 # unmask point, or a forced one outside the frame's `try`, and ends the run as
-# a stop. Every `try` exit, normal or not,
+# a stop. On Julia 1.13 every `try` exit, normal or not,
 # restores the sigatomic count its entry saw, so the mask's two ends sit
-# outside the frame's `try`.
+# outside the frame's `try`. The count is per task. A spawned task starts at
+# 0, and a masked lock wait leaks nothing to the thread's next task. A mask is
+# verified by reading the count after every exit path, with no enclosing `try`.
 function _advance!(sim::Simulation, ignore_mask::Vector{Bool}, upto::Int,
                    t_end_frame::Int, roster::Vector{RosterEntry}, pacer::Union{Nothing,Pacer})
     plane, control, clock, run = sim.plane, sim.control, sim.model.exec.clock, sim.run

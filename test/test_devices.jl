@@ -224,7 +224,8 @@ parked_in(task, waited_on) =
 # the task never parked. The lock held across the check and the throw is what
 # confines the throw to a parked task; no timing is involved. The check under
 # it reads the queue directly, since a task's own condition takes a
-# non-reentrant lock.
+# non-reentrant lock. The throw also reaches a masked park, which a real SIGINT
+# never does, so a probe of one tests a path the operator cannot take.
 function interrupt_parked(task, waited_on)
     timedwait(() -> parked_in(task, waited_on), 10.0) === :ok || return false
     lock(waited_on)

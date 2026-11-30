@@ -1,7 +1,6 @@
 # The suite's `import Redstone:` list — the one place a framework name the tests
-# call or extend is admitted (code_rules.md's authoring caveat). Shared with
-# `repl.jl`: `include` evaluates in the including module, so the same file
-# imports into `RedstoneTests` and into `Main`.
+# call or extend is admitted. Shared with `repl.jl`: `include` evaluates in the
+# including module, so the same file imports into `RedstoneTests` and into `Main`.
 import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, AbstractComponent,
     AbstractStepper, attempt!, bind_stepper, checkpoint_stepper, discontinuity!, propose,
     reset_stepper!, restore_stepper!, startpoint, proposes, BS3, BS3Stepper,
