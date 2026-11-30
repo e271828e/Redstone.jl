@@ -1,7 +1,7 @@
 # Roadmap: the tutorial
 
 The live roadmap for the tutorial, settled in discussion on 2026-11-17 and
-amended on 2026-11-18, 2026-11-19 and 2026-11-27. It
+amended on 2026-11-18, 2026-11-19, 2026-11-27 and 2026-11-30. It
 states the tutorial's aim and arc, names the rulings the discussion
 settled, stages the work in six increments, lists the decisions each
 increment still needs, and holds the draft rules the pages are written to.
@@ -44,8 +44,8 @@ component, so a reader who skipped a chapter imports its end state.
 | 1 | The aircraft | `Longitudinal`, run off trim | five ODEs | continuous primitive, declarations, the primitive as the model's root, a condition, the frame, `run!`, `series` | the phugoid plot |
 | 2 | Trim | the level-flight problem | equilibrium, three unknowns | conditions, `TrimProblem`, the report | the solver within 1% of the hand estimate |
 | 3 | Linearize | the tap set | modes as eigenvalues | taps, `labeled`, exact Jacobians, `h_max`, fixed against adaptive steps | the Jacobian against finite differences, the eigenvalues against chapter 1's period |
-| 4 | A first loop | pitch hold, continuous then discrete | one PID on pitch attitude | `Group`, wires, the path `"plant"`, sample time, the base tick | margins from `A` and `B`, the gap between the tiers |
-| 5 | The autopilot | the cascade, actuators, sensing | cascade, actuator, sensor noise | hierarchy, faces, the library, three rates as `Relative` multipliers, the base tick, the inspector's diagram | the altitude step |
+| 4 | A first loop | pitch hold, continuous then discrete | one PID on pitch attitude | `Group`, wires, the path `"plant"`, `at` and `combine`, sample time, the store, the base tick | margins from `A` and `B`, the gap between the tiers |
+| 5 | The autopilot | the cascade, actuators, sensing | cascade, actuator, sensor noise | hierarchy, faces, the library, three rates as `Relative` multipliers, the base tick, the deployment's schedule, `override`, the inspector's diagram | the altitude step |
 | 6 | Hands on and off | the engage switch, the tracking wires | bumpless engage | `stage!`, the loop error, `UnitDelay` | a bumpless engage |
 | 7 | Approach and touchdown | the ground and a stop request | a descent to the ground | localized event, `StopRequest`, the termination record, a boundary computed by `input_passthrough` through a function of the `Group` | `h = 0` at the stop |
 | 8 | The flight, again | nothing new in the model | none | trace and replay, checkpoint and restore | a bit-identical replay of the whole flight, a second approach from a checkpoint |
@@ -344,6 +344,37 @@ plant's path across all nine chapters, the reason the group was there. It
 serves the testset more than the reader, and chapter 4 writes its own
 conditions and taps in any case.
 
+## Ruled on 2026-11-30, on increment 3
+
+The user's rulings on the readings of increment 3's prototype that reach
+the whole arc. They amend rules 6, 9, 12 and 18 of the pages in place, and
+rows 4 and 5 of the arc gain the features their pages could not be written
+without. The readings local to the increment go to its notes,
+`20261130_tutorial_chapters/notes_tutorial_chapters.md`.
+
+**R30. A page's closing import names its own end.** Chapters 4 to 7 close
+on the names their chapter ships, as
+`import RedstoneExamples: piloted, hand_flown`, and a page's first block
+imports the names the page uses. Chapter 5 does not use chapter 4's
+`pitch_hold`, so a first block that imports the previous end state and a
+closing import that lists what the next chapter starts from both pinched.
+Chapter 8 builds nothing and closes without an import. Chapters 1 to 3
+keep their cumulative lists until a pass over them. Rejected: a cumulative
+list on every page, ten names by chapter 7, most of them unused by the
+chapter that follows.
+
+**R31. A second signal on a signal's axis is black and solid.** Chapter 5
+draws the altitude's measurement beside the altitude, and chapter 6 the
+standby cascade's commands beside the commands in force. Neither is a
+reference or a comparison run of the same signal. Rejected: black and
+dashed, the comparison run's form, which reads as hatching on a noisy
+signal.
+
+**R32. A call that starts a server is displayed and not run.** Chapter 5
+shows `inspect(deployment)` in a plain block, since the call starts a
+local server, which a docs build cannot run. Rejected: leaving the call
+out, so that the page shows a picture and no way to draw one's own.
+
 ## Open decisions
 
 Each names the increment that needs it ruled. Increment 1's three are
@@ -355,18 +386,11 @@ time budget as R21, and where the pages sit as R22. Increment 1b's three
 are ruled in its notes, `20261127_tutorial_rates/notes_tutorial_rates.md`:
 the base tick, the multipliers and the frame as B1, with the gains kept as
 B2; the rates of `selection` and of the actuators as B4; and the sensors'
-names and noise densities as B5 and B7.
+names and noise densities as B5 and B7. Increment 3's two are ruled in its
+notes, `20261130_tutorial_chapters/notes_tutorial_chapters.md`: what
+chapter 4 shows of the margins as C1, and how chapter 5 shows the
+inspector's diagram as C12.
 
-- **How chapter 5 shows the inspector's diagram.** Increment 3. One
-  option since 2026-11-30: the hosted page opens a deployment of the
-  examples' `autopilot` at its cascade level by a link,
-  `https://e271828e.github.io/RedstoneInspector.jl/?example=autopilot_deployment#level=cascade`,
-  from the inspector's release that carries the example link
-  (`RedstoneInspector.jl/design/workspace.md` answer 10). The chapter can
-  link the live diagram beside a picture or in place of one.
-- **What chapter 4 shows of the margins from `A` and `B`**, and which of
-  it the testset pins. Increment 1 pins the pitch loop's eigenvalues and
-  DC gain only. Increment 3.
 - **The enum's name and its instances' names**, and the name of chapter
   9's rebuilt selection group, since increment 1 takes `selection`.
   Increment 4.
@@ -466,13 +490,16 @@ the coordinator's guess, and the user confirmed it on the pilot.
    result it ends at. Then come the steps, each a need, the code that
    meets it and its output. A check against a hand result follows the
    step it checks. The page closes by naming the chapter's end in the
-   examples package and how to import it.
+   examples package and how to import it. By R30 the closing import
+   names that end alone, and a page that builds nothing closes without
+   one.
 7. **The arc's table fixes the content.** A page carries its row's domain
    idea and framework features and no others.
 8. **A concept gets one paragraph before the code that uses it.** The
    code is not explained line by line.
-9. **A page starts cold.** Its first block imports the previous chapter's
-   end state from `RedstoneExamples`.
+9. **A page starts cold.** Its first block imports from
+   `RedstoneExamples` the names the page uses, each an earlier chapter's
+   end state or a part of one, by R30.
 10. **A mistake is shown where the arc names one**, with the message the
     build really prints, whole.
 11. **A page is as long as its row of the arc needs, and no longer.** Its
@@ -488,7 +515,8 @@ the coordinator's guess, and the user confirmed it on the pilot.
     same name. A block ends on a value worth showing or on a definition,
     since Documenter does not honor a trailing `;`. An `@meta` block is not code. The
     closing import is displayed and not run, since it would collide with
-    the page's own definitions.
+    the page's own definitions. By R32 a call that starts a server is
+    displayed and not run too.
 13. **The names are the package's.** Components, paths, faces and
     functions are spelled as `examples/src/longitudinal.jl` spells them.
 14. **The page builds by hand what the package ships.** Where it is cheap,
@@ -522,7 +550,9 @@ the coordinator's guess, and the user confirmed it on the pilot.
     | `δt` | `:slategray` |
 
     A reference takes its signal's color, dashed. A comparison run of the
-    same signal is black, dashed.
+    same signal is black, dashed. By R31 a second signal on a signal's
+    axis, such as its measurement or a standby command, is black and
+    solid.
 
 ### Terms and links
 
