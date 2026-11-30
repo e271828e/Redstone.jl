@@ -41,18 +41,26 @@ in pedagogy is not.
   of another entry's term, in that entry's sense, is a link; later mentions
   stay bare, and no gloss follows, since the target entry is the gloss. No
   entry links into D.10, because the docs generator drops that group.
-- **Introduce every reader-cold name.** A name the spec uses without
-  introducing it is one of three kinds. Flight.jl machinery used as if known
-  moves to a companion, or the spec says what it is. An aerospace example
-  gets one introducing clause that claims nothing its source does not.
-  FlightCore named as the predecessor needs nothing.
+- **The spec stands without Flight.jl.** Outside the Origins paragraphs of
+  §1, the spec names neither Flight.jl nor its packages, files, types or
+  functions. No sentence argues from them, by likeness or by contrast. A
+  rule says what Redstone does, never what it keeps, drops or replaces. The
+  contrast with FlightCore lives in the log's Rationale, and the evidence in
+  `companions/flight_case_studies.md`.
+- **An example introduces itself.** A domain object in an example is
+  illustrative. Its section says what it is before using it, in terms a
+  reader who knows dynamical systems but not aircraft can follow. Write "an
+  aerodynamics component whose stall flag sets at one angle of attack and
+  clears at a lower one", never "the aero component". An illustrative type
+  takes one gloss at its first use in a section and claims no source.
+- **A size is stated in framework units**, such as leaves, ports or ticks per
+  second, never as the scale of a named model.
 - **`Model` is the type; the authored tree is "the component tree" or "the
   root".** Lowercase "model" names a `Model` or the modeled system as a whole
   ("model code", "model state", "a model with no continuous state"). A sentence
   about declaring, wiring, building or checking what the user wrote says the
   component tree or the root, since `build` takes the tree and a `Model` is
-  downstream of it (D-317). FlightCore's and Flight.jl's own `Model` keeps its
-  spelling, with its owner named at first use in a section.
+  downstream of it (D-317).
 - Coinages are governed by `tools/coinage_inventory.md`: a term used in three
   or more places, or far from its definition, gets a glossary entry; a local
   one- or two-use coinage gets an inline gloss only. New coinages join the
