@@ -5378,8 +5378,10 @@ what run, and what coincides with what".
 
 The example worked in [§6.3][s6-3] has three discrete components under two
 scopes, and that section's code block gives their `sample_times`. The root holds
-a flight-control scope `fcs` and a discrete GNSS component `gnss`, declared as
-`fcs = Relative(1)` and `gnss = Absolute(1//50)`. Deploy
+a flight-control system (FCS) scope `fcs` and a discrete satellite-navigation
+component `gnss`, declared as `fcs = Relative(1)` and `gnss = Absolute(1//50)`.
+Under `fcs` sit `inner` and `outer`, the inner and outer loops of the FCS
+cascade. Deploy
 it at `Δt_base = 2 ms`. The `Absolute` entry seeds the anchor `A₁` at
 `(Δt(A₁), τ(A₁)) = (1//50, 0)`, and the rest of the tree stays on `A₀`. So
 the three components carry these values through binding:
@@ -5629,15 +5631,18 @@ Framework methods cover four kinds of type:
 - `StaticArray`, with `zero(T)`.
 
 The ultimate fallback is the zero-argument constructor `T()`. That is where
-well-behaved constrained types already put their valid default. For the
-rotation-quaternion type, `RQuat()` is the identity. The `@kwdef`
+well-behaved constrained types already put their valid default. For `RQuat`,
+an illustrative unit-quaternion type, `RQuat()` is the identity rotation. The
+`@kwdef`
 convention supplies such a default broadly.
 
 `probe_value` is overridable. A type whose valid default is not reachable that
 way declares its own method. That method is also the [seam](#g-seam) a
 [walked](#g-walked) type uses to state a constrained default. No method is a
 build error, in the didactic style. It names the [face](#g-face) and the type,
-and asks for one of the two fixes. An example is "no `probe_value` for
+and asks for one of the two fixes. Take the root input `pilot.elevator_axis`,
+the pilot's pitch-stick position, typed as the illustrative clamped scalar
+`Ranged{Float64, -1, 1}`. With no method, the build reports "no `probe_value` for
 `Ranged{Float64, -1, 1}` at face `pilot.elevator_axis` — define
 `probe_value(::Type{Ranged{Float64, -1, 1}})` or a zero-argument
 constructor".
@@ -5696,7 +5701,9 @@ runtime it is a `StepError` and the run ends `errored` ([§13.4][s13-4]).
 Exceptions from model code are always abnormal ([§13.5][s13-5],
 [D-060][d-060]).
 
-Three habits of shipped landing-gear code have sanctioned spellings:
+Three habits of model code that throws inside a stage have sanctioned
+spellings. A landing-gear model, the struts and wheels that carry an aircraft
+on the ground, shows all three:
 
 - A *plausibility* check meaning "stop the run" is a
   [stop request](#g-stop-request), a published `StopFlag` port, which
@@ -5704,14 +5711,14 @@ Three habits of shipped landing-gear code have sanctioned spellings:
   A landing-gear strut model that throws on a touchdown overload is one such
   check. The request is machinery already there.
 - A *self-consistency* assert, such as an author checking that their own
-  contact algebra cancels a velocity component to a hard tolerance, is a
-  regression test about that algebra. Its home is the test suite
+  vector algebra at a wheel's ground contact cancels a velocity component to a
+  hard tolerance, is a regression test about that algebra. Its home is the test suite
   ([D-285][d-285]). It is also the most probe-fragile of the three,
   since a near-degenerate synthesized geometry can keep the cancellation
   algebraically exact while missing an absolute tolerance in floating point.
 - A *defensive exhaustiveness* branch is the third habit. Examples are an
   `else error("unrecognized surface type")` over a closed enum of ground-surface
-  kinds, or a friction-coefficient constructor asserting an ordering of its
+  kinds, or a tire friction-coefficient constructor asserting an ordering of its
   arguments (static ≥ dynamic) when that constructor runs per step inside a
   stage.
 
@@ -6119,9 +6126,9 @@ service loop and linearization in turn.
   included ([§14.8][s14-8]). On a simulation it takes the [trace header](#g-trace-header) after the
   write-back. A failed trim leaves the model's stores untouched ([D-070][d-070]).
 - Linearization is a `Dual` activation plus seeded sweeps
-  ([§14.10][s14-10]). Gather and scatter over the canonical layout replace the
-  hand-written per-aircraft state-space mapping layer, so none remains
-  ([§7.1][s7-1], [D-072][d-072]). Root inputs are the input surface.
+  ([§14.10][s14-10]). Gather and scatter over the canonical layout map the
+  state to and from its flat vector, so no model writes a state-space mapping
+  of its own ([§7.1][s7-1], [D-072][d-072]). Root inputs are the input surface.
   Frozen discrete outputs are constants with zero partials, which is exactly
   "linearize with the discrete state held" ([§8.2][s8-2]).
 
@@ -6563,8 +6570,7 @@ goes out). It is the central invariant of this design. Only a loop the framework
 owns can enforce that contract by construction rather than by convention.
 [D-017][d-017] records the rejected foreign-loop alternative.
 
-**`OrdinaryDiffEq` is dropped as a dependency** of the new core
-([D-017][d-017]).
+**The framework does not depend on `OrdinaryDiffEq`** ([D-017][d-017]).
 
 ### 10.2 The stepper seam
 
@@ -6806,13 +6812,13 @@ then.
 
 #### The case for low order
 
-The domain argument is recorded here because it is decisive for the choice
-of integration method. It makes three claims, and they favour a low order
-under any step control.
+The argument from the home domain, aircraft guidance, navigation and control,
+is recorded here because it is decisive for the choice of integration method.
+It makes three claims, and they favour a low order under any step control.
 
-1. Closed-loop ticks cap the step. Every application beyond bare propagation
-   runs periodic avionics (onboard flight systems), whose commands are
-   zero-order-held [signals](#g-signal) (the values that cells hold).
+1. Closed-loop ticks cap the step. A closed-loop vehicle model runs periodic
+   avionics (onboard flight systems), whose commands are zero-order-held
+   [signals](#g-signal) (the values that cells hold).
    Integrating past a tick with stale commands is
    wrong, so the integrator must land on every tick boundary regardless of
    method. High-order methods pay off exactly when steps can stretch, and
@@ -6832,9 +6838,6 @@ under any step control.
    `OrdinaryDiffEq` extension above. If that day comes,
    eltype genericity ([§7.2][s7-2]) supplies exact ForwardDiff Jacobians through
    the sweep for free.
-
-The Flight.jl evidence behind these claims lives in section 5 of
-`companions/flight_case_studies.md`.
 
 ### 10.3 Signal-table consistency is a boundary property
 
@@ -7252,8 +7255,9 @@ since the frame is the unit of exposure the budget bounds. **Its default is
 8** ([D-133][d-133], [D-181][d-181]). It is the second deployment keyword
 this section fixes.
 
-A legitimate multi-event frame needs three or four localizations. Three
-landing-gear struts touching down inside one step is the reference case.
+A legitimate multi-event frame needs three or four localizations. The
+reference case is a landing in which the three wheel struts of an aircraft's
+landing gear touch down inside one step, each touchdown a localized event.
 Chattering needs tens. A budget of 8 therefore bounds the pathology without
 ever binding on a healthy model.
 
@@ -7509,7 +7513,7 @@ Under a single pass, a cascade of N logically simultaneous transitions
 takes N steps to complete, at latency N·h. The model's semantics would then
 depend on the integrator's step size, and `h` is an execution parameter. This is
 the same class of footgun for which [§2.5][s2-5] excludes an unconditional
-per-step hook, such as FlightCore's `f_step!` ([D-020][d-020]). Cascades are
+per-step hook ([D-020][d-020]). Cascades are
 not a corner case either.
 Externalized FSM components are blessed ([§3.1][s3-1]), which makes
 cross-component cascades the expected idiom.
@@ -7864,7 +7868,7 @@ spends more core in the spin phase. The knob spans the whole design space ([D-02
   debt repayment. The spin phase buys regularity, never rate correctness.
 - `margin = 3 ms` is the hybrid default. It sleeps about 85% of a 20 ms budget
   and lands within µs of the deadline at about 5% of one core.
-- `margin = ∞` is pure busy-wait, FlightCore's behavior, with maximum frame
+- `margin = ∞` is pure busy-wait, with maximum frame
   regularity at one pinned core. The "best attempt at real time" mode is the
   knob's endpoint, not a separate mechanism.
 
