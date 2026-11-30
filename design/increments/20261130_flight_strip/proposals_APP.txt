@@ -1,0 +1,159 @@
+PART 1: THE FLAGGED PASSAGES
+
+Echoes that coincide with worklist passages are handled here, not repeated in Part 2. These are P165's echo at 17595 (in P186), the C172 at 17839 (in P188), the notation at 17611 (in P187) and the frame wording at 16833 (in P184).
+
+## P175 | introduce | log: n.a.
+old: 15007-15008 "duplicated math or mistimed" … "This appendix is"
+new:
+duplicated math or mistimed samples, and no diagnostic fires anywhere. The
+boundary-sampling note on the inertial measurement unit (IMU) worked in
+[§8.6][s8-6] is the archetype. This appendix is
+lost: none
+note: The § pointer goes to the section that introduces the IMU (P050), so expanding the acronym is all this sentence needs.
+
+## P176 | introduce | log: n.a.
+old: 15280-15286 "is a declarative table" … "and lives in-model."
+new:
+  is a declarative table from an input device's axis or button to a root
+  input, with per-axis conditioning parameters such as deadzone and expo
+  strength (how sharply the axis's response curves). A face's
+  meaning is writer-independent, so faces carry *post-conditioning*
+  semantics. A GUI slider or a script writes the same command a curved stick
+  delivers. That GUI-parity test places conditioning upstream. Aircraft-semantic
+  derivation must *not* ride along. A command fan-out, which scales the
+  conditioned stick axis by a gain into a pitch-rate reference for the
+  control laws, is the case in point. It is flight control system design
+  and lives in-model, in the avionics (the onboard flight systems).
+old: 15291-15295 "[D-262][d-262], [D-139][d-139], [D-417][d-417]). Under analytic" … "the [baseline](#g-baseline) wrote. If the two"
+new:
+  [D-262][d-262], [D-139][d-139], [D-417][d-417]). Under analytic
+  elimination (solving unknowns in closed form inside the condition), the
+  condition math pins the targeted state coordinates from the targets and
+  the atmosphere in `params`, the user's record of trim targets and
+  settings. The world measures against the atmosphere the
+  [baseline](#g-baseline) wrote. If the two
+lost: none
+note: The fan-out and avionics wording follows body P094, and the elimination gloss follows P156. Line 15278's label "aircraft semantics in-model" stays, because the fan-out example now shows what the phrase means. Line 15299 ("the world's airdata") is left alone because it belongs to the airdata/airflow fix (see closing notes). Once that fix settles the name, the phrase should read as an introduced component, for example "the world's air-data component" as in P153.
+
+## P183 | introduce | log: n.a.
+old: 16726-16729 "<a id=\"g-field-handle\"></a>**field handle / function-valued signal**" … "mutable caches ([§4.4][s4-4])."
+new:
+<a id="g-field-handle"></a>**field handle / function-valued signal** — an immutable query object carried
+on an ordinary [port](#g-port) that consumers evaluate at arguments of their own
+choosing. Illustrative ones are `ISAField`, a standard atmosphere model, and
+`TerrainField`, a terrain surface. Bulk data rides as build-time-frozen
+references, never as mutable caches ([§4.4][s4-4]).
+lost: none
+note: Neither name is a glossary entry, so the glosses do not break "link, never gloss". The wording follows P011.
+
+## P184 | introduce | log: n.a.
+old: 16832-16834 "where the [drain](#g-drain) runs" … "(\"the b frame\")."
+new:
+where the [drain](#g-drain) runs ([§2.1][s2-1], [§2.2][s2-2]). Distinct from a
+[boundary](#g-boundary), and from a kinematic reference frame (a set of axes
+fixed to a body or to the Earth), which always appears compounded, as in "the
+body frame".
+lost: none
+note: You asked whether the old sentence reads well for a reader who is not an aerospace specialist. It does not, for two reasons. "Of the aircraft domain" assumes the spec is about aircraft, and "the b frame" uses a frame letter that the notation ruling now keeps only in §8.6. Reference frames have no glossary entry (R9), so the parenthetical glosses a plain term and breaks no glossary rule. The claim that they "always appear compounded" still holds after the sweep: §6.2 says "body frame", and P050 says "the `b` frame". Body §10.1 (7954-7957) has the same wording and was kept by P085. It should move with this entry; see ruling 2.
+
+## P185 | introduce | log: n.a.
+old: 17562-17566 "<a id=\"g-baseline\"></a>**baseline** — a full-coverage" … "[prior](#g-prior)."
+new:
+<a id="g-baseline"></a>**baseline** — a full-coverage [condition](#g-condition), such as an
+aircraft-shipped function returns, layered under tweaks by `override`
+([§14.6][s14-6]). It is also the `baseline` keyword `trim!` takes
+([§14.8][s14-8]). Two illustrative baselines of an aircraft `ac` are
+`ready_for_taxi(ac)`, engine running on the ground, and `cold_and_dark(ac)`,
+parked with every system off. Not to be confused with an event
+[prior](#g-prior).
+lost: none
+note: The glosses are P152's. I put the examples after the keyword sentence so that "It" stays next to its subject. "Aircraft-shipped" stays to match the bold ruling at 13904 and its gloss at 13869; see ruling 1.
+
+## P186 | regloss | log: n.a.
+old: 17592-17596 "<a id=\"g-design_world\"></a>**`design_world`** — the rig" … "special case ([§14.9][s14-9])."
+new:
+<a id="g-design_world"></a>**`design_world`** — the rig this design records for design-time
+work, aircraft + `SimpleAtmosphere(wind = NoWind())` + `HorizontalTerrain`,
+which mounts an aircraft [component](#g-component) for trim and linearization.
+`SimpleAtmosphere` is an illustrative atmosphere component, here given still
+air through the wind model `NoWind`, and `HorizontalTerrain` an illustrative
+level terrain. "Aircraft as root" is the shallowest world, not a special case
+([§14.9][s14-9]).
+lost: none
+note: This is P165's fix with P165's wording. The entry introduces the word "component", so its first use links to g-component, as the glossary rule requires. The entry never used P165's old headline ("dissolves") or the "promotes" sentence, so nothing else changes. The aircraft is introduced as P131 introduces it.
+
+## P187 | introduce | log: n.a.
+old: 17611-17612 "`[k,l]` steps in any" … "on a [bare store](#g-bare-store) the"
+new:
+`[k,l]` steps in any order, as in `"pose.q[2]"` or `"J[1,3]"`. The first
+reads component 2 of `q`, the attitude quaternion inside a pose value `pose`.
+The second reads one entry of an inertia matrix `J`. A bare
+`Symbol` is the short form of a plain name, and on a [bare store](#g-bare-store) the
+lost: none
+note: This applies the notation ruling (`q_eb` becomes `q`). I avoided "bundle" because g-bundle means something else here. The example has to match whatever §14.4 (P145, 13451) ends up with once the notation agent re-maps it.
+
+## P188 | introduce | log: n.a.
+old: 17830-17832 "mechanism to validate it" … "[component](#g-component) library is the standing"
+new:
+mechanism to validate it before adoption: a first-order filter fed by a
+joystick and a GUI against the [§11][s11] staging shapes ([§11.4][s11-4]), a
+strapdown inertial measurement unit (IMU) against the
+[primitive](#g-primitive) split ([§8.6][s8-6]). The standard [component](#g-component) library is the standing
+old: 17836-17839 "case, carried in the" … "problem of [§14.7][s14-7]."
+new:
+case, carried in the spec rather than left to the reader: the inertial
+measurement unit (IMU) [assembly](#g-assembly) of
+[§8.6][s8-6], whose [primitives](#g-primitive) are also the boundary-sampling example
+[Appendix A][sA] points at, the staging example of [§11.4][s11-4], and the
+steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
+lost: none
+note: "C172" becomes the wording of P153. The filter comes from §11.4's worked example, a first-order filter whose root inputs a joystick and a GUI write. It is not predecessor material, but the entry named it bare. Both entries are in D.10, and neither new text adds a link into D.10.
+
+PART 2: THE ECHOES
+
+I grepped lines 14999-17840 for each of the following: the predecessor's names and its `*.jl` files; every retired identifier in the cast; the renamed names (Cessna/C172/T16000/XPlane); every illustrative type and child name in the cast; the kinematic notation and frame letters; the old headline verbs (survives, dissolves, dropped, replaces, successor, shuttle, retired, eliminated, aircraft-shipped); the topics of every `restate` block (OrdinaryDiffEq, voluntary exit, termination exception, TrimParameters, elimination, derivative-free path, world wrapper, state-space mapping, LinearizedSS/subsystem, per-step hook/scenario component); and domain words (aircraft, engine, gear, stall, cruise, joystick, IMU, airdata, poke). I also listed every unique backticked token in the range. Appendices B and C hold nothing to change. Beyond the worklist lines and the out-of-scope 15299, the greps found the following.
+
+## E-1 | keep | 15209-15217: "Voluntary exit is returning" already states P100's restated headline in Redstone's terms. It names no `should_close` and has no "dissolves".
+
+## E-2 | introduce | log: n.a.
+old: 15248-15249 "end's own [claim](#g-claim) in" … "unexported ports are unpokeable."
+new:
+  end's own [claim](#g-claim) in the run's frozen partition. There is no per-port
+  marking, and unexported ports are unpokeable. No front end can write, at run
+  time, a port that no assembly above exports.
+lost: none
+note: This echoes P109. "Poke" was never defined, and its only context in the body was FlightCore's "poke-any-`u` workflow", which P109 replaces with a gloss. Optional: the line names nothing of the predecessor.
+
+## E-3 | keep | 15305-15316: the held-discrete-tier entry says in substance what P157's new text says. It has no "survives", `θ_constraint` or predecessor size.
+
+## E-4 | keep | 17422-17426: g-scenario-component states the clock criterion as rebuilt §12.5 does. It has no `user_callback!` and no "eliminated".
+
+## E-5 | keep | 17760-17764: g-stop-request's "graceful termination is model state, never an exception" is P124's retained second bold. It has no `SimulationTermination`.
+
+CLOSING NOTES
+
+(a) Tally
+- Part 1, 8 blocks: introduce 7 (P175, P176, P183, P184, P185, P187, P188), regloss 1 (P186).
+- Part 2, 5 blocks: introduce 1 (E-2), keep 4 (E-1, E-3, E-4, E-5).
+- No delete, rename, generalize, restate, rebuild or raise. No log debt arises: no block cuts an argument.
+
+(b) Rulings needed
+1. "Aircraft-shipped" in g-baseline (17563). It follows the open D-068 question (notes §6) and the bold ruling at 13904 with its gloss at 13869. If the owner picks "model-shipped", P185 changes that one word.
+2. Body §10.1, lines 7954-7957, outside my range. It says "kinematic reference frames of the aircraft domain … the b frame and the ECEF frame". P085 kept it, but under the new notation ruling, the frame letters `b` and ECEF stand outside §8.6. P184 changes the glossary twin. The body sentence should be revised the same way, or else P184 should keep the "aircraft domain" wording until it is.
+3. E-2 is optional. Accept it only if "poke" counts as predecessor jargon.
+
+(c) Lines where the notation map matters
+- 17611 (P187): `"pose.q_eb[2]"` becomes `"pose.q[2]"`. It must match §14.4's example at 13451.
+- 16834 (P184): "the b frame" becomes "the body frame". The same applies to body 7954-7957.
+- No other subscripted kinematic notation stands in lines 14999-17840.
+
+(d) Out-of-scope fixes met
+- 15299, Appendix A "Post-commit trim checks": "reading EAS (equivalent airspeed) from the world's airdata". This is the referent of the `"vehicle/airdata"` path, and it repeats body 14076 word for word. I left it alone; it should follow the airdata/airflow fix.
+- I found no instance of `trn`/`trn_field`, of the engine faces ("throttle, mixture, P", `P_shaft`) or of the linear state-space component in the range.
+
+(e) Unclear or guessed
+- Class weight: I took the closed list's order as rising weight, as the body classifiers did.
+- I used "a standard atmosphere model" for `ISAField` and "a terrain surface" for `TerrainField`. Both are readings of the names and of P011, not spec facts.
+- P176's gloss of expo strength ("how sharply the axis's response curves") is a standard meaning of the term, not a spec fact. The body at 8641 and 8647 keeps "expo strength" and "curved stick" unglossed, so this appendix entry glosses more than its owning section does.
+- P187 reads `J` as an inertia matrix, following P145's own reading.
+- Nothing was written to disk in the repo. Only a scratch extract of the range went to `/private/tmp/claude-501/-Users-miguel--julia-dev-Redstone-jl/3f1c1656-a5ee-43b3-b325-288f1c988e74/scratchpad/app.txt`.

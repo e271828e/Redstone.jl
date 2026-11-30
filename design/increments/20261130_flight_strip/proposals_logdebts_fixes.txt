@@ -1,0 +1,142 @@
+I drafted all three log debts and the four fixes, and wrote nothing to disk. D-069 and D-058 each get a dated annotation. For D-475 I propose a paragraph in the case-study companion, not a log edit, and that needs your ruling. The four spec fixes are below. Fix 4 found that the spec sentence about the state-space component is false of the shipped `StateSpace`. I judge that a spec error, not a code debt.
+
+# PART 1: LOG DEBTS
+
+## log D-069 | dated annotation | log_rules rule 1 (rules 2 and 8 also apply)
+where: a new paragraph after the existing annotation (2026-10-20) at log.md 2402-2404, before the blank line and `**Rejected.**` at 2406.
+new:
+Annotation (2026-11-30): the recorded closed-loop trim, written in §14.7 as
+`s_update(s) - s = 0` residuals, rests on `s_update` returning the next
+discrete state as a value. The service evaluates it on scratch stores at the
+candidate `s`, so forming the residual writes no authoritative store.
+FlightCore's `f_periodic!` wrote the next discrete state over the current one
+in place, so no residual could be formed on it without destroying the
+candidate. Closed-loop trim was structurally impossible there.
+note: rule 1 says annotate, never rewrite. Rule 2 keeps the Position's `$h(z) - z$` wording. Rule 8 keeps "Recorded only through the rejections below." as the Rationale. The scratch claim follows D-070's second bullet.
+
+## log D-058 | dated annotation | log_rules rule 1 (rules 2 and 8 also apply)
+where: a new paragraph after the existing annotation (2026-10-19) at log.md 1992-1998, before `**Rejected.**` at 2000.
+new:
+Annotation (2026-11-30): the third rejection's reason, stated. A component's
+type may carry many parameters, its children's types among them, so an
+instance or a type rendered in a message runs to many lines and buries the
+message. FlightCore met this in its stack traces and wrote `compact_backtrace`
+to print each frame's function, file and line without the argument types.
+Paths and names stay short whatever the component's type.
+note: rule 2 keeps the arm "*Instances/model types in diagnostics:*" verbatim. I checked the reason against the source comment above `compact_backtrace` (Flight.jl/lib/FlightCore/src/sim.jl:36-45): "the heavily-parameterized argument types ... make stack traces unreadable". The entry's 2026-10-19 annotation already counts rejections ("the fourth rejection"), so "the third rejection" follows that precedent.
+
+## log D-475 | nothing owed in the log; the evidence goes to the companion | spec_rules "The spec stands without Flight.jl"
+D-475 is the entry that rules the slicing. The spec cites it at 14859. Its Position says "No `subsystem` function is added. The labeled form slices by label." D-072's annotation of 2026-11-21 defers to it. The likeness argument is already in the log: D-072's Position says `subsystem`/`delete_vars` became pure label-indexed slicing, and D-475 rules that the labeled form slices by label. The only thing left uncarried is the evidence: the predecessor's LQR (linear-quadratic regulator) pipeline consumed the slices with cosmetic changes. spec_rules puts such evidence in `companions/flight_case_studies.md`, not in the log.
+
+`companions/flight_case_studies.md` does **not** hold it. It names `c172x_ctl.jl` only for gain scheduling and bumpless engage (177-232). Section 4 covers trim and says nothing on linearization. The spec's citation is also inexact. The LQR design that calls `subsystem`/`delete_vars` is `FlightApps/design/c172/c172x_design.jl` (lines 69, 75, 144, 559), not `c172x_ctl`. I verified that FlightPhysics' `subsystem` (`linearization.jl:113-131`) slices a `LinearizedSS` whose arrays are already `ComponentVector`/`ComponentMatrix`, by label lists. I did not verify "cosmetic changes" beyond those slicing calls.
+where (proposed): `companions/flight_case_studies.md`, a new paragraph after line 440, which closes section 4's list.
+new:
+Linearization follows the trim (§14.10). FlightPhysics' `subsystem` and
+`delete_vars` sliced a `LinearizedSS` whose arrays were already component
+arrays, by lists of labels. On the labeled form that `labeled` returns, the
+same slices are plain label indexing, `A[x, x]`, `B[x, u]`, `C[y, x]` and
+`D[y, u]`, with no model involved. The C172X LQR (linear-quadratic regulator)
+design that called them (`FlightApps/design/c172/c172x_design.jl`) carries
+over with cosmetic changes (D-475).
+fallback, if you want it in the log instead: a dated annotation on D-475 after its last Rationale paragraph ("The core declares `labeled` ..."), before `**Rejected.**`. Its text would be the paragraph above minus the first sentence and the trailing citation, under rule 1.
+
+# PART 2: CONSISTENCY FIXES
+
+## fix-1 | new span
+Every instance I found: `"vehicle/airflow"` at 13627, 13628, 13673 (§14.4) and 14708 (§14.10). `"vehicle/airdata"` appears only at 13963 (§14.7). §4.4 names the component `Airflow` (P012), and P148 introduces the child `airflow` publishing `EAS`. So `airflow` is right. The prose "the world's airdata" at 14076 and 15299 is not a path, and I left it.
+old: 13963-13963 "EAS = get_output("vehicle/airdata", :EAS))," … (one line)
+new:
+                       EAS = get_output("vehicle/airflow", :EAS)),
+note: no proposal block covers 13963.
+
+## fix-2 | amend P048
+The strut's terrain face is `trn_field` at 1699-1700 (§6.1) and 3977 (§8.6). It is `trn` only at 3961. The gear's own face is `trn` (1698, 3977), and its fan-out to `trn_field` shows faces differ by level, which P049 uses. So 3961 takes `trn_field`. P049 already agrees and needs no change.
+old: 3961-3962 "walks the full depth, as" … "or the log tree. Snapshot and log"
+new:
+walks the full depth, as `"systems/ldg/left/trn_field"` does in a [snapshot](#g-snapshot) (the
+immutable per-boundary publication) or the log tree. That path descends
+through an aircraft's systems assembly `systems`, its landing gear `ldg` and
+the gear's left strut `left` to the strut's terrain face `trn_field`. Snapshot and log
+note: other spellings exist outside this example. §13.7's `StrutRig` (12513-12523) gives its own `Strut` the face `terrain`, and the `input_wires` docstring at `src/declare.jl:298` writes `"left/trn"`. Both are separate sketches, and I left them.
+
+## fix-3
+`Engine`'s declared faces in §8.2 (2748-2752): inputs `throttle`, `starter`, `fuel_available`, `M_load`; outputs `M_shaft`, `P`, `ω`. There is no `mixture` and no `P_shaft`. The shipped `UnknownPort` message (`src/diagnostics.jl:413-414`) lists the endpoint component's faces, inputs first and then outputs (`src/structure.jl:105-115`, `vcat(input_names, output_names)`, in key order per `src/assembly.jl:435-462`). The quote below is therefore what the code renders, after its `entry:` prefix. Echoes: 3641 (§8.4 w1), 3651-3655 (w5) and 11390-11391 (§13.2). 11307 says `throttle` and agrees. Appendix C does not quote the message. The `mixture` at 8929 and 13894 is a root input in other examples, not this engine.
+
+## fix-3 | new span
+old: 3640-3641 "1. A typo'd wire" … "throttle, mixture, P"."
+new:
+1. A typo'd wire (`:throtle`) is a build error at the connection,
+   "`eng/throtle` names no `throtle` on `eng` — its faces are throttle,
+   starter, fuel_available, M_load, M_shaft, P, ω".
+note: P043 touches only 3636 and needs no change. The em dash is the message's own and stays verbatim.
+
+## fix-3 | new span
+old: 3651-3655 "5. A typo'd return field," … "from the other side,"
+new:
+5. A typo'd return field, such as `M_shft = …` for the declared shaft torque
+   `M_shaft`, fails as a probe error with [did-you-mean](#g-did-you-mean) (the offending name plus
+   the list-in-hand it should have matched) against `y_types`. That one error is
+   the whole report. The probe chain stops at the port check ([§13.1][s13-1], [D-239][d-239]),
+   and an unproduced-`M_shaft` error would only restate it from the other side,
+note: `Engine`'s shaft power is the one-letter `P`, so a plausible typo of it is awkward. `M_shaft` is a declared field that `y_direct` returns. The alternative is "`p = …` for the declared shaft power `P`".
+
+## fix-3 | amend P122 (its second old/new pair)
+old: 11389-11392 "the fix or the lists-in-hand" … "unknown name given to `except`."
+new:
+  the fix or the lists-in-hand, not just the violation. Examples are "return
+  `zero(x.ω)`, not `0`" for an angular-rate state `ω`, or the child's face
+  list shown alongside the unknown name given to `except`. A misspelled face
+  on `eng`, a child holding the engine primitive `Engine` of [§8.2][s8-2],
+  reads "`eng/throtle` names no `throtle` on `eng` — its faces are throttle,
+  starter, fuel_available, M_load, M_shaft, P, ω".
+note: this replaces P122's invented gloss ("its throttle and mixture levers and its power output `P`") with a pointer to the declared component.
+
+## fix-4 | amend P171 (its first old/new pair) | raise on one point
+The shipped component (`src/library.jl:1066-1123`, `AbstractLinearSystem` at 1021-1058) differs from the spec in three ways:
+- Its faces are the bare `u` and `y`, each a `Float64` or an `SVector` by the matrix shapes. No face is labeled. `linear_systems.md` section 4 gives the reason: "Wires name whole ports, so the input is one port and the output one port."
+- It is linear (`ẋ = A x + B u`, `y = C x + D u`) and carries no operating point. FlightPhysics' `LinearizedSS` was affine (`ẋ0 + A*(x - x0) + …`), and its X/U/Y were component vectors.
+- Its output comes from `y_state` when `D` is zero and from `y_direct` otherwise, not always from `y_direct`.
+
+The spec sentence "Its `x_init` is the state vector, its faces are labeled, and the affine update lives in `y_direct`/`x_deriv`" sits outside the bold. No entry rules labeled faces or an affine update. D-072's bullet rules only that the component is ordinary. Under spec_rules ("an unmarked sentence settles nothing ... may describe a shape inherited from FlightCore") this is a **spec error** describing `LinearizedSS`, not a code debt.
+
+On naming: §13.7 (12304) says "The spec names a library component where a ruling spells it". D-072's ruling is about exactly this component, so I name it. §13.7's list should then gain it (next block).
+
+P171 also has a defect of its own. Its span starts at line 14858, whose first word is "axes.", and its `new` drops that word. The amendment restores it.
+old: 14858-14864 "axes. On the labeled form," … "schema is everyone else's."
+new:
+axes. On the labeled form, **extracting a subsystem is pure label-indexed matrix
+slicing** ([D-475][d-475]), with no model involvement. **A linear
+state-space model built from a linearization's matrices is an ordinary
+[continuous component](#g-continuous-component)** ([D-072][d-072]). The
+library ships it as `StateSpace(; A, B, C, D, x0)`, which runs
+`ẋ = A x + B u` and `y = C x + D u` from the initial state `x0`. Its input
+face is `u` and its output face `y`, each a `Float64` or an `SVector` by the
+matrix shapes. The tap labels therefore stay on the `Linearization`. The
+component carries no operating point. Built from a linearization taken at an
+equilibrium, where `ẋ₀` is zero, it models the deviations `x - x₀`, `u - u₀`
+and `y - y₀`, and its `x0` is the initial deviation. It has no privileges,
+and its schema is everyone else's.
+note: faces are linked at 14715 in §14.10, so they stay bare here. I checked that no other spec line describes this component.
+
+## fix-4 | new span (§13.7, if you accept the naming)
+old: 12306-12306 "`Constant{V}`, `Freeze{V}` and `StopRequest`." … "that prunes it, live"
+new:
+`Constant{V}`, `Freeze{V}`, `StopRequest` and `StateSpace`. The full inventory, and the Simulink mapping that prunes it, live
+old: 12311-12311 "([§13.5][s13-5], [D-316][d-316])." … (one line)
+new:
+([§13.5][s13-5], [D-316][d-316]). `StateSpace` is the ordinary component a
+linearization's matrices build ([§14.10][s14-10], [D-072][d-072]).
+note: the spec already names `Integrator` (2817 and after) and `DiscretePID` (12910) in examples outside this list, so the list is not strictly exhaustive today.
+
+# RULINGS NEEDED
+
+1. fix-4, the raise. Either (a) accept "spec error" and the text above, where the user wires the offsets and the labels stay on the `Linearization`, at no code cost; or (b) decide that an affine component carrying the operating point is wanted, such as a `StateSpace(linearization)` method or an offset-carrying sibling. (b) is a new decision with its rejected alternatives. It becomes a code debt in `pending.md`, and the labeled-faces part would clash with D-475's weak dependency on ComponentArrays unless done in the extension.
+2. fix-4: add `StateSpace` to §13.7's list, or leave §13.7 alone.
+3. fix-3: walkthrough 5's typo on `M_shaft` (my choice) or on `P`.
+4. D-475: does the LQR evidence go to the companion (my reading of spec_rules) or into the log as an annotation?
+
+# UNCLEAR OR LEFT OPEN
+
+- §4.4 says `Airflow` emits `AirData` "for the whole vehicle", which reads as one bundle port. Every read uses the output name `:EAS` as if `EAS` were a top-level port. If `Airflow` publishes one bundle, the reads would need a leaf address under it. I did not change anything here. You may want one sentence settling which ports `airflow` has.
+- Appendix C (15900-15906) and the `UnknownPort` docstring say "that end's port list". The code lists the endpoint component's input and output faces together. That reads as consistent if "that end" means the component, but it is ambiguous.
+- The prose "the world's airdata" at 14076 and 15299 is left as it is. The F2 block for 14070-14071 does not reach 14076.

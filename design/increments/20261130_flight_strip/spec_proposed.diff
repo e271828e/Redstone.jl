@@ -1,0 +1,2213 @@
+diff --git a/Users/miguel/.julia/dev/Redstone.jl/design/spec.md b/private/tmp/claude-501/-Users-miguel--julia-dev-Redstone-jl/3f1c1656-a5ee-43b3-b325-288f1c988e74/scratchpad/merged/spec_proposed.md
+index 10d2f73..4eb899c 100644
+--- a/Users/miguel/.julia/dev/Redstone.jl/design/spec.md
++++ b/private/tmp/claude-501/-Users-miguel--julia-dev-Redstone-jl/3f1c1656-a5ee-43b3-b325-288f1c988e74/scratchpad/merged/spec_proposed.md
+@@ -462,5 +462,7 @@ predicate holds when the function's value `σ` satisfies `σ ≥ 0`.
+ sample stored at the previous [boundary](#g-boundary) (a published consistency point). The
+ opposite crossing direction is declared as a second event with the negated guard
+-([D-082][d-082], [D-361][d-361]). Stall entry and exit are one such pair. [D-180][d-180] records a
++([D-082][d-082], [D-361][d-361]). One such pair is stall entry and exit, for an
++aerodynamics component whose stall flag sets as the angle of attack rises past
++a threshold and clears as it falls back below it. [D-180][d-180] records a
+ per-event `direction` keyword as a [guarded addition](#g-guarded-addition) (a capability the design
+ admits but does not build).
+@@ -677,5 +679,6 @@ compiled at another optimization level agrees with it only to round-off
+   per-component hook `x ← x_projection(x)`, covers it ([D-001][d-001]).
+ - No stochastic differential equations (SDEs) or stochastic integrators. Noise
+-  processes, such as sensor noise and Dryden/von Kármán turbulence, are modeled
++  processes, such as sensor noise and atmospheric turbulence given by a power
++  spectrum (the Dryden and von Kármán models), are modeled
+   as shaping filters ([D-001][d-001]), that is, as ordinary discrete processes driven by
+   a random number generator (RNG). That modeling is faithful to how the noise
+@@ -727,6 +730,7 @@ only modes, events and mode-valued outputs, is a finite-state machine (FSM). **A
+ single primitive supports both factorings of mode logic** ([D-003][d-003]).
+ 
+-- Internal modes suit tightly coupled cases, such as stall hysteresis inside
+-  the aero component. They preserve cohesion and enable reset maps
++- Internal modes suit tightly coupled cases, such as an aerodynamics component
++  whose stall flag sets at one angle of attack and clears at a lower one. They
++  preserve cohesion and enable reset maps
+   ([D-003][d-003], [D-362][d-362]).
+ - An external FSM component feeding modes through a [port](#g-port) (the addressable unit
+@@ -816,5 +820,6 @@ holds those children, [local wires](#g-local-wire) and boundary [faces](#g-face)
+ wear on a component's boundary). It has no dynamics of its own. Hybridness
+ emerges at the assembly level. An aircraft is continuous vehicle parts plus
+-discrete avionics parts. The two-tier split was upheld against the
++discrete avionics parts (the onboard computers, which run at fixed rates). The
++two-tier split was upheld against the
+ integrate-and-dump challenge ([§3.4][s3-4], [D-056][d-056]). Assemblies are
+ flattened away for ordering ([D-019][d-019]). They are retained as the
+@@ -926,5 +931,7 @@ The signal requirement has four consequences.
+ The [port](#g-port) is the addressable unit. A [component](#g-component)'s
+ outputs appear to consumers, the GUI and logs as one flat namespace of ports,
+-such as the illustrative paths `"dyn/vel"` and `"dyn/f_c_c"` ([D-040][d-040]). A reader
++such as the illustrative paths `"dyn/vel"` and `"dyn/f"` ([D-040][d-040]). Here
++`dyn` is a vehicle-dynamics child, `vel` its velocity and `f` its specific
++force, the acceleration that non-gravitational forces produce. A reader
+ can reach any leaf inside a port value ([§14.4][s14-4], [D-276][d-276]). Which output stage
+ computes which port is an ordering annotation, invisible outside the component.
+@@ -988,5 +995,7 @@ a first-class port value** ([D-036][d-036]). It is one field of the returned tup
+ declared port, one cell (`pose = KinPose{T}`, where `KinPose` is an illustrative
+ struct). Nested fields get no cells of their own. A reader reaches a nested
+-field through the port's [leaf address](#g-leaf-address), as in `"pose.q_eb"` ([§14.4][s14-4], [D-276][d-276]). A wired
++field through the port's [leaf address](#g-leaf-address), as in `"pose.q"`, the
++attitude quaternion `q` inside the pose bundle ([§14.4][s14-4],
++[D-276][d-276]). A wired
+ consumer takes the bundle (the struct-valued port) whole. Bare-struct returns
+ are rejected ([D-036][d-036], [D-363][d-363]). A bare contract's return is one
+@@ -1029,5 +1038,5 @@ quantities, which are stage 2, must split.
+ 
+ Fan-out is free ([§6.1][s6-1]), so publishing both a bundle and a hot loose
+-field (`pose` *and* `q_eb`) is legitimate ([D-276][d-276]). It costs one extra isbits cell.
++field (`pose` *and* `q`) is legitimate ([D-276][d-276]). It costs one extra isbits cell.
+ 
+ The sketch below shows the bundle, the loose hot field and a face aliasing an
+@@ -1039,8 +1048,8 @@ names. An `output_wires` entry sources a face from an immediate child's face
+ # a continuous primitive: one bundle port and the hot field published loose,
+ # two cells
+-y_types(::Kinematics) = (pose = KinPose{Float64}, q_eb = RQuat{Float64})
++y_types(::Kinematics) = (pose = KinPose{Float64}, q = RQuat{Float64})
+ 
+ #the enclosing assembly: each face aliases an interior port, creating no endpoint
+-output_wires(::Vehicle) = ("kin/pose" => "pose", "kin/q_eb" => "q_eb")
++output_wires(::Vehicle) = ("kin/pose" => "pose", "kin/q" => "q")
+ ```
+ 
+@@ -1051,5 +1060,6 @@ different cadences, must not share a port** ([D-045][d-045], [D-346][d-346], [D-
+ bundle what is written together.
+ 
+-Pilot commands are the case in point. They are scalar faces under a namespace
++Pilot commands, the stick, pedal and throttle positions that input devices
++write, are the case in point. They are scalar faces under a namespace
+ prefix. The convenient bundle is assembled *downstream*, inside the graph, by
+ an ordinary component. Assembling it there is legal by the read-side
+@@ -1066,6 +1076,6 @@ stays unbuilt.
+ 
+ Atmosphere and terrain are query-shaped. Consumers evaluate them at arguments of
+-their own choosing, such as each gear strut at its own contact point, or airflow
+-at the vehicle pose. **Ordinary [ports](#g-port) carry them as immutable query objects**,
++their own choosing, such as each landing-gear strut at the point where its wheel
++meets the ground, or airflow at the vehicle pose. **Ordinary [ports](#g-port) carry them as immutable query objects**,
+ called [field handles](#g-field-handle), because of that shape ([D-008][d-008]). A port is one declared name
+ with its cell.
+@@ -1073,6 +1083,7 @@ with its cell.
+ - An environment [component](#g-component) (the unit of modeling, primitive or
+   assembly) emits a field value, such as the illustrative
+-  `ISAField(T_sl, p_sl, wind)` or `TerrainField(…)`. Consumers receive it
+-  through ordinary input ports. Inside their own
++  `ISAField(T_sl, p_sl, wind)` or `TerrainField(…)`. `ISAField` is a standard
++  atmosphere set by its sea-level temperature `T_sl` and pressure `p_sl`, plus
++  a wind. Consumers receive it through ordinary input ports. Inside their own
+   [stage functions](#g-stage-function) (`y_state`/`y_direct`) they call query
+   functions on it, such as the illustrative `airdata(field, pos, vel)` and
+@@ -1083,5 +1094,6 @@ with its cell.
+   combining isbits parameters with references to bulk data loaded at build
+   time and frozen. Such bulk data includes heightmaps, wind grids and the geoid
+-  undulation grid (the geoid's height above the reference ellipsoid).
++  undulation grid (the height of mean sea level above the ellipsoid that
++  approximates the Earth's shape).
+ - Bulk data reaches a [signal](#g-signal) (the value a cell holds) only
+   through a component that emits its handle, never through a
+@@ -1111,5 +1123,6 @@ Pre-sampling is an idiom built on top, used where natural, not a separate
+ mechanism ([D-008][d-008], [D-363][d-363]). In it, a component consumes the
+ field and a pose and emits plain data, as an illustrative `Airflow` component
+-emits FlightPhysics' `AirData` for the whole vehicle.
++emits air-relative quantities, such as the equivalent airspeed `EAS`, for the
++whole vehicle.
+ 
+ A consumer may accept any handle type below a declared bound, so environment
+@@ -1394,5 +1407,5 @@ The reason for this departure is that derivative/output overlap is the *norm* in
+ physical and control models. Newton–Euler dynamics computes accelerations that
+ are at once published outputs and state derivatives. Kinematics, engine models,
+-gear friction and every discrete compensator show the same overlap. That overlap
++landing-gear friction and every discrete compensator show the same overlap. That overlap
+ is what makes the orthodox split expensive here ([D-015][d-015], [D-342][d-342]).
+ 
+@@ -1400,5 +1413,5 @@ Shared expensive computations are solved uniformly by the fused idiom above.
+ Compute once in stage 2, publish, and let `x_deriv`/`s_update` consume the
+ ports. External consumers read the same ports, as an accelerometer model reads
+-`f_c_c` (see the strapdown IMU example in [§8.6][s8-6]). The
++the published accelerations (see the strapdown IMU example in [§8.6][s8-6]). The
+ computer/integrator split remains fully expressible without framework support
+ ([D-015][d-015]). [§7.4][s7-4] carries the full statement, including when the
+@@ -1552,8 +1565,9 @@ no input spelling at all, because only handlers reset `x` ([§3.4][s3-4]). A com
+ reset of continuous state, whose condition arrives as an ordinary `Bool` input,
+ is therefore an edge-triggered event owned by the reset component. A landing
+-gear's friction regulator, re-initialized at touchdown by weight-on-wheels, is
+-the canonical case ([D-141][d-141]). The gear wires the strut's `wow` port to the
+-regulator `frc`'s `reset` input, `strut.wow → frc.reset`, so the reset fires on
+-the touchdown edge.
++gear's tire-friction regulator, a continuous PI controller that restarts at
++each touchdown, is the canonical case ([D-141][d-141]). The gear wires the
++wheel strut's weight-on-wheels port `wow`, a flag that rises when the wheel
++takes load, to the regulator `frc`'s `reset` input, `strut.wow → frc.reset`, so
++the reset fires on the touchdown edge.
+ 
+ ### 5.4 Artificial loops and the escape hatch
+@@ -1564,6 +1578,7 @@ be [port](#g-port)-level acyclic yet admit no evaluation order ([D-343][d-343]).
+ an "artificial algebraic loop". A genuine cycle in the instantaneous dependency
+ graph is a different case, the [algebraic loop](#g-algebraic-loop) of [§5.5][s5-5]. The canonical artificial
+-loop in this domain is rigid-body dynamics. Velocity out is pure state, and
+-acceleration out is feedthrough from total force. **The remedy ladder for
++loop in vehicle simulation is rigid-body dynamics. Velocity out is pure state,
++and acceleration out is feedthrough from total force, which force models such
++as aerodynamics compute from that velocity. **The remedy ladder for
+ artificial loops has three rungs** ([D-140][d-140]). The [two-stage split](#g-stage-function) (the two output
+ stages every primitive provides) resolves the rigid-body case, and it is the
+@@ -1589,7 +1604,8 @@ they apply in this order.
+   natural owner and the wire disappears ([D-343][d-343]). A re-factoring
+   records structure, rather than dodging the diagnostic, when it survives
+-  substitution ([D-140][d-140], [D-343][d-343]). The canonical instance is the
+-  strut and steering pair of Flight.jl's landing gear, worked in
+-  [D-140][d-140].
++  substitution ([D-140][d-140], [D-343][d-343]). The canonical instance is a
++  landing-gear strut and its steering model, worked in [D-140][d-140]. The
++  steering reads the wheel's direction of travel only to let the wheel swivel
++  freely when steering is disengaged, a fallback that belongs to the strut.
+ - Split the component. This is the residual remedy, taken when both halves
+   genuinely belong to the component and the split documents real structure.
+@@ -1617,6 +1633,6 @@ A genuine cycle in the instantaneous dependency graph is an
+ The user breaks the cycle explicitly, by one of three routes. They can insert
+ dynamics, insert an explicit unit delay, or restructure. The α-filter idiom (a
+-filter state inserted in the loop) is one way to insert dynamics, and it is
+-already standard practice in the domain.
++low-pass filter state inserted in the loop) is one way to insert dynamics, and
++it is already standard practice in flight simulation.
+ 
+ **A unit delay is a modeling decision, not a transparent wire**
+@@ -1629,5 +1645,6 @@ numerical loop solving are both closed ([D-005][d-005], [D-343][d-343]).
+ 
+ **Implicit *algebraic balances* inside a [component](#g-component) remain the
+-component author's business** ([D-348][d-348]). A turbomachinery operating point is one.
++component author's business** ([D-348][d-348]). A turbomachinery operating point is one,
++the state at which a gas turbine's compressor and turbine match in flow and power.
+ They are local, owned and bounded. Rejecting framework-level loops does not
+ forbid such models.
+@@ -1687,13 +1704,13 @@ locality law ([D-065][d-065]). [Fragments](#g-fragment) of the condition algebra
+ as authoring guidance, with no check behind it ([§14.2][s14-2], [D-414][d-414]).
+ 
+-The sketch below shows such routing in an aircraft. The root `Cessna172` holds a
++The sketch below shows such routing in an illustrative aircraft. Its root `Aircraft` holds a
+ systems assembly `Systems`, which holds the landing gear `Ldg`, whose three legs
+ are `left`, `right` and `nose`. The root's input `trn` is a terrain [field handle](#g-field-handle)
+-(an immutable query object its consumers evaluate, [§4.4][s4-4]). `Cessna172` hands its
++(an immutable query object its consumers evaluate, [§4.4][s4-4]). `Aircraft` hands its
+ `trn` input to `systems`, `Systems` hands it to `ldg`, and `Ldg` fans it out to
+ its three legs. The fan-out is declared at the level where the paths diverge.
+ 
+ ```julia
+-input_wires(::Cessna172) = ("trn" => "systems/trn", …)
++input_wires(::Aircraft)  = ("trn" => "systems/trn", …)
+ input_wires(::Systems)   = ("trn" => "ldg/trn", …)
+ input_wires(::Ldg)       = ("trn" => ("left/trn_field", "right/trn_field",
+@@ -1769,6 +1786,6 @@ component's own input face ([§11.3][s11-3], [D-208][d-208]).
+ Several physical quantities are totals over many contributors. Total wrench
+ (force and torque), total mass properties and total internal angular momentum
+-are the examples. `companions/flight_case_studies.md` compares the junctions
+-below with the tree walks Flight.jl uses for the same totals. This section
++are the examples. Internal angular momentum is that of parts spinning relative
++to the vehicle's body, such as rotors and propellers. This section
+ states the rule and the junction that carries it. It
+ then covers what the explicit form buys, the hierarchical aggregation idiom,
+@@ -1796,5 +1813,5 @@ include the aerodynamics `aero`, the powerplant `pwp` and the landing gear
+ `wr_sum::SumJunction{Wrench{Float64}, 3}` is a field of `Systems` like any other
+ child ([§8.5][s8-5]). It sums three `Wrench` inputs, `Wrench` being
+-FlightPhysics' force-and-torque type.
++an illustrative force-and-torque type.
+ 
+ ```julia
+@@ -1847,12 +1864,13 @@ rigid-body equations of motion. The
+ child inside `Systems` instead, and both shapes are legal.
+ 
+-Junctions placed this way replace a walk over the component tree. Each
+-recursion step of such a walk becomes one visible junction at the level that
+-owns the contributors. Written once, the junctions read as a manifest of what weighs,
++Each total is one visible junction at the level that owns the contributors.
++Written once, the junctions read as a manifest of what weighs,
+ what pushes and what spins. Only physical contributors publish the ports a junction sums. A
+-strut publishes `wrench`, and avionics publishes nothing.
++landing-gear strut publishes `wrench`, and avionics (the onboard computers)
++publishes nothing.
+ 
+-Contributors publish in the common body frame. Each applies its own mounting
+-transform at source.
++Contributors publish in the common body frame, the axes fixed to the vehicle.
++Each applies at source its own mounting transform, the rigid transform from its
++own axes to the body's.
+ 
+ #### Zero contributors
+@@ -1861,5 +1879,6 @@ Contributors are ragged, each having only some of the summed quantities, and
+ the raggedness bottoms out at none. Some configuration has a consumer whose
+ required aggregate input has *no* physical contributors at all. A
+-bare-propagation vehicle with no systems is one. Nothing contributes to its
++bare-propagation vehicle, a rigid body with no aerodynamics, engine or landing
++gear attached, is one. Nothing contributes to its
+ external wrench or to its internal angular momentum, yet its rigid-body
+ dynamics component requires both unconditionally.
+@@ -2213,6 +2232,6 @@ a common eltype `T`, and nothing else ([D-094][d-094]). **`Int`s, enums and
+ `Bool`s belong in modes** ([D-308][d-308]). Domain wrapper types are not state leaves
+ either. Two
+-such types are `RQuat`, a rotation quaternion type with a `normalization`
+-keyword, and `Ranged`, a clamped scalar. An attitude state is an
++illustrative examples are `RQuat`, a unit-quaternion type whose constructor
++normalizes, and `Ranged`, a clamped scalar. An attitude state is an
+ `SVector{4,T}`, cast where rotation semantics are wanted, as described below.
+ 
+@@ -2314,9 +2333,11 @@ Scoping, meaning what actually needs genericity, has three classes ([D-011][d-01
+ 
+ - *[Walked](#g-walked)*, the payload and value types constructed during
+-  evaluation. One example is `FrameTransform`, a FlightPhysics payload type.
++  evaluation. One example is `FrameTransform`, an illustrative payload type
++  holding a rigid transform between two reference frames.
+   Its constructors infer the scalar ([§8.2][s8-2]).
+ - *Pinned*, the parameters and definitions. They stay `Float64`, since
+   promotion handles mixing.
+-- *Exempt*, the discrete side (compensators, avionics). Linearization and trim
++- *Exempt*, the discrete side, such as compensators and avionics (onboard
++  computers). Linearization and trim
+   differentiate continuous dynamics only.
+ 
+@@ -2565,6 +2586,8 @@ type**, its type parameters included, and never by its field *values*
+ The value-discarding signature `u_types(::Engine)` is the visible form of the
+ rule (`Engine` is the example component of [§8.2][s8-2]). The idiom for a
+-contract that genuinely varies is the type parameter, not the field, as in
+-`SumJunction{Wrench{Float64}, 3}` and `Or{N}` ([§13.7][s13-7]). Arity is spelled in
++contract that genuinely varies is the type parameter, not the field. Two
++library components show it ([§13.7][s13-7]). `SumJunction{Wrench{Float64}, 3}`
++sums three inputs of the illustrative force-and-torque type `Wrench`, and
++`Or{N}` is an `N`-input OR gate. Arity is spelled in
+ the type, at the price [§6.2][s6-2] states openly.
+ 
+@@ -2990,7 +3013,7 @@ Entries come in three forms.
+ | `Int`/`Bool`/enum leaves, abstract reference-typed entries | as it always was | what the declared bound admits |
+ 
+-`RQuat` is a domain wrapper type ([§7.1][s7-1]). It stands for FlightPhysics'
+-rotation quaternion, which takes no type parameter. `RQuat{Float64}` is the
+-spec's form of it.
++`RQuat` is a domain wrapper type ([§7.1][s7-1]), an illustrative unit
++rotation quaternion. It takes its scalar as a type parameter, as in
++`RQuat{Float64}`.
+ 
+ An unpinned entry is what a promoting consumer writes, and it is the
+@@ -3015,6 +3038,9 @@ entry through the `Freeze` component ([§13.7][s13-7]).
+ were, admitting what their declared bound admits. **[Abstract entries](#g-abstract-entry) state
+ structural substitutability** ([D-078][d-078], [D-296][d-296]). Several concrete producer types are
+-admissible behind one stable face. The field handles ([§4.4][s4-4]) are the demonstrated
+-client, as in `terrain = AbstractTerrainField`. They carry no scalar position,
++admissible behind one stable face. The field handles ([§4.4][s4-4]) are the
++demonstrated client. A field handle is an immutable query object a consumer
++evaluates at arguments of its own choosing. The entry
++`terrain = AbstractTerrainField` admits any concrete terrain handle. Field
++handles carry no scalar position,
+ because they are references rather than numbers. They are still never the tool
+ for eltype genericity. That tool is exactly an unpinned entry, a promoting
+@@ -3227,5 +3253,6 @@ leaf and legible on the page. The leaf forms read as follows.
+   than number, and they never take it ([D-079][d-079]). The bounds in
+   `Ranged{Float64, -1, 1}` are not scalars to re-type. `Ranged` is a domain
+-  wrapper type too ([§7.1][s7-1]).
++  wrapper type too ([§7.1][s7-1]), an illustrative clamped scalar whose bounds
++  are type parameters.
+ - `Pinned{P}` means the leaf is deliberately pinned, and the pin is
+   schema-visible. The wrapper is stripped at nominal, so the cell is `P` at
+@@ -3360,9 +3387,9 @@ discrete tier, the stores answer to the isbits rule of [§7.3][s7-3], checked
+ field by field ([D-231][d-231]). The structure step checks both vocabularies
+ ([§9.1][s9-1]). It reports a failure in the didactic style, as these messages
+-show.
++show. In the second, `q` is an attitude-quaternion field.
+ 
+ - "`x_init` field `gear_count::Int` is not a continuous state — integers,
+   `Bool`s and enums belong in `m_init`";
+-- "`x_init` field `q_nb::RQuat` is not a state leaf — declare the `SVector`
++- "`x_init` field `q::RQuat` is not a state leaf — declare the `SVector`
+   backing and cast where the domain semantics are wanted ([§7.1][s7-1])";
+ - "`x_init` field `pose::NamedTuple` is not a state leaf — a field is one
+@@ -3417,7 +3444,9 @@ immutable query object a consumer evaluates at arguments of its own choosing,
+ [§4.4][s4-4]). **Every field-emitting component must expose the map
+ (component, input values) → handle as a plain, pure, public function**, its [value-level constructor](#g-value-level-constructor)
+-([D-139][d-139]). Take `SimpleAtmosphere`, the parametric atmosphere of
+-FlightPhysics, Flight.jl's physics library. For its successor, that function is
+-`atmospheric_field(atm; T_sl, p_sl, wind)`. The field-emitting component's
++([D-139][d-139]). Take `SimpleAtmosphere`, an illustrative parametric
++atmosphere component. Its inputs are the sea-level temperature `T_sl`, the
++sea-level pressure `p_sl` and the wind. Its value-level constructor is
++`atmospheric_field(atm; T_sl, p_sl, wind)`, which returns the illustrative
++atmosphere handle `ISAField`. The field-emitting component's
+ swept output stage must be a one-line call to that function, never the other
+ way round. The other way round puts the query math in the output stage, where
+@@ -3429,7 +3458,7 @@ produce from the same values of the root inputs. One implementation serves
+ two call sites, so there is no drift. The drift avoided here is the silent
+ drift that [§5.3][s5-3] exists to kill. The value-level constructor is a
+-*shipped component's obligation*, not something a consumer can retrofit. The
+-real component composes environment sub-models, and anyone else
+-reconstructing the map has re-created that drift.
++*shipped component's obligation*, not something a consumer can retrofit. Only
++the component's author can write it. The component composes environment
++sub-models, and anyone else reconstructing the map has re-created that drift.
+ 
+ For bulk-data components the obligation is only that the query math be
+@@ -3574,6 +3603,5 @@ declared port like any other ([§5.2][s5-2]).
+ The inspection path for an intermediate is declaration ([D-194][d-194]). That follows
+ from the visibility rule above. One line in `y_types` makes it public, checked
+-and visible everywhere at once. FlightCore is the precedent. There an
+-intermediate could be inspected only by putting it in the model's output.
++and visible everywhere at once.
+ Publicity is never implicit ([D-297][d-297]). Even the minimal component writes
+ `y_types(::LowPassFilter) = (x = Float64,)`, one line, in exchange for "public"
+@@ -3617,7 +3645,8 @@ in `y_types`, and is therefore public, connectable and substitution-relevant.
+ The mitigating idiom is the granularity guideline ([§4.3][s4-3]), which the
+ split case satisfies trivially, with one producing stage and one consumer. It
+-spells out as one struct-valued bundle port, not N loose ports. In
+-Flight.jl's landing-gear strut that port would carry a `StrutGeometry`-shaped
+-value. The bundle port's type is then contract. That is a real cost, but a
++spells out as one struct-valued bundle port, not N loose ports. A
++landing-gear strut component split this way, for example, would publish its
++geometry as one struct on that port. The bundle port's type is then contract.
++That is a real cost, but a
+ bounded and honest one. No visibility level is added for the orphaned
+ intermediates ([D-194][d-194]). [D-034][d-034] and [D-055][d-055] stay
+@@ -3634,10 +3663,13 @@ The five mistakes below decided the choice between declaration and
+ inference-by-evaluation as the schema authority ([§8.1][s8-1]). They ground
+ [error locality](#g-error-locality) (the property that a mistake fails at the site of the mistake).
+-The list gives each with its failure site under this layer. Each was traced
++The list gives each with its failure site under this layer. All five are
++made on the engine primitive `Engine` of [§8.2][s8-2], held as a child named
++`eng`. Each was traced
+ under inference-by-evaluation too, and in every case the failure surfaced inside
+ *correct* code, later, or never. [D-032][d-032] carries the traces.
+ 
+ 1. A typo'd wire (`:throtle`) is a build error at the connection,
+-   "`eng/throtle` names no `throtle` on `eng` — its faces are throttle, mixture, P".
++   "`eng/throtle` names no `throtle` on `eng` — its faces are throttle,
++   starter, fuel_available, M_load, M_shaft, P, ω".
+ 2. A forgotten wire, such as `fuel_available` read only by a
+    [guard](#g-guard) (the declared function defining an event's predicate),
+@@ -3649,9 +3681,9 @@ under inference-by-evaluation too, and in every case the failure surfaced inside
+    fails as a wiring-time error naming both endpoints and both
+    [faces](#g-face) (the names ports wear on their component's boundary).
+-5. A typo'd return field, such as `P_shft = …` for a declared shaft power
+-   `P_shaft`, fails as a probe error with [did-you-mean](#g-did-you-mean) (the offending name plus
++5. A typo'd return field, such as `M_shft = …` for the declared shaft torque
++   `M_shaft`, fails as a probe error with [did-you-mean](#g-did-you-mean) (the offending name plus
+    the list-in-hand it should have matched) against `y_types`. That one error is
+    the whole report. The probe chain stops at the port check ([§13.1][s13-1], [D-239][d-239]),
+-   and an unproduced-`P_shaft` error would only restate it from the other side,
++   and an unproduced-`M_shaft` error would only restate it from the other side,
+    since renaming the field produces the port. A declared port no stage returns,
+    on a component whose returns are all declared, is `DeclaredNotProduced`, with
+@@ -3695,6 +3727,8 @@ parameters.
+ 
+ Field names are path segments. Substitutability and variants use ordinary
+-parametric fields, exactly the shape of `Cessna172X{K, A}`, Flight.jl's Cessna
+-172 model. Alongside the struct come the well-known declarations.
++parametric fields. An illustrative aircraft root `Aircraft{K, A}` shows the
++shape. Two of its children have the types `K` and `A`, so one struct serves
++every choice of those two children. Alongside the struct come the well-known
++declarations.
+ `local_wires(::A)` is mandatory even when empty, and
+ `input_wires(::A)`, `output_wires(::A)` and `sample_times(::A)` join it.
+@@ -3708,7 +3742,8 @@ names, as "Container children" below states.
+ reasons rule out a supertype for [class](#g-class) (a component's primitive-vs-assembly
+ status). First, the domain hierarchies have to carry both classes. In an
+-aircraft library, for example, these are `AbstractAircraft` and the engine
+-families. A field declared `E <: AbstractEngine` must accept a primitive
+-`PistonEngine` and a composite turbofan assembly alike. Second, class is
++illustrative aircraft library, for example, these are an abstract aircraft
++type `AbstractAircraft` and the engine families under `AbstractEngine`. A
++field declared `E <: AbstractEngine` must accept a primitive piston engine
++`PistonEngine` and a turbofan engine built as an assembly alike. Second, class is
+ implementation detail behind the [contract](#g-contract) (a component's declared interface,
+ [§8.3][s8-3]).
+@@ -3884,5 +3919,7 @@ build reads the declarations, so the function runs where a named assembly's
+ declaration body runs. `input_passthrough` and its sibling ([§8.8][s8-8]) then have
+ the assembly they take, which does not exist while the constructor's
+-arguments are written.
++arguments are written. In the sketch below, the assembly holds an illustrative
++vehicle `Vehicle` and its landing gear `Gear`. It passes up the vehicle's input
++faces under their own names and feeds the vehicle's height `h` to the gear.
+ 
+ ```julia
+@@ -3910,5 +3947,5 @@ children.
+ 
+ What is given up relative to a named type is exactly what named types are
+-*for*. That is dispatching domain code on `::Cessna172X`, and a reusable
++*for*. That is dispatching domain code on `::Aircraft`, and a reusable
+ identity for the topology. A model that domain code does not dispatch on
+ does not want it ([D-298][d-298]).
+@@ -3959,6 +3996,8 @@ face list in hand. A container
+ child keeps its key segment as part of that child segment, so
+ `"aircraft/2/face"` is one level and not two. The read side
+-walks the full depth, as `"systems/ldg/left/trn"` does in a [snapshot](#g-snapshot) (the
+-immutable per-boundary publication) or the log tree. Snapshot and log
++walks the full depth, as `"systems/ldg/left/trn_field"` does in a [snapshot](#g-snapshot) (the
++immutable per-boundary publication) or the log tree. That path descends
++through an aircraft's systems assembly `systems`, its landing gear `ldg` and
++the gear's left strut `left` to the strut's terrain face `trn_field`. Snapshot and log
+ inspection read the address table ([§13.3][s13-3]). One fact behind the rejection of instance navigation is
+ relied on downstream. Symmetric immutable siblings are `===`-identical, so a
+@@ -3974,6 +4013,8 @@ an immediate child and one of its faces, container key segments included.
+ direction** ([D-170][d-170]). `input_wires(::A)` is an ordered collection of
+ pairs, face name => internal endpoint path. An input face routed to several
+-immediate children takes a tuple of paths instead, as in
+-`"trn" => ("left/trn_field", "right/trn_field", …)`. This is fan-out through
++immediate children takes a tuple of paths instead. A landing gear, for
++example, hands its terrain face `trn` to the terrain input `trn_field` of each
++strut, as in `"trn" => ("left/trn_field", "right/trn_field", …)`. This is
++fan-out through
+ the boundary. **Every entry routes to at least one internal endpoint**
+ ([D-210][d-210]). An empty tuple is a declaration error, because a face
+@@ -4069,6 +4110,31 @@ A strapdown inertial measurement unit (IMU) is the strongest challenge
+ mounted against the two-tier split of [§3.4][s3-4]. It is spelled here in
+ full, as a [worked](#g-worked) example (a full spelling of a mechanism against
+-a concrete case). It is a mixed-tier assembly. It exercises paths, faces and
+-sample times together:
++a concrete case).
++
++An IMU senses a vehicle's motion. Its gyroscopes measure angular velocity
++relative to inertial space. Its accelerometers measure specific force, the
++acceleration that non-gravitational forces produce. A strapdown IMU has its
++sensors fixed to the vehicle's body rather than to a stabilized platform. Each
++sample reports the two quantities integrated over the sample interval, an
++angular increment and a velocity increment. The IMU's inputs are the vehicle's
++true motion, which the example calls kinematic truth.
++
++The example names reference frames by subscript letters, `i` for an inertial
++frame, `e` for the Earth-fixed frame, `b` for the vehicle's body frame and `c`
++for the frame of the IMU's case. A letter pair gives the second frame relative
++to the first, and a last letter names the axes a vector is resolved in, so
++`ω_eb_b` is the angular velocity of the b frame relative to the e frame in b
++axes and `q_eb` the attitude of the b frame relative to the e frame. A single
++letter before the axes names the frame at whose origin a quantity acts, so
++`f_c_c` is the specific force at the c frame's origin in c axes, while the
++increments `ϑ_c` and `υ_c` carry their axes letter alone and the suffixes `cc`
++and `sc` mark a coning or a sculling correction, not frames. The formulas
++raise the axes letter to a superscript, as in $\omega^{c}_{ic}$ and $f^{c}$,
++write $c_k$ for the inertially fixed frame that coincides with the c frame at
++$t_k$, and write the attitude of the c frame relative to $c_0$ as the matrix
++$R^{c_0}_{c}$ or the quaternion $q_{c_0 \to c}$.
++
++It is a mixed-tier assembly. It exercises paths, faces and sample times
++together:
+ 
+ ```julia
+@@ -4121,8 +4187,13 @@ pair.
+ 
+ The IMU's direct formulation is integrate-and-dump. It integrates raw
+-increments continuously, as `ẋ.ϑ_c = ω_ic_c`, `ẋ.υ_c = f_c_c`, the coning
+-attitude increment `q_c_cc` and the sculling integral
+-`ẋ.υ_c_sc = q_c_cc(f_c_c)`. Then, at the IMU's own `Δt`,
+-a discrete step reads the integrals, publishes the sample, and *zeroes them*.
++increments continuously, as `ẋ.ϑ_c = ω_ic_c` and `ẋ.υ_c = f_c_c`. It also
++integrates two corrected forms. The coning attitude increment `q_c_cc` is the
++case's rotation since the interval start. It captures coning, the error a
++plain integral of the rate makes when the rate's axis turns. The sculling
++integral `ẋ.υ_c_sc = q_c_cc(f_c_c)` resolves the specific force in the
++interval-start axes. It captures sculling, the error a plain velocity
++increment makes when the case rotates while it accelerates. Then, at the
++IMU's own `Δt`, a discrete step reads the integrals, publishes the sample, and
++*zeroes them*.
+ 
+ In interval terms, these piecewise quantities are integrals over
+@@ -4156,7 +4227,9 @@ term.
+ - *Coning*. The cumulative attitude $q(t) = q_{c_0 \to c(t)}$ follows
+   $\dot{q} = \tfrac{1}{2} \, q \otimes \omega^{c}_{ic}$ from identity at
+-  $t_0$. The interval rotation is $\Delta q = q(t_{k-1})' \circ q(t_k)$. It is
+-  exact by right-invariance, because $\Delta q$ satisfies the same ODE with
+-  the same body rate.
++  $t_0$. Here $\otimes$ is the quaternion product, which takes the rate as a
++  pure quaternion. The interval rotation is
++  $\Delta q = q(t_{k-1})' \circ q(t_k)$, where a prime inverts a rotation and
++  $\circ$ composes two. It is exact by right-invariance, because $\Delta q$
++  satisfies the same ODE with the same case rate.
+ - *Sculling*.
+   $\int_{t_{k-1}}^{t_k} R^{c_{k-1}}_{c} f^{c} \, dt = q(t_{k-1})' \, ( V(t_k) - V(t_{k-1}) )$
+@@ -4175,5 +4248,6 @@ term.
+ 
+ In code, the sculling result is the sampler line `υ_c_sc = q_s'(u.V - s.V)`,
+-with `q_s` the latched `s.q` cast to `RQuat`. The
++with `q_s` the latched `s.q` cast to `RQuat`, a rotation-quaternion wrapper
++type ([§7.1][s7-1]). The
+ factor leaving the integral is the *anchor change between two inertially-fixed
+ frames*. It is constant because $t_{k-1}$ is in the past and latched. The
+@@ -4215,6 +4289,13 @@ wrapper an attitude `SVector{4}` is cast to where rotation semantics are wanted
+ ([§7.1][s7-1]). `Attitude.dt` gives the coning bullet's quaternion derivative, and `RVec`
+ turns the interval rotation `Δq` into the vector the sample carries. `IMUSample`
+-is the type of the sampler's `sample` output. `FrameTransform` is one of the
+-payload types [§7.2][s7-2] lists as walked.
++is the type of the sampler's `sample` output. A bar over a name, as in
++`ω̄_ic_c`, marks an average over the sample interval. `FrameTransform` is a
++rigid transform between two reference frames, one of the payload types
++[§7.2][s7-2] lists as walked. The field `t_bc` holds the IMU's mounting, the
++transform that places the c frame relative to the b frame. The elided
++`y_direct` turns the kinematic truth into the sensed `ω_ic_c` and `f_c_c`. It
++accounts for the lever arm, the case's offset from the b frame's origin. It
++also accounts for gravitational attraction and for Earth rate, the Earth's
++rotation relative to inertial space.
+ 
+ ```julia
+@@ -4235,5 +4316,5 @@ y_types(::IMUIntegrals) =
+ y_state(::IMUIntegrals, (; x)) = (; x.Θ, x.q, x.Υ, x.V)
+ 
+-# y_direct: strapdown kinematics (lever arm, gravity, Earth rate) → (; ω_ic_c, f_c_c)
++# y_direct: strapdown kinematics (lever arm, gravitation, Earth rate) → (; ω_ic_c, f_c_c)
+ function x_deriv(imu::IMUIntegrals, (; x, y))
+     q = RQuat(x.q, normalization = false)              # §7.1's explicit cast
+@@ -4261,6 +4342,7 @@ s_update(smp::IMUSampler, (; u)) = (Θ = u.Θ, q = u.q, Υ = u.Υ, V = u.V)   #
+ 
+ The `IMU` assembly wires the four integral ports across. It holds the error
+-model as a discrete sibling consuming `sample`, and it leaves the sampler at
+-`Dₛ = 1` (its `sample_times` entry is `Relative(1)`) in its own scope. The
++model as a discrete sibling consuming `sample`. It leaves the sampler's
++[divisor](#g-divisor) `Dₛ` (its period in ticks of the enclosing scope) at 1,
++through the `sample_times` entry `Relative(1)`. The
+ parent sets the IMU's rate ([§8.7][s8-7]). `Δt` arrives in the stage
+ [bundle](#g-bundle) (the NamedTuple of zero-copy views a component function
+@@ -4362,6 +4444,7 @@ stages.
+ #### The declaration and its keys
+ 
+-The declaration maps each child name to a `Relative` or `Absolute` entry, as
+-in this one.
++The declaration maps each child name to a `Relative` or `Absolute` entry. In
++this one, the children are an illustrative navigation component `nav` and a
++satellite-navigation (GNSS) receiver `gnss`.
+ 
+ ```julia
+@@ -4448,6 +4531,6 @@ The declaration belongs to the assembly type, not to the child instance
+ ([D-042][d-042], [D-299][d-299]). The reason is that a sample time is a design ratio or a
+ modeled instrument's intrinsic rate, never a per-instance value. An
+-instance wrapper in the style of FlightCore's `Subsampled` is rejected
+-([D-042][d-042]).
++instance wrapper, a component wrapped around a child to set its rate, is
++rejected ([D-042][d-042]).
+ 
+ Relative is the default form because, in a layered control architecture,
+@@ -4467,6 +4550,8 @@ relative members count here, since an anchored child may tick faster than
+ its scope ([§6.3][s6-3], [D-186][d-186]).
+ 
+-At `Δt_base = 2 ms`, these two declarations run `inner` every 4 ms and
+-`outer` every 20 ms.
++The sketch below takes a vehicle assembly `Vehicle` whose flight control
++system `fcs`, of type `FCS`, holds an inner and an outer control loop. At
++`Δt_base = 2 ms`, these two declarations run `inner` every 4 ms and `outer`
++every 20 ms.
+ 
+ ```julia
+@@ -4501,5 +4586,5 @@ re-declare them.
+ 
+ "Run the controller at 400 Hz in this study" remains a deployment choice,
+-and the existing idiom remains its answer. The assembly exposes its
++and the exposed-multiplier idiom remains its answer. The assembly exposes its
+ multiplier as a constructor parameter. Absolute pinning *from outside* a
+ subtree's [contract](#g-contract) (its declared interface) stays rejected as
+@@ -4559,4 +4644,10 @@ the single authored feed list and [generic holding](#g-generic-holding) (a paren
+ through a non-concrete field type), in that order.
+ 
++The examples share one illustrative aircraft model. Its top assembly `World`
++holds an `aircraft` and an `atmosphere`. The aircraft reads the atmosphere and
++the terrain through its inputs `atm` and `trn`. Inside the aircraft, the
++assembly `Systems` holds the aerodynamics `aero`, the landing gear `ldg` and
++the actuators `act`, which move the control surfaces and the wheel brakes.
++
+ #### The passthrough helpers
+ 
+@@ -4564,5 +4655,8 @@ The framework helper `input_passthrough` is sketched below. The sketch ends with
+ a `World` [assembly](#g-assembly), a [component](#g-component) that holds and wires children. It passes up the input
+ [faces](#g-face) (the names [ports](#g-port) wear on component boundaries) of its `aircraft` and
+-`atmosphere` children.
++`atmosphere` children. The `except` leaves out `atm` and `trn`, which `World`
++wires itself. Each comment shows one face its call produces.
++`pilot.throttle_axis` is the aircraft's throttle input from the pilot, and
++`wind_N` is the atmosphere's north wind component.
+ 
+ ```julia
+@@ -4677,6 +4771,7 @@ one level. **`output_passthrough` is its sibling** ([D-209][d-209]). It is
+ splatted into `output_wires`, reads `output_faces(child)`, and has the same
+ `prefix`/`sep` surface, the same three exclusive selectors and the same
+-declaration-time error set. In the block below, `Systems` is an assembly
+-whose children include `aero` and `ldg`.
++declaration-time error set. In the block below, `Systems` passes up the
++landing gear's output `damaged` and wires out the aerodynamic force and
++torque, `wrench`.
+ 
+ ```julia
+@@ -4708,7 +4803,7 @@ The `World` example's two-entry `except` understates the real shape. Every
+ level of a realistic tree is a generic [seam](#g-seam) (a narrow, named
+ interface kept deliberately thin). An assembly that feeds some of a child's
+-input faces while passing the rest up must name the fed ones in `except`. At
+-the scale of Flight.jl's C172X demo, that is four seams and roughly ten names
+-at the innermost one. Each `except` tuple restates the wire list sitting in
++input faces while passing the rest up must name the fed ones in `except`. A
++light-aircraft model can reach four seams, with roughly ten fed faces at the
++innermost one. Each `except` tuple restates the wire list sitting in
+ the same assembly's `local_wires`. That is structure kept in two
+ artifacts ([D-039][d-039]), the shape this design refuses elsewhere.
+@@ -4717,6 +4812,8 @@ artifacts ([D-039][d-039]), the shape this design refuses elsewhere.
+ bodies are ordinary code ([§8.5][s8-5]), so the author writes the feed list
+ *once* and both declarations compute their share of it. In the block below,
+-`Systems` also holds an actuator child `act` whose output faces feed `aero`
+-and `ldg`.
++the actuators `act` feed `aero` and `ldg`. Their faces `e`, `a` and `r`
++command the elevator, aileron and rudder. `brake_left` drives the left wheel
++brake, the landing gear's face `left.brake`. `wr_sum` is a summing junction
++that adds the force-and-torque outputs.
+ 
+ ```julia
+@@ -4727,5 +4824,5 @@ const ACT_FEEDS = (
+     "r"          => "aero/r",
+     "brake_left" => "ldg/left.brake",
+-    …                                            # ~10 entries for the C172X
++    …                                            # ~10 entries in all
+ )
+ 
+@@ -4787,6 +4884,8 @@ domain abstract types remains possible sugar ([D-251][d-251]).
+ 
+ Scalar faces make partial scripting compose ([D-207][d-207], [D-299][d-299]). A guidance
+-[scenario component](#g-scenario-component) (the home of a sim-time script) wires `mode_req` and `EAS_ref`,
+-the equivalent-airspeed reference. The remaining faces stay exported for GUI or
++[scenario component](#g-scenario-component) (the home of a sim-time script) wires a mode request
++`mode_req` and `EAS_ref`, the equivalent-airspeed reference. Equivalent
++airspeed is the airspeed scaled to sea-level air density. The remaining faces
++stay exported for GUI or
+ defaults. That is impossible with a bundled face, under the write-side rule of
+ [§4.3][s4-3].
+@@ -5379,6 +5478,8 @@ what run, and what coincides with what".
+ The example worked in [§6.3][s6-3] has three discrete components under two
+ scopes, and that section's code block gives their `sample_times`. The root holds
+-a flight-control scope `fcs` and a discrete GNSS component `gnss`, declared as
+-`fcs = Relative(1)` and `gnss = Absolute(1//50)`. Deploy
++a flight-control system (FCS) scope `fcs` and a discrete satellite-navigation
++component `gnss`, declared as `fcs = Relative(1)` and `gnss = Absolute(1//50)`.
++Under `fcs` sit `inner` and `outer`, the inner and outer loops of the FCS
++cascade. Deploy
+ it at `Δt_base = 2 ms`. The `Absolute` entry seeds the anchor `A₁` at
+ `(Δt(A₁), τ(A₁)) = (1//50, 0)`, and the rest of the tree stays on `A₀`. So
+@@ -5630,6 +5731,7 @@ Framework methods cover four kinds of type:
+ 
+ The ultimate fallback is the zero-argument constructor `T()`. That is where
+-well-behaved constrained types already put their valid default. For the
+-rotation-quaternion type, `RQuat()` is the identity. The `@kwdef`
++well-behaved constrained types already put their valid default. For `RQuat`,
++an illustrative unit-quaternion type, `RQuat()` is the identity rotation. The
++`@kwdef`
+ convention supplies such a default broadly.
+ 
+@@ -5638,5 +5740,7 @@ way declares its own method. That method is also the [seam](#g-seam) a
+ [walked](#g-walked) type uses to state a constrained default. No method is a
+ build error, in the didactic style. It names the [face](#g-face) and the type,
+-and asks for one of the two fixes. An example is "no `probe_value` for
++and asks for one of the two fixes. Take the root input `pilot.elevator_axis`,
++the pilot's pitch-stick position, typed as the illustrative clamped scalar
++`Ranged{Float64, -1, 1}`. With no method, the build reports "no `probe_value` for
+ `Ranged{Float64, -1, 1}` at face `pilot.elevator_axis` — define
+ `probe_value(::Type{Ranged{Float64, -1, 1}})` or a zero-argument
+@@ -5697,5 +5801,7 @@ Exceptions from model code are always abnormal ([§13.5][s13-5],
+ [D-060][d-060]).
+ 
+-Three habits of shipped landing-gear code have sanctioned spellings:
++Three habits of model code that throws inside a stage have sanctioned
++spellings. A landing-gear model, the struts and wheels that carry an aircraft
++on the ground, shows all three:
+ 
+ - A *plausibility* check meaning "stop the run" is a
+@@ -5705,6 +5811,6 @@ Three habits of shipped landing-gear code have sanctioned spellings:
+   check. The request is machinery already there.
+ - A *self-consistency* assert, such as an author checking that their own
+-  contact algebra cancels a velocity component to a hard tolerance, is a
+-  regression test about that algebra. Its home is the test suite
++  vector algebra at a wheel's ground contact cancels a velocity component to a
++  hard tolerance, is a regression test about that algebra. Its home is the test suite
+   ([D-285][d-285]). It is also the most probe-fragile of the three,
+   since a near-degenerate synthesized geometry can keep the cancellation
+@@ -5712,5 +5818,5 @@ Three habits of shipped landing-gear code have sanctioned spellings:
+ - A *defensive exhaustiveness* branch is the third habit. Examples are an
+   `else error("unrecognized surface type")` over a closed enum of ground-surface
+-  kinds, or a friction-coefficient constructor asserting an ordering of its
++  kinds, or a tire friction-coefficient constructor asserting an ordering of its
+   arguments (static ≥ dynamic) when that constructor runs per step inside a
+   stage.
+@@ -6120,7 +6226,7 @@ service loop and linearization in turn.
+   write-back. A failed trim leaves the model's stores untouched ([D-070][d-070]).
+ - Linearization is a `Dual` activation plus seeded sweeps
+-  ([§14.10][s14-10]). Gather and scatter over the canonical layout replace the
+-  hand-written per-aircraft state-space mapping layer, so none remains
+-  ([§7.1][s7-1], [D-072][d-072]). Root inputs are the input surface.
++  ([§14.10][s14-10]). Gather and scatter over the canonical layout map the
++  state to and from its flat vector, so no model writes a state-space mapping
++  of its own ([§7.1][s7-1], [D-072][d-072]). Root inputs are the input surface.
+   Frozen discrete outputs are constants with zero partials, which is exactly
+   "linearize with the discrete state held" ([§8.2][s8-2]).
+@@ -6564,6 +6670,5 @@ owns can enforce that contract by construction rather than by convention.
+ [D-017][d-017] records the rejected foreign-loop alternative.
+ 
+-**`OrdinaryDiffEq` is dropped as a dependency** of the new core
+-([D-017][d-017]).
++**The framework does not depend on `OrdinaryDiffEq`** ([D-017][d-017]).
+ 
+ ### 10.2 The stepper seam
+@@ -6807,11 +6912,11 @@ then.
+ #### The case for low order
+ 
+-The domain argument is recorded here because it is decisive for the choice
+-of integration method. It makes three claims, and they favour a low order
+-under any step control.
++The argument from the home domain, aircraft guidance, navigation and control,
++is recorded here because it is decisive for the choice of integration method.
++It makes three claims, and they favour a low order under any step control.
+ 
+-1. Closed-loop ticks cap the step. Every application beyond bare propagation
+-   runs periodic avionics (onboard flight systems), whose commands are
+-   zero-order-held [signals](#g-signal) (the values that cells hold).
++1. Closed-loop ticks cap the step. A closed-loop vehicle model runs periodic
++   avionics (onboard flight systems), whose commands are zero-order-held
++   [signals](#g-signal) (the values that cells hold).
+    Integrating past a tick with stale commands is
+    wrong, so the integrator must land on every tick boundary regardless of
+@@ -6834,7 +6939,4 @@ under any step control.
+    the sweep for free.
+ 
+-The Flight.jl evidence behind these claims lives in section 5 of
+-`companions/flight_case_studies.md`.
+-
+ ### 10.3 Signal-table consistency is a boundary property
+ 
+@@ -7253,6 +7355,7 @@ since the frame is the unit of exposure the budget bounds. **Its default is
+ this section fixes.
+ 
+-A legitimate multi-event frame needs three or four localizations. Three
+-landing-gear struts touching down inside one step is the reference case.
++A legitimate multi-event frame needs three or four localizations. The
++reference case is a landing in which the three wheel struts of an aircraft's
++landing gear touch down inside one step, each touchdown a localized event.
+ Chattering needs tens. A budget of 8 therefore bounds the pathology without
+ ever binding on a healthy model.
+@@ -7510,5 +7613,5 @@ takes N steps to complete, at latency N·h. The model's semantics would then
+ depend on the integrator's step size, and `h` is an execution parameter. This is
+ the same class of footgun for which [§2.5][s2-5] excludes an unconditional
+-per-step hook, such as FlightCore's `f_step!` ([D-020][d-020]). Cascades are
++per-step hook ([D-020][d-020]). Cascades are
+ not a corner case either.
+ Externalized FSM components are blessed ([§3.1][s3-1]), which makes
+@@ -7865,5 +7968,5 @@ spends more core in the spin phase. The knob spans the whole design space ([D-02
+ - `margin = 3 ms` is the hybrid default. It sleeps about 85% of a 20 ms budget
+   and lands within µs of the deadline at about 5% of one core.
+-- `margin = ∞` is pure busy-wait, FlightCore's behavior, with maximum frame
++- `margin = ∞` is pure busy-wait, with maximum frame
+   regularity at one pinned core. The "best attempt at real time" mode is the
+   knob's endpoint, not a separate mechanism.
+@@ -7917,6 +8020,6 @@ which are drained at the next frame top. The staging rules belong to
+ This chapter specifies the data plane, how data crosses between the loop ([§10][s10])
+ and the periphery (GUI, input devices, network I/O and logging), taking root
+-inputs ([§8.6][s8-6]) as given. [§11.1][s11-1] covers the architecture that replaces FlightCore's
+-shared mutable model; [§11.2][s11-2] the outbound data channel, snapshot publication;
++inputs ([§8.6][s8-6]) as given. [§11.1][s11-1] covers the architecture, in which the loop shares
++no mutable model with the periphery; [§11.2][s11-2] the outbound data channel, snapshot publication;
+ [§11.3][s11-3], [§11.4][s11-4] and [§11.5][s11-5] the inbound data channel, in turn its root inputs, claims
+ and frozen roster, its per-device staging, staged representation and drain, and
+@@ -7931,10 +8034,10 @@ The machinery that drives the loop itself follows in [§12][s12].
+ Everything in the [periphery](#g-periphery) (GUI, input devices, network I/O, logging) runs on
+ tasks the loop does not control, and every one of them wants the data the loop
+-is stepping. FlightCore's answer is one big lock. In FlightCore's `sim.jl`,
+-`SimControl` and the live `Model` are guarded by `io_lock`, with one task per
+-attached interface reading or mutating the model under it. That lock does
++is stepping. The obvious answer is one big lock. The live `Model` and the run's
++control state sit behind a single lock, and one task per attached interface
++reads or mutates the model while holding it. That lock does
+ enforce the [boundary](#g-boundary)-visibility rule ([§10.3][s10-3]), because the lock is only ever free
+-between steps. A boundary is a published consistency point. Transplanting the
+-lock here was nevertheless rejected, on three structural costs ([D-022][d-022]). One of
++between steps. A boundary is a published consistency point. The design rejects
++the lock nevertheless, on three structural costs ([D-022][d-022]). One of
+ the three is decisive for everything below. Under a lock, input timing is
+ scheduler-determined and unrecorded. There is then no defined input [trace](#g-trace) (the
+@@ -7952,8 +8055,7 @@ instant inside a step) included. At each boundary it runs the
+ [boundary sequence](#g-boundary-sequence) and publishes ([§10.1][s10-1]). A frame is what `step!` counts, and
+ it is the ordinal that keys the trace ([D-101][d-101]). "Per frame" means this throughout
+-the document. The kinematic *reference frames* of the aircraft domain are a
+-different word, and they always appear compounded, as in the b frame and the
+-ECEF frame. The b frame is the body frame, and ECEF stands for Earth-centered,
+-Earth-fixed.
++the document. A kinematic *reference frame* (a set of axes fixed to a body or
++to the Earth) is a different word, and it always appears compounded, as in
++"the body frame".
+ 
+ The replacement has five planes.
+@@ -7987,6 +8089,6 @@ Two rules bind the implementation.
+   immutability of the exchanged objects is what makes this sound.
+ - **No user code, no unbounded work, ever, inside a framework critical section**
+-  ([D-022][d-022]). FlightCore's pathologies are all "arbitrary code under a shared
+-  lock". Here mappings run on device tasks ([§11.4][s11-4]), rendering runs against
++  ([D-022][d-022]). Arbitrary code under a shared lock makes the loop wait on that
++  code. Here mappings run on device tasks ([§11.4][s11-4]), rendering runs against
+   snapshots, and the loop's frame contains framework and model code only. A
+   stalled device produces stale snapshots and late staging. It cannot stall the
+@@ -8134,6 +8236,5 @@ stream is a guarded addition.
+ **The log is a vector of retained snapshot references** ([D-023][d-023]). Logging thus
+ dissolves into publication. The references are the same objects, with zero extra
+-copies. The per-step `deepcopy` detour of FlightCore's `SavingCallback`
+-disappears. The cost is one snapshot allocation per boundary. It falls on the
++copies. The cost is one snapshot allocation per boundary. It falls on the
+ framework side of the allocation scope [§9.8][s9-8] sets, which already carved out
+ logging. Logged snapshots are not garbage at all, and unlogged ones die young.
+@@ -8154,6 +8255,7 @@ Decimation slows the log's growth. It does not stop it. The default
+ configuration is `log = true, log_every = 1` alongside `t_end = Inf`, `init!`'s
+ and `run!`'s defaults ([Appendix B][sB]). Under it the log grows for as long as the
+-session lasts. At the scale of the C172X (FlightApps' Cessna 172X model) and 50
+-Hz, that is gigabytes per hour. It ends in an out-of-memory nobody was warned
++session lasts. At 50 Hz with one boundary per frame, the log gains 180,000
++snapshots an hour, so a snapshot of a few tens of kilobytes makes gigabytes per
++hour. It ends in an out-of-memory nobody was warned
+ about.
+ 
+@@ -8280,5 +8382,5 @@ column holds any leaf type, so no summary of values suits every column.
+ passed at `attach!` that makes a device framework-legible. An output device
+ consumes snapshots as [§12.3][s12-3] specifies. Examples are telemetry, disk streaming
+-and the XPlane visualizer (FlightCore's `XPlane12Control` output device). An
++and an external flight-simulator visualizer. An
+ output device addresses what it reads with the [selectors](#g-selector) (the closed family of
+ deferred reads resolving against a source, [§14.4][s14-4]). They reach any cell the
+@@ -8310,16 +8412,18 @@ What makes a face meaning-stable is writer-independent semantics ([§11.4][s11-4
+ The choice matters because of drift. Attach validation converts *structural*
+ drift to loud errors on both sides ([D-083][d-083]). Only faces protect against
+-*semantic* drift. In semantic drift, a substituted aircraft publishes the same
+-path at the same type with a different meaning, such as a center-of-gravity
+-velocity under a name read as body-origin velocity. Nothing else can protect
+-against it, because meaning is not in the schema.
++*semantic* drift. In semantic drift, a substituted aircraft model publishes the
++same path at the same type with a different meaning. Its velocity port, say,
++carries the velocity of the center of gravity under a name consumers read as the
++velocity of the body frame's origin, a reference point fixed to the airframe.
++Nothing else can protect against it, because meaning is not in the schema.
+ 
+ Semantically generic consumers should therefore bind faces ([D-083][d-083]). A visualizer
+-needs pose, and every aircraft has one. Aircraft families should export the
+-conventional surface such consumers need, a library/migration deliverable (the
+-migration outline companion). Wrapper types make face semantics structurally
+-checkable. An example is `VelocityData`, an illustrative wrapper type, with its
+-`v_eb_b` defined *at the type* as body-origin velocity. A bare vector does not
+-wire, and wrapping the wrong quantity is a deliberate lie, not a drift.
++needs pose (position and attitude), and every aircraft model has one. Aircraft
++families should export the conventional surface such consumers need, a library
++deliverable. Wrapper types make face semantics structurally checkable. An
++example is `VelocityData`, an illustrative wrapper type, with its field `v`
++defined *at the type* as body-origin velocity (relative to the Earth, in body
++axes). A bare vector does not wire, and wrapping the wrong quantity is a
++deliberate lie, not a drift.
+ 
+ ### 11.3 Inbound: root inputs, claims and the frozen roster
+@@ -8488,5 +8592,6 @@ declarations are bare types ([§8.2][s8-2]) and carry no defaults, yet a root in
+ by any device must hold a defined value from the first frame. No declaration
+ constant could own that value, because the trim service writes root-input values
+-it *solved for*, such as throttle and elevator. Export-entry defaults were
++it *solved for*, such as the throttle and elevator settings that hold an
++aircraft in steady flight. Export-entry defaults were
+ rejected ([D-047][d-047]). `init!` establishes every root input, and the [trace header](#g-trace-header)
+ (the trace's fixed preamble, a checkpoint `init!` takes) captures the result.
+@@ -8616,6 +8721,8 @@ provably the same operation, which makes overwrite a degenerate fast path rather
+ than a second semantics. A *sparse* writer stages only what was touched. The GUI
+ and a JSON peer are sparse writers, and under overwrite they lose writes
+-silently instead. Under overwrite, a pending `flaps` edit is clobbered by an
+-unrelated `gear` message, undrained and undiagnosable. The worked example at the
++silently instead. Take an aircraft model with two root inputs, its wing-flap
++setting `flaps` and its landing-gear lever `gear`. Under overwrite, a pending
++`flaps` edit is clobbered by an unrelated `gear` message, undrained and
++undiagnosable. The worked example at the
+ end of this section works that hazard through. A user-facing overwrite opt-in
+ (`complete(binding)`) is closed ([D-104][d-104]).
+@@ -8626,12 +8733,13 @@ The [levels doctrine](#g-levels-doctrine) says that **staged values are levels,
+ ([D-024][d-024]), as in `press_count = 17`, never `presses += 1`. Levels are idempotent
+ and survive coalescing. Edge logic follows the levels doctrine, and button edges
+-ride as monotonic press counters, which devices stage. Accumulators (trim
+-offsets, flap detents) are model state, not mapping state ([D-045][d-045]).
++ride as monotonic press counters, which devices stage. Accumulators (values built
++up press by press, such as a pitch-trim offset or the notch a flap lever sits
++in) are model state, not mapping state ([D-045][d-045]).
+ 
+ #### Mappings and conditioning
+ 
+-**Mappings run on the device task** ([D-024][d-024]). Where FlightCore, the predecessor,
+-had `assign_input!(mdl, mapping, data)`, the framework has the pure
+-`map_input(data, mapping) → batch`. User-extensible code thereby never executes
++**Mappings run on the device task** ([D-024][d-024]). A mapping is the pure
++function `map_input(data, mapping) → batch`, which turns a device's datum into a
++batch and never touches the model. User-extensible code thereby never executes
+ inside the loop's frame, and the [trace](#g-trace) (the primary record of a session)
+ consists of root-input-level batches.
+@@ -8650,6 +8758,8 @@ GUI-parity test is what places conditioning upstream.
+ 
+ Aircraft-semantic derivation must *not* ride along ([D-045][d-045]). A command fan-out
+-such as the illustrative `q_ref = q_sf · axis` is the case in point. It is
+-flight control system (FCS) design and lives in-model, in the avionics.
++such as the illustrative `q_ref = q_sf · axis` is the case in point. It scales
++the conditioned stick axis by a gain `q_sf` into `q_ref`, a pitch-rate reference
++for the control laws to track. It is flight control system (FCS) design and
++lives in-model, in the avionics (the onboard flight systems).
+ 
+ The trace records post-conditioning levels. Those are exactly what the model
+@@ -8927,6 +9037,7 @@ own input faces) as values, never the sparse authored overlay. Replay must
+ survive edits to declared defaults, the primary-data doctrine ([D-038][d-038]).
+ 
+-An illustrative unfed root input such as `mixture = 0.5` never appears in any
+-batch, so replay is broken without the root inputs ([D-047][d-047]). The init/trim
++An illustrative unfed root input, such as an engine's fuel-air mixture setting
++`mixture = 0.5` that no device writes, never appears in any batch, so replay is
++broken without the root inputs ([D-047][d-047]).
+ services own root-input initialization ([§14.6][s14-6]), and the checkpoint's table holds
+ the values they wrote. The fingerprint and the deployment are the parts of the
+@@ -9003,6 +9114,8 @@ and no rolling window ([D-029][d-029]).
+ ### 11.6 Devices: one authoring contract, no taxonomy
+ 
+-FlightCore's input/output/GUI trichotomy is lock choreography, not modeling.
+-With no lock, the protocol the taxonomy encoded has no referent ([D-025][d-025]). A
++A taxonomy of input, output and GUI devices encodes lock choreography, not
++modeling. Under one shared lock ([§11.1][s11-1]), each kind needs its own rules for when
++it may block and what it may touch while it holds the lock. With no lock, the
++protocol the taxonomy encoded has no referent ([D-025][d-025]). A
+ [device](#g-device) is an attached participant in the [periphery](#g-periphery) (everything outside the loop
+ that exchanges data with it). A device may be input-only or output-only, and
+@@ -9010,6 +9123,8 @@ those are degenerate uses, not framework classes ([D-025][d-025]). A bidirection
+ network peer is *one* device with one socket and one lifecycle, not two
+ framework devices sharing state. An interactive front end is an ordinary device
+-too, and it uses every capability of the handle below. The inspector's bridge,
+-which serves the browser cockpit, is one. A front end's one genuine
++too, and it uses every capability of the handle below. The browser inspector is
++a client outside the Julia process ([§13.9][s13-9]). Its bridge, the device that serves a
++running simulation over a socket to the browser cockpit, is one. A front end's
++one genuine
+ peculiarity, read-modify-write widgets, is not taxonomic ([§11.7][s11-7]).
+ 
+@@ -9130,11 +9245,11 @@ would have to ask each device what it waits on, which is the rejected taxonomy
+ resurrected as a trait ([D-102][d-102]). Under the author-owned body, every wait
+ structure is ordinary user code composed from handle primitives. In the
+-sketches, `T16000M` is FlightCore's type for the Thrustmaster T16000M joystick,
+-and `UDPInput` is FlightCore's UDP input device type. `Telemetry` is an
++sketches, `Joystick` is an illustrative joystick device type, and `UDPInput` is
++an illustrative UDP input device type. `Telemetry` is an
+ illustrative output device type. The sketches map data through the binding's
+ `map_input` and `map_output`, described below.
+ 
+ ```julia
+-function loop(dev::T16000M, handle)              # timer-driven, full write-set
++function loop(dev::Joystick, handle)             # timer-driven, full write-set
+     while running(handle)
+         sleep(dev.Δt_poll)
+@@ -9175,6 +9290,6 @@ own diagnostic cell ([§11.8][s11-8]), so the framework observes activity withou
+ the loop.
+ 
+-FlightCore's device hook **`should_close` dissolves** ([D-102][d-102], [D-373][d-373]). A peer's EOT,
+-or any other end a device reaches by itself, is the loop body returning, which is [§12.4][s12-4](6)'s case. The wrapper's
++**A device's voluntary exit is its loop body returning** ([D-102][d-102], [D-373][d-373]). A peer's EOT,
++or any other end a device reaches by itself, is such an exit, which is [§12.4][s12-4](6)'s case. The wrapper's
+ exit path releases the device's OS resources and consults `should_abort`.
+ Nothing marks the device dead beyond its record. The task has ended,
+@@ -9206,7 +9321,6 @@ heartbeat. Any other exception propagates, and the wrapper turns it into
+ 
+ The classification is the author's, because only they know their parser.
+-FlightCore's `InputMappingError` docstring assigned it the same way. What
+-changes under the author-owned loop is that no framework per-iteration catch
+-site exists, so the framework's contribution is the diagnostic channel, not the
++Under the author-owned loop no framework per-iteration catch site exists, so
++the framework's contribution is the diagnostic channel, not the
+ catch. A marked exception type is not provided ([D-105][d-105]). `report!(handle, …)`
+ writes device-attributed runtime warnings into that device's diagnostic cell,
+@@ -9227,13 +9341,13 @@ on the device task by the author's own loop:
+ 
+ ```julia
+-struct T16000MBinding <: AbstractBinding    # the roots are mandatory: attach! dispatches
++struct JoystickBinding <: AbstractBinding   # the roots are mandatory: attach! dispatches
+     table::NamedTuple                       # on ::AbstractDevice, ::AbstractBinding
+ end
+ 
+-is_input(::T16000MBinding)  = true     # sides are *declared*, never inferred; the root
+-is_output(::T16000MBinding) = false    # carries the false defaults, so silence = absent
+-is_greedy(::T16000MBinding) = false    # the claim source within the input side (§11.3)
++is_input(::JoystickBinding)  = true    # sides are *declared*, never inferred; the root
++is_output(::JoystickBinding) = false   # carries the false defaults, so silence = absent
++is_greedy(::JoystickBinding) = false   # the claim source within the input side (§11.3)
+ 
+-claims(b::T16000MBinding)   = ...      # input side:  the enumerated face set → the claim
++claims(b::JoystickBinding)   = ...     # input side:  the enumerated face set → the claim
+ map_input(datum, b)                    #              datum → face ⇒ value pairs — user code
+ reads(b)                               # output side: labeled §14.4 selectors → one compiled gather
+@@ -9276,6 +9390,7 @@ The periphery gets roots where [components](#g-component) (the units of modeling
+ refuses a supertype for [class](#g-class) (a component's primitive-vs-assembly status) for
+ two reasons, and neither reaches here. First, a component's single-inheritance
+-slot is *already spoken for* by the domain hierarchies (`AbstractAircraft`,
+-engine families), while a device's and a binding's are vacant. Nothing else
++slot is *already spoken for* by the domain hierarchies of a model library (in an
++aircraft library, an illustrative `AbstractAircraft` and the engine families),
++while a device's and a binding's are vacant. Nothing else
+ wants them. Second, a component's class is implementation detail behind its
+ contract ([§8.5][s8-5]), while a binding's sidedness is its public contract, the one
+@@ -9335,7 +9450,8 @@ Greediness stays orthogonal to `reads`. A greedy front end may also drive a
+ compiled output gather. That combination is legal and currently uninstantiated.
+ Its plausible customer is a narrow-wire interactive surface, a motorized control
+-board whose detents must be driven back out. The binding stays an `attach!`
+-argument, never a device field. The same `T16000M` binds differently per
+-aircraft, and narrowing the binding narrows the claim ([§11.3][s11-3]).
++board. Its levers take commands from the user, and motors drive them back to the
++notches the model last set. The binding stays an `attach!` argument, never a
++device field. The same `Joystick` binds differently for each aircraft model, and
++narrowing the binding narrows the claim ([§11.3][s11-3]).
+ 
+ **A second greedy attach stakes the empty remainder** ([D-174][d-174], [D-370][d-370]). The
+@@ -9350,7 +9466,8 @@ the warning lives in that state's status and surfaces through the status record
+ reading of "you asked for what is left and nothing was left".
+ 
+-**Several interactive front ends may be rostered at once** ([D-174][d-174], [D-370][d-370]). A web
+-console can claim the autopilot faces beside a second front end claiming the
+-flap and gear faces. With explicit claims they are simply two enumerated devices, partitioning
++**Several interactive front ends may be rostered at once** ([D-174][d-174], [D-370][d-370]). Take an
++aircraft model whose root inputs include autopilot settings, the wing-flap
++setting and the landing-gear lever. A web console can claim the autopilot faces
++beside a second front end claiming the flap and gear faces. With explicit claims they are simply two enumerated devices, partitioning
+ the surface rather than sharing it.
+ 
+@@ -9386,6 +9503,9 @@ built to refuse.
+ `TableBinding` is the one shipped binding type, and it is *data-driven* ([D-045][d-045]).
+ The framework writes its `map_input` once. A table value (axis/button entry →
+-face, deadzone/expo parameters) is constructed per device × aircraft pairing,
+-where configurations are made:
++face, deadzone/expo parameters) is constructed per device × aircraft-model
++pairing, where configurations are made. The table below binds a joystick to an
++aircraft model. The stick's fore-aft axis drives the `elevator` face (the pitch
++control), its throttle lever the `throttle` face, and its trigger `brake_count`,
++a count of brake presses:
+ 
+ ```julia
+@@ -9435,10 +9555,12 @@ total, with two outcomes.
+   `avionics/throttle_cmd`", the canonical slash form of [§8.6][s8-6]).
+ 
+-This retires FlightCore's dead-slider convention and replaces it with checked
+-structure. **A widget is live exactly when the underlying input is yours to
+-command in this configuration** ([D-045][d-045]). The dead slider is the throttle of
+-`Cessna172Xv1`, the first variant of FlightApps' Cessna 172X model. The engine
+-panel's slider is visually live and the avionics silently overwrite it every
+-cycle, so who commands what lives in the user's head. User-commandability is a
++**A widget is live exactly when the underlying input is yours to command in
++this configuration** ([D-045][d-045]). Checked structure decides it, never a
++convention. Without the rule, a slider can be dead. Take an aircraft model whose
++engine panel holds a throttle slider, while the avionics (the onboard flight
++systems) compute the throttle command `throttle_cmd` that drives the engine. The
++slider is visually live and the avionics silently overwrite it every cycle, so
++who commands what lives in the user's head. The rule renders that slider
++read-only, with its source `avionics/throttle_cmd`. User-commandability is a
+ wiring decision made where configurations are made. Command-plus-manual-override
+ is a mux component with a root-wired select. That is explicit structure, not two
+@@ -9478,7 +9600,8 @@ scripted `World` wires a [scenario component](#g-scenario-component) into the sa
+ run start the switch follows roster claim state. Nominally-connected ports with
+ a GUI *override* channel are rejected ([D-045][d-045]). The honest cost stands.
+-**Unexported ports are unpokeable** ([D-045][d-045]). FlightCore's poke-any-`u` workflow
+-deliberately does not survive the visibility rule of the [contract](#g-contract) (the declared
+-interface of a component, [§8.3][s8-3]).
++**Unexported ports are unpokeable** ([D-045][d-045]). To poke a port is to write it
++from outside the model at run time. A front end therefore cannot write an input
++`u` that no assembly above exports, by the visibility rule of the
++[contract](#g-contract) (the declared interface of a component, [§8.3][s8-3]).
+ 
+ #### The peek and the staging contract
+@@ -9497,5 +9620,6 @@ is [stage-on-interaction](#g-stage-on-interaction) (staging on edit or activatio
+ Value widgets (sliders, drags) stage the new absolute level on edit. Edge
+ widgets (buttons) stage on activation, as a level computed from the peek. A
+-flaps button peeks the current counter `k` and stages `k+1`. The [levels doctrine](#g-levels-doctrine)
++button that lowers an aircraft's wing flaps one notch peeks the current press
++counter `k` and stages `k+1`. The [levels doctrine](#g-levels-doctrine)
+ (staged values are levels, never deltas) makes this safe by construction.
+ Repeated staging of the same level within a drain window is idempotent, so there
+@@ -9517,6 +9641,6 @@ No claim-transition policy exists, because no claim transition can occur mid-run
+ (the freeze, [§11.3][s11-3]). The one liveness-adjacent display rule is the orphan case.
+ A read-only widget whose claiming device's task has died renders the fact in its
+-source label, such as "claimed by `T16000M` — task dead". `T16000M` is
+-FlightCore's type for the Thrustmaster T16000M joystick. The [heartbeat](#g-heartbeat) is
++source label, such as "claimed by `Joystick` — task dead". `Joystick` is an
++illustrative joystick device type. The [heartbeat](#g-heartbeat) is
+ surfaced in place ([§12.2][s12-2]). What the widget displays beside that fact is the
+ ordinary snapshot value, the orphaned root input's last drained level. An orphan
+@@ -9592,5 +9716,7 @@ crashed one, and the label may. The label text is the client's.
+ The client's half stays deferred, and `pending.md` (the record of what the
+ implementation still owes) tracks it. The built-in GUI's parking ([D-310][d-310]) made
+-the client the browser cockpit, which reaches the simulation over the bridge.
++the client the browser cockpit, a front end that runs in a web browser. The
++cockpit reaches the simulation over the bridge, the device that serves a running
++simulation over a socket ([§13.9][s13-9]).
+ [D-310][d-310] leaves the bridge's design open. That half covers what the client
+ receives beside the three values, how a panel scopes to a child
+@@ -9958,7 +10084,6 @@ structurally absent from framework tasks ([D-386][d-386]).
+ hard error** ([D-027][d-027]).
+ 
+-The scheduler stall FlightCore's `nthreads` error prevented cannot reproduce
+-here, for two reasons. The loop yields every frame. Nothing couples a stall to
+-anyone else.
++No scheduler stall can occur here, for two reasons. The loop yields every
++frame. Nothing couples a stall to anyone else.
+ 
+ Undersized sessions degrade to laggy inputs and stale [snapshots](#g-snapshot) (the immutable
+@@ -10119,7 +10244,7 @@ device task or the loop itself ends first.
+    default no-op. A network input's override closes its own socket, which
+    raises in the blocked task. The framework wrapper catches that raise and
+-   treats it as shutdown ([D-402][d-402]). This demotes FlightCore's EOT convention from
+-   essential shutdown mechanism to an optional wire-protocol courtesy between
+-   remote peers.
++   treats it as shutdown ([D-402][d-402]). A remote peer's end-of-transmission
++   message (EOT) is therefore an optional courtesy of the wire protocol, never
++   the mechanism shutdown relies on.
+ 4. Loop bodies exit. The exit is the author's own `while running(handle)`
+    loop, the authoring contract of [§11.6][s11-6]. That authoring contract
+@@ -10141,5 +10266,5 @@ device task or the loop itself ends first.
+    snapshot preceding the join ([D-201][d-201], [D-203][d-203]).
+ 6. Device-initiated paths. A device exits voluntarily when its loop body
+-   returns, at a peer's EOT, for instance. No `should_close` hook exists ([§11.6][s11-6]).
++   returns, at a peer's EOT, for instance. The return alone signals the exit ([§11.6][s11-6]).
+    With [`should_abort`](#g-should_abort) (the per-attachment failure policy, an `attach!` keyword)
+    set, the wrapper's exit path also requests a sim stop. Otherwise the sim
+@@ -10156,7 +10281,6 @@ device task or the loop itself ends first.
+    (5) from the catch path ([D-030][d-030]). [§13.6][s13-6] specifies that
+    path, which discards the failed boundary and promotes the previous snapshot
+-   to final. FlightCore's `SimulationTermination` catch path was the
+-   precedent. The exception-based termination idiom itself has no place here
+-   ([§13.5][s13-5], [D-060][d-060]). Devices therefore unwind cleanly
++   to final. A model never ends a run by throwing, so this catch path serves
++   failures alone ([§13.5][s13-5], [D-060][d-060]). Devices therefore unwind cleanly
+    regardless of who died.
+ 
+@@ -10221,7 +10345,7 @@ release its claims ([D-106][d-106]).
+ 
+ The next run re-acquires everything. The next `run!` re-runs device
+-`init!`, since resource acquisition is per-run ([D-093][d-093]). The
+-precedent is FlightCore's network device, `network.jl`, which created a new
+-socket at each `init!`. The next `run!` also spawns fresh tasks against the
++`init!`, since resource acquisition is per-run ([D-093][d-093]). A
++network device, for instance, opens a new socket at each `init!`. The next
++`run!` also spawns fresh tasks against the
+ [§12.3][s12-3] counter, which is never re-armed. Each task reads its
+ `last_seen` off the counter at spawn ([D-403][d-403]). While stopped there are no device
+@@ -10436,18 +10560,16 @@ the run. A forced throw that cuts a frame is the frame's failure, above.
+ This section settles what the [periphery](#g-periphery) (everything outside the loop that
+ exchanges data with it) may do to a running model. The periphery's attached
+-participants are its [devices](#g-device). The section surveys FlightCore's mid-run
+-mutations, states the clock criterion that maps scripts to [components](#g-component) (units of
+-modeling), eliminates FlightCore's per-step hook `user_callback!`, covers manual
+-events and mid-run re-initialization, and ends with the doctrine's final form.
+-
+-What the consumers demonstrably mutate mid-run is surveyed here. The line
+-references are to `c172_demos.jl`, FlightCore's demo file. FlightCore's
+-`user_callback!` has exactly two archetypes. The first is the timetable
+-script, `elevator_offset` as a function of `t` (c172_demos.jl:290). The second
+-is the synthetic pilot, a phase FSM (finite-state machine) reading `y` and
+-writing mode requests, references, flaps and wind (c172_demos.jl:423, 525).
+-Both write only `u` fields. No demo, test or GUI path pokes `x`/`s` mid-run,
+-and `init!`/trim appear only between construction and `run!`
+-(c172_demos.jl:303).
++participants are its [devices](#g-device). The section names the two archetypes of
++mid-run scripts, states the clock criterion that maps scripts to
++[components](#g-component) (units of modeling), rules out a per-step hook on the
++periphery, covers manual events and mid-run re-initialization, and ends with
++the doctrine's final form.
++
++Two archetypes cover the scripts that act on a running model. The first is the
++timetable script, such as an elevator offset (a bias on the command to the
++pitch control surface) given as a function of `t`. The second is the synthetic
++pilot, a phase FSM (finite-state machine) reading the outputs `y` and writing
++mode requests, references, flap settings and wind. Both write only the inputs
++`u`. Neither writes the continuous state `x` or the discrete state `s` mid-run.
+ 
+ **A sim-time script becomes a [scenario component](#g-scenario-component), and a wall-clock interaction
+@@ -10458,19 +10580,20 @@ clocked by *sim time*, `t`, the trajectory. Mapping them to devices is rejected
+ ([D-031][d-031]). The clock is the criterion.
+ 
+-A script mapped to a component is periodic discrete, with `Dₛ = 1` for the
+-`dt = 0.02` callbacks FlightCore had, `Dₛ` being the multiplier in
+-`Relative(D)` ([§8.7][s8-7]). It executes synchronously in the loop,
++A script mapped to a component is periodic discrete. Its rate is set by `Dₛ`,
++the multiplier in `Relative(D)` ([§8.7][s8-7]). It executes synchronously in the loop,
+ deterministic paced or unpaced. It is replayed by recomputation, with no
+ [trace](#g-trace) (the records of each frame's drained inputs). A device, by
+ contrast, is traced and replayed from the trace.
+ 
+-The component mapping is strictly richer than the callback it replaces.
++The component mapping is strictly richer than a per-step callback holding the
++same script.
+ 
+-- The callback's `Ref(:init)` phase closure becomes honest `s`, which a
+-  [port](#g-port) (one declared name with its cell) can publish to
+-  [snapshots](#g-snapshot), logs and plots. A snapshot is the immutable
+-  per-boundary publication.
++- A callback would keep its phase in a closure that nothing outside it can
++  read. The component keeps it as honest `s`, which a [port](#g-port) (one
++  declared name with its cell) can publish to [snapshots](#g-snapshot), logs
++  and plots. A snapshot is the immutable per-boundary publication.
+ - Inputs arrive fresh from the same [boundary](#g-boundary) (a published consistency point), by
+-  topological order. The callback ran post-step, one boundary staler.
++  topological order. A callback run after the step would read them one
++  boundary staler.
+ - The pure timetable script is a one-liner reading the clock out of its
+   [bundle](#g-bundle) (the NamedTuple of zero-copy views a component function
+@@ -10479,12 +10602,13 @@ The component mapping is strictly richer than the callback it replaces.
+   is an instant at which a discrete component's stages and update run.
+ - In a scenario configuration the script drives the input ports of the avionics
+-  (the onboard flight systems). [§11.7][s11-7] therefore renders a front end's
+-  corresponding widgets read-only, each showing its source ([D-310][d-310]). Its
+-  port-resolution rule resolves FlightCore's demo-vs-GUI dead-slider fight.
++  (the onboard flight systems a pilot commands). [§11.7][s11-7] therefore
++  renders a front end's corresponding widgets read-only, each showing its
++  source ([D-310][d-310]). Its port-resolution rule gives each such port one
++  writer, so no widget looks live while the script overwrites it.
+ 
+-**`user_callback!` is eliminated** ([D-031][d-031]). It is the periphery's
+-`f_step!`, FlightCore's unconditional per-step hook ([§2.5][s2-5]), and cheap
+-composition leaves it without justification. Its call sites migrate to
+-scenario components, not devices.
++**The periphery has no per-step hook** ([D-031][d-031]). Such a hook would be
++the periphery's copy of the unconditional per-step hook that the formalism
++excludes ([§2.5][s2-5]). Cheap composition leaves it without justification. A
++script that would live in one is a scenario component, not a device.
+ 
+ **Manual event triggering needs no mechanism** ([D-031][d-031]). It takes a
+@@ -10493,16 +10617,17 @@ scenario components, not devices.
+ step boundaries only, with no root-finding) reading that root input. That is
+ already expressible in settled machinery. The [levels doctrine](#g-levels-doctrine) (staged values are
+-levels, never deltas) applies ([§11.4][s11-4]), with latched commands or counters. The
+-engine start/stop buttons of FlightCore's demos were `u`-writes.
+-
+-**Mid-run re-initialization is not built** ([D-031][d-031]), because it is not
+-demonstrated. Initialization and trim are [stopped-sim](#g-stopped-sim) workflows, first-class
+-services of [§14][s14]. No concurrency perimeter exists there. There is no loop and no
+-devices, just plain single-task code. The shape of the [guarded addition](#g-guarded-addition) (a
+-capability the design admits but does not build) is on record should demand
+-appear. It would be a traced, boundary-executed intervention command applied
+-through project → [sweep](#g-sweep) → publish, so that no consumer ever observes un-decoded
+-state. A sweep is one pass through the execution order against the current
+-state.
++levels, never deltas) applies ([§11.4][s11-4]), with latched commands or counters.
++An engine's start and stop buttons, for instance, are writes to a root input
++that a guard reads.
++
++**Mid-run re-initialization is not built** ([D-031][d-031]), because neither
++archetype needs it. Initialization and trim are [stopped-sim](#g-stopped-sim) workflows,
++first-class services of [§14][s14]. No concurrency perimeter exists there.
++There is no loop and no devices, just plain single-task code. The shape of the
++[guarded addition](#g-guarded-addition) (a capability the design admits but does not build) is on
++record should demand appear. It would be a traced, boundary-executed
++intervention command applied through project → [sweep](#g-sweep) → publish, so that no
++consumer ever observes un-decoded state. A sweep is one pass through the
++execution order against the current state.
+ 
+ In the doctrine's final form, while a simulation runs, **the periphery stages
+@@ -10678,6 +10803,5 @@ pace the control plane holds ([D-269][d-269]). `step!(sim; t_plus = 10.0)` is
+ the duration spelling ([D-390][d-390]). It is mutually exclusive with `frames`, and passing
+ both is `ArgumentInvalid`. It advances whole frames until the boundary time
+-first covers the duration, which is the migration suite's advance-by-duration
+-idiom.
++first covers the duration.
+ 
+ Partial advance is the test-harness mode of advance, assert, advance. It is
+@@ -11227,8 +11351,8 @@ every stop takes) with two entries; [§13.7][s13-7] the tooling and component li
+ follow; [§13.8][s13-8] the diagnosis of a rejected cycle; and [§13.9][s13-9] the
+ descriptor, the artifacts rendered to data for a client outside the
+-process. Two lessons FlightCore paid
+-for ground this chapter. The first is the compact-backtrace discipline, needed
+-because parameterized model types make rendered output unreadable. The second is
+-the `SimulationTermination` machinery, which [§13.5][s13-5] replaces.
++process. Two disciplines ground this chapter. Diagnostics carry paths and
++names, never component types, because parameterized component types make
++rendered output unreadable ([§13.2][s13-2]). A model ends its own run
++through declared state, never by throwing ([§13.5][s13-5]).
+ 
+ ### 13.1 Reporting policy: collect the checks, fail the evaluations fast
+@@ -11382,13 +11506,16 @@ Two rendering rules are doctrine, not style ([D-058][d-058]).
+ 
+ - The first rule is *paths and names, never instances*. Diagnostics carry paths and names,
+-  never [component](#g-component) instances and never component types. This is the
+-  lesson of FlightCore's `compact_backtrace`. Expected and observed *[port](#g-port)* types are
++  never [component](#g-component) instances and never component types. A
++  parameterized component type renders unreadably long and buries the message.
++  Expected and observed *[port](#g-port)* types are
+   the one payload exception, and they are small. Examples are a `Float64` against
+   a `Bool`, and a NamedTuple field diff.
+ - The second rule is that the didactic style is policy. Every diagnostic states
+   the fix or the lists-in-hand, not just the violation. Examples are "return
+-  `zero(x.ω)`, not `0`" and "`eng/throtle` names no `throtle` on `eng` — its
+-  faces are throttle, mixture, P", or the
+-  child's face list shown alongside the unknown name given to `except`.
++  `zero(x.ω)`, not `0`" for an angular-rate state `ω`, or the child's face
++  list shown alongside the unknown name given to `except`. A misspelled face
++  on `eng`, a child holding the engine primitive `Engine` of [§8.2][s8-2],
++  reads "`eng/throtle` names no `throtle` on `eng` — its faces are throttle,
++  starter, fuel_available, M_load, M_shaft, P, ω".
+ 
+ A user-code exception is wrapped in a framing diagnostic, `UserCodeFraming`, with
+@@ -11501,5 +11628,5 @@ The committed runtime warnings, in one place, are these.
+   attached participant in the periphery) ([§11.6][s11-6], [§13.4][s13-4]). It is emitted by the
+   author's loop via `report!(handle, …)` into the device's own diagnostic cell
+-  ([§11.8][s11-8], [D-105][d-105]). It replaces FlightCore's `InputMappingError`.
++  ([§11.8][s11-8], [D-105][d-105]).
+ - `ReplayDiscardedStaging`, staging discarded during [replay](#g-replay) (the ordinary loop
+   re-driven from a recorded trace) ([§12.7][s12-7]). It reports a live batch found staged
+@@ -11902,7 +12029,6 @@ two failure domains never mix.
+ This section specifies how a model ends its own run, how an advance chooses
+ which stop requests to honour, and what the run records when it ends.
+-FlightCore's `SimulationTermination` idiom (model code throws, and the loop
+-catches and logs it as informational) **has no counterpart here** ([D-060][d-060]). **Graceful
+-termination is model state, never an exception** ([D-060][d-060]). It reaches the loop
++**The framework defines no termination exception type** ([D-060][d-060]).
++**Graceful termination is model state, never an exception** ([D-060][d-060]). It reaches the loop
+ through declared machinery. The discipline is that **exceptions from model code
+ are always abnormal** ([D-060][d-060]).
+@@ -11925,7 +12051,10 @@ predicate), handler and mode machinery ([D-060][d-060]). If the stop should be l
+ declare the [predicate](#g-predicate) (a `Bool`-valued form, or the sign of a continuous
+ function) as a sign-form event. Such an event is [localized](#g-localized) (the crossing instant
+-bracketed by root-finding over trial sweeps). A landing-gear strut's touchdown
+-overload is precisely a zero-crossing. The [boundary](#g-boundary) (a published consistency
+-point) is localized to the crossing, and the handler sets `m.crashed`. The
++bracketed by root-finding over trial sweeps). Take an illustrative
++landing-gear strut, the sprung leg an aircraft lands on. Its touchdown
++overload (the load rising through a structural limit) is precisely a
++zero-crossing. The [boundary](#g-boundary) (a published consistency
++point) is localized to the crossing, and the handler sets the strut's mode
++flag `m.crashed`. The
+ [snapshot](#g-snapshot) (the immutable per-boundary publication) at the crossing instant
+ carries the touchdown state.
+@@ -11938,8 +12067,10 @@ enum is one leaf, pinned at every activation ([§4.3][s4-3]), and [cells](#g-cel
+ the signal table) are stored per element type ([§9.7][s9-7]), so every request in the
+ model lands in one `StopFlag` block. The stop's `Bool` is gathered at the
+-boundary of the assembly that owns it, in one visible junction. The landing gear
+-`Ldg` from the example of [§6.1][s6-1] ORs its three legs through a junction (the
+-ownership idiom, [§6.2][s6-2]; the library, [§13.7][s13-7]). It wires the result into a
+-`StopRequest` child, described below. No level above it re-exports anything,
++boundary of the assembly that owns it, in one visible junction. Take the
++illustrative landing-gear assembly `Ldg` of [§6.1][s6-1], whose three legs
++are struts like the one above, each with its own overload `Bool`. `Ldg` ORs
++the three through a junction (the ownership idiom, [§6.2][s6-2]; the library,
++[§13.7][s13-7]). It wires the result into a `StopRequest` child named `stop`,
++described below. No level above it re-exports anything,
+ because the loop reads the request where it is.
+ 
+@@ -12073,5 +12204,5 @@ sim = Simulation(world; Δt_frame = 1//50)   # no policy here: the deployment ha
+ init!(sim, cond); run!(sim; t_end = 60)                     # every request honoured
+ init!(sim, cond); run!(sim; t_end = 60,
+-                        ignore_stop_requests = ("ldg/stop",))  # one requester ignored, by path
++                        ignore_stop_requests = ("ldg/stop",))  # the gear's request ignored, by path
+ init!(sim, cond); step!(sim; frames = 100)                  # Inf and (), the defaults
+ init!(sim, cond); run!(sim; ignore_stop_requests = :all)    # unbounded: UnboundedRun, then fly
+@@ -12122,9 +12253,10 @@ the mechanism, validity breakdown and scenario completion. The reason string
+ is what tells a reader which, and the framework never will ([D-412][d-412]).
+ 
+-Post-terminal dynamics are the model's job, and that is a feature. `robot2d`,
+-FlightApps' self-balancing robot in Flight.jl, *throws* `LostBalance`, a
+-`SimulationTermination`, past 45° of tilt, because it has no other way to say
+-"my dynamics are no longer meaningful". Here it declares the fall as an event,
+-switches to a frozen mode, and feeds `fallen` to a stop request. The frozen mode
++Post-terminal dynamics are the model's job, and that is a feature. Take an
++illustrative self-balancing robot, a body kept upright by feedback. Past 45°
++of tilt it has fallen, and its dynamics are no longer meaningful. A model
++with no terminal state could only say so by throwing. This one declares the
++fall as an event, switches to a frozen mode, and feeds `fallen` to a stop
++request. The frozen mode
+ is a mode-dependent `x_deriv`, machinery the model already has. Honoured, the
+ request ends the sim at the fall. Ignored, the sim integrates a frozen robot,
+@@ -12260,6 +12392,8 @@ Every artifact renders itself through `show` ([§9.2][s9-2], [D-257][d-257]). [`
+ structure step's product, the components, wires, faces and tiers) has one.
+ **`show(::Structure)` owes face routes** ([D-257][d-257]). For every root face, that means
+-the resolved chain down to the producing terminal, printed as one line per chain
+-(`crashed → aircraft/crashed → aircraft/monitor/out`). Once faces are computed
++the resolved chain down to the producing terminal, printed as one line per
++chain. A root face `crashed` that an aircraft child `aircraft` surfaces from
++the output `out` of its crash monitor `monitor` prints as
++`crashed → aircraft/crashed → aircraft/monitor/out`. Once faces are computed
+ rather than hand-listed, "what does this face actually reach" is a question the
+ artifact must answer, not the reader. `show(::Structure)` derives each face's
+@@ -12304,10 +12438,11 @@ Simulink's library is a language, while this is a toolbox.
+ The spec names a library component where a ruling spells it: the `Junction`, with
+ `SumJunction{V, N}`, `Or{N}` and `And{N}` as its named forms, `UnitDelay{V}`,
+-`Constant{V}`, `Freeze{V}` and `StopRequest`. The full inventory, and the Simulink mapping that prunes it, live
++`Constant{V}`, `Freeze{V}`, `StopRequest` and `StateSpace`. The full inventory, and the Simulink mapping that prunes it, live
+ in `companions/library_inventory.md`. `UnitDelay` is the spelling the second
+ loop-breaking remedy ([§5.5][s5-5]) needs. `Constant{V}` is the source component ([D-143][d-143]).
+ `Freeze{V}` is the declared stop-gradient ([D-266][d-266]). `StopRequest` is the library
+ spelling of a [stop request](#g-stop-request) (an output port of the framework enum `StopFlag`)
+-([§13.5][s13-5], [D-316][d-316]).
++([§13.5][s13-5], [D-316][d-316]). `StateSpace` is the ordinary component a
++linearization's matrices build ([§14.10][s14-10], [D-072][d-072]).
+ 
+ The library is the submodule `Redstone.Library`, written
+@@ -12354,5 +12489,5 @@ y_direct(j::Junction, (; u)) = j.f(u...)
+ The parameters are the nominal port types and the arity, as in
+ `SumJunction{Wrench{Float64}, 3}`, and the fold is instance data
+-([D-311][d-311]). `Wrench` is FlightPhysics' force-and-torque type, here
++([D-311][d-311]). `Wrench` is an illustrative force-and-torque type, here
+ parametrized by its scalar type as a walked type of [§7.2][s7-2].
+ `SumJunction{V, N}` is the `Junction` at `+`. A custom fold, such as a
+@@ -12368,7 +12503,9 @@ frozen and root-input contributors are all admissible behind it.
+ A named site-specific junction documents a fixed contributor set better than
+ generated input ports, at the price of hard-coding it into a type ([D-037][d-037]). An
+-example is `u_types(::VehicleWrenchSum) = (aero = …, ldg = …, pwp = …)`, whose
+-input entries name the aerodynamics, landing-gear and powerplant children of the
+-`Systems` assembly ([§6.2][s6-2]). The generic positional form remains the tool for
++example is `VehicleWrenchSum`, a junction that totals an aircraft's wrenches.
++Its contract `u_types(::VehicleWrenchSum) = (aero = …, ldg = …, pwp = …)`
++names one input entry per contributor, the aerodynamics, landing-gear and
++powerplant children of the aircraft's systems assembly `Systems`
++([§6.2][s6-2]). The generic positional form remains the tool for
+ configuration-variable sites. Both are plain components, and the framework is
+ not involved.
+@@ -12535,6 +12672,7 @@ rig exists to provide.
+ 
+ The rig is [`design_world`](#g-design_world)'s little sibling
+-([§14.9][s14-9]). Where `design_world(ac)` mounts an aircraft in a minimal
+-world for trim and linearization, the rig mounts one component behind its own
++([§14.9][s14-9]). Where `design_world(ac)` mounts an aircraft component `ac`
++in a minimal world for trim (the search for a steady operating point) and
++linearization, the rig mounts one component behind its own
+ root faces for unit tests and open-loop probing. The machinery is deliberately
+ ordinary end to end, with no framework support. That makes the rig, like the
+@@ -12566,5 +12704,8 @@ components (SCCs). **Each nontrivial SCC names one cyclic cluster exactly**
+ error ([Appendix C][sC]). The diagnostic presents the cluster's members and
+ the wires among them as one readable loop of terminal pairs in the canonical
+-slash form ([§8.6][s8-6]), as in `aero/F → dyn/F, dyn/a → aero/a`. Neither
++slash form ([§8.6][s8-6]). A loop between an aerodynamics component `aero`
++and the rigid-body dynamics `dyn` it feeds reads
++`aero/F → dyn/F, dyn/a → aero/a`, force `F` one way and acceleration `a`
++the other. Neither
+ the raw stall residue nor a single back edge names the cluster correctly
+ ([D-012][d-012]).
+@@ -12584,5 +12725,6 @@ indices, its tracer tags.
+ - The *sampled* set-tracer (the primal-carrying mode the log calls *local*) at
+   sampled states is the fallback whenever the global tracer hits an undecidable
+-  branch, such as piecewise friction, stall blending or any gridded lookup at an
++  branch, such as piecewise friction, a blend between pre-stall and
++  post-stall lift models, or any gridded lookup at an
+   input-tainted coordinate. It reports the dependence pattern of the taken
+   paths, sampled across randomized states. Its misses are untaken branches and
+@@ -12670,6 +12812,7 @@ consumed only in a fallback branch. Those are the ladder's two remedies
+ ([§5.4][s5-4], [D-140][d-140], [D-343][d-343]).
+ 
+-The build diagnostic offers both exits explicitly ([D-140][d-140], [D-343][d-343]). For a loop
+-between `systems/aero` and `systems/dyn` it reads "artificial at port level:
++The build diagnostic offers both exits explicitly ([D-140][d-140], [D-343][d-343]). Place
++the `aero` and `dyn` loop above inside a systems assembly `systems`. The
++diagnostic then reads "artificial at port level:
+ `systems/aero`'s `F` does not route `a`; split `systems/aero`, or narrow the
+ neighbor's contract if `a` is consumed only in a fallback branch". The dead hop
+@@ -12849,5 +12992,6 @@ empty, and a scope row's counts have no seconds ([§9.2][s9-2]).
+ [kind marker](#g-kind-marker) (a small object telling a client with no Julia
+ what a face's type is) exists because a client cannot evaluate
+-`Angle <: Real`, read `fieldnames(Pose)` or call `instances(FlightPhase)`,
++`Angle <: Real` for a user's angle type, read `fieldnames(Pose)` for a pose
++struct or call `instances(FlightPhase)` for an enum of flight phases,
+ and printed type names are not stable keys. A `Pinned` entry unwraps to its
+ primitive and sets the face's `pinned` flag. The marker is the first row that
+@@ -13097,5 +13241,8 @@ to the caller or an equilibrium constraint** ([D-064][d-064]). This is the pre-s
+ doctrine, and it holds because condition writes precede the first [sweep](#g-sweep) (one
+ pass through the execution order against the current state) by definition. The
+-first case is trim's `α_filt = α_a` ([§14.2][s14-2]). There α is a *decision variable*, so
++first case is trim's `α_filt = α_a` ([§14.2][s14-2]). It sets an aerodynamics
++component's filtered angle of attack `α_filt`, a state, to the angle of attack
++`α_a` (the angle between the oncoming air and the aircraft's longitudinal axis).
++There α is a *decision variable*, so
+ the value is known above, not computable below. The second case is a job for the
+ trim service, not for init.
+@@ -13123,6 +13270,6 @@ Init knowledge is [component](#g-component)-local. An engine component knows
+ its rated speed, and nothing above it should have to. Making that locality a
+ schema entry was rejected ([D-064][d-064]). That spelling would declare
+-`initialize(::C, spec)`, a declarative rebirth of `f_init!`, FlightCore's
+-per-model initialization hook. It would also add an [assembly](#g-assembly)-level rule routing
++`initialize(::C, spec)`, a per-component initialization hook taking a declared
++spec. It would also add an [assembly](#g-assembly)-level rule routing
+ sub-specs to children. This section covers, in order, the condition method,
+ composition by pull, what `set`'s payloads may name, the inert tree, the
+@@ -13140,6 +13287,7 @@ family ([§8.1][s8-1]). No [shadowing check](#g-shadowing-check) (the structural
+ shadowing a declaration) covers it, because a method written to a foreign
+ `condition` fails loudly at the owner's pull, as a `MethodError` naming the child
+-([D-316][d-316]). In the first block, the engine is an illustrative component named after
+-FlightPhysics' `PistonEngine`, and `Phase` an illustrative enum of its modes.
++([D-316][d-316]). In the first block, `PistonEngine` is an illustrative piston-engine
++component whose state `ω` is the engine speed. `Phase` is an illustrative enum
++of its modes.
+ 
+ ```julia
+@@ -13148,17 +13296,20 @@ condition(eng::PistonEngine; n_eng) =
+ ```
+ 
+-Fragments are composed by *pull* from the structure's owner, here `C172XSystems`
+-(the C172X aircraft's systems assembly, after FlightApps' `C172X.Systems`). In
+-the block, `α_filt` and `β_filt` are the aerodynamics' filtered airflow angles,
+-set to the angle of attack `α_a` and the sideslip `β_a`.
++Fragments are composed by *pull* from the structure's owner, here
++`AircraftSystems` (an illustrative aircraft's systems assembly). Its child
++`pwp` is the powerplant, an assembly whose child `engine` is the `PistonEngine`.
++Its child `aero` is the aerodynamics component. In the block, `α_filt` and
++`β_filt` are the aerodynamics' filtered airflow angles, set to the angle of
++attack `α_a` and the sideslip `β_a`. These are the two angles at which the
++oncoming air meets the aircraft.
+ 
+ ```julia
+-condition(sys::C172XSystems; n_eng, α_a, β_a) = combine(
++condition(sys::AircraftSystems; n_eng, α_a, β_a) = combine(
+     at("pwp/engine", condition(sys.pwp.engine; n_eng)),
+     at("aero",       set(x = (α_filt = α_a, β_filt = β_a))))
+ ```
+ 
+-Dispatch selects variant-specific methods, so the actuation split between
+-Flight.jl's two Cessna 172 variants, c172s and c172x, costs no upstream edits.
++Dispatch selects variant-specific methods, so two aircraft variants that differ
++in their actuation each take their own method with no upstream edits.
+ 
+ `set`'s payloads speak only about the component at the authoring point.
+@@ -13202,7 +13353,6 @@ none allocates. No `set` payload is `nothing`, each combinator operand is a
+ node, and each `at` prefix is nonempty. A `set` payload of `nothing`
+ is `ConditionNodeMisuse` with reason `:set_payload` ([Appendix C][sC], [D-437][d-437]).
+-A bare payload's shape is checked at resolution ([§14.3][s14-3]). The trim of
+-Flight.jl's Cessna 172 model (`c172.jl`) writes each trial state through
+-FlightPhysics' `assign!`, a loop that allocates nothing. That property holds of
++A bare payload's shape is checked at resolution ([§14.3][s14-3]). Writing each
++trial state of a trim allocates nothing. That property holds of
+ the construction with literal prefixes and of the specialized `apply!` that
+ writes the tree ([§14.4][s14-4]) alike. An evaluation's cost is therefore the sweep it
+@@ -13337,5 +13487,5 @@ A leaf already at the activation's scalar type is decision-descended. Under a
+ decision-descended leaf is `Dual`-typed in the shape ([§14.7][s14-7]). Such a leaf takes
+ the type's ordinary `convert`/constructor methods *at that eltype*. An authored
+-`RQuat` (FlightPhysics' rotation quaternion) of `Dual`s becomes the `SVector{4}`
++`RQuat` (an illustrative unit-quaternion type for rotations) of `Dual`s becomes the `SVector{4}`
+ state leaf at `Dual`, with the partials flowing through untouched. That
+ untouched flow of partials is what makes the seeded decisions reach the [sweep](#g-sweep) at
+@@ -13383,6 +13533,6 @@ is therefore resolve-once/execute-many.
+   write ([D-066][d-066]). It applies its own plan, whose contents [§14.3][s14-3] gives. It unrolls
+   [stores](#g-store) (the framework-owned homes of components' `x`, `s` and `m` state)
+-  through the baked [lenses](#g-lens) and converters. Those are the same machine operations
+-  as the in-place writes of FlightPhysics' `assign!`, with no allocation, no
++  through the baked [lenses](#g-lens) and converters. Those are plain in-place
++  writes, with no allocation, no
+   strings and no dispatch. The per-iteration shape check is the mechanism of
+   [§9.5][s9-5] transferred. The tree type is proven by dispatch, and it carries the full
+@@ -13414,8 +13564,7 @@ math, the primitives' stores, the folded shape check and the [sweep](#g-sweep) (
+ through the execution order against the current state). A fragment is the leaf
+ node of the condition algebra, built by `set`. The fragment math is the domain
+-computations, unchanged from Flight.jl's, plus building the tree, which with
+-literal prefixes allocates nothing ([§14.2][s14-2]). The sweep dominates, exactly as
+-`f_ode!` does in FlightCore, where it is the continuous-dynamics function a
+-model extends.
++computations any initialization would perform, plus building the tree, which
++with literal prefixes allocates nothing ([§14.2][s14-2]). The sweep dominates,
++since it is one pass through the whole execution order.
+ 
+ `apply!` ends at established stores. Making the model *coherent* is the job of
+@@ -13435,5 +13584,6 @@ by its path and reads what that primitive holds, a state field, its
+ derivative, a mode or an output port. **`get_mode` reads one field of a
+ component's `m` store, as `get_state` reads one state field**
+-([D-490][d-490]), as in `get_mode("engine", :phase)`. A condition writes
++([D-490][d-490]), as in `get_mode("engine", :phase)`, which reads an engine
++component's operating phase. A condition writes
+ all three stores, and the store selectors read all three. **A path selector always takes its path, and
+ the empty path names the level the read stands at** ([D-487][d-487]), so
+@@ -13449,7 +13599,10 @@ names of the family differ only by a side.
+ **`leaf` is a [leaf address](#g-leaf-address)** ([D-276][d-276]). It is the field or [face](#g-face) name (the name a port
+ wears on its component's boundary), followed by `.name` and `[k]` or `[k,l]`
+-steps in any order, as in `"pose.q_eb[2]"`, `"ω_eb_b[1]"` or `"J[1,3]"`. **A bare
++steps in any order, as in `"pose.q[2]"`, `"ω[1]"` or `"J[1,3]"`. These
++illustrative addresses name a vehicle's attitude quaternion `q` inside a pose
++bundle `pose`, its angular velocity `ω` and its inertia matrix `J`. **A bare
+ `Symbol` is the short form of a plain name**, so `get_state("kin", :θ)` reads
+-`get_state("kin", "θ")` ([D-276][d-276]). A [bare store](#g-bare-store) (a store declared as one leaf) has the field `x`,
++`get_state("kin", "θ")` ([D-276][d-276]). Here `kin` is a kinematics component
++and `θ` its pitch angle. A [bare store](#g-bare-store) (a store declared as one leaf) has the field `x`,
+ `s` or `m`, and a headless store-selector address may stand for any of
+ them. **Where the addressed
+@@ -13484,7 +13637,9 @@ the head is matched rather than parsed ([D-418][d-418]). The head is the
+ longest declared face name that is a prefix of the address and is followed
+ by the end, a `.` or a `[`. A `Symbol` leaf names the face whole, with no
+-steps. So `get_input_face("wing.throttle")` and `get_input_face("wind[1]")`
+-both resolve, and where faces `a` and `a.b` both exist, `"a.b"` names the
+-face `a.b`.
++steps. Suppose a wingman aircraft mounted at `wing` surfaces its throttle as
++the root input face `wing.throttle` ([§14.9][s14-9]), and the root input face
++`wind` holds a wind-velocity vector. Then `get_input_face("wing.throttle")` and
++`get_input_face("wind[1]")` both resolve, and where faces `a` and `a.b` both
++exist, `"a.b"` names the
+ 
+ **Each step is checked at resolution against the type resolved so far** ([D-276][d-276]). A
+@@ -13520,5 +13675,6 @@ of the addressed primitive is refused with what feeds that port**
+ `ReadResolution` with reason `:input_port_not_output`. The refusal thereby
+ gives the address the value can be read at. At a primitive root the root
+-inputs are the primitive's own input ports, so `get_output("", :δe)` is
++inputs are the primitive's own input ports, so `get_output("", :δe)` (with `δe`
++an elevator-deflection input) is
+ refused too, and the refusal names the reads that reach the value,
+ `get_input_face(:δe)` and `signal(source, "", :δe)`.
+@@ -13624,8 +13780,14 @@ surfaces serve that, `gather` and the value reads `signal`, `state` and
+ returns a read set's values as a labeled NamedTuple** ([D-488][d-488]).
+ 
++In the block, `vehicle` is an illustrative aircraft assembly. Its child
++`airflow` publishes the equivalent airspeed `EAS` (the airspeed corrected to
++sea-level air density). Its child `dynamics` holds `ω` as state, and the label
++`pitch_rate` names its second component. The last line reads the `pose` face
++of the wingman mounted at `wing`.
++
+ ```julia
+ gather(sim, get_output("vehicle/airflow", :EAS))
+ gather(sim, reads(EAS = get_output("vehicle/airflow", :EAS),
+-                  q = get_state("vehicle/dynamics", "ω_eb_b[2]")))
++                  pitch_rate = get_state("vehicle/dynamics", "ω[2]")))
+ gather(latest(sim), at("wing", reads(pose = get_output_face(:pose))))
+ ```
+@@ -13668,10 +13830,11 @@ the derivative stays a read of theirs ([§14.7][s14-7], [§14.10][s14-10]).
+ table, `state(source, path)` a component's whole state from whichever home
+ owns it, and `modes(source, path)` its modes whole ([§7.3][s7-3]). Julia's
+-own access walks into the value.
++own access walks into the value. The block reads the aircraft of the `gather`
++block above, whose child `kinematics` publishes the `pose` port holding `q`.
+ 
+ ```julia
+ signal(sim, "vehicle/airflow", :EAS)
+-signal(sim, "vehicle/kinematics", :pose).q_eb[2]
+-state(sim, "vehicle/dynamics").ω_eb_b[2]
++signal(sim, "vehicle/kinematics", :pose).q[2]
++state(sim, "vehicle/dynamics").ω[2]
+ ```
+ 
+@@ -13774,6 +13937,7 @@ boundary, the ordinary macro-sequence with an empty integrate) means for trim.
+ - Events run. A condition can land a guard [predicate](#g-predicate), a `Bool`-valued form or
+   the sign of a continuous function, in [holding](#g-edge-semantics) territory (firing on not-holding
+-  → holding transitions, never bare sign changes). An authored stall flag, or a
+-  strut authored into contact, does exactly that. The event then fires visibly
++  → holding transitions, never bare sign changes). A stall flag authored on an
++  aerodynamics component, or a landing-gear strut authored into ground contact,
++  does exactly that. The event then fires visibly
+   at `t₀` rather than one step later. The prior rule grounds that timing ([§10.6][s10-6],
+   [D-292][d-292]). Boundary zero establishes every guard [prior](#g-prior) (the event's stored
+@@ -13842,16 +14006,16 @@ boundary, the ordinary macro-sequence with an empty integrate) means for trim.
+   boundaries, no events and no `s_update`. Only the committed solution
+   executes boundary zero.
+-- A guard firing at commit is a wanted failure signal. The hand-written trim
+-  asserts (no gear strut in ground contact, engine speed `ω` above `ω_idle`) of
+-  Flight.jl's two Cessna 172 variants, c172s and c172x, become the model's own
+-  event logic, surfaced through the ordinary machinery instead of `@assert`. A
+-  handler that fires at commit moves the committed stores off the solved point.
+-  Saying nothing would relocate warn-but-assign, where the trim of Flight.jl's
+-  Cessna 172 model (`c172.jl`) warns on a failed optimization and assigns its
+-  result anyway. **The channel that says it is the trim report** ([§14.8][s14-8], [D-126][d-126]).
++- A guard firing at commit is a wanted failure signal. The physical
++  requirements of a trim point belong in the model's own event logic, surfaced
++  through the ordinary machinery. Two examples are that no landing-gear strut is
++  in ground contact and that the engine speed `ω` stays above its idle speed
++  `ω_idle`. A handler that fires at commit moves the committed stores off the
++  solved point. Saying nothing would relocate warn-but-assign, the practice of
++  warning on a failed optimization and assigning its result anyway. **The
++  channel that says it is the trim report** ([§14.8][s14-8], [D-126][d-126]).
+ - A commit-fired handler is not the only mover. **Projection is the second, and it
+   is unconditional** ([D-155][d-155]). Boundary zero's *first* act is `x_projection`, so the
+-  committed `x` is `x_projection(x*)`, not the solver's `x*`. An attitude
+-  quaternion renormalized by a few ulps is the canonical case. That move is
++  committed `x` is `x_projection(x*)`, not the solver's `x*`. The typical case
++  is the first bullet's, an attitude quaternion renormalized by a few ulps. That move is
+   legitimate, wanted, and usually invisible in the residuals. But the point the
+   stores sit at is no longer the point the solver's convergence verdict was read
+@@ -13892,7 +14056,7 @@ exactly as it was, the same posture as failed trim.
+ (zero, false, the first enum value or `T()`) exists so build-time probes can
+ exercise code with fabricated inputs ([§9.3][s9-3]). A fabricated zero is a fine probe
+-input and a terrible flight condition. A silently zeroed `mixture`, the mixture
+-setting of FlightPhysics' `PistonEngine`, kills the engine and sends the user
+-debugging aerodynamics. The services path simply contains no call to it. A root
++input and a terrible flight condition. A silently zeroed `mixture`, the
++fuel-air mixture setting of an illustrative piston-engine component, kills the
++engine and sends the user debugging aerodynamics. The services path simply contains no call to it. A root
+ input gets a condition value or the application errors, with no third branch.
+ [Replay](#g-replay) (the ordinary loop with its drain reading the trace) likewise never
+@@ -13903,9 +14067,9 @@ no device feeds hold a defined value from the first frame ([§11.3][s11-3]).
+ 
+ **Baselines are aircraft-shipped condition functions**, layered by `override`
+-([D-068][d-068]). Nobody hand-writes ~20 root-input values per script. In Flight.jl the
+-`@kwdef` defaults of `SystemsInitializer`, the systems initializer of its Cessna
+-172 model (`c172.jl`), carry that load. Their successor is ordinary user math in
+-one authoritative home, such as `ready_for_taxi(ac)` or `cold_and_dark(ac)`,
+-returning full-coverage conditions. But "baseline plus tweaks" collides with the
++([D-068][d-068]). Nobody hand-writes a value for every root input in every
++script. A baseline carries that load as ordinary user math in one authoritative
++home, returning a full-coverage condition. Two illustrative baselines of an
++aircraft `ac` are `ready_for_taxi(ac)`, engine running on the ground, and
++`cold_and_dark(ac)`, parked with every system off. But "baseline plus tweaks" collides with the
+ duplicate-leaf error ([§14.2][s14-2]) by design. The collision *is* the intent, and **the
+ fourth node type, `override(base, patch)`, exists for it** ([D-068][d-068]). It is ordered
+@@ -13947,9 +14111,19 @@ its own convergence test. [`at`](#g-at) (the scoping combinator storing a path
+ prefix beside a node) passes it through untouched ([D-118][d-118]).
+ 
+-The problem below is [worked](#g-worked) (spelled in full against a concrete case). It is the
+-cruise case of Flight.jl's Cessna 172 model (`c172.jl`), reduced to its
+-three-equation core. The real problem is the same shape with the full 7-variable
+-search, and the θ-constraint elimination survives inside its condition function,
+-which the worked problem calls `trim_condition`.
++The problem below is [worked](#g-worked) (spelled in full against a concrete case). It
++trims an illustrative aircraft in steady cruise, reduced to three equations.
++Its decisions are the throttle setting, the elevator deflection and the angle
++of attack `α` (the angle between the body's nose axis and the oncoming air).
++The user's `trim_condition` turns them, with the targets in `params`, into a
++condition on the aircraft. It also derives what need not be searched for, such
++as the pitch angle the angle of attack and the requested flight path imply.
++The reads take the derivatives of two states of the dynamics component at
++`"vehicle/dynamics"`, its velocity `v` and its angular velocity `ω`, both in
++body axes. `EAS` is the equivalent airspeed (the airspeed corrected to
++sea-level air density) that the air-flow component at `"vehicle/airflow"`
++publishes. The residuals ask for zero acceleration along the body's nose axis
++and its vertical axis, components 1 and 3 of `v̇`, and for zero pitch
++acceleration, component 2 of `ω̇`. A full six-degree-of-freedom trim has the
++same shape with more decisions and more equations.
+ 
+ ```julia
+@@ -13959,10 +14133,10 @@ cruise = TrimProblem(
+     upper      = (throttle = 1.0, elevator =  1.0,  α =  0.3),
+     condition  = d -> trim_condition(ac, params, d),    #params closed over (§14.2)
+-    reads      = reads(v̇_b = get_deriv("vehicle/dynamics", :v_eb_b),
+-                       ω̇_b = get_deriv("vehicle/dynamics", :ω_eb_b),
+-                       EAS = get_output("vehicle/airdata", :EAS)),
+-    residuals  = (r, d) -> (axial_force  = r.v̇_b[1],
+-                            normal_force = r.v̇_b[3],
+-                            pitch_moment = r.ω̇_b[2]),
++    reads      = reads(v̇ = get_deriv("vehicle/dynamics", :v),
++                       ω̇ = get_deriv("vehicle/dynamics", :ω),
++                       EAS = get_output("vehicle/airflow", :EAS)),
++    residuals  = (r, d) -> (axial_force  = r.v̇[1],
++                            normal_force = r.v̇[3],
++                            pitch_moment = r.ω̇[2]),
+     tolerances = (axial_force = 1e-3, normal_force = 1e-3, pitch_moment = 1e-4),
+     checks           = (r, d) -> (EAS = r.EAS - params.EAS,),  # read back after the commit
+@@ -13971,11 +14145,10 @@ cruise = TrimProblem(
+ 
+ The rest of the section takes what the author ships one piece at a time,
+-against Flight.jl's `c172.jl`.
++against this example.
+ 
+ #### Decisions and parameters
+ 
+-FlightPhysics' decision-variable supertype, `AbstractTrimState{N}`, is dropped. It
+-is an alias of StaticArrays' `FieldVector{N, Float64}`. Its only job was
+-vectorization, and vectorization is the service's ([D-069][d-069]). The service packs and
++The decisions are a plain NamedTuple, and no framework type wraps them.
++Packing them into the solver's vector is the service's job ([D-069][d-069]).
+ unpacks by field order, and that order is the `guess` NamedTuple's own. This [seam](#g-seam)
+ runs on the rule [§9.5][s9-5] states, "the names are the pairing, order carries no
+@@ -13989,7 +14162,8 @@ Guess, bounds and the returned solution share one spelling, and
+ wants a documented `@kwdef` struct keeps it privately and converts.
+ 
+-`TrimParameters` is the struct in Flight.jl's `c172.jl` that holds a trim's
+-targets and settings. **`TrimParameters` stays a plain user struct** the
+-framework never sees ([D-069][d-069], [D-118][d-118]). The assignment is the
++The example's `params` is a `TrimParameters`, an illustrative record of the
++trim's targets and settings, such as the requested equivalent airspeed.
++**`TrimParameters` is a plain user struct** the framework never sees
++([D-069][d-069], [D-118][d-118]).
+ pure `trim_condition(ac, params, d)` [fragment](#g-fragment)-tree function
+ ([§14.2][s14-2]), applied per iteration by the compiled plan ([§14.4][s14-4]).
+@@ -14068,6 +14242,8 @@ evaluation, as it observes the residuals' ([§14.8][s14-8]). Their reads join
+ the problem's one read set.
+ 
+-The reason for the checks lies in analytic elimination. Under it, the
+-condition math pins the airspeed and the flight-path angle from the targets
++The reason for the checks lies in analytic elimination (solving unknowns in
++closed form inside the condition instead of searching for them). Under it,
++the condition math pins the airspeed and the flight-path angle (the angle of
++the velocity above the horizon) from the targets
+ and the atmosphere the user's `params` record holds, while the world measures
+ against the atmosphere the [baseline](#g-baseline) wrote. If the two disagree,
+@@ -14084,19 +14260,19 @@ is always zero ([D-262][d-262]).
+ #### The formulation
+ 
+-**Flight.jl's trim formulation is correct at its core and survives verbatim as
+-user math** ([D-069][d-069]). That core is analytic elimination, namely FlightPhysics'
+-`θ_constraint` substituting the pitch constraint, filter and actuator equilibria
+-imposed by construction, and the minimal 7-variable search over `c172.jl`'s
+-`TrimState`. The services hold the discrete tier through the solve
+-([§14.8][s14-8], [D-213][d-213]), so a controller's stores are not decisions,
+-and the values that keep a closed loop at rest, such as each integrator's
+-trim value, are the author's to derive and write into the condition
+-([D-063][d-063]).
+-
+-What changes is the numerics. Trim is a square root-find. The Cessna 172
+-model's derivative-free scalar minimization over $\|r\|^2$ against a hand-scaled
+-absolute `stopval` was the rational choice only because Jacobians through
+-FlightCore's mutating `f_ode!` chain and the assignment math were out of reach
+-([D-069][d-069]).
++**Analytic elimination is user math, written into the condition function**
++([D-069][d-069]). The author solves in closed form whatever need not be
++searched for, and the condition writes it. The pitch angle follows from the
++pitch constraint (the attitude that the angle of attack and the requested
++flight path imply). Filter and actuator states sit at their equilibria by
++construction. The search then runs over the remaining decisions alone. The
++services hold the discrete tier through the solve ([§14.8][s14-8],
++[D-213][d-213]), so a controller's stores are not decisions, and the values
++that keep a closed loop at rest, such as each integrator's trim value, are
++the author's to derive and write into the condition ([D-063][d-063]).
++
++Trim is a square root-find, and its numerics follow from that. A
++derivative-free minimization of the scalar $\|r\|^2$ against a hand-scaled
++absolute threshold is the rational choice only where Jacobians through the
++model and the assignment math are out of reach ([D-069][d-069]).
+ 
+ The *default* is nonlinear least squares on $r(d)$ with exact AD Jacobians, in
+@@ -14117,8 +14293,8 @@ $\partial r / \partial d$ is free flight-physics data (control effectiveness)
+ that cross-checks linearization.
+ 
+-**The derivative-free scalar path would survive as the fallback**, with
+-Flight.jl's algorithm as its degenerate case ([D-069][d-069]). [§14.8][s14-8]
+-gives the normalization of the residuals against the tolerances that would
+-repair the hand-scaled absolute threshold.
++**A derivative-free scalar path is designed as the fallback**, the service
++minimizing the squared residuals ([D-069][d-069]). [§14.8][s14-8] normalizes
++the residuals against the tolerances there, so the fallback's threshold is
++dimensionless.
+ 
+ #### Recorded extensions
+@@ -14129,7 +14305,8 @@ worked-out extension deliberately left unimplemented, its seams named)
+ equilibrium, each simply another problem value over the same service.
+ Closed-loop trim appends `s_update(s) - s = 0` residuals via a nondestructive
+-[scratch](#g-scratch) evaluation of `s_update`, which was structurally
+-impossible under FlightCore's mutating `f_periodic!`. On-ground static equilibrium
+-solves strut compressions and attitude against gear forces.
++[scratch](#g-scratch) evaluation of `s_update`. On-ground static equilibrium
++finds how an aircraft rests on its landing gear. Its decisions are the
++compression of each gear leg and the attitude, balanced against the forces
++the gear exerts.
+ 
+ ### 14.8 The trim service: solver seam, scratch stores, commit and report
+@@ -14210,10 +14387,10 @@ loop of Levenberg–Marquardt (LM) tests exactly what the service will re-test.
+ The derivative-free fallback is designed and not yet built, and `pending.md` lists
+ it ([D-070][d-070]). In the design it is `NLoptBackend(:LN_BOBYQA)` in a package extension.
+-It would pass `nothing` for the Jacobian, keep Flight.jl's algorithm one keyword
++It would pass `nothing` for the Jacobian, sit one keyword away from the default
+ away, and leave the framework core carrying zero optimizer dependencies. For
+ that fallback the service would square *and normalize*. The objective minimized
+ would be $\sum_i (r_i/\mathit{tol}_i)^2$ with `stopval = 1`. That objective is
+-dimensionless where the threshold in Flight.jl's Cessna 172 model (`c172.jl`) was
+-hand-scaled and absolute ([§14.7][s14-7]). It is a well-scaled valley where a raw
++dimensionless, where an absolute threshold on $\|r\|^2$ must be scaled by hand
++([§14.7][s14-7]).
+ $\|r\|^2$ sums forces against moments.
+ 
+@@ -14240,7 +14417,8 @@ the box. Setup's evaluation of the guess reads the guess as authored. A
+ decision variable saturated
+ *at the solution* is listed in the report's saturated list, as
+-`(:elevator, :upper)`. That is the classic CG-limit diagnostic (CG is the center
+-of gravity), which Flight.jl's trim leaves inferable only from mysterious
+-residuals.
++An elevator (the tail surface that sets an aircraft's pitching moment)
++pinned at a bound is the classic sign that the center of gravity lies
++outside the range the elevator can trim. The report names the bound, so the
++user need not infer the cause from residuals that will not vanish.
+ 
+ #### Scratch stores
+@@ -14312,7 +14490,6 @@ together ([D-069][d-069]). No convergence means no commit. Non-convergence is th
+ service's box test failing at the returned point, whatever status the backend
+ attached to it ([D-150][d-150]). No commit means the sim is bit-for-bit untouched,
+-including "never initialized". Flight.jl's warn-but-assign, where the Cessna 172
+-trim warns on a failed optimization and assigns its result anyway, is
+-structurally impossible.
++A failed solve that warns and assigns its result anyway is structurally
++impossible.
+ 
+ The same structure covers an interrupt. Ctrl-C during a long solve cuts a
+@@ -14438,6 +14615,7 @@ no checks, exactly as for the committed-state residuals.
+ 
+ **Non-convergence never throws** ([D-070][d-070]). It is an expected *outcome*, not broken
+-machinery ([§13.5][s13-5]). When trims span the flight envelope, hitting the infeasible
+-edge is information.
++machinery ([§13.5][s13-5]). When trims span the flight envelope (the range of
++speeds and altitudes an aircraft can fly), hitting the infeasible edge is
++information.
+ 
+ A malformed problem is a different case. It fails at setup with a
+@@ -14506,23 +14684,22 @@ build's single evaluation of a user function) fail with a culprit-naming
+ CI ([D-280][d-280]). The robustness comes from enforcement, not hope.
+ 
+-A migration audit of Flight.jl's Cessna 172 model against this obligation took
+-one afternoon. Its findings on tables and saturations follow ([D-070][d-070]), and its
+-two Flight.jl-only findings, on the landing gear and the `norm`-at-zero guards,
+-are in the `migration_outline.md` companion.
+-
+-- `Interpolations.jl` tables (propeller coefficient maps, engine maps) must accept
+-  generic scalars. They do. A call `itp(x::Dual)` works through the
+-  `BSpline`/`scale`/`extrapolate` compositions in Flight.jl's tables. Prefer cubic
+-  knots over linear where partials matter, though, since linear knots make
+-  Jacobian elements piecewise-constant. That is no regression against finite
+-  differences ([D-307][d-307]). A manual chain rule via `Interpolations.gradient` is the
+-  escape hatch for anything exotic, and the pattern for wrapping non-Julia black
+-  boxes ([§14.10][s14-10], [D-266][d-266]).
+-- In-model saturations (actuator limits, idle/FRC clamps) zero Jacobian columns
+-  when active. FRC is the friction constraint compensator of FlightPhysics'
+-  piston engine (`piston.jl`). LM damping tolerates the rank deficiency ([D-070][d-070]).
+-  The report's `saturated` list names a decision only at its own bound, so an
+-  in-model saturation shows in the Jacobian's zero columns rather than in the
+-  report. Cruise trim leaves those saturations inactive.
++Two common constructs show what the obligation asks of model code
++([D-070][d-070]).
++
++- Interpolated tables, such as a propeller's or an engine's performance maps,
++  must accept generic scalars. Tables built with `Interpolations.jl` (a Julia
++  package of interpolation schemes) do. A call `itp(x::Dual)` works through
++  its `BSpline`/`scale`/`extrapolate` compositions. Prefer cubic knots over
++  linear where partials matter, though, since linear knots make Jacobian
++  elements piecewise-constant. That is no regression against finite
++  differences ([D-307][d-307]). A manual chain rule via
++  `Interpolations.gradient` is the escape hatch for anything exotic, and the
++  pattern for wrapping non-Julia black boxes ([§14.10][s14-10], [D-266][d-266]).
++- In-model saturations, such as actuator limits or an engine model's idle
++  clamp, zero Jacobian columns when active. LM damping tolerates the rank
++  deficiency ([D-070][d-070]). The report's `saturated` list names a decision
++  only at its own bound, so an in-model saturation shows in the Jacobian's
++  zero columns rather than in the report. A trim away from every limit, such
++  as the cruise trim of [§14.7][s14-7], leaves them inactive.
+ 
+ The derivative-free fallback would be chosen per call, through the one
+@@ -14624,20 +14801,18 @@ face happens to be unconnected. The relocatability this section exists to
+ guarantee would be lost.
+ 
+-**The world wrapper dissolves** ([D-071][d-071]). FlightPhysics' world initializer, its
+-method of FlightCore's `f_init!` on a FlightCore `Model{<:SimpleWorld}` (initialize
+-environment, then call the aircraft's trim), has no successor method. The
+-environment, the other aircraft and all root inputs are covered by the `baseline`
+-condition ([§14.6][s14-6]), applied once at setup. The commit is
+-`override(baseline, at(mount, condition(d*)))`. Method nesting became value
+-layering.
++**A world around a trimmed aircraft is initialized by the `baseline`
++condition alone** ([D-071][d-071]). The world needs no initialization method
++of its own. The environment, the other aircraft and all root inputs are
++covered by the `baseline` ([§14.6][s14-6]), applied once at setup. The commit
++is `override(baseline, at(mount, condition(d*)))`, so the world's
++initialization is a layering of values.
+ 
+ "Aircraft as root" is a thin rig. **Design tasks use the rig this design records,
+ [`design_world(ac)`](#g-design_world)** ([D-071][d-071]). They need one because by default the aircraft is not
+ literally the root. Its environment inputs are function-valued signals ([§4.4][s4-4]),
+-wired from provider components. The rig is `design_world(ac)` = aircraft +
+-`SimpleAtmosphere(wind = NoWind())` + `HorizontalTerrain`, where `SimpleAtmosphere`
+-and `NoWind` are FlightPhysics' atmosphere types. `design_world` promotes the ad-hoc
+-atmosphere and terrain FlightCore `Model`s inside Flight.jl's `linearize` to a named
+-artifact. There is one mechanism. The "root" case is the shallowest world, and
++The rig is `design_world(ac)` = aircraft + `SimpleAtmosphere(wind = NoWind())`
+++ `HorizontalTerrain`. `SimpleAtmosphere` is an illustrative atmosphere
++component, here given still air through the wind model `NoWind`, and
++`HorizontalTerrain` an illustrative level terrain.
+ the trim problem mounts at `"aircraft"` like anywhere else.
+ 
+@@ -14677,8 +14852,7 @@ derivative rule.
+ #### The tap set
+ 
+-Flight.jl's per-aircraft `XStateSpace`/`UStateSpace`/`YStateSpace` structs,
+-plus the `get_*_ss`/`assign_*_ss!` shuttle methods, run to ~150 lines of
+-bookkeeping per variant. All of it becomes three [selector](#g-selector)
+-lists (the closed family of deferred reads resolving against a source).
++Linearization seeds states and inputs and reads outputs. The author declares
++all three as [selector](#g-selector) lists (the closed family of deferred
++reads resolving against a source).
+ **The three lists are declared together as one tap set,
+ `taps(x = …, u = …, y = …)`** ([D-072][d-072], [D-272][d-272]). Membership is
+@@ -14701,7 +14875,14 @@ seeded is rejected naming the earlier label, since one site is one column and a
+ second seed there would overwrite the first ([D-272][d-272], [D-419][d-419]).
+ 
++The sketch below declares taps on an illustrative aircraft. Its `x` list
++seeds the roll rate `p`, the first component of the body-axes angular velocity
++`ω`, and the pitch angle `θ`. The `u` list seeds the throttle command and the
++north component of a wind input. The `y` list reads the equivalent airspeed
++`EAS` (the airspeed corrected to sea-level air density) of an air-flow
++component.
++
+ ```julia
+-taps(x = (p = get_state("vehicle/dynamics", "ω_eb_b[1]"),
+-          θ = get_state("vehicle/kinematics", :θ_nb), …),
++taps(x = (p = get_state("vehicle/dynamics", "ω[1]"),
++          θ = get_state("vehicle/kinematics", :θ), …),
+      u = (throttle_cmd = get_input_face(:throttle),
+           wind_n = get_input_face("wind[1]"), …),
+@@ -14719,6 +14900,7 @@ The discrete tier is frozen ([§8.2][s8-2]), so its only possible partials are z
+ rejection's next-move guidance points at the recorded step-map extension below.
+ The lists compile to offsets once, and relocate whole via `at(prefix, taps)`
+-([D-072][d-072]). The shuttle layer's successor is that compiled writer/reader pair, and
+-**no hand-written state-space mapping remains** ([§7.1][s7-1], [D-072][d-072]).
++That compiled writer/reader pair maps the model's stores to the state-space
++vectors, and **a model carries no hand-written state-space mapping**
++([§7.1][s7-1], [D-072][d-072]).
+ 
+ #### The operating point
+@@ -14729,6 +14911,5 @@ ordinary [macro-sequence](#g-boundary-sequence) with an empty integrate). It wor
+ [scratch](#g-scratch) buffers (mutable working storage whose contents are
+ never authoritative), and nothing it computes becomes authoritative.
+-Flight.jl's restore-the-trim dance, the re-`assign!` after the `FiniteDiff`
+-package dirtied the model, has no successor.
++The simulation therefore needs no restoring after a linearization.
+ 
+ **A throw of model code inside the query arrives as a `StepError` with host
+@@ -14781,7 +14962,4 @@ seeds read at `y`. All four come out simultaneously, exact to machine precision.
+ ```
+ 
+-That seeded evaluation replaces Flight.jl's four `FiniteDiff` Jacobians, their
+-step-size heuristics and ~4n perturbed evaluations.
+-
+ #### Seeded and frozen leaves
+ 
+@@ -14841,6 +15019,7 @@ component arrays over axes built from the label tuples. An empty tap list is
+ the exception. Its vector stays a plain vector, and a matrix both of whose
+ lists are empty stays a plain matrix. A matrix with one empty list is a
+-component matrix with no rows or no columns. An entry or a block
+-then reads by label, as `A[:h, :γ]` and `A[(:V, :γ), (:V, :γ)]` do. Without
++An entry or a block then reads by label. With `x` taps labeled `V`, `γ` and
++`h` for airspeed, flight-path angle and altitude, `A[:h, :γ]` reads one entry
++and `A[(:V, :γ), (:V, :γ)]` one block.
+ the package, the call fails with a hint that names it.
+ 
+@@ -14856,11 +15035,16 @@ ComponentArrays computes by position and does not check that two operands
+ carry the same labels. The labels therefore serve reading and slicing, and the
+ arrays of one linearization agree with one another because they share their
+-axes. On the labeled form, **FlightPhysics' `subsystem`/`delete_vars` survive
+-as pure label-indexed matrix slicing** ([D-475][d-475]), with no model involvement. Flight.jl's `c172x_ctl` LQR (linear-quadratic regulator)
+-pipeline consumes it with cosmetic changes. **FlightPhysics' `LinearizedSS`, the
+-[component](#g-component), survives separately, as an ordinary [continuous component](#g-continuous-component)** in the
+-migrated library ([D-072][d-072]). Its `x_init` is the state vector, its faces are labeled,
+-and the affine update lives in `y_direct`/`x_deriv`. It has no privileges, and its
+-schema is everyone else's.
++axes. On the labeled form, **extracting a subsystem is pure label-indexed matrix
++slicing** ([D-475][d-475]), with no model involvement. **A linear
++state-space model built from a linearization's matrices is an ordinary
++[continuous component](#g-continuous-component)** ([D-072][d-072]). The
++library ships it as `StateSpace(; A, B, C, D, x0)`, which runs
++`ẋ = A x + B u` and `y = C x + D u` from the initial state `x0`. Its input
++face is `u` and its output face `y`, each a `Float64` or an `SVector` by the
++matrix shapes. The tap labels therefore stay on the `Linearization`. The
++component carries no operating point. Built from a linearization taken at an
++equilibrium, where `ẋ₀` is zero, it models the deviations `x - x₀`, `u - u₀`
++and `y - y₀`, and its `x0` is the initial deviation. It has no privileges,
++and its schema is everyone else's.
+ 
+ #### Coordinate guidance
+@@ -14869,8 +15053,8 @@ The recorded guidance is that linearization taps should select
+ minimal-coordinate mechanizations ([D-072][d-072]). Perturbing Euler-angle states is
+ meaningful where seeding quaternion components steps off the unit-norm manifold.
+-This is why Flight.jl's C172X design code linearizes the aircraft's `{NED}`
+-variant, the one built on north-east-down (NED) kinematics. [`design_world(ac)`](#g-design_world)
+-(the thin rig that mounts an aircraft for trim and linearization) rigs that
+-variant, promoting implicit practice to stated rule. The coordinate choice
++An aircraft whose kinematics come in several mechanizations is therefore
++linearized in one with Euler angles, such as the one built on NED
++kinematics. [`design_world(ac)`](#g-design_world) (the thin rig that mounts
++an aircraft for trim and linearization) rigs that mechanization.
+ belongs to the tap author, not the framework.
+ 
+@@ -15006,5 +15190,6 @@ writes [conditions](#g-condition), trim problems, [taps](#g-taps) and
+ linearization calls. An author who does not produces defensive delays,
+ duplicated math or mistimed samples, and no diagnostic fires anywhere. The
+-IMU's boundary-sampling note ([§8.6][s8-6]) is the archetype. This appendix is
++boundary-sampling note on the inertial measurement unit (IMU) worked in
++[§8.6][s8-6] is the archetype. This appendix is
+ an [index, not a second home](#g-normative). Each contract gets one recall
+ line here, and its normative statement stays in the owning section. That
+@@ -15247,5 +15432,6 @@ For periphery authors and consumers:
+   live iff its [port](#g-port)'s feed chain terminates in a root input inside the front
+   end's own [claim](#g-claim) in the run's frozen partition. There is no per-port
+-  marking, and unexported ports are unpokeable.
++  marking, and unexported ports are unpokeable. No front end can write, at run
++  time, a port that no assembly above exports.
+ - **The two observation sides** ([§11.2][s11-2], [§13.5][s13-5],
+   [§14.2][s14-2], [§14.7][s14-7]; [D-414][d-414], [D-065][d-065]). A deep
+@@ -15278,11 +15464,14 @@ For periphery authors and consumers:
+ - **Conditioning upstream, aircraft semantics in-model** ([§11.4][s11-4];
+   [D-045][d-045]). Mappings are binding data, not shaping code. A mapping
+-  is a declarative table from axis or button to root input, with per-axis
+-  conditioning parameters such as deadzone and expo strength. A face's
++  is a declarative table from an input device's axis or button to a root
++  input, with per-axis conditioning parameters such as deadzone and expo
++  strength (how sharply the axis's response curves). A face's
+   meaning is writer-independent, so faces carry *post-conditioning*
+   semantics. A GUI slider or a script writes the same command a curved stick
+   delivers. That GUI-parity test places conditioning upstream. Aircraft-semantic
+-  derivation must *not* ride along. A command fan-out is the case in point.
+-  It is flight control system design and lives in-model.
++  derivation must *not* ride along. A command fan-out, which scales the
++  conditioned stick axis by a gain into a pitch-rate reference for the
++  control laws, is the case in point. It is flight control system design
++  and lives in-model, in the avionics (the onboard flight systems).
+ 
+ For service users:
+@@ -15290,8 +15479,9 @@ For service users:
+ - **Post-commit trim checks** ([§14.7][s14-7], [§14.9][s14-9];
+   [D-262][d-262], [D-139][d-139], [D-417][d-417]). Under analytic
+-  elimination, the condition math pins the targeted state coordinates from
+-  the targets and the
+-  atmosphere the user's `params` record holds, while the world measures
+-  against the atmosphere the [baseline](#g-baseline) wrote. If the two
++  elimination (solving unknowns in closed form inside the condition), the
++  condition math pins the targeted state coordinates from the targets and
++  the atmosphere in `params`, the user's record of trim targets and
++  settings. The world measures against the atmosphere the
++  [baseline](#g-baseline) wrote. If the two
+   disagree, the residuals vanish at a true equilibrium that is not the
+   requested point, and nothing in the residual system can tell. The service
+@@ -16725,6 +16915,7 @@ presumed dependent on every wired input ([§5.3][s5-3]).
+ 
+ <a id="g-field-handle"></a>**field handle / function-valued signal** — an immutable query object carried
+-on an ordinary [port](#g-port) (`ISAField`, `TerrainField`) that consumers evaluate at
+-arguments of their own choosing. Bulk data rides as build-time-frozen
++on an ordinary [port](#g-port) that consumers evaluate at arguments of their own
++choosing. Illustrative ones are `ISAField`, a standard atmosphere model, and
++`TerrainField`, a terrain surface. Bulk data rides as build-time-frozen
+ references, never as mutable caches ([§4.4][s4-4]).
+ 
+@@ -16831,6 +17022,7 @@ each ending in a [boundary sequence](#g-boundary-sequence) and its publication.
+ ordinal key ([§10.1][s10-1], [§11.1][s11-1]). Its start is its **frame top**,
+ where the [drain](#g-drain) runs ([§2.1][s2-1], [§2.2][s2-2]). Distinct from a
+-[boundary](#g-boundary), and from the kinematic reference frames of the aircraft
+-domain, which always appear compounded ("the b frame").
++[boundary](#g-boundary), and from a kinematic reference frame (a set of axes
++fixed to a body or to the Earth), which always appears compounded, as in "the
++body frame".
+ 
+ <a id="g-fused-idiom"></a>**fused idiom** — compute each law once, in a stage,
+@@ -17561,7 +17753,9 @@ node ([D-277][d-277]). An empty prefix is refused when `at` is called
+ 
+ <a id="g-baseline"></a>**baseline** — a full-coverage [condition](#g-condition), such as an
+-aircraft-shipped function (`ready_for_taxi(ac)`, `cold_and_dark(ac)`) returns,
+-layered under tweaks by `override` ([§14.6][s14-6]). It is also the `baseline`
+-keyword `trim!` takes ([§14.8][s14-8]). Not to be confused with an event
++aircraft-shipped function returns, layered under tweaks by `override`
++([§14.6][s14-6]). It is also the `baseline` keyword `trim!` takes
++([§14.8][s14-8]). Two illustrative baselines of an aircraft `ac` are
++`ready_for_taxi(ac)`, engine running on the ground, and `cold_and_dark(ac)`,
++parked with every system off. Not to be confused with an event
+ [prior](#g-prior).
+ 
+@@ -17592,7 +17786,9 @@ defines a
+ <a id="g-design_world"></a>**`design_world`** — the rig this design records for design-time
+ work, aircraft + `SimpleAtmosphere(wind = NoWind())` + `HorizontalTerrain`,
+-which mounts an aircraft for trim and linearization. `SimpleAtmosphere` and
+-`NoWind` are FlightPhysics' atmosphere types. "Aircraft as root" is the
+-shallowest world, not a special case ([§14.9][s14-9]).
++which mounts an aircraft [component](#g-component) for trim and linearization.
++`SimpleAtmosphere` is an illustrative atmosphere component, here given still
++air through the wind model `NoWind`, and `HorizontalTerrain` an illustrative
++level terrain. "Aircraft as root" is the shallowest world, not a special case
++([§14.9][s14-9]).
+ 
+ <a id="g-fragment"></a>**fragment** — the leaf node of the [condition](#g-condition) algebra, built by
+@@ -17609,5 +17805,7 @@ iteration allocates nothing and does no path work ([§14.2][s14-2]).
+ [selector](#g-selector), naming one leaf of a [port](#g-port) value or one component of a
+ state leaf. It is the field or [face](#g-face) name followed by `.name` and `[k]` or
+-`[k,l]` steps in any order, as in `"pose.q_eb[2]"` or `"J[1,3]"`. A bare
++`[k,l]` steps in any order, as in `"pose.q[2]"` or `"J[1,3]"`. The first
++reads component 2 of `q`, the attitude quaternion inside a pose value `pose`.
++The second reads one entry of an inertia matrix `J`. A bare
+ `Symbol` is the short form of a plain name, and on a [bare store](#g-bare-store) the
+ address may be headless, empty or beginning at its first step, the store's
+@@ -17828,14 +18026,16 @@ that state's status ([§13.2][s13-2], [D-250][d-250]).
+ 
+ <a id="g-torture-test"></a>**torture test** — a maximally awkward case spelled against a proposed
+-mechanism to validate it before adoption: the filter, joystick and GUI against
+-the [§11][s11] staging shapes ([§11.4][s11-4]), the strapdown IMU against the
++mechanism to validate it before adoption: a first-order filter fed by a
++joystick and a GUI against the [§11][s11] staging shapes ([§11.4][s11-4]), a
++strapdown inertial measurement unit (IMU) against the
+ [primitive](#g-primitive) split ([§8.6][s8-6]). The standard [component](#g-component) library is the standing
+ ergonomics one ([§13.7][s13-7]).
+ 
+ <a id="g-worked"></a>**worked (example)** — a full spelling of a mechanism against a concrete
+-case, carried in the spec rather than left to the reader: the IMU [assembly](#g-assembly) of
++case, carried in the spec rather than left to the reader: the inertial
++measurement unit (IMU) [assembly](#g-assembly) of
+ [§8.6][s8-6], whose [primitives](#g-primitive) are also the boundary-sampling example
+ [Appendix A][sA] points at, the staging example of [§11.4][s11-4], and the
+-worked C172 cruise problem of [§14.7][s14-7].
++steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
+ 
+ <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->

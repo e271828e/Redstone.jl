@@ -1,0 +1,343 @@
+REVISED PROPOSALS AFTER THE NOTATION RULING (read-only; no repo file touched, no commit)
+
+== NAME MAP (outside §8.6) ==
+q_eb, q_nb -> `q`   "the attitude quaternion `q`" (§14.4 13685-13686 already uses `"pose.q[2]"`)
+ω_eb_b     -> `ω`   "the angular velocity `ω`" ("in body axes" only where a component index needs it)
+v_eb_b     -> `v`   "the velocity `v`"
+θ_nb       -> `θ`   "the pitch angle `θ`" (§14.4 13452 already uses `:θ`)
+f_c_c      -> `f`   "the specific force `f`" in §4.2. §5.3 uses words instead (see P013).
+labels v̇_b, ω̇_b (§14.7) -> `v̇`, `ω̇`
+label `q` (pitch rate, §14.4 13629) -> `pitch_rate`. This is a clash fix, because `q` is now the quaternion in the same subsection.
+
+Clash checks. I grepped each subsection for the plain name.
+- §4.2: no other `f`. In §5.3, `f` is the flow (1313, 1383), so §5.3 drops the symbol.
+- §4.3: `q` is unused apart from these lines.
+- §8.2 messages: the fields are gear_count, q, pose and label.
+- §11.2: there is no other `v`.
+- §14.4: `ω` is unused apart from these lines. `q` collided only with the pitch-rate label, which is now renamed.
+- §14.7 and §14.10: there is no other `v`, `ω` or `θ`, and no engine `ω`.
+
+Code (`rg` over src and test; I changed nothing):
+- test/test_diagnostics.jl:412 has `IllegalStateLeaf(... name = :q_nb, declared = Symbol, reason = :wrapper)`. It is the same example spelling as 3366, with a different declared type.
+- test/test_diagnostics.jl:575-576 has `"pose.q_eb["`.
+- src/readers.jl:284 and 406-407 have docstrings with `"pose.q_eb[2]"` and `"pose.q_eb[2,3]"`.
+- None of these is the spec's quoted text. They follow-up under docstring_rules if you want them aligned.
+
+== PART 1: REVISED AND NEW BLOCKS, IN LINE ORDER ==
+
+## P008 | introduce | log: n.a.
+old: 928-928 "such as the illustrative paths" … "[D-040][d-040]). A reader"
+new:
+such as the illustrative paths `"dyn/vel"` and `"dyn/f"` ([D-040][d-040]). Here
+`dyn` is a vehicle-dynamics child, `vel` its velocity and `f` its specific
+force, the acceleration that non-gravitational forces produce. A reader
+lost: none
+note: In the predecessor, `dyn`'s `f_c_c` meant specific force at the center of mass (c = CoM, dynamics.jl:428). §8.6's `c` is the IMU case. Dropping the symbol here removes a second meaning of `c`.
+
+## P009 | introduce | log: n.a.
+old: 990-990 "field through the port's [leaf" … "[D-276][d-276]). A wired"
+new:
+field through the port's [leaf address](#g-leaf-address), as in `"pose.q"`, the
+attitude quaternion `q` inside the pose bundle ([§14.4][s14-4],
+[D-276][d-276]). A wired
+old: 1031-1031 "field (`pose` *and* `q_eb`) is" … "one extra isbits cell."
+new:
+field (`pose` *and* `q`) is legitimate ([D-276][d-276]). It costs one extra isbits cell.
+old: 1041-1041 "y_types(::Kinematics) = (pose =" … "q_eb = RQuat{Float64})"
+new:
+y_types(::Kinematics) = (pose = KinPose{Float64}, q = RQuat{Float64})
+old: 1044-1044 "output_wires(::Vehicle) = (\"kin/pose\"" … "\"kin/q_eb\" => \"q_eb\")"
+new:
+output_wires(::Vehicle) = ("kin/pose" => "pose", "kin/q" => "q")
+lost: none
+
+## P013 | introduce | log: n.a.
+old: 1395-1396 "are at once published outputs" … "show the same overlap. That overlap"
+new:
+are at once published outputs and state derivatives. Kinematics, engine models,
+landing-gear friction and every discrete compensator show the same overlap. That overlap
+old: 1401-1402 "ports. External consumers read the" … "[§8.6][s8-6]). The"
+new:
+ports. External consumers read the same ports, as an accelerometer model reads
+the published accelerations (see the strapdown IMU example in [§8.6][s8-6]). The
+lost: none
+note: I chose words over the symbol. In §8.6, `f_c_c` is the IMU's own output (4232), which it computes from the inputs `a_ib_b` and `α_ib_b` (4227-4228). The old pointer named the wrong port. "The published accelerations" points back to the Newton–Euler accelerations at 1394, which are both outputs and derivatives. `f` would also clash with the flow `f` (1313).
+
+## P039 | introduce | log: n.a.
+old: 3361-3362 "([§9.1][s9-1]). It reports a failure" … "show."
+new:
+([§9.1][s9-1]). It reports a failure in the didactic style, as these messages
+show. In the second, `q` is an attitude-quaternion field.
+old: 3366-3366 "- \"`x_init` field `q_nb::RQuat` is" … "declare the `SVector`"
+new:
+- "`x_init` field `q::RQuat` is not a state leaf — declare the `SVector`
+lost: none
+note: Only the example's field name changes. The message template matches src/diagnostics.jl:978. The em-dash is the message's own text.
+
+## P090 | introduce | log: n.a.
+old: 8312-8315 "*semantic* drift. In semantic" … "not in the schema."
+new:
+*semantic* drift. In semantic drift, a substituted aircraft model publishes the
+same path at the same type with a different meaning. Its velocity port, say,
+carries the velocity of the center of gravity under a name consumers read as the
+velocity of the body frame's origin, a reference point fixed to the airframe.
+Nothing else can protect against it, because meaning is not in the schema.
+old: 8317-8323 "Semantically generic consumers should" … "lie, not a drift."
+new:
+Semantically generic consumers should therefore bind faces ([D-083][d-083]). A visualizer
+needs pose (position and attitude), and every aircraft model has one. Aircraft
+families should export the conventional surface such consumers need, a library
+deliverable. Wrapper types make face semantics structurally checkable. An
+example is `VelocityData`, an illustrative wrapper type, with its field `v`
+defined *at the type* as body-origin velocity (relative to the Earth, in body
+axes). A bare vector does not wire, and wrapping the wrong quantity is a
+deliberate lie, not a drift.
+lost: the parenthetical "(the migration outline companion)", as before.
+note: The old note's open question is settled. The predecessor reads `v_eb_b` as the velocity of b relative to e, in b axes (Flight.jl kinematics.jl:65, attitude.jl:110). The words keep that reading. The passage's point is meaning fixed at the type, so the meaning is spelled out.
+
+## P145 | introduce | log: n.a.
+old: 13451-13453 "steps in any order," … "has the field `x`,"
+new:
+steps in any order, as in `"pose.q[2]"`, `"ω[1]"` or `"J[1,3]"`. These
+illustrative addresses name a vehicle's attitude quaternion `q` inside a pose
+bundle `pose`, its angular velocity `ω` and its inertia matrix `J`. **A bare
+`Symbol` is the short form of a plain name**, so `get_state("kin", :θ)` reads
+`get_state("kin", "θ")` ([D-276][d-276]). Here `kin` is a kinematics component
+and `θ` its pitch angle. A [bare store](#g-bare-store) (a store declared as one leaf) has the field `x`,
+lost: none
+
+## P148 | introduce | log: n.a.
+old: 13624-13624 "returns a read set's" … "NamedTuple** ([D-488][d-488])."
+new:
+returns a read set's values as a labeled NamedTuple** ([D-488][d-488]).
+
+In the block, `vehicle` is an illustrative aircraft assembly. Its child
+`airflow` publishes the equivalent airspeed `EAS` (the airspeed corrected to
+sea-level air density). Its child `dynamics` holds `ω` as state, and the label
+`pitch_rate` names its second component. The last line reads the `pose` face
+of the wingman mounted at `wing`.
+old: 13629-13629 "q = get_state(\"vehicle/dynamics\", \"ω_eb_b[2]\")))"
+new:
+                  pitch_rate = get_state("vehicle/dynamics", "ω[2]")))
+lost: none
+note: The label is renamed because `q` is now the attitude quaternion at 13451 and 13674. This needs a ruling (list b).
+
+## P149 | introduce | log: n.a.
+old: 13670-13670 "own access walks into" … "into the value."
+new:
+own access walks into the value. The block reads the aircraft of the `gather`
+block above, whose child `kinematics` publishes the `pose` port holding `q`.
+old: 13674-13675 "signal(sim, \"vehicle/kinematics\", :pose).q_eb[2]" … "state(sim, \"vehicle/dynamics\").ω_eb_b[2]"
+new:
+signal(sim, "vehicle/kinematics", :pose).q[2]
+state(sim, "vehicle/dynamics").ω[2]
+lost: none
+
+## P153 | rebuild | log: D-069 carries
+old: 13949-13953 "The problem below is" … "calls `trim_condition`."
+new:
+The problem below is [worked](#g-worked) (spelled in full against a concrete case). It
+trims an illustrative aircraft in steady cruise, reduced to three equations.
+Its decisions are the throttle setting, the elevator deflection and the angle
+of attack `α` (the angle between the body's nose axis and the oncoming air).
+The user's `trim_condition` turns them, with the targets in `params`, into a
+condition on the aircraft. It also derives what need not be searched for, such
+as the pitch angle the angle of attack and the requested flight path imply.
+The reads take the derivatives of two states of the dynamics component at
+`"vehicle/dynamics"`, its velocity `v` and its angular velocity `ω`, both in
+body axes. `EAS` is the equivalent airspeed (the airspeed corrected to
+sea-level air density) that an air-data component publishes. The residuals ask
+for zero acceleration along the body's nose axis and its vertical axis,
+components 1 and 3 of `v̇`, and for zero pitch acceleration, component 2 of
+`ω̇`. A full six-degree-of-freedom trim has the same shape with more decisions
+and more equations.
+old: 13961-13966 "reads      = reads(v̇_b = get_deriv(" … "pitch_moment = r.ω̇_b[2]),"
+new:
+    reads      = reads(v̇ = get_deriv("vehicle/dynamics", :v),
+                       ω̇ = get_deriv("vehicle/dynamics", :ω),
+                       EAS = get_output("vehicle/airdata", :EAS)),
+    residuals  = (r, d) -> (axial_force  = r.v̇[1],
+                            normal_force = r.v̇[3],
+                            pitch_moment = r.ω̇[2]),
+old: 13972-13973 "The rest of the" … "Flight.jl's `c172.jl`."
+new:
+The rest of the section takes what the author ships one piece at a time,
+against this example.
+old: 13977-13979 "FlightPhysics' decision-variable supertype, `AbstractTrimState{N}`," … "the service's ([D-069][d-069])."
+new:
+The decisions are a plain NamedTuple, and no framework type wraps them.
+Packing them into the solver's vector is the service's job ([D-069][d-069]).
+lost: `c172.jl`, the "7-variable" size, the θ-constraint "survives" clause (P157 carries elimination), the `FieldVector` alias sentence. Each is retired or is predecessor contrast. D-069's Rejected list carries the supertype.
+note: The code pair is new. It covers the labels `v̇_b` and `ω̇_b`, which the list lacked. The `"vehicle/airdata"` vs `"vehicle/airflow"` mismatch is still left alone.
+
+## P167 | introduce | log: n.a.
+old: 14701-14701 "second seed there would" … "[D-419][d-419])."
+new:
+second seed there would overwrite the first ([D-272][d-272], [D-419][d-419]).
+
+The sketch below declares taps on an illustrative aircraft. Its `x` list
+seeds the roll rate `p`, the first component of the body-axes angular velocity
+`ω`, and the pitch angle `θ`. The `u` list seeds the throttle command and the
+north component of a wind input. The `y` list reads the equivalent airspeed
+`EAS` (the airspeed corrected to sea-level air density) of an air-flow
+component.
+old: 14704-14705 "taps(x = (p = get_state(\"vehicle/dynamics\"," … ":θ_nb), …),"
+new:
+taps(x = (p = get_state("vehicle/dynamics", "ω[1]"),
+          θ = get_state("vehicle/kinematics", :θ), …),
+lost: none
+note: The label `wind_n` at 14707 stays. It reads as "wind north". See list b.
+
+No N-blocks were needed. Every use outside §8.6 falls inside a revised block. Glossary D.8, line 17611 (`"pose.q_eb[2]"`) is listed only, for the appendix pass. Under the map it becomes `"pose.q[2]"`.
+
+== PART 2: §8.6 ==
+
+Source of the convention. The IMU sketch comes from Flight.jl's `NavSensors`: commit b3dbb699, docs/notes/design/navsensors.jl and imu.md; also branch `nav`, nav/navsensors.jl. The companion does not work the IMU (flight_case_studies.md:16 says it lives in the spec).
+
+What the source establishes:
+- `c` is the IMU case frame. The source has `t_bc::FrameTransform #vehicle frame to IMU case frame`.
+- A pair `ab` gives frame b relative to frame a. A last letter names the axes.
+- `q_ab` is the rotation from a's axes to b's axes, i.e. the attitude of b relative to a. Applied to a b-axes vector it returns that vector in a axes (attitude.jl:94-114). `R^a_b` is the matching matrix.
+- `t_bc` places c relative to b, holding `r_bc_b` and `q_bc` (dynamics.jl:26-32).
+- `f_c_c` is the specific force at c's origin, in c axes. `f_c_c = a_ic_c - G_c_c`, where G is gravitational attraction (geodesy.jl:476).
+- `ϑ_c` and `υ_c` are the raw angle and velocity increments.
+- `cc` and `sc` are correction tags, not frames: `ϑ_c_cc` is the "coning-corrected angle increment", `υ_c_sc` the "sculling-corrected velocity increment", `q_c_cc` the "coning-corrected inertial attitude increment".
+- A bar marks an interval average.
+- Caution: in the predecessor's dynamics.jl, `c` means the center of mass. Only the IMU code uses `c` for the case frame.
+
+## P050 | introduce | log: n.a.
+old: 4068-4072 "A strapdown inertial measurement unit" … "sample times together:"
+new:
+A strapdown inertial measurement unit (IMU) is the strongest challenge
+mounted against the two-tier split of [§3.4][s3-4]. It is spelled here in
+full, as a [worked](#g-worked) example (a full spelling of a mechanism against
+a concrete case).
+
+An IMU senses a vehicle's motion. Its gyroscopes measure angular velocity
+relative to inertial space. Its accelerometers measure specific force, the
+acceleration that non-gravitational forces produce. A strapdown IMU has its
+sensors fixed to the vehicle's body rather than to a stabilized platform. Each
+sample reports the two quantities integrated over the sample interval, an
+angular increment and a velocity increment. The IMU's inputs are the vehicle's
+true motion, which the example calls kinematic truth.
+
+The example names reference frames by subscript letters, `i` for an inertial
+frame, `e` for the Earth-fixed frame, `b` for the vehicle's body frame and `c`
+for the frame of the IMU's case. A letter pair gives the second frame relative
+to the first, and a last letter names the axes a vector is resolved in, so
+`ω_eb_b` is the angular velocity of the b frame relative to the e frame in b
+axes and `q_eb` the attitude of the b frame relative to the e frame. A single
+letter before the axes names the frame at whose origin a quantity acts, so
+`f_c_c` is the specific force at the c frame's origin in c axes, while the
+increments `ϑ_c` and `υ_c` carry their axes letter alone and the suffixes `cc`
+and `sc` mark a coning or a sculling correction, not frames. The formulas
+raise the axes letter to a superscript, as in $\omega^{c}_{ic}$ and $f^{c}$,
+write $c_k$ for the inertially fixed frame that coincides with the c frame at
+$t_k$, and write the attitude of the c frame relative to $c_0$ as the matrix
+$R^{c_0}_{c}$ or the quaternion $q_{c_0 \to c}$.
+
+It is a mixed-tier assembly. It exercises paths, faces and sample times
+together:
+lost: none
+note: The key has four sentences and no glossary link. The frames are written compounded ("the b frame"), matching §11.1 (7954-7957) and g-frame. Sentences 2 to 4 each carry more than one burden; that was the cost of the four-sentence cap (list b). 4102-4103 stay unchanged. Bar, prime, ∘ and ⊗ are glossed where first used (P051 pair 2, P053).
+
+## P051 | introduce | log: n.a.
+old: 4122-4126 "The IMU's direct formulation is integrate-and-dump." … "and *zeroes them*."
+new:
+The IMU's direct formulation is integrate-and-dump. It integrates raw
+increments continuously, as `ẋ.ϑ_c = ω_ic_c` and `ẋ.υ_c = f_c_c`. It also
+integrates two corrected forms. The coning attitude increment `q_c_cc` is the
+case's rotation since the interval start. It captures coning, the error a
+plain integral of the rate makes when the rate's axis turns. The sculling
+integral `ẋ.υ_c_sc = q_c_cc(f_c_c)` resolves the specific force in the
+interval-start axes. It captures sculling, the error a plain velocity
+increment makes when the case rotates while it accelerates. Then, at the
+IMU's own `Δt`, a discrete step reads the integrals, publishes the sample, and
+*zeroes them*.
+old: 4156-4160 "- *Coning*. The cumulative attitude" … "the same body rate."
+new:
+- *Coning*. The cumulative attitude $q(t) = q_{c_0 \to c(t)}$ follows
+  $\dot{q} = \tfrac{1}{2} \, q \otimes \omega^{c}_{ic}$ from identity at
+  $t_0$. Here $\otimes$ is the quaternion product, which takes the rate as a
+  pure quaternion. The interval rotation is
+  $\Delta q = q(t_{k-1})' \circ q(t_k)$, where a prime inverts a rotation and
+  $\circ$ composes two. It is exact by right-invariance, because $\Delta q$
+  satisfies the same ODE with the same case rate.
+lost: none
+note: Pair 2 is new. It glosses ⊗, prime and ∘ at their first use (4157-4158). It also changes "body rate" to "case rate", because the rate is $\omega^{c}_{ic}$, not the b frame's. That change needs a ruling.
+
+## P052 | stands
+`q_s` and the RQuat gloss agree with the key.
+
+## P053 | introduce | log: n.a.
+old: 4217-4218 "is the type of the sampler's" … "lists as walked."
+new:
+is the type of the sampler's `sample` output. A bar over a name, as in
+`ω̄_ic_c`, marks an average over the sample interval. `FrameTransform` is a
+rigid transform between two reference frames, one of the payload types
+[§7.2][s7-2] lists as walked. The field `t_bc` holds the IMU's mounting, the
+transform that places the c frame relative to the b frame. The elided
+`y_direct` turns the kinematic truth into the sensed `ω_ic_c` and `f_c_c`. It
+accounts for the lever arm, the case's offset from the b frame's origin. It
+also accounts for gravitational attraction and for Earth rate, the Earth's
+rotation relative to inertial space.
+old: 4237-4237 "# y_direct: strapdown kinematics (lever arm," … "→ (; ω_ic_c, f_c_c)"
+new:
+# y_direct: strapdown kinematics (lever arm, gravitation, Earth rate) → (; ω_ic_c, f_c_c)
+lost: none
+note: The source subtracts gravitational attraction G, not gravity (which includes the centrifugal term), so the prose and the comment say gravitation. Pair 2 is optional (list b).
+
+## P054 | stands
+The block concerns `Dₛ` and the divisor; no frame notation is involved.
+
+== CHECK TABLE FOR THE OWNER (not spec text) ==
+symbol | first line | reading under the key | flag
+Θ, Υ, V, q (cumulative) | 4076 | unsubscripted; defined at 4152-4163 | used in a comment before they are defined
+q_eb | 4102 | attitude of b relative to e | ok
+r_eb_e | 4102 | position of b's origin relative to e's origin, in e axes | ok
+ω_eb_b | 4103 | angular velocity of b relative to e, in b axes | ok
+a_ib_b | 4103 | acceleration of b's origin relative to i, in b axes | ok
+α_ib_b | 4103 | angular acceleration of b relative to i, in b axes | ok. The source comment says "ECEF to vehicle", but dynamics.jl:431 and the use agree with i.
+ϑ_c | 4123 | angle increment, c axes | a single letter here means axes, where f_c_c's first single letter means the point
+ω_ic_c | 4123 | angular velocity of c relative to i, in c axes | ok
+υ_c | 4123 | velocity increment, c axes | as ϑ_c
+f_c_c | 4123 | specific force at c's origin, in c axes | ok
+q_c_cc | 4124 | the key reads it only partly: c frame + coning tag | breaks the pair rule for a quaternion. Strictly it is q_{c_{k-1}c}; 4132 and P051 supply that reading. "Coning-corrected" is odd for an exact rotation.
+υ_c_sc | 4125 | velocity increment in c axes, sculling-corrected | it also holds what Savage calls rotation compensation, not sculling alone
+Δt | 4125 | sample period (4265) | ok
+$\omega^{c}_{ic}$ | 4130 | ω_ic_c | ok
+$f^{c}$ | 4131 | f_c_c | the formula drops the point letter; the key says so by example
+$q_{c_{k-1}\to c(t)}$ | 4132 | attitude of c(t) relative to c_{k-1} | ok
+$c_0$, $c_{k-1}$, $c(t)$ | 4132 | inertially fixed frames coinciding with c at those instants; c(t) is c at time t | c(t) is read only by analogy
+$R^{c_{k-1}}_{c}$ | 4133 | attitude of c relative to c_{k-1}, as a matrix; maps c-axes vectors to c_{k-1} axes | ok
+$\vartheta_c$, $\upsilon_c$ (math) | 4154 | as code | ok
+⊗ | 4157 | quaternion product (P051 gloss) | two product symbols: ⊗ here, ∘ at 4158 and in code
+′, ∘ | 4158 | inverse, composition (P051 gloss) | ok
+"body rate" | 4160 | means the case rate ω^c_ic | wrong frame; fixed in P051 pair 2
+(·)ᵀ | 4165 | transpose = inverse rotation | standard, unglossed
+q_s, q_u | 4176/4252 | latched and current cumulative attitude as RQuat | ok
+t_bc | 4222 | c placed relative to b (r_bc_b, q_bc) | ok
+ω̄_ic_c, f̄_c_c | 4256 | interval averages (P053 gloss) | ok
+ϑ_c_cc | 4257 | angle increment in c axes, coning-corrected (the rotation vector of Δq) | ok
+"gravity" | 4237 | should read gravitation | P053 pair 2
+
+== LISTS ==
+(b) Rulings needed
+1. §14.4: rename the label `q` (pitch rate) to `pitch_rate`, because `q` is now the attitude quaternion in the same subsection. §14.10 keeps `p` for roll rate, so labels then differ in style across subsections.
+2. §14.10 `wind_n`: keep it as "wind north" (my proposal), or rename it `wind_north`. Under the old notation it would misread as "wind in n axes".
+3. The key's density. Four sentences meet the cap but break "one burden per sentence". The alternative is a six-sentence key: split sentence 3 at "while" and sentence 4 at "write $c_k$".
+4. P051's "body rate" -> "case rate", and P053's optional "gravity" -> "gravitation" in the code comment.
+5. §4.2: `"dyn/f"` follows the map, but `f` is also the spec's flow. The alternative is `"dyn/accel"`, which changes the quantity.
+6. Velocity has two plain names, §4.2's existing `vel` and the map's `v`. I left `vel` alone as out of scope.
+
+(c) Uses the list lacked
+- §14.7, 13961-13966: the labels `v̇_b` and `ω̇_b` (now in P153).
+- §14.10, 14707: `wind_n`.
+- §14.4, 13629: the label `q`. It is not notation, but the map makes it clash.
+- §11.1, 7954-7957, and glossary g-frame, 16833-16834: prose naming "the b frame" and "ECEF". They are not notation and stay true. §8.6 alone now uses reference frames.
+- Code: src/readers.jl:284, 406-407; test/test_diagnostics.jl:412, 575-576.
+
+(d) Unclear or guessed
+- "The echo near 3364" I took to be P039's added sentence at 3362.
+- I put the gloss for ⊗, prime and ∘ in P051 as an extra pair rather than in the key, to keep the key at four sentences.
+- I keep "an inertial frame" for `i`. The predecessor means ECI, but §8.6 needs no origin for it.

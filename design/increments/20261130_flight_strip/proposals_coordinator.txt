@@ -1,0 +1,98 @@
+The coordinator's own spans, written on 2026-11-30. They repair anchors, apply
+the owner's rulings where no agent block does, and win over every other file.
+
+## C-1 | introduce | repairs the anchor of P046
+old: 3886-3886 "arguments are written." … "arguments are written."
+new:
+arguments are written. In the sketch below, the assembly holds an illustrative
+vehicle `Vehicle` and its landing gear `Gear`. It passes up the vehicle's input
+faces under their own names and feeds the vehicle's height `h` to the gear.
+note: P046's text, without its invented "approach rig". `h` as height is a reading of the name.
+
+## C-2 | introduce | repairs the anchor of P059, first pair
+old: 4559-4559 "through a non-concrete field" … "in that order."
+new:
+through a non-concrete field type), in that order.
+
+The examples share one illustrative aircraft model. Its top assembly `World`
+holds an `aircraft` and an `atmosphere`. The aircraft reads the atmosphere and
+the terrain through its inputs `atm` and `trn`. Inside the aircraft, the
+assembly `Systems` holds the aerodynamics `aero`, the landing gear `ldg` and
+the actuators `act`, which move the control surfaces and the wheel brakes.
+
+## C-3 | introduce | repairs the anchor of new-3 in proposals_D.txt
+old: 9593-9594 "implementation still owes) tracks" … "simulation over the bridge."
+new:
+implementation still owes) tracks it. The built-in GUI's parking ([D-310][d-310]) made
+the client the browser cockpit, a front end that runs in a web browser. The
+cockpit reaches the simulation over the bridge, the device that serves a running
+simulation over a socket ([§13.9][s13-9]).
+
+## C-5 | introduce | repairs the splice of new-1 in proposals_F2.txt
+old: 14440-14441 "machinery ([§13.5][s13-5]). When trims" … "edge is information."
+new:
+machinery ([§13.5][s13-5]). When trims span the flight envelope (the range of
+speeds and altitudes an aircraft can fly), hitting the infeasible edge is
+information.
+
+## C-6 | generalize | P169's deletion, spelled as a span
+old: 14783-14785 "That seeded evaluation replaces" … "~4n perturbed evaluations."
+new:
+<delete>
+note: the blank line 14785 goes with the sentence. D-072's Rejected list carries the contrast.
+
+## C-7 | delete | ruling R6, over P077
+old: 6836-6838 "The Flight.jl evidence behind" … "`companions/flight_case_studies.md`."
+new:
+<delete>
+note: the body does not point to the companion. The blank line 6838 goes with the sentence.
+
+## C-8 | introduce | the twin of P184 in §11's opening, over P085's keep
+old: 7954-7957 "the document. The kinematic" … "Earth-fixed."
+new:
+the document. A kinematic *reference frame* (a set of axes fixed to a body or
+to the Earth) is a different word, and it always appears compounded, as in
+"the body frame".
+note: frame letters stand only in §8.6 since the notation ruling.
+
+## C-9 | regloss | over P012
+old: 1112-1113 "field and a pose and" … "for the whole vehicle."
+new:
+field and a pose and emits plain data, as an illustrative `Airflow` component
+emits air-relative quantities, such as the equivalent airspeed `EAS`, for the
+whole vehicle.
+note: every read addresses `:EAS` as a port of `airflow`, so §4.4 no longer says the component emits one `AirData` bundle. `AirData` leaves the spec.
+
+## C-10 | rebuild | over P153's code pair in proposals_notation.txt, with the path fix of fix-1
+old: 13961-13966 "reads      = reads(v̇_b" … "pitch_moment = r.ω̇_b[2]),"
+new:
+    reads      = reads(v̇ = get_deriv("vehicle/dynamics", :v),
+                       ω̇ = get_deriv("vehicle/dynamics", :ω),
+                       EAS = get_output("vehicle/airflow", :EAS)),
+    residuals  = (r, d) -> (axial_force  = r.v̇[1],
+                            normal_force = r.v̇[3],
+                            pitch_moment = r.ω̇[2]),
+note: the notation agent kept "vehicle/airdata"; ruling R10 makes it "vehicle/airflow".
+
+## C-11 | rebuild | over P153's first pair in proposals_notation.txt, one word changed
+old: 13949-13953 "The problem below is" … "calls `trim_condition`."
+new:
+The problem below is [worked](#g-worked) (spelled in full against a concrete case). It
+trims an illustrative aircraft in steady cruise, reduced to three equations.
+Its decisions are the throttle setting, the elevator deflection and the angle
+of attack `α` (the angle between the body's nose axis and the oncoming air).
+The user's `trim_condition` turns them, with the targets in `params`, into a
+condition on the aircraft. It also derives what need not be searched for, such
+as the pitch angle the angle of attack and the requested flight path imply.
+The reads take the derivatives of two states of the dynamics component at
+`"vehicle/dynamics"`, its velocity `v` and its angular velocity `ω`, both in
+body axes. `EAS` is the equivalent airspeed (the airspeed corrected to
+sea-level air density) that the air-flow component at `"vehicle/airflow"`
+publishes. The residuals ask for zero acceleration along the body's nose axis
+and its vertical axis, components 1 and 3 of `v̇`, and for zero pitch
+acceleration, component 2 of `ω̇`. A full six-degree-of-freedom trim has the
+same shape with more decisions and more equations.
+note: "an air-data component" becomes the air-flow component the read addresses.
+
+Dropped by the coordinator: new-2 of proposals_F1.txt (13458-13459). It glosses
+`kf` as a Kalman filter on a guess, and the passage is no predecessor residue.

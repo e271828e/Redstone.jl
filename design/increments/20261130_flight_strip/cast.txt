@@ -64,5 +64,10 @@ RETIRED on 2026-11-30: FRC, elevator_offset, Ref(:init), the `{NED}` type-parame
 an aircraft variant, every pointer from the spec body to companions/flight_case_studies.md and
 companions/migration_outline.md.
 
-OPEN on 2026-11-30: the subscripted kinematic notation (q_eb, ω_eb_b, f_c_c and the like). The
-owner ruled out a glossary entry for it. Whether the notation stays anywhere is not yet ruled.
+RULED on 2026-11-30: the subscripted kinematic notation (q_eb, ω_eb_b, f_c_c and the like) gets no
+glossary entry. It stands only in §8.6, under a reading key local to that section. Elsewhere the
+plain names are q (attitude quaternion), ω (angular velocity), v (velocity), θ (pitch angle) and
+f (specific force), each introduced in a few words.
+
+RETIRED on 2026-11-30, later: AirData. §4.4's `Airflow` now emits air-relative quantities such as
+`EAS`, as every read of `"vehicle/airflow"` assumes.
