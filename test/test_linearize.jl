@@ -681,6 +681,6 @@ function test_linearize()
         @test occursin("no method matching labeled(::Int64)", output)
         @test occursin("no method matching identity(::Int64, ::Int64)", output)
         @test count("`labeled` comes from the ComponentArrays package — load it with " *
-                    "`using ComponentArrays` beside Redstone", output) == 1
+                    "`import ComponentArrays` beside Redstone", output) == 1
     end
 end

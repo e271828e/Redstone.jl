@@ -159,14 +159,15 @@ end
 # Design: §14.10, D-475.
 # Declared here with no method; the ComponentArrays extension adds the one
 # method (ext/RedstoneComponentArraysExt.jl). Without it, the error hint below
-# names the package.
+# names the package. The docstring and the hint load it with `import`, since
+# `using` brings in the package's `Axis`, which clashes with Makie's.
 """
     labeled(linearization::Linearization) -> Linearization
 
 Return the linearization with its arrays labeled by the [taps](@ref g-taps).
 
 The method comes from the ComponentArrays package, loaded beside Redstone with
-`using ComponentArrays`. The vectors become `ComponentVector`s and the matrices
+`import ComponentArrays`. The vectors become `ComponentVector`s and the matrices
 `ComponentMatrix`es, so `A[:h, :γ]` reads an entry by its labels and
 `A[(:V, :γ), (:V, :γ)]` a block. An empty tap list is the exception. Its vector
 stays a plain `Vector{Float64}`, and a matrix both of whose lists are empty
@@ -187,7 +188,7 @@ function __init__()
         err.f === labeled || return
         Base.get_extension(@__MODULE__, :RedstoneComponentArraysExt) === nothing || return
         print(io, "\n`labeled` comes from the ComponentArrays package — load it with " *
-                  "`using ComponentArrays` beside Redstone")
+                  "`import ComponentArrays` beside Redstone")
     end
 end
 
