@@ -25,9 +25,10 @@ item changes what the spec says, the spec edit is part of the item.
   `d1f23a64`. The code is seven patches in the increment's folder, cut
   against master's tip, built, cold-reviewed twice, fixed and
   delta-checked in scratch, the gate green on the landing tree. No code
-  has landed. Two rulings wait for the user, a string name on `signal`
-  and the commit shape, and the notes' section 21 is the handover with
-  the order of the landing. The rulings with their reasons, what is open, the
+  has landed. The user ruled the two points that waited: `signal` takes a
+  string as an exact name, which is an eighth patch, and the code lands
+  as two commits. The notes' section 21 holds the order of the landing
+  and section 22 these rulings. The rulings with their reasons, what is open, the
   record and the order of the landing are
   `design/increments/20261130_read_surface/notes_read_surface.md`, whose
   section 17 holds the wrap-up.

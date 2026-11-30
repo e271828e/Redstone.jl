@@ -1663,3 +1663,32 @@ Two leftovers, both wording, neither fixed:
    with `read_surface`. What the record rests on is first committed here:
    the probes `read_surface_fixer_probe_status.jl` and
    `read_surface_fixer2_probe_mode.jl` at least.
+
+## 22. The landing session, and the user's rulings on what waited
+
+A third session, `read-surface-handover`, took the landing on 2026-11-30.
+The user ruled section 21's two points and one leftover, each as
+recommended.
+
+1. **`signal` takes a string as an exact name**, with no parsing
+   (section 20, finding 12). `signal(sim, "plant", "y")` reads, and
+   `"pose.q[2]"` is refused as an unknown name under the family `:signal`,
+   with the names the table holds as candidates. The reason is a face name
+   that holds a dot, which had only the spellings `Symbol("pose.v")` and
+   `:var"pose.v"`, beside a path that is a string already. The cost
+   accepted: a string is an address in a selector and an exact name here.
+   Rejected: a method that refuses a string with a diagnostic, which exists
+   only to refuse and keeps the `Symbol("…")` spelling, and the bare
+   `MethodError`.
+2. **The code lands as two commits**: stage 1 alone, the renames, and
+   stages 2 to 7 as one, with the eighth patch folded into the second.
+   Stage 5 removes the leaf address stage 2 adds, so a commit per stage
+   would put code in the history that never shipped.
+3. **The message of section 21's second leftover is fixed**, with its pin,
+   in the eighth patch: `signal` with the name left out at an assembly
+   that exports nothing says so, in place of "the signals the table holds
+   there are none; name one of them".
+
+**The docs.** `27312afd` carries §14.4's sentence on what `gather` on a
+tap set does not check. The commit that adds this section carries ruling
+1: §14.4, Appendix B, D-488's bullet and its rejected alternative.

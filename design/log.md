@@ -22169,7 +22169,8 @@ bundled rulings:
 - `gather` on a source walks each address as data, one selector at a time,
   and compiles no reader.
 - `signal(source, path, name)` looks its name up exactly among the signals
-  the table holds at the path, a `Symbol`, or left out at a bare output. It
+  the table holds at the path, a `Symbol` or a string, or left out at a bare
+  output. A string is a name and never an address. It
   mirrors no selector. `state(source, path)` returns the component's whole
   state and `modes(source, path)` its whole modes.
 - A value read refuses a path naming no component as `PathResolution`
@@ -22290,6 +22291,13 @@ the cells the sweep wrote before it, so a read is refused at no status.
 - *A name without steps on `state`, for the parallel with `signal`:* it is
   sugar for `.V`, and it invites the steps back. A component has one state,
   where the table holds one cell per path and name.
+- *A `Symbol` alone as `signal`'s name:* `signal(sim, "plant", "y")` met a
+  bare `MethodError` where every selector takes a string or a `Symbol`, and
+  a face name holding a dot had only the spelling `Symbol("pose.v")`. A
+  method that refuses a string with a diagnostic exists only to refuse and
+  keeps that spelling. The cost accepted is that a string is an address in
+  a selector and an exact name here, and the refusal of `"pose.q[2]"` lists
+  the names the table holds.
 - *The reads through a simulation left ungated:* a read from another task
   during a run returns an integrator stage's value or a torn cell with no
   error and no warning, and `gather` would open a new door ungated beside

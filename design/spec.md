@@ -13680,7 +13680,10 @@ kind ([D-440][d-440]). Only `signal` reads a snapshot, which holds no store
 ([§11.2][s11-2]).
 
 **`signal` reads whatever signal the table holds at a path, and it mirrors
-no selector** ([D-488][d-488]). Its name is a `Symbol`, looked up exactly.
+no selector** ([D-488][d-488]). Its name is a `Symbol` or a string, looked
+up exactly. A string is a name and never an address, so
+`signal(sim, "", "pose.v")` reads the face named `pose.v`, and a string
+with steps such as `"pose.q[2]"` is refused as an unknown name.
 At a primitive's path the names are its output ports. At an assembly's path
 they are its output faces, each standing for its producer's cell. At the
 empty path they are the root's, with the root inputs beside them. A
@@ -15506,9 +15509,9 @@ Authoring list above carries it.
     holds) of a [signal](#g-signal) (the value a cell holds) the table
     holds at a path and name, a component's whole state from whichever home
     owns it, and its modes ([§7.3][s7-3], [§14.4][s14-4], [D-317][d-317],
-    [D-488][d-488]). The name is a `Symbol` looked up exactly, an output
-    [port](#g-port) of a primitive, an output face of an assembly or a root
-    input. Left out, it names a bare output's face `y` ([D-437][d-437]). A
+    [D-488][d-488]). The name is a `Symbol` or a string looked up exactly,
+    an output [port](#g-port) of a primitive, an output face of an assembly
+    or a root input. A string is never parsed as an address. Left out, it names a bare output's face `y` ([D-437][d-437]). A
     path naming no component is refused as `PathResolution`, with the
     children of the level it stopped at ([D-440][d-440]). Every other miss
     of `signal` is a `ReadResolution` with no label, a name left out at a
