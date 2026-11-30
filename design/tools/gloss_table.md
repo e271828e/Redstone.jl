@@ -69,7 +69,8 @@ the `mandatory instant` row was counted then, when D-449 added the entry.
 | opaque leaf | g-opaque-leaf | 7 | A | a non-isbits immutable the leaf walk stores whole |
 | port | g-port | 39 | B | the addressable unit of the model: one name, one cell |
 | root input | g-root-input | 40 | B | the root component's own input face, the only thing the periphery writes |
-| signal table | g-signal-table | 12 | B | the framework-owned collection of cells holding every produced signal |
+| signal | g-signal | 31 | A | the value a cell holds |
+| signal table | g-signal-table | 12 | B | the framework-owned collection of cells holding every signal |
 | staging cell | g-staging-cell | 17 | A | where a device's pending write batch waits between drains |
 | store | g-store | 8 | B | the home of one of a component's state letters, `x`, `s` or `m` |
 | summing junction | g-summing-junction | 2 | B | a library component doing N-to-1 aggregation through explicit wires |
@@ -229,6 +230,7 @@ the `mandatory instant` row was counted then, when D-449 added the entry.
 | stopped-sim | g-stopped-sim | 22 | B | legal only on a simulation that is not running |
 | taps | g-taps | 3 | A | the three selector lists declaring what linearization seeds and reports |
 | `TrimProblem` | g-trimproblem | 1 | B | the closed nine-field value specifying a trim |
+| value read | g-value-read | 4 | A | the reads that return what one home holds |
 
 ## D.9 Error discipline and diagnostics
 

@@ -485,6 +485,10 @@ were derived.
 | [D-484][d-484] | Require `Δt_base` under an unanchored component and derive it otherwise | ratified |
 | [D-485][d-485] | Retire the `GridUtilization` advisory | ratified |
 | [D-486][d-486] | Name `Δt_frame` in the lattices' refusal of a derived base tick | ratified |
+| [D-487][d-487] | Name the face selectors `get_input_face` and `get_output_face`, and the value read `signal` | ratified |
+| [D-488][d-488] | Evaluate a selector on a source with `gather`, and leave the value reads without a leaf address | ratified |
+| [D-489][d-489] | Let a snapshot hold its `Build` | ratified |
+| [D-490][d-490] | Add `get_mode` to the read-selector family | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -1000,6 +1004,12 @@ snapshot references.
 
 Annotation (2026-10-02): the reader rule its third rejection points at is
 stated in [D-293][d-293]'s Position.
+
+Annotation (2026-11-30): amended by [D-489][d-489]. A snapshot holds its build, whose
+activation cache still gains entries at other scalar types after
+publication. The binding rule covers what a reader reaches through the
+build, the structure and the nominal activation, which are never written
+again, and publication stays wait-free.
 
 **Rejected.**
 - *Preallocated snapshot rings:* reintroduce the reader-liveness reclamation
@@ -3292,6 +3302,11 @@ Annotation (2026-10-20): the family [§14.4][s14-4] states has five members, `ge
 it with `local_types` ([D-165][d-165]), and `get_slot` is spelled `get_input` since
 [D-206][d-206].
 
+Annotation (2026-11-30): superseded in part by [D-487][d-487]. `get_input` and `get_face` are spelled `get_input_face` and
+`get_output_face` since [D-487][d-487]. The `get_`
+prefix and the closed family stand. [D-490][d-490] adds `get_mode`, the family's
+sixth member.
+
 **Rejected.**
 - *Bare-noun family:* `local(path, field)` is unparseable — reserved word,
   parses as a scope declaration — and `state`/`output`/`face` collide with
@@ -3395,6 +3410,11 @@ distinct value with no condition algebra ([D-273][d-273], [D-274][d-274]). Of th
 stores, only the services' readers take a store selector ([§14.4][s14-4]). [D-406][d-406]'s
 Position makes the source rule "the resolver's, not a client's", and its
 Rationale says the family "splits by source and not by client".
+
+Annotation (2026-11-30): `get_face` is spelled `get_output_face` since [D-487][d-487]. [D-488][d-488] adds a source, a
+model or a simulation between frames, on which `gather` resolves the table
+selectors and `get_state` and refuses `get_deriv`. [D-490][d-490] adds a third store
+selector, `get_mode`, which resolves only against live stores.
 
 **Rejected.**
 - *Client-only validation:* [D-095][d-095]'s original "diagnostic readers admit the
@@ -4353,6 +4373,10 @@ store sources — the prior "boundary snapshot" wording did not cover trim, the
 axis's primary service client; [D-098][d-098]'s enforcement (snapshot-bound store
 selector = attach-time `ReadBindingUnresolved`) is unchanged.
 
+Annotation (2026-11-30): `get_face` is spelled `get_output_face` since [D-487][d-487].
+[D-490][d-490] adds `get_mode` to the service read set, validated against the
+`m_init` declarations.
+
 **Rejected.**
 - *Keeping [§14.7][s14-7]'s two-selector grammar as a deliberate narrowing:* [D-095][d-095]
   records no such decision, and a residual pinning an authored state value or a
@@ -4390,6 +4414,9 @@ Annotation (2026-10-19): [D-414][d-414] admits service deep paths past generic s
 the first rejected alternative below, since the mount chain already crossed
 them. `get_face`'s admission stands as the read for a consumer meant to
 outlive the build, and the export doctrine as advice for that consumer.
+
+Annotation (2026-11-30): `get_face` is spelled `get_output_face` since [D-487][d-487]. Its admission to the
+service reads stands.
 
 **Rejected.**
 - *Service deep paths past generic seams / instance-resolved `reads`:*
@@ -4532,6 +4559,8 @@ contract wherever meaning must outlive the build: integration bindings
 subheading (now "snapshot bindings") and the glossary face entry — all four
 predated [D-095][d-095]'s `get_face` and stated read = slash-paths-only, forbidding the
 binding style [§11.2][s11-2] itself recommends.
+
+Annotation (2026-11-30): `get_face` is spelled `get_output_face` since [D-487][d-487].
 
 **Rejected.**
 - *Keeping the read/write phrasing with a `get_face` carve-out footnote:* the
@@ -5659,6 +5688,10 @@ operation rather than a declaration, and stays accurate if [§8.8][s8-8]'s guard
 output-direction addition ever lands.
 
 Annotation (2026-09-25): class 1 reads from [D-267][d-267] as a noun phrase naming what the declaration returns, prefixed by the bundle field it defines where one exists; the four classes stand.
+
+Annotation (2026-11-30): the value selector this entry names `get_face` is spelled
+`get_output_face` since [D-487][d-487]. The collision it argues from was with the
+name of its day, and `passthrough` stands.
 
 **Rejected.**
 - *`get_children_faces`:* `get_` is reserved for value selectors, so the name
@@ -8416,6 +8449,9 @@ scopes — nothing else in a fragment payload or the selector family could be
 meant — and `get_input`/`get_output` gain symmetry, with the inherent
 addressing asymmetry (face name vs structural path, [§11.3][s11-3]'s write-surface
 rule) accepted.
+
+Annotation (2026-11-30): superseded in part by [D-487][d-487]. The table selector is spelled
+`get_input_face`. The root input and its other names stand.
 
 **Rejected.**
 - *Keeping "slot":* brevity was its only virtue; it never carried its
@@ -12414,6 +12450,9 @@ step. A `StateRead` bakes the `xbuf` offset and a `CellRead` the cell
 address, and both are write sites as much as read sites, so the pass needs
 no addressing code of its own.
 
+Annotation (2026-11-30): `get_input` and `get_face` are spelled `get_input_face` and
+`get_output_face` since [D-487][d-487].
+
 **Rejected.**
 - *One pass at the full width $n_x + n_u$, chunking recorded as a
   deviation:* one compile per distinct tap count per session, seconds of
@@ -12797,6 +12836,9 @@ segment is a port, not a field. The leaf address begins after the port, and
 every segment of it is a Julia field or index, so the affordance it suggests
 is the true one.
 
+Annotation (2026-11-30): `get_input` and `get_face` are spelled `get_input_face` and
+`get_output_face` since [D-487][d-487].
+
 **Rejected.**
 - *Publishing the wanted field loose beside the bundle ([§4.3][s4-3]'s fan-out) as
   the general remedy:* the author must foresee the consumer; kept as an
@@ -12868,6 +12910,9 @@ read side: the mount step answers where a selector reads, the resolvers
 answer what is declared there, and linearization's seeding logic runs on
 root-authored selectors unchanged, the pinning meet seeing the root input
 the chain landed on.
+
+Annotation (2026-11-30): `get_input` and `get_face` are spelled `get_input_face` and
+`get_output_face` since [D-487][d-487].
 
 **Rejected.**
 - *`Scoped{Reads}`, the sketch's literal reuse:* the union leak above; the
@@ -14893,6 +14938,10 @@ model never initialized and one whose sequence threw are unusable for
 different reasons, which `lifecycle(sim)` reports as `built` and `errored`.
 With `frame!` writing the drain phase and its `comp = 0; fn = :none` reset,
 no writer of the cursor remains outside the model.
+
+Annotation (2026-11-30): the value read this entry names `port` is `signal` since [D-487][d-487].
+Since [D-488][d-488] the simulation's forms of `signal`, `state` and `modes`, and its
+`gather`, refuse a running simulation, and no model door carries a gate.
 
 **Rejected.**
 - *Widening the two `build.jl` rules to `AbstractFloat`:* an unspecified
@@ -17007,6 +17056,8 @@ device by type because admission had assigned no id yet. The label
 identifies the read inside the binding, and the `attach!` call that threw
 named both the device and the binding, so the kind carries neither.
 
+Annotation (2026-11-30): `get_face` is spelled `get_output_face` since [D-487][d-487].
+
 **Rejected.**
 - *Lift the binding's resolver into readers.jl as a neutral function and
   keep the binding's own kind as a wrap:* relocates the second resolver
@@ -17069,6 +17120,16 @@ label tuple, brought a new label set to a few milliseconds. What remains,
 15 to 25 ms per new leaf type or chain, is the same class of cost the
 comprehension pays per cell type, and the precompile workload can carry
 the common leaves.
+
+Annotation (2026-11-30): the snapshot read this entry names `port(snapshot, path, name)` is
+`signal(snapshot, path, name)` since [D-487][d-487], and `gather(snapshot,
+read_set)` evaluates a read set on one snapshot ([D-488][d-488]).
+
+Annotation (2026-11-30): "never on the label set" holds for the compiled
+bodies, and a call with a new label set still compiles outside them. Measured
+on a pendulum root, a new label set costs `series` 4.9 to 6.9 ms, the few
+milliseconds of the Rationale, an attach 34 to 38 ms and a trim about 265 ms
+(`design/increments/20261130_read_surface/notes_read_surface.md`, section 13).
 
 **Rejected.**
 - *FlightCore's `TimeSeries`, a lazy `getproperty` wrapper over the
@@ -17292,6 +17353,8 @@ client. Removing it relaxes the condition side and the read side together,
 which keeps a trim problem coherent: it writes `pwp/engine`'s state and
 reads the derivative back under the same rule.
 
+Annotation (2026-11-30): `get_face` is spelled `get_output_face` since [D-487][d-487].
+
 **Rejected.**
 - *Keep the refusal and admit the single-path spelling through an opt-in on
   the read set or the selector:* a second spelling for one read, carrying the
@@ -17394,6 +17457,9 @@ resolution needs the face list for the face's type anyway and every reader
 resolves its address against a build. The first annotation names a binding
 read beside the two selectors, and since [D-406][d-406] a binding's reads are
 selectors under the one read resolver. The entry decides nothing new.
+
+Annotation (2026-11-30): `get_input` and `get_face` are spelled `get_input_face` and
+`get_output_face` since [D-487][d-487].
 
 **Rejected.**
 - *Reserving `.` in face names, so the head parses:* the cleaner grammar, but
@@ -18485,6 +18551,12 @@ by the declared shape and never by the port count, and it keeps [D-435][d-435]'s
 reading symmetry, `get_state("kf")` beside `get_output("integrator")`. A
 wire has no default argument, so it stays two segments.
 
+Annotation (2026-11-30): amended by [D-488][d-488]. `get_input` and `get_face` are spelled `get_input_face` and
+`get_output_face` since [D-487][d-487]. The
+value read `port` is `signal`, and with the name left out at a named output
+contract or at an assembly it raises `ReadResolution` with reason
+`:port_shape` in place of `ArgumentError`.
+
 **Rejected.**
 - *Superseded position — the headless address ([D-436][d-436]):* the reserved empty
   name in every by-name surface, the four review consequences above, and one
@@ -18674,6 +18746,12 @@ at and its children, so one spelling mistake gets the one refusal the
 selectors give it. A snapshot holds a layout and no structure, so its
 did-you-mean is computed from the paths the layout addresses, which are the
 same paths.
+
+Annotation (2026-11-30): amended by [D-488][d-488]. The value read `port` is `signal` since [D-487][d-487].
+An unknown name is refused as `ReadResolution` in place of `ArgumentError`.
+The `PathResolution` refusal and the `nothing` of `state` and `modes` stand.
+A snapshot holds its build since [D-489][d-489], and its did-you-mean is still
+computed from the paths its layout addresses.
 
 **Rejected.**
 - *Keep `KeyError` and `InternalInvariant`:* an invariant is a framework
@@ -21993,6 +22071,325 @@ one, as under a given `Δt_base`.
   but it broke [D-465][d-465]'s rule on an ordinary path, an anchored structure
   deployed with no keyword.
 
+### D-487 — Name the face selectors `get_input_face` and `get_output_face`, and the value read `signal`
+
+**Status.** ratified
+
+**Position.** Two selectors and one value read are renamed, and the rename
+folds no member of the read-selector family into another ([§14.4][s14-4]). The
+bundled rulings:
+
+- `get_input(leaf)` is `get_input_face(leaf)` and `get_face(leaf)` is
+  `get_output_face(leaf)`. The `_face` suffix marks the two pathless
+  selectors, which read a face of the level the read stands at. Their
+  holder types are `GetInputFace` and `GetOutputFace`.
+- `get_state`, `get_deriv` and `get_output` keep their names and their path
+  argument. The empty path names the level the read stands at.
+- The value read `port` is `signal`, on a model, a simulation and a
+  snapshot. What it reads is the value of a cell, a primitive's output or a
+  root input, and an assembly's output face stands for one.
+- The word "signal" keeps that one meaning across the repository, and the
+  glossary gains its entry.
+
+No name is reused in another sense, so the rename applies forward as every
+rename does.
+
+**Spec.** [§8.6][s8-6], [§11.2][s11-2], [§11.6][s11-6], [§14.4][s14-4], [§14.7][s14-7], [§14.9][s14-9], [§14.10][s14-10], [Appendix B][sB],
+[Appendix D][sD]
+
+**Rationale.** The three path selectors read data a primitive holds, and
+`get_output` reads output ports only, so its name is exact. `get_input` and
+`get_output` looked like a pair and were not one: the first read an input
+face of the level and the second an output port of a primitive. `get_face`
+sounded two-sided while it read output faces only. The suffix sets the two
+pathless selectors apart from the three that take a path, and it puts their
+names beside the helpers `input_faces` and `output_faces` ([§8.8][s8-8]). This
+supersedes in part [D-095][d-095], which chose the family's spellings, and [D-206][d-206],
+which chose `get_input`. The `get_` prefix and its reasons stand.
+
+The path argument stays on the strength of a side-by-side comparison over
+six scenarios. With a path each selector reads better in a flat query over
+several components, in a single read, and beside the value reads, which
+take the same path. The mounted form, which reads better for one component
+with many leaves, exists already through `at` on a read set ([§14.9][s14-9]).
+
+`port` named the value read after the thing addressed, and the read reaches
+more than a port: it returns whatever cell the table holds at a path, an
+assembly's face and a root input included. "Signal" is the word a reader
+coming from Simulink brings for that value, and [§4][s4] already used it for what
+ports exchange. One meaning per word is what lets the glossary define it,
+so the library's helper, the library's `signal_ports` and the example's port
+that carried the word take other names.
+
+**Rejected.**
+- *A pathless form of the path selectors for a `Symbol` leaf, as in
+  `get_state(:V)`:* a lone string already means a path with the leaf left
+  out, so the form could take no address with a step, such as `"q[2]"`, and
+  a `Symbol` and a string would stop being interchangeable in that position
+  ([D-276][d-276]).
+- *Selectors relative to their level, with `at` the one carrier of a path,
+  as conditions are:* it reads worse for a flat query over several
+  components and for a single read, it breaks the parallel with the value
+  reads, and it changes about 260 call sites.
+- *`get_face` folded into `get_output` through an assembly's path:* [D-406][d-406]
+  rejected it for the selectors, a face's type and tier being its
+  producer's.
+- *`get_port` for a primitive's output and `get_output` for the level's
+  output face:* it reuses `get_output` in another sense, which needs a
+  rename in two steps, a sweep of the log and an exception to the rule that
+  a rename applies forward. `get_port` also suggests input ports, which no
+  selector reads.
+- *One `get_face` reading either side:* a primitive below the root may
+  share a key between its two contracts ([D-210][d-210]), so the name alone would
+  not say which face is meant.
+- *`cell` as the new name of `port`:* it is the spec's exact term for the
+  storage, and the less familiar word for the value a user asks for.
+
+### D-488 — Evaluate a selector on a source with `gather`, and leave the value reads without a leaf address
+
+**Status.** ratified
+
+**Position.** `gather` evaluates a selector, a read set or a tap set on a
+simulation, a model or a snapshot, and the value reads `signal`, `state` and
+`modes` return what one home holds, with no leaf address ([§14.4][s14-4]). The
+bundled rulings:
+
+- `gather(source, selector)` returns the selector's value, and
+  `gather(source, read_set)` the set's values as a labeled NamedTuple, mount
+  chain honored. Both resolve through the one read resolver ([D-406][d-406]).
+- `gather(source, tap_set)` returns `(x = …, u = …, y = …)`, each list's
+  labeled values. The lists are gathered in turn, and the first with a
+  refusal throws its own. On a snapshot that is the `x` list wherever it
+  holds a store selector. `series` takes no tap set and refuses one as
+  `ReadSetMisuse` with reason `:tap_set`, which names the three lists.
+- A snapshot is a table source, so a store selector on it is refused as
+  `:store_selector`. A model or a simulation resolves the table selectors
+  and `get_state`, and refuses `get_deriv` once the read has resolved, as
+  `ReadResolution` with reason `:deriv_at_rest`.
+- `gather` on a source walks each address as data, one selector at a time,
+  and compiles no reader.
+- `signal(source, path, name)` looks its name up exactly among the signals
+  the table holds at the path, a `Symbol`, or left out at a bare output. It
+  mirrors no selector. `state(source, path)` returns the component's whole
+  state and `modes(source, path)` its whole modes.
+- A value read refuses a path naming no component as `PathResolution`
+  ([D-440][d-440]), and `signal` refuses every other miss as a `ReadResolution` with
+  no label, an unknown name under the family `:signal`. This amends [D-440][d-440]
+  and [D-437][d-437], which threw `ArgumentError` for an unknown name and for a name
+  left out.
+- `get_output` on an input port of the addressed primitive, and `signal` on
+  the name of any input below the root, are refused as `ReadResolution`
+  with reason `:input_port_not_output`, naming what feeds the input. At a
+  primitive root the input ports are the root inputs, and the refusal of
+  `get_output` names the reads that reach them.
+- A simulation refuses `signal`, `state`, `gather` and `modes` as
+  `ServiceLifecycle` while it runs, and the refusal of `signal` and of
+  `gather` points to `latest(sim)`. A standalone `Model`'s reads carry no
+  gate.
+- No read by hand is refused for a model's status. Before the first `init!`
+  a read returns a store's declared initial value or a cell's probe value
+  ([D-051][d-051]). At `:consistent` it returns a settled boundary, and otherwise
+  what a throw left.
+
+**Spec.** [§11.2][s11-2], [§14.4][s14-4], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+
+**Rationale.** A selector was a value only a service, a binding or `series`
+could run, so a user holding one could not ask what it reads now. An inner
+assembly's input face had no spelling at the REPL, and a trim problem's read
+set or a tap set could not be looked at outside its service. `gather` on a
+source closes that gap with the resolver every site already shares, so an
+address means one thing everywhere and a wrong one is refused in the same
+words. A tap set is three read sets, so `gather` returns its three lists'
+values together.
+
+The two surfaces divide by what they take. A value read returns what one
+home holds, and Julia's own access walks the value, as in
+`state(sim, "plant").V` or `signal(sim, "plant", :pose).q[2]`. A selector
+takes an address, because it describes a read that has no value yet.
+`gather` evaluates a selector, a read set or a tap set now. The name stays
+on `signal` because it is part of the table's key. The table holds one cell
+per path and name, and a component has one state. An assembly's and the
+root's names are faces, which may hold a dot, so no field access spells
+them.
+
+`signal` keeps the reach `port` had. It reads by path whatever cell the
+table holds, a primitive's output, an assembly's output face or a root
+input, where each selector reads one kind. Since [D-487][d-487] no selector shares
+its noun, so nothing asks it to match one.
+
+A simulation between frames holds no derivative of its state. After `init!`
+the `ẋ` buffer is all zeros. After a step it holds the last integrator
+stage's derivative, which differs from the current one in the sixth to
+eighth digit on the tutorial's aircraft, and after a second `init!` it
+still holds the first run's
+(`design/increments/20261130_read_surface/probe_deriv_at_rest.jl`). So
+`gather` cannot return the buffer, and it refuses. The refusal follows
+resolution, so a discrete component's derivative and an undeclared field
+keep their own reasons.
+
+The value reads raised `ArgumentError` for a miss the selectors raise as
+`ReadResolution`, with a hand-written list where the resolver has
+candidates and a did-you-mean. `signal` now raises the selectors' kind, with
+the names the table holds at the path as its candidates, and
+`ReadResolution`'s label becomes optional because a lone read has none. The
+refusal of an input's name costs one branch, since the read holds the build
+and the resolver already finds the producer of an internally wired face for
+`get_input_face` ([D-427][d-427]).
+
+A walk over the address as data is the cheap path for one evaluation. The
+compiled reader pays codegen per new label set and earns it back only over
+many runs, which trim, a binding and `series` give it and one call at the
+REPL does not.
+
+A read through a simulation from another task while the loop runs sees an
+integrator stage's value or a torn cell, which [§10.3][s10-3] keeps from every reader outside
+the loop. `latest(sim)` is the read that serves a running simulation, so the
+refusal of `signal` and of `gather` names it. `state` and `modes` have no
+form on a snapshot, so their refusal names none. The gate refuses `running`
+alone, as the gate of `logged` and `series` does, so an errored simulation
+keeps its post-mortem reads ([D-232][d-232]). A standalone `Model` has no loop to
+race.
+
+A throw inside `init!` writes `:built`, the status of a fresh model ([D-441][d-441]).
+The reads after it explain the throw, through the state the plan applied and
+the cells the sweep wrote before it, so a read is refused at no status.
+
+**Rejected.**
+- *`state` merged with `get_state`, and `signal` with a selector, by
+  dispatch on the first argument:* a call that forgot its simulation would
+  return a selector in place of an error.
+- *`signal` narrowed to what one selector reads:* with no selector sharing
+  its noun the reason is gone, and about 113 test calls read a root input
+  or a face through it.
+- *An evaluation inside `gather`, so that `get_deriv` resolves on a model:*
+  `evaluate!` on the live model moves its cursor and clears its fresh-table
+  flag, and a scratch model is heavy for one read. The derivative stays a
+  read of trim and linearization, which evaluate before they read ([§14.7][s14-7],
+  [§14.10][s14-10]).
+- *The compiled reader under `gather(source, read_set)`:* it pays a compile
+  per new label set and earns nothing on one evaluation.
+- *An empty address reading the whole of a named store or contract in both
+  families, so that `get_state(path)` returns what `state(source, path)`
+  does:* it reverses a refusal [D-437][d-437] and [D-438][d-438] chose, each reader would
+  need a rule for a value that is not a leaf, and a whole contract needs a
+  new kind of compiled entry, each port having its own cell. Nothing here
+  depends on it, and it turns a refusal into a value, so it can land later
+  without breaking a call.
+- *Keep `ArgumentError` at the value reads:* two voices for one fault, and
+  the weaker one at the call a new user makes first.
+- *A leaf address on the value reads, `state(source, path, leaf)` being
+  `get_state(path, leaf)` evaluated now and the steps of `signal`'s address
+  walking into the value:* a value read returns a value, and Julia's own
+  access walks it. Beside `gather` the leaf form of `state` was a third
+  spelling of one read, whose body was the one line
+  `gather(model, get_state(path, leaf))`. It brought the address grammar's
+  edge cases where nothing needs them, a head matched against the table's
+  names, a split with `get_output` on a port name holding a dot, a leaf at a
+  component with no store, and the spelling of `state`'s refusal. The
+  tutorial, the README and the examples never call a leaf form.
+- *A name without steps on `state`, for the parallel with `signal`:* it is
+  sugar for `.V`, and it invites the steps back. A component has one state,
+  where the table holds one cell per path and name.
+- *The reads through a simulation left ungated:* a read from another task
+  during a run returns an integrator stage's value or a torn cell with no
+  error and no warning, and `gather` would open a new door ungated beside
+  `series`, which carries the gate.
+- *A refusal at `:built`:* the simulation's lifecycle derives from the
+  model's status, so it closes every read after a failed `init!`, the reads
+  that explain the throw. A `StepError` carries the component, the
+  function, the time and the cause, and no value. Telling a fresh model
+  from a failed door needs a new status, which reopens [D-441][d-441]. The hazard
+  guarded is narrow, since `run!` and `step!` already refuse a simulation at
+  `:built`.
+
+### D-489 — Let a snapshot hold its `Build`
+
+**Status.** ratified
+
+**Position.** A snapshot holds the `Build` it was published from, shared and
+never copied, in place of its layout ([§11.2][s11-2]). The bundled rulings:
+
+- [D-023][d-023]'s binding rule covers what a reader reaches through the build. The
+  parts a snapshot's reads use, the build's structure, its outputs and the
+  nominal activation's layout and declarations, are complete before `build`
+  returns and never written again.
+- The build's activation cache still gains an entry for each new scalar type
+  under its guard ([§9.4][s9-4]), and its nominal entry never changes. A read by
+  hand on a snapshot takes the guard briefly, the loop never takes it, and
+  publication stays wait-free.
+- `gather` and `signal` on a snapshot resolve as on the live table, mounts
+  honored, and `signal` names what feeds an input as it does on a
+  simulation or a model.
+
+**Spec.** [§11.2][s11-2], [§14.4][s14-4]
+
+**Rationale.** [D-488][d-488] gives every read by hand one resolver, and the resolver
+needs the structure. It honors a mount and follows an input face to its
+root input through the structure, which a layout does not hold. A snapshot
+holding its layout alone could therefore honor no mount and read no face
+below the root. Every part the resolver reads is frozen when `build`
+returns, and the one part written later is the cache's entries at other
+scalar types, which no snapshot read uses. A probe made 20 000 snapshot
+reads on one task while another made six new activations, and every read
+was correct.
+
+**Rejected.**
+- *The resolver taking the three frozen parts in place of the build:* it
+  changes 19 signatures in `src/readers.jl`, every caller and the
+  `Snapshot` struct, to fence off a cache whose nominal entry never changes.
+- *A second `Build` value per model, holding the nominal activation alone:*
+  it is frozen by convention only.
+- *`gather` on a snapshot limited to what a layout resolves:* it is two
+  resolvers again ([D-406][d-406]), and a read on a snapshot could honor no mount and
+  read no face below the root.
+
+### D-490 — Add `get_mode` to the read-selector family
+
+**Status.** ratified
+
+**Position.** `get_mode(path, leaf)`, whose holder is `GetMode`, joins the
+read-selector family as its sixth member, a path selector and a store
+selector that reads one field of a component's `m` store ([§14.4][s14-4]). The
+bundled rulings:
+
+- It resolves only against live stores, on a model or a simulation through
+  `gather` and in a trim problem's read set. A snapshot refuses it as
+  `:store_selector`, as it refuses `get_state`, so `series` and a binding
+  cannot use it. The refusal names an output port as the way to a mode's
+  history.
+- A tap set refuses it, since a mode has no derivative.
+- Its address reads as `get_state`'s reads a discrete store. A mode's name
+  heads it, a bare `m` store takes a headless address, and an unknown name
+  is `:undeclared` under the family `:mode_field`.
+
+**Spec.** [§14.4][s14-4], [§14.7][s14-7], [§14.10][s14-10], [Appendix A][sA], [Appendix B][sB], [Appendix C][sC],
+[Appendix D][sD]
+
+**Rationale.** The write side reaches three stores and the read side
+reached two. A condition sets a mode, as in `set(m = (count = 1,))`, and
+no selector read it back. A selector should not need the author's help.
+`get_state` exists so that a state is read without an output port, and a
+user of a library component cannot add one. A trim check that the trimmed
+point sits in the expected mode is a compiled reader of a stopped-sim
+service that needs a continuous primitive's mode. The selector also
+completes the pairing of the value reads with the selectors, `state` with
+`get_state`, `signal` with `get_output` and the face selectors, and `modes`
+with `get_mode`. It is cheap, since `get_state` already resolves a discrete
+component's `s` to an entry that reads its store, and `get_mode` is the
+same over the `m` declarations and stores. The family stayed at five
+against folding `get_face` into `get_output` ([D-487][d-487]), not against a new
+member.
+
+The name is singular, as the other selectors' are. It reads one mode, as
+`get_state` reads one state field.
+
+**Rejected.**
+- *No mode selector, a mode read through an output port:* it needs the
+  author's help, which the user of a library component cannot give, and it
+  leaves a store the conditions write with no selector to read it back.
+- *`get_modes`:* it would mirror the value read `modes`, which returns all
+  of a component's modes, where the selector reads one.
+
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
 [d-002]: #d-002--adopt-the-causal-port-based-paradigm
@@ -22454,6 +22851,10 @@ one, as under a given `Δt_base`.
 [d-484]: #d-484--require-δt_base-under-an-unanchored-component-and-derive-it-otherwise
 [d-485]: #d-485--retire-the-gridutilization-advisory
 [d-486]: #d-486--name-δt_frame-in-the-lattices-refusal-of-a-derived-base-tick
+[d-487]: #d-487--name-the-face-selectors-get_input_face-and-get_output_face-and-the-value-read-signal
+[d-488]: #d-488--evaluate-a-selector-on-a-source-with-gather-and-leave-the-value-reads-without-a-leaf-address
+[d-489]: #d-489--let-a-snapshot-hold-its-build
+[d-490]: #d-490--add-get_mode-to-the-read-selector-family
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property
@@ -22509,6 +22910,7 @@ one, as under a given `Δt_base`.
 [s3-2]: spec.md#32-periodic-discrete-component
 [s3-3]: spec.md#33-assembly
 [s3-4]: spec.md#34-why-two-tiers-not-one-hybrid-primitive
+[s4]: spec.md#4-ports-and-signals
 [s4-1]: spec.md#41-immutable-value-semantics
 [s4-2]: spec.md#42-consumers-see-ports-not-stages
 [s4-3]: spec.md#43-table-mechanics-and-port-granularity
