@@ -1256,6 +1256,45 @@ excepted, and they change what lands.
    the signal table's entry and its repeated gloss lose the word
    "produced".
 9. **The commit shape waits** until the work above is done.
+10. **A mode selector joins the family**, `get_mode(path, leaf)`, with the
+    holder `GetMode`. The user reopened the reading of section 3 that
+    `modes` gains no selector, and reversed it. The family is six, where
+    ruling 3 of section 2 kept it at five against folding `get_face`. The
+    reasons:
+    - The write side reaches three stores and the read side two. A
+      condition sets a mode, as in `set(m = (count = 1,))`, and no
+      selector reads it back.
+    - A selector should not need the author's help. `get_state` exists so
+      that a state is read without an output port. Section 3 sent a mode
+      to an output port, which the user of a library component cannot add.
+    - It completes the pairing of the value reads with the selectors:
+      `state` with `get_state`, `signal` with `get_output` and the face
+      selectors, `modes` with `get_mode`.
+    - A compiled reader of a stopped-sim service may need a continuous
+      primitive's mode, such as a trim check that the trimmed point sits
+      in the expected mode. This is the user's case.
+    - It is cheap. `get_state` already resolves a discrete component's `s`
+      to an entry that reads its store, and the mode selector is the same
+      over the `m` declarations and stores.
+
+    What it is: a path selector and a store selector. It resolves on a
+    model or a simulation through `gather`, and in a trim problem's read
+    set. A snapshot refuses it as `:store_selector`, as it refuses
+    `get_state`, so `series` and a binding cannot use it, and a mode's
+    history still takes an output port. The refusal says so. A tap set
+    refuses it, a mode having no derivative. Its address reads as
+    `get_state`'s reads a discrete store: a mode's name heads it, a bare
+    `m` store takes a headless one, and an unknown name is `:undeclared`
+    under the family `:mode_field`.
+
+    The name is singular, as the other selectors' are: it reads one mode,
+    as `get_state` reads one state field. `get_modes` would mirror the
+    value read `modes`, which returns them all. The coordinator proposed
+    the name and that the selector land in this increment, as a sixth
+    patch, and the user accepted the proposal. One review then covers the
+    fifth and sixth patches, where a separate increment would pay the
+    pipeline again and would supersede D-488's rejection of the selector a
+    day after it landed.
 
 One point of section 16 has no ruling and stays as built: a feeder named
 under a mount is spelled by its root path.
@@ -1279,8 +1318,11 @@ tip, checked in a throwaway worktree.
 
 1. A fresh high-tier fixer applies rulings 3, 4 and 5 and ruling 7's
    docstrings in the prototype's worktree, as a fifth patch over stage 4,
-   and runs the gate, the examples' runner and the Documenter build.
-2. The docs land as one commit: the draft, revised to rulings 2 to 8, with
-   the amendments sections 12, 14, 15 and 16 list.
-3. A fresh reviewer checks the fifth patch and the docs against the code.
+   and runs the gate, the examples' runner and the Documenter build. A
+   second fresh fixer then builds ruling 10's selector as a sixth patch,
+   to the spec's text.
+2. The docs land as one commit: the draft, revised to rulings 2 to 8 and
+   10, with the amendments sections 12, 14, 15 and 16 list.
+3. A fresh reviewer checks the fifth and sixth patches and the docs
+   against the code.
 4. The patches then apply as section 16 says, in the shape the user rules.

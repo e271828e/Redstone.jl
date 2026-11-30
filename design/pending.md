@@ -16,17 +16,17 @@ item changes what the spec says, the spec edit is part of the item.
   renamed, `get_input` to `get_input_face` and `get_face` to
   `get_output_face`; `port` renamed `signal`; `gather` evaluating a
   selector, a read set or a tap set on a simulation, a model or a
-  snapshot; a lifecycle gate on the reads through a simulation; and the
-  tutorial's first three chapters on a bare primitive, with `Group`
-  deferred to chapter 4. Ruled in conversation on 2026-11-29 and
+  snapshot; a sixth selector, `get_mode`; a lifecycle gate on the reads
+  through a simulation; and the tutorial's first three chapters on a bare
+  primitive, with `Group` deferred to chapter 4. Ruled in conversation on 2026-11-29 and
   2026-11-30, as one increment. Stage reached: the user ruled the
   prototype's readings at the wrap-up on 2026-11-30, and dropped the leaf
   address on the value reads among them. The docs draft sits uncommitted
   in the real tree and is being revised to those rulings, as one docs
   commit. The code is four patches in the increment's folder, built,
-  cold-reviewed, fixed and delta-checked in scratch. A fifth is owed for
-  the rulings, then a review of its delta. Nothing has landed, and the
-  commit shape is open. The rulings with their reasons, what is open, the
+  cold-reviewed, fixed and delta-checked in scratch. A fifth and a sixth
+  are owed for the rulings, then a review of their delta. Nothing has
+  landed, and the commit shape is open. The rulings with their reasons, what is open, the
   record and the order of the landing are
   `design/increments/20261130_read_surface/notes_read_surface.md`, whose
   section 17 holds the wrap-up.
