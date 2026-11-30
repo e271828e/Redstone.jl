@@ -7916,8 +7916,8 @@ which are drained at the next frame top. The staging rules belong to
 
 This chapter specifies the data plane, how data crosses between the loop ([§10][s10])
 and the periphery (GUI, input devices, network I/O and logging), taking root
-inputs ([§8.6][s8-6]) as given. [§11.1][s11-1] covers the architecture that replaces FlightCore's
-shared mutable model; [§11.2][s11-2] the outbound data channel, snapshot publication;
+inputs ([§8.6][s8-6]) as given. [§11.1][s11-1] covers the architecture, in which the loop shares
+no mutable model with the periphery; [§11.2][s11-2] the outbound data channel, snapshot publication;
 [§11.3][s11-3], [§11.4][s11-4] and [§11.5][s11-5] the inbound data channel, in turn its root inputs, claims
 and frozen roster, its per-device staging, staged representation and drain, and
 its input trace; [§11.6][s11-6] the device authoring contract; [§11.7][s11-7] the GUI write path;
@@ -7930,12 +7930,12 @@ The machinery that drives the loop itself follows in [§12][s12].
 
 Everything in the [periphery](#g-periphery) (GUI, input devices, network I/O, logging) runs on
 tasks the loop does not control, and every one of them wants the data the loop
-is stepping. FlightCore's answer is one big lock. In FlightCore's `sim.jl`,
-`SimControl` and the live `Model` are guarded by `io_lock`, with one task per
-attached interface reading or mutating the model under it. That lock does
+is stepping. The obvious answer is one big lock. The live `Model` and the run's
+control state sit behind a single lock, and one task per attached interface
+reads or mutates the model while holding it. That lock does
 enforce the [boundary](#g-boundary)-visibility rule ([§10.3][s10-3]), because the lock is only ever free
-between steps. A boundary is a published consistency point. Transplanting the
-lock here was nevertheless rejected, on three structural costs ([D-022][d-022]). One of
+between steps. A boundary is a published consistency point. The design rejects
+the lock nevertheless, on three structural costs ([D-022][d-022]). One of
 the three is decisive for everything below. Under a lock, input timing is
 scheduler-determined and unrecorded. There is then no defined input [trace](#g-trace) (the
 primary record of a session), and bit-identical [replay](#g-replay) (the ordinary loop with
@@ -7951,10 +7951,9 @@ boundary in turn, every step end and every [`t*`](#g-t) (an event's crossing
 instant inside a step) included. At each boundary it runs the
 [boundary sequence](#g-boundary-sequence) and publishes ([§10.1][s10-1]). A frame is what `step!` counts, and
 it is the ordinal that keys the trace ([D-101][d-101]). "Per frame" means this throughout
-the document. The kinematic *reference frames* of the aircraft domain are a
-different word, and they always appear compounded, as in the b frame and the
-ECEF frame. The b frame is the body frame, and ECEF stands for Earth-centered,
-Earth-fixed.
+the document. A kinematic *reference frame* (a set of axes fixed to a body or
+to the Earth) is a different word, and it always appears compounded, as in
+"the body frame".
 
 The replacement has five planes.
 
@@ -7986,8 +7985,8 @@ Two rules bind the implementation.
   grace periods) which makes lock-free handoffs hard in non-GC languages. Deep
   immutability of the exchanged objects is what makes this sound.
 - **No user code, no unbounded work, ever, inside a framework critical section**
-  ([D-022][d-022]). FlightCore's pathologies are all "arbitrary code under a shared
-  lock". Here mappings run on device tasks ([§11.4][s11-4]), rendering runs against
+  ([D-022][d-022]). Arbitrary code under a shared lock makes the loop wait on that
+  code. Here mappings run on device tasks ([§11.4][s11-4]), rendering runs against
   snapshots, and the loop's frame contains framework and model code only. A
   stalled device produces stale snapshots and late staging. It cannot stall the
   loop. Two exposures are residual and pre-existing, GC pauses and OS
@@ -8133,8 +8132,7 @@ stream is a guarded addition.
 
 **The log is a vector of retained snapshot references** ([D-023][d-023]). Logging thus
 dissolves into publication. The references are the same objects, with zero extra
-copies. The per-step `deepcopy` detour of FlightCore's `SavingCallback`
-disappears. The cost is one snapshot allocation per boundary. It falls on the
+copies. The cost is one snapshot allocation per boundary. It falls on the
 framework side of the allocation scope [§9.8][s9-8] sets, which already carved out
 logging. Logged snapshots are not garbage at all, and unlogged ones die young.
 Preallocated snapshot buffers are rejected ([D-023][d-023]).
@@ -8153,8 +8151,9 @@ and the trace still records every frame's inputs ([D-038][d-038]).
 Decimation slows the log's growth. It does not stop it. The default
 configuration is `log = true, log_every = 1` alongside `t_end = Inf`, `init!`'s
 and `run!`'s defaults ([Appendix B][sB]). Under it the log grows for as long as the
-session lasts. At the scale of the C172X (FlightApps' Cessna 172X model) and 50
-Hz, that is gigabytes per hour. It ends in an out-of-memory nobody was warned
+session lasts. At 50 Hz with one boundary per frame, the log gains 180,000
+snapshots an hour, so a snapshot of a few tens of kilobytes makes gigabytes per
+hour. It ends in an out-of-memory nobody was warned
 about.
 
 **The log takes a retention bound beside its switch and its stride** ([D-137][d-137]).
@@ -8279,7 +8278,7 @@ column holds any leaf type, so no summary of values suits every column.
 **Output-device [bindings](#g-binding) are snapshot bindings** ([D-083][d-083]). A binding is the value
 passed at `attach!` that makes a device framework-legible. An output device
 consumes snapshots as [§12.3][s12-3] specifies. Examples are telemetry, disk streaming
-and the XPlane visualizer (FlightCore's `XPlane12Control` output device). An
+and an external flight-simulator visualizer. An
 output device addresses what it reads with the [selectors](#g-selector) (the closed family of
 deferred reads resolving against a source, [§14.4][s14-4]). They reach any cell the
 structure has ([§13.3][s13-3]). **A binding's reads resolve at attach
@@ -8309,18 +8308,20 @@ What makes a face meaning-stable is writer-independent semantics ([§11.4][s11-4
 
 The choice matters because of drift. Attach validation converts *structural*
 drift to loud errors on both sides ([D-083][d-083]). Only faces protect against
-*semantic* drift. In semantic drift, a substituted aircraft publishes the same
-path at the same type with a different meaning, such as a center-of-gravity
-velocity under a name read as body-origin velocity. Nothing else can protect
-against it, because meaning is not in the schema.
+*semantic* drift. In semantic drift, a substituted aircraft model publishes the
+same path at the same type with a different meaning. Its velocity port, say,
+carries the velocity of the center of gravity under a name consumers read as the
+velocity of the body frame's origin, a reference point fixed to the airframe.
+Nothing else can protect against it, because meaning is not in the schema.
 
 Semantically generic consumers should therefore bind faces ([D-083][d-083]). A visualizer
-needs pose, and every aircraft has one. Aircraft families should export the
-conventional surface such consumers need, a library/migration deliverable (the
-migration outline companion). Wrapper types make face semantics structurally
-checkable. An example is `VelocityData`, an illustrative wrapper type, with its
-`v_eb_b` defined *at the type* as body-origin velocity. A bare vector does not
-wire, and wrapping the wrong quantity is a deliberate lie, not a drift.
+needs pose (position and attitude), and every aircraft model has one. Aircraft
+families should export the conventional surface such consumers need, a library
+deliverable. Wrapper types make face semantics structurally checkable. An
+example is `VelocityData`, an illustrative wrapper type, with its field `v`
+defined *at the type* as body-origin velocity (relative to the Earth, in body
+axes). A bare vector does not wire, and wrapping the wrong quantity is a
+deliberate lie, not a drift.
 
 ### 11.3 Inbound: root inputs, claims and the frozen roster
 
@@ -8487,7 +8488,8 @@ fact the layout does not hold.
 declarations are bare types ([§8.2][s8-2]) and carry no defaults, yet a root input unfed
 by any device must hold a defined value from the first frame. No declaration
 constant could own that value, because the trim service writes root-input values
-it *solved for*, such as throttle and elevator. Export-entry defaults were
+it *solved for*, such as the throttle and elevator settings that hold an
+aircraft in steady flight. Export-entry defaults were
 rejected ([D-047][d-047]). `init!` establishes every root input, and the [trace header](#g-trace-header)
 (the trace's fixed preamble, a checkpoint `init!` takes) captures the result.
 Totality is enforced pre-write at every complete-world application, namely
@@ -8615,8 +8617,10 @@ write-set every poll is the type case. For such a writer merge and overwrite are
 provably the same operation, which makes overwrite a degenerate fast path rather
 than a second semantics. A *sparse* writer stages only what was touched. The GUI
 and a JSON peer are sparse writers, and under overwrite they lose writes
-silently instead. Under overwrite, a pending `flaps` edit is clobbered by an
-unrelated `gear` message, undrained and undiagnosable. The worked example at the
+silently instead. Take an aircraft model with two root inputs, its wing-flap
+setting `flaps` and its landing-gear lever `gear`. Under overwrite, a pending
+`flaps` edit is clobbered by an unrelated `gear` message, undrained and
+undiagnosable. The worked example at the
 end of this section works that hazard through. A user-facing overwrite opt-in
 (`complete(binding)`) is closed ([D-104][d-104]).
 
@@ -8625,14 +8629,15 @@ end of this section works that hazard through. A user-facing overwrite opt-in
 The [levels doctrine](#g-levels-doctrine) says that **staged values are levels, never deltas**
 ([D-024][d-024]), as in `press_count = 17`, never `presses += 1`. Levels are idempotent
 and survive coalescing. Edge logic follows the levels doctrine, and button edges
-ride as monotonic press counters, which devices stage. Accumulators (trim
-offsets, flap detents) are model state, not mapping state ([D-045][d-045]).
+ride as monotonic press counters, which devices stage. Accumulators (values built
+up press by press, such as a pitch-trim offset or the notch a flap lever sits
+in) are model state, not mapping state ([D-045][d-045]).
 
 #### Mappings and conditioning
 
-**Mappings run on the device task** ([D-024][d-024]). Where FlightCore, the predecessor,
-had `assign_input!(mdl, mapping, data)`, the framework has the pure
-`map_input(data, mapping) → batch`. User-extensible code thereby never executes
+**Mappings run on the device task** ([D-024][d-024]). A mapping is the pure
+function `map_input(data, mapping) → batch`, which turns a device's datum into a
+batch and never touches the model. User-extensible code thereby never executes
 inside the loop's frame, and the [trace](#g-trace) (the primary record of a session)
 consists of root-input-level batches.
 
@@ -8649,8 +8654,10 @@ delivers, and running a mouse drag through a deadzone would be absurd. This
 GUI-parity test is what places conditioning upstream.
 
 Aircraft-semantic derivation must *not* ride along ([D-045][d-045]). A command fan-out
-such as the illustrative `q_ref = q_sf · axis` is the case in point. It is
-flight control system (FCS) design and lives in-model, in the avionics.
+such as the illustrative `q_ref = q_sf · axis` is the case in point. It scales
+the conditioned stick axis by a gain `q_sf` into `q_ref`, a pitch-rate reference
+for the control laws to track. It is flight control system (FCS) design and
+lives in-model, in the avionics (the onboard flight systems).
 
 The trace records post-conditioning levels. Those are exactly what the model
 consumed, so [replay](#g-replay) (the ordinary loop, its drain reading the trace) is exact.
@@ -8926,8 +8933,9 @@ header holds the stores and the cells of the [root inputs](#g-root-input) (the r
 own input faces) as values, never the sparse authored overlay. Replay must
 survive edits to declared defaults, the primary-data doctrine ([D-038][d-038]).
 
-An illustrative unfed root input such as `mixture = 0.5` never appears in any
-batch, so replay is broken without the root inputs ([D-047][d-047]). The init/trim
+An illustrative unfed root input, such as an engine's fuel-air mixture setting
+`mixture = 0.5` that no device writes, never appears in any batch, so replay is
+broken without the root inputs ([D-047][d-047]).
 services own root-input initialization ([§14.6][s14-6]), and the checkpoint's table holds
 the values they wrote. The fingerprint and the deployment are the parts of the
 header replay compares rather than restores ([§12.7][s12-7]).
@@ -9002,15 +9010,19 @@ and no rolling window ([D-029][d-029]).
 
 ### 11.6 Devices: one authoring contract, no taxonomy
 
-FlightCore's input/output/GUI trichotomy is lock choreography, not modeling.
-With no lock, the protocol the taxonomy encoded has no referent ([D-025][d-025]). A
+A taxonomy of input, output and GUI devices encodes lock choreography, not
+modeling. Under one shared lock ([§11.1][s11-1]), each kind needs its own rules for when
+it may block and what it may touch while it holds the lock. With no lock, the
+protocol the taxonomy encoded has no referent ([D-025][d-025]). A
 [device](#g-device) is an attached participant in the [periphery](#g-periphery) (everything outside the loop
 that exchanges data with it). A device may be input-only or output-only, and
 those are degenerate uses, not framework classes ([D-025][d-025]). A bidirectional
 network peer is *one* device with one socket and one lifecycle, not two
 framework devices sharing state. An interactive front end is an ordinary device
-too, and it uses every capability of the handle below. The inspector's bridge,
-which serves the browser cockpit, is one. A front end's one genuine
+too, and it uses every capability of the handle below. The browser inspector is
+a client outside the Julia process ([§13.9][s13-9]). Its bridge, the device that serves a
+running simulation over a socket to the browser cockpit, is one. A front end's
+one genuine
 peculiarity, read-modify-write widgets, is not taxonomic ([§11.7][s11-7]).
 
 #### The device handle
@@ -9129,13 +9141,13 @@ One device contract means author-owned loop bodies. A framework-owned hook loop
 would have to ask each device what it waits on, which is the rejected taxonomy
 resurrected as a trait ([D-102][d-102]). Under the author-owned body, every wait
 structure is ordinary user code composed from handle primitives. In the
-sketches, `T16000M` is FlightCore's type for the Thrustmaster T16000M joystick,
-and `UDPInput` is FlightCore's UDP input device type. `Telemetry` is an
+sketches, `Joystick` is an illustrative joystick device type, and `UDPInput` is
+an illustrative UDP input device type. `Telemetry` is an
 illustrative output device type. The sketches map data through the binding's
 `map_input` and `map_output`, described below.
 
 ```julia
-function loop(dev::T16000M, handle)              # timer-driven, full write-set
+function loop(dev::Joystick, handle)             # timer-driven, full write-set
     while running(handle)
         sleep(dev.Δt_poll)
         stage!(handle, map_input(poll_axes(dev), binding(handle))...)
@@ -9174,8 +9186,8 @@ timestamps ride *inside* the handle primitives, which store them in the device's
 own diagnostic cell ([§11.8][s11-8]), so the framework observes activity without owning
 the loop.
 
-FlightCore's device hook **`should_close` dissolves** ([D-102][d-102], [D-373][d-373]). A peer's EOT,
-or any other end a device reaches by itself, is the loop body returning, which is [§12.4][s12-4](6)'s case. The wrapper's
+**A device's voluntary exit is its loop body returning** ([D-102][d-102], [D-373][d-373]). A peer's EOT,
+or any other end a device reaches by itself, is such an exit, which is [§12.4][s12-4](6)'s case. The wrapper's
 exit path releases the device's OS resources and consults `should_abort`.
 Nothing marks the device dead beyond its record. The task has ended,
 `task_state` ([§11.8][s11-8]) says so at the next publication, and its heartbeat goes
@@ -9205,9 +9217,8 @@ heartbeat. Any other exception propagates, and the wrapper turns it into
 `DeviceCrash` ([§12.4][s12-4]).
 
 The classification is the author's, because only they know their parser.
-FlightCore's `InputMappingError` docstring assigned it the same way. What
-changes under the author-owned loop is that no framework per-iteration catch
-site exists, so the framework's contribution is the diagnostic channel, not the
+Under the author-owned loop no framework per-iteration catch site exists, so
+the framework's contribution is the diagnostic channel, not the
 catch. A marked exception type is not provided ([D-105][d-105]). `report!(handle, …)`
 writes device-attributed runtime warnings into that device's diagnostic cell,
 the single-writer entry point into the runtime warning stream ([§13.2][s13-2], [§11.8][s11-8],
@@ -9226,15 +9237,15 @@ legible half is explicit methods returning data, called once at attach on the
 on the device task by the author's own loop:
 
 ```julia
-struct T16000MBinding <: AbstractBinding    # the roots are mandatory: attach! dispatches
+struct JoystickBinding <: AbstractBinding   # the roots are mandatory: attach! dispatches
     table::NamedTuple                       # on ::AbstractDevice, ::AbstractBinding
 end
 
-is_input(::T16000MBinding)  = true     # sides are *declared*, never inferred; the root
-is_output(::T16000MBinding) = false    # carries the false defaults, so silence = absent
-is_greedy(::T16000MBinding) = false    # the claim source within the input side (§11.3)
+is_input(::JoystickBinding)  = true    # sides are *declared*, never inferred; the root
+is_output(::JoystickBinding) = false   # carries the false defaults, so silence = absent
+is_greedy(::JoystickBinding) = false   # the claim source within the input side (§11.3)
 
-claims(b::T16000MBinding)   = ...      # input side:  the enumerated face set → the claim
+claims(b::JoystickBinding)   = ...     # input side:  the enumerated face set → the claim
 map_input(datum, b)                    #              datum → face ⇒ value pairs — user code
 reads(b)                               # output side: labeled §14.4 selectors → one compiled gather
 map_output(nt, b)                      #              the gather's NamedTuple → wire datum
@@ -9275,8 +9286,9 @@ is absolute, and a face selector names a root input or a root-exported face.
 The periphery gets roots where [components](#g-component) (the units of modeling) have one. [§8.5][s8-5]
 refuses a supertype for [class](#g-class) (a component's primitive-vs-assembly status) for
 two reasons, and neither reaches here. First, a component's single-inheritance
-slot is *already spoken for* by the domain hierarchies (`AbstractAircraft`,
-engine families), while a device's and a binding's are vacant. Nothing else
+slot is *already spoken for* by the domain hierarchies of a model library (in an
+aircraft library, an illustrative `AbstractAircraft` and the engine families),
+while a device's and a binding's are vacant. Nothing else
 wants them. Second, a component's class is implementation detail behind its
 contract ([§8.5][s8-5]), while a binding's sidedness is its public contract, the one
 thing every consumer of it must know ([D-177][d-177]).
@@ -9334,9 +9346,10 @@ opportunistic writing to unclaimed faces "for any device" is untouched ([D-044][
 Greediness stays orthogonal to `reads`. A greedy front end may also drive a
 compiled output gather. That combination is legal and currently uninstantiated.
 Its plausible customer is a narrow-wire interactive surface, a motorized control
-board whose detents must be driven back out. The binding stays an `attach!`
-argument, never a device field. The same `T16000M` binds differently per
-aircraft, and narrowing the binding narrows the claim ([§11.3][s11-3]).
+board. Its levers take commands from the user, and motors drive them back to the
+notches the model last set. The binding stays an `attach!` argument, never a
+device field. The same `Joystick` binds differently for each aircraft model, and
+narrowing the binding narrows the claim ([§11.3][s11-3]).
 
 **A second greedy attach stakes the empty remainder** ([D-174][d-174], [D-370][d-370]). The
 complement is computed against the roster as it stands. A greedy binding
@@ -9349,9 +9362,10 @@ the warning lives in that state's status and surfaces through the status record
 ([§11.8][s11-8], [D-250][d-250]). The log line at return is presentation. That is the one honest
 reading of "you asked for what is left and nothing was left".
 
-**Several interactive front ends may be rostered at once** ([D-174][d-174], [D-370][d-370]). A web
-console can claim the autopilot faces beside a second front end claiming the
-flap and gear faces. With explicit claims they are simply two enumerated devices, partitioning
+**Several interactive front ends may be rostered at once** ([D-174][d-174], [D-370][d-370]). Take an
+aircraft model whose root inputs include autopilot settings, the wing-flap
+setting and the landing-gear lever. A web console can claim the autopilot faces
+beside a second front end claiming the flap and gear faces. With explicit claims they are simply two enumerated devices, partitioning
 the surface rather than sharing it.
 
 A front end that takes whatever no other device writes attaches under a greedy
@@ -9385,8 +9399,11 @@ built to refuse.
 
 `TableBinding` is the one shipped binding type, and it is *data-driven* ([D-045][d-045]).
 The framework writes its `map_input` once. A table value (axis/button entry →
-face, deadzone/expo parameters) is constructed per device × aircraft pairing,
-where configurations are made:
+face, deadzone/expo parameters) is constructed per device × aircraft-model
+pairing, where configurations are made. The table below binds a joystick to an
+aircraft model. The stick's fore-aft axis drives the `elevator` face (the pitch
+control), its throttle lever the `throttle` face, and its trigger `brake_count`,
+a count of brake presses:
 
 ```julia
 TableBinding(stick_y  = (face = "elevator", deadzone = 0.05, expo = 0.6),
@@ -9434,12 +9451,14 @@ total, with two outcomes.
   per-boundary publication), visually distinct, with its source ("driven by
   `avionics/throttle_cmd`", the canonical slash form of [§8.6][s8-6]).
 
-This retires FlightCore's dead-slider convention and replaces it with checked
-structure. **A widget is live exactly when the underlying input is yours to
-command in this configuration** ([D-045][d-045]). The dead slider is the throttle of
-`Cessna172Xv1`, the first variant of FlightApps' Cessna 172X model. The engine
-panel's slider is visually live and the avionics silently overwrite it every
-cycle, so who commands what lives in the user's head. User-commandability is a
+**A widget is live exactly when the underlying input is yours to command in
+this configuration** ([D-045][d-045]). Checked structure decides it, never a
+convention. Without the rule, a slider can be dead. Take an aircraft model whose
+engine panel holds a throttle slider, while the avionics (the onboard flight
+systems) compute the throttle command `throttle_cmd` that drives the engine. The
+slider is visually live and the avionics silently overwrite it every cycle, so
+who commands what lives in the user's head. The rule renders that slider
+read-only, with its source `avionics/throttle_cmd`. User-commandability is a
 wiring decision made where configurations are made. Command-plus-manual-override
 is a mux component with a root-wired select. That is explicit structure, not two
 writers racing (the same race as the drag phase in the worked example of [§11.4][s11-4],
@@ -9477,9 +9496,10 @@ scripted `World` wires a [scenario component](#g-scenario-component) into the sa
 `World` exports to root. A scenario component is the home of a sim-time script. At
 run start the switch follows roster claim state. Nominally-connected ports with
 a GUI *override* channel are rejected ([D-045][d-045]). The honest cost stands.
-**Unexported ports are unpokeable** ([D-045][d-045]). FlightCore's poke-any-`u` workflow
-deliberately does not survive the visibility rule of the [contract](#g-contract) (the declared
-interface of a component, [§8.3][s8-3]).
+**Unexported ports are unpokeable** ([D-045][d-045]). To poke a port is to write it
+from outside the model at run time. A front end therefore cannot write an input
+`u` that no assembly above exports, by the visibility rule of the
+[contract](#g-contract) (the declared interface of a component, [§8.3][s8-3]).
 
 #### The peek and the staging contract
 
@@ -9496,7 +9516,8 @@ root input peek the same pending value.
 is [stage-on-interaction](#g-stage-on-interaction) (staging on edit or activation, never per render pass).
 Value widgets (sliders, drags) stage the new absolute level on edit. Edge
 widgets (buttons) stage on activation, as a level computed from the peek. A
-flaps button peeks the current counter `k` and stages `k+1`. The [levels doctrine](#g-levels-doctrine)
+button that lowers an aircraft's wing flaps one notch peeks the current press
+counter `k` and stages `k+1`. The [levels doctrine](#g-levels-doctrine)
 (staged values are levels, never deltas) makes this safe by construction.
 Repeated staging of the same level within a drain window is idempotent, so there
 is no repeat-increment hazard. Multi-click within one window counts correctly
@@ -9516,8 +9537,8 @@ render-rate-while-grabbed to actual edits.
 No claim-transition policy exists, because no claim transition can occur mid-run
 (the freeze, [§11.3][s11-3]). The one liveness-adjacent display rule is the orphan case.
 A read-only widget whose claiming device's task has died renders the fact in its
-source label, such as "claimed by `T16000M` — task dead". `T16000M` is
-FlightCore's type for the Thrustmaster T16000M joystick. The [heartbeat](#g-heartbeat) is
+source label, such as "claimed by `Joystick` — task dead". `Joystick` is an
+illustrative joystick device type. The [heartbeat](#g-heartbeat) is
 surfaced in place ([§12.2][s12-2]). What the widget displays beside that fact is the
 ordinary snapshot value, the orphaned root input's last drained level. An orphan
 widget is a read-only rendering like any other, never a blanked one. An orphaned
@@ -9591,7 +9612,9 @@ crashed one, and the label may. The label text is the client's.
 
 The client's half stays deferred, and `pending.md` (the record of what the
 implementation still owes) tracks it. The built-in GUI's parking ([D-310][d-310]) made
-the client the browser cockpit, which reaches the simulation over the bridge.
+the client the browser cockpit, a front end that runs in a web browser. The
+cockpit reaches the simulation over the bridge, the device that serves a running
+simulation over a socket ([§13.9][s13-9]).
 [D-310][d-310] leaves the bridge's design open. That half covers what the client
 receives beside the three values, how a panel scopes to a child
 component, and the widgets. Its constraints are fixed here. Panels name their
