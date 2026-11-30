@@ -30,16 +30,10 @@ item changes what the spec says, the spec edit is part of the item.
   record and the order of the landing are
   `design/increments/20261130_read_surface/notes_read_surface.md`, whose
   section 17 holds the wrap-up.
-- **The inspector, stage 1**: the static inspector over the descriptor,
-  built in the separate repo `RedstoneInspector.jl`. Its
-  `design/pending.md` holds its state and work order, its
-  `design/roadmap.md` the staging. This repo owes it nothing before the
-  release, and the later stages after.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3 is next
-  here, after the inspector's release, whose diagram chapter 5 shows.
-  The plan, the arc's rulings, the open decisions and the rules for the
+  here. The plan, the arc's rulings, the open decisions and the rules for the
   pages are `design/increments/roadmap_tutorial.md`; the increments'
   records are
   `design/increments/20261118_tutorial_example/notes_tutorial_example.md`,
@@ -74,8 +68,8 @@ item changes what the spec says, the spec edit is part of the item.
   rewords `AlgebraicCycle`'s verdict: a real verdict that rests on a member
   traced structurally reads "presumed real", since the tracer assumes every
   hop through such a member (§13.8). The classification stays `:real`.
-- **The first release.** Registration in General, the tag, and the
-  announcement, in that order. Registration is quiet and the announcement
+- **The first release.** Registration in General, the tag, the inspector's
+  registration, and the announcement, in that order. Registration is quiet and the announcement
   is the public moment, so the announcement waits for everything above.
 - **The inspector, stages 2 to 4**: the bridge, an ordinary device serving
   the handle over a socket; the live inspector, values on the diagram; and

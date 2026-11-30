@@ -357,7 +357,13 @@ the base tick, the multipliers and the frame as B1, with the gains kept as
 B2; the rates of `selection` and of the actuators as B4; and the sensors'
 names and noise densities as B5 and B7.
 
-- **How chapter 5 shows the inspector's diagram.** Increment 3.
+- **How chapter 5 shows the inspector's diagram.** Increment 3. One
+  option since 2026-11-30: the hosted page opens a deployment of the
+  examples' `autopilot` at its cascade level by a link,
+  `https://e271828e.github.io/RedstoneInspector.jl/?example=autopilot_deployment#level=cascade`,
+  from the inspector's release that carries the example link
+  (`RedstoneInspector.jl/design/workspace.md` answer 10). The chapter can
+  link the live diagram beside a picture or in place of one.
 - **What chapter 4 shows of the margins from `A` and `B`**, and which of
   it the testset pins. Increment 1 pins the pitch loop's eigenvalues and
   DC gain only. Increment 3.
@@ -429,8 +435,6 @@ order or side by side.
   is increment 4's to find.
 - CairoMakie adds load and build time to the docs workflow. R21's figures
   are one machine's, and the CI's are estimates until the first push.
-- Chapter 5's diagram depends on the inspector's stage 1 and on a bump of
-  its pin to a revision that has increment 1b's model.
 - Between increments 1 and 4 the package holds today's `closed_loop`
   beside the new functions, so some wiring exists twice for a while.
 - Friction found in the writing may ask for API changes. R17 bounds it.
