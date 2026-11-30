@@ -28,8 +28,8 @@ item changes what the spec says, the spec edit is part of the item.
 - **The spec without Flight.jl.** `design/rules/spec_rules.md` requires the
   spec to stand without Flight.jl and its examples to introduce themselves,
   and the spec does not conform yet. Stage reached: every rewrite is
-  proposed and merged into one diff, which waits for the owner's reading,
-  and nothing is applied. The record and the handover are
+  proposed and merged into one diff, which the owner accepted, and applying
+  it is next. The record and the handover are
   `design/increments/20261130_flight_strip/notes_flight_strip.md`.
 - **The API audit.** The API is reviewed as a whole before the release: the
   friction review first, then the exported-name audit. Until the second

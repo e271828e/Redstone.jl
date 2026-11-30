@@ -22,10 +22,10 @@ comes next and what is out of scope. The stage brief is
   hunks, +710 −503. `spec_proposed.diff` beside this file is that merge.
 - On the merged copy the predecessor's names stand only in Origins, lines
   208 to 216, and the subscripted notation only in §8.6.
-- The owner has seen the classes, the figures and samples, and has ruled
-  on everything in section 2. The owner has not read `spec_proposed.diff`.
-  Nothing is applied until the owner has.
-- The next step is section 7.
+- The owner read `spec_proposed.diff` and accepted it on 2026-11-30, R19.
+  Nothing of it is applied yet.
+- The code spots of R17 are committed, `bb75870e`.
+- The next step is step 3 of section 7.
 
 ## 2. The rulings
 
@@ -101,6 +101,8 @@ coordinator's.
   lines in `src/readers.jl`, `src/declare.jl` and
   `test/test_diagnostics.jl`. The routed subset ran green, 4464 of 4464,
   as a stage commit asks. The gate is owed once for the increment.
+- **R19. The diff is accepted.** The owner read `spec_proposed.diff` as
+  committed in `3b728683` and found it fine. Applying it is the next step.
 
 ## 3. The stages
 
@@ -109,10 +111,10 @@ coordinator's.
 2. **Classify and propose.** Six high-tier agents for the body, then one
    each for §12.5, the log debts with the consistency fixes, the notation
    and the appendices. Done.
-3. **The owner reads the diff.** Next.
+3. **The owner reads the diff.** Done, R19.
 4. **Apply.** The log annotations and the companion paragraphs first, then
    the spec by ranges from the last to the first, the battery after each,
-   one commit each.
+   one commit each. Next.
 5. **Verify.** Mid-tier cold readers over the changed subsections, and a
    per-subsection diff of D-citations and glossary links.
 6. **Guard.** A check that allows the predecessor's names only in Origins.
@@ -163,8 +165,6 @@ P110, P112, P119, P121, P136, P159, P163, P172 to P174 and P177 to P182.
 
 For the owner:
 
-- **The diff.** `spec_proposed.diff` is unread. Everything else the owner
-  was asked is ruled, R16.
 - **Readings taken from names**: `h` as height, `wind_N` as the north
   wind, `e`, `a`, `r` as elevator, aileron and rudder, `damaged` as a
   gear-damage output, `J` as an inertia matrix.
@@ -182,9 +182,9 @@ For whoever applies:
 
 ## 7. What comes next
 
-1. The owner reads `spec_proposed.diff` and the items of section 6.
-   Rulings go into section 2 as they are made, and into
-   `proposals_coordinator.txt` as spans where they change text.
+1. Done: the owner accepted `spec_proposed.diff`. A later ruling goes into
+   section 2, and into `proposals_coordinator.txt` as a span where it
+   changes text.
 2. Regenerate the merge after any change:
    `python3 apply_proposals.py OUTDIR` from this folder. Read what it
    prints: a skip or an unexpected supersession is a defect to fix in
