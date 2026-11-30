@@ -1997,6 +1997,13 @@ artifact, and one raised while mutating state lives in that state's status
 against a separate channel; [D-250][d-250] rejects that switch, and [§13.2][s13-2] states the
 rejection.
 
+Annotation (2026-11-30): the third rejection's reason, stated. A component's
+type may carry many parameters, its children's types among them, so an
+instance or a type rendered in a message runs to many lines and buries the
+message. FlightCore met this in its stack traces and wrote `compact_backtrace`
+to print each frame's function, file and line without the argument types.
+Paths and names stay short whatever the component's type.
+
 **Rejected.**
 - *`error()` strings:* acceptance tests pinned to message text; no batch
   carrier.
@@ -2402,6 +2409,14 @@ assignment math.
 Annotation (2026-10-20): the reads are declared with the full read-selector
 family since [D-124][d-124], which calls the two-selector alternation a pre-[D-095][d-095]
 straggler. The selectors carry [D-095][d-095]'s `get_` prefix.
+
+Annotation (2026-11-30): the recorded closed-loop trim, written in [§14.7][s14-7] as
+`s_update(s) - s = 0` residuals, rests on `s_update` returning the next
+discrete state as a value. The service evaluates it on scratch stores at the
+candidate `s`, so forming the residual writes no authoritative store.
+FlightCore's `f_periodic!` wrote the next discrete state over the current one
+in place, so no residual could be formed on it without destroying the
+candidate. Closed-loop trim was structurally impossible there.
 
 **Rejected.**
 - *Framework decision-variable supertype* (`AbstractTrimState`/`FieldVector`):
