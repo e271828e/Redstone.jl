@@ -13645,7 +13645,11 @@ runs a binding's compiled reader ([§11.6][s11-6]).
 …, y = …)`** ([D-488][d-488]), each the list's labeled values. The lists
 are gathered in turn, and the first with a refusal throws its own. On a
 snapshot that is the `x` list wherever it holds a store selector, and
-`series` takes no tap set for the same reason ([§11.2][s11-2]).
+`series` takes no tap set for the same reason ([§11.2][s11-2]). `gather`
+reads each list as a read set and applies none of linearization's rules
+for a tap ([§14.10][s14-10], [D-490][d-490]). It checks neither which list
+a selector sits in nor that a tap resolves to one scalar, so a tap
+addressing a vector or a struct returns that value whole.
 
 The source decides which selectors resolve. A snapshot is a table source, so
 a store selector on it is refused as `:store_selector`. A simulation or a
