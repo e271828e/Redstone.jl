@@ -141,6 +141,12 @@ Traps the code does not warn about, each hit more than once while building:
   exists is checked by listing every lock wait on the path, `_shutdown!`'s
   catch arm included. A user `shutdown!` waiting on a condition, then the
   `_request_stop!` it calls, parks twice on demand;
+- **a device-ended run has no set length.** Under `run_to_device_stop!` the
+  loop free-runs until the device task acts, and a slow start has taken it
+  past 65,536 boundaries on a CI runner. A test over such a run asserts
+  nothing that depends on its frame count. One that reads a delta off the
+  log passes `log_max = Inf` to its `init!`, since a thinned log keeps
+  `totals` and drops the one snapshot that carries `recent` (§11.8);
 - **never assert `Int(Threads.nthreads() < n)`.** At `-t auto` it reduces to
   `== 0`, and the mechanism can vanish unnoticed. Make the run tight on every
   layout by rostering `Threads.nthreads()` claimless probes, and assert the
