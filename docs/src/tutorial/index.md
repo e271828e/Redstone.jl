@@ -25,3 +25,8 @@ and CairoMakie, and run `using Pkg; Pkg.instantiate()` once.
 1. [The aircraft](@ref): the aircraft as a component, run off trim.
 2. [Trim](@ref): the controls that hold level flight.
 3. [Linearize](@ref): the aircraft's modes and the integration step.
+4. [A first loop](@ref): a pitch hold, designed in continuous time and deployed in discrete time.
+5. [The autopilot](@ref): a cascade with its sensors and its actuators, at three rates.
+6. [Hands on and off](@ref): an engage switch between the pilot and the autopilot, and an engage with no bump.
+7. [Approach and touchdown](@ref): a descent to the ground, where the model stops the run.
+8. [The flight, again](@ref): the flight replayed from its trace and branched from a checkpoint.
