@@ -13096,7 +13096,10 @@ children the author owns.
 to the caller or an equilibrium constraint** ([D-064][d-064]). This is the pre-sweep
 doctrine, and it holds because condition writes precede the first [sweep](#g-sweep) (one
 pass through the execution order against the current state) by definition. The
-first case is trim's `α_filt = α_a` ([§14.2][s14-2]). There α is a *decision variable*, so
+first case is trim's `α_filt = α_a` ([§14.2][s14-2]). It sets an aerodynamics
+component's filtered angle of attack `α_filt`, a state, to the angle of attack
+`α_a` (the angle between the oncoming air and the aircraft's longitudinal axis).
+There α is a *decision variable*, so
 the value is known above, not computable below. The second case is a job for the
 trim service, not for init.
 
@@ -13122,8 +13125,8 @@ Init knowledge is [component](#g-component)-local. An engine component knows
 `n_eng → ω = n_eng·ω_rated`, where `n_eng` is the engine speed as a fraction of
 its rated speed, and nothing above it should have to. Making that locality a
 schema entry was rejected ([D-064][d-064]). That spelling would declare
-`initialize(::C, spec)`, a declarative rebirth of `f_init!`, FlightCore's
-per-model initialization hook. It would also add an [assembly](#g-assembly)-level rule routing
+`initialize(::C, spec)`, a per-component initialization hook taking a declared
+spec. It would also add an [assembly](#g-assembly)-level rule routing
 sub-specs to children. This section covers, in order, the condition method,
 composition by pull, what `set`'s payloads may name, the inert tree, the
 empty-prefix refusal, the [locality law](#g-locality-law) (each level speaks only of its own
@@ -13139,27 +13142,31 @@ extends it through `import Redstone: condition`, as it extends the declaration
 family ([§8.1][s8-1]). No [shadowing check](#g-shadowing-check) (the structural walk's check for a module
 shadowing a declaration) covers it, because a method written to a foreign
 `condition` fails loudly at the owner's pull, as a `MethodError` naming the child
-([D-316][d-316]). In the first block, the engine is an illustrative component named after
-FlightPhysics' `PistonEngine`, and `Phase` an illustrative enum of its modes.
+([D-316][d-316]). In the first block, `PistonEngine` is an illustrative piston-engine
+component whose state `ω` is the engine speed. `Phase` is an illustrative enum
+of its modes.
 
 ```julia
 condition(eng::PistonEngine; n_eng) =
     set(x = (ω = n_eng * eng.ω_rated,), m = (phase = Phase.running,))
 ```
 
-Fragments are composed by *pull* from the structure's owner, here `C172XSystems`
-(the C172X aircraft's systems assembly, after FlightApps' `C172X.Systems`). In
-the block, `α_filt` and `β_filt` are the aerodynamics' filtered airflow angles,
-set to the angle of attack `α_a` and the sideslip `β_a`.
+Fragments are composed by *pull* from the structure's owner, here
+`AircraftSystems` (an illustrative aircraft's systems assembly). Its child
+`pwp` is the powerplant, an assembly whose child `engine` is the `PistonEngine`.
+Its child `aero` is the aerodynamics component. In the block, `α_filt` and
+`β_filt` are the aerodynamics' filtered airflow angles, set to the angle of
+attack `α_a` and the sideslip `β_a`. These are the two angles at which the
+oncoming air meets the aircraft.
 
 ```julia
-condition(sys::C172XSystems; n_eng, α_a, β_a) = combine(
+condition(sys::AircraftSystems; n_eng, α_a, β_a) = combine(
     at("pwp/engine", condition(sys.pwp.engine; n_eng)),
     at("aero",       set(x = (α_filt = α_a, β_filt = β_a))))
 ```
 
-Dispatch selects variant-specific methods, so the actuation split between
-Flight.jl's two Cessna 172 variants, c172s and c172x, costs no upstream edits.
+Dispatch selects variant-specific methods, so two aircraft variants that differ
+in their actuation each take their own method with no upstream edits.
 
 `set`'s payloads speak only about the component at the authoring point.
 Addressing children is exclusively the job of [`at`](#g-at) (the scoping combinator), so
@@ -13201,9 +13208,8 @@ payloads. Composition checks three things, each by type or length alone, and
 none allocates. No `set` payload is `nothing`, each combinator operand is a
 node, and each `at` prefix is nonempty. A `set` payload of `nothing`
 is `ConditionNodeMisuse` with reason `:set_payload` ([Appendix C][sC], [D-437][d-437]).
-A bare payload's shape is checked at resolution ([§14.3][s14-3]). The trim of
-Flight.jl's Cessna 172 model (`c172.jl`) writes each trial state through
-FlightPhysics' `assign!`, a loop that allocates nothing. That property holds of
+A bare payload's shape is checked at resolution ([§14.3][s14-3]). Writing each
+trial state of a trim allocates nothing. That property holds of
 the construction with literal prefixes and of the specialized `apply!` that
 writes the tree ([§14.4][s14-4]) alike. An evaluation's cost is therefore the sweep it
 feeds.
@@ -13336,7 +13342,7 @@ A leaf already at the activation's scalar type is decision-descended. Under a
 `Dual`-seeded evaluation of a type-stable `trim_condition(d)`, every
 decision-descended leaf is `Dual`-typed in the shape ([§14.7][s14-7]). Such a leaf takes
 the type's ordinary `convert`/constructor methods *at that eltype*. An authored
-`RQuat` (FlightPhysics' rotation quaternion) of `Dual`s becomes the `SVector{4}`
+`RQuat` (an illustrative unit-quaternion type for rotations) of `Dual`s becomes the `SVector{4}`
 state leaf at `Dual`, with the partials flowing through untouched. That
 untouched flow of partials is what makes the seeded decisions reach the [sweep](#g-sweep) at
 all. At the [nominal](#g-nominal) activation (the `Float64` one), the same rule is the
@@ -13382,8 +13388,8 @@ is therefore resolve-once/execute-many.
 - **Specialized `apply!` serves the service that iterates**, trim's per-evaluation
   write ([D-066][d-066]). It applies its own plan, whose contents [§14.3][s14-3] gives. It unrolls
   [stores](#g-store) (the framework-owned homes of components' `x`, `s` and `m` state)
-  through the baked [lenses](#g-lens) and converters. Those are the same machine operations
-  as the in-place writes of FlightPhysics' `assign!`, with no allocation, no
+  through the baked [lenses](#g-lens) and converters. Those are plain in-place
+  writes, with no allocation, no
   strings and no dispatch. The per-iteration shape check is the mechanism of
   [§9.5][s9-5] transferred. The tree type is proven by dispatch, and it carries the full
   nesting, every field name and leaf type. A `===` comparison of each prefix
@@ -13413,10 +13419,9 @@ The per-iteration ledger for trim has four terms. They are the user [fragment](#
 math, the primitives' stores, the folded shape check and the [sweep](#g-sweep) (one pass
 through the execution order against the current state). A fragment is the leaf
 node of the condition algebra, built by `set`. The fragment math is the domain
-computations, unchanged from Flight.jl's, plus building the tree, which with
-literal prefixes allocates nothing ([§14.2][s14-2]). The sweep dominates, exactly as
-`f_ode!` does in FlightCore, where it is the continuous-dynamics function a
-model extends.
+computations any initialization would perform, plus building the tree, which
+with literal prefixes allocates nothing ([§14.2][s14-2]). The sweep dominates,
+since it is one pass through the whole execution order.
 
 `apply!` ends at established stores. Making the model *coherent* is the job of
 [boundary zero](#g-boundary-zero) (the initialization boundary, the ordinary [macro-sequence](#g-boundary-sequence) with an
@@ -13434,7 +13439,8 @@ The first four are the path selectors. Each names a [primitive](#g-primitive)
 by its path and reads what that primitive holds, a state field, its
 derivative, a mode or an output port. **`get_mode` reads one field of a
 component's `m` store, as `get_state` reads one state field**
-([D-490][d-490]), as in `get_mode("engine", :phase)`. A condition writes
+([D-490][d-490]), as in `get_mode("engine", :phase)`, which reads an engine
+component's operating phase. A condition writes
 all three stores, and the store selectors read all three. **A path selector always takes its path, and
 the empty path names the level the read stands at** ([D-487][d-487]), so
 `get_output("", :V)` reads the port `V` of a primitive root. The last two
@@ -13448,9 +13454,12 @@ names of the family differ only by a side.
 
 **`leaf` is a [leaf address](#g-leaf-address)** ([D-276][d-276]). It is the field or [face](#g-face) name (the name a port
 wears on its component's boundary), followed by `.name` and `[k]` or `[k,l]`
-steps in any order, as in `"pose.q_eb[2]"`, `"ω_eb_b[1]"` or `"J[1,3]"`. **A bare
+steps in any order, as in `"pose.q[2]"`, `"ω[1]"` or `"J[1,3]"`. These
+illustrative addresses name a vehicle's attitude quaternion `q` inside a pose
+bundle `pose`, its angular velocity `ω` and its inertia matrix `J`. **A bare
 `Symbol` is the short form of a plain name**, so `get_state("kin", :θ)` reads
-`get_state("kin", "θ")` ([D-276][d-276]). A [bare store](#g-bare-store) (a store declared as one leaf) has the field `x`,
+`get_state("kin", "θ")` ([D-276][d-276]). Here `kin` is a kinematics component
+and `θ` its pitch angle. A [bare store](#g-bare-store) (a store declared as one leaf) has the field `x`,
 `s` or `m`, and a headless store-selector address may stand for any of
 them. **Where the addressed
 store is bare, an address that is empty or begins at its first step takes
@@ -13483,9 +13492,11 @@ contain a dot ([§8.6][s8-6]), so on `get_input_face` and `get_output_face`
 the head is matched rather than parsed ([D-418][d-418]). The head is the
 longest declared face name that is a prefix of the address and is followed
 by the end, a `.` or a `[`. A `Symbol` leaf names the face whole, with no
-steps. So `get_input_face("wing.throttle")` and `get_input_face("wind[1]")`
-both resolve, and where faces `a` and `a.b` both exist, `"a.b"` names the
-face `a.b`.
+steps. Suppose a wingman aircraft mounted at `wing` surfaces its throttle as
+the root input face `wing.throttle` ([§14.9][s14-9]), and the root input face
+`wind` holds a wind-velocity vector. Then `get_input_face("wing.throttle")` and
+`get_input_face("wind[1]")` both resolve, and where faces `a` and `a.b` both
+exist, `"a.b"` names the
 
 **Each step is checked at resolution against the type resolved so far** ([D-276][d-276]). A
 `.name` step needs an isbits struct with that field. An index step needs an
@@ -13519,7 +13530,8 @@ of the addressed primitive is refused with what feeds that port**
 ([D-488][d-488]), a producer's output port or a root input, as
 `ReadResolution` with reason `:input_port_not_output`. The refusal thereby
 gives the address the value can be read at. At a primitive root the root
-inputs are the primitive's own input ports, so `get_output("", :δe)` is
+inputs are the primitive's own input ports, so `get_output("", :δe)` (with `δe`
+an elevator-deflection input) is
 refused too, and the refusal names the reads that reach the value,
 `get_input_face(:δe)` and `signal(source, "", :δe)`.
 
@@ -13623,10 +13635,16 @@ surfaces serve that, `gather` and the value reads `signal`, `state` and
 `Model` or a snapshot and returns its value, and `gather(source, read_set)`
 returns a read set's values as a labeled NamedTuple** ([D-488][d-488]).
 
+In the block, `vehicle` is an illustrative aircraft assembly. Its child
+`airflow` publishes the equivalent airspeed `EAS` (the airspeed corrected to
+sea-level air density). Its child `dynamics` holds `ω` as state, and the label
+`pitch_rate` names its second component. The last line reads the `pose` face
+of the wingman mounted at `wing`.
+
 ```julia
 gather(sim, get_output("vehicle/airflow", :EAS))
 gather(sim, reads(EAS = get_output("vehicle/airflow", :EAS),
-                  q = get_state("vehicle/dynamics", "ω_eb_b[2]")))
+                  pitch_rate = get_state("vehicle/dynamics", "ω[2]")))
 gather(latest(sim), at("wing", reads(pose = get_output_face(:pose))))
 ```
 
@@ -13667,12 +13685,13 @@ the derivative stays a read of theirs ([§14.7][s14-7], [§14.10][s14-10]).
 ([D-488][d-488]). `signal(source, path, name)` returns one signal of the
 table, `state(source, path)` a component's whole state from whichever home
 owns it, and `modes(source, path)` its modes whole ([§7.3][s7-3]). Julia's
-own access walks into the value.
+own access walks into the value. The block reads the aircraft of the `gather`
+block above, whose child `kinematics` publishes the `pose` port holding `q`.
 
 ```julia
 signal(sim, "vehicle/airflow", :EAS)
-signal(sim, "vehicle/kinematics", :pose).q_eb[2]
-state(sim, "vehicle/dynamics").ω_eb_b[2]
+signal(sim, "vehicle/kinematics", :pose).q[2]
+state(sim, "vehicle/dynamics").ω[2]
 ```
 
 `state` and `modes` return `nothing` at a component with no store of the
@@ -13773,8 +13792,9 @@ boundary, the ordinary macro-sequence with an empty integrate) means for trim.
   state** ([§9.4][s9-4], [D-481][d-481]).
 - Events run. A condition can land a guard [predicate](#g-predicate), a `Bool`-valued form or
   the sign of a continuous function, in [holding](#g-edge-semantics) territory (firing on not-holding
-  → holding transitions, never bare sign changes). An authored stall flag, or a
-  strut authored into contact, does exactly that. The event then fires visibly
+  → holding transitions, never bare sign changes). A stall flag authored on an
+  aerodynamics component, or a landing-gear strut authored into ground contact,
+  does exactly that. The event then fires visibly
   at `t₀` rather than one step later. The prior rule grounds that timing ([§10.6][s10-6],
   [D-292][d-292]). Boundary zero establishes every guard [prior](#g-prior) (the event's stored
   predicate sample from the previous boundary) as not-holding. Suppressing those
@@ -13841,18 +13861,18 @@ boundary, the ordinary macro-sequence with an empty integrate) means for trim.
   iterations are raw write → sweep → read cycles on the activation, with no
   boundaries, no events and no `s_update`. Only the committed solution
   executes boundary zero.
-- A guard firing at commit is a wanted failure signal. The hand-written trim
-  asserts (no gear strut in ground contact, engine speed `ω` above `ω_idle`) of
-  Flight.jl's two Cessna 172 variants, c172s and c172x, become the model's own
-  event logic, surfaced through the ordinary machinery instead of `@assert`. A
-  handler that fires at commit moves the committed stores off the solved point.
-  Saying nothing would relocate warn-but-assign, where the trim of Flight.jl's
-  Cessna 172 model (`c172.jl`) warns on a failed optimization and assigns its
-  result anyway. **The channel that says it is the trim report** ([§14.8][s14-8], [D-126][d-126]).
+- A guard firing at commit is a wanted failure signal. The physical
+  requirements of a trim point belong in the model's own event logic, surfaced
+  through the ordinary machinery. Two examples are that no landing-gear strut is
+  in ground contact and that the engine speed `ω` stays above its idle speed
+  `ω_idle`. A handler that fires at commit moves the committed stores off the
+  solved point. Saying nothing would relocate warn-but-assign, the practice of
+  warning on a failed optimization and assigning its result anyway. **The
+  channel that says it is the trim report** ([§14.8][s14-8], [D-126][d-126]).
 - A commit-fired handler is not the only mover. **Projection is the second, and it
   is unconditional** ([D-155][d-155]). Boundary zero's *first* act is `x_projection`, so the
-  committed `x` is `x_projection(x*)`, not the solver's `x*`. An attitude
-  quaternion renormalized by a few ulps is the canonical case. That move is
+  committed `x` is `x_projection(x*)`, not the solver's `x*`. The typical case
+  is the first bullet's, an attitude quaternion renormalized by a few ulps. That move is
   legitimate, wanted, and usually invisible in the residuals. But the point the
   stores sit at is no longer the point the solver's convergence verdict was read
   at ([§14.8][s14-8]). Both movers take the same remedy, specified with the report in
@@ -13891,9 +13911,9 @@ exactly as it was, the same posture as failed trim.
 **The [probe](#g-probe-value)-value barrier is structural** ([D-068][d-068]). The `probe_value` synthesis
 (zero, false, the first enum value or `T()`) exists so build-time probes can
 exercise code with fabricated inputs ([§9.3][s9-3]). A fabricated zero is a fine probe
-input and a terrible flight condition. A silently zeroed `mixture`, the mixture
-setting of FlightPhysics' `PistonEngine`, kills the engine and sends the user
-debugging aerodynamics. The services path simply contains no call to it. A root
+input and a terrible flight condition. A silently zeroed `mixture`, the
+fuel-air mixture setting of an illustrative piston-engine component, kills the
+engine and sends the user debugging aerodynamics. The services path simply contains no call to it. A root
 input gets a condition value or the application errors, with no third branch.
 [Replay](#g-replay) (the ordinary loop with its drain reading the trace) likewise never
 synthesizes. The [trace header](#g-trace-header) (the trace's fixed preamble) holds every
@@ -13902,11 +13922,11 @@ is complete by construction. That discharges the requirement that a root input
 no device feeds hold a defined value from the first frame ([§11.3][s11-3]).
 
 **Baselines are aircraft-shipped condition functions**, layered by `override`
-([D-068][d-068]). Nobody hand-writes ~20 root-input values per script. In Flight.jl the
-`@kwdef` defaults of `SystemsInitializer`, the systems initializer of its Cessna
-172 model (`c172.jl`), carry that load. Their successor is ordinary user math in
-one authoritative home, such as `ready_for_taxi(ac)` or `cold_and_dark(ac)`,
-returning full-coverage conditions. But "baseline plus tweaks" collides with the
+([D-068][d-068]). Nobody hand-writes a value for every root input in every
+script. A baseline carries that load as ordinary user math in one authoritative
+home, returning a full-coverage condition. Two illustrative baselines of an
+aircraft `ac` are `ready_for_taxi(ac)`, engine running on the ground, and
+`cold_and_dark(ac)`, parked with every system off. But "baseline plus tweaks" collides with the
 duplicate-leaf error ([§14.2][s14-2]) by design. The collision *is* the intent, and **the
 fourth node type, `override(base, patch)`, exists for it** ([D-068][d-068]). It is ordered
 and asymmetric, where [`combine`](#g-combine) is symmetric and collision-intolerant. At
@@ -13946,11 +13966,21 @@ It is closed because the lift ([§14.9][s14-9]) is field-by-field.
 its own convergence test. [`at`](#g-at) (the scoping combinator storing a path
 prefix beside a node) passes it through untouched ([D-118][d-118]).
 
-The problem below is [worked](#g-worked) (spelled in full against a concrete case). It is the
-cruise case of Flight.jl's Cessna 172 model (`c172.jl`), reduced to its
-three-equation core. The real problem is the same shape with the full 7-variable
-search, and the θ-constraint elimination survives inside its condition function,
-which the worked problem calls `trim_condition`.
+The problem below is [worked](#g-worked) (spelled in full against a concrete case). It
+trims an illustrative aircraft in steady cruise, reduced to three equations.
+Its decisions are the throttle setting, the elevator deflection and the angle
+of attack `α` (the angle between the body's nose axis and the oncoming air).
+The user's `trim_condition` turns them, with the targets in `params`, into a
+condition on the aircraft. It also derives what need not be searched for, such
+as the pitch angle the angle of attack and the requested flight path imply.
+The reads take the derivatives of two states of the dynamics component at
+`"vehicle/dynamics"`, its velocity `v` and its angular velocity `ω`, both in
+body axes. `EAS` is the equivalent airspeed (the airspeed corrected to
+sea-level air density) that the air-flow component at `"vehicle/airflow"`
+publishes. The residuals ask for zero acceleration along the body's nose axis
+and its vertical axis, components 1 and 3 of `v̇`, and for zero pitch
+acceleration, component 2 of `ω̇`. A full six-degree-of-freedom trim has the
+same shape with more decisions and more equations.
 
 ```julia
 cruise = TrimProblem(
@@ -13958,25 +13988,24 @@ cruise = TrimProblem(
     lower      = (throttle = 0.0, elevator = -1.0,  α = -0.1),
     upper      = (throttle = 1.0, elevator =  1.0,  α =  0.3),
     condition  = d -> trim_condition(ac, params, d),    #params closed over (§14.2)
-    reads      = reads(v̇_b = get_deriv("vehicle/dynamics", :v_eb_b),
-                       ω̇_b = get_deriv("vehicle/dynamics", :ω_eb_b),
-                       EAS = get_output("vehicle/airdata", :EAS)),
-    residuals  = (r, d) -> (axial_force  = r.v̇_b[1],
-                            normal_force = r.v̇_b[3],
-                            pitch_moment = r.ω̇_b[2]),
+    reads      = reads(v̇ = get_deriv("vehicle/dynamics", :v),
+                       ω̇ = get_deriv("vehicle/dynamics", :ω),
+                       EAS = get_output("vehicle/airflow", :EAS)),
+    residuals  = (r, d) -> (axial_force  = r.v̇[1],
+                            normal_force = r.v̇[3],
+                            pitch_moment = r.ω̇[2]),
     tolerances = (axial_force = 1e-3, normal_force = 1e-3, pitch_moment = 1e-4),
     checks           = (r, d) -> (EAS = r.EAS - params.EAS,),  # read back after the commit
     check_tolerances = (EAS = 0.1,))
 ```
 
 The rest of the section takes what the author ships one piece at a time,
-against Flight.jl's `c172.jl`.
+against this example.
 
 #### Decisions and parameters
 
-FlightPhysics' decision-variable supertype, `AbstractTrimState{N}`, is dropped. It
-is an alias of StaticArrays' `FieldVector{N, Float64}`. Its only job was
-vectorization, and vectorization is the service's ([D-069][d-069]). The service packs and
+The decisions are a plain NamedTuple, and no framework type wraps them.
+Packing them into the solver's vector is the service's job ([D-069][d-069]).
 unpacks by field order, and that order is the `guess` NamedTuple's own. This [seam](#g-seam)
 runs on the rule [§9.5][s9-5] states, "the names are the pairing, order carries no
 semantics" ([D-151][d-151]). `lower` and `upper` are checked at setup for key-set equality
@@ -13988,9 +14017,10 @@ Guess, bounds and the returned solution share one spelling, and
 `Base.merge(guess, (throttle = 0.3,))` is free warm-start tweaking. An author who
 wants a documented `@kwdef` struct keeps it privately and converts.
 
-`TrimParameters` is the struct in Flight.jl's `c172.jl` that holds a trim's
-targets and settings. **`TrimParameters` stays a plain user struct** the
-framework never sees ([D-069][d-069], [D-118][d-118]). The assignment is the
+The example's `params` is a `TrimParameters`, an illustrative record of the
+trim's targets and settings, such as the requested equivalent airspeed.
+**`TrimParameters` is a plain user struct** the framework never sees
+([D-069][d-069], [D-118][d-118]).
 pure `trim_condition(ac, params, d)` [fragment](#g-fragment)-tree function
 ([§14.2][s14-2]), applied per iteration by the compiled plan ([§14.4][s14-4]).
 
@@ -14067,8 +14097,10 @@ them ([§14.8][s14-8]). Setup observes their return's shape at the guess
 evaluation, as it observes the residuals' ([§14.8][s14-8]). Their reads join
 the problem's one read set.
 
-The reason for the checks lies in analytic elimination. Under it, the
-condition math pins the airspeed and the flight-path angle from the targets
+The reason for the checks lies in analytic elimination (solving unknowns in
+closed form inside the condition instead of searching for them). Under it,
+the condition math pins the airspeed and the flight-path angle (the angle of
+the velocity above the horizon) from the targets
 and the atmosphere the user's `params` record holds, while the world measures
 against the atmosphere the [baseline](#g-baseline) wrote. If the two disagree,
 the residuals vanish at a true equilibrium that is not the requested point,
@@ -14083,21 +14115,21 @@ is always zero ([D-262][d-262]).
 
 #### The formulation
 
-**Flight.jl's trim formulation is correct at its core and survives verbatim as
-user math** ([D-069][d-069]). That core is analytic elimination, namely FlightPhysics'
-`θ_constraint` substituting the pitch constraint, filter and actuator equilibria
-imposed by construction, and the minimal 7-variable search over `c172.jl`'s
-`TrimState`. The services hold the discrete tier through the solve
-([§14.8][s14-8], [D-213][d-213]), so a controller's stores are not decisions,
-and the values that keep a closed loop at rest, such as each integrator's
-trim value, are the author's to derive and write into the condition
-([D-063][d-063]).
+**Analytic elimination is user math, written into the condition function**
+([D-069][d-069]). The author solves in closed form whatever need not be
+searched for, and the condition writes it. The pitch angle follows from the
+pitch constraint (the attitude that the angle of attack and the requested
+flight path imply). Filter and actuator states sit at their equilibria by
+construction. The search then runs over the remaining decisions alone. The
+services hold the discrete tier through the solve ([§14.8][s14-8],
+[D-213][d-213]), so a controller's stores are not decisions, and the values
+that keep a closed loop at rest, such as each integrator's trim value, are
+the author's to derive and write into the condition ([D-063][d-063]).
 
-What changes is the numerics. Trim is a square root-find. The Cessna 172
-model's derivative-free scalar minimization over $\|r\|^2$ against a hand-scaled
-absolute `stopval` was the rational choice only because Jacobians through
-FlightCore's mutating `f_ode!` chain and the assignment math were out of reach
-([D-069][d-069]).
+Trim is a square root-find, and its numerics follow from that. A
+derivative-free minimization of the scalar $\|r\|^2$ against a hand-scaled
+absolute threshold is the rational choice only where Jacobians through the
+model and the assignment math are out of reach ([D-069][d-069]).
 
 The *default* is nonlinear least squares on $r(d)$ with exact AD Jacobians, in
 the trust-region/Levenberg–Marquardt family ([§14.8][s14-8], [D-069][d-069]).
@@ -14116,10 +14148,10 @@ a nonzero residual identifying the impossible balance. At the solution,
 $\partial r / \partial d$ is free flight-physics data (control effectiveness)
 that cross-checks linearization.
 
-**The derivative-free scalar path would survive as the fallback**, with
-Flight.jl's algorithm as its degenerate case ([D-069][d-069]). [§14.8][s14-8]
-gives the normalization of the residuals against the tolerances that would
-repair the hand-scaled absolute threshold.
+**A derivative-free scalar path is designed as the fallback**, the service
+minimizing the squared residuals ([D-069][d-069]). [§14.8][s14-8] normalizes
+the residuals against the tolerances there, so the fallback's threshold is
+dimensionless.
 
 #### Recorded extensions
 
@@ -14128,9 +14160,10 @@ worked-out extension deliberately left unimplemented, its seams named)
 ([D-069][d-069]). They are closed-loop sampled-data trim and on-ground static
 equilibrium, each simply another problem value over the same service.
 Closed-loop trim appends `s_update(s) - s = 0` residuals via a nondestructive
-[scratch](#g-scratch) evaluation of `s_update`, which was structurally
-impossible under FlightCore's mutating `f_periodic!`. On-ground static equilibrium
-solves strut compressions and attitude against gear forces.
+[scratch](#g-scratch) evaluation of `s_update`. On-ground static equilibrium
+finds how an aircraft rests on its landing gear. Its decisions are the
+compression of each gear leg and the attitude, balanced against the forces
+the gear exerts.
 
 ### 14.8 The trim service: solver seam, scratch stores, commit and report
 
@@ -14209,12 +14242,12 @@ loop of Levenberg–Marquardt (LM) tests exactly what the service will re-test.
 
 The derivative-free fallback is designed and not yet built, and `pending.md` lists
 it ([D-070][d-070]). In the design it is `NLoptBackend(:LN_BOBYQA)` in a package extension.
-It would pass `nothing` for the Jacobian, keep Flight.jl's algorithm one keyword
+It would pass `nothing` for the Jacobian, sit one keyword away from the default
 away, and leave the framework core carrying zero optimizer dependencies. For
 that fallback the service would square *and normalize*. The objective minimized
 would be $\sum_i (r_i/\mathit{tol}_i)^2$ with `stopval = 1`. That objective is
-dimensionless where the threshold in Flight.jl's Cessna 172 model (`c172.jl`) was
-hand-scaled and absolute ([§14.7][s14-7]). It is a well-scaled valley where a raw
+dimensionless, where an absolute threshold on $\|r\|^2$ must be scaled by hand
+([§14.7][s14-7]).
 $\|r\|^2$ sums forces against moments.
 
 The two criteria cannot disagree in the dangerous direction, because of this
@@ -14239,9 +14272,10 @@ nearest point inside it, and every point the backend sees and returns lies in
 the box. Setup's evaluation of the guess reads the guess as authored. A
 decision variable saturated
 *at the solution* is listed in the report's saturated list, as
-`(:elevator, :upper)`. That is the classic CG-limit diagnostic (CG is the center
-of gravity), which Flight.jl's trim leaves inferable only from mysterious
-residuals.
+An elevator (the tail surface that sets an aircraft's pitching moment)
+pinned at a bound is the classic sign that the center of gravity lies
+outside the range the elevator can trim. The report names the bound, so the
+user need not infer the cause from residuals that will not vanish.
 
 #### Scratch stores
 
@@ -14311,9 +14345,8 @@ one Dual-seeded sweep yielding `r` from the value parts and `J` from the partial
 together ([D-069][d-069]). No convergence means no commit. Non-convergence is the
 service's box test failing at the returned point, whatever status the backend
 attached to it ([D-150][d-150]). No commit means the sim is bit-for-bit untouched,
-including "never initialized". Flight.jl's warn-but-assign, where the Cessna 172
-trim warns on a failed optimization and assigns its result anyway, is
-structurally impossible.
+A failed solve that warns and assigns its result anyway is structurally
+impossible.
 
 The same structure covers an interrupt. Ctrl-C during a long solve cuts a
 call operating on per-invocation scratch stores. No commit has
@@ -14437,8 +14470,9 @@ boundary-zero sweep, so they cost no evaluation of their own. No commit means
 no checks, exactly as for the committed-state residuals.
 
 **Non-convergence never throws** ([D-070][d-070]). It is an expected *outcome*, not broken
-machinery ([§13.5][s13-5]). When trims span the flight envelope, hitting the infeasible
-edge is information.
+machinery ([§13.5][s13-5]). When trims span the flight envelope (the range of
+speeds and altitudes an aircraft can fly), hitting the infeasible edge is
+information.
 
 A malformed problem is a different case. It fails at setup with a
 `DiagnosticError` carrying `TrimProblemInvalid` ([Appendix C][sC]). The
@@ -14505,25 +14539,24 @@ build's single evaluation of a user function) fail with a culprit-naming
 `MethodError` or `InexactError` ([D-307][d-307]). `build(world; activations)` puts the probe in
 CI ([D-280][d-280]). The robustness comes from enforcement, not hope.
 
-A migration audit of Flight.jl's Cessna 172 model against this obligation took
-one afternoon. Its findings on tables and saturations follow ([D-070][d-070]), and its
-two Flight.jl-only findings, on the landing gear and the `norm`-at-zero guards,
-are in the `migration_outline.md` companion.
+Two common constructs show what the obligation asks of model code
+([D-070][d-070]).
 
-- `Interpolations.jl` tables (propeller coefficient maps, engine maps) must accept
-  generic scalars. They do. A call `itp(x::Dual)` works through the
-  `BSpline`/`scale`/`extrapolate` compositions in Flight.jl's tables. Prefer cubic
-  knots over linear where partials matter, though, since linear knots make
-  Jacobian elements piecewise-constant. That is no regression against finite
-  differences ([D-307][d-307]). A manual chain rule via `Interpolations.gradient` is the
-  escape hatch for anything exotic, and the pattern for wrapping non-Julia black
-  boxes ([§14.10][s14-10], [D-266][d-266]).
-- In-model saturations (actuator limits, idle/FRC clamps) zero Jacobian columns
-  when active. FRC is the friction constraint compensator of FlightPhysics'
-  piston engine (`piston.jl`). LM damping tolerates the rank deficiency ([D-070][d-070]).
-  The report's `saturated` list names a decision only at its own bound, so an
-  in-model saturation shows in the Jacobian's zero columns rather than in the
-  report. Cruise trim leaves those saturations inactive.
+- Interpolated tables, such as a propeller's or an engine's performance maps,
+  must accept generic scalars. Tables built with `Interpolations.jl` (a Julia
+  package of interpolation schemes) do. A call `itp(x::Dual)` works through
+  its `BSpline`/`scale`/`extrapolate` compositions. Prefer cubic knots over
+  linear where partials matter, though, since linear knots make Jacobian
+  elements piecewise-constant. That is no regression against finite
+  differences ([D-307][d-307]). A manual chain rule via
+  `Interpolations.gradient` is the escape hatch for anything exotic, and the
+  pattern for wrapping non-Julia black boxes ([§14.10][s14-10], [D-266][d-266]).
+- In-model saturations, such as actuator limits or an engine model's idle
+  clamp, zero Jacobian columns when active. LM damping tolerates the rank
+  deficiency ([D-070][d-070]). The report's `saturated` list names a decision
+  only at its own bound, so an in-model saturation shows in the Jacobian's
+  zero columns rather than in the report. A trim away from every limit, such
+  as the cruise trim of [§14.7][s14-7], leaves them inactive.
 
 The derivative-free fallback would be chosen per call, through the one
 `backend =` keyword.
@@ -14623,22 +14656,20 @@ environment face would therefore be applicable only to those rigs where that
 face happens to be unconnected. The relocatability this section exists to
 guarantee would be lost.
 
-**The world wrapper dissolves** ([D-071][d-071]). FlightPhysics' world initializer, its
-method of FlightCore's `f_init!` on a FlightCore `Model{<:SimpleWorld}` (initialize
-environment, then call the aircraft's trim), has no successor method. The
-environment, the other aircraft and all root inputs are covered by the `baseline`
-condition ([§14.6][s14-6]), applied once at setup. The commit is
-`override(baseline, at(mount, condition(d*)))`. Method nesting became value
-layering.
+**A world around a trimmed aircraft is initialized by the `baseline`
+condition alone** ([D-071][d-071]). The world needs no initialization method
+of its own. The environment, the other aircraft and all root inputs are
+covered by the `baseline` ([§14.6][s14-6]), applied once at setup. The commit
+is `override(baseline, at(mount, condition(d*)))`, so the world's
+initialization is a layering of values.
 
 "Aircraft as root" is a thin rig. **Design tasks use the rig this design records,
 [`design_world(ac)`](#g-design_world)** ([D-071][d-071]). They need one because by default the aircraft is not
 literally the root. Its environment inputs are function-valued signals ([§4.4][s4-4]),
-wired from provider components. The rig is `design_world(ac)` = aircraft +
-`SimpleAtmosphere(wind = NoWind())` + `HorizontalTerrain`, where `SimpleAtmosphere`
-and `NoWind` are FlightPhysics' atmosphere types. `design_world` promotes the ad-hoc
-atmosphere and terrain FlightCore `Model`s inside Flight.jl's `linearize` to a named
-artifact. There is one mechanism. The "root" case is the shallowest world, and
+The rig is `design_world(ac)` = aircraft + `SimpleAtmosphere(wind = NoWind())`
++ `HorizontalTerrain`. `SimpleAtmosphere` is an illustrative atmosphere
+component, here given still air through the wind model `NoWind`, and
+`HorizontalTerrain` an illustrative level terrain.
 the trim problem mounts at `"aircraft"` like anywhere else.
 
 Leaving an environment face *unconnected* is legal by construction, though, for an
@@ -14676,10 +14707,9 @@ derivative rule.
 
 #### The tap set
 
-Flight.jl's per-aircraft `XStateSpace`/`UStateSpace`/`YStateSpace` structs,
-plus the `get_*_ss`/`assign_*_ss!` shuttle methods, run to ~150 lines of
-bookkeeping per variant. All of it becomes three [selector](#g-selector)
-lists (the closed family of deferred reads resolving against a source).
+Linearization seeds states and inputs and reads outputs. The author declares
+all three as [selector](#g-selector) lists (the closed family of deferred
+reads resolving against a source).
 **The three lists are declared together as one tap set,
 `taps(x = …, u = …, y = …)`** ([D-072][d-072], [D-272][d-272]). Membership is
 closed per list. The `x` list takes `get_state`, the `u` list `get_input_face`,
@@ -14700,9 +14730,16 @@ and so is a member in the wrong list. A second tap resolving to a site already
 seeded is rejected naming the earlier label, since one site is one column and a
 second seed there would overwrite the first ([D-272][d-272], [D-419][d-419]).
 
+The sketch below declares taps on an illustrative aircraft. Its `x` list
+seeds the roll rate `p`, the first component of the body-axes angular velocity
+`ω`, and the pitch angle `θ`. The `u` list seeds the throttle command and the
+north component of a wind input. The `y` list reads the equivalent airspeed
+`EAS` (the airspeed corrected to sea-level air density) of an air-flow
+component.
+
 ```julia
-taps(x = (p = get_state("vehicle/dynamics", "ω_eb_b[1]"),
-          θ = get_state("vehicle/kinematics", :θ_nb), …),
+taps(x = (p = get_state("vehicle/dynamics", "ω[1]"),
+          θ = get_state("vehicle/kinematics", :θ), …),
      u = (throttle_cmd = get_input_face(:throttle),
           wind_n = get_input_face("wind[1]"), …),
      y = (EAS = get_output("vehicle/airflow", :EAS), …))
@@ -14718,8 +14755,9 @@ the tap and its tier in hand ([D-197][d-197]). That is the no-silent-zeros rule 
 The discrete tier is frozen ([§8.2][s8-2]), so its only possible partials are zeros. The
 rejection's next-move guidance points at the recorded step-map extension below.
 The lists compile to offsets once, and relocate whole via `at(prefix, taps)`
-([D-072][d-072]). The shuttle layer's successor is that compiled writer/reader pair, and
-**no hand-written state-space mapping remains** ([§7.1][s7-1], [D-072][d-072]).
+That compiled writer/reader pair maps the model's stores to the state-space
+vectors, and **a model carries no hand-written state-space mapping**
+([§7.1][s7-1], [D-072][d-072]).
 
 #### The operating point
 
@@ -14728,8 +14766,7 @@ runs no [boundary zero](#g-boundary-zero) (the initialization boundary, the
 ordinary [macro-sequence](#g-boundary-sequence) with an empty integrate). It works only on
 [scratch](#g-scratch) buffers (mutable working storage whose contents are
 never authoritative), and nothing it computes becomes authoritative.
-Flight.jl's restore-the-trim dance, the re-`assign!` after the `FiniteDiff`
-package dirtied the model, has no successor.
+The simulation therefore needs no restoring after a linearization.
 
 **A throw of model code inside the query arrives as a `StepError` with host
 `:linearize`** ([D-482][d-482], [§13.4][s13-4]). The query's evaluations are the round it runs
@@ -14779,9 +14816,6 @@ seeds read at `y`. All four come out simultaneously, exact to machine precision.
           ├─ seed directions → one Dual evaluation ─┤
   u-taps ─┘          (chunked internally)           └─ partials    → A, B, C, D
 ```
-
-That seeded evaluation replaces Flight.jl's four `FiniteDiff` Jacobians, their
-step-size heuristics and ~4n perturbed evaluations.
 
 #### Seeded and frozen leaves
 
@@ -14840,8 +14874,9 @@ is a Julia package of arrays whose axes carry names. With it loaded,
 component arrays over axes built from the label tuples. An empty tap list is
 the exception. Its vector stays a plain vector, and a matrix both of whose
 lists are empty stays a plain matrix. A matrix with one empty list is a
-component matrix with no rows or no columns. An entry or a block
-then reads by label, as `A[:h, :γ]` and `A[(:V, :γ), (:V, :γ)]` do. Without
+An entry or a block then reads by label. With `x` taps labeled `V`, `γ` and
+`h` for airspeed, flight-path angle and altitude, `A[:h, :γ]` reads one entry
+and `A[(:V, :γ), (:V, :γ)]` one block.
 the package, the call fails with a hint that names it.
 
 **The plain and the labeled form are one type** ([D-475][d-475]). A `Linearization`'s
@@ -14855,23 +14890,28 @@ print as a trim report's do ([§14.8][s14-8]).
 ComponentArrays computes by position and does not check that two operands
 carry the same labels. The labels therefore serve reading and slicing, and the
 arrays of one linearization agree with one another because they share their
-axes. On the labeled form, **FlightPhysics' `subsystem`/`delete_vars` survive
-as pure label-indexed matrix slicing** ([D-475][d-475]), with no model involvement. Flight.jl's `c172x_ctl` LQR (linear-quadratic regulator)
-pipeline consumes it with cosmetic changes. **FlightPhysics' `LinearizedSS`, the
-[component](#g-component), survives separately, as an ordinary [continuous component](#g-continuous-component)** in the
-migrated library ([D-072][d-072]). Its `x_init` is the state vector, its faces are labeled,
-and the affine update lives in `y_direct`/`x_deriv`. It has no privileges, and its
-schema is everyone else's.
+axes. On the labeled form, **extracting a subsystem is pure label-indexed matrix
+slicing** ([D-475][d-475]), with no model involvement. **A linear
+state-space model built from a linearization's matrices is an ordinary
+[continuous component](#g-continuous-component)** ([D-072][d-072]). The
+library ships it as `StateSpace(; A, B, C, D, x0)`, which runs
+`ẋ = A x + B u` and `y = C x + D u` from the initial state `x0`. Its input
+face is `u` and its output face `y`, each a `Float64` or an `SVector` by the
+matrix shapes. The tap labels therefore stay on the `Linearization`. The
+component carries no operating point. Built from a linearization taken at an
+equilibrium, where `ẋ₀` is zero, it models the deviations `x - x₀`, `u - u₀`
+and `y - y₀`, and its `x0` is the initial deviation. It has no privileges,
+and its schema is everyone else's.
 
 #### Coordinate guidance
 
 The recorded guidance is that linearization taps should select
 minimal-coordinate mechanizations ([D-072][d-072]). Perturbing Euler-angle states is
 meaningful where seeding quaternion components steps off the unit-norm manifold.
-This is why Flight.jl's C172X design code linearizes the aircraft's `{NED}`
-variant, the one built on north-east-down (NED) kinematics. [`design_world(ac)`](#g-design_world)
-(the thin rig that mounts an aircraft for trim and linearization) rigs that
-variant, promoting implicit practice to stated rule. The coordinate choice
+An aircraft whose kinematics come in several mechanizations is therefore
+linearized in one with Euler angles, such as the one built on NED
+kinematics. [`design_world(ac)`](#g-design_world) (the thin rig that mounts
+an aircraft for trim and linearization) rigs that mechanization.
 belongs to the tap author, not the framework.
 
 #### The sampled-data extension
