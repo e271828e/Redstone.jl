@@ -25,9 +25,16 @@ comes next and what is out of scope. The stage brief is
 - Six mid-tier cold readers read the 63 changed subsections,
   `verify_readers.txt`. Their other findings wait for the owner, section 6.
   None is applied.
-- The gate ran green once for the increment, 11294 of 11294, on the code of `bb75870e` with the spec at `2ea4c453`.
+- The gate ran green once for the increment, 11294 of 11294, on the code
+  of `bb75870e` with the spec at `2ea4c453`. The repair commit landed
+  while it ran, against `rules/increment_rules.md`. It touched only
+  `design/spec.md`, which no test reads, so the result stands.
 - The guard is drafted as `check_predecessor.jl` beside this file. It is
-  not in `tools/` and not in the battery.
+  not in `tools/` and not in the battery. It passes on the spec as
+  applied, reports 217 violations on the spec before the sweep, and
+  catches a name planted in prose and one planted in a code fence.
+- Nothing of the sweep is pushed. Master stood 21 commits ahead of
+  `origin/master` at `a549daea`, the tutorial session's among them.
 - Line numbers in the proposal files and in `inventory.txt` are the spec's
   at `1d355064`, before the apply. Those in `verify_readers.txt` are the
   spec's at `2ea4c453`. Section 6 cites the spec at `dde0956e`, where §14's
@@ -108,7 +115,8 @@ coordinator's.
   in their own commit, apart from the spec's. Done in `bb75870e`: seven
   lines in `src/readers.jl`, `src/declare.jl` and
   `test/test_diagnostics.jl`. The routed subset ran green, 4464 of 4464,
-  as a stage commit asks. The gate is owed once for the increment.
+  as a stage commit asks. The gate was owed once for the increment and
+  ran green after the apply, section 1.
 - **R19. The diff is accepted.** The owner read `spec_proposed.diff` as
   committed in `3b728683` and found it fine. Applying it is the next step.
 
@@ -166,6 +174,9 @@ supersession and each skip, and writes only where it is told.
 | `apply_proposals.py` | the merge, with an optional line range |
 | `spec_proposed.diff` | the merge as a diff against the spec at `1d355064` |
 | `verify_readers.txt` | the six cold readers' reports of stage 5, on the spec at `2ea4c453` |
+| `brief_verify.txt` | the brief of stage 5, the split into six manifests and what a re-run should change |
+| `verify_subsections.py` | the manifest rows and the per-subsection diff of D-citations, glossary links, section citations and bold spans against a base commit |
+| `check_anchors.py` | the check that found section 9's lost span ends |
 | `check_predecessor.jl` | the guard of stage 6, a draft that is not in `tools/` yet |
 
 The passages the coordinator dropped from `inventory.txt` are P001, P002,
@@ -184,7 +195,10 @@ For the owner, from before the apply:
   stands only in §8.6. The drafted guard checks it already.
 
 For the owner, from the cold readers. Each is a reader's finding the
-coordinator checked against the text and judged real. None is applied.
+coordinator checked against the text and judged real. None is applied,
+and no rewrite is drafted for any. Under R4 a high-tier agent drafts the
+rewrites the owner asks for. The readers' full rows, the mild ones
+included, are in `verify_readers.txt`.
 
 - **A size in a named model's scale.** §8.8, line 4806: "A light-aircraft
   model can reach four seams, with roughly ten fed faces". The rule asks
@@ -251,7 +265,9 @@ Settled while applying:
 ## 7. What comes next
 
 1. The owner reads section 9's repairs and section 6's findings. Each
-   finding taken becomes a small spec edit: battery, commit.
+   finding taken becomes a small spec edit: battery, commit. After the
+   edits, `python3 verify_subsections.py <the commit before them>` shows
+   what each subsection lost or gained.
 2. The owner rules on the guard: its file, its name list, whether it joins
    the battery in `rules/spec_rules.md`, `rules/log_rules.md` and
    `AGENTS.md`, and whether the notation line goes into the spec rules.

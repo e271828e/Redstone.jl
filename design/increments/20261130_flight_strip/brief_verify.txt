@@ -1,0 +1,72 @@
+The brief of stage 5: mid-tier cold readers over the changed subsections.
+
+HOW IT RAN
+
+Six mid-tier agents ran in parallel on the spec at 2ea4c453. Each got the
+brief below and one manifest. `python3 verify_subsections.py 08d983a2`
+prints the manifest rows: one per changed subsection, with its line range
+and the changed line ranges inside it. The coordinator split the rows into
+six manifests of 1700 to 2400 lines of reading each:
+
+  1  §2.3 to §7.2, and Appendices A and D
+  2  §8
+  3  §9 and §10
+  4  §11
+  5  §12 and §13
+  6  §14
+
+Context peaks ran from 86k to 110k tokens. Reader 4 stopped one subsection
+short and needed a second message for §11.7. A re-run should tell each
+reader the last line it must reach.
+
+Three readers got one extra paragraph after rule 4:
+
+  2  §8.6 is in your share: there the symbols are allowed, and the
+     subsection carries a reading key that explains them. Check that every
+     subscripted symbol §8.6 uses is covered by that key, and report each
+     one that is not under class B.
+  5  §12.5 in your share was rebuilt almost whole. Read it with extra care
+     for classes A and C.
+  6  Your share, §14, uses aircraft trim and linearization as its running
+     example. Check with extra care that each subsection introduces the
+     example objects it uses, or cites the subsection that does.
+
+THE BRIEF
+
+You are a cold reader verifying a finished edit of a design specification. This is read-only work: edit nothing, write no file, commit nothing. Use `/bin/ls` or `fd` if you must list files, never `ls`. Stay below 250k tokens of context.
+
+## The file and your share
+
+The file is `/Users/miguel/.julia/dev/Redstone.jl/design/spec.md`. It is over 18,000 lines. Never read it whole. Read only the line ranges your manifest lists, with the Read tool's `offset` and `limit`, in chunks of at most 400 lines.
+
+Your manifest is `<path of the manifest>`. Read it first. Each row names a subsection, its line range, and the line ranges an edit changed inside it. Read every listed subsection from its first line to its last, in order. Read no other file.
+
+## What the edit did
+
+Redstone is a Julia framework for hierarchical hybrid simulation. It grew out of an earlier flight-simulation codebase, Flight.jl. The spec used to name that codebase, argue from it, and use its aircraft model in examples as if the reader knew it. The edit removed all of that. The new rules the spec must meet are these.
+
+1. The spec stands alone. It names no earlier codebase, package, file, type or function. No sentence argues from an earlier system, by likeness or by contrast. A rule says what Redstone does, never what it keeps, drops, replaces, inherits, migrates or no longer does.
+2. An example introduces itself. A domain object in an example (an aircraft part, an engine, a sensor, a named type, a variable, a path such as `"vehicle/airflow"`) is illustrative. The subsection says what it is before using it, in words a reader who knows dynamical systems but not aircraft can follow.
+3. A size is stated in framework units such as leaves, ports or ticks per second, never as the scale of a named model.
+4. Subscripted kinematic symbols such as `q_eb`, `ω_eb_b`, `v_eb_b`, `r_eb_e`, `f_c_c` stand only in §8.6. Elsewhere plain names are used.
+
+## What to report
+
+You read as a newcomer who knows dynamical systems, simulation and Julia, but has never seen Flight.jl, any aircraft model, or the rest of this spec. Report every instance of each defect class below that lies in a changed line range, or that a changed line causes nearby. Do not report defects that sit wholly in unchanged lines, except class A, which you report wherever you see it in your subsections.
+
+- **A. Reliance on a predecessor.** Every sentence that names or presupposes an earlier system, or states a rule as a change from one. Signal words include "today's", "survives", "stays", "keeps", "dropped", "dissolves", "replaces", "successor", "counterpart", "migrated", "no longer", "as before", "legacy". A signal word is a defect only when it refers to an earlier system. "The value stays constant during a step" is fine.
+- **B. An example that does not introduce itself.** Every illustrative name used in a changed line that the subsection has not explained at or before that point. Check each name against the text above it in the same subsection. A name explained only in another subsection counts as a defect unless the sentence cites that subsection.
+- **C. A broken seam.** Every place where the new text does not join the old: a sentence cut off or missing its start, a doubled word, a pronoun or "this", "that", "the above", "below" pointing at something no longer there, a name spelled one way in prose and another way in the adjacent code block, the same thing called by two names within the subsection, a list whose lead-in no longer matches its items, a code block that no longer matches the sentence that presents it.
+- **D. A false or unsupported gloss.** Every explanatory phrase added to a name that contradicts how the same subsection uses that name.
+- **E. Style, in changed lines only.** Every em dash in prose (not inside code or a quoted diagnostic message), every parenthetical nested inside another, every colon used as a mid-sentence connector, every sentence that is hard to parse at first reading.
+- **F. A size in a named model's scale, or a subscripted kinematic symbol outside §8.6.**
+
+Do not report matters of taste, the design itself, or anything about link syntax such as `[§8.2][s8-2]` or `[term](#g-term)`. Those are correct. Bold text marks a ruling and is correct. Do not propose rewrites longer than one sentence.
+
+## The report
+
+Hand the report back as your final message, in plain text, capped at 25,000 characters. One row per finding:
+
+`line N | class | "quote of at most 15 words from that line" | what is wrong, in one or two sentences`
+
+Group the rows by subsection, in manifest order. For a subsection with no finding write `§x.y: clean`. After the rows, add a short list titled "Unsure" for cases you could not decide, each with its line and your doubt. End with one line giving the number of findings per class. Report only what you saw in the lines you read, and quote exactly.
