@@ -37,6 +37,8 @@ item changes what the spec says, the spec edit is part of the item.
   faces and the root inputs by path, where `get_output` refuses an assembly
   (D-406). `get_output` takes a leaf address, where `port` takes a plain
   name. `get_state` reads one leaf, where `state` returns the whole state.
+  A mounted `get_input` reads an inner assembly's input face that reaches a
+  root input, where `port` has no entry for an input below the root.
   `modes` has no selector beside it. Only a device handle's `gather`
   evaluates a read set at an instant. To rule: whether the value reads
   become the selectors evaluated now, under one address grammar and one
