@@ -1507,3 +1507,79 @@ and describes four of its selectors.
 docs commits against the code, on a scratch copy of `eadfa9ed` with the
 six patches applied. Then the commit shape, with the user, and the
 landing.
+
+## 20. The second cold review, and the coordinator's rulings on it
+
+A fresh high-tier reviewer took the six patches on master's tip on
+2026-11-30, in its own worktree `read_surface_review2`, detached at
+`3a64923c`. Its notes, probes and mutant logs are in the scratch under
+the prefix `read_surface_review2_`.
+
+**Its runs**, on Julia 1.13.3, the floor: the gate 11 247 of 11 247, the
+examples' runner 225 of 225, the Documenter build exit 0. This is the
+first run of all six patches on the tip that holds both commits of
+`code-rules`.
+
+**Its verdict.** No behavior of the fifth and sixth patches is wrong. It
+found two surviving mutants, one promise no test pins, and small
+inaccuracies in docstrings, messages and comments. The spec and the log
+hold nothing false.
+
+**What it verified by running code.** The gate refuses all four reads on
+a paced run, an unpaced run and a `step!`, from a spawned task too, and
+admits them at a fresh `:built`, after a failed `init!`, at `:stopped`
+and at `:errored`. The hand evaluation equals the compiled reader, by
+value and by type, at `Float64` and under a `Dual`, on bare, nested and
+matrix modes, a discrete `s`, dotted faces, mounts and a set of 40
+labels. `get_mode` behaves on every reader as §14.4 says. D-489 holds:
+nothing a snapshot's read reaches is written after `build`, every read of
+the activations holds the lock, and no loop path takes it. No renamed or
+removed name is left in the code, the docs or the companions. No pin of
+patches 1 to 4 was removed without a ruling.
+
+**Findings, each with the coordinator's ruling.** A fixer applies those
+marked to fix, as a seventh patch.
+
+1. **`get_state`'s and `get_deriv`'s family under `:store_selector` has
+   no pin.** A mutant that gives them `:mode_field` survives, so their
+   refusal on a snapshot could print the mode's remedy. To fix, by a test.
+2. **`signal`'s and `modes`' path refusal is not pinned to the call's
+   name.** A mutant survives. To fix, by a test.
+3. **`get_mode`'s docstring says a tap set takes it in no list**, where
+   only `linearize` refuses it. To fix.
+4. **`signal`'s docstrings say an input's name is refused with its
+   feeder**, which is false at the root, where a root input reads. To
+   fix, with "below the root".
+5. **The snapshot's `gather` has no signature line for a tap set.** To fix.
+6. **`signal` with the name left out at an assembly speaks of an
+   address.** To fix, with its own wording.
+7. **An input fed by a root input names only `get_input_face`**, where
+   the other arms name the `signal` call too. To fix.
+8. **The `ServiceLifecycle` refusal of a read gives the roster's reason.**
+   To fix: a read's refusal keeps the clause on the loop owning the stores.
+9. **`:not_a_read_set` at `gather` suggests `get_deriv`**, the one
+   selector `gather` refuses on every source. To fix, with `get_output`.
+10. **The snapshot's build is cited as D-488** in two comments, a design
+    line and the code map. To fix, to D-489.
+11. **`get_deriv`'s resolver keeps its own copy of the head lookup** that
+    `_store_leaf` holds. To fix, by the rule of one mechanism.
+12. **A removed form meets a bare `MethodError`**, such as
+    `signal(sim, "plant", "y")`, where the selectors take a string or a
+    `Symbol`. For the user: whether `signal` takes a string as an exact
+    name.
+13. **The gate is a check at entry and no exclusion**, as `series`' is. No
+    action.
+
+Also to fix: **the status passage has no pin.** Two tests hold it, one
+on a fresh model's reads and one after a failed `init!`. The passage on
+`modes` drops its clause on the table, which `modes` never reads.
+
+**Owed to the docs**, as a third docs commit: `gather` on a tap set
+checks neither a list's membership nor linearization's rule of one scalar
+per tap, which §14.4 does not say. Finding 12's ruling may add to it.
+
+**Its eleven mutants**: nine red, and the two survivors above. It
+rechecked three of the builders' mutants, and their logs are honest.
+
+**Not reached**: the first-call latency of `gather` and `get_mode`, the
+gate under `live!`, `replay!` and an interrupt.
