@@ -15,7 +15,8 @@ prototype if the stages of section 6 stand.
 ## 1. The state on 2026-11-30
 
 - Nothing is built. No prototype has run, no worktree exists, and no
-  spec or log text is written.
+  spec or log text is written. Section 11 holds what changed after this
+  section was written.
 - Three commits of this session came before this file, local and not
   pushed, all to `pending.md`: `d6a9c205`, `c8db63bd` and `48833670`. The
   commit that adds this file replaces their bullet with one that points
@@ -414,8 +415,115 @@ the real tree while no agent ran on it.
 ## 10. The handover
 
 A successor reads this file, the bullet and the rules, never the
-transcript. No worktree, log or agent exists for this unit, and no ruling
-is recorded anywhere but here. The design is settled: sections 2, 3 and 5
-hold every ruling, and section 4 the positions dropped. The next step is
-the docs commit of section 6, drafted for the user's review, then the
-prototype in a scratch worktree under `../Redstone.jl-worktrees/`.
+transcript. The design is settled: sections 2, 3 and 5 hold every ruling,
+and section 4 the positions dropped. Section 11 holds the state since the
+user delegated the increment overnight: the docs draft, the coordinator's
+rulings, and the worktree, patch and agent by path.
+
+## 11. Delegated overnight on 2026-11-30
+
+The user asked for the docs commit to be drafted and shown before it is
+committed, then for the prototype, and delegated the night
+(`../../rules/increment_rules.md`). Every ruling the coordinator makes from
+here is recorded below with its reason. Nothing is pushed, and the
+coordinator reverses none of the user's rulings of sections 2, 3 and 5. A
+finding that contradicts one stops the run at that stage.
+
+**The docs draft is not committed to master.** The user has not seen it,
+so it waits. It sits in three places, the same text in each:
+
+- uncommitted in the real tree, in `design/spec.md` and `design/log.md`,
+  where `git diff` shows it;
+- as `/Users/miguel/.julia/dev/Redstone.jl-worktrees/read_surface_docs_draft.patch`;
+- as the scratch commit `8293a7fb` at the base of the prototype's
+  worktree, made with the post-commit hook off. That commit never reaches
+  master. When the user approves the draft it is committed on master from
+  the real tree, with whatever the review changes.
+
+The battery is green on the draft, and `linkify.jl` is a no-op on re-run.
+`audit_fragments.jl HEAD` reports two lost code spans, in D-276 and D-418.
+Both are spans the tool pairs across a paragraph break on an unbalanced
+backtick, cut by the annotation inserted there. No real span is lost.
+
+**What the draft holds.**
+
+- The log: D-487 for the renames, D-488 for `gather` on a source and the
+  leaf address, and a dated annotation under each of seventeen ratified
+  entries: D-095, D-098, D-124, D-125, D-129, D-144, D-206, D-272, D-276,
+  D-277, D-317, D-406, D-407, D-414, D-418, D-437 and D-440.
+- The spec: the two selectors and their holder types renamed in every
+  section that names them; in §14.4 a paragraph on the path selectors and
+  the face selectors, the refusal of `get_output` at an input port, the
+  source rule widened to a model at a settled boundary, and a new
+  subsection "Reads evaluated by hand"; a paragraph in §11.2; Appendix B's
+  value reads and `gather`; Appendix C's `ReadResolution`.
+- The glossary: the new entry *signal*, and the entries for the signal
+  table, the selector and the leaf address touched. The entry on the two
+  kinds of read takes the rename alone.
+
+**The coordinator's rulings while drafting**, none ratified by the user.
+
+- **C1. §7.3 takes no edit.** Section 6 lists it, but §7.3 holds no text on
+  the value reads. Appendix B and D-440 cite it for the stores `state` and
+  `modes` read, and that citation stands.
+- **C2. The new text lives in §14.4**, as its third part. The selectors
+  are defined there, and the value reads had no body text anywhere, only
+  Appendix B's bullet.
+- **C3. The two new reasons are `:input_port_not_output` and
+  `:deriv_at_rest`.** The first sits beside the existing
+  `:input_face_not_output`, the refusal of an input face read as an output
+  face. The second uses this file's own words for point 5. The spec needs a
+  name before the prototype runs, and a later docs commit can change either.
+- **C4. The head of `signal`'s address is matched, not parsed**, by the
+  rule D-418 gives the face selectors: the longest name the table holds at
+  the path that is a prefix of the address and is followed by the end, a
+  `.` or a `[`. An assembly's path and the root hold face names, which may
+  contain a dot, and one rule for every path is simpler than two. The
+  prototype confirms it or reports the alternative.
+- **C5. The annotated entries are the ratified ones whose Position names a
+  renamed name**, with D-317, D-407 and D-440 for `port`. An entry that
+  names one only in its Rationale or Rejected list keeps no annotation, the
+  current name being one spec read away (`../../rules/log_rules.md`, rule
+  2). The superseded D-271 and D-436 take none.
+- **C6. D-487 supersedes D-206 in part, beside D-095.** D-206 chose
+  `get_input`. Section 8 names D-095 alone.
+- **C7. The companions and the code map are swept in stage 1**, with the
+  code, and not in the docs commit, which section 6 scopes to the log, the
+  spec and the glossary.
+- **C8. The log carries no compile figure.** Section 7's timings are
+  session figures taken through internal helpers with the user's startup
+  file. D-488's Rationale states the argument without them and cites the
+  derivative probe by path.
+- **C9. The stages stay separable in the prototype.** The prototyper saves
+  the worktree's diff after each stage, so a brief can be drafted from the
+  prototype and one builder take each stage, or the whole patch land at
+  once, as the user prefers.
+
+**Left open for the user.**
+
+- **The first-use rule for "signal".** The word is now a glossary term,
+  and `../../rules/spec_rules.md` asks for a gloss and a link at a term's
+  first use in every section. The spec uses the word in about forty
+  sections. The draft links it in §11.2, §14.4 and Appendix B, which the
+  battery accepts. The sweep of the other sections is not done: it is
+  either a follow-up docs commit or a ruling that the plain word needs no
+  link.
+- **A tap set under `gather`.** Ruling 9 names "a trim problem's or a tap
+  set's" read set. A tap set is three selector lists and no `Reads` value,
+  so the draft's usage paragraph names the trim problem's alone. The
+  prototyper reports what `gather` on a tap set's list would cost and
+  builds none of it.
+- **"Value read" as a term.** The spec now uses it in §14.4 and both
+  appendices with no glossary entry. The coinage rule would give it one.
+
+**The scratch**, all under `/Users/miguel/.julia/dev/Redstone.jl-worktrees/`:
+
+- `read_surface`, the prototype's worktree, detached at `8293a7fb`, the
+  root `Manifest.toml` copied in. Its `git diff` is the increment's patch.
+- `read_surface_docs_draft.patch`, the docs draft.
+- `read_surface_prototype_notes.md`, the prototyper's notes, and
+  `read_surface_stage1.patch` to `read_surface_stage3.patch`, the
+  worktree's diff after each stage, as the prototyper writes them.
+
+The prototyper is a high-tier agent launched by the session
+`redstone-jl-8c`, and it answers that session alone.

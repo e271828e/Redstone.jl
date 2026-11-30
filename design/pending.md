@@ -20,7 +20,9 @@ item changes what the spec says, the spec edit is part of the item.
   chapters on a bare primitive, with `Group` deferred to chapter 4. Ruled
   in conversation on 2026-11-29 and 2026-11-30, as one increment. Stage
   reached: the rulings are recorded and the tutorial's is R29 of its
-  roadmap; the spec and log commit and the prototype are next. The rulings with their reasons, the rule for when each read
+  roadmap; the spec and log text is drafted and uncommitted, waiting for
+  the user's review, and the prototype runs on it in a scratch worktree,
+  delegated overnight on 2026-11-30. The rulings with their reasons, the rule for when each read
   is used, what is open and the probes are
   `design/increments/20261130_read_surface/notes_read_surface.md`.
 - **The inspector, stage 1**: the static inspector over the descriptor,
