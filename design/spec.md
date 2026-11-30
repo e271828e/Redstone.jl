@@ -15005,7 +15005,8 @@ knows them writes code that comes out right, and so does a service user, who
 writes [conditions](#g-condition), trim problems, [taps](#g-taps) and
 linearization calls. An author who does not produces defensive delays,
 duplicated math or mistimed samples, and no diagnostic fires anywhere. The
-IMU's boundary-sampling note ([§8.6][s8-6]) is the archetype. This appendix is
+boundary-sampling note on the inertial measurement unit (IMU) worked in
+[§8.6][s8-6] is the archetype. This appendix is
 an [index, not a second home](#g-normative). Each contract gets one recall
 line here, and its normative statement stays in the owning section. That
 applies the [one-home-per-datum](#g-one-home-per-datum) rule to the document
@@ -15246,7 +15247,8 @@ For periphery authors and consumers:
   [D-045][d-045]). A widget is
   live iff its [port](#g-port)'s feed chain terminates in a root input inside the front
   end's own [claim](#g-claim) in the run's frozen partition. There is no per-port
-  marking, and unexported ports are unpokeable.
+  marking, and unexported ports are unpokeable. No front end can write, at run
+  time, a port that no assembly above exports.
 - **The two observation sides** ([§11.2][s11-2], [§13.5][s13-5],
   [§14.2][s14-2], [§14.7][s14-7]; [D-414][d-414], [D-065][d-065]). A deep
   snapshot path is an [*inspection* read](#g-inspection-read). It sees everything and promises
@@ -15277,22 +15279,26 @@ For periphery authors and consumers:
   normative.
 - **Conditioning upstream, aircraft semantics in-model** ([§11.4][s11-4];
   [D-045][d-045]). Mappings are binding data, not shaping code. A mapping
-  is a declarative table from axis or button to root input, with per-axis
-  conditioning parameters such as deadzone and expo strength. A face's
+  is a declarative table from an input device's axis or button to a root
+  input, with per-axis conditioning parameters such as deadzone and expo
+  strength (how sharply the axis's response curves). A face's
   meaning is writer-independent, so faces carry *post-conditioning*
   semantics. A GUI slider or a script writes the same command a curved stick
   delivers. That GUI-parity test places conditioning upstream. Aircraft-semantic
-  derivation must *not* ride along. A command fan-out is the case in point.
-  It is flight control system design and lives in-model.
+  derivation must *not* ride along. A command fan-out, which scales the
+  conditioned stick axis by a gain into a pitch-rate reference for the
+  control laws, is the case in point. It is flight control system design
+  and lives in-model, in the avionics (the onboard flight systems).
 
 For service users:
 
 - **Post-commit trim checks** ([§14.7][s14-7], [§14.9][s14-9];
   [D-262][d-262], [D-139][d-139], [D-417][d-417]). Under analytic
-  elimination, the condition math pins the targeted state coordinates from
-  the targets and the
-  atmosphere the user's `params` record holds, while the world measures
-  against the atmosphere the [baseline](#g-baseline) wrote. If the two
+  elimination (solving unknowns in closed form inside the condition), the
+  condition math pins the targeted state coordinates from the targets and
+  the atmosphere in `params`, the user's record of trim targets and
+  settings. The world measures against the atmosphere the
+  [baseline](#g-baseline) wrote. If the two
   disagree, the residuals vanish at a true equilibrium that is not the
   requested point, and nothing in the residual system can tell. The service
   reports checks once, at the committed state, and never solves them. A check
@@ -16724,8 +16730,9 @@ a [port](#g-port) rather than annotated, and every stage-2 output is conservativ
 presumed dependent on every wired input ([§5.3][s5-3]).
 
 <a id="g-field-handle"></a>**field handle / function-valued signal** — an immutable query object carried
-on an ordinary [port](#g-port) (`ISAField`, `TerrainField`) that consumers evaluate at
-arguments of their own choosing. Bulk data rides as build-time-frozen
+on an ordinary [port](#g-port) that consumers evaluate at arguments of their own
+choosing. Illustrative ones are `ISAField`, a standard atmosphere model, and
+`TerrainField`, a terrain surface. Bulk data rides as build-time-frozen
 references, never as mutable caches ([§4.4][s4-4]).
 
 <a id="g-immutable-value-semantics"></a>**immutable value semantics** — the [signal](#g-signal) rule, stated precisely as
@@ -16830,8 +16837,9 @@ cells the sweep would recompute unchanged ([§5.3][s5-3], [§10.3][s10-3]).
 each ending in a [boundary sequence](#g-boundary-sequence) and its publication. It is the unit `step!` counts and the [trace's](#g-trace)
 ordinal key ([§10.1][s10-1], [§11.1][s11-1]). Its start is its **frame top**,
 where the [drain](#g-drain) runs ([§2.1][s2-1], [§2.2][s2-2]). Distinct from a
-[boundary](#g-boundary), and from the kinematic reference frames of the aircraft
-domain, which always appear compounded ("the b frame").
+[boundary](#g-boundary), and from a kinematic reference frame (a set of axes
+fixed to a body or to the Earth), which always appears compounded, as in "the
+body frame".
 
 <a id="g-fused-idiom"></a>**fused idiom** — compute each law once, in a stage,
 publish it as a [port](#g-port), and let `x_deriv` or `s_update` copy it from `y`. The
@@ -17560,9 +17568,11 @@ node ([D-277][d-277]). An empty prefix is refused when `at` is called
 ([D-278][d-278]).
 
 <a id="g-baseline"></a>**baseline** — a full-coverage [condition](#g-condition), such as an
-aircraft-shipped function (`ready_for_taxi(ac)`, `cold_and_dark(ac)`) returns,
-layered under tweaks by `override` ([§14.6][s14-6]). It is also the `baseline`
-keyword `trim!` takes ([§14.8][s14-8]). Not to be confused with an event
+aircraft-shipped function returns, layered under tweaks by `override`
+([§14.6][s14-6]). It is also the `baseline` keyword `trim!` takes
+([§14.8][s14-8]). Two illustrative baselines of an aircraft `ac` are
+`ready_for_taxi(ac)`, engine running on the ground, and `cold_and_dark(ac)`,
+parked with every system off. Not to be confused with an event
 [prior](#g-prior).
 
 <a id="g-boundary-zero"></a>**boundary zero** — the initialization [boundary](#g-boundary): the ordinary
@@ -17591,9 +17601,11 @@ defines a
 
 <a id="g-design_world"></a>**`design_world`** — the rig this design records for design-time
 work, aircraft + `SimpleAtmosphere(wind = NoWind())` + `HorizontalTerrain`,
-which mounts an aircraft for trim and linearization. `SimpleAtmosphere` and
-`NoWind` are FlightPhysics' atmosphere types. "Aircraft as root" is the
-shallowest world, not a special case ([§14.9][s14-9]).
+which mounts an aircraft [component](#g-component) for trim and linearization.
+`SimpleAtmosphere` is an illustrative atmosphere component, here given still
+air through the wind model `NoWind`, and `HorizontalTerrain` an illustrative
+level terrain. "Aircraft as root" is the shallowest world, not a special case
+([§14.9][s14-9]).
 
 <a id="g-fragment"></a>**fragment** — the leaf node of the [condition](#g-condition) algebra, built by
 `set(; x, s, m, u)`. Its payloads speak only about the [component](#g-component) at the
@@ -17608,7 +17620,9 @@ iteration allocates nothing and does no path work ([§14.2][s14-2]).
 <a id="g-leaf-address"></a>**leaf address** — the `leaf` argument of a
 [selector](#g-selector), naming one leaf of a [port](#g-port) value or one component of a
 state leaf. It is the field or [face](#g-face) name followed by `.name` and `[k]` or
-`[k,l]` steps in any order, as in `"pose.q_eb[2]"` or `"J[1,3]"`. A bare
+`[k,l]` steps in any order, as in `"pose.q[2]"` or `"J[1,3]"`. The first
+reads component 2 of `q`, the attitude quaternion inside a pose value `pose`.
+The second reads one entry of an inertia matrix `J`. A bare
 `Symbol` is the short form of a plain name, and on a [bare store](#g-bare-store) the
 address may be headless, empty or beginning at its first step, the store's
 letter supplied ([§14.4][s14-4], [D-276][d-276], [D-438][d-438]).
@@ -17827,16 +17841,18 @@ in place. The [executor's](#g-executor) buffers, the [roster](#g-roster), the [d
 that state's status ([§13.2][s13-2], [D-250][d-250]).
 
 <a id="g-torture-test"></a>**torture test** — a maximally awkward case spelled against a proposed
-mechanism to validate it before adoption: the filter, joystick and GUI against
-the [§11][s11] staging shapes ([§11.4][s11-4]), the strapdown IMU against the
+mechanism to validate it before adoption: a first-order filter fed by a
+joystick and a GUI against the [§11][s11] staging shapes ([§11.4][s11-4]), a
+strapdown inertial measurement unit (IMU) against the
 [primitive](#g-primitive) split ([§8.6][s8-6]). The standard [component](#g-component) library is the standing
 ergonomics one ([§13.7][s13-7]).
 
 <a id="g-worked"></a>**worked (example)** — a full spelling of a mechanism against a concrete
-case, carried in the spec rather than left to the reader: the IMU [assembly](#g-assembly) of
+case, carried in the spec rather than left to the reader: the inertial
+measurement unit (IMU) [assembly](#g-assembly) of
 [§8.6][s8-6], whose [primitives](#g-primitive) are also the boundary-sampling example
 [Appendix A][sA] points at, the staging example of [§11.4][s11-4], and the
-worked C172 cruise problem of [§14.7][s14-7].
+steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: log.md#d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
