@@ -254,6 +254,10 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
         adaptive = fly_open_loop(solution; Δt_frame = 1, algorithm = Redstone.BS3(), h_min = 1//1000)
         @test 380 <= length(adaptive.t) - 1 <= 460
         @test airspeed_gap(adaptive, reference) < 1e-3
+        # The probe's fixed run at the adaptive one's accuracy: a largest gap of 4.72e-4 m/s.
+        coarse = fly_open_loop(solution; Δt_frame = 1, h_max = 1//3)
+        @test length(coarse.t) - 1 == 360
+        @test airspeed_gap(coarse, reference) < 1e-3
         # The page's figure. The probe's steps: at most 0.0375 s before 0.25 s, and from 1/5 to
         # 1/3 s between 3 and 10 s.
         step_lengths = diff(adaptive.t)

@@ -10,7 +10,7 @@ outputs of the linear model in a tap set, check the framework's Jacobian
 against finite differences of `x_deriv`, and compare the slow oscillation's
 period with the one [chapter 1](aircraft.md) measured. The fast oscillation
 then tells you how long an integration step may be. The chapter ends with one
-flight integrated three ways, at fixed and at adaptive steps.
+flight integrated at fixed and at adaptive steps.
 
 ## The operating point
 
@@ -194,8 +194,9 @@ whole seconds, which every flight here publishes.
 at_second(flight, t) = flight.V[findfirst(==(t), flight.t)]
 gap(flight) = maximum(abs(at_second(flight, t) - at_second(reference, t))
                       for t in 0.0:1.0:120.0)
+steps_and_gap(flight) = (steps = length(flight.t) - 1, gap = gap(flight))
 
-(steps = length(bounded.t) - 1, gap = gap(bounded))
+steps_and_gap(bounded)
 ```
 
 A tenth of the reference's steps gives the same airspeed to 1e-6 m/s.
@@ -219,12 +220,21 @@ choose.
 ```@example linearize
 adaptive = fly(Δt_frame = 1, algorithm = BS3(), h_min = 1//1000)
 
-(steps = length(adaptive.t) - 1, gap = gap(adaptive))
+steps_and_gap(adaptive)
 ```
 
-At its default tolerances `BS3` takes about a third of the steps of the
-bounded flight, and its airspeed is 4e-4 m/s from the reference. The steps are
-not equal, and their lengths show the two modes.
+At its default tolerances `BS3` takes 418 steps, and its airspeed is 4e-4 m/s
+from the reference. That is a looser flight than the bounded one, so compare
+it with a fixed step of the same accuracy, a third of a second.
+
+```@example linearize
+steps_and_gap(fly(Δt_frame = 1, h_max = 1//3))
+```
+
+The two cost about the same. The difference is in what each asked of you. The
+fixed step takes knowing the short period, which the eigenvalues gave. The
+adaptive method had its tolerances alone, and the lengths of its steps show
+what it found.
 
 ```@example linearize
 using CairoMakie
@@ -243,7 +253,8 @@ out in about two seconds, and the steps then grow to between a fifth and a
 third of a second, which is all the phugoid asks for. They come in levels
 because no step crosses the start of a frame. The method fits a whole number
 of equal steps into each frame of 1 s, three of them where the plot shows a
-third.
+third. That is the step of the fixed flight above, found without the
+eigenvalues.
 
 Both ways integrate this flight well. With a fixed step you choose the cost
 and check the accuracy, as above. With an adaptive method you choose the
