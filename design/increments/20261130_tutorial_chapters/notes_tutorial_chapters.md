@@ -343,3 +343,27 @@ mind, its probes outside the tree. An empty review is acceptable.
   name, the glossary anchors, and the inspector's three hosted addresses.
 - **Acceptable without a fix.** The `§` and `D-nnn` inside a message
   printed whole, and C23's two survivors.
+
+## 8. The handover
+
+Written on 2026-11-30, when the coordinating session handed over after the
+record's commit, `d2b383ad`, at 360k tokens of its context.
+
+- **Read, in this order.** `AGENTS.md`; `design/rules/increment_rules.md`,
+  whole; `../roadmap_tutorial.md`, whole; this file; and
+  `design/rules/code_rules.md`, whole, before the patch lands, since it
+  touches `examples/test/`.
+- **What comes next** is item 1 of section 6, the pages' commit. At the
+  handover another session's main gate, `test/runtests.jl`, was running on
+  the real tree, so the patch was not applied. Check `ps` for a `julia` on
+  the real tree before applying it.
+- **Every ruling is on file.** The arc's are the roadmap's R1 to R32, and
+  the increment's are section 3. None lives only in the old transcript.
+- **The prose had one author and no second reader.** The cold review's
+  charter, section 7, asks for that reading first.
+- **Agents.** None is running, and neither prototyper can be resumed. A
+  change to a page goes to a fresh agent or to the coordinator, in the
+  merged worktree, with both gates run again and the patch cut again as
+  the worktree's `git diff` after `git add -N` on the five new pages.
+- **The coordinator pushed nothing.** `git log origin/master..HEAD` lists
+  what is not on the remote, the other session's commits among them.
