@@ -1,44 +1,61 @@
-# Trim
-
 ```@meta
 CurrentModule = Redstone
 ```
 
-In this chapter you find the pitch angle, the elevator and the throttle
-that hold the aircraft in level flight at 50 m/s. You state the question as
-a [`TrimProblem`](@ref), solve it with [`trim!`](@ref), and read the
-report. The solver's answer lands within 1% of an estimate by hand.
+# Trim
 
-The chapter starts from the aircraft of [chapter 1](aircraft.md).
-
-```@example trim
-using Redstone
-import RedstoneExamples: Longitudinal, aircraft
-```
+[Chapter 1](aircraft.md) started its flight from three typed numbers, the
+pitch angle, the elevator and the throttle of level flight at 50 m/s. This
+chapter computes them. You state level flight as a trim problem, let the
+framework solve it, and read the report. The chapter ends with the solver's
+answer within 1% of an estimate made by hand, and with the aircraft at rest on
+it for two minutes.
 
 ## Level flight
 
-Level flight at a given airspeed and altitude fixes four of the five
-states. The flight path angle ``\gamma`` and the pitch rate ``q`` are zero,
-and ``V`` and ``h`` take the values asked for. Three rates must then
-vanish, ``\dot V = \dot\gamma = \dot q = 0``. The other two follow, since
-``\dot\theta = q`` and ``\dot h = V \sin\gamma``. Three equations need three
-unknowns. They are the pitch angle ``\theta``, which equals the angle of
-attack when ``\gamma = 0``, the elevator ``\delta_e`` and the throttle
-``\delta_t``.
+In level flight at a given airspeed and altitude the flight path angle and the
+pitch rate are zero, and nothing changes. Three derivatives must vanish,
+``\dot V``, ``\dot \gamma`` and ``\dot q``. The other two follow, since
+``\dot \theta = q`` and ``\dot h = V \sin\gamma``. Three unknowns are left to
+make them vanish, the pitch angle `θ`, the elevator `δe` and the throttle
+`δt`.
+
+## An estimate by hand
+
+The thrust is small beside the lift and almost aligned with the velocity. If
+you ignore its tilt, each equation gives one unknown. Lift equal to weight
+gives the lift coefficient, and with it the angle of attack, which in level
+flight is the pitch angle. A zero pitching moment gives the elevator. Thrust
+equal to drag gives the throttle.
+
+```@example trim
+import RedstoneExamples: Longitudinal, aircraft, g
+
+plant = Longitudinal()
+q̄ = 0.5 * plant.ρ * 50.0^2
+CL = plant.m * g / (q̄ * plant.S)
+α = (CL - plant.CL0) / plant.CLα
+
+estimate = (θ = α,
+            δe = (plant.Cm0 + plant.Cmα * α) / -plant.Cmδe,
+            δt = q̄ * plant.S * (plant.CD0 + plant.k * CL^2) / plant.T_max)
+```
 
 ## The problem
 
-A trim problem names its unknowns, the decisions, with a guess and bounds.
-Its `condition` is a function that turns the decisions into a
-[condition](@ref g-condition), the values the model starts from. Here it
-writes the pitch angle into the plant's state, beside the held airspeed and
-altitude, a level flight path and no pitch rate. It writes the two controls
-into the [root inputs](@ref g-root-input).
-`reads` names what the solver looks at after each evaluation, a
-[read set](@ref g-read-set) built by [`reads`](@ref), here of three derivatives read with
-[`get_deriv`](@ref). `residuals` turns the reads into
-the equations to zero, and `tolerances` says how close to zero is enough.
+A [`TrimProblem`](@ref) is a [condition](@ref g-condition) with unknowns in
+it. It holds four things.
+
+- The decisions are the unknowns, each with a guess and two bounds.
+- The `condition` is a function of the decisions. It returns the condition
+  that places the model at one candidate point.
+- The `reads` are a [read set](@ref g-read-set), evaluated at each candidate.
+  [`get_deriv`](@ref) selects the derivative of one state.
+- The `residuals` are a function of what was read and of the decisions. It
+  returns the named equations that must reach zero, each with a tolerance.
+
+The problem has as many residuals as decisions, and the solver looks for
+their common root.
 
 ```@example trim
 import Redstone: TrimProblem, set, at, combine, reads, get_deriv
@@ -50,100 +67,113 @@ level_flight(; V = 50.0, h = 1000.0) = TrimProblem(
     condition = d -> combine(
         at("plant", set(x = (V = V, γ = 0.0, θ = d.θ, q = 0.0, h = h))),
         set(u = (δe = d.δe, δt = d.δt))),
-    reads = reads(V̇ = get_deriv("plant", :V), γ̇ = get_deriv("plant", :γ), q̇ = get_deriv("plant", :q)),
-    residuals = (derivatives, d) -> (V̇ = derivatives.V̇, γ̇ = derivatives.γ̇, q̇ = derivatives.q̇),
+    reads = reads(V̇ = get_deriv("plant", :V),
+                  γ̇ = get_deriv("plant", :γ),
+                  q̇ = get_deriv("plant", :q)),
+    residuals = (derivatives, d) -> (V̇ = derivatives.V̇,
+                                     γ̇ = derivatives.γ̇,
+                                     q̇ = derivatives.q̇),
     tolerances = (V̇ = 1e-9, γ̇ = 1e-9, q̇ = 1e-9))
 ```
 
-## The solution
+The condition is the one chapter 1 wrote, with the decisions `d` where the
+typed numbers were. It holds the airspeed and the altitude at the values the
+function takes, and it writes all five states and both
+[root inputs](@ref g-root-input).
 
-`trim!` solves the problem on a simulation's model. A solve that converges
-commits its answer through [`init!`](@ref), so the simulation is ready to
-run from the trim. The commit lays the problem's condition over a
-[baseline](@ref g-baseline), a condition for whatever the problem leaves
-out. This problem writes the plant's whole state and both root inputs, so
-the baseline is empty.
+## The solve
+
+[`trim!`](@ref) solves the problem on a simulation. It asks for a
+[baseline](@ref g-baseline), a condition that the problem's own is laid over
+and that sets whatever the problem leaves alone. This problem leaves nothing
+alone, so its baseline is the empty `set()`.
 
 ```@example trim
 import Redstone: Simulation, trim!
 
 sim = Simulation(aircraft(); Δt_frame = 1//100)
 report = trim!(sim, level_flight(); baseline = set())
-(status = report.status, iterations = report.n_iterations, solution = report.solution)
 ```
 
-The solver converges in four iterations. The report also carries the
-residuals at the answer, each well inside its tolerance.
+`trim!` returns a [`TrimReport`](@ref). Its first line is the verdict. Each
+residual sits within its tolerance, and four iterations were enough, since the
+solver works with the exact Jacobian of the residuals and no finite
+difference. The report's `solution` holds the decisions at full precision.
 
 ```@example trim
-report.residuals
+report.solution
 ```
 
-[`state`](@ref) reads the plant's committed state.
+To five figures these are the numbers chapter 1 typed. They also sit within
+1% of the estimate.
 
 ```@example trim
-import Redstone: state
-
-state(sim, "plant")
+map((solved, estimated) -> solved / estimated - 1, report.solution, estimate)
 ```
 
-## The check
+The gap is the tilt of the thrust, which the estimate ignores and the solver
+does not.
 
-The estimate by hand ignores the small tilt of the thrust. Lift balances
-weight, which gives the lift coefficient and so the angle of attack. The
-moment vanishes, which gives the elevator. Thrust balances drag, which
-gives the throttle. The
-[companion](https://github.com/e271828e/Redstone.jl/blob/master/design/companions/longitudinal_aircraft.md#2-trim)
-sets out the three steps.
+## The commit
+
+The verdict also says "committed". A trim that converges initializes the
+simulation at its solution, as [`init!`](@ref) would with the solved
+condition. The simulation is therefore ready to run, and from an equilibrium a
+run should go nowhere.
 
 ```@example trim
-const g = 9.81
+import Redstone: run!, series, get_output
 
-plant = Longitudinal()
-q̄ = 0.5 * plant.ρ * 50.0^2
-CL = plant.m * g / (q̄ * plant.S)
-α = (CL - plant.CL0) / plant.CLα
-estimate = (θ = α,
-            δe = (plant.Cm0 + plant.Cmα * α) / -plant.Cmδe,
-            δt = q̄ * plant.S * (plant.CD0 + plant.k * CL^2) / plant.T_max)
+run!(sim; t_end = 120.0)
+flight = series(sim, reads(V = get_output("plant", :V), h = get_output("plant", :h)))
+
+(V = extrema(flight.V), h = extrema(flight.h))
 ```
 
-The solution differs from the estimate by these percentages:
+Over two minutes the airspeed moves by 1e-9 m/s and the altitude by 2e-8 m.
+The flight of chapter 1, started 5 m/s away from this point, swung by 9 m/s.
+
+## A trim with no solution
+
+The same function states level flight at any airspeed. At 20 m/s the lift
+that carries the weight needs a large angle of attack.
 
 ```@example trim
-map((solved, estimated) -> 100 * (solved / estimated - 1), report.solution, estimate)
+CL_slow = plant.m * g / (0.5 * plant.ρ * 20.0^2 * plant.S)
+
+(CL = CL_slow, α = (CL_slow - plant.CL0) / plant.CLα)
 ```
 
-All three are within 1%. The largest gap is in the pitch angle, where the
-thrust's tilt adds a little lift.
-
-## A trim that fails
-
-At 20 m/s the aircraft needs more angle of attack than the problem's upper
-bound on ``\theta`` allows. The solver stops against the bound and says so.
-It commits nothing, so the simulation stays as it was.
+It needs 0.44 rad, and the problem bounds the pitch angle at 0.3 rad.
 
 ```@example trim
-import Redstone: lifecycle
-
 slow_sim = Simulation(aircraft(); Δt_frame = 1//100)
 slow = trim!(slow_sim, level_flight(V = 20.0); baseline = set())
-(status = slow.status, saturated = slow.saturated, residuals = slow.residuals, lifecycle = lifecycle(slow_sim))
 ```
 
-## The package's problem
+`trim!` throws nothing here. A trim that fails is a report like any other, and
+this one says where it failed. The pitch angle sits at its upper bound, the
+residuals are far from their tolerances, and nothing was committed, so
+`slow_sim` is as it was before the call.
 
-The examples package ships this chapter's problem as `level_flight()`.
-Solved on a fresh simulation, it gives the same answer as yours at 50 m/s.
+The bound does real work in this problem. The model's lift is linear in the
+angle of attack and has no stall, so without the bound the solver would return
+a level flight near that angle, one that no such aircraft can fly.
+
+## Where this chapter ends
+
+The examples package ships this chapter's function as `level_flight`. It
+trims to the same point.
 
 ```@example trim
 import RedstoneExamples
 
-package_report = trim!(Simulation(aircraft(); Δt_frame = 1//100), RedstoneExamples.level_flight(); baseline = set())
-package_report.solution == report.solution
+shipped_sim = Simulation(aircraft(); Δt_frame = 1//100)
+shipped = trim!(shipped_sim, RedstoneExamples.level_flight(); baseline = set())
+shipped.solution == report.solution
 ```
 
-To start from this chapter's end, import the problem with the aircraft:
+The next chapter starts from the shipped names.
 
 ```julia
 import RedstoneExamples: Longitudinal, aircraft, level_flight

@@ -1,20 +1,24 @@
-# Linearize
-
 ```@meta
 CurrentModule = Redstone
 ```
 
-In this chapter you linearize the trimmed aircraft and read its two modes
-from the eigenvalues. The short period is a pitch oscillation of about 1.4 s,
-and the phugoid's period matches the run of
-[chapter 1](aircraft.md). The
-two time scales then decide how the run integrates. The step must follow
-the fast mode, even when only the slow one shows.
+# Linearize
 
-The chapter starts from the trimmed aircraft of [chapter 2](trim.md).
+This chapter linearizes the aircraft at its trim and reads the aircraft's two
+oscillations off the eigenvalues. You name the states, the inputs and the
+outputs of the linear model in a tap set, check the framework's Jacobian
+against finite differences of `x_deriv`, and compare the slow oscillation's
+period with the one [chapter 1](aircraft.md) measured. The fast oscillation
+then tells you how long an integration step may be. The chapter ends with one
+flight integrated three ways, at fixed and at adaptive steps.
+
+## The operating point
+
+The linear model describes small departures from one state, the operating
+point. Here that is the level flight of [chapter 2](trim.md), so the chapter
+starts by trimming.
 
 ```@example linearize
-using Redstone
 import Redstone: Simulation, trim!, set
 import RedstoneExamples: Longitudinal, aircraft, level_flight
 
@@ -24,186 +28,240 @@ solution = trim!(sim, level_flight(); baseline = set()).solution
 
 ## The tap set
 
-A linearization perturbs some quantities and watches others. The
-[taps](@ref g-taps) name them, each with a [selector](@ref g-selector).
-The states to perturb go under `x`, selected with [`get_state`](@ref), the
-[root inputs](@ref g-root-input) under `u`, selected with
-[`get_input`](@ref), and the outputs to watch under `y`. Each list's order
-fixes the rows and columns of the matrices.
-[`linearize`](@ref) works at the simulation's current state, here the
-committed trim, and returns ``\dot x = A x + B u`` in deviations from it.
-This chapter needs the states and the controls only, so the tap set has no
-outputs.
+About the operating point, the state `x`, the inputs `u` and the outputs `y`
+of a model obey
 
-The matrices come back plain, their rows and columns in the tap set's
-order. With the ComponentArrays package loaded, [`labeled`](@ref) puts the
-tap labels on them, so an entry, a row or a column reads by its labels. The
-arithmetic on labeled arrays still goes by position, and it never checks
-that two operands carry the same labels. The linearization prints the
-operating point, then each matrix under its row and column labels.
-
-```@example linearize
-import Redstone: taps, get_state, get_input, linearize, labeled
-using ComponentArrays
-
-aircraft_taps = taps(
-    x = (V = get_state("plant", :V), γ = get_state("plant", :γ), θ = get_state("plant", :θ),
-         q = get_state("plant", :q), h = get_state("plant", :h)),
-    u = (δe = get_input(:δe), δt = get_input(:δt)))
-linearization = labeled(linearize(sim, aircraft_taps))
+```math
+\begin{aligned}
+\dot x &\approx \dot x_0 + A\, (x - x_0) + B\, (u - u_0) \\
+y &\approx y_0 + C\, (x - x_0) + D\, (u - u_0)
+\end{aligned}
 ```
 
-## Exact Jacobians
+A model built as a tree has no single state vector, so you say which
+quantities make up `x`, `u` and `y`, and in what order. That is the
+[tap set](@ref g-taps). [`taps`](@ref) builds it from three labeled lists of
+[selectors](@ref g-selector).
 
-`linearize` differentiates the model's own code by automatic
-differentiation. It needs no perturbation size, and each entry is exact up
-to the rounding of the arithmetic. Two entries can be checked by eye. The
-altitude's rate ``V \sin\gamma`` changes with ``\gamma`` at ``V \cos\gamma
-= 50``, and the pitch angle's rate is ``q`` itself. Nothing depends on the
-altitude, since the density is constant, so the last column is zero.
+- `x` lists states, each selected with [`get_state`](@ref).
+- `u` lists [root inputs](@ref g-root-input), selected with
+  [`get_input`](@ref).
+- `y` lists outputs, selected with [`get_output`](@ref).
+
+The labels name the rows and the columns of the four matrices. A state or an
+input that you leave out stays fixed at the operating point.
 
 ```@example linearize
-(linearization.A[:h, :γ], linearization.A[:θ, :q], linearization.A[:, :h])
+import Redstone: taps, get_state, get_input, get_output
+
+longitudinal_taps() = taps(
+    x = (V = get_state("plant", :V), γ = get_state("plant", :γ),
+         θ = get_state("plant", :θ), q = get_state("plant", :q),
+         h = get_state("plant", :h)),
+    u = (δe = get_input(:δe), δt = get_input(:δt)),
+    y = (h = get_output("plant", :h), V = get_output("plant", :V)))
 ```
 
-[`x_deriv`](@ref) is an ordinary function, so you can call it yourself. The block
-below differentiates the `x_deriv` of [chapter 1](aircraft.md) by plain
-central differences at the trim, and compares the result with the
-framework's derivative through the built model.
+[`linearize`](@ref) takes the simulation and the tap set. With nothing else it
+takes the simulation's present state as the operating point, which is the trim
+that `trim!` just committed.
+
+```@example linearize
+import Redstone: linearize
+
+linearization = linearize(sim, longitudinal_taps())
+```
+
+The result is a [`Linearization`](@ref). It prints the operating point and
+then the matrices under their labels. The `ẋ₀` column holds the three
+residuals that the trim left.
+
+Two entries of `A` can be read off the equations. Since
+``\dot h = V \sin\gamma``, the entry in row `h` and column `γ` is
+``V \cos\gamma``, which is 50 at the trim. The `h` column is zero, because the
+air density is constant and nothing in the model reads the altitude.
+
+## An exact Jacobian
+
+`linearize` differentiates the model's own code. It runs the code once on
+numbers that carry their derivatives with them, so no step size enters and the
+result is exact to round-off. You can check it against central differences of
+the aircraft's `x_deriv`, called as the plain function it is.
 
 ```@example linearize
 import Redstone: x_deriv
 using LinearAlgebra: I
 
-x₀, u₀ = linearization.x₀, linearization.u₀
-f(x) = collect(x_deriv(Longitudinal(), (; x, u = u₀)))
+(; A, x₀, u₀, x_labels, u_labels) = linearization
+plant = Longitudinal()
+u = NamedTuple{u_labels}(u₀)
+f(x) = collect(x_deriv(plant, (x = NamedTuple{x_labels}(x), u)))
+
 ε = 1e-6
 A_fd = reduce(hcat, [(f(x₀ + ε * e) - f(x₀ - ε * e)) / 2ε for e in eachcol(I(5))])
-maximum(abs, A_fd - linearization.A)
+
+maximum(abs, A_fd - A)
 ```
 
-The largest gap is about 1.5e-10, the error of the differences
-themselves, which depends on the choice of ε. The framework's derivative
-needs no ε.
+The two agree to 2e-10, which is the error of the differences. The entry read
+off the equations shows whose error it is.
 
-## The modes
+```@example linearize
+(A[5, 2], A_fd[5, 2])
+```
 
-Each complex pair of eigenvalues of ``A`` is an oscillating mode. Its
-natural frequency ``\omega_n = |\lambda|``, the magnitude of the
-eigenvalue, is the frequency the mode would have with no damping. Its
-damping ratio is ``\zeta = -\mathrm{Re}\,\lambda / |\lambda|``. The
-oscillation you see has the damped frequency, the imaginary part
-``\mathrm{Im}\,\lambda``, and its period is ``2\pi / \mathrm{Im}\,\lambda``.
-The zero eigenvalue is the altitude, which integrates the climb rate and
-feeds nothing back.
+One entry of `A` looks like noise and is not. In row `q` and column `V` the
+matrix holds 1.0e-14. With no pitch rate the pitching acceleration is
+proportional to ``V^2``, so that entry is ``2 \dot q_0 / V``, twice the
+trim's residual of 2.6e-13 over 50.
+
+## Two oscillations
+
+The eigenvalues of `A` are the model's modes.
 
 ```@example linearize
 using LinearAlgebra: eigvals
 
-λs = eigvals(linearization.A)
+λ = eigvals(A)
 ```
 
-```@example linearize
-mode(λ) = (ωn = abs(λ), ζ = -real(λ) / abs(λ), period = 2π / imag(λ))
+There are two complex pairs and a zero. The zero belongs to the altitude,
+which integrates the climb rate and feeds nothing back. Each pair is an
+oscillation, with a natural frequency, a damping ratio and a period.
 
-phugoid, short_period = mode.(sort(filter(λ -> imag(λ) > 0, λs); by = abs))
+```@example linearize
+[(ωn = abs(s), ζ = -real(s) / abs(s), period = 2π / imag(s))
+ for s in λ if imag(s) > 0]
 ```
 
-The short period is fast and well damped. The phugoid is slow and lightly
-damped, which is why [chapter 1](aircraft.md)'s run still swings after two
-minutes. Its period from the eigenvalue is 27.3 s, the period measured on
-the run.
+The first is the short period, the aircraft pitching about its flight path. It
+has a period of 1.40 s and is well damped. The second is the phugoid, the slow
+exchange of airspeed and altitude that chapter 1 flew. The linear model gives
+it a period of 27.31 s. Chapter 1 measured 27.33 s on the nonlinear model,
+between samples 10 ms apart.
+
+## The step the fast mode allows
+
+So far the [frame](@ref g-frame) has been 10 ms, with one integration step per
+frame. Nothing in this flight needs a hundred
+[snapshots](@ref g-snapshot) a second. The phugoid
+would be well drawn with one per second, so try a frame of 1 s.
+
+The flight is the one of chapter 1, started 5 m/s fast at the trim's controls.
+A function flies it under any deployment and returns the airspeed.
 
 ```@example linearize
-phugoid.period
-```
-
-## The step
-
-The run integrates each [frame](@ref g-frame) in steps. The default method,
-[`RK4`](@ref), takes each frame in equal steps no longer than `h_max`, and
-in one step when `h_max` is not set. `h_max`, the method and the frame are
-keywords of the [`Deployment`](@ref), which [`Simulation`](@ref) passes on. An
-explicit method like `RK4` stays stable only while the step is short
-against the fastest mode. The short period's ``|\lambda|`` of 5.43 rad/s puts that
-limit well under a second, though a two-minute run shows only the phugoid.
-
-The function below flies [chapter 1](aircraft.md)'s flight, 5 m/s above
-trim, under the deployment keywords it is given. It compares the airspeed
-at each whole second with the run at [chapter 1](aircraft.md)'s frame of
-1/100 s. Each step ends at a
-[snapshot](@ref g-snapshot), so the [log](@ref g-log)'s length counts the
-steps.
-
-```@example linearize
-import Redstone: at, combine, init!, run!, series, reads, get_output
-
-off_trim = combine(at("plant", set(x = (V = 55.0, θ = solution.θ))),
-                   set(u = (δe = solution.δe, δt = solution.δt)))
+import Redstone: init!, run!, at, combine, series, reads
 
 function fly(; deployment...)
-    flight_sim = Simulation(aircraft(); deployment...)
-    init!(flight_sim, off_trim)
-    run!(flight_sim; t_end = 120.0)
-    series(flight_sim, reads(V = get_output("plant", :V)))
+    sim = Simulation(aircraft(); deployment...)
+    init!(sim, combine(at("plant", set(x = (V = 55.0, θ = solution.θ))),
+                       set(u = (δe = solution.δe, δt = solution.δt))))
+    run!(sim; t_end = 120.0)
+    series(sim, reads(V = get_output("plant", :V)))
 end
 
 reference = fly(Δt_frame = 1//100)
-V_at(flight, t) = flight.V[findfirst(==(t), flight.t)]
-compare(flight) = (steps = length(flight.t) - 1,
-                   error = maximum(t -> abs(V_at(flight, t) - V_at(reference, t)), 0.0:1.0:120.0))
 ```
 
-A frame of one second with one step per frame is past the limit. The
-short period grows instead of decaying, and the run stops on the first
-state that is no longer finite.
+The flight at 10 ms is the reference. At a frame of 1 s the run fails.
 
 ```@repl linearize
 fly(Δt_frame = 1)
 ```
 
-The frame need not be the step. `h_max` bounds the step inside each frame,
-and a tenth of a second follows the short period closely.
+One step per frame is now a step of 1 s, most of a short period. A step that
+long cannot follow an oscillation of 1.40 s, and the state diverges within
+four frames. The framework stops the run at the first
+value that is not finite, and names the component, the state and the instant.
+
+The step does not have to follow the frame. `h_max` bounds the step, and the
+method then divides each frame into the fewest equal steps that respect the
+bound. With `h_max = 1//10` a frame of 1 s takes ten steps, fourteen to a
+short period.
 
 ```@example linearize
-compare(fly(Δt_frame = 1, h_max = 1//10))
+bounded = fly(Δt_frame = 1, h_max = 1//10)
 ```
 
-An adaptive method chooses each step from an error estimate.
-[`BS3`](@ref) needs a floor for its steps, `h_min`, and refuses to run
-without one.
+The series holds more than one snapshot per frame. The end of every step is a
+[boundary](@ref g-boundary), an instant at which the simulation publishes, so
+the count of snapshots after the first is the count of steps. To compare a
+flight with the reference, take the largest difference in airspeed over the
+whole seconds, which every flight here publishes.
+
+```@example linearize
+at_second(flight, t) = flight.V[findfirst(==(t), flight.t)]
+gap(flight) = maximum(abs(at_second(flight, t) - at_second(reference, t))
+                      for t in 0.0:1.0:120.0)
+
+(steps = length(bounded.t) - 1, gap = gap(bounded))
+```
+
+A tenth of the reference's steps gives the same airspeed to 1e-6 m/s.
+
+## Adaptive steps
+
+The other way to choose the step is to let the method do it. `BS3` is an
+adaptive method. It estimates the error of each step and picks the next
+step's length from it. You select it with the `algorithm` keyword, and alone
+it is refused.
 
 ```@repl linearize
 import Redstone: BS3
 fly(Δt_frame = 1, algorithm = BS3())
 ```
 
-With a floor of a millisecond it takes about a third as many steps as the
-fixed method, at its default tolerances.
+An adaptive method needs a [floor](@ref g-floor), `h_min`, the shortest step
+it may take. Like the frame it is a number of seconds that only you can
+choose.
 
 ```@example linearize
-compare(fly(Δt_frame = 1, algorithm = BS3(), h_min = 1//1000))
+adaptive = fly(Δt_frame = 1, algorithm = BS3(), h_min = 1//1000)
+
+(steps = length(adaptive.t) - 1, gap = gap(adaptive))
 ```
 
-A fixed step is the one you choose from the eigenvalues, and it costs the
-same on every run. The adaptive step finds its own length, and its error
-follows the tolerances rather than the step.
+At its default tolerances `BS3` takes about a third of the steps of the
+bounded flight, and its airspeed is 4e-4 m/s from the reference. The steps are
+not equal, and their lengths show the two modes.
 
-## The package's tap set
+```@example linearize
+using CairoMakie
 
-The examples package ships a tap set as `longitudinal_taps()`. Its states
-and controls are this chapter's, so its ``A`` and ``B`` are the same.
+early = findall(<(10.0), adaptive.t)
+fig = Figure()
+ax = Axis(fig[1, 1]; xlabel = "t (s)", ylabel = "step (s)", yscale = log10,
+          yticks = [0.003, 0.01, 0.03, 0.1, 0.3])
+scatter!(ax, adaptive.t[early], diff(adaptive.t)[early]; color = :black)
+fig
+```
+
+The flight starts off the trim, which excites the short period. While that
+oscillation lasts the method takes steps of hundredths of a second. It dies
+out in about two seconds, and the steps then grow to between a fifth and a
+third of a second, which is all the phugoid asks for. They come in levels
+because no step crosses the start of a frame. The method fits a whole number
+of equal steps into each frame of 1 s, three of them where the plot shows a
+third.
+
+Both ways integrate this flight well. With a fixed step you choose the cost
+and check the accuracy, as above. With an adaptive method you choose the
+accuracy and the method finds the cost.
+
+## Where this chapter ends
+
+The examples package ships this chapter's tap set as `longitudinal_taps`. It
+gives the same matrix.
 
 ```@example linearize
 import RedstoneExamples
 
-package_linearization = labeled(linearize(sim, RedstoneExamples.longitudinal_taps()))
-(package_linearization.A == linearization.A, package_linearization.B == linearization.B)
+linearize(sim, RedstoneExamples.longitudinal_taps()).A == A
 ```
 
-To start from this chapter's end, import the tap set with the problem and
-the aircraft:
+The next chapter starts from the shipped names.
 
 ```julia
-import RedstoneExamples: Longitudinal, aircraft, level_flight, longitudinal_taps
+import RedstoneExamples: aircraft, level_flight, longitudinal_taps
 ```
