@@ -1,0 +1,49 @@
+name: DesignPDF
+on:
+  push:
+    branches: [master]
+    paths: ['design/spec.md', 'design/log.md', 'design/tools/pdf/**', '.github/workflows/DesignPDF.yml']
+  workflow_dispatch:
+concurrency:
+  # Only the newest build matters: a push cancels the run it supersedes.
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+jobs:
+  pdf:
+    name: Build and publish the design PDF
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:  # create the release and replace its asset
+      contents: write
+    env:
+      PANDOC_VERSION: '3.14'
+      TYPST_VERSION: '0.15.1'
+      NERD_FONTS_VERSION: '3.5.1'
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install pandoc and typst
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL -o pandoc.deb "https://github.com/jgm/pandoc/releases/download/$PANDOC_VERSION/pandoc-$PANDOC_VERSION-1-amd64.deb"
+          sudo dpkg -i pandoc.deb
+          curl -fsSL "https://github.com/typst/typst/releases/download/v$TYPST_VERSION/typst-x86_64-unknown-linux-musl.tar.xz" | tar -xJ
+          sudo install typst-x86_64-unknown-linux-musl/typst /usr/local/bin/
+      - name: Install the code font
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL -o font.zip "https://github.com/ryanoasis/nerd-fonts/releases/download/v$NERD_FONTS_VERSION/JetBrainsMono.zip"
+          unzip -q font.zip -d fonts
+          echo "TYPST_FONT_PATHS=$PWD/fonts" >> "$GITHUB_ENV"
+          # typst substitutes a missing font with a warning, so check it here
+          TYPST_FONT_PATHS="$PWD/fonts" typst fonts | grep -qx 'JetBrainsMono NF'
+      - name: Build the PDF
+        run: make -C design/tools/pdf ../../spec-log.pdf
+      - name: Publish the PDF
+        run: |
+          tag=design-pdf
+          notes="Built from $GITHUB_SHA. Every push that touches the spec or the log replaces this file."
+          gh release view "$tag" > /dev/null 2>&1 ||
+            gh release create "$tag" --prerelease --title "Design PDF" --notes "$notes"
+          gh release upload "$tag" design/spec-log.pdf --clobber
+          gh release edit "$tag" --notes "$notes"
