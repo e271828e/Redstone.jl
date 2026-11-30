@@ -74,7 +74,9 @@ function diagnostics_channel()
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         dev = Parser(0.7, "garbage", 0.9)
         handle = attach!(sim, dev, Enumerated("a"))
-        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        # The device task sets the run's length, and a thinned log would drop the
+        # one snapshot that carries the delta (§11.8), so the log is unbounded.
+        init!(sim, set(u = (a = 0.0, b = 0.0)); log_max = Inf)
         logs, _ = Test.collect_test_logs() do
             run_to_device_stop!(sim)                         # ends by the device's stop
         end
