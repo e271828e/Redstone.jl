@@ -1692,3 +1692,90 @@ recommended.
 **The docs.** `27312afd` carries §14.4's sentence on what `gather` on a
 tap set does not check. The commit that adds this section carries ruling
 1: §14.4, Appendix B, D-488's bullet and its rejected alternative.
+
+**The eighth patch.** A fresh high-tier fixer built rulings 1 and 3 on
+2026-11-30 in a new scratch worktree, `read_surface_land`, detached at the
+scratch commit `82d569f3`, which is `0070c165` plus the seven patches. Its
+delta is `read_surface_tip_stage8.patch` beside this file, 226 lines over
+seven files. Its probes, logs and mutant scripts are in the scratch under
+the prefix `read_surface_fixer3_`.
+
+- `signal_addr` in `src/readers.jl` takes the name as a `Symbol`, an
+  `AbstractString` or `nothing`, and converts a string once with
+  `Symbol(name)`. No string is parsed. The three `signal` methods pass the
+  name through.
+- The `:port_shape` message for `signal` with the name left out splits on
+  the candidates first. With none, an assembly "is an assembly that exports
+  no output face" and a primitive "declares no output port".
+- The docstrings of `signal` say "a `Symbol` or a string, matched whole",
+  and the dotted example teaches the string.
+
+**Its readings, each accepted by the coordinator** and endorsed by the
+reviewer.
+
+- A refused call prints the name as typed, `signal("p", "z")` for a string
+  and `signal("p", :z)` for a `Symbol`, as the selectors print a leaf
+  (`read_surface_fixer3_probe_messages.jl`). The alternative was to print
+  the `Symbol` form for both.
+- The name is an `AbstractString`, as the selectors take a leaf. `signal`'s
+  path stays `String`, an older difference.
+- The diagnostic's `field` holds the `Symbol`, which its type forces.
+
+**The third cold review.** A fresh high-tier reviewer took the eighth
+patch in the same worktree, with its probes and mutant copies in the
+scratch under the prefix `read_surface_review3_`. Its verdict: no fault,
+and the patch does what the two rulings ask on all three sources, with
+nothing a `Symbol` name did changed (`read_surface_review3_probe.jl`, run
+on the patched tree and on a clean export of `82d569f3`). It found four
+things, each ruled to fix by the coordinator and applied by the fixer,
+resumed.
+
+1. No test passed a string that is not a `String`. A mutant narrowing the
+   name to `String` survived. The pin reads the name as a `SubString` on
+   each source.
+2. No real read reached the new message. A mutant classing an assembly
+   that exports nothing as `:signal` survived. The pin reads `signal` with
+   the name left out at such an assembly and asserts the payload.
+3. The new docstring sentence carried three points and got its "so"
+   backwards. It is two sentences now.
+4. A test comment no longer described the pin under it.
+
+The reviewer, resumed, checked the delta: each fix does what it asked, and
+both survivors go red. Seen and left alone: a string holding a NUL meets
+Julia's `ArgumentError` from `Symbol(name)`, as `get_input_face` does, and
+no name can hold one.
+
+**The mutants.** The fixer's nine are red: the three methods narrowed to a
+`Symbol`, a string parsed as an address, the call spelled through the
+`Symbol`, a string skipping the feeder, the old message's arm, and the
+reviewer's two survivors. The reviewer's own six read four red and two
+survivors before the fixes, and it reran two of the fixer's with the same
+figures.
+
+**The landing**, on the real tree.
+
+- Stage 1 landed as `5ad0fc7a`. On that tree the gate read 11 108 of
+  11 108, the examples' runner 225 of 225, and the Documenter build
+  exited 0.
+- Stages 2 to 8 landed as `eeb3be37`. On that tree **the gate read 11 294
+  of 11 294**, the examples' runner 225 of 225, and the Documenter build
+  exited 0, on Julia 1.13.3. The battery was green before each commit.
+- Stage 4's hunk in `../../companions/linearization_walkthrough.md` was
+  left out. It restores a generated link definition that stage 1's sweep
+  renamed, and `linkify.jl` had restored it before the stage 1 commit. The
+  real tree then equalled `82d569f3` plus the eighth patch file for file,
+  outside this folder.
+- The logs are in the scratch under the prefix `read_surface_land_`.
+
+**The probes kept.** Four probes the record rests on are copied beside
+this file under their scratch names: `read_surface_fixer_probe_status.jl`
+(section 18), `read_surface_fixer2_probe_mode.jl` (section 19),
+`read_surface_fixer3_probe_messages.jl` and `read_surface_review3_probe.jl`.
+
+**What is left.** The user's diff of the arc, then the push when the user
+asks. After the push, the bullet in `../../pending.md` is retired and the
+scratch is cleared by `increment_rules.md` step 8: the worktrees
+`read_surface`, `read_surface_review`, `read_surface_tip`,
+`read_surface_review2` and `read_surface_land`, and every file under
+`/Users/miguel/.julia/dev/Redstone.jl-worktrees/` whose name starts with
+`read_surface`. The inspector's side waits for its pin bump (section 6).

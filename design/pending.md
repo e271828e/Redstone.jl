@@ -19,16 +19,12 @@ item changes what the spec says, the spec edit is part of the item.
   snapshot; a sixth selector, `get_mode`; a lifecycle gate on the reads
   through a simulation; and the tutorial's first three chapters on a bare
   primitive, with `Group` deferred to chapter 4. Ruled in conversation on 2026-11-29 and
-  2026-11-30, as one increment. Stage reached: the user ruled the
-  prototype's readings at the wrap-up on 2026-11-30, and dropped the leaf
-  address on the value reads among them. The docs landed as `032592cd` and
-  `d1f23a64`. The code is seven patches in the increment's folder, cut
-  against master's tip, built, cold-reviewed twice, fixed and
-  delta-checked in scratch, the gate green on the landing tree. No code
-  has landed. The user ruled the two points that waited: `signal` takes a
-  string as an exact name, which is an eighth patch, and the code lands
-  as two commits. The notes' section 21 holds the order of the landing
-  and section 22 these rulings. The rulings with their reasons, what is open, the
+  2026-11-30, as one increment. Stage reached: the code landed on 2026-11-30 as
+  `5ad0fc7a`, the renames, and `eeb3be37`, the rest, eight patches built,
+  cold-reviewed and delta-checked in scratch, the gate green on the real
+  tree. The docs landed before them. What is left is the user's diff of
+  the arc, the push, and the clearing of the scratch, which the notes'
+  section 22 lists. The rulings with their reasons, what is open, the
   record and the order of the landing are
   `design/increments/20261130_read_surface/notes_read_surface.md`, whose
   section 17 holds the wrap-up.

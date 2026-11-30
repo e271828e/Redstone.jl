@@ -1,0 +1,226 @@
+diff --git a/src/dataplane.jl b/src/dataplane.jl
+index d9b316d0..061b69dd 100644
+--- a/src/dataplane.jl
++++ b/src/dataplane.jl
+@@ -558,7 +558,7 @@ end
+ # The snapshot holds the build it was published from, so its reads resolve
+ # exactly as on the live table, an input's feeder named included (D-489).
+ """
+-    signal(snapshot::Snapshot, path::String, name::Union{Nothing,Symbol} = nothing) -> Any
++    signal(snapshot::Snapshot, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) -> Any
+ 
+ Return a [signal](@ref g-signal)'s value in the [snapshot](@ref g-snapshot)'s
+ [signal table](@ref g-signal-table), as published at its
+@@ -566,12 +566,12 @@ Return a [signal](@ref g-signal)'s value in the [snapshot](@ref g-snapshot)'s
+ 
+ A snapshot carries the whole signal table, [root inputs](@ref g-root-input)
+ included. Address a signal exactly as in the live table, by its
+-[component](@ref g-component)'s path and a name the table holds there, matched
+-whole. An input [face](@ref g-face) below the root has no address. Leave the
+-name out to read a [bare](@ref g-bare-contract) port, the port `y`. An
+-[assembly](@ref g-assembly)'s own path addresses its output faces. The empty
+-path addresses the root inputs and the outputs the root exports, or a
+-[primitive](@ref g-primitive) root's own ports.
++[component](@ref g-component)'s path and a name the table holds there, a
++`Symbol` or a string, matched whole. An input [face](@ref g-face) below the root
++has no address. Leave the name out to read a [bare](@ref g-bare-contract) port,
++the port `y`. An [assembly](@ref g-assembly)'s own path addresses its output
++faces. The empty path addresses the root inputs and the outputs the root
++exports, or a [primitive](@ref g-primitive) root's own ports.
+ 
+ `signal` is a [value read](@ref g-value-read). It returns what one cell holds,
+ and Julia's own access walks the value, as in
+@@ -591,7 +591,7 @@ A snapshot carries no state, only ports. For a signal's live value, see
+ `signal(sim, path, name)` and `signal(model, path, name)`, and for snapshots
+ themselves, [`latest`](@ref) and [`logged`](@ref).
+ """
+-signal(snapshot::Snapshot{T}, path::String, name::Union{Nothing,Symbol} = nothing) where {T} =
++signal(snapshot::Snapshot{T}, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) where {T} =
+     gather_cell(snapshot.store, signal_addr(snapshot.build, activation(snapshot.build, T).layout, path, name))
+ 
+ # Design: §11.2, §14.4, §14.10, D-406, D-488, D-490.
+diff --git a/src/diagnostics.jl b/src/diagnostics.jl
+index 66eebbc2..f6efd4de 100644
+--- a/src/diagnostics.jl
++++ b/src/diagnostics.jl
+@@ -1966,13 +1966,14 @@ function message(d::ReadResolution)
+     # `signal` with the name left out speaks of a name, at a primitive and at an
+     # assembly alike, the side read off `declares` (D-437, D-488).
+     d.reason === :port_shape && _signal_call(d) &&
+-        return _read_message(d, d.declares === :assembly_face ?
++        return _read_message(d, isempty(d.candidates) ?
++                           "the read leaves the name out, and $(_at_path(d.path)) " *
++                           (d.declares === :assembly_face ? "is an assembly that exports no output face" :
++                                                            "declares no output port") :
++                           d.declares === :assembly_face ?
+                            "the read leaves the name out, which only a primitive's bare output " *
+                            "admits, and $(_at_path(d.path)) is an assembly — the signals the " *
+                            "table holds there are $(_namelist(d.candidates)); name one of them" :
+-                           isempty(d.candidates) ?
+-                           "the read leaves the name out, and $(_at_path(d.path)) declares no " *
+-                           "output port" :
+                            "the read leaves the name out, which only a bare output admits, " *
+                            "and the signals the table holds at $(_at_path(d.path)) are " *
+                            "$(_namelist(d.candidates)); name one of them", "§14.4, D-437, D-488")
+diff --git a/src/model.jl b/src/model.jl
+index 24254bc6..3ae0df94 100644
+--- a/src/model.jl
++++ b/src/model.jl
+@@ -1032,20 +1032,23 @@ warnings(model::Model) = vcat(warnings(model.deployment.build), warnings(model.d
+ # name (D-418); `signal_addr` in readers.jl resolves it. The simulation's method
+ # is behind the readers' gate, as `series` is (§11.3).
+ """
+-    signal(model::Model, path::String, name::Union{Nothing,Symbol} = nothing) -> Any
+-    signal(sim::Simulation, path::String, name::Union{Nothing,Symbol} = nothing) -> Any
++    signal(model::Model, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) -> Any
++    signal(sim::Simulation, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) -> Any
+ 
+ Return a [signal](@ref g-signal)'s current value in the model's
+ [signal table](@ref g-signal-table).
+ 
+ `path` names a [component](@ref g-component), and `name` is a name the table
+-holds there, matched whole. At a [primitive](@ref g-primitive)'s path the names
+-are its output [ports](@ref g-port). An [assembly](@ref g-assembly)'s own path
+-addresses its output faces, which resolve to the [cells](@ref g-cell) they
+-derive from. The empty path addresses the [root inputs](@ref g-root-input) and
+-the outputs the root exports, or a primitive root's own ports. A face name may
+-hold a dot, as in `signal(sim, "", Symbol("pose.v"))`. Leave the name out to
+-read a [bare](@ref g-bare-contract) port, the port `y`, as in
++holds there, a `Symbol` or a string, matched whole. At a
++[primitive](@ref g-primitive)'s path the names are its output
++[ports](@ref g-port). An [assembly](@ref g-assembly)'s own path addresses its
++output faces, which resolve to the [cells](@ref g-cell) they derive from. The
++empty path addresses the [root inputs](@ref g-root-input) and the outputs the
++root exports, or a primitive root's own ports. A string is the name itself,
++never an address. So `signal(sim, "", "pose.v")` reads the face named
++`pose.v`, and `signal(sim, "", "pose.q[2]")` is refused as a name the table
++does not hold. Leave the name out to read a [bare](@ref g-bare-contract) port,
++the port `y`, as in
+ `signal(sim, "integrator")`. An input [face](@ref g-face) below the root holds
+ no signal of its own.
+ 
+@@ -1073,7 +1076,7 @@ A simulation's `signal(sim, path, name)` reads its model's, and is refused as
+ [snapshot](@ref g-snapshot) serves a running simulation, as in
+ `signal(latest(sim), path, name)`.
+ """
+-signal(model::Model, path::String, name::Union{Nothing,Symbol} = nothing) =
++signal(model::Model, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) =
+     gather_cell(model.exec.store, signal_addr(model.deployment.build, model.exec.act.layout, path, name))
+ 
+ # Design: §7.3, §14.4, Appendix B, D-317, D-440, D-488.
+diff --git a/src/readers.jl b/src/readers.jl
+index f3a2cf01..1b1c76b7 100644
+--- a/src/readers.jl
++++ b/src/readers.jl
+@@ -1250,15 +1250,17 @@ _not_a_read_set(@nospecialize(other)) = throw(DiagnosticError(
+ # The value read `signal` (§11.2, D-488): the cell the table holds at `path`
+ # under `name`, looked up exactly among the layout's names there, or a bare
+ # output's face `y` where the name is left out (D-437). A value read takes no
+-# leaf address, so a name holding a dot is one name. A path naming no component
+-# is `PathResolution`; every other miss is a `ReadResolution` with no label, an
+-# input's name refused with what feeds it.
+-function signal_addr(build::Build, layout::Layout, path::String, name::Union{Nothing,Symbol})
++# leaf address, so a name holding a dot is one name, and a string is that name,
++# never parsed; the refusal spells the call with the name as given. A path
++# naming no component is `PathResolution`; every other miss is a
++# `ReadResolution` with no label, an input's name refused with what feeds it.
++function signal_addr(build::Build, layout::Layout, path::String, name::Union{Nothing,Symbol,AbstractString})
+     refuse_path(:signal, layout.component_paths, path)
+     signal_names = sort!(Symbol[last(key) for key in keys(layout.addr) if first(key) == path])
++    signal_name = name === nothing ? nothing : Symbol(name)
+     refusal(reason; kw...) = throw(DiagnosticError(ReadResolution(;
+         selector = "signal(\"$path\"$(name === nothing ? "" : ", $(repr(name))"))", reason = reason,
+-        path = path, field = name, kw...)))
++        path = path, field = signal_name, kw...)))
+     if name === nothing
+         is_primitive = any(entry -> entry.path == path, build.structure.components)
+         path in layout.bare_outputs ||
+@@ -1266,8 +1268,8 @@ function signal_addr(build::Build, layout::Layout, path::String, name::Union{Not
+                     candidates = signal_names)
+         return layout.addr[(path, default_name(y_types))]
+     end
+-    name in signal_names && return layout.addr[(path, name)]
+-    producer = _face_producer(build.structure, activation(build, Float64).decls, path, name)
++    signal_name in signal_names && return layout.addr[(path, signal_name)]
++    producer = _face_producer(build.structure, activation(build, Float64).decls, path, signal_name)
+     producer === nothing && refusal(:undeclared; declares = :signal, candidates = signal_names)
+     refusal(:input_port_not_output; producer = producer)
+ end
+diff --git a/src/sim.jl b/src/sim.jl
+index f285b577..317ed684 100644
+--- a/src/sim.jl
++++ b/src/sim.jl
+@@ -3072,7 +3072,7 @@ end
+ # A path naming no component is refused as `PathResolution`, with the children
+ # of the level it stopped at, and any other read that does not resolve as
+ # `ReadResolution`.
+-signal(sim::Simulation, path::String, name::Union{Nothing,Symbol} = nothing) =
++signal(sim::Simulation, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) =
+     (assert_stopped(sim, :signal); signal(sim.model, path, name))
+ state(sim::Simulation, path::String) = (assert_stopped(sim, :state); state(sim.model, path))
+ gather(sim::Simulation, @nospecialize(read)) = (assert_stopped(sim, :gather); gather(sim.model, read))
+diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
+index fb661f15..e1dcdcd3 100644
+--- a/test/test_diagnostics.jl
++++ b/test/test_diagnostics.jl
+@@ -1105,12 +1105,17 @@ function diagnostics_kind_set()
+               "the read is signal(\"\"), and the read leaves the name out, which only a bare output " *
+               "admits, and the signals the table holds at the root component are `power`, `u`, " *
+               "`y`; name one of them (§14.4, D-437, D-488)"
+-        # At an assembly the name left out speaks of a name too, the faces in hand.
++        # At an assembly the name left out speaks of a name too, the faces in hand,
++        # or that it exports none.
+         @test message(ReadResolution(selector = "signal(\"plant/loop\")", reason = :port_shape,
+                                      path = "plant/loop", declares = :assembly_face, candidates = [:flow])) ==
+               "the read is signal(\"plant/loop\"), and the read leaves the name out, which only a " *
+               "primitive's bare output admits, and `plant/loop` is an assembly — the signals the " *
+               "table holds there are `flow`; name one of them (§14.4, D-437, D-488)"
++        @test message(ReadResolution(selector = "signal(\"plant/loop\")", reason = :port_shape,
++                                     path = "plant/loop", declares = :assembly_face)) ==
++              "the read is signal(\"plant/loop\"), and the read leaves the name out, and `plant/loop` " *
++              "is an assembly that exports no output face (§14.4, D-437, D-488)"
+         @test message(ReadResolution(selector = "signal(\"sink\")", reason = :port_shape, path = "sink",
+                                      declares = :signal)) ==
+               "the read is signal(\"sink\"), and the read leaves the name out, and `sink` declares no " *
+diff --git a/test/test_readers.jl b/test/test_readers.jl
+index aa5de91f..d2d170d8 100644
+--- a/test/test_readers.jl
++++ b/test/test_readers.jl
+@@ -670,6 +670,9 @@ function test_readers()
+         @test (d.reason, d.declares) == (:port_shape, :assembly_face)
+         @test startswith(message(d), "the read is signal(\"plant/loop\"), and the read leaves the name out") &&
+               !occursin("address", message(d))
++        quiet = Model(Group((; sub = single(Sawtooth(1.0)))); Δt_frame = 1//10)   # exports no output face
++        d = diagnostic(failure(() -> signal(quiet, "sub")))
++        @test (d.reason, d.declares, d.candidates) == (:port_shape, :assembly_face, Symbol[])
+         err = failure(() -> _compile_reads(reads(a = get_output("plant/spin", "q"),
+                                                  b = get_output("plant/loop"),
+                                                  c = get_output("plant/spin", "[3]")),
+@@ -811,7 +814,14 @@ function test_gather_by_hand()
+                 @test (d.reason, d.declares, d.field, d.label) == (:undeclared, :signal, name, nothing)
+                 @test d.candidates == [Symbol("att.theta"), Symbol("left.brake"), :pose, Symbol("pose.v")]
+             end
+-            @test_throws MethodError signal(source, "", "pose.v")
++            # A string is the name itself, never an address, and the refusal spells it as given.
++            @test signal(source, "", "pose.v") === SVector(7.0, 8.0, 9.0)
++            @test signal(source, "c", "θ") === 0.5 === signal(source, "c", SubString("xθ", 2))
++            d = diagnostic(failure(() -> signal(source, "", "pose.v[2]")))
++            @test d isa ReadResolution
++            @test (d.reason, d.declares, d.field, d.label) == (:undeclared, :signal, Symbol("pose.v[2]"), nothing)
++            @test d.candidates == [Symbol("att.theta"), Symbol("left.brake"), :pose, Symbol("pose.v")]
++            @test d.selector == "signal(\"\", \"pose.v[2]\")"
+         end
+         model = Model(readable(); Δt_frame = 1//10, Δt_base = 1//10)
+         init!(model, readable_condition())
+@@ -828,6 +838,11 @@ function test_gather_by_hand()
+             d = diagnostic(failure(read))
+             @test (d.reason, d.field, d.producer) == (:input_port_not_output, :sig, ("plant", :y))
+         end
++        for source in (sim, sim.model, latest(sim))   # a name given as a string alike
++            d = diagnostic(failure(() -> signal(source, "trig", "sig")))
++            @test (d.reason, d.field, d.producer) == (:input_port_not_output, :sig, ("plant", :y))
++            @test d.selector == "signal(\"trig\", \"sig\")"
++        end
+         d = diagnostic(failure(() -> gather(sim, get_output("plant", :u))))
+         @test (d.reason, d.producer) == (:input_port_not_output, ("", :u))
+         d = only(diagnostics(failure(() -> _compile_reads(reads(a = get_output("trig", :sig)),
