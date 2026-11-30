@@ -92,6 +92,10 @@ coordinator's.
   (C-13); "case rate" for "body rate" and "gravitational attraction" for
   "gravity" in §8.6, the code comment at line 4237 included; `pitch_rate`
   for §14.4's label `q`; `"dyn/acc"` for §4.2's path (C-12); R15.
+- **R18. "With cosmetic changes" is dropped** from the LQR paragraph for
+  the companion, in `proposals_logdebts_fixes.txt`. Nobody verified it. Its
+  last sentence ends "carries over (D-475)". The paragraph cites
+  `c172x_design.jl`, where the spec had said `c172x_ctl`.
 - **R17. The code follows.** The three code spots of section 8 are fixed
   in their own commit, apart from the spec's.
 
@@ -158,10 +162,6 @@ For the owner:
 
 - **The diff.** `spec_proposed.diff` is unread. Everything else the owner
   was asked is ruled, R16.
-- **The LQR paragraph for the companion** claims the design "carries over
-  with cosmetic changes". Nobody verified that, so the phrase is dropped
-  when the paragraph is applied, unless the owner confirms it. The
-  paragraph cites `c172x_design.jl`, where the spec had said `c172x_ctl`.
 - **Readings taken from names**: `h` as height, `wind_N` as the north
   wind, `e`, `a`, `r` as elevator, aileron and rudder, `damaged` as a
   gear-damage output, `J` as an inertia matrix.
