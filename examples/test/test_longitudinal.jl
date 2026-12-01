@@ -1,8 +1,10 @@
 # The longitudinal aircraft's testset, pinning what `longitudinal_aircraft.md` claims. The
 # pins are probed values.
 
-import RedstoneExamples: Longitudinal, level_flight, longitudinal_taps, lqr_gains, closed_loop,
-    trimmed, pitch_hold, autopilot, cruise, piloted, hand_flown, approach, sensor_noise_psd
+import RedstoneExamples: Longitudinal, level_flight, longitudinal_taps, lqr_gains, pitch_hold, autopilot, cruise,
+    piloted, hand_flown, approach, flight_modes, manual, MANUAL, CASCADE, TRACKER, sensor_noise_psd, sensor_multipliers
+import Redstone: Relative
+import Redstone.Library: LQRTracker, Pack, Unpack, Delay
 
 
 # The aircraft trimmed at level flight, the simulation left at the commit.
@@ -14,26 +16,6 @@ end
 
 # The aircraft at the state values `x`, the rest at their defaults, under the trim controls.
 at_trim(solution, x) = set(; x, u = (δe = solution.δe, δt = solution.δt))
-
-# The closed loop flown from the trim, the cascade or the tracker in command, the altitude
-# reference stepped at 5 s and command handed to the other controller at `switch_at`. A staged
-# batch applies at the top of the next frame, and the ticks at a boundary settle in the frame
-# that reaches it, so a write meant for the tick at `t` is staged one frame before `t`.
-function fly_closed_loop(solution, gains; cascade = true, switch_at = nothing, h_step = 50.0,
-                         noise_σ = 0.3, t_end = 120.0)
-    h = 1//200
-    frame(t) = round(Int, t / h)
-    sim = Simulation(closed_loop(solution, gains; noise_σ); Δt_frame = h)
-    init!(sim, cascade ? trimmed(solution) : override(trimmed(solution), set(u = (mode = false,))))
-    step!(sim; frames = frame(5.0) - 1)
-    stage!(sim, "h_ref" => 1000.0 + h_step)
-    if switch_at !== nothing
-        step!(sim; frames = frame(switch_at) - frame(5.0))
-        stage!(sim, "mode" => !cascade)
-    end
-    run!(sim; t_end)
-    sim
-end
 
 # Chapter 3's flight: chapter 1's open loop from 55 m/s at the trim controls under the deployment
 # keywords given, its airspeed logged.
@@ -79,7 +61,7 @@ pitch_loop_parts(linearization) = (A = linearization.A[1:4, 1:4], b = linearizat
 loop_deployment = (Δt_frame = 1//400, Δt_base = 1//200)
 
 # Every sensor's noise off.
-quiet = (q = 0.0, θ = 0.0, h = 0.0, V = 0.0)
+quiet = (q = 0.0, θ = 0.0, γ = 0.0, h = 0.0, V = 0.0)
 
 # Chapter 5's loop flown from the trim, the altitude reference `h_step` above it from the start.
 function fly_autopilot(solution; h_step = 50.0, noise_psd = sensor_noise_psd, t_end = 120.0)
@@ -130,15 +112,88 @@ change_times(sim, column) = logged_times(sim)[2:end][diff(column) .!= 0]
 # Whether `t` sits on the grid of `rate` hertz.
 on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
 
+# Chapter 9's design loop: the aircraft under the continuous `LQRTracker` of `lqr_gains`, trimmed at
+# the linearization's operating point and reading the plant's state, under the root inputs `h_ref`
+# and `V_ref`.
+function design_loop(linearization)
+    (; x₀, u₀, y₀) = linearization
+    law = LQRTracker(; lqr_gains(linearization)..., x_trim = x₀, u_trim = u₀, z_trim = y₀)
+    Group((; plant = Longitudinal(), lqr = law, x_pack = Pack{Float64, 5}(), z_pack = Pack{Float64, 2}(),
+             z_ref_pack = Pack{Float64, 2}(), u_unpack = Unpack{Float64, 2}());
+          input_wires = ("h_ref" => "z_ref_pack/in1", "V_ref" => "z_ref_pack/in2"),
+          local_wires = ("plant/V" => "x_pack/in1", "plant/γ" => "x_pack/in2", "plant/θ" => "x_pack/in3",
+                         "plant/q" => "x_pack/in4", "plant/h" => "x_pack/in5", "plant/h" => "z_pack/in1",
+                         "plant/V" => "z_pack/in2", "x_pack/y" => "lqr/x", "z_pack/y" => "lqr/z",
+                         "z_ref_pack/y" => "lqr/z_ref", "lqr/u" => "u_unpack/u",
+                         "u_unpack/out1" => "plant/δe", "u_unpack/out2" => "plant/δt"))
+end
+
+# The design loop's tap set: the plant's states and the tracker's two integral terms, the references
+# in and the commands out.
+design_taps() = taps(x = (V = get_state("plant", :V), γ = get_state("plant", :γ), θ = get_state("plant", :θ),
+                          q = get_state("plant", :q), h = get_state("plant", :h),
+                          q_δe = get_state("lqr", "[1]"), q_δt = get_state("lqr", "[2]")),
+                     u = (h_ref = get_input_face(:h_ref), V_ref = get_input_face(:V_ref)),
+                     y = (h = get_output("plant", :h), V = get_output("plant", :V)))
+
+# Chapter 9's model, or `model` in its place, flown from the trim under `mode` from the outset, the
+# altitude reference stepped `h_step` at 5 s. The latch publishes the mode at its first tick after
+# the start, 0.1 s.
+function fly_modes(solution, linearization, mode; noise_psd = sensor_noise_psd, h_step = 50.0, t_end = 120.0,
+                   model = flight_modes(solution, linearization; noise_psd))
+    sim = Simulation(model; loop_deployment...)
+    init!(sim, override(manual(solution), set(u = (mode = mode,))))
+    step!(sim; frames = frame_index(5.0))
+    stage!(sim, "h_ref" => 1000.0 + h_step)
+    run!(sim; t_end)
+    sim
+end
+
+# Chapter 9's model with a `Delay` of `n_ticks` base ticks on each selected command before the
+# actuators, holding the trim's controls at its first publications.
+function with_command_delay(model, solution, n_ticks)
+    children = merge(model.children, (delay_δe = Delay(K = n_ticks, v0 = solution.δe),
+                                      delay_δt = Delay(K = n_ticks, v0 = solution.δt)))
+    wires = map(local_wires(model)) do wire
+        wire == ("selection/δe" => "actuators/δe_cmd") ? ("delay_δe/y" => "actuators/δe_cmd") :
+        wire == ("selection/δt" => "actuators/δt_cmd") ? ("delay_δt/y" => "actuators/δt_cmd") : wire
+    end
+    Group(model; children, local_wires = (wires..., "selection/δe" => "delay_δe/u", "selection/δt" => "delay_δt/u"))
+end
+
+# Chapter 9's model with its tracker's law at `multiplier` base ticks.
+tracker_at(model, multiplier) =
+    Group(model; children = merge(model.children,
+                                  (tracker = Group(model.children.tracker; sample_times = (lqr = Relative(multiplier),)),)))
+
+# Chapter 9's tour, the writes staged while stopped at their nominal times: chapter 6's pull by hand,
+# the cascade engaged at 30 s, the reference stepped to 1050 m at 60 s, the tracker in command at
+# 65 s mid-climb, the cascade at 120 s and the tracker at 150 s in steady flight, and the pilot at
+# 180 s, to 190 s.
+const tour_modes = ((30.0, CASCADE), (65.0, TRACKER), (120.0, CASCADE), (150.0, TRACKER), (180.0, MANUAL))
+function fly_tour(solution, linearization)
+    sim = Simulation(flight_modes(solution, linearization); loop_deployment...)
+    init!(sim, manual(solution))
+    writes = sort([(5.0, "δe_pilot" => solution.δe - 0.02), (7.0, "δe_pilot" => solution.δe),
+                   (60.0, "h_ref" => 1050.0), ((t => ("mode" => mode) for (t, mode) in tour_modes)...)]; by = first)
+    frame = 0
+    for (t, write) in writes
+        step!(sim; frames = frame_index(t) - frame)
+        frame = frame_index(t)
+        stage!(sim, write)
+    end
+    run!(sim; t_end = 190.0)
+    sim
+end
+
 @testset "Longitudinal" begin
     sim, report = trimmed_aircraft()
     solution = report.solution
     linearization = linearize(sim, longitudinal_taps())
-    gains = lqr_gains(linearization)
 
-    @testset "the aircraft, the chapters' loops and the closed loop build under both activations (§9.4)" begin
+    @testset "the aircraft and the chapters' loops build under both activations (§9.4)" begin
         for model in (Longitudinal(), pitch_hold(), pitch_hold(discrete = true), autopilot(solution), piloted(solution),
-                      approach(solution), closed_loop(solution, gains))
+                      approach(solution), flight_modes(solution, linearization))
             @test build(model; activations = (Float64, ProbeDual)) isa Build
         end
     end
@@ -277,87 +332,6 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
         @test all(h -> 0.19 < h < 0.34, step_lengths[(step_starts .>= 3.0) .& (step_starts .< 10.0)])
     end
 
-    @testset "the closed loop rests at the trim under either controller (§14.5)" begin
-        for cascade in (true, false)
-            resting = fly_closed_loop(solution, gains; cascade, h_step = 0.0, noise_σ = 0.0, t_end = 60.0)
-            # The probe's largest drift: 2.6e-10 m, 3.8e-11 m/s and 3.7e-12 rad.
-            @test all(h -> abs(h - 1000) <= 1e-6, logged_signal(resting, "plant", :h))
-            @test all(V -> abs(V - 50) <= 1e-6, logged_signal(resting, "plant", :V))
-            @test all(θ -> abs(θ - solution.θ) <= 1e-6, logged_signal(resting, "plant", :θ))
-        end
-    end
-
-    runs = (cascade = fly_closed_loop(solution, gains),
-            tracker = fly_closed_loop(solution, gains; cascade = false),
-            switch_at_60 = fly_closed_loop(solution, gains; switch_at = 60.0),
-            switch_at_10 = fly_closed_loop(solution, gains; switch_at = 10.0),
-            hand_back_at_10 = fly_closed_loop(solution, gains; cascade = false, switch_at = 10.0))
-
-    @testset "the staged reference and mode land on their ticks (§11.3)" begin
-        # Snapshot k + 1 is the frame top t = k h, so the step lands at snapshot 1001 and the
-        # switches at snapshots 12001 and 2001.
-        staged(sim) = series(sim, reads(h_ref = get_input_face("h_ref"), mode = get_input_face("mode")))
-        @test findfirst(==(1050.0), staged(runs.cascade).h_ref) == 1001
-        @test all(staged(runs.cascade).mode)
-        @test findfirst(!, staged(runs.switch_at_60).mode) == 12001
-        @test findfirst(identity, staged(runs.hand_back_at_10).mode) == 2001
-    end
-
-    @testset "either controller holds the altitude step (§13.7, D-385)" begin
-        # The probe's largest errors after 80 s, in h and V: 0.064 and 0.015 under the cascade,
-        # 0.022 and 0.0008 under the tracker, 0.021 and 0.0018 and 0.019 and 0.0004 under the
-        # switches, and 0.064 and 0.015 after the hand-back.
-        for flown in runs
-            @test termination(flown).source isa EndTimeReached
-            late = logged_times(flown) .>= 80
-            @test all(h -> abs(h - 1050) <= 0.2, logged_signal(flown, "plant", :h)[late])
-            @test all(V -> abs(V - 50) <= 0.05, logged_signal(flown, "plant", :V)[late])
-        end
-        # The probe's peaks: 1050.064 under the cascade and 1052.309 under the tracker.
-        @test maximum(logged_signal(runs.cascade, "plant", :h)) < 1050.5
-        @test maximum(logged_signal(runs.tracker, "plant", :h)) > 1051.5
-    end
-
-    @testset "the controller not in command tracks the one that is (§13.7, D-385)" begin
-        # The probe's largest gaps over [15, 60): 0.0078 for the standby tracker, and 0.0101,
-        # 0.0020, 0.0134 and 0.0374 for the standby cascade's pitch-rate, airspeed, altitude and
-        # attitude loops. The window opens after the climb's transient, whose end moves with the
-        # noise's alignment with the step: over 25 alignments of the step, 5.00 to 5.48 s, the
-        # standby attitude loop's gap last exceeds 0.08 between 8.6 and 14.0 s, and from 15 s on
-        # every gap reads the same under all 25.
-        cascade, tracker = runs.cascade, runs.tracker
-        @test largest_gap(logged_face(cascade, "lqr_controller", :δe), logged_face(cascade, "selection", :δe),
-                          cascade, 15, 60) <= 0.04
-        @test largest_gap(logged_face(tracker, "pid_controller", :δe), logged_face(tracker, "selection", :δe),
-                          tracker, 15, 60) <= 0.03
-        @test largest_gap(logged_face(tracker, "pid_controller", :δt), logged_face(tracker, "selection", :δt),
-                          tracker, 15, 60) <= 0.005
-        @test largest_gap(logged_signal(tracker, "pid_controller/h_ctl", :u), logged_signal(tracker, "plant", :θ),
-                          tracker, 15, 60) <= 0.03
-        @test largest_gap(logged_signal(tracker, "pid_controller/θ_ctl", :u), logged_signal(tracker, "plant", :q),
-                          tracker, 15, 60) <= 0.08
-    end
-
-    @testset "the switch is bumpless in steady flight and nearly so in the climb (§13.7, D-385)" begin
-        # The probe's elevator jumps: 3.45e-4 at the switch at 60 s, against 5.05e-4 of steady
-        # cascade jitter in [90, 100) of the cascade run. The two mid-climb switches are pinned on
-        # the command before the rate limiter, which caps the actuator's change at about 5.8e-3
-        # whatever happens upstream: the probe's command jumps 1.13e-2 at the switch at 10 s and
-        # 2.26e-3 at the hand-back at 10 s.
-        steady_jump = largest_jump(logged_face(runs.switch_at_60, "actuators", :δe), runs.switch_at_60, 59.5, 61)
-        @test steady_jump < 1e-3
-        @test steady_jump < largest_jump(logged_face(runs.cascade, "actuators", :δe), runs.cascade, 90, 100)
-        @test largest_jump(logged_face(runs.switch_at_10, "selection", :δe), runs.switch_at_10, 9.9, 10.1) < 0.03
-        @test largest_jump(logged_face(runs.hand_back_at_10, "selection", :δe), runs.hand_back_at_10, 9.9, 10.1) <
-              0.005
-    end
-
-    @testset "the sensed altitude carries white noise of the declared deviation (§7.3)" begin
-        # The probe's standard deviation: 0.2981.
-        noise = logged_face(runs.cascade, "sensing", :h_meas) .- logged_signal(runs.cascade, "plant", :h)
-        @test isapprox(std(noise), 0.3; rtol = 0.1)
-    end
-
     @testset "chapter 4: the continuous pitch hold linearizes with unit DC gain, the discrete one refuses (§14.10, D-272)" begin
         loop_taps = taps(x = (V = get_state("plant", :V), γ = get_state("plant", :γ), θ = get_state("plant", :θ),
                               q = get_state("plant", :q), ξ = get_state("θ_ctl", :q)),
@@ -470,18 +444,20 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
         @test all(θ -> abs(θ - solution.θ) <= 1e-6, logged_signal(resting, "plant", :θ))
     end
 
-    @testset "chapters 5 to 7: with every noise off, each model's measurements equal the plant's outputs at their sensors' ticks (§3.2, §7.3)" begin
+    @testset "chapters 5 to 9: with every noise off, each model's measurements equal the plant's outputs at their sensors' ticks (§3.2, §7.3)" begin
         # Each model passes `noise_psd` down to its sensing: one that drops it measures with the
         # default densities.
         for (model, initial, prefix) in ((autopilot(solution; noise_psd = quiet), cruise(solution), ""),
                                          (piloted(solution; noise_psd = quiet), hand_flown(solution), ""),
                                          (approach(solution; noise_psd = quiet), at("vehicle", hand_flown(solution)),
-                                          "vehicle/"))
+                                          "vehicle/"),
+                                         (flight_modes(solution, linearization; noise_psd = quiet), manual(solution), ""))
             noiseless = Simulation(model; loop_deployment...)
             init!(noiseless, initial)
             run!(noiseless; t_end = 1.0)
             times = logged_times(noiseless)
-            for (face, port, rate) in ((:q_meas, :q, 200), (:θ_meas, :θ, 50), (:h_meas, :h, 10), (:V_meas, :V, 10))
+            for (face, port, rate) in ((:q_meas, :q, 200), (:θ_meas, :θ, 50), (:γ_meas, :γ, 50), (:h_meas, :h, 10),
+                                       (:V_meas, :V, 10))
                 ticks = on_grid.(times, rate)
                 @test logged_face(noiseless, "$(prefix)sensing", face)[ticks] ==
                       logged_signal(noiseless, "$(prefix)plant", port)[ticks]
@@ -491,15 +467,17 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
 
     climb = fly_autopilot(solution)
 
-    @testset "chapters 5 to 7: the models declare no anchor, and each sensor and its controllers tick at one multiplier of the base tick (§6.3, §8.7)" begin
-        for model in (autopilot(solution), piloted(solution), approach(solution))
+    @testset "chapters 5 to 9: the models declare no anchor, and each sensor and its controllers tick at one multiplier of the base tick (§6.3, §8.7)" begin
+        for model in (autopilot(solution), piloted(solution), approach(solution), flight_modes(solution, linearization))
             @test isempty(build(model).structure.anchors)
         end
         # The schedule's divisors, in base ticks: the IMU's 1, the INS's 4 and the air data's 20,
         # the latch at the air data's, and the delays and limiters at the base tick. `autopilot` has
-        # no `selection`, and `approach` holds `piloted` as `vehicle`.
+        # no `selection`, `approach` holds `piloted` as `vehicle`, and chapter 9's model adds the
+        # tracker at the IMU's.
         divisors = Dict("sensing/imu/q_noise" => 1, "sensing/imu/q_meas" => 1,
                         "sensing/ins/θ_noise" => 4, "sensing/ins/θ_meas" => 4,
+                        "sensing/ins/γ_noise" => 4, "sensing/ins/γ_meas" => 4,
                         "sensing/air_data/h_noise" => 20, "sensing/air_data/h_meas" => 20,
                         "sensing/air_data/V_noise" => 20, "sensing/air_data/V_meas" => 20,
                         "cascade/q_ctl" => 1, "cascade/θ_ctl" => 4, "cascade/h_ctl" => 20, "cascade/V_ctl" => 20,
@@ -507,7 +485,8 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
                         "actuators/δe_limiter" => 1, "actuators/δt_limiter" => 1)
         without_selection = filter(entry -> !startswith(entry.first, "selection/"), divisors)
         for (model, expected) in ((autopilot(solution), without_selection), (piloted(solution), divisors),
-                                  (approach(solution), Dict("vehicle/" * path => D for (path, D) in divisors)))
+                                  (approach(solution), Dict("vehicle/" * path => D for (path, D) in divisors)),
+                                  (flight_modes(solution, linearization), merge(divisors, Dict("tracker/lqr" => 1))))
             rows = Simulation(model; loop_deployment...).model.deployment.schedule.rows
             @test Dict(row.path => row.D for row in rows) == expected
             @test all(row -> row.anchor == 0 && row.Φ == 0, rows)
@@ -545,8 +524,8 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
     @testset "chapter 5: each sensor samples and holds at its rate, each noise of its declared density and its own seed (§3.2, §7.3)" begin
         times = logged_times(climb)
         # The deviations per sample the densities declare at each sensor's rate, against the probe's
-        # 0.001998 rad/s, 0.0005018 rad, 0.1322 m and 0.02004 m/s.
-        sensors = ((:q_meas, :q, 200, 50, 0.002), (:θ_meas, :θ, 50, 10, 5e-4),
+        # 0.001998 rad/s, 0.0005018 rad, 0.0005023 rad, 0.1322 m and 0.02004 m/s.
+        sensors = ((:q_meas, :q, 200, 50, 0.002), (:θ_meas, :θ, 50, 10, 5e-4), (:γ_meas, :γ, 50, 10, 5e-4),
                    (:h_meas, :h, 10, nothing, sqrt(1.8e-3 / 0.1)), (:V_meas, :V, 10, nothing, 0.02))
         for (face, port, rate, coarser, σ) in sensors
             measured = logged_face(climb, "sensing", face)
@@ -556,20 +535,20 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
             noise = (measured .- logged_signal(climb, "plant", port))[on_grid.(times, rate)]
             @test isapprox(std(noise), σ; rtol = 0.1)
         end
-        # The four noises draw from distinct seeds: each leaf's draws, read at its sensor's ticks, are
-        # uncorrelated by draw with every other's. The probe's largest correlation over the six
+        # The five noises draw from distinct seeds: each leaf's draws, read at its sensor's ticks, are
+        # uncorrelated by draw with every other's. The probe's largest correlation over the ten
         # pairs: -0.057, the IMU's against the altitude's.
-        draws = map((("imu/q_noise", 200), ("ins/θ_noise", 50), ("air_data/h_noise", 10),
+        draws = map((("imu/q_noise", 200), ("ins/θ_noise", 50), ("ins/γ_noise", 50), ("air_data/h_noise", 10),
                      ("air_data/V_noise", 10))) do (leaf, rate)
             logged_signal(climb, "sensing/$leaf", "")[on_grid.(times, rate)]
         end
-        for i in 1:4, j in (i + 1):4
+        for i in 1:5, j in (i + 1):5
             n = min(length(draws[i]), length(draws[j]))
             @test abs(cor(draws[i][1:n], draws[j][1:n])) < 0.15
         end
     end
 
-    @testset "chapter 5: the autopilot without a base tick is refused, naming its fourteen unanchored discrete components (§9.2)" begin
+    @testset "chapter 5: the autopilot without a base tick is refused, naming its sixteen unanchored discrete components (§9.2)" begin
         refusal = try
             Simulation(autopilot(solution); Δt_frame = 1//400)
             nothing
@@ -580,7 +559,7 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
         diagnostic = only(diagnostics(refusal))
         @test diagnostic isa Redstone.DeploymentInvalid
         @test (diagnostic.parameter, diagnostic.reason) == (:Δt_base, :unanchored)
-        @test length(diagnostic.paths) == 14
+        @test length(diagnostic.paths) == 16
     end
 
     @testset "chapter 5: the climb peaks at 1050.06 m and stays within 1 m of the reference from 24.3 s on, and the altitude's noise reads 0.132 m per sample at the air data's ticks (§7.3, §13.7)" begin
@@ -773,6 +752,218 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
         @test termination(second).t == termination(flight).t
     end
 
+    @testset "chapter 9: `lqr_gains` reads its weights by name, so a tap set in another order gives the same gains in that order, and a name set other than the labels' is refused (§14.10)" begin
+        gains = lqr_gains(linearization)
+        # The probe's entries: the elevator's gain on θ, the throttle's feedforward on V, and the
+        # elevator's integral gain on h.
+        @test gains.K_fbk[1, 3] ≈ -1.92266690011287 atol = 1e-6
+        @test gains.K_fwd[2, 2] ≈ 0.109202537906548 atol = 1e-6
+        @test gains.K_int[1, 1] ≈ -0.0018540891409854 atol = 1e-9
+        # The page shows the state feedback whole: the probe's matrix, columns in the order
+        # (V, γ, θ, q, h).
+        @test Matrix(gains.K_fbk) ≈ [0.0098854181 -1.4266125627 -1.9226669001 -0.4326236927 -0.0181086746
+                                     0.1004478200 0.1305915226 -0.0335987217 -0.0021386110 0.0150382503] atol = 1e-6
+        aircraft, _ = trimmed_aircraft()
+        permuted = linearize(aircraft, taps(x = (h = get_state("", :h), q = get_state("", :q), θ = get_state("", :θ),
+                                                 γ = get_state("", :γ), V = get_state("", :V)),
+                                            u = (δt = get_input_face(:δt), δe = get_input_face(:δe)),
+                                            y = (V = get_output("", :V), h = get_output("", :h))))
+        moved = lqr_gains(permuted)
+        # The probe's largest difference: 3.2e-14.
+        @test Matrix(moved.K_fbk) ≈ Matrix(gains.K_fbk)[[2, 1], [5, 4, 3, 2, 1]] atol = 1e-9
+        @test Matrix(moved.K_fwd) ≈ Matrix(gains.K_fwd)[[2, 1], [2, 1]] atol = 1e-9
+        @test Matrix(moved.K_int) ≈ Matrix(gains.K_int)[[2, 1], [2, 1]] atol = 1e-9
+        @test lqr_gains(linearization; qx = map(e -> 1 / e^2, (h = 20.0, q = 0.5, θ = 0.1, γ = 0.1, V = 5.0))) == gains
+        @test_throws ArgumentError lqr_gains(linearization; qx = (V = 1.0, γ = 1.0, θ = 1.0, q = 1.0))
+        @test_throws ArgumentError lqr_gains(linearization; qξ = (h = 1.0, V = 1.0, γ = 1.0))
+        @test_throws ArgumentError lqr_gains(linearization; r = (δe = 1.0, δT = 1.0))
+        # The tracker's pack wires follow `longitudinal_taps()`'s order, written by hand, so the
+        # permuted linearization is refused where `lqr_gains` takes it.
+        @test_throws ArgumentError RedstoneExamples.tracker(permuted)
+        @test RedstoneExamples.tracker(linearization) isa Group
+    end
+
+    @testset "chapter 9: the continuous tracker on the aircraft linearizes to the design's closed-loop eigenvalues, with unit DC gain from the references (§14.10)" begin
+        loop = Simulation(design_loop(linearization); Δt_frame = 1//100)
+        init!(loop, combine(set(u = (h_ref = 1000.0, V_ref = 50.0)), at("plant", set(x = (θ = solution.θ,)))))
+        closed = linearize(loop, design_taps())
+        # The loop rests at the trim: the probe's largest derivative, 4.6e-12.
+        @test maximum(abs, closed.ẋ₀) <= 1e-9
+        gains = lqr_gains(linearization)
+        A_aug = [linearization.A zeros(5, 2); linearization.C zeros(2, 2)]
+        B_aug = [linearization.B; linearization.D]
+        by_parts = sort(eigvals(A_aug - B_aug * [Matrix(gains.K_fbk) Matrix(gains.K_int)]); by = λ -> (real(λ), imag(λ)))
+        λs = sort(eigvals(closed.A); by = λ -> (real(λ), imag(λ)))
+        # The probe's largest difference: 1.9e-14.
+        @test maximum(abs, λs .- by_parts) <= 1e-9
+        # The probe's eigenvalues: -6.7117 ± 3.4808i, -2.9693, -0.2027 ± 0.0946i, -0.1166 ± 0.0882i.
+        @test λs[1] ≈ -6.7117 - 3.4808im atol = 1e-3
+        @test λs[end] ≈ -0.1166 + 0.0882im atol = 1e-3
+        @test λs ≈ [-6.7117 - 3.4808im, -6.7117 + 3.4808im, -2.9693, -0.2027 - 0.0946im, -0.2027 + 0.0946im,
+                    -0.1166 - 0.0882im, -0.1166 + 0.0882im] atol = 1e-3
+        @test closed.D - closed.C * (closed.A \ closed.B) ≈ [1 0; 0 1] atol = 1e-6
+    end
+
+    @testset "chapter 9: the model rests at the trim under each of the three modes (§14.5)" begin
+        for mode in (MANUAL, CASCADE, TRACKER)
+            resting = fly_modes(solution, linearization, mode; noise_psd = quiet, h_step = 0.0, t_end = 60.0)
+            # The probe's largest drifts: 9.2e-9 m by hand, 2.5e-10 m under the cascade, 2.1e-10 m
+            # under the tracker.
+            @test all(h -> abs(h - 1000) <= 1e-6, logged_signal(resting, "plant", :h))
+            @test all(V -> abs(V - 50) <= 1e-6, logged_signal(resting, "plant", :V))
+            @test all(θ -> abs(θ - solution.θ) <= 1e-6, logged_signal(resting, "plant", :θ))
+        end
+    end
+
+    @testset "chapter 9: the tracking wires without the delays close one algebraic loop through both selects and both controllers (§5.4, §13.8)" begin
+        model = flight_modes(solution, linearization)
+        undelayed = map(local_wires(model)) do wire
+            wire.first == "selection/δe_prev" ? ("selection/δe" => wire.second) :
+            wire.first == "selection/δt_prev" ? ("selection/δt" => wire.second) : wire
+        end
+        refusal = try
+            build(Group(model; local_wires = undelayed))
+            nothing
+        catch err
+            err
+        end
+        @test refusal isa DiagnosticError
+        cycle = only(diagnostics(refusal))
+        @test cycle isa AlgebraicCycle
+        @test Set(cycle.members) == Set(["cascade/q_ctl", "cascade/V_ctl", "selection/select_δe", "selection/select_δt",
+                                         "tracker/lqr", "tracker/track_pack", "tracker/u_unpack"])
+    end
+
+    by_cascade = fly_modes(solution, linearization, CASCADE)
+    by_tracker = fly_modes(solution, linearization, TRACKER)
+
+    @testset "chapter 9: on the 50 m step the tracker holds the airspeed within 1.32 m/s where the cascade strays 3.90 m/s, peaks at 1052.64 m against 1050.06 m and settles within 1 m 31.1 s after the step against 24.4 s (§13.7)" begin
+        for flown in (by_cascade, by_tracker)
+            @test termination(flown).source isa EndTimeReached
+        end
+        times = logged_times(by_tracker)
+        h, V = logged_signal(by_tracker, "plant", :h), logged_signal(by_tracker, "plant", :V)
+        late = times .>= 75
+        # The probe's figures: a peak of 1052.642 m, the last snapshot off by 1 m at 36.128 s, late
+        # errors of 0.0512 m and 0.0077 m/s, an airspeed excursion of 1.3210 m/s against the
+        # cascade's 3.8991 m/s.
+        @test maximum(h) ≈ 1052.642 atol = 0.003
+        @test times[findlast(hs -> abs(hs - 1050) > 1, h)] ≈ 36.128 atol = 0.05
+        @test all(hs -> abs(hs - 1050) <= 0.09, h[late])
+        @test all(Vs -> abs(Vs - 50) <= 0.01, V[late])
+        @test maximum(abs, V .- 50) ≈ 1.3210 atol = 0.02
+        @test maximum(abs, logged_signal(by_cascade, "plant", :V) .- 50) ≈ 3.8991 atol = 0.02
+        # The cascade's climb on the same model: the probe's peak of 1050.0630 m and its last
+        # snapshot off by 1 m at 29.37 s, 24.37 s after the step.
+        h_cascade = logged_signal(by_cascade, "plant", :h)
+        @test maximum(h_cascade) ≈ 1050.0630 atol = 0.005
+        @test logged_times(by_cascade)[findlast(hs -> abs(hs - 1050) > 1, h_cascade)] ≈ 29.37 atol = 0.05
+    end
+
+    @testset "chapter 9: the tracker's design is robust, so the 50 m step settles with 20 ms of command delay before the actuators, and with the tracker at the INS's multiplier (§6.3, §13.7)" begin
+        model = flight_modes(solution, linearization)
+        # Four base ticks of delay are 20 ms, and the INS's multiplier puts the tracker at 50 Hz.
+        delayed = with_command_delay(model, solution, 4)
+        at_ins = tracker_at(model, sensor_multipliers.ins)
+        rows = Simulation(delayed; loop_deployment...).model.deployment.schedule.rows
+        @test [row.Δt for row in rows if startswith(row.path, "delay_")] == [0.005, 0.005]
+        rows = Simulation(at_ins; loop_deployment...).model.deployment.schedule.rows
+        @test only(row.Δt for row in rows if row.path == "tracker/lqr") == 0.02
+        # The probe's figures, delayed and at the INS's multiplier: the last snapshot off by 1 m at
+        # 36.050 s and 36.110 s, late altitude errors of 0.0513 m and 0.0489 m, and the elevator's
+        # swing behind the actuator over [90, 120) of 0.0125 and 0.0116 rad. Under the weights
+        # before the retune, γ and θ at 0.05 rad and q at 0.2 rad/s, both cycle, swinging 0.36 and
+        # 0.31 rad.
+        for (variant, last_off) in ((delayed, 36.050), (at_ins, 36.110))
+            flown = fly_modes(solution, linearization, TRACKER; model = variant)
+            times, h = logged_times(flown), logged_signal(flown, "plant", :h)
+            δe_actuator = logged_face(flown, "actuators", :δe)[window(flown, 90, 120)]
+            @test times[findlast(hs -> abs(hs - 1050) > 1, h)] ≈ last_off atol = 0.05
+            @test all(hs -> abs(hs - 1050) <= 0.09, h[times .>= 75])
+            @test maximum(δe_actuator) - minimum(δe_actuator) <= 0.02
+        end
+    end
+
+    @testset "chapter 9: the controller not in command tracks the one that is (D-385)" begin
+        # The standby tracker under the cascade: the step moves its own law at once, so its
+        # elevator command leaves the selected one by 0.527 rad at 5.01 s, back under 0.1 by
+        # 5.05 s. Over [15, 60) the probe's gaps: 0.0112 on the elevator and 0.0172 on the throttle.
+        δe_tracker, δe_selected = logged_face(by_cascade, "tracker", :δe), logged_face(by_cascade, "selection", :δe)
+        @test largest_gap(δe_tracker, δe_selected, by_cascade, 5, 5.05) > 0.4
+        @test largest_gap(δe_tracker, δe_selected, by_cascade, 5.06, 60) < 0.1
+        @test largest_gap(δe_tracker, δe_selected, by_cascade, 15, 60) <= 0.017
+        @test largest_gap(logged_face(by_cascade, "tracker", :δt), logged_face(by_cascade, "selection", :δt),
+                          by_cascade, 15, 60) <= 0.026
+        # The standby cascade under the tracker, over [15, 60): the probe's 0.0108 and 0.0168 for the
+        # pitch-rate and airspeed loops, 0.0078 and 0.0277 for the altitude and attitude loops against
+        # the measurements they track.
+        t = by_tracker
+        @test largest_gap(logged_face(t, "cascade", :δe), logged_face(t, "selection", :δe), t, 15, 60) <= 0.016
+        @test largest_gap(logged_face(t, "cascade", :δt), logged_face(t, "selection", :δt), t, 15, 60) <= 0.025
+        @test largest_gap(logged_signal(t, "cascade/h_ctl", :u), logged_face(t, "sensing", :θ_meas), t, 15, 60) <= 0.012
+        @test largest_gap(logged_signal(t, "cascade/θ_ctl", :u), logged_face(t, "sensing", :q_meas), t, 15, 60) <= 0.04
+    end
+
+    tour = fly_tour(solution, linearization)
+
+    @testset "chapter 9: each mode staged lands at the latch's next tick but one, and the selects hand over to the command it names there (§11.3)" begin
+        times = logged_times(tour)
+        latched = logged_signal(tour, "selection/latch", "")
+        changes = [(times[k], latched[k]) for k in 2:length(times) if latched[k] != latched[k - 1]]
+        @test changes == [(30.2, CASCADE), (65.2, TRACKER), (120.2, CASCADE), (150.2, TRACKER), (180.2, MANUAL)]
+        selected = logged_face(tour, "selection", :δe)
+        δe_pilot = series(tour, reads(δe = get_input_face("δe_pilot"))).δe
+        @test selected[window(tour, 0, 30.2)] == δe_pilot[window(tour, 0, 30.2)]
+        @test selected[window(tour, 30.2, 65.2)] == logged_face(tour, "cascade", :δe)[window(tour, 30.2, 65.2)]
+        @test selected[window(tour, 65.2, 120.2)] == logged_face(tour, "tracker", :δe)[window(tour, 65.2, 120.2)]
+        @test selected[window(tour, 180.2, 190)] == δe_pilot[window(tour, 180.2, 190)]
+    end
+
+    @testset "chapter 9: the handovers between the controllers are bumpless, in steady flight and mid-climb (D-385)" begin
+        times = logged_times(tour)
+        jump(column, t) = (k = findfirst(==(t), times); abs(column[k] - column[k - 1]))
+        δe_selected, δt_selected = logged_face(tour, "selection", :δe), logged_face(tour, "selection", :δt)
+        # The probe's jumps of the selected elevator and throttle commands: 2.54e-3 and 2.03e-2 to the
+        # tracker mid-climb at 65.2 s, 2.78e-3 and 7.07e-3 to the cascade at 120.2 s, 5.82e-3 and
+        # 8.38e-3 to the tracker at 150.2 s.
+        @test jump(δe_selected, 65.2) ≈ 2.540e-3 atol = 5e-4
+        @test jump(δt_selected, 65.2) ≈ 2.032e-2 atol = 2e-3
+        @test jump(δe_selected, 120.2) ≈ 2.775e-3 atol = 5e-4
+        @test jump(δe_selected, 150.2) ≈ 5.821e-3 atol = 5e-4
+        @test jump(δt_selected, 120.2) ≈ 7.068e-3 atol = 1e-3
+        @test jump(δt_selected, 150.2) ≈ 8.380e-3 atol = 1e-3
+        # The engage at 30.2 s is chapter 6's, and the hand-back to the pilot at 180.2 s jumps to
+        # the pilot's commands at the trim: the probe's 6.28e-4 and 1.059e-2, 1.87e-3 and 4.19e-3.
+        @test jump(δe_selected, 30.2) ≈ 6.28e-4 atol = 5e-5
+        @test jump(δt_selected, 30.2) ≈ 1.059e-2 atol = 2e-4
+        @test jump(δe_selected, 180.2) ≈ 1.871e-3 atol = 5e-4
+        @test jump(δt_selected, 180.2) ≈ 4.193e-3 atol = 1e-3
+        for t in (65.2, 120.2, 150.2)
+            @test jump(δe_selected, t) < 0.01
+            @test jump(δt_selected, t) < 0.03
+        end
+        # For scale, the selected elevator's largest change between two snapshots under the tracker
+        # in steady flight, over [115, 120): the probe's 1.04e-2.
+        @test jump(δe_selected, 150.2) < largest_jump(δe_selected, tour, 115, 120)
+        # Behind the actuator the elevator changes by at most 6.4e-4 rad between two snapshots over
+        # the 0.1 s after each handover, the probe's figure at 65.2 s.
+        δe_actuator = logged_face(tour, "actuators", :δe)
+        for t in (65.2, 120.2, 150.2)
+            @test largest_jump(δe_actuator, tour, t - 0.001, t + 0.1) <= 1.0e-3
+        end
+    end
+
+    @testset "chapter 9: in steady flight the tracker's elevator command moves by up to 0.010 rad between snapshots against the cascade's 0.0024, and 0.00044 rad against 0.00013 behind the actuator (§7.3)" begin
+        # The tracker's state feedback reads every sensor at the IMU's rate. The probe's largest
+        # changes over [115, 120) under the tracker and over [145, 150) under the cascade: 1.035e-2
+        # and 2.443e-3 at the selected command, 4.36e-4 and 1.26e-4 at the actuator's output.
+        δe_selected, δe_actuator = logged_face(tour, "selection", :δe), logged_face(tour, "actuators", :δe)
+        @test largest_jump(δe_selected, tour, 115, 120) ≈ 1.035e-2 atol = 1e-3
+        @test largest_jump(δe_selected, tour, 145, 150) ≈ 2.443e-3 atol = 3e-4
+        @test largest_jump(δe_actuator, tour, 115, 120) ≈ 4.36e-4 atol = 1e-4
+        @test largest_jump(δe_actuator, tour, 145, 150) ≈ 1.26e-4 atol = 3e-5
+    end
+
     @testset "the approach's phase bodies allocate nothing (§9.8)" begin
         bodies = phase_bodies(Simulation(approach(solution); loop_deployment...))
         for name in (:sweep_1, :sweep_2, :rhs, :ticks)
@@ -783,8 +974,8 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
         end
     end
 
-    @testset "the closed loop's phase bodies allocate nothing (§9.8)" begin
-        bodies = phase_bodies(Simulation(closed_loop(solution, gains); Δt_frame = 1//200))
+    @testset "chapter 9: the model's phase bodies allocate nothing (§9.8)" begin
+        bodies = phase_bodies(Simulation(flight_modes(solution, linearization); loop_deployment...))
         for name in (:sweep_1, :sweep_2, :rhs, :ticks)
             body = bodies[name]
             body(); body(0)

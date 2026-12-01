@@ -53,7 +53,8 @@ each one runs at the rate of the sensor that feeds it. Three sensors serve the c
 measurement unit, the IMU, measures the pitch rate and is the fastest. An
 inertial navigation system, the INS, measures the pitch angle four times
 slower. An air data system measures the altitude and the airspeed twenty times
-slower.
+slower. The INS also measures the flight path angle, since it carries the
+velocity vector. The cascade does not read it.
 
 The model states these rates as multipliers of one tick, and it states no
 seconds. One constant holds the multipliers. The sensors and the controllers
@@ -102,7 +103,7 @@ Each sensor's error is white noise, from the library's
 [`GaussianWhiteNoise`](@ref Redstone.Library.GaussianWhiteNoise). You give it
 a density and not a deviation, because the deviation of a sampled white noise
 depends on the sampling period ``\Delta t``. It is
-``\sqrt{\mathrm{psd} / \Delta t}``. The four densities below are the
+``\sqrt{\mathrm{psd} / \Delta t}``. The five densities below are the
 companion's. Each noise has its own seed, so every run draws the same errors.
 
 Each sensor is a group of its noises and its measurements, and the sensing is
@@ -123,25 +124,26 @@ so they tick with the sensor.
 import Redstone: Group, Relative
 import Redstone.Library: GaussianWhiteNoise
 
-const sensor_noise_psd = (q = 2.0e-8, θ = 5.0e-9, h = 1.8e-3, V = 4.0e-5)
+const sensor_noise_psd = (q = 2.0e-8, θ = 5.0e-9, γ = 5.0e-9, h = 1.8e-3, V = 4.0e-5)
 
 function sensing(; noise_psd = sensor_noise_psd)
     imu = Group((; q_noise = GaussianWhiteNoise(seed = 3, psd = noise_psd.q), q_meas = Measurement());
                 input_wires = ("q" => "q_meas/truth",),
                 local_wires = ("q_noise/y" => "q_meas/noise",),
                 output_wires = ("q_meas/y" => "q_meas",))
-    ins = Group((; θ_noise = GaussianWhiteNoise(seed = 5, psd = noise_psd.θ), θ_meas = Measurement());
-                input_wires = ("θ" => "θ_meas/truth",),
-                local_wires = ("θ_noise/y" => "θ_meas/noise",),
-                output_wires = ("θ_meas/y" => "θ_meas",))
+    ins = Group((; θ_noise = GaussianWhiteNoise(seed = 5, psd = noise_psd.θ), θ_meas = Measurement(),
+                   γ_noise = GaussianWhiteNoise(seed = 13, psd = noise_psd.γ), γ_meas = Measurement());
+                input_wires = ("θ" => "θ_meas/truth", "γ" => "γ_meas/truth"),
+                local_wires = ("θ_noise/y" => "θ_meas/noise", "γ_noise/y" => "γ_meas/noise"),
+                output_wires = ("θ_meas/y" => "θ_meas", "γ_meas/y" => "γ_meas"))
     air_data = Group((; h_noise = GaussianWhiteNoise(seed = 7, psd = noise_psd.h), h_meas = Measurement(),
                         V_noise = GaussianWhiteNoise(seed = 11, psd = noise_psd.V), V_meas = Measurement());
                      input_wires = ("h" => "h_meas/truth", "V" => "V_meas/truth"),
                      local_wires = ("h_noise/y" => "h_meas/noise", "V_noise/y" => "V_meas/noise"),
                      output_wires = ("h_meas/y" => "h_meas", "V_meas/y" => "V_meas"))
     Group((; imu, ins, air_data);
-          input_wires = ("q" => "imu/q", "θ" => "ins/θ", "h" => "air_data/h", "V" => "air_data/V"),
-          output_wires = ("imu/q_meas" => "q_meas", "ins/θ_meas" => "θ_meas",
+          input_wires = ("q" => "imu/q", "θ" => "ins/θ", "γ" => "ins/γ", "h" => "air_data/h", "V" => "air_data/V"),
+          output_wires = ("imu/q_meas" => "q_meas", "ins/θ_meas" => "θ_meas", "ins/γ_meas" => "γ_meas",
                           "air_data/h_meas" => "h_meas", "air_data/V_meas" => "V_meas"),
           sample_times = (imu = Relative(sensor_multipliers.imu), ins = Relative(sensor_multipliers.ins),
                           air_data = Relative(sensor_multipliers.air_data)))
@@ -237,7 +239,7 @@ autopilot(solution; noise_psd = sensor_noise_psd) =
     Group((; plant = Longitudinal(), sensing = sensing(; noise_psd), cascade = cascade(),
              actuators = actuators(solution), engaged = Constant(true));
           input_wires = ("h_ref" => "cascade/h_ref", "V_ref" => "cascade/V_ref"),
-          local_wires = ("plant/q" => "sensing/q", "plant/θ" => "sensing/θ",
+          local_wires = ("plant/q" => "sensing/q", "plant/θ" => "sensing/θ", "plant/γ" => "sensing/γ",
                          "plant/h" => "sensing/h", "plant/V" => "sensing/V",
                          "sensing/q_meas" => "cascade/q_meas", "sensing/θ_meas" => "cascade/θ_meas",
                          "sensing/h_meas" => "cascade/h_meas", "sensing/V_meas" => "cascade/V_meas",
@@ -255,7 +257,7 @@ the deployment to say, and a deployment that does not say it is refused.
 Simulation(autopilot(solution); Δt_frame = 1//400)
 ```
 
-The message lists the model's fourteen discrete components, which are the
+The message lists the model's sixteen discrete components, which are the
 noises, the measurements, the controllers and the limiters. None of them has a
 period in seconds until you pass [`Δt_base`](@ref g-dt_base). The loop of
 chapter 4 needed none, because its one `Absolute` entry fixed the base tick.
@@ -317,7 +319,7 @@ and fly a minute.
 ```@example autopilot
 import Redstone: init!, run!, series, reads, get_output
 
-quiet = (q = 0.0, θ = 0.0, h = 0.0, V = 0.0)
+quiet = (q = 0.0, θ = 0.0, γ = 0.0, h = 0.0, V = 0.0)
 resting = Simulation(autopilot(solution; noise_psd = quiet); Δt_frame = 1//400, Δt_base = 1//200)
 init!(resting, cruise(solution))
 run!(resting; t_end = 60.0)

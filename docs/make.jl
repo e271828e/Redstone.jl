@@ -50,6 +50,7 @@ makedocs(;
             "6\\. Hands on and off" => "tutorial/engage.md",
             "7\\. Approach and touchdown" => "tutorial/approach.md",
             "8\\. The flight, again" => "tutorial/replay.md",
+            "9\\. A second controller, optional" => "tutorial/tracker.md",
         ],
         "API" => "api.md",
         "Glossary" => "glossary.md",

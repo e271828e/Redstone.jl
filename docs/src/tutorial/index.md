@@ -17,10 +17,12 @@ Pkg.add(url = "https://github.com/e271828e/Redstone.jl")
 Pkg.add(url = "https://github.com/e271828e/Redstone.jl", subdir = "examples")
 Pkg.add("CairoMakie")
 Pkg.add("ComponentArrays")
+Pkg.add("ControlSystemsBase")
+Pkg.add("StaticArrays")
 ```
 
 In a clone of the repository you need none of this. Start Julia there with
-`julia --project=docs`, the environment that holds all four, and run
+`julia --project=docs`, the environment that holds all six, and run
 `using Pkg; Pkg.instantiate()` once.
 
 1. [The aircraft](@ref): the aircraft as a component, run off trim.
@@ -31,3 +33,4 @@ In a clone of the repository you need none of this. Start Julia there with
 6. [Hands on and off](@ref): an engage switch between the pilot and the autopilot, and an engage with no bump.
 7. [Approach and touchdown](@ref): a descent to the ground, where the model stops the run.
 8. [The flight, again](@ref): the flight replayed from its trace and branched from a checkpoint.
+9. [A second controller](@ref): an LQR tracker beside the cascade, designed from the trim and the linearization, and a selection among three modes. Optional.

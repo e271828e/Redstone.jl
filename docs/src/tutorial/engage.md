@@ -117,7 +117,7 @@ selection(solution) =
 ```
 
 The chapter's model is chapter 5's with this group between the cascade and the
-actuators. Chapter 5's root wrote ten wires that every later model shares,
+actuators. Chapter 5's root wrote eleven wires that every later model shares,
 from the aircraft to the sensing, from the sensing to the cascade and from the
 actuators to the aircraft. The examples package keeps them in one function,
 `feedback_wires`. Four new wires take the cascade's commands to the switches
