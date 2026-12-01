@@ -2616,11 +2616,13 @@ end
 
 # --- the data plane (§11): staging, the drain, publication ---------------------
 
-# Design: §11.1, §11.3, §11.4, §11.8, §12.7, D-192, D-451.
+# Design: §11.1, §11.3, §11.4, §11.8, §12.7, D-192, D-451, D-492.
 # The harness writer (§11.3). The coalescing policy is a CAS merge (§11.4).
-# Every check runs here, on the writer's side. A device stages through the
-# handle its `attach!` returned, `stage!(handle, writes...)` in devices.jl, the
-# same shim against its own claim set.
+# Every check runs here, on the writer's side, in the one shim. The two that are
+# facts of the build are refused at the caller, and a claimed face is recorded.
+# A device stages through the handle its `attach!` returned,
+# `stage!(handle, writes...)` in devices.jl, the same shim against its own claim
+# set, every finding recorded.
 """
     stage!(sim::Simulation, writes::Pair...) -> Nothing
 
@@ -2636,22 +2638,25 @@ discards it, and a batch that lands during an advance after its last frame top
 is discarded as that advance ends. Batches merge, the newest value winning per
 [face](@ref g-face), so a face not staged again keeps its pending value.
 
-A face outside the harness writer's [surface](@ref g-write-surface) is
-discarded, as `ClaimedFaceEntry` when a [rostered](@ref g-roster)
-[device](@ref g-device) [claims](@ref g-claim) it and as `OutOfClaimEntry` when
-nothing does. A rostered [greedy](@ref g-greedy-claim) device leaves the harness
-writer no face at all. A value that does not convert to the face's type is
-discarded as `EntryTypeMismatch`. The rest of the batch stands, and the findings
-go to the harness writer's
-[diagnostic cell](@ref g-diagnostic-cell), not to the caller.
+A face that names no root input, and a value that does not convert to its root
+input's type, are refused as `ArgumentInvalid`. The refusal names every such
+write of the call, and nothing of the call is staged.
 
-A device stages through its [`DeviceHandle`](@ref) the same way, against its own
-claim.
+A face a [rostered](@ref g-roster) [device](@ref g-device)
+[claims](@ref g-claim) lies outside the harness writer's
+[surface](@ref g-write-surface) and is discarded as `ClaimedFaceEntry`. The rest
+of the batch stands, and the finding goes to the harness writer's
+[diagnostic cell](@ref g-diagnostic-cell), not to the caller. A rostered
+[greedy](@ref g-greedy-claim) device leaves the harness writer no face at all.
+
+A device stages through its [`DeviceHandle`](@ref) against its own claim, where
+every finding is recorded and none is refused.
 """
 function stage!(sim::Simulation, writes::Pair...)
     plane = sim.plane
     harness = plane.harness
-    batch = _normalize(harness, writes, plane.claimedby, plane.harness_diag)
+    batch = _normalize(harness, writes, plane.claimedby, plane.harness_diag;
+                       root_inputs = sim.model.deployment.build.structure.root_inputs)
     batch === nothing || stage_batch!(harness, batch)
     nothing
 end

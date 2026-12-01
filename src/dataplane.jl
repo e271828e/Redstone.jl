@@ -399,52 +399,70 @@ end
 value pairs become a batch — name → position, convert to the root input's declared
 type, set the mask. Every diagnostic site follows the compilation here, to
 staging: face validity, surface membership and value convertibility are all
-static facts of the run, so a face with no position in the schema is
-discarded under an `OutOfClaimEntry`/`ClaimedFaceEntry` and an unconvertible
-value under `EntryTypeMismatch`, while the rest of the batch stands. Nothing
-remains at the drain. The diagnostics are written into the writer's own cell
-(§11.8) — the device's for a handle staging, the harness writer's
-otherwise — on the staging task, surfacing in the status at the next frame
-top's drain; a batch staged while stopped waits in the cell exactly as its
-entries wait in the staging cell.
+static facts of the run, so each entry's fate is decided here, once. A
+device's findings are recorded and the rest of its batch stands: a face with no
+position in the schema is discarded under `OutOfClaimEntry` and an
+unconvertible value under `EntryTypeMismatch`. Nothing remains at the drain.
+The findings are written into the writer's own cell (§11.8) on the staging
+task, surfacing in the status at the next frame top's drain; a batch staged
+while stopped waits in the cell exactly as its entries wait in the staging
+cell.
 
-The out-of-schema kind discriminates by writer (§11.3, Appendix C): a
-device's entry is always `OutOfClaimEntry` — naming the incumbent when the
-face is claimed elsewhere — while the harness writer's is `ClaimedFaceEntry`
-naming the incumbent when a rostered claim covers the face, and
-`OutOfClaimEntry` only when the face names no root input at all. `claimed_by` is
-the exclusivity index the roster maintains; `device` identifies a device
-writer and `nothing` the harness; `site` distinguishes ordinary staging from
-an attach's renormalization in the `ClaimedFaceEntry` payload. Returns
-`nothing` for a batch with no surviving entry.
+The harness writer's caller stands at the faulty line, so the two findings
+that are facts of the build, a face that names none of `root_inputs` and an
+unconvertible value, are refused there as `ArgumentInvalid` — the two checks
+of a condition's `u` entry (§14.3). They are collected over the call and
+thrown together, and nothing of the call is staged or recorded. A face a
+rostered claim covers is a fact of the roster: it is discarded under
+`ClaimedFaceEntry`, naming the incumbent, and the rest of the batch stands.
+
+The out-of-schema kind discriminates by writer (§11.3, Appendix C). A harness
+face a roster change racing the call has released is off both the surface the
+call read and the index, and is discarded under `OutOfClaimEntry`. `claimed_by`
+is the exclusivity index the roster maintains; `device` identifies a device
+writer and `nothing` the harness; `root_inputs`, the root's input faces, are
+read for the harness alone; `site` distinguishes ordinary staging from an
+attach's renormalization in the `ClaimedFaceEntry` payload. Returns `nothing`
+for a batch with no surviving entry.
 """
 function _normalize(writer::Writer, entries, claimed_by::Dict{Symbol,String},
                     cell::DiagCell; device::Union{Nothing,String} = nothing,
-                    site::Symbol = :staging)
+                    root_inputs = (), site::Symbol = :staging)
     staged = Any[writer.blank.staged...]
     mask = fill(false, length(writer.faces))
+    findings = Diagnostic[]
     for (key, value) in entries
         face = Symbol(key)
         face_position = findfirst(==(face), writer.faces)
         if face_position === nothing
             incumbent = get(claimed_by, face, nothing)
             if device !== nothing
-                report_cell!(cell, OutOfClaimEntry(face, value, writer.faces, incumbent))
+                push!(findings, OutOfClaimEntry(face, value, writer.faces, incumbent))
+            elseif !(face in root_inputs)
+                push!(findings, ArgumentInvalid(call = :stage!, reason = :unknown_root_input,
+                                                argument = face, value = value,
+                                                vocabulary = collect(Symbol, root_inputs)))
             elseif incumbent !== nothing
-                report_cell!(cell, ClaimedFaceEntry(face, incumbent, value, site))
-            else
-                report_cell!(cell, OutOfClaimEntry(face, value, writer.faces, nothing))
+                push!(findings, ClaimedFaceEntry(face, incumbent, value, site))
+            else    # a roster change racing this call released the face after `writer` was read
+                push!(findings, OutOfClaimEntry(face, value, writer.faces, nothing))
             end
             continue
         end
+        declared = writer.types[face_position]
         staged[face_position] = try
-            convert(writer.types[face_position], value)
+            convert(declared, value)
         catch
-            report_cell!(cell, EntryTypeMismatch(face, value, writer.types[face_position]))
+            push!(findings, device !== nothing ? EntryTypeMismatch(face, value, declared) :
+                            ArgumentInvalid(call = :stage!, reason = :unconvertible,
+                                            argument = face, value = value, related = declared))
             continue
         end
         mask[face_position] = true
     end
+    any(d -> d isa ArgumentInvalid, findings) &&
+        throw(DiagnosticError(Diagnostic[d for d in findings if d isa ArgumentInvalid]))
+    foreach(d -> report_cell!(cell, d), findings)
     any(mask) || return nothing
     Batch(convert(typeof(writer.blank.staged), (staged...,)), (mask...,))
 end

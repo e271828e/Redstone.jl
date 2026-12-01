@@ -15,15 +15,18 @@ prototype settles it becomes the increment's record.
 - The amendment landed as `9d737d82`: §11.3, §11.4, §11.8, §13.2,
   Appendices B, C and D, D-492, the annotations on D-200, D-105, D-104
   and D-044, and `../../pending.md`. The user approved its wording.
-- The code is prototyped and not landed. A high-tier agent built it in
+- The code lands with the commit that brings this file to this state,
+  the patch applied to `fdcb7244`, where the gate and the examples'
+  runner passed again on the real tree with the same counts. A high-tier
+  agent built it in
   `../Redstone.jl-worktrees/staged_write_refusal`, cut at `c2fefa78`,
   where its gate passed 11348 of 11348. A second one moved it to
   `9d3ddd7c`, master's tip with the classifier's review fixes, and took
   every figure again there, section 9. The gate passes 11372 of 11372,
   15 over the baseline, and the examples 340 of 340.
 - This file is the increment's record, and no brief is written. The
-  patch and the probes are committed with it, section 7. The code lands
-  next, and the cold review of section 8 follows.
+  patch and the probes are committed with it, section 7. The cold review
+  of section 8 follows.
 - The report's option S, the account reset, landed on its own as
   `60d27148`.
 

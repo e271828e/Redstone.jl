@@ -66,30 +66,26 @@ function dataplane_exchange()
         @test signal(sim, "s", :e) === 5.0
     end
 
-    @testset "every check runs at staging, on the writer's side; the drain is pure (§11.4)" begin
+    @testset "the harness writer refuses at its caller a write no run of the build could apply (§11.4)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
-        # Each rejection is written into the harness writer's diagnostic cell on
-        # the staging task (§11.8) — a stopped-sim staging waits there exactly as
-        # its surviving entries wait in the staging cell, both drained at the next
-        # run's first frame top.
-        stage!(sim, "flaps" => 1.0)
-        stage!(sim, "a" => "high")
-        # A rejected entry is discarded; the rest of its batch stands.
-        stage!(sim, "b" => 4.0, "gear" => 1.0)
+        # A face that names no root input and a value that does not convert are
+        # facts of the build, the two a condition's `u` entry is refused for
+        # (§14.3). The call throws them collected, and stages and records nothing,
+        # the entry that would have stood included.
+        refusal = @test_throws DiagnosticError stage!(sim, "b" => 4.0, "flaps" => 1.0, "a" => "high")
+        refused = diagnostics(refusal.value)
+        @test [(d.call, d.reason, d.argument) for d in refused] ==
+              [(:stage!, :unknown_root_input, :flaps), (:stage!, :unconvertible, :a)]
+        @test refused[1].value == 1.0 && refused[1].vocabulary == [:a, :b]
+        @test refused[2].value == "high" && refused[2].related === Float64
+        @test (@atomic sim.plane.harness.cell.pending) === nothing
+        @test isempty((@atomic sim.plane.harness_diag.batch).ring)
+        # What converts is staged converted, as before.
+        stage!(sim, "b" => 4)
         run!(sim; t_end = 0.1)
-        @test signal(sim, "", :a) === 0.0          # nothing surviving ever named `a`
-        @test signal(sim, "", :b) === 4.0
-        status = writer_status(latest(sim), "harness")
-        @test status.totals.out_of_claim == 2 && status.totals.type_mismatch == 1
-        @test length(status.recent) == 3             # the one frame's snapshot carries the delta
-        out_of_claim = only(d for d in status.recent
-                            if d isa OutOfClaimEntry && d.face === :flaps)
-        @test out_of_claim.value == 1.0 &&
-              out_of_claim.incumbent === nothing   # no claim anywhere: no such face
-        mismatch = only(d for d in status.recent if d isa EntryTypeMismatch)
-        @test mismatch.face === :a && mismatch.value == "high" &&
-              mismatch.declared === Float64
+        @test signal(sim, "", :a) === 0.0 && signal(sim, "", :b) === 4.0
+        @test _total(writer_status(latest(sim), "harness").totals) == 0
     end
 
     # No shim test at a `Dual` root input: the plane writes only a `Float64` model (D-317).

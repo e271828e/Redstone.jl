@@ -402,6 +402,7 @@ function reclaim!(plane::DataPlane, layout::Layout, store, trc)
         batch = taken[]
         entries = [old.faces[i] => batch.staged[i] for i in 1:length(old.faces) if batch.mask[i]]
         renormalized = _normalize(plane.harness, entries, plane.claimedby, plane.harness_diag;
+                                  root_inputs = Symbol[f for (f, _) in layout.root_inputs],
                                   site = :renormalization)
         renormalized === nothing || stage_batch!(plane.harness, renormalized)
     end

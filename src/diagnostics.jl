@@ -1627,7 +1627,7 @@ struct ClaimedFaceEntry <: Diagnostic
     site::Symbol
 end
 
-"§11.4's unconvertible value, rejected at staging for every writer."
+"§11.4's unconvertible value in a device's write, rejected at staging; the harness writer refuses one as `ArgumentInvalid`."
 struct EntryTypeMismatch <: Diagnostic
     face::Symbol
     value::Any
@@ -2429,15 +2429,15 @@ message(d::ConditionShapeDrift) =
     "evaluated at — a branch that authors a different field set, a different nesting or a " *
     "different leaf type is a different shape, and needs its own plan (§14.4, §9.5, D-066)"
 
-"§8.7, §10.5, §11.6, §12.4, §12.6, §14.7, D-215: an argument outside its constraint — `DeploymentInvalid`'s twin off the deployment surface."
+"§8.7, §10.5, §11.4, §11.6, §12.4, §12.6, §14.7, D-215: an argument outside its constraint — `DeploymentInvalid`'s twin off the deployment surface."
 Base.@kwdef struct ArgumentInvalid <: Diagnostic
-    call::Symbol                             # :Model|:Simulation|:init!|:overlay!|:frame!|:apply!|:restore!|:run!|:step!|:replay!|:live!|:pace!|:margin!|:trim!|:linearize|:trace|:TableBinding|:Absolute|:Relative|:BS3
+    call::Symbol                             # :Model|:Simulation|:init!|:overlay!|:frame!|:apply!|:restore!|:run!|:step!|:stage!|:replay!|:live!|:pace!|:margin!|:trim!|:linearize|:trace|:TableBinding|:Absolute|:Relative|:BS3
     reason::Symbol
     argument::Union{Nothing,Symbol} = nothing
     value::Any = nothing
     entry::Union{Nothing,Symbol} = nothing   # the `TableBinding` entry at fault
     vocabulary::Vector{Symbol} = Symbol[]    # the legal entry keys
-    related::Any = nothing                   # the bound a `:range` value passes: `frame!`'s last frame
+    related::Any = nothing                   # the bound a `:range` value passes: `frame!`'s last frame; `stage!`'s declared type
 end
 
 function message(d::ArgumentInvalid)
@@ -2459,6 +2459,15 @@ function message(d::ArgumentInvalid)
     d.reason === :range && d.call === :Absolute &&
         return "`Absolute` holds an exact `Rational{Int}`, and $(repr(d.value)) " *
                "is past `Int` or not finite (§8.7)"
+    # The harness writer's two refusals, the checks of a condition's `u` entry
+    # (§11.4, §14.3).
+    d.reason === :unknown_root_input &&
+        return "`stage!` writes root inputs, and `$(d.argument)` is no root input face — the " *
+               "root's inputs are $(_namelist(d.vocabulary)); nothing of the call is staged (§11.4)"
+    d.reason === :unconvertible &&
+        return "`stage!` writes root input `$(d.argument)`, which takes $(d.related), and the " *
+               "value is $(repr(d.value))::$(typeof(d.value)), which does not convert — nothing " *
+               "of the call is staged (§11.4)"
     d.reason === :both_given &&
         return d.call === :replay! ?
                "replay! takes `to_boundary` or `to_time`, not both — the boundary index and " *

@@ -40,9 +40,8 @@ item changes what the spec says, the spec edit is part of the item.
   simulation's display shows nothing. D-492 rules that the harness writer
   refuses such a write at its caller. A device's findings and a write to
   a claimed face stay recorded warnings. Stage reached: the spec's
-  amendment and the entry are landed, the prototype sits at `9d3ddd7c`
-  with its record committed, and the code lands next, before the cold
-  review. The user's rulings and the state are
+  amendment, the entry, the record and the code are landed, and the cold
+  review is next. The user's rulings and the state are
   `design/increments/20261201_staged_write_refusal/notes_staged_write_refusal.md`.
   The finding is `design/reports/20261201_staged_write_dropped/report.md`.
 - **`probe_value`'s chain misses types with no invariant of their own**

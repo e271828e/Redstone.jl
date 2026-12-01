@@ -290,8 +290,14 @@ D-256, D-268, D-269, D-317.
 
 - The compiled writer `Writer` and `Batch`, and the staging cells
   `StagingCell`, with the staging shim `_normalize`, where every staging
-  diagnostic is raised (§11.4, D-044), the CAS merge `stage_batch!` over the
-  positional `_merge`, and the drain's compiled scatter `_apply!` (D-202).
+  diagnostic is raised and the harness writer's two refusals are thrown,
+  `ArgumentInvalid` with call `:stage!` (§11.4, D-044, D-492), the CAS merge
+  `stage_batch!` over the positional `_merge`, and the drain's compiled
+  scatter `_apply!` (D-202).
+- `_normalize`'s race arm, which the spec does not state. A harness face that
+  a roster change racing the call released, off both the surface the call
+  read and the claim index, is discarded as `OutOfClaimEntry` with no
+  incumbent (§11.4, D-492).
 - The per-writer drain `_drain!`, which sim.jl's `drain!` reaches through the
   roster's thunks. It returns whether a batch reached the table, the report
   the frame's freshness reads (§10.3, D-447).
@@ -329,7 +335,7 @@ D-256, D-268, D-269, D-317.
 
 Spec: §10.3, §10.7, §11.1–§11.4, §11.8, §12.2, §12.4, §12.6, §13.2, §13.5, §14.4, D-023,
 D-027, D-038, D-044, D-133, D-137, D-202, D-203, D-250, D-255, D-256, D-269, D-316,
-D-317, D-406, D-440, D-447.
+D-317, D-406, D-440, D-447, D-492.
 
 ### `src/declare.jl`
 
@@ -634,6 +640,9 @@ D-256, D-261, D-268, D-270, D-315.
   `ArgumentInvalid`'s `:non_nominal` raised on a `Model` (D-319).
 - `ArgumentInvalid`'s `:scalar` on `Model`, the materialization's refusal of
   its scalar (§9.2, D-320).
+- `ArgumentInvalid`'s two arms for the harness writer's refusals,
+  `:unknown_root_input` and `:unconvertible` with call `:stage!`, the second
+  with the declared type as `related` (§11.4, D-492).
 - `ArgumentInvalid`'s `related`, the bound a `:range` value passes, which
   `frame!`'s refusal of `k` fills with the last frame the run may take
   (model.jl's `_last_frame`), and that refusal's message arm.
@@ -653,7 +662,7 @@ Appendix C, D-027, D-058, D-059, D-157, D-187, D-203, D-214, D-215, D-222,
 D-225, D-250, D-255, D-256,
 D-261, D-262, D-263, D-272, D-274, D-276, D-277, D-316, D-318, D-319, D-320,
 D-406, D-437, D-438, D-444, D-445, D-449, D-450, D-452, D-459, D-460, D-462,
-D-463, D-465, D-484, D-485, D-486, D-490.
+D-463, D-465, D-484, D-485, D-486, D-490, D-492.
 
 ### `src/executor.jl`
 

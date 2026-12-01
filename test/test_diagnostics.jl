@@ -706,6 +706,10 @@ function diagnostics_kind_set()
                             argument = :gain, vocabulary = [:face, :deadzone, :expo]),
             ArgumentInvalid(call = :TableBinding, reason = :deadzone, entry = :a, value = 1.5),
             ArgumentInvalid(call = :TableBinding, reason = :expo, entry = :a, value = 2.0),
+            ArgumentInvalid(call = :stage!, reason = :unknown_root_input, argument = :flaps,
+                            value = 1.0, vocabulary = [:a, :b]),
+            ArgumentInvalid(call = :stage!, reason = :unconvertible, argument = :a,
+                            value = "high", related = Float64),
             ReadSetMisuse(observed = Int, reason = :not_a_selector, label = :r),
             ReadSetMisuse(observed = NamedTuple, reason = :not_a_read_set),
             ReadSetMisuse(observed = Float64, reason = :not_a_tap_list, label = :x),
@@ -912,6 +916,16 @@ function diagnostics_kind_set()
               "`Relative` counts ticks of the enclosing scope, so `Dₛ` and `Φₛ` are integers — " *
               "got 1//2. A child that ticks faster than its scope, or at a period in seconds, " *
               "takes `Absolute`, as in `Absolute(1//100)` (§8.7)"
+        # The harness writer's two refusals name the face, then the root's inputs or
+        # the type and the value, and say that the call staged nothing (§11.4).
+        @test message(ArgumentInvalid(call = :stage!, reason = :unknown_root_input,
+                                      argument = :flaps, value = 1.0, vocabulary = [:a, :b])) ==
+              "`stage!` writes root inputs, and `flaps` is no root input face — the root's " *
+              "inputs are `a`, `b`; nothing of the call is staged (§11.4)"
+        @test message(ArgumentInvalid(call = :stage!, reason = :unconvertible, argument = :a,
+                                      value = "high", related = Float64)) ==
+              "`stage!` writes root input `a`, which takes Float64, and the value is " *
+              "\"high\"::String, which does not convert — nothing of the call is staged (§11.4)"
         @test message(DeploymentInvalid(parameter = :Δt_frame, reason = :range,
                                         value = big(2)^70)) ==
               "`Δt_frame` must be positive and finite in `Rational{Int}`, got " *

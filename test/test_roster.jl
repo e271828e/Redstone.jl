@@ -107,11 +107,16 @@ function test_roster()
         # into its record at the next frame top.
         stage!(handle_a, "b" => 9.0, "a" => 3.0)
         stage!(handle_a, "flaps" => 1.0)
+        # A device has no caller to refuse, so its unconvertible value is
+        # recorded the same way, as `EntryTypeMismatch` (§11.4).
+        stage!(handle_a, "a" => "high")
         step!(sim; frames = 1)
         @test signal(sim, "", :a) === 3.0
         @test signal(sim, "", :b) === 2.0
         status = writer_status(latest(sim), "device 1 (Pad)")
-        @test status.totals.out_of_claim == 2
+        @test status.totals.out_of_claim == 2 && status.totals.type_mismatch == 1
+        mismatch = only(d for d in status.recent if d isa EntryTypeMismatch)
+        @test mismatch.face === :a && mismatch.value == "high" && mismatch.declared === Float64
         out_of_claim = only(d for d in status.recent if d.face === :b)
         @test out_of_claim.incumbent == "device 2 (Pad)" && out_of_claim.value == 9.0 &&
               out_of_claim.surface == [:a]
@@ -183,6 +188,22 @@ function test_roster()
         stage!(sim, "a" => 3.0)
         step!(sim; frames = 1)
         @test signal(sim, "", :a) === 3.0
+    end
+
+    @testset "a claimed face beside a refused one is neither staged nor recorded (§11.4)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        attach!(sim, Pad("d"), Enumerated("a"))
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        # A claimed face is a fact of the roster and a face no root input names a
+        # fact of the build. Beside a refused entry the call stages and records
+        # nothing, and the refusal lists every root input, the claimed ones too.
+        refusal = @test_throws DiagnosticError{Vector{Diagnostic}} stage!(sim, "a" => 5.0, "bb" => 5.0,
+                                                                          "b" => 5.0)
+        refused = only(diagnostics(refusal.value))
+        @test refused.reason === :unknown_root_input && refused.argument === :bb &&
+              refused.vocabulary == [:a, :b]
+        @test isempty((@atomic sim.plane.harness_diag.batch).ring)
+        @test (@atomic sim.plane.harness.cell.pending) === nothing
     end
 
     @testset "the recompilation seam: a pending harness batch is renormalized at attach (§11.4)" begin
