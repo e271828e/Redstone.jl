@@ -282,10 +282,11 @@ The `components` table has a row per discrete component. `D₀` is its period in
 base ticks, 1, 4 or 20, and `Δt` is the same period in seconds. Every
 component hangs from the anchor `A₀`, which is the base grid itself, so `Dₐ`
 repeats `D₀`. The `Φ` columns and `τ` are phases, all zero in this model. The
-[rate scopes](@ref g-rate-scope) are the groups that declare `sample_times`
-for their children, here the three sensors. The chart covers one period of the
-slowest rate, 20 base ticks, with a dot where a component ticks. Each
-controller's row matches its sensor's.
+[rate scopes](@ref g-rate-scope) are the groups that an entry of
+`sample_times` names, here the three sensors. An entry that names a component,
+as the cascade's four do, shows in that component's row. The chart covers one
+period of the slowest rate, 20 base ticks, with a dot where a component ticks.
+Each controller's row matches its sensor's.
 
 ## The initial condition
 

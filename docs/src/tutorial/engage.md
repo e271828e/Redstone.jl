@@ -148,9 +148,9 @@ piloted(solution; noise_psd = sensor_noise_psd) =
 
 Before you build the model, follow the elevator's tracking wire. The switch's
 output follows its input `in1` within the instant. That input is the command
-of the pitch-rate controller, an output its `y_direct` computes. For a
-discrete component the framework takes such an output to follow every input
-within the instant, the value to follow among them, without reading the code.
+of the pitch-rate controller, an output its `y_direct` computes. The
+framework takes such an output to follow every input of its component within
+the instant, the value to follow among them, whatever the code reads.
 The value to follow is the switch's output. Each of the three depends on the
 next at one and the same instant, with no state anywhere on the way round.
 This is an
