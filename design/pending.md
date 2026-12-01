@@ -46,22 +46,17 @@ item changes what the spec says, the spec edit is part of the item.
   The finding is
   `design/reports/20261201_limit_cycle_and_select_verdict/report.md`,
   finding 2.
-- **A staged write that cannot apply** (§11.4, §11.8, D-200, D-105).
-  `stage!` on a simulation discards a write to a face that names no root
-  input, or of a value that does not convert, and records it in the
-  harness writer's diagnostic cell, where the author of a script does not
-  look and the simulation's display shows nothing. The user accepted on
-  2026-12-01 that the harness writer refuses such a write at its caller,
-  which amends D-200 and D-105. A device's findings and a write to a
-  claimed face stay recorded warnings. It is a small increment of its own
-  and follows the classifier's, since both add a log entry and edit the
-  spec, `design/code_map.md` and `design/rules/code_rules.md`. The
-  finding, the reach and the prototype are
-  `design/reports/20261201_staged_write_dropped/report.md`, with
-  `probes/cure_harness_refusal.patch` and `probes/tests_red_today.patch`
-  beside it. Unruled, both the prototype's choices: one bad entry refuses
-  the whole call, and the refusal is an `ArgumentInvalid`. The report's
-  status line on the simulation's display is a later question.
+- **A staged write that cannot apply** (§11.4, §11.8, D-492). `stage!` on a
+  simulation discarded a write to a face that names no root input, or of
+  a value that does not convert, and recorded it in the harness writer's
+  diagnostic cell, where the author of a script does not look and the
+  simulation's display shows nothing. D-492 rules that the harness writer
+  refuses such a write at its caller. A device's findings and a write to
+  a claimed face stay recorded warnings. Stage reached: the spec's
+  amendment and the entry are landed, and the code is prototyped and not
+  landed. The user's rulings and the state are
+  `design/increments/20261201_staged_write_refusal/notes_staged_write_refusal.md`.
+  The finding is `design/reports/20261201_staged_write_dropped/report.md`.
 - **The API audit.** The API is reviewed as a whole before the release: the
   friction review first, then the exported-name audit. Until the second
   runs the module exports nothing (D-226). It decides the export list, the
@@ -195,6 +190,20 @@ breaking user code, and each may benefit from user feedback first.
   the `NamedTuple`. Found on 2026-12-01 beside the cycle classifier's
   field-by-field fallback, `_face_value` in `src/tracer.jl`, whose
   `NamedTuple` case the chain then takes over.
+- **The status on the simulation's display** (§12.6, §11.8, D-476). The
+  display prints `warnings: none` above a status that holds occurrences,
+  since `warnings(sim)` is the artifacts' lists and runtime warnings live
+  in the status. One line of the latest status's counts under the devices
+  would show them. Raised on 2026-12-01 by
+  `design/reports/20261201_staged_write_dropped/report.md`, option B, and
+  not prototyped. To rule: whether the display takes the line.
+- **A staged call reads the claim index while a roster change rewrites
+  it** (§11.3, §11.4). `reclaim!` empties and refills the claim index in
+  place, and a `stage!` on another task reads it unsynchronized, so the
+  read throws `UndefRefError` a few times in 200,000 calls. It predates
+  D-492. Found on 2026-12-01 by the probe `p07_concurrent_attach.jl` that
+  the staged write's record keeps. To do: the roster change swaps a fresh
+  index in, or the read takes the roster's lock.
 - **`show(::Deployment)`'s schedule block where nothing ticks** (§9.2,
   D-484). With no schedule row the block still prints the anchors and the
   rate scopes, and with no base tick it prints `Δt_base` symbolic on the

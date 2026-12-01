@@ -12,12 +12,23 @@ prototype settles it becomes the increment's record.
 
 ## 1. The state on 2026-12-01
 
-- Nothing is built beyond the report's `probes/cure_harness_refusal.patch`
-  and `probes/tests_red_today.patch`. No worktree is cut: the increment
-  follows the classifier's, since both add a log entry and edit the spec,
-  `../../code_map.md` and `../../rules/code_rules.md`.
-- The report's option S, the account reset, is a loose fix of its own and
-  no part of this increment.
+- The amendment lands with the commit that brings this file to this
+  state: §11.3, §11.4, §11.8, §13.2, Appendices B, C and D, D-492, the
+  annotations on D-200, D-105, D-104 and D-044, and `../../pending.md`.
+  The user approved its wording.
+- The code is prototyped and not landed. A high-tier agent built it in
+  `../Redstone.jl-worktrees/staged_write_refusal`, cut at `c2fefa78`,
+  with its probes, mutants and notes in
+  `../Redstone.jl-worktrees/staged_write_refusal_probes/`. Its gate passed
+  11348 of 11348 there, 15 over the baseline, and the examples 340 of
+  340. Its patch is `staged_write_refusal_tip.patch` in that folder.
+- The prototype moves to master's tip once the classifier's review fixes
+  land, since both touch `src/diagnostics.jl` and
+  `test/test_diagnostics.jl`. Then the record's sections enter this file
+  with the patch and the probes, the code lands, and the cold review
+  follows.
+- The report's option S, the account reset, landed on its own as
+  `60d27148`.
 
 ## 2. The user's rulings
 
@@ -56,8 +67,44 @@ given at the time.
    coordinator proposed this inside ruling 2 and the user agreed to the
    whole.
 
-## 3. Shape for the prototyper to weigh
+4. **One pass.** `_normalize` decides each entry once, and for the
+   harness writer throws what it collected before it records or stages
+   anything. The report's `_refuse_writes` beside `_normalize` was a
+   second site that looked up each face and converted each value again.
+   The prototyper's reading on the shape the coordinator asked it to
+   weigh, ratified.
+5. **A face is judged against the build's root inputs, never against the
+   roster's claims.** The report's patch asked the claim index. Under a
+   roster change racing the call the index is briefly empty for a face
+   that is a root input: over 200,000 calls against a device attaching
+   and detaching, the index rule would have refused 10,000 to 13,000
+   valid writes and the build rule none, probe `p07_concurrent_attach.jl`.
+   No deterministic test reaches the race, so the mutant that restores
+   the index rule survives, an accepted survivor. A face that such a race
+   releases keeps the fate it had, a recorded `OutOfClaimEntry` with no
+   incumbent.
+6. **The vocabulary is every root input, the claimed ones included**, in
+   the structure's order. The harness writer's surface is empty under a
+   greedy claimant.
+7. **The harness writer refuses whichever task calls it.** A device task
+   that calls `stage!(sim, …)` with a bad entry now ends as a
+   `DeviceCrash`, where the harness cell recorded it. A device stages
+   through its handle, where every finding is recorded. A task-aware path
+   would be speculative.
+8. **A key that is not a name is refused as `:unknown_root_input`**, under
+   the symbol it coerces to. A reason of its own would cost one more arm.
+9. **A single refusal travels in the collected carrier**, as §13.2 orders
+   for a check that collects.
 
-- The report's patch adds `_refuse_writes` beside `_normalize`, and both
-  look up each face and convert each value. Whether one pass can serve
-  both is a question of shape and no ruling.
+The prototyper took two more readings the user did not need to rule: the
+findings list is made eagerly, 48 B per call on a device's staging too,
+and the `:unconvertible` message prints the declared type and the value's
+as `ConditionResolution`'s does. The cold review weighs both.
+
+## 3. Outside the increment
+
+- A roster change rewrites the claim index in place while a `stage!` on
+  another task reads it, the bullet "A staged call reads the claim index
+  while a roster change rewrites it" of `../../pending.md`.
+- The status on the simulation's display, the report's option B, a bullet
+  of its own in `../../pending.md`.

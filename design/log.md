@@ -490,6 +490,7 @@ were derived.
 | [D-489][d-489] | Let a snapshot hold its `Build` | ratified |
 | [D-490][d-490] | Add `get_mode` to the read-selector family | ratified |
 | [D-491][d-491] | Trace a cycle member under every value of its `Bool` and enum leaves | ratified |
+| [D-492][d-492] | The harness writer refuses at its caller a write no run of the build could apply | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -1615,6 +1616,10 @@ structurally cannot arise and drain order stays diagnostic.
 Annotation (2026-10-13): amended by [D-174][d-174]. The derived interactive surface is
 retired; the GUI is an ordinary enumerated writer, and the harness writer is
 the one derived surface.
+
+Annotation (2026-12-01): "else discard + warn" holds for a device and for a
+harness write to a claimed face. The harness writer refuses at its caller a
+face that names no root input ([D-492][d-492]).
 
 **Rejected.**
 - *Cross-device attachment-order precedence as conflict policy:* resolves races
@@ -3672,6 +3677,10 @@ Annotation (2026-10-13): amended by [D-174][d-174]. The derived interactive surf
 retired; the GUI is an ordinary enumerated writer, and the harness writer is
 the one derived surface. The carrier is values-plus-mask since [D-202][d-202].
 
+Annotation (2026-12-01): the staging-sited diagnostics are a device's and
+the claimed face's. The harness writer refuses at its caller what no run of
+the build could apply ([D-492][d-492]).
+
 **Rejected.**
 - *Name-keyed interactive batches, the earlier design of record:* justified
   only by the mid-session-mutable surface the [D-106][d-106] freeze removed.
@@ -3709,6 +3718,10 @@ is a renderer's number ([D-136][d-136]).
 
 Annotation (2026-11-26): two raises are not a `DeviceCrash`, the operator
 interrupt ([D-132][d-132]) and the raise a device's `unblock!` provokes ([D-402][d-402]).
+
+Annotation (2026-12-01): amended by [D-492][d-492]. `EntryTypeMismatch` is a device's
+alone. The harness writer refuses the same fault at its caller, since its
+caller is the author and no device task.
 
 **Rejected.**
 - *A marked exception type (`InputMappingError` successor):* vestigial under
@@ -8189,6 +8202,12 @@ change under substitution.
 **Spec.** [§11.3][s11-3], [§11.4][s11-4], [§11.8][s11-8], [Appendix D][sD]
 
 **Rationale.** The enumeration followed the writer list — device tasks and the loop — but the harness is a third writer: `ClaimedFaceEntry` is harness-only by definition ([Appendix C][sC]), and a harness `stage!` runs on whatever task calls it — the calling task, a script, the GUI — which is neither a device task nor the loop. Without a cell of its own, those diagnostics have no home with the channel's bound and drain, and would fall back to an unbounded synchronous stream invisible to every status reader. The single-writer ownership argument relaxes for this one cell exactly as it already does for the harness staging cell: several tasks may stage concurrently, and the same CAS append arbitrates — no lock, no new primitive. Attribution is unchanged: the cell supplies the writer identity, and the status discriminates a staging rejection from a loop degradation by record.
+
+Annotation (2026-12-01): amended by [D-492][d-492]. The harness writer's cell receives
+`ClaimedFaceEntry` alone on the ordinary path. A face that names no root input
+and a value that does not convert are refused at the caller as
+`ArgumentInvalid`, a throw this entry never weighed: it rejected a warning
+beside the channel.
 
 **Rejected.**
 - *Folding harness staging diagnostics into the loop's cell:* the writers are the staging tasks, not the loop — the loop is the channel's reader — and the merge would misattribute staging rejections to the loop's own degradations.
@@ -22549,6 +22568,89 @@ pass through the member's catch and the classifier's outer guard, as they
 pass the user-code framing ([§13.2][s13-2]). At the cap a classification can last
 seconds, so an operator can interrupt one.
 
+### D-492 — The harness writer refuses at its caller a write no run of the build could apply
+
+**Status.** ratified
+
+**Position.** `stage!` on a simulation refuses, at its caller, an entry that
+no run of the build could apply ([§11.4][s11-4]). This amends [D-200][d-200], whose cell no
+longer receives those entries, and [D-105][d-105], whose `EntryTypeMismatch` is now a
+device's alone. The bundled rulings:
+
+- Two entries are refused: a face that names no root input, and a value
+  that cannot convert to its root input's declared type. A face is judged
+  against the build's root inputs, never against the roster's claims.
+- The refusal is `ArgumentInvalid` with call `stage!`, reason
+  `:unknown_root_input` with the root's inputs as the vocabulary, the
+  claimed ones included, or reason `:unconvertible` with the declared type.
+  It is collected over the call's entries and thrown once.
+- A refused call stages nothing and records nothing, the entries that would
+  have stood and an entry to a claimed face among them.
+- A device's findings stay recorded warnings, and so does a harness write
+  to a claimed face alone, the rest of its batch standing.
+
+**Spec.** [§11.3][s11-3], [§11.4][s11-4], [§11.8][s11-8], [§13.2][s13-2], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+
+**Rationale.** The record of a dropped write reached nobody who writes a
+script. A misspelled face or an enum of another module left the run
+complete, the lifecycle `stopped`, the display reading `warnings: none`
+and the data plausible, with the scenario the author wrote never flown.
+The finding and its reach are
+`reports/20261201_staged_write_dropped/report.md`.
+
+[D-200][d-200] and [D-105][d-105] reasoned for a device task, which has no caller and dies
+for the run if it throws. The harness writer's callers are scripts, tests
+and the REPL, since [D-174][d-174] made the GUI an ordinary device. Its caller is
+the author and stands at the faulty line. The two refused faults are facts
+of the build, the two a condition's root-input entry is refused for
+([§14.3][s14-3]), so the same mistake by the same author meets the same fate on
+both write paths. `live!` already refuses a call that would silently do
+nothing ([D-219][d-219]).
+
+The whole call is refused because its entries are one batch, which reaches
+the model at one frame top. Half a batch is a scenario nobody wrote, and a
+paced run driven from the REPL would fly it until the line is retyped. A
+caller that catches the error knows that nothing changed. The call is the
+unit a check collects over outside the build ([§13.1][s13-1]).
+
+`ArgumentInvalid` is the kind for a refused argument, and its payload
+already fits: the argument holds the face, the vocabulary the root's
+inputs, and the related value the declared type. A `TableBinding` already
+collects it over its entries.
+
+A claimed face is a fact of the roster. A script written for a headless
+session stays right when a front end claims a face, which is why [D-192][d-192]
+calls such a write informative. It keeps its record.
+
+**Rejected.**
+- *Leave the framework and teach the reading of the status:* the trap
+  stays, and nothing at the call, in the log or on the display points to
+  the status.
+- *Log a summary as each advance returns:* the script keeps running with
+  the write missing, and a script that steps in a loop prints on every
+  pass.
+- *Refuse a write to a claimed face too:* it contradicts [D-192][d-192], a script
+  written for a headless session would stop when a greedy front end
+  attaches, and the attach's renormalization has no caller to throw to.
+- *A `strict` keyword on `stage!`:* an option nobody asked for, whose
+  default would decide the matter anyway.
+- *Stage the entries that stand, then throw:* a half-applied batch behind
+  an error, which a live run would fly.
+- *`ConditionResolution`, the kind a condition throws for the same two
+  faults:* the kind is defined by its site, a condition leaf with a path,
+  a store and an origin, and the two paths share the checks and not the
+  machinery.
+- *A kind of its own:* an [Appendix C][sC] row for one raiser, with a payload
+  `ArgumentInvalid` already has.
+- *A plain Julia exception:* it leaves the one carrier ([§13.2][s13-2]), and it
+  carries no list of the root's inputs.
+- *Judge "names no root input" by the claim index:* under a roster change
+  racing the call, a face that is a root input would be refused as none.
+- *The harness writer's surface as the vocabulary:* it is empty under a
+  greedy claimant, where the message would list nothing.
+- *A fail-fast carrier for a single refusal:* the check collects, and its
+  carrier says so whatever the count ([D-222][d-222]).
+
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
 [d-002]: #d-002--adopt-the-causal-port-based-paradigm
@@ -23015,6 +23117,7 @@ seconds, so an operator can interrupt one.
 [d-489]: #d-489--let-a-snapshot-hold-its-build
 [d-490]: #d-490--add-get_mode-to-the-read-selector-family
 [d-491]: #d-491--trace-a-cycle-member-under-every-value-of-its-bool-and-enum-leaves
+[d-492]: #d-492--the-harness-writer-refuses-at-its-caller-a-write-no-run-of-the-build-could-apply
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property

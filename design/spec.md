@@ -8561,7 +8561,9 @@ stage!(sim, "face" => value, …)
 
 It stages a batch from any task, the [calling task](#g-calling-task) (the task that invoked `run!`)
 included ([D-200][d-200]). Its always-present staging cell, the [harness cell](#g-harness-cell), is drained,
-traced and surface-checked exactly as any device's.
+traced and surface-checked exactly as any device's. One thing differs at
+staging. The harness writer refuses at its caller a write that no run of the
+build could apply ([§11.4][s11-4]).
 
 The harness writer's surface is the one thing in the design that is *derived*
 rather than claimed ([D-174][d-174], [D-370][d-370]). It is the unclaimed complement, the faces no
@@ -8865,9 +8867,28 @@ site than the drain for that rejection, and the kind and [payload](#g-payload) (
 data a diagnostic carries beside its kind) are the same either way. A greedy
 claimant is included, its claim being an ordinary one. A *harness* write to a claimed face
 is rejected the same way, with `ClaimedFaceEntry` naming the incumbent device
-([D-174][d-174], [D-370][d-370]). And a value that cannot convert to its root input's declared
+([D-174][d-174], [D-370][d-370]). And a device's value that cannot convert to its root input's declared
 type is discarded with `EntryTypeMismatch` ([Appendix C][sC], [D-105][d-105]), at the same
 spot.
+
+**The harness writer refuses at its caller a write that no run of the build
+could apply** ([D-492][d-492]). Two entries are such writes. One names a face that is
+no root input. The other carries a value that cannot convert to its root
+input's declared type. Both are facts of the build, and they are the two a
+condition's root-input entry is refused for ([§14.3][s14-3]). The call collects
+them over its entries and throws them as `ArgumentInvalid` ([Appendix C][sC]).
+A face that is no root input takes the reason `:unknown_root_input` and
+carries the root's inputs, the claimed ones included. A value that cannot
+convert takes the reason `:unconvertible` and carries the declared type.
+**A refused call stages nothing and records nothing** ([D-492][d-492]), the entries
+that would have stood and an entry to a claimed face among them.
+
+The two fates follow from who stands behind the write. The harness writer's
+caller is the author of a script or of a line at the REPL, and stands at the
+faulty line. A device task has no caller, and a throw there ends the device
+for the run ([§11.6][s11-6]), so a device's findings stay recorded. A claimed
+face is a fact of the roster and not of the build. A write to it alone stays
+a recorded `ClaimedFaceEntry`, and the rest of its batch stands.
 
 Nothing remains at the drain. With surfaces frozen for the run, there is no fact
 only the drain can know, and the drain is pure application ([D-106][d-106], [D-044][d-044]).
@@ -9738,10 +9759,12 @@ and they cross between the same tasks.
 
 The diagnostics are written in these places.
 
-- Whichever task stages writes `OutOfClaimEntry`, `ClaimedFaceEntry` and
-  `EntryTypeMismatch` at staging ([§11.4][s11-4]). The staging happens on the task of a
-  [device](#g-device) (any attached participant in the periphery). It can also go through the
-  [harness writer](#g-harness-writer) (the framework-owned write path `stage!(sim, …)`, [D-200][d-200]).
+- Whichever task stages writes the staging diagnostics ([§11.4][s11-4]). The task of a
+  [device](#g-device) (any attached participant in the periphery) writes `OutOfClaimEntry`
+  and `EntryTypeMismatch` into the device's cell. A task that stages through the
+  [harness writer](#g-harness-writer) (the framework-owned write path `stage!(sim, …)`, [D-200][d-200])
+  writes `ClaimedFaceEntry` into the harness writer's cell. What the harness
+  writer refuses is thrown at its caller and written nowhere ([D-492][d-492]).
 - The device tasks write `MalformedDatum`, from the author's loop body via
   `report!(handle, …)` ([§11.6][s11-6]).
 - The loop itself writes `DebtReanchor` and `UnboundedRun`.
@@ -11620,12 +11643,14 @@ The committed runtime warnings, in one place, are these.
 - The write-surface and batch-entry violations ([§11.3][s11-3], [§11.4][s11-4]), all raised at
   staging. The [drain](#g-drain) (the frame-top swap that applies staged writes) checks
   nothing. `OutOfClaimEntry` ([§11.3][s11-3]) is a
-  name with no position in the attach-compiled schema. `ClaimedFaceEntry` ([§11.3][s11-3],
+  device's name with no position in its attach-compiled schema. `ClaimedFaceEntry` ([§11.3][s11-3],
   [§11.4][s11-4]) is a harness write to a face claimed in the run's frozen partition, and
   it names the incumbent. The stopped-sim attach also fires it when it
-  renormalizes a pending [batch](#g-batch). `EntryTypeMismatch` ([§11.4][s11-4]) is a value
+  renormalizes a pending [batch](#g-batch). `EntryTypeMismatch` ([§11.4][s11-4]) is a device's value
   unconvertible to the declared type of its [root input](#g-root-input) (the root component's own
-  input face), rejected at staging for every writer.
+  input face), rejected at staging. The harness writer refuses its own two
+  such faults at its caller as `ArgumentInvalid`, an error and no warning
+  ([§11.4][s11-4], [D-492][d-492]).
 - `MalformedDatum`, a tolerated datum failure on the side of a [device](#g-device) (any
   attached participant in the periphery) ([§11.6][s11-6], [§13.4][s13-4]). It is emitted by the
   author's loop via `report!(handle, …)` into the device's own diagnostic cell
@@ -15990,7 +16015,9 @@ Authoring list above carries it.
   duration spelling ([§12.6][s12-6]). Neither given advances one frame.
 - `stage!(sim, "face" => value, …)`. Staging from any task, the calling task
   included, into the [harness writer](#g-harness-writer). Its surface is the
-  currently unclaimed faces ([§11.3][s11-3]).
+  currently unclaimed faces ([§11.3][s11-3]). A face that names no root input, or
+  a value that does not convert, is refused as `ArgumentInvalid`, and nothing
+  of the call is staged ([§11.4][s11-4]).
 - `latest(sim) → snapshot`. The current published snapshot, the same
   immutable value device handles read, or `nothing` before the first
   publication ([§11.2][s11-2]).
@@ -16581,14 +16608,15 @@ activation):
   or the record's writer has no schema; frame ordinal; the trace's device
   tag, or `writer #N` by the record's writer index where the `schemas` list
   has no entry for it; the root input-face list.
-- **`ArgumentInvalid`** ([§8.7][s8-7], [§9.2][s9-2], [§11.6][s11-6], [§12.1][s12-1], [§12.4][s12-4],
+- **`ArgumentInvalid`** ([§8.7][s8-7], [§9.2][s9-2], [§11.4][s11-4], [§11.6][s11-6], [§12.1][s12-1], [§12.4][s12-4],
   [§12.6][s12-6], [§12.7][s12-7], [§13.5][s13-5], [§14.5][s14-5], [§14.8][s14-8], [§14.10][s14-10]). Error · service, or build in a `sample_times`
   declaration · fail-fast, but collected over a `TableBinding`'s entry table,
   over the `Model` and `Simulation` constructors' keywords and the claim
-  on the model ([D-318][d-318]), and over the recording keywords of `init!`,
-  `overlay!`, `restore!` and `replay!` ([D-261][d-261]). The call
+  on the model ([D-318][d-318]), over the recording keywords of `init!`,
+  `overlay!`, `restore!` and `replay!` ([D-261][d-261]), and over the entries of
+  a `stage!` call on a simulation ([D-492][d-492]). The call
   (`Model`, `Simulation`, `init!`, `overlay!`, `frame!`, `apply!`, `restore!`, `run!`,
-  `step!`, `replay!`, `live!`, `pace!`, `margin!`, `trim!`, `linearize`,
+  `step!`, `stage!`, `replay!`, `live!`, `pace!`, `margin!`, `trim!`, `linearize`,
   `trace`, `TableBinding`, `Absolute`, `Relative`, `BS3`), the argument, the
   value in hand, and a `reason` naming the violated constraint. `Absolute`
   refuses a period or an offset that is not exact as `:inexact`, with the
@@ -16612,7 +16640,10 @@ activation):
   under `trace = false` is reason `:disabled`. `step!` given both `frames`
   and `t_plus`, and `replay!` given both `to_boundary` and `to_time`, are
   reason `:both_given`. `live!` on a simulation already `:live` is reason
-  `:not_replaying`. `trim!` and `linearize` on a `Model` at another scalar raise it
+  `:not_replaying`. `stage!` on a simulation refuses a face that names no
+  root input as `:unknown_root_input`, with the root's inputs as the
+  vocabulary, and a value that does not convert as `:unconvertible`, with
+  the declared type ([§11.4][s11-4], [D-492][d-492]). `trim!` and `linearize` on a `Model` at another scalar raise it
   with reason `:non_nominal` ([D-319][d-319]). `linearize` refuses a `width` below 1 as
   `:nonpositive_width`, a `t0` without `about` as `:t0_without_about`
   ([D-420][d-420]), and a second argument that is no tap set as `:not_a_tap_set`.
@@ -16680,7 +16711,9 @@ activation):
 - **`OutOfClaimEntry`** ([§11.3][s11-3]). Warning · runtime · rate-limited.
   Face name, the discarded value, the writer's surface (a device's claim set,
   the harness writer's unclaimed complement), and the incumbent's
-  device id when the face is claimed elsewhere.
+  device id when the face is claimed elsewhere. A device's write raises it.
+  The harness writer refuses a face that names no root input
+  (`ArgumentInvalid`, [§11.4][s11-4]).
 - **`ThreadBudget`** ([§12.2][s12-2]). Warning · runtime, at `run!` or
   `replay!` · rate-limited. Thread count, device-task count.
 - **`DeviceJoinTimeout`** ([§12.4][s12-4]). Warning · runtime, at the
@@ -16701,7 +16734,9 @@ activation):
   device records, typically the caught exception.
   Emitted by the author's loop body via `report!(handle, …)`.
 - **`EntryTypeMismatch`** ([§11.4][s11-4]). Warning · runtime · rate-limited.
-  Face name, the root input's declared type, the discarded value.
+  Face name, the root input's declared type, the discarded value. A device's
+  write raises it. The harness writer refuses the same fault as
+  `ArgumentInvalid` `:unconvertible` ([§11.4][s11-4]).
 - **`UnboundedRun`** ([§11.8][s11-8], [§13.5][s13-5]). Warning · runtime,
   raised at `run!` in `:live` when `t_end` is `Inf` and no stop request is
   honoured, the model having no requester or the advance ignoring them all
@@ -17595,7 +17630,8 @@ convention ([§11.3][s11-3], [§12.6][s12-6]).
 to any task, with its cell; the design's sole *derived* surface. That
 surface is the unclaimed complement, the [faces](#g-face) no rostered [device](#g-device) claims,
 recomputed at every [stopped-sim](#g-stopped-sim) [roster](#g-roster) change. A write to a claimed face is
-`ClaimedFaceEntry` ([§11.3][s11-3]).
+`ClaimedFaceEntry` ([§11.3][s11-3]). A write that no run of the build could apply is refused at
+the caller ([§11.4][s11-4]).
 
 <a id="g-heartbeat"></a>**heartbeat** — the atomic timestamp field of a [device's](#g-device)
 [diagnostic cell](#g-diagnostic-cell), stored on every loop pass from inside the
@@ -18513,6 +18549,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-489]: log.md#d-489--let-a-snapshot-hold-its-build
 [d-490]: log.md#d-490--add-get_mode-to-the-read-selector-family
 [d-491]: log.md#d-491--trace-a-cycle-member-under-every-value-of-its-bool-and-enum-leaves
+[d-492]: log.md#d-492--the-harness-writer-refuses-at-its-caller-a-write-no-run-of-the-build-could-apply
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop
