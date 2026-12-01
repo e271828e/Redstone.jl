@@ -37,9 +37,7 @@ comes next and what is out of scope. The stage brief is
   beside this file as a record and runs from here. It passes on the spec
   as applied, reports 217 violations on the spec before the sweep, and
   catches a name planted in prose and one planted in a code fence.
-- The sweep is pushed up to `aea64260`. The commits of R25 and R26, the
-  cockpit's restoration and gloss and this record's closing wait for the
-  owner's push.
+- The sweep is pushed, up to `154fafe3`.
 - Line numbers in the proposal files and in `inventory.txt` are the spec's
   at `1d355064`, before the apply. Those in `verify_readers.txt` are the
   spec's at `2ea4c453`.
@@ -257,9 +255,7 @@ Settled while applying:
 
 ## 7. What comes next
 
-Nothing, until the owner asks for the push of the last five commits. A
-push that carries the spec triggers the Documenter and DesignPDF
-workflows.
+Nothing.
 
 `apply_proposals.py` is spent. Its line numbers are the spec's before the
 apply, and it replaces whole lines where an anchor marks part of one. Do
