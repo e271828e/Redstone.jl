@@ -38,8 +38,8 @@ comes next and what is out of scope. The stage brief is
   as applied, reports 217 violations on the spec before the sweep, and
   catches a name planted in prose and one planted in a code fence.
 - The sweep is pushed up to `aea64260`. The commits of R25 and R26, the
-  cockpit's restoration and this record's closing wait for the owner's
-  push.
+  cockpit's restoration and gloss and this record's closing wait for the
+  owner's push.
 - Line numbers in the proposal files and in `inventory.txt` are the spec's
   at `1d355064`, before the apply. Those in `verify_readers.txt` are the
   spec's at `2ea4c453`.
@@ -156,7 +156,9 @@ coordinator's.
   cockpit is the inspector's stage 4, the page with panels that command
   the model over the bridge (`RedstoneInspector.jl/design/glossary.md`),
   and D-310 argues from it by that name. `697f56c3` restores the three
-  places.
+  places. At the owner's request §11.6 then glosses the cockpit where it
+  first appears, as "the inspector's page of panels that command the
+  model".
 - **R26. Two plain errors in unchanged lines are mended**, on 2026-12-01,
   in `2463a2bf`: Appendix A's clause on a check that is always zero, and
   §8.7's "these two declarations" above two pairs. The other five
@@ -255,7 +257,7 @@ Settled while applying:
 
 ## 7. What comes next
 
-Nothing, until the owner asks for the push of the last four commits. A
+Nothing, until the owner asks for the push of the last five commits. A
 push that carries the spec triggers the Documenter and DesignPDF
 workflows.
 

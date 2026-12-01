@@ -9126,8 +9126,8 @@ network peer is *one* device with one socket and one lifecycle, not two
 framework devices sharing state. An interactive front end is an ordinary device
 too, and it uses every capability of the handle below. The browser inspector is
 a client outside the Julia process ([§13.9][s13-9]). Its bridge, the device that serves a
-running simulation over a socket to the browser cockpit, is one. A front end's
-one genuine
+running simulation over a socket to the browser cockpit (the inspector's page
+of panels that command the model), is one. A front end's one genuine
 peculiarity, read-modify-write widgets, is not taxonomic ([§11.7][s11-7]).
 
 #### The device handle
