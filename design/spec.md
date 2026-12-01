@@ -3726,8 +3726,8 @@ gives its definition.
 parameters.
 
 Field names are path segments. Substitutability and variants use ordinary
-parametric fields. An illustrative aircraft root `Aircraft{K, A}` shows the
-shape. Two of its children have the types `K` and `A`, so one struct serves
+parametric fields. An illustrative aircraft root `Aircraft{K, V}` shows the
+shape. Two of its children have the types `K` and `V`, so one struct serves
 every choice of those two children. Alongside the struct come the well-known
 declarations.
 `local_wires(::A)` is mandatory even when empty, and
@@ -4124,9 +4124,11 @@ frame, `e` for the Earth-fixed frame, `b` for the vehicle's body frame and `c`
 for the frame of the IMU's case. A letter pair gives the second frame relative
 to the first, and a last letter names the axes a vector is resolved in. So
 `ω_eb_b` is the angular velocity of the b frame relative to the e frame in b
-axes, and `q_eb` is the attitude of the b frame relative to the e frame. A
-single letter before the axes names the frame at whose origin a quantity acts,
-so `f_c_c` is the specific force at the c frame's origin in c axes. The
+axes, and `q_eb` is the attitude of the b frame relative to the e frame. In the
+same pattern `r_eb_e` is a position, `a_ib_b` a linear acceleration and
+`α_ib_b` an angular acceleration. A single letter before the axes names the
+frame at whose origin a quantity acts, so `f_c_c` is the specific force at the
+c frame's origin in c axes. The
 increments `ϑ_c` and `υ_c` carry their axes letter alone, and the suffixes `cc`
 and `sc` mark a coning or a sculling correction, not frames. The formulas
 raise the axes letter to a superscript, as in $\omega^{c}_{ic}$ and $f^{c}$.
@@ -4134,7 +4136,7 @@ They write $c_k$ for the inertially fixed frame that coincides with the c
 frame at $t_k$. The attitude of the c frame relative to $c_0$ is the matrix
 $R^{c_0}_{c}$ or the quaternion $q_{c_0 \to c}$.
 
-It is a mixed-tier assembly. It exercises paths, faces and sample times
+The IMU is a mixed-tier assembly. It exercises paths, faces and sample times
 together:
 
 ```julia
@@ -4803,8 +4805,8 @@ The `World` example's two-entry `except` understates the real shape. Every
 level of a realistic tree is a generic [seam](#g-seam) (a narrow, named
 interface kept deliberately thin). An assembly that feeds some of a child's
 input faces while passing the rest up must name the fed ones in `except`. A
-light-aircraft model can reach four seams, with roughly ten fed faces at the
-innermost one. Each `except` tuple restates the wire list sitting in
+tree four seams deep can have roughly ten fed faces at the innermost one.
+Each `except` tuple restates the wire list sitting in
 the same assembly's `local_wires`. That is structure kept in two
 artifacts ([D-039][d-039]), the shape this design refuses elsewhere.
 
@@ -9124,7 +9126,7 @@ network peer is *one* device with one socket and one lifecycle, not two
 framework devices sharing state. An interactive front end is an ordinary device
 too, and it uses every capability of the handle below. The browser inspector is
 a client outside the Julia process ([§13.9][s13-9]). Its bridge, the device that serves a
-running simulation over a socket to the browser cockpit, is one. A front end's
+running simulation over a socket to the inspector, is one. A front end's
 one genuine
 peculiarity, read-modify-write widgets, is not taxonomic ([§11.7][s11-7]).
 
@@ -9715,8 +9717,8 @@ crashed one, and the label may. The label text is the client's.
 
 The client's half stays deferred, and `pending.md` (the record of what the
 implementation still owes) tracks it. The built-in GUI's parking ([D-310][d-310]) made
-the client the browser cockpit, a front end that runs in a web browser. The
-cockpit reaches the simulation over the bridge, the device that serves a running
+the client the browser inspector, a front end that runs in a web browser. The
+inspector reaches the simulation over the bridge, the device that serves a running
 simulation over a socket ([§13.9][s13-9]).
 [D-310][d-310] leaves the bridge's design open. That half covers what the client
 receives beside the three values, how a panel scopes to a child
@@ -10585,8 +10587,7 @@ deterministic paced or unpaced. It is replayed by recomputation, with no
 [trace](#g-trace) (the records of each frame's drained inputs). A device, by
 contrast, is traced and replayed from the trace.
 
-The component mapping is strictly richer than a per-step callback holding the
-same script.
+The component mapping gives a script four things.
 
 - A callback would keep its phase in a closure that nothing outside it can
   read. The component keeps it as honest `s`, which a [port](#g-port) (one
@@ -10602,14 +10603,15 @@ same script.
   is an instant at which a discrete component's stages and update run.
 - In a scenario configuration the script drives the input ports of the avionics
   (the onboard flight systems a pilot commands). [§11.7][s11-7] therefore
-  renders a front end's corresponding widgets read-only, each showing its
+  renders a front end's widgets for those ports read-only, each showing its
   source ([D-310][d-310]). Its port-resolution rule gives each such port one
   writer, so no widget looks live while the script overwrites it.
 
 **The periphery has no per-step hook** ([D-031][d-031]). Such a hook would be
 the periphery's copy of the unconditional per-step hook that the formalism
-excludes ([§2.5][s2-5]). Cheap composition leaves it without justification. A
-script that would live in one is a scenario component, not a device.
+excludes ([§2.5][s2-5]). A scenario component is cheap to write and to wire,
+so nothing justifies such a hook. A script that would live in one is a
+scenario component, not a device.
 
 **Manual event triggering needs no mechanism** ([D-031][d-031]). It takes a
 [root input](#g-root-input) (the root component's own input face) plus a
@@ -13243,7 +13245,7 @@ pass through the execution order against the current state) by definition. The
 first case is trim's `α_filt = α_a` ([§14.2][s14-2]). It sets an aerodynamics
 component's filtered angle of attack `α_filt`, a state, to the angle of attack
 `α_a` (the angle between the oncoming air and the aircraft's longitudinal axis).
-There α is a *decision variable*, so
+There `α_a` is a *decision variable*, so
 the value is known above, not computable below. The second case is a job for the
 trim service, not for init.
 
@@ -13297,8 +13299,8 @@ condition(eng::PistonEngine; n_eng) =
 
 Fragments are composed by *pull* from the structure's owner, here
 `AircraftSystems` (an illustrative aircraft's systems assembly). Its child
-`pwp` is the powerplant, an assembly whose child `engine` is the `PistonEngine`.
-Its child `aero` is the aerodynamics component. In the block, `α_filt` and
+`aero` is the aerodynamics component. Its child `pwp` is the powerplant, an
+assembly whose child `engine` is the `PistonEngine`. In the block, `α_filt` and
 `β_filt` are the aerodynamics' filtered airflow angles, set to the angle of
 attack `α_a` and the sideslip `β_a`. These are the two angles at which the
 oncoming air meets the aircraft.
@@ -14120,7 +14122,7 @@ as the pitch angle the angle of attack and the requested flight path imply.
 The reads take the derivatives of two states of the dynamics component at
 `"vehicle/dynamics"`, its velocity `v` and its angular velocity `ω`, both in
 body axes. `EAS` is the equivalent airspeed (the airspeed corrected to
-sea-level air density) that the air-flow component at `"vehicle/airflow"`
+sea-level air density) that the airflow component at `"vehicle/airflow"`
 publishes. The residuals ask for zero acceleration along the body's nose axis
 and its vertical axis, components 1 and 3 of `v̇`, and for zero pitch
 acceleration, component 2 of `ω̇`. A full six-degree-of-freedom trim has the
@@ -14263,8 +14265,9 @@ is always zero ([D-262][d-262]).
 **Analytic elimination is user math, written into the condition function**
 ([D-069][d-069]). The author solves in closed form whatever need not be
 searched for, and the condition writes it. The pitch angle follows from the
-pitch constraint (the attitude that the angle of attack and the requested
-flight path imply). Filter and actuator states sit at their equilibria by
+pitch constraint (the relation that ties the pitch angle to the angle of
+attack and the requested flight path). Filter and actuator states sit at
+their equilibria by
 construction. The search then runs over the remaining decisions alone. The
 services hold the discrete tier through the solve ([§14.8][s14-8],
 [D-213][d-213]), so a controller's stores are not decisions, and the values
@@ -14881,7 +14884,7 @@ The sketch below declares taps on an illustrative aircraft. Its `x` list
 seeds the roll rate `p`, the first component of the body-axes angular velocity
 `ω`, and the pitch angle `θ`. The `u` list seeds the throttle command and the
 north component of a wind input. The `y` list reads the equivalent airspeed
-`EAS` (the airspeed corrected to sea-level air density) of an air-flow
+`EAS` (the airspeed corrected to sea-level air density) of an airflow
 component.
 
 ```julia
