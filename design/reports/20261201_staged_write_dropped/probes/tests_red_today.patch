@@ -1,0 +1,98 @@
+diff --git a/test/test_dataplane.jl b/test/test_dataplane.jl
+index 83f0b52f..8dad9024 100644
+--- a/test/test_dataplane.jl
++++ b/test/test_dataplane.jl
+@@ -66,30 +66,26 @@ function dataplane_exchange()
+         @test signal(sim, "s", :e) === 5.0
+     end
+ 
+-    @testset "every check runs at staging, on the writer's side; the drain is pure (§11.4)" begin
++    @testset "the harness writer refuses at its caller a write no run of the build could apply (§11.4)" begin
+         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+         init!(sim, set(u = (a = 0.0, b = 0.0)))
+-        # Each rejection is written into the harness writer's diagnostic cell on
+-        # the staging task (§11.8) — a stopped-sim staging waits there exactly as
+-        # its surviving entries wait in the staging cell, both drained at the next
+-        # run's first frame top.
+-        stage!(sim, "flaps" => 1.0)
+-        stage!(sim, "a" => "high")
+-        # A rejected entry is discarded; the rest of its batch stands.
+-        stage!(sim, "b" => 4.0, "gear" => 1.0)
++        # A face that names no root input and a value that does not convert are
++        # facts of the build, the two a condition's `u` entry is refused for
++        # (§14.3). The call throws them collected, and stages and records nothing,
++        # the entry that would have stood included.
++        refusal = @test_throws DiagnosticError stage!(sim, "b" => 4.0, "flaps" => 1.0, "a" => "high")
++        refused = diagnostics(refusal.value)
++        @test [(d.call, d.reason, d.argument) for d in refused] ==
++              [(:stage!, :no_root_input, :flaps), (:stage!, :unconvertible, :a)]
++        @test refused[1].value == 1.0 && refused[1].vocabulary == [:a, :b]
++        @test refused[2].value == "high" && refused[2].related === Float64
++        @test (@atomic sim.plane.harness.cell.pending) === nothing
++        @test isempty((@atomic sim.plane.harness_diag.batch).ring)
++        # What converts is staged converted, as before.
++        stage!(sim, "b" => 4)
+         run!(sim; t_end = 0.1)
+-        @test signal(sim, "", :a) === 0.0          # nothing surviving ever named `a`
+-        @test signal(sim, "", :b) === 4.0
+-        status = writer_status(latest(sim), "harness")
+-        @test status.totals.out_of_claim == 2 && status.totals.type_mismatch == 1
+-        @test length(status.recent) == 3             # the one frame's snapshot carries the delta
+-        out_of_claim = only(d for d in status.recent
+-                            if d isa OutOfClaimEntry && d.face === :flaps)
+-        @test out_of_claim.value == 1.0 &&
+-              out_of_claim.incumbent === nothing   # no claim anywhere: no such face
+-        mismatch = only(d for d in status.recent if d isa EntryTypeMismatch)
+-        @test mismatch.face === :a && mismatch.value == "high" &&
+-              mismatch.declared === Float64
++        @test signal(sim, "", :a) === 0.0 && signal(sim, "", :b) === 4.0
++        @test _total(writer_status(latest(sim), "harness").totals) == 0
+     end
+ 
+     # No shim test at a `Dual` root input: the plane writes only a `Float64` model (D-317).
+diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
+index a87cf26d..4029828e 100644
+--- a/test/test_diagnostics.jl
++++ b/test/test_diagnostics.jl
+@@ -196,6 +196,19 @@ function diagnostics_channel()
+         @test writer_status(latest(sim), "device 1 (LateReporter)").totals.malformed == 0
+     end
+ 
++    @testset "totals count since the run began: `run!` after `step!` keeps the account (§11.8)" begin
++        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
++        handle = attach!(sim, Pad("p"), Enumerated("a"))
++        init!(sim, set(u = (a = 0.0, b = 0.0)))
++        report!(handle, MalformedDatum("early"))
++        step!(sim; frames = 2)                       # the first frame top folds the cell
++        @test writer_status(latest(sim), "device 1 (Pad)").totals.malformed == 1
++        run!(sim; t_end = 0.5)                       # the same run goes on
++        @test writer_status(latest(sim), "device 1 (Pad)").totals.malformed == 1
++        # Monotone across the run's log (§11.8).
++        @test issorted([writer_status(snapshot, "device 1 (Pad)").totals.malformed for snapshot in logged(sim)])
++    end
++
+     @testset "the run's-end sweep presents what the ring refused as a count (§11.8, §12.4)" begin
+         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+         attach!(sim, FloodAtStop(), NoClaim())
+diff --git a/test/test_roster.jl b/test/test_roster.jl
+index 3d0ac9e8..f6dfe3c7 100644
+--- a/test/test_roster.jl
++++ b/test/test_roster.jl
+@@ -107,11 +107,16 @@ function test_roster()
+         # into its record at the next frame top.
+         stage!(handle_a, "b" => 9.0, "a" => 3.0)
+         stage!(handle_a, "flaps" => 1.0)
++        # A device has no caller to refuse, so its unconvertible value is
++        # recorded the same way, as `EntryTypeMismatch` (§11.4).
++        stage!(handle_a, "a" => "high")
+         step!(sim; frames = 1)
+         @test signal(sim, "", :a) === 3.0
+         @test signal(sim, "", :b) === 2.0
+         status = writer_status(latest(sim), "device 1 (Pad)")
+-        @test status.totals.out_of_claim == 2
++        @test status.totals.out_of_claim == 2 && status.totals.type_mismatch == 1
++        mismatch = only(d for d in status.recent if d isa EntryTypeMismatch)
++        @test mismatch.face === :a && mismatch.value == "high" && mismatch.declared === Float64
+         out_of_claim = only(d for d in status.recent if d.face === :b)
+         @test out_of_claim.incumbent == "device 2 (Pad)" && out_of_claim.value == 9.0 &&
+               out_of_claim.surface == [:a]

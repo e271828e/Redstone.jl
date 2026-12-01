@@ -1,0 +1,3 @@
+cascade: peak 1050.063 settle 24.4 s Vexc 3.90 jitter δe 0.0031 actuator 0.00015
+design                          | pole   | peak     settle  Vexc | jitter δe  actuator | C→T steady δe/δt   mid-climb δe/δt  | margin at 200 Hz, at 50 Hz (ms)
+E δe 0.07, q 0.5                |   -4.4 | 1060.067  40.5 s  1.65 | 0.0066    0.00030  | 0.0018 / 0.0024    0.0065 / 0.0183 |  100   100

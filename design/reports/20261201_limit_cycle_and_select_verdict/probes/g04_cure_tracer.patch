@@ -1,0 +1,150 @@
+diff --git a/src/tracer.jl b/src/tracer.jl
+index 63a4ec4f..7fe49bd2 100644
+--- a/src/tracer.jl
++++ b/src/tracer.jl
+@@ -175,14 +175,50 @@ function _depset(v)
+     deps
+ end
+ 
++# --- the selectors -------------------------------------------------------------
++
++"""
++A selector is a `Bool` or an enum leaf among a member's inputs or in its mode
++store (§13.8). No tag rides it and a stage may route by it, so one evaluation
++speaks for one of its values. The classifier evaluates the member under every
++combination of its selectors' values and unites the maps.
++"""
++_is_selector(leaf) = leaf isa Bool || leaf isa Enum
++_selector_values(leaf::Bool) = (false, true)
++_selector_values(leaf::Enum) = instances(typeof(leaf))
++
++"`value` with each selector leaf replaced by the next value of `choice`, in the walk's order."
++_choose(value, choice::Vector{Any}) = any(_is_selector, _leaf_values(value)) ?
++    reconstruct(typeof(value), Any[_is_selector(leaf) ? popfirst!(choice) : leaf
++                                   for leaf in _leaf_values(value)], 0) : value
++
++"The count of combinations over `selectors`, saturating at 65."
++_combinations(selectors::Vector{Any}) =
++    foldl((total, leaf) -> min(total * length(_selector_values(leaf)), 65), selectors; init = 1)
++
+ # --- the per-member trace ------------------------------------------------------
+ 
++"""
++A member's inputs and mode store as its trace reads them: each face seeded by
++`_seed_face`, the mode store the probe point's.
++"""
++function _member_inputs(ci::Int, faces::Vector{Symbol}, face_traceable::Vector{Bool},
++                        structure::Structure, decls::Vector{Decls}, mstores::Vector,
++                        products::Vector{NamedTuple}, cluster_set::Set{Int}, ::Type{T},
++                        rng) where {T}
++    u = NamedTuple{tuple(keys(keyed_ins(decls[ci]))...)}(tuple(
++        (_seed_face(ci, face, faces, face_traceable, structure, products, cluster_set, T, rng)
++         for face in keys(keyed_ins(decls[ci])))...))
++    (u, mstores[ci] === nothing ? nothing : mstores[ci][])
++end
++
+ """
+ One member's evaluation (§13.8): `y_direct` once, in isolation, at the
+ probe point. The in-cluster faces of `faces` are seeded with their tags, every
+ other bundle field untagged — only inputs are seeded, so a branch on state,
+ modes, parameters or time never interferes (§13.8's boundaries). Returns
+-`port => the union of the tags the port's leaves carry`, over `ports`.
++`port => the union of the tags the port's leaves carry`, over `ports`. `choice`
++holds the values the selectors take in this evaluation, in the walk's order.
+ 
+ With an `rng` this is one sampled evaluation instead: the state and the seeded
+ faces carry redrawn primals, everything else the probe point's own values.
+@@ -190,12 +226,14 @@ faces carry redrawn primals, everything else the probe point's own values.
+ function _trace_direct(ci::Int, traced_decl::Decls, faces::Vector{Symbol},
+                        face_traceable::Vector{Bool}, ports::Vector{Symbol}, structure::Structure,
+                        decls::Vector{Decls}, stage1::Vector, mstores::Vector,
+-                       products::Vector{NamedTuple}, cluster_set::Set{Int}, ::Type{T};
+-                       rng = nothing) where {T}
++                       products::Vector{NamedTuple}, cluster_set::Set{Int}, ::Type{T},
++                       choice::Vector{Any}; rng = nothing) where {T}
+     comp, decl = structure.components[ci].instance, decls[ci]
+-    u = NamedTuple{tuple(keys(keyed_ins(decl))...)}(tuple(
+-        (_seed_face(ci, face, faces, face_traceable, structure, products, cluster_set, T, rng)
+-         for face in keys(keyed_ins(decl)))...))
++    u, m = _member_inputs(ci, faces, face_traceable, structure, decls, mstores, products,
++                          cluster_set, T, rng)
++    remaining = copy(choice)
++    u = map(value -> _choose(value, remaining), u)
++    m = _choose(m, remaining)
+     # The nominal `x` carries `Float64` leaves, which the sampled walk redraws;
+     # `traced_decl.x` is the declared one, already at `T`.
+     evaluation_decl = rng === nothing ? traced_decl :
+@@ -205,7 +243,8 @@ function _trace_direct(ci::Int, traced_decl::Decls, faces::Vector{Symbol},
+     workspace = _declares_workspace(comp) ? ws_init(comp, T) : nothing
+     y2 = _keyed_return(decl.outs, y_direct(comp, _bundle_values(bundle_fields, evaluation_decl, u,
+                                                                  _lift(T, stage1[ci]), T;
+-                                                                 ws = workspace, m = mstores[ci],
++                                                                 ws = workspace,
++                                                                 m = m === nothing ? nothing : Ref(m),
+                                                                  Δt = 1.0)))
+     Dict{Symbol,UInt64}(q => _depset(y2[q]) for q in ports)
+ end
+@@ -221,7 +260,7 @@ missed. The seed is per member, so the verdict is reproducible.
+ function _trace_sampled(ci::Int, faces::Vector{Symbol}, face_traceable::Vector{Bool},
+                         ports::Vector{Symbol}, structure::Structure, decls::Vector{Decls},
+                         stage1::Vector, mstores::Vector, products::Vector{NamedTuple},
+-                        cluster_set::Set{Int})
++                        cluster_set::Set{Int}, choice::Vector{Any})
+     T = Tracer{false}
+     traced_decl = declarations(structure.components[ci].instance, CONTINUOUS, T)
+     rng = Xoshiro(0)
+@@ -229,7 +268,7 @@ function _trace_sampled(ci::Int, faces::Vector{Symbol}, face_traceable::Vector{B
+     for _ in 1:8
+         sample_routes = _trace_direct(ci, traced_decl, faces, face_traceable, ports,
+                                       structure, decls, stage1, mstores, products,
+-                                      cluster_set, T; rng = rng)
++                                      cluster_set, T, choice; rng = rng)
+         for q in ports
+             routes[q] |= sample_routes[q]
+         end
+@@ -325,7 +364,17 @@ function _classify(cycle::AlgebraicCycle, scc::Vector{Int}, edges, placed::Vecto
+             port_traceable = traced_decl === nothing ? falses(length(ports)) :
+                  Bool[T in leaf_types(keyed_outs(traced_decl)[q]) for q in ports]
+ 
+-            if !any(face_traceable) || !any(port_traceable)   # no traceable hop: structure alone
++            # A selector carries no tag, so the member is traced once per combination
++            # of its selectors' values. Past 64 combinations, structure alone.
++            traceable = any(face_traceable) && any(port_traceable)
++            selectors = Any[]
++            if traceable
++                u, m = _member_inputs(ci, faces, face_traceable, structure, decls, mstores,
++                                      products, cluster_set, T, nothing)
++                selectors = Any[leaf for value in (values(u)..., m)
++                                for leaf in _leaf_values(value) if _is_selector(leaf)]
++            end
++            if !traceable || _combinations(selectors) > 64   # no traceable hop: structure alone
+                 push!(trace_modes, :structural)
+                 for face in faces, port_name in ports
+                     push!(alive[i], (face, port_name))
+@@ -335,13 +384,19 @@ function _classify(cycle::AlgebraicCycle, scc::Vector{Int}, edges, placed::Vecto
+             # The global tracer is exact in one evaluation and refuses an
+             # input-tainted branch; the local one then decides on its primal
+             # over sampled states, missing only an untaken branch (§13.8, D-012).
+-            routes, trace_mode = try
+-                _trace_direct(ci, traced_decl, faces, face_traceable, ports, structure, decls,
+-                              stage1, mstores, products, cluster_set, T), :global
+-            catch err
+-                err isa Undecidable || rethrow()
+-                _trace_sampled(ci, faces, face_traceable, ports, structure, decls, stage1,
+-                               mstores, products, cluster_set), :sampled
++            routes = Dict{Symbol,UInt64}(q => UInt64(0) for q in ports)
++            trace_mode = :global
++            for values_chosen in Iterators.product(map(_selector_values, selectors)...)
++                choice = Any[values_chosen...]
++                mergewith!(|, routes, try
++                    _trace_direct(ci, traced_decl, faces, face_traceable, ports, structure,
++                                  decls, stage1, mstores, products, cluster_set, T, choice)
++                catch err
++                    err isa Undecidable || rethrow()
++                    trace_mode = :sampled
++                    _trace_sampled(ci, faces, face_traceable, ports, structure, decls, stage1,
++                                   mstores, products, cluster_set, choice)
++                end)
+             end
+             push!(trace_modes, trace_mode)
+             # An untraceable face or port leaves its hops alive; a traced hop the

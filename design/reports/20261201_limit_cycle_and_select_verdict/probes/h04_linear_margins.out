@@ -1,0 +1,16 @@
+design                          | hold    | ωc rad/s  actuator/ωc | PM °  | GM up dB  GM down dB | delay margin ms
+P present                       | none    |   19.0      1.1       |  46.0 |     Inf       -Inf   |     42
+P present                       | 200 Hz  |   19.0      1.1       |  43.3 |    24.0       -Inf   |     40
+P present                       | 50 Hz   |   18.9      1.1       |  35.3 |    12.3       -Inf   |     33
+A angles 0.1                    | none    |   17.9      1.1       |  53.7 |     Inf       -Inf   |     52
+A angles 0.1                    | 200 Hz  |   17.9      1.1       |  51.1 |    25.5       -Inf   |     50
+A angles 0.1                    | 50 Hz   |   17.8      1.1       |  43.6 |    13.9       -Inf   |     43
+B angles 0.1, q 0.5             | none    |   10.5      1.9       |  62.5 |     Inf       -Inf   |    104
+B angles 0.1, q 0.5             | 200 Hz  |   10.5      1.9       |  61.0 |    31.3       -Inf   |    101
+B angles 0.1, q 0.5             | 50 Hz   |   10.5      1.9       |  56.5 |    19.6       -Inf   |     94
+C angles 0.1, q 0.5, δe 0.15    | none    |    8.4      2.4       |  71.5 |     Inf       -Inf   |    149
+C angles 0.1, q 0.5, δe 0.15    | 200 Hz  |    8.4      2.4       |  70.3 |    34.0       -Inf   |    147
+C angles 0.1, q 0.5, δe 0.15    | 50 Hz   |    8.4      2.4       |  66.7 |    22.3       -Inf   |    139
+D δe 0.1                        | none    |   11.6      1.7       |  62.9 |     Inf       -Inf   |     94
+D δe 0.1                        | 200 Hz  |   11.6      1.7       |  61.2 |    30.3       -Inf   |     92
+D δe 0.1                        | 50 Hz   |   11.6      1.7       |  56.3 |    18.7       -Inf   |     85

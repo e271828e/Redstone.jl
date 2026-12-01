@@ -1,0 +1,9 @@
+harness stage! of two entries: 689.0 ns before, 977.0 ns with the refusal pass
+## a refusal on a spawned task
+   the spawning code sees nothing until it waits; istaskfailed after wait: true
+   the task's exception: DiagnosticError: 1 diagnostics …
+## a claimed face beside a refused one, then alone
+   thrown: 1 diagnostic; cell holds 0
+   claimed alone: returns, cell holds [:ClaimedFaceEntry]
+## a valid write staged before a door
+   gain reads 0.0; harness record: Redstone.KindCounts(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)

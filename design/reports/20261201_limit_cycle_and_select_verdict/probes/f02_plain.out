@@ -1,0 +1,51 @@
+trim: solution (θ 0.019930198716, δe 0.025058167737, δt 0.372337195273), linearization u₀ (0.025058167737, 0.372337195273)
+
+== the framework's run against the plain loop, frame by frame: the largest gap over [0, t)
+tracker every 4 ticks, limiters every 1: plain peak 1068.016 late h 10.4870 swing 1.900e-01 period 0.7600
+    framework peak 1068.016
+    to   5.0 s: h 2.32e-11 m, q 8.03e-13 rad/s, raw δe 4.20e-13, limiter 7.85e-13, actuator 4.83e-13
+    to   6.0 s: h 2.36e-11 m, q 8.03e-13 rad/s, raw δe 4.20e-13, limiter 7.85e-13, actuator 4.83e-13
+    to  10.0 s: h 3.22e-11 m, q 8.03e-13 rad/s, raw δe 2.06e-12, limiter 7.85e-13, actuator 4.83e-13
+    to  30.0 s: h 6.19e-05 m, q 1.97e-07 rad/s, raw δe 4.85e-07, limiter 2.52e-08, actuator 2.52e-08
+    to 120.0 s: h 1.29e-04 m, q 3.13e-07 rad/s, raw δe 6.44e-07, limiter 2.52e-08, actuator 2.52e-08
+tracker every 4 ticks, limiters every 4: plain peak 1052.313 late h 0.0092 swing 2.343e-07 period NaN
+    framework peak 1052.313
+    to   5.0 s: h 2.32e-11 m, q 8.03e-13 rad/s, raw δe 4.20e-13, limiter 7.85e-13, actuator 4.83e-13
+    to   6.0 s: h 2.35e-11 m, q 8.03e-13 rad/s, raw δe 4.20e-13, limiter 7.85e-13, actuator 4.83e-13
+    to  10.0 s: h 8.93e-09 m, q 2.39e-08 rad/s, raw δe 2.24e-08, limiter 2.24e-08, actuator 1.28e-08
+    to  30.0 s: h 8.93e-09 m, q 2.39e-08 rad/s, raw δe 2.24e-08, limiter 2.24e-08, actuator 1.28e-08
+    to 120.0 s: h 8.93e-09 m, q 2.39e-08 rad/s, raw δe 2.24e-08, limiter 2.24e-08, actuator 1.28e-08
+tracker every 1 ticks, limiters every 1: plain peak 1052.327 late h 0.0092 swing 2.322e-07 period NaN
+    framework peak 1052.327
+    to   5.0 s: h 2.63e-11 m, q 8.45e-13 rad/s, raw δe 4.80e-13, limiter 7.99e-13, actuator 5.03e-13
+    to   6.0 s: h 2.74e-11 m, q 8.45e-13 rad/s, raw δe 4.80e-13, limiter 7.99e-13, actuator 5.03e-13
+    to  10.0 s: h 9.81e-11 m, q 4.19e-10 rad/s, raw δe 4.02e-10, limiter 4.02e-10, actuator 2.10e-10
+    to  30.0 s: h 9.81e-11 m, q 4.19e-10 rad/s, raw δe 4.02e-10, limiter 4.02e-10, actuator 2.10e-10
+    to 120.0 s: h 9.81e-11 m, q 4.19e-10 rad/s, raw δe 4.02e-10, limiter 4.02e-10, actuator 2.10e-10
+
+== the plain loop over the two rates, in Hz: peak, late altitude error, the limiter's late swing and period
+tracker 400 Hz limiter 400 Hz: peak 1052.330 late h   0.0092 swing 2.319e-07 period NaN  settles
+tracker 400 Hz limiter 200 Hz: peak 1052.322 late h   0.0092 swing 2.312e-07 period NaN  settles
+tracker 400 Hz limiter 100 Hz: peak 1052.320 late h   0.0092 swing 2.313e-07 period NaN  settles
+tracker 400 Hz limiter  50 Hz: peak 1052.283 late h   0.0092 swing 2.298e-07 period NaN  settles
+tracker 400 Hz limiter  25 Hz: peak 1052.729 late h   0.0051 swing 1.738e-07 period NaN  settles
+tracker 200 Hz limiter 400 Hz: peak 1052.324 late h   0.0092 swing 2.318e-07 period NaN  settles
+tracker 200 Hz limiter 200 Hz: peak 1052.327 late h   0.0092 swing 2.322e-07 period NaN  settles
+tracker 200 Hz limiter 100 Hz: peak 1052.318 late h   0.0092 swing 2.316e-07 period NaN  settles
+tracker 200 Hz limiter  50 Hz: peak 1052.302 late h   0.0092 swing 2.312e-07 period NaN  settles
+tracker 200 Hz limiter  25 Hz: peak 1056.620 late h   0.0113 swing 6.230e-07 period NaN  settles
+tracker 100 Hz limiter 400 Hz: peak 1052.324 late h   0.0092 swing 2.334e-07 period NaN  settles
+tracker 100 Hz limiter 200 Hz: peak 1052.325 late h   0.0092 swing 2.332e-07 period NaN  settles
+tracker 100 Hz limiter 100 Hz: peak 1052.331 late h   0.0092 swing 2.337e-07 period NaN  settles
+tracker 100 Hz limiter  50 Hz: peak 1052.276 late h   0.0092 swing 2.290e-07 period NaN  settles
+tracker 100 Hz limiter  25 Hz: peak 1052.945 late h   0.0119 swing 8.918e-07 period NaN  settles
+tracker  50 Hz limiter 400 Hz: peak 1070.289 late h  14.3606 swing 1.900e-01 period 0.7600  CYCLES
+tracker  50 Hz limiter 200 Hz: peak 1068.016 late h  10.4870 swing 1.900e-01 period 0.7600  CYCLES
+tracker  50 Hz limiter 100 Hz: peak 1052.635 late h   0.4716 swing 1.727e-01 period 0.6800  CYCLES
+tracker  50 Hz limiter  50 Hz: peak 1052.313 late h   0.0092 swing 2.343e-07 period NaN  settles
+tracker  50 Hz limiter  25 Hz: peak 1052.736 late h   0.0097 swing 2.718e-07 period NaN  settles
+tracker  25 Hz limiter 400 Hz: peak 1075.910 late h   6.0791 swing 2.000e-01 period 0.8000  CYCLES
+tracker  25 Hz limiter 200 Hz: peak 1074.534 late h   0.4360 swing 2.000e-01 period 0.8000  CYCLES
+tracker  25 Hz limiter 100 Hz: peak 1093.427 late h  32.8606 swing 2.000e-01 period 0.8000  CYCLES
+tracker  25 Hz limiter  50 Hz: peak 1089.602 late h  33.4747 swing 2.000e-01 period 0.8000  CYCLES
+tracker  25 Hz limiter  25 Hz: peak 1052.323 late h   0.0091 swing 2.438e-07 period NaN  settles

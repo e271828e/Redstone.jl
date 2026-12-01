@@ -1,0 +1,10 @@
+== 1. the loop closed, the latch starting at PILOT:
+   AlgebraicCycle: algebraic loop among `s`, `g`: s/y → g/u, g/y → s/AUTO — artificial at port level: `s`'s `y` does not route `AUTO`; split `s`, or narrow the neighbor's contract if `AUTO` is consumed only in a fallback branch (§5.4)
+== 2. the same wiring, the latch starting at AUTO:
+   AlgebraicCycle: algebraic loop among `s`, `g`: s/y → g/u, g/y → s/AUTO — real: direct dependencies run all the way around it (all checked exactly from their code); break it with a state, a `y_state` port, or a `UnitDelay`, which makes the signal discrete, sampled every base tick and held in between (§5.5)
+== 3. the hint's `narrow`, the wire into AUTO dropped:
+   UnconnectedInput: `s/AUTO` declared Float64 is fed by nothing — every input is fed exactly once, by a local wire or by an `input_wires` chain ending at a root input face (§6.1)
+== 4. a unit delay in the loop: BUILDS
+   t:    [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1]
+   mode: Who[PILOT, PILOT, PILOT, PILOT, PILOT, AUTO, AUTO, AUTO, AUTO, AUTO, AUTO, AUTO]
+   y:    [8.0, 8.0, 8.0, 8.0, 8.0, 4.0, 2.0, 1.0, 0.5, 0.25, 0.125, 0.0625]

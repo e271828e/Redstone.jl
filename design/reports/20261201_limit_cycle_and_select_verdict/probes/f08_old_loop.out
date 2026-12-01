@@ -1,0 +1,7 @@
+(Δt_frame = 1//200,): peak 1052.311 late 0.0310 δe std late 1.633e-07
+(Δt_frame = 1//400,): peak 1052.313 late 0.0310 δe std late 1.634e-07
+(Δt_frame = 1//400, Δt_base = 1//200): peak 1052.313 late 0.0310 δe std late 1.634e-07
+new (Δt_frame = 1//200, Δt_base = 1//200): peak 1065.477 δe std late 3.509e-01
+new (Δt_frame = 1//400, Δt_base = 1//200): peak 1068.016 δe std late 3.471e-01
+limiters at 4: peak 1052.313 δe std late 1.634e-07
+limiters and delays at 4: peak 1052.313 δe std late 1.634e-07

@@ -1,0 +1,59 @@
+== A. the cycle of the 50 Hz tracker and 200 Hz limiter, handed at 60 s to other rates, to 180 s
+stays at 50 Hz / 200 Hz                                    peak 1068.016 late h  10.4421 swing 1.900e-01 period 0.7600  CYCLES
+to 200 Hz / 200 Hz, the chapter's rates                    peak 1068.016 late h   0.0037 swing 5.277e-07 period NaN  settles
+to 50 Hz / 50 Hz                                           peak 1068.016 late h   0.0036 swing 4.967e-07 period NaN  settles
+to 400 Hz / 400 Hz                                         peak 1068.016 late h   0.0037 swing 5.333e-07 period NaN  settles
+to 100 Hz / 200 Hz                                         peak 1068.016 late h   0.0037 swing 5.291e-07 period NaN  settles
+
+== B. tracker and limiter both at 3200 Hz, the command delayed on its way to the limiter; 50 m step
+delay 0.000 ms                                             peak 1052.328 late h   0.0092 swing 2.311e-07 period NaN  settles
+delay 1.250 ms                                             peak 1052.321 late h   0.0092 swing 2.305e-07 period NaN  settles
+delay 2.500 ms                                             peak 1052.315 late h   0.0092 swing 2.302e-07 period NaN  settles
+delay 3.125 ms                                             peak 1052.314 late h   0.0092 swing 2.302e-07 period NaN  settles
+delay 3.750 ms                                             peak 1052.312 late h   0.0092 swing 2.302e-07 period NaN  settles
+delay 4.375 ms                                             peak 1052.310 late h   0.0092 swing 2.301e-07 period NaN  settles
+delay 5.000 ms                                             peak 1052.310 late h   0.0092 swing 2.304e-07 period NaN  settles
+delay 6.250 ms                                             peak 1052.311 late h   0.0098 swing 2.340e-07 period NaN  settles
+delay 7.500 ms                                             peak 1052.335 late h   0.0668 swing 1.715e-01 period 0.6853  CYCLES
+delay 10.000 ms                                            peak 1056.418 late h   2.2757 swing 1.870e-01 period 0.7481  CYCLES
+   the same at other steps, delay 0 and 7.5 ms
+step  10.0 m delay 0.000 ms                                peak 1012.082 late h   0.0009 swing 1.903e-07 period NaN  settles
+step  10.0 m delay 7.500 ms                                peak 1012.079 late h   0.0009 swing 1.903e-07 period NaN  settles
+step  20.0 m delay 0.000 ms                                peak 1024.176 late h   0.0018 swing 3.836e-07 period NaN  settles
+step  20.0 m delay 7.500 ms                                peak 1024.180 late h   0.0661 swing 1.715e-01 period 0.6856  CYCLES
+step 100.0 m delay 0.000 ms                                peak 1102.373 late h   0.0273 swing 8.031e-07 period NaN  settles
+step 100.0 m delay 7.500 ms                                peak 1102.428 late h   0.0875 swing 1.712e-01 period 0.6850  CYCLES
+step 200.0 m delay 0.000 ms                                peak 1205.422 late h   0.0878 swing 4.022e-06 period NaN  settles
+step 200.0 m delay 7.500 ms                                peak 1205.440 late h   0.0884 swing 4.042e-06 period NaN  settles
+
+== C. tracker and limiter both at 50 Hz, the limiter's ticks offset from the tracker's
+limiter  0.0 ms after the tracker                          peak 1052.313 late h   0.0092 swing 2.343e-07 period NaN  settles
+limiter  2.5 ms after the tracker                          peak 1052.306 late h   0.0092 swing 2.346e-07 period NaN  settles
+limiter  5.0 ms after the tracker                          peak 1052.722 late h   0.6236 swing 1.731e-01 period 0.6805  CYCLES
+limiter  7.5 ms after the tracker                          peak 1068.047 late h  10.4852 swing 1.900e-01 period 0.7600  CYCLES
+limiter 10.0 ms after the tracker                          peak 1070.394 late h   9.4365 swing 1.900e-01 period 0.7600  CYCLES
+limiter 15.0 ms after the tracker                          peak 1070.098 late h  15.6966 swing 2.000e-01 period 0.8000  CYCLES
+
+== D. the chapter's rates, 200 Hz / 200 Hz, under larger steps
+step  50.0 m                                               peak 1052.327 late h   0.0000 swing 8.543e-11 period NaN  settles
+step 100.0 m                                               peak 1102.375 late h   0.0000 swing 1.062e-10 period NaN  settles
+step 200.0 m                                               peak 1205.432 late h   0.0000 swing 2.406e-10 period NaN  settles
+step 400.0 m                                               peak 1363.772 late h  82.2183 swing 4.740e-02 period NaN  CYCLES
+
+== E. the 50 Hz tracker behind a 200 Hz limiter, other elevator rates; and with no limiter
+elevator rate 0.5 rad/s                                    peak 1052.310 late h   0.4334 swing 9.628e-02 period 0.7595  CYCLES
+elevator rate 1.0 rad/s                                    peak 1068.016 late h  10.4870 swing 1.900e-01 period 0.7600  CYCLES
+elevator rate 1.5 rad/s                                    peak 1071.141 late h   8.8955 swing 2.400e-01 period 0.6400  CYCLES
+elevator rate 2.0 rad/s                                    peak 1065.660 late h   5.5342 swing 2.800e-01 period 0.5600  CYCLES
+elevator rate 3.0 rad/s                                    peak 1052.447 late h   0.0091 swing 2.497e-07 period NaN  settles
+elevator rate 5.0 rad/s                                    peak 1052.488 late h   0.0090 swing 2.545e-07 period NaN  settles
+no limiter, tracker at 200 Hz, 50 m step                   peak 1053.165 late h   0.0080 swing 3.250e-07 period NaN  settles
+no limiter, tracker at 200 Hz, 1 m step                    peak 1001.206 late h   0.0001 swing 1.884e-08 period NaN  settles
+no limiter, tracker at 50 Hz, 50 m step                    peak 1052.901 late h   0.0082 swing 3.004e-07 period NaN  settles
+no limiter, tracker at 50 Hz, 1 m step                     peak 1001.206 late h   0.0001 swing 1.903e-08 period NaN  settles
+no limiter, tracker at 25 Hz, 50 m step                    peak 1052.698 late h   0.0084 swing 2.829e-07 period NaN  settles
+no limiter, tracker at 25 Hz, 1 m step                     peak 1001.207 late h   0.0001 swing 1.927e-08 period NaN  settles
+no limiter, tracker at 10 Hz, 50 m step                    peak 1052.180 late h   0.0091 swing 2.353e-07 period NaN  settles
+no limiter, tracker at 10 Hz, 1 m step                     peak 1001.207 late h   0.0001 swing 1.999e-08 period NaN  settles
+tracker 10 Hz, limiter 10 Hz, 1 m step                     peak 1001.207 late h   0.0001 swing 1.999e-08 period NaN  settles
+tracker 10 Hz, limiter 200 Hz, 1 m step                    peak 1084.971 late h  77.4704 swing 2.500e-01 period 1.0000  CYCLES

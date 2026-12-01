@@ -1,0 +1,4 @@
+design                          | hold    | ωc rad/s  actuator/ωc | PM °  | GM up dB  GM down dB | delay margin ms
+E δe 0.07, q 0.5                | none    |    6.5      3.1       |  73.5 |     Inf       -Inf   |    196
+E δe 0.07, q 0.5                | 200 Hz  |    6.5      3.1       |  72.6 |    36.7       -Inf   |    194
+E δe 0.07, q 0.5                | 50 Hz   |    6.5      3.1       |  69.8 |    25.0       -Inf   |    186

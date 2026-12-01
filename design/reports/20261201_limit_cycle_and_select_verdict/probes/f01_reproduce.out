@@ -1,0 +1,58 @@
+== rate 4, limiters at base, 50 m
+  peak h 1068.016, late |h - ref| 0.1521
+  raw    period 0.7600 s (1.32 Hz)  half p-p 4.8334e-01  mid 0.03089
+  cmd    period 0.7600 s (1.32 Hz)  half p-p 4.7623e-01  mid 0.02377
+  sel    period 0.7600 s (1.32 Hz)  half p-p 4.7623e-01  mid 0.02377
+  lim    period 0.7600 s (1.32 Hz)  half p-p 1.9000e-01  mid 0.02270
+  act    period 0.7600 s (1.32 Hz)  half p-p 1.5538e-01  mid 0.02270
+  q      period 0.7600 s (1.32 Hz)  half p-p 4.5234e-01  mid 0.00017
+  θ      period 0.7601 s (1.32 Hz)  half p-p 5.5125e-02  mid 0.02284
+  h      period 0.7598 s (1.32 Hz)  half p-p 1.1364e-01  mid 1060.37347
+  raw_t  period 0.7616 s (1.31 Hz)  half p-p 1.5293e-03  mid 0.38205
+  lim_t  period 0.7616 s (1.31 Hz)  half p-p 1.5293e-03  mid 0.38205
+  clamp share of samples: raw beyond ±0.5 0.052; limiter slewing at 1 rad/s 1.000 (of the frames where it moves)
+== rate 4, limiters at 4, 50 m
+  peak h 1052.313, late |h - ref| 0.0098
+  raw    period NaN s (NaN Hz)  half p-p 2.3427e-07  mid 0.02506
+  cmd    period NaN s (NaN Hz)  half p-p 2.3427e-07  mid 0.02506
+  sel    period NaN s (NaN Hz)  half p-p 2.3427e-07  mid 0.02506
+  lim    period NaN s (NaN Hz)  half p-p 2.3427e-07  mid 0.02506
+  act    period NaN s (NaN Hz)  half p-p 2.3411e-07  mid 0.02506
+  q      period NaN s (NaN Hz)  half p-p 1.4967e-06  mid -0.00000
+  θ      period NaN s (NaN Hz)  half p-p 1.5462e-05  mid 0.01994
+  h      period NaN s (NaN Hz)  half p-p 5.1306e-03  mid 1049.99592
+  raw_t  period NaN s (NaN Hz)  half p-p 6.2632e-05  mid 0.37240
+  lim_t  period NaN s (NaN Hz)  half p-p 6.2632e-05  mid 0.37240
+  clamp share of samples: raw beyond ±0.5 0.000; limiter slewing at 1 rad/s 0.000 (of the frames where it moves)
+== rate 1, limiters at base, 50 m
+  peak h 1052.327, late |h - ref| 0.0098
+  raw    period NaN s (NaN Hz)  half p-p 2.3214e-07  mid 0.02506
+  cmd    period NaN s (NaN Hz)  half p-p 2.3214e-07  mid 0.02506
+  sel    period NaN s (NaN Hz)  half p-p 2.3214e-07  mid 0.02506
+  lim    period NaN s (NaN Hz)  half p-p 2.3214e-07  mid 0.02506
+  act    period NaN s (NaN Hz)  half p-p 2.3195e-07  mid 0.02506
+  q      period NaN s (NaN Hz)  half p-p 1.4950e-06  mid -0.00000
+  θ      period NaN s (NaN Hz)  half p-p 1.5442e-05  mid 0.01994
+  h      period NaN s (NaN Hz)  half p-p 5.1266e-03  mid 1049.99592
+  raw_t  period NaN s (NaN Hz)  half p-p 6.2639e-05  mid 0.37240
+  lim_t  period NaN s (NaN Hz)  half p-p 6.2639e-05  mid 0.37240
+  clamp share of samples: raw beyond ±0.5 0.000; limiter slewing at 1 rad/s 0.000 (of the frames where it moves)
+
+== the step's size, rate 4, limiters at base and at 4: late half p-p of the limiter's output over [90, 120)
+  step   0.0 m limiter nothing: peak raw 0.0251  late lim half p-p 4.690e-14  late h err 0.0000
+  step   0.0 m limiter 4      : peak raw 0.0251  late lim half p-p 4.690e-14  late h err 0.0000
+  step   0.1 m limiter nothing: peak raw 0.0258  late lim half p-p 1.902e-09  late h err 0.0000
+  step   0.1 m limiter 4      : peak raw 0.0258  late lim half p-p 1.902e-09  late h err 0.0000
+  step   1.0 m limiter nothing: peak raw 0.0323  late lim half p-p 1.906e-08  late h err 0.0001
+  step   1.0 m limiter 4      : peak raw 0.0319  late lim half p-p 1.904e-08  late h err 0.0001
+  step   2.0 m limiter nothing: peak raw 0.0406  late lim half p-p 3.819e-08  late h err 0.0002
+  step   2.0 m limiter 4      : peak raw 0.0386  late lim half p-p 3.816e-08  late h err 0.0002
+  step   5.0 m limiter nothing: peak raw 0.0928  late lim half p-p 9.572e-08  late h err 0.0005
+  step   5.0 m limiter 4      : peak raw 0.0928  late lim half p-p 9.577e-08  late h err 0.0005
+  step  10.0 m limiter nothing: peak raw 0.5287  late lim half p-p 1.900e-01  late h err 5.7869
+  step  10.0 m limiter 4      : peak raw 0.2107  late lim half p-p 1.923e-07  late h err 0.0009
+  step  20.0 m limiter nothing: peak raw 0.5223  late lim half p-p 1.900e-01  late h err 11.2423
+  step  20.0 m limiter 4      : peak raw 0.4466  late lim half p-p 3.870e-07  late h err 0.0018
+  step  50.0 m limiter nothing: peak raw 1.1540  late lim half p-p 1.900e-01  late h err 10.4871
+  step  50.0 m limiter 4      : peak raw 1.1540  late lim half p-p 2.343e-07  late h err 0.0092
+julia --startup-file=no --project=examples/test   58.16s user 1.15s system 163% cpu 36.317 total

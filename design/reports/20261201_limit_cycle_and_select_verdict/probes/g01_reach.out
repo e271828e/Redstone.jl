@@ -1,0 +1,19 @@
+Select{Float64, Who}                selector at the other arm:   artificial, dead [("s", :AUTO, :y)], traced ["s" => :global, "g" => :global]
+Select{Float64, Who}                selector at the loop's arm:  real, dead Tuple{String, Symbol, Symbol}[], traced ["s" => :global, "g" => :global]
+Select behind a latch               selector at the other arm:   artificial, dead [("s", :AUTO, :y)], traced ["s" => :global, "g" => :global]
+Select behind a latch               selector at the loop's arm:  real, dead Tuple{String, Symbol, Symbol}[], traced ["s" => :global, "g" => :global]
+Switch{Float64}                     selector at the other arm:   real, dead Tuple{String, Symbol, Symbol}[], traced ["s" => :global, "g" => :global]
+Switch{Float64}                     selector at the loop's arm:  real, dead Tuple{String, Symbol, Symbol}[], traced ["s" => :global, "g" => :global]
+Switch{SVector{2, Float64}}         selector at the other arm:   artificial, dead [("s", :in1, :y)], traced ["s" => :global, "g" => :global]
+Switch{SVector{2, Float64}}         selector at the loop's arm:  real, dead Tuple{String, Symbol, Symbol}[], traced ["s" => :global, "g" => :global]
+user, branch on a Bool input        selector at the other arm:   artificial, dead [("s", :a, :y)], traced ["s" => :global, "g" => :global]
+user, branch on a Bool input        selector at the loop's arm:  real, dead Tuple{String, Symbol, Symbol}[], traced ["s" => :global, "g" => :global]
+user, ifelse on a Bool input        selector at the other arm:   real, dead Tuple{String, Symbol, Symbol}[], traced ["s" => :global, "g" => :global]
+user, ifelse on a Bool input        selector at the loop's arm:  real, dead Tuple{String, Symbol, Symbol}[], traced ["s" => :global, "g" => :global]
+user, branch on its own mode        selector at the other arm:   artificial, dead [("s", :a, :y)], traced ["s" => :global, "g" => :global]
+user, branch on its own mode        selector at the loop's arm:  real, dead Tuple{String, Symbol, Symbol}[], traced ["s" => :global, "g" => :global]
+user, branch on an outside Float64  selector at the other arm:   artificial, dead [("s", :a, :y)], traced ["s" => :global, "g" => :global]
+user, branch on an outside Float64  selector at the loop's arm:  real, dead Tuple{String, Symbol, Symbol}[], traced ["s" => :global, "g" => :global]
+
+algebraic loop among `s`, `g`: s/y → g/u, g/y → s/AUTO — artificial at port level: `s`'s `y` does not route `AUTO`; split `s`, or narrow the neighbor's contract if `AUTO` is consumed only in a fallback branch (§5.4)
+algebraic loop among `s`, `g`: s/y → g/u, g/y → s/AUTO — real: direct dependencies run all the way around it (all checked exactly from their code); break it with a state, a `y_state` port, or a `UnitDelay`, which makes the signal discrete, sampled every base tick and held in between (§5.5)

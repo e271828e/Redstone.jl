@@ -1,0 +1,2 @@
+design                          | 200/200 true | 200/200 meas | 50/200 meas | 200/1600 meas | 50/1600 meas   (ms; -5 means it cycles with no added delay)
+E δe 0.07, q 0.5                |      150     |      150     |      150    |      150      |      150

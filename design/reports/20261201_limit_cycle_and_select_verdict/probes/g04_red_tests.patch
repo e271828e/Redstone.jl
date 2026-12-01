@@ -1,0 +1,114 @@
+diff --git a/test/fixtures.jl b/test/fixtures.jl
+index 73e32874..8cfed7e4 100644
+--- a/test/fixtures.jl
++++ b/test/fixtures.jl
+@@ -1057,6 +1057,26 @@ y_types(::DerivativeFed) = (y = Float64,)
+ y_direct(::DerivativeFed, (; u)) = (y = 2u.a,)
+ x_deriv(::DerivativeFed, (; u)) = (q = u.b,)
+ 
++"""
++Routes `a` while the `Bool` input `flag` holds and `b` otherwise, by a branch:
++no tag can ride a `Bool`, so one evaluation speaks for one arm (§13.8).
++"""
++struct FlagPick <: AbstractComponent end
++
++x_init(::FlagPick) = nothing
++u_types(::FlagPick) = (a = Float64, b = Float64, flag = Bool)
++y_types(::FlagPick) = (y = Float64,)
++y_direct(::FlagPick, (; u)) = (y = u.flag ? 2u.a : u.b,)
++
++"""`FlagPick` on its own mode `engaged`, false at the start, in place of the input."""
++struct ModePick <: AbstractComponent end
++
++x_init(::ModePick) = nothing
++m_init(::ModePick) = (engaged = false,)
++u_types(::ModePick) = (a = Float64, b = Float64)
++y_types(::ModePick) = (y = Float64,)
++y_direct(::ModePick, (; m, u)) = (y = m.engaged ? 2u.a : u.b,)
++
+ """`Gain` with both ends pinned `Float64`: no tracer scalar can enter, so its hops trace structurally."""
+ struct PinnedGain <: AbstractComponent end
+ 
+diff --git a/test/test_build.jl b/test/test_build.jl
+index 406699b9..6071a902 100644
+--- a/test/test_build.jl
++++ b/test/test_build.jl
+@@ -257,6 +257,30 @@ function build_algebraic_cycles()
+         @test d.members == ["s", "g", "i"]
+     end
+ 
++    @testset "a member that picks an input by a `Bool` or an enum is traced under every value of it (§13.8)" begin
++        # `FlagPick` routes `a` only while `flag` holds, and the probe point's
++        # `flag` is false: one evaluation would name dead the hop the loop closes
++        # through. The classifier evaluates under both values and unites the maps.
++        d = only(diagnostics(failure(() -> build(
++            Group((p = FlagPick(), g = Gain(1.0));
++                  local_wires = ("p/y" => "g/e", "g/out" => "p/a"),
++                  input_wires = ("b" => "p/b", "flag" => "p/flag"))))))
++        @test d.classification === :real && isempty(d.dead)
++        @test d.traced == ["p" => :global, "g" => :global]
++        # The same through `b`, the arm the probe point takes.
++        d = only(diagnostics(failure(() -> build(
++            Group((p = FlagPick(), g = Gain(1.0));
++                  local_wires = ("p/y" => "g/e", "g/out" => "p/b"),
++                  input_wires = ("a" => "p/a", "flag" => "p/flag"))))))
++        @test d.classification === :real && isempty(d.dead)
++        # A `Bool` mode is a selector too: `ModePick` starts on the arm of `b`.
++        d = only(diagnostics(failure(() -> build(
++            Group((p = ModePick(), g = Gain(1.0));
++                  local_wires = ("p/y" => "g/e", "g/out" => "p/a"), input_wires = "b" => "p/b")))))
++        @test d.classification === :real && isempty(d.dead)
++        @test d.traced == ["p" => :global, "g" => :global]
++    end
++
+     @testset "a discrete member traces structurally (§13.8)" begin
+         # The discrete tier's wholesale-pinned declarations admit no tracer
+         # scalar, so every hop is alive by structure alone.
+diff --git a/test/test_library.jl b/test/test_library.jl
+index 57f7a4c6..3b7e628c 100644
+--- a/test/test_library.jl
++++ b/test/test_library.jl
+@@ -949,6 +949,22 @@ function test_library()
+         @test d isa AlgebraicCycle && d.classification === :real
+     end
+ 
++    @testset "a loop through the input a switch is not picking is real (§5.4, §13.8)" begin
++        # The loop closes once `select` flips, so the hop holds whatever the
++        # selector reads at the probe point, over a scalar and over a vector.
++        for (switch, gain) in ((Switch{Float64}(), Fn{Float64}(v -> 0.5v)),
++                               (Switch{SVector{2, Float64}}(), Fn{SVector{2, Float64}}(v -> 0.5v)))
++            for picked in (false, true)
++                d = only(diagnostics(failure(() -> build(
++                    Group((; k = Constant(picked), s = switch, g = gain);
++                          input_wires = ("other" => "s/in2",),
++                          local_wires = ("k/y" => "s/select", "g/y" => "s/in1", "s/y" => "g/u"))))))
++                @test d isa AlgebraicCycle && d.classification === :real
++                @test isempty(d.dead)
++            end
++        end
++    end
++
+     @testset "`Fn` publishes `f` of its one bare input, its port types its parameters alone (§13.7, D-033, D-437)" begin
+         triple = Fn{Float64}(v -> 3v - 1)
+         @test u_types(triple) == Float64 && y_types(triple) == Float64
+@@ -1032,6 +1048,20 @@ function test_library()
+         @test build(Select{Float64, FlightLeg}(); activations = (Float64, LinearizeDual)) isa Build
+     end
+ 
++    @testset "a loop through an input a select is not picking is real (§5.4, §13.8)" begin
++        # The latch starts at `CLIMB`, and the loop runs through `CRUISE`: it
++        # closes when the leg changes, so the cycle is real at every start.
++        for start in instances(FlightLeg)
++            d = only(diagnostics(failure(() -> build(
++                Group((; latch = UnitDelay(start), s = Select{Float64, FlightLeg}(), g = Fn{Float64}(v -> 0.5v));
++                      input_wires = ("climb" => "s/CLIMB", "descent" => "s/DESCENT", "leg" => "latch/u"),
++                      local_wires = ("latch/y" => "s/select", "g/y" => "s/CRUISE", "s/y" => "g/u"))))))
++            @test d isa AlgebraicCycle && d.classification === :real
++            @test isempty(d.dead)
++            @test d.traced == ["s" => :global, "g" => :global]
++        end
++    end
++
+     @testset "a select over an abstract `K`, or an enum with an instance named `select`, is refused at construction (§13.7)" begin
+         @test_throws ArgumentError Select{Float64, SelectClash.Clash}()
+         @test_throws ArgumentError Select{Float64, Enum}()

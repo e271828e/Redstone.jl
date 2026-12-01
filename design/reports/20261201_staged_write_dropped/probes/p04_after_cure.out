@@ -1,0 +1,7 @@
+--- the foreign instance and a misspelled face, in one call
+DiagnosticError: 2 diagnostics
+  ArgumentInvalid: `stage!` writes root input `mode`, which takes RedstoneExamples.FlightMode, and the value is CASCADE::FlightMode, which does not convert — nothing of the call is staged (§11.4)
+  ArgumentInvalid: `stage!` writes root inputs, and `h_reff` is none — the root's inputs are `h_ref`, `V_ref`, `δe_pilot`, `δt_pilot`, `mode`; nothing of the call is staged (§11.4)
+--- the model's own instance
+latched: CASCADE
+FrameworkStatus(2 writers, no occurrences, unpaced)

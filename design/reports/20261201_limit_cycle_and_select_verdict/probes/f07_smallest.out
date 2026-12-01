@@ -1,0 +1,18 @@
+== J. stripping the 50 Hz tracker behind the 200 Hz limiter, and the same stripped loop at 50 Hz / 50 Hz
+as flown, limiter 200 Hz                                                   peak 1068.016 late h  10.4870 swing 1.900e-01 period 0.7600  CYCLES
+as flown, limiter 50 Hz                                                    peak 1052.313 late h   0.0092 swing 2.343e-07 period NaN  settles
+linearized plant, limiter 200 Hz                                           peak 1067.750 late h   8.2341 swing 1.900e-01 period 0.7600  CYCLES
+linearized plant, limiter 50 Hz                                            peak 1052.448 late h   0.0097 swing 2.482e-07 period NaN  settles
+linearized plant, throttle held, limiter 200 Hz                            peak 1080.872 late h  30.8716 swing 1.922e-01 period 0.7599  CYCLES
+linearized plant, throttle held, limiter 50 Hz                             peak 1048.239 late h   2.9182 swing 1.042e-03 period NaN  CYCLES
+linearized plant, throttle held, no integral term, limiter 200 Hz          peak 1057.993 late h   7.9928 swing 1.900e-01 period 0.7600  CYCLES
+linearized plant, throttle held, no integral term, limiter 50 Hz           peak 1022.955 late h  27.3817 swing 4.962e-04 period NaN  settles
+the same with the clamp at ±5 rad, limiter 200 Hz                          peak 1049.208 late h   1.7802 swing 1.963e-01 period 0.7501  CYCLES
+the same with the clamp at ±5 rad, limiter 50 Hz                           peak 1049.025 late h   1.6947 swing 1.060e-03 period NaN  CYCLES
+
+== K. the 50 Hz tracker behind the 200 Hz limiter under gains from other elevator weights; the fastest pole of the design
+r from δe = 0.20 rad: K_q -1.019 K_θ -4.203 K_h -0.0236, pole -23.5        peak 1068.016 late h  10.4870 swing 1.900e-01 period 0.7600  CYCLES
+r from δe = 0.10 rad: K_q -0.502 K_θ -1.875 K_h -0.0118, pole -9.1         peak 1057.935 late h   0.0058 swing 7.748e-07 period NaN  settles
+r from δe = 0.05 rad: K_q -0.237 K_θ -0.792 K_h -0.0060, pole -4.8         peak 1060.257 late h   0.0050 swing 9.249e-07 period NaN  settles
+r from δe = 0.03 rad: K_q -0.131 K_θ -0.418 K_h -0.0036, pole -3.8         peak 1060.500 late h   0.0051 swing 8.895e-07 period NaN  settles
+r from δe = 0.02 rad: K_q -0.082 K_θ -0.259 K_h -0.0024, pole -3.4         peak 1060.784 late h   0.0053 swing 7.956e-07 period NaN  settles

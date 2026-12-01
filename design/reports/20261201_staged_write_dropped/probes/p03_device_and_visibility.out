@@ -1,0 +1,47 @@
+## A. a device stages a foreign enum from its own task
+   lifecycle ended by ControlRequestedStop; mode reads OFF, gain reads 5.0, count reads 0
+   device record:  recent Symbol[], totals type_mismatch 1 out_of_claim 1
+   harness record: recent Symbol[], totals type_mismatch 0 out_of_claim 0
+Simulation: stopped, frame 81 at t = 8.1
+  input mode: live
+  deployment: Deployment(Δt_frame = 1//10, h_max = 1//10, RK4())
+  termination: ControlRequestedStop at t = 8.1, by device 1 (Stager)
+  log: 82 snapshots
+  devices: device 1 (Stager)
+  warnings: none
+FrameworkStatus: 3 writers, 3 occurrences, pace = 100.0
+  device 1 (Stager): done, heartbeat 1.79613440637709e9
+    OutOfClaimEntry: 1 occurrence
+    EntryTypeMismatch: 1 occurrence
+  harness: no occurrences
+  loop:
+    DebtReanchor: 1 occurrence
+  pacer: pace = 100.0, debt 0.0 s, peak 0.03349562454968691 s, 2 overruns, 1 reanchor, 0.03349562454968691 s forgiven, 78 waits, 0.07797576580196619 s waited
+## B. harness: init!, stage!(bad), run!  (the probe p04 sequence without the step!)
+   latest: recent Symbol[], totals type_mismatch 1 out_of_claim 0
+   snapshots whose `recent` holds it: frames [1]
+## C. harness: step!, stage!(bad), run!  (the page's sequence)
+   latest: recent Symbol[], totals type_mismatch 1 out_of_claim 0
+   snapshots whose `recent` holds it: frames [11]
+## D. harness: step!, stage!(bad), step!, stage!(good), step!, run!  (a timetable script)
+   after the second step!: recent Symbol[], totals type_mismatch 1 out_of_claim 0
+   after the third step!:  recent Symbol[], totals type_mismatch 1 out_of_claim 0
+   after run!:             recent Symbol[], totals type_mismatch 0 out_of_claim 0
+   totals.type_mismatch per logged frame: 10:0 11:1 20:1 30:1 31:0 50:0
+   snapshots whose `recent` holds it: frames [11]
+Simulation: stopped, frame 50 at t = 5.0
+  input mode: live
+  deployment: Deployment(Δt_frame = 1//10, h_max = 1//10, RK4())
+  termination: EndTimeReached at t = 5.0
+  log: 51 snapshots
+  devices: none
+  warnings: none
+## E. harness: the same script under log_every = 4
+   after run!: recent Symbol[], totals type_mismatch 0 out_of_claim 0
+   logged frames [0, 4, 8, 12, 16, 20]…; with a nonzero total: [12, 16, 20]; with `recent`: Int64[]
+## F. harness: run! ends, stage!(bad), nothing advances again
+   latest: recent Symbol[], totals type_mismatch 0 out_of_claim 0; the cell holds 1 occurrence
+   then init! and run!: 
+   latest of the new run: recent Symbol[], totals type_mismatch 1 out_of_claim 0
+## G. what the logger sees over the whole of D
+   log output: ""

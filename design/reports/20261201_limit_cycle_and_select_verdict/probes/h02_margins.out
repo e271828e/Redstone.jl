@@ -1,0 +1,6 @@
+design                          | 200/200 true | 200/200 meas | 50/200 meas | 200/1600 meas | 50/1600 meas   (ms; -5 means it cycles with no added delay)
+P present                       |        5     |        5     |       -5    |        0      |      -10
+A angles 0.1                    |       25     |       30     |       15    |       20      |       10
+B angles 0.1, q 0.5             |       80     |       85     |       70    |       80      |       60
+C angles 0.1, q 0.5, δe 0.15    |      145     |      150     |      130    |      140      |      130
+D δe 0.1                        |       75     |       80     |       65    |       70      |       60

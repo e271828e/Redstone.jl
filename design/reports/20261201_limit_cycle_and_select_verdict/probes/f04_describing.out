@@ -1,0 +1,47 @@
+== the linear loop: eigenvalues with the limiter transparent (the lag in the loop)
+    -9.4810  -20.2558i
+    -9.4810  +20.2558i
+    -3.4829   -1.2246i
+    -3.4829   +1.2246i
+    -1.7141   +0.0000i
+    -0.1712   -0.0976i
+    -0.1712   +0.0976i
+    -0.0982   -0.0797i
+    -0.0982   +0.0797i
+
+== L(jω): gain, phase, real part
+  ω   0.5 rad/s: |L|   30.834  phase  -105.63°  Re   -8.309
+  ω   1.0 rad/s: |L|   13.119  phase   -90.82°  Re   -0.189
+  ω   2.0 rad/s: |L|    7.202  phase   -75.49°  Re    1.804
+  ω   4.0 rad/s: |L|    5.607  phase   -71.00°  Re    1.825
+  ω   6.0 rad/s: |L|    4.709  phase   -88.80°  Re    0.099
+  ω   8.0 rad/s: |L|    3.451  phase  -103.96°  Re   -0.832
+  ω   9.0 rad/s: |L|    2.956  phase  -109.13°  Re   -0.969
+  ω  10.0 rad/s: |L|    2.559  phase  -113.27°  Re   -1.011
+  ω  12.0 rad/s: |L|    1.977  phase  -119.69°  Re   -0.979
+  ω  15.0 rad/s: |L|    1.428  phase  -126.84°  Re   -0.856
+  ω  20.0 rad/s: |L|    0.919  phase  -135.56°  Re   -0.656
+  ω  25.0 rad/s: |L|    0.640  phase  -142.00°  Re   -0.505
+  ω  30.0 rad/s: |L|    0.470  phase  -146.96°  Re   -0.394
+  ω  40.0 rad/s: |L|    0.282  phase  -153.99°  Re   -0.253
+  ω  60.0 rad/s: |L|    0.132  phase  -161.97°  Re   -0.126
+gain crossover at 18.95 rad/s: phase margin 46.0°, delay margin 42.4 ms
+
+== harmonic balance against the delay: every ω with Re L = -π²/8 and κ = cos(phase + 180°) ≤ 0.537
+  delay  0.00 ms: ω 0.242 rad/s, period 25.9430 s, κ 0.010, raw amplitude 630.941 rad, triangle 6.486 rad, slope of Re L -864.541
+  delay  0.00 ms: ω 0.846 rad/s, period 7.4265 s, κ 0.079, raw amplitude 23.630 rad, triangle 1.857 rad, slope of Re L +8.729
+  delay  2.50 ms: ω 0.242 rad/s, period 25.9524 s, κ 0.010, raw amplitude 633.054 rad, triangle 6.488 rad, slope of Re L -866.256
+  delay  2.50 ms: ω 0.850 rad/s, period 7.3931 s, κ 0.079, raw amplitude 23.407 rad, triangle 1.848 rad, slope of Re L +8.612
+  delay  5.00 ms: ω 0.242 rad/s, period 25.9608 s, κ 0.010, raw amplitude 630.838 rad, triangle 6.490 rad, slope of Re L -867.765
+  delay  5.00 ms: ω 0.854 rad/s, period 7.3598 s, κ 0.079, raw amplitude 23.182 rad, triangle 1.840 rad, slope of Re L +8.497
+  delay  6.25 ms: ω 0.242 rad/s, period 25.9660 s, κ 0.010, raw amplitude 634.135 rad, triangle 6.491 rad, slope of Re L -868.726
+  delay  6.25 ms: ω 0.856 rad/s, period 7.3429 s, κ 0.080, raw amplitude 23.071 rad, triangle 1.836 rad, slope of Re L +8.439
+  delay  7.50 ms: ω 0.242 rad/s, period 25.9702 s, κ 0.010, raw amplitude 633.053 rad, triangle 6.493 rad, slope of Re L -869.479
+  delay  7.50 ms: ω 0.858 rad/s, period 7.3260 s, κ 0.080, raw amplitude 22.960 rad, triangle 1.832 rad, slope of Re L +8.381
+  delay 10.00 ms: ω 0.242 rad/s, period 25.9796 s, κ 0.010, raw amplitude 635.335 rad, triangle 6.495 rad, slope of Re L -871.193
+  delay 10.00 ms: ω 0.862 rad/s, period 7.2925 s, κ 0.080, raw amplitude 22.736 rad, triangle 1.823 rad, slope of Re L +8.267
+  delay 10.00 ms: ω 9.405 rad/s, period 0.6681 s, κ 0.443, raw amplitude 0.377 rad, triangle 0.167 rad, slope of Re L -0.029
+  delay 10.00 ms: ω 10.512 rad/s, period 0.5977 s, κ 0.517, raw amplitude 0.289 rad, triangle 0.149 rad, slope of Re L +0.022
+  delay 15.00 ms: ω 0.242 rad/s, period 25.9974 s, κ 0.010, raw amplitude 635.636 rad, triangle 6.499 rad, slope of Re L -874.413
+  delay 15.00 ms: ω 0.870 rad/s, period 7.2243 s, κ 0.081, raw amplitude 22.295 rad, triangle 1.806 rad, slope of Re L +8.037
+  delay 15.00 ms: ω 8.036 rad/s, period 0.7819 s, κ 0.360, raw amplitude 0.544 rad, triangle 0.195 rad, slope of Re L -0.175

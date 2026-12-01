@@ -1,0 +1,12 @@
+--- ../tutorial_4_inv_probes/test_longitudinal.before.jl	2026-12-01 14:24:08
++++ examples/test/test_longitudinal.jl	2026-12-01 14:24:28
+@@ -799,7 +799,8 @@
+         end
+         @test refusal isa DiagnosticError
+         cycle = only(diagnostics(refusal))
+-        @test cycle isa AlgebraicCycle
++        @test cycle isa AlgebraicCycle && cycle.classification === :real
++        @test isempty(cycle.dead)
+         @test Set(cycle.members) == Set(["cascade/q_ctl", "cascade/V_ctl", "selection/select_δe", "selection/select_δt",
+                                          "tracker/lqr", "tracker/track_pack", "tracker/u_unpack"])
+     end

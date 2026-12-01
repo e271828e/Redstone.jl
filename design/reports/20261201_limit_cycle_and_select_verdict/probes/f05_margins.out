@@ -1,0 +1,44 @@
+== F. the framework: tracker and limiters at 50 Hz, the limiters' phase Φ base ticks after the tracker's
+framework Φ = 0 ( 0 ms): peak 1052.313 late h   0.0092 swing 2.343e-07  settles
+plain, limiter 0 steps late                                        peak 1052.313 late h   0.0092 swing 2.343e-07 period NaN  settles
+framework Φ = 1 ( 5 ms): peak 1052.440 late h   0.2763 swing 1.700e-01  CYCLES
+plain, limiter 2 steps late                                        peak 1052.722 late h   0.6236 swing 1.731e-01 period 0.6805  CYCLES
+framework Φ = 2 (10 ms): peak 1070.394 late h   9.4365 swing 1.900e-01  CYCLES
+plain, limiter 4 steps late                                        peak 1070.394 late h   9.4365 swing 1.900e-01 period 0.7600  CYCLES
+
+== G. the plain loop: a near-continuous limiter at 3200 Hz behind each tracker rate, and an added delay
+tracker 50 Hz, limiter 3200 Hz, delay 0.0 ms                       peak 1069.314 late h   6.8161 swing 1.900e-01 period 0.7600  CYCLES
+tracker 50 Hz, limiter 3200 Hz, delay 2.5 ms                       peak 1083.397 late h  25.2126 swing 2.000e-01 period 0.8000  CYCLES
+tracker 50 Hz, limiter 3200 Hz, delay 5.0 ms                       peak 1069.872 late h  15.1197 swing 2.000e-01 period 0.8000  CYCLES
+tracker 50 Hz, limiter 3200 Hz, delay 7.5 ms                       peak 1094.943 late h  42.7385 swing 2.100e-01 period 0.8400  CYCLES
+tracker 100 Hz, limiter 3200 Hz, delay 0.0 ms                      peak 1052.293 late h   0.0110 swing 2.111e-07 period NaN  settles
+tracker 100 Hz, limiter 3200 Hz, delay 2.5 ms                      peak 1052.720 late h   0.3253 swing 1.820e-01 period 0.7179  CYCLES
+tracker 100 Hz, limiter 3200 Hz, delay 5.0 ms                      peak 1062.281 late h   8.5862 swing 1.900e-01 period 0.7600  CYCLES
+tracker 100 Hz, limiter 3200 Hz, delay 7.5 ms                      peak 1075.471 late h  19.0515 swing 1.950e-01 period 0.7800  CYCLES
+tracker 200 Hz, limiter 3200 Hz, delay 0.0 ms                      peak 1052.319 late h   0.0092 swing 2.314e-07 period NaN  settles
+tracker 200 Hz, limiter 3200 Hz, delay 2.5 ms                      peak 1052.324 late h   0.0093 swing 2.330e-07 period NaN  settles
+tracker 200 Hz, limiter 3200 Hz, delay 5.0 ms                      peak 1052.406 late h   0.1814 swing 1.784e-01 period 0.7008  CYCLES
+tracker 200 Hz, limiter 3200 Hz, delay 7.5 ms                      peak 1058.375 late h   3.6333 swing 1.875e-01 period 0.7500  CYCLES
+tracker 400 Hz, limiter 3200 Hz, delay 0.0 ms                      peak 1052.325 late h   0.0092 swing 2.313e-07 period NaN  settles
+tracker 400 Hz, limiter 3200 Hz, delay 2.5 ms                      peak 1052.315 late h   0.0092 swing 2.308e-07 period NaN  settles
+tracker 400 Hz, limiter 3200 Hz, delay 5.0 ms                      peak 1052.330 late h   0.0102 swing 2.222e-07 period NaN  settles
+tracker 400 Hz, limiter 3200 Hz, delay 7.5 ms                      peak 1052.362 late h   0.1108 swing 1.825e-01 period 0.7300  CYCLES
+   the chapter's rates, 200 Hz / 200 Hz at h = 1/400, the command delayed in steps of 2.5 ms
+200 Hz / 200 Hz, delay 0.0 ms                                      peak 1052.327 late h   0.0092 swing 2.322e-07 period NaN  settles
+200 Hz / 200 Hz, delay 2.5 ms                                      peak 1052.326 late h   0.0093 swing 2.346e-07 period NaN  settles
+200 Hz / 200 Hz, delay 5.0 ms                                      peak 1052.326 late h   0.0093 swing 2.346e-07 period NaN  settles
+200 Hz / 200 Hz, delay 7.5 ms                                      peak 1060.799 late h   7.8922 swing 1.900e-01 period 0.7600  CYCLES
+200 Hz / 200 Hz, delay 10.0 ms                                     peak 1060.799 late h   7.8922 swing 1.900e-01 period 0.7600  CYCLES
+
+== H. the 50 Hz tracker behind the 200 Hz limiter with a softer elevator weight, and the chapter's weights
+r from δe = 0.2 rad: K_q -1.019 K_θ -4.203 K_h -0.0236             peak 1068.016 late h  10.4870 swing 1.900e-01 period 0.7600  CYCLES
+r from δe = 0.3 rad: K_q -1.526 K_θ -6.579 K_h -0.0353             peak 1080.385 late h  23.2108 swing 1.800e-01 period 0.7200  CYCLES
+r from δe = 0.4 rad: K_q -2.031 K_θ -8.969 K_h -0.0471             peak 1077.766 late h  21.0962 swing 1.700e-01 period 0.6800  CYCLES
+r from δe = 0.6 rad: K_q -3.035 K_θ -13.761 K_h -0.0706            peak 1082.843 late h  16.1998 swing 1.500e-01 period 0.6000  CYCLES
+tracker and limiter at 10 Hz / 10 Hz, 50 m step                    peak 1102.346 late h  16.7633 swing 2.000e-01 period 0.8000  CYCLES
+tracker and limiter at 10 Hz / 200 Hz, 50 m step                   peak 1121.093 late h  57.2805 swing 2.500e-01 period 1.0000  CYCLES
+
+== I. the framework, chapter 9's model as built (measured state, noise on, tracker at 200 Hz) under larger steps
+step  50.0 m: peak 1052.278 late h   0.0532 limiter swing 1.849e-02
+step 100.0 m: peak 1102.355 late h   0.0532 limiter swing 1.849e-02
+step 200.0 m: peak 1205.409 late h   0.0532 limiter swing 1.849e-02

@@ -18,7 +18,11 @@ item changes what the spec says, the spec edit is part of the item.
   chapters 4 to 8, are committed as `974a49ae`, reviewed cold, fixed as
   `6888b2c6` and `70a37f93`, and pushed, and its record is
   `design/increments/20261130_tutorial_chapters/notes_tutorial_chapters.md`.
-  Increments 4, the tracker, and 5, the closing, are left.
+  Increment 4, the tracker, is in flight: its model and its page are
+  prototyped and not landed, the user's rulings are K1 to K11 of
+  `design/increments/20261201_tutorial_tracker/notes_tutorial_tracker.md`,
+  and the tracker's retuned design is being applied to the prototype.
+  Increment 5, the closing, is left.
   The plan, the arc's rulings, the open decisions and the rules for the
   pages are `design/increments/roadmap_tutorial.md`; the increments'
   records are
@@ -29,6 +33,42 @@ item changes what the spec says, the spec edit is part of the item.
   README keeps its quick start, shows three of the chapters condensed with
   the plot and the diagram, and links to the tutorial; the interactive part
   is the binding's few lines until the live inspector gives a recording.
+- **The cycle classifier under a selector** (§13.8, D-349, D-343). The
+  classifier traces each member of a refused cycle once, at the probe
+  point. A member that routes by a `Bool` or an enum then counts only the
+  arm taken there, so a loop through `Select`, through a `Switch` over a
+  vector or through a user's own branch is classed `:artificial`, with a
+  remedy that cannot work on a selector. The build refuses the cycle
+  whatever the class. The user accepted the cure on 2026-12-01: such a
+  member is traced once per selector value and the results united. It is a
+  small increment of its own, the spec's amendment and a log entry first,
+  and runs beside the tutorial's increment 4 in a worktree of its own. The
+  finding, the prototype's patch and the tests that are red today are
+  `design/reports/20261201_limit_cycle_and_select_verdict/report.md`,
+  finding 2, with `probes/g04_cure_tracer.patch` and
+  `probes/g04_red_tests.patch` beside it. Unruled: whether a branch on a
+  component's own mode is covered, as the prototype has it, and how the
+  message words the cases the cure cannot reach. The sentence of
+  `design/rules/code_rules.md` on a discrete member's cycle overstates and
+  is corrected with it. The pin on chapter 9's bypassed cycle,
+  `probes/g04_red_test_examples.diff`, lands with whichever of this item
+  and increment 4 comes second.
+- **A staged write that cannot apply** (§11.4, §11.8, D-200, D-105).
+  `stage!` on a simulation discards a write to a face that names no root
+  input, or of a value that does not convert, and records it in the
+  harness writer's diagnostic cell, where the author of a script does not
+  look and the simulation's display shows nothing. The user accepted on
+  2026-12-01 that the harness writer refuses such a write at its caller,
+  which amends D-200 and D-105. A device's findings and a write to a
+  claimed face stay recorded warnings. It is a small increment of its own
+  and follows the classifier's, since both add a log entry and edit the
+  spec, `design/code_map.md` and `design/rules/code_rules.md`. The
+  finding, the reach and the prototype are
+  `design/reports/20261201_staged_write_dropped/report.md`, with
+  `probes/cure_harness_refusal.patch` and `probes/tests_red_today.patch`
+  beside it. Unruled, both the prototype's choices: one bad entry refuses
+  the whole call, and the refusal is an `ArgumentInvalid`. The report's
+  status line on the simulation's display is a later question.
 - **The API audit.** The API is reviewed as a whole before the release: the
   friction review first, then the exported-name audit. Until the second
   runs the module exports nothing (D-226). It decides the export list, the
@@ -170,3 +210,12 @@ introducing a deviation adds its bullet, and the one retiring it deletes it.
 Where the code's shape is coherent and the spec may be what moves, the call
 is the user's; a ruling lands docs-commit-first, then the bullet retires or
 the code conforms.
+
+- **`run!` zeroes the diagnostic account of the run it continues** (§11.8).
+  `_run_body!` resets the accounts as every `run!` starts, so after a
+  `step!` the totals no longer count since the run began, and a script of
+  the shape `step!`, `stage!`, `run!` loses what the status recorded. The
+  code conforms: one line goes, and `design/code_map.md`'s entry on the
+  reset is corrected. Found on 2026-12-01 by
+  `design/reports/20261201_staged_write_dropped/report.md`, prototyped as
+  `probes/cure_account_reset.patch` there, and a loose fix on its own.

@@ -1,0 +1,45 @@
+--- the conversion the shim attempts
+typeof(CASCADE) = FlightMode; face type = RedstoneExamples.FlightMode
+convert throws: MethodError: Cannot `convert` an object of type FlightMode to an object of type RedstoneExamples.FlightMode
+The function `convert` exists, but no method is defined for this combination of argument types.
+
+Closest candidates are:
+  convert(::Type{T}, !Matched::T) where T
+   @ Base Base_compiler.jl:136
+
+--- stage!, and what it returns
+stage! returned nothing
+staging cell pending: nothing
+harness diagnostic cell ring: Union{Redstone.DebtReanchor, Redstone.ThreadBudget, Redstone.ChatteringBudget, Redstone.ClaimedFaceEntry, Redstone.DeviceCrash, Redstone.DeviceJoinTimeout, Redstone.EmptyGreedyClaim, Redstone.EntryTypeMismatch, Redstone.FiringBudget, Redstone.MalformedDatum, Redstone.OutOfClaimEntry, Redstone.ReplayDiscardedStaging, Redstone.StepFloor, Redstone.UnboundedRun}[Redstone.EntryTypeMismatch(:mode, CASCADE, RedstoneExamples.FlightMode)]
+status of latest snapshot before the next frame top: 
+FrameworkStatus: 2 writers, no occurrences, unpaced
+  harness: no occurrences
+  loop: no occurrences
+  pacer: unpaced, debt 0.0 s, peak 0.0 s, no overruns, no reanchors, 0.0 s forgiven, no waits, 0.0 s waited
+--- one frame on
+harness diagnostic cell ring after one frame: Union{Redstone.DebtReanchor, Redstone.ThreadBudget, Redstone.ChatteringBudget, Redstone.ClaimedFaceEntry, Redstone.DeviceCrash, Redstone.DeviceJoinTimeout, Redstone.EmptyGreedyClaim, Redstone.EntryTypeMismatch, Redstone.FiringBudget, Redstone.MalformedDatum, Redstone.OutOfClaimEntry, Redstone.ReplayDiscardedStaging, Redstone.StepFloor, Redstone.UnboundedRun}[]
+FrameworkStatus: 2 writers, 1 occurrence, unpaced
+  harness:
+    EntryTypeMismatch: 1 occurrence
+      EntryTypeMismatch: `mode` is declared RedstoneExamples.FlightMode, and CASCADE does not convert — the entry is discarded at staging (§11.4)
+  loop: no occurrences
+  pacer: unpaced, debt 0.0 s, peak 0.0 s, no overruns, no reanchors, 0.0 s forgiven, no waits, 0.0 s waited
+one-line: FrameworkStatus(2 writers, 1 occurrence, unpaced)
+--- run to t = 2
+root input mode now: MANUAL
+latched: MANUAL
+Simulation: stopped, frame 800 at t = 2.0
+  input mode: live
+  deployment: Deployment(Δt_frame = 1//400, Δt_base = 1//200, h_max = 1//400, RK4())
+  termination: EndTimeReached at t = 2.0
+  log: 801 snapshots
+  devices: none
+  warnings: none
+warnings(sim) = Redstone.Diagnostic[]
+termination(sim) = Redstone.TerminationRecord(2.0, Redstone.StopPolicy(2.0, String[]), Redstone.EndTimeReached(), Redstone.ResidueRecord[])
+--- the status after run!
+FrameworkStatus: 2 writers, no occurrences, unpaced
+  harness: no occurrences
+  loop: no occurrences
+  pacer: unpaced, debt 0.0 s, peak 0.0 s, no overruns, no reanchors, 0.0 s forgiven, no waits, 0.0 s waited
+--- the status of the last snapshot the step! advance left in the log

@@ -1,0 +1,86 @@
+## foreign enum for an enum  [mode <= Main.Reach.Foreign.ON]
+   condition: REFUSED: DiagnosticError: 1 diagnostics ConditionResolution: root input `mode` takes Main.Reach.Mode, and the authored value is Main.Reach.Foreign.ON::Main.Reach.Foreign.Mode, which does not convert (§14.3) [override[patch 1] → set(u).mode (overrode override[base] → set(u).mode)]
+   staged:    returns nothing, DROPPED, face reads Main.Reach.OFF; status: EntryTypeMismatch
+## the model's own enum  [mode <= Main.Reach.ON]
+   condition: accepted, face reads Main.Reach.ON
+   staged:    applied, face reads Main.Reach.ON
+## an Int for an enum  [mode <= 1]
+   condition: REFUSED: DiagnosticError: 1 diagnostics ConditionResolution: root input `mode` takes Main.Reach.Mode, and the authored value is 1::Int64, which does not convert (§14.3) [override[patch 1] → set(u).mode (overrode override[base] → set(u).mode)]
+   staged:    returns nothing, DROPPED, face reads Main.Reach.OFF; status: EntryTypeMismatch
+## a Symbol for an enum  [mode <= :ON]
+   condition: REFUSED: DiagnosticError: 1 diagnostics ConditionResolution: root input `mode` takes Main.Reach.Mode, and the authored value is :ON::Symbol, which does not convert (§14.3) [override[patch 1] → set(u).mode (overrode override[base] → set(u).mode)]
+   staged:    returns nothing, DROPPED, face reads Main.Reach.OFF; status: EntryTypeMismatch
+## Float64 1.0 for a Bool  [flag <= 1.0]
+   condition: accepted, face reads true
+   staged:    applied, face reads true
+## Float64 0.5 for a Bool  [flag <= 0.5]
+   condition: REFUSED: DiagnosticError: 1 diagnostics ConditionResolution: root input `flag` takes Bool, and the authored value is 0.5::Float64, which does not convert (§14.3) [override[patch 1] → set(u).flag (overrode override[base] → set(u).flag)]
+   staged:    returns nothing, DROPPED, face reads false; status: EntryTypeMismatch
+## Int 1 for a Bool  [flag <= 1]
+   condition: accepted, face reads true
+   staged:    applied, face reads true
+## Int 2 for a Bool  [flag <= 2]
+   condition: REFUSED: DiagnosticError: 1 diagnostics ConditionResolution: root input `flag` takes Bool, and the authored value is 2::Int64, which does not convert (§14.3) [override[patch 1] → set(u).flag (overrode override[base] → set(u).flag)]
+   staged:    returns nothing, DROPPED, face reads false; status: EntryTypeMismatch
+## Int 2 for a Float64  [gain <= 2]
+   condition: accepted, face reads 2.0
+   staged:    applied, face reads 2.0
+## Bool true for a Float64  [gain <= true]
+   condition: accepted, face reads 1.0
+   staged:    applied, face reads 1.0
+## a String for a Float64  [gain <= "2.0"]
+   condition: REFUSED: DiagnosticError: 1 diagnostics ConditionResolution: root input `gain` takes Float64, and the authored value is "2.0"::String, which does not convert (§14.3) [override[patch 1] → set(u).gain (overrode override[base] → set(u).gain)]
+   staged:    returns nothing, DROPPED, face reads 0.0; status: EntryTypeMismatch
+## nothing for a Float64  [gain <= nothing]
+   condition: REFUSED: DiagnosticError: 1 diagnostics ConditionResolution: root input `gain` takes Float64, and the authored value is nothing::Nothing, which does not convert (§14.3) [override[patch 1] → set(u).gain (overrode override[base] → set(u).gain)]
+   staged:    returns nothing, DROPPED, face reads 0.0; status: EntryTypeMismatch
+## NaN for a Float64  [gain <= NaN]
+   condition: accepted, face reads NaN
+   staged:    applied, face reads NaN
+## Int 2^53+1 for a Float64 (loss)  [gain <= 9007199254740993]
+   condition: accepted, face reads 9.007199254740992e15
+   staged:    applied, face reads 9.007199254740992e15
+## Float64 2.5 for an Int (loss)  [count <= 2.5]
+   condition: REFUSED: DiagnosticError: 1 diagnostics ConditionResolution: root input `count` takes Int64, and the authored value is 2.5::Float64, which does not convert (§14.3) [override[patch 1] → set(u).count (overrode override[base] → set(u).count)]
+   staged:    returns nothing, DROPPED, face reads 0; status: EntryTypeMismatch
+## Float64 2.0 for an Int  [count <= 2.0]
+   condition: accepted, face reads 2
+   staged:    applied, face reads 2
+## Float64 0.1 for a Float32 (loss)  [single <= 0.1]
+   condition: accepted, face reads 0.1f0
+   staged:    applied, face reads 0.1f0
+## Float64 1e40 for a Float32 (overflow)  [single <= 1.0e40]
+   condition: accepted, face reads Inf32
+   staged:    applied, face reads Inf32
+## a Vector of length 2 for an SVector{3}  [vec <= [1.0, 2.0]]
+   condition: REFUSED: DiagnosticError: 1 diagnostics ConditionResolution: root input `vec` takes StaticArraysCore.SVector{3, Float64}, and the authored value is [1.0, 2.0]::Vector{Float64}, which does not convert (§14.3) [override[patch 1] → set(u).vec (overrode override[base] → set(u).vec)]
+   staged:    returns nothing, DROPPED, face reads [0.0, 0.0, 0.0]; status: EntryTypeMismatch
+## a Vector of length 3 for an SVector{3}  [vec <= [1.0, 2.0, 3.0]]
+   condition: accepted, face reads [1.0, 2.0, 3.0]
+   staged:    applied, face reads [1.0, 2.0, 3.0]
+## a Tuple of length 3 for an SVector{3}  [vec <= (1.0, 2.0, 3.0)]
+   condition: accepted, face reads [1.0, 2.0, 3.0]
+   staged:    applied, face reads [1.0, 2.0, 3.0]
+## a scalar for an SVector{3}  [vec <= 1.0]
+   condition: REFUSED: DiagnosticError: 1 diagnostics ConditionResolution: root input `vec` takes StaticArraysCore.SVector{3, Float64}, and the authored value is 1.0::Float64, which does not convert (§14.3) [override[patch 1] → set(u).vec (overrode override[base] → set(u).vec)]
+   staged:    returns nothing, DROPPED, face reads [0.0, 0.0, 0.0]; status: EntryTypeMismatch
+## a NamedTuple in another order  [pair <= (b = 1.0, a = 2.0)]
+   condition: REFUSED: DiagnosticError: 1 diagnostics ConditionResolution: root input `pair` takes @NamedTuple{a::Float64, b::Float64}, and the authored value is (b = 1.0, a = 2.0)::@NamedTuple{b::Float64, a::Float64}, which does not convert (§14.3) [override[patch 1] → set(u).pair (overrode override[base] → set(u).pair)]
+   staged:    returns nothing, DROPPED, face reads (a = 0.0, b = 0.0); status: EntryTypeMismatch
+## a NamedTuple of Ints  [pair <= (a = 1, b = 2)]
+   condition: accepted, face reads (a = 1.0, b = 2.0)
+   staged:    applied, face reads (a = 1.0, b = 2.0)
+## a NamedTuple with a field missing  [pair <= (a = 1.0,)]
+   condition: REFUSED: DiagnosticError: 1 diagnostics ConditionResolution: root input `pair` takes @NamedTuple{a::Float64, b::Float64}, and the authored value is (a = 1.0,)::@NamedTuple{a::Float64}, which does not convert (§14.3) [override[patch 1] → set(u).pair (overrode override[base] → set(u).pair)]
+   staged:    returns nothing, DROPPED, face reads (a = 0.0, b = 0.0); status: EntryTypeMismatch
+## an unknown face  [mod <= Main.Reach.ON]
+   condition: REFUSED: DiagnosticError: 1 diagnostics ConditionResolution: `mod` is no root input face — the root's inputs are `flag`, `gain`, `count`, `single`, `vec`, `mode`, `pair` (§14.2) [override[patch 1] → set(u).mod]
+   staged:    returns nothing, DROPPED, face reads 0.0; status: OutOfClaimEntry
+## the key itself
+   key :gain: gain reads 3.0; recent: Symbol[]
+   key "gain": gain reads 3.0; recent: Symbol[]
+   key 1: gain reads 0.0; recent: [:OutOfClaimEntry]
+   stage!(sim, "gain", 3.0): MethodError: no method matching stage!(::Redstone.Simulation{Redstone.Executor{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float32"::Redstone.CellStore{Float32}, var"Core.Float64"::Redstone.CellStore{Float64}, var"Core.Int64"::Redstone.CellStore{Int64}, var"Main.Reach.Mode"::Redstone.CellStore{Main.Reach.Mode}}}, @NamedTuple{sweep_1::Redstone.PhaseBody{Tuple{}, Tuple{}}, sweep_2::Redstone.PhaseBody{Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_direct), Main.Reach.Sink, Nothing, (:u, :t), @NamedTuple{flag::Redstone.CellAddr{Bool, 1}, gain::Redstone.CellAddr{Float64, 1}, count::Redstone.CellAddr{Int64, 1}, single::Redstone.CellAddr{Float32, 1}, vec::Redstone.CellAddr{StaticArraysCore.SVector{3, Float64}, 1}, mode::Redstone.CellAddr{Main.Reach.Mode, 1}, pair::Redstone.CellAddr{@NamedTuple{a::Float64, b::Float64}, 1}}, @NamedTuple{}, @NamedTuple{out::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float32"::Redstone.CellStore{Float32}, var"Core.Float64"::Redstone.CellStore{Float64}, var"Core.Int64"::Redstone.CellStore{Int64}, var"Main.Reach.Mode"::Redstone.CellStore{Main.Reach.Mode}}}, Vector{Float64}}}, Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_direct), Main.Reach.Sink, Nothing, (:u, :t), @NamedTuple{flag::Redstone.CellAddr{Bool, 1}, gain::Redstone.CellAddr{Float64, 1}, count::Redstone.CellAddr{Int64, 1}, single::Redstone.CellAddr{Float32, 1}, vec::Redstone.CellAddr{StaticArraysCore.SVector{3, Float64}, 1}, mode::Redstone.CellAddr{Main.Reach.Mode, 1}, pair::Redstone.CellAddr{@NamedTuple{a::Float64, b::Float64}, 1}}, @NamedTuple{}, @NamedTuple{out::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float32"::Redstone.CellStore{Float32}, var"Core.Float64"::Redstone.CellStore{Float64}, var"Core.Int64"::Redstone.CellStore{Int64}, var"Main.Reach.Mode"::Redstone.CellStore{Main.Reach.Mode}}}, Vector{Float64}}}}, rhs::Redstone.PhaseBody{Tuple{}, Tuple{}}, ticks::Redstone.PhaseBody{Tuple{}, Tuple{}}, events::Dict{Tuple{String, Symbol}, NamedTuple}, projections::Dict{String, Function}}, Redstone.Clock{Float64}, Redstone.EventSet{Tuple{}, Tuple{}}, Redstone.RK4Stepper{Float64}}}, ::String, ::Float64)
+   stage!(sim, (gain = 3.0,)): MethodError: no method matching stage!(::Redstone.Simulation{Redstone.Executor{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float32"::Redstone.CellStore{Float32}, var"Core.Float64"::Redstone.CellStore{Float64}, var"Core.Int64"::Redstone.CellStore{Int64}, var"Main.Reach.Mode"::Redstone.CellStore{Main.Reach.Mode}}}, @NamedTuple{sweep_1::Redstone.PhaseBody{Tuple{}, Tuple{}}, sweep_2::Redstone.PhaseBody{Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_direct), Main.Reach.Sink, Nothing, (:u, :t), @NamedTuple{flag::Redstone.CellAddr{Bool, 1}, gain::Redstone.CellAddr{Float64, 1}, count::Redstone.CellAddr{Int64, 1}, single::Redstone.CellAddr{Float32, 1}, vec::Redstone.CellAddr{StaticArraysCore.SVector{3, Float64}, 1}, mode::Redstone.CellAddr{Main.Reach.Mode, 1}, pair::Redstone.CellAddr{@NamedTuple{a::Float64, b::Float64}, 1}}, @NamedTuple{}, @NamedTuple{out::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float32"::Redstone.CellStore{Float32}, var"Core.Float64"::Redstone.CellStore{Float64}, var"Core.Int64"::Redstone.CellStore{Int64}, var"Main.Reach.Mode"::Redstone.CellStore{Main.Reach.Mode}}}, Vector{Float64}}}, Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_direct), Main.Reach.Sink, Nothing, (:u, :t), @NamedTuple{flag::Redstone.CellAddr{Bool, 1}, gain::Redstone.CellAddr{Float64, 1}, count::Redstone.CellAddr{Int64, 1}, single::Redstone.CellAddr{Float32, 1}, vec::Redstone.CellAddr{StaticArraysCore.SVector{3, Float64}, 1}, mode::Redstone.CellAddr{Main.Reach.Mode, 1}, pair::Redstone.CellAddr{@NamedTuple{a::Float64, b::Float64}, 1}}, @NamedTuple{}, @NamedTuple{out::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float32"::Redstone.CellStore{Float32}, var"Core.Float64"::Redstone.CellStore{Float64}, var"Core.Int64"::Redstone.CellStore{Int64}, var"Main.Reach.Mode"::Redstone.CellStore{Main.Reach.Mode}}}, Vector{Float64}}}}, rhs::Redstone.PhaseBody{Tuple{}, Tuple{}}, ticks::Redstone.PhaseBody{Tuple{}, Tuple{}}, events::Dict{Tuple{String, Symbol}, NamedTuple}, projections::Dict{String, Function}}, Redstone.Clock{Float64}, Redstone.EventSet{Tuple{}, Tuple{}}, Redstone.RK4Stepper{Float64}}}, ::@NamedTuple{gain::Float64})
+## a batch with one bad entry: the rest stands
+   gain 4.0, count 7, mode OFF; recent: [:EntryTypeMismatch]

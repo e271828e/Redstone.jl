@@ -1,0 +1,6 @@
+design eigenvalues  : ComplexF64[-6.7117 - 3.4808im, -6.7117 + 3.4808im, -2.9693 + 0.0im, -0.2027 - 0.0946im, -0.2027 + 0.0946im, -0.1166 - 0.0882im, -0.1166 + 0.0882im]
+linearized loop     : ComplexF64[-6.7117 - 3.4808im, -6.7117 + 3.4808im, -2.9693 + 0.0im, -0.2027 - 0.0946im, -0.2027 + 0.0946im, -0.1166 - 0.0882im, -0.1166 + 0.0882im]
+largest |Δλ|        : 1.9075169528294937e-14
+max |ẋ₀|           : 4.591382829488566e-12
+DC gain refs → (h, V): [1.0 0.0; -0.0 1.0]
+continuous tracker on the step: peak 1059.072, V excursion 1.5825
