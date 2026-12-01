@@ -29,9 +29,9 @@ comes next and what is out of scope. The stage brief is
   of `bb75870e` with the spec at `2ea4c453`. The repair commit landed
   while it ran, against `rules/increment_rules.md`. It touched only
   `design/spec.md`, which no test reads, so the result stands.
-- The guard is drafted as `check_predecessor.jl` beside this file. It is
-  not in `tools/` and not in the battery. It passes on the spec as
-  applied, reports 217 violations on the spec before the sweep, and
+- The guard is dropped, R20. Its draft, `check_predecessor.jl`, stays
+  beside this file as a record and runs from here. It passes on the spec
+  as applied, reports 217 violations on the spec before the sweep, and
   catches a name planted in prose and one planted in a code fence.
 - Nothing of the sweep is pushed. Master stood 21 commits ahead of
   `origin/master` at `a549daea`, the tutorial session's among them.
@@ -119,6 +119,11 @@ coordinator's.
   ran green after the apply, section 1.
 - **R19. The diff is accepted.** The owner read `spec_proposed.diff` as
   committed in `3b728683` and found it fine. Applying it is the next step.
+- **R20. The guard is dropped**, on 2026-12-01. With the predecessor's
+  names out of the spec, the owner sees little risk of their return and
+  wants no further machinery in the pipeline. The coordinator agreed. The
+  likelier relapse is a sentence that argues from the predecessor without
+  naming it, and a name check cannot see that.
 
 ## 3. The stages
 
@@ -135,7 +140,7 @@ coordinator's.
    per-subsection diff of D-citations, glossary links and bold spans. Done.
    The findings are in section 6.
 6. **Guard.** A check that allows the predecessor's names only in Origins.
-   Drafted, waiting for the owner.
+   Drafted, then dropped, R20.
 
 ## 4. The figures
 
@@ -177,7 +182,7 @@ supersession and each skip, and writes only where it is told.
 | `brief_verify.txt` | the brief of stage 5, the split into six manifests and what a re-run should change |
 | `verify_subsections.py` | the manifest rows and the per-subsection diff of D-citations, glossary links, section citations and bold spans against a base commit |
 | `check_anchors.py` | the check that found section 9's lost span ends |
-| `check_predecessor.jl` | the guard of stage 6, a draft that is not in `tools/` yet |
+| `check_predecessor.jl` | the guard drafted for stage 6 and dropped under R20 |
 
 The passages the coordinator dropped from `inventory.txt` are P001, P002,
 P007, P014, P019, P023, P025 to P027, P030, P031, P033 to P035, P067 to
@@ -192,7 +197,8 @@ For the owner, from before the apply:
   wind, `e`, `a`, `r` as elevator, aileron and rudder, `damaged` as a
   gear-damage output, `J` as an inertia matrix.
 - `rules/spec_rules.md` could gain one line saying the kinematic notation
-  stands only in §8.6. The drafted guard checks it already.
+  stands only in §8.6. With the guard dropped, R11 lives only in these
+  notes.
 
 For the owner, from the cold readers. Each is a reader's finding the
 coordinator checked against the text and judged real. None is applied,
@@ -268,9 +274,7 @@ Settled while applying:
    finding taken becomes a small spec edit: battery, commit. After the
    edits, `python3 verify_subsections.py <the commit before them>` shows
    what each subsection lost or gained.
-2. The owner rules on the guard: its file, its name list, whether it joins
-   the battery in `rules/spec_rules.md`, `rules/log_rules.md` and
-   `AGENTS.md`, and whether the notation line goes into the spec rules.
+2. The owner rules on whether the notation line goes into the spec rules.
 3. `apply_proposals.py` is spent. Its line numbers are the spec's before
    the apply, and it replaces whole lines where an anchor marks part of
    one. Do not run it against the spec again.
