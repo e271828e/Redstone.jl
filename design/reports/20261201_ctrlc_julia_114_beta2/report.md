@@ -113,8 +113,31 @@ end
 | nightly | `--check-bounds=no` | `Float64` | returns |
 | 1.13.3 | any of the three | `Float64` | returns |
 
-With no constant among the fields the beta infers `Float64`. Why
-`--check-bounds=no` avoids it is not known.
+With no constant among the fields the beta infers `Float64`.
+
+**`--check-bounds=no` avoids it by accident.** The flag changes which
+constant analysis inference runs on the constructor call, and only one of
+the two forms the partial knowledge. An agent's investigation found this,
+and its probes are `probes/route.jl` and `probes/ctor_ir.jl`.
+
+- The constructor, `NamedTuple{names}(args::Tuple)`, is written with
+  `splatnew`. The optimizer rewrites that to `new` over the tuple's fields.
+- By default the call takes semi-concrete evaluation, which walks the
+  optimized code again and so meets `new`. Since JuliaLang/julia#61719
+  (2026-05-05) the rule for `new` forms a `PartialStruct` over a type that
+  is not concrete. 1.13.3 lacks that change.
+- Under `--check-bounds=no`, `_concrete_eval_eligible` refuses concrete and
+  semi-concrete evaluation for a call not proven free of throws, and this
+  constructor can throw. The call takes ordinary constant propagation, which
+  infers the source again and so meets `splatnew`. Its rule forms a
+  `PartialStruct` for a concrete type alone.
+- `route.jl` runs a custom interpreter that overrides that one decision for
+  that one call. Denying semi-concrete evaluation under the default turns
+  the result into `Float64`. Granting it under `--check-bounds=no` turns it
+  into `Union{}`. The beta and nightly agree.
+
+Native inference was not instrumented. Its results match the custom
+interpreter's in every run without an override.
 
 **The cause** is in `Compiler/src/tfuncs.jl`, in the method of
 `_getfield_tfunc` for the `PartialsLattice`. For a `PartialStruct` it looks
