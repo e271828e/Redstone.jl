@@ -516,8 +516,11 @@ in Julia as the other tools are, and its text matches the first
 prototyper's script on all eight pages but for two `@repl` blocks, where
 that script glued two prompt lines together. The roadmap's rule 26 names
 it. `probes/3b/make_dev.jl` is the second prototyper's build of the named
-pages alone, kept as run. Whether the site's `docs/make.jl` takes page
-names for such a build is open with the user.
+pages alone, kept as run. The user then ruled that the site's
+`docs/make.jl` takes page names for such a build, so that the theme and
+the settings have one home. Chapter 6 alone builds in 27 s against 55 s
+for the site, with the same outputs, and the roadmap's rule 25 names the
+call.
 
 **The scratch is cleared.** The three worktrees, their probes folders and
 the coordinator's draft notes and patch beside them are gone, each read

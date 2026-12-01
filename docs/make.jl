@@ -22,14 +22,23 @@ CairoMakie.enable_only_mime!("png")
 set_theme!(size = (720, 420), fontsize = 13, linewidth = 1.5,
            Axis = (xgridcolor = (:black, 0.08), ygridcolor = (:black, 0.08)))
 
+# With page names as arguments, as in `julia --project=docs docs/make.jl engage approach`,
+# the build covers those tutorial pages alone, for work on a page. It goes to
+# `docs/build_pages`, checks no docstring and deploys nothing, and a link to a page left
+# out only warns.
+named_pages = ["tutorial/$name.md" for name in ARGS]
+whole_site = isempty(named_pages)
+
 makedocs(;
     sitename = "Redstone.jl",
     authors = "Miguel Alonso <miguel883@gmail.com>",
     modules = [Redstone],
-    doctest = true,
-    checkdocs = :exports,
+    doctest = whole_site,
+    checkdocs = whole_site ? :exports : :none,
+    warnonly = !whole_site,
+    build = whole_site ? "build" : "build_pages",
     pagesonly = true,
-    pages = [
+    pages = !whole_site ? named_pages : [
         "Home" => "index.md",
         "Tutorial" => [
             "tutorial/index.md",
@@ -54,4 +63,4 @@ makedocs(;
     ),
 )
 
-deploydocs(; repo = "github.com/e271828e/Redstone.jl.git")
+whole_site && deploydocs(; repo = "github.com/e271828e/Redstone.jl.git")

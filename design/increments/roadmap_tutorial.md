@@ -598,7 +598,10 @@ the coordinator's guess, and the user confirmed it on the pilot.
 24. **Friction goes to the increment's notes**, by R17, each item with the
     call that showed it.
 25. **The docs build is green** before a page is reported, and every pin
-    the page relies on exists in the examples' testset.
+    the page relies on exists in the examples' testset. That build is the
+    whole site's. For work on a page,
+    `julia --project=docs docs/make.jl engage` builds the named pages alone
+    into `docs/build_pages`.
 26. **Rule 17's check reads the built page as text.**
     `julia design/tools/page_outputs.jl docs/build/tutorial/<page>.html`
     prints each block beside the output the build gave it. No agent writes

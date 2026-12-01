@@ -1,5 +1,6 @@
 Manifest.toml
 docs/build/
+docs/build_pages/
 docs/src/index.md
 docs/src/glossary.md
 docs/src/descriptor.json
