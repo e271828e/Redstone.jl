@@ -174,16 +174,17 @@ breaking user code, and each may benefit from user feedback first.
     `try` around the bookkeeping closes it is settled when this item lands.
     Evidence:
     `design/reports/20261124_doc_conformance/probes/user_rows/s12b236_masked_bookkeeping.jl`.
-- **Julia 1.14 readiness.** On 1.14.0-beta2 the suite passes except one
-  testset of `test_trim`, "the seeded decisions are free past 32 of them",
-  which kills the process with an illegal instruction. The cause is a wrong
-  inference in Julia, present on its master too: a field read of a partially
-  known `NamedTuple` whose names inference does not know is typed `Union{}`.
-  The reduction is section 3 of
-  `design/reports/20261201_ctrlc_julia_114_beta2/report.md`. The test stays
-  as it is, the canary for the fix, ruled 2026-12-01. Stage reached: an
-  upstream issue is drafted and not filed. The item closes when the gate is
-  green on a 1.14 release; whether CI gains a 1.14 row is settled then.
+- **Julia 1.14 readiness.** On 1.14.0-beta2 Julia types a field read of a
+  partially known `NamedTuple` as `Union{}` when inference does not know the
+  names, and the process dies with an illegal instruction. The inference is
+  wrong on Julia's master too. The reduction is section 3 of
+  `design/reports/20261201_ctrlc_julia_114_beta2/report.md`. One testset of
+  `test_trim` met it, "the seeded decisions are free past 32 of them". It
+  now takes its names from a constant, which avoids the case, and the gate
+  passes on the beta as on 1.13, 11297 of 11297. Stage reached: an upstream
+  issue is drafted and not filed. The item closes when the issue is filed
+  and the gate is green on 1.14.0; whether CI gains a 1.14 row is settled
+  then.
 - **`Dual` allocation coverage for the library** (§9.8, §13.7). The
   allocation testsets in `test_library.jl` measure phase bodies at `Float64`
   alone. Extend each continuous component's testset with the loop over

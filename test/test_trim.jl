@@ -8,6 +8,11 @@
 const PEND_G_L = 9.81      # the pendulum's g/l and damping throughout, so the
 const PEND_C = 0.5         # analytic solutions below read as what they are
 
+# Thirty-three decision names, a constant so that inference sees them, as it
+# does in `trim!`. Built inside the testset, they meet a wrong inference of
+# Julia 1.14 that kills the process (`design/pending.md`, Julia 1.14 readiness).
+const SEEDED_KEYS_33 = Val(ntuple(i -> Symbol(:d, i), 33))
+
 # The smallest model a trim problem can be posed on: one nonlinear continuous
 # component whose torque input is the root's (`fed`, test/utils.jl — root input
 # `in`, child `c`). The baseline covers that one root input, which is what
@@ -975,15 +980,14 @@ function test_trim()
 
     @testset "the seeded decisions are free past 32 of them (§14.7, §9.8)" begin
         # Past 32, a splat of the partials into `Dual` dispatches per element.
-        decision_keys = Val(ntuple(i -> Symbol(:d, i), 33))
         T = ForwardDiff.Dual{TrimTag, Float64, 33}
         d = collect(range(0.0, 1.0; length = 33))
-        seeded = _seeded(decision_keys, d, T)
+        seeded = _seeded(SEEDED_KEYS_33, d, T)
         @test ForwardDiff.value(seeded.d7) === d[7]
         @test ForwardDiff.partials(seeded.d7).values === ntuple(j -> Float64(j == 7), 33)
         # The type is written out: an interpolated one reaches the call as a
         # `DataType`, and the result comes back boxed.
-        @test (@ballocated _seeded($decision_keys, $d,
+        @test (@ballocated _seeded($SEEDED_KEYS_33, $d,
                                    ForwardDiff.Dual{TrimTag, Float64, 33})) == 0
     end
 
