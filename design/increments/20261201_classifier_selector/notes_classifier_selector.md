@@ -145,6 +145,20 @@ given at the time.
    not cover. A shared predicate was not taken: it would be a second
    spelling beside the 14 literal tests in `src/`, and the 1.15 work is
    where one name belongs.
+10. **The clause names what was tried, not what was not.** It reads "(on
+    the branches taken at the build's probe; if a branch on a value other
+    than a `Bool` or enum leaf routes it, the loop is real)", which
+    replaces ruling 2's text. The cold review showed that a `Symbol`
+    face, an opaque leaf and a `Bool` inside one are held at the probe
+    too, so "a number, the state or the time" left out a cause, and a
+    member that routes by `u.k === :auto` got a clause none of whose
+    causes applied. A `Symbol` has no finite set of values, so wording is
+    the only cure. The reviewer's "any other value" was shorter and did
+    not say what "other" excludes. §13.8's two sentences change to match,
+    and D-491 takes an annotation.
+11. **A member traced on sampled states under any combination records
+    sampled states**, and §13.8's paragraph on the source of a member's
+    map says so. The code did it and no sentence stated it.
 
 ## 3. Outside the increment
 

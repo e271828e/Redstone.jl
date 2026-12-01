@@ -22568,6 +22568,14 @@ pass through the member's catch and the classifier's outer guard, as they
 pass the user-code framing ([§13.2][s13-2]). At the cap a classification can last
 seconds, so an operator can interrupt one.
 
+Annotation (2026-12-01): the values held at the probe point are every value
+that is neither a `Bool` nor an enum leaf. The Position lists a number, the
+state and the time, and a `Symbol` and an opaque leaf are held likewise. The
+message's clause names what was tried: "if a branch on a value other than a
+`Bool` or enum leaf routes it, the loop is real". The cold review found the
+gap, a member that routes by a `Symbol` being classed artificial under a
+clause none of whose three causes applied.
+
 ### D-492 — The harness writer refuses at its caller a write no run of the build could apply
 
 **Status.** ratified

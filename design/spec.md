@@ -12804,7 +12804,8 @@ leaf, and a stage may route by it. A component that passes one of two inputs
 according to a `Bool` input routes a different input under each value, and one
 evaluation would count one of them. The member's map is the union of the maps
 of its evaluations. Every other value stays at the probe point through all of
-them, which covers a number, the state and the time.
+them. A number, a `Symbol`, an opaque leaf, the state and the time are such
+values.
 
 **The map speaks for the member's code under every value of such a leaf**
 ([D-491][d-491]), whether or not the component tree can produce that value. A loop
@@ -12838,9 +12839,9 @@ every hop survives.
 The diagnostic carries the tracer's caveats rather than assuming them away.
 **The trace speaks for the branches its evaluations took**, the
 diagnostic-only doctrine ([D-012][d-012], [D-245][d-245], [D-343][d-343],
-[D-349][d-349]). A branch on a number, on the state or on the time is decided
-at the probe point, so a hop the global tracer found dead may be routed under
-another value. **The diagnostic says so on each such hop of an artificial
+[D-349][d-349]). A branch on a value that is neither a `Bool` nor an enum leaf is
+decided at the probe point, so a hop the global tracer found dead may be routed
+under another value. **The diagnostic says so on each such hop of an artificial
 verdict** ([D-491][d-491]), as it does for a hop found dead on the sampled paths.
 **Discrete members
 trace structurally**, because the discrete tier's plain, wholesale-pinning
@@ -12859,7 +12860,8 @@ doubles with each `Bool` leaf, and the bound keeps what a refused build spends
 on one member to seconds at most.
 
 **The diagnostic records the source of each member's map** ([D-245][d-245]).
-The source is the global tracer, sampled states or structure. A reader can
+The source is the global tracer, sampled states or structure. A member traced
+on sampled states under any combination records sampled states. A reader can
 thus weigh a dead hop found on a few sampled paths against one the global tracer found.
 The hint itself is to split this component, *or* to narrow the neighbor's
 [contract](#g-contract) (its declared interface) when the dead hop's input is
@@ -12870,8 +12872,8 @@ The build diagnostic offers both exits explicitly ([D-140][d-140], [D-343][d-343
 the `aero` and `dyn` loop above inside a systems assembly `systems`. The
 diagnostic then reads "artificial at port level:
 `systems/aero`'s `F` does not route `a` (on the branches taken at the build's
-probe; if a branch on a number, the state or the time routes it, the loop is
-real); split `systems/aero`, or narrow the
+probe; if a branch on a value other than a `Bool` or enum leaf routes it, the
+loop is real); split `systems/aero`, or narrow the
 neighbor's contract if `a` is consumed only in a fallback branch". The clause
 in parentheses is the caveat of a hop the global tracer found dead. The dead hop
 runs from the member's input face that its stage-2 function does not route to
