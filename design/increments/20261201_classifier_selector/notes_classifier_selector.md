@@ -32,7 +32,11 @@ prototype settles it becomes the increment's record.
   chapter 9's bypassed cycle is in the patch.
 - The cold review ran on `c2fefa78`, its fixes landed as `e1d60c3b`, and
   the reviewer verified the delta. Section 11 is its record. The
-  increment is closed but for the user's diff-verification and the push.
+  increment is closed. The user asked for the push, and master went to
+  the remote at `e91a9278` on 2026-12-01. The scratch is cleared: the
+  four worktrees and the three probe folders of this increment under
+  `../Redstone.jl-worktrees/`. What the record rests on is in `probes/`,
+  `review/` and `fix/` here.
 
 ## 2. The user's rulings
 
