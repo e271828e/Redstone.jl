@@ -107,17 +107,20 @@ breaking user code, and each may benefit from user feedback first.
   - the bullet of `flight_case_studies.md` section 1 on the flat vector,
     reworded: it names OrdinaryDiffEq, which §10.2 dropped, and HDF5 logging
     among its users.
-- **The operator interrupt on Julia 1.14** (§12.4, D-132, D-394). Julia
+- **The operator interrupt on Julia 1.15** (§12.4, D-132, D-394). Julia
   master delivers Ctrl-C as a cancellation, not an `InterruptException`, so
-  the mechanism of §12.4 stops working while its contract can stay. The
-  break, a candidate design and its open questions are
-  `design/reports/20261016_ctrlc_julia_114/report.md`. It is taken up when
-  1.14 branches or its cancellation names become public, whichever comes
-  first.
+  the mechanism of §12.4 stops working there while its contract can stay.
+  The 1.14 branch reverted that work (JuliaLang/julia#64651), and
+  1.14.0-beta2 delivers Ctrl-C as 1.13 does:
+  `design/reports/20261201_ctrlc_julia_114_beta2/report.md`. The break and a
+  candidate design are `design/reports/20261016_ctrlc_julia_114/report.md`,
+  which predates master's severities and its shielded `disable_sigint`. It
+  is taken up when 1.15 branches or its cancellation names become public
+  (JuliaLang/julia#64025), whichever comes first.
   - **The pause wait's hang at one thread.** A real SIGINT into the pause
     wait at `-t 1` with a device rostered hangs the run: 1.13 throws the
     interrupt into whichever task is current on thread 1, which is not the
-    parked loop (§12.4, D-268). Under 1.14 the pause wait is a cancellation
+    parked loop (§12.4, D-268). Under 1.15 the pause wait is a cancellation
     point, so the case does not exist there; whether it is fixed on 1.13 is
     settled with the floor when this item lands. Evidence:
     `design/increments/20261105_interrupt_status/probe_pause_wait_t1.jl`.

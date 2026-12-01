@@ -1,0 +1,56 @@
+Test Summary: | Pass  Total  Time
+leaves        |  165    165  0.1s
+Test Summary: | Pass  Total  Time
+declare       |   64     64  0.0s
+Test Summary: | Pass  Total  Time
+assembly      |  398    398  2.4s
+Test Summary: | Pass  Total  Time
+store         |  114    114  2.3s
+  Dual sweep: 146 covered, 63 skipped, 111 refused at nominal, in 3.8 s
+Test Summary: | Pass  Total  Time
+build         |  521    521  7.5s
+Test Summary: | Pass  Total     Time
+library       | 3538   3538  2m01.8s
+Test Summary: | Pass  Total   Time
+executor      |  122    122  23.5s
+Test Summary: | Pass  Total  Time
+continuous    |   25     25  1.0s
+Test Summary: | Pass  Total  Time
+discrete      |  317    317  3.0s
+Test Summary: | Pass  Total  Time
+stepper       |  117    117  7.0s
+Test Summary: | Pass  Total  Time
+events        |  117    117  1.8s
+Test Summary: | Pass  Total  Time
+localization  |   91     91  9.7s
+Test Summary: | Pass  Total  Time
+lattices      |  228    228  1.3s
+Test Summary: | Pass  Total  Time
+adaptive      |  131    131  8.4s
+Test Summary: | Pass  Total  Time
+dataplane     |   46     46  0.9s
+Test Summary: | Pass  Total  Time
+roster        |   74     74  1.3s
+Test Summary: | Pass  Total  Time
+bindings      |   66     66  0.4s
+Test Summary: | Pass  Total  Time
+log           |  106    106  7.4s
+Test Summary: | Pass  Total  Time
+trace         |  611    611  4.1s
+Test Summary: | Pass  Total  Time
+readers       |  317    317  2.6s
+Test Summary: | Pass  Total  Time
+conditions    |  186    186  2.6s
+Test Summary: | Pass  Total   Time
+linearize     |  193    193  11.1s
+Test Summary: | Pass  Total  Time
+diagnostics   | 1119   1119  1.2s
+Test Summary: | Pass  Total  Time
+show          |  236    236  3.2s
+Test Summary: | Pass  Total   Time
+descriptor    |  934    934  11.1s
+Test Summary: | Pass  Total  Time
+precompile    |    1      1  0.5s
+Test Summary: | Pass  Total     Time
+selected      | 9837   9837  6m50.5s
+exit 0

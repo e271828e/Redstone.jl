@@ -1,0 +1,9 @@
+Test Summary: | Pass  Total   Time
+failures      |  327    327  19.5s
+Test Summary: | Pass  Total  Time
+devices       |  334    334  6.9s
+Test Summary: | Pass  Total  Time
+lifecycle     |  465    465  6.4s
+Test Summary: | Pass  Total   Time
+selected      | 1126   1126  51.8s
+exit 0

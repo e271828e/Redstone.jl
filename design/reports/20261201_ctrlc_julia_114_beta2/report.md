@@ -1,0 +1,104 @@
+# Ctrl-C on Julia 1.14.0-beta2, 2026-12-01
+
+The report of 2026-10-16 (`../20261016_ctrlc_julia_114/report.md`) read
+Julia's master branch, then labelled 1.14.0-DEV, and found Ctrl-C delivered
+as a cancellation. This report records what the 1.14 branch ships instead,
+what ran on it, and where the cancellation work stands.
+
+Pinned: 1.14.0-beta2 at `ae67d51790a` (2026-11-30), Julia master at
+`d21b4df2e7` (2026-12-01, `1.15.0-DEV`), Redstone at `2e956939`. Every claim
+about the beta was run on macOS aarch64. Every claim about master comes from
+reading the source.
+
+## Summary
+
+**Julia 1.14 delivers Ctrl-C as 1.13 does.** The 1.14 branch reverted the
+cancellation work, which moved to 1.15.
+
+**§12.4's mechanism works on the beta unchanged.** The real-signal tests
+pass. Nothing in the spec or in `src/` owes anything to 1.14 on this account.
+
+**One file of the suite crashes on the beta, unrelated to Ctrl-C.**
+`test_trim` dies with an illegal instruction. It is open.
+
+## 1. What happened upstream
+
+- The 1.14 branch left master at `08e5253dc0` (2026-10-17), one day after
+  the first report's pin, with the cancellation work in it.
+- JuliaLang/julia#64651, merged 2026-11-05, reverted that work on the branch,
+  one commit per pull request. Master keeps it.
+- The designer of the work proposed the revert, so that the release date
+  would not force its remaining tradeoffs. The revert names what was open: a
+  memory regression (#64405), performance regressions (#62856), cleanup calls
+  that throw in a cancelled scope (#64404), a `CancellationRequest` that
+  escapes existing `InterruptException` handlers, and an API with no settled
+  or public names (#64025). All are on the 1.15 milestone.
+- `Base.SignalCondition` (#63344) stays in 1.14 and is public. It waits for
+  a signal or runs a callback on it. It observes SIGINT and refuses to
+  intercept it: `SignalCondition(SIGINT; intercept = true)` throws an
+  `ArgumentError`.
+
+## 2. What ran on the beta
+
+**The names.** `Base` defines none of `CANCEL_TOKEN`, `CancellationRequest`,
+`CancellationToken`, `iscancelled` or `@cancel_check`. The C global
+`jl_signal_pending`, which the suite's real-signal fixtures read, exists.
+
+**The delivery.** `probes/sigint_semantics.jl` sends the process a real
+SIGINT under `exit_on_sigint(false)`. It gives the same lines on 1.13.3 and
+on the beta at `-t auto`:
+
+| case | result on both |
+| --- | --- |
+| `masked` | the signal is recorded, a masked loop runs to its end, `sigatomic_end` throws `InterruptException` |
+| `unmasked` | plain computation throws `InterruptException` at a safepoint |
+| `forced` | repeated signals print `WARNING: Force throwing a SIGINT` and throw through the mask |
+
+The probe's two `observe` cases open a `SignalCondition` on SIGINT, on the
+beta alone. The throw still comes. With the sender masked and yielding, the
+`InterruptException` lands on another task, at `-t auto` the callback's own.
+That is the delivery to whichever task runs on thread 1 that §12.4 already
+records (D-268). The cases settle nothing about a design.
+
+**The suite.** The gate's flags, on the beta, in a worktree at the tip with
+the manifest resolved again under 1.14:
+
+| run | files | result | log |
+| --- | --- | --- | --- |
+| the files with real-signal tests | `failures`, `devices`, `lifecycle` | 1126 of 1126 pass | `logs/beta2_interrupt_files.log` |
+| `trim` alone | `trim` | illegal instruction, exit 133 | `logs/beta2_trim.log` |
+| every other file | 26 files | 9837 of 9837 pass | `logs/beta2_rest.log` |
+
+These are three partial runs. One full gate ran first and died at `trim`
+with the same trace, losing the summaries of the files before it.
+
+## 3. The crash in `test_trim`
+
+The process dies with signal 4 at `test/test_trim.jl:976`, the
+`@test probe.bytes[] == 0` of the testset "one whole evaluation is free".
+It did so twice, once inside the full gate and once with `trim` alone. CI
+last completed the gate green on 1.13 at `585cf341` (2026-11-30). The crash
+is not reduced, and nothing was reported upstream.
+
+## 4. Where the cancellation work stands on master
+
+The first report's sections 2 to 4 still describe the model. Three things
+changed since its pin, and its candidate design predates them.
+
+- **Severities.** A token is cancelled at a severity, and a later request
+  can raise it: `CANCEL_REQUEST_SAFE`, `CANCEL_REQUEST_ABANDON_EXTERNAL` and
+  `CANCEL_REQUEST_ABANDON_ALL`. The last freezes the tasks that have not
+  responded and never schedules them again. `cancel_severity(tok)` reads the
+  level. A second press may therefore be readable, the first report's first
+  open question. The ladder that ties presses to severities is still an open
+  pull request (#62663).
+- **A check that unwinds.** The docstring of `Core.cancellation_point!`,
+  which `@cancel_check` wraps, lets the runtime "asynchronously unwind
+  execution to the nearest preceding cancellation point" once the source is
+  cancelled. A loop that polled with it could lose a frame mid-sweep. The
+  plain read `iscancelled` sets up no such point.
+- **`disable_sigint` shields.** Since #64586 (2026-11-02) it scopes
+  `CANCEL_TOKEN => nothing` over its region and no longer warns.
+
+No cancellation name is public or exported. #64025 asks for settled names
+and public status before 1.15.0.

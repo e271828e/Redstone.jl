@@ -1,0 +1,39 @@
+
+[32833] signal 4 (1): Illegal instruction
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/interrupt_114/test/runtests.jl:2
+getproperty at Base_compiler.jl:59:0 (pc: 3) [inlined]
+macro expansion at /Users/miguel/.julia/juliaup/julia-1.14.0-beta2+0.aarch64.apple.darwin14/Julia-1.14.app/Contents/Resources/julia/share/julia/stdlib/v1.14/Test/src/Test.jl:796:0 (pc: 6) [inlined]
+test_trim at /Users/miguel/.julia/dev/Redstone.jl-worktrees/interrupt_114/test/test_trim.jl:976:5 (pc: 20631)
+macro expansion at /Users/miguel/.julia/dev/Redstone.jl-worktrees/interrupt_114/test/RedstoneTests.jl:53:0 (pc: 3) [inlined]
+live at /Users/miguel/.julia/dev/Redstone.jl-worktrees/interrupt_114/test/RedstoneTests.jl:46:1 (pc: 152)
+unknown function (ip: 0x14c5e946b) at (unknown file)
+macro expansion at /Users/miguel/.julia/dev/Redstone.jl-worktrees/interrupt_114/test/RedstoneTests.jl:113:0 (pc: 8) [inlined]
+runonly at /Users/miguel/.julia/dev/Redstone.jl-worktrees/interrupt_114/test/RedstoneTests.jl:97:1 (pc: 171)
+unknown function (ip: 0x13a45565f) at (unknown file)
+jl_apply at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/julia.h:2615:12 [inlined]
+jl_f__apply_iterate at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/builtins.c:993:26
+jl_apply at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/julia.h:2615:12 [inlined]
+do_call at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/interpreter.c:123:26
+eval_stmt_value at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/interpreter.c:186:23 [inlined]
+eval_body at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/interpreter.c:837:21
+jl_interpret_toplevel_thunk at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/interpreter.c:1060:21
+ijl_eval_thunk at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/toplevel.c:783:18
+__script_entry_eval_thunk at ../usr/share/julia/JuliaLowering/src/eval.jl:843:0 (pc: 5) [inlined]
+_eval at ../usr/share/julia/JuliaLowering/src/eval.jl:877:0 (pc: 121)
+__script_exit_eval at ../usr/share/julia/JuliaLowering/src/hooks.jl:47:0 (pc: 30)
+jfptr___script_exit_eval_0.1 at /Users/miguel/.julia/juliaup/julia-1.14.0-beta2+0.aarch64.apple.darwin14/Julia-1.14.app/Contents/Resources/julia/lib/julia/sys.dylib (unknown line)
+jl_apply at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/julia.h:2615:12 [inlined]
+ijl_toplevel_eval_in at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/toplevel.c:851:17
+eval at boot.jl:615:0 (pc: 3)
+include_string at loading.jl:3649:0 (pc: 84)
+_include at loading.jl:3710:0 (pc: 37)
+__script_entry_include at client.jl:104:0 (pc: 3) [inlined]
+exec_options at client.jl:362:0 (pc: 482)
+_start at client.jl:741:0 (pc: 34)
+jfptr__start_0.1 at /Users/miguel/.julia/juliaup/julia-1.14.0-beta2+0.aarch64.apple.darwin14/Julia-1.14.app/Contents/Resources/julia/lib/julia/sys.dylib (unknown line)
+jl_apply at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/julia.h:2615:12 [inlined]
+true_main at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/jlapi.c:991:29
+jl_repl_entrypoint at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/jlapi.c:1191:15
+main at /Users/miguel/.julia/juliaup/julia-1.14.0-beta2+0.aarch64.apple.darwin14/Julia-1.14.app/Contents/Resources/julia/bin/julia (unknown line)
+Allocations: 126891589 (Pool: 126890328; Big: 1261); GC: 68
+exit 133
