@@ -1,0 +1,4 @@
+Symbol face: (:artificial, [("p", :a, :y)], ["p" => :global, "g" => :global])
+  algebraic loop among `p`, `g`: p/y → g/e, g/out → p/a — artificial at port level: `p`'s `y` does not route `a` (on the branches taken at the build's probe; if a branch on a number, the state or the time routes it, the loop is real); split `p`, or narrow the neighbor's contract if `a` is consumed only in a fallback branch (§5.4)
+Bool inside opaque face: (:artificial, [("p", :a, :y)], ["p" => :global, "g" => :global])
+  algebraic loop among `p`, `g`: p/y → g/e, g/out → p/a — artificial at port level: `p`'s `y` does not route `a` (on the branches taken at the build's probe; if a branch on a number, the state or the time routes it, the loop is real); split `p`, or narrow the neighbor's contract if `a` is consumed only in a fallback branch (§5.4)

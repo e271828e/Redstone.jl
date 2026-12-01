@@ -1,0 +1,6 @@
+SampledFlags{2}: 2.03 s, real, ["p" => :sampled, "g" => :global]
+SampledFlags{16}: 1.7 s, real, ["p" => :sampled, "g" => :global]
+SampledFlags{16}: 1.21 s, real, ["p" => :sampled, "g" => :global]
+SoloMany{8}: 0.22 s, (nothing, Pair{String, Symbol}[])
+SoloMany{32}: 0.14 s, (nothing, Pair{String, Symbol}[])
+SoloMany{64}: 0.12 s, (nothing, Pair{String, Symbol}[])

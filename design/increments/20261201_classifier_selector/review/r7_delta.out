@@ -1,0 +1,3 @@
+nested one-valued enums beside Bool/enum, a         real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :global, "g" => :global]
+bare one-instance enum mode, a                      real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :global, "g" => :global]
+algebraic loop among `p`, `g`: p/y → g/e, g/out → p/a — artificial at port level: `p`'s `y` does not route `a` (on the branches taken at the build's probe; if a branch on a value other than a `Bool` or enum leaf routes it, the loop is real); split `p`, or narrow the neighbor's contract if `a` is consumed only in a fallback branch (§5.4)

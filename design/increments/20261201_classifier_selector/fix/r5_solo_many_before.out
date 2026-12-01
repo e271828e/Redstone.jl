@@ -1,0 +1,5 @@
+GUARD: DiagnosticError: 1 diagnostics
+  MissingProbeValue: no `probe_value` for `SVector{8, Solo}` at face `ks` — define `probe_value(::Type{SVector{8, Solo}})` or a zero-argument constructor (§9.3)
+diagnostics: DataType[AlgebraicCycle]
+classification: nothing traced: Pair{String, Symbol}[]
+  algebraic loop among `p`, `g`: p/y → g/e, g/out → p/a — break it with a state, a `y_state` port, or a `UnitDelay`, which makes the signal discrete, sampled every base tick and held in between (§5.5)

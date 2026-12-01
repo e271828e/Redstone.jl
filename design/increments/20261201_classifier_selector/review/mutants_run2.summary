@@ -1,0 +1,45 @@
+    end
+
+    @testset "a select over an abstract `K`, or an enum with an instance named `select`, is refused at construction (§13.7)" begin
+26:                                           join(lib[1053:1067], "\n") * "\nend"))
+baseline: fail=0 error=0 tests=[:cycles, :diag, :libsub, :descsub] 20.0 s
+m01_enumeration_off: fail=22 error=0 tests=[:cycles, :libsub] 4.9 s
+m02_bools_off: fail=18 error=0 tests=[:cycles, :libsub] 3.6 s
+m03_enums_off: fail=5 error=0 tests=[:cycles, :libsub] 4.7 s
+m04_modes_dropped: fail=3 error=0 tests=[:cycles, :libsub] 4.6 s
+m04b_modes_not_substituted: fail=3 error=0 tests=[:cycles, :libsub] 4.7 s
+m05_top_level_only: fail=7 error=0 tests=[:cycles, :libsub] 3.6 s
+m06_cap_ge: fail=1 error=0 tests=[:cycles] 3.7 s
+m06b_cap_doubled: fail=1 error=0 tests=[:cycles] 7.0 s
+m06c_cap_halved: fail=1 error=0 tests=[:cycles] 3.7 s
+m07_count_in_int: fail=0 error=0 tests=[:cycles] 4.9 s
+m08_no_member_catch: fail=10 error=1 tests=[:cycles, :descsub, :libsub] 5.2 s
+m09_member_swallows_interrupt: fail=1 error=0 tests=[:cycles] 4.6 s
+m10_member_swallows_invariant: fail=1 error=0 tests=[:cycles, :descsub, :libsub] 5.0 s
+m11_guard_swallows_interrupt: fail=1 error=0 tests=[:cycles] 4.7 s
+m12_guard_swallows_invariant: fail=1 error=0 tests=[:cycles, :descsub, :libsub] 5.1 s
+m13_skip_throwing_combination: fail=5 error=0 tests=[:cycles, :libsub] 5.0 s
+m14_catch_evaluations_only: fail=2 error=0 tests=[:cycles, :descsub, :libsub] 5.1 s
+m15_sampled_at_probe_choice: fail=1 error=0 tests=[:cycles, :libsub] 5.0 s
+m16_choice_not_copied: fail=2 error=0 tests=[:cycles, :libsub] 4.9 s
+m17_last_combination_wins: fail=10 error=0 tests=[:cycles, :libsub] 5.0 s
+m17b_first_combination_wins: fail=1 error=0 tests=[:cycles, :libsub] 5.0 s
+m18_mode_reset_each_combination: fail=1 error=0 tests=[:cycles, :libsub] 5.2 s
+m19_modes_substituted_first: fail=1 error=0 tests=[:cycles, :libsub] 5.4 s
+m20_bool_probe_value_only: fail=18 error=0 tests=[:cycles, :libsub] 4.4 s
+m21_enum_probe_value_only: fail=5 error=0 tests=[:cycles, :libsub] 5.2 s
+m22_shared_mode_ref: fail=3 error=0 tests=[:cycles, :libsub] 5.2 s
+m24_untraceable_face_not_held: fail=1 error=0 tests=[:cycles] 5.2 s
+m25_untraceable_port_not_held: fail=1 error=0 tests=[:cycles] 4.9 s
+m26_tier_check_dropped: fail=0 error=0 tests=[:cycles, :libsub, :descsub] 5.2 s
+m27_untraceable_early_return_dropped: fail=1 error=0 tests=[:cycles] 5.0 s
+d1_global_clause_dropped: fail=1 error=0 tests=[:diag] 2.5 s
+d2_clause_on_real_chord: fail=1 error=0 tests=[:diag] 2.0 s
+d3_exactly_restored: fail=3 error=0 tests=[:diag] 2.1 s
+d4_sampled_takes_global_clause: fail=2 error=0 tests=[:diag] 2.0 s
+d5_clauses_swapped: fail=3 error=0 tests=[:diag] 2.1 s
+m28_filter_at_collection_only: fail=1 error=0 tests=[:cycles, :libsub] 5.0 s
+m29_one_valued_filter_reverted: fail=0 error=0 tests=[:cycles, :libsub] 5.3 s
+d6_old_clause_restored: fail=1 error=0 tests=[:diag] 2.5 s
+
+[exited with code 0]

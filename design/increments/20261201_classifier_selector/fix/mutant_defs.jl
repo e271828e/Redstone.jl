@@ -1,0 +1,81 @@
+# Each mutant: (name, block, [(old, new), ...], tests). `old` must occur once in the block.
+const MEMBER_CATCH = "(err isa InternalInvariant || err isa InterruptException) && rethrow()\n                :structural"
+const GUARD_CATCH = "(err isa InternalInvariant || err isa InterruptException) && rethrow()\n        cycle"
+const NEW_CLAUSE = "\" (on the branches taken at the build's probe; if a branch on \" *\n                              \"a value other than a `Bool` or enum leaf routes it, the loop is real)\""
+const PRODUCT_CHECK = "        return structural\n\n"
+
+const MUTANTS = Any[
+    (:baseline, :tracer, [], [:cycles, :diag]),
+    # fix 1: the clause, and the Symbol face's verdict
+    (:d1_global_clause_dropped, :diag, [(NEW_CLAUSE, "\"\"")], [:diag]),
+    (:d6_old_clause_restored, :diag,
+     [(NEW_CLAUSE, "\" (on the branches taken at the build's probe; if a branch on \" *\n                              \"a number, the state or the time routes it, the loop is real)\"")],
+     [:diag]),
+    (:d2_clause_on_real_chord, :diag,
+     [("sentence *= \"; \$(_hop(hop)), a wire", "sentence *= \"; \$(_hop(hop)) (on the branches taken at the build's probe; if a branch on a value other than a `Bool` or enum leaf routes it, the loop is real), a wire")],
+     [:diag]),
+    (:m30_symbol_leaf_structural, :tracer,
+     [(PRODUCT_CHECK, PRODUCT_CHECK * "    any(leaf -> leaf isa Symbol, (leaf for value in (values(u)..., m) for leaf in _leaf_values(value))) && return structural\n")],
+     [:cycles]),
+    (:m31_symbol_leaf_enumerated, :tracer,
+     [("_is_bool_or_enum(leaf) = ", "_is_bool_or_enum(leaf) = leaf isa Symbol || "),
+      ("_every_value(leaf::Bool) = (false, true)", "_every_value(leaf::Bool) = (false, true)\n_every_value(leaf::Symbol) = (leaf, :armed)")],
+     [:cycles]),
+    # fix 2: ruling 7's reach
+    (:m08_no_member_catch, :tracer, [(MEMBER_CATCH, "rethrow()\n                :structural")], [:cycles]),
+    (:m14_catch_evaluations_only, :tracer,
+     [("# --- the `Bool` and enum leaves", "struct OutsideEval <: Exception end\n# --- the `Bool` and enum leaves"),
+      ("    traced_decl = declarations(structure.components[ci].instance, CONTINUOUS, T)\n    face_traceable =",
+       "    traced_decl = try declarations(structure.components[ci].instance, CONTINUOUS, T) catch; throw(OutsideEval()) end\n    face_traceable ="),
+      ("    u, m = _member_inputs(ci, faces, face_traceable, structure, decls, mstores, products,\n                          cluster_set, T, nothing)",
+       "    u, m = try _member_inputs(ci, faces, face_traceable, structure, decls, mstores, products,\n                          cluster_set, T, nothing) catch; throw(OutsideEval()) end"),
+      (MEMBER_CATCH, "(err isa OutsideEval || err isa InternalInvariant || err isa InterruptException) && rethrow()\n                :structural")],
+     [:cycles]),
+    (:m32_override_methoderror_swallowed, :tracer,
+     [("(err isa MethodError && _framework_synthesis(P) && !_atom(P)) || rethrow()",
+       "(err isa MethodError && !_atom(P)) || rethrow()")],
+     [:cycles]),
+    # fix 3: the sampled fallback per combination
+    (:m15_sampled_at_probe_choice, :tracer,
+     [("mstores, products, cluster_set, choice)\n        end",
+       "mstores, products, cluster_set, Any[first(_every_value(leaf)) for leaf in bool_enum_leaves])\n        end")],
+     [:cycles]),
+    (:m16_choice_not_copied, :tracer, [("remaining = copy(choice)", "remaining = choice")], [:cycles]),
+    (:m18_mode_reset_each_combination, :tracer,
+     [("        choice = collect(Any, combination)", "        choice = collect(Any, combination); trace_mode = :global")],
+     [:cycles]),
+    # fix 4: the InternalInvariant pass-through
+    (:m10_member_swallows_invariant, :tracer,
+     [(MEMBER_CATCH, "err isa InterruptException && rethrow()\n                :structural")], [:cycles]),
+    (:m12_guard_swallows_invariant, :tracer,
+     [(GUARD_CATCH, "err isa InterruptException && rethrow()\n        cycle")], [:cycles]),
+    (:m09_member_swallows_interrupt, :tracer,
+     [(MEMBER_CATCH, "err isa InternalInvariant && rethrow()\n                :structural")], [:cycles]),
+    (:m11_guard_swallows_interrupt, :tracer,
+     [(GUARD_CATCH, "err isa InternalInvariant && rethrow()\n        cycle")], [:cycles]),
+    # fix 7: the thinner spots
+    (:m17b_first_combination_wins, :tracer,
+     [("mergewith!(|, routes, combination_routes)", "all(iszero, values(routes)) && mergewith!(|, routes, combination_routes)")],
+     [:cycles]),
+    (:m19_modes_substituted_first, :tracer,
+     [("    u = map(value -> _substitute_leaves!(value, remaining), u)\n    m = _substitute_leaves!(m, remaining)",
+       "    m = _substitute_leaves!(m, remaining)\n    u = map(value -> _substitute_leaves!(value, remaining), u)")],
+     [:cycles]),
+    (:m24_untraceable_face_not_held, :tracer, [("(trace_mode, Bool[!face_traceable[j] || ", "(trace_mode, Bool[")], [:cycles]),
+    (:m25_untraceable_port_not_held, :tracer, [("!port_traceable[k] ||\n", "\n")], [:cycles]),
+    # item 9c: the enum case
+    (:m03_enums_off, :tracer,
+     [("_is_bool_or_enum(leaf) = leaf isa Bool || leaf isa Enum && length(instances(typeof(leaf))) > 1",
+       "_is_bool_or_enum(leaf) = leaf isa Bool")], [:cycles]),
+    # fix 8: one-valued leaves out of the product, collection and substitution in step
+    (:m33_one_valued_collected, :tracer,
+     [("for leaf in _leaf_values(value) if _is_bool_or_enum(leaf)]",
+       "for leaf in _leaf_values(value) if (leaf isa Bool || leaf isa Enum)]")], [:cycles]),
+    (:m34_one_valued_substituted, :tracer,
+     [("_substitute_leaves!(value, choice::Vector{Any}) = any(_is_bool_or_enum, _leaf_values(value)) ?\n    reconstruct(typeof(value), Any[_is_bool_or_enum(leaf) ? popfirst!(choice) : leaf",
+       "_substitute_leaves!(value, choice::Vector{Any}) = any(leaf -> leaf isa Bool || leaf isa Enum, _leaf_values(value)) ?\n    reconstruct(typeof(value), Any[(leaf isa Bool || leaf isa Enum) ? popfirst!(choice) : leaf")],
+     [:cycles]),
+    (:m35_one_valued_fix_reverted, :tracer,
+     [("_is_bool_or_enum(leaf) = leaf isa Bool || leaf isa Enum && length(instances(typeof(leaf))) > 1",
+       "_is_bool_or_enum(leaf) = leaf isa Bool || leaf isa Enum")], [:cycles]),
+]

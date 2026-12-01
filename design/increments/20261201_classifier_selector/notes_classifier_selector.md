@@ -30,7 +30,9 @@ prototype settles it becomes the increment's record.
   tree's diff was compared with the patch line by line before the commit.
 - The tutorial's increment 4 landed first, as `847a50ae`, so the pin on
   chapter 9's bypassed cycle is in the patch.
-- Next: the cold review of section 10, the fixes, the push.
+- The cold review ran on `c2fefa78`, its fixes landed as `e1d60c3b`, and
+  the reviewer verified the delta. Section 11 is its record. The
+  increment is closed but for the user's diff-verification and the push.
 
 ## 2. The user's rulings
 
@@ -338,3 +340,64 @@ and an empty review is acceptable. Its charter:
 - Every remaining statement of the old rules in `src/`, `test/`, `docs/`
   and the companions: one evaluation per member, and a cluster
   unclassified on a member's throw.
+
+## 11. The review's record
+
+An independent high-tier agent reviewed `c2fefa78` with the docs commits
+`88f7ef76` and `f45fd577`. Its gate passed 11333 of 11333 and the examples
+340 of 340, the record's figures. It found the code to do what §13.8 and
+D-491 say in every case it probed, and ten things to fix. Its notes, its
+probes and its two mutant harnesses are in `review/`; the fixer's notes,
+driver and patch are in `fix/`.
+
+Findings and their fate:
+
+1. The clause's three causes left out a `Symbol`, an opaque leaf and a
+   `Bool` inside one. The user ruled the wording, ruling 10; docs
+   `33523832`, message and a build pin on a `Symbol` branch `e1d60c3b`.
+2. Ruling 7's reach had no test. Pinned by an author's `probe_value`
+   override with no method at the tracer's scalar, since the other
+   session's `3a6d95ac` made the reviewer's `NamedTuple` face build.
+3. The sampled fallback per combination had no test. Pinned in both
+   orders of the sampled combination.
+4. The `InternalInvariant` pass-through had no test in either catch.
+   Pinned beside the interrupt.
+5. `README.md` printed "checked exactly". Corrected. Section 8's sentence
+   that no committed output held the old text was false when written.
+6. The comment in `_trace_member` on "exact in one evaluation". Reworded.
+7. The union, the substitution order of mixed leaves, and the hop through
+   an untraceable face or port each let a mutant through. Three tests,
+   which kill all four mutants.
+8. A leaf with one value entered the product: 256 of them took 14 s for
+   one combination. An enum of one instance now stays out of the
+   combinations, 0.36 s for the same case.
+9. Stale text in `_decide`'s docstring, a test comment and a testset's
+   title. Corrected.
+10. A member sampled under any combination records `:sampled`, stated
+    nowhere. Ruling 11; §13.8 and the docstring.
+
+The fix commit's gate passed 11357 of 11357 in the fixer's worktree at
+`33523832`, 18 over the 11339 before it, and the examples 340 of 340. The
+reviewer reran its mutants on the suite alone at `e1d60c3b`: every one
+that had survived is red, and the routed subset passed 7038 of 7038.
+
+Survivors, accepted:
+
+- The one-valued filter reverted. The verdict is the same and only the
+  cost differs, and a test may not fail by taking long.
+- The count of combinations kept in `Int`. A test of it would hang
+  rather than fail.
+- The tier check dropped. The member's catch makes a discrete member
+  structural anyway, so the mutant is equivalent.
+
+Left as they are, the reviewer calling each defensible:
+
+- The name `_is_bool_or_enum`, which is now false for an enum of one
+  instance. Its docstring says so. A rename would also touch
+  `../../code_map.md`.
+- `GearPick` standing above the `Gear` enum it uses in
+  `test/fixtures.jl`. Its bodies resolve at call time.
+
+One defect the review met predates the increment and is filed in
+`../../pending.md`: the classifier's outer guard swallows a diagnostic
+thrown while the prefix is laid out.

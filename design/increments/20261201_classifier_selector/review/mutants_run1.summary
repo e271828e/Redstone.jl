@@ -1,0 +1,39 @@
+baseline: fail=0 error=0 tests=[:cycles, :diag, :libsub, :descsub] 24.1 s
+baseline_extra: fail=0 error=0 tests=[:extra] 1.2 s
+m01_enumeration_off: fail=15 error=0 tests=[:cycles, :libsub] 5.2 s
+m02_bools_off: fail=11 error=0 tests=[:cycles, :libsub] 5.6 s
+m03_enums_off: fail=4 error=0 tests=[:cycles, :libsub] 6.7 s
+m04_modes_dropped: fail=2 error=0 tests=[:cycles, :libsub] 5.8 s
+m04b_modes_not_substituted: fail=2 error=0 tests=[:cycles, :libsub] 5.1 s
+m05_top_level_only: fail=6 error=0 tests=[:cycles, :libsub] 4.2 s
+m06_cap_ge: fail=1 error=0 tests=[:cycles] 3.5 s
+m06b_cap_doubled: fail=1 error=0 tests=[:cycles] 6.9 s
+m06c_cap_halved: fail=1 error=0 tests=[:cycles] 4.1 s
+m07_count_in_int: fail=0 error=0 tests=[:cycles] 4.9 s
+m08_no_member_catch: fail=8 error=1 tests=[:cycles, :descsub, :libsub] 5.8 s
+m09_member_swallows_interrupt: fail=1 error=0 tests=[:cycles] 4.9 s
+m10_member_swallows_invariant: fail=1 error=0 tests=[:cycles, :descsub, :libsub, :extra] 6.8 s
+m11_guard_swallows_interrupt: fail=1 error=0 tests=[:cycles] 5.2 s
+m12_guard_swallows_invariant: fail=1 error=0 tests=[:cycles, :descsub, :libsub, :extra] 6.8 s
+m13_skip_throwing_combination: fail=4 error=0 tests=[:cycles, :libsub] 7.6 s
+m14_catch_evaluations_only: fail=2 error=0 tests=[:cycles, :descsub, :libsub, :extra] 7.9 s
+m15_sampled_at_probe_choice: fail=1 error=0 tests=[:cycles, :libsub, :extra] 5.9 s
+m16_choice_not_copied: fail=2 error=0 tests=[:cycles, :libsub, :extra] 8.7 s
+m17_last_combination_wins: fail=7 error=0 tests=[:cycles, :libsub] 7.7 s
+m17b_first_combination_wins: fail=0 error=0 tests=[:cycles, :libsub] 5.8 s
+m18_mode_reset_each_combination: fail=1 error=0 tests=[:cycles, :libsub, :extra] 5.8 s
+m19_modes_substituted_first: fail=0 error=0 tests=[:cycles, :libsub, :extra] 5.7 s
+m20_bool_probe_value_only: fail=11 error=0 tests=[:cycles, :libsub] 4.7 s
+m21_enum_probe_value_only: fail=4 error=0 tests=[:cycles, :libsub] 6.1 s
+m22_shared_mode_ref: fail=2 error=0 tests=[:cycles, :libsub] 5.6 s
+m24_untraceable_face_not_held: fail=0 error=0 tests=[:cycles] 6.7 s
+m25_untraceable_port_not_held: fail=0 error=0 tests=[:cycles] 6.1 s
+m26_tier_check_dropped: fail=0 error=0 tests=[:cycles, :libsub, :descsub, :extra] 7.9 s
+m27_untraceable_early_return_dropped: fail=1 error=0 tests=[:cycles] 7.3 s
+d1_global_clause_dropped: fail=1 error=0 tests=[:diag] 4.4 s
+d2_clause_on_real_chord: fail=1 error=0 tests=[:diag] 3.2 s
+d3_exactly_restored: fail=3 error=0 tests=[:diag] 3.3 s
+d4_sampled_takes_global_clause: fail=2 error=0 tests=[:diag] 3.6 s
+d5_clauses_swapped: fail=3 error=0 tests=[:diag] 4.3 s
+
+[exited with code 0]

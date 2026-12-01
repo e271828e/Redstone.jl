@@ -1,0 +1,22 @@
+1 sampled + Bool, loop through a              real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :sampled, "g" => :global]
+1 sampled + Bool, loop through b              real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :global, "g" => :global]
+1b sampled + two Bools, through a             real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :sampled, "g" => :global]
+2 one-instance enum, through a                real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :global, "g" => :global]
+2 one-instance enum, through b                artificial, dead [("p", :b, :y)], traced ["p" => :global, "g" => :global]
+4 Bool face from inside the cluster           real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :global, "g" => :global, "f" => :structural]
+4b Bool face in cluster, a external           real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :structural, "f" => :structural]
+5 bare Bool mode, through a                   real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :global, "g" => :global]
+5b bare enum mode, through a                  real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :global, "g" => :global]
+5c empty mode store, through a                refused: EmptyStore `p`: `m_init` returns `(;)`, a retired spelling — a primitive without modes defines no `m_init`, or returns `nothing` (§8.2)
+6 ws + hand-down + Bool&enum modes, a         real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :global, "g" => :global]
+6 ws + hand-down + Bool&enum modes, b         real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :global, "g" => :global]
+8 Int8 leaf, through a                        artificial, dead [("p", :a, :y)], traced ["p" => :global, "g" => :global]
+8b Symbol leaf, through a                     nothing, dead Tuple{String, Symbol, Symbol}[], traced Pair{String, Symbol}[]
+   message: algebraic loop among `p`, `g`: p/y → g/e, g/out → p/a — break it with a state, a `y_state` port, or a `UnitDelay`, which makes the signal discrete, sampled every base tick and held in between (§5.5)
+9 Bool inside an opaque face, through a       nothing, dead Tuple{String, Symbol, Symbol}[], traced Pair{String, Symbol}[]
+10 Union{Nothing,Bool} face, through a        refused: AbstractAtRoot root input `flag` is declared `p`::Union{Nothing, Bool} — every entry is abstract, and a root input is typed by its consumers alone, so nothing determines its type; wire `flag` to a concrete producer — in a test rig, a stub child (§8.2, §13.7)
+11 Setting{Gear} in modes, through a          real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :global, "g" => :global]
+14 mixed enum/Bool, inputs and modes, a       real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :global, "g" => :global]
+15 NamedTuple face on the loop                real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :structural, "q" => :global]
+16 InternalInvariant in a member              THREW InternalInvariant: InternalInvariant: internal invariant violated: arm
+17 64 flags (0.3 s)                           real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :structural, "g" => :global]

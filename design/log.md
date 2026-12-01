@@ -15531,6 +15531,10 @@ Annotation (2026-12-01): amended by [D-491][d-491]. A branch on a `Bool` or an e
 is traced under every value, and the diagnostic states the caveat for the
 branches that remain, on a number, the state or the time.
 
+Annotation (2026-12-01): the branches that remain are those on any value
+that is neither a `Bool` nor an enum leaf, a `Symbol` and an opaque leaf
+among them, as [D-491][d-491]'s last annotation says.
+
 **Rejected.** None beyond the source entries' lists.
 
 ### D-344 — The signal requirement: immutable values and frozen references

@@ -1,0 +1,5 @@
+GUARD: DiagnosticError: 1 diagnostics
+  IllegalPortType: the root component: root input `k` declares Symbol, an opaque leaf, which has no synthesis and no producer here — wire a component that emits it, or a stub child in a rig (§8.2, §13.7, D-237, D-364)
+diagnostics: DataType[AlgebraicCycle]
+classification: nothing traced: Pair{String, Symbol}[]
+  algebraic loop among `p`, `g`: p/y → g/e, g/out → p/a — break it with a state, a `y_state` port, or a `UnitDelay`, which makes the signal discrete, sampled every base tick and held in between (§5.5)

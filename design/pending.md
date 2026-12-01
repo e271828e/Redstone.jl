@@ -33,19 +33,6 @@ item changes what the spec says, the spec edit is part of the item.
   README keeps its quick start, shows three of the chapters condensed with
   the plot and the diagram, and links to the tutorial; the interactive part
   is the binding's few lines until the live inspector gives a recording.
-- **The cycle classifier under a selector** (§13.8, D-491). The
-  classifier traced each member of a refused cycle once, at the probe
-  point, so a loop through `Select`, through a `Switch` over a vector or
-  through a user's own branch on a `Bool` or an enum was classed
-  `:artificial`, with a remedy that cannot work on such a stage. D-491
-  rules the cure: a member is traced once per combination of the values
-  of its `Bool` and enum leaves, modes included, and the maps are united.
-  Stage reached: the spec's amendment, the entry and the code are landed,
-  and the cold review is next. The user's rulings and the record are
-  `design/increments/20261201_classifier_selector/notes_classifier_selector.md`.
-  The finding is
-  `design/reports/20261201_limit_cycle_and_select_verdict/report.md`,
-  finding 2.
 - **A staged write that cannot apply** (§11.4, §11.8, D-492). `stage!` on a
   simulation discarded a write to a face that names no root input, or of
   a value that does not convert, and recorded it in the harness writer's
@@ -218,6 +205,17 @@ breaking user code, and each may benefit from user feedback first.
   D-492. Found on 2026-12-01 by the probe `p07_concurrent_attach.jl` that
   the staged write's record keeps. To do: the roster change swaps a fresh
   index in, or the read takes the roster's lock.
+- **The cycle classifier's guard swallows a diagnostic of the prefix**
+  (§13.8, D-012). Before it traces a refused cycle's members the
+  classifier lays out the cells of the acyclic prefix. A root input there
+  that the build would refuse, such as a `Symbol` root input, an
+  `IllegalPortType`, or one with no probe value, a `MissingProbeValue`,
+  throws its diagnostic inside the classifier's outer guard. The guard
+  ships the cycle unclassified and the diagnostic is lost, so the author
+  fixes the cycle and only then meets the refusal. Found on 2026-12-01 by
+  the classifier increment's cold review, probes `r2_unclassified.jl` and
+  `r5_solo_many.jl` in that increment's `review/` folder. To rule: whether
+  the diagnostic joins the cycle's in the one throw.
 - **`show(::Deployment)`'s schedule block where nothing ticks** (§9.2,
   D-484). With no schedule row the block still prints the anchors and the
   rate scopes, and with no base tick it prints `Δt_base` symbolic on the

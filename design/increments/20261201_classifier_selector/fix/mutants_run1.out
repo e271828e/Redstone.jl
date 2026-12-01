@@ -1,0 +1,24 @@
+baseline: fail=0 error=0 tests=[:cycles, :diag] 14.7 s
+d1_global_clause_dropped: fail=1 error=0 tests=[:diag] 3.2 s
+d6_old_clause_restored: fail=1 error=0 tests=[:diag] 2.0 s
+d2_clause_on_real_chord: fail=1 error=0 tests=[:diag] 2.0 s
+m30_symbol_leaf_structural: fail=3 error=0 tests=[:cycles] 4.9 s
+m31_symbol_leaf_enumerated: fail=2 error=0 tests=[:cycles] 4.5 s
+m08_no_member_catch: fail=9 error=0 tests=[:cycles] 4.4 s
+m14_catch_evaluations_only: fail=2 error=0 tests=[:cycles] 4.5 s
+m32_override_methoderror_swallowed: fail=2 error=0 tests=[:cycles] 4.6 s
+m15_sampled_at_probe_choice: fail=1 error=0 tests=[:cycles] 4.5 s
+m16_choice_not_copied: fail=2 error=0 tests=[:cycles] 4.5 s
+m18_mode_reset_each_combination: fail=1 error=0 tests=[:cycles] 4.5 s
+m10_member_swallows_invariant: fail=1 error=0 tests=[:cycles] 4.9 s
+m12_guard_swallows_invariant: fail=1 error=0 tests=[:cycles] 4.5 s
+m09_member_swallows_interrupt: fail=1 error=0 tests=[:cycles] 4.6 s
+m11_guard_swallows_interrupt: fail=1 error=0 tests=[:cycles] 4.6 s
+m17b_first_combination_wins: fail=1 error=0 tests=[:cycles] 4.6 s
+m19_modes_substituted_first: fail=1 error=0 tests=[:cycles] 4.5 s
+m24_untraceable_face_not_held: fail=1 error=0 tests=[:cycles] 4.6 s
+m25_untraceable_port_not_held: fail=1 error=0 tests=[:cycles] 4.6 s
+m03_enums_off: fail=1 error=0 tests=[:cycles] 4.6 s
+m33_one_valued_collected: fail=1 error=0 tests=[:cycles] 4.7 s
+m34_one_valued_substituted: fail=1 error=0 tests=[:cycles] 4.6 s
+m35_one_valued_fix_reverted: fail=0 error=0 tests=[:cycles] 4.6 s

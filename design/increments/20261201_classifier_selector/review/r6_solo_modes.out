@@ -1,0 +1,3 @@
+SoloModes{8}: 1.64 s, (:real, ["p" => :global, "g" => :global])
+SoloModes{64}: 2.18 s, (:real, ["p" => :global, "g" => :global])
+SoloModes{256}: 18.08 s, (:real, ["p" => :global, "g" => :global])
