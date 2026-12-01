@@ -12854,7 +12854,10 @@ the hop onto the path ([§8.6][s8-6], [§13.2][s13-2]).
 **A member whose evaluation throws traces structurally** ([D-491][d-491]), whichever
 combination threw, the probe point's own included. A member's trace covers
 its declarations at the tracer's scalar, the values made for its faces and
-every evaluation. Structure is the sound
+every evaluation. Two exceptions are no member's failure and pass through
+the classifier, as they pass the user-code framing ([§13.2][s13-2]). They are an
+`InterruptException` and an `InternalInvariant` (the exception a framework
+self-check raises). Structure is the sound
 answer where the code gives none, and the other members keep their maps. A
 stage may well throw under a combination the probe point does not take. An arm
 that relies on its mode's invariant, such as a square root of a state the mode

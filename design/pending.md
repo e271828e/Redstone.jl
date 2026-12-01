@@ -153,7 +153,11 @@ breaking user code, and each may benefit from user feedback first.
   candidate design are `design/reports/20261016_ctrlc_julia_114/report.md`,
   which predates master's severities and its shielded `disable_sigint`. It
   is taken up when 1.15 branches or its cancellation names become public
-  (JuliaLang/julia#64025), whichever comes first.
+  (JuliaLang/julia#64025), whichever comes first. The build tests for an
+  `InterruptException` too, outside §12.4 and outside both reports, and
+  the item covers those sites: `_passes_frame` and the guard of
+  `_inputs_spelling` in `src/declare.jl` (§13.2), and the two catches of
+  `_classify` in `src/tracer.jl` (§13.8, D-491).
   - **The pause wait's hang at one thread.** A real SIGINT into the pause
     wait at `-t 1` with a device rostered hangs the run: 1.13 throws the
     interrupt into whichever task is current on thread 1, which is not the

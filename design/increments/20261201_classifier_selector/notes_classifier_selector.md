@@ -128,6 +128,19 @@ given at the time.
    member structural and let the build carry on to its refusal. The
    alternative left the code and filed a pending note. A fixture whose
    `y_direct` throws `InterruptException` pins it with no real signal.
+9. **The spec and the 1.15 item name the classifier's interrupt.** The
+   user asked whether an interrupt during a classification is handled as
+   during a run, and whether the code will be found when Julia 1.15
+   changes the delivery. It is handled as the build handles it, not the
+   run: the user-code frame passes an `InterruptException` unwrapped
+   (§13.2, `_passes_frame`), and the classifier now does the same, while
+   it still swallows a `DiagnosticError`, which must not replace the
+   cycle error. §13.8 gains a sentence tying the classifier to §13.2's
+   rule, D-491 an annotation, and the bullet on the operator interrupt
+   of `../../pending.md` names the build's sites, which its reports do
+   not cover. A shared predicate was not taken: it would be a second
+   spelling beside the 14 literal tests in `src/`, and the 1.15 work is
+   where one name belongs.
 
 ## 3. Outside the increment
 
