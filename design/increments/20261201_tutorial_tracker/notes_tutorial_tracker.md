@@ -3,9 +3,10 @@
 Increment 4 of `../roadmap_tutorial.md`: chapter 9's model, which replaces
 `closed_loop`, with its testset, the companion's numbers and its page. This
 file takes each ruling as it is made, with its reason, and becomes the
-increment's record once the prototype is settled. Sections 1 and 2 are
-written; the shape built, the measurements, the pins, the bookkeeping and
-the cold review's charter follow with the record.
+increment's record once the prototype is settled. Sections 1 to 5 tell the
+work as it went, with every ruling in section 2. Sections 6 to 12 are the
+record: the shape built, the measurements, the pins, the friction, the
+bookkeeping, what is out of scope and the cold review's charter.
 
 ## 1. The state on 2026-12-01
 
@@ -199,6 +200,54 @@ pin on chapter 9's bypassed cycle lands with whichever of the classifier's
 cure and this increment comes second. Their charter is two bullets of
 `../../pending.md` and the two reports. This session does not run them.
 
+**K14. The page's closing check shows no refusal.** It flies the climb
+under the tracker on the shipped model with `RedstoneExamples.TRACKER`, and
+one sentence says that an enum belongs to the module that declares it. The
+user ruled it on 2026-12-01, after reading the built page. The page as
+built first passed its own `TRACKER`, which the shipped model refuses as
+`ConditionResolution`, and explained the refusal. Row 9 of the arc names no
+mistake. The two `FlightMode` types exist only because the page builds by
+hand what the package ships, so the trap is the tutorial's method and not
+the framework's. The refusal names both types and needs no page to decode
+it. The section then closes as chapters 4 to 8 do. Rejected:
+- The refusal shown, by rule 23, for the reader who typed the page and
+  then imports the package into the same session.
+- An export of the enum from `RedstoneExamples`, which the user asked
+  about. An export decides which names `using` brings in, and the check
+  fails on which type a name denotes. The page's own `@enum` shadows an
+  exported one without a word, on Julia 1.13.3
+  (`probes/export_enum.jl`). It would also be four exported names in a
+  module that exports nothing until the audit (D-226).
+- The page importing the package's enum and defining none. It leaves one
+  type and no trap. The reader then never writes the `@enum` line, which
+  is where R9's enum and the wire names such as `"select_δe/TRACKER"` come
+  from, and the first block would import something of this chapter's own,
+  against rule 9.
+
+**K15. The closing import lists the enum's instances.** It reads
+`import RedstoneExamples: flight_modes, manual, MANUAL, CASCADE, TRACKER`.
+The package exports nothing, so a reader who starts from the two-name
+import has a model whose `mode` they cannot write. The user ruled it with
+K14. It reads R30's "names its own end" as the end and the values its root
+inputs take, and goes to the roadmap with the record's docs commit.
+
+**K16. The page's other readings stand as built.** The second
+prototyper's, of section 3: the file `tracker.md` under the title "A
+second controller"; `K_fbk` alone printed, since the three gains print as
+one line of 400 characters; `ControlSystemsBase` and `StaticArrays` in the
+docs environment, since rule 14 has the page write `lqr_gains` whole; the
+tracker's elevator noise shown, since the tour's figure shows it in any
+case; two figures, the climb and the tour, with no zoom on a handover;
+a climb per controller beside the first prototyper's tour; and the check
+against the package on the tracker's climb, since the tour's writes carry
+the page's instances. The coordinator told the user they stand unless
+objected to, and the user ruled K14 without objecting.
+
+**K17. K3 stands on new grounds.** Under K12's design the tracker settles
+at the INS's multiplier and at the air data's, so the two rejections of K3
+no longer hold as written. The IMU's multiplier stays as the fastest
+sensor the tracker reads. The user was told twice and let it stand.
+
 ## 3. The page and the investigations, unruled on 2026-12-01
 
 - **The page's code is built.** The second prototyper reported at 338k
@@ -350,3 +399,287 @@ of its context.
   whole; `../roadmap_tutorial.md`, whole; this file; the two reports'
   first sections; and `../../rules/code_rules.md`, whole, before the
   patch lands.
+
+## 6. What the worktree builds
+
+The record starts here. A second coordinating session wrote it from the
+four agents' reports, which are `probes/report_*.md` in this folder. It
+verified no figure. It checked that the patch equals the worktree's diff
+and read the two mutant drivers' outputs. The patch is
+`prototype_tutorial_tracker.patch` beside this file, nine files, +1008
+−313.
+
+**The model**, in `examples/src/longitudinal.jl`.
+
+- `closed_loop` and `trimmed` are gone.
+- `lqr_gains(linearization; qx, qξ, r)` takes its weights as `NamedTuple`s
+  by label. The helper `weights_by_label` orders them by the
+  linearization's labels and refuses a set of names other than the
+  labels'. The default `qx` is K12's.
+- `@enum FlightMode MANUAL CASCADE TRACKER`.
+- `mode_selection(solution)` holds a `Select{Float64, FlightMode}` per
+  control, a `UnitDelay` per control at the base tick for the command one
+  tick old, the `UnitDelay` `latch` at the air data's multiplier, which
+  starts at `MANUAL`, and two `Fn{FlightMode, Bool}` that publish
+  `cascade_engaged` and `tracker_engaged`.
+- `tracker(linearization)` holds the `DiscreteLQRTracker` `lqr` at the
+  IMU's multiplier, with `hold`, `tracking`, `Tt = 0.02` and the limits of
+  the cascade's innermost loops. Four `Pack`s and one `Unpack` carry its
+  vectors, a `Constant` feeds its saturation code, and an
+  `Fn{Bool, SVector{2, Bool}}` widens `engaged`. Its trims are the
+  linearization's `x₀`, `u₀` and `y₀`. It checks the labels, by K8.
+- `flight_modes(solution, linearization; noise_psd)` is the root: `plant`,
+  `sensing`, `cascade(standby = true)`, `tracker`, `selection` and
+  `actuators`, under the root inputs `h_ref`, `V_ref`, `δe_pilot`,
+  `δt_pilot` and `mode`. Both controllers track `selection`'s delayed
+  commands. It has no ground and no output face, by K5.
+- `manual(solution)` is `cruise`'s condition with the pilot's commands at
+  the trim and the mode `MANUAL`.
+- `sensing` measures `γ`, by K2: the input `γ`, the children
+  `ins/γ_noise` and `ins/γ_meas`, the output `γ_meas`, and
+  `sensor_noise_psd.γ = 5.0e-9`. `feedback_wires` has eleven wires.
+
+**The module**, `examples/src/RedstoneExamples.jl`, imports `Fn` and
+`Select` and drops `SumJunction`, `Junction`, `Source` and `Step`.
+
+**The testset**, `examples/test/test_longitudinal.jl`. The closed loop's
+helper and its six testsets are gone. Chapters 5 to 7 gain `γ`'s pins.
+Chapter 9 has eleven testsets of its own and joins two that span chapters
+5 to 9. Five helpers serve them and add no name to the package:
+`design_loop` and `design_taps`, by K7, `fly_modes`, and K11's
+`with_command_delay` and `tracker_at`.
+
+**The page**, `docs/src/tutorial/tracker.md`, "A second controller", with
+the sidebar label "9. A second controller, optional". Its sections are the
+design point, the gains, the design checked, the tracker, three modes, the
+model, the climb under each controller, handing over, and the chapter's
+end. Every function of the package it shows is the package's text, checked
+by `diff`. `docs/Project.toml` gains `ControlSystemsBase` and
+`StaticArrays`, `docs/make.jl` the sidebar's line, and `index.md` two
+install lines and the chapter's line. `autopilot.md` gains `γ` in its
+constant, its `sensing`, its wires and its `quiet` densities, and three
+sentences follow. `engage.md` changes one sentence, "ten wires" to eleven.
+Chapters 4, 7 and 8 need no edit.
+
+**The gates in the worktree**, on Julia 1.13.3 with `--startup-file=no`.
+The examples' runner reads 337 of 337 in 46.4 s. The whole site builds
+green, with Documenter's skipped deployment as its one warning, and every
+page's check against the package prints `true`. The page adds about 25 s
+to the build. The testset pins that the model's phase bodies allocate
+nothing and that it builds under both activations.
+
+## 7. The measurements
+
+All on K12's design with the noise on, unless a row says otherwise, at
+the pages' deployment, `Δt_frame = 1//400` and `Δt_base = 1//200`. The
+step is 50 m of altitude at 5 s.
+
+| Figure | Value |
+|---|---|
+| Rest at the trim, noise off, 60 s: `MANUAL`, `CASCADE`, `TRACKER` | 9.2e-9, 2.5e-10, 2.1e-10 m |
+| Design against the continuous loop's eigenvalues | 1.9e-14 |
+| The eigenvalues | −6.7117 ± 3.4808i, −2.9693, −0.2027 ± 0.0946i, −0.1166 ± 0.0882i |
+| DC gain from the references to `(h, V)` | the identity |
+| `K_fbk`, row `δe` | 0.0098854, −1.4266126, −1.9226669, −0.4326237, −0.0181087 |
+| `K_fbk`, row `δt` | 0.1004478, 0.1305915, −0.0335987, −0.0021386, 0.0150383 |
+| Step under the cascade: peak, within 1 m, late `h` and `V`, `V` excursion | 1050.063 m, 24.37 s after the step, 0.0795 m and 0.0235 m/s, 3.899 m/s |
+| Step under the tracker, the same figures | 1052.642 m, 31.1 s, 0.0512 m and 0.0077 m/s, 1.321 m/s, a dip |
+| Standby tracker behind the cascade's step: peak, back under 0.1 | 0.527 rad at 5.01 s, at 5.05 s |
+| Standby tracker over [15, 60): `δe`, `δt` | 0.0112, 0.0172 |
+| Standby cascade over [15, 60): `q_ctl`, `V_ctl` | 0.0108, 0.0168 |
+| Tour, the latch's instants | 30.2, 65.2, 120.2, 150.2, 180.2 s |
+| Tour, jump at 30.2 s, pilot to cascade: `δe`, `δt` | 6.28e-4, 1.059e-2 |
+| Tour, jump at 65.2 s, cascade to tracker in the climb | 2.540e-3, 2.032e-2 |
+| Tour, jump at 120.2 s, tracker to cascade | 2.775e-3, 7.068e-3 |
+| Tour, jump at 150.2 s, cascade to tracker | 5.821e-3, 8.380e-3 |
+| Tour, jump at 180.2 s, tracker to pilot | 1.871e-3, 4.193e-3 |
+| Elevator behind its actuator, largest change between two snapshots in the 0.1 s after each handover | 6.35e-4 |
+| Largest change between snapshots, tracker in [115, 120): command, surface | 1.035e-2, 4.36e-4 |
+| The same under the cascade in [145, 150) | 2.443e-3, 1.26e-4 |
+| Step with 20 ms of command delay: last snapshot off by 1 m, late `h`, elevator swing in [90, 120) | 36.050 s, 0.0513 m, 0.0125 rad |
+| Step with the tracker at the INS's multiplier, the same figures | 36.110 s, 0.0489 m, 0.0116 rad |
+| The same two variants under K6's weights | off by 1 m to the end, swings of 0.356 and 0.311 rad |
+| `γ`'s noise per sample at the INS's ticks | 0.0005023 rad |
+
+K12's design settles the step with 20, 40, 60 and 80 ms of command delay
+and with the tracker at the air data's multiplier. K6's weights settle
+with 5 ms and cycle at 10. These margins rest on one noise seed and on the
+50 m step. The design study covers 50, 100 and 200 m.
+
+The companion's figures on the new model, each beside what
+`../../companions/longitudinal_aircraft.md` section 4 quoted for
+`closed_loop`, are section 6 of `probes/report_retune.md`.
+
+## 8. The pins
+
+All in `examples/test/test_longitudinal.jl`. Two drivers ran each mutant
+alone on a copy of the worktree, on K12's design: `probes/mutants.py`, 18
+of 18 red, and `probes/mutants_page.py`, 11 of 11 red. Their outputs
+beside them list the testsets each mutant turns red.
+
+| Testset | What it pins | Mutants that turn it red |
+|---|---|---|
+| `lqr_gains` by name | three entries of the gains, `K_fbk` whole to 1e-6, the gains of a permuted tap set, a free keyword order, three `ArgumentError`s, `tracker`'s refusal of a permuted tap set | weights by position, the name check removed, the label check removed, `K_int` negated, a weight of `qx` or `r` changed |
+| The continuous loop | seven eigenvalues to 1e-3, design against achieved ≤ 1e-9, `ẋ₀` ≤ 1e-9, the DC gain | `K_int` negated, a weight changed |
+| Rest under the three modes | ≤ 1e-6 m in 60 s | `x_trim` off by 1 m, `flight_modes` dropping `noise_psd` |
+| The bypassed delays | one `AlgebraicCycle` of seven members | none run; the class is unpinned, by K13 |
+| The 50 m step | the tracker's peak, its last snapshot off by 1 m, its late errors and its airspeed excursion, and the cascade's peak, time and excursion | the tracker at the INS's multiplier, `Tt` of 2 s or 5 ms, the tracker always engaged, the flags swapped, the selects swapped, the latch at the default or the INS's multiplier, `γ`'s seed shared, a gain of the cascade, the elevator's lag slowed, a weight changed |
+| K11's robustness | the two variants' schedules, and for each the last snapshot off by 1 m, the late altitude and the elevator's swing | K6's weights, which turn all six flight assertions red; `Tt`, the flags, the selects, a weight |
+| The standby | the gaps of each controller behind the other and behind the pilot, and the peak's window | the tracker always engaged, `Tt`, the flags, the selects, the tracker at the INS's multiplier, a gain of the cascade |
+| The latch's timing | each staged mode lands at the latch's next tick but one, and the selects pass the command it names | the latch at the default or the INS's multiplier, the selects swapped |
+| The handovers | ten jumps of the tour within their tolerances, every jump bounded, the surface ≤ 1.0e-3 | 22 of the 29 mutants, the tracker reading the plant's `γ` or `θ` among them |
+| The jitter | the four largest changes of section 7 | K6's weights, `K_int` negated, the flags, the selects, `γ`'s seed shared, `q_ctl`'s gain, the elevator's lag slowed |
+| Chapters 5 to 9, the divisors | no anchor, and each sensor and its controllers at one multiplier | the tracker at the INS's multiplier, the latch moved |
+| Chapters 5 to 9, the noise off | each measurement equals the plant's output at its sensor's ticks, `γ` among them | `γ` wired from `θ`, which refuses every model that holds `sensing`; `flight_modes` dropping `noise_psd` |
+| Chapter 5, the sensors | `γ`'s deviation per sample, and ten pairwise correlations of five draws | `γ`'s seed shared, `γ`'s or `V`'s density raised |
+| Chapter 5, the refusal | sixteen unanchored components named | `γ` wired from `θ` |
+| The phase bodies | 0 B on the model's four bodies | none run |
+
+One pin lost its own mutant with the retune. The tracker's jitter, 1.035e-2
+at a tolerance of 1e-3, stays green under `qx_γ_weight`, which now moves it
+by less than the tolerance. Four others still turn that pin red: K6's
+weights, `K_int` negated, `γ`'s seed shared and the selects swapped.
+
+## 9. Friction, for the API audit's friction review
+
+Three items became work of their own.
+
+1. A staged write whose value does not convert is dropped with nothing
+   shown. The call was `stage!(sim, "mode" => CASCADE)` with the page's own
+   enum on the shipped model. The report is
+   `../../reports/20261201_staged_write_dropped/report.md`, and the user
+   accepted the refusal, a bullet of `../../pending.md`.
+2. `run!` zeroed the diagnostic account of the run it continued. The same
+   report found it, and `60d27148` fixes it.
+3. A cycle through `Select` is classed `:artificial`. The call was
+   `build(Group(flight_modes(…); local_wires = undelayed))`. The report is
+   `../../reports/20261201_limit_cycle_and_select_verdict/report.md`,
+   finding 2, and the user accepted the cure, a bullet of
+   `../../pending.md`.
+
+The rest go to the friction review.
+
+4. `DiscreteLQRTracker` with `hold` and `tracking` takes a flag per
+   channel. A group with one `engaged` needs
+   `Fn{Bool, SVector{2, Bool}}(engaged -> SVector(engaged, engaged))` and
+   `Constant(SVector{2, Int8}(0, 0))`.
+5. The tracker's gains must be `SMatrix`es and `lqr` returns a `Matrix`,
+   so `lqr_gains` ends on three conversions.
+6. A `Group` prints its whole parametric type. A block ending on
+   `flight_modes(solution, linearization)` printed about 10 KB. Increment
+   3 listed the same.
+7. The log thins past 65 536 snapshots and shows only the count. The
+   tour's 76 000 frames give 65 537 snapshots, 5 ms apart at both ends and
+   2.5 ms apart between.
+8. A rate limiter at the base tick behind a slower controller turned
+   K6's design into a limit cycle, and nothing warned. The first report's
+   finding 1 shows it is the loop's own. This is a trap of modeling and
+   not of the API.
+
+Two are Julia's and go nowhere. An enum's instances are names of its
+module, so an instance `PID` collides with the imported `Library.PID`.
+An enum of `Main` prints as `Main.CASCADE`.
+
+The increment settles the friction item it took up, `lqr_gains`' weights
+by position.
+
+## 10. Bookkeeping and what is left
+
+The docs commit, this one:
+
+- this folder, with `prototype_tutorial_tracker.patch` and `probes/`,
+  which holds the four agents' reports, both mutant drivers with their
+  outputs, and the probes this file names;
+- `../roadmap_tutorial.md`, with the exception to R19 by K2, the reach of
+  R26 by K3, the open decision K1 retires, a line on K11 under the risks,
+  and the amendment of R30 if the closing import is ruled so;
+- `../../companions/longitudinal_aircraft.md` section 4, rewritten for
+  chapter 9's model, with K12's excursions, the margins of the design
+  study and the factor of 1.9;
+- `../../companions/examples_inventory.md` section 3;
+- `../roadmap_api_audit.md`'s index of friction sources;
+- the stage on the bullet of `../../pending.md`.
+
+In `probes/` the first prototyper's two reports are `report_model_1.md`
+and `report_model_2.md`, the second's `report_page_1.md` and
+`report_page_2.md`, and the retune's `report_retune.md`. The drivers,
+`scenarios.jl` and `common.jl` are the retune's copies, and
+`export_enum.jl` is K14's probe. Sections 1 to 5 cite the same files by
+their names in the scratch folders.
+
+`../../code_map.md` maps `src/` and `test/` alone and names no example, so
+it does not change, where section 5 listed it.
+
+Left, in order:
+
+1. **The increment's commit.** The patch applied to the real tree with
+   `git apply`, then the examples' runner and the docs build there.
+   Nothing under `src/` or `test/` changes, so the main gate does not run.
+   A second session lands K13's fixes on the same tree: list the peers,
+   check `ps` for its `julia`, and stage explicit paths only.
+2. **One cold review**, section 12, its fixes as one commit, and the
+   reviewer's check of the delta.
+3. **The user's diff of the arc, then the push.**
+4. **The inspector's bullet.** `RedstoneInspector.jl/design/pending.md`
+   gains one: its fixture script imports `closed_loop`.
+5. **The scratch.** The worktrees `tutorial_4`, `tutorial_4_inv` and
+   `tutorial_4_inv2` go, with their five probes folders.
+
+## 11. Out of scope
+
+- The classifier's cure and the refusal at `stage!`, by K13. The pin on
+  the class of chapter 9's bypassed cycle,
+  `../../reports/20261201_limit_cycle_and_select_verdict/probes/g04_red_test_examples.diff`,
+  lands with whichever of the cure and this increment comes second.
+- A filter or an estimator between the sensors and the tracker's gains.
+  The page says the design has none.
+- The margins of K11 on other seeds and on steps of 100 and 200 m, which
+  the testset does not pin.
+- The compile latency of the model, not measured.
+- The inspector's fixtures, which change at its next pin bump.
+- The cumulative closing imports of chapters 1 to 3, which R30 leaves.
+- The friction items 4 to 8 of section 9: the friction review.
+- The README and the cold agent's test: the roadmap's increment 5.
+
+## 12. The cold review
+
+One independent high-tier agent over the whole increment, with an open
+mind, its probes outside the tree. An empty review is acceptable.
+
+- **The gates.** The examples' runner and the docs build, on the Julia
+  floor `Project.toml` declares.
+- **The model against its rulings.** `examples/src/longitudinal.jl`
+  against K1 to K5, K8, K9 and K12, against
+  `../../rules/code_rules.md`, and its docstrings against what the code
+  does.
+- **The page against its rules.** `tracker.md` against the roadmap's row
+  9, R2, R8, R9, R19 with K2's exception, R24, R30 to R34 and the rules
+  for the pages. The reviewer reads as the reader the roadmap names and
+  reports what that reader could not follow. The prose is the
+  coordinators' and had no second reader.
+- **K2's edits.** The sentences of `autopilot.md` and `engage.md` that
+  changed, and that none promises chapter 9, by rule 21.
+- **The numbers.** Each number in the prose against the page's built
+  output and against its pin in section 8.
+- **The claims about the framework.** What `Select` passes for an enum,
+  the latch's timing, what a standby controller tracks, what `tracker`
+  refuses, and that the tour's log is thinned where the page reads it.
+- **The control.** `lqr_gains` against
+  `../../companions/lqr_tracker.md` sections 2 and 3; the augmented
+  system of the eigenvalue check; the DC gain; K12's margins against the
+  design study; the claim that each elevator entry of `K_fbk` exceeds the
+  cascade's gain on the same measurement; and the claim that a standby
+  controller matches the command's value and not its slope.
+- **One reading flagged.** The page reads the kink in the tour's altitude
+  near 66 s as the cascade's own. The retune's agent measured a sink of
+  0.47 m after the handover at 65.2 s (`probes/p04_tour_kink.out`).
+- **The companion.** Section 4 of
+  `../../companions/longitudinal_aircraft.md` against section 6 of
+  `probes/report_retune.md`.
+- **The mutants.** Those of section 8 first, then its own, each reverted
+  alone on a scratch copy.
+- **The links.** The companions' GitHub anchors against the headings they
+  name, and the glossary's anchors.
+- **Acceptable without a fix.** The `§` inside a message printed whole;
+  the unpinned class of the bypassed cycle, by K13; the phase bodies' pin
+  without a mutant; and K11's testset on one seed.

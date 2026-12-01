@@ -18,11 +18,13 @@ item changes what the spec says, the spec edit is part of the item.
   chapters 4 to 8, are committed as `974a49ae`, reviewed cold, fixed as
   `6888b2c6` and `70a37f93`, and pushed, and its record is
   `design/increments/20261130_tutorial_chapters/notes_tutorial_chapters.md`.
-  Increment 4, the tracker, is in flight: its model and its page are
-  prototyped with the tracker's retuned design and not landed. The user's
-  rulings K1 to K13, what is unruled and the handover are
+  Increment 4, the tracker, is in flight: every reading is ruled, K1 to
+  K17, and its record is
   `design/increments/20261201_tutorial_tracker/notes_tutorial_tracker.md`,
-  with the prototype's patch beside it.
+  with the prototype's patch and the probes beside it. Left, by the
+  record's section 10: the patch on the real tree with its two gates, the
+  cold review and its fixes, the user's diff and the push, the inspector's
+  bullet, and the scratch.
   Increment 5, the closing, is left.
   The plan, the arc's rulings, the open decisions and the rules for the
   pages are `design/increments/roadmap_tutorial.md`; the increments'

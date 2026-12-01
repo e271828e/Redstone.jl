@@ -1,0 +1,45 @@
+== tour, every base tick over [65.15, 65.35]
+  t 65.150 IMU         CASCADE sel 0.05876 Δ +0.00028 | tracker 0.05067 | -K_fbk Δx Δ +0.00197
+  t 65.155 IMU         CASCADE sel 0.05866 Δ -0.00010 | tracker 0.05241 | -K_fbk Δx Δ +0.00001
+  t 65.160 INS+IMU     CASCADE sel 0.05840 Δ -0.00026 | tracker 0.04666 | -K_fbk Δx Δ -0.00715
+  t 65.165 IMU         CASCADE sel 0.05828 Δ -0.00012 | tracker 0.04925 | -K_fbk Δx Δ -0.00006
+  t 65.170 IMU         CASCADE sel 0.05822 Δ -0.00006 | tracker 0.05150 | -K_fbk Δx Δ +0.00022
+  t 65.175 IMU         CASCADE sel 0.05786 Δ -0.00036 | tracker 0.05168 | -K_fbk Δx Δ -0.00132
+  t 65.180 INS+IMU     CASCADE sel 0.05659 Δ -0.00127 | tracker 0.04042 | -K_fbk Δx Δ -0.01271
+  t 65.185 IMU         CASCADE sel 0.05654 Δ -0.00005 | tracker 0.04462 | -K_fbk Δx Δ +0.00034
+  t 65.190 IMU         CASCADE sel 0.05774 Δ +0.00121 | tracker 0.05401 | -K_fbk Δx Δ +0.00674
+  t 65.195 IMU         CASCADE sel 0.05764 Δ -0.00011 | tracker 0.05455 | -K_fbk Δx Δ -0.00002
+  t 65.200 air+INS+IMU TRACKER sel 0.05335 Δ -0.00429 | tracker 0.05335 | -K_fbk Δx Δ -0.00191
+  t 65.205 IMU         TRACKER sel 0.04976 Δ -0.00359 | tracker 0.04976 | -K_fbk Δx Δ -0.00350
+  t 65.210 IMU         TRACKER sel 0.04818 Δ -0.00158 | tracker 0.04818 | -K_fbk Δx Δ -0.00149
+  t 65.215 IMU         TRACKER sel 0.05215 Δ +0.00397 | tracker 0.05215 | -K_fbk Δx Δ +0.00406
+  t 65.220 INS+IMU     TRACKER sel 0.04384 Δ -0.00831 | tracker 0.04384 | -K_fbk Δx Δ -0.00821
+  t 65.225 IMU         TRACKER sel 0.04121 Δ -0.00263 | tracker 0.04121 | -K_fbk Δx Δ -0.00254
+  t 65.230 IMU         TRACKER sel 0.04253 Δ +0.00132 | tracker 0.04253 | -K_fbk Δx Δ +0.00141
+  t 65.235 IMU         TRACKER sel 0.04487 Δ +0.00234 | tracker 0.04487 | -K_fbk Δx Δ +0.00243
+  t 65.240 INS+IMU     TRACKER sel 0.03553 Δ -0.00933 | tracker 0.03553 | -K_fbk Δx Δ -0.00924
+  t 65.245 IMU         TRACKER sel 0.03569 Δ +0.00015 | tracker 0.03569 | -K_fbk Δx Δ +0.00024
+  t 65.250 IMU         TRACKER sel 0.03973 Δ +0.00405 | tracker 0.03973 | -K_fbk Δx Δ +0.00414
+  t 65.255 IMU         TRACKER sel 0.03358 Δ -0.00615 | tracker 0.03358 | -K_fbk Δx Δ -0.00606
+  t 65.260 INS+IMU     TRACKER sel 0.02628 Δ -0.00731 | tracker 0.02628 | -K_fbk Δx Δ -0.00722
+  t 65.265 IMU         TRACKER sel 0.02711 Δ +0.00083 | tracker 0.02711 | -K_fbk Δx Δ +0.00093
+  t 65.270 IMU         TRACKER sel 0.03021 Δ +0.00310 | tracker 0.03021 | -K_fbk Δx Δ +0.00319
+  t 65.275 IMU         TRACKER sel 0.02809 Δ -0.00212 | tracker 0.02809 | -K_fbk Δx Δ -0.00203
+  t 65.280 INS+IMU     TRACKER sel 0.02668 Δ -0.00140 | tracker 0.02668 | -K_fbk Δx Δ -0.00131
+  t 65.285 IMU         TRACKER sel 0.02757 Δ +0.00088 | tracker 0.02757 | -K_fbk Δx Δ +0.00097
+  t 65.290 IMU         TRACKER sel 0.02673 Δ -0.00084 | tracker 0.02673 | -K_fbk Δx Δ -0.00074
+  t 65.295 IMU         TRACKER sel 0.03220 Δ +0.00547 | tracker 0.03220 | -K_fbk Δx Δ +0.00556
+  t 65.300 air+INS+IMU TRACKER sel 0.02248 Δ -0.00972 | tracker 0.02248 | -K_fbk Δx Δ -0.00963
+  t 65.305 IMU         TRACKER sel 0.02561 Δ +0.00313 | tracker 0.02561 | -K_fbk Δx Δ +0.00322
+  t 65.310 IMU         TRACKER sel 0.02777 Δ +0.00216 | tracker 0.02777 | -K_fbk Δx Δ +0.00225
+  t 65.315 IMU         TRACKER sel 0.02493 Δ -0.00284 | tracker 0.02493 | -K_fbk Δx Δ -0.00275
+  t 65.320 INS+IMU     TRACKER sel 0.02484 Δ -0.00008 | tracker 0.02484 | -K_fbk Δx Δ +0.00001
+  t 65.325 IMU         TRACKER sel 0.02966 Δ +0.00482 | tracker 0.02966 | -K_fbk Δx Δ +0.00491
+  t 65.330 IMU         TRACKER sel 0.02939 Δ -0.00028 | tracker 0.02939 | -K_fbk Δx Δ -0.00018
+  t 65.335 IMU         TRACKER sel 0.03666 Δ +0.00728 | tracker 0.03666 | -K_fbk Δx Δ +0.00737
+  t 65.340 INS+IMU     TRACKER sel 0.02687 Δ -0.00980 | tracker 0.02687 | -K_fbk Δx Δ -0.00970
+  t 65.345 IMU         TRACKER sel 0.03061 Δ +0.00374 | tracker 0.03061 | -K_fbk Δx Δ +0.00383
+  t 65.350 IMU         TRACKER sel 0.03136 Δ +0.00076 | tracker 0.03136 | -K_fbk Δx Δ +0.00085
+state-feedback part's mean slope over [64.0, 65.2): -0.5584 rad/s; times Tt = 0.02 s: -0.01117 rad
+selected command's mean slope over [64.0, 65.2): -0.0204 rad/s
+state-feedback part's mean slope over [65.2, 65.3): -0.1990 rad/s

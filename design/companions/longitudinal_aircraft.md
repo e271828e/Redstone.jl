@@ -199,8 +199,8 @@ these models at a frame of 2.5 ms and a base tick of 5 ms. The plant then
 steps at 2.5 ms, the IMU and the pitch-rate loop run at 200 Hz, the INS and
 the attitude loop at 50 Hz, and the air data system with the altitude and
 airspeed loops at 10 Hz. The rates this section quotes are those. The last
-part of this section is `closed_loop`, the older model with two
-controllers, which the tutorial's optional last chapter flies.
+part of this section is `flight_modes`, the model of the tutorial's
+optional last chapter, which flies an LQR tracker beside the cascade.
 
 **The pitch hold**, `pitch_hold`. One PID reads the pitch angle `θ` and
 commands the elevator, with `Kp = −2.0` and `Ki = −1.0`, under the root
@@ -240,9 +240,11 @@ The limiters declare no rate and tick at the base tick. The group takes
 **The sensing**, `sensing`. The cascade reads measurements, each a variable
 of the plant plus Gaussian white noise, so the plots show sensors and not
 states. There are three sensors, each a group: the IMU measures the pitch
-rate `q`, the INS the pitch angle `θ`, and the air data system the altitude
-`h` and the airspeed `V`. A sensor is configured to the rate of the loop it
-feeds. Its group takes its multiplier, and the children inside take the
+rate `q`, the INS the pitch angle `θ` and the flight path angle `γ`, and
+the air data system the altitude `h` and the airspeed `V`. An INS gives
+the velocity vector, which holds `γ`. The cascade does not read it, and
+the last chapter's tracker does. A sensor is configured to the rate of the
+loop it feeds. Its group takes its multiplier, and the children inside take the
 group's rate. `Measurement`, a stateless discrete leaf ([§3.2][s3-2]), adds
 a noise to the measured signal and holds the sum between its ticks, and the
 group publishes it with the suffix `_meas`. Each `GaussianWhiteNoise` ticks
@@ -253,6 +255,7 @@ density through the keyword `noise_psd`:
 |---|---|---|
 | `q` | 2.0e-8 rad² s⁻¹ | 0.002 rad/s at 200 Hz |
 | `θ` | 5.0e-9 rad² s | 0.0005 rad at 50 Hz |
+| `γ` | 5.0e-9 rad² s | 0.0005 rad at 50 Hz |
 | `h` | 1.8e-3 m² s | 0.134 m at 10 Hz |
 | `V` | 4.0e-5 m² s⁻¹ | 0.02 m/s at 10 Hz |
 
@@ -399,110 +402,163 @@ the pitch hold. Under `autopilot` it pins the rest at the trim, that no
 model from there on holds an anchor, the schedule's multipliers in each
 of them, the three rates as the log shows them, the hold after 75 s, the
 peak, the airspeed excursion, each sensor's grid and noise, and that the
-four noises are pairwise uncorrelated. With the noise off, each model's
+five noises are pairwise uncorrelated. With the noise off, each model's
 measurements equal the plant's outputs at their sensors' ticks. Under
 `piloted` it pins the refused loop, the staged
 writes, the standby gaps of the innermost and the outer loops, the instant
 the latch moves the switches, the jumps and the recapture.
 
-**The two-controller loop**, `closed_loop`. The tutorial's optional last
-chapter flies the cascade beside an LQR tracker, with a switch between the
-two. This model predates the functions above and wires its own groups,
-`sensing`, `pid_controller`, `lqr_controller`, `selection` and `actuators`
-beside the plant, under the root inputs `h_ref`, `V_ref` and `mode`.
-Everything discrete in it runs at 50 Hz, each component on an anchor of
-its own. Its `pid_controller` is the cascade above with its standby, at
-that one rate and reading `θ`, `q` and `V` from the plant, and what crosses
-that group's boundary is
-the references, the measurements, the mode, the delayed commands it
-tracks, and its two commands. Its `sensing` is a 50 Hz sensor, noise of
-0.3 m per sample summed by the `altimeter` junction. `trimmed(solution)`
-is its initial condition: `cruise`'s seeds with the full stores written,
-and the cascade in command. The tracker carries `x_trim`, `u_trim` and
-`z_trim` as parameters, so its integral state is zero at trim. The rest of
-this section is about this model.
+**The three-mode loop**, `flight_modes`. The tutorial's optional last
+chapter flies an LQR tracker beside the cascade, and the root input `mode`
+says who commands: the pilot, the cascade or the tracker. The model is
+`piloted`'s with two changes. `tracker(linearization)` is a second
+controller beside `cascade(standby = true)`, and `mode_selection` takes
+the place of `selection`. `sensing`, `cascade` and `actuators` are the
+functions above, and the root's shared wires are `feedback_wires()`. The
+root inputs are `h_ref`, `V_ref`, `δe_pilot`, `δt_pilot` and `mode`, a
+`FlightMode`, the enum of `MANUAL`, `CASCADE` and `TRACKER`.
+`manual(solution)` is its initial condition, `cruise`'s with the pilot's
+commands at the trim and the mode `MANUAL`. The tracker carries `x_trim`,
+`u_trim` and `z_trim` as parameters, so its integral state is zero at
+trim. With the noise off the altitude drifts by less than 1e-8 m over 60 s
+under each mode. The rest of this section is about this model.
 
-Every tracking time constant `Tt` is one period, 0.02 s, the tracker's
-included. A controller not in command follows the selected command with a lag
-that grows with `Tt` and with the rate at which its own law moves, so a
-short `Tt` keeps the tracker, the altitude loop and the airspeed loop
-within about 0.015 of the command once a maneuver's fast part is over,
-and within a few hundredths during it, past the first tenth of a second
-after a reference step. The pitch-rate
-and attitude loops, whose references move with the measured state, sit a
-few hundredths of a radian off however short `Tt` is. A controller in command
-back-calculates against its limits, and at one period each tick closes
-`1 − e⁻¹`, about two thirds, of a limited integrator's excess.
+**The LQR tracker**, `tracker`. A `DiscreteLQRTracker` over the full state
+`x = (V, γ, θ, q, h)` commanding both controls, with the command vector
+`z = (h, V)`, designed by `lqr_tracker.md`'s sections 2 and 3. It reads
+the measured state, `γ_meas` included, from all three sensors, and runs at
+the fastest one's rate, the IMU's 200 Hz. The group packs the state, the
+measurement, the reference and the tracking vectors from the scalar faces
+it takes, unpacks the command into `δe` and `δt`, and widens its flag
+`engaged` into the tracker's vector of two, so the tracker's vector shape
+never crosses a boundary. The packs are wired by hand in the order of
+`longitudinal_taps()`'s labels, so `tracker` refuses a linearization whose
+state, input or output labels come in another order. The trim triple is
+the linearization's operating point, and no number is copied by hand. The
+tracker's own limits are those of the cascade's innermost loops, ±0.5 rad
+on the elevator and 0 to 1 on the throttle, its hold input reads a zero
+code, and its `Tt` is the cascade's 0.02 s.
 
-**The LQR tracker**, `lqr_controller`. A `DiscreteLQRTracker` over the full
-state `x = (V, γ, θ, q, h)` commanding both controls, with the command vector
-`z = (h, V)`, designed by `lqr_tracker.md`'s sections 2 and 3. The group
-packs the state, the measurement and the reference vectors from the scalar
-faces it takes, unpacks the command into `δe` and `δt`, and negates `mode`
-into the tracker's `engaged` vector, so the tracker's vector shape never
-crosses a boundary. The state is
-augmented with the integrals of both command errors, and the gain comes
-from `ControlSystemsBase`'s `lqr` with diagonal weights by Bryson's rule, an
-acceptable excursion per state and per input:
+**Its design**, `lqr_gains`. The state is augmented with the integrals of
+both command errors, and the gain comes from `ControlSystemsBase`'s `lqr`
+with diagonal weights by Bryson's rule, an acceptable excursion per state,
+per integral and per input:
 
-    V: 5 m/s     γ, θ: 0.05 rad     q: 0.2 rad/s     h: 20 m
+    V: 5 m/s     γ, θ: 0.1 rad     q: 0.5 rad/s     h: 20 m
     ∫h: 100 m s     ∫V: 25 m     δe: 0.2 rad     δt: 0.3
 
-`K_fbk` is the state half of the augmented gain, `K_int` the integral
-half, and `K_fwd = M_22 + K_fbk M_12` with the two blocks read off the
-inverse of the full `[A B; C D]`; the Schur-complement form of section 2
-needs `A⁻¹`, which the zero altitude eigenvalue denies. The trim triple is
-the linearization's operating point. The tracker's own limits are those of
-the cascade's innermost loops, ±0.5 rad on the elevator and 0 to 1 on the
-throttle, and its hold input reads a zero code.
+The weights are keywords, each a `NamedTuple` by label, and `lqr_gains`
+orders them by the linearization's labels, so a tap set in another order
+gives the same gains in that order. `K_fbk` is the state half of the
+augmented gain, `K_int` the integral half, and
+`K_fwd = M_22 + K_fbk M_12` with the two blocks read off the inverse of
+the full `[A B; C D]`; the Schur-complement form of section 2 needs `A⁻¹`,
+which the zero altitude eigenvalue denies. The design's closed-loop
+eigenvalues are
 
-**Its selection and the bumpless switch.** A `Switch` per
-control selects the cascade's command while the root input `mode` holds, and
-the tracker's otherwise. Both controllers run all the time, and the one not
-in command tracks the one that is (`pid_anti_windup.md`, section 11): `mode`
-is the cascade's `engaged` input and, negated, the tracker's, and the selected
-commands leave the group twice, as they are for the actuators and one tick
-old through a `UnitDelay` as `δe_prev` and `δt_prev`, which each innermost
-PID of the cascade and the tracker read as their tracking input. The two
-outer loops of the cascade track the measured variable of the loop inside
-them, pitch attitude for the altitude loop and pitch rate for the attitude
-loop, so when the cascade is re-engaged every integrator holds nearly the
-value that reproduces the current command.
+    −6.71 ± 3.48i     −2.97     −0.203 ± 0.095i     −0.117 ± 0.088i
 
-The switch is bumpless in steady flight. During a maneuver the standby lags
-the command by a few hundredths of a radian at one period, more while the
-command slews fast. With the cascade in command, the
-standby tracker stays within about 0.034 rad of the elevator command over
-the climb after its first half second. It peaks at 0.43 rad right after
-the reference step, since the step moves the tracker's own law in one
-tick, is back under 0.1 rad within 60 ms, its third tick after the step,
-and sits within 0.015 rad after
-`t = 10 s`. At a switch to the tracker at 60 s, in steady flight, the
-elevator's largest frame-to-frame change is 3.45e-4, below the 5.05e-4 of
-jitter the altitude noise induces in steady cascade flight. At a switch at
-10 s, mid-climb, the command jumps by 1.1e-2 and the actuator, behind its
-rate limit, by 1.5e-3. A hand-back to the cascade at 10 s, once the
-pull-up is over, jumps the command by 2.3e-3. Handed back during the
-pull-up itself, at 7 s, the command would jump by about 0.09 rad, the
-standby having sat 0.15 rad behind a command slewing at up to about
-4 rad/s, and the actuator's rate limit would take about a tenth of a
-second to catch up.
+The continuous `LQRTracker` on the plant linearizes to them within 2e-14,
+with a DC gain of identity from the references to `(h, V)`.
 
-**What this loop does.** The references and the mode are root inputs, so the
-scenario belongs to the run, not to the model: the testset's helper steps the
-simulation to one frame before 5 s, stages `h_ref` at 1050 m, steps on to one
-frame before the switch time if there is one, stages `mode`, and runs to
-120 s. A staged batch applies at the top of the next frame, and the ticks at a
-boundary settle in the frame that reaches it, so staging one frame before a
-tick is what puts the write on that tick. From trim, a 50 m
-step in the altitude reference at
-`t = 5 s` is held within 0.1 m by `t = 80 s` by either controller, the
-cascade with no overshoot and the tracker with about 2 m. During the climb
-the airspeed strays from 50 m/s by up to about 4 m/s under the cascade and
-about 1 m/s under the tracker, and after `t = 80 s` it stays within
-0.02 m/s. The testset pins the hold after `t = 80 s`, the two peaks, the
-equilibrium at trim, the standby's tracking during the climb, the jumps at
-the two switches and at the hand-back, and the sensor noise.
+The design model holds neither the actuators nor the sampling, so the
+excursions on the two angles and on the pitch rate are chosen for the loop
+to tolerate both. With the elevator's 50 ms lag in the loop, broken at the
+actuator's input, the phase margin is 62.5° on the continuous law, 61.0°
+with the tracker's hold at 200 Hz and 56.5° at 50 Hz, and the gain margin
+31.3 dB and 19.6 dB. The crossover is at 10.5 rad/s, a factor of 1.9 below
+the actuator's 20 rad/s. That is short of the factor of three that lets a
+design leave the actuator out, and the margins above, which count the lag,
+are what covers it. The measure that binds is another: the command delay
+the loop takes before the elevator's rate limit turns a step into a limit
+cycle, which the linear delay margin does not give. On the built model,
+steps of 50, 100 and 200 m settle with up to 80 ms of added command delay,
+and with the tracker at 50 Hz with 60 ms. Tighter excursions, 0.05 rad on
+the angles and 0.2 rad/s on the pitch rate, put a pole at −23.5 rad/s,
+past the actuator's bandwidth. That design read 35.3° at 50 Hz, took 5 ms
+of added delay at 200 Hz and cycled at 50 Hz. The study is
+`reports/20261201_limit_cycle_and_select_verdict/design_study.md`.
+
+**The selection and the handovers**, `mode_selection`. A `Select` per
+control picks the pilot's command, the cascade's or the tracker's by the
+mode. A `Select` over an enum has one input per instance, named after it,
+as in `"select_δe/TRACKER"`. Both controllers run all the time, and the
+one not in command tracks the one that is (`pid_anti_windup.md`, section
+11). The selected commands leave the group twice, as `selection`'s do: as
+they are for the actuators, and one tick old through a `UnitDelay` at the
+base tick as `δe_prev` and `δt_prev`, which the cascade's innermost PIDs
+and the tracker read as their tracking inputs. Without the delays the
+tracking wires close one algebraic loop through both selects and both
+controllers, and the build refuses the model with an `AlgebraicCycle` of
+seven members ([§13.8][s13-8]).
+
+The mode is latched as `engage` is, in a `UnitDelay` at the air data
+system's multiplier that starts at `MANUAL`. The selects read the latch,
+and two `Fn` components derive from it the flags `cascade_engaged` and
+`tracker_engaged`, each controller's `engaged`. So the selects and all
+five controllers act at one tick, and a mode staged at 30 s acts at
+30.2 s.
+
+A handover between the two controllers is bumpless in steady flight. On
+the 50 m step with the cascade in command, the standby tracker peaks
+0.527 rad off the elevator command right after the step, which moves its
+own law in one tick, and is back under 0.1 rad 50 ms after the step. It then stays
+within 0.033 rad over `[5.5, 60)` s and 0.011 rad over `[15, 60)` s, and
+within 0.017 of the throttle. With the tracker in command, the standby
+cascade's pitch-rate loop stays within 0.011 rad of the elevator command
+over `[15, 60)` s and its airspeed loop within 0.017 of the throttle. At a
+handover to the tracker at 60 s, in steady flight, the elevator command
+jumps by 0.0037 rad, and behind its actuator the elevator changes by at
+most 2.3e-4 rad between two snapshots in the tenth of a second that
+follows. Back to the cascade the command jumps by 0.0032 rad. For scale, in steady flight the tracker's own command moves by
+up to 0.010 rad from one snapshot to the next, against the cascade's
+0.0024, and the surface by 4.4e-4 against 1.3e-4. The tracker multiplies
+each measurement by its entry of `K_fbk` 200 times a second, with no
+filter and no estimator before the gains, so the sensors' noise reaches
+the elevator command.
+
+In the middle of the climb, at 10 s, the handover to the tracker jumps the
+elevator command by 0.0135 rad and the throttle command by 0.018, and the
+surface changes by at most 6.7e-4 rad between two snapshots. Back to the cascade there the elevator command
+jumps by 3.6e-4 rad and the throttle by 0.013. During the pull-up itself,
+at 7 s, the jumps are 0.028 rad into the tracker and 0.005 rad back to the
+cascade. A standby controller matches the value of the command in force
+and not its slope. After a handover in a climb the command therefore moves
+on at the new law's pace, about 0.026 rad in the tenth of a second after
+the tour's handover at 65.2 s, where the tick's jump is 0.0025 rad. A
+hand-back to the pilot jumps by the gap between the controller's command
+and the pilot's, which is the pilot's to close.
+
+**What this loop does.** The references, the pilot's commands and the mode
+are root inputs, so the scenario belongs to the run. The testset flies two
+of them. In the first the mode goes in the initial condition, and the
+altitude reference steps to 1050 m at 5 s. The cascade peaks at 1050.06 m
+and is within 1 m from 24.4 s after the step. The tracker peaks at
+1052.64 m and is within 1 m from 31.1 s after it. During the climb the
+airspeed strays from 50 m/s by up to 3.90 m/s under the cascade and by
+1.32 m/s under the tracker, which commands both controls from both errors.
+After 75 s the altitude stays within 0.080 m of the reference under the
+cascade and 0.051 m under the tracker, and the airspeed within 0.024 and
+0.008 m/s.
+
+The second is a tour. The pilot pulls the elevator over `[5, 7)` s as
+under `piloted`, the cascade takes command at 30 s, the reference steps to
+1050 m at 60 s, the tracker takes command at 65 s in the middle of the
+climb, the cascade at 120 s, the tracker at 150 s and the pilot at 180 s.
+The latch moves at 30.2, 65.2, 120.2, 150.2 and 180.2 s. Between the two
+controllers the elevator command jumps by 0.0025, 0.0028 and 0.0058 rad,
+and the throttle command most at 65.2 s, by 0.020. Behind its actuator the
+elevator changes by at most 6.4e-4 rad between two snapshots in the tenth
+of a second after a handover.
+
+The testset pins the gains, their independence of the taps' order and the
+refusals; the eigenvalues and the DC gain of the continuous loop; the rest
+at the trim under each mode; the refused loop; both climbs' peaks, times
+and airspeed excursions; the standby gaps; the latch's instants; the
+tour's jumps; and the command's largest changes under each controller. It
+also pins that the step settles with 20 ms of delay on both commands
+before the actuators, and with the tracker at the INS's multiplier, which
+the tighter excursions fail.
 
 ## 5. The approach and the touchdown
 

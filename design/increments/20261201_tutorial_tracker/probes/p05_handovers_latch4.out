@@ -1,0 +1,26 @@
+== noise true (latch = 4,)
+MANUAL  → CASCADE steady    t_sw 30.0400  jump δe 2.24e-03 δt 4.96e-03 | act δe 1.25e-04 (before 0.00e+00) δt 2.92e-05 (before 0.00e+00) | jitter δe 0.00e+00 δt 0.00e+00  dest gap at δe 1.23e-04 δt 4.96e-03
+MANUAL  → CASCADE mid-pull  t_sw 6.0400  jump δe 2.91e-04 δt 8.49e-03 | act δe 4.90e-05 (before 8.45e-04) δt 4.16e-05 (before 0.00e+00) | jitter δe 2.00e-02 δt 0.00e+00  dest gap at δe 5.76e-04 δt 8.49e-03
+MANUAL  → TRACKER steady    t_sw 30.0400  jump δe 8.04e-03 δt 5.92e-04 | act δe 4.77e-04 (before 0.00e+00) δt 1.54e-05 (before 0.00e+00) | jitter δe 0.00e+00 δt 0.00e+00  dest gap at δe 1.83e-03 δt 6.56e-04
+MANUAL  → TRACKER mid-pull  t_sw 6.0400  jump δe 8.39e-03 δt 3.30e-04 | act δe 6.07e-04 (before 8.45e-04) δt 1.69e-06 (before 0.00e+00) | jitter δe 2.00e-02 δt 0.00e+00  dest gap at δe 6.69e-03 δt 4.07e-04
+CASCADE → MANUAL  steady    t_sw 60.0400  jump δe 3.93e-04 δt 1.26e-03 | act δe 1.56e-05 (before 1.13e-04) δt 9.04e-06 (before 6.13e-05) | jitter δe 2.03e-03 δt 1.60e-02
+CASCADE → MANUAL  mid-climb t_sw 10.0400  jump δe 3.77e-02 δt 5.95e-01 | act δe 1.33e-03 (before 2.25e-03) δt 3.29e-04 (before 1.03e-03) | jitter δe 9.72e-02 δt 5.23e-02
+CASCADE → TRACKER steady    t_sw 60.0400  jump δe 3.42e-03 δt 5.04e-04 | act δe 3.89e-04 (before 1.13e-04) δt 1.28e-05 (before 6.13e-05) | jitter δe 2.03e-03 δt 1.60e-02  dest gap at δe 1.48e-03 δt 7.90e-04
+CASCADE → TRACKER mid-climb t_sw 10.0400  jump δe 1.22e-02 δt 1.11e-03 | act δe 8.86e-04 (before 2.25e-03) δt 1.42e-04 (before 1.03e-03) | jitter δe 9.72e-02 δt 5.23e-02  dest gap at δe 7.21e-03 δt 1.04e-03
+TRACKER → MANUAL  steady    t_sw 60.0400  jump δe 3.50e-03 δt 1.73e-03 | act δe 1.50e-04 (before 6.42e-04) δt 1.62e-05 (before 3.18e-05) | jitter δe 1.29e-02 δt 7.25e-03
+TRACKER → MANUAL  mid-climb t_sw 10.0400  jump δe 6.35e-03 δt 3.64e-01 | act δe 2.72e-04 (before 2.56e-03) δt 3.75e-04 (before 1.15e-03) | jitter δe 5.14e-01 δt 6.29e-01
+TRACKER → CASCADE steady    t_sw 60.0400  jump δe 5.22e-04 δt 6.38e-03 | act δe 6.12e-05 (before 6.42e-04) δt 3.89e-05 (before 3.18e-05) | jitter δe 1.29e-02 δt 7.25e-03  dest gap at δe 7.42e-04 δt 6.38e-03
+TRACKER → CASCADE mid-climb t_sw 10.0400  jump δe 1.87e-03 δt 1.68e-04 | act δe 1.07e-04 (before 2.56e-03) δt 1.79e-04 (before 1.15e-03) | jitter δe 5.14e-01 δt 6.29e-01  dest gap at δe 5.69e-04 δt 1.68e-04
+== noise false (latch = 4,)
+MANUAL  → CASCADE steady    t_sw 30.0400  jump δe 1.27e-04 δt 8.34e-03 | act δe 8.62e-06 (before 0.00e+00) δt 4.08e-05 (before 0.00e+00) | jitter δe 0.00e+00 δt 0.00e+00  dest gap at δe 4.62e-05 δt 8.34e-03
+MANUAL  → CASCADE mid-pull  t_sw 6.0400  jump δe 5.83e-04 δt 7.27e-03 | act δe 3.63e-05 (before 8.45e-04) δt 3.62e-05 (before 0.00e+00) | jitter δe 2.00e-02 δt 0.00e+00  dest gap at δe 2.19e-04 δt 7.27e-03
+MANUAL  → TRACKER steady    t_sw 30.0400  jump δe 2.40e-03 δt 1.77e-04 | act δe 2.64e-04 (before 0.00e+00) δt 5.38e-06 (before 0.00e+00) | jitter δe 0.00e+00 δt 0.00e+00  dest gap at δe 1.62e-03 δt 2.57e-04
+MANUAL  → TRACKER mid-pull  t_sw 6.0400  jump δe 8.02e-03 δt 6.25e-05 | act δe 4.97e-04 (before 8.45e-04) δt 8.31e-06 (before 0.00e+00) | jitter δe 2.00e-02 δt 0.00e+00  dest gap at δe 4.04e-03 δt 2.25e-04
+CASCADE → MANUAL  steady    t_sw 60.0400  jump δe 1.55e-06 δt 8.56e-05 | act δe 7.72e-08 (before 6.87e-08) δt 5.19e-07 (before 2.33e-07) | jitter δe 1.11e-06 δt 9.20e-06
+CASCADE → MANUAL  mid-climb t_sw 10.0400  jump δe 3.80e-02 δt 6.01e-01 | act δe 1.35e-03 (before 2.25e-03) δt 3.08e-04 (before 1.02e-03) | jitter δe 9.60e-02 δt 4.51e-02
+CASCADE → TRACKER steady    t_sw 60.0400  jump δe 2.48e-06 δt 8.00e-08 | act δe 2.88e-07 (before 6.87e-08) δt 9.15e-08 (before 2.33e-07) | jitter δe 1.11e-06 δt 9.20e-06  dest gap at δe 1.67e-06 δt 1.34e-07
+CASCADE → TRACKER mid-climb t_sw 10.0400  jump δe 1.57e-02 δt 2.42e-05 | act δe 9.71e-04 (before 2.25e-03) δt 1.41e-04 (before 1.02e-03) | jitter δe 9.60e-02 δt 4.51e-02  dest gap at δe 5.63e-03 δt 3.43e-04
+TRACKER → MANUAL  steady    t_sw 60.0400  jump δe 3.27e-05 δt 1.65e-03 | act δe 1.33e-06 (before 2.97e-06) δt 8.97e-06 (before 1.28e-06) | jitter δe 8.64e-05 δt 7.01e-05
+TRACKER → MANUAL  mid-climb t_sw 10.0400  jump δe 7.50e-03 δt 3.65e-01 | act δe 2.97e-04 (before 2.56e-03) δt 3.67e-04 (before 1.15e-03) | jitter δe 5.25e-01 δt 6.28e-01
+TRACKER → CASCADE steady    t_sw 60.0400  jump δe 2.02e-06 δt 4.61e-05 | act δe 1.67e-07 (before 2.97e-06) δt 5.98e-07 (before 1.28e-06) | jitter δe 8.64e-05 δt 7.01e-05  dest gap at δe 1.48e-06 δt 4.61e-05
+TRACKER → CASCADE mid-climb t_sw 10.0400  jump δe 4.94e-05 δt 9.43e-03 | act δe 5.30e-05 (before 2.56e-03) δt 1.57e-04 (before 1.15e-03) | jitter δe 5.25e-01 δt 6.28e-01  dest gap at δe 1.26e-04 δt 9.43e-03

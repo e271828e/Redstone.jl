@@ -1,0 +1,47 @@
+== gains
+K_fbk[1,3] -1.92266690011287  K_fwd[2,2] 0.109202537906548  K_int[1,1] -0.0018540891409854
+K_fbk:
+  0.0098854181 -1.4266125627 -1.9226669001 -0.4326236927 -0.0181086746
+  0.1004478200 0.1305915226 -0.0335987217 -0.0021386110 0.0150382503
+K_fwd: [-0.018108674621943335 0.01864010623791946; 0.015038250345882022 0.10920253790654753]
+K_int: [-0.0018540891409853965 0.002999609193961962; 0.0011248534477346962 0.011124534845910214]
+== design loop
+rest: largest ẋ₀ 4.59e-12
+eig difference 1.91e-14
+  -6.7117 -3.4808i
+  -6.7117 +3.4808i
+  -2.9693 +0.0000i
+  -0.2027 -0.0946i
+  -0.2027 +0.0946i
+  -0.1166 -0.0882i
+  -0.1166 +0.0882i
+DC gain: [1.0000000000000002 1.9989309190060928e-16; -1.1075194824870494e-17 1.0]
+== rest by mode
+MANUAL: h 9.24e-09 V 1.07e-09 θ 1.47e-11
+CASCADE: h 2.47e-10 V 4.16e-11 θ 3.85e-12
+TRACKER: h 2.08e-10 V 1.06e-11 θ 2.39e-12
+== step
+tracker peak 1052.6424  last off 1 m at 36.1275 (31.127 after the step)  late h 0.0512 V 0.0077  V exc 1.3210
+tracker V min 48.6790 at 7.06, max 50.4242 at 23.40
+cascade peak 1050.0630  last off 1 m at 29.3700  V exc 3.8991  V min 46.1009 at 8.84 max 50.7604
+cascade late h 0.0795 V 0.0235
+after 80 s: tracker h 0.0512 V 0.0077, cascade h 0.0795 V 0.0235
+== standby
+standby tracker δe peak 0.5268 at 5.0100, under 0.1 at 5.05
+  gap δe over [5, 5.05): 0.5268  δt 0.6221
+  gap δe over [5.06, 60): 0.0885  δt 0.0518
+  gap δe over [5.5, 60): 0.0330  δt 0.0518
+  gap δe over [10, 60): 0.0129  δt 0.0228
+  gap δe over [15, 60): 0.0112  δt 0.0172
+standby cascade over [5.5, 60): q_ctl δe 0.0455 V_ctl δt 0.0236 h_ctl vs θ_meas 0.1100 θ_ctl vs q_meas 0.2469
+standby cascade over [15, 60): q_ctl δe 0.0108 V_ctl δt 0.0168 h_ctl vs θ_meas 0.0078 θ_ctl vs q_meas 0.0277
+== tour
+latch: Tuple{Float64, FlightMode}[(30.2, CASCADE), (65.2, TRACKER), (120.2, CASCADE), (150.2, TRACKER), (180.2, MANUAL)]
+jump at 30.2: δe 6.2753e-04 δt 1.0587e-02  actuator over 0.1 s 5.181e-05
+jump at 65.2: δe 2.5396e-03 δt 2.0324e-02  actuator over 0.1 s 6.352e-04
+jump at 120.2: δe 2.7752e-03 δt 7.0681e-03  actuator over 0.1 s 1.057e-04
+jump at 150.2: δe 5.8208e-03 δt 8.3801e-03  actuator over 0.1 s 2.474e-04
+jump at 180.2: δe 1.8706e-03 δt 4.1932e-03  actuator over 0.1 s 1.260e-04
+jitter: selected [115,120) 1.0354e-02 [145,150) 2.4427e-03  actuator 4.3628e-04 1.2607e-04
+tracker jitter [170,180) 1.0148e-02
+tour h: [100,120) within 0.2054, [170,180) within 0.0371, peak after 60 1050.6135, min after 60 999.8419

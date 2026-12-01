@@ -393,6 +393,38 @@ on the pilot, link the first on each page, and chapters 4 to 8 follow them.
 Rule 19 is amended in place. Rejected: linking every reference, 25 more
 links in chapters 4 to 8, each beside one that already leads there.
 
+## Ruled on 2026-12-01, on increment 4
+
+The user's rulings on increment 4's prototype that reach the whole arc.
+They amend rule 6 of the pages in place. The readings local to the
+increment go to its notes,
+`20261201_tutorial_tracker/notes_tutorial_tracker.md`, as K1 to K17.
+
+**R35. The INS measures the flight path angle from chapter 5 on.** Chapter
+9's tracker reads the state `(V, γ, θ, q, h)`, and `sensing` measured
+everything in it but `γ`. `sensing` gains the measurement `γ_meas` on the
+INS, which gives the velocity vector, and chapters 5 to 8 carry a
+measurement nothing reads. This is an exception to R19, taken so that
+`sensing` is one function across the arc. Chapter 5's page justifies it by
+the sensor and not by chapter 9, since rule 21 forbids a promise.
+Rejected: `γ` read from the plant, which R26 ended for the cascade; and a
+`γ` measurement behind a keyword of `sensing` or in a group of chapter 9's
+own, either of which gives the arc two sensing models.
+
+**R36. A controller that reads several sensors runs at the fastest one's
+rate.** R26 runs each controller at the rate of the sensor that feeds it,
+and the tracker reads all three. It takes the IMU's multiplier. The
+increment's notes hold what the other two multipliers do, as K3 and K17.
+
+**R37. A closing import carries the values its end's root inputs take.**
+Chapter 9's model takes a `FlightMode` on its root input `mode`, and the
+package exports nothing, so the page closes on
+`import RedstoneExamples: flight_modes, manual, MANUAL, CASCADE, TRACKER`.
+This reads R30's "names its own end" as the end and what a reader needs to
+drive it. Rule 6 is amended in place. Rejected: the two-name import, which
+leaves a reader with a model whose mode they cannot write; and an export
+of the enum, in a module that exports nothing until the API audit.
+
 ## Open decisions
 
 Each names the increment that needs it ruled. Increment 1's three are
@@ -407,11 +439,10 @@ B2; the rates of `selection` and of the actuators as B4; and the sensors'
 names and noise densities as B5 and B7. Increment 3's two are ruled in its
 notes, `20261130_tutorial_chapters/notes_tutorial_chapters.md`: what
 chapter 4 shows of the margins as C1, and how chapter 5 shows the
-inspector's diagram as C12.
+inspector's diagram as C12. Increment 4's one is ruled in its notes,
+`20261201_tutorial_tracker/notes_tutorial_tracker.md`: the enum's name,
+its instances' names and the name of chapter 9's selection as K1.
 
-- **The enum's name and its instances' names**, and the name of chapter
-  9's rebuilt selection group, since increment 1 takes `selection`.
-  Increment 4.
 - **The cold agent's task.** Increment 5.
 - **Which three chapters the README condenses.** Increment 5.
 
@@ -461,7 +492,8 @@ order or side by side.
    its risk, the bumpless figures across two rates, should not block
    chapters 1 to 8. Needs 1 and 2. It takes up the friction item on
    `lqr_gains`' weights, which stand by position, section 4 of
-   `20261121_tutorial_loose_change/notes_tutorial_loose_change.md`.
+   `20261121_tutorial_loose_change/notes_tutorial_loose_change.md`. Its
+   record is `20261201_tutorial_tracker/notes_tutorial_tracker.md`.
 
 5. **The closing.** The README's condensed chapters, the cold-agent test
    of R13, and the friction list collated from the increments' notes for
@@ -474,11 +506,16 @@ order or side by side.
   glide.
 - The standby tracking and the bumpless figures were measured with every
   discrete component at 50 Hz. Across two rates they may degrade, which
-  is increment 4's to find.
+  is increment 4's to find. It found the handovers clean across three
+  rates. It also found that the tracker's design had flown at 50 Hz only
+  because a rate limiter at the controller's own rate hid 10 ms of delay,
+  and the user had the design retuned to be robust, K11 and K12 of its
+  notes.
 - CairoMakie adds load and build time to the docs workflow. R21's figures
   are one machine's, and the CI's are estimates until the first push.
 - Between increments 1 and 4 the package holds today's `closed_loop`
   beside the new functions, so some wiring exists twice for a while.
+  Increment 4 removes it.
 - Friction found in the writing may ask for API changes. R17 bounds it.
 
 ## The rules for the pages
@@ -510,7 +547,8 @@ the coordinator's guess, and the user confirmed it on the pilot.
    step it checks. The page closes by naming the chapter's end in the
    examples package and how to import it. By R30 the closing import
    names that end alone, and a page that builds nothing closes without
-   one.
+   one. By R37 it also carries the values the end's root inputs take,
+   such as an enum's instances.
 7. **The arc's table fixes the content.** A page carries its row's domain
    idea and framework features and no others.
 8. **A concept gets one paragraph before the code that uses it.** The

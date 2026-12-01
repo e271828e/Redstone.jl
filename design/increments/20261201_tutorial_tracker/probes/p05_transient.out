@@ -1,0 +1,41 @@
+== tour, selected δe at the air data's ticks over [65.0, 66.0], and the h term's step there
+  t 65.00 mode CASCADE δe 0.06275  Δδe -0.00190   tracker Δ -0.01962   h term Δ -0.00095  (Δh_meas +0.040 m)
+  t 65.10 mode CASCADE δe 0.06051  Δδe +0.00022   tracker Δ -0.00152   h term Δ -0.00911  (Δh_meas +0.387 m)
+  t 65.20 mode TRACKER δe 0.05335  Δδe -0.00429   tracker Δ -0.00120   h term Δ -0.00627  (Δh_meas +0.266 m)
+  t 65.30 mode TRACKER δe 0.02248  Δδe -0.00972   tracker Δ -0.00972   h term Δ +0.00412  (Δh_meas -0.175 m)
+  t 65.40 mode TRACKER δe 0.03967  Δδe +0.00717   tracker Δ +0.00717   h term Δ -0.00470  (Δh_meas +0.199 m)
+  t 65.50 mode TRACKER δe 0.01365  Δδe -0.02587   tracker Δ -0.02587   h term Δ +0.01027  (Δh_meas -0.435 m)
+  t 65.60 mode TRACKER δe 0.02930  Δδe +0.00369   tracker Δ +0.00369   h term Δ -0.00281  (Δh_meas +0.119 m)
+  t 65.70 mode TRACKER δe 0.03099  Δδe +0.00015   tracker Δ +0.00015   h term Δ -0.00232  (Δh_meas +0.098 m)
+  t 65.80 mode TRACKER δe 0.02075  Δδe -0.00362   tracker Δ -0.00362   h term Δ +0.00311  (Δh_meas -0.132 m)
+  t 65.90 mode TRACKER δe 0.00648  Δδe -0.01598   tracker Δ -0.01598   h term Δ +0.01142  (Δh_meas -0.484 m)
+tour, selected δe over (65.2, 66.0): other ticks largest 0.01217, mean +0.000135 over 151; air ticks [-0.00972, 0.00717, -0.02587, 0.00369, 0.00015, -0.00362, -0.01598]
+tour, selected δe: mean over [65.0, 65.2) 0.06007, over [65.2, 65.3) 0.03726, over [65.3, 66.0) 0.02602
+== no handover: by_tracker at the same phase, 5.2 s after its step, [10.0, 11.0]
+  t 10.00 δe 0.03869  Δδe +0.00877   h term Δ -0.00906  (Δh_meas +0.384 m)
+  t 10.10 δe 0.04525  Δδe +0.01637   h term Δ -0.01318  (Δh_meas +0.559 m)
+  t 10.20 δe 0.02157  Δδe -0.00016   h term Δ -0.00216  (Δh_meas +0.091 m)
+  t 10.30 δe 0.04197  Δδe +0.01478   h term Δ -0.01690  (Δh_meas +0.717 m)
+  t 10.40 δe 0.03549  Δδe +0.00615   h term Δ -0.00828  (Δh_meas +0.351 m)
+  t 10.50 δe 0.03602  Δδe +0.00971   h term Δ -0.01171  (Δh_meas +0.497 m)
+  t 10.60 δe 0.03062  Δδe +0.00145   h term Δ -0.00616  (Δh_meas +0.261 m)
+  t 10.70 δe 0.03101  Δδe +0.00228   h term Δ -0.00840  (Δh_meas +0.356 m)
+  t 10.80 δe 0.03406  Δδe +0.00616   h term Δ -0.00702  (Δh_meas +0.298 m)
+  t 10.90 δe 0.03159  Δδe +0.00485   h term Δ -0.00856  (Δh_meas +0.363 m)
+by_tracker over [10.0, 11.0): other ticks largest 0.00928, mean -0.000372 over 190
+climb rates: tour at 65.2 s 0.98 m/s, by_tracker at 10.2 s 4.06 m/s
+== the standby gap before the handover, [64.0, 65.2): tracker minus selected
+  [64.0, 64.6): mean -0.01401, min -0.02830, max -0.00134
+  [64.6, 65.2): mean -0.01036, min -0.02663, max +0.00080
+  base tick  0 after an air data tick: mean gap -0.01209 over 9
+  base tick  1 after an air data tick: mean gap -0.00864 over 12
+  base tick  2 after an air data tick: mean gap -0.00624 over 12
+  base tick  4 after an air data tick: mean gap -0.01781 over 12
+  base tick  8 after an air data tick: mean gap -0.01938 over 12
+  base tick 12 after an air data tick: mean gap -0.02029 over 12
+  base tick 19 after an air data tick: mean gap -0.00809 over 12
+  V term over [64.0, 65.2): from -0.01179 to -0.00890, std of its changes 0.00005
+  γ term over [64.0, 65.2): from -0.34139 to -0.04814, std of its changes 0.00182
+  θ term over [64.0, 65.2): from -0.51923 to +0.03746, std of its changes 0.00347
+  q term over [64.0, 65.2): from +0.13701 to +0.07100, std of its changes 0.00196
+  h term over [64.0, 65.2): from -0.73925 to -0.85744, std of its changes 0.00179

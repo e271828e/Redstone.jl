@@ -190,7 +190,7 @@ functions the tutorial's chapters call:
   under the root inputs `θ_ref` and `δt`;
 - the groups `sensing(; noise_psd)`, `cascade(; standby)`,
   `actuators(solution)` and `selection(solution)`, and `feedback_wires()`,
-  the root wires the next three models share;
+  the root wires the next four models share;
 - `autopilot(solution; noise_psd)`, the cascade with its actuators and its
   sensing under the root inputs `h_ref` and `V_ref`, and
   `cruise(solution)`, its initial condition, which holds the trim
@@ -202,11 +202,15 @@ functions the tutorial's chapters call:
 - `approach(solution; noise_psd)`, `piloted` as the child `vehicle` with
   the gear and the stop request;
 - `lqr_gains(linearization; qx, qξ, r)`, the tracker's three gains from a
-  linearization, by `lqr_tracker.md`'s sections 2 and 3;
-- `closed_loop(solution, gains; noise_σ)`, the older model with two
-  controllers, a `Group` of five groups beside the plant under the root
-  inputs `h_ref`, `V_ref` and `mode`, and `trimmed(solution)`, its initial
-  condition, with the cascade in command.
+  linearization, by `lqr_tracker.md`'s sections 2 and 3, with its weights
+  as `NamedTuple`s by label;
+- the enum `FlightMode`, with `MANUAL`, `CASCADE` and `TRACKER`, and the
+  groups `tracker(linearization)` and `mode_selection(solution)`;
+- `flight_modes(solution, linearization; noise_psd)`, `piloted`'s loop
+  with the tracker beside the cascade and a selection among the pilot and
+  the two controllers, under the root inputs `h_ref`, `V_ref`,
+  `δe_pilot`, `δt_pilot` and `mode`, and `manual(solution)`, its initial
+  condition, with the pilot in command.
 
 **The chapters.** The tutorial builds the one model in order, and each
 chapter ends at a name of this file. The arc, with what each chapter
@@ -222,7 +226,7 @@ teaches and shows, is `increments/roadmap_tutorial.md`.
 | 6. Hands on and off | `piloted(solution)` |
 | 7. Approach and touchdown | `approach(solution)` |
 | 8. The flight, again | no new function: the trace and a checkpoint of chapter 7's flight |
-| 9. A second controller, optional | `lqr_gains` and `closed_loop`, until the roadmap's increment 4 rebuilds that model on the groups above |
+| 9. A second controller, optional | `flight_modes(solution, linearization)` |
 
 The README shows three of the chapters condensed, with the plot and the
 diagram, after the quick start it already has, and links to the tutorial
@@ -241,13 +245,13 @@ The pitch hold's closed loop has the pinned eigenvalues and a unit DC
 gain, the discrete one refuses the linearization, and the two tiers stay
 within a pinned gap through a step. The autopilot rests at the trim with
 no step and no noise. With the noise off, its measurements and those of
-the two models after it equal the plant's outputs at their sensors' ticks.
-It declares no anchor, and neither do those two models. Each controller ticks with its sensor at that sensor's multiplier
+the three models after it equal the plant's outputs at their sensors' ticks.
+It declares no anchor, and neither do those three models. Each controller ticks with its sensor at that sensor's multiplier
 of the base tick, at three rates, and the log shows the pitch-rate loop
 holding between base ticks. It holds a step in the altitude reference
 within a tolerance, with its peak below a bound and its airspeed excursion
 at a pinned value. Each sensor's measurements change only at its ticks,
-each noise has its declared deviation, to 10%, and the four noises are
+each noise has its declared deviation, to 10%, and the five noises are
 pairwise uncorrelated. The piloted loop
 without its delays is refused with one real cycle per switch. Its staged
 commands land on pinned snapshots. The standby cascade stays within pinned
@@ -262,17 +266,24 @@ replays to the bit. A checkpoint at the top of the descent flies a second
 approach to its own pinned touchdown, and the first again to the bit. The
 approach's phase bodies allocate nothing.
 
-The two-controller loop keeps its pins. It rests at the trim
-under either controller with no step and no noise. It holds a step in the
-altitude reference within a tolerance under either controller, and also
-when the switch hands command to the tracker in steady flight or mid-climb
-or hands it back to the cascade at 10 s, with the cascade's peak below a
-bound and the tracker's above one. During the climb each controller not in
-command stays within a pinned gap of what it tracks. The elevator's
-frame-to-frame jump at the switch in steady flight stays below the jitter
-the sensor noise induces, and the jump mid-climb and the command's jump at
-the hand-back stay below pinned bounds. The sensed altitude's noise has the
-declared standard deviation, to 10%. Its phase bodies allocate nothing.
+The three-mode loop has its own. `lqr_gains` gives the pinned gains, the
+same in a tap set of another order, and refuses a weight whose names are
+not the labels'; `tracker` refuses a linearization whose labels come in
+another order. The continuous tracker on the aircraft linearizes to the
+design's eigenvalues with a unit DC gain. The model rests at the trim
+under each mode with no step and no noise, and without its delays it is
+refused with one cycle through both selects and both controllers. It holds
+a step in the altitude reference under either controller, with each peak,
+each settling time and each airspeed excursion at a pinned value. The same
+step settles with 20 ms of delay on both commands and with the tracker at
+the INS's multiplier. During the climb each controller not in command
+stays within a pinned gap of what it tracks. On a tour that hands command
+from the pilot to the cascade, to the tracker in the middle of a climb,
+back and forth in steady flight and back to the pilot, each staged mode
+acts at the pinned tick, each command's jump there has a pinned value, and
+the elevator behind its actuator stays below a pinned bound. The
+command's largest change in steady flight is pinned under each
+controller. Its phase bodies allocate nothing.
 
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-226]: ../log.md#d-226--reach-the-public-surface-by-qualified-name-until-the-export-audit

@@ -1,0 +1,16 @@
+rate check: imu 1 ins 4
+new plain                          peak 1052.6424 settle  31.127 late h 0.0512 V 0.0077 | limiter swing 0.0209 actuator swing 0.0111 jump 6.86e-04
+new delay 20 ms                    peak 1052.5499 settle  31.050 late h 0.0513 V 0.0078 | limiter swing 0.0214 actuator swing 0.0125 jump 6.56e-04
+new delay 40 ms                    peak 1052.4694 settle  30.985 late h 0.0515 V 0.0079 | limiter swing 0.0226 actuator swing 0.0145 jump 6.16e-04
+new delay 60 ms                    peak 1052.4063 settle  30.953 late h 0.0516 V 0.0081 | limiter swing 0.0248 actuator swing 0.0172 jump 6.18e-04
+new delay 80 ms                    peak 1052.4360 settle  31.140 late h 0.0517 V 0.0083 | limiter swing 0.0295 actuator swing 0.0202 jump 6.25e-04
+new tracker at INS                 peak 1052.6072 settle  31.110 late h 0.0489 V 0.0079 | limiter swing 0.0201 actuator swing 0.0116 jump 6.36e-04
+old plain                          peak 1052.2780 settle  39.667 late h 0.0570 V 0.0061 | limiter swing 0.0370 actuator swing 0.0171 jump 1.04e-03
+old delay 5 ms                     peak 1052.2528 settle  39.657 late h 0.0568 V 0.0061 | limiter swing 0.0392 actuator swing 0.0185 jump 1.03e-03
+old delay 10 ms                    peak 1057.1429 settle 115.000 late h 6.0495 V 0.5679 | limiter swing 0.3850 actuator swing 0.3158 jump 2.56e-03
+old delay 20 ms                    peak 1099.0122 settle 115.000 late h 45.6957 V 4.0560 | limiter swing 0.4246 actuator swing 0.3560 jump 2.56e-03
+old tracker at INS                 peak 1058.6018 settle 115.000 late h 8.5413 V 0.7656 | limiter swing 0.3800 actuator swing 0.3108 jump 2.56e-03
+tracker/lqr divisor at INS: 4
+delay divisors: [("delay_δe", 1), ("delay_δt", 1)]
+permuted: K_fbk 3.15e-14 K_fwd 6.91e-15 K_int 1.94e-15
+keyword order free: true

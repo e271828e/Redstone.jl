@@ -16,7 +16,9 @@ with its reason. The items sit in each increment's notes, by R17 of
   `20261121_tutorial_loose_change/notes_tutorial_loose_change.md`, section 4;
 - seven, `20261127_tutorial_rates/notes_tutorial_rates.md`, section 6;
 - thirteen, `20261130_tutorial_chapters/notes_tutorial_chapters.md`,
-  section 5.
+  section 5;
+- five, `20261201_tutorial_tracker/notes_tutorial_tracker.md`, section 9,
+  items 4 to 8.
 
 A fix lands as a loose commit or as an increment of its own, and before the
 exported-name audit, since it can add or rename a name.

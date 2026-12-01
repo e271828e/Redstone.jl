@@ -1,0 +1,16 @@
+The alternative to γ in the INS: the tracker reads the plant's γ (alt_gamma_from_plant.patch, the
+draft's whole diff before the switch; its `sensing`, `sensor_noise_psd` and `feedback_wires` are the
+tip's, and `flight_modes` wires "plant/γ" => "tracker/γ"). Figures, tracker at the IMU's multiplier,
+Tt 0.02, 50 m step at 5 s, noise on (p02_state_rate.out; p06_standby.out for the built model):
+
+                              peak      last off 1 m   late h   late V   V excursion   δe jitter   δe std
+γ from the plant (alt)        1052.271  39.65 s        0.0585   0.0058   1.232         2.0e-2      4.7e-3
+γ from the INS (built)        1052.278  39.67 s        0.0570   0.0061   1.228         2.1e-2      4.9e-3
+true state, for scale         1052.327  39.65 s        0.0441   0.0008   1.225         2.8e-10     1.6e-7
+
+Noise off: γ from the plant 1052.320, jitter 3.0e-6; γ from the INS 1052.323, jitter 3.0e-6
+(p06), the 50 Hz hold of γ costing nothing visible there.
+
+Handovers, noise on (p05_handovers_gamma_plant.out against p05_handovers_default.out): every jump
+within 10% of the other's; e.g. C→T steady δe 4.77e-3 (plant) vs 3.83e-3 (INS), M→T steady
+7.19e-3 vs 6.91e-3, T→C steady 5.26e-3 vs 5.75e-3.

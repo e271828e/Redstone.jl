@@ -1,0 +1,80 @@
+### weights_by_position | Longitudinal | 333 4 337 1m26.7s
+    red: chapter 9: `lqr_gains` reads its weights by name, so a tap set in another order gives the same gains in that order, and a name set other than the labe
+### no_name_check | Longitudinal | 334 3 337 1m25.9s
+    red: chapter 9: `lqr_gains` reads its weights by name, so a tap set in another order gives the same gains in that order, and a name set other than the labe
+### K_int_negated | Longitudinal | 306 31 337 1m20.4s
+    red: chapter 9: `lqr_gains` reads its weights by name, so a tap set in another order gives the same gains in that order, and a name set other than the labe
+    red: chapter 9: in steady flight the tracker's elevator command moves by up to 0.010 rad between snapshots against the cascade's 0.0024, and 0.00044 rad ag
+    red: chapter 9: on the 50 m step the tracker holds the airspeed within 1.32 m/s where the cascade strays 3.90 m/s, peaks at 1052.64 m against 1050.06 m and
+    red: chapter 9: the continuous tracker on the aircraft linearizes to the design's closed-loop eigenvalues, with unit DC gain from the references (§14.10)
+    red: chapter 9: the controller not in command tracks the one that is (D-385)
+    red: chapter 9: the handovers between the controllers are bumpless, in steady flight and mid-climb (D-385)
+    red: chapter 9: the tracker's design is robust, so the 50 m step settles with 20 ms of command delay before the actuators, and with the tracker at the INS'
+### qx_V_weight | Longitudinal | 325 12 337 1m18.8s
+    red: chapter 9: `lqr_gains` reads its weights by name, so a tap set in another order gives the same gains in that order, and a name set other than the labe
+    red: chapter 9: on the 50 m step the tracker holds the airspeed within 1.32 m/s where the cascade strays 3.90 m/s, peaks at 1052.64 m against 1050.06 m and
+    red: chapter 9: the continuous tracker on the aircraft linearizes to the design's closed-loop eigenvalues, with unit DC gain from the references (§14.10)
+    red: chapter 9: the handovers between the controllers are bumpless, in steady flight and mid-climb (D-385)
+    red: chapter 9: the tracker's design is robust, so the 50 m step settles with 20 ms of command delay before the actuators, and with the tracker at the INS'
+### qx_old_weights | Longitudinal | 312 25 337 1m31.0s
+    red: chapter 9: `lqr_gains` reads its weights by name, so a tap set in another order gives the same gains in that order, and a name set other than the labe
+    red: chapter 9: in steady flight the tracker's elevator command moves by up to 0.010 rad between snapshots against the cascade's 0.0024, and 0.00044 rad ag
+    red: chapter 9: on the 50 m step the tracker holds the airspeed within 1.32 m/s where the cascade strays 3.90 m/s, peaks at 1052.64 m against 1050.06 m and
+    red: chapter 9: the continuous tracker on the aircraft linearizes to the design's closed-loop eigenvalues, with unit DC gain from the references (§14.10)
+    red: chapter 9: the controller not in command tracks the one that is (D-385)
+    red: chapter 9: the handovers between the controllers are bumpless, in steady flight and mid-climb (D-385)
+    red: chapter 9: the tracker's design is robust, so the 50 m step settles with 20 ms of command delay before the actuators, and with the tracker at the INS'
+### x_trim_off | Longitudinal | 334 3 337 1m35.6s
+    red: chapter 9: the model rests at the trim under each of the three modes (§14.5)
+### tracker_at_ins | Longitudinal | 331 6 337 1m37.3s
+    red: chapter 9: on the 50 m step the tracker holds the airspeed within 1.32 m/s where the cascade strays 3.90 m/s, peaks at 1052.64 m against 1050.06 m and
+    red: chapter 9: the controller not in command tracks the one that is (D-385)
+    red: chapter 9: the handovers between the controllers are bumpless, in steady flight and mid-climb (D-385)
+    red: chapters 5 to 9: the models declare no anchor, and each sensor and its controllers tick at one multiplier of the base tick (§6.3, §8.7)
+### tracker_Tt_2 | Longitudinal | 323 14 337 1m20.3s
+    red: chapter 9: on the 50 m step the tracker holds the airspeed within 1.32 m/s where the cascade strays 3.90 m/s, peaks at 1052.64 m against 1050.06 m and
+    red: chapter 9: the controller not in command tracks the one that is (D-385)
+    red: chapter 9: the handovers between the controllers are bumpless, in steady flight and mid-climb (D-385)
+    red: chapter 9: the tracker's design is robust, so the 50 m step settles with 20 ms of command delay before the actuators, and with the tracker at the INS'
+### tracker_reads_plant_γ | Longitudinal | 335 2 337 1m23.5s
+    red: chapter 9: the handovers between the controllers are bumpless, in steady flight and mid-climb (D-385)
+### tracker_always_engaged | Longitudinal | 326 11 337 1m27.0s
+    red: chapter 9: on the 50 m step the tracker holds the airspeed within 1.32 m/s where the cascade strays 3.90 m/s, peaks at 1052.64 m against 1050.06 m and
+    red: chapter 9: the controller not in command tracks the one that is (D-385)
+    red: chapter 9: the handovers between the controllers are bumpless, in steady flight and mid-climb (D-385)
+### latch_default | Longitudinal | 324 13 337 1m24.2s
+    red: chapter 9: each mode staged lands at the latch's next tick but one, and the selects hand over to the command it names there (§11.3)
+    red: chapter 9: on the 50 m step the tracker holds the airspeed within 1.32 m/s where the cascade strays 3.90 m/s, peaks at 1052.64 m against 1050.06 m and
+    red: chapter 9: the handovers between the controllers are bumpless, in steady flight and mid-climb (D-385)
+    red: chapters 5 to 9: the models declare no anchor, and each sensor and its controllers tick at one multiplier of the base tick (§6.3, §8.7)
+### flags_swapped | Longitudinal | 300 37 337 1m19.0s
+    red: chapter 9: in steady flight the tracker's elevator command moves by up to 0.010 rad between snapshots against the cascade's 0.0024, and 0.00044 rad ag
+    red: chapter 9: on the 50 m step the tracker holds the airspeed within 1.32 m/s where the cascade strays 3.90 m/s, peaks at 1052.64 m against 1050.06 m and
+    red: chapter 9: the controller not in command tracks the one that is (D-385)
+    red: chapter 9: the handovers between the controllers are bumpless, in steady flight and mid-climb (D-385)
+    red: chapter 9: the tracker's design is robust, so the 50 m step settles with 20 ms of command delay before the actuators, and with the tracker at the INS'
+### selects_swapped | Longitudinal | 299 38 337 1m20.3s
+    red: chapter 9: each mode staged lands at the latch's next tick but one, and the selects hand over to the command it names there (§11.3)
+    red: chapter 9: in steady flight the tracker's elevator command moves by up to 0.010 rad between snapshots against the cascade's 0.0024, and 0.00044 rad ag
+    red: chapter 9: on the 50 m step the tracker holds the airspeed within 1.32 m/s where the cascade strays 3.90 m/s, peaks at 1052.64 m against 1050.06 m and
+    red: chapter 9: the controller not in command tracks the one that is (D-385)
+    red: chapter 9: the handovers between the controllers are bumpless, in steady flight and mid-climb (D-385)
+    red: chapter 9: the tracker's design is robust, so the 50 m step settles with 20 ms of command delay before the actuators, and with the tracker at the INS'
+### γ_seed_shared | Longitudinal | 331 6 337 1m19.2s
+    red: chapter 5: each sensor samples and holds at its rate, each noise of its declared density and its own seed (§3.2, §7.3)
+    red: chapter 9: in steady flight the tracker's elevator command moves by up to 0.010 rad between snapshots against the cascade's 0.0024, and 0.00044 rad ag
+    red: chapter 9: on the 50 m step the tracker holds the airspeed within 1.32 m/s where the cascade strays 3.90 m/s, peaks at 1052.64 m against 1050.06 m and
+    red: chapter 9: the handovers between the controllers are bumpless, in steady flight and mid-climb (D-385)
+### γ_density_up | Longitudinal | 333 4 337 1m15.5s
+    red: chapter 5: each sensor samples and holds at its rate, each noise of its declared density and its own seed (§3.2, §7.3)
+    red: chapter 9: the handovers between the controllers are bumpless, in steady flight and mid-climb (D-385)
+### γ_from_θ | Longitudinal | 87 7 94 28.5s
+    red: Longitudinal
+    red: chapter 5: the autopilot rests at the trim (§14.5)
+    red: chapters 5 to 9: with every noise off, each model's measurements equal the plant's outputs at their sensors' ticks (§3.2, §7.3)
+    red: the aircraft and the chapters' loops build under both activations (§9.4)
+### flight_modes_drops_noise_psd | Longitudinal | 326 11 337 58.2s
+    red: chapter 9: the model rests at the trim under each of the three modes (§14.5)
+    red: chapters 5 to 9: with every noise off, each model's measurements equal the plant's outputs at their sensors' ticks (§3.2, §7.3)
+### tracker_no_label_check | Longitudinal | 336 1 337 52.2s
+    red: chapter 9: `lqr_gains` reads its weights by name, so a tap set in another order gives the same gains in that order, and a name set other than the labe

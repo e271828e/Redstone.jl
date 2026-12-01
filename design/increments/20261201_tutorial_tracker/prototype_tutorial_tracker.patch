@@ -153,10 +153,10 @@ index be294efc..2301f22b 100644
 +9. [A second controller](@ref): an LQR tracker beside the cascade, designed from the trim and the linearization, and a selection among three modes. Optional.
 diff --git a/docs/src/tutorial/tracker.md b/docs/src/tutorial/tracker.md
 new file mode 100644
-index 00000000..3ea1e2a6
+index 00000000..c80805d7
 --- /dev/null
 +++ b/docs/src/tutorial/tracker.md
-@@ -0,0 +1,498 @@
+@@ -0,0 +1,497 @@
 +```@meta
 +CurrentModule = Redstone
 +```
@@ -634,26 +634,25 @@ index 00000000..3ea1e2a6
 +
 +## Where this chapter ends
 +
-+PROSE: the examples package ships the model as `flight_modes`, its condition as `manual`, and the enum, the gains, the tracker and the selection it is made of, under the same names; the same climb under the tracker on the shipped model gives the same altitude, bit for bit; a first try passes this page's `TRACKER`, which the shipped model refuses.
-+
-+```@repl tracker
-+import RedstoneExamples
-+shipped = climb(RedstoneExamples.flight_modes(solution, linearization),
-+                override(RedstoneExamples.manual(solution), set(u = (mode = TRACKER,))))
-+```
-+
-+PROSE: the refusal names the two types: a Julia enum is a type of the module that declares it, so this page's `FlightMode` and the package's are two types, and the shipped model takes the package's instances; one sentence on the Julia rule, as a trap of the framework.
++The examples package ships this chapter's model as `flight_modes` and its
++condition as `manual`, with the enum, `lqr_gains`, `tracker` and
++`mode_selection` under the names this page gave them. An enum belongs to the
++module that declares it, so the shipped model takes the package's `TRACKER`
++and not this page's. The same climb under the tracker on the shipped model
++gives the same altitude, bit for bit.
 +
 +```@example tracker
++import RedstoneExamples
++
 +shipped = climb(RedstoneExamples.flight_modes(solution, linearization),
 +                override(RedstoneExamples.manual(solution), set(u = (mode = RedstoneExamples.TRACKER,))))
 +shipped.h == by_tracker.h
 +```
 +
-+From here on, import the shipped names.
++From here on, import the shipped names, the three modes among them.
 +
 +```julia
-+import RedstoneExamples: flight_modes, manual
++import RedstoneExamples: flight_modes, manual, MANUAL, CASCADE, TRACKER
 +```
 diff --git a/examples/src/RedstoneExamples.jl b/examples/src/RedstoneExamples.jl
 index f1323908..2f339bef 100644
