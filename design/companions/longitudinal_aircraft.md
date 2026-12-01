@@ -459,14 +459,18 @@ eigenvalues are
     −6.71 ± 3.48i     −2.97     −0.203 ± 0.095i     −0.117 ± 0.088i
 
 The continuous `LQRTracker` on the plant linearizes to them within 2e-14,
-with a DC gain of identity from the references to `(h, V)`.
+with a DC gain of identity from the references to `(h, V)`. The integrators
+give that identity whatever the feedforward is. What checks `K_fwd` is the
+steady-state gain from the references to the two integral terms, which is
+zero on the linear model only if the feedforward is exact, and reads 3e-18.
 
 The design model holds neither the actuators nor the sampling, so the
 excursions on the two angles and on the pitch rate are chosen for the loop
 to tolerate both. With the elevator's 50 ms lag in the loop, broken at the
 actuator's input, the phase margin is 62.5° on the continuous law, 61.0°
-with the tracker's hold at 200 Hz and 56.5° at 50 Hz, and the gain margin
-31.3 dB and 19.6 dB. The crossover is at 10.5 rad/s, a factor of 1.9 below
+with the tracker's hold at 200 Hz and 56.5° at 50 Hz. The gain margin is
+infinite on the continuous law, 31.3 dB at 200 Hz and 19.6 dB at 50 Hz. The
+crossover is at 10.5 rad/s, a factor of 1.9 below
 the actuator's 20 rad/s. That is short of the factor of three that lets a
 design leave the actuator out, and the margins above, which count the lag,
 are what covers it. The measure that binds is another: the command delay
@@ -534,7 +538,11 @@ are root inputs, so the scenario belongs to the run. The testset flies two
 of them. In the first the mode goes in the initial condition, and the
 altitude reference steps to 1050 m at 5 s. The cascade peaks at 1050.06 m
 and is within 1 m from 24.4 s after the step. The tracker peaks at
-1052.64 m and is within 1 m from 31.1 s after it. During the climb the
+1052.64 m and is within 1 m from 31.1 s after it. At the step both of the
+tracker's commands meet their limits. The elevator command sits at −0.5 rad,
+where the law asks for −0.88, and the throttle reaches 1, as the cascade's
+does. The two climbs are therefore flown with the limits in play, and the
+eigenvalues above describe the loop only inside them. During the climb the
 airspeed strays from 50 m/s by up to 3.90 m/s under the cascade and by
 1.32 m/s under the tracker, which commands both controls from both errors.
 After 75 s the altitude stays within 0.080 m of the reference under the
@@ -552,7 +560,8 @@ elevator changes by at most 6.4e-4 rad between two snapshots in the tenth
 of a second after a handover.
 
 The testset pins the gains, their independence of the taps' order and the
-refusals; the eigenvalues and the DC gain of the continuous loop; the rest
+refusals; the eigenvalues, the DC gain and the idle integral terms of the
+continuous loop; the rest
 at the trim under each mode; the refused loop; both climbs' peaks, times
 and airspeed excursions; the standby gaps; the latch's instants; the
 tour's jumps; and the command's largest changes under each controller. It

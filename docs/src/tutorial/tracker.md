@@ -7,11 +7,12 @@ CurrentModule = Redstone
 This chapter is optional. The flight of the tutorial ended in
 [chapter 8](replay.md). Here you give the aircraft a second autopilot, an LQR
 tracker, beside the cascade of [chapter 5](autopilot.md), and a selection among
-the three who can fly: the pilot, the cascade and the tracker. The tracker's
+the pilot, the cascade and the tracker. The tracker's
 parameters come from the trim of [chapter 2](trim.md) and the linearization of
-[chapter 3](linearize.md), and you copy no number by hand. The chapter ends
-with one climb flown under each controller. The tracker holds the airspeed
-within 1.3 m/s where the cascade strays by 3.9 m/s.
+[chapter 3](linearize.md), and you copy no number by hand. You fly one climb
+under each controller, and then one flight that hands command among all
+three. In the climb the tracker holds the airspeed within 1.3 m/s where the
+cascade strays by 3.9 m/s.
 
 ## The design point
 
@@ -35,8 +36,8 @@ The operating point `x₀`, `u₀` and `y₀` is the trim. The two outputs, `h` 
 ## The gains
 
 The tracker commands both controls from one law. It adds three terms to the
-trim's controls: a feedback on the state's departure from the trim, a
-feedforward on the commanded departure, and an integral term ``q`` that removes
+trim's controls. A feedback acts on the state's departure from the trim, a
+feedforward on the commanded departure, and an integral term ``q`` removes
 the error the first two leave.
 
 ```math
@@ -54,7 +55,7 @@ The feedforward makes each output meet its reference in steady state. The
 derives all three.
 
 The design is in the weights of that equation. The function below takes them
-by Bryson's rule: each weight is one over the square of an excursion you
+by Bryson's rule. Each weight is one over the square of an excursion you
 accept, such as 5 m/s of airspeed or 0.2 rad of elevator. The values are the
 [aircraft's companion](https://github.com/e271828e/Redstone.jl/blob/master/design/companions/longitudinal_aircraft.md#4-the-closed-loop)'s.
 Each weight carries the name of the label it weighs, and the function orders
@@ -92,7 +93,8 @@ end
 ```
 
 The feedforward takes its two blocks from the inverse of the whole
-`[A B; C D]`. The shorter formula inverts `A`, and this `A` has no inverse.
+`[A B; C D]`. The usual formula for the feedforward inverts `A`, and this `A`
+has no inverse.
 Nothing in the aircraft's dynamics depends on the altitude, so one of its
 eigenvalues is zero.
 
@@ -181,26 +183,37 @@ The two columns agree to 2e-14. The loop has a fast pair at −6.71 ± 3.48i, a
 real mode at −2.97, and two slow pairs at −0.20 ± 0.09i and
 −0.12 ± 0.09i.
 
-The feedforward has its own check. In steady state each output must sit on
-its reference, so the DC gain from the references to `h` and `V`,
+The integral terms have their own check. In steady state each output must
+sit on its reference, so the DC gain from the references to `h` and `V`,
 ``D - C A^{-1} B``, must be the identity.
 
 ```@example tracker
 closed.D - closed.C * (closed.A \ closed.B)
 ```
 
+The feedforward has one too. On the linear model it alone holds each output on
+its reference, so the integral terms have nothing to add and settle at zero.
+They are the last two states of `closed`, and their steady-state gain from the
+references is the last two rows of ``-A^{-1} B``.
+
+```@example tracker
+-(closed.A \ closed.B)[6:7, :]
+```
+
+The block is zero to 3e-18.
+
 ## The tracker
 
 The tracker that flies is the discrete one,
 [`DiscreteLQRTracker`](@ref Redstone.Library.DiscreteLQRTracker), inside a
-group with the cascade's [faces](@ref g-face): the two references, the four
-measurements, the tracking inputs `δe_track` and `δt_track`, and `engaged`. It
-takes one more, `γ_meas`, the INS's measurement of the flight path angle, which
+group with the cascade's [faces](@ref g-face). These are the two references,
+the four measurements, the tracking inputs `δe_track` and `δt_track`, and
+`engaged`. It takes one more, `γ_meas`, the INS's measurement of the flight path angle, which
 no controller has read until now. The group packs and unpacks inside, so no
 vector crosses its boundary.
 
-The tracker runs at the IMU's multiplier, 200 Hz at the base tick the
-tutorial passes. As the cascade does since [chapter 6](engage.md), it follows
+The tracker runs at the IMU's multiplier, 200 Hz at the base
+[tick](@ref g-tick) the tutorial passes. As the cascade does since [chapter 6](engage.md), it follows
 the command in force while it is not engaged, with `Tt = 0.02` s. Its limits
 are those of the cascade's two loops that command the controls. `hold` and
 `tracking` work per control, so their ports are vectors too. The constant holds two
@@ -208,7 +221,7 @@ saturation codes, both zero, and an [`Fn`](@ref Redstone.Library.Fn) turns the
 one `engaged` flag into a pair.
 
 The pack wires are written by hand, in the order of the labels, and nothing
-ties a wire to a label. The function's first line therefore refuses a
+ties a wire to a label. The function therefore opens by refusing a
 linearization whose labels are not these, in this order.
 
 ```@example tracker
@@ -377,8 +390,9 @@ The trade is in the weights of `lqr_gains`.
 
 ## Handing over
 
-The last flight hands command around. It starts as chapter 6's flight: the
-pilot pulls back at 5 s, releases at 7 s, and the cascade takes over at 30 s.
+The last flight hands command around. It starts as chapter 6's flight does.
+The pilot pulls back at 5 s and releases at 7 s, and the cascade takes over at
+30 s.
 The reference steps to 1050 m at 60 s, and the tracker takes command at 65 s,
 in the middle of the climb. The cascade returns at 120 s and the tracker at
 150 s, both in steady flight, and the pilot takes the aircraft back at 180 s.
@@ -406,7 +420,7 @@ sim
 ```
 
 Read the latched mode, the selected commands, the elevator behind its
-actuator and the altitude from the log. The table lists each instant where the
+actuator and the altitude from the [log](@ref g-log). The table lists each instant where the
 latched mode changes, the mode from then on, and how far each selected command
 moves at that instant.
 
@@ -447,17 +461,17 @@ fig
 ```
 
 The altitude shows no jolt at any handover. The kink near 66 s is the
-cascade's own: its climb in the first figure has it at the same point. From
-there the tracker flies the rest of the climb. The elevator command tells who
-flies. It is quiet under the cascade and
+cascade's own. Its climb in the first figure has the same one, about 5 s after
+its step. The tracker is in command from 65.2 s and flies the rest of the
+climb. The elevator command tells who flies. It is quiet under the cascade and
 noisy under the tracker, from 65 to 120 s and from 150 to 180 s.
 
 The noise is the sensors'. The state feedback multiplies each measurement by
 its entry of `K_fbk` and sends it straight to the elevator, 200 times a
-second, and the entries of its first row are larger than the cascade's gains
-on the same measurements. Compare the largest change between two snapshots in
-steady flight under each controller, at the command and behind the
-actuator.
+second. Per unit of a measurement, each entry of its first row moves the
+elevator more than the cascade's chain of loops does. Compare the largest
+change between two [snapshots](@ref g-snapshot) in steady flight under each
+controller, at the command and behind the actuator.
 
 ```@example tracker
 window(t_from, t_to) = t_from .<= flight.t .< t_to

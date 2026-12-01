@@ -783,7 +783,7 @@ end
         @test RedstoneExamples.tracker(linearization) isa Group
     end
 
-    @testset "chapter 9: the continuous tracker on the aircraft linearizes to the design's closed-loop eigenvalues, with unit DC gain from the references (§14.10)" begin
+    @testset "chapter 9: the continuous tracker on the aircraft linearizes to the design's closed-loop eigenvalues, with unit DC gain from the references and none to its integral terms (§14.10)" begin
         loop = Simulation(design_loop(linearization); Δt_frame = 1//100)
         init!(loop, combine(set(u = (h_ref = 1000.0, V_ref = 50.0)), at("plant", set(x = (θ = solution.θ,)))))
         closed = linearize(loop, design_taps())
@@ -802,6 +802,11 @@ end
         @test λs ≈ [-6.7117 - 3.4808im, -6.7117 + 3.4808im, -2.9693, -0.2027 - 0.0946im, -0.2027 + 0.0946im,
                     -0.1166 - 0.0882im, -0.1166 + 0.0882im] atol = 1e-3
         @test closed.D - closed.C * (closed.A \ closed.B) ≈ [1 0; 0 1] atol = 1e-6
+        # The integrators give the unit DC gain whatever the feedforward is. An exact feedforward leaves
+        # the integral terms nothing to hold in steady state: the probe's largest gain to them, 3.0e-18,
+        # against 0.10 with `K_fwd = M_22`.
+        @test closed.x_labels[6:7] == (:q_δe, :q_δt)
+        @test maximum(abs, (closed.A \ closed.B)[6:7, :]) <= 1e-9
     end
 
     @testset "chapter 9: the model rests at the trim under each of the three modes (§14.5)" begin
@@ -897,11 +902,14 @@ end
         # The standby cascade under the tracker, over [15, 60): the probe's 0.0108 and 0.0168 for the
         # pitch-rate and airspeed loops, 0.0078 and 0.0277 for the altitude and attitude loops against
         # the measurements they track.
-        t = by_tracker
-        @test largest_gap(logged_face(t, "cascade", :δe), logged_face(t, "selection", :δe), t, 15, 60) <= 0.016
-        @test largest_gap(logged_face(t, "cascade", :δt), logged_face(t, "selection", :δt), t, 15, 60) <= 0.025
-        @test largest_gap(logged_signal(t, "cascade/h_ctl", :u), logged_face(t, "sensing", :θ_meas), t, 15, 60) <= 0.012
-        @test largest_gap(logged_signal(t, "cascade/θ_ctl", :u), logged_face(t, "sensing", :q_meas), t, 15, 60) <= 0.04
+        @test largest_gap(logged_face(by_tracker, "cascade", :δe), logged_face(by_tracker, "selection", :δe),
+                          by_tracker, 15, 60) <= 0.016
+        @test largest_gap(logged_face(by_tracker, "cascade", :δt), logged_face(by_tracker, "selection", :δt),
+                          by_tracker, 15, 60) <= 0.025
+        @test largest_gap(logged_signal(by_tracker, "cascade/h_ctl", :u), logged_face(by_tracker, "sensing", :θ_meas),
+                          by_tracker, 15, 60) <= 0.012
+        @test largest_gap(logged_signal(by_tracker, "cascade/θ_ctl", :u), logged_face(by_tracker, "sensing", :q_meas),
+                          by_tracker, 15, 60) <= 0.04
     end
 
     tour = fly_tour(solution, linearization)
