@@ -204,7 +204,12 @@ breaking user code, and each may benefit from user feedback first.
   read throws `UndefRefError` a few times in 200,000 calls. It predates
   D-492. Found on 2026-12-01 by the probe `p07_concurrent_attach.jl` that
   the staged write's record keeps. To do: the roster change swaps a fresh
-  index in, or the read takes the roster's lock.
+  index in, or the read takes the roster's lock. The same read leaves
+  `_normalize` its race arm, a harness face off both the surface the call
+  read and the index, recorded as `OutOfClaimEntry` with no incumbent.
+  The fix decides that arm's fate. Under the lock the arm is unreachable
+  and goes, with its bullet in `code_map.md`. Under a swapped index it
+  stays reachable unless the writer and the index are swapped as one.
 - **The cycle classifier's guard swallows a diagnostic of the prefix**
   (§13.8, D-012). Before it traces a refused cycle's members the
   classifier lays out the cells of the acyclic prefix. A root input there
