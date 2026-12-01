@@ -8,23 +8,27 @@ reasons, the stages, the figures, the files beside it, what is open, what
 comes next and what is out of scope. The stage brief is
 `brief_classify.txt` beside this file.
 
-## 1. The state at the end of 2026-11-30
+## 1. The state on 2026-12-01
 
+- The sweep is closed. Nothing waits for the owner, and its `pending.md`
+  bullet is retired.
 - The rule is landed. `rules/spec_rules.md` carries "The spec stands
   without Flight.jl", "An example introduces itself" and "A size is stated
-  in framework units" since `1d355064`.
+  in framework units" since `1d355064`, and "The kinematic notation stands
+  only in §8.6" since `aea64260`.
 - The sweep is applied. The log annotations and the two companion
   paragraphs are in `88cfc3ce`. The spec went in as eight commits by range,
   `41a02625` to `2ea4c453`, the battery green after each. At `2ea4c453` the
-  spec equals the accepted merge byte for byte.
-- The accepted merge had a defect, which the owner has not seen: thirteen
-  span ends lost words and one doubled a word. `dde0956e` restores them.
-  Section 9 lists them.
+  spec equalled the accepted merge byte for byte.
+- The accepted merge had a defect: thirteen span ends lost words and one
+  doubled a word. `dde0956e` restores them, and the owner confirmed it,
+  R23. Section 9 lists them.
+- Six mid-tier cold readers read the 63 changed subsections,
+  `verify_readers.txt`. The owner ruled on their findings, R21 and R25 to
+  R26. The spec edits are `b5a5c9fb`, `d73fd7d0`, `2463a2bf` and
+  `697f56c3`.
 - The predecessor's names stand only in Origins, and the subscripted
   notation only in §8.6.
-- Six mid-tier cold readers read the 63 changed subsections,
-  `verify_readers.txt`. Their other findings wait for the owner, section 6.
-  None is applied.
 - The gate ran green once for the increment, 11294 of 11294, on the code
   of `bb75870e` with the spec at `2ea4c453`. The repair commit landed
   while it ran, against `rules/increment_rules.md`. It touched only
@@ -33,14 +37,13 @@ comes next and what is out of scope. The stage brief is
   beside this file as a record and runs from here. It passes on the spec
   as applied, reports 217 violations on the spec before the sweep, and
   catches a name planted in prose and one planted in a code fence.
-- Nothing of the sweep is pushed. Master stood 21 commits ahead of
-  `origin/master` at `a549daea`, the tutorial session's among them.
+- The sweep is pushed up to `aea64260`. The commits of R25 and R26, the
+  cockpit's restoration and this record's closing wait for the owner's
+  push.
 - Line numbers in the proposal files and in `inventory.txt` are the spec's
   at `1d355064`, before the apply. Those in `verify_readers.txt` are the
-  spec's at `2ea4c453`. Section 6 cites the spec at `dde0956e`, where §14's
-  lines sit up to three below the readers'.
+  spec's at `2ea4c453`.
 - The code spots of R17 are committed, `bb75870e`.
-- The next step is the owner's reading of section 6.
 
 ## 2. The rulings
 
@@ -133,6 +136,31 @@ coordinator's.
 - **R22. The notation rule goes into the spec rules**, on 2026-12-01:
   "The kinematic notation stands only in §8.6", under Terms. It carries
   R11 now that no guard does.
+- **R23. The repair stands**, on 2026-12-01. The owner confirmed
+  `dde0956e`, section 9.
+- **R24. The readings taken from names stand**, on 2026-12-01: `h` as
+  height, `wind_N` as the north wind, `e`, `a`, `r` as elevator, aileron
+  and rudder, `damaged` as a gear-damage output, `J` as an inertia matrix.
+- **R25. The readers' findings in changed lines are taken as the
+  coordinator proposed**, on 2026-12-01, in `d73fd7d0`. §8.8's size is "a
+  tree four seams deep". §8.6's "It" is "The IMU", and its reading key
+  names `r_eb_e`, `a_ib_b` and `α_ib_b`. §14.2 presents `aero` before
+  `pwp`. §14.1 says `α_a` both times. "air-flow" is "airflow". §8.5's
+  example is `Aircraft{K, V}`, which leaves `A` to the generic assembly.
+  §12.5's list opens "The component mapping gives a script four things",
+  and two of its phrases are spelled out. §14.7 glosses the pitch
+  constraint as a relation. §14.10's glossary link is left alone.
+- **The cockpit keeps its name.** The coordinator's. R25 as proposed also
+  renamed "browser cockpit" to "browser inspector" in §11.6 and §11.7,
+  on a reader's finding that the two were one thing. They are not. The
+  cockpit is the inspector's stage 4, the page with panels that command
+  the model over the bridge (`RedstoneInspector.jl/design/glossary.md`),
+  and D-310 argues from it by that name. `697f56c3` restores the three
+  places.
+- **R26. Two plain errors in unchanged lines are mended**, on 2026-12-01,
+  in `2463a2bf`: Appendix A's clause on a check that is always zero, and
+  §8.7's "these two declarations" above two pairs. The other five
+  passages of that kind stay, section 6.
 
 ## 3. The stages
 
@@ -198,62 +226,18 @@ P007, P014, P019, P023, P025 to P027, P030, P031, P033 to P035, P067 to
 P069, P071 to P073, P075, P078, P081, P091 to P093, P095, P096, P101,
 P110, P112, P119, P121, P136, P159, P163, P172 to P174 and P177 to P182.
 
-## 6. Open
+## 6. Left as it is
 
-For the owner, from before the apply:
+Nothing is open. What the owner's rulings left as it is:
 
-- **Readings taken from names**: `h` as height, `wind_N` as the north
-  wind, `e`, `a`, `r` as elevator, aileron and rudder, `damaged` as a
-  gear-damage output, `J` as an inertia matrix.
-
-For the owner, from the cold readers. Each is a reader's finding the
-coordinator checked against the text and judged real. None is applied,
-and no rewrite is drafted for any. Under R4 a high-tier agent drafts the
-rewrites the owner asks for. The readers' full rows, the mild ones
-included, are in `verify_readers.txt`.
-
-- **A size in a named model's scale.** §8.8, line 4806: "A light-aircraft
-  model can reach four seams, with roughly ten fed faces". The rule asks
-  for framework units.
-- **Referents the new text cut loose.** §8.6, line 4137: "It is a
-  mixed-tier assembly" now follows the reading key, and "It" no longer
-  points at the IMU assembly. §14.2, line 13300: "Its child `aero`" reads
-  as the powerplant's child, and the code makes it a child of
-  `AircraftSystems`.
-- **One thing under two names.** `α_a` and then "α" at lines 13245 and
-  13246. "air-flow component" in prose against the path `airflow` in §14.7
-  and §14.10. "browser inspector" at line 9125 against "browser cockpit" at
-  lines 9127 and 9718. `A` as the second parameter of `Aircraft{K, A}` at
-  line 3729 and as the generic assembly of `local_wires(::A)` at line 3733.
-- **§8.6's reading key** says what `q`, `ω` and `f` denote and how the
-  subscripts read. It does not say what `r`, `a` and `α` denote, and §8.6
-  uses `r_eb_e`, `a_ib_b` and `α_ib_b`.
-- **§12.5.** The lead-in "The component mapping is strictly richer than a
-  per-step callback holding the same script" heads four bullets, and the
-  last two compare with no callback. "Corresponding widgets" at line 10604
-  and "Cheap composition" at line 10611 point at nothing in the subsection.
-- **A gloss that misstates.** §14.7 glosses the pitch constraint as "the
-  attitude that the angle of attack and the requested..." where the
-  subsection derives the pitch angle from it.
-- **§14.10 lost its only glossary link for *component*.** The strict
-  glossary check passes.
-
-Found by the readers in lines the sweep did not change:
-
-- Line 13398: "and is no longer named after it", a rule stated as a rename.
-- Lines 4587 and 4588: "remains a deployment choice" and "remains its
-  answer", which a reader took for persistence from an earlier system.
-- Line 9717: "The built-in GUI's parking (D-310) made the client the
-  browser cockpit" presupposes a GUI the subsection never introduces.
-- Line 4553: "these two declarations" above a block of four.
-- Line 8726: the pointer to "the worked example at the end of this
-  section" for the `flaps` and `gear` hazard, where the worked example is
-  a first-order filter.
-- §14.6, line 14060: "contains no call to it", where "it" is the
-  `probe_value` synthesis two sentences back. The sweep lengthened the
-  sentence between them.
-- Appendix A, line 15495: "and on one the condition writes directly from
-  a decision it is always zero" does not parse.
+- §14.10 has no glossary link for *component*. It links *continuous
+  component*, and the strict glossary check passes.
+- Five passages the readers flagged in lines the sweep did not change,
+  none of which concerns Flight.jl: "is no longer named after it" in §14.2,
+  "remains a deployment choice" in §8.7, "The built-in GUI's parking" in
+  §11.7, the pointer to the worked example in §11.4, and the distant "it"
+  of "contains no call to it" in §14.6.
+- The readers' gloss findings other than NED, under R21.
 
 Settled while applying:
 
@@ -262,7 +246,6 @@ Settled while applying:
   spans there before the sweep. Every `restate` swaps one bold span for one
   bold span, and the bold check passes.
 - The companion paragraph keeps "a `u`-write in disguise", cited to D-031.
-- The readers' gloss findings are settled by R21.
 - `docs/src/glossary.md` is ignored by git. `docs/make.jl` writes it from
   Appendix D through `docs/glossary.jl` at every docs build. A run on the
   new appendix gives 200 entries, no dangling link and no predecessor
@@ -272,17 +255,15 @@ Settled while applying:
 
 ## 7. What comes next
 
-1. The owner reads section 9's repairs and section 6's findings. Each
-   finding taken becomes a small spec edit: battery, commit. After the
-   edits, `python3 verify_subsections.py <the commit before them>` shows
-   what each subsection lost or gained.
-2. `apply_proposals.py` is spent. Its line numbers are the spec's before
-   the apply, and it replaces whole lines where an anchor marks part of
-   one. Do not run it against the spec again.
-3. Retire the `pending.md` bullet once 1 is done.
+Nothing, until the owner asks for the push of the last four commits. A
+push that carries the spec triggers the Documenter and DesignPDF
+workflows.
 
-Nothing is pushed unless the owner asks. Peer sessions share this working
-tree, so stage explicit paths only.
+`apply_proposals.py` is spent. Its line numbers are the spec's before the
+apply, and it replaces whole lines where an anchor marks part of one. Do
+not run it against the spec again.
+
+Peer sessions share this working tree, so stage explicit paths only.
 
 ## 8. Out of scope
 
