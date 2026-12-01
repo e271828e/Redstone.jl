@@ -1,0 +1,22 @@
+after init!: initialized
+after step!: initialized
+Simulation: initialized, frame 100 at t = 1.0
+  input mode: live
+  deployment: Deployment(Δt_frame = 1//100, h_max = 1//100, RK4())
+  log: 101 snapshots
+  devices: none
+  warnings: none
+after run! to t_end: stopped
+linear continuous peak: 0.0798912343176777
+Padé τ = 0.01 peak: 0.08205036624900874
+Padé τ = 0.02 peak: 0.08441881831192577
+Padé τ = 0.03 peak: 0.08697680226696392
+δt gap [8,30): 0.02552793819197685  [5,30): 0.02552793819197685  [0,5): 0.012392194603352613
+δe gap [0,8): 0.021948689553174052  [5,8): 0.021948689553174052
+tracking error [60, 70): 3.0113078912160063
+tracking error [70, 100): 1.5931296285790495
+tracking error [100, 160): 0.23220347907476935
+tracking error [160, 725.6468115368581): 0.2461922214518495
+tracking error [725.6468115368581, 727.6468115368581): 0.09920880406081589
+log spacing at end (ms): [10.0, 20.0, 6.812]
+log spacing over all (ms): [20.0, 10.0, 6.812]

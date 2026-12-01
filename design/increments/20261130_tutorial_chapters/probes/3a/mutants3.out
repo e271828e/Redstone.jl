@@ -1,0 +1,920 @@
+=== pitch_hold reads γ
+['Longitudinal                                                                                                                                                                                  |  238    13    251  37.3s']
+failing testsets:
+chapter 4: the continuous pitch hold linearizes with unit DC gain, the discrete one refuses (§14.10, D-272): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:369
+  Expression: ≈(maximum(imag, λs), 8.063682350858338, atol = 1.0e-6)
+   Evaluated: 4.714666200520862 ≈ 8.063682350858338 (atol=1.0e-6)
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:362 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:369 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 4: the continuous pitch hold linearizes with unit DC gain, the discrete one refuses (§14.10, D-272): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:370
+  Expression: ≈(maximum(real, λs), -0.051555431912159534, atol = 1.0e-6)
+   Evaluated: -0.020739206442745503 ≈ -0.051555431912159534 (atol=1.0e-6)
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:362 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:370 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 4: the continuous pitch hold linearizes with unit DC gain, the discrete one refuses (§14.10, D-272): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:371
+  Expression: ≈((closed.D - closed.C * (closed.A \ closed.B))[1], 1, atol = 1.0e-9)
+   Evaluated: 2.4389296508945244 ≈ 1 (atol=1.0e-9)
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:362 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:371 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 4: the discrete pitch hold at 50 Hz follows the continuous one through a step (§6.3): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:392
+  Expression: ≈(maximum(θs[1]), 0.0799086028202168, atol = 0.0001)
+   Evaluated: 0.19510190310187298 ≈ 0.0799086028202168 (atol=0.0001)
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:386 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:392 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 4: the discrete pitch hold at 50 Hz follows the continuous one through a step (§6.3): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:393
+  Expression: ≈(maximum(θs[2]), 0.08199667463210653, atol = 0.0001)
+   Evaluated: 0.19890239789401032 ≈ 0.08199667463210653 (atol=0.0001)
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:386 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:393 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 4: the discrete pitch hold at 50 Hz follows the continuous one through a step (§6.3): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:394
+  Expression: maximum(abs, θs[1] .- θs[2]) <= 0.003
+   Evaluated: 0.010756892544962142 <= 0.003
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:386 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:394 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 4: the pitch hold rests at the trim, and its linearization equals the loop assembled by hand from the aircraft's A and B and the gains (§14.10): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:400
+  Expression: maximum(abs, closed.ẋ₀) <= 1.0e-10
+   Evaluated: 0.9765797370611455 <= 1.0e-10
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:398 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:400 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 4: the pitch hold rests at the trim, and its linearization equals the loop assembled by hand from the aircraft's A and B and the gains (§14.10): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:403
+  Expression: maximum(abs, [A - Kp * b * c b; -Ki * c 0] - closed.A) <= 1.0e-12
+   Evaluated: 49.0 <= 1.0e-12
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:398 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:403 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 4: the pitch hold rests at the trim, and its linearization equals the loop assembled by hand from the aircraft's A and B and the gains (§14.10): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:407
+  Expression: ≈(abs(pair), 8.319539450436528, atol = 1.0e-6)
+   Evaluated: 4.732783142384817 ≈ 8.319539450436528 (atol=1.0e-6)
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:398 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:407 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 4: the pitch hold rests at the trim, and its linearization equals the loop assembled by hand from the aircraft's A and B and the gains (§14.10): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:408
+  Expression: ≈(-(real(pair)) / abs(pair), 0.24609291251039345, atol = 1.0e-6)
+   Evaluated: 0.08741442916886884 ≈ 0.24609291251039345 (atol=1.0e-6)
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:398 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:408 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 4: the continuous step peaks at 0.42 s, the tiers differ by 0.0021 rad at most, and a half-sample delay in the hand-built loop predicts the discrete peak (§6.3): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:451
+  Expression: (argmax(θs[1]) - 1) // 200 == 21 // 50
+   Evaluated: 59//100 == 21//50
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:445 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:451 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 4: the continuous step peaks at 0.42 s, the tiers differ by 0.0021 rad at most, and a half-sample delay in the hand-built loop predicts the discrete peak (§6.3): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:453
+  Expression: ≈(maximum(abs, θs[1] .- θs[2]), 0.002113480986360508, atol = 1.0e-5)
+   Evaluated: 0.010756892544962142 ≈ 0.002113480986360508 (atol=1.0e-5)
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:445 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:453 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 4: the continuous step peaks at 0.42 s, the tiers differ by 0.0021 rad at most, and a half-sample delay in the hand-built loop predicts the discrete peak (§6.3): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:462
+  Expression: abs((solution.θ + maximum(step_delay, 0:0.001:9)) - maximum(θs[2])) <= 0.0001
+   Evaluated: 0.11685203164500158 <= 0.0001
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:445 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:462 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+Test Summary:
+chapter 1: the declared defaults at half throttle are no equilibrium, and from the companion's rounded trim the open loop swings between 46 and 55 m/s, 46 m up, at a 27.3 s period (§10.2)
+chapter 2: an empty baseline trims to the same point, the aircraft rests on the committed trim, and at 20 m/s the trim stalls on the pitch bound and commits nothing (§14.8)
+chapter 3: the Jacobian's entries are exact and match central differences, and the short period bounds the step (§14.10, §10.2)
+chapter 4: the continuous pitch hold linearizes with unit DC gain, the discrete one refuses (§14.10, D-272)
+chapter 4: the continuous step peaks at 0.42 s, the tiers differ by 0.0021 rad at most, and a half-sample delay in the hand-built loop predicts the discrete peak (§6.3)
+chapter 4: the discrete pitch hold at 50 Hz follows the continuous one through a step (§6.3)
+chapter 4: the discrete pitch hold takes its base tick from its one anchor, refuses its integral term as a state, and moves the elevator only at its 50 Hz ticks (§6.3, §9.2, §14.3)
+chapter 4: the loop through the elevator crosses over at 7.38 rad/s with 38.7° of phase margin, a delay margin of 92 ms and a phase that never reaches -180° (§14.10)
+chapter 4: the pitch hold rests at the trim, and its linearization equals the loop assembled by hand from the aircraft's A and B and the gains (§14.10)
+chapter 5: each sensor samples and holds at its rate, each noise of its declared density and its own seed (§3.2, §7.3)
+chapter 5: the autopilot holds the altitude step (§13.7)
+chapter 5: the autopilot rests at the trim (§14.5)
+chapter 5: the autopilot without a base tick is refused, naming its fourteen unanchored discrete components (§9.2)
+chapter 5: the climb peaks at 1050.06 m and stays within 1 m of the reference from 24.3 s on, and the altitude's noise reads 0.132 m per sample at the air data's ticks (§7.3, §13.7)
+chapter 5: the pitch-rate loop ticks at 200 Hz, the attitude loop at 50 Hz, the altitude and airspeed loops at 10 Hz (§6.3)
+chapter 6: once engaged the autopilot recaptures the reference altitude (§13.7)
+chapter 6: the pilot's staged commands and the engage land on their ticks (§11.3)
+chapter 6: the standby cascade tracks the pilot and the engage is bumpless (D-385)
+chapter 6: the tracking wires without the delays close an algebraic loop per switch (§5.4, §13.8)
+chapter 7: the approach flies chapter 6's flight, then descends to a touchdown that stops the run (§2.3, §13.5, D-316)
+chapter 8: a checkpoint at the top of the descent flies a second approach (§12.6)
+chapter 8: the whole flight replays bit-identically from its trace, touchdown included (§12.7)
+
+=== pitch_hold discrete tier dropped
+['Longitudinal                                                                                                                                                                                  |  238     2      6    246  36.6s']
+failing testsets:
+chapter 4: the continuous pitch hold linearizes with unit DC gain, the discrete one refuses (§14.10, D-272): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:381
+  Expression: all((d->begin
+            #= /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:381 =#
+            d isa TapResolution
+        end), diagnostics(refusal))
+   Evaluated: all(var"#88#89"(), Redstone.Diagnostic[Redstone.RatesViolation("", :continuous_child, :θ_ctl, nothing, String[])])
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:362 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:381 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 4: the continuous pitch hold linearizes with unit DC gain, the discrete one refuses (§14.10, D-272): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:382
+  Test threw exception
+  Expression: Set(((d.reason, d.tap) for d = diagnostics(refusal))) == Set([(:discrete_state, :x), (:unseedable, :u)])
+  FieldError: type Redstone.RatesViolation has no field `tap`, available fields: `path`, `reason`, `key`, `value`, `candidates`
+  Stacktrace:
+    [1] getproperty
+      @ ./Base_compiler.jl:57 [inlined]
+    [2] #90
+      @ ./none:-1 [inlined]
+    [3] iterate
+      @ ./generator.jl:48 [inlined]
+    [4] grow_to!(dest::Set{Tuple{Any, Any}}, itr::Base.Generator{Vector{Redstone.Diagnostic}, var"#90#91"})
+      @ Base ./array.jl:901
+    [5] _Set
+      @ ./set.jl:63 [inlined]
+    [6] Set(itr::Base.Generator{Vector{Redstone.Diagnostic}, var"#90#91"})
+      @ Base ./set.jl:58
+    [7] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+    [8] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [9] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:362 [inlined]
+   [10] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [11] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:382 [inlined]
+   [12] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+
+chapter 4: the discrete pitch hold at 50 Hz follows the continuous one through a step (§6.3): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:385
+  Got exception outside of a @test
+  DiagnosticError: 1 diagnostics
+    RatesViolation: `sample_times` at the root component schedules `θ_ctl`, a continuous component — a sample time is a discrete-tier fact; keys name discrete or scope children (§8.7)
+  Stacktrace:
+    [1] build(root::Redstone.AbstractComponent; activations::Tuple{})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/build.jl:790
+    [2] build
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/build.jl:748 [inlined]
+    [3] Simulation(root::Group{@NamedTuple{plant::Longitudinal, θ_ctl::Redstone.Library.PID{Float64, false, false, @NamedTuple{Kp::Float64, Ki::Float64, Kd::Float64, τd::Float64, Tt::Float64, u_min::Float64, u_max::Float64, b::Float64, c::Float64}}}, Tuple{Pair{String, String}, Pair{String, String}}, Tuple{Pair{String, String}, Pair{String, String}}, Tuple{}, @NamedTuple{θ_ctl::Redstone.Absolute}}; kw::@Kwargs{Δt_frame::Rational{Int64}})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/sim.jl:397
+    [4] Simulation
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/sim.jl:397 [inlined]
+    [5] pitch_hold_at_trim(solution::@NamedTuple{θ::Float64, δe::Float64, δt::Float64}; discrete::Bool, θ_step::Float64)
+      @ Main ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:58
+    [6] pitch_hold_at_trim
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:57 [inlined]
+    [7] (::var"#92#93"{@NamedTuple{θ::Float64, δe::Float64, δt::Float64}})(discrete::Bool)
+      @ Main ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:387
+    [8] map(f::var"#92#93"{@NamedTuple{θ::Float64, δe::Float64, δt::Float64}}, t::Tuple{Bool, Bool})
+      @ Base ./tuple.jl:355
+    [9] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [10] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [11] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:386 [inlined]
+   [12] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [13] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:386 [inlined]
+   [14] include(mapexpr::Function, mod::Module, _path::String)
+      @ Base ./Base.jl:310
+   [15] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/runtests.jl:18
+   [16] include(mapexpr::Function, mod::Module, _path::String)
+      @ Base ./Base.jl:310
+   [17] top-level scope
+      @ none:6
+   [18] eval(m::Module, e::Any)
+      @ Core ./boot.jl:489
+   [19] exec_options(opts::Base.JLOptions)
+      @ Base ./client.jl:310
+   [20] _start()
+      @ Base ./client.jl:577
+  caused by: DiagnosticError: 1 diagnostics
+    RatesViolation: `sample_times` at the root component schedules `θ_ctl`, a continuous component — a sample time is a discrete-tier fact; keys name discrete or scope children (§8.7)
+  Stacktrace:
+    [1] (::Redstone.var"#359#360"{Tuple{}, Vector{Redstone.Diagnostic}})()
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/build.jl:768
+    [2] with(::Redstone.var"#359#360"{Tuple{}, Vector{Redstone.Diagnostic}}, ::Pair{Base.ScopedValues.ScopedValue{Union{Nothing, Vector{Redstone.Diagnostic}}}, Vector{Redstone.Diagnostic}})
+      @ Base.ScopedValues ./scopedvalues.jl:324
+    [3] build(root::Redstone.AbstractComponent; activations::Tuple{})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/build.jl:760
+    [4] build
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/build.jl:748 [inlined]
+    [5] Simulation(root::Group{@NamedTuple{plant::Longitudinal, θ_ctl::Redstone.Library.PID{Float64, false, false, @NamedTuple{Kp::Float64, Ki::Float64, Kd::Float64, τd::Float64, Tt::Float64, u_min::Float64, u_max::Float64, b::Float64, c::Float64}}}, Tuple{Pair{String, String}, Pair{String, String}}, Tuple{Pair{String, String}, Pair{String, String}}, Tuple{}, @NamedTuple{θ_ctl::Redstone.Absolute}}; kw::@Kwargs{Δt_frame::Rational{Int64}})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/sim.jl:397
+    [6] Simulation
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/sim.jl:397 [inlined]
+    [7] pitch_hold_at_trim(solution::@NamedTuple{θ::Float64, δe::Float64, δt::Float64}; discrete::Bool, θ_step::Float64)
+      @ Main ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:58
+    [8] pitch_hold_at_trim
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:57 [inlined]
+    [9] (::var"#92#93"{@NamedTuple{θ::Float64, δe::Float64, δt::Float64}})(discrete::Bool)
+      @ Main ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:387
+   [10] map(f::var"#92#93"{@NamedTuple{θ::Float64, δe::Float64, δt::Float64}}, t::Tuple{Bool, Bool})
+      @ Base ./tuple.jl:355
+   [11] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [12] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [13] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:386 [inlined]
+   [14] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [15] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:386 [inlined]
+   [16] include(mapexpr::Function, mod::Module, _path::String)
+      @ Base ./Base.jl:310
+   [17] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/runtests.jl:18
+   [18] include(mapexpr::Function, mod::Module, _path::String)
+      @ Base ./Base.jl:310
+   [19] top-level scope
+      @ none:6
+   [20] eval(m::Module, e::Any)
+      @ Core ./boot.jl:489
+   [21] exec_options(opts::Base.JLOptions)
+      @ Base ./client.jl:310
+   [22] _start()
+      @ Base ./client.jl:577
+
+chapter 4: the discrete pitch hold takes its base tick from its one anchor, refuses its integral term as a state, and moves the elevator only at its 50 Hz ticks (§6.3, §9.2, §14.3): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:425
+  Test threw exception
+  Expression: (Redstone.Deployment(build(pitch_hold(discrete = true)); Δt_frame = 1 // 200)).Δt_base == 1 // 50
+  DiagnosticError: 1 diagnostics
+    RatesViolation: `sample_times` at the root component schedules `θ_ctl`, a continuous component — a sample time is a discrete-tier fact; keys name discrete or scope children (§8.7)
+  Stacktrace:
+   [1] build(root::Redstone.AbstractComponent; activations::Tuple{})
+     @ Redstone ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/build.jl:790
+   [2] build(root::Redstone.AbstractComponent)
+     @ Redstone ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/build.jl:748
+   [3] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:425 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [7] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:425 [inlined]
+   [8] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+  caused by: DiagnosticError: 1 diagnostics
+    RatesViolation: `sample_times` at the root component schedules `θ_ctl`, a continuous component — a sample time is a discrete-tier fact; keys name discrete or scope children (§8.7)
+  Stacktrace:
+    [1] (::Redstone.var"#359#360"{Tuple{}, Vector{Redstone.Diagnostic}})()
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/build.jl:768
+    [2] with(::Redstone.var"#359#360"{Tuple{}, Vector{Redstone.Diagnostic}}, ::Pair{Base.ScopedValues.ScopedValue{Union{Nothing, Vector{Redstone.Diagnostic}}}, Vector{Redstone.Diagnostic}})
+      @ Base.ScopedValues ./scopedvalues.jl:324
+    [3] build(root::Redstone.AbstractComponent; activations::Tuple{})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/build.jl:760
+    [4] build(root::Redstone.AbstractComponent)
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/build.jl:748
+    [5] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+    [6] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [7] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:425 [inlined]
+    [8] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [9] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:425 [inlined]
+   [10] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+
+chapter 4: the discrete pitch hold takes its base tick from its one anchor, refuses its integral term as a state, and moves the elevator only at its 50 Hz ticks (§6.3, §9.2, §14.3): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:435
+  Expression: only(diagnostics(refusal)) isa Redstone.ConditionResolution
+   Evaluated: Redstone.RatesViolation("", :continuous_child, :θ_ctl, nothing, String[]) isa Redstone.ConditionResolution
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:425 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:435 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 4: the discrete pitch hold takes its base tick from its one anchor, refuses its integral term as a state, and moves the elevator only at its 50 Hz ticks (§6.3, §9.2, §14.3): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:424
+  Got exception outside of a @test
+  DiagnosticError: 1 diagnostics
+    RatesViolation: `sample_times` at the root component schedules `θ_ctl`, a continuous component — a sample time is a discrete-tier fact; keys name discrete or scope children (§8.7)
+  Stacktrace:
+    [1] build(root::Redstone.AbstractComponent; activations::Tuple{})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/build.jl:790
+    [2] build
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/build.jl:748 [inlined]
+    [3] Simulation(root::Group{@NamedTuple{plant::Longitudinal, θ_ctl::Redstone.Library.PID{Float64, false, false, @NamedTuple{Kp::Float64, Ki::Float64, Kd::Float64, τd::Float64, Tt::Float64, u_min::Float64, u_max::Float64, b::Float64, c::Float64}}}, Tuple{Pair{String, String}, Pair{String, String}}, Tuple{Pair{String, String}, Pair{String, String}}, Tuple{}, @NamedTuple{θ_ctl::Redstone.Absolute}}; kw::@Kwargs{Δt_frame::Rational{Int64}})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/sim.jl:397
+    [4] Simulation
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/sim.jl:397 [inlined]
+    [5] pitch_hold_at_trim(solution::@NamedTuple{θ::Float64, δe::Float64, δt::Float64}; discrete::Bool, θ_step::Float64)
+      @ Main ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:58
+    [6] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+    [7] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [8] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:425 [inlined]
+    [9] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [10] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:436 [inlined]
+   [11] include(mapexpr::Function, mod::Module, _path::String)
+      @ Base ./Base.jl:310
+   [12] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/runtests.jl:18
+   [13] include(mapexpr::Function, mod::Module, _path::String)
+      @ Base ./Base.jl:310
+   [14] top-level scope
+      @ none:6
+   [15] eval(m::Module, e::Any)
+      @ Core ./boot.jl:489
+   [16] exec_options(opts::Base.JLOptions)
+      @ Base ./client.jl:310
+   [17] _start()
+      @ Base ./client.jl:577
+  caused by: DiagnosticError: 1 diagnostics
+    RatesViolation: `sample_times` at the root component schedules `θ_ctl`, a continuous component — a sample time is a discrete-tier fact; keys name discrete or scope children (§8.7)
+  Stacktrace:
+    [1] (::Redstone.var"#359#360"{Tuple{}, Vector{Redstone.Diagnostic}})()
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/build.jl:768
+    [2] with(::Redstone.var"#359#360"{Tuple{}, Vector{Redstone.Diagnostic}}, ::Pair{Base.ScopedValues.ScopedValue{Union{Nothing, Vector{Redstone.Diagnostic}}}, Vector{Redstone.Diagnostic}})
+      @ Base.ScopedValues ./scopedvalues.jl:324
+    [3] build(root::Redstone.AbstractComponent; activations::Tuple{})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/build.jl:760
+    [4] build
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/build.jl:748 [inlined]
+    [5] Simulation(root::Group{@NamedTuple{plant::Longitudinal, θ_ctl::Redstone.Library.PID{Float64, false, false, @NamedTuple{Kp::Float64, Ki::Float64, Kd::Float64, τd::Float64, Tt::Float64, u_min::Float64, u_max::Float64, b::Float64, c::Float64}}}, Tuple{Pair{String, String}, Pair{String, String}}, Tuple{Pair{String, String}, Pair{String, String}}, Tuple{}, @NamedTuple{θ_ctl::Redstone.Absolute}}; kw::@Kwargs{Δt_frame::Rational{Int64}})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/sim.jl:397
+    [6] Simulation
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/sim.jl:397 [inlined]
+    [7] pitch_hold_at_trim(solution::@NamedTuple{θ::Float64, δe::Float64, δt::Float64}; discrete::Bool, θ_step::Float64)
+      @ Main ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:58
+    [8] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+    [9] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [10] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:425 [inlined]
+   [11] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [12] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:436 [inlined]
+   [13] include(mapexpr::Function, mod::Module, _path::String)
+      @ Base ./Base.jl:310
+   [14] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/runtests.jl:18
+   [15] include(mapexpr::Function, mod::Module, _path::String)
+      @ Base ./Base.jl:310
+   [16] top-level scope
+      @ none:6
+   [17] eval(m::Module, e::Any)
+      @ Core ./boot.jl:489
+   [18] exec_options(opts::Base.JLOptions)
+      @ Base ./client.jl:310
+   [19] _start()
+      @ Base ./client.jl:577
+
+chapter 4: the continuous step peaks at 0.42 s, the tiers differ by 0.0021 rad at most, and a half-sample delay in the hand-built loop predicts the discrete peak (§6.3): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:444
+  Got exception outside of a @test
+  DiagnosticError: 1 diagnostics
+    RatesViolation: `sample_times` at the root component schedules `θ_ctl`, a continuous component — a sample time is a discrete-tier fact; keys name discrete or scope children (§8.7)
+  Stacktrace:
+    [1] build(root::Redstone.AbstractComponent; activations::Tuple{})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/build.jl:790
+    [2] build
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/build.jl:748 [inlined]
+    [3] Simulation(root::Group{@NamedTuple{plant::Longitudinal, θ_ctl::Redstone.Library.PID{Float64, false, false, @NamedTuple{Kp::Float64, Ki::Float64, Kd::Float64, τd::Float64, Tt::Float64, u_min::Float64, u_max::Float64, b::Float64, c::Float64}}}, Tuple{Pair{String, String}, Pair{String, String}}, Tuple{Pair{String, String}, Pair{String, String}}, Tuple{}, @NamedTuple{θ_ctl::Redstone.Absolute}}; kw::@Kwargs{Δt_frame::Rational{Int64}})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/sim.jl:397
+    [4] Simulation
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/sim.jl:397 [inlined]
+    [5] pitch_hold_at_trim(solution::@NamedTuple{θ::Float64, δe::Float64, δt::Float64}; discrete::Bool, θ_step::Float64)
+      @ Main ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:58
+    [6] pitch_hold_at_trim
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:57 [inlined]
+    [7] (::var"#102#103"{@NamedTuple{θ::Float64, δe::Float64, δt::Float64}})(discrete::Bool)
+      @ Main ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:446
+    [8] map(f::var"#102#103"{@NamedTuple{θ::Float64, δe::Float64, δt::Float64}}, t::Tuple{Bool, Bool})
+      @ Base ./tuple.jl:355
+    [9] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [10] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [11] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:445 [inlined]
+   [12] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [13] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:445 [inlined]
+   [14] include(mapexpr::Function, mod::Module, _path::String)
+      @ Base ./Base.jl:310
+   [15] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/runtests.jl:18
+   [16] include(mapexpr::Function, mod::Module, _path::String)
+      @ Base ./Base.jl:310
+   [17] top-level scope
+      @ none:6
+   [18] eval(m::Module, e::Any)
+      @ Core ./boot.jl:489
+   [19] exec_options(opts::Base.JLOptions)
+      @ Base ./client.jl:310
+   [20] _start()
+      @ Base ./client.jl:577
+  caused by: DiagnosticError: 1 diagnostics
+    RatesViolation: `sample_times` at the root component schedules `θ_ctl`, a continuous component — a sample time is a discrete-tier fact; keys name discrete or scope children (§8.7)
+  Stacktrace:
+    [1] (::Redstone.var"#359#360"{Tuple{}, Vector{Redstone.Diagnostic}})()
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/build.jl:768
+    [2] with(::Redstone.var"#359#360"{Tuple{}, Vector{Redstone.Diagnostic}}, ::Pair{Base.ScopedValues.ScopedValue{Union{Nothing, Vector{Redstone.Diagnostic}}}, Vector{Redstone.Diagnostic}})
+      @ Base.ScopedValues ./scopedvalues.jl:324
+    [3] build(root::Redstone.AbstractComponent; activations::Tuple{})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/build.jl:760
+    [4] build
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/build.jl:748 [inlined]
+    [5] Simulation(root::Group{@NamedTuple{plant::Longitudinal, θ_ctl::Redstone.Library.PID{Float64, false, false, @NamedTuple{Kp::Float64, Ki::Float64, Kd::Float64, τd::Float64, Tt::Float64, u_min::Float64, u_max::Float64, b::Float64, c::Float64}}}, Tuple{Pair{String, String}, Pair{String, String}}, Tuple{Pair{String, String}, Pair{String, String}}, Tuple{}, @NamedTuple{θ_ctl::Redstone.Absolute}}; kw::@Kwargs{Δt_frame::Rational{Int64}})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/sim.jl:397
+    [6] Simulation
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/src/sim.jl:397 [inlined]
+    [7] pitch_hold_at_trim(solution::@NamedTuple{θ::Float64, δe::Float64, δt::Float64}; discrete::Bool, θ_step::Float64)
+      @ Main ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:58
+    [8] pitch_hold_at_trim
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:57 [inlined]
+    [9] (::var"#102#103"{@NamedTuple{θ::Float64, δe::Float64, δt::Float64}})(discrete::Bool)
+      @ Main ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:446
+   [10] map(f::var"#102#103"{@NamedTuple{θ::Float64, δe::Float64, δt::Float64}}, t::Tuple{Bool, Bool})
+      @ Base ./tuple.jl:355
+   [11] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [12] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [13] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:445 [inlined]
+   [14] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [15] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:445 [inlined]
+   [16] include(mapexpr::Function, mod::Module, _path::String)
+      @ Base ./Base.jl:310
+   [17] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/runtests.jl:18
+   [18] include(mapexpr::Function, mod::Module, _path::String)
+      @ Base ./Base.jl:310
+   [19] top-level scope
+      @ none:6
+   [20] eval(m::Module, e::Any)
+      @ Core ./boot.jl:489
+   [21] exec_options(opts::Base.JLOptions)
+      @ Base ./client.jl:310
+   [22] _start()
+      @ Base ./client.jl:577
+Test Summary:
+chapter 1: the declared defaults at half throttle are no equilibrium, and from the companion's rounded trim the open loop swings between 46 and 55 m/s, 46 m up, at a 27.3 s period (§10.2)
+chapter 2: an empty baseline trims to the same point, the aircraft rests on the committed trim, and at 20 m/s the trim stalls on the pitch bound and commits nothing (§14.8)
+chapter 3: the Jacobian's entries are exact and match central differences, and the short period bounds the step (§14.10, §10.2)
+chapter 4: the continuous pitch hold linearizes with unit DC gain, the discrete one refuses (§14.10, D-272)
+chapter 4: the continuous step peaks at 0.42 s, the tiers differ by 0.0021 rad at most, and a half-sample delay in the hand-built loop predicts the discrete peak (§6.3)
+chapter 4: the discrete pitch hold at 50 Hz follows the continuous one through a step (§6.3)
+chapter 4: the discrete pitch hold takes its base tick from its one anchor, refuses its integral term as a state, and moves the elevator only at its 50 Hz ticks (§6.3, §9.2, §14.3)
+chapter 4: the loop through the elevator crosses over at 7.38 rad/s with 38.7° of phase margin, a delay margin of 92 ms and a phase that never reaches -180° (§14.10)
+chapter 4: the pitch hold rests at the trim, and its linearization equals the loop assembled by hand from the aircraft's A and B and the gains (§14.10)
+chapter 5: each sensor samples and holds at its rate, each noise of its declared density and its own seed (§3.2, §7.3)
+chapter 5: the autopilot holds the altitude step (§13.7)
+chapter 5: the autopilot rests at the trim (§14.5)
+chapter 5: the autopilot without a base tick is refused, naming its fourteen unanchored discrete components (§9.2)
+chapter 5: the climb peaks at 1050.06 m and stays within 1 m of the reference from 24.3 s on, and the altitude's noise reads 0.132 m per sample at the air data's ticks (§7.3, §13.7)
+chapter 5: the pitch-rate loop ticks at 200 Hz, the attitude loop at 50 Hz, the altitude and airspeed loops at 10 Hz (§6.3)
+chapter 6: once engaged the autopilot recaptures the reference altitude (§13.7)
+chapter 6: the pilot's staged commands and the engage land on their ticks (§11.3)
+chapter 6: the standby cascade tracks the pilot and the engage is bumpless (D-385)
+chapter 6: the tracking wires without the delays close an algebraic loop per switch (§5.4, §13.8)
+chapter 7: the approach flies chapter 6's flight, then descends to a touchdown that stops the run (§2.3, §13.5, D-316)
+chapter 8: a checkpoint at the top of the descent flies a second approach (§12.6)
+chapter 8: the whole flight replays bit-identically from its trace, touchdown included (§12.7)
+
+=== Longitudinal Iyy 2000
+['Longitudinal                                                                                                                                                                                  |  234    17    251  38.3s']
+failing testsets:
+chapter 1: the declared defaults at half throttle are no equilibrium, and from the companion's rounded trim the open loop swings between 46 and 55 m/s, 46 m up, at a 27.3 s period (§10.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:194
+  Expression: ≈(ẋ.q, 1.020833, atol = 1.0e-6)
+   Evaluated: 0.91875 ≈ 1.020833 (atol=1.0e-6)
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:191 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:194 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 1: the declared defaults at half throttle are no equilibrium, and from the companion's rounded trim the open loop swings between 46 and 55 m/s, 46 m up, at a 27.3 s period (§10.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:203
+  Expression: ≈(minimum(Vs), 45.872, atol = 0.001)
+   Evaluated: 45.85943887441142 ≈ 45.872 (atol=0.001)
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:191 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:203 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 1: the declared defaults at half throttle are no equilibrium, and from the companion's rounded trim the open loop swings between 46 and 55 m/s, 46 m up, at a 27.3 s period (§10.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:205
+  Expression: ≈(maximum(logged_signal(page, "", :h)), 1046.016, atol = 0.001)
+   Evaluated: 1046.0768715667318 ≈ 1046.016 (atol=0.001)
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:191 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:205 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 1: the declared defaults at half throttle are no equilibrium, and from the companion's rounded trim the open loop swings between 46 and 55 m/s, 46 m up, at a 27.3 s period (§10.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:209
+  Expression: all((period->begin
+            #= /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:209 =#
+            isapprox(period, 27.33; atol = 0.01)
+        end), diff(upward))
+   Evaluated: all(var"#68#69"(), [27.34, 27.330000000000005, 27.319999999999993])
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:191 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:209 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 3: the Jacobian's entries are exact and match central differences, and the short period bounds the step (§14.10, §10.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:250
+  Expression: diverged isa Redstone.StepError{Redstone.NonfiniteState}
+   Evaluated: Redstone.StepError{DomainError}(Redstone.CursorFrame("", :x_deriv, :integrate, 2, 1), 29.5, 29, :loop, DomainError(-Inf, "cos(x) is only defined for finite x.")) isa Redstone.StepError{Redstone.NonfiniteState}
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:229 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:250 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 4: the continuous pitch hold linearizes with unit DC gain, the discrete one refuses (§14.10, D-272): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:369
+  Expression: ≈(maximum(imag, λs), 8.063682350858338, atol = 1.0e-6)
+   Evaluated: 7.65793431823364 ≈ 8.063682350858338 (atol=1.0e-6)
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:362 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:369 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 4: the discrete pitch hold at 50 Hz follows the continuous one through a step (§6.3): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:392
+  Expression: ≈(maximum(θs[1]), 0.0799086028202168, atol = 0.0001)
+   Evaluated: 0.08102472474599662 ≈ 0.0799086028202168 (atol=0.0001)
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:386 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:392 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 4: the discrete pitch hold at 50 Hz follows the continuous one through a step (§6.3): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:393
+  Expression: ≈(maximum(θs[2]), 0.08199667463210653, atol = 0.0001)
+   Evaluated: 0.08308831849002334 ≈ 0.08199667463210653 (atol=0.0001)
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:386 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:393 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 4: the pitch hold rests at the trim, and its linearization equals the loop assembled by hand from the aircraft's A and B and the gains (§14.10): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:407
+  Expression: ≈(abs(pair), 8.319539450436528, atol = 1.0e-6)
+   Evaluated: 7.880798837430356 ≈ 8.319539450436528 (atol=1.0e-6)
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:398 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:407 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 4: the pitch hold rests at the trim, and its linearization equals the loop assembled by hand from the aircraft's A and B and the gains (§14.10): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:408
+  Expression: ≈(-(real(pair)) / abs(pair), 0.24609291251039345, atol = 1.0e-6)
+   Evaluated: 0.23613373076057495 ≈ 0.24609291251039345 (atol=1.0e-6)
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:398 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:408 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 4: the loop through the elevator crosses over at 7.38 rad/s with 38.7° of phase margin, a delay margin of 92 ms and a phase that never reaches -180° (§14.10): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:418
+  Expression: ≈(ω_c, 7.382441258430449, atol = 0.001)
+   Evaluated: 7.050176668539837 ≈ 7.382441258430449 (atol=0.001)
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:412 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:418 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 4: the loop through the elevator crosses over at 7.38 rad/s with 38.7° of phase margin, a delay margin of 92 ms and a phase that never reaches -180° (§14.10): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:419
+  Expression: ≈(phase_margin, 38.74763358217487, atol = 0.05)
+   Evaluated: 36.99814785343813 ≈ 38.74763358217487 (atol=0.05)
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:412 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:419 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 4: the continuous step peaks at 0.42 s, the tiers differ by 0.0021 rad at most, and a half-sample delay in the hand-built loop predicts the discrete peak (§6.3): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:451
+  Expression: (argmax(θs[1]) - 1) // 200 == 21 // 50
+   Evaluated: 89//200 == 21//50
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:445 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:451 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 4: the continuous step peaks at 0.42 s, the tiers differ by 0.0021 rad at most, and a half-sample delay in the hand-built loop predicts the discrete peak (§6.3): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:453
+  Expression: ≈(maximum(abs, θs[1] .- θs[2]), 0.002113480986360508, atol = 1.0e-5)
+   Evaluated: 0.0020799127712561316 ≈ 0.002113480986360508 (atol=1.0e-5)
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:445 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:453 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+Test Summary:
+chapter 1: the declared defaults at half throttle are no equilibrium, and from the companion's rounded trim the open loop swings between 46 and 55 m/s, 46 m up, at a 27.3 s period (§10.2)
+chapter 2: an empty baseline trims to the same point, the aircraft rests on the committed trim, and at 20 m/s the trim stalls on the pitch bound and commits nothing (§14.8)
+chapter 3: the Jacobian's entries are exact and match central differences, and the short period bounds the step (§14.10, §10.2)
+chapter 4: the continuous pitch hold linearizes with unit DC gain, the discrete one refuses (§14.10, D-272)
+chapter 4: the continuous step peaks at 0.42 s, the tiers differ by 0.0021 rad at most, and a half-sample delay in the hand-built loop predicts the discrete peak (§6.3)
+chapter 4: the discrete pitch hold at 50 Hz follows the continuous one through a step (§6.3)
+chapter 4: the discrete pitch hold takes its base tick from its one anchor, refuses its integral term as a state, and moves the elevator only at its 50 Hz ticks (§6.3, §9.2, §14.3)
+chapter 4: the loop through the elevator crosses over at 7.38 rad/s with 38.7° of phase margin, a delay margin of 92 ms and a phase that never reaches -180° (§14.10)
+chapter 4: the pitch hold rests at the trim, and its linearization equals the loop assembled by hand from the aircraft's A and B and the gains (§14.10)
+chapter 5: each sensor samples and holds at its rate, each noise of its declared density and its own seed (§3.2, §7.3)
+chapter 5: the autopilot holds the altitude step (§13.7)
+chapter 5: the autopilot rests at the trim (§14.5)
+chapter 5: the autopilot without a base tick is refused, naming its fourteen unanchored discrete components (§9.2)
+chapter 5: the climb peaks at 1050.06 m and stays within 1 m of the reference from 24.3 s on, and the altitude's noise reads 0.132 m per sample at the air data's ticks (§7.3, §13.7)
+chapter 5: the pitch-rate loop ticks at 200 Hz, the attitude loop at 50 Hz, the altitude and airspeed loops at 10 Hz (§6.3)
+chapter 6: once engaged the autopilot recaptures the reference altitude (§13.7)
+chapter 6: the pilot's staged commands and the engage land on their ticks (§11.3)
+chapter 6: the standby cascade tracks the pilot and the engage is bumpless (D-385)
+chapter 6: the tracking wires without the delays close an algebraic loop per switch (§5.4, §13.8)
+chapter 7: the approach flies chapter 6's flight, then descends to a touchdown that stops the run (§2.3, §13.5, D-316)
+chapter 8: a checkpoint at the top of the descent flies a second approach (§12.6)
+chapter 8: the whole flight replays bit-identically from its trace, touchdown included (§12.7)
+

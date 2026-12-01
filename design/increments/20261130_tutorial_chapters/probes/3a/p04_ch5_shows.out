@@ -1,0 +1,119 @@
+== no Δt_base
+DiagnosticError: 1 diagnostics
+  DeploymentInvalid: deployment needs the base tick: `sensing/imu/q_noise`, `sensing/imu/q_meas`, `sensing/ins/θ_noise`, `sensing/ins/θ_meas`, `sensing/air_data/h_noise`, `sensing/air_data/h_meas`, `sensing/air_data/V_noise`, `sensing/air_data/V_meas`, `cascade/h_ctl`, `cascade/θ_ctl`, `cascade/q_ctl`, `cascade/V_ctl`, `actuators/δe_limiter`, `actuators/δt_limiter` is/are unanchored, with period `Dₐ·Δt_base`, and a domain rate is not a framework default. Pass it, `Simulation(…; Δt_base = …)`, or anchor the scope that holds them with `Absolute` (§9.2)
+== Simulation with
+Simulation: built
+  input mode: live
+  deployment: Deployment(Δt_frame = 1//400, Δt_base = 1//200, h_max = 1//400, RK4())
+  log: no snapshots
+  devices: none
+  warnings: none
+
+== Deployment
+Deployment: Δt_frame = 1//400, Δt_base = 1//200, h_max = 1//400, RK4(); firing_budget = 4, localization_tol = 1.0e-6, localization_budget = 8, attempt_budget = 7
+  steps per frame: 1
+  build: Build(19 components, activations: Float64)
+  schedule: 14 rows, 3 rate scopes, hyperperiod 20 base ticks
+    anchors:
+      anchor  Δt      τ     D₀  Φ₀
+      A₀      1//200  0//1  1   0
+    components:
+      path                      anchor  Dₐ  Φₐ  D₀  Φ₀  Δt      τ
+      sensing/imu/q_noise       A₀      1   0   1   0   1//200  0//1
+      sensing/imu/q_meas        A₀      1   0   1   0   1//200  0//1
+      sensing/ins/θ_noise       A₀      4   0   4   0   1//50   0//1
+      sensing/ins/θ_meas        A₀      4   0   4   0   1//50   0//1
+      sensing/air_data/h_noise  A₀      20  0   20  0   1//10   0//1
+      sensing/air_data/h_meas   A₀      20  0   20  0   1//10   0//1
+      sensing/air_data/V_noise  A₀      20  0   20  0   1//10   0//1
+      sensing/air_data/V_meas   A₀      20  0   20  0   1//10   0//1
+      cascade/h_ctl             A₀      20  0   20  0   1//10   0//1
+      cascade/θ_ctl             A₀      4   0   4   0   1//50   0//1
+      cascade/q_ctl             A₀      1   0   1   0   1//200  0//1
+      cascade/V_ctl             A₀      20  0   20  0   1//10   0//1
+      actuators/δe_limiter      A₀      1   0   1   0   1//200  0//1
+      actuators/δt_limiter      A₀      1   0   1   0   1//200  0//1
+    rate scopes:
+      path              key       anchor  Dₐ  Φₐ  D₀  Φ₀  Δt      τ
+      sensing/imu       imu       A₀      1   0   1   0   1//200  0//1
+      sensing/ins       ins       A₀      4   0   4   0   1//50   0//1
+      sensing/air_data  air_data  A₀      20  0   20  0   1//10   0//1
+    chart, 40 columns of 1//400 s over 20 base ticks and 40 frames:
+                                0         10        20        30
+      frame tops                ││││││││││││││││││││││││││││││││││││││││
+      sensing/imu/q_noise       ● ● ● ● ● ● ● ● ● ● ● ● ● ● ● ● ● ● ● ●
+      sensing/imu/q_meas        ● ● ● ● ● ● ● ● ● ● ● ● ● ● ● ● ● ● ● ●
+      sensing/ins/θ_noise       ● · · · ● · · · ● · · · ● · · · ● · · ·
+      sensing/ins/θ_meas        ● · · · ● · · · ● · · · ● · · · ● · · ·
+      sensing/air_data/h_noise  ● · · · · · · · · · · · · · · · · · · ·
+      sensing/air_data/h_meas   ● · · · · · · · · · · · · · · · · · · ·
+      sensing/air_data/V_noise  ● · · · · · · · · · · · · · · · · · · ·
+      sensing/air_data/V_meas   ● · · · · · · · · · · · · · · · · · · ·
+      cascade/h_ctl             ● · · · · · · · · · · · · · · · · · · ·
+      cascade/θ_ctl             ● · · · ● · · · ● · · · ● · · · ● · · ·
+      cascade/q_ctl             ● ● ● ● ● ● ● ● ● ● ● ● ● ● ● ● ● ● ● ●
+      cascade/V_ctl             ● · · · · · · · · · · · · · · · · · · ·
+      actuators/δe_limiter      ● ● ● ● ● ● ● ● ● ● ● ● ● ● ● ● ● ● ● ●
+      actuators/δt_limiter      ● ● ● ● ● ● ● ● ● ● ● ● ● ● ● ● ● ● ● ●
+  warnings: none
+
+== build
+Build: 19 components (5 continuous, 14 discrete); activations: Float64; no warnings
+  Structure: 19 components, no anchors, 3 rate scopes; root inputs: h_ref, V_ref
+    components:
+      path                      tier        anchor  Dₐ  Φₐ  rates
+      plant                     continuous  A₀      1   0   —
+      sensing/imu/q_noise       discrete    A₀      1   0   imu = Relative(1, 0)
+      sensing/imu/q_meas        discrete    A₀      1   0   imu = Relative(1, 0)
+      sensing/ins/θ_noise       discrete    A₀      4   0   ins = Relative(4, 0)
+      sensing/ins/θ_meas        discrete    A₀      4   0   ins = Relative(4, 0)
+      sensing/air_data/h_noise  discrete    A₀      20  0   air_data = Relative(20, 0)
+      sensing/air_data/h_meas   discrete    A₀      20  0   air_data = Relative(20, 0)
+      sensing/air_data/V_noise  discrete    A₀      20  0   air_data = Relative(20, 0)
+      sensing/air_data/V_meas   discrete    A₀      20  0   air_data = Relative(20, 0)
+      cascade/h_ctl             discrete    A₀      20  0   h_ctl = Relative(20, 0)
+      cascade/θ_ctl             discrete    A₀      4   0   θ_ctl = Relative(4, 0)
+      cascade/q_ctl             discrete    A₀      1   0   q_ctl = Relative(1, 0)
+      cascade/V_ctl             discrete    A₀      20  0   V_ctl = Relative(20, 0)
+      cascade/free              continuous  A₀      1   0   —
+      actuators/δe_limiter      discrete    A₀      1   0   —
+      actuators/δe_lag          continuous  A₀      1   0   —
+      actuators/δt_limiter      discrete    A₀      1   0   —
+      actuators/δt_lag          continuous  A₀      1   0   —
+      engaged                   continuous  A₀      1   0   —
+    rate scopes:
+      path              key       anchor  Dₐ  Φₐ
+      sensing/imu       imu       A₀      1   0
+      sensing/ins       ins       A₀      4   0
+      sensing/air_data  air_data  A₀      20  0
+    anchors:
+      anchor  Δt       τ     scope  key
+      A₀      Δt_base  0//1  —      —
+    input routes:
+      h_ref → cascade/h_ref → cascade/h_ctl/r  pinned by tier
+      V_ref → cascade/V_ref → cascade/V_ctl/r  pinned by tier
+  Outputs: execution order over 19 components
+    component                 stage 1           stage 2
+    plant                     V, γ, θ, q, h, α  —
+    sensing/imu/q_noise       y                 —
+    sensing/imu/q_meas        —                 y
+    sensing/ins/θ_noise       y                 —
+    sensing/ins/θ_meas        —                 y
+    sensing/air_data/h_noise  y                 —
+    sensing/air_data/h_meas   —                 y
+    sensing/air_data/V_noise  y                 —
+    sensing/air_data/V_meas   —                 y
+    cascade/free              y                 —
+    actuators/δe_lag          y                 —
+    actuators/δt_lag          y                 —
+    engaged                   y                 —
+    cascade/h_ctl             saturated         u, u_raw
+    cascade/V_ctl             saturated         u, u_raw
+    cascade/θ_ctl             saturated         u, u_raw
+    actuators/δt_limiter      —                 y
+    cascade/q_ctl             saturated         u, u_raw
+    actuators/δe_limiter      —                 y
+  feedthrough: sensing/air_data/h_meas/y → cascade/h_ctl/y, sensing/air_data/V_meas/y → cascade/V_ctl/y, cascade/h_ctl/u → cascade/θ_ctl/r, sensing/ins/θ_meas/y → cascade/θ_ctl/y, cascade/V_ctl/u → actuators/δt_limiter/u, cascade/θ_ctl/u → cascade/q_ctl/r, sensing/imu/q_meas/y → cascade/q_ctl/y, cascade/q_ctl/u → actuators/δe_limiter/u
+  Events: no events over 19 components
+  warnings: none
+

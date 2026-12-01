@@ -1,0 +1,414 @@
+=== S16_checkpoint_boundary_plus_1  [src/sim.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary:                                                                                                                                                                                 | Pass  Fail  Total   Time
+Longitudinal                                                                                                                                                                                  |  267     1    268  36.7s
+  FAIL test_longitudinal.jl:758  descent_top.boundary == 24001
+
+=== S01_pitch_hold_reads_gamma  [examples/src/longitudinal.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary:                                                                                                                                                                                 | Pass  Fail  Total   Time
+Longitudinal                                                                                                                                                                                  |  255    13    268  35.9s
+  FAIL test_longitudinal.jl:369  ≈(maximum(imag, λs), 8.063682350858338, atol = 1.0e-6)
+  FAIL test_longitudinal.jl:370  ≈(maximum(real, λs), -0.051555431912159534, atol = 1.0e-6)
+  FAIL test_longitudinal.jl:371  ≈((closed.D - closed.C * (closed.A \ closed.B))[1], 1, atol = 1.0e-9)
+  FAIL test_longitudinal.jl:392  ≈(maximum(θs[1]), 0.0799086028202168, atol = 0.0001)
+  FAIL test_longitudinal.jl:393  ≈(maximum(θs[2]), 0.08199667463210653, atol = 0.0001)
+  FAIL test_longitudinal.jl:394  maximum(abs, θs[1] .- θs[2]) <= 0.003
+  FAIL test_longitudinal.jl:400  maximum(abs, closed.ẋ₀) <= 1.0e-10
+  FAIL test_longitudinal.jl:403  maximum(abs, [A - Kp * b * c b; -Ki * c 0] - closed.A) <= 1.0e-12
+  FAIL test_longitudinal.jl:407  ≈(abs(pair), 8.319539450436528, atol = 1.0e-6)
+  FAIL test_longitudinal.jl:408  ≈(-(real(pair)) / abs(pair), 0.24609291251039345, atol = 1.0e-6)
+  FAIL test_longitudinal.jl:451  (argmax(θs[1]) - 1) // 200 == 21 // 50
+  FAIL test_longitudinal.jl:453  ≈(maximum(abs, θs[1] .- θs[2]), 0.002113480986360508, atol = 1.0e-5)
+  FAIL test_longitudinal.jl:462  abs((solution.θ + maximum(step_delay, 0:0.001:9)) - maximum(θs[2])) <= 0.0001
+
+=== S02_pitch_hold_Kp_-2.5  [examples/src/longitudinal.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary:                                                                                                                                                                                 | Pass  Fail  Total   Time
+Longitudinal                                                                                                                                                                                  |  257    11    268  36.8s
+  FAIL test_longitudinal.jl:369  ≈(maximum(imag, λs), 8.063682350858338, atol = 1.0e-6)
+  FAIL test_longitudinal.jl:370  ≈(maximum(real, λs), -0.051555431912159534, atol = 1.0e-6)
+  FAIL test_longitudinal.jl:392  ≈(maximum(θs[1]), 0.0799086028202168, atol = 0.0001)
+  FAIL test_longitudinal.jl:393  ≈(maximum(θs[2]), 0.08199667463210653, atol = 0.0001)
+  FAIL test_longitudinal.jl:403  maximum(abs, [A - Kp * b * c b; -Ki * c 0] - closed.A) <= 1.0e-12
+  FAIL test_longitudinal.jl:404  maximum(abs, [Kp * b; Ki] - closed.B) <= 1.0e-12
+  FAIL test_longitudinal.jl:407  ≈(abs(pair), 8.319539450436528, atol = 1.0e-6)
+  FAIL test_longitudinal.jl:408  ≈(-(real(pair)) / abs(pair), 0.24609291251039345, atol = 1.0e-6)
+  FAIL test_longitudinal.jl:451  (argmax(θs[1]) - 1) // 200 == 21 // 50
+  FAIL test_longitudinal.jl:453  ≈(maximum(abs, θs[1] .- θs[2]), 0.002113480986360508, atol = 1.0e-5)
+  FAIL test_longitudinal.jl:462  abs((solution.θ + maximum(step_delay, 0:0.001:9)) - maximum(θs[2])) <= 0.0001
+
+=== S03_Iyy_2000  [examples/src/longitudinal.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary:                                                                                                                                                                                 | Pass  Fail  Total   Time
+Longitudinal                                                                                                                                                                                  |  249    19    268  37.0s
+  FAIL test_longitudinal.jl:169  ≈(abs(short_period), 5.432560858623229, atol = 0.001)
+  FAIL test_longitudinal.jl:170  ≈(-(real(short_period)) / abs(short_period), 0.5660263823274105, atol = 0.001)
+  FAIL test_longitudinal.jl:172  ≈(-(real(phugoid)) / abs(phugoid), 0.06699657662280878, atol = 0.001)
+  FAIL test_longitudinal.jl:194  ≈(ẋ.q, 1.020833, atol = 1.0e-6)
+  FAIL test_longitudinal.jl:203  ≈(minimum(Vs), 45.872, atol = 0.001)
+  FAIL test_longitudinal.jl:205  ≈(maximum(logged_signal(page, "", :h)), 1046.016, atol = 0.001)
+  FAIL test_longitudinal.jl:209  all((period->begin
+  FAIL test_longitudinal.jl:250  diverged isa Redstone.StepError{Redstone.NonfiniteState}
+  FAIL test_longitudinal.jl:369  ≈(maximum(imag, λs), 8.063682350858338, atol = 1.0e-6)
+  FAIL test_longitudinal.jl:392  ≈(maximum(θs[1]), 0.0799086028202168, atol = 0.0001)
+  FAIL test_longitudinal.jl:393  ≈(maximum(θs[2]), 0.08199667463210653, atol = 0.0001)
+  FAIL test_longitudinal.jl:407  ≈(abs(pair), 8.319539450436528, atol = 1.0e-6)
+  FAIL test_longitudinal.jl:408  ≈(-(real(pair)) / abs(pair), 0.24609291251039345, atol = 1.0e-6)
+  FAIL test_longitudinal.jl:418  ≈(ω_c, 7.382441258430449, atol = 0.001)
+  FAIL test_longitudinal.jl:419  ≈(phase_margin, 38.74763358217487, atol = 0.05)
+  FAIL test_longitudinal.jl:451  (argmax(θs[1]) - 1) // 200 == 21 // 50
+  FAIL test_longitudinal.jl:453  ≈(maximum(abs, θs[1] .- θs[2]), 0.002113480986360508, atol = 1.0e-5)
+  FAIL test_longitudinal.jl:638  ≈(low, 988.025, atol = 0.01)
+  FAIL test_longitudinal.jl:639  ≈(high, 1016.7352, atol = 0.01)
+
+=== S04_pitch_hold_anchor_1_100  [examples/src/longitudinal.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary:                                                                                                                                                                                 | Pass  Fail  Total   Time
+Longitudinal                                                                                                                                                                                  |  262     6    268  37.3s
+  FAIL test_longitudinal.jl:393  ≈(maximum(θs[2]), 0.08199667463210653, atol = 0.0001)
+  FAIL test_longitudinal.jl:425  (Redstone.Deployment(build(pitch_hold(discrete = true)); Δt_frame = 1 // 200)).Δt_base == 1 // 50
+  FAIL test_longitudinal.jl:440  length(changes) == 450
+  FAIL test_longitudinal.jl:441  all((t->begin
+  FAIL test_longitudinal.jl:453  ≈(maximum(abs, θs[1] .- θs[2]), 0.002113480986360508, atol = 1.0e-5)
+  FAIL test_longitudinal.jl:462  abs((solution.θ + maximum(step_delay, 0:0.001:9)) - maximum(θs[2])) <= 0.0001
+
+=== S05_discrete_tier_dropped  [examples/src/longitudinal.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary:                                                                                                                                                                                 | Pass  Fail  Error  Total   Time
+Longitudinal                                                                                                                                                                                  |  255     2      6    263  36.0s
+  FAIL test_longitudinal.jl:381  all((d->begin
+  FAIL test_longitudinal.jl:435  only(diagnostics(refusal)) isa Redstone.ConditionResolution
+  ERROR test_longitudinal.jl:142
+  ERROR test_longitudinal.jl:382
+  ERROR test_longitudinal.jl:385
+  ERROR test_longitudinal.jl:425
+  ERROR test_longitudinal.jl:424
+  ERROR test_longitudinal.jl:444
+
+=== S06_q_ctl_Absolute_1_200  [examples/src/longitudinal.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary:                                                                                                                                                                                 | Pass  Fail  Error  Total   Time
+Longitudinal                                                                                                                                                                                  |  259     7      1    267  37.5s
+  FAIL test_longitudinal.jl:496  isempty((build(model)).structure.anchors)
+  FAIL test_longitudinal.jl:496  isempty((build(model)).structure.anchors)
+  FAIL test_longitudinal.jl:496  isempty((build(model)).structure.anchors)
+  FAIL test_longitudinal.jl:513  all((row->begin
+  FAIL test_longitudinal.jl:513  all((row->begin
+  FAIL test_longitudinal.jl:513  all((row->begin
+  FAIL test_longitudinal.jl:583  length(diagnostic.paths) == 14
+  ERROR test_longitudinal.jl:494
+
+=== S07_h_ctl_Kp_0.012  [examples/src/longitudinal.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary:                                                                                                                                                                                 | Pass  Fail  Total   Time
+Longitudinal                                                                                                                                                                                  |  263     5    268  36.4s
+  FAIL test_longitudinal.jl:542  ≈(maximum(abs, logged_signal(climb, "plant", :V) .- 50), 3.9244, atol = 0.02)
+  FAIL test_longitudinal.jl:590  ≈(maximum(h), 1050.0632791935348, atol = 0.005)
+  FAIL test_longitudinal.jl:591  ≈(times[findlast((hs->(#= /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3_review/examples/test/test_longitudinal.jl:591 =#
+  FAIL test_longitudinal.jl:710  ≈(record.t, 726.6468115368581, atol = 0.001)
+  FAIL test_longitudinal.jl:764  ≈(record.t, 559.9669062395417, atol = 0.001)
+
+=== S08_h_noise_seed_8  [examples/src/longitudinal.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary:                                                                                                                                                                                 | Pass  Fail  Total   Time
+Longitudinal                                                                                                                                                                                  |  264     4    268  36.7s
+  FAIL test_longitudinal.jl:591  ≈(times[findlast((hs->(#= /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3_review/examples/test/test_longitudinal.jl:591 =#
+  FAIL test_longitudinal.jl:595  ≈(sqrt(sum(abs2, noise) / length(noise)), 0.1321775674523705, atol = 0.001)
+  FAIL test_longitudinal.jl:710  ≈(record.t, 726.6468115368581, atol = 0.001)
+  FAIL test_longitudinal.jl:764  ≈(record.t, 559.9669062395417, atol = 0.001)
+
+=== S09_Cmq_-13  [examples/src/longitudinal.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary:                                                                                                                                                                                 | Pass  Fail  Total   Time
+Longitudinal                                                                                                                                                                                  |  245    23    268  36.5s
+  FAIL test_longitudinal.jl:169  ≈(abs(short_period), 5.432560858623229, atol = 0.001)
+  FAIL test_longitudinal.jl:170  ≈(-(real(short_period)) / abs(short_period), 0.5660263823274105, atol = 0.001)
+  FAIL test_longitudinal.jl:171  ≈(abs(phugoid), 0.2305636330420722, atol = 0.001)
+  FAIL test_longitudinal.jl:172  ≈(-(real(phugoid)) / abs(phugoid), 0.06699657662280878, atol = 0.001)
+  FAIL test_longitudinal.jl:186  isapprox((first_six[6] - first_six[1]) / 5, π / 0.23005; rtol = 0.01)
+  FAIL test_longitudinal.jl:203  ≈(minimum(Vs), 45.872, atol = 0.001)
+  FAIL test_longitudinal.jl:205  ≈(maximum(logged_signal(page, "", :h)), 1046.016, atol = 0.001)
+  FAIL test_longitudinal.jl:209  all((period->begin
+  FAIL test_longitudinal.jl:250  diverged isa Redstone.StepError{Redstone.NonfiniteState}
+  FAIL test_longitudinal.jl:369  ≈(maximum(imag, λs), 8.063682350858338, atol = 1.0e-6)
+  FAIL test_longitudinal.jl:392  ≈(maximum(θs[1]), 0.0799086028202168, atol = 0.0001)
+  FAIL test_longitudinal.jl:393  ≈(maximum(θs[2]), 0.08199667463210653, atol = 0.0001)
+  FAIL test_longitudinal.jl:407  ≈(abs(pair), 8.319539450436528, atol = 1.0e-6)
+  FAIL test_longitudinal.jl:408  ≈(-(real(pair)) / abs(pair), 0.24609291251039345, atol = 1.0e-6)
+  FAIL test_longitudinal.jl:418  ≈(ω_c, 7.382441258430449, atol = 0.001)
+  FAIL test_longitudinal.jl:419  ≈(phase_margin, 38.74763358217487, atol = 0.05)
+  FAIL test_longitudinal.jl:420  ≈(deg2rad(phase_margin) / ω_c, 0.09160571140244415, atol = 0.0001)
+  FAIL test_longitudinal.jl:451  (argmax(θs[1]) - 1) // 200 == 21 // 50
+  FAIL test_longitudinal.jl:453  ≈(maximum(abs, θs[1] .- θs[2]), 0.002113480986360508, atol = 1.0e-5)
+  FAIL test_longitudinal.jl:542  ≈(maximum(abs, logged_signal(climb, "plant", :V) .- 50), 3.9244, atol = 0.02)
+  FAIL test_longitudinal.jl:591  ≈(times[findlast((hs->(#= /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3_review/examples/test/test_longitudinal.jl:591 =#
+  FAIL test_longitudinal.jl:638  ≈(low, 988.025, atol = 0.01)
+  FAIL test_longitudinal.jl:639  ≈(high, 1016.7352, atol = 0.01)
+
+=== S10_q_ctl_Kp_-0.25  [examples/src/longitudinal.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary:                                                                                                                                                                                 | Pass  Fail  Total   Time
+Longitudinal                                                                                                                                                                                  |  265     3    268  37.8s
+  FAIL test_longitudinal.jl:542  ≈(maximum(abs, logged_signal(climb, "plant", :V) .- 50), 3.9244, atol = 0.02)
+  FAIL test_longitudinal.jl:591  ≈(times[findlast((hs->(#= /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3_review/examples/test/test_longitudinal.jl:591 =#
+  FAIL test_longitudinal.jl:710  ≈(record.t, 726.6468115368581, atol = 0.001)
+
+=== S11_cascade_Tt_0.05  [examples/src/longitudinal.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary: | Pass  Total   Time
+Longitudinal  |  268    268  35.7s
+
+=== S12_default_prefix  [examples/src/longitudinal.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary:                                                                                                                                                                                 | Pass  Fail  Error  Total   Time
+Longitudinal                                                                                                                                                                                  |  243    10     14    267  37.7s
+  FAIL test_longitudinal.jl:694  input_wires(approach(solution)) == ("h_ref" => "vehicle/h_ref", "V_ref" => "vehicle/V_ref", "δe_pilot" => "vehicle/δe_pilot", "δt_pilot" => "vehicle/δt_pilot", "engage" => "vehicle/engage")
+  FAIL test_longitudinal.jl:707  by_hand_outputs == map((column->begin
+  FAIL test_longitudinal.jl:711  n_writes == 6667
+  FAIL test_longitudinal.jl:716  abs((state(flight, "vehicle/plant")).h) <= 1.0e-6
+  FAIL test_longitudinal.jl:717  (modes(flight, "gear")).contact === true
+  FAIL test_longitudinal.jl:720  ≈((state(flight, "vehicle/plant")).γ, -0.0303, atol = 0.001)
+  FAIL test_longitudinal.jl:727  length(logged_times(flight)) == 65538
+  FAIL test_longitudinal.jl:742  length(recording.batches) == 3 + n_writes
+  FAIL test_longitudinal.jl:744  recording.schemas == ["harness" => [:h_ref, :V_ref, :δe_pilot, :δt_pilot, :engage]]
+  FAIL test_longitudinal.jl:766  abs((state(second, "vehicle/plant")).h) <= 1.0e-6
+  ERROR test_longitudinal.jl:710
+  ERROR test_longitudinal.jl:712
+  ERROR test_longitudinal.jl:713
+  ERROR test_longitudinal.jl:714
+  ERROR test_longitudinal.jl:715
+  ERROR test_longitudinal.jl:724
+  ERROR test_longitudinal.jl:728
+  ERROR test_longitudinal.jl:706
+  ERROR test_longitudinal.jl:743
+  ERROR test_longitudinal.jl:747
+  ERROR test_longitudinal.jl:748
+  ERROR test_longitudinal.jl:764
+  ERROR test_longitudinal.jl:765
+  ERROR test_longitudinal.jl:770
+
+=== S13_V_ctl_Ki_0  [examples/src/longitudinal.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary:                                                                                                                                                                                 | Pass  Fail  Total   Time
+Longitudinal                                                                                                                                                                                  |  263     5    268  36.4s
+  FAIL test_longitudinal.jl:540  all((V->begin
+  FAIL test_longitudinal.jl:542  ≈(maximum(abs, logged_signal(climb, "plant", :V) .- 50), 3.9244, atol = 0.02)
+  FAIL test_longitudinal.jl:720  ≈((state(flight, "vehicle/plant")).γ, -0.0303, atol = 0.001)
+  FAIL test_longitudinal.jl:721  ≈((state(flight, "vehicle/plant")).V, 50.0, atol = 0.03)
+  FAIL test_longitudinal.jl:764  ≈(record.t, 559.9669062395417, atol = 0.001)
+
+=== S14_Bool_guard  [examples/src/longitudinal.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary:                                                                                                                                                                                 | Pass  Fail  Total   Time
+Longitudinal                                                                                                                                                                                  |  265     3    268  36.4s
+  FAIL test_longitudinal.jl:716  abs((state(flight, "vehicle/plant")).h) <= 1.0e-6
+  FAIL test_longitudinal.jl:724  !(isinteger(400 * record.t))
+  FAIL test_longitudinal.jl:766  abs((state(second, "vehicle/plant")).h) <= 1.0e-6
+
+=== S15_piloted_inputs_swapped  [examples/src/longitudinal.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary:                                                                                                                                                                                 | Pass  Fail  Total   Time
+Longitudinal                                                                                                                                                                                  |  266     2    268  36.3s
+  FAIL test_longitudinal.jl:694  input_wires(approach(solution)) == ("h_ref" => "vehicle/h_ref", "V_ref" => "vehicle/V_ref", "δe_pilot" => "vehicle/δe_pilot", "δt_pilot" => "vehicle/δt_pilot", "engage" => "vehicle/engage")
+  FAIL test_longitudinal.jl:744  recording.schemas == ["harness" => [:h_ref, :V_ref, :δe_pilot, :δt_pilot, :engage]]
+
+=== O01_h_ground_0.5  [examples/src/longitudinal.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary:                                                                                                                                                                                 | Pass  Fail  Total   Time
+Longitudinal                                                                                                                                                                                  |  262     6    268  36.2s
+  FAIL test_longitudinal.jl:710  ≈(record.t, 726.6468115368581, atol = 0.001)
+  FAIL test_longitudinal.jl:711  n_writes == 6667
+  FAIL test_longitudinal.jl:716  abs((state(flight, "vehicle/plant")).h) <= 1.0e-6
+  FAIL test_longitudinal.jl:731  ≈(h_refs[var"end"], -0.05, atol = 1.0e-6)
+  FAIL test_longitudinal.jl:764  ≈(record.t, 559.9669062395417, atol = 0.001)
+  FAIL test_longitudinal.jl:766  abs((state(second, "vehicle/plant")).h) <= 1.0e-6
+
+=== O02_latch_at_ins  [examples/src/longitudinal.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary:                                                                                                                                                                                 | Pass  Fail  Total   Time
+Longitudinal                                                                                                                                                                                  |  259     9    268  37.8s
+  FAIL test_longitudinal.jl:512  Dict((row.path => row.D for row = rows)) == expected
+  FAIL test_longitudinal.jl:512  Dict((row.path => row.D for row = rows)) == expected
+  FAIL test_longitudinal.jl:517  Dict((row.path => row.D for row = slower)) == divisors
+  FAIL test_longitudinal.jl:659  (logged_times(hand))[switch] == 30.2
+  FAIL test_longitudinal.jl:665  times[handover] == 30.2
+  FAIL test_longitudinal.jl:676  (logged_signal(hand, "cascade/$(loop)", :u))[window(hand, 0, 30.20125)] == (logged_signal(unengaged, "cascade/$(loop)", :u))[window(unengaged, 0, 30.20125)]
+  FAIL test_longitudinal.jl:676  (logged_signal(hand, "cascade/$(loop)", :u))[window(hand, 0, 30.20125)] == (logged_signal(unengaged, "cascade/$(loop)", :u))[window(unengaged, 0, 30.20125)]
+  FAIL test_longitudinal.jl:676  (logged_signal(hand, "cascade/$(loop)", :u))[window(hand, 0, 30.20125)] == (logged_signal(unengaged, "cascade/$(loop)", :u))[window(unengaged, 0, 30.20125)]
+  FAIL test_longitudinal.jl:676  (logged_signal(hand, "cascade/$(loop)", :u))[window(hand, 0, 30.20125)] == (logged_signal(unengaged, "cascade/$(loop)", :u))[window(unengaged, 0, 30.20125)]
+
+=== O03_cascade_Tt_0.03  [examples/src/longitudinal.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary: | Pass  Total   Time
+Longitudinal  |  268    268  36.3s
+
+=== O04_h_psd_2.0e-3  [examples/src/longitudinal.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary:                                                                                                                                                                                 | Pass  Fail  Total   Time
+Longitudinal                                                                                                                                                                                  |  265     3    268  36.9s
+  FAIL test_longitudinal.jl:595  ≈(sqrt(sum(abs2, noise) / length(noise)), 0.1321775674523705, atol = 0.001)
+  FAIL test_longitudinal.jl:710  ≈(record.t, 726.6468115368581, atol = 0.001)
+  FAIL test_longitudinal.jl:764  ≈(record.t, 559.9669062395417, atol = 0.001)
+
+=== O05_elevator_lag_0.1  [examples/src/longitudinal.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary:                                                                                                                                                                                 | Pass  Fail  Total   Time
+Longitudinal                                                                                                                                                                                  |  266     2    268  36.4s
+  FAIL test_longitudinal.jl:542  ≈(maximum(abs, logged_signal(climb, "plant", :V) .- 50), 3.9244, atol = 0.02)
+  FAIL test_longitudinal.jl:591  ≈(times[findlast((hs->(#= /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3_review/examples/test/test_longitudinal.jl:591 =#
+
+=== O06_h_ctl_limit_0.2  [examples/src/longitudinal.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary:                                                                                                                                                                                 | Pass  Fail  Total   Time
+Longitudinal                                                                                                                                                                                  |  266     2    268  36.4s
+  FAIL test_longitudinal.jl:542  ≈(maximum(abs, logged_signal(climb, "plant", :V) .- 50), 3.9244, atol = 0.02)
+  FAIL test_longitudinal.jl:591  ≈(times[findlast((hs->(#= /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3_review/examples/test/test_longitudinal.jl:591 =#
+
+=== O07_theta_ctl_limit_0.4  [examples/src/longitudinal.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary:                                                                                                                                                                                 | Pass  Fail  Total   Time
+Longitudinal                                                                                                                                                                                  |  266     2    268  36.9s
+  FAIL test_longitudinal.jl:542  ≈(maximum(abs, logged_signal(climb, "plant", :V) .- 50), 3.9244, atol = 0.02)
+  FAIL test_longitudinal.jl:591  ≈(times[findlast((hs->(#= /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3_review/examples/test/test_longitudinal.jl:591 =#
+
+=== O08_elevator_rate_0.5  [examples/src/longitudinal.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary:                                                                                                                                                                                 | Pass  Fail  Total   Time
+Longitudinal                                                                                                                                                                                  |  267     1    268  36.5s
+  FAIL test_longitudinal.jl:542  ≈(maximum(abs, logged_signal(climb, "plant", :V) .- 50), 3.9244, atol = 0.02)
+
+=== O09_throttle_lag_0.6  [examples/src/longitudinal.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary:                                                                                                                                                                                 | Pass  Fail  Total   Time
+Longitudinal                                                                                                                                                                                  |  266     2    268  36.5s
+  FAIL test_longitudinal.jl:542  ≈(maximum(abs, logged_signal(climb, "plant", :V) .- 50), 3.9244, atol = 0.02)
+  FAIL test_longitudinal.jl:591  ≈(times[findlast((hs->(#= /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3_review/examples/test/test_longitudinal.jl:591 =#
+
+=== O10_command_delay_at_ins  [examples/src/longitudinal.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary:                                                                                                                                                                                 | Pass  Fail  Total   Time
+Longitudinal                                                                                                                                                                                  |  265     3    268  36.3s
+  FAIL test_longitudinal.jl:512  Dict((row.path => row.D for row = rows)) == expected
+  FAIL test_longitudinal.jl:512  Dict((row.path => row.D for row = rows)) == expected
+  FAIL test_longitudinal.jl:517  Dict((row.path => row.D for row = slower)) == divisors
+
+=== O11_V_ctl_Kp_0.25  [examples/src/longitudinal.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary:                                                                                                                                                                                 | Pass  Fail  Total   Time
+Longitudinal                                                                                                                                                                                  |  267     1    268  36.5s
+  FAIL test_longitudinal.jl:542  ≈(maximum(abs, logged_signal(climb, "plant", :V) .- 50), 3.9244, atol = 0.02)
+
+=== O12_h_ctl_Ki_0.0008  [examples/src/longitudinal.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary:                                                                                                                                                                                 | Pass  Fail  Total   Time
+Longitudinal                                                                                                                                                                                  |  265     3    268  36.3s
+  FAIL test_longitudinal.jl:542  ≈(maximum(abs, logged_signal(climb, "plant", :V) .- 50), 3.9244, atol = 0.02)
+  FAIL test_longitudinal.jl:590  ≈(maximum(h), 1050.0632791935348, atol = 0.005)
+  FAIL test_longitudinal.jl:591  ≈(times[findlast((hs->(#= /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3_review/examples/test/test_longitudinal.jl:591 =#
+
+=== O13_Cmdelta_e_sign  [examples/src/longitudinal.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary:                                                                                                                                                                                 | Pass  Fail  Total   Time
+Longitudinal                                                                                                                                                                                  |  216    52    268  37.1s
+  FAIL test_longitudinal.jl:150  ≈(solution.δe, 0.025058167737049112, atol = 1.0e-6)
+  FAIL test_longitudinal.jl:203  ≈(minimum(Vs), 45.872, atol = 0.001)
+  FAIL test_longitudinal.jl:205  ≈(maximum(logged_signal(page, "", :h)), 1046.016, atol = 0.001)
+  FAIL test_longitudinal.jl:208  length(upward) == 4
+  FAIL test_longitudinal.jl:284  all((h->begin
+  FAIL test_longitudinal.jl:285  all((V->begin
+  FAIL test_longitudinal.jl:286  all((θ->begin
+  FAIL test_longitudinal.jl:313  all((h->begin
+  FAIL test_longitudinal.jl:314  all((V->begin
+  FAIL test_longitudinal.jl:313  all((h->begin
+  FAIL test_longitudinal.jl:314  all((V->begin
+  FAIL test_longitudinal.jl:313  all((h->begin
+  FAIL test_longitudinal.jl:314  all((V->begin
+  FAIL test_longitudinal.jl:329  largest_gap(logged_face(cascade, "lqr_controller", :δe), logged_face(cascade, "selection", :δe), cascade, 15, 60) <= 0.04
+  FAIL test_longitudinal.jl:348  steady_jump < 0.001
+  FAIL test_longitudinal.jl:349  steady_jump < largest_jump(logged_face(runs.cascade, "actuators", :δe), runs.cascade, 90, 100)
+  FAIL test_longitudinal.jl:350  largest_jump(logged_face(runs.switch_at_10, "selection", :δe), runs.switch_at_10, 9.9, 10.1) < 0.03
+  FAIL test_longitudinal.jl:351  largest_jump(logged_face(runs.hand_back_at_10, "selection", :δe), runs.hand_back_at_10, 9.9, 10.1) < 0.005
+  FAIL test_longitudinal.jl:368  all((λ->begin
+  FAIL test_longitudinal.jl:369  ≈(maximum(imag, λs), 8.063682350858338, atol = 1.0e-6)
+  FAIL test_longitudinal.jl:370  ≈(maximum(real, λs), -0.051555431912159534, atol = 1.0e-6)
+  FAIL test_longitudinal.jl:392  ≈(maximum(θs[1]), 0.0799086028202168, atol = 0.0001)
+  FAIL test_longitudinal.jl:393  ≈(maximum(θs[2]), 0.08199667463210653, atol = 0.0001)
+  FAIL test_longitudinal.jl:394  maximum(abs, θs[1] .- θs[2]) <= 0.003
+  FAIL test_longitudinal.jl:407  ≈(abs(pair), 8.319539450436528, atol = 1.0e-6)
+  FAIL test_longitudinal.jl:408  ≈(-(real(pair)) / abs(pair), 0.24609291251039345, atol = 1.0e-6)
+  FAIL test_longitudinal.jl:419  ≈(phase_margin, 38.74763358217487, atol = 0.05)
+  FAIL test_longitudinal.jl:420  ≈(deg2rad(phase_margin) / ω_c, 0.09160571140244415, atol = 0.0001)
+  FAIL test_longitudinal.jl:421  all((w->begin
+  FAIL test_longitudinal.jl:451  (argmax(θs[1]) - 1) // 200 == 21 // 50
+  FAIL test_longitudinal.jl:453  ≈(maximum(abs, θs[1] .- θs[2]), 0.002113480986360508, atol = 1.0e-5)
+  FAIL test_longitudinal.jl:468  all((h->begin
+  FAIL test_longitudinal.jl:469  all((V->begin
+  FAIL test_longitudinal.jl:470  all((θ->begin
+  FAIL test_longitudinal.jl:539  all((h->begin
+  FAIL test_longitudinal.jl:540  all((V->begin
+  FAIL test_longitudinal.jl:542  ≈(maximum(abs, logged_signal(climb, "plant", :V) .- 50), 3.9244, atol = 0.02)
+  FAIL test_longitudinal.jl:590  ≈(maximum(h), 1050.0632791935348, atol = 0.005)
+  FAIL test_longitudinal.jl:591  ≈(times[findlast((hs->(#= /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3_review/examples/test/test_longitudinal.jl:591 =#
+  FAIL test_longitudinal.jl:634  maximum((logged_signal(hand, "plant", :h))[by_hand]) > 1015
+  FAIL test_longitudinal.jl:638  ≈(low, 988.025, atol = 0.01)
+  FAIL test_longitudinal.jl:639  ≈(high, 1016.7352, atol = 0.01)
+  FAIL test_longitudinal.jl:684  0.0015 <= steady <= 0.0035
+  FAIL test_longitudinal.jl:690  all((h->begin
+  FAIL test_longitudinal.jl:710  ≈(record.t, 726.6468115368581, atol = 0.001)
+  FAIL test_longitudinal.jl:711  n_writes == 6667
+  FAIL test_longitudinal.jl:720  ≈((state(flight, "vehicle/plant")).γ, -0.0303, atol = 0.001)
+  FAIL test_longitudinal.jl:721  ≈((state(flight, "vehicle/plant")).V, 50.0, atol = 0.03)
+  FAIL test_longitudinal.jl:727  length(logged_times(flight)) == 65538
+  FAIL test_longitudinal.jl:731  ≈(h_refs[var"end"], -0.05, atol = 1.0e-6)
+  FAIL test_longitudinal.jl:734  maximum(abs, (logged_signal(flight, "vehicle/plant", :h) .- h_refs)[descending]) <= 0.35
+  FAIL test_longitudinal.jl:764  ≈(record.t, 559.9669062395417, atol = 0.001)
+
+=== O14_CD0_0  [examples/src/longitudinal.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary:                                                                                                                                                                                 | Pass  Fail  Total   Time
+Longitudinal                                                                                                                                                                                  |  239    29    268  36.6s
+  FAIL test_longitudinal.jl:149  ≈(solution.θ, 0.019930198715528237, atol = 1.0e-6)
+  FAIL test_longitudinal.jl:150  ≈(solution.δe, 0.025058167737049112, atol = 1.0e-6)
+  FAIL test_longitudinal.jl:151  ≈(solution.δt, 0.37233719527321874, atol = 1.0e-6)
+  FAIL test_longitudinal.jl:169  ≈(abs(short_period), 5.432560858623229, atol = 0.001)
+  FAIL test_longitudinal.jl:172  ≈(-(real(phugoid)) / abs(phugoid), 0.06699657662280878, atol = 0.001)
+  FAIL test_longitudinal.jl:192  ≈(ẋ.V, 0.40475, atol = 1.0e-6)
+  FAIL test_longitudinal.jl:203  ≈(minimum(Vs), 45.872, atol = 0.001)
+  FAIL test_longitudinal.jl:204  maximum(Vs) == 55.0
+  FAIL test_longitudinal.jl:205  ≈(maximum(logged_signal(page, "", :h)), 1046.016, atol = 0.001)
+  FAIL test_longitudinal.jl:209  all((period->begin
+  FAIL test_longitudinal.jl:250  diverged isa Redstone.StepError{Redstone.NonfiniteState}
+  FAIL test_longitudinal.jl:266  380 <= length(adaptive.t) - 1 <= 460
+  FAIL test_longitudinal.jl:267  airspeed_gap(adaptive, reference) < 0.001
+  FAIL test_longitudinal.jl:351  largest_jump(logged_face(runs.hand_back_at_10, "selection", :δe), runs.hand_back_at_10, 9.9, 10.1) < 0.005
+  FAIL test_longitudinal.jl:369  ≈(maximum(imag, λs), 8.063682350858338, atol = 1.0e-6)
+  FAIL test_longitudinal.jl:370  ≈(maximum(real, λs), -0.051555431912159534, atol = 1.0e-6)
+  FAIL test_longitudinal.jl:407  ≈(abs(pair), 8.319539450436528, atol = 1.0e-6)
+  FAIL test_longitudinal.jl:408  ≈(-(real(pair)) / abs(pair), 0.24609291251039345, atol = 1.0e-6)
+  FAIL test_longitudinal.jl:418  ≈(ω_c, 7.382441258430449, atol = 0.001)
+  FAIL test_longitudinal.jl:421  all((w->begin
+  FAIL test_longitudinal.jl:542  ≈(maximum(abs, logged_signal(climb, "plant", :V) .- 50), 3.9244, atol = 0.02)
+  FAIL test_longitudinal.jl:591  ≈(times[findlast((hs->(#= /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3_review/examples/test/test_longitudinal.jl:591 =#
+  FAIL test_longitudinal.jl:638  ≈(low, 988.025, atol = 0.01)
+  FAIL test_longitudinal.jl:639  ≈(high, 1016.7352, atol = 0.01)
+  FAIL test_longitudinal.jl:710  ≈(record.t, 726.6468115368581, atol = 0.001)
+  FAIL test_longitudinal.jl:720  ≈((state(flight, "vehicle/plant")).γ, -0.0303, atol = 0.001)
+  FAIL test_longitudinal.jl:721  ≈((state(flight, "vehicle/plant")).V, 50.0, atol = 0.03)
+  FAIL test_longitudinal.jl:734  maximum(abs, (logged_signal(flight, "vehicle/plant", :h) .- h_refs)[descending]) <= 0.35
+  FAIL test_longitudinal.jl:764  ≈(record.t, 559.9669062395417, atol = 0.001)
+
+##### delta check at 6888b2c6
+=== S11_cascade_Tt_0.05  [examples/src/longitudinal.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary:                                                                                                                                                                                 | Pass  Fail  Total   Time
+Longitudinal                                                                                                                                                                                  |  268     2    270  34.8s
+  FAIL test_longitudinal.jl:682  ≈(abs(δe_selected[switch] - δe_selected[switch - 1]), 0.000628, atol = 5.0e-5)
+  FAIL test_longitudinal.jl:683  ≈(abs(δt_selected[switch] - δt_selected[switch - 1]), 0.010587, atol = 0.0002)
+
+=== O03_cascade_Tt_0.03  [examples/src/longitudinal.jl | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)]
+Test Summary:                                                                                                                                                                                 | Pass  Fail  Total   Time
+Longitudinal                                                                                                                                                                                  |  269     1    270  35.3s
+  FAIL test_longitudinal.jl:682  ≈(abs(δe_selected[switch] - δe_selected[switch - 1]), 0.000628, atol = 5.0e-5)
+

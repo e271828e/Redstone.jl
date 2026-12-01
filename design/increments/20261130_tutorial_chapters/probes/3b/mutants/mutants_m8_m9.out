@@ -1,0 +1,16 @@
+== M8 Cmq -12 -> -11
+  failing lines: ['158', '159', '160', '161', '175', '192', '194', '198', '266', '320', '326', '340', '358', '381', '382', '463', '533', '534']
+  ['Longitudinal                                                                                                                                                                                  |  226    18    244  36.3s']
+== M9 elevator rate limit 1.0 -> 0.05
+  failing lines: ['460', '461', '462', '463']
+  ['Longitudinal                                                                                                                                                                                  |  240     4    244  36.3s']
+ M docs/make.jl
+ M docs/src/tutorial/index.md
+ M examples/test/test_longitudinal.jl
+?? docs/src/tutorial/approach.md
+?? docs/src/tutorial/engage.md
+?? docs/src/tutorial/replay.md
+ docs/make.jl                       |  3 +++
+ docs/src/tutorial/index.md         |  3 +++
+ examples/test/test_longitudinal.jl | 38 ++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 44 insertions(+)

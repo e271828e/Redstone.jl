@@ -35,7 +35,8 @@ rulings on its findings.
   outputs files and the hunks of the rejected alternatives are
   `tutorial_3a_probes/` and `tutorial_3b_probes/` beside them, with the
   prototypers' own notes inside. The paths this record cites as
-  `hunk_*.md`, `hunks/*` and `p0*` are relative to those two folders.
+  `hunk_*.md`, `hunks/*` and `p0*` are relative to those two folders, kept
+  since 2026-12-01 as `probes/3a/` and `probes/3b/` beside this file.
 - The prototypers ended at 312k and 334k tokens. The second was stopped
   after its report, with two stale wait loops of its own killed. Neither
   answers another session.
@@ -487,3 +488,22 @@ the declaring assembly's `sample_times`.
 **Left**: the user's diff of the arc, the push, and the scratch, by section
 6. The reviewer ended at 388k tokens and answers only its launching
 session. Its worktree is detached at `6888b2c6`.
+
+**What the record keeps of the scratch**, committed on 2026-12-01 as
+`probes/` beside this file, before any worktree goes:
+
+- `probes/3a/`, from `tutorial_3a_probes/`: the four `hunk_*.md`, the
+  probes `p01` to `p05` with their outputs, the mutant driver with its three
+  outputs, the page timing and the prototyper's notes.
+- `probes/3b/`, from `tutorial_3b_probes/`: `hunks/ship_scenario.patch`,
+  the probes under `p01/`, `p02/` and `p03/`, the mutant driver with its two
+  outputs, the build times and the prototyper's notes.
+- `probes/review/`, from `tutorial_3_review_probes/`: the mutant driver with
+  its output, the delta check's two runs included, the three probes with
+  their logs and the reviewer's notes.
+
+Left out, each derivable from the tree or of no use to the record: the
+three built sites, the skeletons before the prose and the scripts that
+filled them, the build and gate logs, the rejected Bode figure's PNG, the
+per-mutant logs, the fetched pages of the inspector, and the copies of the
+package's and the testset's files.

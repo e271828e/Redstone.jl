@@ -1,0 +1,207 @@
+=== h_ctl Kp 0.012
+['Longitudinal                                                                                                                                                                                  |  246     5    251  39.2s']
+failing testsets:
+chapter 5: the autopilot holds the altitude step (§13.7): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:542
+  Expression: ≈(maximum(abs, logged_signal(climb, "plant", :V) .- 50), 3.9244, atol = 0.02)
+   Evaluated: 3.627041540680203 ≈ 3.9244 (atol=0.02)
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:537 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:542 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 5: the climb peaks at 1050.06 m and stays within 1 m of the reference from 24.3 s on, and the altitude's noise reads 0.132 m per sample at the air data's ticks (§7.3, §13.7): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:590
+  Expression: ≈(maximum(h), 1050.0632791935348, atol = 0.005)
+   Evaluated: 1050.0722718884722 ≈ 1050.0632791935348 (atol=0.005)
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:587 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:590 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 5: the climb peaks at 1050.06 m and stays within 1 m of the reference from 24.3 s on, and the altitude's noise reads 0.132 m per sample at the air data's ticks (§7.3, §13.7): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:591
+  Expression: ≈(times[findlast((hs->(#= /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:591 =#
+                    abs(hs - 1050) > 1)), h)], 24.3325, atol = 0.05)
+   Evaluated: 35.5225 ≈ 24.3325 (atol=0.05)
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:587 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:591 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 7: the approach flies chapter 6's flight, then descends to a touchdown that stops the run (§2.3, §13.5, D-316): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:694
+  Expression: ≈(record.t, 726.6468115368581, atol = 0.001)
+   Evaluated: 726.6496397205581 ≈ 726.6468115368581 (atol=0.001)
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:691 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:694 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 8: a checkpoint at the top of the descent flies a second approach (§12.6): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:726
+  Expression: ≈(record.t, 559.9669062395417, atol = 0.001)
+   Evaluated: 559.958960915045 ≈ 559.9669062395417 (atol=0.001)
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:721 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:726 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+Test Summary:
+chapter 1: the declared defaults at half throttle are no equilibrium, and from the companion's rounded trim the open loop swings between 46 and 55 m/s, 46 m up, at a 27.3 s period (§10.2)
+chapter 2: an empty baseline trims to the same point, the aircraft rests on the committed trim, and at 20 m/s the trim stalls on the pitch bound and commits nothing (§14.8)
+chapter 3: the Jacobian's entries are exact and match central differences, and the short period bounds the step (§14.10, §10.2)
+chapter 4: the continuous pitch hold linearizes with unit DC gain, the discrete one refuses (§14.10, D-272)
+chapter 4: the continuous step peaks at 0.42 s, the tiers differ by 0.0021 rad at most, and a half-sample delay in the hand-built loop predicts the discrete peak (§6.3)
+chapter 4: the discrete pitch hold at 50 Hz follows the continuous one through a step (§6.3)
+chapter 4: the discrete pitch hold takes its base tick from its one anchor, refuses its integral term as a state, and moves the elevator only at its 50 Hz ticks (§6.3, §9.2, §14.3)
+chapter 4: the loop through the elevator crosses over at 7.38 rad/s with 38.7° of phase margin, a delay margin of 92 ms and a phase that never reaches -180° (§14.10)
+chapter 4: the pitch hold rests at the trim, and its linearization equals the loop assembled by hand from the aircraft's A and B and the gains (§14.10)
+chapter 5: each sensor samples and holds at its rate, each noise of its declared density and its own seed (§3.2, §7.3)
+chapter 5: the autopilot holds the altitude step (§13.7)
+chapter 5: the autopilot rests at the trim (§14.5)
+chapter 5: the autopilot without a base tick is refused, naming its fourteen unanchored discrete components (§9.2)
+chapter 5: the climb peaks at 1050.06 m and stays within 1 m of the reference from 24.3 s on, and the altitude's noise reads 0.132 m per sample at the air data's ticks (§7.3, §13.7)
+chapter 5: the pitch-rate loop ticks at 200 Hz, the attitude loop at 50 Hz, the altitude and airspeed loops at 10 Hz (§6.3)
+chapter 6: once engaged the autopilot recaptures the reference altitude (§13.7)
+chapter 6: the pilot's staged commands and the engage land on their ticks (§11.3)
+chapter 6: the standby cascade tracks the pilot and the engage is bumpless (D-385)
+chapter 6: the tracking wires without the delays close an algebraic loop per switch (§5.4, §13.8)
+chapter 7: the approach flies chapter 6's flight, then descends to a touchdown that stops the run (§2.3, §13.5, D-316)
+chapter 8: a checkpoint at the top of the descent flies a second approach (§12.6)
+chapter 8: the whole flight replays bit-identically from its trace, touchdown included (§12.7)
+
+=== h noise seed 8
+['Longitudinal                                                                                                                                                                                  |  247     4    251  39.0s']
+failing testsets:
+chapter 5: the climb peaks at 1050.06 m and stays within 1 m of the reference from 24.3 s on, and the altitude's noise reads 0.132 m per sample at the air data's ticks (§7.3, §13.7): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:591
+  Expression: ≈(times[findlast((hs->(#= /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:591 =#
+                    abs(hs - 1050) > 1)), h)], 24.3325, atol = 0.05)
+   Evaluated: 24.19 ≈ 24.3325 (atol=0.05)
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:587 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:591 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 5: the climb peaks at 1050.06 m and stays within 1 m of the reference from 24.3 s on, and the altitude's noise reads 0.132 m per sample at the air data's ticks (§7.3, §13.7): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:595
+  Expression: ≈(sqrt(sum(abs2, noise) / length(noise)), 0.1321775674523705, atol = 0.001)
+   Evaluated: 0.13854290703975358 ≈ 0.1321775674523705 (atol=0.001)
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:587 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:595 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 7: the approach flies chapter 6's flight, then descends to a touchdown that stops the run (§2.3, §13.5, D-316): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:694
+  Expression: ≈(record.t, 726.6468115368581, atol = 0.001)
+   Evaluated: 726.6954448838843 ≈ 726.6468115368581 (atol=0.001)
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:691 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:694 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+
+chapter 8: a checkpoint at the top of the descent flies a second approach (§12.6): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:726
+  Expression: ≈(record.t, 559.9669062395417, atol = 0.001)
+   Evaluated: 560.0014102373851 ≈ 559.9669062395417 (atol=0.001)
+  Stacktrace:
+   [1] top-level scope
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:134
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:721 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/tutorial_3a/examples/test/test_longitudinal.jl:726 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+Test Summary:
+chapter 1: the declared defaults at half throttle are no equilibrium, and from the companion's rounded trim the open loop swings between 46 and 55 m/s, 46 m up, at a 27.3 s period (§10.2)
+chapter 2: an empty baseline trims to the same point, the aircraft rests on the committed trim, and at 20 m/s the trim stalls on the pitch bound and commits nothing (§14.8)
+chapter 3: the Jacobian's entries are exact and match central differences, and the short period bounds the step (§14.10, §10.2)
+chapter 4: the continuous pitch hold linearizes with unit DC gain, the discrete one refuses (§14.10, D-272)
+chapter 4: the continuous step peaks at 0.42 s, the tiers differ by 0.0021 rad at most, and a half-sample delay in the hand-built loop predicts the discrete peak (§6.3)
+chapter 4: the discrete pitch hold at 50 Hz follows the continuous one through a step (§6.3)
+chapter 4: the discrete pitch hold takes its base tick from its one anchor, refuses its integral term as a state, and moves the elevator only at its 50 Hz ticks (§6.3, §9.2, §14.3)
+chapter 4: the loop through the elevator crosses over at 7.38 rad/s with 38.7° of phase margin, a delay margin of 92 ms and a phase that never reaches -180° (§14.10)
+chapter 4: the pitch hold rests at the trim, and its linearization equals the loop assembled by hand from the aircraft's A and B and the gains (§14.10)
+chapter 5: each sensor samples and holds at its rate, each noise of its declared density and its own seed (§3.2, §7.3)
+chapter 5: the autopilot holds the altitude step (§13.7)
+chapter 5: the autopilot rests at the trim (§14.5)
+chapter 5: the autopilot without a base tick is refused, naming its fourteen unanchored discrete components (§9.2)
+chapter 5: the climb peaks at 1050.06 m and stays within 1 m of the reference from 24.3 s on, and the altitude's noise reads 0.132 m per sample at the air data's ticks (§7.3, §13.7)
+chapter 5: the pitch-rate loop ticks at 200 Hz, the attitude loop at 50 Hz, the altitude and airspeed loops at 10 Hz (§6.3)
+chapter 6: once engaged the autopilot recaptures the reference altitude (§13.7)
+chapter 6: the pilot's staged commands and the engage land on their ticks (§11.3)
+chapter 6: the standby cascade tracks the pilot and the engage is bumpless (D-385)
+chapter 6: the tracking wires without the delays close an algebraic loop per switch (§5.4, §13.8)
+chapter 7: the approach flies chapter 6's flight, then descends to a touchdown that stops the run (§2.3, §13.5, D-316)
+chapter 8: a checkpoint at the top of the descent flies a second approach (§12.6)
+chapter 8: the whole flight replays bit-identically from its trace, touchdown included (§12.7)
+

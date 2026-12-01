@@ -1,0 +1,31 @@
+== M1 elevator lag 0.05 -> 0.1
+  failing lines: ['122', '123', '458', '463']
+  ['Longitudinal                                                                                                                                                                                  |  242     1    243  39.3s']
+== M2 guard non-localized (Bool)
+  failing lines: ['122', '123', '602', '611', '619', '651', '660']
+  ['Longitudinal                                                                                                                                                                                  |  240     3    243  38.4s']
+== M3 q_ctl Kp -0.2 -> -0.4
+  failing lines: ['122', '123', '458', '463', '543', '544', '579', '602', '605']
+  ['Longitudinal                                                                                                                                                                                  |  239     4    243  38.1s']
+== M4 approach passthrough with the default prefix
+  failing lines: ['122', '123', '589', '601', '602', '605', '606', '607', '608', '609', '610', '611', '612', '615', '619', '622', '623', '624', '635', '637', '638', '639', '642', '643', '651', '658', '659', '660', '664']
+  ['Longitudinal                                                                                                                                                                                  |  218    10     14    242  37.8s']
+== M5 V_ctl Ki 0.05 -> 0.0
+  failing lines: ['122', '123', '458', '461', '463', '602', '615', '616', '651', '658']
+  ['Longitudinal                                                                                                                                                                                  |  238     5    243  36.4s']
+== M6 test descent at 1.6 m/s
+  failing lines: ['122', '123', '602', '605', '606', '615', '626']
+  ['Longitudinal                                                                                                                                                                                  |  239     4    243  38.4s']
+== M7 piloted's first two root inputs swapped
+  failing lines: ['122', '123', '589', '635', '639']
+  ['Longitudinal                                                                                                                                                                                  |  241     2    243  38.4s']
+ M docs/make.jl
+ M docs/src/tutorial/index.md
+ M examples/test/test_longitudinal.jl
+?? docs/src/tutorial/approach.md
+?? docs/src/tutorial/engage.md
+?? docs/src/tutorial/replay.md
+ docs/make.jl                       |  3 +++
+ docs/src/tutorial/index.md         |  3 +++
+ examples/test/test_longitudinal.jl | 37 +++++++++++++++++++++++++++++++++++++
+ 3 files changed, 43 insertions(+)

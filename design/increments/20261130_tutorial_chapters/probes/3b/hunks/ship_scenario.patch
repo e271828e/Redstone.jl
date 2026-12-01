@@ -1,0 +1,55 @@
+--- a/RedstoneExamples.jl	2026-11-30 21:26:17
++++ b/RedstoneExamples.jl	2026-11-30 21:26:17
+@@ -12,7 +12,7 @@
+ using Redstone
+ import Redstone: AbstractComponent, StateEvent, x_init, m_init, s_init, u_types, y_types, y_state, y_direct, x_deriv,
+     state_events, set, at, combine, TrimProblem, reads, get_state, get_deriv,
+-    get_input_face, get_output, taps, Absolute, Relative, Group, input_passthrough
++    get_input_face, get_output, taps, Absolute, Relative, Group, input_passthrough, step!, stage!, lifecycle
+ import Redstone.Library: Constant, Source, Step, StopRequest, GaussianWhiteNoise, SumJunction,
+     Junction, Pack, Unpack, Switch, UnitDelay, RateLimiter, FirstOrderLag, PID, DiscretePID, DiscreteLQRTracker
+ using StaticArrays: SMatrix, SVector
+--- a/longitudinal.jl	2026-11-30 21:26:17
++++ b/longitudinal.jl	2026-11-30 21:26:17
+@@ -387,6 +387,41 @@
+                                set(u = (δe_pilot = solution.δe, δt_pilot = solution.δt, engage = false)))
+ 
+ """
++    fly_by_hand!(sim, solution)
++
++Chapter 6's flight by hand, on `piloted` or on `approach`, whose root inputs are
++the same, from `hand_flown(solution)`: the pilot holds the trim, pulls the
++elevator 0.02 rad over `[5, 7)` s and engages the autopilot at 30 s. It stages
++each write while the simulation is stopped at its time, so the write applies at
++the top of the next frame and a discrete component reads it at its next tick,
++and it leaves the run open at 30 s.
++"""
++function fly_by_hand!(sim, solution)
++    step!(sim; t_plus = 5)
++    stage!(sim, "δe_pilot" => solution.δe - 0.02)
++    step!(sim; t_plus = 2)
++    stage!(sim, "δe_pilot" => solution.δe)
++    step!(sim; t_plus = 23)
++    stage!(sim, "engage" => true)
++end
++
++"""
++    descend!(sim; sink_rate = 1.5)
++
++Chapter 7's descent on `approach`: the run lowers the reference `h_ref` from
++1000 m by `sink_rate / 10` every 0.1 s, one write per tick of the altitude
++loop, until the stop request ends the run. `longitudinal_aircraft.md`, section 5.
++"""
++function descend!(sim; sink_rate = 1.5)
++    h_ref = 1000.0
++    while lifecycle(sim) !== :stopped
++        h_ref -= sink_rate / 10
++        stage!(sim, "h_ref" => h_ref)
++        step!(sim; t_plus = 1//10)
++    end
++end
++
++"""
+     approach(solution; noise_psd = sensor_noise_psd)
+ 
+ Chapter 7's model: `piloted`'s as the child `vehicle`, with the ground and a

@@ -1,0 +1,101 @@
+== build(pitch_hold())
+Build: 2 components (2 continuous, 0 discrete); activations: Float64; no warnings
+  Structure: 2 components, no anchors, no rate scopes; root inputs: θ_ref, δt
+    components:
+      path   tier        anchor  Dₐ  Φₐ  rates
+      plant  continuous  A₀      1   0   —
+      θ_ctl  continuous  A₀      1   0   —
+    anchors:
+      anchor  Δt       τ     scope  key
+      A₀      Δt_base  0//1  —      —
+    input routes:
+      θ_ref → θ_ctl/r
+      δt → plant/δt
+  Outputs: execution order over 2 components
+    component  stage 1           stage 2
+    plant      V, γ, θ, q, h, α  —
+    θ_ctl      —                 u, u_raw
+  feedthrough: none
+  Events: no events over 2 components
+  warnings: none
+
+== Deployment discrete
+Deployment: Δt_frame = 1//200, Δt_base = 1//50, h_max = 1//200, RK4(); firing_budget = 4, localization_tol = 1.0e-6, localization_budget = 8, attempt_budget = 7
+  steps per frame: 1
+  build: Build(2 components, activations: Float64)
+  schedule: 1 row, hyperperiod 1 base tick
+    Δt_base: 1//50, the coarsest admissible
+    anchors:
+      anchor  Δt     τ     D₀  Φ₀
+      A₀      1//50  0//1  1   0
+      A₁      1//50  0//1  1   0
+    components:
+      path   anchor  Dₐ  Φₐ  D₀  Φ₀  Δt     τ
+      θ_ctl  A₁      1   0   1   0   1//50  0//1
+    chart, 4 columns of 1//200 s over 1 base tick and 4 frames:
+                  0
+      frame tops  ││││
+      θ_ctl       ●
+  warnings: none
+
+== dsim
+Simulation: built
+  input mode: live
+  deployment: Deployment(Δt_frame = 1//200, Δt_base = 1//50, h_max = 1//200, RK4())
+  log: no snapshots
+  devices: none
+  warnings: none
+
+== refusal
+DiagnosticError: 2 diagnostics
+  TapResolution: the read labeled `θ_ref` is get_input_face(:θ_ref) (tap `u`), and root input `θ_ref` is unseedable by tier: consumer `θ_ctl` is on the discrete tier, which the pass holds, so the cell carries no partials at any activation — tap the continuous cell that consumer drives, or take the recorded step map Φ (§14.10, D-272)
+  TapResolution: the read labeled `ξ` is get_state("θ_ctl", :q) (tap `x`), and `θ_ctl` is a discrete component — the pass holds the discrete tier frozen, so a tap on its store `s.q` could only yield a zero row and column; the recorded next move is the sampled-data step map Φ (§14.10, D-197)
+== wrong condition key x on discrete
+DiagnosticError: 1 diagnostics
+  ConditionResolution: `x.q` at `θ_ctl` — `θ_ctl` is a discrete component and declares no `x_init`; the discrete tier's state is `s` (D-195) (§14.3) [combine[2] → at("θ_ctl") → set(x).q]
+== labeled closed
+Linearization: 5 states, 1 input, 1 output
+  states:
+       x₀          ẋ₀
+    V  50.0        5.33191e-14
+    γ   0.0        4.59138e-12
+    θ   0.0199302  0.0
+    q   0.0        2.62017e-13
+    ξ   0.0250582  0.0
+  inputs:
+           u₀
+    θ_ref  0.0199302
+  outputs:
+       y₀
+    θ  0.0199302
+  A:
+        V             γ          θ         q        ξ
+    V  -0.0372263    -4.89572   -4.91428   0.0      0.0
+    γ   0.00783316   -2.46861    2.46861   0.0      0.0
+    θ   0.0           0.0        0.0       1.0      0.0
+    q   1.04807e-14  20.4167   -69.4167   -3.675  -24.5
+    ξ   0.0           0.0        1.0       0.0      0.0
+  B:
+       θ_ref
+    V   0.0
+    γ   0.0
+    θ   0.0
+    q  49.0
+    ξ  -1.0
+  C:
+       V    γ    θ    q    ξ
+    θ  0.0  0.0  1.0  0.0  0.0
+  D:
+       θ_ref
+    θ  0.0
+
+typeof(plant.A[1:4, 1:4]) = Matrix{Float64}
+typeof(plant.B[1:4, 1]) = Vector{Float64}
+plant.A[[:V, :γ, :θ, :q], [:V, :γ, :θ, :q]] = [-0.037226324916712204 -4.895724671096536 -4.914275328903464 0.0; 0.007833159474029941 -2.4686131624583574 2.4686131624583574 0.0; 0.0 0.0 0.0 1.0; 1.0480678824809077e-14 20.416666666666668 -20.416666666666668 -3.675]
+Simulation: stopped, frame 1800 at t = 9.0
+  input mode: live
+  deployment: Deployment(Δt_frame = 1//200, h_max = 1//200, RK4())
+  termination: EndTimeReached at t = 9.0
+  log: 1801 snapshots
+  devices: none
+  warnings: none
