@@ -154,22 +154,6 @@ breaking user code, and each may benefit from user feedback first.
   the item covers those sites: `_passes_frame` and the guard of
   `_inputs_spelling` in `src/declare.jl` (§13.2), and the two catches of
   `_classify` in `src/tracer.jl` (§13.8, D-491).
-  - **The pause wait's hang at one thread.** A real SIGINT into the pause
-    wait at `-t 1` with a device rostered hangs the run: 1.13 throws the
-    interrupt into whichever task is current on thread 1, which is not the
-    parked loop (§12.4, D-268). Under 1.15 the pause wait is a cancellation
-    point, so the case does not exist there; whether it is fixed on 1.13 is
-    settled with the floor when this item lands. Evidence:
-    `design/increments/20261105_interrupt_status/probe_pause_wait_t1.jl`.
-  - **A forced throw inside the tail's bookkeeping.** A forced throw that
-    lands in the few writes between the bookkeeping's mask and the store
-    that clears the running flag leaves the lifecycle `running`, possibly
-    with no record, every service refusing (§12.4, D-268). The presentation
-    of the residue, the one step there that prints, now follows those
-    writes. No test can place a throw in what is left. Whether a retrying
-    `try` around the bookkeeping closes it is settled when this item lands.
-    Evidence:
-    `design/reports/20261124_doc_conformance/probes/user_rows/s12b236_masked_bookkeeping.jl`.
 - **Julia 1.14 readiness.** On 1.14.0-beta2 Julia types a field read of a
   partially known `NamedTuple` as `Union{}` when inference does not know the
   names, and the process dies with an illegal instruction. The inference is
