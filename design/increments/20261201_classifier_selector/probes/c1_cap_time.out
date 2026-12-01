@@ -1,0 +1,4 @@
+AllFlagsPick{1}: real, traced ["p" => :global, "g" => :global]; first 1.7 s, again 0.001 s, per combination 419.7 µs
+AllFlagsPick{10}: real, traced ["p" => :global, "g" => :global]; first 0.34 s, again 0.019 s, per combination 18.2 µs
+AllFlagsPick{16}: real, traced ["p" => :global, "g" => :global]; first 1.44 s, again 1.069 s, per combination 16.3 µs
+AllFlagsPick{17}: real, traced ["p" => :structural, "g" => :global]; first 0.17 s, again 0.001 s, per combination - µs

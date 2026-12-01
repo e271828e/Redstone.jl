@@ -1,0 +1,7 @@
+GearPick, loop through a          real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :structural, "g" => :global]
+GearPick, loop through b          real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :structural, "g" => :global]
+ArmThrows, loop through a         real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :structural, "g" => :global]
+
+algebraic loop among `p`, `g`: p/y → g/e, g/out → p/a — real: direct dependencies run all the way around it (`p` assumed from its declarations, the rest traced from their code); break it with a state, a `y_state` port, or a `UnitDelay`, which makes the signal discrete, sampled every base tick and held in between (§5.5)
+
+with a UnitDelay: builds

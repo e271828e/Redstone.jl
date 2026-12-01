@@ -1,0 +1,8 @@
+DiscretePID, v through Select           real, dead Tuple{String, Symbol, Symbol}[], traced ["s" => :global, "controller" => :structural, "sat" => :global]
+PID, v through Select                   artificial, dead [("controller", :v, :u)], traced ["s" => :global, "controller" => :global, "sat" => :global]
+DiscreteLQRTracker, v through Select    real, dead Tuple{String, Symbol, Symbol}[], traced ["controller" => :structural, "feedback" => :global, "s" => :global]
+DiscreteLQRTracker, z_ref through Selectreal, dead Tuple{String, Symbol, Symbol}[], traced ["controller" => :structural, "feedback" => :global, "s" => :global]
+LQRTracker, z_ref through Select        real, dead Tuple{String, Symbol, Symbol}[], traced ["controller" => :global, "feedback" => :global, "s" => :global]
+LQRTracker, v through Select            artificial, dead [("controller", :v, :u)], traced ["controller" => :global, "feedback" => :global, "s" => :global]
+
+algebraic loop among `s`, `controller`, `sat`: s/y → controller/v, controller/u → sat/u, sat/y → s/AUTO — real: direct dependencies run all the way around it (`controller` assumed from its declarations, the rest checked exactly from their code); break it with a state, a `y_state` port, or a `UnitDelay`, which makes the signal discrete, sampled every base tick and held in between (§5.5)

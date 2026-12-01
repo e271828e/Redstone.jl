@@ -13,23 +13,20 @@ prototype settles it becomes the increment's record.
 
 ## 1. The state on 2026-12-01
 
-- The amendment lands with the commit that adds this file: §13.8, D-491,
-  the annotations on D-349, D-343 and D-012, and `../../pending.md`. The
-  user approved its wording, and the sentence on what a member's trace
-  covers with ruling 7.
-- The code is prototyped and not landed. The prototype's worktree is
-  `../Redstone.jl-worktrees/classifier_selector`, with its probes and the
-  prototyper's notes in
-  `../Redstone.jl-worktrees/classifier_selector_probes/`. It started from
-  the report's `probes/g04_cure_tracer.patch` and
-  `probes/g04_red_tests.patch` at `772b4fde`, passed the gate there with
-  rulings 1 to 7 applied, 11329 of 11329, and is being moved to master's
-  tip `4abf785c` with ruling 8.
+- The amendment is landed and pushed as `88f7ef76`: §13.8, D-491, the
+  annotations on D-349, D-343 and D-012, and `../../pending.md`. Another
+  session's push carried it.
+- The code is prototyped and not landed. The prototype is the
+  implementation, so this file is the increment's record and no brief is
+  written. A high-tier agent prototyped it in
+  `../Redstone.jl-worktrees/classifier_selector`, from the report's
+  `probes/g04_cure_tracer.patch` and `probes/g04_red_tests.patch`, with
+  rulings 1 to 8 applied. Its patch is `classifier_selector_tip.patch`
+  beside this file and applies to `4abf785c`. Its probes, its mutant
+  scripts and its own notes are in `probes/` here.
 - The tutorial's increment 4 landed first, as `847a50ae`, so the pin on
-  chapter 9's bypassed cycle, `probes/g04_red_test_examples.diff` in the
-  report's folder, lands with this increment's code.
-- Next: the record's sections in this file, shown to the user; the code
-  commit; the cold review.
+  chapter 9's bypassed cycle is in the patch.
+- Next: the code commit, the cold review of section 10, the fixes.
 
 ## 2. The user's rulings
 
@@ -138,5 +135,175 @@ given at the time.
   zero-argument constructor, ships the whole cluster unclassified, before
   and after the cure: the classifier makes the face's value with
   `probe_value`, whose default calls the type's zero-argument constructor.
-  The prototyper's probe is `b6_tuple_on_loop.jl`. It takes a bullet of its
-  own in `../../pending.md`, committed with the amendment.
+  The prototyper's probe is `probes/b6_tuple_on_loop.jl`. Under ruling 3
+  that member traces structurally and the loop reads real. The bullet "A
+  structured face on a cycle leaves it unclassified" of `../../pending.md`
+  holds the rest.
+
+## 4. The shape built
+
+Per file of `classifier_selector_tip.patch`, 11 files, 372 lines added and
+82 removed.
+
+- `src/tracer.jl`. A new part, "the `Bool` and enum leaves", holds
+  `_is_bool_or_enum`, `_every_value` and `_substitute_leaves!`, which
+  rebuilds a value with each such leaf replaced by the next value of a
+  choice. `_member_inputs` makes a member's seeded inputs and reads its
+  mode store. `_trace_direct` and `_trace_sampled` take the choice, and
+  `_trace_direct` hands `y_direct` a fresh `Ref` of the substituted modes.
+  `_trace_member` is new and is one member's whole trace: the tier and
+  face-count test, the declarations at the tracer's scalar, the
+  walking-leaf test, the count of combinations against 65,536 in
+  `Float64`, one evaluation per combination with the sampled fallback on
+  `Undecidable`, and the union. It returns the mode and a matrix of
+  whether each hop holds. `_classify` calls it under a catch that makes
+  the member structural, and both that catch and the outer guard rethrow
+  an `InternalInvariant` and an `InterruptException`. The comment above
+  the lifted functions and `_classify`'s docstring say structural where
+  they said unclassified.
+- `src/diagnostics.jl`. `message(d::AlgebraicCycle)` gives each dead hop
+  of a globally traced member, on an artificial verdict, the clause of
+  ruling 2. `_modes` says "traced from their code". The kind's docstring
+  says when the classification is absent.
+- `src/descriptor.json`. The `Cycle` description says the classification
+  is absent when a failure outside the members' traces threw. No field
+  changes.
+- `test/fixtures.jl`. `FlagPick`, `ModePick`, `AllFlagsPick{N}`,
+  `Command{T}` with `CommandPick` and `CommandPacker`, `ThrowingArm`,
+  `InterruptingArm` and `Latched`.
+- `test/test_build.jl`, `test/test_library.jl`, `test/test_diagnostics.jl`,
+  `test/test_descriptor.jl`, `examples/test/test_longitudinal.jl`: the
+  testsets of section 7.
+- `design/code_map.md`, the `src/tracer.jl` entry, and
+  `design/rules/code_rules.md`, the caveat on a cluster of discrete
+  members.
+
+## 5. Measurements
+
+Every figure is the prototyper's, under the gate's flags with
+`--check-bounds=yes`, on Julia 1.13.3.
+
+- The gate at `4abf785c` with the patch: 11333 of 11333 in 11 min 33 s.
+  The tip's baseline is 11297, and the patch adds 36: build 16, library
+  17, descriptor 2, diagnostics 1. The `Dual` sweep covers 153 and skips
+  63, the pinned count unchanged.
+- The examples' runner at the tip with the patch: Longitudinal 340 of
+  340, the tip's 339 plus the pin.
+- The cap's pins, `probes/c1_cap_time.out`: `AllFlagsPick{16}` runs its
+  65,536 evaluations in 1.07 s, 1.44 s on the first call, about 16 µs
+  each. `AllFlagsPick{17}` goes structural in 0.17 s. The build file took
+  about 3 s more in the gate.
+- The heaviest continuous stage 2 in the library,
+  `probes/c2_heavy_stage.out`: `LQRTracker` with hold and tracking at 12
+  states, 6 inputs and 6 tracked outputs runs 64 combinations in 1.85 ms,
+  at most 28.8 µs each with the build's fixed cost included. At the cap
+  that is about 1.9 s, and about 15 s under the sampled fallback's eight
+  evaluations. D-491's Rationale carries the two figures.
+- A refused build with 64 combinations took 1.4 ms against 1.3 ms with 2,
+  `probes/b1_cap_after.out`.
+
+## 6. Readings the prototype took
+
+Rulings 1 to 8 of section 2 settle the seams the prototyper raised. It
+took three more readings in its last round, which no ruling covers and
+the cold review weighs.
+
+- The interrupt's pin is one test through the member's path, which pins
+  both catches, since the member catch's rethrow is the only way a test
+  reaches the guard's line. A test of the guard alone would need a
+  fixture with state across calls.
+- The unclassified form has no pin at the build. It is pinned at the
+  descriptor on a hand-made carrier, and its message by the rendering row
+  that was there. A fixture that throws on its second probe would need
+  state across calls, and the `Dual` sweep would build it too.
+- Chapter 9's testset title gains "real", since a testset's name states
+  its property.
+
+## 7. What the tests pin, by property
+
+Each line gives the testset, its file, and the mutant that turns it red
+with the count of failing assertions. The mutant scripts are
+`probes/mutate.py`, `mutate2.py` and `mutate3.py` with their runners.
+
+- "a member that picks an input by a `Bool` or an enum is traced under
+  every value of it (§13.8)", `test_build.jl`. The cure reverted: 8, with
+  the two library testsets below. Inputs only, the modes dropped: 2,
+  `ModePick` here and `Latched` below.
+- "a `Bool` inside a struct-valued face is traced under both its values
+  (§13.8)", `test_build.jl`. Leaves read only at a value's top: 6, across
+  this testset, the cap's and `ModePick`.
+- "past 65,536 combinations of `Bool` and enum values a member traces
+  structurally (§13.8)", `test_build.jl`. The cap doubled: 1, 17 flags
+  traced `:global`. The cap halved: 1, 16 flags `:structural`.
+- "a member whose trace throws traces structurally, and the others keep
+  their maps (§13.8)", `test_build.jl`, three cases: a `TypedGain` pair,
+  `ThrowingArm` beside `DerivativeFed` with the dead hop kept, and
+  `Latched` through `b`. No member catch: 8, one of them
+  `test_descriptor.jl`'s. The throwing combination skipped: 4.
+- "an interrupt inside a member's trace leaves the build, never the
+  verdict (§13.8)", `test_build.jl`. The member catch swallowing the
+  interrupt: 1. The guard swallowing it: 1.
+- "a loop through the input a switch is not picking is real (§5.4,
+  §13.8)" and "a loop through an input a select is not picking is real
+  (§5.4, §13.8)", `test_library.jl`. The cure reverted, as above. The
+  first also pins ruling 6, a `Switch` fed by a constant.
+- The rendering rows of `test_diagnostics.jl`. The global clause dropped:
+  1. The clause added on a real verdict's chord: 1. "exactly" restored:
+  3. A sampled hop taking the global clause: 1.
+- The unclassified carrier at the descriptor, `test_descriptor.jl`.
+- "chapter 9: the tracking wires without the delays close one real
+  algebraic loop through both selects and both controllers (§5.4,
+  §13.8)", `examples/test/test_longitudinal.jl`. The cure reverted: 2,
+  with the four `Select` hops listed dead.
+
+The pinned artificial verdict of the continuous `PID` with hold and
+tracking stands, its `engaged` enumerated and `v` dead under both values.
+The docstrings of `DiscretePID` and `DiscreteLQRTracker` on a cycle
+classified real are true again, `probes/b4_docstrings_after.out`.
+
+## 8. Bookkeeping
+
+- The docs commit `88f7ef76`: `design/spec.md` §13.8, `design/log.md`
+  D-491 with the annotations, `design/pending.md`.
+- The code commit: the patch's eleven files, this file, the patch and
+  `probes/`. `design/pending.md`'s bullet takes the stage reached.
+- After the review and its fixes the bullet retires.
+- `docs/src/tutorial/engage.md` prints chapter 6's two cycle messages
+  live, and each changes in one phrase, "checked exactly" to "traced".
+  No committed output holds the old text.
+
+## 9. Out of scope
+
+- A structured face on a cycle, the bullet of `../../pending.md` named in
+  section 3.
+- A branch on a number, the state or the time, which the trace follows at
+  the probe point and the message now qualifies.
+- A flag on the members whose evaluation decided a branch on an untagged
+  value, rejected in D-491.
+
+## 10. The cold review
+
+An independent high-tier agent reviews the code commit with an open mind,
+and an empty review is acceptable. Its charter:
+
+- The gate on the Julia floor `Project.toml` declares, and the examples'
+  runner.
+- Each rule reverted alone on a scratch copy to show a test goes red: the
+  enumeration, the modes, the nested leaves, the cap, the member catch,
+  each interrupt line, each wording clause. A surviving mutant is a
+  missing test or a survivor named with its reason.
+- The code against §13.8 as amended and D-491, sentence by sentence, and
+  against `../../rules/code_rules.md`, the naming rules included.
+- Probes of its own outside the tree: a sampled member with a `Bool`
+  leaf, so that the fallback runs per combination; an enum with one
+  instance; a member with no such leaf, which must trace as before; a
+  `Bool` on a face inside the cluster; a mode store that is one bare
+  `Bool`; a workspace or a stage-1 hand-down beside the substituted
+  modes.
+- The three readings of section 6.
+- One item the coordinator already holds: the comment in `_trace_member`
+  that still calls the global tracer "exact in one evaluation", which
+  D-491 reworded.
+- Every remaining statement of the old rules in `src/`, `test/`, `docs/`
+  and the companions: one evaluation per member, and a cluster
+  unclassified on a member's throw.

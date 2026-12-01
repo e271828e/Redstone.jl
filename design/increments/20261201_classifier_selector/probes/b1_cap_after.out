@@ -1,0 +1,16 @@
+FlagsPick{6} (inputs), loop through a         real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :global, "g" => :global]
+ModesPick{6} (modes), loop through a          real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :global, "g" => :global]
+FlagsPick{6} (inputs), loop through c         artificial, dead [("p", :c, :y)], traced ["p" => :global, "g" => :global]
+ModesPick{6} (modes), loop through c          artificial, dead [("p", :c, :y)], traced ["p" => :global, "g" => :global]
+FlagsPick{7} (inputs), loop through a         real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :structural, "g" => :global]
+ModesPick{7} (modes), loop through a          real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :structural, "g" => :global]
+FlagsPick{7} (inputs), loop through c         real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :structural, "g" => :global]
+ModesPick{7} (modes), loop through c          real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :structural, "g" => :global]
+WidePick (65 instances), loop through a       real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :structural, "g" => :global]
+WidePick (65 instances), loop through c       real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :structural, "g" => :global]
+
+FlagsPick{6} through c: algebraic loop among `p`, `g`: p/y → g/e, g/out → p/c — artificial at port level: `p`'s `y` does not route `c`; split `p`, or narrow the neighbor's contract if `c` is consumed only in a fallback branch (§5.4)
+FlagsPick{7} through c: algebraic loop among `p`, `g`: p/y → g/e, g/out → p/c — real: direct dependencies run all the way around it (`p` assumed from its declarations, the rest checked exactly from their code); break it with a state, a `y_state` port, or a `UnitDelay`, which makes the signal discrete, sampled every base tick and held in between (§5.5)
+
+FlagsPick{1}: a refused build in 1.3 ms
+FlagsPick{6}: a refused build in 1.4 ms

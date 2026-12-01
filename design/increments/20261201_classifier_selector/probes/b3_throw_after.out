@@ -1,0 +1,7 @@
+GearPick, loop through a          nothing, dead Tuple{String, Symbol, Symbol}[], traced Pair{String, Symbol}[]
+GearPick, loop through b          nothing, dead Tuple{String, Symbol, Symbol}[], traced Pair{String, Symbol}[]
+ArmThrows, loop through a         nothing, dead Tuple{String, Symbol, Symbol}[], traced Pair{String, Symbol}[]
+
+algebraic loop among `p`, `g`: p/y → g/e, g/out → p/a — break it with a state, a `y_state` port, or a `UnitDelay`, which makes the signal discrete, sampled every base tick and held in between (§5.5)
+
+with a UnitDelay: builds

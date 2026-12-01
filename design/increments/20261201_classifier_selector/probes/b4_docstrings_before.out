@@ -1,0 +1,8 @@
+DiscretePID, v through Select           artificial, dead [("s", :AUTO, :y)], traced ["s" => :global, "controller" => :structural, "sat" => :global]
+PID, v through Select                   artificial, dead [("s", :AUTO, :y), ("controller", :v, :u)], traced ["s" => :global, "controller" => :global, "sat" => :global]
+DiscreteLQRTracker, v through Select    artificial, dead [("s", :AUTO, :y)], traced ["controller" => :structural, "feedback" => :global, "s" => :global]
+DiscreteLQRTracker, z_ref through Selectartificial, dead [("s", :AUTO, :y)], traced ["controller" => :structural, "feedback" => :global, "s" => :global]
+LQRTracker, z_ref through Select        artificial, dead [("s", :AUTO, :y)], traced ["controller" => :global, "feedback" => :global, "s" => :global]
+LQRTracker, v through Select            artificial, dead [("controller", :v, :u), ("s", :AUTO, :y)], traced ["controller" => :global, "feedback" => :global, "s" => :global]
+
+algebraic loop among `s`, `controller`, `sat`: s/y → controller/v, controller/u → sat/u, sat/y → s/AUTO — artificial at port level: `s`'s `y` does not route `AUTO`; split `s`, or narrow the neighbor's contract if `AUTO` is consumed only in a fallback branch (§5.4)

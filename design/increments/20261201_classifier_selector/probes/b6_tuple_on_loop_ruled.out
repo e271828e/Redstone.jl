@@ -1,0 +1,2 @@
+NamedTuple face on the loop: real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :structural, "q" => :global]
+probe_value throws: MethodError

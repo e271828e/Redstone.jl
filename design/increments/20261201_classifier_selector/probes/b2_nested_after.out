@@ -1,0 +1,5 @@
+NamedTuple face from outside                real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :global, "g" => :global]
+struct face from outside                    real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :global, "g" => :global]
+struct face on the loop                     real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :global, "q" => :global]
+nested mode store with an enum              real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :global, "g" => :global]
+bare Bool mode store                        real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :global, "g" => :global]

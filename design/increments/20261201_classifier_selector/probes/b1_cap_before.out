@@ -1,0 +1,16 @@
+FlagsPick{6} (inputs), loop through a         artificial, dead [("p", :a, :y)], traced ["p" => :global, "g" => :global]
+ModesPick{6} (modes), loop through a          artificial, dead [("p", :a, :y)], traced ["p" => :global, "g" => :global]
+FlagsPick{6} (inputs), loop through c         artificial, dead [("p", :c, :y)], traced ["p" => :global, "g" => :global]
+ModesPick{6} (modes), loop through c          artificial, dead [("p", :c, :y)], traced ["p" => :global, "g" => :global]
+FlagsPick{7} (inputs), loop through a         artificial, dead [("p", :a, :y)], traced ["p" => :global, "g" => :global]
+ModesPick{7} (modes), loop through a          artificial, dead [("p", :a, :y)], traced ["p" => :global, "g" => :global]
+FlagsPick{7} (inputs), loop through c         artificial, dead [("p", :c, :y)], traced ["p" => :global, "g" => :global]
+ModesPick{7} (modes), loop through c          artificial, dead [("p", :c, :y)], traced ["p" => :global, "g" => :global]
+WidePick (65 instances), loop through a       artificial, dead [("p", :a, :y)], traced ["p" => :global, "g" => :global]
+WidePick (65 instances), loop through c       artificial, dead [("p", :c, :y)], traced ["p" => :global, "g" => :global]
+
+FlagsPick{6} through c: algebraic loop among `p`, `g`: p/y → g/e, g/out → p/c — artificial at port level: `p`'s `y` does not route `c`; split `p`, or narrow the neighbor's contract if `c` is consumed only in a fallback branch (§5.4)
+FlagsPick{7} through c: algebraic loop among `p`, `g`: p/y → g/e, g/out → p/c — artificial at port level: `p`'s `y` does not route `c`; split `p`, or narrow the neighbor's contract if `c` is consumed only in a fallback branch (§5.4)
+
+FlagsPick{1}: a refused build in 1.2 ms
+FlagsPick{6}: a refused build in 0.5 ms

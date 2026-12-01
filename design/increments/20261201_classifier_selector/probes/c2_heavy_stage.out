@@ -1,0 +1,2 @@
+LQRTracker NX=5 NU=2 NZ=2: real, traced ["controller" => :global, "feedback" => :global]; refused build 0.72 ms over 4 combinations, 179.8 µs per combination
+LQRTracker NX=12 NU=6 NZ=6: real, traced ["controller" => :global, "feedback" => :global]; refused build 1.85 ms over 64 combinations, 28.8 µs per combination

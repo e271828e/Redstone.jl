@@ -1,0 +1,2 @@
+Latched, loop through a       artificial, dead [("p", :a, :y)], traced ["p" => :global, "g" => :global]
+Latched, loop through b       real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :global, "g" => :global]

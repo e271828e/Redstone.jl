@@ -1,0 +1,2 @@
+NamedTuple face on the loop: nothing, dead Tuple{String, Symbol, Symbol}[], traced Pair{String, Symbol}[]
+probe_value throws: MethodError

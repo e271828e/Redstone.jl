@@ -1,0 +1,7 @@
+GearPick, loop through a          artificial, dead [("p", :a, :y)], traced ["p" => :global, "g" => :global]
+GearPick, loop through b          real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :global, "g" => :global]
+ArmThrows, loop through a         real, dead Tuple{String, Symbol, Symbol}[], traced ["p" => :global, "g" => :global]
+
+algebraic loop among `p`, `g`: p/y → g/e, g/out → p/a — artificial at port level: `p`'s `y` does not route `a`; split `p`, or narrow the neighbor's contract if `a` is consumed only in a fallback branch (§5.4)
+
+with a UnitDelay: builds

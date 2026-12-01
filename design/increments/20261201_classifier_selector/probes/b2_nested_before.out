@@ -1,0 +1,5 @@
+NamedTuple face from outside                artificial, dead [("p", :a, :y)], traced ["p" => :global, "g" => :global]
+struct face from outside                    artificial, dead [("p", :a, :y)], traced ["p" => :global, "g" => :global]
+struct face on the loop                     artificial, dead [("p", :cmd, :y)], traced ["p" => :global, "q" => :global]
+nested mode store with an enum              artificial, dead [("p", :a, :y)], traced ["p" => :global, "g" => :global]
+bare Bool mode store                        artificial, dead [("p", :a, :y)], traced ["p" => :global, "g" => :global]
