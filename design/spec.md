@@ -4553,8 +4553,8 @@ its scope ([§6.3][s6-3], [D-186][d-186]).
 
 The sketch below takes a vehicle assembly `Vehicle` whose flight control
 system `fcs`, of type `FCS`, holds an inner and an outer control loop. At
-`Δt_base = 2 ms`, these two declarations run `inner` every 4 ms and `outer`
-every 20 ms.
+`Δt_base = 2 ms`, each pair of declarations below runs `inner` every 4 ms and
+`outer` every 20 ms.
 
 ```julia
 # the scope at its fastest member
@@ -15495,8 +15495,8 @@ For service users:
   reading EAS (equivalent airspeed) from the world's airdata at the committed
   state, minus the requested value, is where a world measurement meets the
   request. A check earns its place only on a quantity the world measures by
-  itself, and on one the condition writes directly from a decision it is
-  always zero. The problem receives the environment and never
+  itself. On a quantity the condition writes directly from a decision, a check
+  is always zero. The problem receives the environment and never
   writes it.
 - **The held discrete tier** ([§14.10][s14-10], [§14.7][s14-7],
   [§14.8][s14-8], [§8.2][s8-2]; [D-213][d-213], [D-063][d-063],
