@@ -6,7 +6,8 @@ is the implementation, so this file is the increment's record and no brief
 is written. It holds the state reached, the shape built, the rulings local
 to the increment, the pins with their mutants, the friction found, what is
 left and the cold review's charter. The rulings that reach the whole arc
-are the roadmap's R30 to R32.
+are the roadmap's R30 to R32. Section 9 holds the cold review, with the
+rulings on its findings.
 
 ## 1. The state on 2026-11-30
 
@@ -367,3 +368,91 @@ record's commit, `d2b383ad`, at 360k tokens of its context.
   the worktree's `git diff` after `git add -N` on the five new pages.
 - **The coordinator pushed nothing.** `git log origin/master..HEAD` lists
   what is not on the remote, the other session's commits among them.
+
+## 9. The cold review and its rulings
+
+On 2026-11-30 the successor session landed the patch as `974a49ae`, with
+both gates green on the real tree, and launched the review of section 7 at
+that commit. The
+reviewer worked in the worktree `tutorial_3_review` beside the other two,
+with its probes, its mutant driver and logs, its notes and the built output
+as text in `tutorial_3_review_probes/`.
+
+- **The verdict.** Every number in the prose matches the built output, both
+  gates are green in the reviewer's worktree, and every mutant of section 4
+  turns its pin red. The faults are in what the prose says of the framework
+  and of the physics, with one break of R19 and one weak pin.
+- **The mutants.** Thirty ran, sixteen on section 4's pins and fourteen of
+  the reviewer's own, each applied alone and reverted. Twenty-eight went
+  red. The two "not run" of section 4 were run: the checkpoint's counters
+  go red under a shifted boundary ordinal in `src/sim.jl`, and the
+  ordering pin on the engage's jump survives. The two survivors are the
+  cascade's `Tt` at 0.05 and at 0.03, C25 below. The phase's pin, "none
+  tried", goes red under a flipped `Cmδe` and under `CD0 = 0`. Under
+  `q_ctl`'s `Kp` at −0.25 the steady change's own pin held, and three
+  others went red.
+- **Not verified by the reviewer.** The inspector's navigation beyond its
+  three addresses, which answer; the main gate, since nothing under `src/`
+  changed; CI on Linux; and the build time per page.
+
+**Fixed as the reviewer proposed**, with no ruling needed:
+
+- Chapter 6 said the pitch-rate controller computes its command from the
+  value to follow within the instant. `DiscretePID`'s `y_direct` reads `r`,
+  `y` and the store, and `v` enters in `s_update`. The build refuses the
+  cycle because it takes a discrete component's `y_direct` output to follow
+  every input, and the page now says that. The rule of C14 stands.
+- Chapter 6 said the pilot "lowers the elevator" for a nose-up input. A
+  positive `δe` pitches the nose down, so the pilot pulls back.
+- Chapter 5 called the schedule's other columns "phases and offsets, all
+  zero". It now names `A₀` as the base grid and `Dₐ` as `D₀` repeated, and
+  links the rate scopes.
+- Chapters 6 and 8 called the simulation "stopped" between two calls to
+  `step!`, the state the framework calls `initialized`, while chapter 7
+  loops on `:stopped`. The word is gone from both, and chapter 7 says what
+  `lifecycle` reads.
+- Chapter 6 said a standby controller "ignores its error". Only its
+  integral term stops integrating it, and the proportional term still
+  passes it on, as the page says further down.
+- Chapter 7 said a numeric guard fires when the number "changes sign". It
+  fires when the number rises through zero.
+- The Introduction's install lines gain `ComponentArrays`, which chapters 3
+  and 4 import. The gap dates from increment 2.
+- Six small points: "the two innermost loops", which named the airspeed
+  loop; the `ξ` row's entry, which is `-Ki`; the two spellings of a signal
+  with several readers in chapter 5; "`==` is equality to the bit"; the
+  window from 160 s in chapter 7; and the cascade's comment on the holds,
+  which sat above `input_wires` on the page and in the package.
+
+**The rulings.** The user took every recommendation on 2026-12-01. Two
+reach the arc and are the roadmap's R33, the discrete primitive in row 5,
+and R34, rule 19's links.
+
+**C24. Chapter 6 reads its altitude through the face `h`.** `piloted`
+publishes the face and only chapter 7 wired it, which broke R19, as the
+page admitted. The flight's read and the closing check now select
+`get_output_face("h")`, so the face has a use in its own chapter and the
+model does not change. Rejected: dropping the face from `piloted`, with
+`approach` wrapping it as `Group(piloted(…); output_wires = …)`, which
+changes the package and brings the copy form into chapter 7; and ruling an
+exception to R19.
+
+**C25. The engage's two jumps are pinned by value**, 0.000628 rad within
+5e-5 and 0.010587 within 2e-4. The elevator's was pinned by a ceiling of
+0.005 and by the ordering against the steady change, and both `Tt` mutants
+moved it by about 40% unseen. Rejected: tightening the seven ceilings the
+reviewer lists beside it, each loose by under a factor of two.
+
+**C26. Chapter 4's step closes on the slow mode.** The page said the pitch
+angle "settles on" its reference, and the figure ends below it. The page
+now says the last of the gap closes at the pace of the slowest eigenvalue
+it lists, −0.05 rad/s. Rejected: "2% short at 9 s", a number that would
+need a pin.
+
+**C27. Chapter 5 says the filter never reaches a command.** `cruise` sets
+`yf` on controllers with `Kd = 0`. Rejected: dropping `yf` from `cruise`,
+a change to the package for a sentence's worth of doubt.
+
+**C28. Chapter 6's first block imports every name of the examples it
+uses**, as rule 9 asks and the other four pages do. Rejected: amending
+rule 9 to allow an import at the point of use.

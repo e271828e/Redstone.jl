@@ -1,7 +1,7 @@
 # Roadmap: the tutorial
 
 The live roadmap for the tutorial, settled in discussion on 2026-11-17 and
-amended on 2026-11-18, 2026-11-19, 2026-11-27 and 2026-11-30. It
+amended on 2026-11-18, 2026-11-19, 2026-11-27, 2026-11-30 and 2026-12-01. It
 states the tutorial's aim and arc, names the rulings the discussion
 settled, stages the work in six increments, lists the decisions each
 increment still needs, and holds the draft rules the pages are written to.
@@ -45,7 +45,7 @@ component, so a reader who skipped a chapter imports its end state.
 | 2 | Trim | the level-flight problem | equilibrium, three unknowns | conditions, `TrimProblem`, the report | the solver within 1% of the hand estimate |
 | 3 | Linearize | the tap set | modes as eigenvalues | taps, `labeled`, exact Jacobians, `h_max`, fixed against adaptive steps | the Jacobian against finite differences, the eigenvalues against chapter 1's period |
 | 4 | A first loop | pitch hold, continuous then discrete | one PID on pitch attitude | `Group`, wires, the path `"plant"`, `at` and `combine`, sample time, the store, the base tick | margins from `A` and `B`, the gap between the tiers |
-| 5 | The autopilot | the cascade, actuators, sensing | cascade, actuator, sensor noise | hierarchy, faces, the library, three rates as `Relative` multipliers, the base tick, the deployment's schedule, `override`, the inspector's diagram | the altitude step |
+| 5 | The autopilot | the cascade, actuators, sensing | cascade, actuator, sensor noise | hierarchy, faces, a discrete primitive, the library, three rates as `Relative` multipliers, the base tick, the deployment's schedule, `override`, the inspector's diagram | the altitude step |
 | 6 | Hands on and off | the engage switch, the tracking wires | bumpless engage | `stage!`, the loop error, `UnitDelay` | a bumpless engage |
 | 7 | Approach and touchdown | the ground and a stop request | a descent to the ground | localized event, `StopRequest`, the termination record, a boundary computed by `input_passthrough` through a function of the `Group` | `h = 0` at the stop |
 | 8 | The flight, again | nothing new in the model | none | trace and replay, checkpoint and restore | a bit-identical replay of the whole flight, a second approach from a checkpoint |
@@ -375,6 +375,24 @@ shows `inspect(deployment)` in a plain block, since the call starts a
 local server, which a docs build cannot run. Rejected: leaving the call
 out, so that the page shows a picture and no way to draw one's own.
 
+## Ruled on 2026-12-01, on increment 3's review
+
+The user's rulings on two findings of increment 3's cold review that reach
+the whole arc. The findings local to the increment are ruled in section 9
+of its notes.
+
+**R33. Row 5 lists the discrete primitive.** Chapter 5 writes `Measurement`,
+the first discrete component of the reader's own, with `s_init` and
+`y_direct`. The sensing cannot be built without it, and chapter 6's rule to
+predict an algebraic loop rests on `y_direct`. The page stood, and the row
+gained the feature, as rows 4 and 5 gained theirs by the rulings above.
+
+**R34. A page links its first reference to each other chapter.** Rule 19
+asked for a link on every reference. Chapters 1 to 3, which the user judged
+on the pilot, link the first on each page, and chapters 4 to 8 follow them.
+Rule 19 is amended in place. Rejected: linking every reference, 25 more
+links in chapters 4 to 8, each beside one that already leads there.
+
 ## Open decisions
 
 Each names the increment that needs it ruled. Increment 1's three are
@@ -560,8 +578,8 @@ the coordinator's guess, and the user confirmed it on the pilot.
     links to the glossary page, and an API name links to its reference
     entry, as `docstring_rules.md` rules 25 and 27 do. A component is a
     component, never a block. A name of the examples package takes no
-    link while that package has no reference page. Every reference to
-    another chapter links to its page.
+    link while that package has no reference page. By R34 a page's first
+    reference to another chapter links to its page.
 20. **No `§` and no `D-nnn` in the prose.** A message printed whole by
     rule 10 or rule 16 keeps what it cites. A derivation is linked to its
     companion by its GitHub address on master, as the README links it, and
