@@ -19,7 +19,8 @@ cancellation work, which moved to 1.15.
 pass. Nothing in the spec or in `src/` owes anything to 1.14 on this account.
 
 **One file of the suite crashes on the beta, unrelated to Ctrl-C.**
-`test_trim` dies with an illegal instruction. It is open.
+`test_trim` dies with an illegal instruction. The cause is a wrong inference
+in Julia, reduced to plain Julia in section 3. Nothing was reported upstream.
 
 ## 1. What happened upstream
 
@@ -74,11 +75,56 @@ with the same trace, losing the summaries of the files before it.
 
 ## 3. The crash in `test_trim`
 
-The process dies with signal 4 at `test/test_trim.jl:976`, the
-`@test probe.bytes[] == 0` of the testset "one whole evaluation is free".
-It did so twice, once inside the full gate and once with `trim` alone. CI
-last completed the gate green on 1.13 at `585cf341` (2026-11-30). The crash
-is not reduced, and nothing was reported upstream.
+The process dies with signal 4 inside the testset that opens at
+`test/test_trim.jl:976`, "the seeded decisions are free past 32 of them", at
+its first read of `seeded.d7`. It did so twice, once inside the full gate
+and once with `trim` alone. CI last completed the gate green on 1.13 at
+`585cf341` (2026-11-30).
+
+**The beta infers that the field read never returns.** The testset builds
+its 33 names with `Symbol(:d, i)`, so inference does not know them. It types
+the result of `_seeded` as a partially known `NamedTuple{_A, NTuple{33, Dual}}
+where _A`, then types `seeded.d7` as `Union{}`. The compiler emits a trap
+after the read, and the read returns. `probes/seeded_body.jl` runs the body
+alone and crashes. `probes/seeded_typed.jl` prints the typed code with
+ForwardDiff alone and no Redstone.
+
+**Plain Julia reproduces it.** `probes/partialstruct_namedtuple.jl`:
+
+```julia
+@noinline opaque(x) = Base.inferencebarrier(x)::Tuple{Symbol,Symbol}
+
+function a()
+    names = opaque((:d1, :d2))                 # names inference cannot see
+    s = NamedTuple{names}((rand(), 1.0))       # one field a constant
+    s.d1                                       # inferred Union{}
+end
+```
+
+| Julia | flags | inferred return of `a()` | calling it |
+| --- | --- | --- | --- |
+| 1.14.0-beta2 | default | `Union{}` | illegal instruction |
+| 1.14.0-beta2 | `--check-bounds=yes` | `Union{}` | illegal instruction |
+| 1.14.0-beta2 | `--check-bounds=no` | `Float64` | returns |
+| 1.13.3 | any of the three | `Float64` | returns |
+
+With no constant among the fields the beta infers `Float64`. Why
+`--check-bounds=no` avoids it is not known.
+
+**The likely cause** is in `Compiler/src/tfuncs.jl`, in the method of
+`_getfield_tfunc` for the `PartialsLattice`. For a `PartialStruct` it looks
+the field's index up in the unwrapped type and returns `Bottom` when the
+index is below 1. A `NamedTuple` whose names are a free type variable has no
+field names yet, so the lookup returns 0 for every name:
+`_getfield_fieldindex` gives 0 for `:d1` on
+`NamedTuple{N, Tuple{Float64, Float64}}`, run on the beta. 1.13.3 has the same
+branch and never reaches it with such a type. Master at the pin has the
+branch too. Whether master crashes was not run.
+
+**Redstone's exposure is this one testset.** Every other test passes on the
+beta, 10963 of them. `trim!` takes its decision names from the problem's
+type, so `_seeded` there is compiled with the names known. The test differs
+because it builds the names and reads the field in one function.
 
 ## 4. Where the cancellation work stands on master
 
