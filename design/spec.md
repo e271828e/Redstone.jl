@@ -12765,7 +12765,10 @@ because each SCC member is evaluated *in isolation*, at the
 function) or at sampled states. At the probe point it reads state views from the
 `x_init`, `s_init` and `m_init` declarations, out-of-cycle cell values from the
 acyclic prefix's probe values, and in-cycle cell values synthesized through
-`probe_value` ([§9.3][s9-3]) under tracer tags. The tracer's product is a per-member
+`probe_value` ([§9.3][s9-3]) under tracer tags. Where `probe_value` has no value
+for a structured type, such as a `NamedTuple` or a struct with no zero-argument
+constructor, the classifier builds one field by field. The trace needs a value
+of the type, not a valid one. The tracer's product is a per-member
 dependence set rather than a value, so no ordering has to be valid for the
 labels to come out right.
 

@@ -291,6 +291,21 @@ function build_algebraic_cycles()
         @test d.traced == ["p" => :global, "q" => :global]
     end
 
+    @testset "a structured face with no synthesis is valued field by field (§9.3, §13.8)" begin
+        # Neither `Command` nor a `NamedTuple` has a zero-argument constructor,
+        # so `probe_value` has no value for the in-cluster face `s/b`; the trace
+        # builds one from the fields and finds the hop through `b` dead.
+        for B in (Command{Float64}, CommandTuple)
+            d = only(diagnostics(failure(() -> build(
+                Group((s = StructuredFed{B}(), p = StructuredPacker{B}());
+                      local_wires = ("s/y" => "p/e", "p/out" => "s/b"),
+                      input_wires = "a" => "s/a")))))
+            @test d.classification === :artificial
+            @test d.dead == [("s", :b, :y)]
+            @test d.traced == ["s" => :global, "p" => :global]
+        end
+    end
+
     @testset "past 65,536 combinations of `Bool` and enum values a member traces structurally (§13.8)" begin
         # Sixteen flags are 65,536 combinations, every one traced, and `a` routes
         # under the last alone. Seventeen are 131,072, past the cap.

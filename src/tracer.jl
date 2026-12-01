@@ -274,8 +274,25 @@ function _trace_sampled(ci::Int, faces::Vector{Symbol}, face_traceable::Vector{B
 end
 
 """
+A value of `P` for a face the trace reads with no product (§13.8): `probe_value`'s
+where the chain has one, else built field by field through the constructor the
+walk calls. The trace needs a value of the type, not a valid one, as its sampled
+draws show, so a struct or `NamedTuple` with no synthesis takes its fields'. An
+opaque leaf has no fields, and its `MethodError` propagates.
+"""
+function _face_value(::Type{P}) where {P}
+    try
+        return probe_value(P)
+    catch err
+        (err isa MethodError && _framework_synthesis(P) && !_atom(P)) || rethrow()
+    end
+    field_values = map(_face_value, fieldtypes(P))
+    P <: Tuple ? field_values : P <: NamedTuple ? P(field_values) : P(field_values...)
+end
+
+"""
 One face's seed. An in-cluster face carries its tag, synthesized through
-`probe_value` at the producer's declared type; a face the acyclic prefix feeds
+`_face_value` at the producer's declared type; a face the acyclic prefix feeds
 carries that prefix's probe product, lifted and untagged; a root input is
 synthesized untagged; an unplaced producer outside the cluster is synthesized
 untagged too, there being no product to read. Only the in-cluster face's seed
@@ -294,7 +311,7 @@ function _seed_face(ci::Int, face::Symbol, faces::Vector{Symbol}, face_traceable
     producer_ci = index_of(structure, producer_path)
     producer = structure.components[producer_ci]
     declared() =
-        probe_value(keyed_outs(declarations(producer.instance, producer.tier, T))[producer_port])
+        _face_value(keyed_outs(declarations(producer.instance, producer.tier, T))[producer_port])
     j = producer_ci in cluster_set ? findfirst(==(face), faces) : nothing
     if j !== nothing
         bit = face_traceable[j] ? UInt64(1) << (j - 1) : UInt64(0)

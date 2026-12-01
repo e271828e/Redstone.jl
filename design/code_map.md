@@ -1593,6 +1593,8 @@ D-254, D-255, D-260, D-261, D-274, D-317, D-319.
   `_member_inputs`, `_is_bool_or_enum`, `_every_value` and
   `_substitute_leaves!`, the sampled fallback at a fixed seed, and structure
   alone past the cap or on a throw (§13.8, D-491).
+- `_face_value`, an in-cluster face's value: `probe_value`'s, or built field
+  by field where the chain has none (§13.8).
 - The probe reads each contract keyed, a bare one's port under its face `u`
   or `y`, and build.jl's `_keyed_return` keys a bare port's return by the
   declared shape (D-437).

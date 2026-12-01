@@ -1089,12 +1089,17 @@ u_types(::AllFlagsPick{N}) where {N} = (a = Float64, b = Float64, flags = SVecto
 y_types(::AllFlagsPick) = (y = Float64,)
 y_direct(::AllFlagsPick, (; u)) = (y = all(u.flags) ? 2u.a : u.b,)
 
-"""A command whose `Bool` sits inside a struct beside a walking gain, off at its probe value."""
+"""
+A command whose `Bool` sits inside a struct beside a walking gain. It has no
+zero-argument constructor, so the classifier builds its value field by field,
+off (§13.8).
+"""
 struct Command{T}
     on::Bool
     gain::T
 end
-Command{T}() where {T} = Command{T}(false, zero(T))
+
+const CommandTuple = @NamedTuple{on::Bool, gain::Float64}
 
 """Routes the command's `gain` while it is `on`, `b` otherwise."""
 struct CommandPick <: AbstractComponent end
@@ -1111,6 +1116,25 @@ x_init(::CommandPacker) = nothing
 u_types(::CommandPacker) = (u = Float64,)
 y_types(::CommandPacker) = (y = Command{Float64},)
 y_direct(::CommandPacker, (; u)) = (y = Command(false, u.u),)
+
+"""`DerivativeFed` with `b` of the structured type `B`: a loop closed through `b` is artificial."""
+struct StructuredFed{B} <: AbstractComponent end
+
+x_init(::StructuredFed) = (q = 0.0,)
+u_types(::StructuredFed{B}) where {B} = (a = Float64, b = B)
+y_types(::StructuredFed) = (y = Float64,)
+y_direct(::StructuredFed, (; u)) = (y = 2u.a,)
+x_deriv(::StructuredFed, (; u)) = (q = u.b.gain,)
+
+"""Packs its input into an off command of the structured type `B`."""
+struct StructuredPacker{B} <: AbstractComponent end
+
+packed(::Type{<:Command}, gain) = Command(false, gain)
+packed(::Type{<:NamedTuple}, gain) = (on = false, gain = gain)
+x_init(::StructuredPacker) = nothing
+u_types(::StructuredPacker) = (e = Float64,)
+y_types(::StructuredPacker{B}) where {B} = (out = B,)
+y_direct(::StructuredPacker{B}, (; u)) where {B} = (out = packed(B, u.e),)
 
 """`FlagPick` whose arm under `flag` throws: the probe point, `flag` false, never takes it."""
 struct ThrowingArm <: AbstractComponent end

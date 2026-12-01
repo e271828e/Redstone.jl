@@ -182,15 +182,19 @@ breaking user code, and each may benefit from user feedback first.
   wrapper steps without allocating, and what trim and linearization need
   from it, pinned inputs or a local derivative rule. The Simulink
   explainer's page describes the workflow as not built until this lands.
-- **A structured face on a cycle leaves it unclassified** (§13.8, §9.3).
-  A face inside a refused cycle whose type is a `NamedTuple`, or a struct
-  with no zero-argument constructor, has no probe value the classifier can
-  make: `probe_value`'s default calls the type's zero-argument constructor,
-  which throws. Found on 2026-12-01 while the classifier's cure was
-  prototyped, by the probe `b6_tuple_on_loop.jl` the increment's record
-  keeps. Under D-491 that member traces structurally, where the whole
-  cluster shipped unclassified before. To do: the classifier builds such a
-  face's value leaf by leaf, as it does a face's of one leaf.
+- **A `NamedTuple` root input has no probe value** (§9.3, D-051). The
+  build refuses a root input of `NamedTuple` or `Tuple` type as
+  `MissingProbeValue`, whose remedy, a `probe_value` method on the type, is
+  type piracy on a Base type. Neither type has a constructor that could
+  hold an invariant, so `probe_value`'s chain could build the value from
+  its fields', as it does a `StaticArray`'s from its elements'. The change
+  amends §9.3 and D-051, and tests each path that reads or writes a root
+  input on such a face: `stage!`, `get_input_face`, a condition and trim.
+  A `NamedTuple` holding a struct with no value of its own then fails
+  inside the new arm, and its diagnostic must name the inner type, not
+  the `NamedTuple`. Found on 2026-12-01 beside the cycle classifier's
+  field-by-field fallback, `_face_value` in `src/tracer.jl`, whose
+  `NamedTuple` case the chain then takes over.
 - **`show(::Deployment)`'s schedule block where nothing ticks** (§9.2,
   D-484). With no schedule row the block still prints the anchors and the
   rate scopes, and with no base tick it prints `Δt_base` symbolic on the
