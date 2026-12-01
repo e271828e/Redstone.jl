@@ -165,7 +165,7 @@
       "additionalProperties": false
     },
     "Cycle": {
-      "description": "An AlgebraicCycle's cluster (§13.8): `members` are component paths in the order the diagnostic lists them; `wires` the cluster's own wires as terminal pairs, primitive output to primitive input; `classification`, `real` or `artificial`, is absent when a member's evaluation threw; `dead` lists every hop the trace found unrouted; `traced` records each member's tracing mode.",
+      "description": "An AlgebraicCycle's cluster (§13.8): `members` are component paths in the order the diagnostic lists them; `wires` the cluster's own wires as terminal pairs, primitive output to primitive input; `classification`, `real` or `artificial`, is absent when a failure outside the members' traces threw; `dead` lists every hop the trace found unrouted; `traced` records each member's tracing mode.",
       "type": "object",
       "properties": {
         "members": { "type": "array", "items": { "type": "string" } },
