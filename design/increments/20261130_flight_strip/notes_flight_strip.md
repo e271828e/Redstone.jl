@@ -124,6 +124,15 @@ coordinator's.
   wants no further machinery in the pipeline. The coordinator agreed. The
   likelier relapse is a sentence that argues from the predecessor without
   naming it, and a name check cannot see that.
+- **R21. A gloss is owed when the sentence's point depends on the word**,
+  on 2026-12-01, on the coordinator's recommendation. It is not owed
+  where the word is one item in an illustrative list, or where its role
+  as an input or a flag is plain. Of the readers' thirty-odd gloss
+  findings one meets the test: §14.10 had lost the expansion of NED, and
+  it is restored. The rest stay as they are.
+- **R22. The notation rule goes into the spec rules**, on 2026-12-01:
+  "The kinematic notation stands only in §8.6", under Terms. It carries
+  R11 now that no guard does.
 
 ## 3. The stages
 
@@ -196,9 +205,6 @@ For the owner, from before the apply:
 - **Readings taken from names**: `h` as height, `wind_N` as the north
   wind, `e`, `a`, `r` as elevator, aileron and rudder, `damaged` as a
   gear-damage output, `J` as an inertia matrix.
-- `rules/spec_rules.md` could gain one line saying the kinematic notation
-  stands only in §8.6. With the guard dropped, R11 lives only in these
-  notes.
 
 For the owner, from the cold readers. Each is a reader's finding the
 coordinator checked against the text and judged real. None is applied,
@@ -229,13 +235,6 @@ included, are in `verify_readers.txt`.
 - **A gloss that misstates.** §14.7 glosses the pitch constraint as "the
   attitude that the angle of attack and the requested..." where the
   subsection derives the pitch angle from it.
-- **How far a gloss must go.** The readers ask for more on about thirty
-  aircraft words that the new text uses with a short gloss or none:
-  center of gravity, body frame, throttle, elevator, flaps, avionics,
-  pre-stall and post-stall lift, NED kinematics, `m.crashed`, `fallen`,
-  the engine's face names in the quoted `UnknownPort` message. Most are
-  marked mild. The rule says "a reader who knows dynamical systems but not
-  aircraft"; where that reader stops is the owner's call.
 - **§14.10 lost its only glossary link for *component*.** The strict
   glossary check passes.
 
@@ -263,10 +262,13 @@ Settled while applying:
   spans there before the sweep. Every `restate` swaps one bold span for one
   bold span, and the bold check passes.
 - The companion paragraph keeps "a `u`-write in disguise", cited to D-031.
+- The readers' gloss findings are settled by R21.
 - `docs/src/glossary.md` is ignored by git. `docs/make.jl` writes it from
   Appendix D through `docs/glossary.jl` at every docs build. A run on the
   new appendix gives 200 entries, no dangling link and no predecessor
-  name. Nothing is committed for it.
+  name. Nothing is committed for it. The Documenter workflow runs on a
+  push that changes `design/spec.md`, so the published page follows the
+  spec.
 
 ## 7. What comes next
 
@@ -274,11 +276,10 @@ Settled while applying:
    finding taken becomes a small spec edit: battery, commit. After the
    edits, `python3 verify_subsections.py <the commit before them>` shows
    what each subsection lost or gained.
-2. The owner rules on whether the notation line goes into the spec rules.
-3. `apply_proposals.py` is spent. Its line numbers are the spec's before
+2. `apply_proposals.py` is spent. Its line numbers are the spec's before
    the apply, and it replaces whole lines where an anchor marks part of
    one. Do not run it against the spec again.
-4. Retire the `pending.md` bullet once 1 and 2 are done.
+3. Retire the `pending.md` bullet once 1 is done.
 
 Nothing is pushed unless the owner asks. Peer sessions share this working
 tree, so stage explicit paths only.

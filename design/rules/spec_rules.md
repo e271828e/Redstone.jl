@@ -55,6 +55,8 @@ in pedagogy is not.
   takes one gloss at its first use in a section and claims no source.
 - **A size is stated in framework units**, such as leaves, ports or ticks per
   second, never as the scale of a named model.
+- **The kinematic notation stands only in §8.6.** Elsewhere a quantity takes
+  a plain name introduced in a few words, such as `pitch_rate`.
 - **`Model` is the type; the authored tree is "the component tree" or "the
   root".** Lowercase "model" names a `Model` or the modeled system as a whole
   ("model code", "model state", "a model with no continuous state"). A sentence
