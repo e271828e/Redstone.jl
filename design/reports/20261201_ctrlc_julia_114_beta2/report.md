@@ -8,7 +8,8 @@ what ran on it, and where the cancellation work stands.
 Pinned: 1.14.0-beta2 at `ae67d51790a` (2026-11-30), Julia master at
 `d21b4df2e7` (2026-12-01, `1.15.0-DEV`), Redstone at `2e956939`. Every claim
 about the beta was run on macOS aarch64. Every claim about master comes from
-reading the source.
+reading the source, except section 3's, run on the nightly build
+`1.15.0-DEV.1089` at `97010bc2b68` (2026-12-01).
 
 ## Summary
 
@@ -20,7 +21,8 @@ pass. Nothing in the spec or in `src/` owes anything to 1.14 on this account.
 
 **One file of the suite crashes on the beta, unrelated to Ctrl-C.**
 `test_trim` dies with an illegal instruction. The cause is a wrong inference
-in Julia, reduced to plain Julia in section 3. Nothing was reported upstream.
+in Julia, reduced to plain Julia in section 3 and present on master too.
+Nothing was reported upstream.
 
 ## 1. What happened upstream
 
@@ -106,20 +108,28 @@ end
 | 1.14.0-beta2 | default | `Union{}` | illegal instruction |
 | 1.14.0-beta2 | `--check-bounds=yes` | `Union{}` | illegal instruction |
 | 1.14.0-beta2 | `--check-bounds=no` | `Float64` | returns |
+| nightly | default | `Union{}` | illegal instruction |
+| nightly | `--check-bounds=yes` | `Union{}` | illegal instruction |
+| nightly | `--check-bounds=no` | `Float64` | returns |
 | 1.13.3 | any of the three | `Float64` | returns |
 
 With no constant among the fields the beta infers `Float64`. Why
 `--check-bounds=no` avoids it is not known.
 
-**The likely cause** is in `Compiler/src/tfuncs.jl`, in the method of
+**The cause** is in `Compiler/src/tfuncs.jl`, in the method of
 `_getfield_tfunc` for the `PartialsLattice`. For a `PartialStruct` it looks
 the field's index up in the unwrapped type and returns `Bottom` when the
 index is below 1. A `NamedTuple` whose names are a free type variable has no
-field names yet, so the lookup returns 0 for every name:
-`_getfield_fieldindex` gives 0 for `:d1` on
-`NamedTuple{N, Tuple{Float64, Float64}}`, run on the beta. 1.13.3 has the same
-branch and never reaches it with such a type. Master at the pin has the
-branch too. Whether master crashes was not run.
+field names yet, so the lookup returns 0 for every name.
+`probes/tfunc_direct.jl` calls the rule by hand on
+`NamedTuple{N, Tuple{Float64, Float64}} where N`. On the plain type it
+answers `Float64`. On a `PartialStruct` of that type it answers `Union{}`,
+on 1.13.3, the beta and nightly alike.
+
+**The rule's fault is old, and 1.14 exposes it.** 1.13.3 types the result of
+`NamedTuple{names}((rand(), 1.0))` as the plain type, so the faulty branch is
+never reached. The beta and nightly type it as a `PartialStruct` over the
+same type with its names unknown.
 
 **Redstone's exposure is this one testset.** Every other test passes on the
 beta, 10963 of them. `trim!` takes its decision names from the problem's
