@@ -456,3 +456,34 @@ a change to the package for a sentence's worth of doubt.
 **C28. Chapter 6's first block imports every name of the examples it
 uses**, as rule 9 asks and the other four pages do. Rejected: amending
 rule 9 to allow an import at the point of use.
+
+**The fix and the delta check.** The docs commit with these rulings is
+`2ed89acf`, and the fix commit is `6888b2c6`, eight files, written by the
+successor session with no fixer, the prose being the coordinator's by the
+user's division of the work. On the real tree the docs build is green and
+the examples' runner reads 270 of 270. The reviewer, resumed with its
+context intact, read the delta and ran both `Tt` mutants again. Both go
+red on the new pins, and every finding is cured. It faulted three of the
+new sentences, which `70a37f93` corrects, with the docs build run again:
+
+- Chapter 5 said the rate scopes are the groups that declare
+  `sample_times`. Those are `sensing` and `cascade`, and the printout's
+  rate scopes are the three sensors, the groups an entry names.
+- Chapter 8 said `checkpoint` takes a simulation with its run open, which
+  read as a requirement. It also takes a run stopped at a frame top.
+- Chapter 6 limited the presumption on a `y_direct` output to a discrete
+  component. The build refuses any such cycle by its structure, and the
+  code decides only the diagnostic's verdict.
+
+The reviewer did not read the roadmap's change, and nobody ran the gates
+after `70a37f93`'s three sentences beyond the docs build, since nothing the
+examples' runner reads changed.
+
+**Friction found by the review**, for the API audit's friction review
+beside section 5: the deployment's `rate scopes` table lists the groups an
+entry of `sample_times` names, where the glossary defines a rate scope as
+the declaring assembly's `sample_times`.
+
+**Left**: the user's diff of the arc, the push, and the scratch, by section
+6. The reviewer ended at 388k tokens and answers only its launching
+session. Its worktree is detached at `6888b2c6`.
