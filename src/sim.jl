@@ -1654,7 +1654,6 @@ function _run_body!(sim::Simulation, policy::StopPolicy, ignore_mask::Vector{Boo
         @atomic :release control.running = true
         @atomic control.stop_issuer = nothing # ahead of any safepoint: the arm reads the word
         append!(roster, plane.roster)         # read once (§11.3)
-        _reset_accounts!(sim, roster)         # §11.8: totals count from here, as from each door
         report_thread_budget!(plane, roster, Threads.nthreads())  # §12.2: one check per run, either entry point
         _init_devices!(sim, roster, live)     # §12.4's pre-spawn bracket, attachment order
         @atomic control.stopped = false

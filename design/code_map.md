@@ -299,7 +299,7 @@ D-256, D-268, D-269, D-317.
   (D-317). The channel's kinds are diagnostics.jl's.
 - `WriterAccount`, the loop's private account for one writer, with `_fold!`,
   the frame-top take of a cell into it, and `_reset!`, which zeroes it at each
-  door and as `run!` or `replay!` starts (§11.8, D-317).
+  door, so that the totals count since the run began (§11.8, D-317).
 - `KINDS`, the closed set's one home. The union `DiagValue` is built from it,
   and `KindCounts` and `_kind` are written by hand in its order, one field and
   one method per kind, `StepFloor`'s field `step_floor` after `firing`

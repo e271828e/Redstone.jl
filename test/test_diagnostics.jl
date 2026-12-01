@@ -196,6 +196,19 @@ function diagnostics_channel()
         @test writer_status(latest(sim), "device 1 (LateReporter)").totals.malformed == 0
     end
 
+    @testset "totals count since the run began: `run!` after `step!` keeps the account (§11.8)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        handle = attach!(sim, Pad("p"), Enumerated("a"))
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        report!(handle, MalformedDatum("early"))
+        step!(sim; frames = 2)                       # the first frame top folds the cell
+        @test writer_status(latest(sim), "device 1 (Pad)").totals.malformed == 1
+        run!(sim; t_end = 0.5)                       # the same run goes on
+        @test writer_status(latest(sim), "device 1 (Pad)").totals.malformed == 1
+        # Monotone across the run's log (§11.8).
+        @test issorted([writer_status(snapshot, "device 1 (Pad)").totals.malformed for snapshot in logged(sim)])
+    end
+
     @testset "the run's-end sweep presents what the ring refused as a count (§11.8, §12.4)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         attach!(sim, FloodAtStop(), NoClaim())

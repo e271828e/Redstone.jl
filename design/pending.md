@@ -221,12 +221,3 @@ introducing a deviation adds its bullet, and the one retiring it deletes it.
 Where the code's shape is coherent and the spec may be what moves, the call
 is the user's; a ruling lands docs-commit-first, then the bullet retires or
 the code conforms.
-
-- **`run!` zeroes the diagnostic account of the run it continues** (§11.8).
-  `_run_body!` resets the accounts as every `run!` starts, so after a
-  `step!` the totals no longer count since the run began, and a script of
-  the shape `step!`, `stage!`, `run!` loses what the status recorded. The
-  code conforms: one line goes, and `design/code_map.md`'s entry on the
-  reset is corrected. Found on 2026-12-01 by
-  `design/reports/20261201_staged_write_dropped/report.md`, prototyped as
-  `probes/cure_account_reset.patch` there, and a loose fix on its own.
