@@ -599,3 +599,7 @@ the coordinator's guess, and the user confirmed it on the pilot.
     call that showed it.
 25. **The docs build is green** before a page is reported, and every pin
     the page relies on exists in the examples' testset.
+26. **Rule 17's check reads the built page as text.**
+    `julia design/tools/page_outputs.jl docs/build/tutorial/<page>.html`
+    prints each block beside the output the build gave it. No agent writes
+    its own extractor.

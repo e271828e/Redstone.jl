@@ -507,3 +507,20 @@ three built sites, the skeletons before the prose and the scripts that
 filled them, the build and gate logs, the rejected Bode figure's PNG, the
 per-mutant logs, the fetched pages of the inspector, and the copies of the
 package's and the testset's files.
+
+**The push and the extractor.** The user asked for the push on 2026-12-01,
+and `origin/master` took the arc at `b13942b3`. The two prototypers and
+the reviewer had each written a script that prints a built page's blocks
+beside their outputs. One is promoted to `design/tools/page_outputs.jl`,
+in Julia as the other tools are, and its text matches the first
+prototyper's script on all eight pages but for two `@repl` blocks, where
+that script glued two prompt lines together. The roadmap's rule 26 names
+it. `probes/3b/make_dev.jl` is the second prototyper's build of the named
+pages alone, kept as run. Whether the site's `docs/make.jl` takes page
+names for such a build is open with the user.
+
+**The scratch is cleared.** The three worktrees, their probes folders and
+the coordinator's draft notes and patch beside them are gone, each read
+first: the first worktree's diff was the committed patch, the second was
+superseded by it, and the reviewer's was clean. Nothing of this unit is
+left outside the repository.
