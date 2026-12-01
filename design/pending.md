@@ -177,19 +177,31 @@ breaking user code, and each may benefit from user feedback first.
   wrapper steps without allocating, and what trim and linearization need
   from it, pinned inputs or a local derivative rule. The Simulink
   explainer's page describes the workflow as not built until this lands.
-- **A `NamedTuple` root input has no probe value** (§9.3, D-051). The
-  build refuses a root input of `NamedTuple` or `Tuple` type as
-  `MissingProbeValue`, whose remedy, a `probe_value` method on the type, is
-  type piracy on a Base type. Neither type has a constructor that could
-  hold an invariant, so `probe_value`'s chain could build the value from
-  its fields', as it does a `StaticArray`'s from its elements'. The change
-  amends §9.3 and D-051, and tests each path that reads or writes a root
-  input on such a face: `stage!`, `get_input_face`, a condition and trim.
-  A `NamedTuple` holding a struct with no value of its own then fails
-  inside the new arm, and its diagnostic must name the inner type, not
-  the `NamedTuple`. Found on 2026-12-01 beside the cycle classifier's
-  field-by-field fallback, `_face_value` in `src/tracer.jl`, whose
-  `NamedTuple` case the chain then takes over.
+- **`probe_value`'s chain misses types with no invariant of their own**
+  (§9.3, D-051). The build refuses a root input of three kinds as
+  `MissingProbeValue`, each measured on 2026-12-01:
+  - a `Tuple` or a `NamedTuple`, since the chain ends at the
+    zero-argument constructor and neither type has one;
+  - a `Number` that is not a `Real`, such as `ComplexF64`, since the first
+    arm covers `Real` alone and `Complex` has no zero-argument constructor;
+  - a static array whose element type has no `zero`, such as an `SVector`
+    of enums, of `NamedTuple`s or of structs with a default, since that
+    arm calls `zero(P)`.
+
+  None of these types has a constructor that could hold an invariant. The
+  remedy the diagnostic names is a `probe_value` method on the container,
+  which is type piracy where every type in it is Base's, as for
+  `ComplexF64`. The cure gives each kind an arm that builds the value from
+  its parts': `zero` for a `Number`, the element type's `probe_value` for a
+  static array, and each field's for a tuple. A user's struct stays the one
+  type whose author states a default. The change amends §9.3 and D-051,
+  and tests each path that reads or writes a root input on such a face:
+  `stage!`, `get_input_face`, a condition and trim. A container holding a
+  struct with no value then fails inside its arm, and the diagnostic must
+  name the inner type, not the container. A Unitful quantity is a `Number`
+  with one field, so the `Number` arm would cover it too, untested. The
+  cycle classifier's field-by-field fallback, `_face_value` in
+  `src/tracer.jl`, then reaches these types through the chain.
 - **The status on the simulation's display** (§12.6, §11.8, D-476). The
   display prints `warnings: none` above a status that holds occurrences,
   since `warnings(sim)` is the artifacts' lists and runtime warnings live
