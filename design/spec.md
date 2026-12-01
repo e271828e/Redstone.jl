@@ -15056,8 +15056,8 @@ The recorded guidance is that linearization taps should select
 minimal-coordinate mechanizations ([D-072][d-072]). Perturbing Euler-angle states is
 meaningful where seeding quaternion components steps off the unit-norm manifold.
 An aircraft whose kinematics come in several mechanizations is therefore
-linearized in one with Euler angles, such as the one built on NED
-kinematics. [`design_world(ac)`](#g-design_world) (the thin rig that mounts
+linearized in one with Euler angles, such as the one built on
+north-east-down (NED) kinematics. [`design_world(ac)`](#g-design_world) (the thin rig that mounts
 an aircraft for trim and linearization) rigs that mechanization. The
 coordinate choice belongs to the tap author, not the framework.
 
