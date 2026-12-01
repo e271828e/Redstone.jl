@@ -16,11 +16,12 @@ using Pkg
 Pkg.add(url = "https://github.com/e271828e/Redstone.jl")
 Pkg.add(url = "https://github.com/e271828e/Redstone.jl", subdir = "examples")
 Pkg.add("CairoMakie")
+Pkg.add("ComponentArrays")
 ```
 
 In a clone of the repository you need none of this. Start Julia there with
-`julia --project=docs`, the environment that holds Redstone, the examples
-and CairoMakie, and run `using Pkg; Pkg.instantiate()` once.
+`julia --project=docs`, the environment that holds all four, and run
+`using Pkg; Pkg.instantiate()` once.
 
 1. [The aircraft](@ref): the aircraft as a component, run off trim.
 2. [Trim](@ref): the controls that hold level flight.

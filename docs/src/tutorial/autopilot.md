@@ -162,11 +162,14 @@ growing. `hold = true` gives each controller two more inputs against that.
 `saturation` takes a code from the loop inside it, which says that the inner
 command is on a limit and on which side. The controller then ignores an error
 that would push further against that limit. Each controller publishes its own
-code as `saturated`. The two innermost loops have no loop inside them, and
-they read a constant zero from the library's
+code as `saturated`. The pitch-rate and airspeed loops have no loop inside
+them, and they read a constant zero from the library's
 [`Constant`](@ref Redstone.Library.Constant). `engaged` says whether the
 controller is in command. A controller on its own limit pulls its integral
 term back with the time constant `Tt`.
+
+One signal may feed several inputs. A face lists its readers in a tuple, as
+`engaged` does, and an output takes one wire per reader, as `free/y` does.
 
 Each controller takes its sensor's multiplier from the constant. Every entry
 is written out, the pitch-rate loop's too, although its multiplier is 1.
@@ -276,11 +279,13 @@ deployment = Deployment(build(autopilot(solution)); Δt_frame = 1//400, Δt_base
 ```
 
 The `components` table has a row per discrete component. `D₀` is its period in
-base ticks, 1, 4 or 20, and `Δt` is the same period in seconds. The other
-columns are phases and offsets, all zero in this model. The three rate scopes
-are the three sensors. The chart covers one period of the slowest rate, 20
-base ticks, with a dot where a component ticks. Each controller's row matches
-its sensor's.
+base ticks, 1, 4 or 20, and `Δt` is the same period in seconds. Every
+component hangs from the anchor `A₀`, which is the base grid itself, so `Dₐ`
+repeats `D₀`. The `Φ` columns and `τ` are phases, all zero in this model. The
+[rate scopes](@ref g-rate-scope) are the groups that declare `sample_times`
+for their children, here the three sensors. The chart covers one period of the
+slowest rate, 20 base ticks, with a dot where a component ticks. Each
+controller's row matches its sensor's.
 
 ## The initial condition
 
@@ -291,8 +296,9 @@ loop that is the trim pitch angle, for the pitch-rate loop the trim elevator,
 and for the airspeed loop the trim throttle. The attitude loop commands a
 pitch rate, which is zero in level flight, and keeps its default. The entry
 `yf` is the state of a controller's derivative filter. Set to the value the
-controller measures, it spares the filter a jump at the start. The references
-are the altitude and the airspeed of the trim.
+controller measures, it spares the filter a jump at the start. These
+controllers have no derivative term, so the filter never reaches a command.
+The references are the altitude and the airspeed of the trim.
 
 ```@example autopilot
 import Redstone: at, combine

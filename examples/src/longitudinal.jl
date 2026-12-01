@@ -254,11 +254,11 @@ function cascade(; standby = false)
              q_ctl = pid(Kp = -0.2, Ki = -0.4, u_min = -0.5, u_max = 0.5),
              V_ctl = pid(Kp = 0.2, Ki = 0.05, u_min = 0.0, u_max = 1.0),
              free = Constant(Int8(0)));
-          # outermost first, each controller's hold on the one inside it
           input_wires = ("h_ref" => "h_ctl/r", "h_meas" => "h_ctl/y", "θ_meas" => θ_readers, "q_meas" => q_readers,
                          "V_ref" => "V_ctl/r", "V_meas" => "V_ctl/y",
                          "engaged" => ("h_ctl/engaged", "θ_ctl/engaged", "q_ctl/engaged", "V_ctl/engaged"),
                          tracking_wires...),
+          # outermost first, each controller's hold on the one inside it
           local_wires = ("h_ctl/u" => "θ_ctl/r", "θ_ctl/u" => "q_ctl/r",
                          "θ_ctl/saturated" => "h_ctl/saturation", "q_ctl/saturated" => "θ_ctl/saturation",
                          "free/y" => "q_ctl/saturation", "free/y" => "V_ctl/saturation"),

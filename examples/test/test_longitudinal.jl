@@ -678,6 +678,9 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
         end
         @test abs(δe_selected[switch] - δe_selected[switch - 1]) <= 0.005
         @test abs(δt_selected[switch] - δt_selected[switch - 1]) <= 0.015
+        # The probe's two jumps, which the standby's `Tt` sets: 0.000628 and 0.010587.
+        @test abs(δe_selected[switch] - δe_selected[switch - 1]) ≈ 0.000628 atol = 5e-5
+        @test abs(δt_selected[switch] - δt_selected[switch - 1]) ≈ 0.010587 atol = 2e-4
         # For scale, the selected elevator command's largest change between two snapshots once
         # engaged and steady, over [80, 90): the probe's 0.00236, beside the jump's 0.00063.
         steady = largest_jump(δe_selected, hand, 80, 90)

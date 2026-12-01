@@ -39,9 +39,9 @@ returns the new modes when the guard fires.
 
 A guard returns a `Bool` or a number. A `Bool` guard is checked at the end of
 each step, so its event lands at the first [boundary](@ref g-boundary) after
-the crossing. A guard that returns a number fires when the number changes
-sign, and it is [localized](@ref g-localized). The framework finds the instant
-of the crossing inside the step and ends the step there. This guard returns
+the crossing. A guard that returns a number fires when the number rises
+through zero, and it is [localized](@ref g-localized). The framework finds the
+instant of the crossing inside the step and ends the step there. This guard returns
 `h_ground - h`, which is negative in flight and positive below the ground.
 
 ```@example approach
@@ -132,7 +132,8 @@ altitude loop, the reference drops by 0.15 m. That is a sink rate of 1.5 m/s,
 and at 50 m/s a glide of 0.03 rad, the one of the
 [aircraft's companion](https://github.com/e271828e/Redstone.jl/blob/master/design/companions/longitudinal_aircraft.md#5-the-approach-and-the-touchdown).
 The loop goes on until the simulation stops, and [`lifecycle`](@ref) says
-whether it has.
+whether it has. It reads `:initialized` while the run is open between two
+calls to `step!`, and `:stopped` once something has ended the run.
 
 ```@example approach
 import Redstone: lifecycle
@@ -243,8 +244,8 @@ tracking = 160 .<= descent.t .< t_stop - 1
  tracking = maximum(abs, (descent.h - descent.h_ref)[tracking]))
 ```
 
-From 160 s to the last second of the flight the altitude stays within 0.25 m
-of its reference. The last reference the run staged is 0.05 m below the
+From 160 s, well into the descent, to the last second of the flight the
+altitude stays within 0.25 m of its reference. The last reference the run staged is 0.05 m below the
 ground.
 
 ## Where this chapter ends

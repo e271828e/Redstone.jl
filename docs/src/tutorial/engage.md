@@ -19,7 +19,8 @@ The chapter starts from the trim, as chapter 5 did.
 
 ```@example engage
 import Redstone: Simulation, trim!, set
-import RedstoneExamples: Longitudinal, level_flight
+import RedstoneExamples: Longitudinal, level_flight, cruise, sensing, actuators, feedback_wires,
+                         sensor_multipliers, sensor_noise_psd
 
 solution = trim!(Simulation(Longitudinal(); Δt_frame = 1//100), level_flight(); baseline = set()).solution
 ```
@@ -32,15 +33,15 @@ in force.
 
 [`DiscretePID`](@ref Redstone.Library.DiscretePID) has this built in. With
 `tracking = true` it gains an input `v`, the value to follow. While its
-`engaged` input is false it ignores its error, and its integral term pulls its
-command toward `v` with the time constant `Tt`. At the engage its command is
-then already the one in force. The
+`engaged` input is false its integral term stops integrating the error and
+pulls the command toward `v` with the time constant `Tt`. At the engage its
+command is then already the one in force. The
 [anti-windup companion](https://github.com/e271828e/Redstone.jl/blob/master/design/companions/pid_anti_windup.md#11-standby-and-the-discrete-saturation-output)
 states the law.
 
-Each controller needs a value to follow. The two innermost loops command the
-controls, so they follow the commands in force, which reach the cascade
-through two new [faces](@ref g-face), `δe_track` and `δt_track`. An outer loop
+Each controller needs a value to follow. The pitch-rate and airspeed loops
+command the controls, so they follow the commands in force, which reach the
+cascade through two new [faces](@ref g-face), `δe_track` and `δt_track`. An outer loop
 commands the reference of the loop inside it, so it follows that loop's
 measured variable, which is the command that would reproduce the present
 flight. The altitude loop follows the measured pitch angle, and the attitude
@@ -52,7 +53,6 @@ chapter 5's cascade, wire for wire.
 ```@example engage
 import Redstone: Group, Relative
 import Redstone.Library: DiscretePID, Constant
-import RedstoneExamples: sensor_multipliers
 
 function cascade(; standby = false)
     pid(; gains...) = DiscretePID(; gains..., Tt = 0.02, hold = true, tracking = standby)
@@ -64,11 +64,11 @@ function cascade(; standby = false)
              q_ctl = pid(Kp = -0.2, Ki = -0.4, u_min = -0.5, u_max = 0.5),
              V_ctl = pid(Kp = 0.2, Ki = 0.05, u_min = 0.0, u_max = 1.0),
              free = Constant(Int8(0)));
-          # outermost first, each controller's hold on the one inside it
           input_wires = ("h_ref" => "h_ctl/r", "h_meas" => "h_ctl/y", "θ_meas" => θ_readers, "q_meas" => q_readers,
                          "V_ref" => "V_ctl/r", "V_meas" => "V_ctl/y",
                          "engaged" => ("h_ctl/engaged", "θ_ctl/engaged", "q_ctl/engaged", "V_ctl/engaged"),
                          tracking_wires...),
+          # outermost first, each controller's hold on the one inside it
           local_wires = ("h_ctl/u" => "θ_ctl/r", "θ_ctl/u" => "q_ctl/r",
                          "θ_ctl/saturated" => "h_ctl/saturation", "q_ctl/saturated" => "θ_ctl/saturation",
                          "free/y" => "q_ctl/saturation", "free/y" => "V_ctl/saturation"),
@@ -127,12 +127,9 @@ last one takes the latched flag to the cascade, where chapter 5 had a constant
 `true`.
 
 The model also publishes the aircraft's altitude as its own output face `h`.
-Nothing in this chapter reads it. [Chapter 7](approach.md) places this model
-inside a larger one, which does.
+The flight below reads the altitude there.
 
 ```@example engage
-import RedstoneExamples: sensing, actuators, feedback_wires, sensor_noise_psd
-
 piloted(solution; noise_psd = sensor_noise_psd) =
     Group((; plant = Longitudinal(), sensing = sensing(; noise_psd), cascade = cascade(standby = true),
              selection = selection(solution), actuators = actuators(solution));
@@ -151,10 +148,12 @@ piloted(solution; noise_psd = sensor_noise_psd) =
 
 Before you build the model, follow the elevator's tracking wire. The switch's
 output follows its input `in1` within the instant. That input is the command
-of the pitch-rate controller, and the controller computes it from its inputs
-within the instant, the value to follow among them. The value to follow is the
-switch's output. Each of the three depends on the next at one and the same
-instant, with no state anywhere on the way round. This is an
+of the pitch-rate controller, an output its `y_direct` computes. For a
+discrete component the framework takes such an output to follow every input
+within the instant, the value to follow among them, without reading the code.
+The value to follow is the switch's output. Each of the three depends on the
+next at one and the same instant, with no state anywhere on the way round.
+This is an
 [algebraic loop](@ref g-algebraic-loop), the name Simulink also gives it. The
 throttle's wire closes a second one through the airspeed controller. The outer
 loops close none, since they follow measurements, which come from the
@@ -205,7 +204,6 @@ autopilot starts disengaged.
 
 ```@example engage
 import Redstone: combine
-import RedstoneExamples: cruise
 
 hand_flown(solution) = combine(cruise(solution),
                                set(u = (δe_pilot = solution.δe, δt_pilot = solution.δt, engage = false)))
@@ -214,13 +212,13 @@ hand_flown(solution) = combine(cruise(solution),
 ## The flight
 
 The flight belongs to the run and not to the model. The pilot holds the trim,
-lowers the elevator by 0.02 rad from 5 s to 7 s, which pitches the nose up,
-and presses `engage` at 30 s. The run goes on to 90 s.
+pulls back from 5 s to 7 s, moving the elevator by −0.02 rad, which pitches
+the nose up, and presses `engage` at 30 s. The run goes on to 90 s.
 
 Two functions drive it. [`step!`](@ref) advances the simulation by whole
-frames, here for a duration, and leaves it stopped at the top of a frame with
-the run still open. [`stage!`](@ref) writes a root input while the simulation
-is stopped, and the write takes effect at the top of the next frame. `run!`
+frames, here for a duration, and leaves it at the top of a frame with the run
+still open. [`stage!`](@ref) writes a root input between two such calls, and
+the write takes effect at the top of the next frame. `run!`
 then flies to the end time and closes the run. The deployment is chapter 5's.
 
 ```@example engage
@@ -244,16 +242,17 @@ sim
 
 The run stopped at its end time. Read the inputs and the latch back from the
 log to see when each write landed. [`get_input_face`](@ref) selects a root
-input, as it did in the tap sets.
+input, as it did in the tap sets, and [`get_output_face`](@ref) selects the
+model's output `h`.
 
 ```@example engage
-import Redstone: series, reads, get_output, get_input_face
+import Redstone: series, reads, get_output, get_input_face, get_output_face
 
 flight = series(sim, reads(δe_pilot = get_input_face("δe_pilot"), engage = get_input_face("engage"),
                            engaged = get_output("selection/latch"),
                            δe = get_output("selection/select_δe"), δt = get_output("selection/select_δt"),
                            δe_auto = get_output("cascade/q_ctl", :u), δt_auto = get_output("cascade/V_ctl", :u),
-                           h = get_output("plant", :h)))
+                           h = get_output_face("h")))
 first_time(flags) = flight.t[findfirst(flags)]
 
 (pull = first_time(flight.δe_pilot .!= solution.δe), engage = first_time(flight.engage),
@@ -372,7 +371,7 @@ shipped = Simulation(RedstoneExamples.piloted(solution); Δt_frame = 1//400, Δt
 init!(shipped, RedstoneExamples.hand_flown(solution))
 fly_by_hand!(shipped, solution)
 run!(shipped; t_end = 90)
-series(shipped, reads(h = get_output("plant", :h))).h == flight.h
+series(shipped, reads(h = get_output_face("h"))).h == flight.h
 ```
 
 From here on, import the shipped names.

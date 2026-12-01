@@ -141,7 +141,8 @@ a residual of the trim.
 
 The matrices show the controller. Row `q` of `A` holds −24.5 in the `ξ`
 column, the elevator's effect on the pitching acceleration. Row `ξ` holds 1 in
-the `θ` column, the error that feeds the integral term.
+the `θ` column. That is `-Ki`, since the integral term accumulates `Ki` times
+the error.
 
 The eigenvalues of `A` are the modes of the closed loop.
 
@@ -261,8 +262,9 @@ hlines!(ax, solution.θ + 0.05; color = :seagreen, linestyle = :dash)
 fig
 ```
 
-The pitch angle overshoots its reference, drawn dashed, rings for about two
-seconds and settles on it.
+The pitch angle overshoots its reference, drawn dashed, and rings for about
+two seconds. It then closes the last of the gap slowly, at the pace of the
+slowest eigenvalue above, −0.05 rad/s.
 
 ```@example loop
 peak = maximum(continuous.θ)

@@ -52,9 +52,9 @@ end
 ```
 
 The flight is chapter 7's with one line more. At 60 s, the top of the descent,
-[`checkpoint`](@ref) saves the simulation's state for later. The simulation is
-then stopped at the top of a [frame](@ref g-frame) with its run open, where
-`step!` left it.
+[`checkpoint`](@ref) saves the simulation's state for later. It takes a
+simulation at the top of a [frame](@ref g-frame) with its run open, which is
+where `step!` leaves it.
 
 ```@example replay
 import Redstone: init!, at, checkpoint
@@ -112,7 +112,7 @@ replayed
 ```
 
 The replay stopped where the flight stopped, on the same request. Compare the
-two runs with `==`, which is equality to the bit.
+two runs with `==`, which asks for exact equality, with no tolerance.
 
 ```@example replay
 import Redstone: termination, series, reads, get_output
