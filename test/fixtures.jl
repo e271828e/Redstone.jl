@@ -1057,6 +1057,93 @@ y_types(::DerivativeFed) = (y = Float64,)
 y_direct(::DerivativeFed, (; u)) = (y = 2u.a,)
 x_deriv(::DerivativeFed, (; u)) = (q = u.b,)
 
+"""
+Routes `a` while the `Bool` input `flag` holds and `b` otherwise, by a branch:
+no tag can ride a `Bool`, so one evaluation speaks for one arm (§13.8).
+"""
+struct FlagPick <: AbstractComponent end
+
+x_init(::FlagPick) = nothing
+u_types(::FlagPick) = (a = Float64, b = Float64, flag = Bool)
+y_types(::FlagPick) = (y = Float64,)
+y_direct(::FlagPick, (; u)) = (y = u.flag ? 2u.a : u.b,)
+
+"""`FlagPick` on its own mode `engaged`, false at the start, in place of the input."""
+struct ModePick <: AbstractComponent end
+
+x_init(::ModePick) = nothing
+m_init(::ModePick) = (engaged = false,)
+u_types(::ModePick) = (a = Float64, b = Float64)
+y_types(::ModePick) = (y = Float64,)
+y_direct(::ModePick, (; m, u)) = (y = m.engaged ? 2u.a : u.b,)
+
+"""
+`FlagPick` over `N` flags, routing `a` only while every one holds: `2^N`
+combinations, past 65,536 from `N = 17` (§13.8). Parametric, so the `Dual` sweep
+never sees it.
+"""
+struct AllFlagsPick{N} <: AbstractComponent end
+
+x_init(::AllFlagsPick) = nothing
+u_types(::AllFlagsPick{N}) where {N} = (a = Float64, b = Float64, flags = SVector{N, Bool})
+y_types(::AllFlagsPick) = (y = Float64,)
+y_direct(::AllFlagsPick, (; u)) = (y = all(u.flags) ? 2u.a : u.b,)
+
+"""A command whose `Bool` sits inside a struct beside a walking gain, off at its probe value."""
+struct Command{T}
+    on::Bool
+    gain::T
+end
+Command{T}() where {T} = Command{T}(false, zero(T))
+
+"""Routes the command's `gain` while it is `on`, `b` otherwise."""
+struct CommandPick <: AbstractComponent end
+
+x_init(::CommandPick) = nothing
+u_types(::CommandPick) = (b = Float64, command = Command{Float64})
+y_types(::CommandPick) = (y = Float64,)
+y_direct(::CommandPick, (; u)) = (y = u.command.on ? 2u.command.gain : u.b,)
+
+"""Packs its input into a `Command` that is off."""
+struct CommandPacker <: AbstractComponent end
+
+x_init(::CommandPacker) = nothing
+u_types(::CommandPacker) = (u = Float64,)
+y_types(::CommandPacker) = (y = Command{Float64},)
+y_direct(::CommandPacker, (; u)) = (y = Command(false, u.u),)
+
+"""`FlagPick` whose arm under `flag` throws: the probe point, `flag` false, never takes it."""
+struct ThrowingArm <: AbstractComponent end
+
+x_init(::ThrowingArm) = nothing
+u_types(::ThrowingArm) = (a = Float64, b = Float64, flag = Bool)
+y_types(::ThrowingArm) = (y = Float64,)
+y_direct(::ThrowingArm, (; u)) = (y = u.flag ? throw(ArgumentError("no arm under `flag`")) : u.a + u.b,)
+
+"""
+`ThrowingArm` interrupted: its arm under `flag` throws `InterruptException`, which
+only the classifier, trying `flag` true, reaches. Built alone it never throws.
+"""
+struct InterruptingArm <: AbstractComponent end
+
+x_init(::InterruptingArm) = nothing
+u_types(::InterruptingArm) = (a = Float64, b = Float64, flag = Bool)
+y_types(::InterruptingArm) = (y = Float64,)
+y_direct(::InterruptingArm, (; u)) = (y = u.flag ? throw(InterruptException()) : u.a + u.b,)
+
+"""
+Takes `sqrt(q - 1)` while its mode `saturated` holds, which an author would set
+only once `q ≥ 1`: under that mode at the probe point's `q = 0`, it throws.
+"""
+struct Latched <: AbstractComponent end
+
+x_init(::Latched) = (q = 0.0,)
+m_init(::Latched) = (saturated = false,)
+u_types(::Latched) = (a = Float64, b = Float64)
+y_types(::Latched) = (y = Float64,)
+y_direct(::Latched, (; x, m, u)) = (y = m.saturated ? sqrt(x.q - 1.0) * u.a : u.b,)
+x_deriv(::Latched, (; u)) = (q = u.b,)
+
 """`Gain` with both ends pinned `Float64`: no tracer scalar can enter, so its hops trace structurally."""
 struct PinnedGain <: AbstractComponent end
 

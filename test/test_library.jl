@@ -949,6 +949,24 @@ function test_library()
         @test d isa AlgebraicCycle && d.classification === :real
     end
 
+    @testset "a loop through the input a switch is not picking is real (§5.4, §13.8)" begin
+        # The loop closes once `select` flips, so the hop holds whatever
+        # `select` reads at the probe point, over a scalar and over a vector. The
+        # verdict speaks for the switch's code, whatever feeds `select`: here a
+        # constant, which never flips (§13.8).
+        for (switch, gain) in ((Switch{Float64}(), Fn{Float64}(v -> 0.5v)),
+                               (Switch{SVector{2, Float64}}(), Fn{SVector{2, Float64}}(v -> 0.5v)))
+            for picked in (false, true)
+                d = only(diagnostics(failure(() -> build(
+                    Group((; k = Constant(picked), s = switch, g = gain);
+                          input_wires = ("other" => "s/in2",),
+                          local_wires = ("k/y" => "s/select", "g/y" => "s/in1", "s/y" => "g/u"))))))
+                @test d isa AlgebraicCycle && d.classification === :real
+                @test isempty(d.dead)
+            end
+        end
+    end
+
     @testset "`Fn` publishes `f` of its one bare input, its port types its parameters alone (§13.7, D-033, D-437)" begin
         triple = Fn{Float64}(v -> 3v - 1)
         @test u_types(triple) == Float64 && y_types(triple) == Float64
@@ -1030,6 +1048,20 @@ function test_library()
         @test build(vector_select_model(); activations = (Float64, LinearizeDual)) isa Build
         # Alone at the root, every input is a root input (D-210).
         @test build(Select{Float64, FlightLeg}(); activations = (Float64, LinearizeDual)) isa Build
+    end
+
+    @testset "a loop through an input a select is not picking is real (§5.4, §13.8)" begin
+        # The latch starts at `CLIMB`, and the loop runs through `CRUISE`: it
+        # closes when the leg changes, so the cycle is real at every start.
+        for start in instances(FlightLeg)
+            d = only(diagnostics(failure(() -> build(
+                Group((; latch = UnitDelay(start), s = Select{Float64, FlightLeg}(), g = Fn{Float64}(v -> 0.5v));
+                      input_wires = ("climb" => "s/CLIMB", "descent" => "s/DESCENT", "leg" => "latch/u"),
+                      local_wires = ("latch/y" => "s/select", "g/y" => "s/CRUISE", "s/y" => "g/u"))))))
+            @test d isa AlgebraicCycle && d.classification === :real
+            @test isempty(d.dead)
+            @test d.traced == ["s" => :global, "g" => :global]
+        end
     end
 
     @testset "a select over an abstract `K`, or an enum with an instance named `select`, is refused at construction (§13.7)" begin

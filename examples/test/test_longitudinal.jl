@@ -820,7 +820,7 @@ end
         end
     end
 
-    @testset "chapter 9: the tracking wires without the delays close one algebraic loop through both selects and both controllers (§5.4, §13.8)" begin
+    @testset "chapter 9: the tracking wires without the delays close one real algebraic loop through both selects and both controllers (§5.4, §13.8)" begin
         model = flight_modes(solution, linearization)
         undelayed = map(local_wires(model)) do wire
             wire.first == "selection/δe_prev" ? ("selection/δe" => wire.second) :
@@ -834,7 +834,9 @@ end
         end
         @test refusal isa DiagnosticError
         cycle = only(diagnostics(refusal))
-        @test cycle isa AlgebraicCycle
+        # Each select routes every input under some mode, so no hop is dead.
+        @test cycle isa AlgebraicCycle && cycle.classification === :real
+        @test isempty(cycle.dead)
         @test Set(cycle.members) == Set(["cascade/q_ctl", "cascade/V_ctl", "selection/select_δe", "selection/select_δt",
                                          "tracker/lqr", "tracker/track_pack", "tracker/u_unpack"])
     end

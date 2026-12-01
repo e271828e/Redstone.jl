@@ -40,16 +40,12 @@ item changes what the spec says, the spec edit is part of the item.
   `:artificial`, with a remedy that cannot work on such a stage. D-491
   rules the cure: a member is traced once per combination of the values
   of its `Bool` and enum leaves, modes included, and the maps are united.
-  Stage reached: the spec's amendment and the entry are landed, and the
-  code is prototyped and not landed. The user's rulings and the state are
+  Stage reached: the spec's amendment, the entry and the code are landed,
+  and the cold review is next. The user's rulings and the record are
   `design/increments/20261201_classifier_selector/notes_classifier_selector.md`.
   The finding is
   `design/reports/20261201_limit_cycle_and_select_verdict/report.md`,
-  finding 2. The sentence of `design/rules/code_rules.md` on a discrete
-  member's cycle overstates and is corrected with the code. The pin on
-  chapter 9's bypassed cycle, `probes/g04_red_test_examples.diff` in the
-  report's folder, lands with whichever of this item and the tutorial's
-  increment 4 comes second.
+  finding 2.
 - **A staged write that cannot apply** (§11.4, §11.8, D-200, D-105).
   `stage!` on a simulation discards a write to a face that names no root
   input, or of a value that does not convert, and records it in the

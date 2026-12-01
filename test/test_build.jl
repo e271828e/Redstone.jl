@@ -257,6 +257,54 @@ function build_algebraic_cycles()
         @test d.members == ["s", "g", "i"]
     end
 
+    @testset "a member that picks an input by a `Bool` or an enum is traced under every value of it (§13.8)" begin
+        # `FlagPick` routes `a` only while `flag` holds, and the probe point's
+        # `flag` is false: one evaluation would name dead the hop the loop closes
+        # through. The classifier evaluates under both values and unites the maps.
+        d = only(diagnostics(failure(() -> build(
+            Group((p = FlagPick(), g = Gain(1.0));
+                  local_wires = ("p/y" => "g/e", "g/out" => "p/a"),
+                  input_wires = ("b" => "p/b", "flag" => "p/flag"))))))
+        @test d.classification === :real && isempty(d.dead)
+        @test d.traced == ["p" => :global, "g" => :global]
+        # The same through `b`, the arm the probe point takes.
+        d = only(diagnostics(failure(() -> build(
+            Group((p = FlagPick(), g = Gain(1.0));
+                  local_wires = ("p/y" => "g/e", "g/out" => "p/b"),
+                  input_wires = ("a" => "p/a", "flag" => "p/flag"))))))
+        @test d.classification === :real && isempty(d.dead)
+        # A `Bool` mode counts as an input does: `ModePick` starts on the arm of `b`.
+        d = only(diagnostics(failure(() -> build(
+            Group((p = ModePick(), g = Gain(1.0));
+                  local_wires = ("p/y" => "g/e", "g/out" => "p/a"), input_wires = "b" => "p/b")))))
+        @test d.classification === :real && isempty(d.dead)
+        @test d.traced == ["p" => :global, "g" => :global]
+    end
+
+    @testset "a `Bool` inside a struct-valued face is traced under both its values (§13.8)" begin
+        # `command` enters on the loop, its gain tagged and its `Bool` off at the
+        # probe point: the evaluation with it on routes the gain, so the hop holds.
+        d = only(diagnostics(failure(() -> build(
+            Group((p = CommandPick(), q = CommandPacker());
+                  local_wires = ("p/y" => "q/u", "q/y" => "p/command"), input_wires = "b" => "p/b")))))
+        @test d.classification === :real && isempty(d.dead)
+        @test d.traced == ["p" => :global, "q" => :global]
+    end
+
+    @testset "past 65,536 combinations of `Bool` and enum values a member traces structurally (§13.8)" begin
+        # Sixteen flags are 65,536 combinations, every one traced, and `a` routes
+        # under the last alone. Seventeen are 131,072, past the cap.
+        flags_loop(picker) = Group((p = picker, g = Gain(1.0));
+            local_wires = ("p/y" => "g/e", "g/out" => "p/a"),
+            input_wires = ("b" => "p/b", "flags" => "p/flags"))
+        d = only(diagnostics(failure(() -> build(flags_loop(AllFlagsPick{16}())))))
+        @test d.classification === :real && isempty(d.dead)
+        @test d.traced == ["p" => :global, "g" => :global]
+        d = only(diagnostics(failure(() -> build(flags_loop(AllFlagsPick{17}())))))
+        @test d.classification === :real && isempty(d.dead)
+        @test d.traced == ["p" => :structural, "g" => :global]
+    end
+
     @testset "a discrete member traces structurally (§13.8)" begin
         # The discrete tier's wholesale-pinned declarations admit no tracer
         # scalar, so every hop is alive by structure alone.
@@ -276,16 +324,42 @@ function build_algebraic_cycles()
         @test d.traced == ["a" => :structural, "b" => :structural]
     end
 
-    @testset "a member that throws ships the cluster unclassified (§13.8)" begin
-        # Classification is a bonus on the cycle error, never its precondition:
-        # the members and the wires still name the loop.
+    @testset "a member whose trace throws traces structurally, and the others keep their maps (§13.8)" begin
+        # `TypedGain` asserts a `Float64` its tracer value is not: structure
+        # alone is sound, every hop held.
         d = only(diagnostics(failure(() -> build(
             Group((a = TypedGain(), b = TypedGain());
                   local_wires = ("a/out" => "b/e", "b/out" => "a/e"))))))
-        @test d.classification === nothing
-        @test isempty(d.dead) && isempty(d.traced)
-        @test d.members == ["a", "b"]
+        @test d.classification === :real && isempty(d.dead)
+        @test d.traced == ["a" => :structural, "b" => :structural]
         @test d.wires == ["a/out" => "b/e", "b/out" => "a/e"]
+        # A throw under a value the probe point does not take counts alike, and
+        # the member beside it keeps its own dead hop: `DerivativeFed` reads `b`
+        # in `x_deriv` alone, so the loop is artificial.
+        d = only(diagnostics(failure(() -> build(
+            Group((p = ThrowingArm(), d = DerivativeFed());
+                  local_wires = ("p/y" => "d/b", "d/y" => "p/a"),
+                  input_wires = ("b" => "p/b", "flag" => "p/flag", "a" => "d/a"))))))
+        @test d.classification === :artificial
+        @test d.dead == [("d", :b, :y)]
+        @test d.traced == ["p" => :structural, "d" => :global]
+        # `Latched`'s arm under its mode `saturated` takes `sqrt(q - 1)`, which
+        # throws at the probe point's `q = 0`: the loop through `b`, which the
+        # other arm routes, is real.
+        d = only(diagnostics(failure(() -> build(
+            Group((p = Latched(), g = Gain(1.0));
+                  local_wires = ("p/y" => "g/e", "g/out" => "p/b"), input_wires = "a" => "p/a")))))
+        @test d.classification === :real && isempty(d.dead)
+        @test d.traced == ["p" => :structural, "g" => :global]
+    end
+
+    @testset "an interrupt inside a member's trace leaves the build, never the verdict (§13.8)" begin
+        # The member's catch and the classifier's guard both rethrow it: drop
+        # either and the build returns the cycle instead.
+        @test_throws InterruptException build(
+            Group((p = InterruptingArm(), g = Gain(1.0));
+                  local_wires = ("p/y" => "g/e", "g/out" => "p/a"),
+                  input_wires = ("b" => "p/b", "flag" => "p/flag")))
     end
 
     @testset "an input-dependent branch falls back to sampled states (§13.8, D-012)" begin

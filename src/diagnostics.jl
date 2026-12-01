@@ -1000,8 +1000,8 @@ message(d::IllegalStoreField) =
 §5.5, §13.8: one strongly connected cluster of the stage-2 feedthrough graph.
 `members` are component paths in walk order and `wires` the cluster's own
 wires as `producer/port => consumer/face`, in the same order. The
-classification is D-245's graph verdict, `nothing` when a member's
-evaluation threw; `dead` lists every hop the trace found unrouted, as
+classification is D-245's graph verdict, `nothing` when a failure outside
+the members' traces threw; `dead` lists every hop the trace found unrouted, as
 (member, input face, output port); `traced` records each member's mode,
 `:global`, `:sampled` or `:structural`.
 """
@@ -1028,7 +1028,7 @@ function _modes(traced)
                        (length(structural) == 1 ? "its" : "their") * " declarations")
     isempty(sampled) || push!(phrases, join(sampled, ", ") * " checked at sampled states")
     any(tracing === :global for (_, tracing) in traced) &&
-        push!(phrases, (isempty(phrases) ? "all" : "the rest") * " checked exactly from their code")
+        push!(phrases, (isempty(phrases) ? "all" : "the rest") * " traced from their code")
     join(phrases, ", ")
 end
 
@@ -1056,10 +1056,13 @@ function message(d::AlgebraicCycle)
         end
         return "$sentence; $_BREAK_CYCLE"
     end
+    # Each dead hop says what its trace can miss: an untaken branch on the
+    # sampled paths, a branch on a value no tag rides at the probe (§13.8).
     member_tracing = Dict(d.traced)
     hops = join((_hop(hop) * (get(member_tracing, first(hop), :global) === :sampled ?
                               " (on the sampled paths; an untaken branch may still route it)" :
-                              "")
+                              " (on the branches taken at the build's probe; if a branch on " *
+                              "a number, the state or the time routes it, the loop is real)")
                  for hop in d.dead), ", ")
     "$head — artificial at port level: $hops; $(_cycle_hint(d.dead))"
 end

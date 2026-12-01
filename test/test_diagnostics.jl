@@ -1443,15 +1443,21 @@ function diagnostics_kind_set()
                                           dead = [("d", :b, :y)],
                                           traced = ["d" => :global, "g" => :global]))
         @test occursin("artificial at port level", rendered)
-        @test occursin("`d`'s `y` does not route `b`", rendered)
-        @test occursin("split `d`, or narrow", rendered)
-        # Real with a dead chord: the hop is still listed, as a wire to delete.
+        # A hop traced globally names the branches it could miss and what follows
+        # if one routes it (§13.8).
+        @test occursin("`d`'s `y` does not route `b` (on the branches taken at the build's " *
+                       "probe; if a branch on a number, the state or the time routes it, " *
+                       "the loop is real); split `d`, or narrow", rendered)
+        # Real with a dead chord: the hop is still listed, as a wire to delete,
+        # with no clause, and the global trace is "traced", never "exactly".
         rendered = message(AlgebraicCycle(members = ["s", "g", "i"],
                                           wires = ["s/e" => "g/e", "s/e" => "i/b",
                                                    "g/out" => "s/a", "i/y" => "s/b"],
                                           classification = :real, dead = [("i", :b, :y)],
                                           traced = ["s" => :global, "g" => :global, "i" => :global]))
-        @test occursin("a wire the loop does not need", rendered)
+        @test occursin("(all traced from their code); `i`'s `y` does not route `b`, " *
+                       "a wire the loop does not need", rendered)
+        @test !occursin("exactly", rendered)
         # The mode rides in the message: a structural map can never kill a hop.
         rendered = message(AlgebraicCycle(members = ["p", "q"],
                                           wires = ["p/b" => "q/a", "q/b" => "p/a"],
@@ -1467,7 +1473,7 @@ function diagnostics_kind_set()
                                           classification = :real, dead = [("m", :g, :F)],
                                           traced = ["m" => :sampled, "g1" => :global,
                                                     "g2" => :global]))
-        @test occursin("`m` checked at sampled states, the rest checked exactly from their code",
+        @test occursin("`m` checked at sampled states, the rest traced from their code",
                        rendered)
         rendered = message(AlgebraicCycle(members = ["m", "g2"],
                                           wires = ["m/F" => "g2/e", "g2/out" => "m/g"],
@@ -1476,6 +1482,7 @@ function diagnostics_kind_set()
                                           traced = ["m" => :sampled, "g2" => :global]))
         @test occursin("on the sampled paths; an untaken branch may still route it",
                        rendered)
+        @test !occursin("build's probe", rendered)
 
         # The checkpoint's kinds read for both doors, `restore!` and replay's entry
         # pass, since the kind carries no operation (D-274): the checkpoint, never

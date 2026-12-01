@@ -487,12 +487,21 @@ function test_descriptor()
         @test cycle.dead == [(path = "m", input = "g", output = "F")]
         @test cycle.traced == [(path = "m", mode = "global"), (path = "g2", mode = "global")]
         round_trip(descriptor(err))
-        # A member that throws ships the cluster unclassified: no `classification` key.
+        # A member whose trace throws traces structurally, and the cluster is classified.
         err = failure(() -> build(Group((a = TypedGain(), b = TypedGain());
                                         local_wires = ("a/out" => "b/e", "b/out" => "a/e"))))
         cycle = only(descriptor(err).failure.diagnostics).cycle
+        @test cycle.classification == "real"
+        @test cycle.traced == [(path = "a", mode = "structural"), (path = "b", mode = "structural")]
+        # A failure outside every member's trace ships the cluster unclassified: no
+        # `classification` key. No build here reaches it, so the carrier is made by hand.
+        source = only(diagnostics(err))
+        unclassified = DiagnosticError(Diagnostic[AlgebraicCycle(members = source.members,
+                                                                 wires = source.wires)],
+                                       Diagnostic[], err.structure)
+        cycle = only(descriptor(unclassified).failure.diagnostics).cycle
         @test !haskey(cycle, :classification) && cycle.dead == [] && cycle.traced == []
-        round_trip(descriptor(err))
+        round_trip(descriptor(unclassified))
     end
 
     @testset "a probe throw is fail-fast with the function and the cause's line (§13.2, §13.9, D-434)" begin

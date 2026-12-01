@@ -16,17 +16,21 @@ prototype settles it becomes the increment's record.
 - The amendment is landed and pushed as `88f7ef76`: §13.8, D-491, the
   annotations on D-349, D-343 and D-012, and `../../pending.md`. Another
   session's push carried it.
-- The code is prototyped and not landed. The prototype is the
-  implementation, so this file is the increment's record and no brief is
-  written. A high-tier agent prototyped it in
-  `../Redstone.jl-worktrees/classifier_selector`, from the report's
-  `probes/g04_cure_tracer.patch` and `probes/g04_red_tests.patch`, with
-  rulings 1 to 8 applied. Its patch is `classifier_selector_tip.patch`
-  beside this file and applies to `4abf785c`. Its probes, its mutant
+- The code lands with the commit that follows `f45fd577`, which holds
+  ruling 9's sentences. The prototype is the implementation, so this
+  file is the increment's record and no brief is written. A high-tier
+  agent prototyped it in `../Redstone.jl-worktrees/classifier_selector`,
+  from the report's `probes/g04_cure_tracer.patch` and
+  `probes/g04_red_tests.patch`, with rulings 1 to 8 applied. Its patch is
+  `classifier_selector_tip.patch` beside this file. Its probes, its mutant
   scripts and its own notes are in `probes/` here.
+- The coordinator ran no gate on the real tree. The patch was gated in
+  the prototype's worktree at `4abf785c`, no file under `src/`, `test/`
+  or `examples/` moved between that commit and the code's, and the real
+  tree's diff was compared with the patch line by line before the commit.
 - The tutorial's increment 4 landed first, as `847a50ae`, so the pin on
   chapter 9's bypassed cycle is in the patch.
-- Next: the code commit, the cold review of section 10, the fixes.
+- Next: the cold review of section 10, the fixes, the push.
 
 ## 2. The user's rulings
 

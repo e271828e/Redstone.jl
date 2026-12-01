@@ -64,9 +64,9 @@ Traps the code does not warn about, each hit more than once while building.
   linearizes. A static `hvcat`, `[A B; C D]`, allocates about 1 KB per call.
   `vcat(hcat(…), hcat(…))`, `exp` and `SOneTo`/`SUnitRange` slices allocate
   nothing;
-- **a discrete member traces structurally (§13.8).** A cycle through a
-  discrete stage-2 component is `AlgebraicCycle` `:real` with an empty `dead`,
-  never `:artificial`.
+- **a cluster of discrete members traces structurally (§13.8).** A cycle
+  among discrete stage-2 components alone is `AlgebraicCycle` `:real` with an
+  empty `dead`, never `:artificial`.
 
 ### Source
 

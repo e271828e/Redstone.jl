@@ -1586,14 +1586,18 @@ D-254, D-255, D-260, D-261, D-274, D-317, D-319.
 - `Tracer{S}`, §13.8's set-propagation scalar. It is global on `true` and sampled
   on `false`, and `Undecidable` is the marker between them.
 - The leaf-wise lift and tag walks `_lift`, `_tag` and `_sample`.
-- `_classify`, the schedule-free per-member trace at the probe point, with its
-  prefix probe, D-245's port-graph verdict and the sampled fallback at a fixed
-  seed.
+- `_classify`, the schedule-free verdict at the probe point, with its prefix
+  probe and D-245's port-graph verdict, and `_trace_member`, one member's map
+  under its own catch: an evaluation per combination of the values of the
+  member's `Bool` and enum leaves, among its inputs and its modes, through
+  `_member_inputs`, `_is_bool_or_enum`, `_every_value` and
+  `_substitute_leaves!`, the sampled fallback at a fixed seed, and structure
+  alone past the cap or on a throw (§13.8, D-491).
 - The probe reads each contract keyed, a bare one's port under its face `u`
   or `y`, and build.jl's `_keyed_return` keys a bare port's return by the
   declared shape (D-437).
 
-Spec: §5.4, §13.8, §9.3, D-012, D-140, D-245, D-437.
+Spec: §5.4, §13.8, §9.3, D-012, D-140, D-245, D-437, D-491.
 
 ### `src/trim.jl`
 
