@@ -1,0 +1,16 @@
+tour          h: 64 1031.350 65.2 1036.319 66 1036.167 67 1035.851 68 1036.268 70 1038.508 | min [65.2,75) 1035.848 at 66.925
+    first local max after 60: 1036.434 at 65.448
+    spacing over [0, 1): min 0.0050 max 0.0050
+    spacing over [29, 31): min 0.0025 max 0.0025
+    spacing over [64, 66): min 0.0025 max 0.0025
+    spacing over [114, 116): min 0.0025 max 0.0025
+    spacing over [115, 120): min 0.0025 max 0.0025
+    spacing over [119, 121): min 0.0025 max 0.0025
+    spacing over [145, 150): min 0.0025 max 0.0025
+    spacing over [149, 151): min 0.0025 max 0.0025
+    spacing over [179, 181): min 0.0050 max 0.0050
+    spacing over [189, 190): min 0.0050 max 0.0050
+    spacing changes at t = [0.01, 0.015, 0.025, 0.03, 0.035, 0.045, 0.05, 0.06, 0.07, 0.075]
+cascade only  h: 64 1031.350 65.2 1036.319 66 1035.957 67 1034.406 68 1034.638 70 1041.237 | min [65.2,75) 1034.173 at 67.427
+    first local max after 60: 1036.432 at 65.438
+first figure, cascade: local max 1036.836 at 10.428 (5.428 after step), local min 1034.416 at 12.460

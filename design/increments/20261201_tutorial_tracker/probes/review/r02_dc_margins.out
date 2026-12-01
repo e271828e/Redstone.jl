@@ -1,0 +1,11 @@
+page's gains:           (dc = [1.0000000000000002 1.9989309190060928e-16; -1.1075194824870494e-17 1.0], λmax = -0.11659280077723605)
+K_fwd zeroed:           (dc = [1.0 2.5777658403633862e-17; -1.7190129062448092e-18 1.0], λmax = -0.11659280077723605)
+K_fwd = 3 × the design: (dc = [1.0000000000000002 1.5803995773096722e-16; 0.0 0.9999999999999997], λmax = -0.11659280077723605)
+K_int zeroed, q untapped: (dc = [1.0 5.485501325805367e-17; 0.0 1.0], λmax = -0.23763621502978574)
+K_int zeroed, K_fwd zeroed, q untapped: (dc = [0.0 0.0; 0.0 0.0], λmax = -0.23763621502978574)
+throttle lag true  hold none    ωc 10.53 rad/s  PM 62.5°  GM Inf dB
+throttle lag true  hold 200 Hz  ωc 10.53 rad/s  PM 61.0°  GM 31.3 dB
+throttle lag true  hold 50 Hz   ωc 10.52 rad/s  PM 56.5°  GM 19.6 dB
+throttle lag false hold none    ωc 10.53 rad/s  PM 62.5°  GM Inf dB
+throttle lag false hold 200 Hz  ωc 10.53 rad/s  PM 61.0°  GM 31.3 dB
+throttle lag false hold 50 Hz   ωc 10.52 rad/s  PM 56.5°  GM 19.6 dB

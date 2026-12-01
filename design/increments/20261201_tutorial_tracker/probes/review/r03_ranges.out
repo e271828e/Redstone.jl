@@ -1,0 +1,18 @@
+cascade climb  tracker   δe  min -0.5000 max 0.0857
+cascade climb  tracker   δt  min 0.3350 max 1.0000
+cascade climb  selection δe  min -0.0835 max 0.0840
+cascade climb  selection δt  min 0.3349 max 1.0000
+cascade climb  cascade   δt  min 0.3349 max 1.0000
+cascade climb  tracker u_raw δe min -0.8830 max 0.0857; δt min 0.3350 max 1.1316
+tracker climb  tracker   δe  min -0.5000 max 0.1625
+tracker climb  tracker   δt  min 0.3444 max 1.0000
+tracker climb  selection δe  min -0.5000 max 0.1625
+tracker climb  selection δt  min 0.3444 max 1.0000
+tracker climb  cascade   δt  min 0.3356 max 1.0000
+tracker climb  tracker u_raw δe min -0.8818 max 0.1625; δt min 0.3444 max 1.1231
+tour           tracker   δe  min -0.5000 max 0.0854
+tour           tracker   δt  min 0.3020 max 1.0000
+tour           selection δe  min -0.0823 max 0.0827
+tour           selection δt  min 0.3022 max 1.0000
+tour           cascade   δt  min 0.3022 max 1.0000
+tour           tracker u_raw δe min -0.8808 max 0.0854; δt min 0.3020 max 1.1239

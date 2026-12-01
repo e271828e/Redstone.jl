@@ -683,3 +683,91 @@ mind, its probes outside the tree. An empty review is acceptable.
 - **Acceptable without a fix.** The `§` inside a message printed whole;
   the unpinned class of the bypassed cycle, by K13; the phase bodies' pin
   without a mutant; and K11's testset on one seed.
+
+## 13. The cold review and its rulings
+
+One fresh high-tier agent reviewed `782b18fd` and `847a50ae` on
+2026-12-01, in a worktree of its own at the second. Its report, with its
+answer to one follow-up, is `probes/report_review.md`, and its scripts,
+outputs and notes are `probes/review/`.
+
+**Its gates.** The examples' runner read 337 of 337 and the docs build was
+green, on Julia 1.13.3. Every page's check against the package printed
+`true`, and the battery's four checks passed.
+
+**Its mutants.** Ten, each alone on a scratch copy, all red: seven of its
+own on the feedforward, the tracker's two limits, the delayed command's
+start, the latch's start and the two `engaged` flags, and three of
+section 8's. None survived. One was red for the wrong testset, which is
+F1.
+
+**Its findings**, with what became of each.
+
+| Finding | Outcome |
+|---|---|
+| F1. The page said the unit DC gain checks the feedforward. The integrators give it whatever `K_fwd` is | K18 |
+| F2. Six colons as connectors in `tracker.md`, against rule 3 | each sentence split |
+| F3. No link at the first mention of tick, log and snapshot, against rule 19 | linked |
+| F4. A local `t` holds a simulation in the test file, against the naming rule | the four assertions name `by_tracker` |
+| W1. The opening said the chapter ends with the climbs | it names the tour too |
+| W2. The kink near 66 s is the cascade's own, as section 12 flagged, but the sentence put the handover after it | reworded: the tracker is in command from 65.2 s |
+| W3. "Larger than the cascade's gains" invites a comparison with one `Kp` | reworded: per unit of a measurement, against the cascade's chain of loops |
+| W4. "The shorter formula" names a formula the page does not show | "the usual formula for the feedforward" |
+| W5. The companion gave two gain margins for three cases | infinite, 31.3 dB and 19.6 dB, each with its case |
+| W6. "The function's first line" refuses, and the check is its second | "opens by refusing" |
+| Q1. The 50 m step puts both of the tracker's commands on their limits, and the page does not say so | K19 |
+| Q2. The tour's log is thinned, and the page does not say so | K20 |
+
+The reviewer flew the tour with the cascade left in command to settle W2:
+the altitude tops at 1036.43 m at 65.44 s either way, and sinks to
+1034.17 m under the cascade against 1035.85 m under the tracker
+(`probes/review/r01_kink_thin.out`).
+
+**K18. The page checks the feedforward on the integral terms.** The user
+ruled it on 2026-12-01. The DC gain stays, credited to the integral
+terms. A second block prints `-(closed.A \ closed.B)[6:7, :]`, the
+steady-state gain from the references to the two integral states. On the
+linear model an exact feedforward alone holds each output on its
+reference, so those states settle at zero. The reviewer's probe reads
+3.0e-18 as designed, 0.109 with `K_fwd` zeroed, 0.218 with it tripled and
+0.101 with `K_fwd = M_22` (`probes/review/r05_q_steady.out`). The testset
+pins the block at most 1e-9, with the states' labels. Rejected:
+- The rewording alone, which leaves `K_fwd = M_22 + K_fbk M_12` shown
+  whole with no evidence on the page.
+- A second linearization of the design loop with `K_int` zeroed, the
+  reviewer's proposal, which checks the same thing for a block of six
+  lines and a paragraph.
+
+**K19. The saturation goes to the companion and not to the page.** At the
+step the tracker's elevator command sits at −0.5 rad, where its law asks
+for −0.88, and both controllers' throttle commands reach 1
+(`probes/review/r03_ranges.out`). The page's climb figure shows `h` and
+`V` alone, so it could not say so without a new output, and rule 17 has a
+number in the prose shown by the page. Section 4 of
+`../../companions/longitudinal_aircraft.md` gains the sentence.
+
+**K20. The page says nothing of the thinned log.** Every window it reads
+lies where the snapshots are at full density, by the reviewer's check. It
+stays friction item 7 of section 9.
+
+**K21. The coordinator landed the fixes.** Rule 6 of the pipeline has a
+fixer agent land them. These are prose, which the division of work gives
+the coordinator, three links, a rename over four assertions, and K18's
+block and pin. The user accepted the deviation on 2026-12-01.
+
+**The fixes and the delta.** The fixes are `4abf785c`. Before it the
+coordinator ran both gates on the real tree: 339 of 339 on the examples'
+runner, two more for K18's pin, and a green docs build. The reviewer,
+resumed with its context intact, found every finding fixed on that commit
+and nothing new. Its gates there read 339 of 339 and a green build. Its
+mutant `K_fwd = M_22` and a second, the feedforward's second term with its
+sign flipped, each turn K18's pin red, where the DC gain's line stays
+green. Its probe `probes/review/r06_limits_when.jl` holds K19's sentence:
+the law asks for −0.88 rad at 5.005 s, the elevator command sits on its
+limit for about 0.1 s, and the tracker's throttle is at 1 over
+`[5.0, 6.4]` s and the cascade's over `[7.3, 9.5]` s.
+
+**The order of K13 is settled.** The peer session lands the classifier's
+code after this increment, so the pin on the class of chapter 9's
+bypassed cycle comes with its commit.
+
