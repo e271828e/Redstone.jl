@@ -18,13 +18,10 @@ item changes what the spec says, the spec edit is part of the item.
   chapters 4 to 8, are committed as `974a49ae`, reviewed cold, fixed as
   `6888b2c6` and `70a37f93`, and pushed, and its record is
   `design/increments/20261130_tutorial_chapters/notes_tutorial_chapters.md`.
-  Increment 4, the tracker, is committed as `847a50ae`, reviewed cold and
-  fixed as `4abf785c`, with the reviewer's check of the delta, and not
-  pushed. Its record, with the rulings K1 to K21, is
-  `design/increments/20261201_tutorial_tracker/notes_tutorial_tracker.md`,
-  with the prototype's patch and the probes beside it. Left, by the
-  record's section 10: the user's diff and the push, the inspector's
-  bullet, and the scratch.
+  Increment 4, the tracker, is committed as `847a50ae`, reviewed cold,
+  fixed as `4abf785c` and pushed, and its record, with the rulings K1 to
+  K21, is
+  `design/increments/20261201_tutorial_tracker/notes_tutorial_tracker.md`.
   Increment 5, the closing, is left.
   The plan, the arc's rulings, the open decisions and the rules for the
   pages are `design/increments/roadmap_tutorial.md`; the increments'

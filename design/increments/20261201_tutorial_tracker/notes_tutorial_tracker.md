@@ -771,3 +771,33 @@ limit for about 0.1 s, and the tracker's throttle is at 1 over
 code after this increment, so the pin on the class of chapter 9's
 bypassed cycle comes with its commit.
 
+## 14. The push and the scratch
+
+The user read the arc and pushed it on 2026-12-01, `fe0994ed` at the tip.
+
+`RedstoneInspector.jl/design/pending.md` gained its bullet as `1e6fa1c`
+there, unpushed. Its fixture script imports `closed_loop`, and also
+`aircraft`, which left the examples with R29.
+
+The scratch is cleared. Before a worktree went, its uncommitted work was
+read against what is committed:
+
+- `tutorial_4` held the increment's patch, equal by hash to
+  `prototype_tutorial_tracker.patch`.
+- `tutorial_4_review` was clean.
+- `tutorial_4_inv` held the model's patch as it stood before K8 and K9,
+  and the classifier's cure with its red tests, each of which the three
+  `g04` patches of
+  `../../reports/20261201_limit_cycle_and_select_verdict/probes/` reverse
+  cleanly.
+- `tutorial_4_inv2` held the model's patch and the two cures of
+  `../../reports/20261201_staged_write_dropped/probes/`, which reverse
+  cleanly too.
+
+The six probes folders went with them: `tutorial_4_probes`,
+`tutorial_4_page_probes`, `tutorial_4_retune_probes`,
+`tutorial_4_inv_probes`, `tutorial_4_inv2_probes` and
+`tutorial_4_review_probes`. What this record cites from them is `probes/`
+here. The page agent's figures of the alternatives it rejected, and every
+log, are gone. The peer session's worktrees stay.
+
