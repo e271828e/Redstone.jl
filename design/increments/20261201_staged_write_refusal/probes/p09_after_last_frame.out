@@ -1,0 +1,20 @@
+### scratch_base
+## once the run has ended
+   returned; cell ring length 1
+   next run's harness totals: 1 out_of_claim
+## from a device's shutdown!, in the tail
+   termination: EndTimeReached; residue: Tuple{String, Vector{Symbol}}[]
+   log lines: SubString{String}[]
+## from a device's loop, through the harness writer
+   device record: crash 0; harness out_of_claim 0; residue: [("harness", [:OutOfClaimEntry])]
+   crash causes: SubString{String}[]
+### staged_write_refusal
+## once the run has ended
+   threw Redstone.DiagnosticError{Vector{Redstone.Diagnostic}}: unknown_root_input :gian; cell ring length 0
+   next run's harness totals: 0 out_of_claim
+## from a device's shutdown!, in the tail
+   termination: EndTimeReached; residue: Tuple{String, Vector{Symbol}}[]
+   log lines: SubString{String}["Warning: shutdown! of device 1 (TailStager) threw; its resources may leak (§11.6)"]
+## from a device's loop, through the harness writer
+   device record: crash 0; harness out_of_claim 0; residue: [("device 1 (LoopStager)", [:DeviceCrash])]
+   crash causes: SubString{String}[]

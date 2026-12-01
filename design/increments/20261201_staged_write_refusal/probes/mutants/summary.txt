@@ -1,0 +1,8 @@
+m1_no_unknown_arm exit 1 :: Some tests did not pass: 1257 passed, 1 failed, 0 errored, 0 broken. :: red: fail test_diagnostics.jl:921
+m2_no_unconvertible_arm exit 1 :: Some tests did not pass: 1257 passed, 1 failed, 0 errored, 0 broken. :: red: fail test_diagnostics.jl:925
+m3_record_before_throw exit 1 :: Some tests did not pass: 1257 passed, 1 failed, 0 errored, 0 broken. :: red: fail test_roster.jl:205
+m4_vocabulary_surface exit 1 :: Some tests did not pass: 1257 passed, 1 failed, 0 errored, 0 broken. :: red: fail test_roster.jl:203
+m5_fail_fast_single exit 1 :: Some tests did not pass: 1254 passed, 1 failed, 1 errored, 0 broken. :: red: fail test_roster.jl:200, error test_roster.jl:193
+m6_stage_survivors_then_throw exit 1 :: Some tests did not pass: 1256 passed, 2 failed, 0 errored, 0 broken. :: red: fail test_dataplane.jl:82, fail test_roster.jl:206
+m7_claim_index_rule exit 0 :: selected | 1258 1258 21.2s :: red: none
+m8_device_refuses exit 1 :: Some tests did not pass: 1250 passed, 0 failed, 1 errored, 0 broken. :: red: error test_roster.jl:92

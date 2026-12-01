@@ -10,23 +10,20 @@ accepted its option D on 2026-12-01, which amends D-200 and D-105. This
 file holds the rulings with their reasons and the state reached. When the
 prototype settles it becomes the increment's record.
 
-## 1. The state on 2026-12-01
+## 1. The state on 2026-12-02
 
-- The amendment lands with the commit that brings this file to this
-  state: §11.3, §11.4, §11.8, §13.2, Appendices B, C and D, D-492, the
-  annotations on D-200, D-105, D-104 and D-044, and `../../pending.md`.
-  The user approved its wording.
+- The amendment landed as `9d737d82`: §11.3, §11.4, §11.8, §13.2,
+  Appendices B, C and D, D-492, the annotations on D-200, D-105, D-104
+  and D-044, and `../../pending.md`. The user approved its wording.
 - The code is prototyped and not landed. A high-tier agent built it in
   `../Redstone.jl-worktrees/staged_write_refusal`, cut at `c2fefa78`,
-  with its probes, mutants and notes in
-  `../Redstone.jl-worktrees/staged_write_refusal_probes/`. Its gate passed
-  11348 of 11348 there, 15 over the baseline, and the examples 340 of
-  340. Its patch is `staged_write_refusal_tip.patch` in that folder.
-- The prototype moves to master's tip once the classifier's review fixes
-  land, since both touch `src/diagnostics.jl` and
-  `test/test_diagnostics.jl`. Then the record's sections enter this file
-  with the patch and the probes, the code lands, and the cold review
-  follows.
+  where its gate passed 11348 of 11348. A second one moved it to
+  `9d3ddd7c`, master's tip with the classifier's review fixes, and took
+  every figure again there, section 9. The gate passes 11372 of 11372,
+  15 over the baseline, and the examples 340 of 340.
+- This file is the increment's record, and no brief is written. The
+  patch and the probes are committed with it, section 7. The code lands
+  next, and the cold review of section 8 follows.
 - The report's option S, the account reset, landed on its own as
   `60d27148`.
 
@@ -111,8 +108,7 @@ as `ConditionResolution`'s does. The cold review weighs both.
 
 ## 4. The shape built
 
-From the prototyper's report, at `c2fefa78`: 9 files, 139 lines added and
-71 removed.
+The patch at `9d3ddd7c`: 9 files, 147 lines added and 74 removed.
 
 - `src/dataplane.jl`. `_normalize` decides each entry's fate once and
   collects the findings. For the harness writer it throws the
@@ -124,7 +120,8 @@ From the prototyper's report, at `c2fefa78`: 9 files, 139 lines added and
   released is `OutOfClaimEntry` with no incumbent, as before. It takes a
   new keyword `root_inputs`. No `_refuse_writes` exists.
 - `src/sim.jl`. `stage!(sim, …)` passes the structure's root inputs, and
-  its docstring and design comment state the refusal.
+  its docstring and design comment state the refusal. The comment cites
+  D-492.
 - `src/roster.jl`. `reclaim!` passes the root inputs, built once per
   attach.
 - `src/diagnostics.jl`. Two message arms of `ArgumentInvalid`, `:stage!`
@@ -132,35 +129,46 @@ From the prototyper's report, at `c2fefa78`: 9 files, 139 lines added and
   `EntryTypeMismatch`'s docstring no longer saying "for every writer".
 - `test/test_dataplane.jl`, `test/test_roster.jl`,
   `test/test_diagnostics.jl`: the testsets of section 6.
-- `design/code_map.md`, the entries of `src/dataplane.jl` and
-  `src/diagnostics.jl`, and `design/rules/code_rules.md`, the test caveat
-  on `stage!`, which now says that a misspelled face is refused at the
-  caller and a claimed face is discarded into the cell.
+- `design/code_map.md`. The entries of `src/dataplane.jl` and
+  `src/diagnostics.jl` name the refusals and cite D-492, and the first
+  takes a bullet for the race arm of `_normalize`, which the spec does
+  not state.
+- `design/rules/code_rules.md`, the test caveat on `stage!`, which now
+  says that a misspelled face is refused at the caller and a claimed
+  face is discarded into the cell.
 
 ## 5. Measurements
 
-The prototyper's, at `c2fefa78` under the gate's flags, to be taken again
-at the tip the code lands on.
+Taken at `9d3ddd7c` on Julia 1.13.3, the floor, under the gate's flags.
+The figures at `c2fefa78` are in `probes/notes_prototype.md`.
 
-- Red before the cure: `dataplane roster` 115 passed, 1 failed, 1
-  errored, all in the refusal testset.
-- The gate: 11348 of 11348 in 12 min 5 s, the baseline 11333 plus 15. It
-  ran before two docstring-only edits, after which
-  `dataplane roster diagnostics` passed 1258 of 1258.
+- Red before the cure, the three test files' hunks on the tip's source:
+  `dataplane roster` 115 passed, 2 failed, 2 errored, in the two refusal
+  testsets, one of each file.
+- The gate: 11372 of 11372 in 11 min 12 s by the suite's clock, the
+  baseline 11357 plus 15. It ran before the citation entered the comment
+  above `stage!`, after which `dataplane roster` passed 127 of 127.
 - The examples' runner: Longitudinal 340 of 340, the baseline.
-- A two-entry `stage!`, least of 7 runs of 200,000 calls on a loaded
-  machine, probe `p11_cost`: 749 to 794 ns and 704 B at the base, 1016 to
-  1149 ns and 864 B under the report's patch, 840 to 945 ns and 752 B
-  under the cure.
-- The race, probe `p07_concurrent_attach` at `-t 4`: over 200,000 calls
-  against a device attaching and detaching, the cure refuses none, and
-  10,000 to 13,000 calls per run land off both the call's surface and the
-  claim index.
+- A two-entry `stage!`, least of 7 runs of 200,000 calls, two rounds at
+  a load average near 3.5, probe `p11_cost`: 699 to 797 ns and 704 B at
+  the base, 983 to 1063 ns and 864 B under the report's patch, 769 to
+  784 ns and 752 B under the cure. The cure's time lies inside the
+  base's spread, and its 48 B are the findings list.
+- The race, probe `p07_concurrent_attach` at `-t 4`, three runs: over
+  200,000 calls against a device attaching and detaching, 7,756 to 8,170
+  roster changes, the cure refuses none, and 14,790 to 15,359 calls per
+  run land off both the call's surface and the claim index. Ruling 5's
+  10,000 to 13,000 are the runs at `c2fefa78`, beside fewer roster
+  changes.
 
 ## 6. What the tests pin, by property
 
-Mutants ran on scratch copies, `mutants/make_mutants.py` and
-`run_mutants.sh` in the prototyper's probes folder, with `summary.txt`.
+Mutants ran on scratch copies of the worktree at `9d3ddd7c`, under the
+gate's flags over `dataplane roster diagnostics`:
+`probes/mutants/make_mutants.py` and `run_mutants.sh`, with the verdicts
+and the red lines in `summary.txt`. The scripts name the scratch paths
+they ran in. Each verdict and each red line is unchanged from
+`c2fefa78`.
 
 - The rendering row and exact text of `:unknown_root_input`,
   `test_diagnostics.jl`. The arm removed: red.
@@ -183,12 +191,15 @@ Mutants ran on scratch copies, `mutants/make_mutants.py` and
 
 ## 7. Probes the record keeps
 
-In `../Redstone.jl-worktrees/staged_write_refusal_probes/`, to be copied
-to `probes/` here with the record's commit: `probe_common.jl`;
-`p06_vocabulary_rostered`, `p07_concurrent_attach` with its `_base.out`,
-`p08_replay`, `p09_after_last_frame`, `p10_keys_and_mixed` and `p11_cost`,
-each `.jl` with its `.out`; the `mutants/` scripts with `summary.txt`;
-`notes_prototype.md`; and `staged_write_refusal_tip.patch`.
+In `probes/` here: `probe_common.jl`; `p06_vocabulary_rostered`,
+`p07_concurrent_attach` with its `_base.out`, `p08_replay`,
+`p09_after_last_frame`, `p10_keys_and_mixed` and `p11_cost`, each `.jl`
+with its `.out`; the `mutants/` scripts with `summary.txt`; and
+`notes_prototype.md`, whose section M7 is the move to the tip. A plain
+`.out` is the run at `c2fefa78`. `p07_concurrent_attach` and `p11_cost`
+ran again at `9d3ddd7c`, and each has a `_tip.out` with the machine's
+load in a `_tip.load`. The patch is `staged_write_refusal_tip.patch`
+beside this file, the worktree's `git diff` at `9d3ddd7c`.
 
 What the probes showed beyond the pins: under `:replay` a call with a bad
 entry is refused and a valid batch is still discarded as
@@ -211,35 +222,40 @@ and an empty review is acceptable.
 - The two readings no ruling covers: the findings list made eagerly, 48 B
   per call on a device's staging too, and the `:unconvertible` message's
   spelling of two types of one name.
-- Whether `design/code_map.md` records the race arm of `_normalize`,
-  which the spec does not state.
+- The bullet of `design/code_map.md` that records the race arm of
+  `_normalize`, which the spec does not state. The map's header sends
+  how a construct behaves to its docstring, and `code_rules.md` puts a
+  construct the spec does not state in a map entry. Whether the bullet
+  satisfies both.
 - Every remaining statement of the old rule in `src/`, `test/`, `docs/`,
   `examples/` and the companions.
 - The docs build, which the prototyper did not run.
 
-## 9. Handover, 2026-12-01
+## 9. The move to the tip, 2026-12-02
 
-The coordinating session hands this increment on here, near its context
-stop, with the classifier's increment still in its review fixes. An agent
-answers only the session that launched it, so the successor cannot
-resume the prototyper.
+The first coordinating session handed the increment on at its context
+stop on 2026-12-01, with the classifier's increment in its review fixes.
+A second session took it from this file. An agent answers only the
+session that launched it, so a fresh high-tier agent moved the prototype.
 
-- Landed: the amendment and D-492, with this file's rulings 1 to 9.
-- Not landed: the code. The patch applies to `c2fefa78`. Master has since
-  taken `3a6d95ac` and will take the commit "Fix the classifier
-  increment's review findings", which touches `src/diagnostics.jl` and
-  `test/test_diagnostics.jl` in other hunks. The increment lands after
-  that commit.
-- Open, in order: a fresh high-tier agent moves the worktree
-  `../Redstone.jl-worktrees/staged_write_refusal` to master's tip, cites
-  D-492 in the two `code_map.md` entries, checks that the `dataplane.jl`
-  entry names the race arm, reruns the gate and the examples' runner, and
-  rewrites the patch; the coordinator brings sections 4 to 6 to the new
-  figures, copies the patch and the probes here and commits the record;
-  shows it to the user; applies the patch and commits; launches the cold
-  review of section 8; a fixer lands its findings; the reviewer checks
-  the delta; the user diff-verifies and asks for the push; the scratch is
-  cleared: the worktrees `staged_write_refusal` and
-  `staged_write_refusal_docs` and the folder
+- The patch of `c2fefa78` applied to `9d3ddd7c` with no merge, its
+  changed lines identical. Master's hunks in `src/diagnostics.jl` and
+  `test/test_diagnostics.jl` lie elsewhere.
+- Three edits beyond the carried patch, none to behavior: D-492 cited
+  in the two entries of `design/code_map.md` and in the design comment
+  above `stage!`, the race arm's bullet in the map, and one paragraph of
+  `_normalize`'s docstring refilled to the file's width. The coordinator
+  asked for the comment's citation, since the comment now states that
+  decision's rule and no rule orders it either way.
+  `ArgumentInvalid`'s citation list keeps §11.4 alone.
+- The battery passed in the worktree, and every figure of sections 5
+  and 6 was taken there.
+- Seen and left: line 399 of `src/dataplane.jl`, in `_normalize`'s
+  docstring, is 82 characters wide on master too.
+- Open, in order: the user reads this record; the coordinator applies
+  the patch and commits; the cold review of section 8; a fixer lands its
+  findings; the reviewer checks the delta; the user diff-verifies and
+  asks for the push; the scratch is cleared: the worktrees
+  `staged_write_refusal` and `staged_write_refusal_docs` and the folder
   `staged_write_refusal_probes`, all under `../Redstone.jl-worktrees/`.
 - The bullet of `../../pending.md` retires after the review's fixes.

@@ -1,0 +1,6 @@
+staged_write_refusal_probes/scratch_base/src/Redstone.jl: 749.0 ns per call, 704 bytes
+staged_write_refusal_probes/scratch_patch/src/Redstone.jl: 1016.0 ns per call, 864 bytes
+staged_write_refusal/src/Redstone.jl: 945.0 ns per call, 752 bytes
+staged_write_refusal_probes/scratch_base/src/Redstone.jl: 794.0 ns per call, 704 bytes
+staged_write_refusal_probes/scratch_patch/src/Redstone.jl: 1149.0 ns per call, 864 bytes
+staged_write_refusal/src/Redstone.jl: 840.0 ns per call, 752 bytes

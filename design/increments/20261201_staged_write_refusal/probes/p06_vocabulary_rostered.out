@@ -1,0 +1,9 @@
+no device: surface [:gain, :count, :flag, :mode], vocabulary [:gain, :count, :flag, :mode]
+   `stage!` writes root inputs, and `gian` is no root input face — the root's inputs are `gain`, `count`, `flag`, `mode`; nothing of the call is staged (§11.4)
+mode and gain claimed: surface [:count, :flag], vocabulary [:gain, :count, :flag, :mode]
+   `stage!` writes root inputs, and `gian` is no root input face — the root's inputs are `gain`, `count`, `flag`, `mode`; nothing of the call is staged (§11.4)
+greedy rostered last: surface Symbol[], vocabulary [:gain, :count, :flag, :mode]
+   `stage!` writes root inputs, and `gian` is no root input face — the root's inputs are `gain`, `count`, `flag`, `mode`; nothing of the call is staged (§11.4)
+after init!: surface Symbol[], vocabulary [:gain, :count, :flag, :mode]
+   `stage!` writes root inputs, and `gian` is no root input face — the root's inputs are `gain`, `count`, `flag`, `mode`; nothing of the call is staged (§11.4)
+structure's root inputs after mutating a payload: [:gain, :count, :flag, :mode]

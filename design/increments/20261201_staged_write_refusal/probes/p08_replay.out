@@ -1,0 +1,5 @@
+mode after replay! to boundary 1: replay
+bad entry under :replay: threw Redstone.DiagnosticError{Vector{Redstone.Diagnostic}}: unknown_root_input :gian; unconvertible :count
+   harness cell ring length: 0; pending: nothing
+valid entry under :replay, recorded over the replayed frames: [:ReplayDiscardedStaging]
+gain after the replayed frames: 2.0 (the recording's 2.0)

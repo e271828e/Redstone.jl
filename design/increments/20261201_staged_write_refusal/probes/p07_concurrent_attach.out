@@ -1,0 +1,7 @@
+threads 4; 200000 stage! calls beside 7560 roster changes
+refused by the build rule: 0; returned: 199993; other throws by type: Dict("UndefRefError" => 7)
+recorded: ClaimedFaceEntry 122962, OutOfClaimEntry (face released by a racing detach, each one a call the claim-index rule would have refused) 12780
+refused by the build rule: 0; returned: 199996; other throws by type: Dict("UndefRefError" => 4)
+recorded: ClaimedFaceEntry 131064, OutOfClaimEntry (face released by a racing detach, each one a call the claim-index rule would have refused) 11787
+refused by the build rule: 0; returned: 200000; other throws by type: Dict{String, Int64}()
+recorded: ClaimedFaceEntry 135216, OutOfClaimEntry (face released by a racing detach, each one a call the claim-index rule would have refused) 10767

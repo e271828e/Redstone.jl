@@ -1,0 +1,416 @@
+diff --git a/design/code_map.md b/design/code_map.md
+index f2bfe642..51033f32 100644
+--- a/design/code_map.md
++++ b/design/code_map.md
+@@ -290,8 +290,14 @@ D-256, D-268, D-269, D-317.
+ 
+ - The compiled writer `Writer` and `Batch`, and the staging cells
+   `StagingCell`, with the staging shim `_normalize`, where every staging
+-  diagnostic is raised (§11.4, D-044), the CAS merge `stage_batch!` over the
+-  positional `_merge`, and the drain's compiled scatter `_apply!` (D-202).
++  diagnostic is raised and the harness writer's two refusals are thrown,
++  `ArgumentInvalid` with call `:stage!` (§11.4, D-044, D-492), the CAS merge
++  `stage_batch!` over the positional `_merge`, and the drain's compiled
++  scatter `_apply!` (D-202).
++- `_normalize`'s race arm, which the spec does not state. A harness face that
++  a roster change racing the call released, off both the surface the call
++  read and the claim index, is discarded as `OutOfClaimEntry` with no
++  incumbent (§11.4, D-492).
+ - The per-writer drain `_drain!`, which sim.jl's `drain!` reaches through the
+   roster's thunks. It returns whether a batch reached the table, the report
+   the frame's freshness reads (§10.3, D-447).
+@@ -329,7 +335,7 @@ D-256, D-268, D-269, D-317.
+ 
+ Spec: §10.3, §10.7, §11.1–§11.4, §11.8, §12.2, §12.4, §12.6, §13.2, §13.5, §14.4, D-023,
+ D-027, D-038, D-044, D-133, D-137, D-202, D-203, D-250, D-255, D-256, D-269, D-316,
+-D-317, D-406, D-440, D-447.
++D-317, D-406, D-440, D-447, D-492.
+ 
+ ### `src/declare.jl`
+ 
+@@ -634,6 +640,9 @@ D-256, D-261, D-268, D-270, D-315.
+   `ArgumentInvalid`'s `:non_nominal` raised on a `Model` (D-319).
+ - `ArgumentInvalid`'s `:scalar` on `Model`, the materialization's refusal of
+   its scalar (§9.2, D-320).
++- `ArgumentInvalid`'s two arms for the harness writer's refusals,
++  `:unknown_root_input` and `:unconvertible` with call `:stage!`, the second
++  with the declared type as `related` (§11.4, D-492).
+ - `ArgumentInvalid`'s `related`, the bound a `:range` value passes, which
+   `frame!`'s refusal of `k` fills with the last frame the run may take
+   (model.jl's `_last_frame`), and that refusal's message arm.
+@@ -653,7 +662,7 @@ Appendix C, D-027, D-058, D-059, D-157, D-187, D-203, D-214, D-215, D-222,
+ D-225, D-250, D-255, D-256,
+ D-261, D-262, D-263, D-272, D-274, D-276, D-277, D-316, D-318, D-319, D-320,
+ D-406, D-437, D-438, D-444, D-445, D-449, D-450, D-452, D-459, D-460, D-462,
+-D-463, D-465, D-484, D-485, D-486, D-490.
++D-463, D-465, D-484, D-485, D-486, D-490, D-492.
+ 
+ ### `src/executor.jl`
+ 
+diff --git a/design/rules/code_rules.md b/design/rules/code_rules.md
+index 64293e34..c10bc5c9 100644
+--- a/design/rules/code_rules.md
++++ b/design/rules/code_rules.md
+@@ -160,10 +160,10 @@ Traps the code does not warn about, each hit more than once while building.
+   not, and can sit an ulp off. A step's length is the difference of its two
+   clocks (D-455); a derived index takes the helper its sibling door uses;
+ - **a test that stages a root input reads it back with `get_input_face`** and
+-  pins the snapshot where it changes: `stage!` reports a misspelled face
+-  to the harness writer's diagnostic cell, never to the caller, and a
+-  write staged after `step!` to a boundary reaches that boundary's tick
+-  one frame late;
++  pins the snapshot where it changes: `stage!` refuses a misspelled face at
++  its caller, but discards a face a rostered device claims into the harness
++  writer's diagnostic cell, never to the caller, and a write staged after
++  `step!` to a boundary reaches that boundary's tick one frame late;
+ - **`checkpoint` is refused after a `t*` stop and after an abandoned
+   frame**, a stop at a step end inside a frame included. A test that
+   checkpoints a stopped run stops it at a frame top: `t_end`, a stop request
+diff --git a/src/dataplane.jl b/src/dataplane.jl
+index 92d4248e..fae4237b 100644
+--- a/src/dataplane.jl
++++ b/src/dataplane.jl
+@@ -399,52 +399,70 @@ end
+ value pairs become a batch — name → position, convert to the root input's declared
+ type, set the mask. Every diagnostic site follows the compilation here, to
+ staging: face validity, surface membership and value convertibility are all
+-static facts of the run, so a face with no position in the schema is
+-discarded under an `OutOfClaimEntry`/`ClaimedFaceEntry` and an unconvertible
+-value under `EntryTypeMismatch`, while the rest of the batch stands. Nothing
+-remains at the drain. The diagnostics are written into the writer's own cell
+-(§11.8) — the device's for a handle staging, the harness writer's
+-otherwise — on the staging task, surfacing in the status at the next frame
+-top's drain; a batch staged while stopped waits in the cell exactly as its
+-entries wait in the staging cell.
+-
+-The out-of-schema kind discriminates by writer (§11.3, Appendix C): a
+-device's entry is always `OutOfClaimEntry` — naming the incumbent when the
+-face is claimed elsewhere — while the harness writer's is `ClaimedFaceEntry`
+-naming the incumbent when a rostered claim covers the face, and
+-`OutOfClaimEntry` only when the face names no root input at all. `claimed_by` is
+-the exclusivity index the roster maintains; `device` identifies a device
+-writer and `nothing` the harness; `site` distinguishes ordinary staging from
+-an attach's renormalization in the `ClaimedFaceEntry` payload. Returns
+-`nothing` for a batch with no surviving entry.
++static facts of the run, so each entry's fate is decided here, once. A
++device's findings are recorded and the rest of its batch stands: a face with no
++position in the schema is discarded under `OutOfClaimEntry` and an
++unconvertible value under `EntryTypeMismatch`. Nothing remains at the drain.
++The findings are written into the writer's own cell (§11.8) on the staging
++task, surfacing in the status at the next frame top's drain; a batch staged
++while stopped waits in the cell exactly as its entries wait in the staging
++cell.
++
++The harness writer's caller stands at the faulty line, so the two findings
++that are facts of the build, a face that names none of `root_inputs` and an
++unconvertible value, are refused there as `ArgumentInvalid` — the two checks
++of a condition's `u` entry (§14.3). They are collected over the call and
++thrown together, and nothing of the call is staged or recorded. A face a
++rostered claim covers is a fact of the roster: it is discarded under
++`ClaimedFaceEntry`, naming the incumbent, and the rest of the batch stands.
++
++The out-of-schema kind discriminates by writer (§11.3, Appendix C). A harness
++face a roster change racing the call has released is off both the surface the
++call read and the index, and is discarded under `OutOfClaimEntry`. `claimed_by`
++is the exclusivity index the roster maintains; `device` identifies a device
++writer and `nothing` the harness; `root_inputs`, the root's input faces, are
++read for the harness alone; `site` distinguishes ordinary staging from an
++attach's renormalization in the `ClaimedFaceEntry` payload. Returns `nothing`
++for a batch with no surviving entry.
+ """
+ function _normalize(writer::Writer, entries, claimed_by::Dict{Symbol,String},
+                     cell::DiagCell; device::Union{Nothing,String} = nothing,
+-                    site::Symbol = :staging)
++                    root_inputs = (), site::Symbol = :staging)
+     staged = Any[writer.blank.staged...]
+     mask = fill(false, length(writer.faces))
++    findings = Diagnostic[]
+     for (key, value) in entries
+         face = Symbol(key)
+         face_position = findfirst(==(face), writer.faces)
+         if face_position === nothing
+             incumbent = get(claimed_by, face, nothing)
+             if device !== nothing
+-                report_cell!(cell, OutOfClaimEntry(face, value, writer.faces, incumbent))
++                push!(findings, OutOfClaimEntry(face, value, writer.faces, incumbent))
++            elseif !(face in root_inputs)
++                push!(findings, ArgumentInvalid(call = :stage!, reason = :unknown_root_input,
++                                                argument = face, value = value,
++                                                vocabulary = collect(Symbol, root_inputs)))
+             elseif incumbent !== nothing
+-                report_cell!(cell, ClaimedFaceEntry(face, incumbent, value, site))
+-            else
+-                report_cell!(cell, OutOfClaimEntry(face, value, writer.faces, nothing))
++                push!(findings, ClaimedFaceEntry(face, incumbent, value, site))
++            else    # a roster change racing this call released the face after `writer` was read
++                push!(findings, OutOfClaimEntry(face, value, writer.faces, nothing))
+             end
+             continue
+         end
++        declared = writer.types[face_position]
+         staged[face_position] = try
+-            convert(writer.types[face_position], value)
++            convert(declared, value)
+         catch
+-            report_cell!(cell, EntryTypeMismatch(face, value, writer.types[face_position]))
++            push!(findings, device !== nothing ? EntryTypeMismatch(face, value, declared) :
++                            ArgumentInvalid(call = :stage!, reason = :unconvertible,
++                                            argument = face, value = value, related = declared))
+             continue
+         end
+         mask[face_position] = true
+     end
++    any(d -> d isa ArgumentInvalid, findings) &&
++        throw(DiagnosticError(Diagnostic[d for d in findings if d isa ArgumentInvalid]))
++    foreach(d -> report_cell!(cell, d), findings)
+     any(mask) || return nothing
+     Batch(convert(typeof(writer.blank.staged), (staged...,)), (mask...,))
+ end
+diff --git a/src/diagnostics.jl b/src/diagnostics.jl
+index f2161fb3..a8606bd2 100644
+--- a/src/diagnostics.jl
++++ b/src/diagnostics.jl
+@@ -1627,7 +1627,7 @@ struct ClaimedFaceEntry <: Diagnostic
+     site::Symbol
+ end
+ 
+-"§11.4's unconvertible value, rejected at staging for every writer."
++"§11.4's unconvertible value in a device's write, rejected at staging; the harness writer refuses one as `ArgumentInvalid`."
+ struct EntryTypeMismatch <: Diagnostic
+     face::Symbol
+     value::Any
+@@ -2429,15 +2429,15 @@ message(d::ConditionShapeDrift) =
+     "evaluated at — a branch that authors a different field set, a different nesting or a " *
+     "different leaf type is a different shape, and needs its own plan (§14.4, §9.5, D-066)"
+ 
+-"§8.7, §10.5, §11.6, §12.4, §12.6, §14.7, D-215: an argument outside its constraint — `DeploymentInvalid`'s twin off the deployment surface."
++"§8.7, §10.5, §11.4, §11.6, §12.4, §12.6, §14.7, D-215: an argument outside its constraint — `DeploymentInvalid`'s twin off the deployment surface."
+ Base.@kwdef struct ArgumentInvalid <: Diagnostic
+-    call::Symbol                             # :Model|:Simulation|:init!|:overlay!|:frame!|:apply!|:restore!|:run!|:step!|:replay!|:live!|:pace!|:margin!|:trim!|:linearize|:trace|:TableBinding|:Absolute|:Relative|:BS3
++    call::Symbol                             # :Model|:Simulation|:init!|:overlay!|:frame!|:apply!|:restore!|:run!|:step!|:stage!|:replay!|:live!|:pace!|:margin!|:trim!|:linearize|:trace|:TableBinding|:Absolute|:Relative|:BS3
+     reason::Symbol
+     argument::Union{Nothing,Symbol} = nothing
+     value::Any = nothing
+     entry::Union{Nothing,Symbol} = nothing   # the `TableBinding` entry at fault
+     vocabulary::Vector{Symbol} = Symbol[]    # the legal entry keys
+-    related::Any = nothing                   # the bound a `:range` value passes: `frame!`'s last frame
++    related::Any = nothing                   # the bound a `:range` value passes: `frame!`'s last frame; `stage!`'s declared type
+ end
+ 
+ function message(d::ArgumentInvalid)
+@@ -2459,6 +2459,15 @@ function message(d::ArgumentInvalid)
+     d.reason === :range && d.call === :Absolute &&
+         return "`Absolute` holds an exact `Rational{Int}`, and $(repr(d.value)) " *
+                "is past `Int` or not finite (§8.7)"
++    # The harness writer's two refusals, the checks of a condition's `u` entry
++    # (§11.4, §14.3).
++    d.reason === :unknown_root_input &&
++        return "`stage!` writes root inputs, and `$(d.argument)` is no root input face — the " *
++               "root's inputs are $(_namelist(d.vocabulary)); nothing of the call is staged (§11.4)"
++    d.reason === :unconvertible &&
++        return "`stage!` writes root input `$(d.argument)`, which takes $(d.related), and the " *
++               "value is $(repr(d.value))::$(typeof(d.value)), which does not convert — nothing " *
++               "of the call is staged (§11.4)"
+     d.reason === :both_given &&
+         return d.call === :replay! ?
+                "replay! takes `to_boundary` or `to_time`, not both — the boundary index and " *
+diff --git a/src/roster.jl b/src/roster.jl
+index fd0bb1d4..17e6d5bc 100644
+--- a/src/roster.jl
++++ b/src/roster.jl
+@@ -402,6 +402,7 @@ function reclaim!(plane::DataPlane, layout::Layout, store, trc)
+         batch = taken[]
+         entries = [old.faces[i] => batch.staged[i] for i in 1:length(old.faces) if batch.mask[i]]
+         renormalized = _normalize(plane.harness, entries, plane.claimedby, plane.harness_diag;
++                                  root_inputs = Symbol[f for (f, _) in layout.root_inputs],
+                                   site = :renormalization)
+         renormalized === nothing || stage_batch!(plane.harness, renormalized)
+     end
+diff --git a/src/sim.jl b/src/sim.jl
+index e2f5653f..21bacc76 100644
+--- a/src/sim.jl
++++ b/src/sim.jl
+@@ -2616,11 +2616,13 @@ end
+ 
+ # --- the data plane (§11): staging, the drain, publication ---------------------
+ 
+-# Design: §11.1, §11.3, §11.4, §11.8, §12.7, D-192, D-451.
++# Design: §11.1, §11.3, §11.4, §11.8, §12.7, D-192, D-451, D-492.
+ # The harness writer (§11.3). The coalescing policy is a CAS merge (§11.4).
+-# Every check runs here, on the writer's side. A device stages through the
+-# handle its `attach!` returned, `stage!(handle, writes...)` in devices.jl, the
+-# same shim against its own claim set.
++# Every check runs here, on the writer's side, in the one shim. The two that are
++# facts of the build are refused at the caller, and a claimed face is recorded.
++# A device stages through the handle its `attach!` returned,
++# `stage!(handle, writes...)` in devices.jl, the same shim against its own claim
++# set, every finding recorded.
+ """
+     stage!(sim::Simulation, writes::Pair...) -> Nothing
+ 
+@@ -2636,22 +2638,25 @@ discards it, and a batch that lands during an advance after its last frame top
+ is discarded as that advance ends. Batches merge, the newest value winning per
+ [face](@ref g-face), so a face not staged again keeps its pending value.
+ 
+-A face outside the harness writer's [surface](@ref g-write-surface) is
+-discarded, as `ClaimedFaceEntry` when a [rostered](@ref g-roster)
+-[device](@ref g-device) [claims](@ref g-claim) it and as `OutOfClaimEntry` when
+-nothing does. A rostered [greedy](@ref g-greedy-claim) device leaves the harness
+-writer no face at all. A value that does not convert to the face's type is
+-discarded as `EntryTypeMismatch`. The rest of the batch stands, and the findings
+-go to the harness writer's
+-[diagnostic cell](@ref g-diagnostic-cell), not to the caller.
++A face that names no root input, and a value that does not convert to its root
++input's type, are refused as `ArgumentInvalid`. The refusal names every such
++write of the call, and nothing of the call is staged.
+ 
+-A device stages through its [`DeviceHandle`](@ref) the same way, against its own
+-claim.
++A face a [rostered](@ref g-roster) [device](@ref g-device)
++[claims](@ref g-claim) lies outside the harness writer's
++[surface](@ref g-write-surface) and is discarded as `ClaimedFaceEntry`. The rest
++of the batch stands, and the finding goes to the harness writer's
++[diagnostic cell](@ref g-diagnostic-cell), not to the caller. A rostered
++[greedy](@ref g-greedy-claim) device leaves the harness writer no face at all.
++
++A device stages through its [`DeviceHandle`](@ref) against its own claim, where
++every finding is recorded and none is refused.
+ """
+ function stage!(sim::Simulation, writes::Pair...)
+     plane = sim.plane
+     harness = plane.harness
+-    batch = _normalize(harness, writes, plane.claimedby, plane.harness_diag)
++    batch = _normalize(harness, writes, plane.claimedby, plane.harness_diag;
++                       root_inputs = sim.model.deployment.build.structure.root_inputs)
+     batch === nothing || stage_batch!(harness, batch)
+     nothing
+ end
+diff --git a/test/test_dataplane.jl b/test/test_dataplane.jl
+index 83f0b52f..d4e6b6a1 100644
+--- a/test/test_dataplane.jl
++++ b/test/test_dataplane.jl
+@@ -66,30 +66,26 @@ function dataplane_exchange()
+         @test signal(sim, "s", :e) === 5.0
+     end
+ 
+-    @testset "every check runs at staging, on the writer's side; the drain is pure (§11.4)" begin
++    @testset "the harness writer refuses at its caller a write no run of the build could apply (§11.4)" begin
+         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+         init!(sim, set(u = (a = 0.0, b = 0.0)))
+-        # Each rejection is written into the harness writer's diagnostic cell on
+-        # the staging task (§11.8) — a stopped-sim staging waits there exactly as
+-        # its surviving entries wait in the staging cell, both drained at the next
+-        # run's first frame top.
+-        stage!(sim, "flaps" => 1.0)
+-        stage!(sim, "a" => "high")
+-        # A rejected entry is discarded; the rest of its batch stands.
+-        stage!(sim, "b" => 4.0, "gear" => 1.0)
++        # A face that names no root input and a value that does not convert are
++        # facts of the build, the two a condition's `u` entry is refused for
++        # (§14.3). The call throws them collected, and stages and records nothing,
++        # the entry that would have stood included.
++        refusal = @test_throws DiagnosticError stage!(sim, "b" => 4.0, "flaps" => 1.0, "a" => "high")
++        refused = diagnostics(refusal.value)
++        @test [(d.call, d.reason, d.argument) for d in refused] ==
++              [(:stage!, :unknown_root_input, :flaps), (:stage!, :unconvertible, :a)]
++        @test refused[1].value == 1.0 && refused[1].vocabulary == [:a, :b]
++        @test refused[2].value == "high" && refused[2].related === Float64
++        @test (@atomic sim.plane.harness.cell.pending) === nothing
++        @test isempty((@atomic sim.plane.harness_diag.batch).ring)
++        # What converts is staged converted, as before.
++        stage!(sim, "b" => 4)
+         run!(sim; t_end = 0.1)
+-        @test signal(sim, "", :a) === 0.0          # nothing surviving ever named `a`
+-        @test signal(sim, "", :b) === 4.0
+-        status = writer_status(latest(sim), "harness")
+-        @test status.totals.out_of_claim == 2 && status.totals.type_mismatch == 1
+-        @test length(status.recent) == 3             # the one frame's snapshot carries the delta
+-        out_of_claim = only(d for d in status.recent
+-                            if d isa OutOfClaimEntry && d.face === :flaps)
+-        @test out_of_claim.value == 1.0 &&
+-              out_of_claim.incumbent === nothing   # no claim anywhere: no such face
+-        mismatch = only(d for d in status.recent if d isa EntryTypeMismatch)
+-        @test mismatch.face === :a && mismatch.value == "high" &&
+-              mismatch.declared === Float64
++        @test signal(sim, "", :a) === 0.0 && signal(sim, "", :b) === 4.0
++        @test _total(writer_status(latest(sim), "harness").totals) == 0
+     end
+ 
+     # No shim test at a `Dual` root input: the plane writes only a `Float64` model (D-317).
+diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
+index 9236f7db..4fd03b7d 100644
+--- a/test/test_diagnostics.jl
++++ b/test/test_diagnostics.jl
+@@ -706,6 +706,10 @@ function diagnostics_kind_set()
+                             argument = :gain, vocabulary = [:face, :deadzone, :expo]),
+             ArgumentInvalid(call = :TableBinding, reason = :deadzone, entry = :a, value = 1.5),
+             ArgumentInvalid(call = :TableBinding, reason = :expo, entry = :a, value = 2.0),
++            ArgumentInvalid(call = :stage!, reason = :unknown_root_input, argument = :flaps,
++                            value = 1.0, vocabulary = [:a, :b]),
++            ArgumentInvalid(call = :stage!, reason = :unconvertible, argument = :a,
++                            value = "high", related = Float64),
+             ReadSetMisuse(observed = Int, reason = :not_a_selector, label = :r),
+             ReadSetMisuse(observed = NamedTuple, reason = :not_a_read_set),
+             ReadSetMisuse(observed = Float64, reason = :not_a_tap_list, label = :x),
+@@ -912,6 +916,16 @@ function diagnostics_kind_set()
+               "`Relative` counts ticks of the enclosing scope, so `Dₛ` and `Φₛ` are integers — " *
+               "got 1//2. A child that ticks faster than its scope, or at a period in seconds, " *
+               "takes `Absolute`, as in `Absolute(1//100)` (§8.7)"
++        # The harness writer's two refusals name the face, then the root's inputs or
++        # the type and the value, and say that the call staged nothing (§11.4).
++        @test message(ArgumentInvalid(call = :stage!, reason = :unknown_root_input,
++                                      argument = :flaps, value = 1.0, vocabulary = [:a, :b])) ==
++              "`stage!` writes root inputs, and `flaps` is no root input face — the root's " *
++              "inputs are `a`, `b`; nothing of the call is staged (§11.4)"
++        @test message(ArgumentInvalid(call = :stage!, reason = :unconvertible, argument = :a,
++                                      value = "high", related = Float64)) ==
++              "`stage!` writes root input `a`, which takes Float64, and the value is " *
++              "\"high\"::String, which does not convert — nothing of the call is staged (§11.4)"
+         @test message(DeploymentInvalid(parameter = :Δt_frame, reason = :range,
+                                         value = big(2)^70)) ==
+               "`Δt_frame` must be positive and finite in `Rational{Int}`, got " *
+diff --git a/test/test_roster.jl b/test/test_roster.jl
+index 3d0ac9e8..43a95275 100644
+--- a/test/test_roster.jl
++++ b/test/test_roster.jl
+@@ -107,11 +107,16 @@ function test_roster()
+         # into its record at the next frame top.
+         stage!(handle_a, "b" => 9.0, "a" => 3.0)
+         stage!(handle_a, "flaps" => 1.0)
++        # A device has no caller to refuse, so its unconvertible value is
++        # recorded the same way, as `EntryTypeMismatch` (§11.4).
++        stage!(handle_a, "a" => "high")
+         step!(sim; frames = 1)
+         @test signal(sim, "", :a) === 3.0
+         @test signal(sim, "", :b) === 2.0
+         status = writer_status(latest(sim), "device 1 (Pad)")
+-        @test status.totals.out_of_claim == 2
++        @test status.totals.out_of_claim == 2 && status.totals.type_mismatch == 1
++        mismatch = only(d for d in status.recent if d isa EntryTypeMismatch)
++        @test mismatch.face === :a && mismatch.value == "high" && mismatch.declared === Float64
+         out_of_claim = only(d for d in status.recent if d.face === :b)
+         @test out_of_claim.incumbent == "device 2 (Pad)" && out_of_claim.value == 9.0 &&
+               out_of_claim.surface == [:a]
+@@ -185,6 +190,22 @@ function test_roster()
+         @test signal(sim, "", :a) === 3.0
+     end
+ 
++    @testset "a claimed face beside a refused one is neither staged nor recorded (§11.4)" begin
++        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
++        attach!(sim, Pad("d"), Enumerated("a"))
++        init!(sim, set(u = (a = 0.0, b = 0.0)))
++        # A claimed face is a fact of the roster and a face no root input names a
++        # fact of the build. Beside a refused entry the call stages and records
++        # nothing, and the refusal lists every root input, the claimed ones too.
++        refusal = @test_throws DiagnosticError{Vector{Diagnostic}} stage!(sim, "a" => 5.0, "bb" => 5.0,
++                                                                          "b" => 5.0)
++        refused = only(diagnostics(refusal.value))
++        @test refused.reason === :unknown_root_input && refused.argument === :bb &&
++              refused.vocabulary == [:a, :b]
++        @test isempty((@atomic sim.plane.harness_diag.batch).ring)
++        @test (@atomic sim.plane.harness.cell.pending) === nothing
++    end
++
+     @testset "the recompilation seam: a pending harness batch is renormalized at attach (§11.4)" begin
+         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+         init!(sim, set(u = (a = 0.0, b = 0.0)))  # first: a pre-init! batch would clear (§12.6)
