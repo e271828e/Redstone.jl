@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>9. A second controller, optional · Redstone.jl</title><meta name="title" content="9. A second controller, optional · Redstone.jl"/><meta property="og:title" content="9. A second controller, optional · Redstone.jl"/><meta property="twitter:title" content="9. A second controller, optional · Redstone.jl"/><meta name="description" content="Documentation for Redstone.jl."/><meta property="og:description" content="Documentation for Redstone.jl."/><meta property="twitter:description" content="Documentation for Redstone.jl."/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../../">Redstone.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><input class="collapse-toggle" id="menuitem-2" type="checkbox" checked/><label class="tocitem" for="menuitem-2"><span class="docs-label">Tutorial</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../">Introduction</a></li><li><a class="tocitem" href="../aircraft/">1. The aircraft</a></li><li><a class="tocitem" href="../trim/">2. Trim</a></li><li><a class="tocitem" href="../linearize/">3. Linearize</a></li><li><a class="tocitem" href="../loop/">4. A first loop</a></li><li><a class="tocitem" href="../autopilot/">5. The autopilot</a></li><li><a class="tocitem" href="../engage/">6. Hands on and off</a></li><li><a class="tocitem" href="../approach/">7. Approach and touchdown</a></li><li><a class="tocitem" href="../replay/">8. The flight, again</a></li><li class="is-active"><a class="tocitem" href>9. A second controller, optional</a><ul class="internal"><li><a class="tocitem" href="#The-design-point"><span>The design point</span></a></li><li><a class="tocitem" href="#The-gains"><span>The gains</span></a></li><li><a class="tocitem" href="#The-design,-checked"><span>The design, checked</span></a></li><li><a class="tocitem" href="#The-tracker"><span>The tracker</span></a></li><li><a class="tocitem" href="#Three-modes"><span>Three modes</span></a></li><li><a class="tocitem" href="#The-model"><span>The model</span></a></li><li><a class="tocitem" href="#The-climb-under-each-controller"><span>The climb under each controller</span></a></li><li><a class="tocitem" href="#Handing-over"><span>Handing over</span></a></li><li><a class="tocitem" href="#Where-this-chapter-ends"><span>Where this chapter ends</span></a></li></ul></li></ul></li><li><a class="tocitem" href="../../api/">API</a></li><li><a class="tocitem" href="../../glossary/">Glossary</a></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Tutorial</a></li><li class="is-active"><a href>9. A second controller, optional</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>9. A second controller, optional</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/e271828e/Redstone.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/e271828e/Redstone.jl/blob/master/docs/src/tutorial/tracker.md" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="A-second-controller"><a class="docs-heading-anchor" href="#A-second-controller">A second controller</a><a id="A-second-controller-1"></a><a class="docs-heading-anchor-permalink" href="#A-second-controller" title="Permalink"></a></h1><p>This chapter is optional. The flight of the tutorial ended in <a href="../replay/">chapter 8</a>. Here you give the aircraft a second autopilot, an LQR tracker, beside the cascade of <a href="../autopilot/">chapter 5</a>, and a selection among the pilot, the cascade and the tracker. The tracker&#39;s parameters come from the trim of <a href="../trim/">chapter 2</a> and the linearization of <a href="../linearize/">chapter 3</a>, and you copy no number by hand. You fly one climb under each controller, and then one flight that hands command among all three. In the climb the tracker holds the airspeed within 1.3 m/s where the cascade strays by 3.9 m/s.</p><h2 id="The-design-point"><a class="docs-heading-anchor" href="#The-design-point">The design point</a><a id="The-design-point-1"></a><a class="docs-heading-anchor-permalink" href="#The-design-point" title="Permalink"></a></h2><p>The tracker is designed on a linear model of the aircraft about its trim. The chapter therefore starts from both, with the tap set the examples package ships. The linearization below is the design&#39;s whole input.</p><pre><code class="language-julia hljs">import Redstone: Simulation, trim!, set, linearize
+import RedstoneExamples: Longitudinal, level_flight, longitudinal_taps, sensing, cascade, actuators, feedback_wires,
+                         sensor_multipliers, sensor_noise_psd, cruise
+
+aircraft = Simulation(Longitudinal(); Δt_frame = 1//100)
+solution = trim!(aircraft, level_flight(); baseline = set()).solution
+linearization = linearize(aircraft, longitudinal_taps())</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Linearization: 5 states, 2 inputs, 2 outputs
+  states:
+         x₀          ẋ₀
+    V    50.0        5.36602e-14
+    γ     0.0        4.59133e-12
+    θ     0.0199302  0.0
+    q     0.0        2.61946e-13
+    h  1000.0        0.0
+  inputs:
+        u₀
+    δe  0.0250582
+    δt  0.372337
+  outputs:
+         y₀
+    h  1000.0
+    V    50.0
+  A:
+        V             γ          θ         q      h
+    V  -0.0372263    -4.89572   -4.91428   0.0    0.0
+    γ   0.00783316   -2.46861    2.46861   0.0    0.0
+    θ   0.0           0.0        0.0       1.0    0.0
+    q   1.04778e-14  20.4167   -20.4167   -3.675  0.0
+    h   0.0          50.0        0.0       0.0    0.0
+  B:
+        δe    δt
+    V    0.0  2.4995
+    γ    0.0  0.000996444
+    θ    0.0  0.0
+    q  -24.5  0.0
+    h    0.0  0.0
+  C:
+       V    γ    θ    q    h
+    h  0.0  0.0  0.0  0.0  1.0
+    V  1.0  0.0  0.0  0.0  0.0
+  D:
+       δe   δt
+    h  0.0  0.0
+    V  0.0  0.0</code></pre><p>The operating point <code>x₀</code>, <code>u₀</code> and <code>y₀</code> is the trim. The two outputs, <code>h</code> and <code>V</code>, are the quantities the tracker will command.</p><h2 id="The-gains"><a class="docs-heading-anchor" href="#The-gains">The gains</a><a id="The-gains-1"></a><a class="docs-heading-anchor-permalink" href="#The-gains" title="Permalink"></a></h2><p>The tracker commands both controls from one law. It adds three terms to the trim&#39;s controls. A feedback acts on the state&#39;s departure from the trim, a feedforward on the commanded departure, and an integral term <span>$q$</span> removes the error the first two leave.</p><p class="math-container">\[\begin{aligned}
+u &amp;= u_\text{trim} + K_\text{fwd}\, (z_\text{ref} - z_\text{trim}) - K_\text{fbk}\, (x - x_\text{trim}) + q \\
+\dot q &amp;= K_\text{int}\, (z_\text{ref} - z)
+\end{aligned}\]</p><p>Here <span>$x$</span> is the state, <span>$z$</span> the two commanded outputs and <span>$z_\text{ref}$</span> their references. The feedback and integral gains solve one Riccati equation, on the state augmented with the integrals of the two errors. The feedforward makes each output meet its reference in steady state. The <a href="https://github.com/e271828e/Redstone.jl/blob/master/design/companions/lqr_tracker.md#2-the-equilibrium-reference-and-the-feedforward">tracker&#39;s companion</a> derives all three.</p><p>The design is in the weights of that equation. The function below takes them by Bryson&#39;s rule. Each weight is one over the square of an excursion you accept, such as 5 m/s of airspeed or 0.2 rad of elevator. The values are the <a href="https://github.com/e271828e/Redstone.jl/blob/master/design/companions/longitudinal_aircraft.md#4-the-closed-loop">aircraft&#39;s companion</a>&#39;s. Each weight carries the name of the label it weighs, and the function orders the weights by the linearization&#39;s labels, so a tap set in another order weighs the same states. <code>lqr</code> comes from ControlSystemsBase and <code>SMatrix</code> from StaticArrays.</p><pre><code class="language-julia hljs">using ControlSystemsBase: lqr, Continuous
+using StaticArrays: SMatrix
+using LinearAlgebra: Diagonal
+
+function lqr_gains(linearization; qx = map(e -&gt; 1 / e^2, (V = 5.0, γ = 0.1, θ = 0.1, q = 0.5, h = 20.0)),
+                   qξ = map(e -&gt; 1 / e^2, (h = 100.0, V = 25.0)), r = map(e -&gt; 1 / e^2, (δe = 0.2, δt = 0.3)))
+    (; A, B, C, D, x_labels, u_labels, y_labels) = linearization
+    n_x, n_z = size(A, 1), size(C, 1)
+    A_aug = [A zeros(n_x, n_z); C zeros(n_z, n_z)]
+    B_aug = [B; D]
+    Q = Diagonal(vcat(weights_by_label(qx, x_labels, :qx), weights_by_label(qξ, y_labels, :qξ)))
+    K = lqr(Continuous, A_aug, B_aug, Matrix(Q), Matrix(Diagonal(weights_by_label(r, u_labels, :r))))
+    K_x, K_ξ = K[:, 1:n_x], K[:, n_x+1:end]
+    M = inv([A B; C D])
+    M_12, M_22 = M[1:n_x, n_x+1:end], M[n_x+1:end, n_x+1:end]
+    (K_fbk = SMatrix{size(K_x)...}(K_x), K_fwd = SMatrix{size(M_22)...}(M_22 + K_x * M_12),
+     K_int = SMatrix{size(K_ξ)...}(K_ξ))
+end
+
+# The weights of a keyword of `lqr_gains`, a `NamedTuple` by label, as a vector in
+# the order of `labels`; a set of names other than the labels&#39; is refused.
+function weights_by_label(weights, labels, keyword)
+    Set(keys(weights)) == Set(labels) || throw(ArgumentError(
+        &quot;`$keyword` names $(keys(weights)), where the linearization&#39;s labels are $labels&quot;))
+    [weights[label] for label in labels]
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">weights_by_label (generic function with 1 method)</code></pre><p>The feedforward takes its two blocks from the inverse of the whole <code>[A B; C D]</code>. The usual formula for the feedforward inverts <code>A</code>, and this <code>A</code> has no inverse. Nothing in the aircraft&#39;s dynamics depends on the altitude, so one of its eigenvalues is zero.</p><pre><code class="language-julia hljs">gains = lqr_gains(linearization)
+gains.K_fbk</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">2×5 StaticArraysCore.SMatrix{2, 5, Float64, 10} with indices SOneTo(2)×SOneTo(5):
+ 0.00988542  -1.42661   -1.92267    -0.432624    -0.0181087
+ 0.100448     0.130592  -0.0335987  -0.00213861   0.0150383</code></pre><p>The columns follow the states, <code>V</code>, <code>γ</code>, <code>θ</code>, <code>q</code> and <code>h</code>. The first row is the elevator&#39;s. Its entries on the two angles and the pitch rate are −1.43, −1.92 and −0.43, and its entry on the altitude is −0.018 rad per metre. The second row is the throttle&#39;s, with 0.100 per m/s of airspeed and 0.131 per radian of flight path angle.</p><h2 id="The-design,-checked"><a class="docs-heading-anchor" href="#The-design,-checked">The design, checked</a><a id="The-design,-checked-1"></a><a class="docs-heading-anchor-permalink" href="#The-design,-checked" title="Permalink"></a></h2><p>Before the tracker enters the model, check the design. Close the loop as the design assumed it, with a continuous tracker on the aircraft that reads the true state. The linearization of that loop must have the eigenvalues the design computed. The library&#39;s <a href="../../api/#Redstone.Library.LQRTracker"><code>LQRTracker</code></a> is the continuous tracker, and its three trims are the linearization&#39;s operating point.</p><p>The tracker&#39;s <a href="../../glossary/#g-port">ports</a> are vectors. <code>x</code> holds the five states, <code>z</code> and <code>z_ref</code> the two outputs, and <code>u</code> the two controls. A <a href="../../api/#Redstone.Library.Pack"><code>Pack</code></a> gathers scalar signals into one vector, in the order of its inputs <code>in1</code> to <code>in5</code>. An <a href="../../api/#Redstone.Library.Unpack"><code>Unpack</code></a> splits a vector into <code>out1</code> and <code>out2</code>. The wires below follow the order of the tap set&#39;s labels.</p><pre><code class="language-julia hljs">import Redstone: Group, init!, combine, at, taps, get_state, get_input_face, get_output
+import Redstone.Library: LQRTracker, Pack, Unpack
+
+function design_loop(linearization)
+    (; x₀, u₀, y₀) = linearization
+    law = LQRTracker(; lqr_gains(linearization)..., x_trim = x₀, u_trim = u₀, z_trim = y₀)
+    Group((; plant = Longitudinal(), lqr = law, x_pack = Pack{Float64, 5}(), z_pack = Pack{Float64, 2}(),
+             z_ref_pack = Pack{Float64, 2}(), u_unpack = Unpack{Float64, 2}());
+          input_wires = (&quot;h_ref&quot; =&gt; &quot;z_ref_pack/in1&quot;, &quot;V_ref&quot; =&gt; &quot;z_ref_pack/in2&quot;),
+          local_wires = (&quot;plant/V&quot; =&gt; &quot;x_pack/in1&quot;, &quot;plant/γ&quot; =&gt; &quot;x_pack/in2&quot;, &quot;plant/θ&quot; =&gt; &quot;x_pack/in3&quot;,
+                         &quot;plant/q&quot; =&gt; &quot;x_pack/in4&quot;, &quot;plant/h&quot; =&gt; &quot;x_pack/in5&quot;, &quot;plant/h&quot; =&gt; &quot;z_pack/in1&quot;,
+                         &quot;plant/V&quot; =&gt; &quot;z_pack/in2&quot;, &quot;x_pack/y&quot; =&gt; &quot;lqr/x&quot;, &quot;z_pack/y&quot; =&gt; &quot;lqr/z&quot;,
+                         &quot;z_ref_pack/y&quot; =&gt; &quot;lqr/z_ref&quot;, &quot;lqr/u&quot; =&gt; &quot;u_unpack/u&quot;,
+                         &quot;u_unpack/out1&quot; =&gt; &quot;plant/δe&quot;, &quot;u_unpack/out2&quot; =&gt; &quot;plant/δt&quot;))
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">design_loop (generic function with 1 method)</code></pre><p>The loop rests at the trim, with the references at the trim&#39;s altitude and airspeed. Its <a href="../../glossary/#g-taps">tap set</a> takes the aircraft&#39;s five states and adds the tracker&#39;s two integral terms. The tracker&#39;s state is a vector, and <code>&quot;[1]&quot;</code> and <code>&quot;[2]&quot;</code> select its entries. The inputs are the two references.</p><pre><code class="language-julia hljs">loop = Simulation(design_loop(linearization); Δt_frame = 1//100)
+init!(loop, combine(set(u = (h_ref = 1000.0, V_ref = 50.0)), at(&quot;plant&quot;, set(x = (θ = solution.θ,)))))
+closed = linearize(loop, taps(x = (V = get_state(&quot;plant&quot;, :V), γ = get_state(&quot;plant&quot;, :γ), θ = get_state(&quot;plant&quot;, :θ),
+                                   q = get_state(&quot;plant&quot;, :q), h = get_state(&quot;plant&quot;, :h),
+                                   q_δe = get_state(&quot;lqr&quot;, &quot;[1]&quot;), q_δt = get_state(&quot;lqr&quot;, &quot;[2]&quot;)),
+                              u = (h_ref = get_input_face(:h_ref), V_ref = get_input_face(:V_ref)),
+                              y = (h = get_output(&quot;plant&quot;, :h), V = get_output(&quot;plant&quot;, :V))))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Linearization: 7 states, 2 inputs, 2 outputs
+  states:
+            x₀          ẋ₀
+    V       50.0        5.36602e-14
+    γ        0.0        4.59133e-12
+    θ        0.0199302  0.0
+    q        0.0        2.61946e-13
+    h     1000.0        0.0
+    q_δe     0.0        0.0
+    q_δt     0.0        0.0
+  inputs:
+             u₀
+    h_ref  1000.0
+    V_ref    50.0
+  outputs:
+         y₀
+    h  1000.0
+    V    50.0
+  A:
+           V             γ          θ          q            h           q_δe   q_δt
+    V     -0.288296     -5.22214   -4.8303     0.00534547  -0.0375882     0.0  2.4995
+    γ      0.00773307   -2.46874    2.46865    2.13101e-6  -1.49848e-5    0.0  0.000996444
+    θ      0.0           0.0        0.0        1.0          0.0           0.0  0.0
+    q      0.242193    -14.5353   -67.522    -14.2743      -0.443663    -24.5  0.0
+    h      0.0          50.0        0.0        0.0          0.0           0.0  0.0
+    q_δe  -0.00299961    0.0        0.0        0.0          0.00185409    0.0  0.0
+    q_δt  -0.0111245     0.0        0.0        0.0         -0.00112485    0.0  0.0
+  B:
+          h_ref        V_ref
+    V      0.0375882    0.272952
+    γ      1.49848e-5   0.000108814
+    θ      0.0          0.0
+    q      0.443663    -0.456683
+    h      0.0          0.0
+    q_δe  -0.00185409   0.00299961
+    q_δt   0.00112485   0.0111245
+  C:
+       V    γ    θ    q    h    q_δe  q_δt
+    h  0.0  0.0  0.0  0.0  1.0  0.0   0.0
+    V  1.0  0.0  0.0  0.0  0.0  0.0   0.0
+  D:
+       h_ref  V_ref
+    h  0.0    0.0
+    V  0.0    0.0</code></pre><p>The <code>ẋ₀</code> column is zero to 5e-12, so the loop rests where the design put it. The design&#39;s closed loop is <code>A_aug - B_aug * K</code>, with <code>K</code> the feedback and integral gains side by side. Set its eigenvalues beside the linearized loop&#39;s.</p><pre><code class="language-julia hljs">using LinearAlgebra: eigvals
+
+(; A, B, C, D) = linearization
+A_aug = [A zeros(5, 2); C zeros(2, 2)]
+B_aug = [B; D]
+in_order(λs) = sort(λs; by = λ -&gt; (real(λ), imag(λ)))
+design = in_order(eigvals(A_aug - B_aug * [gains.K_fbk gains.K_int]))
+achieved = in_order(eigvals(closed.A))
+[design achieved]</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">7×2 Matrix{ComplexF64}:
+  -6.71168-3.48085im     -6.71168-3.48085im
+  -6.71168+3.48085im     -6.71168+3.48085im
+  -2.96935+0.0im         -2.96935+0.0im
+ -0.202718-0.0945969im  -0.202718-0.0945969im
+ -0.202718+0.0945969im  -0.202718+0.0945969im
+ -0.116593-0.0882035im  -0.116593-0.0882035im
+ -0.116593+0.0882035im  -0.116593+0.0882035im</code></pre><pre><code class="language-julia hljs">maximum(abs, achieved - design)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">1.1916163935586911e-14</code></pre><p>The two columns agree to 2e-14. The loop has a fast pair at −6.71 ± 3.48i, a real mode at −2.97, and two slow pairs at −0.20 ± 0.09i and −0.12 ± 0.09i.</p><p>The integral terms have their own check. In steady state each output must sit on its reference, so the DC gain from the references to <code>h</code> and <code>V</code>, <span>$D - C A^{-1} B$</span>, must be the identity.</p><pre><code class="language-julia hljs">closed.D - closed.C * (closed.A \ closed.B)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">2×2 Matrix{Float64}:
+ 1.0  6.25879e-18
+ 0.0  1.0</code></pre><p>The feedforward has one too. On the linear model it alone holds each output on its reference, so the integral terms have nothing to add and settle at zero. They are the last two states of <code>closed</code>, and their steady-state gain from the references is the last two rows of <span>$-A^{-1} B$</span>.</p><pre><code class="language-julia hljs">-(closed.A \ closed.B)[6:7, :]</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">2×2 Matrix{Float64}:
+ -8.47168e-19  3.86004e-19
+  0.0          1.78951e-17</code></pre><p>The block is zero to 3e-18.</p><h2 id="The-tracker"><a class="docs-heading-anchor" href="#The-tracker">The tracker</a><a id="The-tracker-1"></a><a class="docs-heading-anchor-permalink" href="#The-tracker" title="Permalink"></a></h2><p>The tracker that flies is the discrete one, <a href="../../api/#Redstone.Library.DiscreteLQRTracker"><code>DiscreteLQRTracker</code></a>, inside a group with the cascade&#39;s <a href="../../glossary/#g-face">faces</a>. These are the two references, the four measurements, the tracking inputs <code>δe_track</code> and <code>δt_track</code>, and <code>engaged</code>. It takes one more, <code>γ_meas</code>, the INS&#39;s measurement of the flight path angle, which no controller has read until now. The group packs and unpacks inside, so no vector crosses its boundary.</p><p>The tracker runs at the IMU&#39;s multiplier, 200 Hz at the base <a href="../../glossary/#g-tick">tick</a> the tutorial passes. As the cascade does since <a href="../engage/">chapter 6</a>, it follows the command in force while it is not engaged, with <code>Tt = 0.02</code> s. Its limits are those of the cascade&#39;s two loops that command the controls. <code>hold</code> and <code>tracking</code> work per control, so their ports are vectors too. The constant holds two saturation codes, both zero, and an <a href="../../api/#Redstone.Library.Fn"><code>Fn</code></a> turns the one <code>engaged</code> flag into a pair.</p><p>The pack wires are written by hand, in the order of the labels, and nothing ties a wire to a label. The function therefore opens by refusing a linearization whose labels are not these, in this order.</p><pre><code class="language-julia hljs">import Redstone: Relative
+import Redstone.Library: DiscreteLQRTracker, Constant, Fn
+using StaticArrays: SVector
+
+function tracker(linearization)
+    (; x₀, u₀, y₀, x_labels, u_labels, y_labels) = linearization
+    (x_labels, u_labels, y_labels) == ((:V, :γ, :θ, :q, :h), (:δe, :δt), (:h, :V)) || throw(ArgumentError(
+        &quot;the tracker packs the labels (V, γ, θ, q, h), (δe, δt) and (h, V); the linearization has &quot; *
+        &quot;$x_labels, $u_labels and $y_labels&quot;))
+    law = DiscreteLQRTracker(; lqr_gains(linearization)..., x_trim = x₀, u_trim = u₀, z_trim = y₀, Tt = 0.02,
+                             u_min = SVector(-0.5, 0.0), u_max = SVector(0.5, 1.0), hold = true, tracking = true)
+    Group((; lqr = law, x_pack = Pack{Float64, 5}(), z_pack = Pack{Float64, 2}(), z_ref_pack = Pack{Float64, 2}(),
+             track_pack = Pack{Float64, 2}(), u_unpack = Unpack{Float64, 2}(), free = Constant(SVector{2, Int8}(0, 0)),
+             engaged_pair = Fn{Bool, SVector{2, Bool}}(engaged -&gt; SVector(engaged, engaged)));
+          input_wires = (&quot;V_meas&quot; =&gt; (&quot;x_pack/in1&quot;, &quot;z_pack/in2&quot;), &quot;γ_meas&quot; =&gt; &quot;x_pack/in2&quot;, &quot;θ_meas&quot; =&gt; &quot;x_pack/in3&quot;,
+                         &quot;q_meas&quot; =&gt; &quot;x_pack/in4&quot;, &quot;h_meas&quot; =&gt; (&quot;x_pack/in5&quot;, &quot;z_pack/in1&quot;),
+                         &quot;h_ref&quot; =&gt; &quot;z_ref_pack/in1&quot;, &quot;V_ref&quot; =&gt; &quot;z_ref_pack/in2&quot;,
+                         &quot;δe_track&quot; =&gt; &quot;track_pack/in1&quot;, &quot;δt_track&quot; =&gt; &quot;track_pack/in2&quot;, &quot;engaged&quot; =&gt; &quot;engaged_pair/u&quot;),
+          local_wires = (&quot;x_pack/y&quot; =&gt; &quot;lqr/x&quot;, &quot;z_pack/y&quot; =&gt; &quot;lqr/z&quot;, &quot;z_ref_pack/y&quot; =&gt; &quot;lqr/z_ref&quot;,
+                         &quot;track_pack/y&quot; =&gt; &quot;lqr/v&quot;, &quot;free/y&quot; =&gt; &quot;lqr/saturation&quot;, &quot;engaged_pair/y&quot; =&gt; &quot;lqr/engaged&quot;,
+                         &quot;lqr/u&quot; =&gt; &quot;u_unpack/u&quot;),
+          output_wires = (&quot;u_unpack/out1&quot; =&gt; &quot;δe&quot;, &quot;u_unpack/out2&quot; =&gt; &quot;δt&quot;),
+          sample_times = (lqr = Relative(sensor_multipliers.imu),))
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">tracker (generic function with 1 method)</code></pre><h2 id="Three-modes"><a class="docs-heading-anchor" href="#Three-modes">Three modes</a><a id="Three-modes-1"></a><a class="docs-heading-anchor-permalink" href="#Three-modes" title="Permalink"></a></h2><p>Three can now fly, and a <code>Bool</code> no longer says who. A Julia enum names them, and the <a href="../../glossary/#g-root-input">root input</a> <code>mode</code> takes one of its instances.</p><p><a href="../../api/#Redstone.Library.Select"><code>Select</code></a> is chapter 6&#39;s switch over an enum. It has one input per instance, named after it, as in <code>&quot;select_δe/TRACKER&quot;</code>, and the input <code>select</code>. The group is chapter 6&#39;s <code>selection</code> with a <code>Select</code> per control. It keeps the latch at the air data system&#39;s multiplier, which now holds a mode and starts at <code>MANUAL</code>, and it keeps the two delays. Each controller&#39;s <code>engaged</code> flag now comes from the latched mode through an <code>Fn</code>, true while the mode names that controller.</p><pre><code class="language-julia hljs">import Redstone.Library: Select, UnitDelay
+
+@enum FlightMode MANUAL CASCADE TRACKER
+
+mode_selection(solution) =
+    Group((; latch = UnitDelay(MANUAL),
+             select_δe = Select{Float64, FlightMode}(), select_δt = Select{Float64, FlightMode}(),
+             command_δe = UnitDelay(solution.δe), command_δt = UnitDelay(solution.δt),
+             cascade_engaged = Fn{FlightMode, Bool}(==(CASCADE)), tracker_engaged = Fn{FlightMode, Bool}(==(TRACKER)));
+          input_wires = (&quot;δe_pilot&quot; =&gt; &quot;select_δe/MANUAL&quot;, &quot;δe_cascade&quot; =&gt; &quot;select_δe/CASCADE&quot;,
+                         &quot;δe_tracker&quot; =&gt; &quot;select_δe/TRACKER&quot;,
+                         &quot;δt_pilot&quot; =&gt; &quot;select_δt/MANUAL&quot;, &quot;δt_cascade&quot; =&gt; &quot;select_δt/CASCADE&quot;,
+                         &quot;δt_tracker&quot; =&gt; &quot;select_δt/TRACKER&quot;, &quot;mode&quot; =&gt; &quot;latch/u&quot;),
+          local_wires = (&quot;latch/y&quot; =&gt; &quot;select_δe/select&quot;, &quot;latch/y&quot; =&gt; &quot;select_δt/select&quot;,
+                         &quot;latch/y&quot; =&gt; &quot;cascade_engaged/u&quot;, &quot;latch/y&quot; =&gt; &quot;tracker_engaged/u&quot;,
+                         &quot;select_δe/y&quot; =&gt; &quot;command_δe/u&quot;, &quot;select_δt/y&quot; =&gt; &quot;command_δt/u&quot;),
+          output_wires = (&quot;select_δe/y&quot; =&gt; &quot;δe&quot;, &quot;select_δt/y&quot; =&gt; &quot;δt&quot;,
+                          &quot;command_δe/y&quot; =&gt; &quot;δe_prev&quot;, &quot;command_δt/y&quot; =&gt; &quot;δt_prev&quot;,
+                          &quot;cascade_engaged/y&quot; =&gt; &quot;cascade_engaged&quot;, &quot;tracker_engaged/y&quot; =&gt; &quot;tracker_engaged&quot;),
+          sample_times = (latch = Relative(sensor_multipliers.air_data),))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">mode_selection (generic function with 1 method)</code></pre><h2 id="The-model"><a class="docs-heading-anchor" href="#The-model">The model</a><a id="The-model-1"></a><a class="docs-heading-anchor-permalink" href="#The-model" title="Permalink"></a></h2><p>The root is chapter 6&#39;s <code>piloted</code> with the tracker beside the cascade. The new group keeps the child name <code>selection</code>, so chapter 6&#39;s paths still hold. The sensing, the cascade and the actuators are the shipped ones, unchanged. The tracker reads the four measurements the cascade reads, and <code>γ_meas</code>. Both controllers run all the time and both read the selected command one tick old, so the one not in command follows the one that is.</p><pre><code class="language-julia hljs">flight_modes(solution, linearization; noise_psd = sensor_noise_psd) =
+    Group((; plant = Longitudinal(), sensing = sensing(; noise_psd), cascade = cascade(standby = true),
+             tracker = tracker(linearization), selection = mode_selection(solution), actuators = actuators(solution));
+          input_wires = (&quot;h_ref&quot; =&gt; (&quot;cascade/h_ref&quot;, &quot;tracker/h_ref&quot;), &quot;V_ref&quot; =&gt; (&quot;cascade/V_ref&quot;, &quot;tracker/V_ref&quot;),
+                         &quot;δe_pilot&quot; =&gt; &quot;selection/δe_pilot&quot;, &quot;δt_pilot&quot; =&gt; &quot;selection/δt_pilot&quot;,
+                         &quot;mode&quot; =&gt; &quot;selection/mode&quot;),
+          local_wires = (feedback_wires()...,
+                         &quot;sensing/q_meas&quot; =&gt; &quot;tracker/q_meas&quot;, &quot;sensing/θ_meas&quot; =&gt; &quot;tracker/θ_meas&quot;,
+                         &quot;sensing/h_meas&quot; =&gt; &quot;tracker/h_meas&quot;, &quot;sensing/V_meas&quot; =&gt; &quot;tracker/V_meas&quot;,
+                         &quot;sensing/γ_meas&quot; =&gt; &quot;tracker/γ_meas&quot;,
+                         &quot;cascade/δe&quot; =&gt; &quot;selection/δe_cascade&quot;, &quot;cascade/δt&quot; =&gt; &quot;selection/δt_cascade&quot;,
+                         &quot;tracker/δe&quot; =&gt; &quot;selection/δe_tracker&quot;, &quot;tracker/δt&quot; =&gt; &quot;selection/δt_tracker&quot;,
+                         &quot;selection/δe&quot; =&gt; &quot;actuators/δe_cmd&quot;, &quot;selection/δt&quot; =&gt; &quot;actuators/δt_cmd&quot;,
+                         &quot;selection/δe_prev&quot; =&gt; &quot;cascade/δe_track&quot;, &quot;selection/δt_prev&quot; =&gt; &quot;cascade/δt_track&quot;,
+                         &quot;selection/δe_prev&quot; =&gt; &quot;tracker/δe_track&quot;, &quot;selection/δt_prev&quot; =&gt; &quot;tracker/δt_track&quot;,
+                         &quot;selection/cascade_engaged&quot; =&gt; &quot;cascade/engaged&quot;,
+                         &quot;selection/tracker_engaged&quot; =&gt; &quot;tracker/engaged&quot;))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">flight_modes (generic function with 1 method)</code></pre><p>The <a href="../../glossary/#g-condition">condition</a> is chapter 6&#39;s <code>hand_flown</code> with <code>mode</code> in place of <code>engage</code>. It writes nothing into the tracker. The tracker carries the trim as parameters, so its integral terms start at zero.</p><pre><code class="language-julia hljs">manual(solution) = combine(cruise(solution),
+                           set(u = (δe_pilot = solution.δe, δt_pilot = solution.δt, mode = MANUAL)))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">manual (generic function with 1 method)</code></pre><h2 id="The-climb-under-each-controller"><a class="docs-heading-anchor" href="#The-climb-under-each-controller">The climb under each controller</a><a id="The-climb-under-each-controller-1"></a><a class="docs-heading-anchor-permalink" href="#The-climb-under-each-controller" title="Permalink"></a></h2><p>Now the comparison. Fly chapter 5&#39;s climb of 50 m on this model twice, once under each controller. The mode goes in the condition, so the controller is in command well before the reference steps at 5 s. The function takes the model and the condition, and the last section calls it again.</p><pre><code class="language-julia hljs">import Redstone: step!, stage!, run!, override, series, reads
+
+function climb(model, condition)
+    sim = Simulation(model; Δt_frame = 1//400, Δt_base = 1//200)
+    init!(sim, condition)
+    step!(sim; t_plus = 5)
+    stage!(sim, &quot;h_ref&quot; =&gt; 1050.0)
+    run!(sim; t_end = 120)
+    series(sim, reads(h = get_output(&quot;plant&quot;, :h), V = get_output(&quot;plant&quot;, :V)))
+end
+
+under(mode) = override(manual(solution), set(u = (mode = mode,)))
+
+by_cascade = climb(flight_modes(solution, linearization), under(CASCADE))
+by_tracker = climb(flight_modes(solution, linearization), under(TRACKER))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Series: 48001 snapshots, t = 0.0 to 120.0
+  column  eltype
+  h       Float64
+  V       Float64</code></pre><p>The tracker&#39;s flight is in color, and the cascade&#39;s is the black dashed line.</p><pre><code class="language-julia hljs">using CairoMakie
+
+fig = Figure()
+ax_h = Axis(fig[1, 1]; ylabel = &quot;h (m)&quot;)
+ax_V = Axis(fig[2, 1]; ylabel = &quot;V (m/s)&quot;, xlabel = &quot;t (s)&quot;)
+lines!(ax_h, [0, 5, 5, 120], [1000, 1000, 1050, 1050]; color = :darkorange, linestyle = :dash)
+lines!(ax_h, by_cascade.t, by_cascade.h; color = :black, linestyle = :dash)
+lines!(ax_h, by_tracker.t, by_tracker.h; color = :darkorange)
+hlines!(ax_V, 50.0; color = :royalblue, linestyle = :dash)
+lines!(ax_V, by_cascade.t, by_cascade.V; color = :black, linestyle = :dash)
+lines!(ax_V, by_tracker.t, by_tracker.V; color = :royalblue)
+linkxaxes!(ax_h, ax_V)
+hidexdecorations!(ax_h; grid = false)
+fig</code></pre><img src="aa41c176.png" alt="Example block output" width="720" height="420"/><p>Under the cascade the airspeed falls by almost 4 m/s as the climb begins. Its altitude loop pitches the aircraft up at once, and its airspeed loop adds throttle only as the airspeed error grows. The tracker moves both controls from one law. Its airspeed dips by a third as much and then rises a little above the reference. Its climb is smooth, it overshoots, and it takes longer to settle.</p><pre><code class="language-julia hljs">figures(flight) = (peak = maximum(flight.h), V_excursion = maximum(abs, flight.V .- 50),
+                   within_1m_after = flight.t[findlast(h -&gt; abs(h - 1050) &gt; 1, flight.h)] - 5)
+(cascade = figures(by_cascade), tracker = figures(by_tracker))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">(cascade = (peak = 1050.0630463040648, V_excursion = 3.8990837465804873, within_1m_after = 24.37), tracker = (peak = 1052.6424400095207, V_excursion = 1.320968726642377, within_1m_after = 31.127499999999998))</code></pre><p>The tracker holds the airspeed within 1.32 m/s where the cascade strays by 3.90 m/s. It pays in altitude. It peaks at 1052.64 m against 1050.06 m, and it stays within 1 m of the reference from 31.1 s after the step against 24.4 s. The trade is in the weights of <code>lqr_gains</code>.</p><h2 id="Handing-over"><a class="docs-heading-anchor" href="#Handing-over">Handing over</a><a id="Handing-over-1"></a><a class="docs-heading-anchor-permalink" href="#Handing-over" title="Permalink"></a></h2><p>The last flight hands command around. It starts as chapter 6&#39;s flight does. The pilot pulls back at 5 s and releases at 7 s, and the cascade takes over at 30 s. The reference steps to 1050 m at 60 s, and the tracker takes command at 65 s, in the middle of the climb. The cascade returns at 120 s and the tracker at 150 s, both in steady flight, and the pilot takes the aircraft back at 180 s. Every write is staged, as in chapter 6, and the list of writes is the flight&#39;s plan.</p><pre><code class="language-julia hljs">function fly_tour!(sim, solution)
+    writes = (5 =&gt; &quot;δe_pilot&quot; =&gt; solution.δe - 0.02, 7 =&gt; &quot;δe_pilot&quot; =&gt; solution.δe, 30 =&gt; &quot;mode&quot; =&gt; CASCADE,
+              60 =&gt; &quot;h_ref&quot; =&gt; 1050.0, 65 =&gt; &quot;mode&quot; =&gt; TRACKER, 120 =&gt; &quot;mode&quot; =&gt; CASCADE,
+              150 =&gt; &quot;mode&quot; =&gt; TRACKER, 180 =&gt; &quot;mode&quot; =&gt; MANUAL)
+    t_now = 0
+    for (t, write) in writes
+        step!(sim; t_plus = t - t_now)
+        stage!(sim, write)
+        t_now = t
+    end
+    run!(sim; t_end = 190)
+end
+
+sim = Simulation(flight_modes(solution, linearization); Δt_frame = 1//400, Δt_base = 1//200)
+init!(sim, manual(solution))
+fly_tour!(sim, solution)
+sim</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Simulation: stopped, frame 76000 at t = 190.0
+  input mode: live
+  deployment: Deployment(Δt_frame = 1//400, Δt_base = 1//200, h_max = 1//400, RK4())
+  termination: EndTimeReached at t = 190.0
+  log: 65537 snapshots
+  devices: none
+  warnings: none</code></pre><p>Read the latched mode, the selected commands, the elevator behind its actuator and the altitude from the <a href="../../glossary/#g-log">log</a>. The table lists each instant where the latched mode changes, the mode from then on, and how far each selected command moves at that instant.</p><pre><code class="language-julia hljs">flight = series(sim, reads(mode = get_output(&quot;selection/latch&quot;), δe = get_output(&quot;selection/select_δe&quot;),
+                           δt = get_output(&quot;selection/select_δt&quot;), δe_surface = get_output(&quot;actuators/δe_lag&quot;),
+                           h = get_output(&quot;plant&quot;, :h)))
+handovers = [k for k in 2:length(flight.t) if flight.mode[k] != flight.mode[k - 1]]
+[(t = flight.t[k], mode = Symbol(flight.mode[k]), δe = flight.δe[k] - flight.δe[k - 1],
+  δt = flight.δt[k] - flight.δt[k - 1]) for k in handovers]</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">5-element Vector{@NamedTuple{t::Float64, mode::Symbol, δe::Float64, δt::Float64}}:
+ (t = 30.2, mode = :CASCADE, δe = -0.0006275291204892244, δt = 0.010586745495292038)
+ (t = 65.2, mode = :TRACKER, δe = -0.00253962191448117, δt = -0.020324154463791655)
+ (t = 120.2, mode = :CASCADE, δe = -0.0027752133147092087, δt = -0.007068074933024637)
+ (t = 150.2, mode = :TRACKER, δe = -0.005820769247866411, δt = 0.008380111464536544)
+ (t = 180.2, mode = :MANUAL, δe = 0.0018705798769605882, δt = -0.004193153197536381)</code></pre><p>Each mode takes effect at a tick of the latch, 0.2 s after its write, as the engage did in chapter 6. The engage at 30.2 s is chapter 6&#39;s, 0.0006 rad on the elevator and 0.011 on the throttle. Between the two controllers the elevator command moves by 0.0025, 0.0028 and 0.0058 rad. The throttle moves most at 65.2 s, in the middle of the climb, by 0.020. At 180.2 s the commands return to the pilot&#39;s, which sit at the trim.</p><p>These are the jumps at the tick. The controller not in command matches the value of the command in force and not its slope. In the middle of a climb the two laws disagree on where the command goes next, and from 65.2 s it goes where the tracker&#39;s law takes it.</p><p>The figure shows the whole flight, with the altitude against its reference and the selected elevator command.</p><pre><code class="language-julia hljs">fig = Figure()
+ax_h = Axis(fig[1, 1]; ylabel = &quot;h (m)&quot;)
+ax_δe = Axis(fig[2, 1]; ylabel = &quot;δe (rad)&quot;, xlabel = &quot;t (s)&quot;)
+lines!(ax_h, [0, 60, 60, 190], [1000, 1000, 1050, 1050]; color = :darkorange, linestyle = :dash)
+lines!(ax_h, flight.t, flight.h; color = :darkorange)
+lines!(ax_δe, flight.t, flight.δe; color = :crimson)
+linkxaxes!(ax_h, ax_δe)
+hidexdecorations!(ax_h; grid = false)
+fig</code></pre><img src="5a3ad642.png" alt="Example block output" width="720" height="420"/><p>The altitude shows no jolt at any handover. The kink near 66 s is the cascade&#39;s own. Its climb in the first figure has the same one, about 5 s after its step. The tracker is in command from 65.2 s and flies the rest of the climb. The elevator command tells who flies. It is quiet under the cascade and noisy under the tracker, from 65 to 120 s and from 150 to 180 s.</p><p>The noise is the sensors&#39;. The state feedback multiplies each measurement by its entry of <code>K_fbk</code> and sends it straight to the elevator, 200 times a second. Per unit of a measurement, each entry of its first row moves the elevator more than the cascade&#39;s chain of loops does. Compare the largest change between two <a href="../../glossary/#g-snapshot">snapshots</a> in steady flight under each controller, at the command and behind the actuator.</p><pre><code class="language-julia hljs">window(t_from, t_to) = t_from .&lt;= flight.t .&lt; t_to
+largest_change(column, t_from, t_to) = maximum(abs, diff(column[window(t_from, t_to)]))
+(tracker = largest_change(flight.δe, 115, 120), cascade = largest_change(flight.δe, 145, 150),
+ tracker_surface = largest_change(flight.δe_surface, 115, 120), cascade_surface = largest_change(flight.δe_surface, 145, 150))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">(tracker = 0.010353768797195066, cascade = 0.002442743592656168, tracker_surface = 0.0004362821079201794, cascade_surface = 0.00012607281819265737)</code></pre><p>Under the tracker the command moves by up to 0.010 rad from one snapshot to the next, against 0.0024 rad under the cascade. The actuator smooths both, to 0.0004 and 0.00013 rad. The largest jump between the controllers, 0.0058 rad at 150.2 s, is about half of what the tracker&#39;s command does on its own between two snapshots. A design meant to fly would put a filter or an estimator between the sensors and the gains. This one does not.</p><h2 id="Where-this-chapter-ends"><a class="docs-heading-anchor" href="#Where-this-chapter-ends">Where this chapter ends</a><a id="Where-this-chapter-ends-1"></a><a class="docs-heading-anchor-permalink" href="#Where-this-chapter-ends" title="Permalink"></a></h2><p>The examples package ships this chapter&#39;s model as <code>flight_modes</code> and its condition as <code>manual</code>, with the enum, <code>lqr_gains</code>, <code>tracker</code> and <code>mode_selection</code> under the names this page gave them. An enum belongs to the module that declares it, so the shipped model takes the package&#39;s <code>TRACKER</code> and not this page&#39;s. The same climb under the tracker on the shipped model gives the same altitude, bit for bit.</p><pre><code class="language-julia hljs">import RedstoneExamples
+
+shipped = climb(RedstoneExamples.flight_modes(solution, linearization),
+                override(RedstoneExamples.manual(solution), set(u = (mode = RedstoneExamples.TRACKER,))))
+shipped.h == by_tracker.h</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">true</code></pre><p>From here on, import the shipped names, the three modes among them.</p><pre><code class="language-julia hljs">import RedstoneExamples: flight_modes, manual, MANUAL, CASCADE, TRACKER</code></pre></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../replay/">« 8. The flight, again</a><a class="docs-footer-nextpage" href="../../api/">API »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Tuesday 1 December 2026 20:29">Tuesday 1 December 2026</span>. Using Julia version 1.13.4.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
