@@ -273,10 +273,26 @@ function build_algebraic_cycles()
                   local_wires = ("p/y" => "g/e", "g/out" => "p/b"),
                   input_wires = ("a" => "p/a", "flag" => "p/flag"))))))
         @test d.classification === :real && isempty(d.dead)
+        # Through both at once, each hop routed under one value alone: the map
+        # unites every combination's, so neither hop is listed dead.
+        d = only(diagnostics(failure(() -> build(
+            Group((p = FlagPick(), g = Gain(1.0));
+                  local_wires = ("p/y" => "g/e", "g/out" => "p/a", "g/out" => "p/b"),
+                  input_wires = ("flag" => "p/flag",))))))
+        @test d.classification === :real && isempty(d.dead)
         # A `Bool` mode counts as an input does: `ModePick` starts on the arm of `b`.
         d = only(diagnostics(failure(() -> build(
             Group((p = ModePick(), g = Gain(1.0));
                   local_wires = ("p/y" => "g/e", "g/out" => "p/a"), input_wires = "b" => "p/b")))))
+        @test d.classification === :real && isempty(d.dead)
+        @test d.traced == ["p" => :global, "g" => :global]
+        # Enums count alike, inputs and modes together: `GearPick` routes `a` under
+        # one combination of an enum and a `Bool` input and a `Bool` and an enum
+        # mode. Each value lands on its own leaf, the inputs' before the modes'.
+        d = only(diagnostics(failure(() -> build(
+            Group((p = GearPick(), g = Gain(1.0));
+                  local_wires = ("p/y" => "g/e", "g/out" => "p/a"),
+                  input_wires = ("b" => "p/b", "gear" => "p/gear", "flag" => "p/flag"))))))
         @test d.classification === :real && isempty(d.dead)
         @test d.traced == ["p" => :global, "g" => :global]
     end
@@ -289,6 +305,31 @@ function build_algebraic_cycles()
                   local_wires = ("p/y" => "q/u", "q/y" => "p/command"), input_wires = "b" => "p/b")))))
         @test d.classification === :real && isempty(d.dead)
         @test d.traced == ["p" => :global, "q" => :global]
+    end
+
+    @testset "an enum of one instance adds no combination, and a branch on its value is followed (§13.8)" begin
+        # `solo` has nothing to try and stays out of the combinations, while
+        # `flag` after it in the walk takes both values: `a` routes under `flag`.
+        d = only(diagnostics(failure(() -> build(
+            Group((p = SoloPick(), g = Gain(1.0));
+                  local_wires = ("p/y" => "g/e", "g/out" => "p/a"),
+                  input_wires = ("b" => "p/b", "solo" => "p/solo", "flag" => "p/flag"))))))
+        @test d.classification === :real && isempty(d.dead)
+        @test d.traced == ["p" => :global, "g" => :global]
+    end
+
+    @testset "a branch on a `Symbol` is held at the probe, so its untaken arm reads dead (§13.8)" begin
+        # A `Symbol` has no finite set of values, so `phase` keeps the prefix's
+        # `:idle` and the arm through `a` is never run: artificial, traced
+        # globally. The message's clause speaks for this residue.
+        d = only(diagnostics(failure(() -> build(
+            Group((p = PhasePick(), g = Gain(1.0), phase = PhaseSelector());
+                  local_wires = ("p/y" => "g/e", "g/out" => "p/a", "phase/phase" => "p/phase"),
+                  input_wires = ("b" => "p/b",))))))
+        @test d.members == ["p", "g"]
+        @test d.classification === :artificial
+        @test d.dead == [("p", :a, :y)]
+        @test d.traced == ["p" => :global, "g" => :global]
     end
 
     @testset "a structured face with no synthesis is valued field by field (§9.3, §13.8)" begin
@@ -339,6 +380,18 @@ function build_algebraic_cycles()
         @test d.traced == ["a" => :structural, "b" => :structural]
     end
 
+    @testset "a face or port with no walking leaf keeps its hops beside a traced one (§13.8, D-245)" begin
+        # `g/engaged` is a `Bool` port and `p/flag` a `Bool` face, both on the
+        # loop beside walking ones. No tag rides either, so their hops are held,
+        # never read dead off an empty set.
+        d = only(diagnostics(failure(() -> build(
+            Group((p = FlagPick(), g = FlaggedGain());
+                  local_wires = ("p/y" => "g/e", "g/out" => "p/a", "g/engaged" => "p/flag"),
+                  input_wires = ("b" => "p/b",))))))
+        @test d.classification === :real && isempty(d.dead)
+        @test d.traced == ["p" => :global, "g" => :global]
+    end
+
     @testset "a member whose trace throws traces structurally, and the others keep their maps (§13.8)" begin
         # `TypedGain` asserts a `Float64` its tracer value is not: structure
         # alone is sound, every hop held.
@@ -366,13 +419,26 @@ function build_algebraic_cycles()
                   local_wires = ("p/y" => "g/e", "g/out" => "p/b"), input_wires = "a" => "p/a")))))
         @test d.classification === :real && isempty(d.dead)
         @test d.traced == ["p" => :structural, "g" => :global]
+        # A throw before any evaluation, while the face's value is made, counts
+        # alike: the author's `probe_value` for `MisprobedCommand` raises its own
+        # `MethodError` at the tracer's scalar. `s` keeps `b`, and the loop is real.
+        d = only(diagnostics(failure(() -> build(
+            Group((s = StructuredFed{MisprobedCommand{Float64}}(),
+                   p = StructuredPacker{MisprobedCommand{Float64}}());
+                  local_wires = ("s/y" => "p/e", "p/out" => "s/b"), input_wires = "a" => "s/a")))))
+        @test d.classification === :real && isempty(d.dead)
+        @test d.traced == ["s" => :structural, "p" => :global]
     end
 
-    @testset "an interrupt inside a member's trace leaves the build, never the verdict (§13.8)" begin
-        # The member's catch and the classifier's guard both rethrow it: drop
+    @testset "an interrupt or an internal invariant inside a member's trace leaves the build, never the verdict (§13.8)" begin
+        # The member's catch and the classifier's guard both rethrow each: drop
         # either and the build returns the cycle instead.
         @test_throws InterruptException build(
             Group((p = InterruptingArm(), g = Gain(1.0));
+                  local_wires = ("p/y" => "g/e", "g/out" => "p/a"),
+                  input_wires = ("b" => "p/b", "flag" => "p/flag")))
+        @test_throws InternalInvariant build(
+            Group((p = InvariantArm(), g = Gain(1.0));
                   local_wires = ("p/y" => "g/e", "g/out" => "p/a"),
                   input_wires = ("b" => "p/b", "flag" => "p/flag")))
     end
@@ -414,6 +480,19 @@ function build_algebraic_cycles()
                initial.dead, initial.traced) ==
               (repeated.members, repeated.wires, repeated.classification,
                repeated.dead, repeated.traced)
+
+        # The fallback runs under the combination that met the branch, and the
+        # member stays sampled whatever the combinations after it trace:
+        # `SampledPick` branches on `a` under one value of `flag`, last for
+        # `true` and first for `false`, and routes `a` on that arm alone.
+        for picker in (SampledPick{true}(), SampledPick{false}())
+            d = only(diagnostics(failure(() -> build(
+                Group((p = picker, g = Gain(1.0));
+                      local_wires = ("p/y" => "g/e", "g/out" => "p/a"),
+                      input_wires = ("b" => "p/b", "flag" => "p/flag"))))))
+            @test d.classification === :real && isempty(d.dead)
+            @test d.traced == ["p" => :sampled, "g" => :global]
+        end
     end
 
     @testset "the tracer unions sets and refuses a tainted branch (§13.8)" begin

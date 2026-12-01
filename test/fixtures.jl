@@ -1078,6 +1078,59 @@ y_types(::ModePick) = (y = Float64,)
 y_direct(::ModePick, (; m, u)) = (y = m.engaged ? 2u.a : u.b,)
 
 """
+Routes `a` under one combination of four leaves, an enum and a `Bool` among its
+inputs and among its modes, each pair in the walk's order: `u.gear` and `m.gear`
+leave their probe values, `u.flag` keeps its own.
+"""
+struct GearPick <: AbstractComponent end
+
+x_init(::GearPick) = nothing
+m_init(::GearPick) = (engaged = false, gear = down)
+u_types(::GearPick) = (a = Float64, b = Float64, gear = Gear, flag = Bool)
+y_types(::GearPick) = (y = Float64,)
+y_direct(::GearPick, (; m, u)) =
+    (y = u.gear === down && !u.flag && m.engaged && m.gear === up ? 2u.a : u.b,)
+
+"""`FlagPick` on a `Symbol` label, routing `a` while `phase` is `:armed`: a branch held at the probe (§13.8)."""
+struct PhasePick <: AbstractComponent end
+
+x_init(::PhasePick) = nothing
+u_types(::PhasePick) = (a = Float64, b = Float64, phase = Symbol)
+y_types(::PhasePick) = (y = Float64,)
+y_direct(::PhasePick, (; u)) = (y = u.phase === :armed ? 2u.a : u.b,)
+
+"""
+`FlagPick` with an arm under `flag == S` that branches on `a`, which the global
+tracer refuses and the sampled one decides: `S` true puts the sampled
+combination last, `S` false first. Parametric, so the `Dual` sweep never sees it.
+"""
+struct SampledPick{S} <: AbstractComponent end
+
+x_init(::SampledPick) = nothing
+u_types(::SampledPick) = (a = Float64, b = Float64, flag = Bool)
+y_types(::SampledPick) = (y = Float64,)
+y_direct(::SampledPick{S}, (; u)) where {S} = (y = u.flag == S ? (u.a > 0 ? 2u.a : -u.a) : u.b,)
+
+"""`Gain` that also reports a constant `Bool`, a port with no walking leaf."""
+struct FlaggedGain <: AbstractComponent end
+
+x_init(::FlaggedGain) = nothing
+u_types(::FlaggedGain) = (e = Float64,)
+y_types(::FlaggedGain) = (out = Float64, engaged = Bool)
+y_direct(::FlaggedGain, (; u)) = (out = 2u.e, engaged = true)
+
+"""An enum of one instance: it has no other value to try."""
+@enum Solo alone
+
+"""Routes `a` while `flag` holds and `solo` is its one instance, a leaf the walk meets before `flag`."""
+struct SoloPick <: AbstractComponent end
+
+x_init(::SoloPick) = nothing
+u_types(::SoloPick) = (a = Float64, b = Float64, solo = Solo, flag = Bool)
+y_types(::SoloPick) = (y = Float64,)
+y_direct(::SoloPick, (; u)) = (y = u.flag && u.solo === alone ? 2u.a : u.b,)
+
+"""
 `FlagPick` over `N` flags, routing `a` only while every one holds: `2^N`
 combinations, past 65,536 from `N = 17` (§13.8). Parametric, so the `Dual` sweep
 never sees it.
@@ -1136,6 +1189,18 @@ u_types(::StructuredPacker) = (e = Float64,)
 y_types(::StructuredPacker{B}) where {B} = (out = B,)
 y_direct(::StructuredPacker{B}, (; u)) where {B} = (out = packed(B, u.e),)
 
+"""
+A command whose author's `probe_value` holds at `Float64` alone: `parse` has no
+method at the tracer's scalar, and that `MethodError` is the override's own.
+"""
+struct MisprobedCommand{T}
+    on::Bool
+    gain::T
+end
+
+probe_value(::Type{MisprobedCommand{T}}) where {T} = MisprobedCommand(false, parse(T, "1"))
+packed(::Type{<:MisprobedCommand}, gain) = MisprobedCommand(false, gain)
+
 """`FlagPick` whose arm under `flag` throws: the probe point, `flag` false, never takes it."""
 struct ThrowingArm <: AbstractComponent end
 
@@ -1154,6 +1219,14 @@ x_init(::InterruptingArm) = nothing
 u_types(::InterruptingArm) = (a = Float64, b = Float64, flag = Bool)
 y_types(::InterruptingArm) = (y = Float64,)
 y_direct(::InterruptingArm, (; u)) = (y = u.flag ? throw(InterruptException()) : u.a + u.b,)
+
+"""`ThrowingArm` whose arm under `flag` throws `InternalInvariant`, the framework's own failure."""
+struct InvariantArm <: AbstractComponent end
+
+x_init(::InvariantArm) = nothing
+u_types(::InvariantArm) = (a = Float64, b = Float64, flag = Bool)
+y_types(::InvariantArm) = (y = Float64,)
+y_direct(::InvariantArm, (; u)) = (y = u.flag ? throw(InternalInvariant("an arm under `flag`")) : u.a + u.b,)
 
 """
 Takes `sqrt(q - 1)` while its mode `saturated` holds, which an author would set

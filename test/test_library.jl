@@ -1051,8 +1051,9 @@ function test_library()
     end
 
     @testset "a loop through an input a select is not picking is real (§5.4, §13.8)" begin
-        # The latch starts at `CLIMB`, and the loop runs through `CRUISE`: it
-        # closes when the leg changes, so the cycle is real at every start.
+        # The latch starts at each leg in turn, and the loop runs through
+        # `CRUISE`: it closes whenever the leg is `CRUISE`, so the cycle is real
+        # at every start, the two that pick another input included.
         for start in instances(FlightLeg)
             d = only(diagnostics(failure(() -> build(
                 Group((; latch = UnitDelay(start), s = Select{Float64, FlightLeg}(), g = Fn{Float64}(v -> 0.5v));

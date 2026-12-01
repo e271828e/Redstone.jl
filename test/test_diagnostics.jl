@@ -1446,8 +1446,8 @@ function diagnostics_kind_set()
         # A hop traced globally names the branches it could miss and what follows
         # if one routes it (§13.8).
         @test occursin("`d`'s `y` does not route `b` (on the branches taken at the build's " *
-                       "probe; if a branch on a number, the state or the time routes it, " *
-                       "the loop is real); split `d`, or narrow", rendered)
+                       "probe; if a branch on a value other than a `Bool` or enum leaf routes " *
+                       "it, the loop is real); split `d`, or narrow", rendered)
         # Real with a dead chord: the hop is still listed, as a wire to delete,
         # with no clause, and the global trace is "traced", never "exactly".
         rendered = message(AlgebraicCycle(members = ["s", "g", "i"],

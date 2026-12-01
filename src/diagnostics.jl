@@ -1057,12 +1057,12 @@ function message(d::AlgebraicCycle)
         return "$sentence; $_BREAK_CYCLE"
     end
     # Each dead hop says what its trace can miss: an untaken branch on the
-    # sampled paths, a branch on a value no tag rides at the probe (§13.8).
+    # sampled paths, a branch at the probe on a value neither a `Bool` nor an enum (§13.8).
     member_tracing = Dict(d.traced)
     hops = join((_hop(hop) * (get(member_tracing, first(hop), :global) === :sampled ?
                               " (on the sampled paths; an untaken branch may still route it)" :
                               " (on the branches taken at the build's probe; if a branch on " *
-                              "a number, the state or the time routes it, the loop is real)")
+                              "a value other than a `Bool` or enum leaf routes it, the loop is real)")
                  for hop in d.dead), ", ")
     "$head — artificial at port level: $hops; $(_cycle_hint(d.dead))"
 end

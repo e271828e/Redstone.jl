@@ -105,7 +105,8 @@ LinearAlgebra.norm(v::StaticArray{S,<:Tracer}, p::Real = 2) where {S<:Tuple} =
 """
 A decision is legal when no operand carries a set, or when the local tracer is
 deciding on its primal. State, modes, parameters and time carry empty sets, so a
-branch on them decides at the probe state in either mode (§13.8's boundaries).
+branch on them decides on the value the evaluation holds, under either tracer
+(§13.8's boundaries).
 """
 _decide(S::Bool, deps::UInt64) = (S && !iszero(deps)) ? throw(Undecidable()) : nothing
 
@@ -181,9 +182,10 @@ end
 Whether a leaf of a member's inputs or mode store is a `Bool` or an enum
 (§13.8). No tag rides one and a stage may branch on it, so one evaluation
 speaks for one of its values. The classifier evaluates the member under every
-combination of such leaves' values and unites the maps.
+combination of such leaves' values and unites the maps. An enum of one instance
+has no other value to try, so it stays out of the combinations and keeps its own.
 """
-_is_bool_or_enum(leaf) = leaf isa Bool || leaf isa Enum
+_is_bool_or_enum(leaf) = leaf isa Bool || leaf isa Enum && length(instances(typeof(leaf))) > 1
 _every_value(leaf::Bool) = (false, true)
 _every_value(leaf::Enum) = instances(typeof(leaf))
 
@@ -326,7 +328,8 @@ One member's map (§13.8, D-245): its trace mode, and whether each hop holds, a
 matrix over `faces` × `ports`. A discrete member, one with no traceable hop and
 one past 65,536 combinations of its `Bool` and enum values trace structurally,
 every hop held. Otherwise the member is evaluated once per combination and the
-maps united, and a face or port with no walking leaf leaves its hops held.
+maps united, and a face or port with no walking leaf leaves its hops held. A
+member traced on sampled states under any combination records `:sampled`.
 Everything a member's trace runs is here, its declarations at the tracer scalar
 and the synthesis of its faces included, so the caller's catch covers it all.
 """
@@ -354,9 +357,9 @@ function _trace_member(ci::Int, faces::Vector{Symbol}, ports::Vector{Symbol},
     prod(leaf -> length(_every_value(leaf)), bool_enum_leaves; init = 1.0) > 65_536 &&
         return structural
 
-    # The global tracer is exact in one evaluation and refuses an
-    # input-tainted branch; the local one then decides on its primal
-    # over sampled states, missing only an untaken branch (§13.8, D-012).
+    # One evaluation of the global tracer answers for the path it runs and
+    # refuses an input-tainted branch; the local one then decides on its
+    # primal over sampled states, missing only an untaken branch (§13.8, D-012).
     routes = Dict{Symbol,UInt64}(q => UInt64(0) for q in ports)
     trace_mode = :global
     for combination in Iterators.product(map(_every_value, bool_enum_leaves)...)
