@@ -258,16 +258,95 @@ cure and this increment comes second. Their charter is two bullets of
   spec. Both are prototyped there, with the gate green at 11300 of 11300.
   The user has not ruled.
 
-## 4. Open
+## 4. The retune, applied
 
-- The user's rulings on section 3.
-- The second investigation's report.
-- With the record: the roadmap's amendments, which are the exception to
-  R19, R26's reach, the retired open decision and the lines of rules 9 and
-  13 that name `closed_loop` if any does; `../../companions/longitudinal_aircraft.md`
-  section 4 and `../../companions/examples_inventory.md` section 3, which
-  still describe `closed_loop` and a sensing of four measurements; and
-  `../../code_map.md`'s entries for the examples.
-- The inspector's fixture script imports `closed_loop` and its README names
-  it. A bullet in `RedstoneInspector.jl/design/pending.md` goes with the
-  code commit, as increment 1 left one for `descent`.
+A fresh high-tier agent applied K12 in the worktree and reported at 238k
+tokens. Its report is `tutorial_4_retune_probes/report_1.md` beside the
+worktree, with its probes, its notes and both mutant drivers' logs.
+
+- **The gates in the worktree.** The examples' runner reads 337 of 337,
+  329 and 8 new assertions. The docs build is green. No pin of chapters 4
+  to 8 moved, and none of the cascade's on chapter 9's model.
+- **The pins that moved** are the report's section 2, old value beside
+  new. The 50 m climb under the tracker now peaks at 1052.642 m, stays
+  within 1 m from 31.1 s after the step and strays 1.321 m/s in airspeed,
+  now a dip. The tour's jumps between the controllers read 0.0025, 0.0028
+  and 0.0058 rad on the elevator. The tracker's command moves up to
+  0.0104 rad between snapshots, and 0.00044 behind the actuator.
+- **K11's testset** pins that the 50 m step settles with 20 ms of command
+  delay before the actuators, and with the tracker at the INS's
+  multiplier. Two helpers of the test file build the variants,
+  `with_command_delay` and `tracker_at`, with no new name in the package.
+  Under K6's weights all six of its flight assertions go red.
+- **The mutants.** 18 of 18 on the model's driver and 11 of 11 on the
+  page's turn red. No pin survives.
+- **K3's grounds are stale, and the ruling stands.** Under B the tracker
+  settles at the INS's multiplier and at the air data's. The IMU's
+  multiplier is still the one built, as the fastest sensor the tracker
+  reads. The user has been told and has not ruled again.
+- **The prose follows.** The coordinator rewrote the fourteen sentences
+  the agent flagged. One is a claim and not a number: the kink in the
+  tour's altitude near 66 s is read as the cascade's own, since its climb
+  in the page's first figure has it at the same point. The agent measured
+  a sink of 0.47 m after the handover at 65.2 s, against 0.95 m under K6's
+  weights. The cold review should check that reading.
+- **The companion's figures** on the new design are the report's section
+  6, each beside what `../../companions/longitudinal_aircraft.md` section
+  4 quotes today.
+
+## 5. The handover
+
+Written on 2026-12-01, with the coordinating session at about 370k tokens
+of its context.
+
+- **The state.** Nothing of the increment has landed. The real tree holds
+  this file, the two reports and the work order's bullets, as `772b4fde`
+  and this commit. The whole increment is the worktree
+  `/Users/miguel/.julia/dev/Redstone.jl-worktrees/tutorial_4`, detached at
+  `9b33047a`, uncommitted, and its `git diff` is
+  `tutorial_4_probes/prototype.patch` beside it, 9 files, +1009 −313. A
+  copy is `prototype_tutorial_tracker.patch` beside this file, and
+  `git apply --check` passes on the real tree at `e8bc8f7e`. It touches
+  `examples/` and `docs/` only. The docs build was green in the worktree
+  after the last prose edit, and the examples' runner read 337 of 337
+  before it, with no file it reads changed since.
+- **Every ruling is here.** K1 to K13 above. Section 3 lists the page's
+  readings the user has not ruled. Only one needs a decision: the refusal
+  in the page's closing check. The page's last section still holds two
+  paragraphs marked `PROSE:`, which wait for it. The coordinator
+  recommends the check with `RedstoneExamples.TRACKER` and one sentence
+  on an enum belonging to its module, with no refusal shown.
+- **The division of the work** was never confirmed in words. The user
+  read the coordinator's prose plans three times and did not object.
+- **What is left, in order.**
+  1. The user's rulings on section 3, then the page's closing section.
+  2. The record: this file takes the shape built, the pins with their
+     mutants and the cold review's charter, from the four agents'
+     reports, `report_*.md` in `tutorial_4_probes/`,
+     `tutorial_4_page_probes/` and `tutorial_4_retune_probes/`.
+  3. The docs commit: the roadmap's amendments, which are the exception
+     to R19 by K2, R26's reach, the retired open decision and a line on
+     K11 under the risks; `../../companions/longitudinal_aircraft.md`
+     section 4, rewritten for chapter 9's model with the new excursions,
+     the margins of the design study and the factor of 1.9;
+     `../../companions/examples_inventory.md` section 3;
+     `../../code_map.md`'s entries for the examples; and the stage on the
+     bullet of `../../pending.md`.
+  4. The patch applied to the real tree, the examples' runner and the
+     docs build there, and the commit. Another session lands two fixes
+     under `src/` on the same tree, by K13: list the peers and check `ps`
+     before any run there.
+  5. One cold review, its fixes and the delta check. Then the user's diff
+     and the push.
+  6. A bullet in `RedstoneInspector.jl/design/pending.md`: its fixture
+     script imports `closed_loop`, which is gone.
+  7. The scratch: what the record cites from the probes folders is
+     committed here first. Then the worktrees `tutorial_4`,
+     `tutorial_4_inv` and `tutorial_4_inv2` go, with their probes
+     folders. The reports' probes are already committed.
+- **Agents.** None is running. The two prototypers, the retune agent and
+  the two investigators answer only the session that launched them.
+- **Read, in this order.** `AGENTS.md`; `../../rules/increment_rules.md`,
+  whole; `../roadmap_tutorial.md`, whole; this file; the two reports'
+  first sections; and `../../rules/code_rules.md`, whole, before the
+  patch lands.

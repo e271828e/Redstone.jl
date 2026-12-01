@@ -19,9 +19,10 @@ item changes what the spec says, the spec edit is part of the item.
   `6888b2c6` and `70a37f93`, and pushed, and its record is
   `design/increments/20261130_tutorial_chapters/notes_tutorial_chapters.md`.
   Increment 4, the tracker, is in flight: its model and its page are
-  prototyped and not landed, the user's rulings are K1 to K11 of
+  prototyped with the tracker's retuned design and not landed. The user's
+  rulings K1 to K13, what is unruled and the handover are
   `design/increments/20261201_tutorial_tracker/notes_tutorial_tracker.md`,
-  and the tracker's retuned design is being applied to the prototype.
+  with the prototype's patch beside it.
   Increment 5, the closing, is left.
   The plan, the arc's rulings, the open decisions and the rules for the
   pages are `design/increments/roadmap_tutorial.md`; the increments'
