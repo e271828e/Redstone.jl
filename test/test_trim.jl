@@ -10,7 +10,7 @@ const PEND_C = 0.5         # analytic solutions below read as what they are
 
 # Thirty-three decision names, a constant so that inference sees them, as it
 # does in `trim!`. Built inside the testset, they meet a wrong inference of
-# Julia 1.14 that kills the process (`design/pending.md`, Julia 1.14 readiness).
+# Julia 1.14 that kills the process (JuliaLang/julia#65408).
 const SEEDED_KEYS_33 = Val(ntuple(i -> Symbol(:d, i), 33))
 
 # The smallest model a trim problem can be posed on: one nonlinear continuous

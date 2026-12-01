@@ -183,10 +183,9 @@ breaking user code, and each may benefit from user feedback first.
   `design/reports/20261201_ctrlc_julia_114_beta2/report.md`. One testset of
   `test_trim` met it, "the seeded decisions are free past 32 of them". It
   now takes its names from a constant, which avoids the case, and the gate
-  passes on the beta as on 1.13, 11297 of 11297. Stage reached: an upstream
-  issue is drafted and not filed. The item closes when the issue is filed
-  and the gate is green on 1.14.0; whether CI gains a 1.14 row is settled
-  then.
+  passes on the beta as on 1.13, 11297 of 11297. Stage reached: reported
+  upstream as JuliaLang/julia#65408 on 2026-12-01. The item closes when the
+  gate is green on 1.14.0; whether CI gains a 1.14 row is settled then.
 - **`Dual` allocation coverage for the library** (§9.8, §13.7). The
   allocation testsets in `test_library.jl` measure phase bodies at `Float64`
   alone. Extend each continuous component's testset with the loop over

@@ -22,7 +22,7 @@ pass. Nothing in the spec or in `src/` owes anything to 1.14 on this account.
 **One file of the suite crashes on the beta, unrelated to Ctrl-C.**
 `test_trim` dies with an illegal instruction. The cause is a wrong inference
 in Julia, reduced to plain Julia in section 3 and present on master too.
-Nothing was reported upstream.
+It is reported upstream as JuliaLang/julia#65408.
 
 ## 1. What happened upstream
 
