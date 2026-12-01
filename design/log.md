@@ -489,6 +489,7 @@ were derived.
 | [D-488][d-488] | Evaluate a selector on a source with `gather`, and leave the value reads without a leaf address | ratified |
 | [D-489][d-489] | Let a snapshot hold its `Build` | ratified |
 | [D-490][d-490] | Add `get_mode` to the read-selector family | ratified |
+| [D-491][d-491] | Trace a cycle member under every value of its `Bool` and enum leaves | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -696,6 +697,11 @@ reading on a simple cycle.
 
 Annotation (2026-10-19): [D-259][d-259] retired the strata, so the Stratum-B topological
 stall is the topological-sort stall in the nominal evaluation ([§13.8][s13-8]).
+
+Annotation (2026-12-01): amended by [D-491][d-491]. A member is evaluated once per
+combination of the values of its `Bool` and enum leaves, and a member whose
+evaluation throws traces structurally, so the classification is absent only
+when it fails outside a member's trace.
 
 **Rejected.**
 - *Dual-based tracing:* derivative-zero blind spot.
@@ -15502,6 +15508,10 @@ Annotation (2026-11-26): the trace speaks for the branches its evaluations took,
 a sampled member being evaluated at sampled states too, not only the branch at
 the probe point. The author still selects the remedy ([§13.8][s13-8]).
 
+Annotation (2026-12-01): amended by [D-491][d-491]. A branch on a `Bool` or an enum
+is traced under every value, and the diagnostic states the caveat for the
+branches that remain, on a number, the state or the time.
+
 **Rejected.** None beyond the source entries' lists.
 
 ### D-344 — The signal requirement: immutable values and frozen references
@@ -15691,6 +15701,11 @@ is why the diagnostic records the source of each member's map ([D-245][d-245]).
 Seeding only inputs keeps branching on state, modes, parameters or time from
 interfering with the trace. Linear and cubic interpolation are immune to the
 blind spot, because dependence flows through the fractional weights.
+
+Annotation (2026-12-01): amended by [D-491][d-491]. One evaluation of the global
+tracer is exact for the path it runs, and the classifier runs one per
+combination of the values of a member's `Bool` and enum leaves, modes
+included.
 
 **Rejected.** None beyond [D-012][d-012]'s list.
 
@@ -22415,6 +22430,120 @@ The name is singular, as the other selectors' are. It reads one mode, as
 - *`get_modes`:* it would mirror the value read `modes`, which returns all
   of a component's modes, where the selector reads one.
 
+### D-491 — Trace a cycle member under every value of its `Bool` and enum leaves
+
+**Status.** ratified
+
+**Position.** The cycle classifier evaluates a continuous member once per
+combination of the values of its `Bool` and enum leaves, and unites the maps
+([§13.8][s13-8]). This amends [D-349][d-349]'s "exact in one evaluation", [D-343][d-343]'s bullet on the
+branch taken at the probe point, and [D-012][d-012]'s unclassified outcome for a
+member that throws. The bundled rulings:
+
+- The leaves are those of the member's inputs and of its modes, at any depth
+  of a structured value. Every other value stays at the probe point: a
+  number, the state and the time.
+- The map speaks for the member's code under every value of such a leaf,
+  whether or not the component tree can produce that value.
+- A member with more than 65,536 combinations traces structurally.
+- A member whose evaluation throws traces structurally, whichever
+  combination threw, the probe point's own included. Its trace covers its
+  declarations at the tracer's scalar, the values made for its faces and
+  every evaluation. The diagnostic ships unclassified only when
+  classification fails outside a member's trace.
+- The diagnostic qualifies each dead hop the global tracer found, on an
+  artificial verdict, as found on the branches taken at the build's probe.
+  It no longer calls the global trace exact.
+
+**Spec.** [§13.8][s13-8]
+
+**Rationale.** One evaluation at the probe point counts one arm of a stage
+that routes by a value no tag can ride. A loop through the input a `Select`
+is not picking, through a `Switch` over a vector, or through a user's own
+branch on a `Bool` was classed artificial, traced globally. The hint then
+offered the split and the narrowed contract, neither of which can work on
+such a stage, and withheld the delay, which does. The verdict flipped with
+the initial value of a latch that has nothing to do with the wiring. The
+build was safe throughout, since it refuses the cycle on structure alone
+([§5.5][s5-5]), so the harm was in the remedy. The finding and its probes are
+`reports/20261201_limit_cycle_and_select_verdict/report.md`.
+
+The cure sits in the mechanism that owns the verdict. A `Bool` or an enum
+has few values, so the classifier tries them all. It never learns whether a
+stage branches on a leaf, and it does not need to. Uniting maps only adds
+hops, so a verdict can move from artificial to real and never the reverse,
+and the real verdict's remedy always works.
+
+Modes are covered with inputs for two reasons. [§3.1][s3-1] gives mode logic two
+factorings, an internal mode and an external machine feeding the mode
+through a port, and the same logic must read alike under both. A condition
+may set a mode before a run ([§14.1][s14-1]), so a verdict tied to `m_init`'s value
+would speak for one condition where the build serves all of them. The same
+holds for an input fed by a constant: the classifier evaluates each member
+in isolation and cannot know that a producer never changes.
+
+The cap bounds what a refused build spends on one member. It is a count,
+since a time budget would make the verdict depend on the machine. 65,536
+admits 16 `Bool` leaves, and a member past that is a large mode machine,
+where the blunt structural answer is acceptable. At the cap the heaviest
+continuous stage the library ships, `LQRTracker` with hold and tracking at
+twelve states, costs about 2 s, and about 15 s where it falls back to
+sampled states.
+
+A stage may throw under a combination the probe point does not take. An arm
+that relies on its mode's invariant, as `sqrt(x.q - 1)` does under a mode
+that holds only while `q ≥ 1`, throws when the classifier runs it at the
+initial state. With modes covered that shape is ordinary. Structure is the
+sound answer there, and it is where a member's trace already ends when
+neither tracer serves it. One member's failure no longer costs the cluster
+its verdict.
+
+The message's clause mirrors the one a hop found dead on the sampled paths
+carries. It sits on the artificial verdict because the wrong remedy arises
+only there, and it states the consequence, that the loop is real, without
+repeating the remedy's text.
+
+**Rejected.**
+- *Write `Select` as an `ifelse` chain and `Switch` with a broadcast
+  `ifelse`:* it cannot cover a struct-valued `V`, which `Select` admits, it
+  changes the hot path, and it leaves every user's own branch mislabelled.
+- *Trace structurally any member with a `Bool` or enum input:* sound, and it
+  turns the correct artificial verdict of the continuous `PID` with hold and
+  tracking into a real one.
+- *Wording alone, the message and the spec saying that a dead hop may be
+  routed under another value:* the verdict and its remedy stay wrong for
+  the stages the library ships.
+- *Inputs alone, a mode held at its `m_init` value:* the two factorings of
+  [§3.1][s3-1] would read differently, and the verdict would speak for one
+  condition.
+- *Superseded position — the cluster ships unclassified when a member
+  throws:* it claims nothing, which is sound, but the enumeration makes a
+  throw ordinary, and a cluster lost a verdict that was correct before the
+  cure.
+- *The member structural only under a combination the probe point does not
+  take, the cluster unclassified at the probe point's own:* two rules for
+  one event.
+- *A catch around the evaluations alone:* a throw while a face's value is
+  made would still cost the whole cluster its verdict, for a failure that
+  belongs to one member.
+- *Skip a combination that throws:* a hop routed only under the skipped
+  value would come out dead, the mislabel the cure removes.
+- *One evaluation past the cap:* the old mislabel for the members with the
+  most branches.
+- *Vary one leaf at a time:* linear in the leaves, and it misses a stage
+  that routes on a conjunction.
+- *A cap of 64, the size of the face set:* the two counts are unrelated,
+  and two enums of five instances with three flags already pass it.
+- *Hold a leaf at its probe value when a constant feeds it:* it needs a way
+  to know that a producer never changes, which nothing declares.
+- *Flag only the members whose evaluation decided a branch on an untagged
+  traced value:* the tracer sees such a branch on the state, the time or an
+  outside `Float64`, and not on an `Int`, so the flag would be partial, and
+  it is a new mechanism.
+- *One caveat per message, or a closing sentence that names the delay as a
+  third exit:* the first loses which hop it qualifies, and the second
+  repeats the whole remedy and nearly doubles the message.
+
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
 [d-002]: #d-002--adopt-the-causal-port-based-paradigm
@@ -22880,6 +23009,7 @@ The name is singular, as the other selectors' are. It reads one mode, as
 [d-488]: #d-488--evaluate-a-selector-on-a-source-with-gather-and-leave-the-value-reads-without-a-leaf-address
 [d-489]: #d-489--let-a-snapshot-hold-its-build
 [d-490]: #d-490--add-get_mode-to-the-read-selector-family
+[d-491]: #d-491--trace-a-cycle-member-under-every-value-of-its-bool-and-enum-leaves
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property

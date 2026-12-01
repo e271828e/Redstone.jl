@@ -12721,9 +12721,11 @@ indices, its tracer tags.
 - The *global* (value-blind) set-tracer is a `Real` subtype that carries a set
   of input indices, unioned by every operation. It has
   may-depend semantics, a sound over-approximation. A saturated `clamp` still
-  reports, and $u^2$ at $u = 0$ still reports. It is exact, in one evaluation.
+  reports, and $u^2$ at $u = 0$ still reports. One evaluation gives that
+  answer for the path it runs, with no sampling ([D-491][d-491]).
   It requires the traced stage-2 code to be free of branches and lookups on
-  *input-tainted* values.
+  *input-tainted* values. A branch on any other value picks the path, and
+  the classification below says which values an evaluation holds.
 - The *sampled* set-tracer (the primal-carrying mode the log calls *local*) at
   sampled states is the fallback whenever the global tracer hits an undecidable
   branch, such as piecewise friction, a blend between pre-stall and
@@ -12735,7 +12737,8 @@ indices, its tracer tags.
 #### What tracing touches
 
 **Only *inputs* are seeded** ([D-349][d-349]), so branching on state, modes, parameters or time
-never interferes. Stage-2 functions also receive state views, but neither those
+never interferes. Such a branch decides on the value its evaluation holds,
+and the trace follows that arm. Stage-2 functions also receive state views, but neither those
 nor the stage-1 [hand-down](#g-hand-down) (the component's own stage-1 ports, as `y_direct`
 receives them) are ever seeded. Stage-1 functions are never traced, since there
 is nothing to seed. Derivatives, [guards](#g-guard) (the declared functions defining each
@@ -12766,6 +12769,21 @@ acyclic prefix's probe values, and in-cycle cell values synthesized through
 dependence set rather than a value, so no ordering has to be valid for the
 labels to come out right.
 
+**A continuous member is evaluated once per combination of the values of its
+`Bool` and enum leaves** ([D-491][d-491]). The leaves are those of its inputs and of
+its modes, at any depth of a structured value. No tracer tag can ride such a
+leaf, and a stage may route by it. A component that passes one of two inputs
+according to a `Bool` input routes a different input under each value, and one
+evaluation would count one of them. The member's map is the union of the maps
+of its evaluations. Every other value stays at the probe point through all of
+them, which covers a number, the state and the time.
+
+**The map speaks for the member's code under every value of such a leaf**
+([D-491][d-491]), whether or not the component tree can produce that value. A loop
+through the input that a constant `Bool` never picks is therefore real. The
+build refuses the cycle whatever its class ([§5.5][s5-5]), so only the remedy
+the diagnostic offers is at stake.
+
 Classification touches no activation machinery. There is no [activation](#g-activation) (the
 build's typed products at a given scalar type) and no table. The
 cycle classifier uses the *per-member* variant of tracing (the log's *local*
@@ -12792,7 +12810,11 @@ every hop survives.
 The diagnostic carries the tracer's caveats rather than assuming them away.
 **The trace speaks for the branches its evaluations took**, the
 diagnostic-only doctrine ([D-012][d-012], [D-245][d-245], [D-343][d-343],
-[D-349][d-349]). **Discrete members
+[D-349][d-349]). A branch on a number, on the state or on the time is decided
+at the probe point, so a hop the global tracer found dead may be routed under
+another value. **The diagnostic says so on each such hop of an artificial
+verdict** ([D-491][d-491]), as it does for a hop found dead on the sampled paths.
+**Discrete members
 trace structurally**, because the discrete tier's plain, wholesale-pinning
 declarations admit no tracer scalar ([D-012][d-012]). **The remedy hint is
 offered only for continuous members** ([D-140][d-140], [D-343][d-343]),
@@ -12803,11 +12825,14 @@ because structural tracing is sound as a may-depend answer but never sharp.
 A walking leaf is one whose type follows the activation scalar. A continuous
 member with more than 64 faces entered from inside the cluster traces
 structurally too, because the tracer carries the faces a value depends on as
-a 64-bit set.
+a 64-bit set. **A continuous member with more than 65,536 combinations of
+`Bool` and enum values traces structurally as well** ([D-491][d-491]). The count
+doubles with each `Bool` leaf, and the bound keeps what a refused build spends
+on one member to seconds at most.
 
 **The diagnostic records the source of each member's map** ([D-245][d-245]).
 The source is the global tracer, sampled states or structure. A reader can
-thus weigh a dead hop found on a few sampled paths against one found exactly.
+thus weigh a dead hop found on a few sampled paths against one the global tracer found.
 The hint itself is to split this component, *or* to narrow the neighbor's
 [contract](#g-contract) (its declared interface) when the dead hop's input is
 consumed only in a fallback branch. Those are the ladder's two remedies
@@ -12816,15 +12841,26 @@ consumed only in a fallback branch. Those are the ladder's two remedies
 The build diagnostic offers both exits explicitly ([D-140][d-140], [D-343][d-343]). Place
 the `aero` and `dyn` loop above inside a systems assembly `systems`. The
 diagnostic then reads "artificial at port level:
-`systems/aero`'s `F` does not route `a`; split `systems/aero`, or narrow the
-neighbor's contract if `a` is consumed only in a fallback branch". The dead hop
+`systems/aero`'s `F` does not route `a` (on the branches taken at the build's
+probe; if a branch on a number, the state or the time routes it, the loop is
+real); split `systems/aero`, or narrow the
+neighbor's contract if `a` is consumed only in a fallback branch". The clause
+in parentheses is the caveat of a hop the global tracer found dead. The dead hop
 runs from the member's input face that its stage-2 function does not route to
 the output port. The diagnostic carries the dead hop ([D-245][d-245]) as a separate field
 of its [payload](#g-payload) (the structured data a diagnostic carries) rather than dotting
 the hop onto the path ([§8.6][s8-6], [§13.2][s13-2]).
 
-If a member's evaluation itself throws, the diagnostic ships with its members
-and wires alone, unclassified. Classification is a bonus on the cycle error,
+**A member whose evaluation throws traces structurally** ([D-491][d-491]), whichever
+combination threw, the probe point's own included. A member's trace covers
+its declarations at the tracer's scalar, the values made for its faces and
+every evaluation. Structure is the sound
+answer where the code gives none, and the other members keep their maps. A
+stage may well throw under a combination the probe point does not take. An arm
+that relies on its mode's invariant, such as a square root of a state the mode
+keeps positive, throws when it runs at the initial state. If classification
+fails outside a member's trace, the diagnostic ships with its members and
+wires alone, unclassified. Classification is a bonus on the cycle error,
 never its precondition ([D-012][d-012]).
 
 ### 13.9 The descriptor: an artifact rendered to data
@@ -18470,6 +18506,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-488]: log.md#d-488--evaluate-a-selector-on-a-source-with-gather-and-leave-the-value-reads-without-a-leaf-address
 [d-489]: log.md#d-489--let-a-snapshot-hold-its-build
 [d-490]: log.md#d-490--add-get_mode-to-the-read-selector-family
+[d-491]: log.md#d-491--trace-a-cycle-member-under-every-value-of-its-bool-and-enum-leaves
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

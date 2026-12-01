@@ -36,26 +36,23 @@ item changes what the spec says, the spec edit is part of the item.
   README keeps its quick start, shows three of the chapters condensed with
   the plot and the diagram, and links to the tutorial; the interactive part
   is the binding's few lines until the live inspector gives a recording.
-- **The cycle classifier under a selector** (§13.8, D-349, D-343). The
-  classifier traces each member of a refused cycle once, at the probe
-  point. A member that routes by a `Bool` or an enum then counts only the
-  arm taken there, so a loop through `Select`, through a `Switch` over a
-  vector or through a user's own branch is classed `:artificial`, with a
-  remedy that cannot work on a selector. The build refuses the cycle
-  whatever the class. The user accepted the cure on 2026-12-01: such a
-  member is traced once per selector value and the results united. It is a
-  small increment of its own, the spec's amendment and a log entry first,
-  and runs beside the tutorial's increment 4 in a worktree of its own. The
-  finding, the prototype's patch and the tests that are red today are
+- **The cycle classifier under a selector** (§13.8, D-491). The
+  classifier traced each member of a refused cycle once, at the probe
+  point, so a loop through `Select`, through a `Switch` over a vector or
+  through a user's own branch on a `Bool` or an enum was classed
+  `:artificial`, with a remedy that cannot work on such a stage. D-491
+  rules the cure: a member is traced once per combination of the values
+  of its `Bool` and enum leaves, modes included, and the maps are united.
+  Stage reached: the spec's amendment and the entry are landed, and the
+  code is prototyped and not landed. The user's rulings and the state are
+  `design/increments/20261201_classifier_selector/notes_classifier_selector.md`.
+  The finding is
   `design/reports/20261201_limit_cycle_and_select_verdict/report.md`,
-  finding 2, with `probes/g04_cure_tracer.patch` and
-  `probes/g04_red_tests.patch` beside it. Unruled: whether a branch on a
-  component's own mode is covered, as the prototype has it, and how the
-  message words the cases the cure cannot reach. The sentence of
-  `design/rules/code_rules.md` on a discrete member's cycle overstates and
-  is corrected with it. The pin on chapter 9's bypassed cycle,
-  `probes/g04_red_test_examples.diff`, lands with whichever of this item
-  and increment 4 comes second.
+  finding 2. The sentence of `design/rules/code_rules.md` on a discrete
+  member's cycle overstates and is corrected with the code. The pin on
+  chapter 9's bypassed cycle, `probes/g04_red_test_examples.diff` in the
+  report's folder, lands with whichever of this item and the tutorial's
+  increment 4 comes second.
 - **A staged write that cannot apply** (§11.4, §11.8, D-200, D-105).
   `stage!` on a simulation discards a write to a face that names no root
   input, or of a value that does not convert, and records it in the
@@ -204,6 +201,15 @@ breaking user code, and each may benefit from user feedback first.
   wrapper steps without allocating, and what trim and linearization need
   from it, pinned inputs or a local derivative rule. The Simulink
   explainer's page describes the workflow as not built until this lands.
+- **A structured face on a cycle leaves it unclassified** (§13.8, §9.3).
+  A face inside a refused cycle whose type is a `NamedTuple`, or a struct
+  with no zero-argument constructor, has no probe value the classifier can
+  make: `probe_value`'s default calls the type's zero-argument constructor,
+  which throws. Found on 2026-12-01 while the classifier's cure was
+  prototyped, by the probe `b6_tuple_on_loop.jl` the increment's record
+  keeps. Under D-491 that member traces structurally, where the whole
+  cluster shipped unclassified before. To do: the classifier builds such a
+  face's value leaf by leaf, as it does a face's of one leaf.
 - **`show(::Deployment)`'s schedule block where nothing ticks** (§9.2,
   D-484). With no schedule row the block still prints the anchors and the
   rate scopes, and with no base tick it prints `Δt_base` symbolic on the
