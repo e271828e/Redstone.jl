@@ -9126,7 +9126,7 @@ network peer is *one* device with one socket and one lifecycle, not two
 framework devices sharing state. An interactive front end is an ordinary device
 too, and it uses every capability of the handle below. The browser inspector is
 a client outside the Julia process ([§13.9][s13-9]). Its bridge, the device that serves a
-running simulation over a socket to the inspector, is one. A front end's
+running simulation over a socket to the browser cockpit, is one. A front end's
 one genuine
 peculiarity, read-modify-write widgets, is not taxonomic ([§11.7][s11-7]).
 
@@ -9717,8 +9717,8 @@ crashed one, and the label may. The label text is the client's.
 
 The client's half stays deferred, and `pending.md` (the record of what the
 implementation still owes) tracks it. The built-in GUI's parking ([D-310][d-310]) made
-the client the browser inspector, a front end that runs in a web browser. The
-inspector reaches the simulation over the bridge, the device that serves a running
+the client the browser cockpit, a front end that runs in a web browser. The
+cockpit reaches the simulation over the bridge, the device that serves a running
 simulation over a socket ([§13.9][s13-9]).
 [D-310][d-310] leaves the bridge's design open. That half covers what the client
 receives beside the three values, how a panel scopes to a child
