@@ -1,0 +1,557 @@
+--- a/src/executor.jl
++++ b/src/executor.jl
+@@ -16,7 +16,7 @@
+ """
+ mutable struct ExecutionCursor
+     comp::Int        # the component's index in the flat, 0 = none
+-    fn::Symbol       # :y_state | :y_feedthrough | :x_deriv | :s_update |
++    fn::Int          # a code into `FN_NAMES`, 0 = none; was :y_state | :y_feedthrough | :x_deriv | :s_update |
+                      # :guard | :handler | :x_projection | :none
+     phase::Symbol    # :drain | :integrate | :arrival | :validation | :trial | :project | :round | :ticks |
+                      # :evaluation, a service's bare evaluation
+@@ -24,8 +24,13 @@
+                      # 0 where none applies
+     attempt::Int     # the step's attempt ordinal, from 1 inside `:integrate`; 0 elsewhere
+ end
+-ExecutionCursor() = ExecutionCursor(0, :none, :drain, 0, 0)
++ExecutionCursor() = ExecutionCursor(0, 0, :drain, 0, 0)
+ 
++const FN_NAMES = (:y_state, :y_feedthrough, :x_deriv, :s_update, :guard, :handler, :x_projection)
++_fn_code(::typeof(y_state)) = 1
++_fn_code(::typeof(y_feedthrough)) = 2
++_fn_name(code::Int) = code == 0 ? :none : FN_NAMES[code]
++
+ """
+ A phase transition: written by the model's own code, never per dispatch (§13.4,
+ D-317). It clears the attempt, which only the Model's attempt loop writes, after
+@@ -38,6 +43,21 @@
+     nothing
+ end
+ 
++"""
++The sweep's return (§13.4, D-499): the cursor names no component outside a
++sweep, so a throw of the framework's own code there is framed as no stage's.
++Each dispatch writes the component and the function, and each walk over
++entries, a phase body's and the event set's three, clears them here as it
++returns. No framework code that can throw runs between two entries of one
++walk, so one clear per walk says what one per dispatch would. A throw skips
++the clear, which is what leaves the failing stage in the cursor.
++"""
++@inline function _clear_dispatch!(cursor::ExecutionCursor)
++    cursor.comp = 0
++    cursor.fn = 0
++    nothing
++end
++
+ # --- entries ------------------------------------------------------------------
+ # Three kinds, by where the product comes from and where it goes: a stage entry
+ # writes cells (both tiers — one entry type carries either tier's output stage,
+@@ -69,7 +89,6 @@
+     path::String    # the component's path, for the write's diagnostic (§9.5)
+     ci::Int         # the schedule index, for the cursor's store (§13.4)
+     fn_name::Symbol # `nameof(fn)`, computed once in `compile`: a field read, never a call
+-    cursor::ExecutionCursor
+ end
+ 
+ struct RHSEntry{Comp,XT,BN,IA<:SideAddrs,YA<:SideAddrs,CL,MS,WS}
+@@ -82,7 +101,6 @@
+     ws::WS
+     path::String
+     ci::Int
+-    cursor::ExecutionCursor
+ end
+ 
+ struct UpdateEntry{Comp,BN,IA<:SideAddrs,YA<:SideAddrs,CL,SS,WS}
+@@ -95,26 +113,25 @@
+     Δt::Float64
+     path::String
+     ci::Int
+-    cursor::ExecutionCursor
+ end
+ 
+ # Outer constructors: only `XT`/`BN` cannot be inferred from the arguments.
+ StageEntry{XT,BN}(fn, comp, inputs, y1, outputs, x_off, clock, sstore, mstore, ws, Δt,
+-                  path, ci, cursor) where {XT,BN} =
++                  path, ci) where {XT,BN} =
+     StageEntry{typeof(fn),typeof(comp),XT,BN,typeof(inputs),typeof(y1),typeof(outputs),
+                typeof(clock),typeof(sstore),typeof(mstore),typeof(ws)}(
+         fn, comp, inputs, y1, outputs, x_off, clock, sstore, mstore, ws, Δt,
+-        path, ci, nameof(fn), cursor)
++        path, ci, nameof(fn))
+ 
+-RHSEntry{XT,BN}(comp, inputs, y, x_off, clock, mstore, ws, path, ci, cursor) where {XT,BN} =
++RHSEntry{XT,BN}(comp, inputs, y, x_off, clock, mstore, ws, path, ci) where {XT,BN} =
+     RHSEntry{typeof(comp),XT,BN,typeof(inputs),typeof(y),typeof(clock),
+              typeof(mstore),typeof(ws)}(comp, inputs, y, x_off, clock, mstore, ws,
+-                                        path, ci, cursor)
++                                        path, ci)
+ 
+-UpdateEntry{BN}(comp, inputs, y, clock, sstore, ws, Δt, path, ci, cursor) where {BN} =
++UpdateEntry{BN}(comp, inputs, y, clock, sstore, ws, Δt, path, ci) where {BN} =
+     UpdateEntry{typeof(comp),BN,typeof(inputs),typeof(y),typeof(clock),
+                 typeof(sstore),typeof(ws)}(comp, inputs, y, clock, sstore, ws, Δt,
+-                                           path, ci, cursor)
++                                           path, ci)
+ 
+ # One bundle-expression builder, three @generated entry points. Absent names are
+ # absent, never `nothing`-filled: a body destructuring what it does not own
+@@ -166,28 +183,29 @@
+     end
+ end
+ 
+-@inline function run_entry!(entry::StageEntry, store, xbuf, ẋbuf)
+-    entry.cursor.comp = entry.ci; entry.cursor.fn = entry.fn_name # the dispatch store (§13.4)
++@inline function run_entry!(entry::StageEntry, store, xbuf, ẋbuf, cursor)
++    cursor.comp = entry.ci; cursor.fn = _fn_code(entry.fn) # the dispatch store (§13.4)
+     y = entry.fn(entry.comp, make_bundle(entry, store, xbuf))
+     scatter_group!(store, entry.outputs, y, activation_scalar(entry.clock), entry.path, entry.fn_name)
++    _clear_dispatch!(cursor)
+ end
+ 
+-@inline function run_entry!(entry::RHSEntry{Comp,XT}, store, xbuf, ẋbuf) where {Comp,XT}
+-    entry.cursor.comp = entry.ci; entry.cursor.fn = :x_deriv
++@inline function run_entry!(entry::RHSEntry{Comp,XT}, store, xbuf, ẋbuf, cursor) where {Comp,XT}
++    cursor.comp = entry.ci; cursor.fn = 3
+     ẋ = x_deriv(entry.comp, make_bundle(entry, store, xbuf))
+     flatten_state!(ẋbuf, entry.x_off, ẋ, XT, activation_scalar(entry.clock), entry.path,
+                    :x_deriv, :x_init, nothing)
+-    nothing
++    _clear_dispatch!(cursor)
+ end
+ 
+ # The jump map: `s_update` reads the fresh table and writes only its own
+ # store, which is what makes the update block order-free with disjoint writes
+ # (§9.7).
+-@inline function run_entry!(entry::UpdateEntry, store, xbuf, ẋbuf)
+-    entry.cursor.comp = entry.ci; entry.cursor.fn = :s_update
++@inline function run_entry!(entry::UpdateEntry, store, xbuf, ẋbuf, cursor)
++    cursor.comp = entry.ci; cursor.fn = 4
+     _store_successor!(entry.sstore, s_update(entry.comp, make_bundle(entry, store, xbuf)),
+                       entry.path, :s_update)
+-    nothing
++    _clear_dispatch!(cursor)
+ end
+ 
+ # --- the event machinery (§10.6, §5.3) ------------------------------------------
+@@ -215,15 +233,14 @@
+     path::String
+     event::Symbol   # the event this entry declares, for a handler write's diagnostic
+     ci::Int
+-    cursor::ExecutionCursor
+ end
+ 
+ EventEntry{XT,BN}(guard, handler, projection, comp, event_index, inputs, y, x_off, clock,
+-                  mstore, ws, path, event, ci, cursor) where {XT,BN} =
++                  mstore, ws, path, event, ci) where {XT,BN} =
+     EventEntry{typeof(guard),typeof(handler),typeof(projection),typeof(comp),XT,BN,
+                typeof(inputs),typeof(y),typeof(clock),typeof(mstore),typeof(ws)}(
+         guard, handler, projection, comp, event_index, inputs, y, x_off, clock, mstore, ws,
+-        path, event, ci, cursor)
++        path, event, ci)
+ 
+ @generated function make_bundle(entry::EventEntry{G,H,P,Comp,XT,BN}, store,
+                                 xbuf) where {G,H,P,Comp,XT,BN}
+@@ -254,18 +271,17 @@
+     clock::CL
+     path::String
+     ci::Int
+-    cursor::ExecutionCursor
+ end
+-ProjectEntry{XT}(comp, x_off, clock, path, ci, cursor) where {XT} =
+-    ProjectEntry{typeof(comp),XT,typeof(clock)}(comp, x_off, clock, path, ci, cursor)
++ProjectEntry{XT}(comp, x_off, clock, path, ci) where {XT} =
++    ProjectEntry{typeof(comp),XT,typeof(clock)}(comp, x_off, clock, path, ci)
+ 
+-@inline function run_project!(entry::ProjectEntry{Comp,XT}, xbuf) where {Comp,XT}
+-    entry.cursor.comp = entry.ci; entry.cursor.fn = :x_projection
++@inline function run_project!(entry::ProjectEntry{Comp,XT}, xbuf, cursor) where {Comp,XT}
++    cursor.comp = entry.ci; cursor.fn = 7
+     flatten_state!(xbuf, entry.x_off,
+                    x_projection(entry.comp, reconstruct(XT, xbuf, entry.x_off)),
+                    XT, activation_scalar(entry.clock), entry.path, :x_projection,
+                    :state, nothing)
+-    nothing
++    _clear_dispatch!(cursor)
+ end
+ 
+ # A chunk of an event-set walk: its entries behind a pointer and a non-inlined
+@@ -342,45 +358,48 @@
+ # exactly the masked entries, latching the returned stores — `x` into the flat
+ # buffer, `m` merged into the mode store, per the return law's iff shape (§5.2).
+ 
+-_projects!(event_set::EventSet, xbuf) = _project_chunks(event_set.projects, xbuf)
+-@generated _project_chunks(chunks::Tuple, xbuf) =
+-    _unrolled(i -> :(_project_chunk!(chunks[$i], xbuf)), fieldcount(chunks))
+-@noinline _project_chunk!(chunk::EventChunk, xbuf) = _project_walk(chunk.entries, xbuf)
+-@generated _project_walk(projects::Tuple, xbuf) =
+-    _unrolled(i -> :(run_project!(projects[$i], xbuf)), fieldcount(projects))
++_projects!(event_set::EventSet, xbuf, cursor::ExecutionCursor) =
++    _project_chunks(event_set.projects, xbuf, cursor)
++@generated _project_chunks(chunks::Tuple, xbuf, cursor) =
++    _unrolled(i -> :(_project_chunk!(chunks[$i], xbuf, cursor)), fieldcount(chunks))
++@noinline _project_chunk!(chunk::EventChunk, xbuf, cursor) =
++    _project_walk(chunk.entries, xbuf, cursor)
++@generated _project_walk(projects::Tuple, xbuf, cursor) =
++    _unrolled(i -> :(run_project!(projects[$i], xbuf, cursor)), fieldcount(projects))
+ 
+-_guards!(event_set::EventSet, store, xbuf) =
+-    _guard_chunks(event_set.entries, store, xbuf, event_set.now, event_set.σ)
+-@generated _guard_chunks(chunks::Tuple, store, xbuf, now, σs) =
+-    _unrolled(i -> :(_guard_chunk!(chunks[$i], store, xbuf, now, σs)), fieldcount(chunks))
+-@noinline _guard_chunk!(chunk::EventChunk, store, xbuf, now, σs) =
+-    _guard_walk(chunk.entries, store, xbuf, now, σs)
+-@generated _guard_walk(entries::Tuple, store, xbuf, now, σs) =
+-    _unrolled(i -> :(_guard_entry!(entries[$i], store, xbuf, now, σs)), fieldcount(entries))
+-@inline function _guard_entry!(entry, store, xbuf, now, σs)
+-    entry.cursor.comp = entry.ci; entry.cursor.fn = :guard
++_guards!(event_set::EventSet, store, xbuf, cursor::ExecutionCursor) =
++    _guard_chunks(event_set.entries, store, xbuf, event_set.now, event_set.σ, cursor)
++@generated _guard_chunks(chunks::Tuple, store, xbuf, now, σs, cursor) =
++    _unrolled(i -> :(_guard_chunk!(chunks[$i], store, xbuf, now, σs, cursor)), fieldcount(chunks))
++@noinline _guard_chunk!(chunk::EventChunk, store, xbuf, now, σs, cursor) =
++    _guard_walk(chunk.entries, store, xbuf, now, σs, cursor)
++@generated _guard_walk(entries::Tuple, store, xbuf, now, σs, cursor) =
++    _unrolled(i -> :(_guard_entry!(entries[$i], store, xbuf, now, σs, cursor)), fieldcount(entries))
++@inline function _guard_entry!(entry, store, xbuf, now, σs, cursor)
++    cursor.comp = entry.ci; cursor.fn = 5
+     σ = entry.guard(entry.comp, make_bundle(entry, store, xbuf))
+     now[entry.event_index] = _holding(σ)
+     # The numeric sample, for the localization brackets (§10.4). The guard's
+     # return type is in the entry's type, so the branch folds per entry: a
+     # `Bool` guard never touches the register.
+     σ isa Bool || (σs[entry.event_index] = σ)
+-    nothing
++    _clear_dispatch!(cursor)
+ end
+ 
+-_fire!(event_set::EventSet, store, xbuf) =
+-    _fire_chunks(event_set.entries, store, xbuf, event_set.fire)
+-@generated _fire_chunks(chunks::Tuple, store, xbuf, fire) =
+-    _unrolled(i -> :(_fire_chunk!(chunks[$i], store, xbuf, fire)), fieldcount(chunks))
+-@noinline _fire_chunk!(chunk::EventChunk, store, xbuf, fire) =
+-    _fire_walk(chunk.entries, store, xbuf, fire)
+-@generated _fire_walk(entries::Tuple, store, xbuf, fire) =
+-    _unrolled(i -> :(_fire_entry!(entries[$i], store, xbuf, fire)), fieldcount(entries))
+-@inline function _fire_entry!(entry, store, xbuf, fire)
++_fire!(event_set::EventSet, store, xbuf, cursor::ExecutionCursor) =
++    _fire_chunks(event_set.entries, store, xbuf, event_set.fire, cursor)
++@generated _fire_chunks(chunks::Tuple, store, xbuf, fire, cursor) =
++    _unrolled(i -> :(_fire_chunk!(chunks[$i], store, xbuf, fire, cursor)), fieldcount(chunks))
++@noinline _fire_chunk!(chunk::EventChunk, store, xbuf, fire, cursor) =
++    _fire_walk(chunk.entries, store, xbuf, fire, cursor)
++@generated _fire_walk(entries::Tuple, store, xbuf, fire, cursor) =
++    _unrolled(i -> :(_fire_entry!(entries[$i], store, xbuf, fire, cursor)), fieldcount(entries))
++@inline function _fire_entry!(entry, store, xbuf, fire, cursor)
+     if fire[entry.event_index]
+-        entry.cursor.comp = entry.ci; entry.cursor.fn = :handler
++        cursor.comp = entry.ci; cursor.fn = 6
+         _latch!(entry, entry.handler(entry.comp, make_handler_bundle(entry, store, xbuf)), xbuf)
+-        _fire_project!(entry, xbuf)
++        _fire_project!(entry, xbuf, cursor)
++        _clear_dispatch!(cursor)
+     end
+     nothing
+ end
+@@ -458,9 +477,9 @@
+     :(mstore[] = merge(mstore[], m); nothing)
+ end
+ 
+-@inline function _fire_project!(entry::EventEntry{G,H,P,Comp,XT}, xbuf) where {G,H,P,Comp,XT}
++@inline function _fire_project!(entry::EventEntry{G,H,P,Comp,XT}, xbuf, cursor) where {G,H,P,Comp,XT}
+     P === Nothing && return nothing
+-    entry.cursor.fn = :x_projection # the component is the handler's own
++    cursor.fn = 7 # the component is the handler's own
+     flatten_state!(xbuf, entry.x_off,
+                    entry.projection(entry.comp, reconstruct(XT, xbuf, entry.x_off)), XT,
+                    activation_scalar(entry.clock), entry.path, :x_projection, :state, nothing)
+@@ -471,15 +490,20 @@
+ # the handler as the walks run them, closed over the entry and the buffers, so
+ # `@ballocated(body()) == 0` measures the loop's own call. The entry arrives
+ # typed through this barrier, never as the `Any` the build collects it in.
+-function _event_bodies(entry::EventEntry, store, xbuf)
+-    guard() = (entry.cursor.comp = entry.ci; entry.cursor.fn = :guard;
+-               entry.guard(entry.comp, make_bundle(entry, store, xbuf)))
+-    handler() = (entry.cursor.comp = entry.ci; entry.cursor.fn = :handler;
++function _event_bodies(entry::EventEntry, store, xbuf, cursor::ExecutionCursor)
++    function guard()
++        cursor.comp = entry.ci; cursor.fn = 5
++        σ = entry.guard(entry.comp, make_bundle(entry, store, xbuf))
++        _clear_dispatch!(cursor)
++        σ
++    end
++    handler() = (cursor.comp = entry.ci; cursor.fn = 6;
+                  _latch!(entry, entry.handler(entry.comp, make_handler_bundle(entry, store, xbuf)), xbuf);
+-                 _fire_project!(entry, xbuf))
++                 _fire_project!(entry, xbuf, cursor); _clear_dispatch!(cursor))
+     (guard = guard, handler = handler)
+ end
+-_project_body(entry::ProjectEntry, xbuf) = () -> run_project!(entry, xbuf)
++_project_body(entry::ProjectEntry, xbuf, cursor::ExecutionCursor) =
++    () -> run_project!(entry, xbuf, cursor)
+ 
+ # --- the gate (§6.3, §10.5, D-185, D-205) ---------------------------------------
+ # The boundary sweep walks the full list with *discrete* entries gated by
+@@ -513,21 +537,21 @@
+ # one site that reads it, and dispatch there is what separates the two gates.
+ # Every caller passes a concrete `Int` or `ESTABLISH`, so each specializes
+ # exactly as it did when the annotation was `::Int`.
+-@inline run_at!(entry, store, xbuf, ẋbuf, tick) = run_entry!(entry, store, xbuf, ẋbuf)
++@inline run_at!(entry, store, xbuf, ẋbuf, cursor, tick) = run_entry!(entry, store, xbuf, ẋbuf, cursor)
+ 
+-@inline function run_at!(entry::Gated, store, xbuf, ẋbuf, tick::Int)
++@inline function run_at!(entry::Gated, store, xbuf, ẋbuf, cursor, tick::Int)
+     # Under the canonical residue 0 ≤ Φ₀ < D₀, truncated rem is never 0 on the
+     # negative pre-first-tick differences, so one subtraction and one remainder
+     # are the whole admission test — and "everything with Φ₀ = 0" is this same
+     # gate at index 0, implemented by nothing (§6.3, §10.5).
+-    (tick - entry.Φ) % entry.D == 0 && run_entry!(entry.entry, store, xbuf, ẋbuf)
++    (tick - entry.Φ) % entry.D == 0 && run_entry!(entry.entry, store, xbuf, ẋbuf, cursor)
+     nothing
+ end
+ 
+ # Establishment admits every gated entry (§14.5, D-205). Dueness at boundary
+ # zero governs the `s_update` updates alone.
+-@inline run_at!(entry::Gated, store, xbuf, ẋbuf, ::Establish) =
+-    (run_entry!(entry.entry, store, xbuf, ẋbuf); nothing)
++@inline run_at!(entry::Gated, store, xbuf, ẋbuf, cursor, ::Establish) =
++    (run_entry!(entry.entry, store, xbuf, ẋbuf, cursor); nothing)
+ 
+ # --- the walk -----------------------------------------------------------------
+ 
+@@ -538,16 +562,19 @@
+     store::S
+     xbuf::X
+     ẋbuf::X
++    cursor::ExecutionCursor
+ end
+ 
+-@noinline (chunk::Chunk)() = _walk(chunk.entries, chunk.store, chunk.xbuf, chunk.ẋbuf)
+-@noinline (chunk::Chunk)(tick) = _walk_at(chunk.entries, chunk.store, chunk.xbuf, chunk.ẋbuf, tick)
++@noinline (chunk::Chunk)() =
++    _walk(chunk.entries, chunk.store, chunk.xbuf, chunk.ẋbuf, chunk.cursor)
++@noinline (chunk::Chunk)(tick) =
++    _walk_at(chunk.entries, chunk.store, chunk.xbuf, chunk.ẋbuf, chunk.cursor, tick)
+ 
+-@generated _walk(entries::Tuple, store, xbuf, ẋbuf) =
+-    _unrolled(i -> :(run_entry!(entries[$i], store, xbuf, ẋbuf)), fieldcount(entries))
++@generated _walk(entries::Tuple, store, xbuf, ẋbuf, cursor) =
++    _unrolled(i -> :(run_entry!(entries[$i], store, xbuf, ẋbuf, cursor)), fieldcount(entries))
+ 
+-@generated _walk_at(entries::Tuple, store, xbuf, ẋbuf, tick) =
+-    _unrolled(i -> :(run_at!(entries[$i], store, xbuf, ẋbuf, tick)), fieldcount(entries))
++@generated _walk_at(entries::Tuple, store, xbuf, ẋbuf, cursor, tick) =
++    _unrolled(i -> :(run_at!(entries[$i], store, xbuf, ẋbuf, cursor, tick)), fieldcount(entries))
+ 
+ """
+ A phase body: **two chunk tuples compiled from one entry list** (§9.7, §10.5).
+@@ -590,11 +617,11 @@
+ # `gates` runs parallel to `entries`: `nothing` for a continuous entry, the
+ # compiled `(D₀, Φ₀)` pair for a discrete one — which is also what selects the
+ # interior subset, discreteness being a build-time fact (§10.5, D-147).
+-function chunked_body(entries::Vector, gates::Vector, store, xbuf, ẋbuf;
++function chunked_body(entries::Vector, gates::Vector, store, xbuf, ẋbuf, cursor::ExecutionCursor;
+                       chunk_size::Int = 16)
+     chunks(walk_entries) =
+         tuple((Chunk(tuple(walk_entries[lo:min(lo + chunk_size - 1, length(walk_entries))]...),
+-                    store, xbuf, ẋbuf)
++                    store, xbuf, ẋbuf, cursor)
+               for lo in 1:chunk_size:length(walk_entries))...)
+     PhaseBody(chunks(Any[e for (e, gt) in zip(entries, gates) if gt === nothing]),
+               chunks(Any[gt === nothing ? e : Gated(e, gt[1], gt[2])
+--- a/src/build.jl
++++ b/src/build.jl
+@@ -1434,7 +1434,7 @@
+     establish_defaults!(xbuf, sstores, mstores, components, decls)
+     ẋbuf = zeros(T, n_x)
+     clock = Clock{T}()               # the origin is the model's to set (D-457)
+-    cursor = ExecutionCursor()     # closed over by every entry, exactly as `clock` is (§13.4)
++    cursor = ExecutionCursor()     # handed to every walk, which passes it to each dispatch (§13.4)
+ 
+     addr_group(path, names) =
+         NamedTuple{tuple(names...)}(tuple((layout.addr[(path, n)] for n in names)...))
+@@ -1482,7 +1482,7 @@
+             y_state, comp, NamedTuple(), NamedTuple(),
+             entry_addrs(decl, path, outputs.components[ci].stage1),
+             x_offs[ci], clock, sstores[ci], mstores[ci], workspaces[ci], Δt_c[ci],
+-            path, ci, cursor))
++            path, ci))
+         push!(stage1_gates, gate(ci))
+     end
+ 
+@@ -1495,7 +1495,7 @@
+         push!(stage2_entries, StageEntry{typeof(decl.x),bundle_fields}(
+             y_feedthrough, comp, in_group(ci, decl), entry_addrs(decl, path, stage1_names),
+             entry_addrs(decl, path, outputs.components[ci].stage2), x_offs[ci], clock,
+-            sstores[ci], mstores[ci], workspaces[ci], Δt_c[ci], path, ci, cursor))
++            sstores[ci], mstores[ci], workspaces[ci], Δt_c[ci], path, ci))
+         push!(stage2_gates, gate(ci))
+     end
+ 
+@@ -1512,12 +1512,12 @@
+         if tier === CONTINUOUS
+             push!(rhs_entries, RHSEntry{typeof(decl.x),bundle_fields}(
+                 comp, input_addrs, output_addrs, x_offs[ci], clock, mstores[ci], workspaces[ci],
+-                path, ci, cursor))
++                path, ci))
+             push!(rhs_gates, nothing)
+         else
+             push!(tick_entries, UpdateEntry{bundle_fields}(
+                 comp, input_addrs, output_addrs, clock, sstores[ci], workspaces[ci], Δt_c[ci],
+-                path, ci, cursor))
++                path, ci))
+             push!(tick_gates, gate(ci))
+         end
+     end
+@@ -1548,7 +1548,7 @@
+                     declared_events[name].guard, declared_events[name].handler, projection, comp,
+                     length(event_entries) + 1,
+                     in_group(ci, decl), entry_addrs(decl, path, _ports(outputs.components[ci])),
+-                    x_offs[ci], clock, mstores[ci], workspaces[ci], path, name, ci, cursor))
++                    x_offs[ci], clock, mstores[ci], workspaces[ci], path, name, ci))
+                 push!(event_owner, ci)
+                 push!(event_names, (path, name))
+                 push!(event_localized, policies[name] === :localized)
+@@ -1560,19 +1560,19 @@
+     # every executable set — between the integrate's state write and its decode
+     # (§5.3).
+     projection_entries = Any[ProjectEntry{typeof(decls[ci].x)}(entry.instance, x_offs[ci], clock,
+-                                                               entry.path, ci, cursor)
++                                                               entry.path, ci)
+                              for (ci, entry) in enumerate(components)
+                              if entry.tier === CONTINUOUS &&
+                                 has_stage(x_projection, entry.instance)]
+ 
+-    body(entries, gates) = chunked_body(entries, gates, store, xbuf, ẋbuf; chunk_size)
++    body(entries, gates) = chunked_body(entries, gates, store, xbuf, ẋbuf, cursor; chunk_size)
+     # Beside the four blocks ride the per-event and per-projection callables,
+     # keyed by the roster (§9.7): (path, event name) and path.
+     event_bodies = Dict{Tuple{String,Symbol},NamedTuple}(
+-        event_names[i] => _event_bodies(event_entries[i], store, xbuf)
++        event_names[i] => _event_bodies(event_entries[i], store, xbuf, cursor)
+         for i in eachindex(event_entries))
+     projection_bodies = Dict{String,Function}(
+-        projection_entry.path => _project_body(projection_entry, xbuf)
++        projection_entry.path => _project_body(projection_entry, xbuf, cursor)
+         for projection_entry in projection_entries)
+     bodies = (sweep_1 = body(stage1_entries, stage1_gates),
+               sweep_2 = body(stage2_entries, stage2_gates),
+--- a/src/model.jl
++++ b/src/model.jl
+@@ -196,7 +196,7 @@
+     _hosted(nominal, 0, :boundary_zero) do nominal
+         # the phases boundary zero's own projection and round stand at (§13.4)
+         _phase!(nominal.exec.cursor, :project)
+-        _projects!(nominal.exec.events, nominal.exec.xbuf)
++        _projects!(nominal.exec.events, nominal.exec.xbuf, nominal.exec.cursor)
+         _establishment_round!(nominal)
+     end
+     _establish_frozen!(exec, exec.act, nominal_exec, build)
+@@ -692,7 +692,7 @@
+ # taken there holds what the backend did with it (§10.2, D-452).
+ @inline function run_boundary!(model::Model, due)
+     _phase!(model.exec.cursor, :project)
+-    _projects!(model.exec.events, model.exec.xbuf)
++    _projects!(model.exec.events, model.exec.xbuf, model.exec.cursor)
+     fired = event_phase!(model, due)
+     run_ticks!(model, due)
+     (fired || due !== nothing) && discontinuity!(model.exec.stepper)
+@@ -791,7 +791,7 @@
+     fill!(events.warned, false)
+     budget = model.deployment.firing_budget
+     while true
+-        _guards!(events, model.exec.store, model.exec.xbuf)
++        _guards!(events, model.exec.store, model.exec.xbuf, model.exec.cursor)
+         fill!(events.comp_fired, false)
+         any_fired = false
+         for i in 1:n_events
+@@ -818,7 +818,7 @@
+         end
+         any_fired || break
+         fired = true
+-        _fire!(events, model.exec.store, model.exec.xbuf)
++        _fire!(events, model.exec.store, model.exec.xbuf, model.exec.cursor)
+         cursor.index += 1
+         _round!(model, tick)
+     end
+@@ -947,12 +947,10 @@
+     true
+ end
+ 
+-# The refusal is the framework's own act at the start of an attempt, with no
+-# stage run, so the cursor names integration and no component (§13.4).
++# The refusal is the framework's own act at the start of an attempt, between
++# dispatches, so the cursor names integration and no component (§13.4, D-499).
+ @noinline function _refuse_nan_proposal(model::Model, proposal, t)
+-    cursor = model.exec.cursor
+-    cursor.comp = 0; cursor.fn = :none
+-    _phase!(cursor, :integrate)
++    _phase!(model.exec.cursor, :integrate)
+     throw(InternalInvariant(
+         "the backend proposed a step of $proposal s at t = $(_seconds(t)) s, which is not " *
+         "a number (§10.2)"))
+@@ -988,7 +986,7 @@
+     xblocks = exec.act.layout.xblocks
+     owner = findfirst(b -> flat_index in b, xblocks)::Int
+     cursor = exec.cursor                    # the phase and the attempt stay the integrate's, but
+-    cursor.comp = owner; cursor.fn = :none  # the sweep is the framework's own act between the
++    cursor.comp = owner; cursor.fn = 0  # the sweep is the framework's own act between the
+     cursor.index = 0                        # stages and the commit — no stage, so no ordinal
+     x_leaf_names = leaf_names(typeof(_keyed(exec.act.decls[owner].x, default_name(x_init))))
+     throw(DiagnosticError(NonfiniteState(
+@@ -1247,8 +1245,7 @@
+ # as `:trim` and `:linearize`. A service's stretch holds the calls that run model
+ # code and nothing else. Two never nest, since `_wrap_step` refuses a `StepError`.
+ @inline function _hosted(f, model::Model, entry_boundary::Int, host::Symbol)
+-    cursor = model.exec.cursor
+-    cursor.comp = 0; cursor.fn = :none
++    _clear_dispatch!(model.exec.cursor)   # a failed stretch left its failing stage there
+     try
+         f(model)
+     catch err
+@@ -1271,7 +1268,7 @@
+     cursor = model.exec.cursor
+     StepError(CursorFrame(cursor.comp == 0 ? nothing :
+                               model.deployment.build.structure.components[cursor.comp].path,
+-                          cursor.fn, cursor.phase, cursor.index, cursor.attempt),
++                          _fn_name(cursor.fn), cursor.phase, cursor.index, cursor.attempt),
+               _seconds(model.exec.clock.t), entry_boundary, host, _species(model, err))
+ end
+ 
+@@ -1291,7 +1288,7 @@
+ function _species(model::Model, err::FieldError)
+     cursor = model.exec.cursor
+     cursor.comp == 0 && return err
+-    ci, family = cursor.comp, cursor.fn
++    ci, family = cursor.comp, _fn_name(cursor.fn)
+     comp_entry = model.deployment.build.structure.components[ci]
+     comp, tier = comp_entry.instance, comp_entry.tier
+     stage1_ports = tuple(model.deployment.build.outputs.components[ci].stage1...)
+--- a/src/frame.jl
++++ b/src/frame.jl
+@@ -210,7 +210,7 @@
+         # sweep that closes the integration step is what raises the trigger.
+         _phase!(cursor, :arrival)
+         exec.bodies.sweep_1(); exec.bodies.sweep_2()
+-        _guards!(events, exec.store, exec.xbuf)
++        _guards!(events, exec.store, exec.xbuf, exec.cursor)
+         copyto!(events.σ1, events.σ)
+ 
+         # The trigger (§10.4): localized policy, prior not-holding at the last
+@@ -256,7 +256,7 @@
+         exec.clock.t = t_seg
+         _phase!(cursor, :validation)
+         exec.bodies.sweep_1(); exec.bodies.sweep_2()
+-        _guards!(events, exec.store, exec.xbuf)
++        _guards!(events, exec.store, exec.xbuf, exec.cursor)
+         copyto!(events.σ0, events.σ)
+         remaining = false
+         for i in 1:n_events
+@@ -338,7 +338,7 @@
+     dense!(exec.stepper, exec.xbuf, exec.xnext, exec.ẋnext, θ, h′)
+     exec.clock.t = t_seg + θ * h′
+     exec.bodies.sweep_1(); exec.bodies.sweep_2()
+-    _guards!(exec.events, exec.store, exec.xbuf)
++    _guards!(exec.events, exec.store, exec.xbuf, exec.cursor)
+     nothing
+ end
+ 

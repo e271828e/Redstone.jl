@@ -1,0 +1,40 @@
+PROCESS 1 order v0 v1 v2 v4n v4a v4b v0 v1 v2 v4n v4a v4b
+CASE v0     least   844.3  median   852.5  spread  15.5
+CASE v1     least   809.8  median   818.6  spread  12.4
+CASE v2     least   831.0  median   833.6  spread   6.8
+CASE v4n    least   852.6  median   855.4  spread   6.4
+CASE v4a    least   856.1  median   858.6  spread   3.7
+CASE v4b    least   881.8  median   882.3  spread   3.2
+CASE v0     least   866.9  median   869.9  spread   6.7
+CASE v1     least   840.5  median   843.3  spread   6.9
+CASE v2     least   822.9  median   825.8  spread   5.0
+CASE v4n    least   842.3  median   843.3  spread   2.2
+CASE v4a    least   851.2  median   854.0  spread   3.3
+CASE v4b    least   966.9  median   969.2  spread   3.0
+PROCESS 2 order v1 v2 v4n v4a v4b v0 v1 v2 v4n v4a v4b v0
+CASE v1     least   859.0  median   863.6  spread   7.4
+CASE v2     least   827.1  median   833.1  spread   8.4
+CASE v4n    least   853.2  median   855.2  spread   4.1
+CASE v4a    least   845.0  median   846.8  spread   9.6
+CASE v4b    least   891.0  median   893.9  spread   3.9
+CASE v0     least   824.7  median   831.7  spread  15.5
+CASE v1     least   878.5  median   882.1  spread   5.5
+CASE v2     least   822.8  median   823.9  spread   5.3
+CASE v4n    least   840.2  median   841.6  spread   2.0
+CASE v4a    least   845.5  median   847.3  spread   8.0
+CASE v4b    least   928.6  median   929.0  spread   1.5
+CASE v0     least   827.4  median   830.2  spread   5.5
+PROCESS 3 order v2 v4n v4a v4b v0 v1 v2 v4n v4a v4b v0 v1
+CASE v2     least   845.1  median   846.5  spread   4.2
+CASE v4n    least   870.3  median   874.4  spread  10.2
+CASE v4a    least   846.0  median   846.6  spread   4.4
+CASE v4b    least   913.9  median   914.8  spread   1.8
+CASE v0     least   834.1  median   836.6  spread   4.6
+CASE v1     least   852.9  median   855.2  spread   7.1
+CASE v2     least   806.1  median   815.4  spread  10.7
+CASE v4n    least   859.8  median   861.4  spread   4.9
+CASE v4a    least   854.3  median   856.6  spread   2.8
+CASE v4b    least   880.0  median   881.6  spread   3.6
+CASE v0     least   847.6  median   855.7  spread  10.9
+CASE v1     least   831.2  median   841.9  spread  22.2
+DONE

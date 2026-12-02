@@ -1,0 +1,51 @@
+PROCESS 1 order v0 v1 v2 v3 v3a
+v0     least   819.1  median-of-rounds   826.7  spread-of-rounds  11.7  models 821.4 819.1
+v1     least   840.6  median-of-rounds   849.2  spread-of-rounds  10.8  models 849.5 840.6
+v2     least   830.9  median-of-rounds   834.1  spread-of-rounds   4.6  models 830.9 831.9
+v3     least   868.9  median-of-rounds   874.4  spread-of-rounds  10.9  models 871.6 868.9
+v3a    least   897.0  median-of-rounds   899.3  spread-of-rounds   4.1  models 897.0 899.9
+RATIO v1     / v0      median 1.0272  min 1.0155  max 1.0345
+RATIO v2     / v0      median 1.0093  min 1.0021  max 1.0145
+RATIO v3     / v0      median 1.0582  min 1.0506  max 1.0669
+RATIO v3a    / v0      median 1.0873  min 1.0818  max 1.1002
+PROCESS 2 order v1 v2 v3 v3a v0
+v1     least   817.0  median-of-rounds   821.3  spread-of-rounds   8.9  models 817.0 819.9
+v2     least   735.1  median-of-rounds   766.4  spread-of-rounds  39.3  models 760.1 735.1
+v3     least   838.4  median-of-rounds   845.6  spread-of-rounds  15.2  models 840.3 838.4
+v3a    least   887.6  median-of-rounds   889.8  spread-of-rounds   3.6  models 889.5 887.6
+v0     least   855.2  median-of-rounds   858.6  spread-of-rounds   6.0  models 855.2 859.2
+RATIO v1     / v0      median 0.9571  min 0.9523  max 0.9609
+RATIO v2     / v0      median 0.8947  min 0.8536  max 0.9021
+RATIO v3     / v0      median 0.9854  min 0.9742  max 0.9982
+RATIO v3a    / v0      median 1.0370  min 1.0333  max 1.0391
+PROCESS 3 order v2 v3 v3a v0 v1
+v2     least   828.2  median-of-rounds   833.7  spread-of-rounds   8.6  models 829.1 828.2
+v3     least   851.0  median-of-rounds   865.8  spread-of-rounds  22.4  models 851.0 879.9
+v3a    least   876.5  median-of-rounds   884.7  spread-of-rounds  10.2  models 876.5 877.4
+v0     least   813.2  median-of-rounds   825.7  spread-of-rounds  16.4  models 817.5 813.2
+v1     least   844.1  median-of-rounds   850.8  spread-of-rounds  11.9  models 844.1 846.6
+RATIO v2     / v0      median 1.0092  min 0.9994  max 1.0291
+RATIO v3     / v0      median 1.0500  min 1.0317  max 1.0672
+RATIO v3a    / v0      median 1.0718  min 1.0566  max 1.0901
+RATIO v1     / v0      median 1.0334  min 1.0209  max 1.0430
+PROCESS 4 order v3 v3a v0 v1 v2
+v3     least   878.1  median-of-rounds   885.2  spread-of-rounds  19.8  models 878.2 878.1
+v3a    least   885.4  median-of-rounds   892.2  spread-of-rounds  23.6  models 885.4 891.9
+v0     least   838.1  median-of-rounds   848.3  spread-of-rounds  17.9  models 838.1 841.1
+v1     least   812.7  median-of-rounds   822.7  spread-of-rounds  16.9  models 818.1 812.7
+v2     least   822.7  median-of-rounds   830.0  spread-of-rounds  18.0  models 822.7 825.9
+RATIO v3     / v0      median 1.0447  min 1.0270  max 1.0593
+RATIO v3a    / v0      median 1.0589  min 1.0429  max 1.0625
+RATIO v1     / v0      median 0.9697  min 0.9636  max 0.9789
+RATIO v2     / v0      median 0.9811  min 0.9656  max 0.9951
+PROCESS 5 order v3a v0 v1 v2 v3
+v3a    least   892.4  median-of-rounds   898.6  spread-of-rounds  15.2  models 892.4 895.3
+v0     least   839.4  median-of-rounds   848.6  spread-of-rounds  14.5  models 839.4 847.6
+v1     least   819.7  median-of-rounds   828.1  spread-of-rounds  17.8  models 819.7 822.2
+v2     least   777.0  median-of-rounds   781.7  spread-of-rounds  10.8  models 777.4 777.0
+v3     least   802.3  median-of-rounds   812.0  spread-of-rounds  14.7  models 802.3 813.1
+RATIO v3a    / v0      median 1.0585  min 1.0526  max 1.0701
+RATIO v1     / v0      median 0.9767  min 0.9662  max 0.9807
+RATIO v2     / v0      median 0.9191  min 0.9172  max 0.9354
+RATIO v3     / v0      median 0.9565  min 0.9443  max 0.9640
+DONE

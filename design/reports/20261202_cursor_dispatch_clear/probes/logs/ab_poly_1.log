@@ -1,0 +1,28 @@
+PROCESS 1 order v0 v1 v4a v5 v0 v1 v4a v5
+CASE v0     least  2238.3  median  2239.8  spread   2.9
+CASE v1     least  2281.0  median  2284.9  spread   5.3
+CASE v4a    least  2207.0  median  2208.1  spread   5.8
+CASE v5     least  2229.9  median  2235.2  spread  11.6
+CASE v0     least  2244.1  median  2245.2  spread   4.0
+CASE v1     least  2268.3  median  2270.4  spread   5.4
+CASE v4a    least  2212.7  median  2216.3  spread   6.1
+CASE v5     least  2198.2  median  2200.4  spread   6.8
+PROCESS 2 order v1 v4a v5 v0 v1 v4a v5 v0
+CASE v1     least  2279.0  median  2280.9  spread   3.7
+CASE v4a    least  2279.2  median  2285.1  spread   7.2
+CASE v5     least  2178.8  median  2181.9  spread   4.9
+CASE v0     least  2251.5  median  2252.8  spread   2.7
+CASE v1     least  2256.6  median  2257.2  spread   1.6
+CASE v4a    least  2209.8  median  2212.3  spread   4.6
+CASE v5     least  2193.2  median  2194.8  spread   2.3
+CASE v0     least  2230.2  median  2232.1  spread   3.1
+PROCESS 3 order v4a v5 v0 v1 v4a v5 v0 v1
+CASE v4a    least  2226.6  median  2227.9  spread   1.9
+CASE v5     least  2172.4  median  2176.9  spread   8.4
+CASE v0     least  2234.5  median  2235.7  spread   2.0
+CASE v1     least  2280.4  median  2282.9  spread   7.8
+CASE v4a    least  2228.2  median  2229.2  spread   4.0
+CASE v5     least  2278.0  median  2279.3  spread   2.7
+CASE v0     least  2246.2  median  2247.1  spread   2.3
+CASE v1     least  2273.4  median  2274.7  spread   2.2
+DONE

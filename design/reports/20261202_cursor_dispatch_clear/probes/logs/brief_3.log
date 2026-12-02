@@ -1,0 +1,21 @@
+v0 perturb 0 ns per frame: 874.4 850.3 860.4
+v1 perturb 0 ns per frame: 893.7 881.0 882.1
+v4a perturb 0 ns per frame: 820.2 834.5 832.8
+v4b perturb 0 ns per frame: 899.4 904.2 900.2
+v0 perturb 1 ns per frame: 899.0 897.7 895.2
+v1 perturb 1 ns per frame: 885.4 856.6 893.9
+v4a perturb 1 ns per frame: 823.7 828.0 833.3
+v4b perturb 1 ns per frame: 911.9 903.5 913.7
+v0 perturb 2 ns per frame: 870.1 868.8 872.9
+v1 perturb 2 ns per frame: 879.4 877.0 873.9
+v4a perturb 2 ns per frame: 823.1 828.1 825.4
+v4b perturb 2 ns per frame: 902.8 903.8 904.2
+v0 perturb 3 ns per frame: 840.8 879.3 862.7
+v1 perturb 3 ns per frame: 888.9 894.2 882.1
+v4a perturb 3 ns per frame: 834.5 831.5 837.0
+v4b perturb 3 ns per frame: 865.0 865.1 867.1
+v0 perturb 5 ns per frame: 908.5 894.7 910.8
+v1 perturb 5 ns per frame: 876.2 893.3 894.9
+v4a perturb 5 ns per frame: 820.0 825.9 822.3
+v4b perturb 5 ns per frame: 934.7 935.2 937.5
+DONE

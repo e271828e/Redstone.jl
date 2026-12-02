@@ -1,0 +1,40 @@
+PROCESS 1 order v0 v1 v2 v4n v4a v4b v0 v1 v2 v4n v4a v4b
+CASE v0     least  2275.1  median  2277.9  spread 175.5
+CASE v1     least  2257.3  median  2265.8  spread  91.3
+CASE v2     least  2281.6  median  2283.3  spread  23.3
+CASE v4n    least  2146.3  median  2148.6  spread  27.2
+CASE v4a    least  2184.8  median  2191.2  spread  24.2
+CASE v4b    least  2040.0  median  2042.7  spread 178.2
+CASE v0     least  2275.2  median  2279.6  spread 300.6
+CASE v1     least  2278.9  median  2282.1  spread  15.1
+CASE v2     least  2283.6  median  2287.1  spread  75.3
+CASE v4n    least  2135.1  median  2142.9  spread 610.9
+CASE v4a    least  2176.6  median  2183.2  spread  33.0
+CASE v4b    least  2039.0  median  2048.2  spread  23.7
+PROCESS 2 order v1 v2 v4n v4a v4b v0 v1 v2 v4n v4a v4b v0
+CASE v1     least  2269.4  median  2271.7  spread 342.8
+CASE v2     least  2293.0  median  2305.1  spread 271.4
+CASE v4n    least  2137.9  median  2141.9  spread 353.8
+CASE v4a    least  2186.4  median  2193.4  spread 127.9
+CASE v4b    least  2057.3  median  2065.9  spread  54.3
+CASE v0     least  2281.8  median  2306.0  spread 197.8
+CASE v1     least  2272.8  median  2274.8  spread  51.9
+CASE v2     least  2301.8  median  2311.4  spread  32.1
+CASE v4n    least  2151.0  median  2156.9  spread  19.1
+CASE v4a    least  2177.2  median  2186.8  spread  13.5
+CASE v4b    least  2037.9  median  2045.1  spread  36.6
+CASE v0     least  2270.2  median  2278.3  spread 224.8
+PROCESS 3 order v2 v4n v4a v4b v0 v1 v2 v4n v4a v4b v0 v1
+CASE v2     least  2286.6  median  2723.3  spread 908.3
+CASE v4n    least  2141.6  median  2516.5  spread 682.8
+CASE v4a    least  2170.5  median  2563.5  spread 1043.6
+CASE v4b    least  2029.0  median  2356.4  spread 636.1
+CASE v0     least  2274.1  median  2800.0  spread 1999.6
+CASE v1     least  2311.8  median  2577.9  spread 1401.0
+CASE v2     least  2291.3  median  2589.6  spread 1209.1
+CASE v4n    least  2154.8  median  2615.1  spread 1666.5
+CASE v4a    least  2181.1  median  2464.6  spread 1202.0
+CASE v4b    least  2059.0  median  2201.7  spread 697.9
+CASE v0     least  2273.0  median  2717.5  spread 1287.0
+CASE v1     least  2260.0  median  2600.0  spread 1425.1
+DONE

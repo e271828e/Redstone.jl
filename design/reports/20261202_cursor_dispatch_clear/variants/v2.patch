@@ -1,0 +1,67 @@
+--- a/src/executor.jl
++++ b/src/executor.jl
+@@ -38,6 +38,12 @@
+     nothing
+ end
+ 
++@inline function _clear_dispatch!(cursor::ExecutionCursor)
++    cursor.comp = 0
++    cursor.fn = :none
++    nothing
++end
++
+ # --- entries ------------------------------------------------------------------
+ # Three kinds, by where the product comes from and where it goes: a stage entry
+ # writes cells (both tiers — one entry type carries either tier's output stage,
+@@ -170,6 +176,7 @@
+     entry.cursor.comp = entry.ci; entry.cursor.fn = entry.fn_name # the dispatch store (§13.4)
+     y = entry.fn(entry.comp, make_bundle(entry, store, xbuf))
+     scatter_group!(store, entry.outputs, y, activation_scalar(entry.clock), entry.path, entry.fn_name)
++    _clear_dispatch!(entry.cursor)
+ end
+ 
+ @inline function run_entry!(entry::RHSEntry{Comp,XT}, store, xbuf, ẋbuf) where {Comp,XT}
+@@ -177,7 +184,7 @@
+     ẋ = x_deriv(entry.comp, make_bundle(entry, store, xbuf))
+     flatten_state!(ẋbuf, entry.x_off, ẋ, XT, activation_scalar(entry.clock), entry.path,
+                    :x_deriv, :x_init, nothing)
+-    nothing
++    _clear_dispatch!(entry.cursor)
+ end
+ 
+ # The jump map: `s_update` reads the fresh table and writes only its own
+@@ -187,7 +194,7 @@
+     entry.cursor.comp = entry.ci; entry.cursor.fn = :s_update
+     _store_successor!(entry.sstore, s_update(entry.comp, make_bundle(entry, store, xbuf)),
+                       entry.path, :s_update)
+-    nothing
++    _clear_dispatch!(entry.cursor)
+ end
+ 
+ # --- the event machinery (§10.6, §5.3) ------------------------------------------
+@@ -265,7 +272,7 @@
+                    x_projection(entry.comp, reconstruct(XT, xbuf, entry.x_off)),
+                    XT, activation_scalar(entry.clock), entry.path, :x_projection,
+                    :state, nothing)
+-    nothing
++    _clear_dispatch!(entry.cursor)
+ end
+ 
+ # A chunk of an event-set walk: its entries behind a pointer and a non-inlined
+@@ -365,7 +372,7 @@
+     # return type is in the entry's type, so the branch folds per entry: a
+     # `Bool` guard never touches the register.
+     σ isa Bool || (σs[entry.event_index] = σ)
+-    nothing
++    _clear_dispatch!(entry.cursor)
+ end
+ 
+ _fire!(event_set::EventSet, store, xbuf) =
+@@ -381,6 +388,7 @@
+         entry.cursor.comp = entry.ci; entry.cursor.fn = :handler
+         _latch!(entry, entry.handler(entry.comp, make_handler_bundle(entry, store, xbuf)), xbuf)
+         _fire_project!(entry, xbuf)
++        _clear_dispatch!(entry.cursor)
+     end
+     nothing
+ end
