@@ -1,0 +1,39 @@
+Tuple{Float64,Float64}             => builds: (0.0, 0.0) ; dual type ok = true
+NamedTuple a g                     => builds: (a = 0.0, g = up) ; dual type ok = true
+ComplexF64                         => builds: 0.0 + 0.0im ; dual type ok = true
+SVector{2,Gear}                    => builds: Gear[up, up] ; dual type ok = true
+SVector{2,NamedTuple}              => builds: [(a = 0.0,), (a = 0.0,)] ; dual type ok = true
+SVector{2,WithDefault}             => builds: WithDefault[WithDefault(0.5, down), WithDefault(0.5, down)] ; dual type ok = true
+SVector{2,Overridden}              => builds: Overridden[Overridden(1.0), Overridden(1.0)] ; dual type ok = true
+Tuple{Float64,Overridden}          => builds: (0.0, Overridden(1.0)) ; dual type ok = true
+NamedTuple a p::Plain              => builds: (a = 0.0, p = Plain(0.0, up)) ; dual type ok = true
+Plain                              => builds: Plain(0.0, up) ; dual type ok = true
+WithDefault                        => builds: WithDefault(0.5, down) ; dual type ok = true
+Float64                            => builds: 0.0 ; dual type ok = true
+SVector{3,Float64}                 => builds: [0.0, 0.0, 0.0] ; dual type ok = true
+Rational{Int}                      => builds: 0//1 ; dual type ok = true
+Bool                               => builds: false ; dual type ok = true
+Pair{Float64,Float64}              => builds: 0.0 => 0.0 ; dual type ok = true
+UnitRange{Int}                     => builds: 0:0 ; dual type ok = true
+Some{Float64}                      => builds: Some(0.0) ; dual type ok = true
+CartesianIndex{2}                  => builds: CartesianIndex(1, 1) ; dual type ok = true
+DateTime                           => builds: DateTime("0000-12-31T00:00:00") ; dual type ok = true
+Millisecond                        => builds: Millisecond(0) ; dual type ok = true
+PartialKw                          => UserCodeFraming: root input `in`: `PartialKw()` threw while the build synthesized a probe value (§9.3, §13.2) |   cause: UndefKeywordError: keyword argument `g` not assigned
+BuggyDefault                       => UserCodeFraming: root input `in`: `BuggyDefault()` threw while the build synthesized a probe value (§9.3, §13.2) |   cause: MethodError: no method matching sqrt(::String) | The function `sqrt` exists, but no method is defined for this combination of argument types. |  | Closest candidates are: |   sqrt(!Matched::ComplexF16) |    @ Base math.jl:1325 |   sqrt(!Matched::Missing) |    @ Base math.jl:1346 |   sqrt(!Matched::BigFloat) |    @ Base mpfr.jl:782 |   ... | 
+Unit01                             => builds: Unit01(0.0) ; dual type ok = true
+Ranged{Float64}                    => builds: Ranged{Float64}(0.5) ; dual type ok = true
+Clamped{Float64}                   => builds: Clamped{Float64}(0.5) ; dual type ok = true
+KwPar{Float64}                     => builds: KwPar{Float64}(0.5) ; dual type ok = true
+Band                               => MissingProbeValue: root input `in` declares `Band`, and the build synthesizes no probe value for it: `Band` is a `Real`, which takes `zero`, and `zero` threw — define `probe_value(::Type{Band})` (§9.3) |   cause: ArgumentError: Band takes 1 to 2, got 0
+Wrapped                            => MissingProbeValue: root input `in` declares `Wrapped`, and the build synthesizes no probe value for it: the value synthesized for `Wrapped` is a `Float64` — a `probe_value` method returns a value of the type it is called at (§9.3)
+BandStruct                         => MissingProbeValue: root input `in` declares `BandStruct`, and the build synthesizes no probe value for it: the constructor of `BandStruct` refused its fields' probe values — define `probe_value(::Type{BandStruct})` or a zero-argument constructor `BandStruct()` (§9.3) |   cause: ArgumentError: BandStruct takes 1 to 2, got 0.0
+NamedTuple a b::BandStruct         => MissingProbeValue: root input `in` declares `@NamedTuple{a::Float64, b::BandStruct}`, and the build synthesizes no probe value for it: the constructor of `BandStruct` refused its fields' probe values — define `probe_value(::Type{BandStruct})` or a zero-argument constructor `BandStruct()` (§9.3) |   cause: ArgumentError: BandStruct takes 1 to 2, got 0.0
+SVector{2,Band}                    => MissingProbeValue: root input `in` declares `SVector{2, Band}`, and the build synthesizes no probe value for it: `Band` is a `Real`, which takes `zero`, and `zero` threw — define `probe_value(::Type{Band})` (§9.3) |   cause: ArgumentError: Band takes 1 to 2, got 0
+Tuple{Float64,Wrapped}             => MissingProbeValue: root input `in` declares `Tuple{Float64, Wrapped}`, and the build synthesizes no probe value for it: the value synthesized for `Wrapped` is a `Float64` — a `probe_value` method returns a value of the type it is called at (§9.3)
+Throwing                           => UserCodeFraming: root input `in`: `probe_value(::Type{Throwing})` threw while the build synthesized a probe value (§9.3, §13.2) |   cause: author bug
+SVector{2,Throwing}                => UserCodeFraming: root input `in`: `probe_value(::Type{Throwing})` threw while the build synthesized a probe value (§9.3, §13.2) |   cause: author bug
+--- at the REPL
+Plain(0.0, up)
+DiagnosticError{Redstone.MissingProbeValue}: DiagnosticError: MissingProbeValue: no probe value for `BandStruct`: the constructor of `BandStruct` refused its fields' probe values — define `probe_value(::Type{BandStruct})` or a zero-argument constructor `BandStruct()` (§9.3) |   cause: ArgumentError: BandStruct takes 1 to 2, got 0.0
+DiagnosticError{Redstone.UserCodeFraming}: DiagnosticError: UserCodeFraming: `PartialKw()` threw while the build synthesized a probe value (§9.3, §13.2) |   cause: UndefKeywordError: keyword argument `g` not assigned

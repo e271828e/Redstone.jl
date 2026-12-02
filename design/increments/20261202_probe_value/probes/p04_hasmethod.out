@@ -1,0 +1,21 @@
+Tuple{Float64, Float64}                        hasmethod=false P() throws MethodError
+Tuple{}                                        hasmethod=true  P() = ()
+@NamedTuple{a::Float64, g::Gear}               hasmethod=false P() throws MethodError
+@NamedTuple{}                                  hasmethod=false P() throws MethodError
+ComplexF64                                     hasmethod=false P() throws MethodError
+Rational{Int64}                                hasmethod=false P() throws MethodError
+SVector{2, Float64}                            hasmethod=true  P() throws DimensionMismatch
+Plain                                          hasmethod=false P() throws MethodError
+PartialKw                                      hasmethod=true  P() throws UndefKeywordError
+KwPar{Float64}                                 hasmethod=true  P() = KwPar{Float64}(0.5)
+KwPar                                          hasmethod=true  P() = KwPar{Float64}(0.5)
+Clamped{Float64}                               hasmethod=true  P() = Clamped{Float64}(0.5)
+Pair{Float64, Float64}                         hasmethod=false P() throws MethodError
+DateTime                                       hasmethod=false P() throws MethodError
+Millisecond                                    hasmethod=false P() throws MethodError
+Some{Float64}                                  hasmethod=false P() throws MethodError
+UnitRange{Int64}                               hasmethod=false P() throws MethodError
+CartesianIndex{2}                              hasmethod=true  P() = CartesianIndex(1, 1)
+Base.TwicePrecision{Float64}                   hasmethod=false P() throws MethodError
+fieldtypes(ComplexF64) = (Float64, Float64)  ComplexF64(0.0,0.0) = 0.0 + 0.0im
+DateTime fields: (Dates.UTInstant{Millisecond},) (Millisecond,)

@@ -1,0 +1,8 @@
+after init!: (k = (z = 1.0 + 2.0im, gear = Main.P06.up), re = 1.0)
+staged, before the frame: (k = (z = 1.0 + 2.0im, gear = Main.P06.up), re = 1.0)
+after a frame: (k = (z = 3.0 + 0.0im, gear = Main.P06.down), re = 3.0)
+stage! unconvertible: Tuple{Symbol, DataType}[(:unconvertible, @NamedTuple{z::ComplexF64, gear::Main.P06.Gear})]
+stage! bare complex: Tuple{Symbol, DataType}[(:unconvertible, @NamedTuple{z::ComplexF64, gear::Main.P06.Gear})]
+trim: converged=true u=0.29999999999970034 read=(k = (z = 0.29999999999970034 + 0.0im, gear = Main.P06.down), re = 0.29999999999970034)
+linearize: DiagnosticError: 1 diagnostics
+  TapResolution: the read labeled `re` is get_input_face("in.z.re") (tap `u`), and `.z` steps below `@NamedTuple{z::ComplexF64, gear::Main.P06.Gear}`, where no seed enters — a seed writes a whole cell or one `SArray` component, and there is no lens into a struct's slots, so a seeded tap reaches its scalar through one index step at most (§14.10, D-036, D-276)

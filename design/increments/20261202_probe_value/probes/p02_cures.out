@@ -1,0 +1,59 @@
+--- at HEAD
+Band <: Real, P() defined                    => RAW ArgumentError: ArgumentError: Band takes 1 to 2, got 0
+Wrapped, override of wrong type              => RAW Redstone.InternalInvariant: InternalInvariant: internal invariant violated: probe input `c/q`: Float64 at an entry declaring Wrapped, which the structure step admitted
+Quantity{Float64} in m                       => MissingProbeValue: no `probe_value` for `Quantity{Float64, 𝐋, Unitful.FreeUnits{(m,), 𝐋, nothing}}` at face `in` — define `probe_value(::Type{Quantity{Float64, 𝐋, Unitful.FreeUnits{(m,), 𝐋, nothing}}})` or a zero-argument constructor (§9.3)
+--- cure A: the item's arms
+Tuple{Float64,Float64}                       => builds
+NamedTuple a::Float64 g::Gear                => builds
+ComplexF64                                   => builds
+Quantity{Float64} in m                       => builds
+SVector{2,Gear}                              => builds
+SVector{2,NamedTuple}                        => builds
+SVector{2,WithDefault}                       => builds
+SVector{2,Overridden}                        => builds
+SVector{2,Meters}                            => builds
+Tuple{Float64,Overridden}                    => builds
+NamedTuple a::Float64 p::Plain               => RAW MethodError: MethodError: no method matching Plain()
+Plain                                        => MissingProbeValue: no `probe_value` for `Plain` at face `in` — define `probe_value(::Type{Plain})` or a zero-argument constructor (§9.3)
+WithDefault                                  => builds
+BandStruct                                   => MissingProbeValue: no `probe_value` for `BandStruct` at face `in` — define `probe_value(::Type{BandStruct})` or a zero-argument constructor (§9.3)
+Pair{Float64,Float64}                        => MissingProbeValue: no `probe_value` for `Pair{Float64, Float64}` at face `in` — define `probe_value(::Type{Pair{Float64, Float64}})` or a zero-argument constructor (§9.3)
+DateTime                                     => MissingProbeValue: no `probe_value` for `DateTime` at face `in` — define `probe_value(::Type{DateTime})` or a zero-argument constructor (§9.3)
+UnitRange{Int}                               => MissingProbeValue: no `probe_value` for `UnitRange{Int64}` at face `in` — define `probe_value(::Type{UnitRange{Int64}})` or a zero-argument constructor (§9.3)
+values: WithDefault[WithDefault(0.5, down), WithDefault(0.5, down)]  (0.0, Overridden(1.0))  0.0 m  0.0 + 0.0im
+--- retype_value on each nominal value
+Tuple{Float64,Float64}                       => lifts to the walked type: true
+NamedTuple a::Float64 g::Gear                => lifts to the walked type: true
+ComplexF64                                   => lifts to the walked type: true
+Quantity{Float64} in m                       => lifts to the walked type: true
+SVector{2,Gear}                              => lifts to the walked type: true
+SVector{2,NamedTuple}                        => lifts to the walked type: true
+SVector{2,WithDefault}                       => lifts to the walked type: n/a: MethodError
+SVector{2,Overridden}                        => lifts to the walked type: n/a: MethodError
+SVector{2,Meters}                            => lifts to the walked type: true
+Tuple{Float64,Overridden}                    => lifts to the walked type: n/a: MethodError
+NamedTuple a::Float64 p::Plain               => lifts to the walked type: n/a: MethodError
+Plain                                        => lifts to the walked type: n/a: MethodError
+WithDefault                                  => lifts to the walked type: n/a: MethodError
+BandStruct                                   => lifts to the walked type: n/a: MethodError
+Pair{Float64,Float64}                        => lifts to the walked type: n/a: MethodError
+DateTime                                     => lifts to the walked type: n/a: MethodError
+UnitRange{Int}                               => lifts to the walked type: n/a: MethodError
+--- cure B: one fallback, P() else the parts
+Tuple{Float64,Float64}                       => builds
+NamedTuple a::Float64 g::Gear                => builds
+ComplexF64                                   => builds
+Quantity{Float64} in m                       => builds
+SVector{2,Gear}                              => builds
+SVector{2,NamedTuple}                        => builds
+SVector{2,WithDefault}                       => builds
+SVector{2,Overridden}                        => builds
+SVector{2,Meters}                            => builds
+Tuple{Float64,Overridden}                    => builds
+NamedTuple a::Float64 p::Plain               => builds
+Plain                                        => builds
+WithDefault                                  => builds
+BandStruct                                   => RAW ArgumentError: ArgumentError: BandStruct takes 1 to 2, got 0.0
+Pair{Float64,Float64}                        => builds
+DateTime                                     => builds
+UnitRange{Int}                               => builds

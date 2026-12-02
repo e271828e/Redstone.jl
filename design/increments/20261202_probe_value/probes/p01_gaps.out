@@ -1,0 +1,42 @@
+--- the item's three kinds
+Tuple{Float64,Float64}                         => MissingProbeValue: no `probe_value` for `Tuple{Float64, Float64}` at face `in` — define `probe_value(::Type{Tuple{Float64, Float64}})` or a zero-argument constructor (§9.3)
+NamedTuple a::Float64 g::Gear                  => MissingProbeValue: no `probe_value` for `@NamedTuple{a::Float64, g::Gear}` at face `in` — define `probe_value(::Type{@NamedTuple{a::Float64, g::Gear}})` or a zero-argument constructor (§9.3)
+ComplexF64                                     => MissingProbeValue: no `probe_value` for `ComplexF64` at face `in` — define `probe_value(::Type{ComplexF64})` or a zero-argument constructor (§9.3)
+SVector{2,Gear}                                => MissingProbeValue: no `probe_value` for `SVector{2, Gear}` at face `in` — define `probe_value(::Type{SVector{2, Gear}})` or a zero-argument constructor (§9.3)
+SVector{2,NamedTuple}                          => MissingProbeValue: no `probe_value` for `SVector{2, @NamedTuple{a::Float64}}` at face `in` — define `probe_value(::Type{SVector{2, @NamedTuple{a::Float64}}})` or a zero-argument constructor (§9.3)
+SVector{2,WithDefault}                         => MissingProbeValue: no `probe_value` for `SVector{2, WithDefault}` at face `in` — define `probe_value(::Type{SVector{2, WithDefault}})` or a zero-argument constructor (§9.3)
+SVector{2,Overridden}                          => MissingProbeValue: no `probe_value` for `SVector{2, Overridden}` at face `in` — define `probe_value(::Type{SVector{2, Overridden}})` or a zero-argument constructor (§9.3)
+--- controls
+Float64                                        => builds
+SVector{3,Float64}                             => builds
+SVector{2,ComplexF64}                          => builds
+SVector{2,SVector{2,Float64}}                  => builds
+WithDefault                                    => builds
+Plain                                          => MissingProbeValue: no `probe_value` for `Plain` at face `in` — define `probe_value(::Type{Plain})` or a zero-argument constructor (§9.3)
+Rational{Int}                                  => builds
+--- structs the model's author does not own
+Pair{Float64,Float64}                          => MissingProbeValue: no `probe_value` for `Pair{Float64, Float64}` at face `in` — define `probe_value(::Type{Pair{Float64, Float64}})` or a zero-argument constructor (§9.3)
+UnitRange{Int}                                 => MissingProbeValue: no `probe_value` for `UnitRange{Int64}` at face `in` — define `probe_value(::Type{UnitRange{Int64}})` or a zero-argument constructor (§9.3)
+Some{Float64}                                  => MissingProbeValue: no `probe_value` for `Some{Float64}` at face `in` — define `probe_value(::Type{Some{Float64}})` or a zero-argument constructor (§9.3)
+CartesianIndex{2}                              => builds
+DateTime                                       => MissingProbeValue: no `probe_value` for `DateTime` at face `in` — define `probe_value(::Type{DateTime})` or a zero-argument constructor (§9.3)
+Millisecond                                    => MissingProbeValue: no `probe_value` for `Millisecond` at face `in` — define `probe_value(::Type{Millisecond})` or a zero-argument constructor (§9.3)
+--- nesting: which type the diagnostic names
+NamedTuple a::Float64 p::Plain                 => MissingProbeValue: no `probe_value` for `@NamedTuple{a::Float64, p::Plain}` at face `in` — define `probe_value(::Type{@NamedTuple{a::Float64, p::Plain}})` or a zero-argument constructor (§9.3)
+Tuple{Float64,Overridden}                      => MissingProbeValue: no `probe_value` for `Tuple{Float64, Overridden}` at face `in` — define `probe_value(::Type{Tuple{Float64, Overridden}})` or a zero-argument constructor (§9.3)
+--- a zero-argument constructor that throws
+PartialKw                                      => RAW UndefKeywordError: UndefKeywordError: keyword argument `g` not assigned
+BuggyDefault                                   => MissingProbeValue: no `probe_value` for `BuggyDefault` at face `in` — define `probe_value(::Type{BuggyDefault})` or a zero-argument constructor (§9.3)
+--- a user Real with P() and no zero
+Unit01                                         => builds
+--- the Dual activation
+Ranged{Float64}, nominal                       => builds
+Ranged{Float64}, with ProbeDual                => MissingProbeValue: no `probe_value` for `Ranged{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}` at face `in` — define `probe_value(::Type{Ranged{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}})` or a zero-argument constructor (§9.3)
+Clamped{Float64}, nominal                      => builds
+Clamped{Float64}, with ProbeDual               => MissingProbeValue: no `probe_value` for `Clamped{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}` at face `in` — define `probe_value(::Type{Clamped{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}})` or a zero-argument constructor (§9.3)
+KwPar{Float64}, with ProbeDual                 => builds
+WithDefault, with ProbeDual                    => builds
+--- asides on the walk
+SizedVector{3,Float64}                         => RAW TypeError: TypeError: in SizedArray, in TData, expected TData<:AbstractVector{T}, got Type{Vector{Float64}}
+MaybeField                                     => IllegalPortType: the root component: root input `in` declares MaybeField, an opaque leaf, which has no synthesis and no producer here — wire a component that emits it, or a stub child in a rig (§8.2, §13.7, D-237, D-364)
+Char                                           => IllegalPortType: the root component: root input `in` declares Char, which has no leaves

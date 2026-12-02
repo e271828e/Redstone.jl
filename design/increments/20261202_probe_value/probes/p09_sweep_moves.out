@@ -1,0 +1,3 @@
+BundleA => Tuple{Symbol, DataType}[(:q, @NamedTuple{a::Float64})]
+FrameReader => Tuple{Symbol, DataType}[(:f, Main.RedstoneTests.Frame{Float64})]
+KnobLag => Tuple{Symbol, DataType}[(:knob, @NamedTuple{z::ComplexF64, gear::Main.RedstoneTests.Gear})]

@@ -1,0 +1,12 @@
+  [fa267f1f] + TOML v1.0.3
+  [4ec0a83e] + Unicode v1.11.0
+  [e66e0078] + CompilerSupportLibraries_jll v1.5.5+2
+  [4536629a] + OpenBLAS_jll v0.3.30+0
+  [05823500] + OpenLibm_jll v0.8.7+0
+  [8e850b90] + libblastrampoline_jll v5.15.0+0
+  [90137ffa] + StaticArrays v1.9.25
+  [1986cc42] + Unitful v1.29.0
+  [1986cc42] + Unitful v1.29.0
+Quantity{Float64, 𝐋, Unitful.FreeUnits{(m,), 𝐋, nothing}} => builds: 0.0 m ; dual typed as walked: true
+SVector{2, Quantity{Float64, 𝐋, Unitful.FreeUnits{(m,), 𝐋, nothing}}} => builds: Quantity{Float64, 𝐋, Unitful.FreeUnits{(m,), 𝐋, nothing}}[0.0 m, 0.0 m] ; dual typed as walked: true
+@NamedTuple{d::Quantity{Float64, 𝐋, Unitful.FreeUnits{(m,), 𝐋, nothing}}, v::Quantity{Float64, 𝐋 𝐓⁻¹, Unitful.FreeUnits{(m, s⁻¹), 𝐋 𝐓⁻¹, nothing}}} => builds: (d = 0.0 m, v = 0.0 m s⁻¹) ; dual typed as walked: true

@@ -1,0 +1,67 @@
+The MUTANT lines of the prototyper's six mutant logs, in the order run.
+Read with these notes:
+- p07b: M21 to M29 ran on a red control, over two bugs of the tests themselves,
+  and are void. p07c reruns them against a green control.
+- p07c: M28 was the wrong edit and M29 is the accepted survivor of ruling R7.
+  p07d reruns M28 in its right form, red on all three path files.
+- p07e: the rerun after ruling R8. M24 is retired with the faceless message arm.
+  M31 was green there.
+- p07f: after the two fixtures of C1, M31 and the new M32 are red.
+
+== p07_mutants.log
+MUTANT M01 real arm one                        RED   fail=14 error=1
+MUTANT M02 enum arm last instance              RED   fail=4 error=0
+MUTANT M03 static arm zero(P)                  RED   fail=1 error=2
+== p07b_mutants.log
+MUTANT M04 static arm bypasses element overrideRED   fail=4 error=1
+MUTANT M05 struct arm ignores P()              RED   fail=0 error=2
+MUTANT M06 struct arm P() alone (HEAD)         RED   fail=4 error=1
+MUTANT M07 P() unframed                        RED   fail=1 error=0
+MUTANT M08 override unframed                   RED   fail=0 error=1
+MUTANT M09 no type check                       RED   fail=0 error=1
+MUTANT M10 interrupt framed                    RED   fail=1 error=0
+MUTANT M11 refusal raw                         RED   fail=0 error=1
+MUTANT M12 construct P(parts...)               RED   fail=0 error=1
+MUTANT M13 synthesize at cell type             RED   fail=2 error=0
+MUTANT M14 no lift                             RED   fail=9 error=0
+MUTANT M15 inner not carried                   RED   fail=3 error=0
+MUTANT M16 cause not carried                   RED   fail=2 error=0
+MUTANT M17 observed not carried                RED   fail=1 error=0
+MUTANT M18 framing face not filled             RED   fail=3 error=0
+MUTANT M19 framing fn not carried              RED   fail=1 error=0
+MUTANT M20 framing inner not carried           RED   fail=1 error=0
+MUTANT M21 msg real clause as struct           RED   fail=2 error=0
+MUTANT M22 msg static clause as struct         RED   fail=1 error=0
+MUTANT M23 msg no cause                        RED   fail=2 error=0
+MUTANT M24 msg faceless head                   RED   fail=2 error=0
+MUTANT M25 msg wrong_type as refused           RED   fail=2 error=0
+MUTANT M26 framing msg P() as probe_value      RED   fail=2 error=0
+MUTANT M27 framing msg no face                 RED   fail=2 error=0
+MUTANT M28 paths: HEAD struct arm              RED   fail=0 error=1
+MUTANT M29 paths: no lift                      RED   fail=0 error=1
+== p07c_mutants.log
+MUTANT M00 control, no edit                    GREEN 
+MUTANT M21 msg real clause as struct           RED   fail=1 error=0
+MUTANT M22 msg static clause as struct         RED   fail=1 error=0
+MUTANT M23 msg no cause                        RED   fail=1 error=0
+MUTANT M24 msg faceless head                   RED   fail=1 error=0
+MUTANT M25 msg wrong_type as refused           RED   fail=1 error=0
+MUTANT M26 framing msg P() as probe_value      RED   fail=1 error=0
+MUTANT M27 framing msg no face                 RED   fail=1 error=0
+MUTANT M28 paths: HEAD struct arm              GREEN 
+MUTANT M29 paths: no lift                      GREEN 
+== p07d_mutants.log
+MUTANT M28 paths: struct arm P() alone (HEAD)  RED   fail=0 error=3
+== p07e_mutants.log
+MUTANT M00 control, no edit                    GREEN 
+MUTANT M09 no type check                       RED   fail=0 error=1
+MUTANT M11 refusal raw                         RED   fail=0 error=1
+MUTANT M15 inner not carried                   RED   fail=3 error=0
+MUTANT M16 cause not carried                   RED   fail=2 error=0
+MUTANT M17 observed not carried                RED   fail=1 error=0
+MUTANT M30 carrier framed by outer synthesize  RED   fail=0 error=1
+MUTANT M31 carrier framed by P() catch         GREEN 
+== p07f_mutants.log
+MUTANT M00 control, no edit                    GREEN 
+MUTANT M31 carrier framed by P() catch         RED   fail=1 error=1
+MUTANT M32 carrier rewrapped by _refusing      RED   fail=1 error=0
