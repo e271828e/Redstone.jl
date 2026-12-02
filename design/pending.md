@@ -207,7 +207,10 @@ breaking user code, and each may benefit from user feedback first.
 - **A staged call reads the claim index while a roster change rewrites
   it** (§11.3, §11.4, §11.8, Appendix C). `reclaim!` empties and refills the claim index in
   place, and a `stage!` on another task reads it unsynchronized, so the
-  read throws `UndefRefError` a few times in 200,000 calls. It predates
+  read throws `UndefRefError` a few times in 200,000 calls. Both calls are
+  stopped-simulation calls, since the roster is frozen per run (D-106), so
+  the window is a roster change on one task beside a `stage!` on another
+  while the simulation is stopped. It predates
   D-492. Found on 2026-12-01 by the probe `p07_concurrent_attach.jl` that
   the staged write's record keeps. To do: the roster change swaps a fresh
   index in, or the read takes the roster's lock. The same read leaves
