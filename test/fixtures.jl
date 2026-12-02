@@ -1042,12 +1042,13 @@ late_diverger_handler(::LateDiverger, (; m)) = (m = (blown = true,),)
 state_events(::LateDiverger) = (blow = StateEvent(late_diverger_guard, late_diverger_handler),)
 
 # --- the algebraic-cycle coverage set (§5.5, §13.8) ----------------------------
-# What the feedthrough tracer has to tell apart: a hop stage 2 does not route, a
-# declaration no tracer scalar can enter, and a member whose evaluation throws.
+# A member whose stage 2 does not route one of its inputs, and two gains whose
+# declarations hold at `Float64` alone.
 
 """
 Consumes `b` in `x_deriv` only: stage 2 routes `a` and not `b`, so a
-loop closed through `b` is §5.4's last paragraph, artificial at port level.
+loop closed through `b` is artificial by §5.4's test, the case of its last
+paragraph.
 """
 struct DerivativeFed <: AbstractComponent end
 
@@ -1057,191 +1058,7 @@ y_types(::DerivativeFed) = (y = Float64,)
 y_direct(::DerivativeFed, (; u)) = (y = 2u.a,)
 x_deriv(::DerivativeFed, (; u)) = (q = u.b,)
 
-"""
-Routes `a` while the `Bool` input `flag` holds and `b` otherwise, by a branch:
-no tag can ride a `Bool`, so one evaluation speaks for one arm (§13.8).
-"""
-struct FlagPick <: AbstractComponent end
-
-x_init(::FlagPick) = nothing
-u_types(::FlagPick) = (a = Float64, b = Float64, flag = Bool)
-y_types(::FlagPick) = (y = Float64,)
-y_direct(::FlagPick, (; u)) = (y = u.flag ? 2u.a : u.b,)
-
-"""`FlagPick` on its own mode `engaged`, false at the start, in place of the input."""
-struct ModePick <: AbstractComponent end
-
-x_init(::ModePick) = nothing
-m_init(::ModePick) = (engaged = false,)
-u_types(::ModePick) = (a = Float64, b = Float64)
-y_types(::ModePick) = (y = Float64,)
-y_direct(::ModePick, (; m, u)) = (y = m.engaged ? 2u.a : u.b,)
-
-"""
-Routes `a` under one combination of four leaves, an enum and a `Bool` among its
-inputs and among its modes, each pair in the walk's order: `u.gear` and `m.gear`
-leave their probe values, `u.flag` keeps its own.
-"""
-struct GearPick <: AbstractComponent end
-
-x_init(::GearPick) = nothing
-m_init(::GearPick) = (engaged = false, gear = down)
-u_types(::GearPick) = (a = Float64, b = Float64, gear = Gear, flag = Bool)
-y_types(::GearPick) = (y = Float64,)
-y_direct(::GearPick, (; m, u)) =
-    (y = u.gear === down && !u.flag && m.engaged && m.gear === up ? 2u.a : u.b,)
-
-"""`FlagPick` on a `Symbol` label, routing `a` while `phase` is `:armed`: a branch held at the probe (§13.8)."""
-struct PhasePick <: AbstractComponent end
-
-x_init(::PhasePick) = nothing
-u_types(::PhasePick) = (a = Float64, b = Float64, phase = Symbol)
-y_types(::PhasePick) = (y = Float64,)
-y_direct(::PhasePick, (; u)) = (y = u.phase === :armed ? 2u.a : u.b,)
-
-"""
-`FlagPick` with an arm under `flag == S` that branches on `a`, which the global
-tracer refuses and the sampled one decides: `S` true puts the sampled
-combination last, `S` false first. Parametric, so the `Dual` sweep never sees it.
-"""
-struct SampledPick{S} <: AbstractComponent end
-
-x_init(::SampledPick) = nothing
-u_types(::SampledPick) = (a = Float64, b = Float64, flag = Bool)
-y_types(::SampledPick) = (y = Float64,)
-y_direct(::SampledPick{S}, (; u)) where {S} = (y = u.flag == S ? (u.a > 0 ? 2u.a : -u.a) : u.b,)
-
-"""`Gain` that also reports a constant `Bool`, a port with no walking leaf."""
-struct FlaggedGain <: AbstractComponent end
-
-x_init(::FlaggedGain) = nothing
-u_types(::FlaggedGain) = (e = Float64,)
-y_types(::FlaggedGain) = (out = Float64, engaged = Bool)
-y_direct(::FlaggedGain, (; u)) = (out = 2u.e, engaged = true)
-
-"""An enum of one instance: it has no other value to try."""
-@enum Solo alone
-
-"""Routes `a` while `flag` holds and `solo` is its one instance, a leaf the walk meets before `flag`."""
-struct SoloPick <: AbstractComponent end
-
-x_init(::SoloPick) = nothing
-u_types(::SoloPick) = (a = Float64, b = Float64, solo = Solo, flag = Bool)
-y_types(::SoloPick) = (y = Float64,)
-y_direct(::SoloPick, (; u)) = (y = u.flag && u.solo === alone ? 2u.a : u.b,)
-
-"""
-`FlagPick` over `N` flags, routing `a` only while every one holds: `2^N`
-combinations, past 65,536 from `N = 17` (§13.8). Parametric, so the `Dual` sweep
-never sees it.
-"""
-struct AllFlagsPick{N} <: AbstractComponent end
-
-x_init(::AllFlagsPick) = nothing
-u_types(::AllFlagsPick{N}) where {N} = (a = Float64, b = Float64, flags = SVector{N, Bool})
-y_types(::AllFlagsPick) = (y = Float64,)
-y_direct(::AllFlagsPick, (; u)) = (y = all(u.flags) ? 2u.a : u.b,)
-
-"""
-A command whose `Bool` sits inside a struct beside a walking gain. It has no
-zero-argument constructor, so the classifier builds its value field by field,
-off (§13.8).
-"""
-struct Command{T}
-    on::Bool
-    gain::T
-end
-
-const CommandTuple = @NamedTuple{on::Bool, gain::Float64}
-
-"""Routes the command's `gain` while it is `on`, `b` otherwise."""
-struct CommandPick <: AbstractComponent end
-
-x_init(::CommandPick) = nothing
-u_types(::CommandPick) = (b = Float64, command = Command{Float64})
-y_types(::CommandPick) = (y = Float64,)
-y_direct(::CommandPick, (; u)) = (y = u.command.on ? 2u.command.gain : u.b,)
-
-"""Packs its input into a `Command` that is off."""
-struct CommandPacker <: AbstractComponent end
-
-x_init(::CommandPacker) = nothing
-u_types(::CommandPacker) = (u = Float64,)
-y_types(::CommandPacker) = (y = Command{Float64},)
-y_direct(::CommandPacker, (; u)) = (y = Command(false, u.u),)
-
-"""`DerivativeFed` with `b` of the structured type `B`: a loop closed through `b` is artificial."""
-struct StructuredFed{B} <: AbstractComponent end
-
-x_init(::StructuredFed) = (q = 0.0,)
-u_types(::StructuredFed{B}) where {B} = (a = Float64, b = B)
-y_types(::StructuredFed) = (y = Float64,)
-y_direct(::StructuredFed, (; u)) = (y = 2u.a,)
-x_deriv(::StructuredFed, (; u)) = (q = u.b.gain,)
-
-"""Packs its input into an off command of the structured type `B`."""
-struct StructuredPacker{B} <: AbstractComponent end
-
-packed(::Type{<:Command}, gain) = Command(false, gain)
-packed(::Type{<:NamedTuple}, gain) = (on = false, gain = gain)
-x_init(::StructuredPacker) = nothing
-u_types(::StructuredPacker) = (e = Float64,)
-y_types(::StructuredPacker{B}) where {B} = (out = B,)
-y_direct(::StructuredPacker{B}, (; u)) where {B} = (out = packed(B, u.e),)
-
-"""
-A command whose author's `probe_value` holds at `Float64` alone: `parse` has no
-method at the tracer's scalar, and that `MethodError` is the override's own.
-"""
-struct MisprobedCommand{T}
-    on::Bool
-    gain::T
-end
-
-probe_value(::Type{MisprobedCommand{T}}) where {T} = MisprobedCommand(false, parse(T, "1"))
-packed(::Type{<:MisprobedCommand}, gain) = MisprobedCommand(false, gain)
-
-"""`FlagPick` whose arm under `flag` throws: the probe point, `flag` false, never takes it."""
-struct ThrowingArm <: AbstractComponent end
-
-x_init(::ThrowingArm) = nothing
-u_types(::ThrowingArm) = (a = Float64, b = Float64, flag = Bool)
-y_types(::ThrowingArm) = (y = Float64,)
-y_direct(::ThrowingArm, (; u)) = (y = u.flag ? throw(ArgumentError("no arm under `flag`")) : u.a + u.b,)
-
-"""
-`ThrowingArm` interrupted: its arm under `flag` throws `InterruptException`, which
-only the classifier, trying `flag` true, reaches. Built alone it never throws.
-"""
-struct InterruptingArm <: AbstractComponent end
-
-x_init(::InterruptingArm) = nothing
-u_types(::InterruptingArm) = (a = Float64, b = Float64, flag = Bool)
-y_types(::InterruptingArm) = (y = Float64,)
-y_direct(::InterruptingArm, (; u)) = (y = u.flag ? throw(InterruptException()) : u.a + u.b,)
-
-"""`ThrowingArm` whose arm under `flag` throws `InternalInvariant`, the framework's own failure."""
-struct InvariantArm <: AbstractComponent end
-
-x_init(::InvariantArm) = nothing
-u_types(::InvariantArm) = (a = Float64, b = Float64, flag = Bool)
-y_types(::InvariantArm) = (y = Float64,)
-y_direct(::InvariantArm, (; u)) = (y = u.flag ? throw(InternalInvariant("an arm under `flag`")) : u.a + u.b,)
-
-"""
-Takes `sqrt(q - 1)` while its mode `saturated` holds, which an author would set
-only once `q ≥ 1`: under that mode at the probe point's `q = 0`, it throws.
-"""
-struct Latched <: AbstractComponent end
-
-x_init(::Latched) = (q = 0.0,)
-m_init(::Latched) = (saturated = false,)
-u_types(::Latched) = (a = Float64, b = Float64)
-y_types(::Latched) = (y = Float64,)
-y_direct(::Latched, (; x, m, u)) = (y = m.saturated ? sqrt(x.q - 1.0) * u.a : u.b,)
-x_deriv(::Latched, (; u)) = (q = u.b,)
-
-"""`Gain` with both ends pinned `Float64`: no tracer scalar can enter, so its hops trace structurally."""
+"""`Gain` with both ends pinned `Float64`."""
 struct PinnedGain <: AbstractComponent end
 
 x_init(::PinnedGain) = nothing
@@ -1256,21 +1073,6 @@ x_init(::TypedGain) = nothing
 u_types(::TypedGain) = (e = Float64,)
 y_types(::TypedGain) = (out = Float64,)
 y_direct(::TypedGain, (; u)) = (out = (2u.e)::Float64,)
-
-"""
-A branch on an input, whose subject the arithmetic routes as well: the global
-tracer refuses the branch and the sampled one reports the paths it took. `f` is
-routed on both arms and `v` on the arm the branch takes, `g` on neither, so a
-loop through `v` or through `f` is real and one through `g` artificial, all
-found by sampling.
-"""
-struct Piecewise <: AbstractComponent end
-
-x_init(::Piecewise) = (q = 0.0,)
-u_types(::Piecewise) = (v = Float64, f = Float64, g = Float64)
-y_types(::Piecewise) = (F = Float64,)
-y_direct(::Piecewise, (; u)) = (F = u.v > 0 ? u.f + u.v : -u.f,)
-x_deriv(::Piecewise, (; u)) = (q = u.g,)
 
 # --- the reference models -----------------------------------------------------
 

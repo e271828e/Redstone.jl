@@ -7,7 +7,7 @@
 # does, and the suite validates the round trip (`test_descriptor.jl`).
 
 "The format's own version, independent of the package's (§13.9)."
-const DESCRIPTOR_FORMAT = (major = 1, minor = 0)
+const DESCRIPTOR_FORMAT = (major = 2, minor = 0)
 
 # The declarations whose method locations a type's row carries, in this order.
 const LOCATED_DECLARATIONS = (u_types, y_types, x_init, s_init, m_init, sample_times,
@@ -138,17 +138,10 @@ _consumer_wire(d) =
     ([_endpoint((d.path, d.face))],
      [(from = _endpoint((d.producer_path, d.producer_port)), to = _endpoint((d.path, d.face)))])
 
-# The cluster as data: members, wires as terminal pairs, the verdict when the
-# trace reached one, the dead hops and each member's tracing mode (§13.8).
-function _cycle(d::AlgebraicCycle)
-    cycle = (members = d.members,
-             wires = [(from = _terminal_endpoint(p), to = _terminal_endpoint(c))
-                      for (p, c) in d.wires])
-    d.classification === nothing ||
-        (cycle = merge(cycle, (classification = string(d.classification),)))
-    merge(cycle, (dead = [(path = m, input = String(f), output = String(o)) for (m, f, o) in d.dead],
-                  traced = [(path = m, mode = string(mode)) for (m, mode) in d.traced]))
-end
+# The cluster as data: members, and wires as terminal pairs (§13.8).
+_cycle(d::AlgebraicCycle) =
+    (members = d.members,
+     wires = [(from = _terminal_endpoint(p), to = _terminal_endpoint(c)) for (p, c) in d.wires])
 
 # A cycle wire's end, `path/port`, a bare port's under its default face (D-437):
 # a face holds no `/`, so the last one splits the path from the port.

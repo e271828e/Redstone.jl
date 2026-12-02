@@ -112,7 +112,7 @@ closes an algebraic loop, and the build refuses the tree:
 ```
 julia> build(loop("power"))
 ERROR: DiagnosticError: 1 diagnostics
-  AlgebraicCycle: algebraic loop among `plant`, `ctl`: plant/power → ctl/meas, ctl/y → plant/u — real: direct dependencies run all the way around it (`ctl` assumed from its declarations, the rest traced from their code); break it with a state, a `y_state` port, or a `UnitDelay`, which makes the signal discrete, sampled every base tick and held in between (§5.5)
+  AlgebraicCycle: algebraic loop among `plant`, `ctl`: plant/power → ctl/meas, ctl/y → plant/u — break it with a state, a `y_state` port, or a `UnitDelay`, which makes the signal discrete, sampled every base tick and held in between (§5.5); if a member's stage 2 does not use its input on the loop, narrow that member's contract or split it (§5.4)
 ```
 
 ## Documentation

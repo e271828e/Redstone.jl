@@ -63,10 +63,7 @@ Traps the code does not warn about, each hit more than once while building.
   A field typed so boxes in every stage body, while the model still builds and
   linearizes. A static `hvcat`, `[A B; C D]`, allocates about 1 KB per call.
   `vcat(hcat(…), hcat(…))`, `exp` and `SOneTo`/`SUnitRange` slices allocate
-  nothing;
-- **a cluster of discrete members traces structurally (§13.8).** A cycle
-  among discrete stage-2 components alone is `AlgebraicCycle` `:real` with an
-  empty `dead`, never `:artificial`.
+  nothing.
 
 ### Source
 
@@ -196,7 +193,8 @@ rulings behind them are `design/reports/20260923_naming_inventory/README.md`.
   `child_path`/`parent_path`;
 - **single letters are reserved** for five uses: loop and comprehension
   indices (`i`, `j`, `k`, and `ci` for the component index); type parameters,
-  and a binding that plays one's part (`T = Tracer{true}`, a `Dual` width
+  and a binding that plays one's part
+  (`T = ForwardDiff.Dual{TrimTag,Float64,N}`, a `Dual` width
   `N`); the spec's symbols and their derivatives — a symbol followed by a
   digit, a plural `s`, or a suffix or word (`x_offs`, `xbuf`, `mstores`,
   `y1`, `σs`, `h_r`, `Δtb`, `n_x`, `t_seg`, `h′`), never a bare letter that
@@ -290,7 +288,7 @@ override:
 
 | touched in `src/` | run |
 | --- | --- |
-| `declare`, `assembly`, `structure`, `build`, `tracer`, or a new kind in `diagnostics.jl` | `declare assembly build diagnostics leaves show descriptor`; a change in `build.jl`'s `compile` half adds the next row |
+| `declare`, `assembly`, `structure`, `build`, or a new kind in `diagnostics.jl` | `declare assembly build diagnostics leaves show descriptor`; a change in `build.jl`'s `compile` half adds the next row |
 | `executor`, `stepper`, `frame` | `executor stepper continuous discrete events localization failures` |
 | `dataplane`, `roster`, `bindings`, `control`, `devices`, `trace` | `dataplane roster bindings devices trace lifecycle log` |
 | `checkpoint` | the row above, plus `discrete events linearize` |

@@ -118,7 +118,7 @@ on the abstract supertype section 6 introduces, and `x_deriv` is one method
 over both. The lesson is testable. A scalar
 component with `D = 0` wired into a unit-feedback loop through a difference
 junction builds; the same loop with `D = 1` is refused as an
-`AlgebraicCycle` classified `:real`, which the probe in section 8 confirmed.
+`AlgebraicCycle`, which the probe in section 8 confirmed.
 
 ## 4. Ports and storage
 
@@ -294,9 +294,9 @@ against the tree at 0571605 and probed at `h = 1//100`:
 | two-state, two-input, two-output `StateSpace` linearized at `t = 0.3` | `A`, `B`, `C`, `D` recovered to `≈` |
 | the same, built under `(Float64, LinearizeDual)` | builds |
 | scalar `StateSpace`, `D = 0`, in a unit-feedback loop through a difference junction | builds |
-| the same loop with `D = 1` | `AlgebraicCycle`, classification `:real` |
+| the same loop with `D = 1` | `AlgebraicCycle` |
 | `TransferFunction(num = (1,), den = (0.5, 1))` beside `FirstOrderLag(τ = 0.5)`, both from a unit constant, at `t = 1` | outputs equal to the last bit, `0.8646647…`; the realized state `0.4323…`, half the lag's |
-| the strictly proper transfer function in the unit-feedback loop; the lead-lag in the same loop | builds; `AlgebraicCycle`, classification `:real` |
+| the strictly proper transfer function in the unit-feedback loop; the lead-lag in the same loop | builds; `AlgebraicCycle` |
 | generic two-stage forwarding; an inner `y_direct` for every class; `y_direct` as the only producer of a `D = 0` component | `UserCodeFraming`; `ProducedByTwoStages` on the bare port; builds, and the loop is refused |
 | `TransferFunction(num = (1, 2), den = (1, 5))` | type `{1, true, …}`; linearizes to `A = -5`, `B = 1`, `C = -3`, `D = 1` |
 | `TransferFunction(num = (4,), den = (1, 1.2, 4))` linearized, `C (sI - A)⁻¹ B + D` against `G(s)` at `s = 0, i, 2i, 1 + 3i` | agreement to `2.3e-16` or better |

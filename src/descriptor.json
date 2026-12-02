@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://e271828e.github.io/Redstone.jl/stable/descriptor.json",
   "title": "Redstone descriptor",
-  "description": "The projection of a Build, a Deployment or a carrier exception, a failed build's or a service's, to data (spec §13.9, D-432, D-434, D-467, D-468, D-483). Version 1.0. The writer is `descriptor` in src/descriptor.jl; this file is the shape of record, strict about the writer's output: every object closes with additionalProperties false, and a field that does not apply is omitted, never null. The design record is RedstoneInspector.jl/design/descriptor_design.md. Until RedstoneInspector.jl's first release the format stays at version 1.0 and changes freely, the schema requiring each section it gains (D-467, D-483). `name` is optional, a label for the model that a writer outside the core supplies; `descriptor` never writes it.",
+  "description": "The projection of a Build, a Deployment or a carrier exception, a failed build's or a service's, to data (spec §13.9, D-432, D-434, D-467, D-468, D-483). Version 2.0. The writer is `descriptor` in src/descriptor.jl; this file is the shape of record, strict about the writer's output: every object closes with additionalProperties false, and a field that does not apply is omitted, never null. The design record is RedstoneInspector.jl/design/descriptor_design.md. The format stayed at version 1.0 and changed freely until RedstoneInspector.jl's first release, the schema requiring each section it gained, and the bump rules bind from that release (D-467, D-483). Version 2.0 drops the cycle's verdict, its dead hops and its tracing modes (D-493). `name` is optional, a label for the model that a writer outside the core supplies; `descriptor` never writes it.",
   "type": "object",
   "properties": {
     "format_version": { "$ref": "#/definitions/FormatVersion" },
@@ -37,7 +37,7 @@
       "description": "The format's own version, independent of Redstone's. A minor bump only adds fields; a major bump may break readers.",
       "type": "object",
       "properties": {
-        "major": { "type": "integer", "const": 1 },
+        "major": { "type": "integer", "const": 2 },
         "minor": { "type": "integer", "minimum": 0 }
       },
       "required": ["major", "minor"],
@@ -165,36 +165,13 @@
       "additionalProperties": false
     },
     "Cycle": {
-      "description": "An AlgebraicCycle's cluster (§13.8): `members` are component paths in the order the diagnostic lists them; `wires` the cluster's own wires as terminal pairs, primitive output to primitive input; `classification`, `real` or `artificial`, is absent when a failure outside the members' traces threw; `dead` lists every hop the trace found unrouted; `traced` records each member's tracing mode.",
+      "description": "An AlgebraicCycle's cluster (§13.8): `members` are component paths in the order the diagnostic lists them; `wires` the cluster's own wires as terminal pairs, primitive output to primitive input. It carries no verdict on the cycle (D-493).",
       "type": "object",
       "properties": {
         "members": { "type": "array", "items": { "type": "string" } },
-        "wires": { "type": "array", "items": { "$ref": "#/definitions/Wire" } },
-        "classification": { "type": "string", "enum": ["real", "artificial"] },
-        "dead": { "type": "array", "items": { "$ref": "#/definitions/DeadHop" } },
-        "traced": { "type": "array", "items": { "$ref": "#/definitions/TracedMember" } }
+        "wires": { "type": "array", "items": { "$ref": "#/definitions/Wire" } }
       },
-      "required": ["members", "wires", "dead", "traced"],
-      "additionalProperties": false
-    },
-    "DeadHop": {
-      "description": "A hop the trace found unrouted: the member, the input face entering it and the output port that does not route that face.",
-      "type": "object",
-      "properties": {
-        "path": { "type": "string" },
-        "input": { "type": "string" },
-        "output": { "type": "string" }
-      },
-      "required": ["path", "input", "output"],
-      "additionalProperties": false
-    },
-    "TracedMember": {
-      "type": "object",
-      "properties": {
-        "path": { "type": "string" },
-        "mode": { "type": "string", "enum": ["global", "sampled", "structural"] }
-      },
-      "required": ["path", "mode"],
+      "required": ["members", "wires"],
       "additionalProperties": false
     },
     "StructureSection": {

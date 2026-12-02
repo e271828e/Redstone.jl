@@ -946,14 +946,13 @@ function test_library()
         err = failure(() -> build(switch_cycle_model()))
         @test err isa DiagnosticError
         d = only(diagnostics(err))
-        @test d isa AlgebraicCycle && d.classification === :real
+        @test d isa AlgebraicCycle
     end
 
-    @testset "a loop through the input a switch is not picking is real (§5.4, §13.8)" begin
-        # The loop closes once `select` flips, so the hop holds whatever
-        # `select` reads at the probe point, over a scalar and over a vector. The
-        # verdict speaks for the switch's code, whatever feeds `select`: here a
-        # constant, which never flips (§13.8).
+    @testset "a loop through the input a switch is not picking is refused whatever `select` reads (§5.3, §5.5, §13.8)" begin
+        # The build presumes every hop and evaluates none, so the loop is
+        # refused over a scalar and over a vector, with `select` a constant
+        # that never flips to the input on the loop.
         for (switch, gain) in ((Switch{Float64}(), Fn{Float64}(v -> 0.5v)),
                                (Switch{SVector{2, Float64}}(), Fn{SVector{2, Float64}}(v -> 0.5v)))
             for picked in (false, true)
@@ -961,8 +960,8 @@ function test_library()
                     Group((; k = Constant(picked), s = switch, g = gain);
                           input_wires = ("other" => "s/in2",),
                           local_wires = ("k/y" => "s/select", "g/y" => "s/in1", "s/y" => "g/u"))))))
-                @test d isa AlgebraicCycle && d.classification === :real
-                @test isempty(d.dead)
+                @test d isa AlgebraicCycle
+                @test d.members == ["s", "g"] && d.wires == ["s/y" => "g/u", "g/y" => "s/in1"]
             end
         end
     end
@@ -1050,18 +1049,17 @@ function test_library()
         @test build(Select{Float64, FlightLeg}(); activations = (Float64, LinearizeDual)) isa Build
     end
 
-    @testset "a loop through an input a select is not picking is real (§5.4, §13.8)" begin
+    @testset "a loop through an input a select is not picking is refused whatever the leg (§5.3, §5.5, §13.8)" begin
         # The latch starts at each leg in turn, and the loop runs through
-        # `CRUISE`: it closes whenever the leg is `CRUISE`, so the cycle is real
-        # at every start, the two that pick another input included.
+        # `CRUISE`: the build refuses it at every start, the two that pick
+        # another input included.
         for start in instances(FlightLeg)
             d = only(diagnostics(failure(() -> build(
                 Group((; latch = UnitDelay(start), s = Select{Float64, FlightLeg}(), g = Fn{Float64}(v -> 0.5v));
                       input_wires = ("climb" => "s/CLIMB", "descent" => "s/DESCENT", "leg" => "latch/u"),
                       local_wires = ("latch/y" => "s/select", "g/y" => "s/CRUISE", "s/y" => "g/u"))))))
-            @test d isa AlgebraicCycle && d.classification === :real
-            @test isempty(d.dead)
-            @test d.traced == ["s" => :global, "g" => :global]
+            @test d isa AlgebraicCycle
+            @test d.members == ["s", "g"] && d.wires == ["s/y" => "g/u", "g/y" => "s/CRUISE"]
         end
     end
 
@@ -1378,7 +1376,7 @@ function test_library()
         err = failure(() -> build(feedback_loop(RateLimiter(rising = 1.0))))
         @test err isa DiagnosticError
         d = only(diagnostics(err))
-        @test d isa AlgebraicCycle && d.classification === :real
+        @test d isa AlgebraicCycle
         vector_model = fed_by(Constant(SVector(1.0, -1.0)),
                               RateLimiter(rising = 2.0, falling = 5.0, s0 = SVector(0.0, 0.0)))
         vector_sim = Simulation(vector_model; Δt_frame = 1//100, Δt_base = 1//100)
@@ -1422,7 +1420,7 @@ function test_library()
         err = failure(() -> build(feedback_loop(Backlash(width = 1.0))))
         @test err isa DiagnosticError
         d = only(diagnostics(err))
-        @test d isa AlgebraicCycle && d.classification === :real
+        @test d isa AlgebraicCycle
         # The deadband is componentwise, and a scalar width broadcasts with `s0`.
         vector_model = fed_by(Constant(SVector(1.0, -1.0)),
                               Backlash(width = SVector(0.2, 0.4), s0 = SVector(0.0, 0.0)))
@@ -1837,7 +1835,7 @@ function test_library()
         err = failure(() -> build(feedback_loop(1.0)))
         @test err isa DiagnosticError
         d = only(diagnostics(err))
-        @test d isa AlgebraicCycle && d.classification === :real
+        @test d isa AlgebraicCycle
         @test StateSpace(A = [-1.0;;], B = [1.0;;], C = [1.0;;], D = [1.0;;]) isa StateSpace{1, 1, 1, true}
         @test StateSpace(A = [-1.0;;], B = [1.0;;], C = [1.0;;]) isa StateSpace{1, 1, 1, false}
     end
@@ -1972,7 +1970,7 @@ function test_library()
         err = failure(() -> build(feedback_loop(lead_lag())))
         @test err isa DiagnosticError
         d = only(diagnostics(err))
-        @test d isa AlgebraicCycle && d.classification === :real
+        @test d isa AlgebraicCycle
         # The only stages are the arms on `AbstractLinearSystem`, picked by `FT`.
         @test !Redstone.has_stage(y_direct, lag_form())
         @test !Redstone.has_stage(y_state, lead_lag())
@@ -2012,7 +2010,7 @@ function test_library()
         err = failure(() -> build(feedback_loop(DiscreteStateSpace(A = [0.5;;], B = [1.0;;], C = [1.0;;], D = [1.0;;]))))
         @test err isa DiagnosticError
         d = only(diagnostics(err))
-        @test d isa AlgebraicCycle && d.classification === :real
+        @test d isa AlgebraicCycle
         # The initial state is `s0`, the discrete tier's letter, checked as `StateSpace`'s `x0` is.
         @test s_init(DiscreteStateSpace(A = [0.5;;], B = [1.0;;], C = [1.0;;], s0 = 4)) === SVector(4.0)
         @test_throws ArgumentError("`s0` has length 2 where `A` asks for 1") DiscreteStateSpace(
@@ -2114,7 +2112,7 @@ function test_library()
         err = failure(() -> build(feedback_loop(lead_lag_hold)))
         @test err isa DiagnosticError
         d = only(diagnostics(err))
-        @test d isa AlgebraicCycle && d.classification === :real
+        @test d isa AlgebraicCycle
         @test !Redstone.has_stage(y_direct, lag)
         @test !Redstone.has_stage(y_state, lead_lag_hold)
         @test_throws ArgumentError DiscretizedTransferFunction(num = (1,), den = (1, 0), u0 = 1.0)
@@ -2974,14 +2972,13 @@ function test_library()
         @test isapprox(linearization.D, [2.5 -3.0]; atol = 1e-12)
     end
 
-    @testset "a tracking input wired from a clamp of the PID's own output closes an artificial cycle (§5.4)" begin
+    @testset "a tracking input wired from a clamp of the PID's own output closes a cycle (§5.4, §5.5)" begin
         # `u` is a stage-2 output, so `v` makes a feedthrough edge though only the
         # derivative reads it. The limits live inside the PID for this reason.
         err = failure(() -> build(pid_clamp_loop()))
         @test err isa DiagnosticError
         d = only(diagnostics(err))
-        @test d isa AlgebraicCycle && d.classification === :artificial
-        @test d.dead == [("controller", :v, :u)]
+        @test d isa AlgebraicCycle
         @test d.wires == ["controller/u" => "sat/u", "sat/y" => "controller/v"]
     end
 
@@ -2996,19 +2993,17 @@ function test_library()
         @test all(iszero, linearization.B[:, 3])
         frozen_linearization = pid_linearization(scheduled_pid_root(controller; frozen = true), operating_point)
         @test frozen_linearization.D[1, 3] == 0
-        # `y_direct` reads `Kp`, so the hop is live and the cycle real.
+        # A port computed from the own output closes a cycle, through `Kp`, which
+        # `y_direct` reads, and through `Ki`, which only `x_deriv` reads.
         err = failure(() -> build(scheduled_pid_cycle()))
         @test err isa DiagnosticError
         d = only(diagnostics(err))
-        @test d isa AlgebraicCycle && d.classification === :real
-        @test isempty(d.dead)
+        @test d isa AlgebraicCycle
         @test d.wires == ["controller/u" => "gain/u", "gain/y" => "controller/Kp"]
-        # Only `x_deriv` reads `Ki`, so the hop is dead and the cycle artificial.
         err = failure(() -> build(scheduled_pid_cycle(:Ki)))
         @test err isa DiagnosticError
         d = only(diagnostics(err))
-        @test d isa AlgebraicCycle && d.classification === :artificial
-        @test d.dead == [("controller", :Ki, :u)]
+        @test d isa AlgebraicCycle
         samples = loop_samples(sim -> signal(sim, "", :y), scheduled_pid_loop(), 20)
         plain_samples = loop_samples(sim -> signal(sim, "", :y), pid_single_loop(pid_controller(false, false)), 20)
         @test maximum(abs.(samples .- plain_samples)) <= 1e-12
@@ -3134,7 +3129,7 @@ function test_library()
     end
 
     @testset "the tracking PID follows a stateful servo, whose `v` from state closes no cycle (§13.7, §5.4, D-313)" begin
-        # The positive half of the artificial-cycle refusal above.
+        # The positive half of the cycle refusal above.
         gains = (Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1)
         @test build(pid_servo_loop(PID(; gains..., tracking = true, Tt = 1.0)); activations = (Float64, LinearizeDual)) isa Build
         untracked, tracked = (loop_samples(sim -> signal(sim, "", :y), pid_servo_loop(controller), 40)
@@ -3265,32 +3260,26 @@ function test_library()
         @test build(discrete_hold_loop(DiscretePID(; gains..., Tt = 1.0, hold = true))) isa Build
     end
 
-    @testset "a tracking input wired from a clamp of the discrete PID's own output is a real cycle, traced structurally (§5.4, §13.8)" begin
-        # The continuous PID's cycle is artificial with the hop named; a discrete
-        # member admits no tracer scalar, so no hop is found dead.
+    @testset "a tracking input wired from a clamp of the discrete PID's own output closes a cycle (§5.4, §5.5)" begin
         err = failure(() -> build(pid_clamp_loop(DiscretePID(Kp = 1.0, Ki = 0.5, Kd = 0.2, Tt = 1.0, tracking = true))))
         @test err isa DiagnosticError
         d = only(diagnostics(err))
-        @test d isa AlgebraicCycle && d.classification === :real
-        @test isempty(d.dead)
+        @test d isa AlgebraicCycle
         @test d.wires == ["controller/u" => "sat/u", "sat/y" => "controller/v"]
     end
 
     @testset "a tracking controller not engaged follows the selected command through a delay and engages without a bump, and the switch without the delay is a cycle (§13.7, §5.4, §13.8, D-385)" begin
-        # Each sibling's `u` reaches the switch and the switch's output its `v`. A
-        # continuous sibling reads `v` in the derivative alone, so its hop is dead;
-        # a discrete one traces structurally.
+        # Each sibling's `u` reaches the switch and the switch's output its `v`, a
+        # cycle on either tier.
         gains = (Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1)
         discrete_pair = DiscretePID(; gains..., Tt = 0.1, hold = true, tracking = true)
         continuous_pair = PID(; gains..., Tt = 0.1, hold = true, tracking = true)
         d = only(diagnostics(failure(() -> build(standby_siblings(discrete_pair, discrete_pair, DiscreteIntegrator();
                                                                   delay = false)))))
-        @test d isa AlgebraicCycle && d.classification === :real
-        @test isempty(d.dead)
+        @test d isa AlgebraicCycle
         d = only(diagnostics(failure(() -> build(standby_siblings(continuous_pair, continuous_pair, Integrator();
                                                                   delay = false)))))
-        @test d isa AlgebraicCycle && d.classification === :artificial
-        @test d.dead == [("a", :v, :u), ("b", :v, :u)]
+        @test d isa AlgebraicCycle
         @test build(standby_siblings(continuous_pair, continuous_pair, Integrator(); delay = true)) isa Build
         model = standby_siblings(discrete_pair, discrete_pair, DiscreteIntegrator(); delay = true)
         @test build(model; activations = (Float64, LinearizeDual)) isa Build
@@ -3491,24 +3480,20 @@ function test_library()
         end
     end
 
-    @testset "a reference or a tracking input wired from the tracker's own output closes a cycle, real where it enters the direct law (§5.4, §13.8)" begin
-        # `z_ref` enters `u_raw`, so its hop holds on both tiers. `v` reaches the
-        # derivative alone, so the continuous hop is dead, where a discrete member
-        # traces structurally.
+    @testset "a reference or a tracking input wired from the tracker's own output closes a cycle on either tier (§5.4, §5.5)" begin
+        # `z_ref` enters `u_raw` and `v` the integral term alone, and either
+        # closes a cycle.
         gains = tracker_loop_gains()
         for component_type in (LQRTracker, DiscreteLQRTracker)
             d = only(diagnostics(failure(() -> build(tracker_cycle(component_type(; gains...), :z_ref)))))
-            @test d isa AlgebraicCycle && d.classification === :real
-            @test isempty(d.dead)
+            @test d isa AlgebraicCycle
             @test d.wires == ["controller/u" => "feedback/in1", "feedback/y" => "controller/z_ref"]
         end
         d = only(diagnostics(failure(() -> build(tracker_cycle(LQRTracker(; gains..., tracking = true), :v)))))
-        @test d isa AlgebraicCycle && d.classification === :artificial
-        @test d.dead == [("controller", :v, :u)]
+        @test d isa AlgebraicCycle
         @test d.wires == ["controller/u" => "feedback/in1", "feedback/y" => "controller/v"]
         d = only(diagnostics(failure(() -> build(tracker_cycle(DiscreteLQRTracker(; gains..., tracking = true), :v)))))
-        @test d isa AlgebraicCycle && d.classification === :real
-        @test isempty(d.dead)
+        @test d isa AlgebraicCycle
     end
 
     @testset "a cascade of the C172's shape: holding and tracking siblings over a tracker, the tracker's code holding the outer integrators (§13.7, §5.4, D-383, D-385)" begin
@@ -3516,8 +3501,7 @@ function test_library()
         # the cycle runs through the siblings alone; the tracker's `u` reaches the
         # plant, whose `out` is stage 1.
         d = only(diagnostics(failure(() -> build(tracker_cascade(delay = false)))))
-        @test d isa AlgebraicCycle && d.classification === :real
-        @test isempty(d.dead)
+        @test d isa AlgebraicCycle
         @test d.wires == ["a/u" => "sel/in1", "sel/y" => "a/v", "sel/y" => "b/v", "b/u" => "sel/in2"]
         model = tracker_cascade()
         @test build(model) isa Build

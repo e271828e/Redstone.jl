@@ -94,8 +94,8 @@ a stage-2 output, so every input is a feedthrough edge whether `y_direct`
 reads it or not. [§5.4][s5-4]'s last paragraph records this stage-2 conservatism: an
 input consumed only by `x_deriv` still creates the edge. Wire `v` from a
 memoryless clamp of the leaf's own `u` and the build refuses an
-`AlgebraicCycle` classified artificial, with the dead hop naming `v` as the
-face `u` does not route. The remedy is [§5.4][s5-4]'s middle rung, taken: the clamp of
+`AlgebraicCycle`, though `u` does not route `v`, a dead hop by [§5.4][s5-4]'s
+test. The remedy is [§5.4][s5-4]'s middle rung, taken: the clamp of
 a controller's own output is the controller's business, so the limits live
 inside the PID and the correction reads the PID's own fresh `u`, which a
 derivative stage may do. The tracking input then serves what it is for: a
@@ -314,8 +314,8 @@ pays nothing while the path is free. On peak, the hold alone beats ungated
 tracking at its better `Tt`, and the two together beat both.
 
 The tracking variant wired from a memoryless clamp of its own output is
-refused at build, `AlgebraicCycle` with `classification === :artificial`
-and the dead hop `("controller", :v, :u)`. All four variants build under
+refused at build, an `AlgebraicCycle` through the clamp with the wires
+`controller/u → sat/u` and `sat/y → controller/v`. All four variants build under
 `(Float64, LinearizeDual)`. At a free operating point the two hold variants
 linearize as the plain PID, `A = [0 0; 0 -1/τd]`, `B = [Ki -Ki; 0 1/τd]`,
 `C = [1 Kd/τd]`, `D = [Kp (-Kp - Kd/τd)]`, since the correction is
@@ -359,11 +359,9 @@ the integral with the current error and the back-calculation term. That is
 and `u_raw` the update may read. Both outputs come from stage 2, so the
 PID is feedthrough as the continuous one is, and [§5.4][s5-4]'s refusal of a
 tracking input wired from a memoryless clamp of the own `u` holds for the
-same reason. The limits stay inside. One difference in the diagnostic: a
-discrete member traces structurally ([§13.8][s13-8]), its pinned declarations
-admitting no tracer scalar, so the cycle is classified `:real` with no dead
-hop, where the continuous PID's is `:artificial` with the hop named. The
-probe confirmed both.
+same reason. The limits stay inside. The diagnostic is the continuous
+PID's, the members and the wires and no verdict ([§13.8][s13-8]), and the
+probe confirmed it.
 
 ```julia
 function y_direct(c::DiscretePID, (; s, u, Δt))
@@ -485,11 +483,9 @@ their four arms read as section 4's table.
 **A scheduled port is an ordinary input.** `u` is a stage-2 output, so every
 input is a feedthrough edge (section 3, [§5.4][s5-4]). A schedule computed
 memorylessly from the PID's own output closes an `AlgebraicCycle` as a
-clamped `v` does. It is classified real when the parameter enters the
-direct law, as every one but `Ki` and `Tt` does; a scheduled `Ki` or `Tt`
-closes an artificial cycle on the continuous tier, as `v` does, and a real
-one on the discrete tier, where a member traces structurally (section 9,
-[§13.8][s13-8]). One read from a state is fine. Under a `Dual` activation a
+clamped `v` does, on either tier ([§13.8][s13-8]). It does so whether the
+parameter enters the direct law, as every one but `Ki` and `Tt` does, or
+only the integral term, as `v` does. One read from a state is fine. Under a `Dual` activation a
 scheduled gain carries partials, so a linearization sees the coupling
 through the schedule. A model that wants the gain frozen at its
 nominal value routes the port through `Freeze` ([§13.7][s13-7]).

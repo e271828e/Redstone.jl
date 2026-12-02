@@ -2516,11 +2516,10 @@ wants it frozen at its plain `Float64` value routes the port through
 `u` is a stage-2 output, so every input makes a
 [feedthrough](@ref g-feedthrough) edge, whether `y_direct` reads it or not. A
 tracking input wired from a memoryless clamp of the component's own `u` is
-refused as an `AlgebraicCycle` classified [artificial](@ref g-algebraic-loop).
-`v` serves a value published from state, such as a stateful actuator's position.
-A parameter port computed memorylessly from `u` closes a cycle too, artificial
-for `Ki` and `Tt`, which only the derivative reads, and real for the others. One
-read from a state is fine.
+refused as an `AlgebraicCycle`, though `y_direct` does not read `v`. `v` serves a
+value published from state, such as a stateful actuator's position. A parameter
+port computed memorylessly from `u` closes a cycle too, `Ki` and `Tt` included,
+which only the derivative reads. One read from a state is fine.
 
 # Keywords
 
@@ -2574,8 +2573,7 @@ end
 # of the broadcast `V` is the sum of the keywords' `zero`s. `s_update` writes
 # the code to the store from `u_raw` at the tick, and `y_state` publishes it
 # from stage 1 at the next. The component never reads its own code, since its
-# own windup is the correction's. A discrete member's dependences are traced
-# from its structure, so no hop is named dead.
+# own windup is the correction's.
 """
     DiscretePID(; Kp, Ki = 0.0, Kd = 0.0, τd = 0.1, Tt = Inf, u_min = -Inf, u_max = Inf,
                   b = 1.0, c = 0.0, hold::Bool = false, tracking::Bool = false) -> DiscretePID
@@ -2653,8 +2651,8 @@ hold engages. As a stage-1 port the code closes no cycle through the outer
 controller's `u`.
 
 A tracking input wired from a memoryless clamp of the component's own `u` is
-refused as an `AlgebraicCycle`, as for `PID`, but classified real. A parameter
-port computed memorylessly from `u` closes a cycle likewise.
+refused as an `AlgebraicCycle`, as for `PID`, though `y_direct` does not read
+`v`. A parameter port computed memorylessly from `u` closes a cycle likewise.
 
 # Keywords
 
@@ -2868,11 +2866,10 @@ spelling.
 [feedthrough](@ref g-feedthrough) edge, whether `y_direct` reads it or not. An
 `x` assembled from what the plant publishes from state, and a `z` selected from
 the same, close no loop. A `z_ref` computed memorylessly from the component's
-own `u` closes an `AlgebraicCycle` classified real, since the direct law reads
-it. A tracking input wired from a memoryless clamp of `u` closes one classified
-[artificial](@ref g-algebraic-loop), since only the derivative reads it. A
-parameter port computed memorylessly from `u` closes a cycle too, artificial for
-`K_int` and `Tt` and real for the others.
+own `u` closes an `AlgebraicCycle`, and the direct law reads it. A tracking
+input wired from a memoryless clamp of `u` closes one too, though only the
+derivative reads it. A parameter port computed memorylessly from `u` closes a
+cycle as well, `K_int` and `Tt` included, which only the derivative reads.
 
 The component publishes no saturation code. The gains are designed outside, from
 [`trim!`](@ref Redstone.trim!) and [`linearize`](@ref Redstone.linearize).
@@ -2934,9 +2931,8 @@ end
 # `hold` is the parameter `Hold` and `tracking` the parameter `Track`.
 # `s_update` writes the code to the store from `u_raw` at the tick, and
 # `y_state` publishes it from stage 1 at the next. The component never reads its
-# own code, since its own windup is the correction's. A discrete member's
-# dependences are traced from its structure, so no hop is named dead. The
-# keywords are those of `LQRTracker`, with the same meanings and defaults.
+# own code, since its own windup is the correction's. The keywords are those
+# of `LQRTracker`, with the same meanings and defaults.
 """
     DiscreteLQRTracker(; K_fbk, K_fwd, K_int = zero(SMatrix{NU, NZ, Float64}),
                        x_trim = zero(SVector{NX, Float64}), u_trim = zero(SVector{NU, Float64}),
@@ -3005,8 +3001,8 @@ component's `u`.
 `u` is a stage-2 output, so every input makes a
 [feedthrough](@ref g-feedthrough) edge, as for `LQRTracker`. A `z_ref` or a
 tracking input computed memorylessly from the component's own `u` is refused as
-an `AlgebraicCycle` classified real. A parameter port computed memorylessly from
-`u` closes a cycle likewise.
+an `AlgebraicCycle`. `y_direct` reads `z_ref` and not `v`. A parameter port
+computed memorylessly from `u` closes a cycle likewise.
 
 # Keywords
 

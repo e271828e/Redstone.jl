@@ -355,7 +355,7 @@ function test_descriptor()
             value = descriptor(built)
             round_trip(value)
             @test keys(value) == (:format_version, :redstone_version, :kind, :build)
-            @test value.format_version == (major = 1, minor = 0)
+            @test value.format_version == (major = 2, minor = 0)
             @test value.redstone_version == string(pkgversion(Redstone))
             @test value.kind == "build"
             @test value == descriptor(built)
@@ -458,8 +458,8 @@ function test_descriptor()
         cycle = only(body.diagnostics).cycle
         source = only(diagnostics(err))
         @test cycle.members == source.members && all(m in node_paths for m in cycle.members)
-        @test cycle.classification == "real" && cycle.dead == []
-        @test cycle.traced == [(path = m, mode = string(mode)) for (m, mode) in source.traced]
+        # The members and the wires, and nothing else: no verdict (D-493).
+        @test keys(cycle) == (:members, :wires)
         for wire in cycle.wires, endpoint in (wire.from, wire.to)
             @test endpoint.path in node_paths
             node = only(node for node in body.structure.nodes if node.path == endpoint.path)
@@ -477,31 +477,6 @@ function test_descriptor()
         @test cycle.members == ["loop/a", "loop/b"]
         @test cycle.wires == [(from = (path = "loop/a", port = "out"), to = (path = "loop/b", port = "e")),
                               (from = (path = "loop/b", port = "out"), to = (path = "loop/a", port = "e"))]
-        # An artificial loop with a dead hop and a sampled member.
-        err = failure(() -> build(
-            Group((m = Piecewise(), g1 = Gain(1.0), g2 = Gain(1.0));
-                  local_wires = ("m/F" => "g2/e", "g2/out" => "m/g", "g1/out" => "m/v"),
-                  input_wires = ("r" => "g1/e", "f" => "m/f"))))
-        cycle = only(descriptor(err).failure.diagnostics).cycle
-        @test cycle.classification == "artificial"
-        @test cycle.dead == [(path = "m", input = "g", output = "F")]
-        @test cycle.traced == [(path = "m", mode = "global"), (path = "g2", mode = "global")]
-        round_trip(descriptor(err))
-        # A member whose trace throws traces structurally, and the cluster is classified.
-        err = failure(() -> build(Group((a = TypedGain(), b = TypedGain());
-                                        local_wires = ("a/out" => "b/e", "b/out" => "a/e"))))
-        cycle = only(descriptor(err).failure.diagnostics).cycle
-        @test cycle.classification == "real"
-        @test cycle.traced == [(path = "a", mode = "structural"), (path = "b", mode = "structural")]
-        # A failure outside every member's trace ships the cluster unclassified: no
-        # `classification` key. No build here reaches it, so the carrier is made by hand.
-        source = only(diagnostics(err))
-        unclassified = DiagnosticError(Diagnostic[AlgebraicCycle(members = source.members,
-                                                                 wires = source.wires)],
-                                       Diagnostic[], err.structure)
-        cycle = only(descriptor(unclassified).failure.diagnostics).cycle
-        @test !haskey(cycle, :classification) && cycle.dead == [] && cycle.traced == []
-        round_trip(descriptor(unclassified))
     end
 
     @testset "a probe throw is fail-fast with the function and the cause's line (§13.2, §13.9, D-434)" begin
@@ -716,7 +691,7 @@ function test_descriptor()
     @testset "a bare face's name and a bare endpoint's port are `u` or `y`, at version one (§13.9, D-437)" begin
         value = descriptor(build(bare_ports_world()))
         round_trip(value)
-        @test value.format_version == (major = 1, minor = 0)
+        @test value.format_version == (major = 2, minor = 0)
         body = value.build
         flow = node_at(body, "plant/loop/flow")
         @test [face.name for face in flow.inputs] == ["u"] && [face.name for face in flow.outputs] == ["y"]

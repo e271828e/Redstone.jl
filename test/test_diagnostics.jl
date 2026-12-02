@@ -426,14 +426,6 @@ function diagnostics_kind_set()
             # the nominal evaluation and activation
             AlgebraicCycle(members = ["a/b", "a/c"],
                            wires = ["a/b/y" => "a/c/u", "a/c/y" => "a/b/u"]),
-            AlgebraicCycle(members = ["a/b", "a/c"],
-                           wires = ["a/b/y" => "a/c/u", "a/c/y" => "a/b/u"],
-                           classification = :artificial, dead = [("a/c", :u, :y)],
-                           traced = ["a/b" => :global, "a/c" => :sampled]),
-            AlgebraicCycle(members = ["a/b", "a/c"],
-                           wires = ["a/b/y" => "a/c/u", "a/c/y" => "a/b/u"],
-                           classification = :real,
-                           traced = ["a/b" => :structural, "a/c" => :structural]),
             ProducedByTwoStages(path = "a/b", ports = [:y, :z]),
             DeclaredNotProduced(path = "a/b", ports = [:y], products = [:z],
                                 state_fields = [:q]),
@@ -1083,9 +1075,6 @@ function diagnostics_kind_set()
               "`c`: event `fire`'s handler must be a NamedTuple, got Int64 (§5.2)"
         @test startswith(message(DeviceContractMismatch(device = "device 1 (Pad)", reason = :detached)),
                          "device 1 (Pad) was detached — ")
-        @test occursin("`m`'s `y` does not route `u`",
-                       message(AlgebraicCycle(members = ["a", "m"], wires = ["a/y" => "m/u", "m/y" => "a/u"],
-                                              classification = :artificial, dead = [("m", :u, :y)])))
         @test startswith(message(DeclarationOnWrongTier(path = "d", declaration = :u_types,
                                                         reason = :pinned_entry, entry = :u)),
                          "`d`: entry `u` is declared `Pinned` in `u_types`, ")
@@ -1440,63 +1429,19 @@ function diagnostics_kind_set()
                                                  reason = :not_a_type)),
                          "`a/b`: port `y` declares nothing, which is no type")
 
-        # The cycle's three forms (§5.5, §13.8, D-245), over constructed values: the
-        # cluster's wires read as one loop, and the classification, where there is
-        # one, names the dead hops in the ladder's own words.
-        rendered = message(AlgebraicCycle(members = ["plant", "sum", "ctl"],
-                                          wires = ["plant/power" => "sum/b",
-                                                   "sum/e" => "ctl/e",
-                                                   "ctl/out" => "plant/u"]))
-        @test occursin("plant/power → sum/b, sum/e → ctl/e, ctl/out → plant/u", rendered)
-        @test occursin("break it with a state", rendered) && occursin("UnitDelay", rendered) &&
-              occursin("makes the signal discrete", rendered)
-        # Artificial: the hop, then §5.4's two exits, each dead member named once.
-        rendered = message(AlgebraicCycle(members = ["d", "g"],
-                                          wires = ["d/y" => "g/e", "g/out" => "d/b"],
-                                          classification = :artificial,
-                                          dead = [("d", :b, :y)],
-                                          traced = ["d" => :global, "g" => :global]))
-        @test occursin("artificial at port level", rendered)
-        # A hop traced globally names the branches it could miss and what follows
-        # if one routes it (§13.8).
-        @test occursin("`d`'s `y` does not route `b` (on the branches taken at the build's " *
-                       "probe; if a branch on a value other than a `Bool` or enum leaf routes " *
-                       "it, the loop is real); split `d`, or narrow", rendered)
-        # Real with a dead chord: the hop is still listed, as a wire to delete,
-        # with no clause, and the global trace is "traced", never "exactly".
-        rendered = message(AlgebraicCycle(members = ["s", "g", "i"],
-                                          wires = ["s/e" => "g/e", "s/e" => "i/b",
-                                                   "g/out" => "s/a", "i/y" => "s/b"],
-                                          classification = :real, dead = [("i", :b, :y)],
-                                          traced = ["s" => :global, "g" => :global, "i" => :global]))
-        @test occursin("(all traced from their code); `i`'s `y` does not route `b`, " *
-                       "a wire the loop does not need", rendered)
-        @test !occursin("exactly", rendered)
-        # The mode rides in the message: a structural map can never kill a hop.
-        rendered = message(AlgebraicCycle(members = ["p", "q"],
-                                          wires = ["p/b" => "q/a", "q/b" => "p/a"],
-                                          classification = :real,
-                                          traced = ["p" => :structural,
-                                                    "q" => :structural]))
-        @test occursin("`p`, `q` assumed from their declarations", rendered)
-        # The sampled fallback rides in both forms: as the mode phrase under a
-        # real verdict, and as the caveat on a hop it found under an artificial
-        # one, an untaken branch being its only miss (§13.8, D-012).
-        rendered = message(AlgebraicCycle(members = ["m", "g1", "g2"],
-                                          wires = ["m/F" => "g1/e", "g1/out" => "m/f"],
-                                          classification = :real, dead = [("m", :g, :F)],
-                                          traced = ["m" => :sampled, "g1" => :global,
-                                                    "g2" => :global]))
-        @test occursin("`m` checked at sampled states, the rest traced from their code",
-                       rendered)
-        rendered = message(AlgebraicCycle(members = ["m", "g2"],
-                                          wires = ["m/F" => "g2/e", "g2/out" => "m/g"],
-                                          classification = :artificial,
-                                          dead = [("m", :g, :F)],
-                                          traced = ["m" => :sampled, "g2" => :global]))
-        @test occursin("on the sampled paths; an untaken branch may still route it",
-                       rendered)
-        @test !occursin("build's probe", rendered)
+        # The cycle's one form (§5.5, §13.8, D-493), over a constructed value: the
+        # cluster's wires read as one loop, then every exit, the delay with its
+        # tier caveat and the ladder's two remedies, and no verdict.
+        @test message(AlgebraicCycle(members = ["plant", "sum", "ctl"],
+                                     wires = ["plant/power" => "sum/b",
+                                              "sum/e" => "ctl/e",
+                                              "ctl/out" => "plant/u"])) ==
+              "algebraic loop among `plant`, `sum`, `ctl`: " *
+              "plant/power → sum/b, sum/e → ctl/e, ctl/out → plant/u — " *
+              "break it with a state, a `y_state` port, or a `UnitDelay`, which makes the " *
+              "signal discrete, sampled every base tick and held in between (§5.5); if a " *
+              "member's stage 2 does not use its input on the loop, narrow that member's " *
+              "contract or split it (§5.4)"
 
         # The checkpoint's kinds read for both doors, `restore!` and replay's entry
         # pass, since the kind carries no operation (D-274): the checkpoint, never

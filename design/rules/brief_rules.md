@@ -25,8 +25,8 @@ below, written to these rules.
   tree or a REPL before it enters a brief or an entry; roadmap counts are
   stale by the time later steps launch. A `name = ` grep counts keyword
   arguments as locals. A specialization claim is probed, never derived
-  from signatures. "Closes a cycle as X does" is a classification claim:
-  probe real against artificial per port.
+  from signatures. "Closes a cycle as X does" is probed per port, by
+  building the loop.
 - Line numbers come from `git show HEAD:file`, never the working tree, and
   the brief names the tip's hash; a brief written before another increment
   lands is rebased at the new tip, every line recounted. A cited block

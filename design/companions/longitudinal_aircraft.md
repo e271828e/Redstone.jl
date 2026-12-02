@@ -355,8 +355,8 @@ pilot flies it tracks the pilot's commands, so at the engage every
 integrator holds nearly the value that reproduces the current command.
 Without the delays the tracking wires close an algebraic loop through each
 switch, and the build refuses the model with two `AlgebraicCycle`
-diagnostics, both real ([§13.8][s13-8]): the pitch-rate loop with the elevator's
-switch, and the airspeed loop with the throttle's.
+diagnostics ([§13.8][s13-8]), the pitch-rate loop with the elevator's
+switch and the airspeed loop with the throttle's.
 
 The flag is latched. One staged `engage` would otherwise reach the
 continuous switches at the next frame, the pitch-rate loop at its next

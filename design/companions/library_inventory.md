@@ -409,8 +409,8 @@ continuous-reset contract too.
 The PID assembly of library components, the first variant as a `Group`, is an
 example model in the tests, the inspector's example beside the component, not a
 library row. A tracking leaf wired from a memoryless clamp of its own output
-is refused as an artificial cycle ([§5.4][s5-4]), which is why the limits live inside
-the component.
+is refused as an `AlgebraicCycle`, artificial by [§5.4][s5-4]'s test, which is why the
+limits live inside the component.
 
 ### Additions to shipped components
 

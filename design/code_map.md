@@ -28,9 +28,9 @@ Spec: §14.10, D-475.
 
 The package module: the dependencies and the include order the other files load
 in: leaves, diagnostics, declare, assembly, structure, store, executor, build,
-tracer, readers, deployment, dataplane, checkpoint, trace, roster, bindings,
-control, devices, conditions, model, stepper, frame, trim, linearize, sim,
-show, descriptor, library, precompile. The module's `__init__` stays in
+readers, deployment, dataplane, checkpoint, trace, roster, bindings, control,
+devices, conditions, model, stepper, frame, trim, linearize, sim, show,
+descriptor, library, precompile. The module's `__init__` stays in
 linearize.jl, beside the `labeled` whose hint it registers.
 The model layer sits between the executor layer and the runtime, by the rule
 in the `src/model.jl` entry.
@@ -125,7 +125,8 @@ Spec: §11.2, §11.4, §11.6, §14.4.
   probes, and `cell_layout` raises `MissingProbeValue` (§9.3).
 - `ProbeTag`/`ProbeDual`, the canonical probe scalar (§9.4).
 - The probe's embedding of products, `_embed`.
-- `_probe_direct!`, shared with the classifier's prefix probe.
+- `_probe_direct!`, one component's stage-2 probe, the body of the probe's
+  topological loop.
 - The return checks `_check_derivative`, `_check_update`, `_check_state_write`
   and `_check_handler` hold a return to the declared shape, bare or named,
   a bare store's failure on its letter (§9.5, D-438).
@@ -501,7 +502,7 @@ D-459, D-460, D-461, D-463, D-465, D-466, D-484, D-485, D-486.
   JSON and JSONSchema as the suite's dependencies alone.
 
 Spec: §8.5, §9.1, §9.2, §13.2, §13.8, §13.9, D-168, D-211, D-237, D-261, D-432,
-D-433, D-434, D-437, D-439, D-466, D-467, D-468, D-478, D-484.
+D-433, D-434, D-437, D-439, D-466, D-467, D-468, D-478, D-484, D-493.
 
 ### `src/devices.jl`
 
@@ -658,7 +659,7 @@ Appendix C, D-027, D-058, D-059, D-157, D-187, D-203, D-214, D-215, D-222,
 D-225, D-250, D-255, D-256,
 D-261, D-262, D-263, D-272, D-274, D-276, D-277, D-316, D-318, D-319, D-320,
 D-406, D-437, D-438, D-444, D-445, D-449, D-450, D-452, D-459, D-460, D-462,
-D-463, D-465, D-484, D-485, D-486, D-490, D-492.
+D-463, D-465, D-484, D-485, D-486, D-490, D-492, D-493.
 
 ### `src/executor.jl`
 
@@ -1585,26 +1586,6 @@ D-478.
 
 Spec: §11.5, §12.6, §12.7, §14.5, D-029, D-038, D-101, D-176, D-217, D-218,
 D-254, D-255, D-260, D-261, D-274, D-317, D-319.
-
-### `src/tracer.jl`
-
-- `Tracer{S}`, §13.8's set-propagation scalar. It is global on `true` and sampled
-  on `false`, and `Undecidable` is the marker between them.
-- The leaf-wise lift and tag walks `_lift`, `_tag` and `_sample`.
-- `_classify`, the schedule-free verdict at the probe point, with its prefix
-  probe and D-245's port-graph verdict, and `_trace_member`, one member's map
-  under its own catch: an evaluation per combination of the values of the
-  member's `Bool` and enum leaves, among its inputs and its modes, through
-  `_member_inputs`, `_is_bool_or_enum`, `_every_value` and
-  `_substitute_leaves!`, the sampled fallback at a fixed seed, and structure
-  alone past the cap or on a throw (§13.8, D-491).
-- `_face_value`, an in-cluster face's value: `probe_value`'s, or built field
-  by field where the chain has none (§13.8).
-- The probe reads each contract keyed, a bare one's port under its face `u`
-  or `y`, and build.jl's `_keyed_return` keys a bare port's return by the
-  declared shape (D-437).
-
-Spec: §5.4, §13.8, §9.3, D-012, D-140, D-245, D-437, D-491.
 
 ### `src/trim.jl`
 

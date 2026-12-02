@@ -194,8 +194,7 @@ residue is *decomposed* into one `AlgebraicCycle` per strongly connected cluster
 below (§13.8, D-012), which is why `edges` keeps each dependence's port and face,
 which Kahn itself discards.
 """
-function _outputs(structure::Structure, decls::Vector{Decls},
-                  stage1::Vector, mstores::Vector)
+function _outputs(structure::Structure, decls::Vector{Decls}, stage1::Vector)
     n_components = length(structure.components)
     ports = [Symbol[keys(keyed_outs(decls[ci]))...] for ci in 1:n_components]
     stage1_names = [Symbol[keys(stage1[ci])...] for ci in 1:n_components]
@@ -232,8 +231,7 @@ function _outputs(structure::Structure, decls::Vector{Decls},
     end
 
     isempty(remaining) ||
-        throw(DiagnosticError(_cycle_diagnostics(structure, edges, remaining, order, decls,
-                                                 stage1, mstores)))
+        throw(DiagnosticError(_cycle_diagnostics(structure, edges, remaining)))
     Outputs([ComponentOutputs(entry.path, stage1_names[ci], stage2_names[ci])
              for (ci, entry) in enumerate(structure.components)], order)
 end
@@ -244,13 +242,10 @@ component of the subgraph induced on the unplaced components is one cluster and
 one diagnostic; the innocent downstream cone the residue also holds lies in no
 such component and is reported nowhere. `members` is the depth-first preorder
 along the cluster's own wires from its lowest flatten index, neighbours taken in
-flatten order, and `wires` follows the members. Each cluster is then handed to
-the tracer for §13.8's classification, `placed` being the acyclic prefix its
-out-of-cycle faces read from.
+flatten order, and `wires` follows the members.
 """
 function _cycle_diagnostics(structure::Structure, edges::Vector{Vector{Tuple{Int,Symbol,Symbol}}},
-                            remaining::Set{Int}, placed::Vector{Int},
-                            decls::Vector{Decls}, stage1::Vector, mstores::Vector)
+                            remaining::Set{Int})
     nodes = sort!(collect(remaining))
     successors = [Int[] for _ in structure.components]  # producer → consumer, inside the residue
     for ci in nodes, (producer_ci, _, _) in edges[ci]
@@ -279,8 +274,7 @@ function _cycle_diagnostics(structure::Structure, edges::Vector{Vector{Tuple{Int
                                         _named(path_at(order[consumer_position]), face_name, "/")
                                         for (producer_position, consumer_position,
                                              port_name, face_name) in wires])
-        push!(clusters, (minimum(scc), _classify(cycle, order, edges, placed, structure, decls,
-                                                 stage1, mstores)))
+        push!(clusters, (minimum(scc), cycle))
     end
     sort!(clusters; by = first)
     Diagnostic[cycle for (_, cycle) in clusters]
@@ -989,7 +983,7 @@ function _nominal(structure::Structure)
     workspaces = _workspaces(structure, Float64)
 
     stage1 = probe_stage1(structure, decls, workspaces, mstores, Float64)
-    outputs = _outputs(structure, decls, stage1, mstores)
+    outputs = _outputs(structure, decls, stage1)
     layout = cell_layout(structure, decls, Float64)
     products = probe_stage2(structure, decls, stage1, outputs.order, layout,
                             workspaces, mstores, nothing, Float64)
@@ -1145,9 +1139,8 @@ end
 
 """
 One component's stage-2 probe, writing its complete product into `products[ci]`:
-the body of `probe_stage2`'s topological loop, factored so the cycle classifier
-can run the same chain over the acyclic prefix Kahn did place (§13.8). A
-component with no `y_direct`, and a frozen one, is a no-op.
+the body of `probe_stage2`'s topological loop. A component with no `y_direct`,
+and a frozen one, is a no-op.
 """
 function _probe_direct!(products::Vector{NamedTuple}, ci::Int, structure::Structure,
                         decls::Vector{Decls}, stage1,

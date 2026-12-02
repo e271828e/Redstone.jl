@@ -999,73 +999,24 @@ message(d::IllegalStoreField) =
 """
 §5.5, §13.8: one strongly connected cluster of the stage-2 feedthrough graph.
 `members` are component paths in walk order and `wires` the cluster's own
-wires as `producer/port => consumer/face`, in the same order. The
-classification is D-245's graph verdict, `nothing` when a failure outside
-the members' traces threw; `dead` lists every hop the trace found unrouted, as
-(member, input face, output port); `traced` records each member's mode,
-`:global`, `:sampled` or `:structural`.
+wires as `producer/port => consumer/face`, in the same order. It carries no
+verdict on the cycle (D-493).
 """
 Base.@kwdef struct AlgebraicCycle <: Diagnostic
     members::Vector{String}
     wires::Vector{Pair{String,String}}
-    classification::Union{Nothing,Symbol} = nothing
-    dead::Vector{Tuple{String,Symbol,Symbol}} = Tuple{String,Symbol,Symbol}[]
-    traced::Vector{Pair{String,Symbol}} = Pair{String,Symbol}[]
 end
 path(d::AlgebraicCycle) = first(d.members)
 
-# The cluster read out: its wires as one loop, a dead hop in the ladder's own
-# words, and the per-member tracing modes as one phrase (§13.8, D-245).
+# The cluster read out: its wires as one loop, then every exit, the delay with
+# its tier caveat and the ladder's two remedies (§13.8, D-140, D-493).
 _wirelist(wires) = join(("$p → $c" for (p, c) in wires), ", ")
-_hop((member, face, output_port)) = "`$member`'s `$output_port` does not route `$face`"
 
-function _modes(traced)
-    members_in(mode) = ["`$member`" for (member, tracing) in traced if tracing === mode]
-    structural, sampled = members_in(:structural), members_in(:sampled)
-    phrases = String[]
-    isempty(structural) ||
-        push!(phrases, join(structural, ", ") * " assumed from " *
-                       (length(structural) == 1 ? "its" : "their") * " declarations")
-    isempty(sampled) || push!(phrases, join(sampled, ", ") * " checked at sampled states")
-    any(tracing === :global for (_, tracing) in traced) &&
-        push!(phrases, (isempty(phrases) ? "all" : "the rest") * " traced from their code")
-    join(phrases, ", ")
-end
-
-# The ladder's two exits (§13.8, D-140), each dead member named once.
-_cycle_hint(dead) =
-    join((let dead_faces = unique(face for (hop_member, face, _) in dead
-                                  if hop_member == member)
-              "split `$member`, or narrow the neighbor's contract if " *
-              join(("`$face`" for face in dead_faces), ", ") *
-              " " *
-              (length(dead_faces) == 1 ? "is" : "are") *
-              " consumed only in a fallback branch"
-          end for member in unique(first.(dead))), "; ") * " (§5.4)"
-
-const _BREAK_CYCLE = "break it with a state, a `y_state` port, or a `UnitDelay`, " *
-    "which makes the signal discrete, sampled every base tick and held in between (§5.5)"
-
-function message(d::AlgebraicCycle)
-    head = "algebraic loop among $(_namelist(d.members)): $(_wirelist(d.wires))"
-    d.classification === nothing && return "$head — $_BREAK_CYCLE"
-    if d.classification === :real
-        sentence = "$head — real: direct dependencies run all the way around it ($(_modes(d.traced)))"
-        for hop in d.dead
-            sentence *= "; $(_hop(hop)), a wire the loop does not need"
-        end
-        return "$sentence; $_BREAK_CYCLE"
-    end
-    # Each dead hop says what its trace can miss: an untaken branch on the
-    # sampled paths, a branch at the probe on a value neither a `Bool` nor an enum (§13.8).
-    member_tracing = Dict(d.traced)
-    hops = join((_hop(hop) * (get(member_tracing, first(hop), :global) === :sampled ?
-                              " (on the sampled paths; an untaken branch may still route it)" :
-                              " (on the branches taken at the build's probe; if a branch on " *
-                              "a value other than a `Bool` or enum leaf routes it, the loop is real)")
-                 for hop in d.dead), ", ")
-    "$head — artificial at port level: $hops; $(_cycle_hint(d.dead))"
-end
+message(d::AlgebraicCycle) =
+    "algebraic loop among $(_namelist(d.members)): $(_wirelist(d.wires)) — " *
+    "break it with a state, a `y_state` port, or a `UnitDelay`, which makes the signal " *
+    "discrete, sampled every base tick and held in between (§5.5); if a member's stage 2 " *
+    "does not use its input on the loop, narrow that member's contract or split it (§5.4)"
 
 "§8.3: one port written by both stages."
 Base.@kwdef struct ProducedByTwoStages <: Diagnostic

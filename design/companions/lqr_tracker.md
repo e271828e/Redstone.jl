@@ -288,8 +288,8 @@ transient, the `Tt` squeeze of `pid_anti_windup.md` section 3, and that
 companion's cascade table ranks tracking alone as the weakest variant and
 hold with tracking as the best. Following the inner tracker's `u` meets a
 second problem: `u` is stage 2, so the outer `u` to the inner `z_ref` and the
-inner `u` back to the outer `v` is an algebraic cycle, classified real on the
-discrete tier, and a `UnitDelay` has to break it.
+inner `u` back to the outer `v` is an algebraic cycle on either tier, and a
+`UnitDelay` has to break it.
 
 **The discrete tier makes the FlightPhysics mechanism legitimate.** The
 objection to a code from a clamp is that it flips inside a step, a mode made
@@ -357,9 +357,9 @@ fed zero while not in command, since the shipped tracking variant has no
 
 | probe | result |
 |---|---|
-| discrete siblings, `v` from the `Switch` output | `AlgebraicCycle`, classification `:real` |
+| discrete siblings, `v` from the `Switch` output | `AlgebraicCycle` |
 | the same through a `UnitDelay` | builds |
-| continuous siblings, `v` from the `Switch` output | `AlgebraicCycle`, classification `:artificial` |
+| continuous siblings, `v` from the `Switch` output | `AlgebraicCycle` |
 | the same through a `UnitDelay` | builds |
 | the engaged sibling tracking its own one-tick-old output, against a plain PID, over 4 s, `Tt = 1` | plant outputs within about `0.02` on a response of about `6` |
 | switchover after 2 s with the other sibling in command, plain siblings | bump `4.76` |
@@ -367,7 +367,7 @@ fed zero while not in command, since the shipped tracking variant has no
 | the same, `Ki` zero while not in command, `Tt = 1` | bump about `0.7` |
 | the same, `Ki` zero while not in command, `Tt = 0.1` | bump of a few thousandths |
 
-Two lessons beyond the classifications. Tracking without the error gated
+Two lessons beyond the refusals. Tracking without the error gated
 off leaves `u_raw = v + Tt Ki e` in standby, which is most of the `1.92`.
 And a standby controller chases a moving target with lag `Tt`, since its `v` and
 its own proportional term both move while the other controller flies the plant,

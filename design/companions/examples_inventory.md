@@ -253,7 +253,7 @@ within a tolerance, with its peak below a bound and its airspeed excursion
 at a pinned value. Each sensor's measurements change only at its ticks,
 each noise has its declared deviation, to 10%, and the five noises are
 pairwise uncorrelated. The piloted loop
-without its delays is refused with one real cycle per switch. Its staged
+without its delays is refused with one cycle per switch. Its staged
 commands land on pinned snapshots. The standby cascade stays within pinned
 gaps of the pilot's commands, and its outer loops within pinned gaps of
 the measurements they track. The latched engage moves the switches and

@@ -154,13 +154,12 @@ function build_schedule()
         # the walk from the lowest flatten index, and the wires behind it
         @test d.members == ["plant", "sum", "ctl"]
         @test d.wires == ["plant/power" => "sum/b", "sum/e" => "ctl/e", "ctl/out" => "plant/u"]
-        # The trace's verdict over this same cluster is asserted below.
     end
 end
 
-# --- the algebraic-cycle clusters (§5.5, §13.8, D-012, D-245) ------------------
-# The SCC decomposition, then the trace's verdict over it: kind and payload only
-# (§13.2). The three message forms are rendered in `test_diagnostics.jl`.
+# --- the algebraic-cycle clusters (§5.5, §13.8, D-012, D-493) ------------------
+# The SCC decomposition: kind and payload only (§13.2). The message is rendered
+# in `test_diagnostics.jl`.
 
 function build_algebraic_cycles()
     @testset "each cluster is one diagnostic and the tail is in none (§13.8, D-012)" begin
@@ -190,7 +189,7 @@ function build_algebraic_cycles()
         @test d.wires == ["plant/power" => "plant/u"]
     end
 
-    @testset "a tangle is one cluster with every wire among its members (§13.8, D-245)" begin
+    @testset "a tangle is one cluster with every wire among its members (§13.8, D-012)" begin
         # Two loops sharing `s`: one cluster, and every wire among its members,
         # the chord `s/e → i/b` included.
         d = only(diagnostics(failure(() -> build(
@@ -203,367 +202,26 @@ function build_algebraic_cycles()
                           "g/out" => "s/a", "i/y" => "s/b"]
     end
 
-    @testset "a loop every hop routes is real (§13.8)" begin
-        d = only(diagnostics(failure(() -> build(feedback_model(feedback_port = "power")))))
-        @test d.classification === :real
-        @test isempty(d.dead)
-        @test d.traced == ["plant" => :global, "sum" => :global, "ctl" => :global]
-        # A self-wire is one hop and the same verdict.
-        d = only(diagnostics(failure(() -> build(
-            Group((plant = Plant(),); local_wires = ("plant/power" => "plant/u",))))))
-        @test d.classification === :real && isempty(d.dead)
-        @test d.traced == ["plant" => :global]
-    end
-
-    @testset "a hop stage 2 does not route makes the loop artificial (§5.4, §13.8)" begin
-        # `DerivativeFed` consumes `b` in `x_deriv` alone, so the wire
-        # closing the loop through `b` is §5.4's false dependency.
+    @testset "a loop through a hop stage 2 does not route is refused all the same, and carries no verdict (§5.3, §13.8, D-493)" begin
+        # `DerivativeFed` consumes `b` in `x_deriv` alone, so by §5.4's test the
+        # loop through `b` is artificial; the build presumes the hop and evaluates
+        # none. The payload is the members and the wires, and nothing else.
         d = only(diagnostics(failure(() -> build(
             Group((d = DerivativeFed(), g = Gain(1.0));
                   local_wires = ("d/y" => "g/e", "g/out" => "d/b"), input_wires = "a" => "d/a")))))
-        @test d.classification === :artificial
-        @test d.dead == [("d", :b, :y)]
-        @test d.traced == ["d" => :global, "g" => :global]
-        # The same pair closed through `a`, which stage 2 does route, is real.
-        d = only(diagnostics(failure(() -> build(
-            Group((d = DerivativeFed(), g = Gain(1.0));
-                  local_wires = ("d/y" => "g/e", "g/out" => "d/a"), input_wires = "b" => "d/b")))))
-        @test d.classification === :real && isempty(d.dead)
+        @test d isa AlgebraicCycle
+        @test d.members == ["d", "g"]
+        @test d.wires == ["d/y" => "g/e", "g/out" => "d/b"]
+        @test fieldnames(AlgebraicCycle) == (:members, :wires)
     end
 
-    @testset "a tangle is real through its surviving loop and lists the dead chord (D-245)" begin
-        # `s ↔ g` survives the trace, so the cluster is real; the chord through
-        # `i` is dead and is listed anyway, being a wire the author can delete.
-        d = only(diagnostics(failure(() -> build(
-            Group((s = Sum(), g = Gain(1.0), i = DerivativeFed());
-                  local_wires = ("s/e" => "g/e", "g/out" => "s/a",
-                           "s/e" => "i/b", "i/y" => "s/b"),
-                  input_wires = "a" => "i/a")))))
-        @test d.classification === :real
-        @test d.dead == [("i", :b, :y)]
-        @test d.traced == ["s" => :global, "g" => :global, "i" => :global]
-    end
-
-    @testset "out-of-cycle inputs come from the prefix and never tag (§13.8)" begin
-        # `pre` is placed by Kahn, so `i/a` reads its probe product rather than a
-        # synthesized value — untagged either way, and the verdict is unchanged.
-        d = only(diagnostics(failure(() -> build(
-            Group((s = Sum(), g = Gain(1.0), i = DerivativeFed(), pre = Gain(1.0));
-                  local_wires = ("s/e" => "g/e", "g/out" => "s/a", "s/e" => "i/b",
-                           "i/y" => "s/b", "pre/out" => "i/a"),
-                  input_wires = "a" => "pre/e")))))
-        @test d.classification === :real
-        @test d.dead == [("i", :b, :y)]
-        @test d.members == ["s", "g", "i"]
-    end
-
-    @testset "a member that picks an input by a `Bool` or an enum is traced under every value of it (§13.8)" begin
-        # `FlagPick` routes `a` only while `flag` holds, and the probe point's
-        # `flag` is false: one evaluation would name dead the hop the loop closes
-        # through. The classifier evaluates under both values and unites the maps.
-        d = only(diagnostics(failure(() -> build(
-            Group((p = FlagPick(), g = Gain(1.0));
-                  local_wires = ("p/y" => "g/e", "g/out" => "p/a"),
-                  input_wires = ("b" => "p/b", "flag" => "p/flag"))))))
-        @test d.classification === :real && isempty(d.dead)
-        @test d.traced == ["p" => :global, "g" => :global]
-        # The same through `b`, the arm the probe point takes.
-        d = only(diagnostics(failure(() -> build(
-            Group((p = FlagPick(), g = Gain(1.0));
-                  local_wires = ("p/y" => "g/e", "g/out" => "p/b"),
-                  input_wires = ("a" => "p/a", "flag" => "p/flag"))))))
-        @test d.classification === :real && isempty(d.dead)
-        # Through both at once, each hop routed under one value alone: the map
-        # unites every combination's, so neither hop is listed dead.
-        d = only(diagnostics(failure(() -> build(
-            Group((p = FlagPick(), g = Gain(1.0));
-                  local_wires = ("p/y" => "g/e", "g/out" => "p/a", "g/out" => "p/b"),
-                  input_wires = ("flag" => "p/flag",))))))
-        @test d.classification === :real && isempty(d.dead)
-        # A `Bool` mode counts as an input does: `ModePick` starts on the arm of `b`.
-        d = only(diagnostics(failure(() -> build(
-            Group((p = ModePick(), g = Gain(1.0));
-                  local_wires = ("p/y" => "g/e", "g/out" => "p/a"), input_wires = "b" => "p/b")))))
-        @test d.classification === :real && isempty(d.dead)
-        @test d.traced == ["p" => :global, "g" => :global]
-        # Enums count alike, inputs and modes together: `GearPick` routes `a` under
-        # one combination of an enum and a `Bool` input and a `Bool` and an enum
-        # mode. Each value lands on its own leaf, the inputs' before the modes'.
-        d = only(diagnostics(failure(() -> build(
-            Group((p = GearPick(), g = Gain(1.0));
-                  local_wires = ("p/y" => "g/e", "g/out" => "p/a"),
-                  input_wires = ("b" => "p/b", "gear" => "p/gear", "flag" => "p/flag"))))))
-        @test d.classification === :real && isempty(d.dead)
-        @test d.traced == ["p" => :global, "g" => :global]
-    end
-
-    @testset "a `Bool` inside a struct-valued face is traced under both its values (§13.8)" begin
-        # `command` enters on the loop, its gain tagged and its `Bool` off at the
-        # probe point: the evaluation with it on routes the gain, so the hop holds.
-        d = only(diagnostics(failure(() -> build(
-            Group((p = CommandPick(), q = CommandPacker());
-                  local_wires = ("p/y" => "q/u", "q/y" => "p/command"), input_wires = "b" => "p/b")))))
-        @test d.classification === :real && isempty(d.dead)
-        @test d.traced == ["p" => :global, "q" => :global]
-    end
-
-    @testset "an enum of one instance adds no combination, and a branch on its value is followed (§13.8)" begin
-        # `solo` has nothing to try and stays out of the combinations, while
-        # `flag` after it in the walk takes both values: `a` routes under `flag`.
-        d = only(diagnostics(failure(() -> build(
-            Group((p = SoloPick(), g = Gain(1.0));
-                  local_wires = ("p/y" => "g/e", "g/out" => "p/a"),
-                  input_wires = ("b" => "p/b", "solo" => "p/solo", "flag" => "p/flag"))))))
-        @test d.classification === :real && isempty(d.dead)
-        @test d.traced == ["p" => :global, "g" => :global]
-    end
-
-    @testset "a branch on a `Symbol` is held at the probe, so its untaken arm reads dead (§13.8)" begin
-        # A `Symbol` has no finite set of values, so `phase` keeps the prefix's
-        # `:idle` and the arm through `a` is never run: artificial, traced
-        # globally. The message's clause speaks for this residue.
-        d = only(diagnostics(failure(() -> build(
-            Group((p = PhasePick(), g = Gain(1.0), phase = PhaseSelector());
-                  local_wires = ("p/y" => "g/e", "g/out" => "p/a", "phase/phase" => "p/phase"),
-                  input_wires = ("b" => "p/b",))))))
-        @test d.members == ["p", "g"]
-        @test d.classification === :artificial
-        @test d.dead == [("p", :a, :y)]
-        @test d.traced == ["p" => :global, "g" => :global]
-    end
-
-    @testset "a structured face with no synthesis is valued field by field (§9.3, §13.8)" begin
-        # Neither `Command` nor a `NamedTuple` has a zero-argument constructor,
-        # so `probe_value` has no value for the in-cluster face `s/b`; the trace
-        # builds one from the fields and finds the hop through `b` dead.
-        for B in (Command{Float64}, CommandTuple)
-            d = only(diagnostics(failure(() -> build(
-                Group((s = StructuredFed{B}(), p = StructuredPacker{B}());
-                      local_wires = ("s/y" => "p/e", "p/out" => "s/b"),
-                      input_wires = "a" => "s/a")))))
-            @test d.classification === :artificial
-            @test d.dead == [("s", :b, :y)]
-            @test d.traced == ["s" => :global, "p" => :global]
-        end
-    end
-
-    @testset "past 65,536 combinations of `Bool` and enum values a member traces structurally (§13.8)" begin
-        # Sixteen flags are 65,536 combinations, every one traced, and `a` routes
-        # under the last alone. Seventeen are 131,072, past the cap.
-        flags_loop(picker) = Group((p = picker, g = Gain(1.0));
-            local_wires = ("p/y" => "g/e", "g/out" => "p/a"),
-            input_wires = ("b" => "p/b", "flags" => "p/flags"))
-        d = only(diagnostics(failure(() -> build(flags_loop(AllFlagsPick{16}())))))
-        @test d.classification === :real && isempty(d.dead)
-        @test d.traced == ["p" => :global, "g" => :global]
-        d = only(diagnostics(failure(() -> build(flags_loop(AllFlagsPick{17}())))))
-        @test d.classification === :real && isempty(d.dead)
-        @test d.traced == ["p" => :structural, "g" => :global]
-    end
-
-    @testset "a discrete member traces structurally (§13.8)" begin
-        # The discrete tier's wholesale-pinned declarations admit no tracer
-        # scalar, so every hop is alive by structure alone.
+    @testset "a cycle among discrete members is refused as any other (§5.5, §13.8)" begin
         d = only(diagnostics(failure(() -> build(
             Group((p = DiscreteMap(), q = DiscreteMap());
                   local_wires = ("p/b" => "q/a", "q/b" => "p/a"))))))
-        @test d.classification === :real
-        @test d.traced == ["p" => :structural, "q" => :structural]
-    end
-
-    @testset "a pinned face traces structurally (§13.8, D-245)" begin
-        # A continuous declaration with no walking leaf admits no scalar either.
-        d = only(diagnostics(failure(() -> build(
-            Group((a = PinnedGain(), b = PinnedGain());
-                  local_wires = ("a/out" => "b/e", "b/out" => "a/e"))))))
-        @test d.classification === :real
-        @test d.traced == ["a" => :structural, "b" => :structural]
-    end
-
-    @testset "a face or port with no walking leaf keeps its hops beside a traced one (§13.8, D-245)" begin
-        # `g/engaged` is a `Bool` port and `p/flag` a `Bool` face, both on the
-        # loop beside walking ones. No tag rides either, so their hops are held,
-        # never read dead off an empty set.
-        d = only(diagnostics(failure(() -> build(
-            Group((p = FlagPick(), g = FlaggedGain());
-                  local_wires = ("p/y" => "g/e", "g/out" => "p/a", "g/engaged" => "p/flag"),
-                  input_wires = ("b" => "p/b",))))))
-        @test d.classification === :real && isempty(d.dead)
-        @test d.traced == ["p" => :global, "g" => :global]
-    end
-
-    @testset "a member whose trace throws traces structurally, and the others keep their maps (§13.8)" begin
-        # `TypedGain` asserts a `Float64` its tracer value is not: structure
-        # alone is sound, every hop held.
-        d = only(diagnostics(failure(() -> build(
-            Group((a = TypedGain(), b = TypedGain());
-                  local_wires = ("a/out" => "b/e", "b/out" => "a/e"))))))
-        @test d.classification === :real && isempty(d.dead)
-        @test d.traced == ["a" => :structural, "b" => :structural]
-        @test d.wires == ["a/out" => "b/e", "b/out" => "a/e"]
-        # A throw under a value the probe point does not take counts alike, and
-        # the member beside it keeps its own dead hop: `DerivativeFed` reads `b`
-        # in `x_deriv` alone, so the loop is artificial.
-        d = only(diagnostics(failure(() -> build(
-            Group((p = ThrowingArm(), d = DerivativeFed());
-                  local_wires = ("p/y" => "d/b", "d/y" => "p/a"),
-                  input_wires = ("b" => "p/b", "flag" => "p/flag", "a" => "d/a"))))))
-        @test d.classification === :artificial
-        @test d.dead == [("d", :b, :y)]
-        @test d.traced == ["p" => :structural, "d" => :global]
-        # `Latched`'s arm under its mode `saturated` takes `sqrt(q - 1)`, which
-        # throws at the probe point's `q = 0`: the loop through `b`, which the
-        # other arm routes, is real.
-        d = only(diagnostics(failure(() -> build(
-            Group((p = Latched(), g = Gain(1.0));
-                  local_wires = ("p/y" => "g/e", "g/out" => "p/b"), input_wires = "a" => "p/a")))))
-        @test d.classification === :real && isempty(d.dead)
-        @test d.traced == ["p" => :structural, "g" => :global]
-        # A throw before any evaluation, while the face's value is made, counts
-        # alike: the author's `probe_value` for `MisprobedCommand` raises its own
-        # `MethodError` at the tracer's scalar. `s` keeps `b`, and the loop is real.
-        d = only(diagnostics(failure(() -> build(
-            Group((s = StructuredFed{MisprobedCommand{Float64}}(),
-                   p = StructuredPacker{MisprobedCommand{Float64}}());
-                  local_wires = ("s/y" => "p/e", "p/out" => "s/b"), input_wires = "a" => "s/a")))))
-        @test d.classification === :real && isempty(d.dead)
-        @test d.traced == ["s" => :structural, "p" => :global]
-    end
-
-    @testset "an interrupt or an internal invariant inside a member's trace leaves the build, never the verdict (§13.8)" begin
-        # The member's catch and the classifier's guard both rethrow each: drop
-        # either and the build returns the cycle instead.
-        @test_throws InterruptException build(
-            Group((p = InterruptingArm(), g = Gain(1.0));
-                  local_wires = ("p/y" => "g/e", "g/out" => "p/a"),
-                  input_wires = ("b" => "p/b", "flag" => "p/flag")))
-        @test_throws InternalInvariant build(
-            Group((p = InvariantArm(), g = Gain(1.0));
-                  local_wires = ("p/y" => "g/e", "g/out" => "p/a"),
-                  input_wires = ("b" => "p/b", "flag" => "p/flag")))
-    end
-
-    @testset "an input-dependent branch falls back to sampled states (§13.8, D-012)" begin
-        # `Piecewise` branches on `v`, an in-cycle face: either arm would drop the
-        # other's set, so the global tracer refuses and the local one decides on
-        # redrawn primals. `F` routes `f` on both arms, so the loop through `g1`
-        # survives the sampled map and the cluster is real.
-        model = Group((m = Piecewise(), g1 = Gain(1.0), g2 = Gain(1.0));
-                      local_wires = ("m/F" => "g1/e", "g1/out" => "m/f", "g1/out" => "m/v",
-                               "m/F" => "g2/e", "g2/out" => "m/g"))
-        d = only(diagnostics(failure(() -> build(model))))
-        @test d.classification === :real
-        @test d.traced == ["m" => :sampled, "g1" => :global, "g2" => :global]
-        # `v` rides the positive arm's arithmetic, so its hop lives on the sampled
-        # paths; `g` is consumed in `x_deriv` alone and stays dead, a
-        # chord the real verdict lists anyway.
-        @test d.dead == [("m", :g, :F)]
-
-        # The branch decided at the prefix instead: `v` comes from `g1`, which
-        # Kahn places, so it is untagged and the global tracer reads it. The
-        # cluster is `m ↔ g2` alone and `g` is its only entering face, which no
-        # arm routes — artificial at port level, traced globally throughout.
-        d = only(diagnostics(failure(() -> build(
-            Group((m = Piecewise(), g1 = Gain(1.0), g2 = Gain(1.0));
-                  local_wires = ("m/F" => "g2/e", "g2/out" => "m/g", "g1/out" => "m/v"),
-                  input_wires = ("r" => "g1/e", "f" => "m/f"))))))
-        @test d.members == ["m", "g2"]
-        @test d.classification === :artificial
-        @test d.dead == [("m", :g, :F)]
-        @test d.traced == ["m" => :global, "g2" => :global]
-
-        # The seed is fixed and per member, so two builds of one model agree —
-        # `AlgebraicCycle` has no `==`, so the payload is compared field by field.
-        initial = only(diagnostics(failure(() -> build(model))))
-        repeated = only(diagnostics(failure(() -> build(model))))
-        @test (initial.members, initial.wires, initial.classification,
-               initial.dead, initial.traced) ==
-              (repeated.members, repeated.wires, repeated.classification,
-               repeated.dead, repeated.traced)
-
-        # The fallback runs under the combination that met the branch, and the
-        # member stays sampled whatever the combinations after it trace:
-        # `SampledPick` branches on `a` under one value of `flag`, last for
-        # `true` and first for `false`, and routes `a` on that arm alone.
-        for picker in (SampledPick{true}(), SampledPick{false}())
-            d = only(diagnostics(failure(() -> build(
-                Group((p = picker, g = Gain(1.0));
-                      local_wires = ("p/y" => "g/e", "g/out" => "p/a"),
-                      input_wires = ("b" => "p/b", "flag" => "p/flag"))))))
-            @test d.classification === :real && isempty(d.dead)
-            @test d.traced == ["p" => :sampled, "g" => :global]
-        end
-    end
-
-    @testset "the tracer unions sets and refuses a tainted branch (§13.8)" begin
-        @test (Tracer{true}(1.0, 0b01) + Tracer{true}(2.0, 0b10)).dependencies == 0b11
-        # May-depend semantics: a saturated `clamp` still reports its set.
-        @test clamp(Tracer{true}(5.0, 0b1), 0.0, 1.0).dependencies == 0b1
-        # Either arm would drop the other's set, so the global tracer refuses.
-        @test_throws Undecidable Tracer{true}(1.0, 0b1) < Tracer{true}(0.0, UInt64(0))
-        @test !(Tracer{true}(1.0, UInt64(0)) < Tracer{true}(0.0, UInt64(0)))
-        # The local tracer decides on the primal and reports the taken path.
-        @test Tracer{false}(1.0, 0b1) < Tracer{false}(2.0, 0b10)
-    end
-
-    @testset "the unary list and the norms carry the set through (§13.8)" begin
-        tracer = Tracer{true}(0.5, 0b1)
-        @test atan(tracer).dependencies == 0b1
-        @test asinh(tracer).dependencies == 0b1
-        # Base routes `deg2rad` through `float`, the identity here: without its
-        # own method the fallback recurses instead of raising a `MethodError`.
-        @test deg2rad(tracer) isa Tracer{true}
-        @test deg2rad(tracer).dependencies == 0b1
-        # The overflow-scaling guards of `hypot` and `norm` compare their
-        # operands, which the global tracer refuses; the union answers instead.
-        tracer1, tracer2, tracer3 = Tracer{true}(1.0, 0b1), Tracer{true}(2.0, 0b10),
-                                     Tracer{true}(3.0, 0b100)
-        @test hypot(tracer1, tracer2, tracer3).dependencies == 0b111
-        v = SVector(tracer1, tracer2, tracer3)
-        @test norm(v).dependencies == 0b111
-        @test norm(v, 1).dependencies == 0b111
-        # A plain `Vector` takes the `AbstractArray` method, not StaticArrays' own.
-        @test norm([tracer1, tracer2, tracer3]).dependencies == 0b111
-        @test norm([tracer1, tracer2, tracer3]).value ≈ sqrt(14.0) atol = 1e-14
-        @test norm([tracer1, tracer2, tracer3], 1).value ≈ 6.0 atol = 1e-14
-    end
-
-    @testset "every decision the scalar answers is refused on a tainted operand (§13.8)" begin
-        tainted, clean, sampled = Tracer{true}(-1.5, 0b1), Tracer{true}(-1.5, UInt64(0)),
-                                  Tracer{false}(-1.5, 0b1)
-        for f in (iszero, isnan, isfinite, isinf, signbit)
-            @test_throws Undecidable f(tainted)
-            @test f(clean) === f(-1.5)
-            @test f(sampled) === f(-1.5)
-        end
-        # The two values separate the three rounding modes: 2, 1, 1 and -2, -2, -1.
-        for f in (round, floor, trunc), value in (1.5, -1.5)
-            @test_throws Undecidable f(Int, Tracer{true}(value, 0b1))
-            @test f(Int, Tracer{true}(value, UInt64(0))) === f(Int, value)
-            @test f(Int, Tracer{false}(value, 0b1)) === f(Int, value)
-        end
-        @test_throws Undecidable Int(Tracer{true}(2.0, 0b1))
-        @test Int(Tracer{true}(2.0, UInt64(0))) === 2
-        @test Int(Tracer{false}(2.0, 0b1)) === 2
-        @test_throws Undecidable Bool(Tracer{true}(1.0, 0b1))
-        @test Bool(Tracer{true}(1.0, UInt64(0))) === true
-        @test Bool(Tracer{false}(0.0, 0b1)) === false
-    end
-
-    @testset "a conversion to `Float64` severs the set: sampled keeps the value, global refuses a tagged operand (§13.8)" begin
-        @test Float64(Tracer{false}(1.5, 0b1)) === 1.5
-        @test_throws Undecidable Float64(Tracer{true}(1.5, 0b1))
-        # An empty set has nothing to sever, so the global tracer converts it,
-        # as it converts one to `Int` and `Bool`.
-        @test Float64(Tracer{true}(1.5, UInt64(0))) === 1.5
-    end
-
-    @testset "the scalar's own identities keep the set they were handed (§13.8)" begin
-        tracer = Tracer{true}(0.5, 0b101)
-        @test Tracer{true}(tracer) === tracer
-        @test float(tracer) === tracer
-        unit = one(Tracer{true})
-        @test unit.value === 1.0 && unit.dependencies == 0
+        @test d isa AlgebraicCycle
+        @test d.members == ["p", "q"]
+        @test d.wires == ["p/b" => "q/a", "q/b" => "p/a"]
     end
 end
 
@@ -1975,13 +1633,6 @@ x_init(::BareUnproduced) = 0.0
 y_types(::BareUnproduced) = Float64
 x_deriv(::BareUnproduced, _) = 0.0
 
-# A stage 2 that reads no input: a loop through it is artificial, its one hop dead.
-struct BareMute <: AbstractComponent end
-x_init(::BareMute) = nothing
-u_types(::BareMute) = Float64
-y_types(::BareMute) = Float64
-y_direct(::BareMute, _) = 1.0
-
 function build_bare_contracts()
     @testset "a bare contract is one port keyed by its default face in every pair (§8.2, §9.1, D-437)" begin
         built = build(bare_ports_world(); activations = (Float64, ProbeDual, LinearizeDual))
@@ -2041,14 +1692,10 @@ function build_bare_contracts()
         @test isempty(activation(named, Float64).layout.bare_outputs)
         @test activation(bare, Float64).layout.bare_outputs == Set([""])
     end
-    @testset "a loop through bare ports is traced on the default faces (§13.8, D-437)" begin
+    @testset "a loop through bare ports is named on the default faces (§13.8, D-437)" begin
         d = only(diagnostics(failure(() -> build(Group((; a = BareScale(), b = BareScale());
                                                        local_wires = ("a/y" => "b/u", "b/y" => "a/u"))))))
-        @test d isa AlgebraicCycle && d.wires == ["a/y" => "b/u", "b/y" => "a/u"] &&
-              d.classification === :real
-        d = only(diagnostics(failure(() -> build(Group((; a = BareScale(), m = BareMute());
-                                                       local_wires = ("a/y" => "m/u", "m/y" => "a/u"))))))
-        @test d.classification === :artificial && d.dead == [("m", :u, :y)]
+        @test d isa AlgebraicCycle && d.wires == ["a/y" => "b/u", "b/y" => "a/u"]
     end
 end
 
