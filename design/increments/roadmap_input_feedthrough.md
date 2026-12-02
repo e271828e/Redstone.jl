@@ -400,9 +400,10 @@ instant would need `v` unmarked.
 Both landed on 2026-12-02, in the inspector's repo too. The stage's
 rename is D-495, `75e439c6` for the spec and the log and `c47bf32d` for the
 code, the tests, the docs, the examples and the companions. The integral
-term's is `2742f80e` for the companions and the inventory, then the code's
-commit. The gate passed 11225 of 11225 before and after the stage's rename,
-and the examples 339 of 339.
+term's is `2742f80e` for the companions and the inventory and `ecf2bb74`
+for the library, the tests, the tutorial and the examples. The gate passed
+11225 of 11225 before and after the stage's rename, and the examples 339 of
+339.
 
 What the sweep decided that this section had not stated:
 
