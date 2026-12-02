@@ -12,6 +12,17 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
+- **Drop the cycle classification** (§13.8, D-493). The build names a
+  rejected cycle and passes no verdict on it. `src/tracer.jl` goes whole,
+  `AlgebraicCycle` keeps its members and its wires, the message names
+  every exit, and the descriptor's `cycle` loses `classification`, `dead`
+  and `traced` as the format moves to 2.0. Stage reached: the spec's
+  amendment and the entry are landed, and the code's prototype is next.
+  The user's rulings, what the code and the records owe, and the
+  inspector's share are
+  `design/increments/20261202_drop_cycle_classification/notes_drop_cycle_classification.md`.
+  The inspector follows at its next pin bump, which takes the format's
+  major, and both land before the first release.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
@@ -66,9 +77,7 @@ item changes what the spec says, the spec edit is part of the item.
   `stage!`, `get_input_face`, a condition and trim. A container holding a
   struct with no value then fails inside its arm, and the diagnostic must
   name the inner type, not the container. A Unitful quantity is a `Number`
-  with one field, so the `Number` arm would cover it too, untested. The
-  cycle classifier's field-by-field fallback, `_face_value` in
-  `src/tracer.jl`, then reaches these types through the chain. It
+  with one field, so the `Number` arm would cover it too, untested. It
   precedes the API audit, whose friction review would otherwise meet
   these refusals.
 - **The API audit.** The API is reviewed as a whole before the release: the
@@ -92,10 +101,7 @@ item changes what the spec says, the spec edit is part of the item.
   pass drops each reference or replaces it with a pointer into the
   documentation, kind by kind. Messages are presentation (D-058), and only
   `test_diagnostics.jl`'s rendering testset pins their text. It follows the
-  exported-name audit, whose renames reach the messages too. The pass also
-  rewords `AlgebraicCycle`'s verdict: a real verdict that rests on a member
-  traced structurally reads "presumed real", since the tracer assumes every
-  hop through such a member (§13.8). The classification stays `:real`.
+  exported-name audit, whose renames reach the messages too.
 - **The first release.** Registration in General, the tag, the inspector's
   registration, and the announcement, in that order. Registration is quiet and the announcement
   is the public moment, so the announcement waits for everything above.
@@ -161,8 +167,7 @@ breaking user code, and each may benefit from user feedback first.
   (JuliaLang/julia#64025), whichever comes first. The build tests for an
   `InterruptException` too, outside §12.4 and outside both reports, and
   the item covers those sites: `_passes_frame` and the guard of
-  `_inputs_spelling` in `src/declare.jl` (§13.2), and the two catches of
-  `_classify` in `src/tracer.jl` (§13.8, D-491).
+  `_inputs_spelling` in `src/declare.jl` (§13.2).
 - **Julia 1.14 readiness.** On 1.14.0-beta2 Julia types a field read of a
   partially known `NamedTuple` as `Union{}` when inference does not know the
   names, and the process dies with an illegal instruction. The inference is
@@ -210,17 +215,6 @@ breaking user code, and each may benefit from user feedback first.
   The fix decides that arm's fate. Under the lock the arm is unreachable
   and goes, with its bullet in `code_map.md`. Under a swapped index it
   stays reachable unless the writer and the index are swapped as one.
-- **The cycle classifier's guard swallows a diagnostic of the prefix**
-  (§13.8, D-012). Before it traces a refused cycle's members the
-  classifier lays out the cells of the acyclic prefix. A root input there
-  that the build would refuse, such as a `Symbol` root input, an
-  `IllegalPortType`, or one with no probe value, a `MissingProbeValue`,
-  throws its diagnostic inside the classifier's outer guard. The guard
-  ships the cycle unclassified and the diagnostic is lost, so the author
-  fixes the cycle and only then meets the refusal. Found on 2026-12-01 by
-  the classifier increment's cold review, probes `r2_unclassified.jl` and
-  `r5_solo_many.jl` in that increment's `review/` folder. To rule: whether
-  the diagnostic joins the cycle's in the one throw.
 - **`show(::Deployment)`'s schedule block where nothing ticks** (§9.2,
   D-484). With no schedule row the block still prints the anchors and the
   rate scopes, and with no base tick it prints `Δt_base` symbolic on the

@@ -613,7 +613,7 @@ against its deployment, so one taken on `piloted` alone is refused here as
 [s12-7]: ../spec.md#127-replay-the-trace-re-drives-the-ordinary-loop
 [s13-5]: ../spec.md#135-termination-is-a-state-not-an-exception
 [s13-7]: ../spec.md#137-tooling-consequences-face-routes-and-the-component-library
-[s13-8]: ../spec.md#138-cycle-diagnosis-feedthrough-tracing
+[s13-8]: ../spec.md#138-cycle-diagnosis
 [s14-10]: ../spec.md#1410-linearization-tap-selectors-one-seeded-pass-a-pure-query
 [s14-3]: ../spec.md#143-resolution-flatten-validate-compile-once
 [s14-7]: ../spec.md#147-the-trim-problem-namedtuple-decisions-declared-reads-named-residuals

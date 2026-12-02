@@ -269,7 +269,7 @@ were derived.
 | [D-242][d-242] | Name the resolution cases wiring, service and inspection, and retire "register" and "load-bearing" as spec vocabulary | ratified |
 | [D-243][d-243] | Classify `Symbol` as an opaque port leaf | ratified |
 | [D-244][d-244] | Refuse the write primitives of a detached handle by name | ratified |
-| [D-245][d-245] | Classify a cycle cluster by a surviving traced cycle and carry each member's tracing mode | ratified |
+| [D-245][d-245] | Classify a cycle cluster by a surviving traced cycle and carry each member's tracing mode | superseded → [D-493][d-493] |
 | [D-246][d-246] | Diagnose a foreign declaration binding as its own fail-fast kind | ratified |
 | [D-247][d-247] | Accept the `NamedTuple` as the only store declaration form | superseded → [D-435][d-435] |
 | [D-248][d-248] | Frame every user-authored method the build invokes, declarations included | ratified |
@@ -357,7 +357,7 @@ were derived.
 | [D-346][d-346] | Write-side port granularity and field-addressed staging | ratified |
 | [D-347][d-347] | Evaluating the RHS runs the sweep | ratified |
 | [D-348][d-348] | The unit delay's tier caveat, and algebraic balances inside a component | ratified |
-| [D-349][d-349] | The feedthrough tracer's modes, reach and limits | ratified |
+| [D-349][d-349] | The feedthrough tracer's modes, reach and limits | superseded → [D-493][d-493] |
 | [D-350][d-350] | Output stages are discovered by method existence | ratified |
 | [D-361][d-361] | Time and state events, and the opposite crossing direction | ratified |
 | [D-362][d-362] | Reset maps, the continuous-only mode store and the rejected all-in-one component | ratified |
@@ -489,8 +489,9 @@ were derived.
 | [D-488][d-488] | Evaluate a selector on a source with `gather`, and leave the value reads without a leaf address | ratified |
 | [D-489][d-489] | Let a snapshot hold its `Build` | ratified |
 | [D-490][d-490] | Add `get_mode` to the read-selector family | ratified |
-| [D-491][d-491] | Trace a cycle member under every value of its `Bool` and enum leaves | ratified |
+| [D-491][d-491] | Trace a cycle member under every value of its `Bool` and enum leaves | superseded → [D-493][d-493] |
 | [D-492][d-492] | The harness writer refuses at its caller a write no run of the build could apply | ratified |
+| [D-493][d-493] | Drop the cycle classification and the feedthrough tracer | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -703,6 +704,10 @@ Annotation (2026-12-01): amended by [D-491][d-491]. A member is evaluated once p
 combination of the values of its `Bool` and enum leaves, and a member whose
 evaluation throws traces structurally, so the classification is absent only
 when it fails outside a member's trace.
+
+Annotation (2026-12-02): amended by [D-493][d-493]. The tracers and the
+classification are dropped. The cycle diagnostics from the SCC decomposition
+stand, one cluster to one diagnostic.
 
 **Rejected.**
 - *Dual-based tracing:* derivative-zero blind spot.
@@ -5423,6 +5428,10 @@ pair as the contract-re-factoring worked instance, beside the dissolving
 `VehicleDynamics` of `flight_case_studies.md`, with the split and its bundle port noted as the residual
 remedy not taken; the `AbstractSteering` contract change is an
 **aircraft-library migration call living in `migration_outline.md`**, not framework vocabulary.
+
+Annotation (2026-12-02): amended by [D-493][d-493]. The cycle diagnostic no longer
+classifies a loop, so its message names the ladder's two remedies on every
+cycle.
 
 **Rejected.**
 - *A visibility level for split-orphaned intermediates (`unlisted`,
@@ -10291,7 +10300,7 @@ and nothing of the entry's, so nothing is lost through them.
 
 ### D-245 — Classify a cycle cluster by a surviving traced cycle and carry each member's tracing mode
 
-**Status.** ratified
+**Status.** superseded → [D-493][d-493]
 
 **Position.** The classifier decides a cluster as one graph question, and the
 diagnostic carries what that question rested on.
@@ -15535,6 +15544,11 @@ Annotation (2026-12-01): the branches that remain are those on any value
 that is neither a `Bool` nor an enum leaf, a `Symbol` and an opaque leaf
 among them, as [D-491][d-491]'s last annotation says.
 
+Annotation (2026-12-02): amended by [D-493][d-493]. The message names both exits
+on every cycle, with no restriction to continuous members. The bullets on
+the classifier's trace and on structural tracing fall with the classifier.
+The author still selects the remedy.
+
 **Rejected.** None beyond the source entries' lists.
 
 ### D-344 — The signal requirement: immutable values and frozen references
@@ -15696,7 +15710,7 @@ models.
 
 ### D-349 — The feedthrough tracer's modes, reach and limits
 
-**Status.** ratified
+**Status.** superseded → [D-493][d-493]
 
 **Position.** Three tracing rulings that [§13.8][s13-8] states are fixed here.
 
@@ -22455,7 +22469,7 @@ The name is singular, as the other selectors' are. It reads one mode, as
 
 ### D-491 — Trace a cycle member under every value of its `Bool` and enum leaves
 
-**Status.** ratified
+**Status.** superseded → [D-493][d-493]
 
 **Position.** The cycle classifier evaluates a continuous member once per
 combination of the values of its `Bool` and enum leaves, and unites the maps
@@ -22662,6 +22676,74 @@ calls such a write informative. It keeps its record.
   greedy claimant, where the message would list nothing.
 - *A fail-fast carrier for a single refusal:* the check collects, and its
   carrier says so whatever the count ([D-222][d-222]).
+
+### D-493 — Drop the cycle classification and the feedthrough tracer
+
+**Status.** ratified
+
+**Position.** The build names a rejected cycle and passes no verdict on it
+([§13.8][s13-8]). This supersedes [D-245][d-245], [D-349][d-349] and [D-491][d-491], and amends [D-012][d-012],
+[D-140][d-140] and [D-343][d-343]: the feedthrough tracer, its tracer activation and the
+classification leave the design. The bundled rulings:
+
+- The diagnostic carries the cluster's members and its wires, and nothing
+  else. Detection by the topological-sort stall and naming by strongly
+  connected component stand as [D-012][d-012] rules them.
+- The message names every exit: a state, a `y_state` port or a `UnitDelay`
+  with its tier caveat, and the ladder's two remedies for a member whose
+  stage 2 does not route the looped input.
+- [§5.4][s5-4]'s test stays, and it is the author's. A hop holds iff the member's
+  stage-2 function routes the entering face to the leaving port, and a loop
+  is real iff a cycle survives over the holding hops. The build evaluates no
+  hop.
+- The descriptor's `cycle` carries the members and the wires, and the format
+  moves to version 2.0 under [D-483][d-483]'s rules.
+
+**Spec.** [§5.4][s5-4], [§5.5][s5-5], [§13.8][s13-8], [§13.9][s13-9], [Appendix C][sC]
+
+**Rationale.** A dead hop is a claim about every path through a member's
+stage-2 function, and a trace sees the paths it ran. A hop seen alive is a
+witness. A hop seen dead is an absence of witnesses. Structure already
+presumes every hop alive ([§5.3][s5-3]), so a dead hop was the tracer's only news
+and the one claim it could not back. [D-491][d-491] closed the gap for `Bool` and
+enum leaves by trying every value. A number, the state, the time and a
+`Symbol` admit no such enumeration, so the artificial verdict came to carry
+a clause saying the loop may be real. [D-491][d-491] also let a loop that is
+artificial under every reachable mode read real, so both labels carried a
+caveat.
+
+The verdict chose only the remedy's text, since the build refuses the cycle
+on structure alone ([§5.5][s5-5]), and the two-stage split absorbs most artificial
+loops ([§5.4][s5-4]). Against that stood a scalar type with an open method list, a
+sampled fallback, an enumeration with a cap and three levels of trust in the
+payload. Each use outside the fixtures brought a finding:
+`reports/20261201_limit_cycle_and_select_verdict/report.md` and the items
+the classifier's increments left in `pending.md`. The author wrote the
+stage-2 function and can answer for all its paths, so the message says what
+to check.
+
+[§9.4][s9-4]'s tracer activation was a whole-model run at the tracer's scalar,
+recorded and never built. It had no other consumer, and it goes with the
+scalar.
+
+The inspector's first release has been made, so [D-483][d-483]'s rules bind, and
+dropping three fields of the `cycle` is a breaking change. A released page
+validates the header alone. Given a cycle from a later core at 1.0, it would
+fail while drawing. With the major bumped it refuses the file in words.
+
+**Rejected.**
+- *Superseded position — the verdict with its caveats:* each kind of
+  untagged value that picks a path was a new finding, and neither label
+  stood without a caveat.
+- *Keep the tracer and report observations, "confirmed real" or "not
+  observed to route":* honest, and it keeps all the machinery for a hint
+  the author reads off their own code.
+- *Declare which inputs a stage-2 port reads, and schedule on it:* it
+  dissolves artificial loops, and a trace refutes such a declaration
+  soundly. It changes [§5.3][s5-3]'s presumption, and no component tree has shown
+  a loop the ladder handles badly. It is the base for a later design.
+- *Stay at format 1.0, with [D-483][d-483] rebound to the inspector's registration:*
+  it saves the number alone and gives up the worded refusal.
 
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
@@ -23130,6 +23212,7 @@ calls such a write informative. It keeps its record.
 [d-490]: #d-490--add-get_mode-to-the-read-selector-family
 [d-491]: #d-491--trace-a-cycle-member-under-every-value-of-its-bool-and-enum-leaves
 [d-492]: #d-492--the-harness-writer-refuses-at-its-caller-a-write-no-run-of-the-build-could-apply
+[d-493]: #d-493--drop-the-cycle-classification-and-the-feedthrough-tracer
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property
@@ -23161,7 +23244,7 @@ calls such a write informative. It keeps its record.
 [s13-5]: spec.md#135-termination-is-a-state-not-an-exception
 [s13-6]: spec.md#136-abnormal-shutdown-one-tail-two-entries
 [s13-7]: spec.md#137-tooling-consequences-face-routes-and-the-component-library
-[s13-8]: spec.md#138-cycle-diagnosis-feedthrough-tracing
+[s13-8]: spec.md#138-cycle-diagnosis
 [s13-9]: spec.md#139-the-descriptor-an-artifact-rendered-to-data
 [s14]: spec.md#14-stopped-sim-services
 [s14-1]: spec.md#141-conditions-are-path-addressed-overlays-on-the-declared-defaults

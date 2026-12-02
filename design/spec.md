@@ -91,7 +91,7 @@
     - [13.5 Termination is a state, not an exception](#135-termination-is-a-state-not-an-exception)
     - [13.6 Abnormal shutdown: one tail, two entries](#136-abnormal-shutdown-one-tail-two-entries)
     - [13.7 Tooling consequences: face routes and the component library](#137-tooling-consequences-face-routes-and-the-component-library)
-    - [13.8 Cycle diagnosis: feedthrough tracing](#138-cycle-diagnosis-feedthrough-tracing)
+    - [13.8 Cycle diagnosis](#138-cycle-diagnosis)
     - [13.9 The descriptor: an artifact rendered to data](#139-the-descriptor-an-artifact-rendered-to-data)
   - [14. Stopped-sim services](#14-stopped-sim-services)
     - [14.1 Conditions are path-addressed overlays on the declared defaults](#141-conditions-are-path-addressed-overlays-on-the-declared-defaults)
@@ -1586,15 +1586,16 @@ rung that absorbs most artificial loops.
 
 What survives the split is the case where a single component's stage-2 outputs
 cross-couple through a neighbor. That case is port-level acyclic and stage-level
-cyclic. Whether a cycle is real or artificial is decided [hop](#g-hop) by hop
-([D-245][d-245]). Every wire holds. A hop runs through one member, a component
+cyclic. **Whether a cycle is real or artificial is decided [hop](#g-hop) by hop**
+([D-493][d-493]). Every wire holds. A hop runs through one member, a component
 on the cycle, from the [face](#g-face) (the name a port wears on its
 component's boundary) that one wire enters to the port the next wire leaves.
 The hop holds iff that member's stage-2 function routes the face to the
 port. A loop is real iff a cycle
 survives over the holding hops, and artificial iff every cycle crosses a dead
-hop. The ladder's other two rungs are two remedies for an artificial loop, and
-they apply in this order.
+hop. The test is the author's. The build evaluates no hop, and its diagnostic
+names the cycle with every exit ([§13.8][s13-8]). The ladder's other two rungs
+are two remedies for an artificial loop, and they apply in this order.
 
 - Re-factor the [contract](#g-contract) (a component's declared interface).
   Before moving any code, re-examine the cycle's wires. An input the neighbor
@@ -1649,12 +1650,10 @@ the state at which a gas turbine's compressor and turbine match in flow and powe
 They are local, owned and bounded. Rejecting framework-level loops does not
 forbid such models.
 
-When the build rejects a cycle, the
-[feedthrough tracer](#g-feedthrough-tracer) (the instrument that classifies a
-rejected cycle as real or artificial, [§13.8][s13-8]) applies the verdict of
-[§5.4][s5-4] to it. **Tracing is diagnostic only**, never relied on for
-correctness ([D-012][d-012]). Ordering correctness comes exclusively from the
-structural two-stage split.
+When the build rejects a cycle, its diagnostic names the cycle and every exit
+([§13.8][s13-8]). It passes no verdict of real or artificial, since the test
+of [§5.4][s5-4] is the author's ([D-493][d-493]). Ordering correctness comes
+exclusively from the structural two-stage split.
 
 ---
 
@@ -2305,14 +2304,12 @@ structural, a property of the layout rather than of author discipline
 **The entire continuous evaluation path is generic over `T <: Real`**, and so are
 the state [buffer](#g-buffer) (the framework-owned contiguous vector backing all continuous
 state) and the pack/unpack machinery ([D-011][d-011]). This one design property serves
-four consumers.
+three consumers.
 
 1. Exact Jacobians for linearization, with ForwardDiff duals through the
    whole model, replacing finite differences.
 2. Derivatives for trim solvers.
-3. The [feedthrough tracer](#g-feedthrough-tracer) (the set-propagation
-   instrument classifying a rejected cycle, [§13.8][s13-8]).
-4. A trivially checkable CI invariant ([D-280][d-280]). One evaluation
+3. A trivially checkable CI invariant ([D-280][d-280]). One evaluation
    [sweep](#g-sweep) (one pass through the execution order) with `T = Dual`
    fails loudly on any Float64-pinning.
 
@@ -5894,14 +5891,6 @@ every instant. Its discrete side stays held for the whole run
 Probing the discrete stages, `s_update` or the guards at `Dual` would check
 code against a number type it cannot receive.
 
-The rule has no special cases. The [§13.8][s13-8] tracer activation follows it
-identically. "Tracer activation" names the *global* set-tracer
-([D-012][d-012]). It is a whole-model run at the tracer scalar, an activation
-like any other. The cycle classifier ([§13.8][s13-8]) is the other tracer
-variant ([D-012][d-012]). It traces each member of a cycle locally and needs
-no execution order. It runs in the nominal evaluation's failure path and is
-not an activation at all.
-
 **Non-nominal activations run at first request**, not at build
 ([D-052][d-052]). Their dominant cost is compiling the continuous chain a
 second time, at `Dual`, and for interactive use, such as flying the model by
@@ -6858,9 +6847,7 @@ unchanged.
 buffer ([D-017][d-017]). Together they are about a hundred lines. They are
 trivially zero-allocation, so they can be audited against the CI invariant
 ([§9.8][s9-8]). They are also trivially `T`-generic. Genericity is not even
-required of the stepper, because linearization and the
-[feedthrough tracer](#g-feedthrough-tracer) (the instrument that classifies a
-rejected cycle as real or artificial, [§13.8][s13-8]) drive the *sweep*, never the
+required of the stepper, because linearization drives the *sweep*, never the
 integrator.
 
 **The first adaptive backend is Bogacki–Shampine 3(2) under
@@ -12705,21 +12692,13 @@ root faces for unit tests and open-loop probing. The machinery is deliberately
 ordinary end to end, with no framework support. That makes the rig, like the
 library's components, a standing ergonomics test of the declaration rules.
 
-### 13.8 Cycle diagnosis: feedthrough tracing
+### 13.8 Cycle diagnosis
 
 The build rejects an [algebraic loop](#g-algebraic-loop) (a genuine cycle in the instantaneous
-dependency graph) ([§5.5][s5-5], [D-005][d-005]), and tracing is diagnostic only, never relied on
-for correctness ([D-012][d-012]). Tracing improves error messages and verification. When
-the build finds a cycle, it triggers the [feedthrough tracer](#g-feedthrough-tracer) (the set-propagation
-instrument that tracks which inputs a value depends on) to classify that cycle.
-A genuine cycle gets "break it with a state, a `y_state` port, or a
-`UnitDelay`", and an artificial one gets the remedy ladder ([§5.4][s5-4], [D-140][d-140]). Where
-the diagnostic recommends a unit delay, it states the delay's [tier](#g-tier) caveat rather
-than offering it as a free remedy ([§5.5][s5-5], [§13.7][s13-7], [D-348][d-348]). A tier is the continuous
-or discrete side of the hybrid formalism. The parts below cover, in order, how a
-cycle is detected and named, the tracer's two modes, what tracing touches, how
-classification runs and decides, and the caveats and hints the diagnostic
-carries.
+dependency graph) ([§5.5][s5-5], [D-005][d-005]). Its diagnostic has to name
+the loop well enough for the author to find it and break it. The parts below
+cover, in order, how a cycle is detected and named, and what the diagnostic
+tells the author.
 
 #### Detection and naming
 
@@ -12737,164 +12716,24 @@ the other. Neither
 the raw stall residue nor a single back edge names the cluster correctly
 ([D-012][d-012]).
 
-#### The tracer's two modes
+#### What the diagnostic tells the author
 
-**The feedthrough tracer has two modes**, and they degrade gracefully
-([D-349][d-349]). Both are set-tracers. A traced value carries a set of input
-indices, its tracer tags.
+**The diagnostic passes no verdict on the cycle** ([D-493][d-493]). The build
+presumes that every stage-2 output depends on every wired input
+([§5.3][s5-3]), and the cycle follows from that presumption alone. Whether a
+[hop](#g-hop) (a step of the cycle through one member) holds is a property of
+the member's code under every value it can meet. The author wrote that code
+and is the one who can answer for it ([§5.4][s5-4]).
 
-- The *global* (value-blind) set-tracer is a `Real` subtype that carries a set
-  of input indices, unioned by every operation. It has
-  may-depend semantics, a sound over-approximation. A saturated `clamp` still
-  reports, and $u^2$ at $u = 0$ still reports. One evaluation gives that
-  answer for the path it runs, with no sampling ([D-491][d-491]).
-  It requires the traced stage-2 code to be free of branches and lookups on
-  *input-tainted* values. A branch on any other value picks the path, and
-  the classification below says which values an evaluation holds.
-- The *sampled* set-tracer (the primal-carrying mode the log calls *local*) at
-  sampled states is the fallback whenever the global tracer hits an undecidable
-  branch, such as piecewise friction, a blend between pre-stall and
-  post-stall lift models, or any gridded lookup at an
-  input-tainted coordinate. It reports the dependence pattern of the taken
-  paths, sampled across randomized states. Its misses are untaken branches and
-  the value-severing blind spot below ([D-012][d-012], [D-349][d-349]).
-
-#### What tracing touches
-
-**Only *inputs* are seeded** ([D-349][d-349]), so branching on state, modes, parameters or time
-never interferes. Such a branch decides on the value its evaluation holds,
-and the trace follows that arm. Stage-2 functions also receive state views, but neither those
-nor the stage-1 [hand-down](#g-hand-down) (the component's own stage-1 ports, as `y_direct`
-receives them) are ever seeded. Stage-1 functions are never traced, since there
-is nothing to seed. Derivatives, [guards](#g-guard) (the declared functions defining each
-event's predicate), handlers and [projections](#g-projection) are outside tracing's jurisdiction
-entirely. A projection is the optional per-component hook `x ← x_projection(x)`.
-
-A known tracer blind spot is documented. Value-severing operations pass
-dependence through a bare `Int` index, as a nearest-neighbor lookup does.
-Linear and cubic interpolation are immune, because dependence flows through
-the fractional weights.
-
-**Dual-cleanliness in CI effectively guarantees traceability** ([D-349][d-349]). Dual-clean
-means passing the `T = Dual` sweep of [§7.2][s7-2], `Dual` being ForwardDiff's dual
-number. The guarantee holds because both modes ride the same `T <: Real`
-genericity as `Dual`.
-
-#### Classification
-
-Classification needs no [execution order](#g-execution-order), the order in
-which the stage functions run ([D-012][d-012]). It runs inside the nominal
-evaluation's failure path, where no execution order exists. None is needed,
-because each SCC member is evaluated *in isolation*, at the
-[probe](#g-probe) point (the initial state, where the build probes every user
-function) or at sampled states. At the probe point it reads state views from the
-`x_init`, `s_init` and `m_init` declarations, out-of-cycle cell values from the
-acyclic prefix's probe values, and in-cycle cell values synthesized through
-`probe_value` ([§9.3][s9-3]) under tracer tags. Where `probe_value` has no value
-for a structured type, such as a `NamedTuple` or a struct with no zero-argument
-constructor, the classifier builds one field by field. The trace needs a value
-of the type, not a valid one. The tracer's product is a per-member
-dependence set rather than a value, so no ordering has to be valid for the
-labels to come out right.
-
-**A continuous member is evaluated once per combination of the values of its
-`Bool` and enum leaves** ([D-491][d-491]). The leaves are those of its inputs and of
-its modes, at any depth of a structured value. No tracer tag can ride such a
-leaf, and a stage may route by it. A component that passes one of two inputs
-according to a `Bool` input routes a different input under each value, and one
-evaluation would count one of them. The member's map is the union of the maps
-of its evaluations. Every other value stays at the probe point through all of
-them. A number, a `Symbol`, an opaque leaf, the state and the time are such
-values.
-
-**The map speaks for the member's code under every value of such a leaf**
-([D-491][d-491]), whether or not the component tree can produce that value. A loop
-through the input that a constant `Bool` never picks is therefore real. The
-build refuses the cycle whatever its class ([§5.5][s5-5]), so only the remedy
-the diagnostic offers is at stake.
-
-Classification touches no activation machinery. There is no [activation](#g-activation) (the
-build's typed products at a given scalar type) and no table. The
-cycle classifier uses the *per-member* variant of tracing (the log's *local*
-variant), an order-free trace ([D-012][d-012]). The "tracer
-activation" ([§9.4][s9-4]) names the other variant ([D-012][d-012]), the global set-tracer run as
-an ordinary activation. The two must not be conflated. The per-member variant is
-not the sampled mode. A member's map may come from either mode.
-
-**The traced maps decide the verdict as one graph question over the cluster**
-([D-245][d-245]). The verdict is the one [§5.4][s5-4] defines. Every wire
-holds. A [hop](#g-hop) inside a member runs from the [face](#g-face) (the name a port
-wears on its component's boundary) that one wire enters to the port the next
-wire leaves. The hop holds iff that member's map routes the face to the port.
-The loop is real iff a cycle survives in that graph. It is artificial iff none
-does, because every cycle through the cluster crosses a dead hop, at a
-component whose stage-2 function does not in fact route that input to that
-output. **The diagnostic lists every dead hop under either verdict**, so a
-real loop still shows the chords the trace found false ([D-245][d-245]). For a
-simple cycle this reduces to the expected reading, that the loop is real iff
-every hop survives.
-
-#### Caveats and hints the diagnostic carries
-
-The diagnostic carries the tracer's caveats rather than assuming them away.
-**The trace speaks for the branches its evaluations took**, the
-diagnostic-only doctrine ([D-012][d-012], [D-245][d-245], [D-343][d-343],
-[D-349][d-349]). A branch on a value that is neither a `Bool` nor an enum leaf is
-decided at the probe point, so a hop the global tracer found dead may be routed
-under another value. **The diagnostic says so on each such hop of an artificial
-verdict** ([D-491][d-491]), as it does for a hop found dead on the sampled paths.
-**Discrete members
-trace structurally**, because the discrete tier's plain, wholesale-pinning
-declarations admit no tracer scalar ([D-012][d-012]). **The remedy hint is
-offered only for continuous members** ([D-140][d-140], [D-343][d-343]),
-because structural tracing is sound as a may-depend answer but never sharp.
-**The hops through a continuous face or port declared with no
-[walking](#g-walked) primitive trace structurally too** ([D-245][d-245],
-[D-343][d-343]), because such a face or port admits no tracer scalar either.
-A walking leaf is one whose type follows the activation scalar. A continuous
-member with more than 64 faces entered from inside the cluster traces
-structurally too, because the tracer carries the faces a value depends on as
-a 64-bit set. **A continuous member with more than 65,536 combinations of
-`Bool` and enum values traces structurally as well** ([D-491][d-491]). The count
-doubles with each `Bool` leaf, and the bound keeps what a refused build spends
-on one member to seconds at most.
-
-**The diagnostic records the source of each member's map** ([D-245][d-245]).
-The source is the global tracer, sampled states or structure. A member traced
-on sampled states under any combination records sampled states. A reader can
-thus weigh a dead hop found on a few sampled paths against one the global tracer found.
-The hint itself is to split this component, *or* to narrow the neighbor's
-[contract](#g-contract) (its declared interface) when the dead hop's input is
-consumed only in a fallback branch. Those are the ladder's two remedies
-([§5.4][s5-4], [D-140][d-140], [D-343][d-343]).
-
-The build diagnostic offers both exits explicitly ([D-140][d-140], [D-343][d-343]). Place
-the `aero` and `dyn` loop above inside a systems assembly `systems`. The
-diagnostic then reads "artificial at port level:
-`systems/aero`'s `F` does not route `a` (on the branches taken at the build's
-probe; if a branch on a value other than a `Bool` or enum leaf routes it, the
-loop is real); split `systems/aero`, or narrow the
-neighbor's contract if `a` is consumed only in a fallback branch". The clause
-in parentheses is the caveat of a hop the global tracer found dead. The dead hop
-runs from the member's input face that its stage-2 function does not route to
-the output port. The diagnostic carries the dead hop ([D-245][d-245]) as a separate field
-of its [payload](#g-payload) (the structured data a diagnostic carries) rather than dotting
-the hop onto the path ([§8.6][s8-6], [§13.2][s13-2]).
-
-**A member whose evaluation throws traces structurally** ([D-491][d-491]), whichever
-combination threw, the probe point's own included. A member's trace covers
-its declarations at the tracer's scalar, the values made for its faces and
-every evaluation. Two exceptions are no member's failure and pass through
-the classifier, as they pass the user-code framing ([§13.2][s13-2]). They are an
-`InterruptException` and an `InternalInvariant` (the exception a framework
-self-check raises). Structure is the sound
-answer where the code gives none, and the other members keep their maps. A
-stage may well throw under a combination the probe point does not take. An arm
-that relies on its mode's invariant, such as a square root of a state the mode
-keeps positive, throws when it runs at the initial state. If classification
-fails outside a member's trace, the diagnostic ships with its members and
-wires alone, unclassified. Classification is a bonus on the cycle error,
-never its precondition ([D-012][d-012]).
+**The message names every exit** ([D-493][d-493]). It offers a state, a
+`y_state` port or a `UnitDelay`. It says of the delay that it moves the signal
+to the discrete [tier](#g-tier) (the discrete side of the hybrid formalism),
+and does not offer it as a free remedy ([§5.5][s5-5], [§13.7][s13-7],
+[D-348][d-348]). The message adds that a member whose stage-2 function does
+not route the looped input calls for the remedy ladder's two exits, a narrowed
+[contract](#g-contract) (a component's declared interface) or a split
+([§5.4][s5-4], [D-140][d-140]). **The payload carries the cluster's members
+and its wires, and nothing else** ([D-493][d-493], [Appendix C][sC]).
 
 ### 13.9 The descriptor: an artifact rendered to data
 
@@ -12906,7 +12745,7 @@ projection of a [`Build`](#g-build) (the deployment-free product of the build
 pipeline), a [`Deployment`](#g-deployment) (the scalar-free artifact the
 grid parameters fix) or a failed build under a published format). This
 section covers, in order, what the descriptor is beside `show`, the envelope
-and its versioning, what version one carries, the kind marker, the instance
+and its versioning, what the format carries, the kind marker, the instance
 context, the value the core returns, the schema and its test, the failure
 descriptor, and the carrier field it reads. The design record is
 `RedstoneInspector.jl/design/descriptor_design.md`, which is not normative.
@@ -12922,7 +12761,7 @@ as the projection still conforms. The writer lives in the core, beside the
 artifacts, so the core's own suite catches a refactor that would break it.
 
 **Every descriptor is one object with a header and one body** ([D-432][d-432]). The
-header holds `format_version`, an object `{"major": 1, "minor": 0}`
+header holds `format_version`, an object `{"major": 2, "minor": 0}`
 independent of Redstone's version; `redstone_version`, a string for
 information only; `kind`, `"build"`, `"deployment"` or `"failure"`
 ([D-434][d-434]); and optionally `name`, a label for the model that a writer outside
@@ -12937,7 +12776,9 @@ know. **The format stays at version 1.0 and changes freely until
 as of that release, and the two bump rules bind from then. The released page
 is the first reader that a commit to the core cannot keep in step. Until
 then the schema requires each section the format gains, and a reader keeps
-no path for an older file.
+no path for an older file. That release has been made, and the rules bind.
+**The format stands at version 2.0, which drops the cycle's verdict, its dead
+hops and its tracing modes** ([D-493][d-493]).
 
 **The descriptor carries every fact `show` prints of a `Build` or a
 `Deployment`, or the facts from which a client derives it exactly, and no
@@ -13177,8 +13018,7 @@ Three optional fields are written by the kinds whose payload holds the fact:
 the ports and wires a kind names beyond its path, `UnconnectedInput`'s
 input, `TwoProducers`' destination, `WireTypeMismatch`'s and
 `WalkingFaceAtFrozenEntry`'s consumer and producer-to-consumer wire; and `cycle`, for `AlgebraicCycle` alone, the
-members, the wires as terminal pairs, the classification when present, the
-dead hops and each member's tracing mode. [Appendix C][sC]'s payloads stay
+members and the wires as terminal pairs. [Appendix C][sC]'s payloads stay
 the test contract and are not exported: the format binds none of their
 fields, as it binds none of the artifacts'.
 
@@ -16334,10 +16174,8 @@ collection ([§9.2][s9-2], [D-250][d-250]).
 activation):
 
 - **`AlgebraicCycle`** ([§5.5][s5-5], [§13.8][s13-8]). Error · build ·
-  collected. The SCC's members, the wires among them as terminal pairs in
-  slash form, optional classification (`real`/`artificial`) with every [dead hop](#g-hop)
-  (member, input face, output port), and per member the tracing mode (global,
-  sampled or structural).
+  collected. The SCC's members and the wires among them as terminal pairs in
+  slash form.
 - **`ProducedByTwoStages`** ([§8.3][s8-3]). Error · build ·
   fail-fast, with the probe chain ([D-229][d-229]). Component path, the port
   names both stages return (`y` on a bare contract, [D-437][d-437]). The two stages are the kind's own, so it carries no producer column
@@ -17123,8 +16961,7 @@ stage 2, never re-derived ([§5.3][s5-3]).
 <a id="g-hop"></a>**hop / dead hop** — a step of a cycle through one member,
 from the [face](#g-face) one wire enters to the [port](#g-port) the next wire leaves. It holds iff the
 member's stage-2 function routes that face to that port, and is dead otherwise.
-A loop is artificial iff every cycle crosses a dead hop ([§5.4][s5-4],
-[§13.8][s13-8]).
+A loop is artificial iff every cycle crosses a dead hop ([§5.4][s5-4]).
 
 <a id="g-projection"></a>**projection** — the optional per-component hook `x ← x_projection(x)`.
 It runs in the only two positions in the [boundary sequence](#g-boundary-sequence) between a state write
@@ -18010,11 +17847,6 @@ by its ordinal in the step ([D-452][d-452]). It costs one cheap store per dispat
 gets its cursor frame without exception handlers in the hot path
 ([§13.4][s13-4]).
 
-<a id="g-feedthrough-tracer"></a>**feedthrough tracer** — the set-propagation instrument (global
-value-blind, or sampled primal-carrying) used to classify a
-rejected cycle as real or artificial. It is diagnostic only, never an input
-to the ordering ([§5.5][s5-5], [§13.8][s13-8]).
-
 <a id="g-kind"></a>**kind** — a diagnostic's identity in a closed, normatively
 enumerated set, with [payload](#g-payload) fields, owning section, severity, where it is
 raised and under which policy ([Appendix C][sC]). Tests match on kind plus
@@ -18338,7 +18170,6 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-241]: log.md#d-241--keep-the-status-a-vector-of-records-one-small-allocation-per-publication
 [d-243]: log.md#d-243--classify-symbol-as-an-opaque-port-leaf
 [d-244]: log.md#d-244--refuse-the-write-primitives-of-a-detached-handle-by-name
-[d-245]: log.md#d-245--classify-a-cycle-cluster-by-a-surviving-traced-cycle-and-carry-each-members-tracing-mode
 [d-246]: log.md#d-246--diagnose-a-foreign-declaration-binding-as-its-own-fail-fast-kind
 [d-248]: log.md#d-248--frame-every-user-authored-method-the-build-invokes-declarations-included
 [d-249]: log.md#d-249--settle-three-payload-columns-contract-arity-runtime-time-and-face-routes
@@ -18424,7 +18255,6 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-346]: log.md#d-346--write-side-port-granularity-and-field-addressed-staging
 [d-347]: log.md#d-347--evaluating-the-rhs-runs-the-sweep
 [d-348]: log.md#d-348--the-unit-delays-tier-caveat-and-algebraic-balances-inside-a-component
-[d-349]: log.md#d-349--the-feedthrough-tracers-modes-reach-and-limits
 [d-350]: log.md#d-350--output-stages-are-discovered-by-method-existence
 [d-361]: log.md#d-361--time-and-state-events-and-the-opposite-crossing-direction
 [d-362]: log.md#d-362--reset-maps-the-continuous-only-mode-store-and-the-rejected-all-in-one-component
@@ -18550,8 +18380,8 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-488]: log.md#d-488--evaluate-a-selector-on-a-source-with-gather-and-leave-the-value-reads-without-a-leaf-address
 [d-489]: log.md#d-489--let-a-snapshot-hold-its-build
 [d-490]: log.md#d-490--add-get_mode-to-the-read-selector-family
-[d-491]: log.md#d-491--trace-a-cycle-member-under-every-value-of-its-bool-and-enum-leaves
 [d-492]: log.md#d-492--the-harness-writer-refuses-at-its-caller-a-write-no-run-of-the-build-could-apply
+[d-493]: log.md#d-493--drop-the-cycle-classification-and-the-feedthrough-tracer
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop
@@ -18586,7 +18416,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [s13-5]: #135-termination-is-a-state-not-an-exception
 [s13-6]: #136-abnormal-shutdown-one-tail-two-entries
 [s13-7]: #137-tooling-consequences-face-routes-and-the-component-library
-[s13-8]: #138-cycle-diagnosis-feedthrough-tracing
+[s13-8]: #138-cycle-diagnosis
 [s13-9]: #139-the-descriptor-an-artifact-rendered-to-data
 [s14]: #14-stopped-sim-services
 [s14-1]: #141-conditions-are-path-addressed-overlays-on-the-declared-defaults
