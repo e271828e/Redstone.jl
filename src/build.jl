@@ -1075,8 +1075,33 @@ function probe_stage2(structure::Structure, decls::Vector{Decls},
          for face in keys(keyed_ins(decl)))...))
 
     for ci in order
-        _probe_direct!(products, ci, structure, decls, stage1, layout,
-                       workspaces, mstores, T)
+        entry = structure.components[ci]
+        path, decl = entry.path, decls[ci]
+        (has_stage(y_direct, entry.instance) && !_frozen(entry.tier, T)) || continue
+        at_component(path) do
+            comp, s1 = entry.instance, stage1[ci]      # read here, not captured: see `probe_stage1`
+            stage = String(nameof(y_direct))
+            bundle_fields = bundle_names(y_direct, comp, entry.tier, tuple(keys(s1)...))
+            returned = invoke_probed(y_direct, :y_direct, path, comp, entry.tier,
+                                     _bundle_values(bundle_fields, decl, in_values(ci, decl), s1, T;
+                                                    ws = workspaces[ci], m = mstores[ci], Δt = 1.0))
+            # The declared shape picks the law, as in `probe_stage1` (§9.3, D-437).
+            if !is_bare(decl.outs)
+                returned isa NamedTuple ||
+                    throw(DiagnosticError(ConformanceFailure(path = path, what = stage,
+                                                        reason = :return_type, shape = :namedtuple,
+                                                        observed = typeof(returned))))
+                isempty(returned) && throw(DiagnosticError(DeadStage(path = path, stage = stage)))
+            end
+            y2 = _keyed_return(decl.outs, returned)
+            _check_ports(path, stage, y2, keyed_outs(decl), T)
+            # Stage-1 position is the stage's: a stage-2 return of a port stage 1
+            # already returned writes it twice (§5.3, §8.3).
+            twice = intersect(keys(s1), keys(y2))
+            isempty(twice) ||
+                throw(DiagnosticError(ProducedByTwoStages(path = path, ports = collect(twice))))
+            products[ci] = merge(s1, _embed_ports(y2, keyed_outs(decl), T))
+        end
     end
 
     # Completeness of the declaration set (§8.2), for every component and not
@@ -1135,47 +1160,6 @@ function probe_stage2(structure::Structure, decls::Vector{Decls},
     end
     isempty(diags) || throw(DiagnosticError(diags))
     products
-end
-
-"""
-One component's stage-2 probe, writing its complete product into `products[ci]`:
-the body of `probe_stage2`'s topological loop. A component with no `y_direct`,
-and a frozen one, is a no-op.
-"""
-function _probe_direct!(products::Vector{NamedTuple}, ci::Int, structure::Structure,
-                        decls::Vector{Decls}, stage1,
-                        layout::Layout, workspaces::Vector, mstores::Vector, ::Type{T}) where {T}
-    entry = structure.components[ci]
-    path, decl = entry.path, decls[ci]
-    (has_stage(y_direct, entry.instance) && !_frozen(entry.tier, T)) || return nothing
-    at_component(path) do
-        comp, s1 = entry.instance, stage1[ci]      # read here, not captured: see `probe_stage1`
-        stage = String(nameof(y_direct))
-        bundle_fields = bundle_names(y_direct, comp, entry.tier, tuple(keys(s1)...))
-        u = NamedTuple{tuple(keys(keyed_ins(decl))...)}(tuple(
-            (_probe_input(structure, layout, products, ci, face, keyed_ins(decl)[face], T)
-             for face in keys(keyed_ins(decl)))...))
-        returned = invoke_probed(y_direct, :y_direct, path, comp, entry.tier,
-                                 _bundle_values(bundle_fields, decl, u, s1, T;
-                                                ws = workspaces[ci], m = mstores[ci], Δt = 1.0))
-        # The declared shape picks the law, as in `probe_stage1` (§9.3, D-437).
-        if !is_bare(decl.outs)
-            returned isa NamedTuple ||
-                throw(DiagnosticError(ConformanceFailure(path = path, what = stage,
-                                                    reason = :return_type, shape = :namedtuple,
-                                                    observed = typeof(returned))))
-            isempty(returned) && throw(DiagnosticError(DeadStage(path = path, stage = stage)))
-        end
-        y2 = _keyed_return(decl.outs, returned)
-        _check_ports(path, stage, y2, keyed_outs(decl), T)
-        # Stage-1 position is the stage's: a stage-2 return of a port stage 1
-        # already returned writes it twice (§5.3, §8.3).
-        twice = intersect(keys(s1), keys(y2))
-        isempty(twice) ||
-            throw(DiagnosticError(ProducedByTwoStages(path = path, ports = collect(twice))))
-        products[ci] = merge(s1, _embed_ports(y2, keyed_outs(decl), T))
-    end
-    nothing
 end
 
 # The complete state write-back (§9.3): the same predicate for

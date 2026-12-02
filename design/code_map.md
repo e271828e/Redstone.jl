@@ -125,8 +125,6 @@ Spec: §11.2, §11.4, §11.6, §14.4.
   probes, and `cell_layout` raises `MissingProbeValue` (§9.3).
 - `ProbeTag`/`ProbeDual`, the canonical probe scalar (§9.4).
 - The probe's embedding of products, `_embed`.
-- `_probe_direct!`, one component's stage-2 probe, the body of the probe's
-  topological loop.
 - The return checks `_check_derivative`, `_check_update`, `_check_state_write`
   and `_check_handler` hold a return to the declared shape, bare or named,
   a bare store's failure on its letter (§9.5, D-438).
