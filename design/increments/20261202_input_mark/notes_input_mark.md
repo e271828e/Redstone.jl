@@ -392,3 +392,37 @@ never the old transcript.
   engaged, which the text says, and the airspeed PID's update reads the
   selected command at its own 10 Hz ticks, which "in the same way" leaves
   unsaid.
+
+## 12. The successor's log
+
+The session `input-mark-handover` took over at `e2302de4` on 2026-12-02.
+The user delegated the pipeline from the reviewer's launch on, so this
+section takes the coordinator's own rulings, C1 onward, each with its
+reason, for the user to review.
+
+**The base.** Both queued increments landed before the review started:
+`0c21ac35` for `probe_value` (D-501), then `8056fec4` and `be9acc18` for
+D-502, then `8ae278ee`, the report of the cursor's investigation. The
+rebase of `0c21ac35` over this increment kept both sides of two conflicts,
+in `src/declare.jl` below `bundle_read_reason` and in `design/code_map.md`.
+After `0c21ac35` the gate read 11345 of 11345 and the examples 337 of 337,
+by its session's report.
+
+**The review.** One high-tier agent, launched on 2026-12-03 at the tip
+`8ae278ee`. Its scratch joins section 10's list to clear:
+`/Users/miguel/.julia/dev/Redstone.jl-worktrees/input_mark_review`, a
+worktree with no branch, and beside it `input_mark_review_probes/` and
+`input_mark_review_notes.md`.
+
+- **C1. The review's worktree is cut at the tip, not at `bde15d9b`.** The
+  reviewer reads `bde15d9b` as the diff under review, and its gate, probes
+  and mutants run on `8ae278ee`. Section 11 asks for probes against the tip
+  found, a fix lands on the tip, and the two later increments rewrote code
+  beside this one's.
+- **C2. The reviewer does not rerun all 23 mutants.** It reruns those whose
+  sites the three later commits moved or rewrote, M03, M06 and M12 at
+  least, samples the rest, and writes the mutants it finds missing. All 23
+  died at `508be433`, and a mutant whose site and runner did not change
+  would show nothing new for a routed runner's cost.
+- The charter's second item reads D-502 for D-499, as section 11 foresaw,
+  and the reviewer checks the two `_species` arms on the tip.
