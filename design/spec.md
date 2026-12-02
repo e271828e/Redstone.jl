@@ -8565,6 +8565,18 @@ it leaves is empty and every `stage!` in such a session is rejected that way
 ([D-192][d-192]). There is one edge case, a batch staged while stopped whose face a
 subsequent `attach!` claims, and the attach itself renormalizes it away ([§11.4][s11-4]).
 
+**A roster change and a `stage!` through the harness writer exclude each
+other under the roster's lock** ([D-498][d-498]). A roster change rewrites the index
+of claims and recompiles the harness writer, and a recompiled writer has a
+new staging cell. `stage!(sim, …)` may run on any task, a roster change's
+included. The roster change holds the lock while it rewrites the two, and the
+`stage!` holds it from reading the writer to merging its batch. So the call
+lands wholly before the change or wholly after it. A batch that lands before
+waits in the cell the change takes and renormalizes ([§11.4][s11-4]). A device's
+staging takes no lock, since its writer and its cell are its own and no roster
+change recompiles them. A device takes the lock only to look up who claims a
+face. The loop never takes it, since the drain is one atomic take per cell.
+
 **The harness cell drains last**, by convention ([D-096][d-096], [D-174][d-174]). With every
 surface disjoint the order is unobservable, so the rule exists to make the trace
 read the same way every time, not to arbitrate anything.
@@ -18404,6 +18416,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-495]: log.md#d-495--rename-y_direct-to-y_feedthrough
 [d-496]: log.md#d-496--print-the-deployments-schedule-block-as-its-heading-alone-where-nothing-ticks
 [d-497]: log.md#d-497--print-the-latest-published-status-on-a-simulations-display
+[d-498]: log.md#d-498--exclude-a-harness-stage-and-a-roster-change-under-the-rosters-lock
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop
