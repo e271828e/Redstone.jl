@@ -1,7 +1,8 @@
 # Roadmap: the tutorial
 
 The live roadmap for the tutorial, settled in discussion on 2026-11-17 and
-amended on 2026-11-18, 2026-11-19, 2026-11-27, 2026-11-30 and 2026-12-01. It
+amended on 2026-11-18, 2026-11-19, 2026-11-27, 2026-11-30, 2026-12-01 and
+2026-12-02. It
 states the tutorial's aim and arc, names the rulings the discussion
 settled, stages the work in six increments, lists the decisions each
 increment still needs, and holds the draft rules the pages are written to.
@@ -46,7 +47,7 @@ component, so a reader who skipped a chapter imports its end state.
 | 3 | Linearize | the tap set | modes as eigenvalues | taps, `labeled`, exact Jacobians, `h_max`, fixed against adaptive steps | the Jacobian against finite differences, the eigenvalues against chapter 1's period |
 | 4 | A first loop | pitch hold, continuous then discrete | one PID on pitch attitude | `Group`, wires, the path `"plant"`, `at` and `combine`, sample time, the store, the base tick | margins from `A` and `B`, the gap between the tiers |
 | 5 | The autopilot | the cascade, actuators, sensing | cascade, actuator, sensor noise | hierarchy, faces, a discrete primitive, the library, three rates as `Relative` multipliers, the base tick, the deployment's schedule, `override`, the inspector's diagram | the altitude step |
-| 6 | Hands on and off | the engage switch, the tracking wires | bumpless engage | `stage!`, the loop error, `UnitDelay` | a bumpless engage |
+| 6 | Hands on and off | the engage switch, the tracking wires | bumpless engage | `stage!`, `NoFeedthrough`, `UnitDelay` | a bumpless engage |
 | 7 | Approach and touchdown | the ground and a stop request | a descent to the ground | localized event, `StopRequest`, the termination record, a boundary computed by `input_passthrough` through a function of the `Group` | `h = 0` at the stop |
 | 8 | The flight, again | nothing new in the model | none | trace and replay, checkpoint and restore | a bit-identical replay of the whole flight, a second approach from a checkpoint |
 | 9 | A second controller, optional | the LQR tracker, a new `selection` | multivariable control | the trim and linearize pipeline feeding parameters, vector signals, `Select` over an enum | the eigenvalue match, the airspeed excursion against the cascade's |
@@ -91,7 +92,8 @@ built two rates, 50 and 10 Hz, and increment 1b the three.
 main path.** Chapter 6 selects between the pilot's commands and the
 cascade, with a `Bool` root input and a `Switch`. It carries the same
 framework content: a standby controller that tracks, a bumpless engage and
-the algebraic loop when the delay is missing. Every reader knows an
+the prediction that the tracking wires close no algebraic loop. Every reader
+knows an
 engage button, and the chapter needs no LQR theory. It also gives the
 scenario the later chapters fly: by hand through staged inputs, then
 engaged.
@@ -384,7 +386,8 @@ of its notes.
 **R33. Row 5 lists the discrete primitive.** Chapter 5 writes `Measurement`,
 the first discrete component of the reader's own, with `s_init` and
 `y_feedthrough`. The sensing cannot be built without it, and chapter 6's rule to
-predict an algebraic loop rests on `y_feedthrough`. The page stood, and the row
+predict an algebraic loop rests on `y_feedthrough` and the `NoFeedthrough`
+mark. The page stood, and the row
 gained the feature, as rows 4 and 5 gained theirs by the rulings above.
 
 **R34. A page links its first reference to each other chapter.** Rule 19
@@ -424,6 +427,28 @@ This reads R30's "names its own end" as the end and what a reader needs to
 drive it. Rule 6 is amended in place. Rejected: the two-name import, which
 leaves a reader with a model whose mode they cannot write; and an export
 of the enum, in a module that exports nothing until the API audit.
+
+## Ruled on 2026-12-02, on the input mark
+
+The user's ruling on chapter 6 that follows from D-500. It is R10 of
+`roadmap_input_feedthrough.md`, and it amends R5, R33 and row 6 of the arc
+in place.
+
+**R38. Chapter 6 predicts that the tracking wires close no loop, and shows
+no refusal.** The library's controllers mark their tracking input
+`NoFeedthrough` (D-500). The wires from the switches back to the cascade
+then close no algebraic loop, and the two command delays go. One section,
+"The tracking wires", replaces "The loop the tracking wires close" and "A
+delay that breaks it". The reader follows the elevator's wire round its
+ring and predicts from the declarations that the ring is open. An output
+from `y_state` follows no input, and one from `y_feedthrough` follows every
+input that is not marked. R13's second criterion stands, and the rule the
+reader learns is complete. The page shows the mark by printing a PID's
+`u_types`, and says that the framework enforces the mark and does not trust
+it. It points at the quick start's refusal and shows none of its own, since
+the model has no natural ring left and a contrived one teaches less. The
+latch on `engage` keeps `UnitDelay` in row 6. Rejected: keeping the delays,
+which lag the commands by one tick for a loop that is not there.
 
 ## Open decisions
 
