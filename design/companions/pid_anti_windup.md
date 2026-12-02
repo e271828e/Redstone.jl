@@ -51,7 +51,7 @@ error. Its proper role is not anti-windup but an authority limit (section
 **Conditional integration, called clamping in Simulink.** Integrate only
 while the output is unsaturated, or while the error would drive it back into
 range. Intuitive and free of parameters, but the integrator's input switches
-discontinuously when the output crosses a limit, which is a jump in `q̇` on
+discontinuously when the output crosses a limit, which is a jump in `u̇_int` on
 a continuous quantity reaching a level. Simulink handles it because its
 Saturation block carries zero-crossing detection.
 
@@ -60,19 +60,19 @@ saturate it, and feed the difference back into the integrator with a gain
 `1/Tt`:
 
 ```
-u_raw = Kp e + q + Kd d
+u_raw = Kp e + u_int + Kd d
 u     = clamp(u_raw, u_min, u_max)
-q̇     = Ki e + (u - u_raw) / Tt
+u̇_int = Ki e + (u - u_raw) / Tt
 ```
 
-Unsaturated, the correction is zero. Saturated, it drives `q` so that
+Unsaturated, the correction is zero. Saturated, it drives `u_int` so that
 `u_raw` settles at `u + Tt·Ki·e`, just past the limit, and the output comes off
 the limit the moment the error reverses. Smooth everywhere, since `clamp`
 is continuous and its kinks are second-order downstream, and one parameter
 with a rule, `Tt = √(Ti Td)` or `Tt = Ti`. Simulink writes the gain as `Kb`.
 
 **Tracking mode.** The same correction with an external value in place of
-the PID's own clamp, `q̇ = Ki e + (v - u_raw) / Tt`, where `v` is what the
+the PID's own clamp, `u̇_int = Ki e + (v - u_raw) / Tt`, where `v` is what the
 path actually delivered. Simulink's `TR` port with gain `Kt`. It is how a
 controller that is not in command, in manual mode or deselected in an
 override scheme, follows the actuator so that the hand-back is bumpless.
@@ -142,7 +142,7 @@ takes static vectors of its width.
   `u_raw` converges to while the PID is not free, in place of the own
   clamped output `u`.
 
-The derivative is one line, `q̇ = Ki · ε + (ref - u_raw) / Tt`, and the
+The derivative is one line, `u̇_int = Ki · ε + (ref - u_raw) / Tt`, and the
 variants are the table of its two slots over the channel's condition:
 
 | condition | `ε` | `ref`, own `u` | `ref`, tracking `v` |
@@ -158,7 +158,7 @@ rule: `v` is a value to converge to while the path cannot follow or another
 PID flies the plant, meaningless while the PID is free, so the reference
 falls back to `u` while the path is free. Without the hold there is no way
 to know, so that variant tracks always and carries section 3's coupling;
-with one, the coupling goes. The last row without `v` is the freeze: `q`
+with one, the coupling goes. The last row without `v` is the freeze: `u_int`
 holds while the own clamp is free and back-calculates against it otherwise,
 exact whatever `Tt`. With `v` it is standby (section 11): the integral term
 absorbs the proportional and derivative terms and `u_raw` converges to `v`
@@ -190,8 +190,8 @@ excess that history set and the gate cannot undo; a tracking term undoes
 it at rate `1/Tt`.
 
 **The grouping.** The integrator holds the integral term in output units,
-`q̇ = Ki e + …` with `u_raw = Kp (b r - y) + q + …`, rather than the error
-integral with `Ki` outside. A change in `Ki` then alters only future
+`u̇_int = Ki e + …` with `u_raw = Kp (b r - y) + u_int + …`, rather than the
+error integral with `Ki` outside. A change in `Ki` then alters only future
 accumulation, which is what a gain-scheduled controller needs, and `1/Tt`
 has the units of Simulink's `Kb`. The derivative acts on a weighted
 measurement through a lag, `d = (w - yf) / τd` with `w = y - c r` and
@@ -251,7 +251,7 @@ for it during free transients.
 - **Integrator authority limits**, the integral term bounded to a fraction
   of the command range so a failed sensor cannot drive it to full
   authority. The limiting scheme of section 2 in its proper role. It is
-  the `LimitedIntegrator`'s four events applied to `q`, the one addition
+  the `LimitedIntegrator`'s four events applied to `u_int`, the one addition
   that would give the PID a mode.
 - **Feedforward accounted in the saturation.** A feedforward command added
   after the PID is invisible to the own clamp; the hold variants see it
@@ -279,7 +279,7 @@ instance data `Kp`, `Ki`, `Kd`, `τd`, `Tt`, `u_min`, `u_max`, with `Ki = Kd
 spelling is a P controller and every mechanism is opted into; inputs `r` and
 `y`, plus `saturation` and `engaged` with the hold and `v` with tracking;
 outputs `u`, clamped,
-and `u_raw`; states `q` and `yf`; one `x_deriv` with two one-line helpers
+and `u_raw`; states `u_int` and `yf`; one `x_deriv` with two one-line helpers
 for the gate and the reference. A simplified assembly of library components,
 the first cell as a `Group`, stays in the tests as the inspector's example
 beside the PID; it is not a library row.
@@ -321,7 +321,7 @@ linearize as the plain PID, `A = [0 0; 0 -1/τd]`, `B = [Ki -Ki; 0 1/τd]`,
 `C = [1 Kd/τd]`, `D = [Kp (-Kp - Kd/τd)]`, since the correction is
 identically zero inside the limits and the gate passes the error; the
 ungated tracking variant adds the tracking pole, `A₁₁ = -1/Tt`, with
-`∂q̇/∂v = 1/Tt`. Its correction's `-u_raw/Tt` also sets
+`∂u̇_int/∂v = 1/Tt`. Its correction's `-u_raw/Tt` also sets
 `A₁₂ = -Kd/(τd Tt)` and the first row of `B` to
 `[(Ki - Kp/Tt) (-Ki + (Kp + Kd/τd)/Tt)]`.
 
@@ -346,7 +346,7 @@ hold variant a one-liner.
 
 ## 9. The discrete tier
 
-`DiscretePID{Hold, Track}` is the PID of section 7 with `s = (q, yf, saturated)` in
+`DiscretePID{Hold, Track}` is the PID of section 7 with `s = (u_int, yf, saturated)` in
 place of `x`, the code `saturated` being section 11's addition. Same seven fields, the same ports plus `saturated`, the same two axes, the same law. A
 user moves a controller onto the discrete tier by changing a name, and the
 anti-windup reasoning of sections 3 and 4 carries over unchanged. The
@@ -366,13 +366,13 @@ probe confirmed it.
 ```julia
 function y_feedthrough(c::DiscretePID, (; s, u, Δt))
     d = (u.y - s.yf) / (c.τd + Δt)                          # backward Euler on the filter
-    u_raw = c.Kp * (u.r - u.y) + s.q - c.Kd * d
+    u_raw = c.Kp * (u.r - u.y) + s.u_int - c.Kd * d
     (u = clamp(u_raw, c.u_min, c.u_max), u_raw = u_raw)
 end
 function s_update(c::DiscretePID, (; s, u, y, Δt))
     β = -expm1(-Δt / c.Tt)                                  # 0 at Tt = Inf, 1 at Tt = 0
-    (q  = s.q + Δt * c.Ki * gated_error(c, u.r - u.y, u) + β * (correction_reference(c, u, y) - y.u_raw),
-     yf = s.yf + Δt * (u.y - s.yf) / (c.τd + Δt))
+    (u_int = s.u_int + Δt * c.Ki * gated_error(c, u.r - u.y, u) + β * (correction_reference(c, u, y) - y.u_raw),
+     yf    = s.yf + Δt * (u.y - s.yf) / (c.τd + Δt))
 end
 ```
 
@@ -387,7 +387,7 @@ express. The integral keeps forward Euler, since a pure accumulator has no
 stability question, and the default `τd` stays at `0.1` so the two PIDs
 read alike.
 
-**The correction's step is exact.** The back-calculation term relaxes `q`
+**The correction's step is exact.** The back-calculation term relaxes `u_int`
 at rate `1/Tt`, and its Euler step `Δt/Tt` is stable only for `Tt > Δt/2`
 and free of ringing only for `Tt ≥ Δt`, a constraint on a tuning constant
 against a period the PID cannot see. The exact step of that relaxation
@@ -415,8 +415,8 @@ continuous `PID` reparents in one line.
 `LimitedIntegrator`'s code read at the tick or a `DiscreteLimitedIntegrator`
 on the same tier, whose stage-1 `saturation` breaks the loop back into the
 PID's stage-2 `u`. And `s_init` is
-`(q = zero(V), yf = zero(V), saturated = zero(saturation_type(V)))` with no
-keywords, as the continuous PID's `x_init` is `(q = zero(V), yf = zero(V))`; both share the start-up
+`(u_int = zero(V), yf = zero(V), saturated = zero(saturation_type(V)))` with no
+keywords, as the continuous PID's `x_init` is `(u_int = zero(V), yf = zero(V))`; both share the start-up
 kick from `yf` starting at zero rather than at the first measurement, a
 not-carried item common to the pair.
 
@@ -499,18 +499,18 @@ vector each channel weights its own reference. Continuous:
 
 ```
 w     = y - c r
-u_raw = Kp (b r - y) + q - Kd (w - yf) / τd
-q̇     = Ki · gate(e) + (ref - u_raw) / Tt
+u_raw = Kp (b r - y) + u_int - Kd (w - yf) / τd
+u̇_int = Ki · gate(e) + (ref - u_raw) / Tt
 ẏf    = (w - yf) / τd
 ```
 
 Discrete, with `Δt` the component's own period ([§6.3][s6-3]):
 
 ```
-deriv = (w - yf) / (τd + Δt)
-u_raw = Kp (b r - y) + q - Kd deriv
-q⁺    = q + Δt Ki · gate(e) + β (ref - u_raw),    β = 1 - exp(-Δt / Tt)
-yf⁺   = yf + Δt deriv
+deriv  = (w - yf) / (τd + Δt)
+u_raw  = Kp (b r - y) + u_int - Kd deriv
+u_int⁺ = u_int + Δt Ki · gate(e) + β (ref - u_raw),    β = 1 - exp(-Δt / Tt)
+yf⁺    = yf + Δt deriv
 ```
 
 On both tiers `u = clamp(u_raw, u_min, u_max)`.

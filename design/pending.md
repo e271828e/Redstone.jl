@@ -23,8 +23,9 @@ item changes what the spec says, the spec edit is part of the item.
   then the code. The inspector's repo takes the stage's rename in its
   driver, its tests, a script and its fixtures. Ruled by the user on
   2026-12-02. Stage reached: the stage's rename is landed, the spec and
-  the log as D-495 and then the code, the docs and the companions, and
-  `u_int` is next. The user deferred the inspector's sweep on 2026-12-02,
+  the log as D-495 and then the code, the docs and the companions.
+  `u_int` is landed in the companions and the inventory, and the code, the
+  tests, the tutorial and the examples conform next. The user deferred the inspector's sweep on 2026-12-02,
   so the inspector breaks against this core until it takes the rename. The scope, the counts and the finish line
   are section 9 of `design/increments/roadmap_input_feedthrough.md`.
 - **A mark for an input that no output stage reads** (§5.3, §5.4, §8.2,

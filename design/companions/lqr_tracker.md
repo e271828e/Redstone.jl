@@ -180,8 +180,8 @@ u_int = -∫ K_ξ (z_i - z_i*) dτ = ∫ K_int (z_ref - z) dτ
 ```
 
 where `K_int` is `n_u × n_z`, its columns zero for the commands that are not
-integrated and taken from `K_ξ` for those that are, since `q = -K_ξ ξ` with
-`ξ̇ = z_i - z_i*` gives `q̇ = K_ξ (z_i* - z_i)`. The integrator is then
+integrated and taken from `K_ξ` for those that are, since `u_int = -K_ξ ξ` with
+`ξ̇ = z_i - z_i*` gives `u̇_int = K_ξ (z_i* - z_i)`. The integrator is then
 `n_u` wide, one channel per control input, which buys two things. Saturation
 is handled per input, since each channel's windup is its own. And the
 integral is held in output units, so a scheduled `K_int` changes only future
@@ -196,10 +196,10 @@ Fixed}`, mirror `AbstractPID`: `LQRTracker` on the continuous tier and
 `DiscreteLQRTracker` on the discrete one. The law, on both:
 
 ```
-u_raw = u_trim + K_fwd (z_ref - z_trim) - K_fbk (x - x_trim) + q
-u     = clamp(u_raw, u_min, u_max)
-q̇     = gate(K_int (z_ref - z)) + (ref - u_raw) / Tt            continuous
-q⁺    = q + Δt gate(K_int (z_ref - z)) + β (ref - u_raw)         discrete
+u_raw  = u_trim + K_fwd (z_ref - z_trim) - K_fbk (x - x_trim) + u_int
+u      = clamp(u_raw, u_min, u_max)
+u̇_int  = gate(K_int (z_ref - z)) + (ref - u_raw) / Tt            continuous
+u_int⁺ = u_int + Δt gate(K_int (z_ref - z)) + β (ref - u_raw)    discrete
 ```
 
 with `β = 1 - exp(-Δt / Tt)`, `Δt` the component's own period ([§6.3][s6-3]). The

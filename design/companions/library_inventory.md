@@ -387,8 +387,8 @@ stage 1 at the next, one tick stale, serves an outer component's hold, named
 apart from the hold's input ([D-384][d-384]). See `pid_anti_windup.md`, sections 9 to 11.
 
 **`LQRTracker`.** The law is
-`u_raw = u_trim + K_fwd (z_ref - z_trim) - K_fbk (x - x_trim) + q` with
-`q̇ = ε + (ref - u_raw) / Tt` over an `n_u`-wide integrator, `ε` the gated
+`u_raw = u_trim + K_fwd (z_ref - z_trim) - K_fbk (x - x_trim) + u_int` with
+`u̇_int = ε + (ref - u_raw) / Tt` over an `n_u`-wide integrator, `ε` the gated
 `K_int (z_ref - z)` and `K_int` inside it. It has the PID's two axes over the
 integrator input channel by channel, `engaged` per channel, and the own clamp by
 back-calculation. The nine parameters are the three gains and the trim triple as
