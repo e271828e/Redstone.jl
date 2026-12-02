@@ -2,31 +2,36 @@
 
 The increment that makes the harness writer refuse, at its caller, a write
 no run of the build could apply: a face that names no root input, and a
-value that does not convert to its root input's type. The item is the
-bullet "A staged write that cannot apply" of `../../pending.md`. The
+value that does not convert to its root input's type. The item was the
+bullet "A staged write that cannot apply" of `../../pending.md`, retired
+at the close. The
 finding, the reach and the options are
 `../../reports/20261201_staged_write_dropped/report.md`, and the user
 accepted its option D on 2026-12-01, which amends D-200 and D-105. This
-file holds the rulings with their reasons and the state reached. When the
-prototype settles it becomes the increment's record.
+file holds the rulings with their reasons and the state reached. It is
+the increment's record.
 
 ## 1. The state on 2026-12-02
 
 - The amendment landed as `9d737d82`: §11.3, §11.4, §11.8, §13.2,
   Appendices B, C and D, D-492, the annotations on D-200, D-105, D-104
   and D-044, and `../../pending.md`. The user approved its wording.
-- The code lands with the commit that brings this file to this state,
-  the patch applied to `fdcb7244`, where the gate and the examples'
-  runner passed again on the real tree with the same counts. A high-tier
-  agent built it in
+- The code landed as `850274ae`, the patch of section 7 applied to
+  `fdcb7244`. A high-tier agent built it in
   `../Redstone.jl-worktrees/staged_write_refusal`, cut at `c2fefa78`,
   where its gate passed 11348 of 11348. A second one moved it to
   `9d3ddd7c`, master's tip with the classifier's review fixes, and took
-  every figure again there, section 9. The gate passes 11372 of 11372,
-  15 over the baseline, and the examples 340 of 340.
-- This file is the increment's record, and no brief is written. The
-  patch and the probes are committed with it, section 7. The cold review
-  of section 8 follows.
+  every figure again there, section 9. The gate passed 11372 of 11372
+  there and again on the real tree, and the examples 340 of 340.
+- The cold review is done, section 10. D-494 rules its one design
+  finding and landed as `2e35d2e2`. Its fixes landed as `977c054b`,
+  where the gate passes 11385 of 11385, and the reviewer's check of that
+  delta is clean.
+- This file is the increment's record, and no brief was written. The
+  patch and the probes sit beside it, section 7, with the review's and
+  the fix's records in `review/` and `fix/`.
+- Open: the user diff-verifies the arc and asks for the push, and the
+  scratch is cleared, section 10.
 - The report's option S, the account reset, landed on its own as
   `60d27148`.
 
@@ -136,7 +141,10 @@ findings.
 
 ## 4. The shape built
 
-The patch at `9d3ddd7c`: 9 files, 147 lines added and 74 removed.
+The patch at `9d3ddd7c`: 9 files, 147 lines added and 74 removed. This is
+the shape `850274ae` landed. The review's fixes changed two points of
+it, section 10: `_normalize` takes the activation's layout in place of
+`root_inputs`, and the map's bullet for the race arm is gone.
 
 - `src/dataplane.jl`. `_normalize` decides each entry's fate once and
   collects the findings. For the harness writer it throws the
@@ -213,9 +221,9 @@ they ran in. Each verdict and each red line is unchanged from
   `test_roster.jl`.
 - The device's unconvertible value recorded as `EntryTypeMismatch`,
   `test_roster.jl`. The device path refusing too: red.
-- No pin: "names no root input" judged against the structure and not the
-  claim index. The mutant survives, the two rules differing only under a
-  roster change racing the call. Ruling 5 accepts it.
+- "Names no root input" judged against the structure and not the claim
+  index had no pin in `850274ae`, and its mutant survived, as ruling 5
+  accepted. The fix commit pins it, ruling 12 and section 10.
 
 ## 7. Probes the record keeps
 
@@ -280,10 +288,92 @@ session that launched it, so a fresh high-tier agent moved the prototype.
   and 6 was taken there.
 - Seen and left: line 399 of `src/dataplane.jl`, in `_normalize`'s
   docstring, is 82 characters wide on master too.
-- Open, in order: the user reads this record; the coordinator applies
-  the patch and commits; the cold review of section 8; a fixer lands its
-  findings; the reviewer checks the delta; the user diff-verifies and
-  asks for the push; the scratch is cleared: the worktrees
-  `staged_write_refusal` and `staged_write_refusal_docs` and the folder
-  `staged_write_refusal_probes`, all under `../Redstone.jl-worktrees/`.
-- The bullet of `../../pending.md` retires after the review's fixes.
+- What followed is section 10.
+
+## 10. The cold review and its fixes, 2026-12-02
+
+An independent high-tier agent reviewed `850274ae` by section 8's
+charter. Its report is `review/report_review.md`, with its probes, its
+mutant scripts and its notes beside it.
+
+- The verdict: the code does what §11.4 and D-492 ask on every path the
+  suite reaches. Its gate passed 11372 of 11372 on a scratch copy, the
+  examples 340 of 340, and the docs build, which nobody had run, with
+  `stage!`'s links resolved.
+- Seven findings. A harness write to a claimed face was never checked
+  for convertibility, ruling 10 and D-494. The race arm was reachable
+  with no race and had no pin, ruling 12. The arm departs from §11.8
+  and Appendix C, where the map said the spec did not state it, ruling
+  11. A companion stated the old rule. `stage!`'s docstring said
+  "staged" where the spec says "stages nothing and records nothing". No
+  test staged a claimed face beside one that stands. The `sim.jl` entry
+  of the map did not cite D-492.
+- Its mutants at `850274ae`, 17 of its own: 13 red, and four survivors,
+  the index rule, the race arm dropped, the race arm refused, and a
+  claimed face that drops the rest of its batch.
+- The two readings no ruling covered, both left. The eager findings
+  list costs 32 B and 6% on a device's two-entry staging, against about
+  500 B the path allocates already. The `:unconvertible` message prints
+  module-qualified types, which read alike only when one module is
+  evaluated twice in a session, and `ConditionResolution` prints the
+  same way.
+
+The fixes, by a fresh high-tier agent in the worktree at `2e35d2e2`,
+landed as `977c054b`. Its patch, notes and mutant scripts are in `fix/`.
+
+- `src/dataplane.jl`. `_normalize` takes the activation's `layout` in
+  place of `root_inputs`, the source the writers' types come from. For
+  the harness writer a face off the surface is first judged against the
+  layout's root inputs, then its value is converted to the declared
+  type, and only then is the roster read. A value that converts goes on
+  to `ClaimedFaceEntry` or to the race arm, carried as written. The
+  device's arm is unchanged.
+- `src/sim.jl` and `src/roster.jl` pass the layout. `stage!`'s docstring
+  says "staged or recorded", and its design comment cites D-494.
+- `test/test_roster.jl`. A testset for D-494, the race arm's pin, and a
+  claimed face staged beside one that stands.
+- `design/code_map.md` loses the race arm's bullet and cites D-494, and
+  its `sim.jl` entry cites D-492 and D-494.
+  `design/companions/inbound_periphery_walkthrough.md` states the
+  refusal. The test caveat of `design/rules/code_rules.md` says a
+  claimed face is discarded "its value converting", since the old
+  wording had become untrue.
+- Red first, the new tests on the unfixed source: `roster` 79 passed, 1
+  failed, 2 errored. The gate in the worktree: 11385 of 11385, the 11372
+  plus 11 in the D-494 testset and 2 in the pin. The examples: 340 of
+  340. On the real tree at `977c054b`, `dataplane roster diagnostics`
+  passed 1271 of 1271.
+- The reviewer checked the delta, resumed with its context intact, and
+  found every finding closed and nothing new. Its eight mutants of the
+  new shape are all red, the four old survivors among them.
+- The harness path's cost, the reviewer's probe `r05_harness_cost`: one
+  entry on the surface, 304 B and 422 ns before the fix, 352 B and 411 ns
+  after. A claimed face beside one on the surface, 848 B and 636 ns
+  before, 912 B and 736 ns after, the conversion D-494 asks for.
+
+Seen and left, none of it the increment's:
+
+- A key that holds a NUL character throws a bare `ArgumentError` from
+  `Symbol(key)`, on the device's path too.
+- The `catch` around `convert` takes any exception a user's `convert`
+  method throws.
+- The `sim.jl` entry of the map does not cite D-192, which the comment
+  above `stage!` cites.
+- The `ClaimedFaceEntry` bullet of the walkthrough does not say that the
+  value converts.
+- A harness caller of `_normalize` that left `layout` out would fail at
+  its first face off the surface. Both callers pass it.
+- Line 399 of `src/dataplane.jl` is 82 characters wide.
+
+The bullet of `../../pending.md` retired with the commit that brings
+this file to this state. The race arm's record is the pending bullet "A
+staged call reads the claim index while a roster change rewrites it",
+which also files the window and a write lost into a staging cell that
+`reclaim!` has taken.
+
+Open: the user diff-verifies the arc from `fdcb7244` to this commit and
+asks for the push. Then the scratch is cleared, all of it under
+`../Redstone.jl-worktrees/`: the worktrees `staged_write_refusal` and
+`staged_write_refusal_docs`, and the folders
+`staged_write_refusal_probes`, `staged_write_refusal_review` and
+`staged_write_refusal_fix`.

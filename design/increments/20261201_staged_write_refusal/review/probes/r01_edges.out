@@ -1,0 +1,26 @@
+## 1. a harness write to a CLAIMED face whose value does not convert
+count claimed, value "high": returned
+  ring: [(:ClaimedFaceEntry, :count, "high")]
+count claimed, value 2.5 beside gain => 1.0: returned; pending true
+same line, headless: threw `stage!` writes root input `count`, which takes Int64, and the value is "high"::String, which does not convert — nothing of the call is staged (§11.4)
+
+## 2. the race arm reached deterministically: a writer compiled before a detach!
+stale writer, released face: returned
+  ring: [(:OutOfClaimEntry, :gain, nothing)]
+
+## 3. two types named `Mode` across modules
+threw `stage!` writes root input `mode`, which takes Main.R01.A.Mode, and the value is Main.R01.B.ON::Main.R01.B.Mode, which does not convert — nothing of the call is staged (§11.4)
+payload related: Main.R01.A.Mode  value type: Main.R01.B.Mode
+
+## 4. before init!, empty call, nothing value, duplicate face, Symbol key with NUL
+before init!, bad face: threw `stage!` writes root inputs, and `gian` is no root input face — the root's inputs are `gain`, `count`, `mode`; nothing of the call is staged (§11.4)
+before init!, good face: returned; pending true
+empty call: returned
+nothing value: threw `stage!` writes root input `gain`, which takes Float64, and the value is nothing::Nothing, which does not convert — nothing of the call is staged (§11.4)
+duplicate face, second bad: threw `stage!` writes root input `count`, which takes Int64, and the value is 1.5::Float64, which does not convert — nothing of the call is staged (§11.4); pending false
+key with NUL: threw ArgumentError: ArgumentError: Symbol name may not contain \0
+
+## 5. the findings list's cost
+@allocated Diagnostic[]: 0
+device _normalize, one entry: 320 B
+harness _normalize, one entry: 400 B

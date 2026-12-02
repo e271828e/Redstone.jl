@@ -44,18 +44,6 @@ item changes what the spec says, the spec edit is part of the item.
   README keeps its quick start, shows three of the chapters condensed with
   the plot and the diagram, and links to the tutorial; the interactive part
   is the binding's few lines until the live inspector gives a recording.
-- **A staged write that cannot apply** (§11.4, §11.8, D-492). `stage!` on a
-  simulation discarded a write to a face that names no root input, or of
-  a value that does not convert, and recorded it in the harness writer's
-  diagnostic cell, where the author of a script does not look and the
-  simulation's display shows nothing. D-492 rules that the harness writer
-  refuses such a write at its caller. A device's findings and a write to
-  a claimed face stay recorded warnings. Stage reached: the spec's
-  amendment, the entry, the record and the code are landed. The cold
-  review is done, D-494 rules its one design finding, and its fixes are
-  next. The user's rulings and the state are
-  `design/increments/20261201_staged_write_refusal/notes_staged_write_refusal.md`.
-  The finding is `design/reports/20261201_staged_write_dropped/report.md`.
 - **`probe_value`'s chain misses types with no invariant of their own**
   (§9.3, D-051). The build refuses a root input of three kinds as
   `MissingProbeValue`, each measured on 2026-12-01:

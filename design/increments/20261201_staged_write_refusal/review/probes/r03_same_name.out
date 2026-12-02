@@ -1,0 +1,3 @@
+stage!: `stage!` writes root input `mode`, which takes Main.R03.M.Mode, and the value is Main.R03.M.ON::Main.R03.M.Mode, which does not convert — nothing of the call is staged (§11.4)
+alike: true
+init! (ConditionResolution, the same spelling): root input `mode` takes Main.R03.M.Mode, and the authored value is Main.R03.M.ON::Main.R03.M.Mode, which does not convert (§14.3) [set(u).mode]

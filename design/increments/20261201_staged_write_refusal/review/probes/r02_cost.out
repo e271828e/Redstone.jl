@@ -1,0 +1,2 @@
+tree: base  device _normalize, two entries: 496 B, 563.8 ns (least of 7 x 200k)
+tree: tip  device _normalize, two entries: 528 B, 602.0 ns (least of 7 x 200k)

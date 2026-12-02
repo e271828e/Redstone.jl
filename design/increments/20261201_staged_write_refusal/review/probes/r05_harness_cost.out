@@ -1,0 +1,2 @@
+tree: prev_tip  stage! one on-surface entry: 304 B, 422.1 ns  |  stage! claimed + on-surface: 848 B, 635.9 ns
+tree: delta_tip  stage! one on-surface entry: 352 B, 410.9 ns  |  stage! claimed + on-surface: 912 B, 735.5 ns
