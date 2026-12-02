@@ -22,9 +22,11 @@ item changes what the spec says, the spec edit is part of the item.
   and the tutorial's engage chapter breaks it with a `UnitDelay` on each
   selected command. The item marks those faces, and the engage and
   tracker chapters drop their delays. It follows the renames, and the
-  tutorial's closing follows it. Stage reached: discussed with the user
-  on 2026-12-02, with nothing prototyped. The analysis, the rulings R1 to
-  R10, the open decisions and the probes owed are
+  tutorial's closing follows it. Stage reached: the prototype is running
+  from `a1f8656a` in the scratch worktree
+  `../Redstone.jl-worktrees/input_mark`, with its notes and its probes
+  beside it, and its readings go to the user next. The analysis, the
+  rulings R1 to R10, the open decisions and the probes owed are
   `design/increments/roadmap_input_feedthrough.md`.
 - **The inspector takes `y_feedthrough`** (D-495). The core renamed the
   stage on 2026-12-02, and the inspector's repo still defines components
