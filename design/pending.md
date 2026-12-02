@@ -123,13 +123,6 @@ Items with no order among them. Nothing prevents any of them before the
 first release, but each is low priority, additive, and lands without
 breaking user code, and each may benefit from user feedback first.
 
-- **A framework throw inside a step is framed as a component's** (§13.4).
-  A `StepError`'s message names the cursor as the catch found it, so a
-  throw from the framework's own step code reads as the last stage entered;
-  the `cause` and its stack trace are right. D-470 closed the one path that
-  reached it. Whether the message tells a throw inside a stage body from
-  one outside it is open. Evidence:
-  `design/increments/20261120_descriptor_content/probe_localization_inf.jl`.
 - **Publication's garbage** (§9.8, §10.7, §11.2, D-269). A paced
   hardware-in-the-loop run needs that no collection pause breaks a frame
   deadline, and publication allocates at every boundary. An analysis on a

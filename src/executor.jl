@@ -38,6 +38,21 @@ entering `:integrate` (D-452).
     nothing
 end
 
+"""
+The sweep's return (§13.4, D-499): the cursor names no component outside a
+sweep, so a throw of the framework's own code there is framed as no stage's.
+Each dispatch writes the component and the function, and each walk over
+entries, a phase body's and the event set's three, clears them here as it
+returns. No framework code that can throw runs between two entries of one
+walk, so one clear per walk says what one per dispatch would. A throw skips
+the clear, which is what leaves the failing stage in the cursor.
+"""
+@inline function _clear_dispatch!(cursor::ExecutionCursor)
+    cursor.comp = 0
+    cursor.fn = :none
+    nothing
+end
+
 # --- entries ------------------------------------------------------------------
 # Three kinds, by where the product comes from and where it goes: a stage entry
 # writes cells (both tiers — one entry type carries either tier's output stage,
@@ -342,15 +357,16 @@ end
 # exactly the masked entries, latching the returned stores — `x` into the flat
 # buffer, `m` merged into the mode store, per the return law's iff shape (§5.2).
 
-_projects!(event_set::EventSet, xbuf) = _project_chunks(event_set.projects, xbuf)
+_projects!(event_set::EventSet, xbuf, cursor::ExecutionCursor) =
+    (_project_chunks(event_set.projects, xbuf); _clear_dispatch!(cursor))
 @generated _project_chunks(chunks::Tuple, xbuf) =
     _unrolled(i -> :(_project_chunk!(chunks[$i], xbuf)), fieldcount(chunks))
 @noinline _project_chunk!(chunk::EventChunk, xbuf) = _project_walk(chunk.entries, xbuf)
 @generated _project_walk(projects::Tuple, xbuf) =
     _unrolled(i -> :(run_project!(projects[$i], xbuf)), fieldcount(projects))
 
-_guards!(event_set::EventSet, store, xbuf) =
-    _guard_chunks(event_set.entries, store, xbuf, event_set.now, event_set.σ)
+_guards!(event_set::EventSet, store, xbuf, cursor::ExecutionCursor) =
+    (_guard_chunks(event_set.entries, store, xbuf, event_set.now, event_set.σ); _clear_dispatch!(cursor))
 @generated _guard_chunks(chunks::Tuple, store, xbuf, now, σs) =
     _unrolled(i -> :(_guard_chunk!(chunks[$i], store, xbuf, now, σs)), fieldcount(chunks))
 @noinline _guard_chunk!(chunk::EventChunk, store, xbuf, now, σs) =
@@ -368,8 +384,8 @@ _guards!(event_set::EventSet, store, xbuf) =
     nothing
 end
 
-_fire!(event_set::EventSet, store, xbuf) =
-    _fire_chunks(event_set.entries, store, xbuf, event_set.fire)
+_fire!(event_set::EventSet, store, xbuf, cursor::ExecutionCursor) =
+    (_fire_chunks(event_set.entries, store, xbuf, event_set.fire); _clear_dispatch!(cursor))
 @generated _fire_chunks(chunks::Tuple, store, xbuf, fire) =
     _unrolled(i -> :(_fire_chunk!(chunks[$i], store, xbuf, fire)), fieldcount(chunks))
 @noinline _fire_chunk!(chunk::EventChunk, store, xbuf, fire) =
@@ -572,15 +588,17 @@ the interior tuple.
 struct PhaseBody{I<:Tuple,B<:Tuple}
     interior::I
     boundary::B
+    cursor::ExecutionCursor     # the executor's, cleared as each walk returns (§13.4, D-499)
 end
 
-@inline (body::PhaseBody)() = _walk_chunks(body.interior)
-@inline (body::PhaseBody)(tick) = _walk_chunks(body.boundary, tick)
+@inline (body::PhaseBody)() = (_walk_chunks(body.interior); _clear_dispatch!(body.cursor))
+@inline (body::PhaseBody)(tick) = (_walk_chunks(body.boundary, tick); _clear_dispatch!(body.cursor))
 # Equal tuple types mean equal entry lists only because `chunked_body` is the
 # one constructor and wraps every discrete entry in `Gated`: a body without a
 # gated entry walks the same list in both variants, so the boundary reuses the
 # interior's compiled walk.
-@inline (body::PhaseBody{I,I})(tick) where {I<:Tuple} = _walk_chunks(body.interior)
+@inline (body::PhaseBody{I,I})(tick) where {I<:Tuple} =
+    (_walk_chunks(body.interior); _clear_dispatch!(body.cursor))
 
 @generated _walk_chunks(chunks::Tuple) = _unrolled(i -> :(chunks[$i]()), fieldcount(chunks))
 @generated _walk_chunks(chunks::Tuple, tick) = _unrolled(i -> :(chunks[$i](tick)), fieldcount(chunks))
@@ -590,7 +608,7 @@ end
 # `gates` runs parallel to `entries`: `nothing` for a continuous entry, the
 # compiled `(D₀, Φ₀)` pair for a discrete one — which is also what selects the
 # interior subset, discreteness being a build-time fact (§10.5, D-147).
-function chunked_body(entries::Vector, gates::Vector, store, xbuf, ẋbuf;
+function chunked_body(entries::Vector, gates::Vector, store, xbuf, ẋbuf, cursor::ExecutionCursor;
                       chunk_size::Int = 16)
     chunks(walk_entries) =
         tuple((Chunk(tuple(walk_entries[lo:min(lo + chunk_size - 1, length(walk_entries))]...),
@@ -598,5 +616,6 @@ function chunked_body(entries::Vector, gates::Vector, store, xbuf, ẋbuf;
               for lo in 1:chunk_size:length(walk_entries))...)
     PhaseBody(chunks(Any[e for (e, gt) in zip(entries, gates) if gt === nothing]),
               chunks(Any[gt === nothing ? e : Gated(e, gt[1], gt[2])
-                         for (e, gt) in zip(entries, gates)]))
+                         for (e, gt) in zip(entries, gates)]),
+              cursor)
 end

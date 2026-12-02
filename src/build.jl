@@ -1565,7 +1565,7 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
                              if entry.tier === CONTINUOUS &&
                                 has_stage(x_projection, entry.instance)]
 
-    body(entries, gates) = chunked_body(entries, gates, store, xbuf, ẋbuf; chunk_size)
+    body(entries, gates) = chunked_body(entries, gates, store, xbuf, ẋbuf, cursor; chunk_size)
     # Beside the four blocks ride the per-event and per-projection callables,
     # keyed by the roster (§9.7): (path, event name) and path.
     event_bodies = Dict{Tuple{String,Symbol},NamedTuple}(

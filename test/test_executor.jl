@@ -84,10 +84,12 @@ function test_executor()
             @test length(phase_bodies(sim).events) == 40
             events, store, xbuf = sim.model.exec.events, sim.model.exec.store, sim.model.exec.xbuf
             @test length(events.entries) == length(events.projects) == 40 ÷ chunk_size
-            _projects!(events, xbuf); _guards!(events, store, xbuf); _fire!(events, store, xbuf)
-            @test @ballocated(_projects!($events, $xbuf)) == 0
-            @test @ballocated(_guards!($events, $store, $xbuf)) == 0
-            @test @ballocated(_fire!($events, $store, $xbuf)) == 0
+            cursor = sim.model.exec.cursor
+            _projects!(events, xbuf, cursor); _guards!(events, store, xbuf, cursor)
+            _fire!(events, store, xbuf, cursor)
+            @test @ballocated(_projects!($events, $xbuf, $cursor)) == 0
+            @test @ballocated(_guards!($events, $store, $xbuf, $cursor)) == 0
+            @test @ballocated(_fire!($events, $store, $xbuf, $cursor)) == 0
         end
     end
 

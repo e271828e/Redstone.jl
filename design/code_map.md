@@ -705,10 +705,13 @@ D-463, D-465, D-484, D-485, D-486, D-490, D-492, D-493.
   dispatch fields alone, and whether a frame was abandoned is `frame!`'s
   `Bool` return (§13.5, D-261, D-317). Its `attempt` is the step's attempt
   ordinal, which `_phase!` clears and model.jl's attempt loop writes
-  (D-452).
+  (D-452). `_clear_dispatch!` clears its component and function. Each pass
+  over the entries calls it as it returns: a `PhaseBody`, which holds the
+  cursor, and the event set's three walks, which take it as an argument
+  (§13.4, D-499).
 
 Spec: §5.3, §6.3, §9.5, §9.7, §10.4–§10.6, §13.4, §13.5, §14.5, D-059, D-205, D-235,
-D-249, D-255, D-261, D-289, D-317, D-437, D-438, D-452.
+D-249, D-255, D-261, D-289, D-317, D-437, D-438, D-452, D-499.
 
 ### `src/frame.jl`
 

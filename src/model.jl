@@ -196,7 +196,7 @@ function _establish_frozen!(model::Model{T}, origin::Rational{Int}) where {T}
     _hosted(nominal, 0, :boundary_zero) do nominal
         # the phases boundary zero's own projection and round stand at (§13.4)
         _phase!(nominal.exec.cursor, :project)
-        _projects!(nominal.exec.events, nominal.exec.xbuf)
+        _projects!(nominal.exec.events, nominal.exec.xbuf, nominal.exec.cursor)
         _establishment_round!(nominal)
     end
     _establish_frozen!(exec, exec.act, nominal_exec, build)
@@ -692,7 +692,7 @@ end
 # taken there holds what the backend did with it (§10.2, D-452).
 @inline function run_boundary!(model::Model, due)
     _phase!(model.exec.cursor, :project)
-    _projects!(model.exec.events, model.exec.xbuf)
+    _projects!(model.exec.events, model.exec.xbuf, model.exec.cursor)
     fired = event_phase!(model, due)
     run_ticks!(model, due)
     (fired || due !== nothing) && discontinuity!(model.exec.stepper)
@@ -791,7 +791,7 @@ function event_phase!(model::Model, tick)
     fill!(events.warned, false)
     budget = model.deployment.firing_budget
     while true
-        _guards!(events, model.exec.store, model.exec.xbuf)
+        _guards!(events, model.exec.store, model.exec.xbuf, model.exec.cursor)
         fill!(events.comp_fired, false)
         any_fired = false
         for i in 1:n_events
@@ -818,7 +818,7 @@ function event_phase!(model::Model, tick)
         end
         any_fired || break
         fired = true
-        _fire!(events, model.exec.store, model.exec.xbuf)
+        _fire!(events, model.exec.store, model.exec.xbuf, model.exec.cursor)
         cursor.index += 1
         _round!(model, tick)
     end
@@ -947,12 +947,10 @@ _floor_steps(model::Model, t, t_limit) =
     true
 end
 
-# The refusal is the framework's own act at the start of an attempt, with no
-# stage run, so the cursor names integration and no component (§13.4).
+# The refusal is the framework's own act at the start of an attempt, between
+# dispatches, so the cursor names integration and no component (§13.4, D-499).
 @noinline function _refuse_nan_proposal(model::Model, proposal, t)
-    cursor = model.exec.cursor
-    cursor.comp = 0; cursor.fn = :none
-    _phase!(cursor, :integrate)
+    _phase!(model.exec.cursor, :integrate)
     throw(InternalInvariant(
         "the backend proposed a step of $proposal s at t = $(_seconds(t)) s, which is not " *
         "a number (§10.2)"))
@@ -1247,8 +1245,7 @@ end
 # as `:trim` and `:linearize`. A service's stretch holds the calls that run model
 # code and nothing else. Two never nest, since `_wrap_step` refuses a `StepError`.
 @inline function _hosted(f, model::Model, entry_boundary::Int, host::Symbol)
-    cursor = model.exec.cursor
-    cursor.comp = 0; cursor.fn = :none
+    _clear_dispatch!(model.exec.cursor)   # a failed stretch left its failing stage there
     try
         f(model)
     catch err

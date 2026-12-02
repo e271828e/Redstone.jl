@@ -100,6 +100,12 @@ struct ThrowingTop <: FrameHooks end
 frame_top!(::ThrowingTop) = error("the top hook failed")
 settled!(::ThrowingTop) = false
 
+# A frame's hooks whose settle throws, after the boundary's stages ran: a throw
+# of the framework's own code outside every sweep (§13.4, D-499).
+struct ThrowingSettle <: FrameHooks end
+frame_top!(::ThrowingSettle) = false
+settled!(::ThrowingSettle) = error("the settle hook failed")
+
 # --- §9.5's always-on check at the write (D-235) --------------------------------
 # Every fixture below conforms on the branch the probe sees at `t = 0` and
 # diverges on the one a later frame takes — the case the probe cannot reach and
@@ -199,7 +205,7 @@ late_mode_scalar_handler(::LateModeScalar, (; m)) = m.k == 0 ? (m = (k = m.k + 1
 state_events(::LateModeScalar) = (fire = StateEvent(late_mode_guard, late_mode_scalar_handler),)
 
 function failures_runtime()
-    @testset "the cursor names where execution was after a quiet frame (§13.4)" begin
+    @testset "the cursor names the last phase and no component after a quiet frame (§13.4, D-499)" begin
         sim = Simulation(feedback_model(); Δt_frame = 1//50)
         init!(sim, set(u = (ref = 0.0,)))
         step!(sim; t_end = 1.0)
@@ -207,8 +213,8 @@ function failures_runtime()
         # nothing is due at these frame tops, so the boundary takes the empty due
         # set and its last block is the event phase's round (§6.3, §10.5, D-445)
         @test cursor.phase === :round
-        @test cursor.fn === :y_feedthrough              # the last dispatch the sweep walked
-        @test cursor.comp == index_of(sim.model.deployment.build.structure, "plant")
+        # every sweep cleared the dispatch as it returned
+        @test cursor.comp == 0 && cursor.fn === :none
     end
 
     @testset "a throw in the frame's top hook names the drain, not a stale frame (§13.4, D-317)" begin
@@ -227,6 +233,19 @@ function failures_runtime()
         d = carried(@test_throws DiagnosticError{ServiceLifecycle} linearize(
             model, taps(x = (q = get_state("div", :q),))))
         @test d.op === :linearize && d.status === :inconsistent && d.legal == [:consistent]
+    end
+
+    @testset "a throw outside every sweep names the phase and no component (§13.4, D-499)" begin
+        model = Model(diverging(); Δt_frame = 1//10)
+        init!(model, set(u = (in = false,)))
+        frames!(model, 3)
+        # The frame's stages have all returned when the settle hook throws, so
+        # the frame names the boundary's last phase and no stage of `con`,
+        # the last one the sweep walked.
+        err = failure(() -> frame!(model, 4, ThrowingSettle()))
+        @test err isa StepError{ErrorException}
+        @test err.cursor == CursorFrame(nothing, :none, :round, 1)
+        @test err.boundary == 3 && err.host === :loop
     end
 
     @testset "a throw mid-integration names the component, `x_deriv` and the stage (§13.4)" begin
