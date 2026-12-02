@@ -23406,7 +23406,8 @@ cursor's stores. The quarter that [D-499][d-499] records for a clear per dispatc
 one placement of the compiled code. Every process of that measurement
 compiled to the same addresses, and one compiled instance differs from
 another by up to 5% on that chain. The time to compile five models did not
-change.
+change. The measurements, their method and the variants are
+`reports/20261202_cursor_dispatch_clear/report.md`.
 
 A test runs each kind of dispatch alone and fails where one leaves its
 component in the cursor.

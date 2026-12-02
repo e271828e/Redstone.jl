@@ -157,6 +157,16 @@ breaking user code, and each may benefit from user feedback first.
   wrapper steps without allocating, and what trim and linearization need
   from it, pinned inputs or a local derivative rule. The Simulink
   explainer's page describes the workflow as not built until this lands.
+- **The cursor's clear per dispatch on a chain of trivial stages** (§13.4,
+  D-502). The walk D-502 compiles runs a chain of 64 one-multiply
+  components 3 to 11% slower than the code before D-499, on an Apple M4.
+  Every other model measured runs level or faster. The cause is not known.
+  Three things are unmeasured: the same chain on x86, a model of real size,
+  and an interrupt forced into a stage that cannot throw, which §13.4 says
+  may find no component. The variant that keeps the cursor on each entry
+  never lost on any model and is the way back if a model needs it. The
+  figures and that variant's patch are
+  `design/reports/20261202_cursor_dispatch_clear/report.md`.
 
 ## Deviations
 
