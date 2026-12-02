@@ -10793,8 +10793,19 @@ says what it will advance on.
 **A `Simulation` prints its input mode on a line of its own** ([D-476][d-476]), apart
 from the state and the clock in its heading, since the two are separate
 facts. Its deployment follows in the deployment's one-line form ([§9.2][s9-2]), then
-the run's termination record, the retained log's count, the devices and the
-warnings.
+the run's termination record, the retained log's count, the devices, the
+status and the warnings.
+
+**A `Simulation` prints its latest published status in the status's one-line
+form** ([D-497][d-497]), on a line between the devices and the warnings. The line
+gives the cumulative occurrences over every writer ([§11.8][s11-8]). A runtime warning
+lives in the status ([§13.2][s13-2]), and the warnings line lists the artifacts'
+warnings alone ([§9.2][s9-2]). So the status line is where a reader sees that a run
+recorded one, above a warnings line that reads `none`. The status is the last
+one a boundary published. A finding recorded while the simulation is stopped
+waits in its writer's cell, and the line counts it once the next frame top has
+folded it. A `built` simulation prints no status line, since no door has
+published one. A running simulation prints it, since the read is `latest`'s.
 
 **`init!` is mandatory** ([D-088][d-088]). `run!` or `step!` on a simulation
 whose boundary zero has not completed is `MissingInit`, an error in the kind
@@ -18392,6 +18403,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-494]: log.md#d-494--the-harness-writer-judges-a-value-against-its-root-inputs-type-whoever-claims-the-face
 [d-495]: log.md#d-495--rename-y_direct-to-y_feedthrough
 [d-496]: log.md#d-496--print-the-deployments-schedule-block-as-its-heading-alone-where-nothing-ticks
+[d-497]: log.md#d-497--print-the-latest-published-status-on-a-simulations-display
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop
