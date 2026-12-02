@@ -14,11 +14,21 @@ prototype settles it becomes the increment's record.
   §13.8, §13.9, Appendix C and the glossary in `../../spec.md`, D-493 with
   the supersessions and the annotations in `../../log.md`, and
   `../../pending.md`.
-- No file under `src/`, `test/`, `docs/` or `examples/` has moved. The
-  code still classifies, and its format is still 1.0.
-- Next: the prototype, by a high-tier agent in a scratch worktree under
-  `../Redstone.jl-worktrees/`, then the readings round. Section 8 is the
-  handover to the session that runs them.
+- The prototype is settled, and it is the implementation. A high-tier
+  agent built it in the scratch worktree
+  `../Redstone.jl-worktrees/drop_cycle_classification`, cut at `977c054b`.
+  Its patch is `drop_cycle_classification_tip.patch` in this folder, taken
+  against `977c054b`, and it applies unchanged at `7ec9ebb5`.
+- The user was away on the night of 2026-12-02 and delegated it to the
+  coordinator, the session `redstone-jl-de`, which took the handover of
+  section 8. Section 9 holds the coordinator's readings, each marked as
+  its own and none the user's. No reading changes the spec or the log, so
+  no docs commit precedes the code.
+- Sections 10 to 15 are the increment's record. Section 4's sizing and
+  section 6's list were written before the prototype, and sections 10 and
+  11 replace them.
+- Next: the code commit, the cold review and its fixes. The push and
+  steps 10 to 14 of section 8 wait for the user.
 
 ## 2. The user's rulings
 
@@ -240,3 +250,292 @@ Steps 3, 8 and 9 are long agent runs. The user watches the usage they
 cost, so the coordinator asks before launching each. Step 10 is the
 user's and nothing is pushed overnight, and steps 12 to 14 follow the
 push, so none of them runs unattended.
+
+## 9. The coordinator's readings, 2026-12-02
+
+The user delegated the night under `../../rules/increment_rules.md`. Each
+reading below is the coordinator's, taken on the prototyper's report, with
+its reason. None is the user's, and each awaits the user's check at step
+10. The prototyper's own account of each seam is
+`probes/notes_prototype.md`.
+
+1. **The message says "narrow that member's contract or split it".** The
+   message is, whole: "algebraic loop among `a`, `b`: a/y → b/u, b/y → a/u
+   — break it with a state, a `y_state` port, or a `UnitDelay`, which
+   makes the signal discrete, sampled every base tick and held in between
+   (§5.5); if a member's stage 2 does not use its input on the loop,
+   narrow that member's contract or split it (§5.4)". Ruling 2 proposed
+   "narrow the neighbor's contract or split that member". In §5.4 the
+   neighbor is the component that consumes an input only in a fallback
+   branch, which is the member the clause already names. "The neighbor's"
+   would send the reader to another component. The old hint had the same
+   fault, naming one member as both the split's target and the fallback's
+   consumer. Rejected: the proposal as worded.
+2. **The four library docstrings keep which input the direct law reads
+   and drop the verdict.** `PID` and `DiscretePID` say that a tracking
+   input wired from a memoryless clamp of the component's own `u` is
+   refused as an `AlgebraicCycle`, though `y_direct` does not read `v`.
+   `LQRTracker` and `DiscreteLQRTracker` say that `y_direct` reads `z_ref`
+   and not `v`. All four say that a parameter port computed memorylessly
+   from `u` closes a cycle too. The prototyper checked each read claim
+   against the stage bodies. `DiscretePID`'s old text said "classified
+   real", the structural trace's verdict on a discrete member, of a loop
+   that §5.4's test calls artificial. Rejected: dropping the read clauses, which
+   section 4 asks to keep.
+3. **A test that pinned a verdict on a real component keeps the refusal
+   as its pin, with the wires where it had them.** The library's loops
+   through `Switch` and `Select` stay, retitled "is refused whatever
+   `select` reads" and "whatever the leg", with members and wires: they
+   are the case the verdict was about, and they now pin that the build
+   evaluates no hop. The PID clamp, the scheduled `Kp`, the discrete PID
+   clamp, the trackers and the cascade keep refusal and wires. The
+   scheduled `Ki`, the standby siblings and fifteen one-line checks keep
+   `d isa AlgebraicCycle`. The examples' chapters 6 and 9 keep the refusal
+   and the member sets. Rejected: dropping these testsets, which would
+   leave the docstrings of reading 2 with no test behind them.
+4. **`test_build.jl` keeps its four testsets on detection and naming and
+   gains two trimmed pins.** One refuses a loop through a hop that stage 2
+   does not route, on `DerivativeFed`, and asserts
+   `fieldnames(AlgebraicCycle) == (:members, :wires)`, the direct pin of
+   "nothing else" in §13.8. The other refuses a cycle among discrete
+   members. Twenty-one testsets go as the tracer's alone. Rejected: no
+   added pin, which would leave the presumption of §5.3 on a dead hop
+   untested once the verdict's tests go.
+5. **`engage.md` says which exits the message lists and why the page
+   takes the delay.** The paragraph after the printed messages reads:
+   "Each diagnostic names a loop's members and its wires, then the ways to
+   break it. The first three put a state on the loop. The last two, a
+   narrower contract or a split, serve a member whose `y_direct` does not
+   use the input on the loop. Each controller here is such a member, since
+   it reads `v` only when it updates its integral term. But both remedies
+   change the controller's code, and `DiscretePID` is the library's."
+   The old second sentence, "Every one of them puts a state on the loop",
+   is false of the new message. The page's loops enter each controller at
+   `v`, which `DiscretePID`'s `y_direct` does not read, so by §5.4's test
+   they are artificial, and a page that lists the two remedies without
+   saying whether they apply here leaves the reader's first question
+   open. The coordinator split the prototyper's last sentence in two. The
+   prototyper checked the paragraph against the roadmap's rules for the
+   pages and added the glossary link on "contract" that rule 19 asks for.
+   No page says "real" or "artificial" of a printed message. Rejected: one
+   sentence naming the five exits and no more. This is the reading the
+   coordinator would most have asked the user about, the prose being the
+   tutorial's.
+6. **No pinned count moves.** The `Dual` sweep's skipped count stays at
+   63, its floor of 90 covered holds at 144, and `DUAL_PINNED` and
+   `NOMINAL_PASSTHROUGH` are unchanged. Section 11 has the figures.
+7. **`code_rules.md` loses the caveat on a cluster of discrete members
+   and `tracer` in the routing table, and `brief_rules.md` keeps its rule
+   reworded.** Without a tracer a discrete cluster is no trap. The naming
+   rule's example `T = Tracer{true}` becomes
+   `T = ForwardDiff.Dual{TrimTag,Float64,N}`, real code in `src/trim.jl`.
+   The brief rule reads "\"Closes a cycle as X does\" is probed per port,
+   by building the loop", since the lesson on ports outlives the verdict.
+   Rejected: deleting the brief rule.
+8. **What served the tracer alone goes with it.** `_outputs` loses its
+   `mstores` parameter, twenty-two fixtures leave `test/fixtures.jl` and
+   `BareMute` leaves `test_build.jl`. `DerivativeFed`, `PinnedGain`,
+   `TypedGain` and `Gear` stay, other tests using them. `DerivativeFed`'s
+   docstring drops "artificial at port level", the removed message's
+   phrase, for "artificial by §5.4's test". The schema's header sentence
+   mirrors §13.9. A companion that uses "artificial" for §5.4's concept
+   keeps the word, and one that recorded a build verdict loses it.
+9. **Every `# COV_EXCL_LINE` the tracer could have been the only runner of
+   still runs in the gate.** The check was the coordinator's request.
+   Of the 61 marked lines in `src/`, `probe_value(::Type{Bool})` in
+   `src/declare.jl` was the one candidate. A recording override,
+   `probes/probe_bool_cov.jl`, counted 30 calls in `build` and 57 in
+   `library` from surviving testsets, so no test was added.
+10. **The peer's push stops at its own tip.** `tutorial-findings` said it
+    would push master on the user's word for its increment. The
+    coordinator asked it to push `7ec9ebb5:master` and nothing above, so
+    that no commit of this increment is published before the user's diff
+    check. It agreed, and it will name `bf8471b9`, `a40a5b42` and
+    `2cfd9ff4` to the user first, the docs commits of this increment that
+    sit below its tip.
+
+## 10. The shape built
+
+The patch changes 27 files, with 171 insertions and 1429 deletions. It
+adds no file.
+
+- `src/tracer.jl` is deleted, 494 lines.
+- `src/Redstone.jl` loses the include and `using Random`, and
+  `Project.toml` the `Random` dependency. Nothing in `src/`, `test/`,
+  `examples/` or `docs/` uses it, and `Pkg.resolve()` leaves the manifest
+  unchanged.
+- `src/build.jl`. `_cycle_diagnostics(structure, edges, remaining)` loses
+  the four arguments that fed `_classify` and pushes the cycle as built.
+  `_outputs` loses `mstores`, and `_nominal` calls it so.
+  `_probe_direct!` stays, with one caller.
+- `src/diagnostics.jl`. `AlgebraicCycle` has the fields `members` and
+  `wires`. `_hop`, `_modes`, `_cycle_hint` and `_BREAK_CYCLE` go, and
+  `message` is one expression.
+- `src/descriptor.jl` and `src/descriptor.json`. `_cycle` writes `members`
+  and `wires`. `DESCRIPTOR_FORMAT` is `(major = 2, minor = 0)`. The schema
+  takes `const 2`, a `Cycle` of two required properties with
+  `additionalProperties` false, and loses `DeadHop` and `TracedMember`.
+- `src/library.jl`, four docstrings and one false sentence in each of two
+  design comments. `src/declare.jl`, one clause of `invoke_declaration`'s
+  docstring.
+- `test/`. `fixtures.jl` loses 22 names and `imports.jl` two.
+  `test_build.jl` loses 21 testsets and gains two. `test_library.jl`,
+  `test_diagnostics.jl`, `test_descriptor.jl` and
+  `examples/test/test_longitudinal.jl` are trimmed.
+- `README.md` prints the new message. `docs/src/index.md` is generated
+  from it by `docs/make.jl`. `docs/src/tutorial/engage.md` takes reading
+  5's paragraph.
+- Section 14 lists the design files.
+
+The hits of section 6 in `test/test_leaves.jl` and
+`test/test_continuous.jl` are Julia's and the port classification's, and
+`test/test_trace.jl` has none. `classify`, `classify_tier` and
+`classify_bundle_field` are other mechanisms and stay.
+
+## 11. Measurements
+
+Every figure is the prototyper's, from the worktree at `977c054b` plus the
+patch, on Julia 1.13.3.
+
+- **The gate**, under the flags of `../../rules/code_rules.md`: 11219 of
+  11219. The base, re-measured in an export of `977c054b`, is 11385 of
+  11385. The 166 lost are in four files, read off the suite's own totals
+  (`probes/base_files.txt`, `probes/new_files.txt`): `build` 561 to 436,
+  `library` 3555 to 3541, `diagnostics` 1131 to 1115 and `descriptor` 936
+  to 925. Every other file is equal.
+- **`build`, 125 fewer.** The 21 dropped testsets held 131, the two added
+  pins hold 7, and the bare-port loop loses 1.
+- **`library`, 14 fewer**, one verdict line each: three on `Select`, one
+  on the PID clamp, two on scheduled parameters, one on the discrete
+  clamp, two on standby, four on the trackers and one on the cascade.
+- **`diagnostics`, 16 fewer.** Two classified occurrences leave the kinds
+  loop at 3 each, one spot check goes, and the rendering block falls from
+  10 to 1.
+- **`descriptor`, 11 fewer.** The real loop's two verdict lines become
+  one pin on the keys, and the artificial, `TypedGain` and unclassified
+  blocks go.
+- **`Pkg.test()`**: 11219 of 11219.
+- **The examples**: 339 of 339, against 340 at the base. The one lost is
+  chapter 9's `isempty(cycle.dead)`.
+- **The docs**: `docs/make.jl engage` and the whole site's build both exit
+  0. The page prints the two messages in the new wording.
+  `probes/readme_probe.jl` runs the README's quick start and prints the
+  README's line exactly.
+- **The battery**: `linkify` a no-op, `check_refs`, `check_rows`,
+  `check_glossary --strict` and `check_bold` clean.
+  `docstring_roster.jl` reports nothing.
+- **The `Dual` sweep**: 156 covered, 63 skipped and 113 refused at the
+  base; 144, 63 and 111 after. Twelve removed zero-argument fixtures
+  built and two were refused. The four removed parametric fixtures are
+  `UnionAll`s the sweep never saw, so the pinned 63 stands.
+
+## 12. What the tests pin, by property
+
+Each mutant is an edit of `src/` in the worktree, run alone and reverted.
+`probes/mutant.py` holds them by name and `probes/run_mutants.sh` runs
+them.
+
+- `test_build.jl`, "an algebraic loop is a build error" (§5.5): the
+  carrier, the members and the wires. Mutant `nosort`, which drops
+  `sort!(wires)` in `_cycle_diagnostics`: red.
+- "each cluster is one diagnostic and the tail is in none" (§13.8,
+  D-012). `nosort`: red.
+- "a self-wire is a one-member cluster with its wire" (§13.8). Mutant
+  `selfloop`, which drops the self-edge clause of the SCC filter: red.
+- "a tangle is one cluster with every wire among its members" (§13.8,
+  D-012). `nosort`: red.
+- New: "a loop through a hop stage 2 does not route is refused all the
+  same, and carries no verdict" (§5.3, §13.8, D-493). Mutant `field`,
+  which gives `AlgebraicCycle` a `classification` field: red.
+- New: "a cycle among discrete members is refused as any other" (§5.5,
+  §13.8). Mutant `discrete_edges`, which skips a discrete consumer's
+  edges in `_outputs`: red.
+- "a loop through bare ports is named on the default faces" (§13.8,
+  D-437). `nosort`: red.
+- `test_descriptor.jl`, "a failure past the structure step carries the
+  whole structure and the cycle as data" (§13.8, §13.9, D-434):
+  `keys(cycle) == (:members, :wires)`. Mutant `descriptor_key`, which
+  writes a `classification`: red, and the schema refuses it on the round
+  trip.
+- `test_descriptor.jl`, the format's version at two sites, and the
+  schema's `const 2`. Mutant: `DESCRIPTOR_FORMAT` back to 1. Not run.
+- `test_diagnostics.jl`, the rendering testset's "the cycle's one form"
+  (§5.5, §13.8, D-493): the whole message by `==`. Mutant `no_ladder`,
+  which drops the last clause: red.
+- `test_library.jl`, the testsets of reading 3 that pin wires. `nosort`:
+  14 failures.
+- The refusals pinned by `isa` alone, and the examples' two chapters.
+  Mutant: the stall never throws. Not run.
+
+Not built: a mutant that evaluates hops again and drops an unrouted edge
+in `_outputs`. The `DerivativeFed` testset is written to turn red under
+it, and the cold review's charter asks for it.
+
+## 13. Probes the record keeps
+
+In `probes/` of this folder, copied from the scratch
+`../Redstone.jl-worktrees/drop_cycle_classification_probes/`:
+
+- `notes_prototype.md`, the prototyper's notes, with each figure's
+  command.
+- `mutant.py` and `run_mutants.sh`. Their paths name the scratch
+  worktree.
+- `base_files.txt` and `new_files.txt`, the suite's totals per file at
+  the base and with the patch.
+- `readme_probe.jl` and `probe_bool_cov.jl`.
+
+## 14. Bookkeeping
+
+- `../../code_map.md`. The `src/tracer.jl` entry goes, `tracer` leaves
+  the include order, the `src/build.jl` bullet on `_probe_direct!` loses
+  the classifier, and the Spec lines of `src/descriptor.jl` and
+  `src/diagnostics.jl` take D-493.
+- `../../rules/code_rules.md` and `../../rules/brief_rules.md`, by
+  reading 7.
+- Six companions: `pid_anti_windup.md`, `lqr_tracker.md`,
+  `linear_systems.md`, `library_inventory.md`, `examples_inventory.md`
+  and `longitudinal_aircraft.md`. `flight_case_studies.md`,
+  `migration_outline.md` and `fused_evaluation_lineage.md` use
+  "artificial loop" for §5.4's concept and stay.
+- `../../pending.md`. The bullet of this increment carries the stage
+  reached, and it retires at step 11.
+- The spec, the log, the reports and the other increments' folders are
+  untouched.
+
+Seen and left by the prototyper: `_probe_direct!` has one caller and
+could fold into `probe_stage2`'s loop, and the comment "A real loop" in
+`test_descriptor.jl` uses §5.4's word of a loop that is real.
+
+## 15. The cold review's charter
+
+The reviewer reads this file, D-493, §5.4, §13.8, §13.9 and Appendix C's
+row, then the code commit's diff. Its stance is open, its probes sit
+outside the tree, and an empty review is acceptable.
+
+- **The removal is whole.** No name of `tracer.jl` is left in `src/`,
+  `test/`, `examples/`, `docs/src/` or `README.md`. No helper, import,
+  field, fixture or comment is left that served the tracer alone. The
+  principle is D-493's "the build evaluates no hop", and the sweep is for
+  every other place that still presumes a verdict, `src/show.jl` and the
+  docstrings Documenter prints among them.
+- **Nothing else went with it.** Of the 166 assertions lost, none pinned
+  a property that outlives the tracer: the nominal probe's handling of a
+  throw and of an interrupt, `probe_value`'s chain, the bare port's
+  default faces, the unions.
+- **The code conforms to the amended spec**: the payload, the message
+  against each sentence of §13.8's second part, the descriptor's `cycle`
+  against §13.9 and Appendix C, the schema against the writer, and the
+  format's 2.0 at every site.
+- **The pins hold.** It builds the mutant section 12 leaves unbuilt, the
+  two it lists as not run, and a broken SCC decomposition, each alone on
+  a scratch copy.
+- **The prose is true of the code**: the four library docstrings against
+  the stage bodies and `../../rules/docstring_rules.md`, the README's
+  line against a run, `engage.md`'s paragraph, the six companions and
+  their probe tables, `code_map.md` and the two rules files.
+- **The runs**: the gate on Julia 1.13, `Pkg.test()`, the examples'
+  runner and the whole site's docs build.
+
+Acceptable survivors: a refusal pinned by `isa` alone, where the wires
+are pinned by a sibling testset. Out of the review's reach: the
+inspector's share, the reports, and declared feedthrough.

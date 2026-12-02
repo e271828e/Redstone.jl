@@ -1,0 +1,2339 @@
+diff --git a/Project.toml b/Project.toml
+index 30476ca5..f9c5b28a 100644
+--- a/Project.toml
++++ b/Project.toml
+@@ -10,7 +10,6 @@ projects = ["test", "examples", "docs"]
+ ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
+ LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+ PrecompileTools = "aea7be01-6a6a-4083-8856-8a6e6704d82a"
+-Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+ StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
+ 
+ [weakdeps]
+diff --git a/README.md b/README.md
+index 8057eebb..ad7447bc 100644
+--- a/README.md
++++ b/README.md
+@@ -112,7 +112,7 @@ closes an algebraic loop, and the build refuses the tree:
+ ```
+ julia> build(loop("power"))
+ ERROR: DiagnosticError: 1 diagnostics
+-  AlgebraicCycle: algebraic loop among `plant`, `ctl`: plant/power → ctl/meas, ctl/y → plant/u — real: direct dependencies run all the way around it (`ctl` assumed from its declarations, the rest traced from their code); break it with a state, a `y_state` port, or a `UnitDelay`, which makes the signal discrete, sampled every base tick and held in between (§5.5)
++  AlgebraicCycle: algebraic loop among `plant`, `ctl`: plant/power → ctl/meas, ctl/y → plant/u — break it with a state, a `y_state` port, or a `UnitDelay`, which makes the signal discrete, sampled every base tick and held in between (§5.5); if a member's stage 2 does not use its input on the loop, narrow that member's contract or split it (§5.4)
+ ```
+ 
+ ## Documentation
+diff --git a/design/code_map.md b/design/code_map.md
+index 421ea899..f789c79c 100644
+--- a/design/code_map.md
++++ b/design/code_map.md
+@@ -28,9 +28,9 @@ Spec: §14.10, D-475.
+ 
+ The package module: the dependencies and the include order the other files load
+ in: leaves, diagnostics, declare, assembly, structure, store, executor, build,
+-tracer, readers, deployment, dataplane, checkpoint, trace, roster, bindings,
+-control, devices, conditions, model, stepper, frame, trim, linearize, sim,
+-show, descriptor, library, precompile. The module's `__init__` stays in
++readers, deployment, dataplane, checkpoint, trace, roster, bindings, control,
++devices, conditions, model, stepper, frame, trim, linearize, sim, show,
++descriptor, library, precompile. The module's `__init__` stays in
+ linearize.jl, beside the `labeled` whose hint it registers.
+ The model layer sits between the executor layer and the runtime, by the rule
+ in the `src/model.jl` entry.
+@@ -125,7 +125,8 @@ Spec: §11.2, §11.4, §11.6, §14.4.
+   probes, and `cell_layout` raises `MissingProbeValue` (§9.3).
+ - `ProbeTag`/`ProbeDual`, the canonical probe scalar (§9.4).
+ - The probe's embedding of products, `_embed`.
+-- `_probe_direct!`, shared with the classifier's prefix probe.
++- `_probe_direct!`, one component's stage-2 probe, the body of the probe's
++  topological loop.
+ - The return checks `_check_derivative`, `_check_update`, `_check_state_write`
+   and `_check_handler` hold a return to the declared shape, bare or named,
+   a bare store's failure on its letter (§9.5, D-438).
+@@ -501,7 +502,7 @@ D-459, D-460, D-461, D-463, D-465, D-466, D-484, D-485, D-486.
+   JSON and JSONSchema as the suite's dependencies alone.
+ 
+ Spec: §8.5, §9.1, §9.2, §13.2, §13.8, §13.9, D-168, D-211, D-237, D-261, D-432,
+-D-433, D-434, D-437, D-439, D-466, D-467, D-468, D-478, D-484.
++D-433, D-434, D-437, D-439, D-466, D-467, D-468, D-478, D-484, D-493.
+ 
+ ### `src/devices.jl`
+ 
+@@ -658,7 +659,7 @@ Appendix C, D-027, D-058, D-059, D-157, D-187, D-203, D-214, D-215, D-222,
+ D-225, D-250, D-255, D-256,
+ D-261, D-262, D-263, D-272, D-274, D-276, D-277, D-316, D-318, D-319, D-320,
+ D-406, D-437, D-438, D-444, D-445, D-449, D-450, D-452, D-459, D-460, D-462,
+-D-463, D-465, D-484, D-485, D-486, D-490, D-492.
++D-463, D-465, D-484, D-485, D-486, D-490, D-492, D-493.
+ 
+ ### `src/executor.jl`
+ 
+@@ -1586,26 +1587,6 @@ D-478.
+ Spec: §11.5, §12.6, §12.7, §14.5, D-029, D-038, D-101, D-176, D-217, D-218,
+ D-254, D-255, D-260, D-261, D-274, D-317, D-319.
+ 
+-### `src/tracer.jl`
+-
+-- `Tracer{S}`, §13.8's set-propagation scalar. It is global on `true` and sampled
+-  on `false`, and `Undecidable` is the marker between them.
+-- The leaf-wise lift and tag walks `_lift`, `_tag` and `_sample`.
+-- `_classify`, the schedule-free verdict at the probe point, with its prefix
+-  probe and D-245's port-graph verdict, and `_trace_member`, one member's map
+-  under its own catch: an evaluation per combination of the values of the
+-  member's `Bool` and enum leaves, among its inputs and its modes, through
+-  `_member_inputs`, `_is_bool_or_enum`, `_every_value` and
+-  `_substitute_leaves!`, the sampled fallback at a fixed seed, and structure
+-  alone past the cap or on a throw (§13.8, D-491).
+-- `_face_value`, an in-cluster face's value: `probe_value`'s, or built field
+-  by field where the chain has none (§13.8).
+-- The probe reads each contract keyed, a bare one's port under its face `u`
+-  or `y`, and build.jl's `_keyed_return` keys a bare port's return by the
+-  declared shape (D-437).
+-
+-Spec: §5.4, §13.8, §9.3, D-012, D-140, D-245, D-437, D-491.
+-
+ ### `src/trim.jl`
+ 
+ - `TrimProblem`, with its `checks` and `check_tolerances` defaulting to
+diff --git a/design/companions/examples_inventory.md b/design/companions/examples_inventory.md
+index 51c57cad..ea3178a2 100644
+--- a/design/companions/examples_inventory.md
++++ b/design/companions/examples_inventory.md
+@@ -253,7 +253,7 @@ within a tolerance, with its peak below a bound and its airspeed excursion
+ at a pinned value. Each sensor's measurements change only at its ticks,
+ each noise has its declared deviation, to 10%, and the five noises are
+ pairwise uncorrelated. The piloted loop
+-without its delays is refused with one real cycle per switch. Its staged
++without its delays is refused with one cycle per switch. Its staged
+ commands land on pinned snapshots. The standby cascade stays within pinned
+ gaps of the pilot's commands, and its outer loops within pinned gaps of
+ the measurements they track. The latched engage moves the switches and
+diff --git a/design/companions/library_inventory.md b/design/companions/library_inventory.md
+index c4d0e865..d4bd0437 100644
+--- a/design/companions/library_inventory.md
++++ b/design/companions/library_inventory.md
+@@ -409,8 +409,8 @@ continuous-reset contract too.
+ The PID assembly of library components, the first variant as a `Group`, is an
+ example model in the tests, the inspector's example beside the component, not a
+ library row. A tracking leaf wired from a memoryless clamp of its own output
+-is refused as an artificial cycle ([§5.4][s5-4]), which is why the limits live inside
+-the component.
++is refused as an `AlgebraicCycle`, artificial by [§5.4][s5-4]'s test, which is why the
++limits live inside the component.
+ 
+ ### Additions to shipped components
+ 
+diff --git a/design/companions/linear_systems.md b/design/companions/linear_systems.md
+index 646122c5..b2c92ec0 100644
+--- a/design/companions/linear_systems.md
++++ b/design/companions/linear_systems.md
+@@ -118,7 +118,7 @@ on the abstract supertype section 6 introduces, and `x_deriv` is one method
+ over both. The lesson is testable. A scalar
+ component with `D = 0` wired into a unit-feedback loop through a difference
+ junction builds; the same loop with `D = 1` is refused as an
+-`AlgebraicCycle` classified `:real`, which the probe in section 8 confirmed.
++`AlgebraicCycle`, which the probe in section 8 confirmed.
+ 
+ ## 4. Ports and storage
+ 
+@@ -294,9 +294,9 @@ against the tree at 0571605 and probed at `h = 1//100`:
+ | two-state, two-input, two-output `StateSpace` linearized at `t = 0.3` | `A`, `B`, `C`, `D` recovered to `≈` |
+ | the same, built under `(Float64, LinearizeDual)` | builds |
+ | scalar `StateSpace`, `D = 0`, in a unit-feedback loop through a difference junction | builds |
+-| the same loop with `D = 1` | `AlgebraicCycle`, classification `:real` |
++| the same loop with `D = 1` | `AlgebraicCycle` |
+ | `TransferFunction(num = (1,), den = (0.5, 1))` beside `FirstOrderLag(τ = 0.5)`, both from a unit constant, at `t = 1` | outputs equal to the last bit, `0.8646647…`; the realized state `0.4323…`, half the lag's |
+-| the strictly proper transfer function in the unit-feedback loop; the lead-lag in the same loop | builds; `AlgebraicCycle`, classification `:real` |
++| the strictly proper transfer function in the unit-feedback loop; the lead-lag in the same loop | builds; `AlgebraicCycle` |
+ | generic two-stage forwarding; an inner `y_direct` for every class; `y_direct` as the only producer of a `D = 0` component | `UserCodeFraming`; `ProducedByTwoStages` on the bare port; builds, and the loop is refused |
+ | `TransferFunction(num = (1, 2), den = (1, 5))` | type `{1, true, …}`; linearizes to `A = -5`, `B = 1`, `C = -3`, `D = 1` |
+ | `TransferFunction(num = (4,), den = (1, 1.2, 4))` linearized, `C (sI - A)⁻¹ B + D` against `G(s)` at `s = 0, i, 2i, 1 + 3i` | agreement to `2.3e-16` or better |
+diff --git a/design/companions/longitudinal_aircraft.md b/design/companions/longitudinal_aircraft.md
+index dc4035f9..ef44f7b7 100644
+--- a/design/companions/longitudinal_aircraft.md
++++ b/design/companions/longitudinal_aircraft.md
+@@ -355,8 +355,8 @@ pilot flies it tracks the pilot's commands, so at the engage every
+ integrator holds nearly the value that reproduces the current command.
+ Without the delays the tracking wires close an algebraic loop through each
+ switch, and the build refuses the model with two `AlgebraicCycle`
+-diagnostics, both real ([§13.8][s13-8]): the pitch-rate loop with the elevator's
+-switch, and the airspeed loop with the throttle's.
++diagnostics ([§13.8][s13-8]), the pitch-rate loop with the elevator's
++switch and the airspeed loop with the throttle's.
+ 
+ The flag is latched. One staged `engage` would otherwise reach the
+ continuous switches at the next frame, the pitch-rate loop at its next
+diff --git a/design/companions/lqr_tracker.md b/design/companions/lqr_tracker.md
+index 34843f8f..8e09de90 100644
+--- a/design/companions/lqr_tracker.md
++++ b/design/companions/lqr_tracker.md
+@@ -288,8 +288,8 @@ transient, the `Tt` squeeze of `pid_anti_windup.md` section 3, and that
+ companion's cascade table ranks tracking alone as the weakest variant and
+ hold with tracking as the best. Following the inner tracker's `u` meets a
+ second problem: `u` is stage 2, so the outer `u` to the inner `z_ref` and the
+-inner `u` back to the outer `v` is an algebraic cycle, classified real on the
+-discrete tier, and a `UnitDelay` has to break it.
++inner `u` back to the outer `v` is an algebraic cycle on either tier, and a
++`UnitDelay` has to break it.
+ 
+ **The discrete tier makes the FlightPhysics mechanism legitimate.** The
+ objection to a code from a clamp is that it flips inside a step, a mode made
+@@ -357,9 +357,9 @@ fed zero while not in command, since the shipped tracking variant has no
+ 
+ | probe | result |
+ |---|---|
+-| discrete siblings, `v` from the `Switch` output | `AlgebraicCycle`, classification `:real` |
++| discrete siblings, `v` from the `Switch` output | `AlgebraicCycle` |
+ | the same through a `UnitDelay` | builds |
+-| continuous siblings, `v` from the `Switch` output | `AlgebraicCycle`, classification `:artificial` |
++| continuous siblings, `v` from the `Switch` output | `AlgebraicCycle` |
+ | the same through a `UnitDelay` | builds |
+ | the engaged sibling tracking its own one-tick-old output, against a plain PID, over 4 s, `Tt = 1` | plant outputs within about `0.02` on a response of about `6` |
+ | switchover after 2 s with the other sibling in command, plain siblings | bump `4.76` |
+@@ -367,7 +367,7 @@ fed zero while not in command, since the shipped tracking variant has no
+ | the same, `Ki` zero while not in command, `Tt = 1` | bump about `0.7` |
+ | the same, `Ki` zero while not in command, `Tt = 0.1` | bump of a few thousandths |
+ 
+-Two lessons beyond the classifications. Tracking without the error gated
++Two lessons beyond the refusals. Tracking without the error gated
+ off leaves `u_raw = v + Tt Ki e` in standby, which is most of the `1.92`.
+ And a standby controller chases a moving target with lag `Tt`, since its `v` and
+ its own proportional term both move while the other controller flies the plant,
+diff --git a/design/companions/pid_anti_windup.md b/design/companions/pid_anti_windup.md
+index 82c653dc..1081849e 100644
+--- a/design/companions/pid_anti_windup.md
++++ b/design/companions/pid_anti_windup.md
+@@ -94,8 +94,8 @@ a stage-2 output, so every input is a feedthrough edge whether `y_direct`
+ reads it or not. [§5.4][s5-4]'s last paragraph records this stage-2 conservatism: an
+ input consumed only by `x_deriv` still creates the edge. Wire `v` from a
+ memoryless clamp of the leaf's own `u` and the build refuses an
+-`AlgebraicCycle` classified artificial, with the dead hop naming `v` as the
+-face `u` does not route. The remedy is [§5.4][s5-4]'s middle rung, taken: the clamp of
++`AlgebraicCycle`, though `u` does not route `v`, a dead hop by [§5.4][s5-4]'s
++test. The remedy is [§5.4][s5-4]'s middle rung, taken: the clamp of
+ a controller's own output is the controller's business, so the limits live
+ inside the PID and the correction reads the PID's own fresh `u`, which a
+ derivative stage may do. The tracking input then serves what it is for: a
+@@ -314,8 +314,8 @@ pays nothing while the path is free. On peak, the hold alone beats ungated
+ tracking at its better `Tt`, and the two together beat both.
+ 
+ The tracking variant wired from a memoryless clamp of its own output is
+-refused at build, `AlgebraicCycle` with `classification === :artificial`
+-and the dead hop `("controller", :v, :u)`. All four variants build under
++refused at build, an `AlgebraicCycle` through the clamp with the wires
++`controller/u → sat/u` and `sat/y → controller/v`. All four variants build under
+ `(Float64, LinearizeDual)`. At a free operating point the two hold variants
+ linearize as the plain PID, `A = [0 0; 0 -1/τd]`, `B = [Ki -Ki; 0 1/τd]`,
+ `C = [1 Kd/τd]`, `D = [Kp (-Kp - Kd/τd)]`, since the correction is
+@@ -359,11 +359,9 @@ the integral with the current error and the back-calculation term. That is
+ and `u_raw` the update may read. Both outputs come from stage 2, so the
+ PID is feedthrough as the continuous one is, and [§5.4][s5-4]'s refusal of a
+ tracking input wired from a memoryless clamp of the own `u` holds for the
+-same reason. The limits stay inside. One difference in the diagnostic: a
+-discrete member traces structurally ([§13.8][s13-8]), its pinned declarations
+-admitting no tracer scalar, so the cycle is classified `:real` with no dead
+-hop, where the continuous PID's is `:artificial` with the hop named. The
+-probe confirmed both.
++same reason. The limits stay inside. The diagnostic is the continuous
++PID's, the members and the wires and no verdict ([§13.8][s13-8]), and the
++probe confirmed it.
+ 
+ ```julia
+ function y_direct(c::DiscretePID, (; s, u, Δt))
+@@ -485,11 +483,9 @@ their four arms read as section 4's table.
+ **A scheduled port is an ordinary input.** `u` is a stage-2 output, so every
+ input is a feedthrough edge (section 3, [§5.4][s5-4]). A schedule computed
+ memorylessly from the PID's own output closes an `AlgebraicCycle` as a
+-clamped `v` does. It is classified real when the parameter enters the
+-direct law, as every one but `Ki` and `Tt` does; a scheduled `Ki` or `Tt`
+-closes an artificial cycle on the continuous tier, as `v` does, and a real
+-one on the discrete tier, where a member traces structurally (section 9,
+-[§13.8][s13-8]). One read from a state is fine. Under a `Dual` activation a
++clamped `v` does, on either tier ([§13.8][s13-8]). It does so whether the
++parameter enters the direct law, as every one but `Ki` and `Tt` does, or
++only the integral term, as `v` does. One read from a state is fine. Under a `Dual` activation a
+ scheduled gain carries partials, so a linearization sees the coupling
+ through the schedule. A model that wants the gain frozen at its
+ nominal value routes the port through `Freeze` ([§13.7][s13-7]).
+diff --git a/design/rules/brief_rules.md b/design/rules/brief_rules.md
+index 3cd151a0..99d10fe9 100644
+--- a/design/rules/brief_rules.md
++++ b/design/rules/brief_rules.md
+@@ -25,8 +25,8 @@ below, written to these rules.
+   tree or a REPL before it enters a brief or an entry; roadmap counts are
+   stale by the time later steps launch. A `name = ` grep counts keyword
+   arguments as locals. A specialization claim is probed, never derived
+-  from signatures. "Closes a cycle as X does" is a classification claim:
+-  probe real against artificial per port.
++  from signatures. "Closes a cycle as X does" is probed per port, by
++  building the loop.
+ - Line numbers come from `git show HEAD:file`, never the working tree, and
+   the brief names the tip's hash; a brief written before another increment
+   lands is rebased at the new tip, every line recounted. A cited block
+diff --git a/design/rules/code_rules.md b/design/rules/code_rules.md
+index 7fd726d2..38fe08d2 100644
+--- a/design/rules/code_rules.md
++++ b/design/rules/code_rules.md
+@@ -63,10 +63,7 @@ Traps the code does not warn about, each hit more than once while building.
+   A field typed so boxes in every stage body, while the model still builds and
+   linearizes. A static `hvcat`, `[A B; C D]`, allocates about 1 KB per call.
+   `vcat(hcat(…), hcat(…))`, `exp` and `SOneTo`/`SUnitRange` slices allocate
+-  nothing;
+-- **a cluster of discrete members traces structurally (§13.8).** A cycle
+-  among discrete stage-2 components alone is `AlgebraicCycle` `:real` with an
+-  empty `dead`, never `:artificial`.
++  nothing.
+ 
+ ### Source
+ 
+@@ -196,7 +193,8 @@ rulings behind them are `design/reports/20260923_naming_inventory/README.md`.
+   `child_path`/`parent_path`;
+ - **single letters are reserved** for five uses: loop and comprehension
+   indices (`i`, `j`, `k`, and `ci` for the component index); type parameters,
+-  and a binding that plays one's part (`T = Tracer{true}`, a `Dual` width
++  and a binding that plays one's part
++  (`T = ForwardDiff.Dual{TrimTag,Float64,N}`, a `Dual` width
+   `N`); the spec's symbols and their derivatives — a symbol followed by a
+   digit, a plural `s`, or a suffix or word (`x_offs`, `xbuf`, `mstores`,
+   `y1`, `σs`, `h_r`, `Δtb`, `n_x`, `t_seg`, `h′`), never a bare letter that
+@@ -290,7 +288,7 @@ override:
+ 
+ | touched in `src/` | run |
+ | --- | --- |
+-| `declare`, `assembly`, `structure`, `build`, `tracer`, or a new kind in `diagnostics.jl` | `declare assembly build diagnostics leaves show descriptor`; a change in `build.jl`'s `compile` half adds the next row |
++| `declare`, `assembly`, `structure`, `build`, or a new kind in `diagnostics.jl` | `declare assembly build diagnostics leaves show descriptor`; a change in `build.jl`'s `compile` half adds the next row |
+ | `executor`, `stepper`, `frame` | `executor stepper continuous discrete events localization failures` |
+ | `dataplane`, `roster`, `bindings`, `control`, `devices`, `trace` | `dataplane roster bindings devices trace lifecycle log` |
+ | `checkpoint` | the row above, plus `discrete events linearize` |
+diff --git a/docs/src/tutorial/engage.md b/docs/src/tutorial/engage.md
+index a31c7a08..20b2d0f5 100644
+--- a/docs/src/tutorial/engage.md
++++ b/docs/src/tutorial/engage.md
+@@ -170,8 +170,12 @@ The build finds both loops.
+ Simulation(piloted(solution); Δt_frame = 1//400, Δt_base = 1//200)
+ ```
+ 
+-Each diagnostic names a loop's members and its wires, and ends with the ways
+-to break it. Every one of them puts a state on the loop.
++Each diagnostic names a loop's members and its wires, then the ways to break
++it. The first three put a state on the loop. The last two, a narrower
++[contract](@ref g-contract) or a split, serve a member whose `y_direct` does
++not use the input on the loop. Each controller here is such a member, since it
++reads `v` only when it updates its integral term. But both remedies change the
++controller's code, and `DiscretePID` is the library's.
+ 
+ ## A delay that breaks it
+ 
+diff --git a/examples/test/test_longitudinal.jl b/examples/test/test_longitudinal.jl
+index 4c7106cc..0bf93f6f 100644
+--- a/examples/test/test_longitudinal.jl
++++ b/examples/test/test_longitudinal.jl
+@@ -590,7 +590,7 @@ end
+         @test refusal isa DiagnosticError
+         cycles = diagnostics(refusal)
+         @test length(cycles) == 2
+-        @test all(d -> d isa AlgebraicCycle && d.classification === :real, cycles)
++        @test all(d -> d isa AlgebraicCycle, cycles)
+         @test Set(Set(d.members) for d in cycles) ==
+               Set([Set(["cascade/q_ctl", "selection/select_δe"]), Set(["cascade/V_ctl", "selection/select_δt"])])
+     end
+@@ -820,7 +820,7 @@ end
+         end
+     end
+ 
+-    @testset "chapter 9: the tracking wires without the delays close one real algebraic loop through both selects and both controllers (§5.4, §13.8)" begin
++    @testset "chapter 9: the tracking wires without the delays close one algebraic loop through both selects and both controllers (§5.5, §13.8)" begin
+         model = flight_modes(solution, linearization)
+         undelayed = map(local_wires(model)) do wire
+             wire.first == "selection/δe_prev" ? ("selection/δe" => wire.second) :
+@@ -834,9 +834,7 @@ end
+         end
+         @test refusal isa DiagnosticError
+         cycle = only(diagnostics(refusal))
+-        # Each select routes every input under some mode, so no hop is dead.
+-        @test cycle isa AlgebraicCycle && cycle.classification === :real
+-        @test isempty(cycle.dead)
++        @test cycle isa AlgebraicCycle
+         @test Set(cycle.members) == Set(["cascade/q_ctl", "cascade/V_ctl", "selection/select_δe", "selection/select_δt",
+                                          "tracker/lqr", "tracker/track_pack", "tracker/u_unpack"])
+     end
+diff --git a/src/Redstone.jl b/src/Redstone.jl
+index ba207414..13ee3029 100644
+--- a/src/Redstone.jl
++++ b/src/Redstone.jl
+@@ -1,7 +1,6 @@
+ module Redstone
+ 
+ using StaticArrays, LinearAlgebra, ForwardDiff
+-using Random: Xoshiro, randn
+ using Base.ScopedValues: ScopedValue, with
+ using PrecompileTools: @setup_workload, @compile_workload
+ 
+@@ -13,7 +12,6 @@ include("structure.jl")
+ include("store.jl")
+ include("executor.jl")
+ include("build.jl")
+-include("tracer.jl")
+ include("readers.jl")
+ include("deployment.jl")
+ include("dataplane.jl")
+diff --git a/src/build.jl b/src/build.jl
+index c0345114..76159889 100644
+--- a/src/build.jl
++++ b/src/build.jl
+@@ -194,8 +194,7 @@ residue is *decomposed* into one `AlgebraicCycle` per strongly connected cluster
+ below (§13.8, D-012), which is why `edges` keeps each dependence's port and face,
+ which Kahn itself discards.
+ """
+-function _outputs(structure::Structure, decls::Vector{Decls},
+-                  stage1::Vector, mstores::Vector)
++function _outputs(structure::Structure, decls::Vector{Decls}, stage1::Vector)
+     n_components = length(structure.components)
+     ports = [Symbol[keys(keyed_outs(decls[ci]))...] for ci in 1:n_components]
+     stage1_names = [Symbol[keys(stage1[ci])...] for ci in 1:n_components]
+@@ -232,8 +231,7 @@ function _outputs(structure::Structure, decls::Vector{Decls},
+     end
+ 
+     isempty(remaining) ||
+-        throw(DiagnosticError(_cycle_diagnostics(structure, edges, remaining, order, decls,
+-                                                 stage1, mstores)))
++        throw(DiagnosticError(_cycle_diagnostics(structure, edges, remaining)))
+     Outputs([ComponentOutputs(entry.path, stage1_names[ci], stage2_names[ci])
+              for (ci, entry) in enumerate(structure.components)], order)
+ end
+@@ -244,13 +242,10 @@ component of the subgraph induced on the unplaced components is one cluster and
+ one diagnostic; the innocent downstream cone the residue also holds lies in no
+ such component and is reported nowhere. `members` is the depth-first preorder
+ along the cluster's own wires from its lowest flatten index, neighbours taken in
+-flatten order, and `wires` follows the members. Each cluster is then handed to
+-the tracer for §13.8's classification, `placed` being the acyclic prefix its
+-out-of-cycle faces read from.
++flatten order, and `wires` follows the members.
+ """
+ function _cycle_diagnostics(structure::Structure, edges::Vector{Vector{Tuple{Int,Symbol,Symbol}}},
+-                            remaining::Set{Int}, placed::Vector{Int},
+-                            decls::Vector{Decls}, stage1::Vector, mstores::Vector)
++                            remaining::Set{Int})
+     nodes = sort!(collect(remaining))
+     successors = [Int[] for _ in structure.components]  # producer → consumer, inside the residue
+     for ci in nodes, (producer_ci, _, _) in edges[ci]
+@@ -279,8 +274,7 @@ function _cycle_diagnostics(structure::Structure, edges::Vector{Vector{Tuple{Int
+                                         _named(path_at(order[consumer_position]), face_name, "/")
+                                         for (producer_position, consumer_position,
+                                              port_name, face_name) in wires])
+-        push!(clusters, (minimum(scc), _classify(cycle, order, edges, placed, structure, decls,
+-                                                 stage1, mstores)))
++        push!(clusters, (minimum(scc), cycle))
+     end
+     sort!(clusters; by = first)
+     Diagnostic[cycle for (_, cycle) in clusters]
+@@ -989,7 +983,7 @@ function _nominal(structure::Structure)
+     workspaces = _workspaces(structure, Float64)
+ 
+     stage1 = probe_stage1(structure, decls, workspaces, mstores, Float64)
+-    outputs = _outputs(structure, decls, stage1, mstores)
++    outputs = _outputs(structure, decls, stage1)
+     layout = cell_layout(structure, decls, Float64)
+     products = probe_stage2(structure, decls, stage1, outputs.order, layout,
+                             workspaces, mstores, nothing, Float64)
+@@ -1145,9 +1139,8 @@ end
+ 
+ """
+ One component's stage-2 probe, writing its complete product into `products[ci]`:
+-the body of `probe_stage2`'s topological loop, factored so the cycle classifier
+-can run the same chain over the acyclic prefix Kahn did place (§13.8). A
+-component with no `y_direct`, and a frozen one, is a no-op.
++the body of `probe_stage2`'s topological loop. A component with no `y_direct`,
++and a frozen one, is a no-op.
+ """
+ function _probe_direct!(products::Vector{NamedTuple}, ci::Int, structure::Structure,
+                         decls::Vector{Decls}, stage1,
+diff --git a/src/declare.jl b/src/declare.jl
+index 490bd780..14e029dc 100644
+--- a/src/declare.jl
++++ b/src/declare.jl
+@@ -962,9 +962,8 @@ not known here; `at_component` fills it.
+ A few reads stay bare because the build already invoked the same declaration
+ through this accessor and it returned: `conditions.jl`'s `_resolve_entries`,
+ `_store_bases` and `_declared_workspace`, readers.jl's `get_mode` resolution
+-(`_read_shape` and `_resolve_selector`), build.jl's `establish_defaults!`,
+-`children` reaching `assembly.jl`'s `_children`, and
+-`tracer.jl`'s sampled `_trace_direct`.
++(`_read_shape` and `_resolve_selector`), build.jl's `establish_defaults!`, and
++`children` reaching `assembly.jl`'s `_children`.
+ """
+ function invoke_declaration(fn, @nospecialize(comp), args...)
+     try
+diff --git a/src/descriptor.jl b/src/descriptor.jl
+index 5bf49b45..b8877c34 100644
+--- a/src/descriptor.jl
++++ b/src/descriptor.jl
+@@ -7,7 +7,7 @@
+ # does, and the suite validates the round trip (`test_descriptor.jl`).
+ 
+ "The format's own version, independent of the package's (§13.9)."
+-const DESCRIPTOR_FORMAT = (major = 1, minor = 0)
++const DESCRIPTOR_FORMAT = (major = 2, minor = 0)
+ 
+ # The declarations whose method locations a type's row carries, in this order.
+ const LOCATED_DECLARATIONS = (u_types, y_types, x_init, s_init, m_init, sample_times,
+@@ -138,17 +138,10 @@ _consumer_wire(d) =
+     ([_endpoint((d.path, d.face))],
+      [(from = _endpoint((d.producer_path, d.producer_port)), to = _endpoint((d.path, d.face)))])
+ 
+-# The cluster as data: members, wires as terminal pairs, the verdict when the
+-# trace reached one, the dead hops and each member's tracing mode (§13.8).
+-function _cycle(d::AlgebraicCycle)
+-    cycle = (members = d.members,
+-             wires = [(from = _terminal_endpoint(p), to = _terminal_endpoint(c))
+-                      for (p, c) in d.wires])
+-    d.classification === nothing ||
+-        (cycle = merge(cycle, (classification = string(d.classification),)))
+-    merge(cycle, (dead = [(path = m, input = String(f), output = String(o)) for (m, f, o) in d.dead],
+-                  traced = [(path = m, mode = string(mode)) for (m, mode) in d.traced]))
+-end
++# The cluster as data: members, and wires as terminal pairs (§13.8).
++_cycle(d::AlgebraicCycle) =
++    (members = d.members,
++     wires = [(from = _terminal_endpoint(p), to = _terminal_endpoint(c)) for (p, c) in d.wires])
+ 
+ # A cycle wire's end, `path/port`, a bare port's under its default face (D-437):
+ # a face holds no `/`, so the last one splits the path from the port.
+diff --git a/src/descriptor.json b/src/descriptor.json
+index 7a23d27e..dd9b568e 100644
+--- a/src/descriptor.json
++++ b/src/descriptor.json
+@@ -2,7 +2,7 @@
+   "$schema": "http://json-schema.org/draft-07/schema#",
+   "$id": "https://e271828e.github.io/Redstone.jl/stable/descriptor.json",
+   "title": "Redstone descriptor",
+-  "description": "The projection of a Build, a Deployment or a carrier exception, a failed build's or a service's, to data (spec §13.9, D-432, D-434, D-467, D-468, D-483). Version 1.0. The writer is `descriptor` in src/descriptor.jl; this file is the shape of record, strict about the writer's output: every object closes with additionalProperties false, and a field that does not apply is omitted, never null. The design record is RedstoneInspector.jl/design/descriptor_design.md. Until RedstoneInspector.jl's first release the format stays at version 1.0 and changes freely, the schema requiring each section it gains (D-467, D-483). `name` is optional, a label for the model that a writer outside the core supplies; `descriptor` never writes it.",
++  "description": "The projection of a Build, a Deployment or a carrier exception, a failed build's or a service's, to data (spec §13.9, D-432, D-434, D-467, D-468, D-483). Version 2.0. The writer is `descriptor` in src/descriptor.jl; this file is the shape of record, strict about the writer's output: every object closes with additionalProperties false, and a field that does not apply is omitted, never null. The design record is RedstoneInspector.jl/design/descriptor_design.md. The format stayed at version 1.0 and changed freely until RedstoneInspector.jl's first release, the schema requiring each section it gained, and the bump rules bind from that release (D-467, D-483). Version 2.0 drops the cycle's verdict, its dead hops and its tracing modes (D-493). `name` is optional, a label for the model that a writer outside the core supplies; `descriptor` never writes it.",
+   "type": "object",
+   "properties": {
+     "format_version": { "$ref": "#/definitions/FormatVersion" },
+@@ -37,7 +37,7 @@
+       "description": "The format's own version, independent of Redstone's. A minor bump only adds fields; a major bump may break readers.",
+       "type": "object",
+       "properties": {
+-        "major": { "type": "integer", "const": 1 },
++        "major": { "type": "integer", "const": 2 },
+         "minor": { "type": "integer", "minimum": 0 }
+       },
+       "required": ["major", "minor"],
+@@ -165,36 +165,13 @@
+       "additionalProperties": false
+     },
+     "Cycle": {
+-      "description": "An AlgebraicCycle's cluster (§13.8): `members` are component paths in the order the diagnostic lists them; `wires` the cluster's own wires as terminal pairs, primitive output to primitive input; `classification`, `real` or `artificial`, is absent when a failure outside the members' traces threw; `dead` lists every hop the trace found unrouted; `traced` records each member's tracing mode.",
++      "description": "An AlgebraicCycle's cluster (§13.8): `members` are component paths in the order the diagnostic lists them; `wires` the cluster's own wires as terminal pairs, primitive output to primitive input. It carries no verdict on the cycle (D-493).",
+       "type": "object",
+       "properties": {
+         "members": { "type": "array", "items": { "type": "string" } },
+-        "wires": { "type": "array", "items": { "$ref": "#/definitions/Wire" } },
+-        "classification": { "type": "string", "enum": ["real", "artificial"] },
+-        "dead": { "type": "array", "items": { "$ref": "#/definitions/DeadHop" } },
+-        "traced": { "type": "array", "items": { "$ref": "#/definitions/TracedMember" } }
+-      },
+-      "required": ["members", "wires", "dead", "traced"],
+-      "additionalProperties": false
+-    },
+-    "DeadHop": {
+-      "description": "A hop the trace found unrouted: the member, the input face entering it and the output port that does not route that face.",
+-      "type": "object",
+-      "properties": {
+-        "path": { "type": "string" },
+-        "input": { "type": "string" },
+-        "output": { "type": "string" }
+-      },
+-      "required": ["path", "input", "output"],
+-      "additionalProperties": false
+-    },
+-    "TracedMember": {
+-      "type": "object",
+-      "properties": {
+-        "path": { "type": "string" },
+-        "mode": { "type": "string", "enum": ["global", "sampled", "structural"] }
++        "wires": { "type": "array", "items": { "$ref": "#/definitions/Wire" } }
+       },
+-      "required": ["path", "mode"],
++      "required": ["members", "wires"],
+       "additionalProperties": false
+     },
+     "StructureSection": {
+diff --git a/src/diagnostics.jl b/src/diagnostics.jl
+index a8606bd2..d3773c1d 100644
+--- a/src/diagnostics.jl
++++ b/src/diagnostics.jl
+@@ -999,73 +999,24 @@ message(d::IllegalStoreField) =
+ """
+ §5.5, §13.8: one strongly connected cluster of the stage-2 feedthrough graph.
+ `members` are component paths in walk order and `wires` the cluster's own
+-wires as `producer/port => consumer/face`, in the same order. The
+-classification is D-245's graph verdict, `nothing` when a failure outside
+-the members' traces threw; `dead` lists every hop the trace found unrouted, as
+-(member, input face, output port); `traced` records each member's mode,
+-`:global`, `:sampled` or `:structural`.
++wires as `producer/port => consumer/face`, in the same order. It carries no
++verdict on the cycle (D-493).
+ """
+ Base.@kwdef struct AlgebraicCycle <: Diagnostic
+     members::Vector{String}
+     wires::Vector{Pair{String,String}}
+-    classification::Union{Nothing,Symbol} = nothing
+-    dead::Vector{Tuple{String,Symbol,Symbol}} = Tuple{String,Symbol,Symbol}[]
+-    traced::Vector{Pair{String,Symbol}} = Pair{String,Symbol}[]
+ end
+ path(d::AlgebraicCycle) = first(d.members)
+ 
+-# The cluster read out: its wires as one loop, a dead hop in the ladder's own
+-# words, and the per-member tracing modes as one phrase (§13.8, D-245).
++# The cluster read out: its wires as one loop, then every exit, the delay with
++# its tier caveat and the ladder's two remedies (§13.8, D-140, D-493).
+ _wirelist(wires) = join(("$p → $c" for (p, c) in wires), ", ")
+-_hop((member, face, output_port)) = "`$member`'s `$output_port` does not route `$face`"
+-
+-function _modes(traced)
+-    members_in(mode) = ["`$member`" for (member, tracing) in traced if tracing === mode]
+-    structural, sampled = members_in(:structural), members_in(:sampled)
+-    phrases = String[]
+-    isempty(structural) ||
+-        push!(phrases, join(structural, ", ") * " assumed from " *
+-                       (length(structural) == 1 ? "its" : "their") * " declarations")
+-    isempty(sampled) || push!(phrases, join(sampled, ", ") * " checked at sampled states")
+-    any(tracing === :global for (_, tracing) in traced) &&
+-        push!(phrases, (isempty(phrases) ? "all" : "the rest") * " traced from their code")
+-    join(phrases, ", ")
+-end
+-
+-# The ladder's two exits (§13.8, D-140), each dead member named once.
+-_cycle_hint(dead) =
+-    join((let dead_faces = unique(face for (hop_member, face, _) in dead
+-                                  if hop_member == member)
+-              "split `$member`, or narrow the neighbor's contract if " *
+-              join(("`$face`" for face in dead_faces), ", ") *
+-              " " *
+-              (length(dead_faces) == 1 ? "is" : "are") *
+-              " consumed only in a fallback branch"
+-          end for member in unique(first.(dead))), "; ") * " (§5.4)"
+-
+-const _BREAK_CYCLE = "break it with a state, a `y_state` port, or a `UnitDelay`, " *
+-    "which makes the signal discrete, sampled every base tick and held in between (§5.5)"
+-
+-function message(d::AlgebraicCycle)
+-    head = "algebraic loop among $(_namelist(d.members)): $(_wirelist(d.wires))"
+-    d.classification === nothing && return "$head — $_BREAK_CYCLE"
+-    if d.classification === :real
+-        sentence = "$head — real: direct dependencies run all the way around it ($(_modes(d.traced)))"
+-        for hop in d.dead
+-            sentence *= "; $(_hop(hop)), a wire the loop does not need"
+-        end
+-        return "$sentence; $_BREAK_CYCLE"
+-    end
+-    # Each dead hop says what its trace can miss: an untaken branch on the
+-    # sampled paths, a branch at the probe on a value neither a `Bool` nor an enum (§13.8).
+-    member_tracing = Dict(d.traced)
+-    hops = join((_hop(hop) * (get(member_tracing, first(hop), :global) === :sampled ?
+-                              " (on the sampled paths; an untaken branch may still route it)" :
+-                              " (on the branches taken at the build's probe; if a branch on " *
+-                              "a value other than a `Bool` or enum leaf routes it, the loop is real)")
+-                 for hop in d.dead), ", ")
+-    "$head — artificial at port level: $hops; $(_cycle_hint(d.dead))"
+-end
++
++message(d::AlgebraicCycle) =
++    "algebraic loop among $(_namelist(d.members)): $(_wirelist(d.wires)) — " *
++    "break it with a state, a `y_state` port, or a `UnitDelay`, which makes the signal " *
++    "discrete, sampled every base tick and held in between (§5.5); if a member's stage 2 " *
++    "does not use its input on the loop, narrow that member's contract or split it (§5.4)"
+ 
+ "§8.3: one port written by both stages."
+ Base.@kwdef struct ProducedByTwoStages <: Diagnostic
+diff --git a/src/library.jl b/src/library.jl
+index 3be5c7f9..817731a2 100644
+--- a/src/library.jl
++++ b/src/library.jl
+@@ -2516,11 +2516,10 @@ wants it frozen at its plain `Float64` value routes the port through
+ `u` is a stage-2 output, so every input makes a
+ [feedthrough](@ref g-feedthrough) edge, whether `y_direct` reads it or not. A
+ tracking input wired from a memoryless clamp of the component's own `u` is
+-refused as an `AlgebraicCycle` classified [artificial](@ref g-algebraic-loop).
+-`v` serves a value published from state, such as a stateful actuator's position.
+-A parameter port computed memorylessly from `u` closes a cycle too, artificial
+-for `Ki` and `Tt`, which only the derivative reads, and real for the others. One
+-read from a state is fine.
++refused as an `AlgebraicCycle`, though `y_direct` does not read `v`. `v` serves a
++value published from state, such as a stateful actuator's position. A parameter
++port computed memorylessly from `u` closes a cycle too, `Ki` and `Tt` included,
++which only the derivative reads. One read from a state is fine.
+ 
+ # Keywords
+ 
+@@ -2574,8 +2573,7 @@ end
+ # of the broadcast `V` is the sum of the keywords' `zero`s. `s_update` writes
+ # the code to the store from `u_raw` at the tick, and `y_state` publishes it
+ # from stage 1 at the next. The component never reads its own code, since its
+-# own windup is the correction's. A discrete member's dependences are traced
+-# from its structure, so no hop is named dead.
++# own windup is the correction's.
+ """
+     DiscretePID(; Kp, Ki = 0.0, Kd = 0.0, τd = 0.1, Tt = Inf, u_min = -Inf, u_max = Inf,
+                   b = 1.0, c = 0.0, hold::Bool = false, tracking::Bool = false) -> DiscretePID
+@@ -2653,8 +2651,8 @@ hold engages. As a stage-1 port the code closes no cycle through the outer
+ controller's `u`.
+ 
+ A tracking input wired from a memoryless clamp of the component's own `u` is
+-refused as an `AlgebraicCycle`, as for `PID`, but classified real. A parameter
+-port computed memorylessly from `u` closes a cycle likewise.
++refused as an `AlgebraicCycle`, as for `PID`, though `y_direct` does not read
++`v`. A parameter port computed memorylessly from `u` closes a cycle likewise.
+ 
+ # Keywords
+ 
+@@ -2868,11 +2866,10 @@ spelling.
+ [feedthrough](@ref g-feedthrough) edge, whether `y_direct` reads it or not. An
+ `x` assembled from what the plant publishes from state, and a `z` selected from
+ the same, close no loop. A `z_ref` computed memorylessly from the component's
+-own `u` closes an `AlgebraicCycle` classified real, since the direct law reads
+-it. A tracking input wired from a memoryless clamp of `u` closes one classified
+-[artificial](@ref g-algebraic-loop), since only the derivative reads it. A
+-parameter port computed memorylessly from `u` closes a cycle too, artificial for
+-`K_int` and `Tt` and real for the others.
++own `u` closes an `AlgebraicCycle`, and the direct law reads it. A tracking
++input wired from a memoryless clamp of `u` closes one too, though only the
++derivative reads it. A parameter port computed memorylessly from `u` closes a
++cycle as well, `K_int` and `Tt` included, which only the derivative reads.
+ 
+ The component publishes no saturation code. The gains are designed outside, from
+ [`trim!`](@ref Redstone.trim!) and [`linearize`](@ref Redstone.linearize).
+@@ -2934,9 +2931,8 @@ end
+ # `hold` is the parameter `Hold` and `tracking` the parameter `Track`.
+ # `s_update` writes the code to the store from `u_raw` at the tick, and
+ # `y_state` publishes it from stage 1 at the next. The component never reads its
+-# own code, since its own windup is the correction's. A discrete member's
+-# dependences are traced from its structure, so no hop is named dead. The
+-# keywords are those of `LQRTracker`, with the same meanings and defaults.
++# own code, since its own windup is the correction's. The keywords are those
++# of `LQRTracker`, with the same meanings and defaults.
+ """
+     DiscreteLQRTracker(; K_fbk, K_fwd, K_int = zero(SMatrix{NU, NZ, Float64}),
+                        x_trim = zero(SVector{NX, Float64}), u_trim = zero(SVector{NU, Float64}),
+@@ -3005,8 +3001,8 @@ component's `u`.
+ `u` is a stage-2 output, so every input makes a
+ [feedthrough](@ref g-feedthrough) edge, as for `LQRTracker`. A `z_ref` or a
+ tracking input computed memorylessly from the component's own `u` is refused as
+-an `AlgebraicCycle` classified real. A parameter port computed memorylessly from
+-`u` closes a cycle likewise.
++an `AlgebraicCycle`. `y_direct` reads `z_ref` and not `v`. A parameter port
++computed memorylessly from `u` closes a cycle likewise.
+ 
+ # Keywords
+ 
+diff --git a/src/tracer.jl b/src/tracer.jl
+deleted file mode 100644
+index 0673f9d2..00000000
+--- a/src/tracer.jl
++++ /dev/null
+@@ -1,494 +0,0 @@
+-# §13.8's feedthrough tracer and the cycle classifier (D-012, D-140, D-245).
+-#
+-# Diagnostic only, never relied on for correctness: scheduling correctness comes
+-# from the structural two-stage split alone. What runs here is the *local*
+-# variant of D-012 — the schedule-free per-member trace, inside the nominal
+-# evaluation's failure path, where no schedule for the cluster exists. The other
+-# variant, the tracer *activation* of §9.4, is a whole-model run at this scalar
+-# and is not built here.
+-#
+-# SparseConnectivityTracer.jl offers the same global/local pair, and its "requires
+-# primal value" error is this file's `Undecidable`. It was weighed and not
+-# adopted: its global tracer carries no primal, so a branch on state, on a mode or
+-# on time would force the sampled fallback where this scalar decides at the probe
+-# point. It is the drop-in behind `_lift`, `_tag` and `_classify` if the method
+-# list below proves too narrow on a real model.
+-
+-# --- the scalar ---------------------------------------------------------------
+-
+-"""
+-§13.8's set-propagation scalar. Every leaf carries the set of in-cycle input
+-faces it may depend on, as a bitmask, unioned by every operation; `value` is a
+-primal the local mode branches on. `S = true` is the global, value-blind
+-tracer: a comparison or a value-severing conversion touching a tagged operand
+-throws `Undecidable`, since either arm would drop the other's set. `S = false`
+-is the local tracer: it decides on `value` and reports the taken path (D-012).
+-"""
+-struct Tracer{S} <: Real
+-    value::Float64
+-    dependencies::UInt64
+-end
+-
+-"The global tracer's refusal at a tainted decision (§13.8). A marker, never rendered."
+-struct Undecidable <: Exception end
+-
+-Tracer{S}(x::Real) where {S} = Tracer{S}(Float64(x), UInt64(0))
+-Tracer{S}(x::Tracer{S}) where {S} = x
+-
+-Base.promote_rule(::Type{Tracer{S}}, ::Type{<:Real}) where {S} = Tracer{S}
+-# The two non-nominal scalars never meet in one evaluation; this rule exists only
+-# to keep the method table free of an ambiguity with ForwardDiff's own.
+-Base.promote_rule(::Type{Tracer{S}}, ::Type{ForwardDiff.Dual{T,V,N}}) where {S,T,V,N} = Union{}
+-Base.zero(::Type{Tracer{S}}) where {S} = Tracer{S}(0.0, UInt64(0))
+-Base.one(::Type{Tracer{S}}) where {S} = Tracer{S}(1.0, UInt64(0))
+-Base.float(x::Tracer) = x
+-
+-# The documented blind spot (§13.8): a value-severing conversion drops the set,
+-# which the local tracer accepts and the global one refuses. An empty set has
+-# nothing to drop, so an untagged operand converts in either mode, as it does
+-# to `Int` and `Bool` below.
+-function Base.Float64(x::Tracer{S}) where {S}
+-    _decide(S, x.dependencies)
+-    x.value
+-end
+-
+-# Set union. `min`/`max` are here rather than on the deciders below because a
+-# saturated `clamp` still reports its argument's set — may-depend semantics.
+-for f in (:+, :-, :*, :/, :^, :atan, :hypot, :min, :max, :copysign, :rem, :mod)
+-    @eval Base.$f(x::Tracer{S}, y::Tracer{S}) where {S} =
+-        Tracer{S}($f(x.value, y.value), x.dependencies | y.dependencies)
+-end
+-Base.:^(x::Tracer{S}, n::Integer) where {S} = Tracer{S}(x.value^n, x.dependencies)
+-Base.muladd(x::Tracer{S}, y::Tracer{S}, z::Tracer{S}) where {S} =
+-    Tracer{S}(muladd(x.value, y.value, z.value),
+-              x.dependencies | y.dependencies | z.dependencies)
+-Base.clamp(x::Tracer{S}, lo::Real, hi::Real) where {S} =
+-    min(max(x, Tracer{S}(lo)), Tracer{S}(hi))
+-Base.ifelse(test::Bool, x::Tracer{S}, y::Tracer{S}) where {S} =
+-    Tracer{S}(ifelse(test, x.value, y.value), x.dependencies | y.dependencies)   # branch-free: both sets survive
+-
+-for f in (:-, :abs, :abs2, :sqrt, :cbrt, :exp, :log, :log2, :log10, :sin, :cos, :tan,
+-          :asin, :acos, :sinh, :cosh, :tanh, :sign, :inv, :floor, :ceil, :round, :trunc,
+-          :atan, :asinh, :acosh, :atanh, :expm1, :log1p, :exp2, :exp10, :sinpi, :cospi,
+-          :deg2rad, :rad2deg, :sind, :cosd, :tand, :asind, :acosd, :atand,
+-          :sec, :csc, :cot, :mod2pi)
+-    @eval Base.$f(x::Tracer{S}) where {S} = Tracer{S}($f(x.value), x.dependencies)
+-end
+-
+-# A function off these lists degrades in one of two ways, and the classifier's
+-# catch traces the member structurally under either: a `MethodError` from the
+-# member's evaluation, or — where Base routes a `Real` through `f(float(x))` —
+-# a `StackOverflowError`, `float` being the identity here. That identity stays:
+-# `AbstractFloat(x)` instead would route through `Float64(::Tracer)`, which refuses
+-# a tagged operand in global mode and silently severs the set in local mode, both
+-# worse.
+-
+-# `hypot` beyond two arguments and `norm` scale by the largest operand, a
+-# comparison the global tracer refuses; the union is that answer without the
+-# branch. An infinite `p` keeps Base's own walk: `Inf` reaches the union `max`
+-# and passes, `-Inf` meets a tainted comparison and refuses (§13.8).
+-function Base.hypot(x::Tracer{S}, y::Tracer{S}, z::Tracer{S}...) where {S}
+-    operands = (x, y, z...)
+-    Tracer{S}(hypot(map(v -> v.value, operands)...),
+-              reduce(|, map(v -> v.dependencies, operands)))
+-end
+-
+-_norm(v, p::Real) = p == 2 ? sqrt(sum(abs2, v)) : sum(x -> abs(x)^p, v)^(1 / p)
+-
+-LinearAlgebra.norm(v::AbstractArray{<:Tracer}, p::Real = 2) =
+-    isfinite(p) ? _norm(v, p) : invoke(LinearAlgebra.norm, Tuple{Any,Real}, v, p)
+-# StaticArrays' own `norm` is the more specific method on an `SVector`, so the
+-# scalar has to meet it there too.
+-LinearAlgebra.norm(v::StaticArray{S,<:Tracer}, p::Real = 2) where {S<:Tuple} =
+-    isfinite(p) ? _norm(v, p) : invoke(LinearAlgebra.norm, Tuple{StaticArray,Real}, v, p)
+-
+-"""
+-A decision is legal when no operand carries a set, or when the local tracer is
+-deciding on its primal. State, modes, parameters and time carry empty sets, so a
+-branch on them decides on the value the evaluation holds, under either tracer
+-(§13.8's boundaries).
+-"""
+-_decide(S::Bool, deps::UInt64) = (S && !iszero(deps)) ? throw(Undecidable()) : nothing
+-
+-for f in (:<, :<=, :(==), :isless)
+-    @eval function Base.$f(x::Tracer{S}, y::Tracer{S}) where {S}
+-        _decide(S, x.dependencies | y.dependencies)
+-        $f(x.value, y.value)
+-    end
+-end
+-for f in (:iszero, :isnan, :isfinite, :isinf, :signbit)
+-    @eval function Base.$f(x::Tracer{S}) where {S}
+-        _decide(S, x.dependencies)
+-        $f(x.value)
+-    end
+-end
+-for f in (:round, :floor, :trunc)
+-    @eval function Base.$f(::Type{I}, x::Tracer{S}) where {I<:Integer,S}
+-        _decide(S, x.dependencies)
+-        $f(I, x.value)
+-    end
+-end
+-function Base.Int(x::Tracer{S}) where {S}
+-    _decide(S, x.dependencies)
+-    Int(x.value)
+-end
+-function Base.Bool(x::Tracer{S}) where {S}
+-    _decide(S, x.dependencies)
+-    Bool(x.value)
+-end
+-
+-# --- the leaf-wise lift and tag -----------------------------------------------
+-
+-# `_embed` and `retype_value` convert *every* leaf through `T`, which a `Tracer`
+-# converts none of back (a `Bool` or an `Int` leaf survives that round trip at a
+-# `Dual` and does not here). These walk the same leaves and touch `Float64` ones
+-# only; an opaque leaf (D-237) passes through untouched. `reconstruct` indexes
+-# the buffer and lets each constructor convert, so an `Any` buffer is enough.
+-_map_leaves(::Type{T}, v, f) where {T} =
+-    reconstruct(retype(T, typeof(v)), Any[f(l) for l in _leaf_values(v)], 0)
+-
+-"""`v` at the tracer scalar, untagged: a probed prefix value entering the trace."""
+-_lift(::Type{T}, v) where {T} = _map_leaves(T, v, l -> l isa Float64 ? T(l) : l)
+-
+-"""
+-`v` at the tracer scalar with every walking leaf seeded by one face's tag. A
+-face synthesized through `probe_value` at `T` arrives already carrying `Tracer`
+-leaves, which is why the walk re-tags those as well as `Float64` ones.
+-"""
+-_tag(::Type{T}, v, bit::UInt64) where {T} =
+-    _map_leaves(T, v, l -> l isa Float64 ? T(l, bit) : l isa Tracer ? T(l.value, bit) : l)
+-
+-"""
+-`_tag` with the primal redrawn: the sampled fallback's seed (§13.8). The local
+-tracer decides on `value`, so a state and an in-cycle face have to move between
+-evaluations for the branches to move with them; the leaf order is the walk's,
+-so one `rng` gives one reproducible draw per evaluation.
+-"""
+-_sample(rng, ::Type{T}, v, bit::UInt64) where {T} =
+-    _map_leaves(T, v, l -> l isa Float64 || l isa Tracer ? T(randn(rng), bit) : l)
+-
+-"""The union of the tags a value's `Tracer` leaves carry; a `Float64` port has none (D-263)."""
+-function _depset(v)
+-    deps = UInt64(0)
+-    for leaf in _leaf_values(v)
+-        leaf isa Tracer && (deps |= leaf.dependencies)
+-    end
+-    deps
+-end
+-
+-# --- the `Bool` and enum leaves ------------------------------------------------
+-
+-"""
+-Whether a leaf of a member's inputs or mode store is a `Bool` or an enum
+-(§13.8). No tag rides one and a stage may branch on it, so one evaluation
+-speaks for one of its values. The classifier evaluates the member under every
+-combination of such leaves' values and unites the maps. An enum of one instance
+-has no other value to try, so it stays out of the combinations and keeps its own.
+-"""
+-_is_bool_or_enum(leaf) = leaf isa Bool || leaf isa Enum && length(instances(typeof(leaf))) > 1
+-_every_value(leaf::Bool) = (false, true)
+-_every_value(leaf::Enum) = instances(typeof(leaf))
+-
+-"`value` with each `Bool` or enum leaf replaced by the next value taken off `choice`, in the walk's order."
+-_substitute_leaves!(value, choice::Vector{Any}) = any(_is_bool_or_enum, _leaf_values(value)) ?
+-    reconstruct(typeof(value), Any[_is_bool_or_enum(leaf) ? popfirst!(choice) : leaf
+-                                   for leaf in _leaf_values(value)], 0) : value
+-
+-# --- the per-member trace ------------------------------------------------------
+-
+-"""
+-A member's inputs and mode store as its trace reads them: each face seeded by
+-`_seed_face`, the mode store the probe point's.
+-"""
+-function _member_inputs(ci::Int, faces::Vector{Symbol}, face_traceable::Vector{Bool},
+-                        structure::Structure, decls::Vector{Decls}, mstores::Vector,
+-                        products::Vector{NamedTuple}, cluster_set::Set{Int}, ::Type{T},
+-                        rng) where {T}
+-    u = NamedTuple{tuple(keys(keyed_ins(decls[ci]))...)}(tuple(
+-        (_seed_face(ci, face, faces, face_traceable, structure, products, cluster_set, T, rng)
+-         for face in keys(keyed_ins(decls[ci])))...))
+-    (u, mstores[ci] === nothing ? nothing : mstores[ci][])
+-end
+-
+-"""
+-One member's evaluation (§13.8): `y_direct` once, in isolation, at the
+-probe point with its `Bool` and enum leaves at the values of `choice`, in the
+-walk's order.
+-The in-cluster faces of `faces` are seeded with their tags, every other bundle
+-field untagged — only inputs are seeded, so a branch on state, modes,
+-parameters or time never interferes (§13.8's boundaries). Returns
+-`port => the union of the tags the port's leaves carry`, over `ports`.
+-
+-With an `rng` this is one sampled evaluation instead: the state and the seeded
+-faces carry redrawn primals, everything else the probe point's own values.
+-"""
+-function _trace_direct(ci::Int, traced_decl::Decls, faces::Vector{Symbol},
+-                       face_traceable::Vector{Bool}, ports::Vector{Symbol}, structure::Structure,
+-                       decls::Vector{Decls}, stage1::Vector, mstores::Vector,
+-                       products::Vector{NamedTuple}, cluster_set::Set{Int}, ::Type{T},
+-                       choice::Vector{Any}; rng = nothing) where {T}
+-    comp, decl = structure.components[ci].instance, decls[ci]
+-    u, m = _member_inputs(ci, faces, face_traceable, structure, decls, mstores, products,
+-                          cluster_set, T, rng)
+-    remaining = copy(choice)
+-    u = map(value -> _substitute_leaves!(value, remaining), u)
+-    m = _substitute_leaves!(m, remaining)
+-    # The nominal `x` carries `Float64` leaves, which the sampled walk redraws;
+-    # `traced_decl.x` is the declared one, already at `T`.
+-    evaluation_decl = rng === nothing ? traced_decl :
+-        Decls(_sample(rng, T, decl.x, UInt64(0)), traced_decl.s, traced_decl.ins,
+-              traced_decl.outs)
+-    bundle_fields = bundle_names(y_direct, comp, CONTINUOUS, tuple(keys(stage1[ci])...))
+-    workspace = _declares_workspace(comp) ? ws_init(comp, T) : nothing
+-    y2 = _keyed_return(decl.outs, y_direct(comp, _bundle_values(bundle_fields, evaluation_decl, u,
+-                                                                 _lift(T, stage1[ci]), T;
+-                                                                 ws = workspace,
+-                                                                 m = m === nothing ? nothing : Ref(m),
+-                                                                 Δt = 1.0)))
+-    Dict{Symbol,UInt64}(q => _depset(y2[q]) for q in ports)
+-end
+-
+-"""
+-The sampled fallback (§13.8, D-012): where the global tracer met an
+-input-tainted branch, the local tracer decides on its primal and reports the
+-paths that decision took. Eight evaluations at a fixed seed, the state and the
+-in-cycle faces redrawn for each, the map their union — so a face routed on any
+-sampled path counts as routed, and only a branch none of the eight took is
+-missed. The seed is per member, so the verdict is reproducible.
+-"""
+-function _trace_sampled(ci::Int, faces::Vector{Symbol}, face_traceable::Vector{Bool},
+-                        ports::Vector{Symbol}, structure::Structure, decls::Vector{Decls},
+-                        stage1::Vector, mstores::Vector, products::Vector{NamedTuple},
+-                        cluster_set::Set{Int}, choice::Vector{Any})
+-    T = Tracer{false}
+-    traced_decl = declarations(structure.components[ci].instance, CONTINUOUS, T)
+-    rng = Xoshiro(0)
+-    routes = Dict{Symbol,UInt64}(q => UInt64(0) for q in ports)
+-    for _ in 1:8
+-        sample_routes = _trace_direct(ci, traced_decl, faces, face_traceable, ports,
+-                                      structure, decls, stage1, mstores, products,
+-                                      cluster_set, T, choice; rng = rng)
+-        for q in ports
+-            routes[q] |= sample_routes[q]
+-        end
+-    end
+-    routes
+-end
+-
+-"""
+-A value of `P` for a face the trace reads with no product (§13.8): `probe_value`'s
+-where the chain has one, else built field by field through the constructor the
+-walk calls. The trace needs a value of the type, not a valid one, as its sampled
+-draws show, so a struct or `NamedTuple` with no synthesis takes its fields'. An
+-opaque leaf has no fields, and its `MethodError` propagates.
+-"""
+-function _face_value(::Type{P}) where {P}
+-    try
+-        return probe_value(P)
+-    catch err
+-        (err isa MethodError && _framework_synthesis(P) && !_atom(P)) || rethrow()
+-    end
+-    field_values = map(_face_value, fieldtypes(P))
+-    P <: Tuple ? field_values : P <: NamedTuple ? P(field_values) : P(field_values...)
+-end
+-
+-"""
+-One face's seed. An in-cluster face carries its tag, synthesized through
+-`_face_value` at the producer's declared type; a face the acyclic prefix feeds
+-carries that prefix's probe product, lifted and untagged; a root input is
+-synthesized untagged; an unplaced producer outside the cluster is synthesized
+-untagged too, there being no product to read. Only the in-cluster face's seed
+-is redrawn under an `rng`; everything the trace reads from outside the cluster
+-stays at the probe point.
+-"""
+-function _seed_face(ci::Int, face::Symbol, faces::Vector{Symbol}, face_traceable::Vector{Bool},
+-               structure::Structure, products::Vector{NamedTuple}, cluster_set::Set{Int},
+-               ::Type{T}, rng) where {T}
+-    (producer_path, producer_port) =
+-        terminal_producer(structure, (structure.components[ci].path, face))
+-    if isempty(producer_path)
+-        k = findfirst(==(producer_port), structure.root_inputs)
+-        return probe_value(retype(T, structure.root_types[k]))
+-    end
+-    producer_ci = index_of(structure, producer_path)
+-    producer = structure.components[producer_ci]
+-    declared() =
+-        _face_value(keyed_outs(declarations(producer.instance, producer.tier, T))[producer_port])
+-    j = producer_ci in cluster_set ? findfirst(==(face), faces) : nothing
+-    if j !== nothing
+-        bit = face_traceable[j] ? UInt64(1) << (j - 1) : UInt64(0)
+-        return rng === nothing ? _tag(T, declared(), bit) : _sample(rng, T, declared(), bit)
+-    end
+-    haskey(products[producer_ci], producer_port) ?
+-        _lift(T, products[producer_ci][producer_port]) : declared()
+-end
+-
+-"""
+-One member's map (§13.8, D-245): its trace mode, and whether each hop holds, a
+-matrix over `faces` × `ports`. A discrete member, one with no traceable hop and
+-one past 65,536 combinations of its `Bool` and enum values trace structurally,
+-every hop held. Otherwise the member is evaluated once per combination and the
+-maps united, and a face or port with no walking leaf leaves its hops held. A
+-member traced on sampled states under any combination records `:sampled`.
+-Everything a member's trace runs is here, its declarations at the tracer scalar
+-and the synthesis of its faces included, so the caller's catch covers it all.
+-"""
+-function _trace_member(ci::Int, faces::Vector{Symbol}, ports::Vector{Symbol},
+-                       structure::Structure, decls::Vector{Decls}, stage1::Vector,
+-                       mstores::Vector, products::Vector{NamedTuple}, cluster_set::Set{Int})
+-    T = Tracer{true}
+-    structural = (:structural, trues(length(faces), length(ports)))
+-    # A discrete member's pinned declarations admit no tracer scalar, and
+-    # neither does a continuous face or port declared with no walking leaf
+-    # (§13.8, D-245). Beyond 64 faces the bitmask runs out.
+-    structure.components[ci].tier === CONTINUOUS && length(faces) ≤ 64 || return structural
+-    traced_decl = declarations(structure.components[ci].instance, CONTINUOUS, T)
+-    face_traceable = Bool[T in leaf_types(keyed_ins(traced_decl)[face]) for face in faces]
+-    port_traceable = Bool[T in leaf_types(keyed_outs(traced_decl)[q]) for q in ports]
+-    any(face_traceable) && any(port_traceable) || return structural
+-
+-    # A `Bool` or enum leaf carries no tag, so the member is traced once per
+-    # combination of their values. Past 65,536 combinations, structure alone; the
+-    # count runs in `Float64`, which no number of leaves overflows.
+-    u, m = _member_inputs(ci, faces, face_traceable, structure, decls, mstores, products,
+-                          cluster_set, T, nothing)
+-    bool_enum_leaves = Any[leaf for value in (values(u)..., m)
+-                           for leaf in _leaf_values(value) if _is_bool_or_enum(leaf)]
+-    prod(leaf -> length(_every_value(leaf)), bool_enum_leaves; init = 1.0) > 65_536 &&
+-        return structural
+-
+-    # One evaluation of the global tracer answers for the path it runs and
+-    # refuses an input-tainted branch; the local one then decides on its
+-    # primal over sampled states, missing only an untaken branch (§13.8, D-012).
+-    routes = Dict{Symbol,UInt64}(q => UInt64(0) for q in ports)
+-    trace_mode = :global
+-    for combination in Iterators.product(map(_every_value, bool_enum_leaves)...)
+-        choice = collect(Any, combination)
+-        combination_routes = try
+-            _trace_direct(ci, traced_decl, faces, face_traceable, ports, structure, decls,
+-                          stage1, mstores, products, cluster_set, T, choice)
+-        catch err
+-            err isa Undecidable || rethrow()
+-            trace_mode = :sampled
+-            _trace_sampled(ci, faces, face_traceable, ports, structure, decls, stage1,
+-                           mstores, products, cluster_set, choice)
+-        end
+-        mergewith!(|, routes, combination_routes)
+-    end
+-    # An untraceable face or port leaves its hops held.
+-    (trace_mode, Bool[!face_traceable[j] || !port_traceable[k] ||
+-                      !iszero(routes[ports[k]] & (UInt64(1) << (j - 1)))
+-                      for j in eachindex(faces), k in eachindex(ports)])
+-end
+-
+-# --- the verdict ---------------------------------------------------------------
+-
+-"""
+-§13.8's classification, D-245's verdict. Returns `cycle` carrying `classification`,
+-`dead` and `traced`, or `cycle` unchanged when a failure outside every member's
+-trace threw — classification is a bonus on the cycle error, never its
+-precondition.
+-
+-`scc` is the cluster in `cycle.members` order and `placed` Kahn's partial schedule,
+-whose components are the acyclic prefix the out-of-cycle faces read from. A
+-member's own trace runs under its own `try` and degrades to structure alone. The
+-whole body runs under one more: an `InternalInvariant`, a framework bug, and an
+-interrupt are rethrown, and everything else, the prefix's probe among it, ships
+-the cluster unclassified.
+-"""
+-function _classify(cycle::AlgebraicCycle, scc::Vector{Int}, edges, placed::Vector{Int},
+-                   structure::Structure, decls::Vector{Decls}, stage1::Vector,
+-                   mstores::Vector)
+-    try
+-        # The acyclic prefix's probe products, at the nominal scalar: the same
+-        # chain `probe_stage2` runs, stopped where Kahn stopped.
+-        layout = cell_layout(structure, decls, Float64)
+-        workspaces = _workspaces(structure, Float64)
+-        products = NamedTuple[s1 for s1 in stage1]
+-        for ci in placed
+-            _probe_direct!(products, ci, structure, decls, stage1, layout,
+-                           workspaces, mstores, Float64)
+-        end
+-
+-        cluster_set = Set(scc)
+-        member_faces = [Symbol[] for _ in scc]         # entering faces, in `decls` order
+-        member_ports = [Symbol[] for _ in scc]         # leaving ports, in `decls` order
+-        alive = [Set{Tuple{Symbol,Symbol}}() for _ in scc]
+-        trace_modes = Symbol[]
+-        dead = Tuple{String,Symbol,Symbol}[]
+-
+-        for (i, ci) in enumerate(scc)
+-            decl = decls[ci]
+-            faces = Symbol[face for face in keys(keyed_ins(decl))
+-                           if any(edge -> edge[3] === face && edge[1] in cluster_set,
+-                                  edges[ci])]
+-            ports = Symbol[q for q in keys(keyed_outs(decl))
+-                           if any(cj -> any(edge -> edge[1] == ci && edge[2] === q,
+-                                            edges[cj]),
+-                                  scc)]
+-            member_faces[i], member_ports[i] = faces, ports
+-
+-            # A member whose trace throws traces structurally, whatever the
+-            # combination: structure alone is sound, and the other members keep
+-            # their maps (§13.8). An `InternalInvariant` is a framework bug, and an
+-            # interrupt is the user's.
+-            trace_mode, hop_holds = try
+-                _trace_member(ci, faces, ports, structure, decls, stage1, mstores, products,
+-                              cluster_set)
+-            catch err
+-                (err isa InternalInvariant || err isa InterruptException) && rethrow()
+-                :structural, trues(length(faces), length(ports))
+-            end
+-            push!(trace_modes, trace_mode)
+-            # A hop the map does not route is dead, and is listed under either
+-            # verdict (D-245).
+-            for (j, face) in enumerate(faces), (k, port_name) in enumerate(ports)
+-                hop_holds[j, k] ? push!(alive[i], (face, port_name)) :
+-                                  push!(dead, (cycle.members[i], face, port_name))
+-            end
+-        end
+-
+-        # The port graph: a node per cluster wire endpoint, every wire an edge,
+-        # a member's surviving hops the edges inside it. Real iff a cycle
+-        # survives it (D-245).
+-        node = Dict{Tuple{Int,Bool,Symbol},Int}()
+-        adjacency = Vector{Int}[]
+-        node_id!(endpoint) = get!(node, endpoint) do
+-            push!(adjacency, Int[])
+-            length(adjacency)
+-        end
+-        for i in eachindex(scc), face in member_faces[i], port_name in member_ports[i]
+-            (face, port_name) in alive[i] &&
+-                push!(adjacency[node_id!((i, true, face))], node_id!((i, false, port_name)))
+-        end
+-        for (i, ci) in enumerate(scc), (producer_ci, producer_port, face) in edges[ci]
+-            producer_ci in cluster_set || continue
+-            j = findfirst(==(producer_ci), scc)
+-            push!(adjacency[node_id!((j, false, producer_port))], node_id!((i, true, face)))
+-        end
+-
+-        AlgebraicCycle(members = cycle.members, wires = cycle.wires,
+-                       classification = _has_cycle(adjacency) ? :real : :artificial,
+-                       dead = dead,
+-                       traced = [member => trace_mode
+-                                 for (member, trace_mode) in zip(cycle.members, trace_modes)])
+-    catch err
+-        (err isa InternalInvariant || err isa InterruptException) && rethrow()
+-        cycle
+-    end
+-end
+-
+-"Depth-first search for a back edge: white/grey/black, recursive as Tarjan above."
+-function _has_cycle(adjacency::Vector{Vector{Int}})
+-    color = zeros(UInt8, length(adjacency))
+-    function grey!(vertex)
+-        color[vertex] = 0x1
+-        for successor in adjacency[vertex]
+-            color[successor] == 0x1 && return true
+-            color[successor] == 0x0 && grey!(successor) && return true
+-        end
+-        color[vertex] = 0x2
+-        false
+-    end
+-    any(v -> color[v] == 0x0 && grey!(v), eachindex(adjacency))
+-end
+diff --git a/test/fixtures.jl b/test/fixtures.jl
+index 727043dc..c0fa4398 100644
+--- a/test/fixtures.jl
++++ b/test/fixtures.jl
+@@ -1042,12 +1042,13 @@ late_diverger_handler(::LateDiverger, (; m)) = (m = (blown = true,),)
+ state_events(::LateDiverger) = (blow = StateEvent(late_diverger_guard, late_diverger_handler),)
+ 
+ # --- the algebraic-cycle coverage set (§5.5, §13.8) ----------------------------
+-# What the feedthrough tracer has to tell apart: a hop stage 2 does not route, a
+-# declaration no tracer scalar can enter, and a member whose evaluation throws.
++# A member whose stage 2 does not route one of its inputs, and two gains whose
++# declarations hold at `Float64` alone.
+ 
+ """
+ Consumes `b` in `x_deriv` only: stage 2 routes `a` and not `b`, so a
+-loop closed through `b` is §5.4's last paragraph, artificial at port level.
++loop closed through `b` is artificial by §5.4's test, the case of its last
++paragraph.
+ """
+ struct DerivativeFed <: AbstractComponent end
+ 
+@@ -1057,191 +1058,7 @@ y_types(::DerivativeFed) = (y = Float64,)
+ y_direct(::DerivativeFed, (; u)) = (y = 2u.a,)
+ x_deriv(::DerivativeFed, (; u)) = (q = u.b,)
+ 
+-"""
+-Routes `a` while the `Bool` input `flag` holds and `b` otherwise, by a branch:
+-no tag can ride a `Bool`, so one evaluation speaks for one arm (§13.8).
+-"""
+-struct FlagPick <: AbstractComponent end
+-
+-x_init(::FlagPick) = nothing
+-u_types(::FlagPick) = (a = Float64, b = Float64, flag = Bool)
+-y_types(::FlagPick) = (y = Float64,)
+-y_direct(::FlagPick, (; u)) = (y = u.flag ? 2u.a : u.b,)
+-
+-"""`FlagPick` on its own mode `engaged`, false at the start, in place of the input."""
+-struct ModePick <: AbstractComponent end
+-
+-x_init(::ModePick) = nothing
+-m_init(::ModePick) = (engaged = false,)
+-u_types(::ModePick) = (a = Float64, b = Float64)
+-y_types(::ModePick) = (y = Float64,)
+-y_direct(::ModePick, (; m, u)) = (y = m.engaged ? 2u.a : u.b,)
+-
+-"""
+-Routes `a` under one combination of four leaves, an enum and a `Bool` among its
+-inputs and among its modes, each pair in the walk's order: `u.gear` and `m.gear`
+-leave their probe values, `u.flag` keeps its own.
+-"""
+-struct GearPick <: AbstractComponent end
+-
+-x_init(::GearPick) = nothing
+-m_init(::GearPick) = (engaged = false, gear = down)
+-u_types(::GearPick) = (a = Float64, b = Float64, gear = Gear, flag = Bool)
+-y_types(::GearPick) = (y = Float64,)
+-y_direct(::GearPick, (; m, u)) =
+-    (y = u.gear === down && !u.flag && m.engaged && m.gear === up ? 2u.a : u.b,)
+-
+-"""`FlagPick` on a `Symbol` label, routing `a` while `phase` is `:armed`: a branch held at the probe (§13.8)."""
+-struct PhasePick <: AbstractComponent end
+-
+-x_init(::PhasePick) = nothing
+-u_types(::PhasePick) = (a = Float64, b = Float64, phase = Symbol)
+-y_types(::PhasePick) = (y = Float64,)
+-y_direct(::PhasePick, (; u)) = (y = u.phase === :armed ? 2u.a : u.b,)
+-
+-"""
+-`FlagPick` with an arm under `flag == S` that branches on `a`, which the global
+-tracer refuses and the sampled one decides: `S` true puts the sampled
+-combination last, `S` false first. Parametric, so the `Dual` sweep never sees it.
+-"""
+-struct SampledPick{S} <: AbstractComponent end
+-
+-x_init(::SampledPick) = nothing
+-u_types(::SampledPick) = (a = Float64, b = Float64, flag = Bool)
+-y_types(::SampledPick) = (y = Float64,)
+-y_direct(::SampledPick{S}, (; u)) where {S} = (y = u.flag == S ? (u.a > 0 ? 2u.a : -u.a) : u.b,)
+-
+-"""`Gain` that also reports a constant `Bool`, a port with no walking leaf."""
+-struct FlaggedGain <: AbstractComponent end
+-
+-x_init(::FlaggedGain) = nothing
+-u_types(::FlaggedGain) = (e = Float64,)
+-y_types(::FlaggedGain) = (out = Float64, engaged = Bool)
+-y_direct(::FlaggedGain, (; u)) = (out = 2u.e, engaged = true)
+-
+-"""An enum of one instance: it has no other value to try."""
+-@enum Solo alone
+-
+-"""Routes `a` while `flag` holds and `solo` is its one instance, a leaf the walk meets before `flag`."""
+-struct SoloPick <: AbstractComponent end
+-
+-x_init(::SoloPick) = nothing
+-u_types(::SoloPick) = (a = Float64, b = Float64, solo = Solo, flag = Bool)
+-y_types(::SoloPick) = (y = Float64,)
+-y_direct(::SoloPick, (; u)) = (y = u.flag && u.solo === alone ? 2u.a : u.b,)
+-
+-"""
+-`FlagPick` over `N` flags, routing `a` only while every one holds: `2^N`
+-combinations, past 65,536 from `N = 17` (§13.8). Parametric, so the `Dual` sweep
+-never sees it.
+-"""
+-struct AllFlagsPick{N} <: AbstractComponent end
+-
+-x_init(::AllFlagsPick) = nothing
+-u_types(::AllFlagsPick{N}) where {N} = (a = Float64, b = Float64, flags = SVector{N, Bool})
+-y_types(::AllFlagsPick) = (y = Float64,)
+-y_direct(::AllFlagsPick, (; u)) = (y = all(u.flags) ? 2u.a : u.b,)
+-
+-"""
+-A command whose `Bool` sits inside a struct beside a walking gain. It has no
+-zero-argument constructor, so the classifier builds its value field by field,
+-off (§13.8).
+-"""
+-struct Command{T}
+-    on::Bool
+-    gain::T
+-end
+-
+-const CommandTuple = @NamedTuple{on::Bool, gain::Float64}
+-
+-"""Routes the command's `gain` while it is `on`, `b` otherwise."""
+-struct CommandPick <: AbstractComponent end
+-
+-x_init(::CommandPick) = nothing
+-u_types(::CommandPick) = (b = Float64, command = Command{Float64})
+-y_types(::CommandPick) = (y = Float64,)
+-y_direct(::CommandPick, (; u)) = (y = u.command.on ? 2u.command.gain : u.b,)
+-
+-"""Packs its input into a `Command` that is off."""
+-struct CommandPacker <: AbstractComponent end
+-
+-x_init(::CommandPacker) = nothing
+-u_types(::CommandPacker) = (u = Float64,)
+-y_types(::CommandPacker) = (y = Command{Float64},)
+-y_direct(::CommandPacker, (; u)) = (y = Command(false, u.u),)
+-
+-"""`DerivativeFed` with `b` of the structured type `B`: a loop closed through `b` is artificial."""
+-struct StructuredFed{B} <: AbstractComponent end
+-
+-x_init(::StructuredFed) = (q = 0.0,)
+-u_types(::StructuredFed{B}) where {B} = (a = Float64, b = B)
+-y_types(::StructuredFed) = (y = Float64,)
+-y_direct(::StructuredFed, (; u)) = (y = 2u.a,)
+-x_deriv(::StructuredFed, (; u)) = (q = u.b.gain,)
+-
+-"""Packs its input into an off command of the structured type `B`."""
+-struct StructuredPacker{B} <: AbstractComponent end
+-
+-packed(::Type{<:Command}, gain) = Command(false, gain)
+-packed(::Type{<:NamedTuple}, gain) = (on = false, gain = gain)
+-x_init(::StructuredPacker) = nothing
+-u_types(::StructuredPacker) = (e = Float64,)
+-y_types(::StructuredPacker{B}) where {B} = (out = B,)
+-y_direct(::StructuredPacker{B}, (; u)) where {B} = (out = packed(B, u.e),)
+-
+-"""
+-A command whose author's `probe_value` holds at `Float64` alone: `parse` has no
+-method at the tracer's scalar, and that `MethodError` is the override's own.
+-"""
+-struct MisprobedCommand{T}
+-    on::Bool
+-    gain::T
+-end
+-
+-probe_value(::Type{MisprobedCommand{T}}) where {T} = MisprobedCommand(false, parse(T, "1"))
+-packed(::Type{<:MisprobedCommand}, gain) = MisprobedCommand(false, gain)
+-
+-"""`FlagPick` whose arm under `flag` throws: the probe point, `flag` false, never takes it."""
+-struct ThrowingArm <: AbstractComponent end
+-
+-x_init(::ThrowingArm) = nothing
+-u_types(::ThrowingArm) = (a = Float64, b = Float64, flag = Bool)
+-y_types(::ThrowingArm) = (y = Float64,)
+-y_direct(::ThrowingArm, (; u)) = (y = u.flag ? throw(ArgumentError("no arm under `flag`")) : u.a + u.b,)
+-
+-"""
+-`ThrowingArm` interrupted: its arm under `flag` throws `InterruptException`, which
+-only the classifier, trying `flag` true, reaches. Built alone it never throws.
+-"""
+-struct InterruptingArm <: AbstractComponent end
+-
+-x_init(::InterruptingArm) = nothing
+-u_types(::InterruptingArm) = (a = Float64, b = Float64, flag = Bool)
+-y_types(::InterruptingArm) = (y = Float64,)
+-y_direct(::InterruptingArm, (; u)) = (y = u.flag ? throw(InterruptException()) : u.a + u.b,)
+-
+-"""`ThrowingArm` whose arm under `flag` throws `InternalInvariant`, the framework's own failure."""
+-struct InvariantArm <: AbstractComponent end
+-
+-x_init(::InvariantArm) = nothing
+-u_types(::InvariantArm) = (a = Float64, b = Float64, flag = Bool)
+-y_types(::InvariantArm) = (y = Float64,)
+-y_direct(::InvariantArm, (; u)) = (y = u.flag ? throw(InternalInvariant("an arm under `flag`")) : u.a + u.b,)
+-
+-"""
+-Takes `sqrt(q - 1)` while its mode `saturated` holds, which an author would set
+-only once `q ≥ 1`: under that mode at the probe point's `q = 0`, it throws.
+-"""
+-struct Latched <: AbstractComponent end
+-
+-x_init(::Latched) = (q = 0.0,)
+-m_init(::Latched) = (saturated = false,)
+-u_types(::Latched) = (a = Float64, b = Float64)
+-y_types(::Latched) = (y = Float64,)
+-y_direct(::Latched, (; x, m, u)) = (y = m.saturated ? sqrt(x.q - 1.0) * u.a : u.b,)
+-x_deriv(::Latched, (; u)) = (q = u.b,)
+-
+-"""`Gain` with both ends pinned `Float64`: no tracer scalar can enter, so its hops trace structurally."""
++"""`Gain` with both ends pinned `Float64`."""
+ struct PinnedGain <: AbstractComponent end
+ 
+ x_init(::PinnedGain) = nothing
+@@ -1257,21 +1074,6 @@ u_types(::TypedGain) = (e = Float64,)
+ y_types(::TypedGain) = (out = Float64,)
+ y_direct(::TypedGain, (; u)) = (out = (2u.e)::Float64,)
+ 
+-"""
+-A branch on an input, whose subject the arithmetic routes as well: the global
+-tracer refuses the branch and the sampled one reports the paths it took. `f` is
+-routed on both arms and `v` on the arm the branch takes, `g` on neither, so a
+-loop through `v` or through `f` is real and one through `g` artificial, all
+-found by sampling.
+-"""
+-struct Piecewise <: AbstractComponent end
+-
+-x_init(::Piecewise) = (q = 0.0,)
+-u_types(::Piecewise) = (v = Float64, f = Float64, g = Float64)
+-y_types(::Piecewise) = (F = Float64,)
+-y_direct(::Piecewise, (; u)) = (F = u.v > 0 ? u.f + u.v : -u.f,)
+-x_deriv(::Piecewise, (; u)) = (q = u.g,)
+-
+ # --- the reference models -----------------------------------------------------
+ 
+ """
+diff --git a/test/imports.jl b/test/imports.jl
+index 5c677473..86dafa30 100644
+--- a/test/imports.jl
++++ b/test/imports.jl
+@@ -39,10 +39,10 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
+     StopFlag, StopRequestInvalid, StoreBundle,
+     StoreWithoutUpdate, Structure, StructureDraft, TableBinding, TapResolution,
+     Taps, TerminationRecord, Tier,
+-    ThreadBudget, TierUnreadable, Trace, TraceBatch, Tracer,
++    ThreadBudget, TierUnreadable, Trace, TraceBatch,
+     TransparentContainerUnknown,
+     TrimCommitChecks, TrimCommitEvents, TrimCommitResiduals, TrimProblem, TrimProblemInvalid, TrimReport,
+-    TrimTag, TwoProducers, UnboundedRun, UnconnectedInput, UndeclaredReturnField, Undecidable,
++    TrimTag, TwoProducers, UnboundedRun, UnconnectedInput, UndeclaredReturnField,
+     UninitializedInputs, UnknownFaceSelection, UnknownPort, UserCodeFraming,
+     WALK_FACES, WalkingFaceAtFrozenEntry, WireTypeMismatch, WriterStatus,
+     _accepts, _accepts_wire, _bump, _check_handler, _check_root_faces, _check_transparent,
+diff --git a/test/test_build.jl b/test/test_build.jl
+index e7d2cb67..01390f05 100644
+--- a/test/test_build.jl
++++ b/test/test_build.jl
+@@ -154,13 +154,12 @@ function build_schedule()
+         # the walk from the lowest flatten index, and the wires behind it
+         @test d.members == ["plant", "sum", "ctl"]
+         @test d.wires == ["plant/power" => "sum/b", "sum/e" => "ctl/e", "ctl/out" => "plant/u"]
+-        # The trace's verdict over this same cluster is asserted below.
+     end
+ end
+ 
+-# --- the algebraic-cycle clusters (§5.5, §13.8, D-012, D-245) ------------------
+-# The SCC decomposition, then the trace's verdict over it: kind and payload only
+-# (§13.2). The three message forms are rendered in `test_diagnostics.jl`.
++# --- the algebraic-cycle clusters (§5.5, §13.8, D-012, D-493) ------------------
++# The SCC decomposition: kind and payload only (§13.2). The message is rendered
++# in `test_diagnostics.jl`.
+ 
+ function build_algebraic_cycles()
+     @testset "each cluster is one diagnostic and the tail is in none (§13.8, D-012)" begin
+@@ -190,7 +189,7 @@ function build_algebraic_cycles()
+         @test d.wires == ["plant/power" => "plant/u"]
+     end
+ 
+-    @testset "a tangle is one cluster with every wire among its members (§13.8, D-245)" begin
++    @testset "a tangle is one cluster with every wire among its members (§13.8, D-012)" begin
+         # Two loops sharing `s`: one cluster, and every wire among its members,
+         # the chord `s/e → i/b` included.
+         d = only(diagnostics(failure(() -> build(
+@@ -203,367 +202,26 @@ function build_algebraic_cycles()
+                           "g/out" => "s/a", "i/y" => "s/b"]
+     end
+ 
+-    @testset "a loop every hop routes is real (§13.8)" begin
+-        d = only(diagnostics(failure(() -> build(feedback_model(feedback_port = "power")))))
+-        @test d.classification === :real
+-        @test isempty(d.dead)
+-        @test d.traced == ["plant" => :global, "sum" => :global, "ctl" => :global]
+-        # A self-wire is one hop and the same verdict.
+-        d = only(diagnostics(failure(() -> build(
+-            Group((plant = Plant(),); local_wires = ("plant/power" => "plant/u",))))))
+-        @test d.classification === :real && isempty(d.dead)
+-        @test d.traced == ["plant" => :global]
+-    end
+-
+-    @testset "a hop stage 2 does not route makes the loop artificial (§5.4, §13.8)" begin
+-        # `DerivativeFed` consumes `b` in `x_deriv` alone, so the wire
+-        # closing the loop through `b` is §5.4's false dependency.
++    @testset "a loop through a hop stage 2 does not route is refused all the same, and carries no verdict (§5.3, §13.8, D-493)" begin
++        # `DerivativeFed` consumes `b` in `x_deriv` alone, so by §5.4's test the
++        # loop through `b` is artificial; the build presumes the hop and evaluates
++        # none. The payload is the members and the wires, and nothing else.
+         d = only(diagnostics(failure(() -> build(
+             Group((d = DerivativeFed(), g = Gain(1.0));
+                   local_wires = ("d/y" => "g/e", "g/out" => "d/b"), input_wires = "a" => "d/a")))))
+-        @test d.classification === :artificial
+-        @test d.dead == [("d", :b, :y)]
+-        @test d.traced == ["d" => :global, "g" => :global]
+-        # The same pair closed through `a`, which stage 2 does route, is real.
+-        d = only(diagnostics(failure(() -> build(
+-            Group((d = DerivativeFed(), g = Gain(1.0));
+-                  local_wires = ("d/y" => "g/e", "g/out" => "d/a"), input_wires = "b" => "d/b")))))
+-        @test d.classification === :real && isempty(d.dead)
+-    end
+-
+-    @testset "a tangle is real through its surviving loop and lists the dead chord (D-245)" begin
+-        # `s ↔ g` survives the trace, so the cluster is real; the chord through
+-        # `i` is dead and is listed anyway, being a wire the author can delete.
+-        d = only(diagnostics(failure(() -> build(
+-            Group((s = Sum(), g = Gain(1.0), i = DerivativeFed());
+-                  local_wires = ("s/e" => "g/e", "g/out" => "s/a",
+-                           "s/e" => "i/b", "i/y" => "s/b"),
+-                  input_wires = "a" => "i/a")))))
+-        @test d.classification === :real
+-        @test d.dead == [("i", :b, :y)]
+-        @test d.traced == ["s" => :global, "g" => :global, "i" => :global]
+-    end
+-
+-    @testset "out-of-cycle inputs come from the prefix and never tag (§13.8)" begin
+-        # `pre` is placed by Kahn, so `i/a` reads its probe product rather than a
+-        # synthesized value — untagged either way, and the verdict is unchanged.
+-        d = only(diagnostics(failure(() -> build(
+-            Group((s = Sum(), g = Gain(1.0), i = DerivativeFed(), pre = Gain(1.0));
+-                  local_wires = ("s/e" => "g/e", "g/out" => "s/a", "s/e" => "i/b",
+-                           "i/y" => "s/b", "pre/out" => "i/a"),
+-                  input_wires = "a" => "pre/e")))))
+-        @test d.classification === :real
+-        @test d.dead == [("i", :b, :y)]
+-        @test d.members == ["s", "g", "i"]
+-    end
+-
+-    @testset "a member that picks an input by a `Bool` or an enum is traced under every value of it (§13.8)" begin
+-        # `FlagPick` routes `a` only while `flag` holds, and the probe point's
+-        # `flag` is false: one evaluation would name dead the hop the loop closes
+-        # through. The classifier evaluates under both values and unites the maps.
+-        d = only(diagnostics(failure(() -> build(
+-            Group((p = FlagPick(), g = Gain(1.0));
+-                  local_wires = ("p/y" => "g/e", "g/out" => "p/a"),
+-                  input_wires = ("b" => "p/b", "flag" => "p/flag"))))))
+-        @test d.classification === :real && isempty(d.dead)
+-        @test d.traced == ["p" => :global, "g" => :global]
+-        # The same through `b`, the arm the probe point takes.
+-        d = only(diagnostics(failure(() -> build(
+-            Group((p = FlagPick(), g = Gain(1.0));
+-                  local_wires = ("p/y" => "g/e", "g/out" => "p/b"),
+-                  input_wires = ("a" => "p/a", "flag" => "p/flag"))))))
+-        @test d.classification === :real && isempty(d.dead)
+-        # Through both at once, each hop routed under one value alone: the map
+-        # unites every combination's, so neither hop is listed dead.
+-        d = only(diagnostics(failure(() -> build(
+-            Group((p = FlagPick(), g = Gain(1.0));
+-                  local_wires = ("p/y" => "g/e", "g/out" => "p/a", "g/out" => "p/b"),
+-                  input_wires = ("flag" => "p/flag",))))))
+-        @test d.classification === :real && isempty(d.dead)
+-        # A `Bool` mode counts as an input does: `ModePick` starts on the arm of `b`.
+-        d = only(diagnostics(failure(() -> build(
+-            Group((p = ModePick(), g = Gain(1.0));
+-                  local_wires = ("p/y" => "g/e", "g/out" => "p/a"), input_wires = "b" => "p/b")))))
+-        @test d.classification === :real && isempty(d.dead)
+-        @test d.traced == ["p" => :global, "g" => :global]
+-        # Enums count alike, inputs and modes together: `GearPick` routes `a` under
+-        # one combination of an enum and a `Bool` input and a `Bool` and an enum
+-        # mode. Each value lands on its own leaf, the inputs' before the modes'.
+-        d = only(diagnostics(failure(() -> build(
+-            Group((p = GearPick(), g = Gain(1.0));
+-                  local_wires = ("p/y" => "g/e", "g/out" => "p/a"),
+-                  input_wires = ("b" => "p/b", "gear" => "p/gear", "flag" => "p/flag"))))))
+-        @test d.classification === :real && isempty(d.dead)
+-        @test d.traced == ["p" => :global, "g" => :global]
+-    end
+-
+-    @testset "a `Bool` inside a struct-valued face is traced under both its values (§13.8)" begin
+-        # `command` enters on the loop, its gain tagged and its `Bool` off at the
+-        # probe point: the evaluation with it on routes the gain, so the hop holds.
+-        d = only(diagnostics(failure(() -> build(
+-            Group((p = CommandPick(), q = CommandPacker());
+-                  local_wires = ("p/y" => "q/u", "q/y" => "p/command"), input_wires = "b" => "p/b")))))
+-        @test d.classification === :real && isempty(d.dead)
+-        @test d.traced == ["p" => :global, "q" => :global]
+-    end
+-
+-    @testset "an enum of one instance adds no combination, and a branch on its value is followed (§13.8)" begin
+-        # `solo` has nothing to try and stays out of the combinations, while
+-        # `flag` after it in the walk takes both values: `a` routes under `flag`.
+-        d = only(diagnostics(failure(() -> build(
+-            Group((p = SoloPick(), g = Gain(1.0));
+-                  local_wires = ("p/y" => "g/e", "g/out" => "p/a"),
+-                  input_wires = ("b" => "p/b", "solo" => "p/solo", "flag" => "p/flag"))))))
+-        @test d.classification === :real && isempty(d.dead)
+-        @test d.traced == ["p" => :global, "g" => :global]
+-    end
+-
+-    @testset "a branch on a `Symbol` is held at the probe, so its untaken arm reads dead (§13.8)" begin
+-        # A `Symbol` has no finite set of values, so `phase` keeps the prefix's
+-        # `:idle` and the arm through `a` is never run: artificial, traced
+-        # globally. The message's clause speaks for this residue.
+-        d = only(diagnostics(failure(() -> build(
+-            Group((p = PhasePick(), g = Gain(1.0), phase = PhaseSelector());
+-                  local_wires = ("p/y" => "g/e", "g/out" => "p/a", "phase/phase" => "p/phase"),
+-                  input_wires = ("b" => "p/b",))))))
+-        @test d.members == ["p", "g"]
+-        @test d.classification === :artificial
+-        @test d.dead == [("p", :a, :y)]
+-        @test d.traced == ["p" => :global, "g" => :global]
+-    end
+-
+-    @testset "a structured face with no synthesis is valued field by field (§9.3, §13.8)" begin
+-        # Neither `Command` nor a `NamedTuple` has a zero-argument constructor,
+-        # so `probe_value` has no value for the in-cluster face `s/b`; the trace
+-        # builds one from the fields and finds the hop through `b` dead.
+-        for B in (Command{Float64}, CommandTuple)
+-            d = only(diagnostics(failure(() -> build(
+-                Group((s = StructuredFed{B}(), p = StructuredPacker{B}());
+-                      local_wires = ("s/y" => "p/e", "p/out" => "s/b"),
+-                      input_wires = "a" => "s/a")))))
+-            @test d.classification === :artificial
+-            @test d.dead == [("s", :b, :y)]
+-            @test d.traced == ["s" => :global, "p" => :global]
+-        end
+-    end
+-
+-    @testset "past 65,536 combinations of `Bool` and enum values a member traces structurally (§13.8)" begin
+-        # Sixteen flags are 65,536 combinations, every one traced, and `a` routes
+-        # under the last alone. Seventeen are 131,072, past the cap.
+-        flags_loop(picker) = Group((p = picker, g = Gain(1.0));
+-            local_wires = ("p/y" => "g/e", "g/out" => "p/a"),
+-            input_wires = ("b" => "p/b", "flags" => "p/flags"))
+-        d = only(diagnostics(failure(() -> build(flags_loop(AllFlagsPick{16}())))))
+-        @test d.classification === :real && isempty(d.dead)
+-        @test d.traced == ["p" => :global, "g" => :global]
+-        d = only(diagnostics(failure(() -> build(flags_loop(AllFlagsPick{17}())))))
+-        @test d.classification === :real && isempty(d.dead)
+-        @test d.traced == ["p" => :structural, "g" => :global]
++        @test d isa AlgebraicCycle
++        @test d.members == ["d", "g"]
++        @test d.wires == ["d/y" => "g/e", "g/out" => "d/b"]
++        @test fieldnames(AlgebraicCycle) == (:members, :wires)
+     end
+ 
+-    @testset "a discrete member traces structurally (§13.8)" begin
+-        # The discrete tier's wholesale-pinned declarations admit no tracer
+-        # scalar, so every hop is alive by structure alone.
++    @testset "a cycle among discrete members is refused as any other (§5.5, §13.8)" begin
+         d = only(diagnostics(failure(() -> build(
+             Group((p = DiscreteMap(), q = DiscreteMap());
+                   local_wires = ("p/b" => "q/a", "q/b" => "p/a"))))))
+-        @test d.classification === :real
+-        @test d.traced == ["p" => :structural, "q" => :structural]
+-    end
+-
+-    @testset "a pinned face traces structurally (§13.8, D-245)" begin
+-        # A continuous declaration with no walking leaf admits no scalar either.
+-        d = only(diagnostics(failure(() -> build(
+-            Group((a = PinnedGain(), b = PinnedGain());
+-                  local_wires = ("a/out" => "b/e", "b/out" => "a/e"))))))
+-        @test d.classification === :real
+-        @test d.traced == ["a" => :structural, "b" => :structural]
+-    end
+-
+-    @testset "a face or port with no walking leaf keeps its hops beside a traced one (§13.8, D-245)" begin
+-        # `g/engaged` is a `Bool` port and `p/flag` a `Bool` face, both on the
+-        # loop beside walking ones. No tag rides either, so their hops are held,
+-        # never read dead off an empty set.
+-        d = only(diagnostics(failure(() -> build(
+-            Group((p = FlagPick(), g = FlaggedGain());
+-                  local_wires = ("p/y" => "g/e", "g/out" => "p/a", "g/engaged" => "p/flag"),
+-                  input_wires = ("b" => "p/b",))))))
+-        @test d.classification === :real && isempty(d.dead)
+-        @test d.traced == ["p" => :global, "g" => :global]
+-    end
+-
+-    @testset "a member whose trace throws traces structurally, and the others keep their maps (§13.8)" begin
+-        # `TypedGain` asserts a `Float64` its tracer value is not: structure
+-        # alone is sound, every hop held.
+-        d = only(diagnostics(failure(() -> build(
+-            Group((a = TypedGain(), b = TypedGain());
+-                  local_wires = ("a/out" => "b/e", "b/out" => "a/e"))))))
+-        @test d.classification === :real && isempty(d.dead)
+-        @test d.traced == ["a" => :structural, "b" => :structural]
+-        @test d.wires == ["a/out" => "b/e", "b/out" => "a/e"]
+-        # A throw under a value the probe point does not take counts alike, and
+-        # the member beside it keeps its own dead hop: `DerivativeFed` reads `b`
+-        # in `x_deriv` alone, so the loop is artificial.
+-        d = only(diagnostics(failure(() -> build(
+-            Group((p = ThrowingArm(), d = DerivativeFed());
+-                  local_wires = ("p/y" => "d/b", "d/y" => "p/a"),
+-                  input_wires = ("b" => "p/b", "flag" => "p/flag", "a" => "d/a"))))))
+-        @test d.classification === :artificial
+-        @test d.dead == [("d", :b, :y)]
+-        @test d.traced == ["p" => :structural, "d" => :global]
+-        # `Latched`'s arm under its mode `saturated` takes `sqrt(q - 1)`, which
+-        # throws at the probe point's `q = 0`: the loop through `b`, which the
+-        # other arm routes, is real.
+-        d = only(diagnostics(failure(() -> build(
+-            Group((p = Latched(), g = Gain(1.0));
+-                  local_wires = ("p/y" => "g/e", "g/out" => "p/b"), input_wires = "a" => "p/a")))))
+-        @test d.classification === :real && isempty(d.dead)
+-        @test d.traced == ["p" => :structural, "g" => :global]
+-        # A throw before any evaluation, while the face's value is made, counts
+-        # alike: the author's `probe_value` for `MisprobedCommand` raises its own
+-        # `MethodError` at the tracer's scalar. `s` keeps `b`, and the loop is real.
+-        d = only(diagnostics(failure(() -> build(
+-            Group((s = StructuredFed{MisprobedCommand{Float64}}(),
+-                   p = StructuredPacker{MisprobedCommand{Float64}}());
+-                  local_wires = ("s/y" => "p/e", "p/out" => "s/b"), input_wires = "a" => "s/a")))))
+-        @test d.classification === :real && isempty(d.dead)
+-        @test d.traced == ["s" => :structural, "p" => :global]
+-    end
+-
+-    @testset "an interrupt or an internal invariant inside a member's trace leaves the build, never the verdict (§13.8)" begin
+-        # The member's catch and the classifier's guard both rethrow each: drop
+-        # either and the build returns the cycle instead.
+-        @test_throws InterruptException build(
+-            Group((p = InterruptingArm(), g = Gain(1.0));
+-                  local_wires = ("p/y" => "g/e", "g/out" => "p/a"),
+-                  input_wires = ("b" => "p/b", "flag" => "p/flag")))
+-        @test_throws InternalInvariant build(
+-            Group((p = InvariantArm(), g = Gain(1.0));
+-                  local_wires = ("p/y" => "g/e", "g/out" => "p/a"),
+-                  input_wires = ("b" => "p/b", "flag" => "p/flag")))
+-    end
+-
+-    @testset "an input-dependent branch falls back to sampled states (§13.8, D-012)" begin
+-        # `Piecewise` branches on `v`, an in-cycle face: either arm would drop the
+-        # other's set, so the global tracer refuses and the local one decides on
+-        # redrawn primals. `F` routes `f` on both arms, so the loop through `g1`
+-        # survives the sampled map and the cluster is real.
+-        model = Group((m = Piecewise(), g1 = Gain(1.0), g2 = Gain(1.0));
+-                      local_wires = ("m/F" => "g1/e", "g1/out" => "m/f", "g1/out" => "m/v",
+-                               "m/F" => "g2/e", "g2/out" => "m/g"))
+-        d = only(diagnostics(failure(() -> build(model))))
+-        @test d.classification === :real
+-        @test d.traced == ["m" => :sampled, "g1" => :global, "g2" => :global]
+-        # `v` rides the positive arm's arithmetic, so its hop lives on the sampled
+-        # paths; `g` is consumed in `x_deriv` alone and stays dead, a
+-        # chord the real verdict lists anyway.
+-        @test d.dead == [("m", :g, :F)]
+-
+-        # The branch decided at the prefix instead: `v` comes from `g1`, which
+-        # Kahn places, so it is untagged and the global tracer reads it. The
+-        # cluster is `m ↔ g2` alone and `g` is its only entering face, which no
+-        # arm routes — artificial at port level, traced globally throughout.
+-        d = only(diagnostics(failure(() -> build(
+-            Group((m = Piecewise(), g1 = Gain(1.0), g2 = Gain(1.0));
+-                  local_wires = ("m/F" => "g2/e", "g2/out" => "m/g", "g1/out" => "m/v"),
+-                  input_wires = ("r" => "g1/e", "f" => "m/f"))))))
+-        @test d.members == ["m", "g2"]
+-        @test d.classification === :artificial
+-        @test d.dead == [("m", :g, :F)]
+-        @test d.traced == ["m" => :global, "g2" => :global]
+-
+-        # The seed is fixed and per member, so two builds of one model agree —
+-        # `AlgebraicCycle` has no `==`, so the payload is compared field by field.
+-        initial = only(diagnostics(failure(() -> build(model))))
+-        repeated = only(diagnostics(failure(() -> build(model))))
+-        @test (initial.members, initial.wires, initial.classification,
+-               initial.dead, initial.traced) ==
+-              (repeated.members, repeated.wires, repeated.classification,
+-               repeated.dead, repeated.traced)
+-
+-        # The fallback runs under the combination that met the branch, and the
+-        # member stays sampled whatever the combinations after it trace:
+-        # `SampledPick` branches on `a` under one value of `flag`, last for
+-        # `true` and first for `false`, and routes `a` on that arm alone.
+-        for picker in (SampledPick{true}(), SampledPick{false}())
+-            d = only(diagnostics(failure(() -> build(
+-                Group((p = picker, g = Gain(1.0));
+-                      local_wires = ("p/y" => "g/e", "g/out" => "p/a"),
+-                      input_wires = ("b" => "p/b", "flag" => "p/flag"))))))
+-            @test d.classification === :real && isempty(d.dead)
+-            @test d.traced == ["p" => :sampled, "g" => :global]
+-        end
+-    end
+-
+-    @testset "the tracer unions sets and refuses a tainted branch (§13.8)" begin
+-        @test (Tracer{true}(1.0, 0b01) + Tracer{true}(2.0, 0b10)).dependencies == 0b11
+-        # May-depend semantics: a saturated `clamp` still reports its set.
+-        @test clamp(Tracer{true}(5.0, 0b1), 0.0, 1.0).dependencies == 0b1
+-        # Either arm would drop the other's set, so the global tracer refuses.
+-        @test_throws Undecidable Tracer{true}(1.0, 0b1) < Tracer{true}(0.0, UInt64(0))
+-        @test !(Tracer{true}(1.0, UInt64(0)) < Tracer{true}(0.0, UInt64(0)))
+-        # The local tracer decides on the primal and reports the taken path.
+-        @test Tracer{false}(1.0, 0b1) < Tracer{false}(2.0, 0b10)
+-    end
+-
+-    @testset "the unary list and the norms carry the set through (§13.8)" begin
+-        tracer = Tracer{true}(0.5, 0b1)
+-        @test atan(tracer).dependencies == 0b1
+-        @test asinh(tracer).dependencies == 0b1
+-        # Base routes `deg2rad` through `float`, the identity here: without its
+-        # own method the fallback recurses instead of raising a `MethodError`.
+-        @test deg2rad(tracer) isa Tracer{true}
+-        @test deg2rad(tracer).dependencies == 0b1
+-        # The overflow-scaling guards of `hypot` and `norm` compare their
+-        # operands, which the global tracer refuses; the union answers instead.
+-        tracer1, tracer2, tracer3 = Tracer{true}(1.0, 0b1), Tracer{true}(2.0, 0b10),
+-                                     Tracer{true}(3.0, 0b100)
+-        @test hypot(tracer1, tracer2, tracer3).dependencies == 0b111
+-        v = SVector(tracer1, tracer2, tracer3)
+-        @test norm(v).dependencies == 0b111
+-        @test norm(v, 1).dependencies == 0b111
+-        # A plain `Vector` takes the `AbstractArray` method, not StaticArrays' own.
+-        @test norm([tracer1, tracer2, tracer3]).dependencies == 0b111
+-        @test norm([tracer1, tracer2, tracer3]).value ≈ sqrt(14.0) atol = 1e-14
+-        @test norm([tracer1, tracer2, tracer3], 1).value ≈ 6.0 atol = 1e-14
+-    end
+-
+-    @testset "every decision the scalar answers is refused on a tainted operand (§13.8)" begin
+-        tainted, clean, sampled = Tracer{true}(-1.5, 0b1), Tracer{true}(-1.5, UInt64(0)),
+-                                  Tracer{false}(-1.5, 0b1)
+-        for f in (iszero, isnan, isfinite, isinf, signbit)
+-            @test_throws Undecidable f(tainted)
+-            @test f(clean) === f(-1.5)
+-            @test f(sampled) === f(-1.5)
+-        end
+-        # The two values separate the three rounding modes: 2, 1, 1 and -2, -2, -1.
+-        for f in (round, floor, trunc), value in (1.5, -1.5)
+-            @test_throws Undecidable f(Int, Tracer{true}(value, 0b1))
+-            @test f(Int, Tracer{true}(value, UInt64(0))) === f(Int, value)
+-            @test f(Int, Tracer{false}(value, 0b1)) === f(Int, value)
+-        end
+-        @test_throws Undecidable Int(Tracer{true}(2.0, 0b1))
+-        @test Int(Tracer{true}(2.0, UInt64(0))) === 2
+-        @test Int(Tracer{false}(2.0, 0b1)) === 2
+-        @test_throws Undecidable Bool(Tracer{true}(1.0, 0b1))
+-        @test Bool(Tracer{true}(1.0, UInt64(0))) === true
+-        @test Bool(Tracer{false}(0.0, 0b1)) === false
+-    end
+-
+-    @testset "a conversion to `Float64` severs the set: sampled keeps the value, global refuses a tagged operand (§13.8)" begin
+-        @test Float64(Tracer{false}(1.5, 0b1)) === 1.5
+-        @test_throws Undecidable Float64(Tracer{true}(1.5, 0b1))
+-        # An empty set has nothing to sever, so the global tracer converts it,
+-        # as it converts one to `Int` and `Bool`.
+-        @test Float64(Tracer{true}(1.5, UInt64(0))) === 1.5
+-    end
+-
+-    @testset "the scalar's own identities keep the set they were handed (§13.8)" begin
+-        tracer = Tracer{true}(0.5, 0b101)
+-        @test Tracer{true}(tracer) === tracer
+-        @test float(tracer) === tracer
+-        unit = one(Tracer{true})
+-        @test unit.value === 1.0 && unit.dependencies == 0
++        @test d isa AlgebraicCycle
++        @test d.members == ["p", "q"]
++        @test d.wires == ["p/b" => "q/a", "q/b" => "p/a"]
+     end
+ end
+ 
+@@ -1975,13 +1633,6 @@ x_init(::BareUnproduced) = 0.0
+ y_types(::BareUnproduced) = Float64
+ x_deriv(::BareUnproduced, _) = 0.0
+ 
+-# A stage 2 that reads no input: a loop through it is artificial, its one hop dead.
+-struct BareMute <: AbstractComponent end
+-x_init(::BareMute) = nothing
+-u_types(::BareMute) = Float64
+-y_types(::BareMute) = Float64
+-y_direct(::BareMute, _) = 1.0
+-
+ function build_bare_contracts()
+     @testset "a bare contract is one port keyed by its default face in every pair (§8.2, §9.1, D-437)" begin
+         built = build(bare_ports_world(); activations = (Float64, ProbeDual, LinearizeDual))
+@@ -2041,14 +1692,10 @@ function build_bare_contracts()
+         @test isempty(activation(named, Float64).layout.bare_outputs)
+         @test activation(bare, Float64).layout.bare_outputs == Set([""])
+     end
+-    @testset "a loop through bare ports is traced on the default faces (§13.8, D-437)" begin
++    @testset "a loop through bare ports is named on the default faces (§13.8, D-437)" begin
+         d = only(diagnostics(failure(() -> build(Group((; a = BareScale(), b = BareScale());
+                                                        local_wires = ("a/y" => "b/u", "b/y" => "a/u"))))))
+-        @test d isa AlgebraicCycle && d.wires == ["a/y" => "b/u", "b/y" => "a/u"] &&
+-              d.classification === :real
+-        d = only(diagnostics(failure(() -> build(Group((; a = BareScale(), m = BareMute());
+-                                                       local_wires = ("a/y" => "m/u", "m/y" => "a/u"))))))
+-        @test d.classification === :artificial && d.dead == [("m", :u, :y)]
++        @test d isa AlgebraicCycle && d.wires == ["a/y" => "b/u", "b/y" => "a/u"]
+     end
+ end
+ 
+diff --git a/test/test_descriptor.jl b/test/test_descriptor.jl
+index 3a6a0f98..1c79f7dd 100644
+--- a/test/test_descriptor.jl
++++ b/test/test_descriptor.jl
+@@ -355,7 +355,7 @@ function test_descriptor()
+             value = descriptor(built)
+             round_trip(value)
+             @test keys(value) == (:format_version, :redstone_version, :kind, :build)
+-            @test value.format_version == (major = 1, minor = 0)
++            @test value.format_version == (major = 2, minor = 0)
+             @test value.redstone_version == string(pkgversion(Redstone))
+             @test value.kind == "build"
+             @test value == descriptor(built)
+@@ -458,8 +458,8 @@ function test_descriptor()
+         cycle = only(body.diagnostics).cycle
+         source = only(diagnostics(err))
+         @test cycle.members == source.members && all(m in node_paths for m in cycle.members)
+-        @test cycle.classification == "real" && cycle.dead == []
+-        @test cycle.traced == [(path = m, mode = string(mode)) for (m, mode) in source.traced]
++        # The members and the wires, and nothing else: no verdict (D-493).
++        @test keys(cycle) == (:members, :wires)
+         for wire in cycle.wires, endpoint in (wire.from, wire.to)
+             @test endpoint.path in node_paths
+             node = only(node for node in body.structure.nodes if node.path == endpoint.path)
+@@ -477,31 +477,6 @@ function test_descriptor()
+         @test cycle.members == ["loop/a", "loop/b"]
+         @test cycle.wires == [(from = (path = "loop/a", port = "out"), to = (path = "loop/b", port = "e")),
+                               (from = (path = "loop/b", port = "out"), to = (path = "loop/a", port = "e"))]
+-        # An artificial loop with a dead hop and a sampled member.
+-        err = failure(() -> build(
+-            Group((m = Piecewise(), g1 = Gain(1.0), g2 = Gain(1.0));
+-                  local_wires = ("m/F" => "g2/e", "g2/out" => "m/g", "g1/out" => "m/v"),
+-                  input_wires = ("r" => "g1/e", "f" => "m/f"))))
+-        cycle = only(descriptor(err).failure.diagnostics).cycle
+-        @test cycle.classification == "artificial"
+-        @test cycle.dead == [(path = "m", input = "g", output = "F")]
+-        @test cycle.traced == [(path = "m", mode = "global"), (path = "g2", mode = "global")]
+-        round_trip(descriptor(err))
+-        # A member whose trace throws traces structurally, and the cluster is classified.
+-        err = failure(() -> build(Group((a = TypedGain(), b = TypedGain());
+-                                        local_wires = ("a/out" => "b/e", "b/out" => "a/e"))))
+-        cycle = only(descriptor(err).failure.diagnostics).cycle
+-        @test cycle.classification == "real"
+-        @test cycle.traced == [(path = "a", mode = "structural"), (path = "b", mode = "structural")]
+-        # A failure outside every member's trace ships the cluster unclassified: no
+-        # `classification` key. No build here reaches it, so the carrier is made by hand.
+-        source = only(diagnostics(err))
+-        unclassified = DiagnosticError(Diagnostic[AlgebraicCycle(members = source.members,
+-                                                                 wires = source.wires)],
+-                                       Diagnostic[], err.structure)
+-        cycle = only(descriptor(unclassified).failure.diagnostics).cycle
+-        @test !haskey(cycle, :classification) && cycle.dead == [] && cycle.traced == []
+-        round_trip(descriptor(unclassified))
+     end
+ 
+     @testset "a probe throw is fail-fast with the function and the cause's line (§13.2, §13.9, D-434)" begin
+@@ -716,7 +691,7 @@ function test_descriptor()
+     @testset "a bare face's name and a bare endpoint's port are `u` or `y`, at version one (§13.9, D-437)" begin
+         value = descriptor(build(bare_ports_world()))
+         round_trip(value)
+-        @test value.format_version == (major = 1, minor = 0)
++        @test value.format_version == (major = 2, minor = 0)
+         body = value.build
+         flow = node_at(body, "plant/loop/flow")
+         @test [face.name for face in flow.inputs] == ["u"] && [face.name for face in flow.outputs] == ["y"]
+diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
+index 4fd03b7d..89a63d0d 100644
+--- a/test/test_diagnostics.jl
++++ b/test/test_diagnostics.jl
+@@ -426,14 +426,6 @@ function diagnostics_kind_set()
+             # the nominal evaluation and activation
+             AlgebraicCycle(members = ["a/b", "a/c"],
+                            wires = ["a/b/y" => "a/c/u", "a/c/y" => "a/b/u"]),
+-            AlgebraicCycle(members = ["a/b", "a/c"],
+-                           wires = ["a/b/y" => "a/c/u", "a/c/y" => "a/b/u"],
+-                           classification = :artificial, dead = [("a/c", :u, :y)],
+-                           traced = ["a/b" => :global, "a/c" => :sampled]),
+-            AlgebraicCycle(members = ["a/b", "a/c"],
+-                           wires = ["a/b/y" => "a/c/u", "a/c/y" => "a/b/u"],
+-                           classification = :real,
+-                           traced = ["a/b" => :structural, "a/c" => :structural]),
+             ProducedByTwoStages(path = "a/b", ports = [:y, :z]),
+             DeclaredNotProduced(path = "a/b", ports = [:y], products = [:z],
+                                 state_fields = [:q]),
+@@ -1083,9 +1075,6 @@ function diagnostics_kind_set()
+               "`c`: event `fire`'s handler must be a NamedTuple, got Int64 (§5.2)"
+         @test startswith(message(DeviceContractMismatch(device = "device 1 (Pad)", reason = :detached)),
+                          "device 1 (Pad) was detached — ")
+-        @test occursin("`m`'s `y` does not route `u`",
+-                       message(AlgebraicCycle(members = ["a", "m"], wires = ["a/y" => "m/u", "m/y" => "a/u"],
+-                                              classification = :artificial, dead = [("m", :u, :y)])))
+         @test startswith(message(DeclarationOnWrongTier(path = "d", declaration = :u_types,
+                                                         reason = :pinned_entry, entry = :u)),
+                          "`d`: entry `u` is declared `Pinned` in `u_types`, ")
+@@ -1440,63 +1429,19 @@ function diagnostics_kind_set()
+                                                  reason = :not_a_type)),
+                          "`a/b`: port `y` declares nothing, which is no type")
+ 
+-        # The cycle's three forms (§5.5, §13.8, D-245), over constructed values: the
+-        # cluster's wires read as one loop, and the classification, where there is
+-        # one, names the dead hops in the ladder's own words.
+-        rendered = message(AlgebraicCycle(members = ["plant", "sum", "ctl"],
+-                                          wires = ["plant/power" => "sum/b",
+-                                                   "sum/e" => "ctl/e",
+-                                                   "ctl/out" => "plant/u"]))
+-        @test occursin("plant/power → sum/b, sum/e → ctl/e, ctl/out → plant/u", rendered)
+-        @test occursin("break it with a state", rendered) && occursin("UnitDelay", rendered) &&
+-              occursin("makes the signal discrete", rendered)
+-        # Artificial: the hop, then §5.4's two exits, each dead member named once.
+-        rendered = message(AlgebraicCycle(members = ["d", "g"],
+-                                          wires = ["d/y" => "g/e", "g/out" => "d/b"],
+-                                          classification = :artificial,
+-                                          dead = [("d", :b, :y)],
+-                                          traced = ["d" => :global, "g" => :global]))
+-        @test occursin("artificial at port level", rendered)
+-        # A hop traced globally names the branches it could miss and what follows
+-        # if one routes it (§13.8).
+-        @test occursin("`d`'s `y` does not route `b` (on the branches taken at the build's " *
+-                       "probe; if a branch on a value other than a `Bool` or enum leaf routes " *
+-                       "it, the loop is real); split `d`, or narrow", rendered)
+-        # Real with a dead chord: the hop is still listed, as a wire to delete,
+-        # with no clause, and the global trace is "traced", never "exactly".
+-        rendered = message(AlgebraicCycle(members = ["s", "g", "i"],
+-                                          wires = ["s/e" => "g/e", "s/e" => "i/b",
+-                                                   "g/out" => "s/a", "i/y" => "s/b"],
+-                                          classification = :real, dead = [("i", :b, :y)],
+-                                          traced = ["s" => :global, "g" => :global, "i" => :global]))
+-        @test occursin("(all traced from their code); `i`'s `y` does not route `b`, " *
+-                       "a wire the loop does not need", rendered)
+-        @test !occursin("exactly", rendered)
+-        # The mode rides in the message: a structural map can never kill a hop.
+-        rendered = message(AlgebraicCycle(members = ["p", "q"],
+-                                          wires = ["p/b" => "q/a", "q/b" => "p/a"],
+-                                          classification = :real,
+-                                          traced = ["p" => :structural,
+-                                                    "q" => :structural]))
+-        @test occursin("`p`, `q` assumed from their declarations", rendered)
+-        # The sampled fallback rides in both forms: as the mode phrase under a
+-        # real verdict, and as the caveat on a hop it found under an artificial
+-        # one, an untaken branch being its only miss (§13.8, D-012).
+-        rendered = message(AlgebraicCycle(members = ["m", "g1", "g2"],
+-                                          wires = ["m/F" => "g1/e", "g1/out" => "m/f"],
+-                                          classification = :real, dead = [("m", :g, :F)],
+-                                          traced = ["m" => :sampled, "g1" => :global,
+-                                                    "g2" => :global]))
+-        @test occursin("`m` checked at sampled states, the rest traced from their code",
+-                       rendered)
+-        rendered = message(AlgebraicCycle(members = ["m", "g2"],
+-                                          wires = ["m/F" => "g2/e", "g2/out" => "m/g"],
+-                                          classification = :artificial,
+-                                          dead = [("m", :g, :F)],
+-                                          traced = ["m" => :sampled, "g2" => :global]))
+-        @test occursin("on the sampled paths; an untaken branch may still route it",
+-                       rendered)
+-        @test !occursin("build's probe", rendered)
++        # The cycle's one form (§5.5, §13.8, D-493), over a constructed value: the
++        # cluster's wires read as one loop, then every exit, the delay with its
++        # tier caveat and the ladder's two remedies, and no verdict.
++        @test message(AlgebraicCycle(members = ["plant", "sum", "ctl"],
++                                     wires = ["plant/power" => "sum/b",
++                                              "sum/e" => "ctl/e",
++                                              "ctl/out" => "plant/u"])) ==
++              "algebraic loop among `plant`, `sum`, `ctl`: " *
++              "plant/power → sum/b, sum/e → ctl/e, ctl/out → plant/u — " *
++              "break it with a state, a `y_state` port, or a `UnitDelay`, which makes the " *
++              "signal discrete, sampled every base tick and held in between (§5.5); if a " *
++              "member's stage 2 does not use its input on the loop, narrow that member's " *
++              "contract or split it (§5.4)"
+ 
+         # The checkpoint's kinds read for both doors, `restore!` and replay's entry
+         # pass, since the kind carries no operation (D-274): the checkpoint, never
+diff --git a/test/test_library.jl b/test/test_library.jl
+index 294c2d74..e62d28bb 100644
+--- a/test/test_library.jl
++++ b/test/test_library.jl
+@@ -946,14 +946,13 @@ function test_library()
+         err = failure(() -> build(switch_cycle_model()))
+         @test err isa DiagnosticError
+         d = only(diagnostics(err))
+-        @test d isa AlgebraicCycle && d.classification === :real
++        @test d isa AlgebraicCycle
+     end
+ 
+-    @testset "a loop through the input a switch is not picking is real (§5.4, §13.8)" begin
+-        # The loop closes once `select` flips, so the hop holds whatever
+-        # `select` reads at the probe point, over a scalar and over a vector. The
+-        # verdict speaks for the switch's code, whatever feeds `select`: here a
+-        # constant, which never flips (§13.8).
++    @testset "a loop through the input a switch is not picking is refused whatever `select` reads (§5.3, §5.5, §13.8)" begin
++        # The build presumes every hop and evaluates none, so the loop is
++        # refused over a scalar and over a vector, with `select` a constant
++        # that never flips to the input on the loop.
+         for (switch, gain) in ((Switch{Float64}(), Fn{Float64}(v -> 0.5v)),
+                                (Switch{SVector{2, Float64}}(), Fn{SVector{2, Float64}}(v -> 0.5v)))
+             for picked in (false, true)
+@@ -961,8 +960,8 @@ function test_library()
+                     Group((; k = Constant(picked), s = switch, g = gain);
+                           input_wires = ("other" => "s/in2",),
+                           local_wires = ("k/y" => "s/select", "g/y" => "s/in1", "s/y" => "g/u"))))))
+-                @test d isa AlgebraicCycle && d.classification === :real
+-                @test isempty(d.dead)
++                @test d isa AlgebraicCycle
++                @test d.members == ["s", "g"] && d.wires == ["s/y" => "g/u", "g/y" => "s/in1"]
+             end
+         end
+     end
+@@ -1050,18 +1049,17 @@ function test_library()
+         @test build(Select{Float64, FlightLeg}(); activations = (Float64, LinearizeDual)) isa Build
+     end
+ 
+-    @testset "a loop through an input a select is not picking is real (§5.4, §13.8)" begin
++    @testset "a loop through an input a select is not picking is refused whatever the leg (§5.3, §5.5, §13.8)" begin
+         # The latch starts at each leg in turn, and the loop runs through
+-        # `CRUISE`: it closes whenever the leg is `CRUISE`, so the cycle is real
+-        # at every start, the two that pick another input included.
++        # `CRUISE`: the build refuses it at every start, the two that pick
++        # another input included.
+         for start in instances(FlightLeg)
+             d = only(diagnostics(failure(() -> build(
+                 Group((; latch = UnitDelay(start), s = Select{Float64, FlightLeg}(), g = Fn{Float64}(v -> 0.5v));
+                       input_wires = ("climb" => "s/CLIMB", "descent" => "s/DESCENT", "leg" => "latch/u"),
+                       local_wires = ("latch/y" => "s/select", "g/y" => "s/CRUISE", "s/y" => "g/u"))))))
+-            @test d isa AlgebraicCycle && d.classification === :real
+-            @test isempty(d.dead)
+-            @test d.traced == ["s" => :global, "g" => :global]
++            @test d isa AlgebraicCycle
++            @test d.members == ["s", "g"] && d.wires == ["s/y" => "g/u", "g/y" => "s/CRUISE"]
+         end
+     end
+ 
+@@ -1378,7 +1376,7 @@ function test_library()
+         err = failure(() -> build(feedback_loop(RateLimiter(rising = 1.0))))
+         @test err isa DiagnosticError
+         d = only(diagnostics(err))
+-        @test d isa AlgebraicCycle && d.classification === :real
++        @test d isa AlgebraicCycle
+         vector_model = fed_by(Constant(SVector(1.0, -1.0)),
+                               RateLimiter(rising = 2.0, falling = 5.0, s0 = SVector(0.0, 0.0)))
+         vector_sim = Simulation(vector_model; Δt_frame = 1//100, Δt_base = 1//100)
+@@ -1422,7 +1420,7 @@ function test_library()
+         err = failure(() -> build(feedback_loop(Backlash(width = 1.0))))
+         @test err isa DiagnosticError
+         d = only(diagnostics(err))
+-        @test d isa AlgebraicCycle && d.classification === :real
++        @test d isa AlgebraicCycle
+         # The deadband is componentwise, and a scalar width broadcasts with `s0`.
+         vector_model = fed_by(Constant(SVector(1.0, -1.0)),
+                               Backlash(width = SVector(0.2, 0.4), s0 = SVector(0.0, 0.0)))
+@@ -1837,7 +1835,7 @@ function test_library()
+         err = failure(() -> build(feedback_loop(1.0)))
+         @test err isa DiagnosticError
+         d = only(diagnostics(err))
+-        @test d isa AlgebraicCycle && d.classification === :real
++        @test d isa AlgebraicCycle
+         @test StateSpace(A = [-1.0;;], B = [1.0;;], C = [1.0;;], D = [1.0;;]) isa StateSpace{1, 1, 1, true}
+         @test StateSpace(A = [-1.0;;], B = [1.0;;], C = [1.0;;]) isa StateSpace{1, 1, 1, false}
+     end
+@@ -1972,7 +1970,7 @@ function test_library()
+         err = failure(() -> build(feedback_loop(lead_lag())))
+         @test err isa DiagnosticError
+         d = only(diagnostics(err))
+-        @test d isa AlgebraicCycle && d.classification === :real
++        @test d isa AlgebraicCycle
+         # The only stages are the arms on `AbstractLinearSystem`, picked by `FT`.
+         @test !Redstone.has_stage(y_direct, lag_form())
+         @test !Redstone.has_stage(y_state, lead_lag())
+@@ -2012,7 +2010,7 @@ function test_library()
+         err = failure(() -> build(feedback_loop(DiscreteStateSpace(A = [0.5;;], B = [1.0;;], C = [1.0;;], D = [1.0;;]))))
+         @test err isa DiagnosticError
+         d = only(diagnostics(err))
+-        @test d isa AlgebraicCycle && d.classification === :real
++        @test d isa AlgebraicCycle
+         # The initial state is `s0`, the discrete tier's letter, checked as `StateSpace`'s `x0` is.
+         @test s_init(DiscreteStateSpace(A = [0.5;;], B = [1.0;;], C = [1.0;;], s0 = 4)) === SVector(4.0)
+         @test_throws ArgumentError("`s0` has length 2 where `A` asks for 1") DiscreteStateSpace(
+@@ -2114,7 +2112,7 @@ function test_library()
+         err = failure(() -> build(feedback_loop(lead_lag_hold)))
+         @test err isa DiagnosticError
+         d = only(diagnostics(err))
+-        @test d isa AlgebraicCycle && d.classification === :real
++        @test d isa AlgebraicCycle
+         @test !Redstone.has_stage(y_direct, lag)
+         @test !Redstone.has_stage(y_state, lead_lag_hold)
+         @test_throws ArgumentError DiscretizedTransferFunction(num = (1,), den = (1, 0), u0 = 1.0)
+@@ -2974,14 +2972,13 @@ function test_library()
+         @test isapprox(linearization.D, [2.5 -3.0]; atol = 1e-12)
+     end
+ 
+-    @testset "a tracking input wired from a clamp of the PID's own output closes an artificial cycle (§5.4)" begin
++    @testset "a tracking input wired from a clamp of the PID's own output closes a cycle (§5.4, §5.5)" begin
+         # `u` is a stage-2 output, so `v` makes a feedthrough edge though only the
+         # derivative reads it. The limits live inside the PID for this reason.
+         err = failure(() -> build(pid_clamp_loop()))
+         @test err isa DiagnosticError
+         d = only(diagnostics(err))
+-        @test d isa AlgebraicCycle && d.classification === :artificial
+-        @test d.dead == [("controller", :v, :u)]
++        @test d isa AlgebraicCycle
+         @test d.wires == ["controller/u" => "sat/u", "sat/y" => "controller/v"]
+     end
+ 
+@@ -2996,19 +2993,17 @@ function test_library()
+         @test all(iszero, linearization.B[:, 3])
+         frozen_linearization = pid_linearization(scheduled_pid_root(controller; frozen = true), operating_point)
+         @test frozen_linearization.D[1, 3] == 0
+-        # `y_direct` reads `Kp`, so the hop is live and the cycle real.
++        # A port computed from the own output closes a cycle, through `Kp`, which
++        # `y_direct` reads, and through `Ki`, which only `x_deriv` reads.
+         err = failure(() -> build(scheduled_pid_cycle()))
+         @test err isa DiagnosticError
+         d = only(diagnostics(err))
+-        @test d isa AlgebraicCycle && d.classification === :real
+-        @test isempty(d.dead)
++        @test d isa AlgebraicCycle
+         @test d.wires == ["controller/u" => "gain/u", "gain/y" => "controller/Kp"]
+-        # Only `x_deriv` reads `Ki`, so the hop is dead and the cycle artificial.
+         err = failure(() -> build(scheduled_pid_cycle(:Ki)))
+         @test err isa DiagnosticError
+         d = only(diagnostics(err))
+-        @test d isa AlgebraicCycle && d.classification === :artificial
+-        @test d.dead == [("controller", :Ki, :u)]
++        @test d isa AlgebraicCycle
+         samples = loop_samples(sim -> signal(sim, "", :y), scheduled_pid_loop(), 20)
+         plain_samples = loop_samples(sim -> signal(sim, "", :y), pid_single_loop(pid_controller(false, false)), 20)
+         @test maximum(abs.(samples .- plain_samples)) <= 1e-12
+@@ -3134,7 +3129,7 @@ function test_library()
+     end
+ 
+     @testset "the tracking PID follows a stateful servo, whose `v` from state closes no cycle (§13.7, §5.4, D-313)" begin
+-        # The positive half of the artificial-cycle refusal above.
++        # The positive half of the cycle refusal above.
+         gains = (Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1)
+         @test build(pid_servo_loop(PID(; gains..., tracking = true, Tt = 1.0)); activations = (Float64, LinearizeDual)) isa Build
+         untracked, tracked = (loop_samples(sim -> signal(sim, "", :y), pid_servo_loop(controller), 40)
+@@ -3265,32 +3260,26 @@ function test_library()
+         @test build(discrete_hold_loop(DiscretePID(; gains..., Tt = 1.0, hold = true))) isa Build
+     end
+ 
+-    @testset "a tracking input wired from a clamp of the discrete PID's own output is a real cycle, traced structurally (§5.4, §13.8)" begin
+-        # The continuous PID's cycle is artificial with the hop named; a discrete
+-        # member admits no tracer scalar, so no hop is found dead.
++    @testset "a tracking input wired from a clamp of the discrete PID's own output closes a cycle (§5.4, §5.5)" begin
+         err = failure(() -> build(pid_clamp_loop(DiscretePID(Kp = 1.0, Ki = 0.5, Kd = 0.2, Tt = 1.0, tracking = true))))
+         @test err isa DiagnosticError
+         d = only(diagnostics(err))
+-        @test d isa AlgebraicCycle && d.classification === :real
+-        @test isempty(d.dead)
++        @test d isa AlgebraicCycle
+         @test d.wires == ["controller/u" => "sat/u", "sat/y" => "controller/v"]
+     end
+ 
+     @testset "a tracking controller not engaged follows the selected command through a delay and engages without a bump, and the switch without the delay is a cycle (§13.7, §5.4, §13.8, D-385)" begin
+-        # Each sibling's `u` reaches the switch and the switch's output its `v`. A
+-        # continuous sibling reads `v` in the derivative alone, so its hop is dead;
+-        # a discrete one traces structurally.
++        # Each sibling's `u` reaches the switch and the switch's output its `v`, a
++        # cycle on either tier.
+         gains = (Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1)
+         discrete_pair = DiscretePID(; gains..., Tt = 0.1, hold = true, tracking = true)
+         continuous_pair = PID(; gains..., Tt = 0.1, hold = true, tracking = true)
+         d = only(diagnostics(failure(() -> build(standby_siblings(discrete_pair, discrete_pair, DiscreteIntegrator();
+                                                                   delay = false)))))
+-        @test d isa AlgebraicCycle && d.classification === :real
+-        @test isempty(d.dead)
++        @test d isa AlgebraicCycle
+         d = only(diagnostics(failure(() -> build(standby_siblings(continuous_pair, continuous_pair, Integrator();
+                                                                   delay = false)))))
+-        @test d isa AlgebraicCycle && d.classification === :artificial
+-        @test d.dead == [("a", :v, :u), ("b", :v, :u)]
++        @test d isa AlgebraicCycle
+         @test build(standby_siblings(continuous_pair, continuous_pair, Integrator(); delay = true)) isa Build
+         model = standby_siblings(discrete_pair, discrete_pair, DiscreteIntegrator(); delay = true)
+         @test build(model; activations = (Float64, LinearizeDual)) isa Build
+@@ -3491,24 +3480,20 @@ function test_library()
+         end
+     end
+ 
+-    @testset "a reference or a tracking input wired from the tracker's own output closes a cycle, real where it enters the direct law (§5.4, §13.8)" begin
+-        # `z_ref` enters `u_raw`, so its hop holds on both tiers. `v` reaches the
+-        # derivative alone, so the continuous hop is dead, where a discrete member
+-        # traces structurally.
++    @testset "a reference or a tracking input wired from the tracker's own output closes a cycle on either tier (§5.4, §5.5)" begin
++        # `z_ref` enters `u_raw` and `v` the integral term alone, and either
++        # closes a cycle.
+         gains = tracker_loop_gains()
+         for component_type in (LQRTracker, DiscreteLQRTracker)
+             d = only(diagnostics(failure(() -> build(tracker_cycle(component_type(; gains...), :z_ref)))))
+-            @test d isa AlgebraicCycle && d.classification === :real
+-            @test isempty(d.dead)
++            @test d isa AlgebraicCycle
+             @test d.wires == ["controller/u" => "feedback/in1", "feedback/y" => "controller/z_ref"]
+         end
+         d = only(diagnostics(failure(() -> build(tracker_cycle(LQRTracker(; gains..., tracking = true), :v)))))
+-        @test d isa AlgebraicCycle && d.classification === :artificial
+-        @test d.dead == [("controller", :v, :u)]
++        @test d isa AlgebraicCycle
+         @test d.wires == ["controller/u" => "feedback/in1", "feedback/y" => "controller/v"]
+         d = only(diagnostics(failure(() -> build(tracker_cycle(DiscreteLQRTracker(; gains..., tracking = true), :v)))))
+-        @test d isa AlgebraicCycle && d.classification === :real
+-        @test isempty(d.dead)
++        @test d isa AlgebraicCycle
+     end
+ 
+     @testset "a cascade of the C172's shape: holding and tracking siblings over a tracker, the tracker's code holding the outer integrators (§13.7, §5.4, D-383, D-385)" begin
+@@ -3516,8 +3501,7 @@ function test_library()
+         # the cycle runs through the siblings alone; the tracker's `u` reaches the
+         # plant, whose `out` is stage 1.
+         d = only(diagnostics(failure(() -> build(tracker_cascade(delay = false)))))
+-        @test d isa AlgebraicCycle && d.classification === :real
+-        @test isempty(d.dead)
++        @test d isa AlgebraicCycle
+         @test d.wires == ["a/u" => "sel/in1", "sel/y" => "a/v", "sel/y" => "b/v", "b/u" => "sel/in2"]
+         model = tracker_cascade()
+         @test build(model) isa Build

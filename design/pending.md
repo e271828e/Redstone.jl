@@ -17,8 +17,9 @@ item changes what the spec says, the spec edit is part of the item.
   `AlgebraicCycle` keeps its members and its wires, the message names
   every exit, and the descriptor's `cycle` loses `classification`, `dead`
   and `traced` as the format moves to 2.0. Stage reached: the spec's
-  amendment and the entry are landed, and the code's prototype is next.
-  The user's rulings, what the code and the records owe, and the
+  amendment and the entry are landed, the prototype is settled and
+  recorded, and the code commit and its cold review are next. The user's
+  rulings, the coordinator's overnight readings, the record and the
   inspector's share are
   `design/increments/20261202_drop_cycle_classification/notes_drop_cycle_classification.md`.
   The inspector follows at its next pin bump, which takes the format's
