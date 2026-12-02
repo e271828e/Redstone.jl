@@ -11991,17 +11991,22 @@ forgettable ones. Those are the evaluations of the [RHS](#g-flow) (the continuou
 derivative function) at interior RK stage points and the guard evaluations at
 the trial points of ITP or Brent root-finding ([§10.4][s10-4]).
 
-**The cursor names no component outside a pass over the executor's entries**
-([D-499][d-499]). A pass is a sweep, a guard evaluation, a firing or a projection. Each
-dispatch writes the component and the function, and each pass clears both as
-it returns. A throw inside a stage skips the clear, so its frame names that
-stage. A throw of the framework's own code between passes reaches the catch
-with no component, as does an interrupt that lands there, and the rendered
-frame gives the phase alone. A stage's span is its dispatch, which holds the
-framework's check of the stage's return ([§9.5][s9-5]). No framework code that can
-throw runs between two dispatches of one pass, so the clear costs one store
-per pass. The phase stays the last one entered. A throw after a boundary's
-last pass, in publication for one, still reads as that phase's.
+**The cursor names no component outside a dispatch** ([D-502][d-502]). A dispatch is
+one entry's turn in a walk over the executor's entries. It gathers the stage's
+bundle, calls the stage and handles its return. Each dispatch writes the
+component and the function as it starts and clears both as it returns. A throw
+inside a stage skips the clear, so its frame names that stage. A throw of the
+framework's own code between two dispatches reaches the catch with no
+component, as does an interrupt that lands there, and the rendered frame
+gives the phase alone. A stage's span is its dispatch, which holds the
+framework's check of the stage's return ([§9.5][s9-5]). The clear seldom costs a
+store. The cursor holds the component and the function as plain values and no
+reference, and one cursor reaches every dispatch of a walk as an argument. The
+compiler then merges a dispatch's clear into the next dispatch's store, and
+it drops both stores around a stage that cannot throw. An interrupt forced
+into such a stage may therefore find no component. The phase stays the last
+one entered. A throw after a boundary's last dispatch, in publication for one,
+still reads as that phase's.
 
 ```julia
 # the cursor: one mutable field of the executor, overwritten per dispatch
@@ -18616,9 +18621,9 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-496]: log.md#d-496--print-the-deployments-schedule-block-as-its-heading-alone-where-nothing-ticks
 [d-497]: log.md#d-497--print-the-latest-published-status-on-a-simulations-display
 [d-498]: log.md#d-498--exclude-a-harness-stage-and-a-roster-change-under-the-rosters-lock
-[d-499]: log.md#d-499--clear-the-execution-cursors-component-as-each-pass-over-the-entries-returns
 [d-500]: log.md#d-500--mark-an-input-that-no-output-stage-reads-with-nofeedthroughp
 [d-501]: log.md#d-501--mirror-the-leaf-walk-in-probe_values-chain-and-synthesize-at-the-declared-type
+[d-502]: log.md#d-502--clear-the-execution-cursors-component-as-each-dispatch-returns
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

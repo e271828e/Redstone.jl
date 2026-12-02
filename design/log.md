@@ -497,9 +497,10 @@ were derived.
 | [D-496][d-496] | Print the deployment's schedule block as its heading alone where nothing ticks | ratified |
 | [D-497][d-497] | Print the latest published status on a `Simulation`'s display | ratified |
 | [D-498][d-498] | Exclude a harness `stage!` and a roster change under the roster's lock | ratified |
-| [D-499][d-499] | Clear the execution cursor's component as each pass over the entries returns | ratified |
+| [D-499][d-499] | Clear the execution cursor's component as each pass over the entries returns | superseded → [D-502][d-502] |
 | [D-500][d-500] | Mark an input that no output stage reads with `NoFeedthrough{P}` | ratified |
 | [D-501][d-501] | Mirror the leaf walk in `probe_value`'s chain and synthesize at the declared type | ratified |
+| [D-502][d-502] | Clear the execution cursor's component as each dispatch returns | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -2075,6 +2076,10 @@ stretches of the services' evaluations.
 Annotation (2026-12-02): amended by [D-499][d-499]. The cursor names a component and
 a function only inside a pass over the executor's entries, and each pass
 clears them as it returns.
+
+Annotation (2026-12-02): [D-502][d-502] supersedes [D-499][d-499]. The cursor names a component
+and a function only inside a dispatch, and each dispatch clears them as it
+returns.
 
 **Rejected.**
 - *Per-call try/catch:* exception frames in the hot path to gather what a
@@ -23038,7 +23043,7 @@ the race.
 
 ### D-499 — Clear the execution cursor's component as each pass over the entries returns
 
-**Status.** ratified
+**Status.** superseded → [D-502][d-502]
 
 **Position.** The execution cursor names a component and a function only
 inside a pass over the executor's entries, a sweep, a guard evaluation, a
@@ -23343,6 +23348,90 @@ chain now signals its own miss, and every throw of user code is framed as
 - *The type check at the top alone:* the lift rebuilt a value of the declared
   type from a returned `Float64` in silence, and a nested value of another
   type reached its parent's constructor as a refusal.
+
+### D-502 — Clear the execution cursor's component as each dispatch returns
+
+**Status.** ratified
+
+**Position.** The execution cursor names a component and a function only
+inside a dispatch, one entry's turn in a walk over the executor's entries.
+Each dispatch writes them as it starts and clears them as it returns. The
+bundled rulings:
+
+- A throw outside every dispatch is framed with its phase and no component.
+- A stage's span is its dispatch, the framework's check of its return
+  included.
+- The phase stays the last one entered.
+- The cursor holds the function as a plain value, never a reference, and
+  reaches each dispatch as an argument of its walk.
+
+Supersedes [D-499][d-499]. Amends [D-059][d-059].
+
+**Spec.** [§13.4][s13-4]
+
+**Rationale.** [D-499][d-499] cleared the cursor once per pass over the entries. That
+left two gaps. Between two dispatches of one pass the cursor still named the
+stage that had returned, so an interrupt landing there was framed as that
+stage's. And every walk over the entries had to remember the clear, with
+nothing to catch a walk that forgot.
+
+A clear per dispatch closes both. [D-499][d-499] rejected it on a measured cost, and
+the cost came from how the cursor was stored, not from the clear. The cursor
+held the function as a `Symbol`. A `Symbol` is a reference, and Julia writes
+a reference with an ordered atomic store. The compiler neither merges nor
+drops a store across one, and on ARM the store costs more than a plain one.
+Each entry also held its own reference to the cursor, so the compiler could
+not tell that two entries wrote one object. With the function held as an
+enum and the cursor passed down each walk, the compiler merges a dispatch's
+clear into the next dispatch's store. Around a stage that cannot throw it
+drops both stores. An interrupt forced into such a stage then finds no
+component, which says less and nothing wrong.
+
+The costs were measured on 2026-12-02, per frame under `RK4`, as means over
+separately compiled instances, and are given as ratios to the time before
+[D-499][d-499]:
+
+| Model | Clear per pass | This entry |
+|---|---|---|
+| Forty closed loops of three components | 1.07 | 0.56 |
+| 64 one-multiply components fed by one integrator | 1.00 to 1.03 | 0.60 to 0.62 |
+| The same 64 chained, each reading the last one's output | 1.00 to 1.01 | 1.03 to 1.11 |
+| A chain with a few operations per link | 1.01 | 0.99 |
+| A chain whose stage sits behind a call | 0.97 | 0.87 |
+
+The cause of the loss on the one-multiply chain was not found. The same
+compiled walk ran the fan-out in 253 ns and the chain in 942 ns, so the
+difference lies in the chain of reads through the cells and not in the
+cursor's stores. The quarter that [D-499][d-499] records for a clear per dispatch was
+one placement of the compiled code. Every process of that measurement
+compiled to the same addresses, and one compiled instance differs from
+another by up to 5% on that chain. The time to compile five models did not
+change.
+
+A test runs each kind of dispatch alone and fails where one leaves its
+component in the cursor.
+
+Publication and the frame hooks have no phase of their own, so a throw there
+reads as the boundary's last phase. No path is known to reach it.
+
+**Rejected.**
+- *Superseded position — a clear as each pass returns ([D-499][d-499]):* the two
+  gaps above, and 7% more time per frame on the forty loops.
+- *A clear per dispatch with the function held as a `Symbol`:* 16% more
+  time per frame on the 64 components fed by one integrator.
+- *The enum with the cursor held by each entry:* never slower than the code
+  before [D-499][d-499], but it ran the forty loops at 0.84 and the fan-out at 0.87
+  to 0.90, and it keeps a field on every entry for a value its walk can
+  pass.
+- *The cursor as it was before [D-499][d-499]:* the message names a stage that has
+  returned.
+- *Deciding at the catch from the backtrace, by whether it passes through a
+  dispatch:* nothing on the loop's path, and it holds at the default debug
+  level. It fails under `-g0`, where the trace keeps no inlined frame, and
+  for a stack overflow inside a stage, whose trace is cut before it reaches
+  the dispatch.
+- *A phase for publication and the hooks:* it changes the phase list for a
+  case no path reaches.
 
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
@@ -23820,6 +23909,7 @@ chain now signals its own miss, and every throw of user code is framed as
 [d-499]: #d-499--clear-the-execution-cursors-component-as-each-pass-over-the-entries-returns
 [d-500]: #d-500--mark-an-input-that-no-output-stage-reads-with-nofeedthroughp
 [d-501]: #d-501--mirror-the-leaf-walk-in-probe_values-chain-and-synthesize-at-the-declared-type
+[d-502]: #d-502--clear-the-execution-cursors-component-as-each-dispatch-returns
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property
