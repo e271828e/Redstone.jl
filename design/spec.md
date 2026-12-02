@@ -895,10 +895,10 @@ function-valued signals for environment access.
 **[Ports](#g-port) exchange immutable values** ([D-004][d-004]). The values are typically isbits structs
 (floats, `SVector`s, enums, nested immutables). The framework owns a [signal table](#g-signal-table),
 with one concretely typed [cell](#g-cell) per output port in the flattened model. A
-producer's output [stage function](#g-stage-function) (`y_state`/`y_direct`, the two output stages a
-primitive may define, on either [tier](#g-tier), continuous or discrete) returns a NamedTuple
-of fresh values. The framework writes each of those values into its cell, and
-consumers read cells.
+producer's output [stage function](#g-stage-function) (`y_state`/`y_feedthrough`, the two output
+stages a primitive may define, on either [tier](#g-tier), continuous or discrete) returns a
+NamedTuple of fresh values. The framework writes each of those values into its
+cell, and consumers read cells.
 
 These names are binding throughout this document.
 
@@ -973,13 +973,13 @@ The port is the unit of every external read and write ([D-363][d-363]).
 
 #### Scatter and gather
 
-Scatter/gather is the whole protocol. A [stage function](#g-stage-function) (`y_state`/`y_direct`)
-returns a NamedTuple on either [tier](#g-tier), continuous or discrete. The framework
-scatters each field into that port's concretely typed cell. Every reader gathers
-views from cells. The readers are the next stage, `x_deriv`/`s_update` ([§5.2][s5-2]),
-[guards](#g-guard), wired consumers and [snapshot](#g-snapshot) capture. A guard is the function defining
-an event's predicate, and the snapshot is the immutable per-boundary
-publication.
+Scatter/gather is the whole protocol. A [stage function](#g-stage-function)
+(`y_state`/`y_feedthrough`) returns a NamedTuple on either [tier](#g-tier), continuous or
+discrete. The framework scatters each field into that port's concretely typed
+cell. Every reader gathers views from cells. The readers are the next stage,
+`x_deriv`/`s_update` ([§5.2][s5-2]), [guards](#g-guard), wired consumers and [snapshot](#g-snapshot) capture. A
+guard is the function defining an event's predicate, and the snapshot is the
+immutable per-boundary publication.
 
 **The aggregate `y` is a merge semantically and virtual physically**
 ([D-036][d-036]). Semantically, a component's `y` is the merge of its stage
@@ -1085,7 +1085,7 @@ with its cell.
   `ISAField(T_sl, p_sl, wind)` or `TerrainField(…)`. `ISAField` is a standard
   atmosphere set by its sea-level temperature `T_sl` and pressure `p_sl`, plus
   a wind. Consumers receive it through ordinary input ports. Inside their own
-  [stage functions](#g-stage-function) (`y_state`/`y_direct`) they call query
+  [stage functions](#g-stage-function) (`y_state`/`y_feedthrough`) they call query
   functions on it, such as the illustrative `airdata(field, pos, vel)` and
   `ray_intersect(field, p, u)`.
 - Parametric environment models are isbits. Examples are the International
@@ -1156,22 +1156,22 @@ while the model runs ([§9.7][s9-7]). A cyclic graph is the subject of
 
 ### 5.2 Two-stage outputs: signatures, bundles and the hand-off laws
 
-**A primitive has at most two output stages**, `y_state` and `y_direct`, and
-defines the ones it needs ([D-006][d-006]). [Feedthrough](#g-feedthrough) (an
+**A primitive has at most two output stages**, `y_state` and `y_feedthrough`,
+and defines the ones it needs ([D-006][d-006]). [Feedthrough](#g-feedthrough) (an
 instantaneous input→output dependence) is declared structurally, by function
 signature. There are no dependency annotations anywhere in the design ([D-006][d-006],
-[D-341][d-341]). `y_state` is stage 1 and `y_direct` is stage 2.
+[D-341][d-341]). `y_state` is stage 1 and `y_feedthrough` is stage 2.
 
 ```julia
 # continuous component — maximal legal view set of each bundle in comments
-y_x  = y_state(comp, args)       # x, m, t [, ws] — no-feedthrough stage
-y_xu = y_direct(comp, args)      # x, m, u, y_x, t [, ws]
-ẋ    = x_deriv(comp, args)       # x, m, y, u, t [, ws]
+y_x  = y_state(comp, args)         # x, m, t [, ws] — no-feedthrough stage
+y_xu = y_feedthrough(comp, args)   # x, m, u, y_x, t [, ws]
+ẋ    = x_deriv(comp, args)         # x, m, y, u, t [, ws]
 
 # discrete component — the same two stage names over its own state letter
-y_s  = y_state(comp, args)       # s, t, Δt [, ws]
-y_su = y_direct(comp, args)      # s, u, y_s, t, Δt [, ws]
-s⁺   = s_update(comp, args)       # s, y, u, t, Δt [, ws]
+y_s  = y_state(comp, args)         # s, t, Δt [, ws]
+y_su = y_feedthrough(comp, args)   # s, u, y_s, t, Δt [, ws]
+s⁺   = s_update(comp, args)        # s, y, u, t, Δt [, ws]
 
 # every output stage returns its port NamedTuple, or the one port's value
 # under a bare contract — the return law below
@@ -1256,8 +1256,8 @@ and reports it.
 The per-function name sets are closed ([D-074][d-074], [D-341][d-341]), one set per function
 per tier. The update laws carry their tier in the name, so `x_deriv`
 and `s_update` have one set each. The two output stages are shared machinery
-over both tiers ([D-220][d-220]), so `y_state` and `y_direct` have one set per
-tier. On the continuous tier the `y_state` and `y_direct` sets are
+over both tiers ([D-220][d-220]), so `y_state` and `y_feedthrough` have one set per
+tier. On the continuous tier the `y_state` and `y_feedthrough` sets are
 `x, m, t [, ws]` and `x, m, u, y_x, t [, ws]`. On the discrete tier they are
 `s, t, Δt [, ws]` and `s, u, y_s, t, Δt [, ws]`. Adding a name to any of them
 is a decision-log entry, not a convenience.
@@ -1266,8 +1266,8 @@ The comments in the signature block above state each function's maximal legal
 set at each tier. A given component's bundle narrows that set to declared
 reality, and the destructuring narrows it further to actual reads. That
 three-level funnel (stage name at its tier ⊇ bundle ⊇ reads) is worth teaching
-once ([D-341][d-341]), because a stateless component legitimately writes `y_direct` while
-owning neither `x` nor `m`.
+once ([D-341][d-341]), because a stateless component legitimately writes `y_feedthrough`
+while owning neither `x` nor `m`.
 
 #### The stage return law
 
@@ -1335,14 +1335,14 @@ one to one.
 | `f`, the flow | `x_deriv` |
 | `g`, the jump | `s_update` |
 | `y = h(x)` | `y_state` |
-| `y = h(x, u)` | `y_direct` |
+| `y = h(x, u)` | `y_feedthrough` |
 
 **A stage's name states the dependence class**, not the argument list
-([D-220][d-220], [D-342][d-342]). `y_state` is the `y = h(x)` case and `y_direct` the `y = h(x,
-u)` case. So "no `direct` in the name" *is* the no-[feedthrough](#g-feedthrough)
-property (no instantaneous input→output dependence), visible at every
-definition site. Modes count as state for that split ([D-075][d-075],
-[D-342][d-342]).
+([D-220][d-220], [D-342][d-342], [D-495][d-495]). `y_state` is the `y = h(x)` case and
+`y_feedthrough` the `y = h(x, u)` case. So "no `feedthrough` in the name" *is*
+the no-[feedthrough](#g-feedthrough) property (no instantaneous input→output
+dependence), visible at every definition site. Modes count as state for that
+split ([D-075][d-075], [D-342][d-342]).
 
 The update law carries the [tier](#g-tier) (the continuous or discrete side of the hybrid
 formalism) in its name, `x_deriv` versus `s_update`. The two output stages do
@@ -1368,7 +1368,7 @@ A declared output is produced by stage 1 or by stage 2, and by nothing else
 returning it from `y_state`** ([D-252][d-252]). The line is one method,
 `y_state(c, b) = (; q = b.x.q)`.
 
-`y_direct` receives all wired inputs plus the stage-1 [hand-down](#g-hand-down)
+`y_feedthrough` receives all wired inputs plus the stage-1 [hand-down](#g-hand-down)
 ([D-006][d-006], [D-194][d-194]). The hand-down is the component's own stage-1 ports. A shared
 intermediate is therefore computed once and read, not re-derived. Stage 1
 declares it as a port, and stage 2 finds it in `y_x`, or `y_s` on the discrete
@@ -1544,7 +1544,7 @@ proportional-integral `PI` component, sits topologically after the supervisor an
 honors them *this tick*:
 
 ```julia
-y_direct(c::PI, (; s, u)) = (; u_cmd = u.engage ? u.u_latch : c.k_p*u.e + s.s_i)
+y_feedthrough(c::PI, (; s, u)) = (; u_cmd = u.engage ? u.u_latch : c.k_p*u.e + s.s_i)
 s_update(c::PI, (; s, u, Δt)) = (; s_i = u.engage ? u.u_latch - c.k_p*u.e
                                                       : s.s_i + c.k_i*Δt*u.e)
 ```
@@ -1620,10 +1620,10 @@ component split is cycles whose halves really are one component's own work.
 
 One consequence of stage-2 conservatism (the presumption that every stage-2
 output depends on every wired input, [§5.3][s5-3]) is worth recording. An input
-consumed only by `x_deriv`, never by `y_direct`, still creates a feedthrough
-edge if the component has stage-2 outputs ([D-006][d-006]). In practice such components
-are integrator-shaped and have no stage-2 outputs. The remedy, if ever needed,
-is the same ladder.
+consumed only by `x_deriv`, never by `y_feedthrough`, still creates a
+feedthrough edge if the component has stage-2 outputs ([D-006][d-006]). In practice such
+components are integrator-shaped and have no stage-2 outputs. The remedy, if
+ever needed, is the same ladder.
 
 ### 5.5 Algebraic loop policy: reject at build time
 
@@ -1959,7 +1959,7 @@ test.
 
 #### Due sets and the hold
 
-**A discrete component's `y_state`/`y_direct` run only at its own ticks**
+**A discrete component's `y_state`/`y_feedthrough` run only at its own ticks**
 ([D-019][d-019]). Its [cells](#g-cell) (its entries in the
 [signal table](#g-signal-table)) hold in between. This is zero-order hold
 (ZOH), stated in [sweep](#g-sweep) terms. A sweep is one pass through the
@@ -2523,7 +2523,7 @@ near-final in shape but still illustrative in spelling.
 
 A [component](#g-component) is authored in ordinary Julia. Its
 [stage functions](#g-stage-function) are ordinary multiple-dispatch methods.
-They are `y_state` and `y_direct`, the two output stages a primitive
+They are `y_state` and `y_feedthrough`, the two output stages a primitive
 may define on either [tier](#g-tier) (the continuous or discrete side of the
 hybrid formalism). A component's structural facts are declared through a
 small set of well-known functions returning plain values, defined alongside
@@ -2623,7 +2623,7 @@ extension-only periphery surface. A component module therefore opens with
 
 ```julia
 import Redstone: x_init, s_init, m_init, ws_init, u_types,
-    y_types, state_events, y_state, y_direct, x_deriv,
+    y_types, state_events, y_state, y_feedthrough, x_deriv,
     s_update, x_projection, local_wires, input_wires,
     output_wires, sample_times, transparent_container, stop_reason
 ```
@@ -2774,7 +2774,7 @@ y_types(::Engine) = (M_shaft = Float64, P = Float64, ω = Float64)
 #stage and update functions destructure their bundle by name (below)
 y_state(::Engine, (; x)) = (; ω = x.ω)          #exposing a state field is one line (§5.3)
 
-function y_direct(eng::Engine, (; x, m, u))
+function y_feedthrough(eng::Engine, (; x, m, u))
     M_shaft = m.phase === running ? torque_law(eng, u.throttle, x.ω) : zero(x.ω)
     return (; M_shaft, P = M_shaft * x.ω)
 end
@@ -3414,7 +3414,7 @@ module shadowing a declaration) covers it.
 **Every function receives exactly two arguments**, the component and one
 `NamedTuple` bundle of zero-copy views ([D-074][d-074]). From that bundle the
 author destructures by name only what the body reads, as in
-`x_deriv(c::LowPassFilter, (; x, u)) = …` and `y_direct(c::PID, (; s, u, Δt)) = …`.
+`x_deriv(c::LowPassFilter, (; x, u)) = …` and `y_feedthrough(c::PID, (; s, u, Δt)) = …`.
 Here `PID` names a proportional-integral-derivative controller. Which names a
 bundle holds is the bundle law of [§5.2][s5-2]. Under a bare contract the
 bundle's `u` or `y` is the value itself, so the integrator above writes
@@ -3471,7 +3471,7 @@ nothing but call it.
 atmospheric_field(atm; T_sl, p_sl, wind) = ISAField(…)
 
 #the swept output stage: one line, nothing but the call
-y_direct(atm, args) = (; … = atmospheric_field(atm; T_sl = …, p_sl = …, wind = …))
+y_feedthrough(atm, args) = (; … = atmospheric_field(atm; T_sl = …, p_sl = …, wind = …))
 ```
 
 #### Events: `state_events`
@@ -3749,7 +3749,7 @@ Class is declared instead by *which* well-known declarations a type defines.
 **`local_wires` is the marker**, mandatory even when empty, and defining
 it makes an assembly ([D-039][d-039]). Any primitive declaration makes a primitive.
 The primitive declarations are `x_init`/`s_init`/`m_init`, `ws_init`,
-`u_types`/`y_types`, `state_events`, and any stage (`y_state`, `y_direct`),
+`u_types`/`y_types`, `state_events`, and any stage (`y_state`, `y_feedthrough`),
 `x_deriv`, `s_update` or
 `x_projection` method.
 
@@ -4292,8 +4292,8 @@ is the type of the sampler's `sample` output. A bar over a name, as in
 rigid transform between two reference frames, one of the payload types
 [§7.2][s7-2] lists as walked. The field `t_bc` holds the IMU's mounting, the
 transform that places the c frame relative to the b frame. The elided
-`y_direct` turns the kinematic truth into the sensed `ω_ic_c` and `f_c_c`. It
-accounts for the lever arm, the case's offset from the b frame's origin. It
+`y_feedthrough` turns the kinematic truth into the sensed `ω_ic_c` and `f_c_c`.
+It accounts for the lever arm, the case's offset from the b frame's origin. It
 also accounts for gravitational attraction and for Earth rate, the Earth's
 rotation relative to inertial space.
 
@@ -4314,7 +4314,7 @@ y_types(::IMUIntegrals) =
 # the four integrals are state, so stage 1 returns them (§5.3)
 y_state(::IMUIntegrals, (; x)) = (; x.Θ, x.q, x.Υ, x.V)
 
-# y_direct: strapdown kinematics (lever arm, gravitation, Earth rate) → (; ω_ic_c, f_c_c)
+# y_feedthrough: strapdown kinematics (lever arm, gravitation, Earth rate) → (; ω_ic_c, f_c_c)
 function x_deriv(imu::IMUIntegrals, (; x, y))
     q = RQuat(x.q, normalization = false)              # §7.1's explicit cast
     (Θ = y.ω_ic_c, q = SVector{4}(Attitude.dt(q, y.ω_ic_c)), Υ = y.f_c_c, V = q(y.f_c_c))
@@ -4328,7 +4328,7 @@ u_types(::IMUSampler)  = (Θ = SVector{3,Float64}, q = SVector{4,Float64},  # di
                          Υ = SVector{3,Float64}, V = SVector{3,Float64})
 y_types(::IMUSampler) = (sample = IMUSample,)   # discrete tier: cells pin (frozen-exact)
 
-function y_direct(smp::IMUSampler, (; s, u, Δt))
+function y_feedthrough(smp::IMUSampler, (; s, u, Δt))
     q_s = RQuat(s.q, normalization = false);  q_u = RQuat(u.q, normalization = false)
     ϑ_c = u.Θ - s.Θ;  υ_c = u.Υ - s.Υ
     Δq  = q_s' ∘ q_u                                   # interval rotation, exact
@@ -4388,7 +4388,7 @@ The due sampler's stages are gated *into* that sweep ([§10.5][s10-5]). The inte
 arrive at stage-1 position, returned by `y_state` ([§5.3][s5-3]). They arrive before any
 stage-2 function runs, regardless of topological placement.
 
-The rest of the timeline closes consistently. The sampler's `y_direct`
+The rest of the timeline closes consistently. The sampler's `y_feedthrough`
 decodes `s`, the `t_{k-1}` latch, *before* `s_update` runs. That is the
 `z⁻¹` semantics, the one-sample delay of sampled-data control. After event
 [quiescence](#g-quiescence) (the point where an event round fires
@@ -4416,12 +4416,12 @@ the sample-instant values from its *[feedthrough](#g-feedthrough)* stage (the
 stage with an instantaneous input-to-output dependence). The continuous
 `x_deriv` computes `x − u.latch`.
 
-The feedthrough stage is the right one because `y_direct` reads `u`. The
+The feedthrough stage is the right one because `y_feedthrough` reads `u`. The
 latch port therefore carries the current tick's values, held by zero-order
 hold (ZOH) until the next. A `y_state`-published latch would be one period
 stale. Both cross-wires consume the other side's ports, and the feedthrough
-graph stays acyclic. The integrals' stage 1 feeds the sampler's `y_direct`,
-and the sampler's `y_direct` feeds the integrals' `x_deriv` edge
+graph stays acyclic. The integrals' stage 1 feeds the sampler's `y_feedthrough`,
+and the sampler's `y_feedthrough` feeds the integrals' `x_deriv` edge
 ([§5.4][s5-4]). The "reset" becomes a visible tier-crossing feedback loop.
 That is what it always was, physically.
 
@@ -4605,12 +4605,12 @@ component type itself therefore stays rate-agnostic. It still consumes the
 [D-254][d-254]). **Each discrete
 component's effective period arrives read-only as the `Δt` field of every
 discrete-tier bundle** ([§5.2][s5-2], [D-019][d-019]). The field arrives in
-`y_state`, `y_direct` and `s_update` alike. It is absent from continuous
+`y_state`, `y_feedthrough` and `s_update` alike. It is absent from continuous
 bundles, so touching it on the wrong tier is a missing-field error rather
 than a rule.
 
 The field must be readable in the *stages*, not just in `s_update`. The
-discretized laws that actually consume `Δt` run in `y_direct`, which
+discretized laws that actually consume `Δt` run in `y_feedthrough`, which
 computes each law once and publishes it ([§5.3][s5-3], [D-015][d-015]). A
 PID controller's backward-difference coefficients and a lead-lag
 compensator's Tustin transform are the examples. `s_update` is a copy.
@@ -5880,7 +5880,7 @@ evaluates the model at a frozen instant.
   [§8.2][s8-2].
 - [Guards](#g-guard) and handlers never run, because event localization runs
   as `Float64` [sweeps](#g-sweep) by design ([§9.5][s9-5], [D-052][d-052]).
-- Only the continuous output stages (`y_state`/`y_direct`), `x_deriv` and
+- Only the continuous output stages (`y_state`/`y_feedthrough`), `x_deriv` and
   `x_projection` ever see a `Dual` ([D-111][d-111]). So only they are probed
   at it.
 
@@ -7418,9 +7418,9 @@ the split is static rather than a runtime test.
 
 **The split applies to both sweep blocks** ([D-147][d-147]). The discrete
 [tier](#g-tier)'s `y_state` entries are absent from the interior stage-1 walk,
-exactly as its `y_direct` entries are absent from the interior stage-2 walk.
-The two sweep variants surface in the phase-body signatures: interior bodies
-take no arguments, boundary bodies take the tick index ([§9.7][s9-7]).
+exactly as its `y_feedthrough` entries are absent from the interior stage-2
+walk. The two sweep variants surface in the phase-body signatures: interior
+bodies take no arguments, boundary bodies take the tick index ([§9.7][s9-7]).
 
 The gate costs one subtraction more than a phase-free test would, over a
 lattice the deployment fixes. The lattice stays static, and the interior
@@ -7691,8 +7691,8 @@ Each round re-runs the whole boundary sweep, gated entries included
 signal) only through a sweep. A handler writes its component's state
 stores and nothing else. So neither the transitioning component's own
 [ports](#g-port) (each one declared name with its cell) nor the downstream
-`y_direct` chains that read them have moved. The cost is negligible. Sweeps take
-microseconds, and rounds beyond the first require an actual cascade.
+`y_feedthrough` chains that read them have moved. The cost is negligible. Sweeps
+take microseconds, and rounds beyond the first require an actual cascade.
 
 Within a round, the signal table has a single writer, and it is the sweep
 ([D-154][d-154]). A handler writes nothing to the table. It returns
@@ -7808,8 +7808,8 @@ exactly what bounds the iteration.
 two possible couplings resolve asymmetrically.
 
 - From events to ticks, machinery already in place handles the coupling. Due
-  discrete components' output stages (`y_state`/`y_direct`) are gated into the
-  boundary sweep against a due set fixed for the whole iteration
+  discrete components' output stages (`y_state`/`y_feedthrough`) are gated into
+  the boundary sweep against a due set fixed for the whole iteration
   ([§10.5][s10-5]). Every iteration round therefore refreshes them for free,
   against the same `s` and post-transition inputs. Their `s_update` has not
   run yet. At quiescence, their published outputs reflect the settled boundary
@@ -10612,9 +10612,10 @@ The component mapping gives a script four things.
   boundary staler.
 - The pure timetable script is a one-liner reading the clock out of its
   [bundle](#g-bundle) (the NamedTuple of zero-copy views a component function
-  receives). That one-liner is `y_direct(c, (; t)) = (; offset = profile(t))`,
-  exact at its own [ticks](#g-tick), with no latch state of its own. A tick
-  is an instant at which a discrete component's stages and update run.
+  receives). That one-liner is
+  `y_feedthrough(c, (; t)) = (; offset = profile(t))`, exact at its own [ticks](#g-tick),
+  with no latch state of its own. A tick is an instant at which a discrete
+  component's stages and update run.
 - In a scenario configuration the script drives the input ports of the avionics
   (the onboard flight systems a pilot commands). [§11.7][s11-7] therefore
   renders a front end's widgets for those ports read-only, each showing its
@@ -11805,7 +11806,7 @@ component, by its index in the structure's component list, the index the
 execution order lists ([D-261][d-261]). That order is the one [`Outputs`](#g-outputs) (the nominal
 evaluation's product, the output port names each stage produces and the
 execution order) carries. The second is which function is running, one of
-`y_state`, `y_direct`, `x_deriv`, `s_update`, a [guard](#g-guard) (the declared function defining an
+`y_state`, `y_feedthrough`, `x_deriv`, `s_update`, a [guard](#g-guard) (the declared function defining an
 event's predicate), a handler, or `x_projection`. The third is the boundary phase,
 one of the frame-top drain, integration stage *k*, the arrival [sweep](#g-sweep) (one pass
 through the execution order), the θ = 0 validation, a localization trial,
@@ -12105,7 +12106,7 @@ StopRequest(; reason = "") = StopRequest(reason)
 x_init(::StopRequest) = nothing
 u_types(::StopRequest) = Bool                   # bare contracts: one port each, the faces u and y (§8.2)
 y_types(::StopRequest) = StopFlag
-y_direct(::StopRequest, (; u)) = u ? STOP_REQUESTED : NO_STOP
+y_feedthrough(::StopRequest, (; u)) = u ? STOP_REQUESTED : NO_STOP
 stop_reason(c::StopRequest) = c.reason
 ```
 
@@ -12501,7 +12502,7 @@ x_init(::Junction) = nothing          # stateless, continuous: the state declara
 u_types(::Junction{In, Out, N}) where {In, Out, N} =
     NamedTuple{ntuple(i -> Symbol(:in, i), N)}(ntuple(_ -> In, N))
 y_types(::Junction{In, Out}) where {In, Out} = Out    # bare: one output, the face y (§8.2)
-y_direct(j::Junction, (; u)) = j.f(u...)
+y_feedthrough(j::Junction, (; u)) = j.f(u...)
 ```
 
 The parameters are the nominal port types and the arity, as in
@@ -12542,8 +12543,8 @@ admits but does not build), added when real models show the pattern repeated
 
 [Tier](#g-tier)-transparency falls out of settled semantics ([D-062][d-062]), a tier being the
 continuous or discrete side of the hybrid formalism. A stateless continuous
-`y_direct` recomputes every [sweep](#g-sweep) (one pass through the execution order). Fed
-discrete [signals](#g-signal) (the values that cells hold) held by a zero-order
+`y_feedthrough` recomputes every [sweep](#g-sweep) (one pass through the execution order).
+Fed discrete [signals](#g-signal) (the values that cells hold) held by a zero-order
 hold, its output therefore changes only at
 [ticks](#g-tick) (the instants at which a discrete component's stages and update run). No
 tier-neutral variant is needed.
@@ -12624,7 +12625,7 @@ struct Freeze{V <: Union{Float64, SArray{<:Tuple, Float64}}} <: AbstractComponen
 x_init(::Freeze) = nothing
 u_types(::Freeze{V}) where {V} = V
 y_types(::Freeze{V}) where {V} = Pinned{V}
-y_direct(::Freeze, (; u)) = ForwardDiff.value.(u)   # leafwise strip, by broadcast
+y_feedthrough(::Freeze, (; u)) = ForwardDiff.value.(u)   # leafwise strip, by broadcast
 ```
 
 At nominal the strip is the identity, so the component costs one gather and one
@@ -14107,11 +14108,11 @@ generic seam reads a face ([D-414][d-414], [D-125][d-125]). A trim evaluation ne
 [component](#g-component) computes without declaring it finds no selector for it ([§14.4][s14-4]). That
 is a signal that the component should export it. A derivative wanted across a
 [contract](#g-contract) boundary takes the same remedy. Publish it as an ordinary output port
-computed in `y_direct`. That is the one-line binding of the [fused idiom](#g-fused-idiom) (compute
-each law once in a stage, copy from `y`) ([§5.3][s5-3]), made contract. By convention,
-then, `get_deriv` stays inside subtrees the problem's author owns ([D-414][d-414]). The
-compiled reader fills a stack-only NamedTuple per evaluation. It is the gather
-twin ([§14.4][s14-4]).
+computed in `y_feedthrough`. That is the one-line binding of the [fused idiom](#g-fused-idiom)
+(compute each law once in a stage, copy from `y`) ([§5.3][s5-3]), made contract. By
+convention, then, `get_deriv` stays inside subtrees the problem's author owns
+([D-414][d-414]). The compiled reader fills a stack-only NamedTuple per evaluation. It is
+the gather twin ([§14.4][s14-4]).
 
 #### Residuals and checks
 
@@ -15123,7 +15124,7 @@ For component authors:
   discrete side) fixes the maximal legal view set. The component's
   declarations narrow that set to the [bundle](#g-bundle). The signature's
   destructuring narrows the bundle to the actual reads. In short, stage name
-  at its tier ⊇ bundle ⊇ destructured reads. So "no `direct` in the name"
+  at its tier ⊇ bundle ⊇ destructured reads. So "no `feedthrough` in the name"
   *is* the no-[feedthrough](#g-feedthrough) property. The teaching line runs
   as follows. Stage 1 publishes what you know from state alone. Stage 2 adds
   what needs inputs. Your dynamics read your own published results instead of
@@ -15462,11 +15463,11 @@ What a [component](#g-component) or [assembly](#g-assembly) defines ([§8.2][s8-
   (by allocation), `u_types` and `y_types` (by type, a `NamedTuple` or one
   type, a [bare contract](#g-bare-contract), [§8.2][s8-2]; `Pinned{P}` marking a
   frozen leaf), and `state_events`. Its [stages](#g-stage-function) are
-  `y_state` and `y_direct`, its update law `x_deriv`, and its event functions
-  [guard](#g-guard)/handler pairs
+  `y_state` and `y_feedthrough`, its update law `x_deriv`, and its event
+  functions [guard](#g-guard)/handler pairs
   ([`StateEvent(guard, handler)`](#g-state-event)) and `x_projection`.
 - Discrete primitive. `s_init` (by value, in the same two forms), `ws_init(::C, ::Type{T})` and
-  `u_types`/`y_types`. Its stages are `y_state` and `y_direct`, and its
+  `u_types`/`y_types`. Its stages are `y_state` and `y_feedthrough`, and its
   update law `s_update`.
 - Assembly. `local_wires` (the [class](#g-class) marker),
   `input_wires`, `output_wires` and `sample_times`, and the optional
@@ -15491,10 +15492,10 @@ sets, [§5.2][s5-2]):
 | function | tier | bundle fields |
 |---|---|---|
 | `y_state` | continuous | `x, m, t [, ws]` |
-| `y_direct` | continuous | `x, m, u, y_x, t [, ws]` |
+| `y_feedthrough` | continuous | `x, m, u, y_x, t [, ws]` |
 | `x_deriv` | continuous | `x, m, y, u, t [, ws]` |
 | `y_state` | discrete | `s, t, Δt [, ws]` |
-| `y_direct` | discrete | `s, u, y_s, t, Δt [, ws]` |
+| `y_feedthrough` | discrete | `s, u, y_s, t, Δt [, ws]` |
 | `s_update` | discrete | `s, y, u, t, Δt [, ws]` |
 | guard / handler | continuous | `x, m, y, u, t [, ws]` |
 | `x_projection` | continuous | positional `(comp, x)`, no bundle |
@@ -16697,7 +16698,7 @@ it to the [root input](#g-root-input) and errors if the face never surfaces ([§
 
 <a id="g-function-family"></a>**function family** — which [bundle](#g-bundle) fields a given
 function may legally receive. The families are
-`y_state`/`y_direct`/`x_deriv`/`s_update`/[guard](#g-guard)/handler, one
+`y_state`/`y_feedthrough`/`x_deriv`/`s_update`/[guard](#g-guard)/handler, one
 closed set per name per [tier](#g-tier), the shared output stages taking one set on each
 ([§5.2][s5-2], [D-220][d-220]). `x_projection` takes the state alone, not a bundle.
 The comment block ([§5.2][s5-2]) states each
@@ -16716,10 +16717,10 @@ manifold [projection](#g-projection) and externally injected inputs ([§2][s2]).
 
 <a id="g-the-letters"></a>**the letters** — the formulas' mathematical symbols,
 against the API's words ([§5.3][s5-3]). `f` is `x_deriv`, `g` is `s_update`, and
-`h`, the output map, is `y_state` in `y = h(x)` and `y_direct` in `y = h(x, u)`.
-The [bundle](#g-bundle) letters are API names ([§5.2][s5-2]). `h` also names an integration
-step, and `h_max` the deployment's bound on it ([§2.2][s2-2]). `z` appears only in the delay `z⁻¹` ([§3.4][s3-4],
-[§10.6][s10-6]).
+`h`, the output map, is `y_state` in `y = h(x)` and `y_feedthrough` in
+`y = h(x, u)`. The [bundle](#g-bundle) letters are API names ([§5.2][s5-2]). `h` also names an
+integration step, and `h_max` the deployment's bound on it ([§2.2][s2-2]). `z` appears
+only in the delay `z⁻¹` ([§3.4][s3-4], [§10.6][s10-6]).
 
 <a id="g-library-component"></a>**library component** — a [component](#g-component) the standard
 library ships. The phrase carries no framework meaning, and a library component
@@ -16762,7 +16763,7 @@ come by declaration, values by execution, conformance by comparison
 
 <a id="g-stage-function"></a>**stage function / two-stage outputs** — every [primitive](#g-primitive) has at most two
 output stages, `y_state` (no `u` in the [bundle](#g-bundle), hence structurally no
-[feedthrough](#g-feedthrough)) and `y_direct`, and defines the ones it needs. One pair of names serves both [tiers](#g-tier), and
+[feedthrough](#g-feedthrough)) and `y_feedthrough`, and defines the ones it needs. One pair of names serves both [tiers](#g-tier), and
 each name's legal bundle set is tier-dependent ([D-220][d-220]). Feedthrough
 is thereby declared by signature, with no dependency annotations anywhere
 ([§5.2][s5-2]).
@@ -16958,9 +16959,9 @@ interfaces reward one source of truth rather than make duplication unwritable
 ([§5.3][s5-3]).
 
 <a id="g-hand-down"></a>**hand-down** — the [component's](#g-component) own stage-1 [ports](#g-port), which
-`y_direct` receives beside the wired inputs, as `y_x`, or `y_s` on the discrete
-[tier](#g-tier). A shared intermediate is thereby computed once in stage 1 and read in
-stage 2, never re-derived ([§5.3][s5-3]).
+`y_feedthrough` receives beside the wired inputs, as `y_x`, or `y_s` on the
+discrete [tier](#g-tier). A shared intermediate is thereby computed once in stage 1 and
+read in stage 2, never re-derived ([§5.3][s5-3]).
 
 <a id="g-hop"></a>**hop / dead hop** — a step of a cycle through one member,
 from the [face](#g-face) one wire enters to the [port](#g-port) the next wire leaves. It holds iff the
@@ -18387,6 +18388,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-492]: log.md#d-492--the-harness-writer-refuses-at-its-caller-a-write-no-run-of-the-build-could-apply
 [d-493]: log.md#d-493--drop-the-cycle-classification-and-the-feedthrough-tracer
 [d-494]: log.md#d-494--the-harness-writer-judges-a-value-against-its-root-inputs-type-whoever-claims-the-face
+[d-495]: log.md#d-495--rename-y_direct-to-y_feedthrough
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

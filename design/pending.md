@@ -22,7 +22,9 @@ item changes what the spec says, the spec edit is part of the item.
   amends D-220, then the code, and the companions with the inventory,
   then the code. The inspector's repo takes the stage's rename in its
   driver, its tests, a script and its fixtures. Ruled by the user on
-  2026-12-02 and not started. The scope, the counts and the finish line
+  2026-12-02. Stage reached: the stage's ruling is landed in the spec and
+  the log as D-495, and the code, the docs and the companions conform
+  next. The user deferred the inspector's sweep on 2026-12-02. The scope, the counts and the finish line
   are section 9 of `design/increments/roadmap_input_feedthrough.md`.
 - **A mark for an input that no output stage reads** (§5.3, §5.4, §8.2,
   D-006, D-493). `NoFeedthrough{V}` on an entry of `u_types` withholds the

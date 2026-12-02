@@ -48,7 +48,7 @@ the `mandatory instant` row was counted then, when D-449 added the entry.
 | periodic discrete component | g-periodic-discrete-component | 0 | — | a leaf updating at a declared rate, holding between ticks |
 | rate scope | g-rate-scope | 4 | A | an assembly's `sample_times` declaration against the enclosing scope |
 | schema authority | g-schema-authority | 2 | A | declarations define structure; evaluation only checks conformance |
-| stage function / two-stage outputs | g-stage-function | 5 | A | `y_state` or `y_direct`, the two output stages every component provides |
+| stage function / two-stage outputs | g-stage-function | 5 | A | `y_state` or `y_feedthrough`, the two output stages every component provides |
 | state declaration | g-state-declaration | 2 | A | a leaf's `x_init` or `s_init`, which marks its tier |
 | workspace | g-workspace | 7 | A | component-declared mutable scratch arriving as the `ws` bundle field |
 
@@ -86,7 +86,7 @@ the `mandatory instant` row was counted then, when D-449 added the entry.
 | flow / RHS | g-flow | 11 | B | `x_deriv`, the continuous derivative function, `f` in the formulas |
 | frame | g-frame | 7 | A | one iteration of the loop: drain, integrate, boundary, publication |
 | fused idiom | g-fused-idiom | 3 | A | compute a law once in a stage, then copy it from `y` |
-| hand-down | g-hand-down | 4 | A | the component's own stage-1 ports, as `y_direct` receives them |
+| hand-down | g-hand-down | 4 | A | the component's own stage-1 ports, as `y_feedthrough` receives them |
 | hop / dead hop | g-hop | 2 | A | a cycle step through one member, from face to port |
 | projection | g-projection | 11 | B | the optional per-component hook `x ← x_projection(x)` |
 | sweep | g-sweep | 39 | B | one pass through the execution order, in one of two variants |
