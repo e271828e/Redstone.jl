@@ -650,6 +650,18 @@ function conditions_specialized_apply()
         d = only(diagnostics(failure(() -> compile_plan(at("ctl", set(s = (acc = :nope,))), build))))
         @test d.reason === :unconvertible && d.activation === nothing
     end
+
+    @testset "a container root input takes a condition leaf by leaf, at a seeded activation too (§9.3, §14.3)" begin
+        # Each `Float64` leaf embeds at the activation's scalar; the enum leaf is
+        # pinned and lands as written.
+        knob = set(u = (in = (z = 1.5 + 0.5im, gear = down),))
+        dual_model = Model(knob_lag(), D8; Δt_frame = 1//10)
+        apply!(dual_model.exec, compile_plan(knob, dual_model.deployment.build, D8), knob)
+        @test read_knob(dual_model) === (knob = (z = Complex(D8(1.5), D8(0.5)), gear = down), re = D8(1.5))
+        model = Model(knob_lag(); Δt_frame = 1//10)
+        init!(model, knob)
+        @test read_knob(model) === (knob = (z = 1.5 + 0.5im, gear = down), re = 1.5)
+    end
 end
 
 function conditions_bare_stores()

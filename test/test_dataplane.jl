@@ -88,6 +88,18 @@ function dataplane_exchange()
         @test _total(writer_status(latest(sim), "harness").totals) == 0
     end
 
+    @testset "a container root input stages whole and reads back by face and by leaf (§9.3, §11.4)" begin
+        sim = Simulation(knob_lag(); Δt_frame = 1//10)
+        init!(sim, set(u = (in = (z = 1.0 + 2.0im, gear = up),)))
+        stage!(sim, "in" => (z = 3.0 + 0.0im, gear = down))
+        @test read_knob(sim.model) === (knob = (z = 1.0 + 2.0im, gear = up), re = 1.0)
+        step!(sim; t_plus = 0.1)
+        @test read_knob(sim.model) === (knob = (z = 3.0 + 0.0im, gear = down), re = 3.0)
+        # A value of another shape is refused at the caller, naming the declared type.
+        d = only(diagnostics(failure(() -> stage!(sim, "in" => 2.0 + 0.0im))))
+        @test d.reason === :unconvertible && d.argument === :in && d.related === Knob
+    end
+
     # No shim test at a `Dual` root input: the plane writes only a `Float64` model (D-317).
 
     @testset "publication: one immutable value per frame-top boundary (§11.2)" begin

@@ -680,18 +680,23 @@ end
 # input, which has no producer and no synthesis. The fixtures are in
 # `fixtures.jl`, shared with `test_store.jl`.
 
-# A product-type root input with `Real` leaves and no zero-argument constructor
-# (§9.3, D-051): it passes the handle check and reaches the synthesis chain's
-# last arm, `P()`. `WithProbe` is the same shape with the remedy the message names.
+# The synthesis chain (§9.3, D-501), reached by a root input past the handle
+# check. `NoDefault` is a struct with no zero-argument constructor, valued from
+# its fields; `Positive`'s constructor refuses that value, a miss; `WithProbe`
+# states its default by the override the message names.
 struct NoDefault{T}
     a::T
     b::T
 end
+struct Positive
+    a::Float64
+    Positive(a) = a > 0 ? new(a) : throw(ArgumentError("Positive takes a positive value"))
+end
 struct Unsynthesized <: AbstractComponent end
 x_init(::Unsynthesized) = nothing
-u_types(::Unsynthesized) = (q = NoDefault{Float64},)
+u_types(::Unsynthesized) = (q = Positive,)
 y_types(::Unsynthesized) = (s = Float64,)
-y_feedthrough(::Unsynthesized, (; u)) = (s = u.q.a + u.q.b,)
+y_feedthrough(::Unsynthesized, (; u)) = (s = u.q.a,)
 
 struct WithProbe{T}
     a::T
@@ -705,7 +710,7 @@ y_types(::Synthesized) = (s = Float64,)
 y_feedthrough(::Synthesized, (; u)) = (s = u.q.a + u.q.b,)
 
 # An override that is itself broken: its `MethodError` is the author's, not a
-# missing synthesis, and propagates as itself.
+# miss, and is framed as theirs (§13.2).
 struct BrokenProbe{T}
     a::T
 end
@@ -715,6 +720,82 @@ x_init(::Misprobed) = nothing
 u_types(::Misprobed) = (q = BrokenProbe{Float64},)
 y_types(::Misprobed) = (s = Float64,)
 y_feedthrough(::Misprobed, (; u)) = (s = u.q.a,)
+
+# Any type `P` as the root input `in`, through `fed`. A `UnionAll`, so the
+# `Dual` sweep never sees it.
+struct Probed{P} <: AbstractComponent end
+x_init(::Probed) = nothing
+u_types(::Probed{P}) where {P} = (q = P,)
+y_types(::Probed) = (s = Float64,)
+y_feedthrough(::Probed, _) = (s = 1.0,)
+
+# The kinds the chain values from their parts, beside `NoDefault`: a one-field
+# `Number` standing in for a Unitful quantity, a struct whose `P()` states its
+# default, and one whose override does.
+struct Metres{T} <: Number
+    val::T
+end
+struct WithDefault
+    a::Float64
+    g::Gear
+end
+WithDefault() = WithDefault(0.5, down)
+struct Overridden
+    a::Float64
+end
+probe_value(::Type{Overridden}) = Overridden(1.0)
+
+# A default stated at `Float64` alone, by an override and by `P()`: the chain
+# runs at the declared type, so neither meets the `Dual`.
+struct Ranged{T}
+    v::T
+end
+probe_value(::Type{Ranged{Float64}}) = Ranged(0.5)
+struct Clamped{T}
+    v::T
+end
+Clamped{Float64}() = Clamped(0.5)
+
+# A real is an atom, valued by `zero` alone: `Above1`'s constructor refuses 0,
+# and its `P()` is never consulted.
+struct Above1 <: Real
+    v::Float64
+    Above1(v::Real) = v > 1 ? new(v) : throw(ArgumentError("Above1 takes a value above 1"))
+end
+Above1() = Above1(2.0)
+
+# An author's code failing inside the chain: a partial `@kwdef`, whose `P()`
+# exists and throws, an override that returns another type, and one that
+# raises an interrupt, which passes unframed.
+Base.@kwdef struct PartialDefault
+    a::Float64 = 0.0
+    g::Gear
+end
+struct Wrapped
+    v::Float64
+end
+probe_value(::Type{Wrapped}) = 0.5
+struct InterruptingProbe
+    v::Float64
+end
+probe_value(::Type{InterruptingProbe}) = throw(InterruptException())
+
+# An author's code that calls the chain on a type that misses, from a `P()` and
+# from a constructor: the miss passes their catches and names `Positive`.
+struct HoldsPositive
+    p::Positive
+end
+HoldsPositive() = HoldsPositive(probe_value(Positive))
+struct Shifted
+    a::Float64
+    Shifted(a) = new(a + probe_value(Positive).a)
+end
+
+# The probe values the layout holds for `in`, at `Float64` and at `ProbeDual`.
+function probed_values(P)
+    probed_build = build(fed(Probed{P}(), :q); activations = (Float64, ProbeDual))
+    Tuple(last(only(activation(probed_build, T).layout.root_inputs)) for T in (Float64, ProbeDual))
+end
 
 # A stop request out of place (§13.5, D-316): a `StopFlag` nested in a port of
 # another type, and a consumer whose `StopFlag` input surfaces as a root input.
@@ -788,31 +869,97 @@ function build_port_type_refusals()
         @test d.declared === @NamedTuple{flag::StopFlag, x::Float64}
     end
 
-    @testset "a root input the synthesis chain cannot value is `MissingProbeValue`, collected (§9.3, D-051)" begin
-        # The chain's last arm is `P()`, and `NoDefault` has no zero-argument
-        # constructor.
+    @testset "a root input of each walked kind is valued from its parts, then lifted to the activation (§9.3, D-501)" begin
+        # The value at `Float64`, and the same value at `ProbeDual`, lifted leaf
+        # by leaf where the walked type takes the scalar. `retype_value` is the
+        # walk's own lift, the oracle; a type the walk pins is its own lift.
+        for (P, expected) in (Tuple{Float64,Float64} => (0.0, 0.0),
+                              @NamedTuple{a::Float64, g::Gear} => (a = 0.0, g = up),
+                              ComplexF64 => 0.0 + 0.0im,
+                              Metres{Float64} => Metres(0.0),
+                              SVector{2,Gear} => SVector(up, up),
+                              SVector{2,@NamedTuple{a::Float64}} => SVector((a = 0.0,), (a = 0.0,)),
+                              SVector{2,WithDefault} => SVector(WithDefault(0.5, down), WithDefault(0.5, down)),
+                              SVector{2,Overridden} => SVector(Overridden(1.0), Overridden(1.0)),
+                              NoDefault{Float64} => NoDefault(0.0, 0.0),
+                              Pair{Float64,Float64} => (0.0 => 0.0))
+            nominal, dual = probed_values(P)
+            @test nominal === expected
+            walked = retype(ProbeDual, P)
+            @test dual === (walked === P ? expected : retype_value(ProbeDual, expected))
+        end
+
+        # A `P()` is the author's default and wins over the fields' values; an
+        # override wins over both, the remedy the message names.
+        @test first(probed_values(WithDefault)) === WithDefault(0.5, down)
+        synth_build = build(Group((; c = Synthesized()); input_wires = ("in" => "c/q",)))
+        @test (:in, WithProbe(0.0, 1.0)) in activation(synth_build, Float64).layout.root_inputs
+
+        # A default stated at `Float64` alone, by an override or by `P()`, builds
+        # at the `Dual` activation: the chain runs at the declared type.
+        @test probed_values(Ranged{Float64}) === (Ranged(0.5), Ranged(ProbeDual(0.5)))
+        @test probed_values(Clamped{Float64}) === (Clamped(0.5), Clamped(ProbeDual(0.5)))
+    end
+
+    @testset "a miss names the face, the declared type and the type it failed on, collected (§9.3, D-501)" begin
+        # A constructor that refuses its fields' values is a miss with its cause.
         err = failure(() -> build(Group((; c = Unsynthesized()); input_wires = ("in" => "c/q",))))
         d = only(diagnostics(err))
-        @test d isa MissingProbeValue
-        @test d.face === :in && d.declared === NoDefault{Float64} && path(d) == ""
+        @test d isa MissingProbeValue && d.reason === :refused && path(d) == ""
+        @test d.face === :in && d.declared === Positive && d.inner === Positive
+        @test d.cause isa ArgumentError
 
-        # The remedy the message names: an override, and the value it returns is
-        # the one the layout carries.
-        synth_build = build(Group((; c = Synthesized()); input_wires = ("in" => "c/q",)))
-        @test (:in, WithProbe(0.0, 1.0)) in
-              activation(synth_build, Float64).layout.root_inputs
+        # Nested, the miss names the inner type, the face its declared one.
+        nested = @NamedTuple{a::Float64, p::Positive}
+        d = only(diagnostics(failure(() -> build(fed(Probed{nested}(), :q)))))
+        @test d isa MissingProbeValue && d.reason === :refused
+        @test d.face === :in && d.declared === nested && d.inner === Positive
 
-        # Collected: two unsynthesizable faces are one throw carrying both.
+        # A real takes `zero` alone, so its `P()` does not rescue a `zero` that
+        # throws, inside a static array as at the top.
+        d = only(diagnostics(failure(() -> build(fed(Probed{SVector{2,Above1}}(), :q)))))
+        @test d isa MissingProbeValue && d.reason === :refused
+        @test d.declared === SVector{2,Above1} && d.inner === Above1 && d.cause isa ArgumentError
+
+        # An override returning another type is refused at the layout, at depth too.
+        d = only(diagnostics(failure(() -> build(fed(Probed{Wrapped}(), :q)))))
+        @test d isa MissingProbeValue && d.reason === :wrong_type
+        @test d.inner === Wrapped && d.observed === Float64 && d.cause === nothing
+        d = only(diagnostics(failure(() -> build(fed(Probed{Tuple{Float64,Wrapped}}(), :q)))))
+        @test d.reason === :wrong_type && d.declared === Tuple{Float64,Wrapped} && d.inner === Wrapped
+
+        # A miss inside an author's `P()` or constructor is the chain's, never
+        # framed as theirs nor blamed on the type that called it.
+        for P in (HoldsPositive, Shifted)
+            err = failure(() -> build(fed(Probed{P}(), :q)))
+            @test err isa DiagnosticError{Vector{Diagnostic}}
+            d = only(diagnostics(err))
+            @test d isa MissingProbeValue && d.reason === :refused
+            @test d.declared === P && d.inner === Positive
+        end
+
+        # Collected: two faces that miss are one throw carrying both.
         err = failure(() -> build(Group((; a = Unsynthesized(), b = Unsynthesized());
                                         input_wires = ("in1" => "a/q", "in2" => "b/q"))))
         diags = diagnostics(err)
         @test length(diags) == 2 && all(d -> d isa MissingProbeValue, diags)
         @test Set(d.face for d in diags) == Set([:in1, :in2])
+    end
 
-        # An override's own `MethodError` is not a missing synthesis: it
-        # propagates as itself, never as this kind.
-        err = failure(() -> build(Group((; c = Misprobed()); input_wires = ("in" => "c/q",))))
-        @test err isa MethodError
+    @testset "an author's method that throws inside the chain is framed, naming the face and the method (§9.3, §13.2)" begin
+        # An override's own `MethodError` is the author's, never a miss.
+        d = diagnostic(failure(() -> build(Group((; c = Misprobed()); input_wires = ("in" => "c/q",)))))
+        @test d isa UserCodeFraming && path(d) == "" && d.face === :in
+        @test d.fn == "probe_value" && d.inner === BrokenProbe{Float64} && d.cause isa MethodError
+        # At depth, the frame names the type the method was called at.
+        d = diagnostic(failure(() -> build(fed(Probed{SVector{2,BrokenProbe{Float64}}}(), :q))))
+        @test d isa UserCodeFraming && d.face === :in && d.inner === BrokenProbe{Float64}
+        # A `P()` that throws, as a partial `@kwdef`'s does, is framed by its type's name.
+        d = diagnostic(failure(() -> build(fed(Probed{PartialDefault}(), :q))))
+        @test d isa UserCodeFraming && d.face === :in && d.fn == "PartialDefault"
+        @test d.inner === PartialDefault && d.cause isa UndefKeywordError
+        # An interrupt is no user code failing, and passes the frame (§13.2).
+        @test failure(() -> build(fed(Probed{InterruptingProbe}(), :q))) isa InterruptException
     end
 
     @testset "an opaque leaf is accepted by identity alone (D-237)" begin
@@ -2075,9 +2222,8 @@ end
 const DUAL_PINNED = (:OffsetAtLiteral, :PinnedGetsDual, :PinnedState, :TypedGain)
 
 # The fixtures whose nominal build throws past the diagnostic channel on
-# purpose: an interrupt and an author's own `MethodError` pass through
-# unwrapped (§13.2).
-const NOMINAL_PASSTHROUGH = (:InterruptInside, :Misprobed)
+# purpose: an interrupt passes through unwrapped (§13.2).
+const NOMINAL_PASSTHROUGH = (:InterruptInside,)
 
 # The refusal a pinned leaf earns at the probe scalar, or a non-generic leaf
 # whose own math rejects the `Dual` (§9.4, D-263).

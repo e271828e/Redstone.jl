@@ -816,21 +816,40 @@ function message(d::RatesViolation)
 end
 
 """
-§9.3, D-051: a root input whose type the synthesis chain cannot produce a probe
-value for. A `MethodError` out of the framework's own chain reports as this
-kind. One out of an author's override is the override's own bug and propagates
-as itself.
+§9.3, D-501: a root input whose declared type the synthesis chain cannot value,
+built by `cell_layout` from the chain's miss on `inner`, the declared type or a
+part of it. `:refused` is a throw out of that type's `zero` or constructor;
+`:wrong_type` a value of another type.
 """
 Base.@kwdef struct MissingProbeValue <: Diagnostic
-    face::Symbol                             # the root input face
-    declared::Any                            # the face's type at this activation
+    face::Symbol                               # the root input face
+    declared::Any                              # the face's declared type
+    reason::Symbol                             # :refused | :wrong_type
+    inner::Any                                 # the type the chain failed on
+    cause::Union{Nothing,Exception} = nothing  # :refused: the throw
+    observed::Any = nothing                    # :wrong_type: the value's type
 end
-path(::MissingProbeValue) = ""               # a root input's path is the root's
-# The remedy spells the type with its parameters, so `d.declared` is interpolated
-# directly, as `IllegalPortType` does; `_typename` would strip them.
-message(d::MissingProbeValue) =
-    "no `probe_value` for `$(d.declared)` at face `$(d.face)` — define " *
-    "`probe_value(::Type{$(d.declared)})` or a zero-argument constructor (§9.3)"
+path(::MissingProbeValue) = ""                 # a root input's path is the root's
+# The remedy spells the type with its parameters, so the types are interpolated
+# directly, as `IllegalPortType` does; `_typename` would strip them. It names
+# what the inner type's arm consults: a real takes `zero` and a static array its
+# elements' values, so a `probe_value` method alone reaches either.
+function message(d::MissingProbeValue)
+    head = "root input `$(d.face)` declares `$(d.declared)`, and the build synthesizes " *
+           "no probe value for it: "
+    d.reason === :wrong_type &&
+        return head * "the value synthesized for `$(d.inner)` is a `$(d.observed)` — a " *
+               "`probe_value` method returns a value of the type it is called at (§9.3)"
+    clause = d.inner <: Real ?
+        "`$(d.inner)` is a `Real`, which takes `zero`, and `zero` threw — define " *
+        "`probe_value(::Type{$(d.inner)})`" :
+        d.inner <: StaticArray ?
+        "the constructor of `$(d.inner)` refused its elements' probe values — define " *
+        "`probe_value(::Type{$(d.inner)})`" :
+        "the constructor of `$(d.inner)` refused its fields' probe values — define " *
+        "`probe_value(::Type{$(d.inner)})` or a zero-argument constructor `$(d.inner)()`"
+    head * clause * " (§9.3)\n  cause: " * sprint(showerror, d.cause)
+end
 
 "§8.5, D-211, D-212: two children under one name — a bare container key against the sugar, a sibling field, or a plain duplicate."
 Base.@kwdef struct ChildNameCollision <: Diagnostic
@@ -1222,14 +1241,21 @@ Base.@kwdef struct UserCodeFraming <: Diagnostic
     fn::String                               # the method's name
     bundle::Vector{Symbol} = Symbol[]        # the bundle's field names; empty for a declaration
     inputs::String = ""                      # the synthesized inputs as a spelling; empty without `u`
+    face::Union{Nothing,Symbol} = nothing    # a probe value's: the root input, once `cell_layout` fills it
+    inner::Any = nothing                     # a probe value's: the type the method was called at (§9.3)
     cause::Exception
 end
 path(d::UserCodeFraming) = d.path
 
 # The frame first, the raw throw second: the didactic sentence says where the
-# code ran, and `showerror` on the cause says what it said (§13.2).
+# code ran, and `showerror` on the cause says what it said (§13.2). A probe
+# value's method is `probe_value` at its type or the type's `P()`.
 function message(d::UserCodeFraming)
-    head = isempty(d.bundle) ?
+    head = d.inner !== nothing ?
+        (d.face === nothing ? "" : "root input `$(d.face)`: ") * "`" *
+        (d.fn == "probe_value" ? "probe_value(::Type{$(d.inner)})" : "$(d.inner)()") *
+        "` threw while the build synthesized a probe value (§9.3, §13.2)" :
+        isempty(d.bundle) ?
         "$(_at_path(d.path)): `$(d.fn)` threw while the build read its declarations (§13.2)" :
         "$(_at_path(d.path)): `$(d.fn)` threw during the build's probe — bundle " *
         _faceset(d.bundle) * (isempty(d.inputs) ? "" : ", inputs $(d.inputs)") * " (§13.2)"

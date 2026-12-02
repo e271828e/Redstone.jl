@@ -994,22 +994,74 @@ bundle_read_reason(family::Symbol, tier::Tier, withheld::Vector{Symbol}, field::
     family === :y_feedthrough && field === :u && !isempty(withheld) ?
         :no_feedthrough : classify_bundle_field(family, tier, field)
 
-# --- probe values (§9.3) -----------------------------------------------------
+# --- probe values (§9.3, D-501) -----------------------------------------------
 # Root inputs are the one terminal with no producer; the build synthesizes their
-# values here. Overridable per type — that is the seam a constrained type uses
-# to state a valid default.
+# values here, at the declared type. The chain has the leaf walk's four arms, and
+# each part is reached through `synthesize_probe_value`, so an author's method on
+# any type wins at any depth. A miss throws `ProbeValueMiss` naming the type it
+# failed on; `cell_layout` turns it into `MissingProbeValue` with the face.
 
-probe_value(::Type{T}) where {T<:Real} = zero(T)
-probe_value(::Type{Bool}) = false  # COV_EXCL_LINE
+# The chain's miss, private to the build: `:refused`, a throw out of `inner`'s
+# `zero` or constructor (`cause`); `:wrong_type`, a value of type `observed`.
+struct ProbeValueMiss <: Exception
+    reason::Symbol
+    inner::Any
+    cause::Union{Nothing,Exception}
+    observed::Any
+end
+
+# What passes the chain's catches unframed: a miss raised at any depth, beside
+# what passes every frame. Local, so that a miss escaping an author's
+# declaration through `invoke_declaration` is still framed there.
+_passes_chain(err) = err isa ProbeValueMiss || _passes_frame(err)
+
+# A real is an atom: `zero`, never `P()`.
+probe_value(::Type{P}) where {P<:Real} = _refusing(() -> zero(P), P)
 probe_value(::Type{E}) where {E<:Enum} = first(instances(E))
-probe_value(::Type{P}) where {P<:StaticArray} = zero(P)
-probe_value(::Type{P}) where {P} = P()
+# Element-wise: a static array's own `P()` is the empty array, and throws.
+probe_value(::Type{P}) where {P<:StaticArray} =
+    _construct(P, Any[synthesize_probe_value(eltype(P)) for _ in 1:length(P)])
+# A struct, a `Tuple` or a `NamedTuple`: the author's `P()` where one exists,
+# else its fields' probe values.
+function probe_value(::Type{P}) where {P}
+    hasmethod(P, Tuple{}) ||
+        return _construct(P, Any[synthesize_probe_value(F) for F in fieldtypes(P)])
+    try
+        P()
+    catch err
+        _passes_chain(err) && rethrow()
+        throw(DiagnosticError(UserCodeFraming(fn = String(nameof(P)), inner = P, cause = err)))
+    end
+end
 
-# Whether `P`'s probe value comes from the chain above rather than an author's
-# override. A `MethodError` out of the chain is a missing synthesis (§9.3). One
-# out of an override is the override's own bug and propagates.
-_framework_synthesis(::Type{P}) where {P} =
-    which(probe_value, Tuple{Type{P}}).module === @__MODULE__
+# The chain's one call of `probe_value`, at the root and at every part. A throw
+# out of it is an author's method failing, framed (§13.2): the chain's own arms
+# raise only misses and diagnostics. A value of another type is a miss.
+function synthesize_probe_value(::Type{P}) where {P}
+    value = try
+        probe_value(P)
+    catch err
+        _passes_chain(err) && rethrow()
+        throw(DiagnosticError(UserCodeFraming(fn = "probe_value", inner = P, cause = err)))
+    end
+    value isa P || throw(ProbeValueMiss(:wrong_type, P, nothing, typeof(value)))
+    value
+end
+
+# `P` from its parts' values, through the constructor expressions the walk's
+# `reconstruct` emits.
+_construct(::Type{P}, parts::Vector{Any}) where {P} =
+    _refusing(() -> reconstruct(P, Any[l for part in parts for l in _leaf_values(part)], 0), P)
+
+# A call into `P`'s own code, `zero` or a constructor: its throw is a miss on `P`.
+function _refusing(call, ::Type{P}) where {P}
+    try
+        call()
+    catch err
+        _passes_chain(err) && rethrow()
+        throw(ProbeValueMiss(:refused, P, err, nothing))
+    end
+end
 
 # --- the user-code frame (§13.2, D-248) ---------------------------------------
 # Every user-authored method the framework invokes is reached through one of the
@@ -1100,6 +1152,7 @@ function at_component(thunk, path::String)
             throw(DiagnosticError(UserCodeFraming(path = path, fn = framing.fn,
                                                   bundle = framing.bundle,
                                                   inputs = framing.inputs,
+                                                  face = framing.face, inner = framing.inner,
                                                   cause = framing.cause)))
         end
         rethrow()

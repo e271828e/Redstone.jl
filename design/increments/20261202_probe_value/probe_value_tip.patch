@@ -1,8 +1,8 @@
 diff --git a/design/code_map.md b/design/code_map.md
-index 8824a13d..34ed35bf 100644
+index c45ccb17..60194a7a 100644
 --- a/design/code_map.md
 +++ b/design/code_map.md
-@@ -122,9 +122,12 @@ Spec: §11.2, §11.4, §11.6, §14.4.
+@@ -124,9 +124,12 @@ Spec: §11.2, §11.4, §11.6, §14.4.
    root-input type, which has two refusals, `AbstractAtRoot` and
    `RootInputTypeConflict`.
  - The probe and the event probe. The dead-stage rule applies at both stage
@@ -17,19 +17,19 @@ index 8824a13d..34ed35bf 100644
  - The return checks `_check_derivative`, `_check_update`, `_check_state_write`
    and `_check_handler` hold a return to the declared shape, bare or named,
    a bare store's failure on its letter (§9.5, D-438).
-@@ -183,7 +186,7 @@ Spec: §11.2, §11.4, §11.6, §14.4.
+@@ -188,7 +191,7 @@ Spec: §11.2, §11.4, §11.6, §14.4.
  Spec: §5.3, §5.5, §6.3, §13.8, §6.1, §7.1, §7.3, §8.2, §9.1–§9.4, §9.7, §10.4, §13.2,
  §13.5, D-012, D-051, D-179, D-208, D-210, D-229, D-235, D-236, D-237,
  D-248, D-250, D-252, D-253, D-256, D-261, D-263, D-289, D-315, D-316, D-437,
--D-438, D-465, D-468.
-+D-438, D-465, D-468, D-501.
+-D-438, D-465, D-468, D-500.
++D-438, D-465, D-468, D-500, D-501.
  
  ### `src/checkpoint.jl`
  
-@@ -352,7 +355,13 @@ The declaration layer:
-   names (§8.2, D-437, D-438).
- - The bundle law, with the legal bundle sets `LEGAL_BUNDLE` and
-   `classify_bundle_field` (§5.2, Appendix B).
+@@ -367,7 +370,13 @@ The declaration layer:
+   `bundle_read_reason`, `:no_feedthrough` for a read of `u` the marks
+   withhold whole, `classify_bundle_field`'s class otherwise, shared by
+   `invoke_probed` and `_species`.
 -- `probe_value`, with its enum arm (D-051).
 +- `probe_value`, the synthesis chain over the leaf walk's four arms, and
 +  `synthesize_probe_value`, its one call at the root and at every part, which
@@ -41,16 +41,16 @@ index 8824a13d..34ed35bf 100644
  - The connection declarations `local_wires`, `input_wires` and
    `output_wires`, beside `transparent_container`.
  - The optional declaration `stop_reason` (D-316).
-@@ -373,7 +382,7 @@ The declaration layer:
+@@ -390,7 +399,7 @@ The declaration layer:
  
  Spec: §2.3, §5.2, §6.3, §8.1, §8.2, §8.5–§8.7, §9.3, §9.7, §13.5, Appendix B, D-051,
  D-179, D-185, D-195, D-211, D-246, D-248, D-263, D-289, D-316, D-437, D-438,
--D-459, D-478.
-+D-459, D-478, D-501.
+-D-459, D-478, D-500.
++D-459, D-478, D-500, D-501.
  
  ### `src/deployment.jl`
  
-@@ -1644,6 +1653,9 @@ The suite's fixtures:
+@@ -1682,6 +1691,9 @@ The suite's fixtures:
    bare ports two levels down, wired by their faces `u` and `y` (D-437).
  - `pinned_fanout()`, a root input pinned by tier and by declaration beside a
    tolerant consumer, and one pinned by nothing (D-468).
@@ -61,7 +61,7 @@ index 8824a13d..34ed35bf 100644
    components and no anchor, which deploys with no base tick (D-484).
  - `tick_alarmed`, the tick-detected stop request over `TickAlarm` (§6.3,
 diff --git a/src/build.jl b/src/build.jl
-index 4185532c..20f5aeac 100644
+index a593629a..809ff40e 100644
 --- a/src/build.jl
 +++ b/src/build.jl
 @@ -147,9 +147,10 @@ What the cell will hold: an accepted `Float64` arrival stored into the
@@ -78,7 +78,7 @@ index 4185532c..20f5aeac 100644
  """
  _embed(::Type{P}, v, ::Type{T}) where {P,T} =
      typeof(v) === P ? v :
-@@ -439,18 +440,29 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
+@@ -441,18 +442,29 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
              continue
          end
          place!("", :root_input, face, cell_type) || continue
@@ -118,12 +118,12 @@ index 4185532c..20f5aeac 100644
      isempty(diags) || throw(DiagnosticError(diags))
      # Assembly output faces alone: a primitive's input face enters nothing, since
 diff --git a/src/declare.jl b/src/declare.jl
-index 5e2cef0b..d5ada2e0 100644
+index 8502a6e5..45bad7fd 100644
 --- a/src/declare.jl
 +++ b/src/declare.jl
-@@ -929,22 +929,74 @@ function classify_bundle_field(family::Symbol, tier::Tier, field::Symbol)
-     :illegal_for_family
- end
+@@ -994,22 +994,74 @@ bundle_read_reason(family::Symbol, tier::Tier, withheld::Vector{Symbol}, field::
+     family === :y_feedthrough && field === :u && !isempty(withheld) ?
+         :no_feedthrough : classify_bundle_field(family, tier, field)
  
 -# --- probe values (§9.3) -----------------------------------------------------
 +# --- probe values (§9.3, D-501) -----------------------------------------------
@@ -208,7 +208,7 @@ index 5e2cef0b..d5ada2e0 100644
  
  # --- the user-code frame (§13.2, D-248) ---------------------------------------
  # Every user-authored method the framework invokes is reached through one of the
-@@ -1027,6 +1079,7 @@ function at_component(thunk, path::String)
+@@ -1100,6 +1152,7 @@ function at_component(thunk, path::String)
              throw(DiagnosticError(UserCodeFraming(path = path, fn = framing.fn,
                                                    bundle = framing.bundle,
                                                    inputs = framing.inputs,
@@ -217,7 +217,7 @@ index 5e2cef0b..d5ada2e0 100644
          end
          rethrow()
 diff --git a/src/diagnostics.jl b/src/diagnostics.jl
-index 703bdd83..d0b23ae3 100644
+index 9faac044..24b97386 100644
 --- a/src/diagnostics.jl
 +++ b/src/diagnostics.jl
 @@ -816,21 +816,40 @@ function message(d::RatesViolation)
@@ -273,7 +273,7 @@ index 703bdd83..d0b23ae3 100644
  
  "§8.5, D-211, D-212: two children under one name — a bare container key against the sugar, a sibling field, or a plain duplicate."
  Base.@kwdef struct ChildNameCollision <: Diagnostic
-@@ -1209,14 +1228,21 @@ Base.@kwdef struct UserCodeFraming <: Diagnostic
+@@ -1222,14 +1241,21 @@ Base.@kwdef struct UserCodeFraming <: Diagnostic
      fn::String                               # the method's name
      bundle::Vector{Symbol} = Symbol[]        # the bundle's field names; empty for a declaration
      inputs::String = ""                      # the synthesized inputs as a spelling; empty without `u`
@@ -333,7 +333,7 @@ index 6f3f037e..1fb00147 100644
  
  """
 diff --git a/test/test_build.jl b/test/test_build.jl
-index ce853f56..186ceb81 100644
+index 00d43e6f..dcf7f0d9 100644
 --- a/test/test_build.jl
 +++ b/test/test_build.jl
 @@ -680,18 +680,23 @@ end
@@ -630,7 +630,7 @@ index d4e6b6a1..20c4d14a 100644
  
      @testset "publication: one immutable value per frame-top boundary (§11.2)" begin
 diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
-index edd3db2b..31c3152a 100644
+index fe97bb6c..7003edf3 100644
 --- a/test/test_diagnostics.jl
 +++ b/test/test_diagnostics.jl
 @@ -386,7 +386,14 @@ function diagnostics_kind_set()

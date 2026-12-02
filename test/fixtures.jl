@@ -1663,6 +1663,30 @@ y_types(::PhaseMode) = (phase = Symbol, y = Float64)
 
 y_state(::PhaseMode, (; m)) = (phase = m.phase, y = m.phase === :idle ? 0.0 : 1.0)
 
+# --- a container root input (§9.3, D-501) ---------------------------------------
+# A root input the synthesis chain values from its parts, a complex level beside
+# an enum, for the paths that write or read one: `stage!`, a condition, trim and
+# the face reads.
+
+const Knob = @NamedTuple{z::ComplexF64, gear::Gear}
+
+"""A lag on a knob: ẋ = g·re(z) − x, the gain `g` 2 in gear `down` and 1 in `up`."""
+struct KnobLag <: AbstractComponent end
+
+x_init(::KnobLag) = (x = 0.0,)
+u_types(::KnobLag) = (knob = Knob,)
+y_types(::KnobLag) = (x = Float64,)
+
+y_state(::KnobLag, (; x)) = (x = x.x,)
+x_deriv(::KnobLag, (; x, u)) = (x = (u.knob.gear === down ? 2 : 1) * real(u.knob.z) - x.x,)
+
+knob_lag() = fed(KnobLag(), :knob)
+
+# The knob read back by its face and by one leaf, off a model's live cells.
+read_knob(model::Model{T}) where {T} =
+    gather_reads(_compile_reads(reads(knob = get_input_face(:in), re = get_input_face("in.z.re")),
+                                model.deployment.build, T), model.exec)
+
 # --- the periphery's coverage set: devices and bindings (§11.3, §11.6) ----------
 
 """

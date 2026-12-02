@@ -147,9 +147,10 @@ What the cell will hold: an accepted `Float64` arrival stored into the
 activation buffer *is* a zero-partial, so the probe hands downstream the
 embedded value rather than the literal the stage returned. Without this the
 probe's product types diverge from the ones the runtime gather produces. The
-lift is leaf by leaf, exactly where `_accepts` admitted it: a `Float64` leaf
-at a position `P` declares `T`; every other leaf, a pinned `Float64`, a `Bool`,
-an enum, passes through.
+layout lifts a root input's probe value, synthesized at the declared type, the
+same way (§9.3). The lift is leaf by leaf, exactly where `_accepts` admitted
+it: a `Float64` leaf at a position `P` declares `T`; every other leaf, a pinned
+`Float64`, a `Bool`, an enum, passes through.
 """
 _embed(::Type{P}, v, ::Type{T}) where {P,T} =
     typeof(v) === P ? v :
@@ -441,18 +442,29 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
             continue
         end
         place!("", :root_input, face, cell_type) || continue
-        # §9.3, D-051: the synthesis chain ends at `P()`, and a type reaching
-        # it with no zero-argument constructor has no probe value. Collected,
-        # beside the placement refusals above. A `MethodError` out of an
-        # author's override is the override's own and propagates.
+        # §9.3, D-501: synthesized at the declared type, so user code never
+        # meets the activation's scalar, then lifted to the cell. The chain
+        # knows no face: its miss becomes the diagnostic here, collected beside
+        # the placement refusals above, and its framed throw gets the face
+        # filled in, fail-fast.
+        declared = structure.root_types[i]
         value = try
-            probe_value(cell_type)
+            synthesize_probe_value(declared)
         catch err
-            (err isa MethodError && _framework_synthesis(cell_type)) || rethrow()
-            push!(diags, MissingProbeValue(face = face, declared = cell_type))
-            continue
+            if err isa ProbeValueMiss
+                push!(diags, MissingProbeValue(face = face, declared = declared,
+                                               reason = err.reason, inner = err.inner,
+                                               cause = err.cause, observed = err.observed))
+                continue
+            elseif err isa DiagnosticError{UserCodeFraming} && err.carried.inner !== nothing
+                framing = err.carried
+                throw(DiagnosticError(UserCodeFraming(fn = framing.fn, face = face,
+                                                      inner = framing.inner,
+                                                      cause = framing.cause)))
+            end
+            rethrow()
         end
-        push!(root_inputs, (face, value))
+        push!(root_inputs, (face, _embed(cell_type, value, T)))
     end
     isempty(diags) || throw(DiagnosticError(diags))
     # Assembly output faces alone: a primitive's input face enters nothing, since

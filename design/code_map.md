@@ -124,9 +124,12 @@ Spec: §11.2, §11.4, §11.6, §14.4.
   root-input type, which has two refusals, `AbstractAtRoot` and
   `RootInputTypeConflict`.
 - The probe and the event probe. The dead-stage rule applies at both stage
-  probes, and `cell_layout` raises `MissingProbeValue` (§9.3).
+  probes. `cell_layout` synthesizes each root input's probe value at its
+  declared type and lifts it to the cell with `_embed`. It turns the chain's
+  `ProbeValueMiss` into `MissingProbeValue`, collected, and fills the face into
+  its `UserCodeFraming`, fail-fast (§9.3, §13.2).
 - `ProbeTag`/`ProbeDual`, the canonical probe scalar (§9.4).
-- The probe's embedding of products, `_embed`.
+- The probe's embedding of products and of root inputs' probe values, `_embed`.
 - The return checks `_check_derivative`, `_check_update`, `_check_state_write`
   and `_check_handler` hold a return to the declared shape, bare or named,
   a bare store's failure on its letter (§9.5, D-438).
@@ -188,7 +191,7 @@ Spec: §11.2, §11.4, §11.6, §14.4.
 Spec: §5.3, §5.5, §6.3, §13.8, §6.1, §7.1, §7.3, §8.2, §9.1–§9.4, §9.7, §10.4, §13.2,
 §13.5, D-012, D-051, D-179, D-208, D-210, D-229, D-235, D-236, D-237,
 D-248, D-250, D-252, D-253, D-256, D-261, D-263, D-289, D-315, D-316, D-437,
-D-438, D-465, D-468, D-500.
+D-438, D-465, D-468, D-500, D-501.
 
 ### `src/checkpoint.jl`
 
@@ -367,7 +370,13 @@ The declaration layer:
   `bundle_read_reason`, `:no_feedthrough` for a read of `u` the marks
   withhold whole, `classify_bundle_field`'s class otherwise, shared by
   `invoke_probed` and `_species`.
-- `probe_value`, with its enum arm (D-051).
+- `probe_value`, the synthesis chain over the leaf walk's four arms, and
+  `synthesize_probe_value`, its one call at the root and at every part, which
+  frames an author's throw as `UserCodeFraming` and refuses a value of another
+  type. The chain's miss is `ProbeValueMiss`, a private exception on the type it
+  failed on, raised through `_refusing`, which `_passes_chain` lets through
+  every catch in the chain; `_construct` builds a value from its parts' with
+  leaves.jl's `reconstruct` (§9.3, §13.2, D-501).
 - The connection declarations `local_wires`, `input_wires` and
   `output_wires`, beside `transparent_container`.
 - The optional declaration `stop_reason` (D-316).
@@ -390,7 +399,7 @@ The declaration layer:
 
 Spec: §2.3, §5.2, §6.3, §8.1, §8.2, §8.5–§8.7, §9.3, §9.7, §13.5, Appendix B, D-051,
 D-179, D-185, D-195, D-211, D-246, D-248, D-263, D-289, D-316, D-437, D-438,
-D-459, D-478, D-500.
+D-459, D-478, D-500, D-501.
 
 ### `src/deployment.jl`
 
@@ -1682,6 +1691,9 @@ The suite's fixtures:
   bare ports two levels down, wired by their faces `u` and `y` (D-437).
 - `pinned_fanout()`, a root input pinned by tier and by declaration beside a
   tolerant consumer, and one pinned by nothing (D-468).
+- `KnobLag` and `knob_lag()`, a root input of a container type the synthesis
+  chain values from its parts, with `read_knob`, its face and one leaf read
+  back (§9.3, D-501).
 - `unticked_scope()`, a `Relative` key on an assembly of continuous
   components and no anchor, which deploys with no base tick (D-484).
 - `tick_alarmed`, the tick-detected stop request over `TickAlarm` (§6.3,

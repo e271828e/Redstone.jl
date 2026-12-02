@@ -277,6 +277,21 @@ function test_trim()
         @test report.committed_checks === (;)
     end
 
+    @testset "a decision lands in a container root input, and the input reads back (§9.3, §14.7, §14.8)" begin
+        # The knob's real part holds the lag at x = 0.6 in gear `down`, the gain
+        # 2, so 2·re(z) = 0.6; the baseline's gear `up` would give 0.6.
+        decide_re(d) = combine(at("c", set(x = (x = 0.6,))),
+                               set(u = (in = (z = complex(d.re, 0.0), gear = down),)))
+        problem = TrimProblem(guess = (re = 0.0,), lower = (re = -Inf,), upper = (re = Inf,),
+                              condition = decide_re, reads = reads(ẋ = get_deriv("c", :x)),
+                              residuals = (r, d) -> (hold = r.ẋ,), tolerances = (hold = 1e-12,))
+        sim = Simulation(knob_lag(); Δt_frame = 1//10)
+        report = trim!(sim, problem; baseline = set(u = (in = (z = 0.0im, gear = up),)))
+        @test report.converged && report.solution.re ≈ 0.3
+        @test read_knob(sim.model) === (knob = (z = complex(report.solution.re, 0.0), gear = down),
+                                        re = report.solution.re)
+    end
+
     @testset "an iterative nonlinear problem converges, the box picking the branch (§14.7)" begin
         sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
         report = trim!(sim, θ_problem(); baseline = pend_base())

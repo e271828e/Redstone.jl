@@ -386,7 +386,14 @@ function diagnostics_kind_set()
             RatesViolation(path = "a", reason = :offset, key = :b, value = 3//1),
             RatesViolation(path = "a", reason = :unknown_child, key = :z, candidates = ["b"]),
             RatesViolation(path = "a", reason = :continuous_child, key = :b),
-            MissingProbeValue(face = :in, declared = Float64),
+            MissingProbeValue(face = :in, declared = @NamedTuple{p::Pair{Float64,Float64}}, reason = :refused,
+                              inner = Pair{Float64,Float64}, cause = ArgumentError("too low")),
+            MissingProbeValue(face = :in, declared = Rational{Int}, reason = :refused,
+                              inner = Rational{Int}, cause = ArgumentError("too low")),
+            MissingProbeValue(face = :in, declared = SVector{2,Float64}, reason = :refused,
+                              inner = SVector{2,Float64}, cause = ArgumentError("too low")),
+            MissingProbeValue(face = :in, declared = Tuple{Float64,Some{Float64}}, reason = :wrong_type,
+                              inner = Some{Float64}, observed = Float64),
             ChildNameCollision(path = "a", name = "b", reason = :sample_times_sugar,
                                declarations = ["container field `kids`, element `b`"], field = :kids),
             ChildNameCollision(path = "a", name = "b", reason = :sibling_field,
@@ -463,6 +470,9 @@ function diagnostics_kind_set()
             HandlerReturnKey(path = "a/b", event = :snap, key = :s, stores = [:x, :m]),
             UserCodeFraming(path = "a/b", fn = "y_state", bundle = [:x, :t],
                             inputs = "", cause = ErrorException("boom")),
+            UserCodeFraming(fn = "probe_value", face = :in, inner = Some{Float64},
+                            cause = ErrorException("boom")),
+            UserCodeFraming(fn = "Some", inner = Some{Float64}, cause = ErrorException("boom")),
             # Deployment, periphery and services
             MissingInit(op = :run!, status = :built),
             ServiceLifecycle(op = :attach!, status = :running, legal = [:built, :initialized]),
@@ -1231,12 +1241,32 @@ function diagnostics_kind_set()
         @test occursin("names no `throtle`", rendered) &&
               occursin("throttle, brake", rendered)
 
-        # The synthesis chain's miss names the face, the type with its parameters,
-        # and both remedies (§9.3, D-051).
-        rendered = message(MissingProbeValue(face = :pilot, declared = NamedTuple{(:a,),Tuple{Float64}}))
-        @test occursin("probe_value(::Type{", rendered) &&
-              occursin("zero-argument constructor", rendered)
-        @test occursin("at face `pilot`", rendered) && occursin("Float64", rendered)
+        # The synthesis chain's miss names the face, its declared type, the type
+        # it failed on with its parameters, the remedies that type's arm consults,
+        # and the cause (§9.3, D-501).
+        rendered = message(MissingProbeValue(face = :pilot, declared = @NamedTuple{p::Pair{Float64,Float64}},
+                                             reason = :refused, inner = Pair{Float64,Float64},
+                                             cause = ArgumentError("too low")))
+        @test startswith(rendered, "root input `pilot` declares `@NamedTuple{p::Pair{Float64, Float64}}`")
+        @test occursin("the constructor of `Pair{Float64, Float64}` refused its fields' probe values — " *
+                       "define `probe_value(::Type{Pair{Float64, Float64}})` or a zero-argument " *
+                       "constructor `Pair{Float64, Float64}()` (§9.3)", rendered)
+        @test endswith(rendered, "\n  cause: ArgumentError: too low")
+        # A real takes `zero` and a static array its elements', so a method is
+        # their one remedy.
+        rendered = message(MissingProbeValue(face = :pilot, declared = Rational{Int}, reason = :refused,
+                                             inner = Rational{Int}, cause = ArgumentError("too low")))
+        @test occursin("`Rational{Int64}` is a `Real`, which takes `zero`, and `zero` threw — define " *
+                       "`probe_value(::Type{Rational{Int64}})` (§9.3)", rendered)
+        rendered = message(MissingProbeValue(face = :pilot, declared = SVector{2,Float64}, reason = :refused,
+                                             inner = SVector{2,Float64}, cause = ArgumentError("too low")))
+        @test occursin("refused its elements' probe values — define " *
+                       "`probe_value(::Type{$(SVector{2,Float64})})` (§9.3)", rendered)
+        # A value of another type names both types, and has no cause.
+        rendered = message(MissingProbeValue(face = :pilot, declared = Tuple{Float64,Some{Float64}},
+                                             reason = :wrong_type, inner = Some{Float64}, observed = Float64))
+        @test endswith(rendered, "the value synthesized for `Some{Float64}` is a `Float64` — a " *
+                                 "`probe_value` method returns a value of the type it is called at (§9.3)")
 
         # The empty selection states the fix with the list in hand: the selector
         # named, and the faces it kept nothing of (§8.8, D-251).
@@ -1297,6 +1327,15 @@ function diagnostics_kind_set()
         @test occursin("read its declarations",
                        message(UserCodeFraming(path = "a/b", fn = "x_init",
                                                cause = ErrorException("boom"))))
+        # A probe value's method is named as called, at its root input (§9.3).
+        rendered = message(UserCodeFraming(fn = "probe_value", face = :pilot, inner = Some{Float64},
+                                           cause = ErrorException("boom")))
+        @test startswith(rendered, "root input `pilot`: `probe_value(::Type{Some{Float64}})` threw " *
+                                   "while the build synthesized a probe value (§9.3, §13.2)")
+        @test occursin("boom", split(rendered, "cause:")[2])
+        @test startswith(message(UserCodeFraming(fn = "Some", inner = Some{Float64},
+                                                 cause = ErrorException("boom"))),
+                         "`Some{Float64}()` threw while the build synthesized a probe value")
         # A non-empty `u` prints the synthesized inputs beside the bundle.
         @test occursin("inputs (in = 0.0,)",
                        message(UserCodeFraming(path = "a/b", fn = "y_feedthrough",

@@ -58,24 +58,6 @@ item changes what the spec says, the spec edit is part of the item.
   README keeps its quick start, shows three of the chapters condensed with
   the plot and the diagram, and links to the tutorial; the interactive part
   is the binding's few lines until the live inspector gives a recording.
-- **`probe_value`'s chain mirrors the leaf walk** (§9.3, §13.2, D-051,
-  D-501). The chain refused a root input typed as a `Tuple`, a `NamedTuple`,
-  a `Number` that is no `Real`, a static array whose element type has no
-  `zero`, or a struct its author does not own, and the remedy it named was
-  type piracy. D-501 rules the cure: a walked type with no zero-argument
-  constructor is built from its fields' probe values, the build synthesizes
-  at the declared type and lifts the value to each activation, and a miss
-  names the type it failed on with its cause. Stage reached: the docs commit
-  has landed, with D-501. The prototype is built and verified in the scratch
-  worktree `../Redstone.jl-worktrees/probe_value`, cut at `3c347ebb`, with
-  the gate at 11307 of 11307, and it is the implementation. The readings
-  round is held and every reading is ruled. The record, the rebase onto the
-  tip, the code commit, the cold review and the push are left. The rulings
-  R1 to R8 are in the draft record
-  `../Redstone.jl-worktrees/probe_value_record.md`, which becomes
-  `design/increments/20261202_probe_value/notes_probe_value.md` with the
-  record's commit. It precedes the API audit, whose friction review would
-  otherwise meet these refusals.
 - **The API audit.** The API is reviewed as a whole before the release: the
   friction review first, then the exported-name audit. Until the second
   runs the module exports nothing (D-226). It decides the export list, the

@@ -9,8 +9,11 @@ D-501. Drafted on 2026-12-02 at `f3bf90fd`.
 One high-tier agent prototyped in the scratch worktree
 `/Users/miguel/.julia/dev/Redstone.jl-worktrees/probe_value`, cut at
 `3c347ebb`. Its patch is `probe_value_tip.patch` in this folder: 10 files,
-426 lines added and 75 removed. It applies on `f3bf90fd` as it stands,
-since master moved in `design/` alone meanwhile. The agent's two reports
+426 lines added and 75 removed. The patch is the rebased one, taken
+against `e2302de4`, the tip after the input mark's code commit `bde15d9b`.
+The rebase met two conflicts, in `src/declare.jl` and
+`design/code_map.md`, each side adding lines beside the other's, and the
+coordinator resolved both by keeping both sides. The agent's two reports
 are `prototype/report_1.md` and `prototype/report_2.md`, and its notes
 `prototype/agents_notes.md`. It was stopped by accident before its third
 report, with its last revision built and its mutants run. The coordinator
@@ -158,9 +161,12 @@ Line ranges are the patched tree's.
   diagnostics +22, dataplane +3, conditions +2, trim +2.
 - **After C1**, the routed runners alone, run by the coordinator
   (`probes/run_routed5.log`): 3417 pass, exit 0, with build at 484, six
-  more than the gate's 478, and diagnostics at 1137. The gate has not
-  run on this last revision. The cold reviewer runs it.
-- **The `Dual` sweep**: 147 covered, 63 skipped, 110 refused, against
+  more than the gate's 478, and diagnostics at 1137.
+- **After the rebase** onto `e2302de4`, in the scratch worktree: the gate
+  at 11345 of 11345, exit 0 (`probes/gate_rebased.log`), which is the
+  input mark's 11274 plus this increment's 71. The examples at 337 of 337
+  (`probes/examples_rebased_tail.txt`).
+- **The `Dual` sweep**, before the rebase: 147 covered, 63 skipped, 110 refused, against
   144, 63 and 111. `KnobLag` is new and covered. `BundleA` and
   `FrameReader` now build alone as roots and moved from refused to
   covered. `Misprobed` moved from passed-through to refused. The pinned
