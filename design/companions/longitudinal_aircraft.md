@@ -504,12 +504,12 @@ the 50 m step with the cascade in command, the standby tracker peaks
 own law in one tick, and is back under 0.1 rad 50 ms after the step. It then stays
 within 0.033 rad over `[5.5, 60)` s and 0.011 rad over `[15, 60)` s, and
 within 0.017 of the throttle. With the tracker in command, the standby
-cascade's pitch-rate loop stays within 0.011 rad of the elevator command
-over `[15, 60)` s and its airspeed loop within 0.017 of the throttle. At a
+cascade's pitch-rate loop stays within 0.010 rad of the elevator command
+over `[15, 60)` s and its airspeed loop within 0.015 of the throttle. At a
 handover to the tracker at 60 s, in steady flight, the elevator command
-jumps by 0.0037 rad, and behind its actuator the elevator changes by at
+jumps by 0.0036 rad, and behind its actuator the elevator changes by at
 most 2.3e-4 rad between two snapshots in the tenth of a second that
-follows. Back to the cascade the command jumps by 0.0032 rad. For scale, in steady flight the tracker's own command moves by
+follows. Back to the cascade the command jumps by 0.0028 rad. For scale, in steady flight the tracker's own command moves by
 up to 0.010 rad from one snapshot to the next, against the cascade's
 0.0024, and the surface by 4.4e-4 against 1.3e-4. The tracker multiplies
 each measurement by its entry of `K_fbk` 200 times a second, with no
@@ -517,10 +517,10 @@ filter and no estimator before the gains, so the sensors' noise reaches
 the elevator command.
 
 In the middle of the climb, at 10 s, the handover to the tracker jumps the
-elevator command by 0.0135 rad and the throttle command by 0.018, and the
-surface changes by at most 6.7e-4 rad between two snapshots. Back to the cascade there the elevator command
-jumps by 3.6e-4 rad and the throttle by 0.013. During the pull-up itself,
-at 7 s, the jumps are 0.028 rad into the tracker and 0.005 rad back to the
+elevator command by 0.0137 rad and the throttle command by 0.018, and the
+surface changes by at most 6.8e-4 rad between two snapshots. Back to the cascade there the elevator command
+jumps by 2.7e-4 rad and the throttle by 0.018. During the pull-up itself,
+at 7 s, the jumps are 0.028 rad into the tracker and 0.004 rad back to the
 cascade. A standby controller matches the value of the command in force
 and not its slope. After a handover in a climb the command therefore moves
 on at the new law's pace, about 0.026 rad in the tenth of a second after
