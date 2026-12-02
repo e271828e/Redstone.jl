@@ -3,7 +3,7 @@
 #
 #     julia --project=. design/prototypes/dual_model_uses.jl
 #
-# Verified: 2026-11-26, on the tree of commit 4ee82793.
+# Verified: 2026-12-02, on the tree of commit f8f28b5f.
 
 using Redstone, ForwardDiff, LinearAlgebra, Printf
 using Redstone: AbstractComponent, Group, Model, init!, frame!, state, signal, set, at, combine,
@@ -103,8 +103,8 @@ end
 # --- 3. the limit: a sampled law in the loop ---------------------------------------
 
 println("\n== 3. the limit: a sampled law in the loop")
-nominal = Model(closed_loop(); Δt_frame = 1//50)
-dual = Model(closed_loop(), D; Δt_frame = 1//50)
+nominal = Model(closed_loop(); Δt_frame = 1//50, Δt_base = 1//50)
+dual = Model(closed_loop(), D; Δt_frame = 1//50, Δt_base = 1//50)
 held = Model(open_loop(); Δt_frame = 1//50)                    # the pendulum under the held torque
 init!(nominal, at("c", set(x = (θ = 0.5, ω = 0.0))))
 init!(dual, at("c", set(x = (θ = seed(0.5, 1), ω = seed(0.0, 2)))))

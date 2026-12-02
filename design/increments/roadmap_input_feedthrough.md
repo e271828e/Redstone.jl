@@ -415,8 +415,10 @@ What the sweep decided that this section had not stated:
   `DeadFeedthroughStage` and `ThrowingFeedthrough`. `DirectRequester`
   stays, since its "direct" is a publisher that is not nested.
 - `design/prototypes/dual_model_uses.jl` is swept, since it runs against
-  the core. It no longer runs to its end, for a reason older than the
-  sweep, which `pending.md` records.
+  the core. It stopped in its section 3 for an older reason: since
+  `7137d984` the core no longer takes the base tick from the frame. Its
+  closed loop now passes `Δt_base`, and every number its companion quotes
+  is unchanged.
 - The spec's code lines that the longer name pushes past 80 columns stay
   long, as many already were.
 - `LQRTracker`'s docstring writes its bare state `u_int` in its formulas,

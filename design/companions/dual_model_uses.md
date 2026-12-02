@@ -196,8 +196,8 @@ closed_loop() = Group((; c = Pendulum(), ctl = SampledGain(4.0));
                       local_wires = ("c/θ" => "ctl/θ", "ctl/u" => "c/u"))
 ```
 
-Both models start from $\theta_0 = 0.5$ at rest and run frames of 20 ms, the
-law ticking once a frame. After `init!` both hold $u = -2$, which [D-481][d-481]
+Both models start from $\theta_0 = 0.5$ at rest and run frames of 20 ms at a
+base tick of one frame, so the law ticks once a frame. After `init!` both hold $u = -2$, which [D-481][d-481]
 establishes at the `Dual`. Then:
 
 | frame | $\theta$ nominal | $\theta$ at the `Dual` | difference | $u$ nominal | $u$ at the `Dual` |

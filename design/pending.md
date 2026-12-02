@@ -219,14 +219,6 @@ breaking user code, and each may benefit from user feedback first.
   retires D-484's last bullet. The inspector ruled so for its timing tab
   on 2026-11-29 (`RedstoneInspector.jl/design/deployment_overlay.md`
   answer 9) and does not wait on this.
-- **`design/prototypes/dual_model_uses.jl` stops in its section 3**
-  (§9.2). Run on 2026-12-02, its sections 1 and 2 print and its section 3
-  throws `DeploymentInvalid`: `ctl` is unanchored and needs the base tick.
-  Its header says it was verified on 2026-11-26 at `4ee82793`, so a core
-  change since then, not the stage's rename, broke it. The script is the
-  source of every number `design/companions/dual_model_uses.md` quotes.
-  To do: pass `Δt_base` or anchor the scope, rerun, compare the numbers
-  with the companion's and update the header.
 
 ## Deviations
 
