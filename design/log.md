@@ -499,6 +499,7 @@ were derived.
 | [D-498][d-498] | Exclude a harness `stage!` and a roster change under the roster's lock | ratified |
 | [D-499][d-499] | Clear the execution cursor's component as each pass over the entries returns | ratified |
 | [D-500][d-500] | Mark an input that no output stage reads with `NoFeedthrough{P}` | ratified |
+| [D-501][d-501] | Mirror the leaf walk in `probe_value`'s chain and synthesize at the declared type | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -1826,6 +1827,11 @@ missing-method error names face + type; probe values strictly probe-scoped
 **Spec.** [§6.1][s6-1], [§9.3][s9-3]
 
 **Rationale.** Recorded only through the rejections below.
+
+Annotation (2026-12-02): amended by [D-501][d-501]. The chain mirrors the leaf walk,
+and a type with no `T()` is built from its fields' probe values. The error is
+a refusal with its cause, no longer a missing method. The build synthesizes at
+the declared type. The probe-scoping stands.
 
 **Rejected.**
 - *Inputs declared by value à la `init_x`:* reads as an unwired-input default —
@@ -10533,6 +10539,10 @@ the repeated re-reads of `init_m` on the way. The context payload reads
 "including synthesized inputs" as a spelling because the values would be
 instances of the author's own port types, which [§13.2][s13-2] keeps out of every
 payload and [D-216][d-216] licenses as spellings.
+
+Annotation (2026-12-02): amended by [D-501][d-501]. A root input's `probe_value`
+method and its zero-argument constructor are framed too, and that frame
+carries the face and the type under the root's path.
 
 **Rejected.**
 - *Framing [D-142][d-142]'s list alone:* leaves the declarations the one user-code
@@ -23250,6 +23260,90 @@ The flag also defaults to 0, so a forgotten call is the unsafe case there.
 Here an unmarked input is the conservative one, and both margins are
 enforced.
 
+### D-501 — Mirror the leaf walk in `probe_value`'s chain and synthesize at the declared type
+
+**Status.** ratified
+
+**Position.** `probe_value`'s framework methods mirror the leaf walk, and the
+build synthesizes a root input's probe value at its declared type. The
+bundled rulings:
+
+- The chain has the walk's four arms. A `Real` takes `zero(T)`, an enum its
+  first instance, and a static array its element type's probe value, element
+  by element. Any other walked type takes `T()` where it has one, and
+  otherwise its constructor applied to its fields' probe values.
+- An author's `probe_value` method wins at any depth, since the chain values
+  every part through `probe_value`. A struct, a `Tuple` and a `NamedTuple`
+  consult `T()`. A real and a static array do not.
+- The build calls the chain at the declared root-input type and lifts the
+  value to each activation's cell type leaf by leaf, as a `Float64` product
+  embeds. A method or a `T()` never meets a `Dual`.
+- A type the chain cannot value is `MissingProbeValue`, collected, with the
+  reason `:refused` and the refusal as its cause. It names the face, the
+  declared type, the type the chain failed on and the remedies that reach
+  that type.
+- A `probe_value` method that returns a value of another type is
+  `MissingProbeValue` with the reason `:wrong_type`, at any depth.
+- A `probe_value` method or a `T()` that throws is `UserCodeFraming`,
+  fail-fast, carrying the face and the type. An interrupt passes unframed.
+
+Amends [D-051][d-051] and [D-248][d-248].
+
+**Spec.** [§9.3][s9-3], [§13.2][s13-2], [Appendix C][sC], [Appendix D][sD]
+
+**Rationale.** [D-051][d-051]'s chain ended at `T()`, so it refused every type with
+neither a `zero` nor a zero-argument constructor. Measured on 2026-12-02,
+those were a `Tuple`, a `NamedTuple`, a `Number` that is no `Real`, a static
+array of enums, of `NamedTuple`s or of structs, and any struct the author of
+the model does not own, such as a `Pair`, a range or a `DateTime`. None of
+them holds an invariant. The remedy the message named was a `probe_value`
+method on the type, which is type piracy where the type is Base's or a
+package's.
+
+Every type that passes placement can already be rebuilt from its leaves, by
+the constructor the walk calls at each gather. One rule therefore values them
+all, with no list of kinds to keep complete. A value the constructor admits
+is type-valid, and stage code is total over type-valid inputs ([D-142][d-142]). A
+constructor that enforces an invariant refuses the parts' values, and that
+refusal is the one case where the author must state a default. The miss says
+so, with the refusal as its cause.
+
+The chain ran at each activation's cell type. A method or a `T()` written at
+`Float64`, as the old message spelled the remedy, then failed at the first
+`Dual` activation, and the message named a `Dual` type. The probe already
+lifts a `Float64` stage product to the cell it lands in. A root input's value
+takes the same lift, so user code is called at the declared type alone.
+
+The old chain told a missing synthesis from an author's bug by reading a
+`MethodError` and the owner of the top type's method. That reported a `T()`
+whose body has its own `MethodError` as missing, let a partial `@kwdef` throw
+raw, and sent a method returning another type to a framework self-check. The
+chain now signals its own miss, and every throw of user code is framed as
+[§13.2][s13-2] frames the rest. The probes and the mutants are in
+`increments/20261202_probe_value/`.
+
+**Rejected.**
+- *One arm per kind, for a `Number`, a `Tuple` and a `NamedTuple`, with a
+  struct left at `T()`:* cannot close the class of structs the author of the
+  model does not own, whose remedy stays piracy. A `NamedTuple` would build
+  where the struct with the same fields would not.
+- *Superseded position — `T()` as the chain's end and a missing method as the
+  error ([D-051][d-051]):* refuses the kinds above, and its detection misreads a
+  nested author's `MethodError` once an arm recurses.
+- *Synthesis at each activation's cell type:* a default written at `Float64`
+  fails at the first `Dual` activation, late and under a `Dual` type's name.
+- *`retype_value` as the lift:* converts every `Float64` leaf, and so fails on
+  a leaf the type pins, such as a `Float64` field of a struct with no
+  parameter.
+- *`T()` consulted by a real or a static array:* a static array type has a
+  zero-argument method that throws for every size but zero, so its author
+  would be blamed for a throw of the framework's making. A real is one leaf.
+- *An author's throw left raw, or reported as a miss:* raw, it names no face.
+  As a miss, it sends the author to write a method that exists.
+- *The type check at the top alone:* the lift rebuilt a value of the declared
+  type from a returned `Float64` in silence, and a nested value of another
+  type reached its parent's constructor as a refusal.
+
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
 [d-002]: #d-002--adopt-the-causal-port-based-paradigm
@@ -23725,6 +23819,7 @@ enforced.
 [d-498]: #d-498--exclude-a-harness-stage-and-a-roster-change-under-the-rosters-lock
 [d-499]: #d-499--clear-the-execution-cursors-component-as-each-pass-over-the-entries-returns
 [d-500]: #d-500--mark-an-input-that-no-output-stage-reads-with-nofeedthroughp
+[d-501]: #d-501--mirror-the-leaf-walk-in-probe_values-chain-and-synthesize-at-the-declared-type
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property

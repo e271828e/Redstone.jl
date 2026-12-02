@@ -56,31 +56,24 @@ item changes what the spec says, the spec edit is part of the item.
   README keeps its quick start, shows three of the chapters condensed with
   the plot and the diagram, and links to the tutorial; the interactive part
   is the binding's few lines until the live inspector gives a recording.
-- **`probe_value`'s chain misses types with no invariant of their own**
-  (§9.3, D-051). The build refuses a root input of three kinds as
-  `MissingProbeValue`, each measured on 2026-12-01:
-  - a `Tuple` or a `NamedTuple`, since the chain ends at the
-    zero-argument constructor and neither type has one;
-  - a `Number` that is not a `Real`, such as `ComplexF64`, since the first
-    arm covers `Real` alone and `Complex` has no zero-argument constructor;
-  - a static array whose element type has no `zero`, such as an `SVector`
-    of enums, of `NamedTuple`s or of structs with a default, since that
-    arm calls `zero(P)`.
-
-  None of these types has a constructor that could hold an invariant. The
-  remedy the diagnostic names is a `probe_value` method on the container,
-  which is type piracy where every type in it is Base's, as for
-  `ComplexF64`. The cure gives each kind an arm that builds the value from
-  its parts': `zero` for a `Number`, the element type's `probe_value` for a
-  static array, and each field's for a tuple. A user's struct stays the one
-  type whose author states a default. The change amends §9.3 and D-051,
-  and tests each path that reads or writes a root input on such a face:
-  `stage!`, `get_input_face`, a condition and trim. A container holding a
-  struct with no value then fails inside its arm, and the diagnostic must
-  name the inner type, not the container. A Unitful quantity is a `Number`
-  with one field, so the `Number` arm would cover it too, untested. It
-  precedes the API audit, whose friction review would otherwise meet
-  these refusals.
+- **`probe_value`'s chain mirrors the leaf walk** (§9.3, §13.2, D-051,
+  D-501). The chain refused a root input typed as a `Tuple`, a `NamedTuple`,
+  a `Number` that is no `Real`, a static array whose element type has no
+  `zero`, or a struct its author does not own, and the remedy it named was
+  type piracy. D-501 rules the cure: a walked type with no zero-argument
+  constructor is built from its fields' probe values, the build synthesizes
+  at the declared type and lifts the value to each activation, and a miss
+  names the type it failed on with its cause. Stage reached: the docs commit
+  has landed, with D-501. The prototype is built and verified in the scratch
+  worktree `../Redstone.jl-worktrees/probe_value`, cut at `3c347ebb`, with
+  the gate at 11307 of 11307, and it is the implementation. The readings
+  round is held and every reading is ruled. The record, the rebase onto the
+  tip, the code commit, the cold review and the push are left. The rulings
+  R1 to R8 are in the draft record
+  `../Redstone.jl-worktrees/probe_value_record.md`, which becomes
+  `design/increments/20261202_probe_value/notes_probe_value.md` with the
+  record's commit. It precedes the API audit, whose friction review would
+  otherwise meet these refusals.
 - **The API audit.** The API is reviewed as a whole before the release: the
   friction review first, then the exported-name audit. Until the second
   runs the module exports nothing (D-226). It decides the export list, the

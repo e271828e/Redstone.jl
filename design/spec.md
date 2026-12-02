@@ -5816,29 +5816,66 @@ computes nothing any consumer can read. The rule is the inert-component check
 Exactly one kind of terminal has no producer, the
 [root inputs](#g-root-input). **The build
 synthesizes their values via `probe_value(::Type)`** ([D-051][d-051]).
-Framework methods cover four kinds of type:
+**The framework's methods mirror the [leaf walk](#g-leaf-walk)** (the
+framework's derivation of per-activation types) ([D-501][d-501]). They cover the four
+kinds of type the walk meets:
 
-- `Real`, with `zero(T)`;
-- `Bool`, with `false`;
+- `Real`, with `zero(T)`, which is `false` for a `Bool`;
 - enums, with their first instance;
-- `StaticArray`, with `zero(T)`.
+- `StaticArray`, built element by element from the element type's
+  `probe_value`;
+- every other walked type, with its zero-argument constructor `T()` where one
+  exists, and otherwise built from its fields' probe values.
 
-The ultimate fallback is the zero-argument constructor `T()`. That is where
-well-behaved constrained types already put their valid default. For `RQuat`,
-an illustrative unit-quaternion type, `RQuat()` is the identity rotation. The
-`@kwdef`
-convention supplies such a default broadly.
+The last kind takes in a struct, a `Tuple` and a `NamedTuple`. Where the type
+has no `T()`, the build applies the constructor the walk uses to rebuild a
+value from its leaves. A tuple, a `NamedTuple`, a complex number and a struct
+with no invariant therefore need no method of their own, whoever owns the
+type.
 
-`probe_value` is overridable. A type whose valid default is not reachable that
-way declares its own method. That method is also the [seam](#g-seam) a
-[walked](#g-walked) type uses to state a constrained default. No method is a
-build error, in the didactic style. It names the [face](#g-face) and the type,
-and asks for one of the two fixes. Take the root input `pilot.elevator_axis`,
-the pilot's pitch-stick position, typed as the illustrative clamped scalar
-`Ranged{Float64, -1, 1}`. With no method, the build reports "no `probe_value` for
-`Ranged{Float64, -1, 1}` at face `pilot.elevator_axis` — define
-`probe_value(::Type{Ranged{Float64, -1, 1}})` or a zero-argument
-constructor".
+`T()` is where well-behaved constrained types already put their valid default.
+For `RQuat`, an illustrative unit-quaternion type, `RQuat()` is the identity
+rotation. The `@kwdef` convention supplies such a default broadly. A real and
+a static array never consult `T()`. A real is one leaf, and `zero` values it.
+A static array type has a zero-argument method that throws for every size but
+zero.
+
+`probe_value` is overridable, and **an author's method wins at any depth**
+([D-501][d-501]). The chain values every part through `probe_value`, so a method on an
+element type also serves the arrays and structs that hold it. A type whose
+valid default the chain cannot reach declares its own method. That method is
+also the [seam](#g-seam) a [walked](#g-walked) type uses to state a
+constrained default.
+
+**The build synthesizes at the root input's declared type and lifts the value
+to each [activation](#g-activation)** (the build's typed products at one
+scalar type) ([D-501][d-501]). The declared type is the root-input type the structure
+step fixed ([§8.2][s8-2]). The lift goes leaf by leaf, as a `Float64` product embeds
+into a cell ([§9.5][s9-5]). A method or a `T()` written at `Float64` therefore serves
+every activation, and neither ever meets a `Dual`.
+
+**A type the chain cannot value is `MissingProbeValue`, a collected build
+error** ([D-501][d-501]). The chain fails where a constructor refuses its fields' probe
+values, where a real's `zero` throws, and where a static array refuses its
+elements' values. A `probe_value` method that returns a value of another type
+is the same error. The diagnostic is didactic. It names the
+[face](#g-face), the declared type and the type the chain failed on, which may
+sit inside the declared one. It names the remedies that reach that type, and
+it carries the refusal as its cause. Take the root input `engine.mixture`, the
+fuel-to-air ratio a cockpit lever sets, typed as the illustrative clamped
+scalar `Ranged{Float64, 0.06, 0.09}`, a struct of one field. Its constructor
+refuses `0.0`, and the build reports "root input `engine.mixture` declares
+`Ranged{Float64, 0.06, 0.09}`, and the build synthesizes no probe value for
+it: the constructor of `Ranged{Float64, 0.06, 0.09}` refused its fields' probe
+values — define `probe_value(::Type{Ranged{Float64, 0.06, 0.09}})` or a
+zero-argument constructor `Ranged{Float64, 0.06, 0.09}()`". For a real or a
+static array the message names the method alone.
+
+**A `probe_value` method or a `T()` that throws is framed as
+`UserCodeFraming`** ([§13.2][s13-2], [D-501][d-501]). Either is user code, so its throw is the
+author's bug and not a missing value. The frame names the face and the method,
+and the build stops at it. A partial `@kwdef` reports here, since its `T()`
+exists and throws for want of a keyword.
 
 Synthesis never meets an abstract type. Root inputs are concrete by the
 tight-bound rule, and the root-input type is the consuming entry evaluated at
@@ -11662,7 +11699,9 @@ framing therefore renders first and the raw throw second. **The framed set is
 every user-authored method the build invokes** ([D-248][d-248]). The declarations of [§8.2][s8-2]
 and the probed functions of [§9.3][s9-3] are framed alike, each reached through one
 framing accessor rather than a bare call. A declaration takes no bundle, so only
-the plain framing applies to it. Three exceptions pass through the framing
+the plain framing applies to it. A root input's `probe_value` method and its
+zero-argument constructor are framed too, and that frame carries the face and
+the type under the root's path ([§9.3][s9-3], [D-501][d-501]). Three exceptions pass through the framing
 unwrapped, because none of them is user code failing. They are a `DiagnosticError`
 carrier a check inside the call threw, an `InternalInvariant` (the exception a
 framework self-check raises, outside the kind set) ([D-215][d-215]), and an
@@ -16296,7 +16335,10 @@ collection ([§9.2][s9-2], [D-250][d-250]).
   [D-459][d-459], [D-465][d-465], [§9.1][s9-1]), `:period`, `:offset`, `:unknown_child` (a deep key included) and
   `:continuous_child` (a `sample_times` key on a continuous child).
 - **`MissingProbeValue`** ([§9.3][s9-3]). Error · build · collected. Face
-  name, type.
+  name, declared type, the type the chain failed on, a `reason` and its
+  evidence ([D-501][d-501]). The reason is `:refused`, with the throw of a constructor
+  or of `zero` as `cause`, or `:wrong_type`, with the type of the value a
+  `probe_value` method returned.
 - **`ChildNameCollision`** ([§8.5][s8-5]). Error · build · collected as
   `ContainerMixed` is. Assembly path, the colliding child name, a `reason`,
   `:sample_times_sugar` (a bare container key against the `sample_times` sugar,
@@ -16399,7 +16441,9 @@ activation):
   Component path, which function, the bundle's field names, the synthesized
   inputs as a spelling, the original exception as `cause`. Every
   user-authored method the build invokes is framed, declarations included
-  ([D-248][d-248]).
+  ([D-248][d-248]). The frame of a root input's `probe_value` method or
+  zero-argument constructor carries the face and the type, under the root's
+  path ([D-501][d-501]).
 
 **Deployment, periphery and services:**
 
@@ -17514,8 +17558,11 @@ consumer on its producers' returns. Other [activations](#g-activation) re-run it
 
 <a id="g-probe-value"></a>**probe value / input synthesis** — the fabricated values a build-time [probe](#g-probe)
 runs on. `probe_value(::Type)` synthesizes them at the one kind of terminal
-with no producer, [root inputs](#g-root-input) (`zero(T)` for a number or a
-static array, `false`, the first enum value or `T()`, overridable). From there they flow the probe chain as the probed stages' own
+with no producer, [root inputs](#g-root-input), at the declared type. Its
+methods mirror the [leaf walk](#g-leaf-walk). A real takes `zero(T)`, an enum
+its first value, a static array its elements' values, and any other type
+`T()` or else its fields' values. An author's method overrides any of them
+([D-501][d-501]). From there they flow the probe chain as the probed stages' own
 returns ([§13.1][s13-1]). They are strictly probe-scoped, never an initial
 root-input value, and a structural barrier keeps the two apart ([§9.3][s9-3],
 [§14.6][s14-6]).
@@ -18571,6 +18618,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-498]: log.md#d-498--exclude-a-harness-stage-and-a-roster-change-under-the-rosters-lock
 [d-499]: log.md#d-499--clear-the-execution-cursors-component-as-each-pass-over-the-entries-returns
 [d-500]: log.md#d-500--mark-an-input-that-no-output-stage-reads-with-nofeedthroughp
+[d-501]: log.md#d-501--mirror-the-leaf-walk-in-probe_values-chain-and-synthesize-at-the-declared-type
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop
