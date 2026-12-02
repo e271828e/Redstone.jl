@@ -116,6 +116,38 @@ breaking user code, and each may benefit from user feedback first.
   §5.4's fallback archetype fits its own hop test. Each, with the
   coordinator's reading, is section 17 of
   `design/increments/20261202_drop_cycle_classification/notes_drop_cycle_classification.md`.
+- **A tracking controller in its own standby loop** (§5.3, §5.4, §8.3,
+  D-493). `DiscretePID`'s `y_direct` does not read `v`, which enters
+  `s_update` alone, but stage-2 conservatism presumes that `u` depends on
+  it. The standby pattern wires `v` from a switch that selects the
+  controller's own `u`, so the build refuses an `AlgebraicCycle` that is
+  artificial by §5.4's test. The tutorial's engage chapter breaks it with
+  a `UnitDelay` on each selected command, at one base tick of lag.
+  `PID`, `LQRTracker` and `DiscreteLQRTracker` have the same shape. The
+  refusal is recorded in `design/companions/pid_anti_windup.md`. Two
+  cures, discussed with the user on 2026-12-02 and not probed:
+  - Split the controller into an assembly. An assembly is a plain struct
+    with component fields (§8.4, D-039), so the type, its constructor and
+    the dispatch on `AbstractPID` stay. An integral child holds `q`,
+    publishes it from `y_state`, and updates from `r`, `y`, `v` and the
+    law's fresh `u`. A law child computes `u` from `q` as it stands. The
+    loop then ends at an input of a child with no stage-2 output, and the
+    order is the textbook's. The boundary is today's, and `q` travels on
+    an inner wire. Its costs: `q` becomes a declared port of the child,
+    so it is public under §8.3, listed, logged, addressable and part of
+    what a substitute must publish. A `state` read of the integral term
+    moves to the child's path, as in the tutorial's loop and engage
+    chapters. A parameter port read by both halves fans in through
+    `input_wires`. Whether a read of the boundary port by path still
+    resolves is unchecked. The engage chapter would drop its delays.
+  - Declare which inputs a stage-2 port reads, and schedule on it. This
+    is D-493's third rejected alternative. It dissolves the loop without
+    splitting any component. D-493 rejected it partly because no
+    component tree had shown a loop the ladder handles badly, and the
+    library's own standby pattern, whose only answers are a delay or a
+    split of every controller, is evidence toward it.
+
+  To rule: either cure, or neither, keeping the delay.
 - **Publication's garbage** (§9.8, §10.7, §11.2, D-269). A paced
   hardware-in-the-loop run needs that no collection pause breaks a frame
   deadline, and publication allocates at every boundary. An analysis on a
