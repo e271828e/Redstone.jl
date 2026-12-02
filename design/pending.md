@@ -51,8 +51,9 @@ item changes what the spec says, the spec edit is part of the item.
   simulation's display shows nothing. D-492 rules that the harness writer
   refuses such a write at its caller. A device's findings and a write to
   a claimed face stay recorded warnings. Stage reached: the spec's
-  amendment, the entry, the record and the code are landed, and the cold
-  review is next. The user's rulings and the state are
+  amendment, the entry, the record and the code are landed. The cold
+  review is done, D-494 rules its one design finding, and its fixes are
+  next. The user's rulings and the state are
   `design/increments/20261201_staged_write_refusal/notes_staged_write_refusal.md`.
   The finding is `design/reports/20261201_staged_write_dropped/report.md`.
 - **`probe_value`'s chain misses types with no invariant of their own**
@@ -204,17 +205,19 @@ breaking user code, and each may benefit from user feedback first.
   `design/reports/20261201_staged_write_dropped/report.md`, option B, and
   not prototyped. To rule: whether the display takes the line.
 - **A staged call reads the claim index while a roster change rewrites
-  it** (§11.3, §11.4). `reclaim!` empties and refills the claim index in
+  it** (§11.3, §11.4, §11.8, Appendix C). `reclaim!` empties and refills the claim index in
   place, and a `stage!` on another task reads it unsynchronized, so the
   read throws `UndefRefError` a few times in 200,000 calls. It predates
   D-492. Found on 2026-12-01 by the probe `p07_concurrent_attach.jl` that
   the staged write's record keeps. To do: the roster change swaps a fresh
   index in, or the read takes the roster's lock. The same read leaves
-  `_normalize` its race arm, a harness face off both the surface the call
-  read and the index, recorded as `OutOfClaimEntry` with no incumbent.
-  The fix decides that arm's fate. Under the lock the arm is unreachable
-  and goes, with its bullet in `code_map.md`. Under a swapped index it
-  stays reachable unless the writer and the index are swapped as one.
+  `_normalize` its race arm. A harness face off both the surface the call
+  read and the index is recorded as `OutOfClaimEntry` with no incumbent,
+  where §11.8 and Appendix C give that kind to a device alone. This bullet
+  is the arm's record. The fix decides its fate. Under the lock the arm is
+  unreachable and goes, with its test in `test_roster.jl`. Under a swapped
+  index it stays reachable unless the writer and the index are swapped as
+  one.
 - **`show(::Deployment)`'s schedule block where nothing ticks** (§9.2,
   D-484). With no schedule row the block still prints the anchors and the
   rate scopes, and with no base tick it prints `Δt_base` symbolic on the

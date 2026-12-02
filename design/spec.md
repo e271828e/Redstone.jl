@@ -8867,6 +8867,9 @@ them over its entries and throws them as `ArgumentInvalid` ([Appendix C][sC]).
 A face that is no root input takes the reason `:unknown_root_input` and
 carries the root's inputs, the claimed ones included. A value that cannot
 convert takes the reason `:unconvertible` and carries the declared type.
+**The harness writer checks a value against its root input's type before it
+consults the roster** ([D-494][d-494]), so it refuses such a value on a claimed face
+too.
 **A refused call stages nothing and records nothing** ([D-492][d-492]), the entries
 that would have stood and an entry to a claimed face among them.
 
@@ -8874,8 +8877,9 @@ The two fates follow from who stands behind the write. The harness writer's
 caller is the author of a script or of a line at the REPL, and stands at the
 faulty line. A device task has no caller, and a throw there ends the device
 for the run ([§11.6][s11-6]), so a device's findings stay recorded. A claimed
-face is a fact of the roster and not of the build. A write to it alone stays
-a recorded `ClaimedFaceEntry`, and the rest of its batch stands.
+face is a fact of the roster and not of the build. A write to it of a value
+that converts stays a recorded `ClaimedFaceEntry`, and the rest of its batch
+stands.
 
 Nothing remains at the drain. With surfaces frozen for the run, there is no fact
 only the drain can know, and the drain is pure application ([D-106][d-106], [D-044][d-044]).
@@ -18382,6 +18386,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-490]: log.md#d-490--add-get_mode-to-the-read-selector-family
 [d-492]: log.md#d-492--the-harness-writer-refuses-at-its-caller-a-write-no-run-of-the-build-could-apply
 [d-493]: log.md#d-493--drop-the-cycle-classification-and-the-feedthrough-tracer
+[d-494]: log.md#d-494--the-harness-writer-judges-a-value-against-its-root-inputs-type-whoever-claims-the-face
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop
