@@ -948,7 +948,7 @@ _floor_steps(model::Model, t, t_limit) =
 end
 
 # The refusal is the framework's own act at the start of an attempt, between
-# dispatches, so the cursor names integration and no component (§13.4, D-499).
+# dispatches, so the cursor names integration and no component (§13.4, D-502).
 @noinline function _refuse_nan_proposal(model::Model, proposal, t)
     _phase!(model.exec.cursor, :integrate)
     throw(InternalInvariant(
@@ -985,9 +985,9 @@ end
     exec = model.exec
     xblocks = exec.act.layout.xblocks
     owner = findfirst(b -> flat_index in b, xblocks)::Int
-    cursor = exec.cursor                    # the phase and the attempt stay the integrate's, but
-    cursor.comp = owner; cursor.fn = :none  # the sweep is the framework's own act between the
-    cursor.index = 0                        # stages and the commit — no stage, so no ordinal
+    cursor = exec.cursor                      # the phase and the attempt stay the integrate's, but
+    cursor.comp = owner; cursor.fn = FN_NONE  # the sweep is the framework's own act between the
+    cursor.index = 0                          # stages and the commit — no stage, so no ordinal
     x_leaf_names = leaf_names(typeof(_keyed(exec.act.decls[owner].x, default_name(x_init))))
     throw(DiagnosticError(NonfiniteState(
         path = model.deployment.build.structure.components[owner].path,
@@ -1268,7 +1268,7 @@ function _wrap_step(model::Model, entry_boundary::Int, host::Symbol, err)
     cursor = model.exec.cursor
     StepError(CursorFrame(cursor.comp == 0 ? nothing :
                               model.deployment.build.structure.components[cursor.comp].path,
-                          cursor.fn, cursor.phase, cursor.index, cursor.attempt),
+                          _fn_name(cursor.fn), cursor.phase, cursor.index, cursor.attempt),
               _seconds(model.exec.clock.t), entry_boundary, host, _species(model, err))
 end
 
@@ -1288,7 +1288,7 @@ _species(::Model, err::DiagnosticError{<:Diagnostic}) = err.carried
 function _species(model::Model, err::FieldError)
     cursor = model.exec.cursor
     cursor.comp == 0 && return err
-    ci, family = cursor.comp, cursor.fn
+    ci, family = cursor.comp, _fn_name(cursor.fn)
     comp_entry = model.deployment.build.structure.components[ci]
     comp, tier = comp_entry.instance, comp_entry.tier
     stage1_ports = tuple(model.deployment.build.outputs.components[ci].stage1...)

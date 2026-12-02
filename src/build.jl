@@ -1450,7 +1450,7 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
     establish_defaults!(xbuf, sstores, mstores, components, decls)
     ẋbuf = zeros(T, n_x)
     clock = Clock{T}()               # the origin is the model's to set (D-457)
-    cursor = ExecutionCursor()     # closed over by every entry, exactly as `clock` is (§13.4)
+    cursor = ExecutionCursor()     # handed to every walk, which passes it to each dispatch (§13.4)
 
     addr_group(path, names) =
         NamedTuple{tuple(names...)}(tuple((layout.addr[(path, n)] for n in names)...))
@@ -1498,7 +1498,7 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
             y_state, comp, NamedTuple(), NamedTuple(),
             entry_addrs(decl, path, outputs.components[ci].stage1),
             x_offs[ci], clock, sstores[ci], mstores[ci], workspaces[ci], Δt_c[ci],
-            path, ci, cursor))
+            path, ci))
         push!(stage1_gates, gate(ci))
     end
 
@@ -1515,7 +1515,7 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
             y_feedthrough, comp, :u in bundle_fields ? in_group(ci, decl, received) : NamedTuple(),
             entry_addrs(decl, path, stage1_names),
             entry_addrs(decl, path, outputs.components[ci].stage2), x_offs[ci], clock,
-            sstores[ci], mstores[ci], workspaces[ci], Δt_c[ci], path, ci, cursor))
+            sstores[ci], mstores[ci], workspaces[ci], Δt_c[ci], path, ci))
         push!(stage2_gates, gate(ci))
     end
 
@@ -1532,12 +1532,12 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
         if tier === CONTINUOUS
             push!(rhs_entries, RHSEntry{typeof(decl.x),bundle_fields}(
                 comp, input_addrs, output_addrs, x_offs[ci], clock, mstores[ci], workspaces[ci],
-                path, ci, cursor))
+                path, ci))
             push!(rhs_gates, nothing)
         else
             push!(tick_entries, UpdateEntry{bundle_fields}(
                 comp, input_addrs, output_addrs, clock, sstores[ci], workspaces[ci], Δt_c[ci],
-                path, ci, cursor))
+                path, ci))
             push!(tick_gates, gate(ci))
         end
     end
@@ -1568,7 +1568,7 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
                     declared_events[name].guard, declared_events[name].handler, projection, comp,
                     length(event_entries) + 1,
                     in_group(ci, decl), entry_addrs(decl, path, _ports(outputs.components[ci])),
-                    x_offs[ci], clock, mstores[ci], workspaces[ci], path, name, ci, cursor))
+                    x_offs[ci], clock, mstores[ci], workspaces[ci], path, name, ci))
                 push!(event_owner, ci)
                 push!(event_names, (path, name))
                 push!(event_localized, policies[name] === :localized)
@@ -1580,7 +1580,7 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
     # every executable set — between the integrate's state write and its decode
     # (§5.3).
     projection_entries = Any[ProjectEntry{typeof(decls[ci].x)}(entry.instance, x_offs[ci], clock,
-                                                               entry.path, ci, cursor)
+                                                               entry.path, ci)
                              for (ci, entry) in enumerate(components)
                              if entry.tier === CONTINUOUS &&
                                 has_stage(x_projection, entry.instance)]
@@ -1589,10 +1589,10 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
     # Beside the four blocks ride the per-event and per-projection callables,
     # keyed by the roster (§9.7): (path, event name) and path.
     event_bodies = Dict{Tuple{String,Symbol},NamedTuple}(
-        event_names[i] => _event_bodies(event_entries[i], store, xbuf)
+        event_names[i] => _event_bodies(event_entries[i], store, xbuf, cursor)
         for i in eachindex(event_entries))
     projection_bodies = Dict{String,Function}(
-        projection_entry.path => _project_body(projection_entry, xbuf)
+        projection_entry.path => _project_body(projection_entry, xbuf, cursor)
         for projection_entry in projection_entries)
     bodies = (sweep_1 = body(stage1_entries, stage1_gates),
               sweep_2 = body(stage2_entries, stage2_gates),

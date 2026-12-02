@@ -734,17 +734,18 @@ D-463, D-465, D-484, D-485, D-486, D-490, D-492, D-493, D-500.
 - `_event_bodies` and `_project_body`, the per-event guard and handler
   callables and the per-projection callables that `phase_bodies` returns
   beside the four blocks (§9.7).
-- The execution cursor, which every entry stores into. The cursor holds its
+- The execution cursor, which every dispatch stores into. The cursor holds its
   dispatch fields alone, and whether a frame was abandoned is `frame!`'s
   `Bool` return (§13.5, D-261, D-317). Its `attempt` is the step's attempt
   ordinal, which `_phase!` clears and model.jl's attempt loop writes
-  (D-452). `_clear_dispatch!` clears its component and function. Each pass
-  over the entries calls it as it returns: a `PhaseBody`, which holds the
-  cursor, and the event set's three walks, which take it as an argument
-  (§13.4, D-499).
+  (D-452). Its function is a `CursorFn`, an enum, which `_fn_name` turns into
+  the name a `CursorFrame` carries. No entry holds the cursor. A `Chunk`
+  holds it beside its buffers and the event set's three walks take it as an
+  argument, and each walk passes it to its dispatches. `_clear_dispatch!`
+  clears its component and function as each dispatch returns (§13.4, D-502).
 
 Spec: §5.3, §6.3, §9.5, §9.7, §10.4–§10.6, §13.4, §13.5, §14.5, D-059, D-205, D-235,
-D-249, D-255, D-261, D-289, D-317, D-437, D-438, D-452, D-499.
+D-249, D-255, D-261, D-289, D-317, D-437, D-438, D-452, D-502.
 
 ### `src/frame.jl`
 

@@ -101,7 +101,7 @@ frame_top!(::ThrowingTop) = error("the top hook failed")
 settled!(::ThrowingTop) = false
 
 # A frame's hooks whose settle throws, after the boundary's stages ran: a throw
-# of the framework's own code outside every sweep (§13.4, D-499).
+# of the framework's own code outside every dispatch (§13.4, D-502).
 struct ThrowingSettle <: FrameHooks end
 frame_top!(::ThrowingSettle) = false
 settled!(::ThrowingSettle) = error("the settle hook failed")
@@ -205,7 +205,7 @@ late_mode_scalar_handler(::LateModeScalar, (; m)) = m.k == 0 ? (m = (k = m.k + 1
 state_events(::LateModeScalar) = (fire = StateEvent(late_mode_guard, late_mode_scalar_handler),)
 
 function failures_runtime()
-    @testset "the cursor names the last phase and no component after a quiet frame (§13.4, D-499)" begin
+    @testset "the cursor names the last phase and no component after a quiet frame (§13.4, D-502)" begin
         sim = Simulation(feedback_model(); Δt_frame = 1//50)
         init!(sim, set(u = (ref = 0.0,)))
         step!(sim; t_end = 1.0)
@@ -213,8 +213,8 @@ function failures_runtime()
         # nothing is due at these frame tops, so the boundary takes the empty due
         # set and its last block is the event phase's round (§6.3, §10.5, D-445)
         @test cursor.phase === :round
-        # every sweep cleared the dispatch as it returned
-        @test cursor.comp == 0 && cursor.fn === :none
+        # every dispatch cleared the cursor as it returned
+        @test cursor.comp == 0 && cursor.fn === FN_NONE
     end
 
     @testset "a throw in the frame's top hook names the drain, not a stale frame (§13.4, D-317)" begin
@@ -235,7 +235,7 @@ function failures_runtime()
         @test d.op === :linearize && d.status === :inconsistent && d.legal == [:consistent]
     end
 
-    @testset "a throw outside every sweep names the phase and no component (§13.4, D-499)" begin
+    @testset "a throw outside every dispatch names the phase and no component (§13.4, D-502)" begin
         model = Model(diverging(); Δt_frame = 1//10)
         init!(model, set(u = (in = false,)))
         frames!(model, 3)

@@ -165,6 +165,31 @@ function test_executor()
         end
     end
 
+    @testset "each kind of dispatch leaves the cursor naming no component (§13.4, D-502)" begin
+        # One body per kind of dispatch, run alone from a cursor that names a
+        # component no model has: a kind that did not clear as it returned would
+        # leave its own component there, and a body that ran nothing leaves -1.
+        sim = Simulation(Group((; rot = Rotor(), saw = Sawtooth(1.0), k = Constant(1.0),
+                                  d = UnitDelay(0.0), g = Gain(2.0));
+                               local_wires = ("k/y" => "d/u", "d/y" => "g/e"));
+                         Δt_frame = 1//100, Δt_base = 1//100)
+        init!(sim)
+        bodies, cursor = phase_bodies(sim), sim.model.exec.cursor
+        cleared(f) = (cursor.comp = -1; f(); cursor.comp == 0)
+        for name in BLOCKS
+            @test cleared(() -> bodies[name](0))    # index 0 admits every gated entry
+        end
+        @test cleared(bodies.sweep_1) && cleared(bodies.sweep_2) && cleared(bodies.rhs)
+        event = bodies.events[("saw", :wrap)]
+        @test cleared(event.guard) && cleared(event.handler)
+        @test cleared(bodies.projections["rot"])
+        events, store, xbuf = sim.model.exec.events, sim.model.exec.store, sim.model.exec.xbuf
+        fill!(events.fire, true)
+        @test cleared(() -> _projects!(events, xbuf, cursor))
+        @test cleared(() -> _guards!(events, store, xbuf, cursor))
+        @test cleared(() -> _fire!(events, store, xbuf, cursor))
+    end
+
     @testset "the update and handler bundles gather behind a barrier (§9.7)" begin
         # The compiler's escape analysis runs on a body whose only writes are
         # field stores, and costs about the cube of a value's leaf count when
