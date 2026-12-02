@@ -178,16 +178,6 @@ breaking user code, and each may benefit from user feedback first.
   `InterruptException` too, outside §12.4 and outside both reports, and
   the item covers those sites: `_passes_frame` and the guard of
   `_inputs_spelling` in `src/declare.jl` (§13.2).
-- **Julia 1.14 readiness.** On 1.14.0-beta2 Julia types a field read of a
-  partially known `NamedTuple` as `Union{}` when inference does not know the
-  names, and the process dies with an illegal instruction. The inference is
-  wrong on Julia's master too. The reduction is section 3 of
-  `design/reports/20261201_ctrlc_julia_114_beta2/report.md`. One testset of
-  `test_trim` met it, "the seeded decisions are free past 32 of them". It
-  now takes its names from a constant, which avoids the case, and the gate
-  passes on the beta as on 1.13, 11297 of 11297. Stage reached: reported
-  upstream as JuliaLang/julia#65408 on 2026-12-01. The item closes when the
-  gate is green on 1.14.0; whether CI gains a 1.14 row is settled then.
 - **`Dual` allocation coverage for the library** (§9.8, §13.7). The
   allocation testsets in `test_library.jl` measure phase bodies at `Float64`
   alone. Extend each continuous component's testset with the loop over
