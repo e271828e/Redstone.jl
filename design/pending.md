@@ -109,12 +109,6 @@ breaking user code, and each may benefit from user feedback first.
   reached it. Whether the message tells a throw inside a stage body from
   one outside it is open. Evidence:
   `design/increments/20261120_descriptor_content/probe_localization_inf.jl`.
-- **The cycle diagnosis's open questions** (§5.4, §13.8, D-493). The
-  increment that dropped the classification closed with the user's
-  questions open: the message's last clause, the tutorial's paragraph on
-  it, and whether §5.4's fallback archetype fits its own hop test. Each,
-  with the coordinator's reading, is section 17 of
-  `design/increments/20261202_drop_cycle_classification/notes_drop_cycle_classification.md`.
 - **A tracking controller in its own standby loop** (§5.3, §5.4, §8.3,
   D-493). `DiscretePID`'s `y_direct` does not read `v`, which enters
   `s_update` alone, but stage-2 conservatism presumes that `u` depends on

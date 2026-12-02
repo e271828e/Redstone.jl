@@ -1013,11 +1013,11 @@ path(d::AlgebraicCycle) = first(d.members)
 _wirelist(wires) = join(("$p → $c" for (p, c) in wires), ", ")
 
 message(d::AlgebraicCycle) =
-    "algebraic loop among $(_namelist(d.members)): $(_wirelist(d.wires)) — " *
-    "break it with a state, a `y_state` port, or a `UnitDelay`, which makes the signal " *
-    "discrete, sampled every base tick and held in between (§5.5); if a member's stage 2 " *
-    "does not route its input on the loop to its output on the loop, narrow that " *
-    "member's contract or split it (§5.4)"
+    "algebraic loop among $(_namelist(d.members)): $(_wirelist(d.wires)). " *
+    "Break it with a state, a `y_state` port, or a `UnitDelay`, which makes the signal " *
+    "discrete, sampled every base tick and held in between (§5.5). If a member's output " *
+    "on the loop does not depend on its input on the loop, split or refactor that " *
+    "member (§5.4)"
 
 "§8.3: one port written by both stages."
 Base.@kwdef struct ProducedByTwoStages <: Diagnostic

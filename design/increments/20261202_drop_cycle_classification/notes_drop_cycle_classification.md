@@ -719,3 +719,51 @@ The logs of the two runs on the real tree are `realtree_suite.log` and
   `failure_cycle.json`, `failure_nested.json` and
   `failure_user_types.json`. The page refuses an unknown major through
   `MAJOR` in `frontend/src/lib/loader.ts`. The list stays unbuilt.
+
+## 19. The user's rulings after the close, 2026-12-02
+
+The user returned to section 17's questions after the push. Each ruling
+below is the user's, with its reason.
+
+1. **The message reads, whole: "algebraic loop among `a`, `b`: a/y →
+   b/u, b/y → a/u. Break it with a state, a `y_state` port, or a
+   `UnitDelay`, which makes the signal discrete, sampled every base tick
+   and held in between (§5.5). If a member's output on the loop does not
+   depend on its input on the loop, split or refactor that member
+   (§5.4)".** It replaces readings 1 and 11. The user found "contract"
+   likely to puzzle an author new to the framework, and a clause naming
+   the fallback's move too specific. "Output on the loop does not depend
+   on its input on the loop" is the hop test in plain words. Like every
+   message it starts in lowercase and ends without a period.
+2. **`engage.md`'s paragraph follows the message**: "The last two, a
+   split or a refactoring, serve a member whose output on the loop does
+   not depend on its input on the loop. Each controller here is one,
+   since it reads `v` only when it updates its integral term. But both
+   remedies change the controller's code, and `DiscretePID` is the
+   library's."
+3. **`_probe_direct!` folds into `probe_stage2`'s loop**, which reuses its
+   `in_values` for the input tuple. It landed as `4aa28198`, the gate at
+   11225 of 11225.
+4. **The root `Manifest.toml` is deleted and resolved again.** `Random`
+   left Redstone's dependencies there. The fresh resolve moved 44
+   packages, among them ForwardDiff 1.5, JSON 1.13, MatrixEquations 3.0
+   and MatrixPencils 2.0, and the gate, the examples and the whole site's
+   docs build stayed green.
+5. **A split of the tracking controllers is an open question**, filed as
+   the unordered item "A tracking controller in its own standby loop" of
+   `../../pending.md`, as `6499639b`. An assembly is a plain struct with
+   component fields (§8.4, D-039), so a split keeps `DiscretePID`'s type.
+
+**§5.4's fallback archetype, the coordinator's reading.** Section 17
+asked whether an input a neighbor consumes only in a fallback branch fits
+the hop test. It does, once the dead hop is placed right. In D-140's
+landing gear the strut computes `ψ_v` from the contact velocity, which
+does not depend on `ψ_sw`, and the steering returns
+`ψ_sw = engaged ? ψ_cmd : ψ_v`. The steering's hop holds, since its
+castoring branch routes `ψ_v`. The strut's hop is dead, so the loop is
+artificial. The split lands on the strut, and the contract's rung narrows
+the steering, whose branch moves into the strut. So §5.4 needs no change.
+The same placement shows that reading 1's "that member's contract" was
+wrong and ruling 2's "the neighbor's contract" right, which ruling 1 here
+makes moot. The user confirmed the reading, so §5.4 stands as written
+and no item of `../../pending.md` keeps the question.
