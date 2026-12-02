@@ -75,24 +75,24 @@ write.
 are new. [`s_init`](@ref) declares the [store](@ref g-store) of a discrete
 component, as `x_init` declared the aircraft's state. Returning `nothing`
 declares an empty store, and this declaration is what puts the component on
-the discrete [tier](@ref g-tier). [`y_direct`](@ref) computes outputs from the
-inputs `u`, where the `y_state` of [chapter 1](aircraft.md) saw the state
-alone. An output computed by `y_direct` therefore responds to its inputs
+the discrete [tier](@ref g-tier). [`y_feedthrough`](@ref) computes outputs from
+the inputs `u`, where the `y_state` of [chapter 1](aircraft.md) saw the state
+alone. An output computed by `y_feedthrough` therefore responds to its inputs
 within the same instant, which for a discrete component is a
 [tick](@ref g-tick). The output's type is a plain `Float64` with no name, and
 such an output takes the default name `y`.
 
 ```@example autopilot
-import Redstone: AbstractComponent, s_init, u_types, y_types, y_direct
+import Redstone: AbstractComponent, s_init, u_types, y_types, y_feedthrough
 
 struct Measurement <: AbstractComponent end
 
 s_init(::Measurement) = nothing
 u_types(::Measurement) = (truth = Float64, noise = Float64)
 y_types(::Measurement) = Float64
-y_direct(::Measurement, (; u)) = u.truth + u.noise
+y_feedthrough(::Measurement, (; u)) = u.truth + u.noise
 
-y_direct(Measurement(), (u = (truth = 1000.0, noise = 0.1),))
+y_feedthrough(Measurement(), (u = (truth = 1000.0, noise = 0.1),))
 ```
 
 The last line calls the declaration as the plain function it is.

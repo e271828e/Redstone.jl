@@ -1302,8 +1302,8 @@ function _species(model::Model, err::FieldError)
             event_bundle_names(comp) :
         family === :y_state ?
             bundle_names(y_state, comp, tier, stage1_ports) :
-        family === :y_direct ?
-            bundle_names(y_direct, comp, tier, stage1_ports) :
+        family === :y_feedthrough ?
+            bundle_names(y_feedthrough, comp, tier, stage1_ports) :
         family === :x_deriv || family === :s_update ?
             bundle_names(update_of(tier), comp, tier, stage1_ports) :
         return err

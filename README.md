@@ -56,7 +56,7 @@ A continuous plant under a discrete PI controller running at 50 Hz:
 ```julia
 using Redstone
 import Redstone: AbstractComponent, x_init, s_init, u_types, y_types,
-    y_state, y_direct, x_deriv, s_update            # extended by components
+    y_state, y_feedthrough, x_deriv, s_update            # extended by components
 import Redstone: Absolute, Group, Simulation, init!, run!, set, signal, state, build
 
 struct Plant <: AbstractComponent
@@ -69,7 +69,7 @@ u_types(::Plant) = Float64                           # one input `u`, declared b
 y_types(::Plant) = (y = Float64, power = Float64)
 
 y_state(::Plant, (; x)) = (y = x.q,)                 # stage 1: state only
-y_direct(::Plant, (; x, u)) = (power = u * x.v,)     # stage 2: reads inputs
+y_feedthrough(::Plant, (; x, u)) = (power = u * x.v,)     # stage 2: reads inputs
 x_deriv(p::Plant, (; x, u)) =
     (q = x.v, v = -p.ω^2 * x.q - 2p.ζ * p.ω * x.v + u)
 
@@ -82,7 +82,7 @@ s_init(::PI) = 0.0                                   # one state `s`, declared b
 u_types(::PI) = (ref = Float64, meas = Float64)
 y_types(::PI) = Float64                              # one output `y`, declared bare
 
-y_direct(c::PI, (; s, u)) = c.k_p * (u.ref - u.meas) + s
+y_feedthrough(c::PI, (; s, u)) = c.k_p * (u.ref - u.meas) + s
 s_update(c::PI, (; s, u, Δt)) = s + c.k_i * Δt * (u.ref - u.meas)
 
 loop(feedback) = Group((plant = Plant(2.0, 0.3), ctl = PI(3.0, 2.0));
@@ -105,7 +105,7 @@ in `Redstone.x_init`. The other names are imported only because the module
 exports nothing yet.
 
 Each component has two output stages. `y_state` sees only the state, and
-`y_direct` also sees the inputs. The build derives the execution order
+`y_feedthrough` also sees the inputs. The build derives the execution order
 from that split. Feeding back the plant's stage-2 `power` port instead of `y`
 closes an algebraic loop, and the build refuses the tree:
 

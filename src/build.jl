@@ -203,7 +203,7 @@ function _outputs(structure::Structure, decls::Vector{Decls}, stage1::Vector)
     # per consumer: (producer, port, face)
     edges = [Tuple{Int,Symbol,Symbol}[] for _ in 1:n_components]
     for (ci, entry) in enumerate(structure.components)
-        has_stage(y_direct, entry.instance) || continue
+        has_stage(y_feedthrough, entry.instance) || continue
         for face in keys(keyed_ins(decls[ci]))
             (producer_path, producer_port) = terminal_producer(structure, (entry.path, face))
             isempty(producer_path) && continue           # a root input: no producer to wait for
@@ -1077,12 +1077,12 @@ function probe_stage2(structure::Structure, decls::Vector{Decls},
     for ci in order
         entry = structure.components[ci]
         path, decl = entry.path, decls[ci]
-        (has_stage(y_direct, entry.instance) && !_frozen(entry.tier, T)) || continue
+        (has_stage(y_feedthrough, entry.instance) && !_frozen(entry.tier, T)) || continue
         at_component(path) do
             comp, s1 = entry.instance, stage1[ci]      # read here, not captured: see `probe_stage1`
-            stage = String(nameof(y_direct))
-            bundle_fields = bundle_names(y_direct, comp, entry.tier, tuple(keys(s1)...))
-            returned = invoke_probed(y_direct, :y_direct, path, comp, entry.tier,
+            stage = String(nameof(y_feedthrough))
+            bundle_fields = bundle_names(y_feedthrough, comp, entry.tier, tuple(keys(s1)...))
+            returned = invoke_probed(y_feedthrough, :y_feedthrough, path, comp, entry.tier,
                                      _bundle_values(bundle_fields, decl, in_values(ci, decl), s1, T;
                                                     ws = workspaces[ci], m = mstores[ci], Δt = 1.0))
             # The declared shape picks the law, as in `probe_stage1` (§9.3, D-437).
@@ -1489,11 +1489,11 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
     for ci in outputs.order
         entry = components[ci]
         comp, path, decl = entry.instance, entry.path, decls[ci]
-        (has_stage(y_direct, comp) && !frozen(ci)) || continue
+        (has_stage(y_feedthrough, comp) && !frozen(ci)) || continue
         stage1_names = outputs.components[ci].stage1
-        bundle_fields = bundle_names(y_direct, comp, entry.tier, tuple(stage1_names...))
+        bundle_fields = bundle_names(y_feedthrough, comp, entry.tier, tuple(stage1_names...))
         push!(stage2_entries, StageEntry{typeof(decl.x),bundle_fields}(
-            y_direct, comp, in_group(ci, decl), entry_addrs(decl, path, stage1_names),
+            y_feedthrough, comp, in_group(ci, decl), entry_addrs(decl, path, stage1_names),
             entry_addrs(decl, path, outputs.components[ci].stage2), x_offs[ci], clock,
             sstores[ci], mstores[ci], workspaces[ci], Δt_c[ci], path, ci, cursor))
         push!(stage2_gates, gate(ci))

@@ -44,15 +44,15 @@ struct DeadStateStage <: AbstractComponent end
 x_init(::DeadStateStage) = (; a = 0.0)
 y_types(::DeadStateStage) = (p = Float64,)
 y_state(::DeadStateStage, (; x)) = (;)
-y_direct(::DeadStateStage, (; x)) = (p = x.a,)
+y_feedthrough(::DeadStateStage, (; x)) = (p = x.a,)
 x_deriv(::DeadStateStage, (; x)) = (; a = 0.0)
 
-struct DeadDirectStage <: AbstractComponent end
-x_init(::DeadDirectStage) = (; a = 0.0)
-y_types(::DeadDirectStage) = (p = Float64,)
-y_state(::DeadDirectStage, (; x)) = (p = x.a,)
-y_direct(::DeadDirectStage, (; x)) = (;)
-x_deriv(::DeadDirectStage, (; x)) = (; a = 0.0)
+struct DeadFeedthroughStage <: AbstractComponent end
+x_init(::DeadFeedthroughStage) = (; a = 0.0)
+y_types(::DeadFeedthroughStage) = (p = Float64,)
+y_state(::DeadFeedthroughStage, (; x)) = (p = x.a,)
+y_feedthrough(::DeadFeedthroughStage, (; x)) = (;)
+x_deriv(::DeadFeedthroughStage, (; x)) = (; a = 0.0)
 
 function build_probe_refusals()
     @testset "the probe rejects malformed components (§9.3)" begin
@@ -81,10 +81,10 @@ function build_probe_refusals()
         @test err isa DiagnosticError{DeadStage}
         d = diagnostic(err)
         @test path(d) == "c" && d.stage == "y_state"
-        err = failure(() -> build(single(DeadDirectStage())))
+        err = failure(() -> build(single(DeadFeedthroughStage())))
         @test err isa DiagnosticError{DeadStage}
         d = diagnostic(err)
-        @test path(d) == "c" && d.stage == "y_direct"
+        @test path(d) == "c" && d.stage == "y_feedthrough"
     end
 end
 
@@ -259,7 +259,7 @@ function build_port_classes()
               (:ω, :running, :M_shaft)
         # The hand-down carries the stage-1 return, so `y_x` is now in stage 2's
         # bundle.
-        @test bundle_names(y_direct, Motor(1.0), CONTINUOUS,
+        @test bundle_names(y_feedthrough, Motor(1.0), CONTINUOUS,
                            tuple(motor_build.outputs.components[ci].stage1...)) ===
               (:x, :m, :u, :y_x, :t)
     end
@@ -319,21 +319,21 @@ end
 x_init(::RealEntry) = nothing
 u_types(::RealEntry) = (u = Float64,)
 y_types(::RealEntry) = (y = Float64,)
-y_direct(::RealEntry, (; u)) = (y = u.u,)
+y_feedthrough(::RealEntry, (; u)) = (y = u.u,)
 
 struct BoolEntry <: AbstractComponent            # ...against a `Bool` at the same face
 end
 x_init(::BoolEntry) = nothing
 u_types(::BoolEntry) = (u = Bool,)
 y_types(::BoolEntry) = (y = Float64,)
-y_direct(::BoolEntry, (; u)) = (y = u.u ? 1.0 : 0.0,)
+y_feedthrough(::BoolEntry, (; u)) = (y = u.u ? 1.0 : 0.0,)
 
 struct PinnedEntry <: AbstractComponent          # ...against a pinned `Float64`
 end
 x_init(::PinnedEntry) = nothing
 u_types(::PinnedEntry) = (u = Pinned{Float64},)
 y_types(::PinnedEntry) = (y = Float64,)
-y_direct(::PinnedEntry, (; u)) = (y = u.u,)
+y_feedthrough(::PinnedEntry, (; u)) = (y = u.u,)
 
 _fanned_root(a, b) = Group((a = a, b = b);
                            input_wires = ("in" => ("a/u", "b/u"),), output_wires = ("a/y" => "y",))
@@ -409,7 +409,7 @@ struct FieldReader <: AbstractComponent end
 x_init(::FieldReader) = nothing
 u_types(::FieldReader) = (f = AbstractField,)
 y_types(::FieldReader) = (out = Float64,)
-y_direct(::FieldReader, (; u)) = (out = field_scalar(u.f),)
+y_feedthrough(::FieldReader, (; u)) = (out = field_scalar(u.f),)
 
 # An abstract *numeric* entry: `Real` admits the activation scalar and a frozen
 # `Float64` alike, and it has no leaves to enumerate.
@@ -417,14 +417,14 @@ struct RealReader <: AbstractComponent end
 x_init(::RealReader) = nothing
 u_types(::RealReader) = (u = Real,)
 y_types(::RealReader) = (out = Float64,)
-y_direct(::RealReader, (; u)) = (out = 2 * u.u,)
+y_feedthrough(::RealReader, (; u)) = (out = 2 * u.u,)
 
 # An abstract container entry against a walking and a pinned producer.
 struct VecReader <: AbstractComponent end
 x_init(::VecReader) = nothing
 u_types(::VecReader) = (v = AbstractVector{Float64},)
 y_types(::VecReader) = (n = Float64,)
-y_direct(::VecReader, (; u)) = (n = sum(u.v),)
+y_feedthrough(::VecReader, (; u)) = (n = sum(u.v),)
 
 struct VecSource <: AbstractComponent end
 x_init(::VecSource) = nothing
@@ -441,20 +441,20 @@ struct SVecEntry <: AbstractComponent end
 x_init(::SVecEntry) = nothing
 u_types(::SVecEntry) = (v = SVector{3,Float64},)
 y_types(::SVecEntry) = (y = Float64,)
-y_direct(::SVecEntry, (; u)) = (y = sum(u.v),)
+y_feedthrough(::SVecEntry, (; u)) = (y = sum(u.v),)
 
 struct PinnedSVecEntry <: AbstractComponent end
 x_init(::PinnedSVecEntry) = nothing
 u_types(::PinnedSVecEntry) = (v = Pinned{SVector{3,Float64}},)
 y_types(::PinnedSVecEntry) = (y = Float64,)
-y_direct(::PinnedSVecEntry, (; u)) = (y = sum(u.v),)
+y_feedthrough(::PinnedSVecEntry, (; u)) = (y = sum(u.v),)
 
 # A pin written at an entry its producer walks (§8.2's failure asymmetry).
 struct FrozenEntry <: AbstractComponent end
 x_init(::FrozenEntry) = nothing
 u_types(::FrozenEntry) = (u = Pinned{Float64},)
 y_types(::FrozenEntry) = (y = Float64,)
-y_direct(::FrozenEntry, (; u)) = (y = u.u,)
+y_feedthrough(::FrozenEntry, (; u)) = (y = u.u,)
 
 # The same one leaf deep. Only type parameters walk, so a walking struct leaf has
 # to be parametric; `Pinned{Frame{Float64}}` freezes what `Frame{Float64}` walks to.
@@ -472,7 +472,7 @@ struct FrameReader <: AbstractComponent end
 x_init(::FrameReader) = nothing
 u_types(::FrameReader) = (f = Pinned{Frame{Float64}},)
 y_types(::FrameReader) = (y = Float64,)
-y_direct(::FrameReader, (; u)) = (y = sum(u.f.p),)
+y_feedthrough(::FrameReader, (; u)) = (y = sum(u.f.p),)
 
 _fanned_v(a, b) = Group((a = a, b = b); input_wires = ("in" => ("a/v", "b/v"),))
 
@@ -487,7 +487,7 @@ struct BundleA <: AbstractComponent end
 x_init(::BundleA) = nothing
 u_types(::BundleA) = (q = @NamedTuple{a::Float64},)
 y_types(::BundleA) = (y = Float64,)
-y_direct(::BundleA, (; u)) = (y = u.q.a,)
+y_feedthrough(::BundleA, (; u)) = (y = u.q.a,)
 
 # An abstract entry spelled as an open tuple: its `Vararg` tail is no type, so
 # the activation walk lifts the type it carries (§8.2).
@@ -495,7 +495,7 @@ struct VariadicReader <: AbstractComponent end
 x_init(::VariadicReader) = nothing
 u_types(::VariadicReader) = (pair = Tuple{Vararg{Float64}},)
 y_types(::VariadicReader) = (n = Float64,)
-y_direct(::VariadicReader, (; u)) = (n = sum(u.pair),)
+y_feedthrough(::VariadicReader, (; u)) = (n = sum(u.pair),)
 
 function build_wire_clauses()
     @testset "an abstract entry takes any concrete producer below it (§4.4, §8.2, D-236)" begin
@@ -691,7 +691,7 @@ struct Unsynthesized <: AbstractComponent end
 x_init(::Unsynthesized) = nothing
 u_types(::Unsynthesized) = (q = NoDefault{Float64},)
 y_types(::Unsynthesized) = (s = Float64,)
-y_direct(::Unsynthesized, (; u)) = (s = u.q.a + u.q.b,)
+y_feedthrough(::Unsynthesized, (; u)) = (s = u.q.a + u.q.b,)
 
 struct WithProbe{T}
     a::T
@@ -702,7 +702,7 @@ struct Synthesized <: AbstractComponent end
 x_init(::Synthesized) = nothing
 u_types(::Synthesized) = (q = WithProbe{Float64},)
 y_types(::Synthesized) = (s = Float64,)
-y_direct(::Synthesized, (; u)) = (s = u.q.a + u.q.b,)
+y_feedthrough(::Synthesized, (; u)) = (s = u.q.a + u.q.b,)
 
 # An override that is itself broken: its `MethodError` is the author's, not a
 # missing synthesis, and propagates as itself.
@@ -714,7 +714,7 @@ struct Misprobed <: AbstractComponent end
 x_init(::Misprobed) = nothing
 u_types(::Misprobed) = (q = BrokenProbe{Float64},)
 y_types(::Misprobed) = (s = Float64,)
-y_direct(::Misprobed, (; u)) = (s = u.q.a,)
+y_feedthrough(::Misprobed, (; u)) = (s = u.q.a,)
 
 # A stop request out of place (§13.5, D-316): a `StopFlag` nested in a port of
 # another type, and a consumer whose `StopFlag` input surfaces as a root input.
@@ -727,14 +727,14 @@ struct FlagReader <: AbstractComponent end
 x_init(::FlagReader) = nothing
 u_types(::FlagReader) = (flag = StopFlag,)
 y_types(::FlagReader) = (stopped = Bool,)
-y_direct(::FlagReader, (; u)) = (stopped = u.flag === STOP_REQUESTED,)
+y_feedthrough(::FlagReader, (; u)) = (stopped = u.flag === STOP_REQUESTED,)
 
 # A consumer whose input nests a `StopFlag`, surfacing as a root input.
 struct NestedReader <: AbstractComponent end
 x_init(::NestedReader) = nothing
 u_types(::NestedReader) = (status = @NamedTuple{flag::StopFlag, x::Float64},)
 y_types(::NestedReader) = (stopped = Bool,)
-y_direct(::NestedReader, (; u)) = (stopped = u.status.flag === STOP_REQUESTED,)
+y_feedthrough(::NestedReader, (; u)) = (stopped = u.status.flag === STOP_REQUESTED,)
 
 function build_port_type_refusals()
     @testset "a mutable port, a handle at root and a misplaced stop request are refused (§4.4, §13.5, D-237, D-316)" begin
@@ -903,11 +903,11 @@ x_deriv(::Thrower, (; x)) = (; a = 0.0)
 
 # The same throw with a non-empty `u`: one input face, fed from a root input, so
 # the frame carries the synthesized inputs as a spelling.
-struct ThrowingDirect <: AbstractComponent end
-x_init(::ThrowingDirect) = nothing
-u_types(::ThrowingDirect) = (in = Float64,)
-y_types(::ThrowingDirect) = (p = Float64,)
-y_direct(::ThrowingDirect, (; u)) = error("direct boom")
+struct ThrowingFeedthrough <: AbstractComponent end
+x_init(::ThrowingFeedthrough) = nothing
+u_types(::ThrowingFeedthrough) = (in = Float64,)
+y_types(::ThrowingFeedthrough) = (p = Float64,)
+y_feedthrough(::ThrowingFeedthrough, (; u)) = error("feedthrough boom")
 
 # A throw out of each other probed function, one fixture each.
 struct ThrowingDerivative <: AbstractComponent end
@@ -972,7 +972,7 @@ local_wires(::ThrowingChildren) = error("local_wires boom")
 # Bundle-law misses, one per class and per direction (§5.2): the continuous
 # `y_state` reading `m` with no `m_init` (undeclared), `u` (illegal for
 # the family), `s` (wrong tier); a discrete `y_state` reading `x` (wrong
-# tier); a `x_deriv` reading `y_x` (illegal: that is `y_direct`'s
+# tier); a `x_deriv` reading `y_x` (illegal: that is `y_feedthrough`'s
 # name) and `foo` (illegal, a name from nowhere); a guard reading `s`.
 struct ReadsM <: AbstractComponent end
 x_init(::ReadsM) = (; a = 0.0)
@@ -1073,8 +1073,8 @@ function build_user_code_framing()
         @test d.cause isa ErrorException
 
         # A fed face puts the synthesized inputs in the frame.
-        d = diagnostic(failure(() -> build(fed(ThrowingDirect(), :in))))
-        @test d.fn == "y_direct" && :u in d.bundle
+        d = diagnostic(failure(() -> build(fed(ThrowingFeedthrough(), :in))))
+        @test d.fn == "y_feedthrough" && :u in d.bundle
         @test d.inputs == sprint(show, (in = 0.0,); context = :compact => true)
 
         @test diagnostic(failure(() -> build(single(ThrowingDerivative())))).fn ==
@@ -1200,7 +1200,7 @@ end
 x_init(::NestedPinEntry) = nothing
 u_types(::NestedPinEntry) = (v = SVector{2,Pinned{Float64}},)
 y_types(::NestedPinEntry) = (s = Float64,)
-y_direct(::NestedPinEntry, (; u)) = (s = sum(u.v),)
+y_feedthrough(::NestedPinEntry, (; u)) = (s = sum(u.v),)
 
 struct DiscreteNestedPin <: AbstractComponent
 end
@@ -1244,14 +1244,14 @@ end
 x_init(::TupleEntryConsumer) = nothing
 u_types(::TupleEntryConsumer) = (v = (Float64, Int),)
 y_types(::TupleEntryConsumer) = (s = Float64,)
-y_direct(::TupleEntryConsumer, (; u)) = (s = first(u.v),)
+y_feedthrough(::TupleEntryConsumer, (; u)) = (s = first(u.v),)
 
 struct BareNumberConsumer <: AbstractComponent
 end
 x_init(::BareNumberConsumer) = nothing
 u_types(::BareNumberConsumer) = 1.0
 y_types(::BareNumberConsumer) = Float64
-y_direct(::BareNumberConsumer, (; u)) = u
+y_feedthrough(::BareNumberConsumer, (; u)) = u
 
 struct DiscreteTupleEntry <: AbstractComponent
 end
@@ -1272,7 +1272,7 @@ end
 x_init(::NothingContractConsumer) = nothing
 u_types(::NothingContractConsumer) = nothing
 y_types(::NothingContractConsumer) = Float64
-y_direct(::NothingContractConsumer, (; u)) = u
+y_feedthrough(::NothingContractConsumer, (; u)) = u
 
 struct DiscreteNothingContract <: AbstractComponent
 end
@@ -1643,7 +1643,7 @@ x_init(::BareTwice) = nothing
 u_types(::BareTwice) = Float64
 y_types(::BareTwice) = Float64
 y_state(::BareTwice, _) = 1.0
-y_direct(::BareTwice, (; u)) = u
+y_feedthrough(::BareTwice, (; u)) = u
 
 struct BareUnproduced <: AbstractComponent end
 x_init(::BareUnproduced) = 0.0
@@ -1845,7 +1845,7 @@ struct ConstantBranch <: AbstractComponent end
 x_init(::ConstantBranch) = nothing
 u_types(::ConstantBranch) = (in = Float64,)
 y_types(::ConstantBranch) = (out = Float64, vec = SVector{2,Float64})
-y_direct(::ConstantBranch, (; u)) = (out = u.in > 0 ? u.in : 0.0, vec = SVector(0.0, 1.0))
+y_feedthrough(::ConstantBranch, (; u)) = (out = u.in > 0 ? u.in : 0.0, vec = SVector(0.0, 1.0))
 
 function build_embed_accept()
     @testset "a mixed-leaf port embeds leaf by leaf (§4.1, §9.4, D-238)" begin
@@ -1893,7 +1893,7 @@ struct FrozenReader <: AbstractComponent end
 s_init(::FrozenReader) = nothing
 u_types(::FrozenReader) = (in = Float64,)
 y_types(::FrozenReader) = (out = Float64,)
-y_direct(::FrozenReader, (; u)) = (out = 2.0 * u.in,)
+y_feedthrough(::FrozenReader, (; u)) = (out = 2.0 * u.in,)
 
 struct ClockStamp <: AbstractComponent end
 s_init(::ClockStamp) = nothing

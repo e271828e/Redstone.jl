@@ -14,7 +14,7 @@
 
 const ASSEMBLY_FAMILY = (:local_wires,)
 const LEAF_FAMILY = (:x_init, :s_init, :m_init, :ws_init, :u_types,
-                     :y_types, :state_events, :y_state, :y_direct,
+                     :y_types, :state_events, :y_state, :y_feedthrough,
                      :x_deriv, :s_update, :x_projection)
 
 # The six `DECLARATION_FAMILY` names no leaf declaration covers: the assembly
@@ -37,7 +37,7 @@ function leaf_declarations(@nospecialize(comp))
         _declares(fn, comp) && push!(found, name)
     end
     _declares(state_events, comp) && push!(found, :state_events)
-    for (name, fn) in ((:y_state, y_state), (:y_direct, y_direct),
+    for (name, fn) in ((:y_state, y_state), (:y_feedthrough, y_feedthrough),
                        (:x_deriv, x_deriv), (:s_update, s_update),
                        (:x_projection, x_projection))
         has_stage(fn, comp) && push!(found, name)

@@ -21,7 +21,7 @@ scratchy() = Group((; sm = Smoother(0.5));
                    input_wires = ("a" => "sm/a", "b" => "sm/b"))
 
 # An offset pair, one stage shape each, both at `Relative(2, 1)` so neither is
-# due at boundary zero: `hold` samples the root input through `y_direct`,
+# due at boundary zero: `hold` samples the root input through `y_feedthrough`,
 # `off` publishes its own `s` through `y_state` and accumulates in
 # `s_update`. What D-205 rules on is exactly what these two read at `t₀`.
 offset_pair() = Group((; hold = ZOH(), off = DiscreteAccumulator(1.0));

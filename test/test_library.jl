@@ -541,8 +541,8 @@ pid_gain_sets() = ((Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 1.0, u_min = -
 
 # A PID's outputs and the motion of its state at one point: `x_deriv` on the
 # continuous tier, `s_update` at `Δt = 0.01` on the discrete one.
-pid_law(c::PID, x, u, y) = (y_direct(c, (; x, u)), x_deriv(c, (; x, u, y)))
-pid_law(c::DiscretePID, s, u, y) = (y_direct(c, (; s, u, Δt = 0.01)), s_update(c, (; s, u, y, Δt = 0.01)))
+pid_law(c::PID, x, u, y) = (y_feedthrough(c, (; x, u)), x_deriv(c, (; x, u, y)))
+pid_law(c::DiscretePID, s, u, y) = (y_feedthrough(c, (; s, u, Δt = 0.01)), s_update(c, (; s, u, y, Δt = 0.01)))
 
 # A PID as the root's one child: its ports are root inputs, and `u` and `u_raw`
 # leave the root.
@@ -852,10 +852,10 @@ function test_library()
         @test Or{3}() isa Junction && And{2}() isa Junction
         @test typeof(Or{3}()) === Junction{Bool,Bool,3,typeof(|)}
         @test SumJunction{Float64,2}().f === +
-        @test y_direct(SumJunction{Float64,2}(), (; u = (in1 = 1.0, in2 = 2.5))) == 3.5
+        @test y_feedthrough(SumJunction{Float64,2}(), (; u = (in1 = 1.0, in2 = 2.5))) == 3.5
         # The fold takes the inputs in positional order (§6.2).
         positional = Junction{Float64,Float64,3}((a, b, c) -> 100a + 10b + c)
-        @test y_direct(positional, (; u = (in1 = 1.0, in2 = 2.0, in3 = 3.0))) == 123.0
+        @test y_feedthrough(positional, (; u = (in1 = 1.0, in2 = 2.0, in3 = 3.0))) == 123.0
     end
 
     @testset "the gates fold their inputs at `|` and `&` (§13.7, D-311)" begin
@@ -884,7 +884,7 @@ function test_library()
         @test y_types(Pack{Float64, 3}()) == SVector{3, Float64}
         @test typeof(Pack{Float64, 2}()) === Junction{Float64, SVector{2, Float64}, 2, typeof(Redstone.Library.pack)}
         @test Pack{Float64, 2}().f === Redstone.Library.pack
-        @test Redstone.has_stage(y_direct, Pack{Float64, 2}()) && !Redstone.has_stage(y_state, Pack{Float64, 2}())
+        @test Redstone.has_stage(y_feedthrough, Pack{Float64, 2}()) && !Redstone.has_stage(y_state, Pack{Float64, 2}())
         sim = Simulation(pack_model(Pack{Float64, 2}()); Δt_frame = 1//10)
         init!(sim, set())
         step!(sim; t_plus = 0.3)
@@ -903,7 +903,7 @@ function test_library()
         @test (signal(sim, "c", :out1), signal(sim, "c", :out2), signal(sim, "c", :out3)) == (1.0, -2.0, 3.5)
         @test y_types(Unpack{Float64, 3}()) == (out1 = Float64, out2 = Float64, out3 = Float64)
         @test y_types(Unpack{Float64, 1}()) == (out1 = Float64,)
-        @test Redstone.has_stage(y_direct, Unpack{Float64, 3}()) && !Redstone.has_stage(y_state, Unpack{Float64, 3}())
+        @test Redstone.has_stage(y_feedthrough, Unpack{Float64, 3}()) && !Redstone.has_stage(y_state, Unpack{Float64, 3}())
         @test build(unpack_model(); activations = (Float64, LinearizeDual)) isa Build
         root_sim = Simulation(unpack_root_model(); Δt_frame = 1//100)
         init!(root_sim, set(u = (v = SVector(1.0, 2.0),)))
@@ -938,7 +938,7 @@ function test_library()
         @test build(mixed_switch_model(); activations = (Float64, LinearizeDual)) isa Build
         # A selector published by a source of `t`.
         @test build(flip_model(); activations = (Float64, LinearizeDual)) isa Build
-        @test Redstone.has_stage(y_direct, Switch{Float64}())
+        @test Redstone.has_stage(y_feedthrough, Switch{Float64}())
         @test !Redstone.has_stage(y_state, Switch{Float64}())
     end
 
@@ -973,7 +973,7 @@ function test_library()
         # A type as `f` is held as `Type{T}`, which fixes a method; `DataType` fixes none.
         @test typeof(Fn{Int, Float64}(Float64)) === Fn{Int, Float64, Type{Float64}}
         @test u_types(Fn{Int, Float64}(float)) == Int && y_types(Fn{Int, Float64}(float)) == Float64
-        @test Redstone.has_stage(y_direct, triple) && !Redstone.has_stage(y_state, triple)
+        @test Redstone.has_stage(y_feedthrough, triple) && !Redstone.has_stage(y_state, triple)
         sim = Simulation(fed_by(Constant(2.0), triple); Δt_frame = 1//10)
         init!(sim, set())
         @test signal(sim, "c") == 5.0
@@ -1014,7 +1014,7 @@ function test_library()
                     end)
         for err in refusals
             d = only(diagnostics(err))
-            @test d isa ConformanceFailure && d.path == "p" && d.what == "y_direct" && d.reason === :field_type
+            @test d isa ConformanceFailure && d.path == "p" && d.what == "y_feedthrough" && d.reason === :field_type
             @test d.observed === Course{LinearizeDual} && d.declared === Course{Float64}
         end
     end
@@ -1023,7 +1023,7 @@ function test_library()
         @test u_types(Select{Float64, FlightLeg}()) ==
               (CLIMB = Float64, CRUISE = Float64, DESCENT = Float64, select = FlightLeg)
         @test y_types(Select{Float64, FlightLeg}()) == Float64
-        @test Redstone.has_stage(y_direct, Select{Float64, FlightLeg}())
+        @test Redstone.has_stage(y_feedthrough, Select{Float64, FlightLeg}())
         @test !Redstone.has_stage(y_state, Select{Float64, FlightLeg}())
         inputs = (climb = 1.0, cruise = 2.0, descent = 3.0)
         selector_taps = taps(u = (climb = get_input_face(:climb), cruise = get_input_face(:cruise), descent = get_input_face(:descent)),
@@ -1072,7 +1072,7 @@ function test_library()
         @test u_types(Fields{Course{Float64}}()) == Course{Float64}
         @test y_types(Fields{Course{Float64}}()) == (along = Float64, cross = SVector{2, Float64}, lap = Int, leg = FlightLeg)
         @test y_types(Fields{NestedCourse}()) == (gain = Float64, course = Course{Float64})
-        @test Redstone.has_stage(y_direct, Fields{Course{Float64}}())
+        @test Redstone.has_stage(y_feedthrough, Fields{Course{Float64}}())
         @test !Redstone.has_stage(y_state, Fields{Course{Float64}}())
         sim = Simulation(course_model(); Δt_frame = 1//10)
         init!(sim, set(u = (a = 1.5,)))
@@ -1122,7 +1122,7 @@ function test_library()
         init!(integer_sim, set())
         @test signal(integer_sim, "c") === 1
         @test Redstone.has_stage(y_state, Source(sin))
-        @test !Redstone.has_stage(y_direct, Source(sin))
+        @test !Redstone.has_stage(y_feedthrough, Source(sin))
     end
 
     @testset "the source refuses a value that is not a `V` (§9.5)" begin
@@ -1259,7 +1259,7 @@ function test_library()
         step!(vector_sim; t_plus = 1//10)
         @test isapprox(signal(vector_sim, "c"), SVector(0.1, 0.8); atol = 1e-12)
         @test build(vector_model; activations = (Float64, LinearizeDual)) isa Build
-        @test !Redstone.has_stage(y_direct, DiscreteIntegrator())
+        @test !Redstone.has_stage(y_feedthrough, DiscreteIntegrator())
         @test Redstone.has_stage(y_state, DiscreteIntegrator())
         # Forward Euler around unit feedback: the error decays by `1 - Δt` per tick.
         loop_sim = Simulation(feedback_loop(DiscreteIntegrator()); Δt_frame = 1//100, Δt_base = 1//100)
@@ -1293,7 +1293,7 @@ function test_library()
         @test signal(vector_sim, "c", :saturation) === SVector{2, Int8}(1, -1)
         @test y_types(vector_integrator) == (out = SVector{2, Float64}, saturation = SVector{2, Int8})
         @test build(vector_model; activations = (Float64, LinearizeDual)) isa Build
-        @test !Redstone.has_stage(y_direct, vector_integrator)
+        @test !Redstone.has_stage(y_feedthrough, vector_integrator)
     end
 
     @testset "the limited discrete integrator publishes `s0` clamped into its limits at `t₀`, as a reset lands it (§5.3, D-313)" begin
@@ -1371,7 +1371,7 @@ function test_library()
         @test signal(startup_sim, "c") == 0.02
         step!(startup_sim; t_plus = 1//100)
         @test signal(startup_sim, "c") == 0.04
-        @test Redstone.has_stage(y_direct, RateLimiter(rising = 1.0))
+        @test Redstone.has_stage(y_feedthrough, RateLimiter(rising = 1.0))
         @test !Redstone.has_stage(y_state, RateLimiter(rising = 1.0))
         err = failure(() -> build(feedback_loop(RateLimiter(rising = 1.0))))
         @test err isa DiagnosticError
@@ -1415,7 +1415,7 @@ function test_library()
         inside_sim = Simulation(fed_by(Constant(0.0), Backlash(width = 0.2, s0 = 0.05)); Δt_frame = 1//100, Δt_base = 1//100)
         init!(inside_sim, set())
         @test signal(inside_sim, "c") == 0.05
-        @test Redstone.has_stage(y_direct, Backlash(width = 1.0))
+        @test Redstone.has_stage(y_feedthrough, Backlash(width = 1.0))
         @test !Redstone.has_stage(y_state, Backlash(width = 1.0))
         err = failure(() -> build(feedback_loop(Backlash(width = 1.0))))
         @test err isa DiagnosticError
@@ -1486,7 +1486,7 @@ function test_library()
         @test abs(stream_moments.variance - 1) < 0.01
         @test abs(stream_moments.kurtosis - 3) < 0.05
         @test Redstone.has_stage(y_state, vector_noise)
-        @test !Redstone.has_stage(y_direct, vector_noise)
+        @test !Redstone.has_stage(y_feedthrough, vector_noise)
         @test build(noise_integrator_model(); activations = (Float64, LinearizeDual)) isa Build
     end
 
@@ -1745,7 +1745,7 @@ function test_library()
         end
         # The reset forms keep their output from stage 1, so they break a loop.
         for form in (integrator, DiscreteIntegrator(reset = true), DiscreteLimitedIntegrator(lower = 0, upper = 1, reset = true))
-            @test !Redstone.has_stage(y_direct, form)
+            @test !Redstone.has_stage(y_feedthrough, form)
             @test build(reset_feedback_loop(form)) isa Build
         end
     end
@@ -1972,7 +1972,7 @@ function test_library()
         d = only(diagnostics(err))
         @test d isa AlgebraicCycle
         # The only stages are the arms on `AbstractLinearSystem`, picked by `FT`.
-        @test !Redstone.has_stage(y_direct, lag_form())
+        @test !Redstone.has_stage(y_feedthrough, lag_form())
         @test !Redstone.has_stage(y_state, lead_lag())
     end
 
@@ -2056,7 +2056,7 @@ function test_library()
             @test_throws ArgumentError DiscreteTransferFunction(num = (1,), den = den, u0 = 1.0)
         end
         @test build(fed(DiscreteTransferFunction(num = (1,), den = (1, -1)))) isa Build
-        @test !Redstone.has_stage(y_direct, strict)
+        @test !Redstone.has_stage(y_feedthrough, strict)
         @test !Redstone.has_stage(y_state, proper)
     end
 
@@ -2113,7 +2113,7 @@ function test_library()
         @test err isa DiagnosticError
         d = only(diagnostics(err))
         @test d isa AlgebraicCycle
-        @test !Redstone.has_stage(y_direct, lag)
+        @test !Redstone.has_stage(y_feedthrough, lag)
         @test !Redstone.has_stage(y_state, lead_lag_hold)
         @test_throws ArgumentError DiscretizedTransferFunction(num = (1,), den = (1, 0), u0 = 1.0)
     end
@@ -2907,7 +2907,7 @@ function test_library()
                  (PID(Kp = AsPort(), Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 1.0, u_min = AsPort(), u_max = 1.0;
                       hold, tracking), (Kp = 1.0, u_min = -1.0)))
             inputs = merge(u, scheduled_values)
-            outputs = y_direct(controller, (; x, u = inputs))
+            outputs = y_feedthrough(controller, (; x, u = inputs))
             @test outputs.u_raw ≈ 2.0 atol = 1e-12
             @test outputs.u == 1.0
             deriv = x_deriv(controller, (; x, u = inputs, y))
@@ -2927,7 +2927,7 @@ function test_library()
         # first row exactly.
         gains = first(pid_gain_sets())
         weighted = PID(; gains..., b = 0.5, c = 1.0)
-        outputs = y_direct(weighted, (; x, u = (r = 3.0, y = 0.5)))
+        outputs = y_feedthrough(weighted, (; x, u = (r = 3.0, y = 0.5)))
         @test outputs.u_raw ≈ 6.5 atol = 1e-12
         @test outputs.u == 1.0
         deriv = x_deriv(weighted, (; x, u = (r = 3.0, y = 0.5), y = (u = 1.0, u_raw = 6.5)))
@@ -2994,7 +2994,7 @@ function test_library()
         frozen_linearization = pid_linearization(scheduled_pid_root(controller; frozen = true), operating_point)
         @test frozen_linearization.D[1, 3] == 0
         # A port computed from the own output closes a cycle, through `Kp`, which
-        # `y_direct` reads, and through `Ki`, which only `x_deriv` reads.
+        # `y_feedthrough` reads, and through `Ki`, which only `x_deriv` reads.
         err = failure(() -> build(scheduled_pid_cycle()))
         @test err isa DiagnosticError
         d = only(diagnostics(err))
@@ -3192,7 +3192,7 @@ function test_library()
                 ((DiscretePID(; gains..., hold = hold, tracking = tracking), (;)),
                  (DiscretePID(; gains..., Ki = AsPort(), Tt = AsPort(), hold, tracking), (Ki = 0.5, Tt = 1.0)))
             inputs = merge(u, scheduled_values)
-            outputs = y_direct(controller, (; s, u = inputs, Δt))
+            outputs = y_feedthrough(controller, (; s, u = inputs, Δt))
             @test outputs.u_raw ≈ 2.0727272727272723 atol = 1e-12
             @test outputs.u == 1.0
             updated = s_update(controller, (; s, u = inputs, y, Δt))
@@ -3206,7 +3206,7 @@ function test_library()
         # The weights: `deriv = -2.6 / 0.11`, `u_raw = 1.3 + 0.2 · 2.6 / 0.11`,
         # `yf⁺ = 0.1 - 0.026 / 0.11` and `q⁺ = 0.3 + 0.0125 + β (1 - u_raw)`.
         weighted = DiscretePID(; gains..., b = 0.5, c = 1.0)
-        outputs = y_direct(weighted, (; s, u = (r = 3.0, y = 0.5), Δt))
+        outputs = y_feedthrough(weighted, (; s, u = (r = 3.0, y = 0.5), Δt))
         @test outputs.u_raw ≈ 6.027272727272727 atol = 1e-12
         @test outputs.u == 1.0
         updated = s_update(weighted, (; s, u = (r = 3.0, y = 0.5), y = (u = 1.0, u_raw = 6.027272727272727), Δt))
@@ -3220,7 +3220,7 @@ function test_library()
             @test -updated.q == β
         end
         # At `τd = 0` the D term is the backward difference, `0.1 / Δt`.
-        @test y_direct(DiscretePID(Kp = 1.0, Kd = 0.2, τd = 0.0),
+        @test y_feedthrough(DiscretePID(Kp = 1.0, Kd = 0.2, τd = 0.0),
                        (; s = (q = 0.0, yf = 0.4), u = (r = 0.0, y = 0.5), Δt)).u_raw == -2.5
         @test u_types(DiscretePID(Kp = 1.0, Tt = 1.0, hold = true, tracking = true)) ==
               (r = Float64, y = Float64, saturation = Int8, engaged = Bool, v = Float64)
@@ -3230,7 +3230,7 @@ function test_library()
         @test PID(Kp = 1.0) isa Redstone.Library.AbstractPID{Float64, false, false}
         @test DiscretePID(Kp = 1.0, Tt = 1.0, hold = true, tracking = true) isa Redstone.Library.AbstractPID{Float64, true, true}
         @test DiscretePID(Kp = 1.0, Tt = 1.0, hold = true, tracking = true) isa Redstone.Library.AbstractAntiWindupController{true, true}
-        @test Redstone.has_stage(y_direct, DiscretePID(Kp = 1.0))
+        @test Redstone.has_stage(y_feedthrough, DiscretePID(Kp = 1.0))
         @test Redstone.has_stage(y_state, DiscretePID(Kp = 1.0))
     end
 
@@ -3423,12 +3423,12 @@ function test_library()
                  ((K_int = AsPort(), u_min = AsPort()), (K_int = SMatrix{2, 2}(0.5, 0.0, 0.0, 0.25), u_min = SVector(-0.7, -0.7))))
             u = merge(signals, axis_inputs, scheduled_values)
             controller = LQRTracker(; gains..., scheduled..., hold, tracking)
-            outputs = y_direct(controller, (; x, u))
+            outputs = y_feedthrough(controller, (; x, u))
             @test outputs.u_raw ≈ SVector(0.95, -0.75) atol = 1e-12
             @test outputs.u ≈ SVector(0.95, -0.7) atol = 1e-12
             @test x_deriv(controller, (; x, u, y = outputs)) ≈ q_deriv atol = 1e-12
             controller = DiscreteLQRTracker(; gains..., scheduled..., hold, tracking)
-            outputs = y_direct(controller, (; s, u, Δt))
+            outputs = y_feedthrough(controller, (; s, u, Δt))
             @test outputs.u_raw ≈ SVector(0.95, -0.75) atol = 1e-12
             @test outputs.u ≈ SVector(0.95, -0.7) atol = 1e-12
             updated = s_update(controller, (; s, u, y = outputs, Δt))

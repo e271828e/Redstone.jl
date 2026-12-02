@@ -118,7 +118,7 @@ each of those features under the decoder interfaces.
   therefore evaluate in `y_state`. The alternative factoring, with the
   compensators as child components of an engine assembly, also
   orders cleanly from the core's stage-1 ports.
-- `y_direct` runs the lookup chain and the mode branch once.
+- `y_feedthrough` runs the lookup chain and the mode branch once.
   `x_deriv` is a three-field copy (`ω̇`, `ẋ_idle`, `ẋ_frc`). Under
   the orthodox split, `f(x, u, t)` would reproduce essentially the whole
   `f_ode!` body, four lookups and the mode branch, at each of the four RK
@@ -139,7 +139,7 @@ side.
 - The current update entangles outputs and next state by construction. The
   spelling is `y_i = s_i`: this tick's integral-path output *is*
   the updated integrator state.
-- Under [§5.3][s5-3] the law runs once in `y_direct`, publishing paths,
+- Under [§5.3][s5-3] the law runs once in `y_feedthrough`, publishing paths,
   saturation and the updated states. `s_update` is a three-field copy.
 - Under the orthodox split, `g(s, u, t)` would reproduce the entire law per
   compensator per tick ([D-015][d-015]).
@@ -201,7 +201,7 @@ compensator sits topologically after the supervisor and honors them **this
 tick**:
 
 ```julia
-y_direct(c::PI, (; s, u)) = (; u_cmd = u.engage ? u.u_latch : c.k_p*u.e + s.s_i)
+y_feedthrough(c::PI, (; s, u)) = (; u_cmd = u.engage ? u.u_latch : c.k_p*u.e + s.s_i)
 s_update(c::PI, (; s, u, Δt)) = (; s_i = u.engage ? u.u_latch - c.k_p*u.e
                                                       : s.s_i + c.k_i*Δt*u.e)
 ```

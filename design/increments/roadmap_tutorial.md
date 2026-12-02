@@ -383,8 +383,8 @@ of its notes.
 
 **R33. Row 5 lists the discrete primitive.** Chapter 5 writes `Measurement`,
 the first discrete component of the reader's own, with `s_init` and
-`y_direct`. The sensing cannot be built without it, and chapter 6's rule to
-predict an algebraic loop rests on `y_direct`. The page stood, and the row
+`y_feedthrough`. The sensing cannot be built without it, and chapter 6's rule to
+predict an algebraic loop rests on `y_feedthrough`. The page stood, and the row
 gained the feature, as rows 4 and 5 gained theirs by the rulings above.
 
 **R34. A page links its first reference to each other chapter.** Rule 19

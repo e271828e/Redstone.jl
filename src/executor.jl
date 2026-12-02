@@ -16,7 +16,7 @@ D-261, D-317).
 """
 mutable struct ExecutionCursor
     comp::Int        # the component's index in the flat, 0 = none
-    fn::Symbol       # :y_state | :y_direct | :x_deriv | :s_update |
+    fn::Symbol       # :y_state | :y_feedthrough | :x_deriv | :s_update |
                      # :guard | :handler | :x_projection | :none
     phase::Symbol    # :drain | :integrate | :arrival | :validation | :trial | :project | :round | :ticks |
                      # :evaluation, a service's bare evaluation

@@ -519,7 +519,7 @@ end
 x_init(::RootCollision) = nothing
 u_types(::RootCollision) = (u = Float64,)
 y_types(::RootCollision) = (u = Float64, v = Float64)
-y_direct(::RootCollision, (; u)) = (u = 2u.u, v = 1.0)
+y_feedthrough(::RootCollision, (; u)) = (u = 2u.u, v = 1.0)
 
 struct DeadFace <: AbstractComponent             # a face routed to nothing at all
     g::Gain
@@ -1134,7 +1134,7 @@ x_init(::Actuator) = nothing
 u_types(::Actuator) = (cmd = Float64,)
 y_types(::Actuator) =
     (e = Float64, a = Float64, r = Float64, brake_left = Float64, brake_right = Float64)
-y_direct(::Actuator, (; u)) = (e = u.cmd, a = 2 * u.cmd, r = 3 * u.cmd,
+y_feedthrough(::Actuator, (; u)) = (e = u.cmd, a = 2 * u.cmd, r = 3 * u.cmd,
                                     brake_left = 4 * u.cmd, brake_right = 5 * u.cmd)
 
 """
@@ -1147,7 +1147,7 @@ struct Aero <: AbstractComponent end
 x_init(::Aero) = nothing
 u_types(::Aero) = (e = Float64, a = Float64, r = Float64, alpha = Float64)
 y_types(::Aero) = (wrench = Float64,)
-y_direct(::Aero, (; u)) = (wrench = u.e + u.a + u.r + u.alpha,)
+y_feedthrough(::Aero, (; u)) = (wrench = u.e + u.a + u.r + u.alpha,)
 
 # The landing gear, an assembly and not a leaf, so its faces carry the dotted
 # names the sketch's destinations use (`"ldg/left.brake"`): a face name with a
@@ -1555,26 +1555,26 @@ struct BareSink <: AbstractComponent end
 x_init(::BareSink) = nothing
 u_types(::BareSink) = Float64
 y_types(::BareSink) = (y = Float64,)
-y_direct(::BareSink, (; u)) = (y = u,)
+y_feedthrough(::BareSink, (; u)) = (y = u,)
 
 struct EmptyKeyed <: AbstractComponent end
 x_init(::EmptyKeyed) = nothing
 u_types(::EmptyKeyed) = (var"" = Float64,)
 y_types(::EmptyKeyed) = (y = Float64,)
-y_direct(::EmptyKeyed, (; u)) = (y = only(u),)
+y_feedthrough(::EmptyKeyed, (; u)) = (y = only(u),)
 
 struct SlashKeyed <: AbstractComponent end
 x_init(::SlashKeyed) = nothing
 u_types(::SlashKeyed) = (var"p/q" = Float64,)
 y_types(::SlashKeyed) = (var"r/s" = Float64,)
-y_direct(::SlashKeyed, (; u)) = (var"r/s" = only(u),)
+y_feedthrough(::SlashKeyed, (; u)) = (var"r/s" = only(u),)
 
 # A bare input beside an output its author named `u`: at a root the two collide.
 struct UNamedOut <: AbstractComponent end
 x_init(::UNamedOut) = nothing
 u_types(::UNamedOut) = Float64
 y_types(::UNamedOut) = (u = Float64,)
-y_direct(::UNamedOut, (; u)) = (u = u,)
+y_feedthrough(::UNamedOut, (; u)) = (u = u,)
 # A container whose elements are bare on both sides, wired by their key segments.
 struct BareRoster{U <: Tuple} <: AbstractComponent
     units::U

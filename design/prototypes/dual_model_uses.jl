@@ -8,7 +8,7 @@
 using Redstone, ForwardDiff, LinearAlgebra, Printf
 using Redstone: AbstractComponent, Group, Model, init!, frame!, state, signal, set, at, combine,
                 linearize, taps, get_state, get_input_face
-import Redstone: x_init, s_init, u_types, y_types, y_state, y_direct, x_deriv
+import Redstone: x_init, s_init, u_types, y_types, y_state, y_feedthrough, x_deriv
 
 # --- the components ---------------------------------------------------------------
 
@@ -27,7 +27,7 @@ end
 s_init(::SampledGain) = nothing
 u_types(::SampledGain) = (θ = Float64,)
 y_types(::SampledGain) = (u = Float64,)
-y_direct(c::SampledGain, (; u)) = (u = -c.k * u.θ,)
+y_feedthrough(c::SampledGain, (; u)) = (u = -c.k * u.θ,)
 
 open_loop() = Group((; c = Pendulum()); input_wires = ("τ" => "c/u",))
 closed_loop() = Group((; c = Pendulum(), ctl = SampledGain(4.0));

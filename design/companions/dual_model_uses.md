@@ -190,7 +190,7 @@ end
 s_init(::SampledGain) = nothing            # declares the discrete tier
 u_types(::SampledGain) = (θ = Float64,)
 y_types(::SampledGain) = (u = Float64,)
-y_direct(c::SampledGain, (; u)) = (u = -c.k * u.θ,)
+y_feedthrough(c::SampledGain, (; u)) = (u = -c.k * u.θ,)
 
 closed_loop() = Group((; c = Pendulum(), ctl = SampledGain(4.0));
                       local_wires = ("c/θ" => "ctl/θ", "ctl/u" => "c/u"))

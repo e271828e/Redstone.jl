@@ -155,7 +155,7 @@ running the sweep ([§5.3][s5-3]):
 ```julia
 exec.cursor.index += 1
 exec.bodies.sweep_1()      # y_state block, interior variant
-exec.bodies.sweep_2()      # y_direct block, interior variant
+exec.bodies.sweep_2()      # y_feedthrough block, interior variant
 exec.bodies.rhs()          # x_deriv block
 ```
 
@@ -326,7 +326,7 @@ wears a `Gated` wrapper whose `run_at!` is the [§6.3][s6-3] gate:
 
 With `tick = 2` and `(D₀, Φ₀) = (1, 0)` the controller is due. Its
 `y_state` runs in the stage-1 walk from the current `s`, its
-`y_direct` in the stage-2 walk from the freshly swept inputs, and its
+`y_feedthrough` in the stage-2 walk from the freshly swept inputs, and its
 cells now carry `y[k]` computed from `s[k]`. The event iteration proceeds as
 at `t*`, and every re-sweep of the iteration uses the same due set, since the
 tick index is the boundary's and does not change between rounds.

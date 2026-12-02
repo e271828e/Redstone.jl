@@ -25,7 +25,7 @@ u_types(::Plant) = (u = Float64,)
 y_types(::Plant) = (y = Float64, power = Float64)
 
 y_state(::Plant, (; x)) = (y = x.q[1],)
-y_direct(::Plant, (; x, u)) = (power = u.u * x.q[2],)
+y_feedthrough(::Plant, (; x, u)) = (power = u.u * x.q[2],)
 
 function x_deriv(c::Plant, (; x, u))
     q, ω, ζ = x.q, c.ω, c.ζ
@@ -68,7 +68,7 @@ struct Negator <: AbstractComponent end
 x_init(::Negator) = nothing
 u_types(::Negator) = (u = Float64,)
 y_types(::Negator) = (y = Float64,)
-y_direct(::Negator, (; u)) = (y = -u.u,)
+y_feedthrough(::Negator, (; u)) = (y = -u.u,)
 
 # The four beside a named store: `acc` fed by the root input `u`, `neg` by
 # `acc`, and `plant`, whose `x` is a `NamedTuple`, by the root input `p`.
@@ -88,7 +88,7 @@ struct BareScale <: AbstractComponent end
 x_init(::BareScale) = nothing
 u_types(::BareScale) = Float64
 y_types(::BareScale) = Float64
-y_direct(::BareScale, (; u)) = -2.0 * u
+y_feedthrough(::BareScale, (; u)) = -2.0 * u
 
 "A bare integrator, `ẋ = u`, publishing its state from stage 1."
 struct BareFlow <: AbstractComponent end
@@ -163,7 +163,7 @@ u_types(::Motor) = (M_load = Float64,)
 y_types(::Motor) = (M_shaft = Float64, ω = Float64, running = Bool)
 
 y_state(::Motor, (; x, m)) = (ω = x.ω, running = m.running)
-y_direct(::Motor, (; x, m, u)) = (M_shaft = m.running ? one(x.ω) : zero(x.ω),)
+y_feedthrough(::Motor, (; x, m, u)) = (M_shaft = m.running ? one(x.ω) : zero(x.ω),)
 x_deriv(c::Motor, (; x, y, u)) = (ω = (y.M_shaft - u.M_load) / c.J,)
 
 motor_start_guard(::Motor, (; m, t)) = !m.running && t ≥ 0.1
@@ -188,7 +188,7 @@ u_types(::VectorPlant) = (u = Float64,)
 y_types(::VectorPlant) = (q = SVector{2,Float64}, power = Float64)
 
 y_state(::VectorPlant, (; x)) = (q = x.q,)
-y_direct(::VectorPlant, (; x, u)) = (power = u.u * x.q[2],)
+y_feedthrough(::VectorPlant, (; x, u)) = (power = u.u * x.q[2],)
 
 function x_deriv(c::VectorPlant, (; x, u))
     q, ω, ζ = x.q, c.ω, c.ζ
@@ -204,7 +204,7 @@ x_init(::StateFeedback) = nothing
 u_types(::StateFeedback) = (q = SVector{2,Float64},)
 y_types(::StateFeedback) = (u = Float64,)
 
-y_direct(c::StateFeedback, (; u)) = (u = -c.k * u.q[1],)
+y_feedthrough(c::StateFeedback, (; u)) = (u = -c.k * u.q[1],)
 
 """`DiscreteCounter` without its `y_state`: `n` is declared and no stage returns it."""
 struct UnreturnedCounter <: AbstractComponent end
@@ -231,7 +231,7 @@ struct Twice <: AbstractComponent end
 x_init(::Twice) = (q = 0.0,)
 y_types(::Twice) = (q = Float64,)
 y_state(::Twice, (; x)) = (q = x.q,)
-y_direct(::Twice, (; x)) = (q = x.q,)
+y_feedthrough(::Twice, (; x)) = (q = x.q,)
 x_deriv(::Twice, (; x)) = (q = 0.0,)
 
 """
@@ -245,12 +245,12 @@ struct ModeNamedProduct <: AbstractComponent end
 x_init(::ModeNamedProduct) = (q = 0.0,)
 m_init(::ModeNamedProduct) = (flag = 0,)
 y_types(::ModeNamedProduct) = (flag = Float64, q = Float64)
-y_direct(::ModeNamedProduct, (; x, m)) = (flag = m.flag * one(x.q),)
+y_feedthrough(::ModeNamedProduct, (; x, m)) = (flag = m.flag * one(x.q),)
 x_deriv(::ModeNamedProduct, (; x)) = (q = 0.0,)
 
 """
 Proportional gain: **stateless**, stage 2 only. The three-level funnel of §5.2
-in its smallest instance — a component that legitimately writes `y_direct` while
+in its smallest instance — a component that legitimately writes `y_feedthrough` while
 owning no state at all, so its bundle carries `u` and `t` and nothing else.
 """
 struct Gain <: AbstractComponent
@@ -261,7 +261,7 @@ x_init(::Gain) = nothing
 u_types(::Gain) = (e = Float64,)
 y_types(::Gain) = (out = Float64,)
 
-y_direct(c::Gain, (; u)) = (out = c.k * u.e,)
+y_feedthrough(c::Gain, (; u)) = (out = c.k * u.e,)
 
 """
 Two-input summing junction (§6.2): aggregation is an explicit, ordered entry in
@@ -278,7 +278,7 @@ x_init(::Sum) = nothing
 u_types(::Sum) = (a = Float64, b = Float64)
 y_types(::Sum) = (e = Float64,)
 
-y_direct(c::Sum, (; u)) = (e = c.sa * u.a + c.sb * u.b,)
+y_feedthrough(c::Sum, (; u)) = (e = c.sa * u.a + c.sb * u.b,)
 
 # --- the discrete tier --------------------------------------------------------
 # The tier's own store and update law (D-195) — `s_init`, `s_update` — with
@@ -335,7 +335,7 @@ s_init(::DiscreteMap) = nothing
 u_types(::DiscreteMap) = (a = Int,)
 y_types(::DiscreteMap) = (b = Int,)
 
-y_direct(::DiscreteMap, (; u)) = (b = 2u.a,)
+y_feedthrough(::DiscreteMap, (; u)) = (b = 2u.a,)
 
 """
 Two-channel exponential smoother, written in §8.2's blessed idiom: the in-place
@@ -390,7 +390,7 @@ u_types(::WorkGain) = (in = Float64,)
 y_types(::WorkGain) = (out = Float64,)
 ws_init(::WorkGain, ::Type{T}) where {T <: Real} = (tmp = Vector{T}(undef, 1),)
 
-function y_direct(c::WorkGain, (; u, ws))
+function y_feedthrough(c::WorkGain, (; u, ws))
     ws.tmp[1] = c.k * u.in
     (out = ws.tmp[1],)
 end
@@ -1015,7 +1015,7 @@ x_init(::Consumer) = (p = 0.0,)
 u_types(::Consumer) = (in = Float64,)
 y_types(::Consumer) = (r = Float64,)
 
-y_direct(::Consumer, (; u)) = (r = sqrt(u.in),)
+y_feedthrough(::Consumer, (; u)) = (r = sqrt(u.in),)
 x_deriv(::Consumer, (; x)) = (p = zero(x.p),)
 
 """
@@ -1055,7 +1055,7 @@ struct DerivativeFed <: AbstractComponent end
 x_init(::DerivativeFed) = (q = 0.0,)
 u_types(::DerivativeFed) = (a = Float64, b = Float64)
 y_types(::DerivativeFed) = (y = Float64,)
-y_direct(::DerivativeFed, (; u)) = (y = 2u.a,)
+y_feedthrough(::DerivativeFed, (; u)) = (y = 2u.a,)
 x_deriv(::DerivativeFed, (; u)) = (q = u.b,)
 
 # --- two gains held at `Float64`: a declared pin, a refused `Dual` (§8.2, §9.4) --
@@ -1066,7 +1066,7 @@ struct PinnedGain <: AbstractComponent end
 x_init(::PinnedGain) = nothing
 u_types(::PinnedGain) = (e = Pinned{Float64},)
 y_types(::PinnedGain) = (out = Pinned{Float64},)
-y_direct(::PinnedGain, (; u)) = (out = 2u.e,)
+y_feedthrough(::PinnedGain, (; u)) = (out = 2u.e,)
 
 """`Gain` asserting its return `Float64`: fine at the nominal probe, a throw at any other scalar."""
 struct TypedGain <: AbstractComponent end
@@ -1074,7 +1074,7 @@ struct TypedGain <: AbstractComponent end
 x_init(::TypedGain) = nothing
 u_types(::TypedGain) = (e = Float64,)
 y_types(::TypedGain) = (out = Float64,)
-y_direct(::TypedGain, (; u)) = (out = (2u.e)::Float64,)
+y_feedthrough(::TypedGain, (; u)) = (out = (2u.e)::Float64,)
 
 # --- the reference models -----------------------------------------------------
 
@@ -1348,7 +1348,7 @@ struct ZOH <: AbstractComponent end
 s_init(::ZOH) = nothing
 u_types(::ZOH) = (in = Float64,)
 y_types(::ZOH) = (out = Float64,)
-y_direct(::ZOH, (; u)) = (out = u.in,)
+y_feedthrough(::ZOH, (; u)) = (out = u.in,)
 
 """Affine clock publisher: continuous, stateless, stage 1 — `out = c₀ + t`."""
 struct Ramp <: AbstractComponent
@@ -1438,7 +1438,7 @@ height_field(c::Terrain) = HeightField(c.z, c.h0)
 
 s_init(::Terrain) = nothing
 y_types(::Terrain) = (terrain = HeightField,)
-y_direct(c::Terrain, args) = (terrain = height_field(c),)
+y_feedthrough(c::Terrain, args) = (terrain = height_field(c),)
 
 """The consumer: it evaluates the handle inside its own stage, at its own arguments."""
 struct Query <: AbstractComponent end
@@ -1446,7 +1446,7 @@ struct Query <: AbstractComponent end
 x_init(::Query) = nothing
 u_types(::Query) = (terrain = HeightField,)
 y_types(::Query) = (h = Float64,)
-y_direct(::Query, (; u)) = (h = u.terrain.h0 + size(u.terrain.z, 1),)
+y_feedthrough(::Query, (; u)) = (h = u.terrain.h0 + size(u.terrain.z, 1),)
 
 """The same consumer behind an abstract entry: structural substitutability (§8.2)."""
 struct AbstractTerrainQuery <: AbstractComponent end
@@ -1454,7 +1454,7 @@ struct AbstractTerrainQuery <: AbstractComponent end
 x_init(::AbstractTerrainQuery) = nothing
 u_types(::AbstractTerrainQuery) = (terrain = AbstractTerrain,)
 y_types(::AbstractTerrainQuery) = (h = Float64,)
-y_direct(::AbstractTerrainQuery, (; u)) = (h = u.terrain.h0 + size(u.terrain.z, 1),)
+y_feedthrough(::AbstractTerrainQuery, (; u)) = (h = u.terrain.h0 + size(u.terrain.z, 1),)
 
 """A mutable cache where a handle belongs — the refusal D-237 owes (§4.4)."""
 mutable struct Cache
@@ -1465,7 +1465,7 @@ struct MutableSource <: AbstractComponent end
 
 s_init(::MutableSource) = nothing
 y_types(::MutableSource) = (c = Cache,)
-y_direct(::MutableSource, args) = (c = Cache(0.0),)
+y_feedthrough(::MutableSource, args) = (c = Cache(0.0),)
 
 """A mutable array declared as an entry, to surface as a root input."""
 struct MatrixEntry <: AbstractComponent end
@@ -1473,7 +1473,7 @@ struct MatrixEntry <: AbstractComponent end
 x_init(::MatrixEntry) = nothing
 u_types(::MatrixEntry) = (m = Matrix{Float64},)
 y_types(::MatrixEntry) = (n = Float64,)
-y_direct(::MatrixEntry, (; u)) = (n = float(length(u.m)),)
+y_feedthrough(::MatrixEntry, (; u)) = (n = float(length(u.m)),)
 
 """The reference handle model: one field emitter wired into one consumer."""
 handle_model() = Group((; src = Terrain(), q = Query());
@@ -1496,7 +1496,7 @@ OffsetAtT() = OffsetAtT(zeros(2, 2))
 
 x_init(::OffsetAtT) = nothing
 y_types(::OffsetAtT) = (terrain = OffsetField{Float64},)
-y_direct(c::OffsetAtT, (; t)) = (terrain = OffsetField(t + 1.0, c.z),)
+y_feedthrough(c::OffsetAtT, (; t)) = (terrain = OffsetField(t + 1.0, c.z),)
 
 """Builds the handle from a literal: a `Float64` handle at every activation."""
 struct OffsetAtLiteral <: AbstractComponent
@@ -1506,7 +1506,7 @@ OffsetAtLiteral() = OffsetAtLiteral(zeros(2, 2))
 
 x_init(::OffsetAtLiteral) = nothing
 y_types(::OffsetAtLiteral) = (terrain = OffsetField{Float64},)
-y_direct(c::OffsetAtLiteral, (; t)) = (terrain = OffsetField(1.0, c.z),)
+y_feedthrough(c::OffsetAtLiteral, (; t)) = (terrain = OffsetField(1.0, c.z),)
 
 """The same handle from build-time data, declared frozen (D-264's admitted producer)."""
 struct PinnedOffsetSource <: AbstractComponent
@@ -1516,7 +1516,7 @@ PinnedOffsetSource() = PinnedOffsetSource(zeros(2, 2))
 
 x_init(::PinnedOffsetSource) = nothing
 y_types(::PinnedOffsetSource) = (terrain = Pinned{OffsetField{Float64}},)
-y_direct(c::PinnedOffsetSource, (; t)) = (terrain = OffsetField(1.0, c.z),)
+y_feedthrough(c::PinnedOffsetSource, (; t)) = (terrain = OffsetField(1.0, c.z),)
 
 """The same handle from a discrete producer, which pins wholesale with no marker."""
 struct DiscreteOffsetSource <: AbstractComponent
@@ -1526,14 +1526,14 @@ DiscreteOffsetSource() = DiscreteOffsetSource(zeros(2, 2))
 
 s_init(::DiscreteOffsetSource) = nothing
 y_types(::DiscreteOffsetSource) = (terrain = OffsetField{Float64},)
-y_direct(c::DiscreteOffsetSource, (; t)) = (terrain = OffsetField(1.0, c.z),)
+y_feedthrough(c::DiscreteOffsetSource, (; t)) = (terrain = OffsetField(1.0, c.z),)
 
 struct OffsetQuery <: AbstractComponent end
 
 x_init(::OffsetQuery) = nothing
 u_types(::OffsetQuery) = (terrain = OffsetField{Float64},)
 y_types(::OffsetQuery) = (h = Float64,)
-y_direct(::OffsetQuery, (; u)) = (h = 2 * u.terrain.h0,)
+y_feedthrough(::OffsetQuery, (; u)) = (h = 2 * u.terrain.h0,)
 
 offset_model(src) = Group((; src = src, q = OffsetQuery());
                           local_wires = ("src/terrain" => "q/terrain",))
@@ -1544,7 +1544,7 @@ struct PinnedOffsetQuery <: AbstractComponent end
 x_init(::PinnedOffsetQuery) = nothing
 u_types(::PinnedOffsetQuery) = (terrain = Pinned{OffsetField{Float64}},)
 y_types(::PinnedOffsetQuery) = (h = Float64,)
-y_direct(::PinnedOffsetQuery, (; u)) = (h = 2 * u.terrain.h0,)
+y_feedthrough(::PinnedOffsetQuery, (; u)) = (h = 2 * u.terrain.h0,)
 
 # --- the component test rig (§13.7) ---------------------------------------------
 
@@ -1557,7 +1557,7 @@ struct TerrainGain <: AbstractComponent end
 x_init(::TerrainGain) = nothing
 u_types(::TerrainGain) = (terrain = AbstractTerrain, k = Float64)
 y_types(::TerrainGain) = (h = Float64,)
-y_direct(::TerrainGain, (; u)) = (h = u.terrain.h0 * u.k,)
+y_feedthrough(::TerrainGain, (; u)) = (h = u.terrain.h0 * u.k,)
 
 """
 The rig over `TerrainGain`: a `Constant` stub satisfies the abstract entry
@@ -1604,7 +1604,7 @@ struct GearStateSource <: AbstractComponent end
 
 x_init(::GearStateSource) = nothing
 y_types(::GearStateSource) = (gs = GearState{Float64},)
-y_direct(::GearStateSource, (; t)) = (gs = GearState(1.0, down),)
+y_feedthrough(::GearStateSource, (; t)) = (gs = GearState(1.0, down),)
 
 """
 A consumer declaring an enum entry beside a `T` one: the enum pins, the real
@@ -1617,7 +1617,7 @@ x_init(::GearReader) = nothing
 u_types(::GearReader) = (gear = Gear, x = Float64)
 y_types(::GearReader) = (drag = Float64, code = Int)
 
-y_direct(::GearReader, (; u)) = (drag = u.gear === down ? 2 * u.x : u.x,
+y_feedthrough(::GearReader, (; u)) = (drag = u.gear === down ? 2 * u.x : u.x,
                                       code = Int(u.gear))
 
 """
@@ -1649,7 +1649,7 @@ x_init(::PhaseReader) = nothing
 u_types(::PhaseReader) = (phase = Symbol,)
 y_types(::PhaseReader) = (armed = Bool,)
 
-y_direct(::PhaseReader, (; u)) = (armed = u.phase === :armed,)
+y_feedthrough(::PhaseReader, (; u)) = (armed = u.phase === :armed,)
 
 """
 A `Symbol` mode declared public and returned from stage 1: §11.2's remedy on the
@@ -1917,7 +1917,7 @@ struct FreeSizeIn <: AbstractComponent end
 x_init(::FreeSizeIn) = nothing
 u_types(::FreeSizeIn) = (v = StaticVector,)
 y_types(::FreeSizeIn) = (n = Float64,)
-y_direct(::FreeSizeIn, (; u)) = (n = float(length(u.v)),)
+y_feedthrough(::FreeSizeIn, (; u)) = (n = float(length(u.v)),)
 
 """
     GreekGains()

@@ -110,7 +110,7 @@ struct Fuse <: AbstractComponent end
 x_init(::Fuse) = nothing
 u_types(::Fuse) = (u = Float64,)
 y_types(::Fuse) = (y = Float64,)
-y_direct(::Fuse, (; u)) = u.u > 1 ? throw(Exploded()) : (y = u.u,)
+y_feedthrough(::Fuse, (; u)) = u.u > 1 ? throw(Exploded()) : (y = u.u,)
 
 # The fuse reads the hold, so it throws only once the hold holds the root input.
 fused_hold() = Group((; zoh = ZOH(), fuse = Fuse());
@@ -202,7 +202,7 @@ function discrete_frozen_init()
 
     @testset "a throw in the nominal half is boundary zero's `StepError`, framed as at `Float64` (§13.4, §14.5, D-481)" begin
         cases = ((fused_hold, set(u = (r = 2.0,)), Exploded,
-                  CursorFrame("fuse", :y_direct, :round, 1)),
+                  CursorFrame("fuse", :y_feedthrough, :round, 1)),
                  (primed_hold, at("p", set(x = (q = 1.0,))), Detonated,
                   CursorFrame("p", :x_projection, :project, 0)))
         for (world, condition, cause, frame) in cases, T in (Float64, D8)

@@ -98,7 +98,7 @@ package's job, not a component constructor's.
 ## 3. The direct term picks the stage
 
 [§5.3][s5-3]'s rule is that an output computed as `h(x)` comes from `y_state` and
-one computed as `h(x, u)` from `y_direct`, and that the stage's name is the
+one computed as `h(x, u)` from `y_feedthrough`, and that the stage's name is the
 feedthrough declaration the loop checker reads. A strictly proper system,
 `D = 0`, publishes `y` from stage 1 and breaks algebraic loops as the lag
 does. A proper one, `D ≠ 0`, publishes from stage 2, participates in
@@ -111,7 +111,7 @@ comparison for a transfer function. The two arms are
 
 ```julia
 y_state(c::AbstractLinearSystem{false}, (; x))     = C x
-y_direct(c::AbstractLinearSystem{true}, (; x, u))  = C x + D u
+y_feedthrough(c::AbstractLinearSystem{true}, (; x, u))  = C x + D u
 ```
 
 on the abstract supertype section 6 introduces, and `x_deriv` is one method
@@ -220,7 +220,7 @@ realization(c::TransferFunction) = c.realization
 
 x_deriv(c::AbstractLinearSystem, (; x, u))        = (s = realization(c); s.A * x + s.B * as_vector(u))
 y_state(c::AbstractLinearSystem{false}, (; x))    = as_port(realization(c).C * x)
-y_direct(c::AbstractLinearSystem{true}, (; x, u)) = (s = realization(c); as_port(s.C * x + s.D * as_vector(u)))
+y_feedthrough(c::AbstractLinearSystem{true}, (; x, u)) = (s = realization(c); as_port(s.C * x + s.D * as_vector(u)))
 ```
 
 Nothing is forwarded and no `Group` wraps a leaf, so the transfer function
@@ -237,13 +237,13 @@ existence is the declaration: the generic pair declares both stages for
 every transfer function. A probe followed the three steps an author would
 take from there. The generic pair builds nothing, since the arm the inner
 component lacks surfaces as a `UserCodeFraming` around a `MethodError`. The
-natural repair, an inner `y_direct` for every class with `D` taken as zero,
+natural repair, an inner `y_feedthrough` for every class with `D` taken as zero,
 is refused as `ProducedByTwoStages` on the bare port ([§8.3][s8-3]). The next repair,
-dropping `y_state` so `y_direct` is the only producer, builds and silently
+dropping `y_state` so `y_feedthrough` is the only producer, builds and silently
 makes a strictly proper component a feedthrough component, which only the loop
 test of section 3 catches. The supertype removes the forwarding, and with it the
 place where the generic spelling could be written. With it the probe found
-`has_stage(y_direct, ·)` false on a strictly proper transfer function and
+`has_stage(y_feedthrough, ·)` false on a strictly proper transfer function and
 `has_stage(y_state, ·)` false on a proper one, the loop pair of section 3
 holding for the transfer functions, and the lag match, the `Dual` build and
 the allocation figures of section 8 unchanged.
@@ -297,7 +297,7 @@ against the tree at 0571605 and probed at `h = 1//100`:
 | the same loop with `D = 1` | `AlgebraicCycle` |
 | `TransferFunction(num = (1,), den = (0.5, 1))` beside `FirstOrderLag(τ = 0.5)`, both from a unit constant, at `t = 1` | outputs equal to the last bit, `0.8646647…`; the realized state `0.4323…`, half the lag's |
 | the strictly proper transfer function in the unit-feedback loop; the lead-lag in the same loop | builds; `AlgebraicCycle` |
-| generic two-stage forwarding; an inner `y_direct` for every class; `y_direct` as the only producer of a `D = 0` component | `UserCodeFraming`; `ProducedByTwoStages` on the bare port; builds, and the loop is refused |
+| generic two-stage forwarding; an inner `y_feedthrough` for every class; `y_feedthrough` as the only producer of a `D = 0` component | `UserCodeFraming`; `ProducedByTwoStages` on the bare port; builds, and the loop is refused |
 | `TransferFunction(num = (1, 2), den = (1, 5))` | type `{1, true, …}`; linearizes to `A = -5`, `B = 1`, `C = -3`, `D = 1` |
 | `TransferFunction(num = (4,), den = (1, 1.2, 4))` linearized, `C (sI - A)⁻¹ B + D` against `G(s)` at `s = 0, i, 2i, 1 + 3i` | agreement to `2.3e-16` or better |
 | `TransferFunction(num = (1,), den = (0.5, 1), u0 = 3)` fed `3` | output `3.0` at start and after one second |
@@ -330,7 +330,7 @@ function s_update(c::AbstractDiscreteLinearSystem, (; s, u, Δt))
     A * s + B * as_vector(u)
 end
 y_state(c::AbstractDiscreteLinearSystem{false}, (; s)) = as_port(held(c).C * s)
-function y_direct(c::AbstractDiscreteLinearSystem{true}, (; s, u))
+function y_feedthrough(c::AbstractDiscreteLinearSystem{true}, (; s, u))
     (; C, D) = held(c)
     as_port(C * s + D * as_vector(u))
 end

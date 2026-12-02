@@ -148,7 +148,7 @@ piloted(solution; noise_psd = sensor_noise_psd) =
 
 Before you build the model, follow the elevator's tracking wire. The switch's
 output follows its input `in1` within the instant. That input is the command
-of the pitch-rate controller, an output its `y_direct` computes. The
+of the pitch-rate controller, an output its `y_feedthrough` computes. The
 framework takes such an output to follow every input of its component within
 the instant, the value to follow among them, whatever the code reads.
 The value to follow is the switch's output. Each of the three depends on the
@@ -160,9 +160,9 @@ loops close none, since they follow measurements, which come from the
 aircraft's state.
 
 You can predict a loop from the declarations. An output computed by `y_state`
-cannot follow an input within the instant, and one computed by `y_direct` can.
-A cycle of wires is an algebraic loop when every output on it is of the second
-kind.
+cannot follow an input within the instant, and one computed by `y_feedthrough`
+can. A cycle of wires is an algebraic loop when every output on it is of the
+second kind.
 
 The build finds both loops.
 

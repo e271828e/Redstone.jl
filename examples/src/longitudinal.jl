@@ -186,7 +186,7 @@ struct Measurement <: AbstractComponent end
 s_init(::Measurement) = nothing
 u_types(::Measurement) = (truth = Float64, noise = Float64)
 y_types(::Measurement) = Float64
-y_direct(::Measurement, (; u)) = u.truth + u.noise
+y_feedthrough(::Measurement, (; u)) = u.truth + u.noise
 
 """
     sensing(; noise_psd = sensor_noise_psd)

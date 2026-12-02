@@ -1,7 +1,7 @@
 module Library
 
 import ..Redstone: AbstractComponent, Pinned, StateEvent, StopFlag, NO_STOP, STOP_REQUESTED,
-    x_init, s_init, m_init, u_types, y_types, y_direct, y_state, x_deriv, s_update,
+    x_init, s_init, m_init, u_types, y_types, y_feedthrough, y_state, x_deriv, s_update,
     state_events, stop_reason
 using StaticArrays: StaticArray, SArray, SMatrix, SVector, SOneTo, SUnitRange, similar_type
 using LinearAlgebra: I
@@ -116,7 +116,7 @@ x_init(::Junction) = nothing
 u_types(::Junction{In, Out, N}) where {In, Out, N} =
     NamedTuple{ntuple(i -> Symbol(:in, i), N)}(ntuple(_ -> In, N))
 y_types(::Junction{In, Out}) where {In, Out} = Out
-y_direct(j::Junction, (; u)) = j.f(u...)
+y_feedthrough(j::Junction, (; u)) = j.f(u...)
 
 # Design: §9.7, §13.7, D-033, D-312, D-437.
 # `F` is the function's type, inferred by the constructor, as `Junction`'s fold.
@@ -167,7 +167,7 @@ end
 x_init(::Fn) = nothing
 u_types(::Fn{U}) where {U} = U
 y_types(::Fn{U, Y}) where {U, Y} = Y
-y_direct(c::Fn, (; u)) = c.f(u)
+y_feedthrough(c::Fn, (; u)) = c.f(u)
 
 # --- the structure components (§13.7, D-313) ------------------------------------
 
@@ -191,7 +191,7 @@ struct Unpack{V, N} <: AbstractComponent end
 x_init(::Unpack) = nothing
 u_types(::Unpack{V, N}) where {V, N} = SVector{N, V}
 y_types(::Unpack{V, N}) where {V, N} = NamedTuple{unpack_names(Val(N))}(ntuple(_ -> V, N))
-y_direct(::Unpack{V, N}, (; u)) where {V, N} = NamedTuple{unpack_names(Val(N))}(Tuple(u))
+y_feedthrough(::Unpack{V, N}, (; u)) where {V, N} = NamedTuple{unpack_names(Val(N))}(Tuple(u))
 
 # Design: §4.3, §8.2, D-276, D-437.
 # `fieldnames(V)` folds to a constant tuple in the body, so no generated helper
@@ -229,7 +229,7 @@ end
 x_init(::Fields) = nothing
 u_types(::Fields{V}) where {V} = V
 y_types(::Fields{V}) where {V} = NamedTuple{fieldnames(V)}(fieldtypes(V))
-y_direct(::Fields{V}, (; u)) where {V} =
+y_feedthrough(::Fields{V}, (; u)) where {V} =
     NamedTuple{fieldnames(V)}(ntuple(i -> getfield(u, i), Val(fieldcount(V))))
 
 # Design: §2.3, §5.3, D-179, D-437.
@@ -260,7 +260,7 @@ struct Switch{V} <: AbstractComponent end
 x_init(::Switch) = nothing
 u_types(::Switch{V}) where {V} = (in1 = V, in2 = V, select = Bool)
 y_types(::Switch{V}) where {V} = V
-y_direct(::Switch, (; u)) = ifelse(u.select, u.in1, u.in2)
+y_feedthrough(::Switch, (; u)) = ifelse(u.select, u.in1, u.in2)
 
 # The chain `select === K1 ? u[1] : … : u[n]`, generated over the instances as a
 # type parameter. Neither `Symbol` of an instance nor a string is formed, either
@@ -317,7 +317,7 @@ x_init(::Select) = nothing
 u_types(::Select{V, K}) where {V, K} =
     NamedTuple{(map(Symbol, instances(K))..., :select)}((ntuple(_ -> V, length(instances(K)))..., K))
 y_types(::Select{V}) where {V} = V
-y_direct(::Select{V, K}, (; u)) where {V, K} = selected_input(u, u.select, Val(instances(K)))
+y_feedthrough(::Select{V, K}, (; u)) where {V, K} = selected_input(u, u.select, Val(instances(K)))
 
 # --- the leaf components (§13.7, D-312) -----------------------------------------
 
@@ -406,7 +406,7 @@ struct Freeze{V <: Union{Float64, SArray{<:Tuple, Float64}}} <: AbstractComponen
 x_init(::Freeze) = nothing
 u_types(::Freeze{V}) where {V} = V
 y_types(::Freeze{V}) where {V} = Pinned{V}
-y_direct(::Freeze, (; u)) = ForwardDiff.value.(u)
+y_feedthrough(::Freeze, (; u)) = ForwardDiff.value.(u)
 
 # --- the stop request (§13.5, §13.7, D-316) -------------------------------------
 
@@ -438,7 +438,7 @@ StopRequest(; reason = "") = StopRequest(reason)
 x_init(::StopRequest) = nothing
 u_types(::StopRequest) = Bool
 y_types(::StopRequest) = StopFlag
-y_direct(::StopRequest, (; u)) = u ? STOP_REQUESTED : NO_STOP
+y_feedthrough(::StopRequest, (; u)) = u ? STOP_REQUESTED : NO_STOP
 stop_reason(c::StopRequest) = c.reason
 
 # --- the reset form (§5.3, D-141, D-437) ----------------------------------------
@@ -724,7 +724,7 @@ end
 s_init(c::RateLimiter) = c.s0
 u_types(::RateLimiter{V}) where {V} = V
 y_types(::RateLimiter{V}) where {V} = V
-y_direct(c::RateLimiter, (; s, u, Δt)) = s + clamp.(u - s, -c.falling * Δt, c.rising * Δt)
+y_feedthrough(c::RateLimiter, (; s, u, Δt)) = s + clamp.(u - s, -c.falling * Δt, c.rising * Δt)
 s_update(::RateLimiter, (; y)) = y
 
 # Design: §5.3, §5.5, §6.3, D-437, D-438.
@@ -776,7 +776,7 @@ end
 s_init(c::Backlash) = c.s0
 u_types(::Backlash{V}) where {V} = V
 y_types(::Backlash{V}) where {V} = V
-y_direct(c::Backlash, (; s, u)) = clamp.(s, u - c.width / 2, u + c.width / 2)
+y_feedthrough(c::Backlash, (; s, u)) = clamp.(s, u - c.width / 2, u + c.width / 2)
 s_update(::Backlash, (; y)) = y
 
 # --- the noise source (§7.3, §2.5, D-231, D-313) --------------------------------
@@ -1052,7 +1052,7 @@ function x_deriv(c::AbstractLinearSystem, (; x, u))
     A * x + B * as_vector(u)
 end
 y_state(c::AbstractLinearSystem{false}, (; x)) = as_port(realization(c).C * x)
-function y_direct(c::AbstractLinearSystem{true}, (; x, u))
+function y_feedthrough(c::AbstractLinearSystem{true}, (; x, u))
     (; C, D) = realization(c)
     as_port(C * x + D * as_vector(u))
 end
@@ -1333,7 +1333,7 @@ function s_update(c::AbstractDiscreteLinearSystem, (; s, u, Δt))
     A * s + B * as_vector(u)
 end
 y_state(c::AbstractDiscreteLinearSystem{false}, (; s)) = as_port(held(c).C * s)
-function y_direct(c::AbstractDiscreteLinearSystem{true}, (; s, u))
+function y_feedthrough(c::AbstractDiscreteLinearSystem{true}, (; s, u))
     (; C, D) = held(c)
     as_port(C * s + D * as_vector(u))
 end
@@ -2514,12 +2514,13 @@ wants it frozen at its plain `Float64` value routes the port through
 [`Freeze`](@ref).
 
 `u` is a stage-2 output, so every input makes a
-[feedthrough](@ref g-feedthrough) edge, whether `y_direct` reads it or not. A
-tracking input wired from a memoryless clamp of the component's own `u` is
-refused as an `AlgebraicCycle`, though `y_direct` does not read `v`. `v` serves a
-value published from state, such as a stateful actuator's position. A parameter
-port computed memorylessly from `u` closes a cycle too, `Ki` and `Tt` included,
-which only the derivative reads. One read from a state is fine.
+[feedthrough](@ref g-feedthrough) edge, whether `y_feedthrough` reads it or
+not. A tracking input wired from a memoryless clamp of the component's own `u`
+is refused as an `AlgebraicCycle`, though `y_feedthrough` does not read `v`.
+`v` serves a value published from state, such as a stateful actuator's
+position. A parameter port computed memorylessly from `u` closes a cycle too,
+`Ki` and `Tt` included, which only the derivative reads. One read from a state
+is fine.
 
 # Keywords
 
@@ -2554,7 +2555,7 @@ function PID(; Kp, Ki = 0.0, Kd = 0.0, τd = 0.1, Tt = Inf, u_min = -Inf, u_max 
 end
 
 x_init(::PID{V}) where {V} = (q = zero(V), yf = zero(V))
-function y_direct(c::PID, (; x, u))
+function y_feedthrough(c::PID, (; x, u))
     p = parameters(c, u)
     w = u.y - p.c .* u.r
     u_raw = p.Kp .* (p.b .* u.r - u.y) + x.q - p.Kd .* (w - x.yf) ./ p.τd
@@ -2651,8 +2652,8 @@ hold engages. As a stage-1 port the code closes no cycle through the outer
 controller's `u`.
 
 A tracking input wired from a memoryless clamp of the component's own `u` is
-refused as an `AlgebraicCycle`, as for `PID`, though `y_direct` does not read
-`v`. A parameter port computed memorylessly from `u` closes a cycle likewise.
+refused as an `AlgebraicCycle`, as for `PID`, though `y_feedthrough` does not
+read `v`. A parameter port computed memorylessly from `u` closes a cycle likewise.
 
 # Keywords
 
@@ -2691,7 +2692,7 @@ end
 s_init(::DiscretePID{V}) where {V} = (q = zero(V), yf = zero(V), saturated = zero(saturation_type(V)))
 y_types(::DiscretePID{V}) where {V} = (u = V, u_raw = V, saturated = saturation_type(V))
 y_state(::DiscretePID, (; s)) = (saturated = s.saturated,)
-function y_direct(c::DiscretePID, (; s, u, Δt))
+function y_feedthrough(c::DiscretePID, (; s, u, Δt))
     p = parameters(c, u)
     deriv = (u.y - p.c .* u.r - s.yf) ./ (p.τd .+ Δt)
     u_raw = p.Kp .* (p.b .* u.r - u.y) + s.q - p.Kd .* deriv
@@ -2863,8 +2864,8 @@ carrier a port or left at its default, is refused likewise, naming the explicit
 spelling.
 
 `u` is a stage-2 output, so every input makes a
-[feedthrough](@ref g-feedthrough) edge, whether `y_direct` reads it or not. An
-`x` assembled from what the plant publishes from state, and a `z` selected from
+[feedthrough](@ref g-feedthrough) edge, whether `y_feedthrough` reads it or
+not. An `x` assembled from what the plant publishes from state, and a `z` selected from
 the same, close no loop. A `z_ref` computed memorylessly from the component's
 own `u` closes an `AlgebraicCycle`, and the direct law reads it. A tracking
 input wired from a memoryless clamp of `u` closes one too, though only the
@@ -2915,7 +2916,7 @@ LQRTracker(; K_fbk, K_fwd, kw...) =
     LQRTracker{tracker_sizes("LQRTracker", (; K_fbk, K_fwd, kw...))...}(; K_fbk, K_fwd, kw...)
 
 x_init(::LQRTracker{NX, NU}) where {NX, NU} = zero(SVector{NU, Float64})
-function y_direct(c::LQRTracker, (; x, u))
+function y_feedthrough(c::LQRTracker, (; x, u))
     p = parameters(c, u)
     u_raw = p.u_trim + p.K_fwd * (u.z_ref - p.z_trim) - p.K_fbk * (u.x - p.x_trim) + x
     (u = clamp.(u_raw, p.u_min, p.u_max), u_raw = u_raw)
@@ -3001,7 +3002,7 @@ component's `u`.
 `u` is a stage-2 output, so every input makes a
 [feedthrough](@ref g-feedthrough) edge, as for `LQRTracker`. A `z_ref` or a
 tracking input computed memorylessly from the component's own `u` is refused as
-an `AlgebraicCycle`. `y_direct` reads `z_ref` and not `v`. A parameter port
+an `AlgebraicCycle`. `y_feedthrough` reads `z_ref` and not `v`. A parameter port
 computed memorylessly from `u` closes a cycle likewise.
 
 # Keywords
@@ -3044,7 +3045,7 @@ s_init(::DiscreteLQRTracker{NX, NU}) where {NX, NU} =
 y_types(::DiscreteLQRTracker{NX, NU}) where {NX, NU} =
     (u = SVector{NU, Float64}, u_raw = SVector{NU, Float64}, saturated = SVector{NU, Int8})
 y_state(::DiscreteLQRTracker, (; s)) = (saturated = s.saturated,)
-function y_direct(c::DiscreteLQRTracker, (; s, u))
+function y_feedthrough(c::DiscreteLQRTracker, (; s, u))
     p = parameters(c, u)
     u_raw = p.u_trim + p.K_fwd * (u.z_ref - p.z_trim) - p.K_fbk * (u.x - p.x_trim) + s.q
     (u = clamp.(u_raw, p.u_min, p.u_max), u_raw = u_raw)

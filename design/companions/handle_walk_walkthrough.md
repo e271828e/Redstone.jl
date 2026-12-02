@@ -34,7 +34,7 @@ several producers should be able to stand behind one face ([§8.2][s8-2]):
 ```julia
 u_types(::Gear)  = (terrain = DeckField{Float64},)    # tolerant: any arrival
 y_types(::Gear) = (clearance = Float64,)
-y_direct(g::Gear, (; x, u)) = (; clearance = x.p[3] - height(u.terrain, x.p))
+y_feedthrough(g::Gear, (; x, u)) = (; clearance = x.p[3] - height(u.terrain, x.p))
 ```
 
 **Static terrain pins.** Its handle is built from the instance's grid and a
@@ -46,7 +46,7 @@ what is true instead:
 
 ```julia
 y_types(::StaticTerrain) = (terrain = Pinned{DeckField{Float64}},)
-y_direct(c::StaticTerrain, _) = (; terrain = DeckField(c.datum, 0.0, c.grid))
+y_feedthrough(c::StaticTerrain, _) = (; terrain = DeckField(c.datum, 0.0, c.grid))
 ```
 
 **A moving deck walks.** Replace the ground with a ship deck whose heave and
@@ -207,7 +207,7 @@ stage ([§14.10][s14-10], [D-266][d-266]):
 u_types(::Table)  = (u = Float64,)      # tolerant: this entry participates
 y_types(::Table) = (y = Float64,)
 
-y_direct(tb::Table, (; u)) = (; y = lookup(tb, u.u))
+y_feedthrough(tb::Table, (; u)) = (; y = lookup(tb, u.u))
 
 lookup(tb, u::Float64) = c_lookup(tb, u)                       # nominal: straight to the table
 

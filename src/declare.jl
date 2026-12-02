@@ -23,12 +23,12 @@ field typed by a domain supertype accepts a primitive and an assembly alike.
 The declarations a type defines fix its [class](@ref g-class). Defining
 [`local_wires`](@ref) makes it an assembly, whose component-typed fields are its
 children. Defining any primitive declaration, such as [`x_init`](@ref),
-[`u_types`](@ref) or the [stage](@ref g-stage-function) [`y_direct`](@ref),
+[`u_types`](@ref) or the [stage](@ref g-stage-function) [`y_feedthrough`](@ref),
 makes it a primitive.
 
 A component's module extends the declarations it defines, importing each one by
-name, as in `import Redstone: x_init, y_types, y_direct`. It defines them at
-module top level.
+name, as in `import Redstone: x_init, y_types, y_feedthrough`. It defines them
+at module top level.
 
 The build refuses a type that defines neither family as `ClassUnreadable`, and
 one that defines both as `ClassMixed`. A module that binds a declaration name
@@ -209,9 +209,9 @@ with that name or alone. The [stage](@ref g-stage-function) that produces it
 returns its value rather than a `NamedTuple`.
 
 One declaration covers both output stages, [`y_state`](@ref) and
-[`y_direct`](@ref), and no port names its stage. The build finds which stage
-produces each port by its [probe](@ref g-probe). It checks each return against
-this declaration.
+[`y_feedthrough`](@ref), and no port names its stage. The build finds which
+stage produces each port by its [probe](@ref g-probe). It checks each return
+against this declaration.
 
 A primitive with an empty state and no `y_types` is refused as
 `StatelessWithoutOutputs`. A declared port no stage returns is refused as
@@ -607,14 +607,14 @@ _holding(σ) = σ ≥ 0
 
 # --- what an author defines (the §5.2 signatures) -----------------------------
 # Every stage takes the component and exactly one NamedTuple bundle of views,
-# destructured by name: `y_direct(c::MyComp, (; x, u)) = ...`. The
+# destructured by name: `y_feedthrough(c::MyComp, (; x, u)) = ...`. The
 # framework's call is one fixed shape; the bundle law (below) decides what the
 # tuple carries.
 #
 # The two output stages are one pair of names shared by both tiers (D-220):
-# `y_state`/`y_direct`, whose legal bundle set is tier-dependent —
+# `y_state`/`y_feedthrough`, whose legal bundle set is tier-dependent —
 # `x, m, t [, ws]`/`x, m, u, y_x, t [, ws]` continuous, `s, t, Δt [, ws]`/
-# `s, u, y_s, t, Δt [, ws]` discrete. "No `direct` in the name" is the
+# `s, u, y_s, t, Δt [, ws]` discrete. "No `feedthrough` in the name" is the
 # no-feedthrough marker within either tier's pair.
 #
 # A component defines the stages it needs. `has_stage` is how the build asks,
@@ -641,9 +641,9 @@ may carry `x`, `m`, `t` and `ws`, and on the discrete tier `s`, `t`, `Δt` and
 The stage returns a `NamedTuple` of port values at their [`y_types`](@ref)
 types, or the port's value itself under a [bare](@ref g-bare-contract)
 `y_types`, the port `y`, as in `y_state(::Integrator, (; x)) = x`.
-[`y_direct`](@ref) receives the return as `y_x`, or `y_s` on the discrete tier,
-so a value both stages need, declared as a port, is computed once. A component
-exposes a state or mode field by returning it here.
+[`y_feedthrough`](@ref) receives the return as `y_x`, or `y_s` on the discrete
+tier, so a value both stages need, declared as a port, is computed once. A
+component exposes a state or mode field by returning it here.
 
 A discrete primitive's stages run at `init!` and then only at its
 [ticks](@ref g-tick), and its ports hold their values in between.
@@ -657,13 +657,14 @@ function y_state end
 
 # Design: §5.2, §5.3, §8.2, D-006, D-220, D-252.
 """
-    y_direct(c, bundle) -> NamedTuple or value
+    y_feedthrough(c, bundle) -> NamedTuple or value
 
 Return the [component](@ref g-component)'s
 [stage-2 outputs](@ref g-stage-function).
 
-`y_direct` is the second of a [primitive](@ref g-primitive)'s two output stages,
-as in `y_direct(eng::Engine, (; x, m, u)) = (; M_shaft = ..., P = ...)`. Beside
+`y_feedthrough` is the second of a [primitive](@ref g-primitive)'s two output
+stages, as in
+`y_feedthrough(eng::Engine, (; x, m, u)) = (; M_shaft = ..., P = ...)`. Beside
 the state, its [bundle](@ref g-bundle) carries the inputs `u` and the return of
 [`y_state`](@ref) as `y_x`, or `y_s` on the discrete [tier](@ref g-tier). Under
 a [bare](@ref g-bare-contract) [`u_types`](@ref) the bundle's `u` is the value
@@ -678,14 +679,14 @@ input.
 
 The stage returns a `NamedTuple` of port values at their [`y_types`](@ref)
 types, or the port's value itself under a bare `y_types`, the port `y`, as in
-`y_direct(g::Gain, (; u)) = g.k * u`. The two stages together produce each
+`y_feedthrough(g::Gain, (; u)) = g.k * u`. The two stages together produce each
 declared port exactly once.
 
 The stage is optional. The build refuses a read outside the bundle as
 `BundleFieldError`, a port that both stages return as `ProducedByTwoStages`,
 and a returned name `y_types` lacks as `UndeclaredReturnField`.
 """
-function y_direct end
+function y_feedthrough end
 
 # Design: §5.2, §5.3, §8.2, D-015, D-220.
 """
@@ -749,7 +750,7 @@ function s_update end
 # comparison against `Redstone`'s own object.
 
 const DECLARATION_FAMILY = (:x_init, :s_init, :m_init, :ws_init,
-    :u_types, :y_types, :state_events, :y_state, :y_direct,
+    :u_types, :y_types, :state_events, :y_state, :y_feedthrough,
     :x_deriv, :s_update, :x_projection, :local_wires,
     :input_wires, :output_wires, :sample_times,
     :transparent_container, :stop_reason)
@@ -866,10 +867,10 @@ function bundle_names(fn, @nospecialize(comp), tier::Tier, stage1_ports::Tuple)
     else
         invoke_declaration(s_init, comp) !== nothing && push!(bundle_fields, :s)
     end
-    if fn === y_direct || fn === update
+    if fn === y_feedthrough || fn === update
         !isempty(declared_at(u_types, comp, tier)) && push!(bundle_fields, :u)
     end
-    if fn === y_direct
+    if fn === y_feedthrough
         !isempty(stage1_ports) && push!(bundle_fields, tier === CONTINUOUS ? :y_x : :y_s)
     elseif fn === update
         !isempty(declared_at(y_types, comp, tier)) && push!(bundle_fields, :y)
@@ -903,10 +904,10 @@ end
 # component's bundle narrows one of these to declared reality.
 const LEGAL_BUNDLE = Dict(
     (:y_state, CONTINUOUS)     => (:x, :m, :t, :ws),
-    (:y_direct, CONTINUOUS)    => (:x, :m, :u, :y_x, :t, :ws),
+    (:y_feedthrough, CONTINUOUS)    => (:x, :m, :u, :y_x, :t, :ws),
     (:x_deriv, CONTINUOUS) => (:x, :m, :y, :u, :t, :ws),
     (:y_state, DISCRETE)       => (:s, :t, :Δt, :ws),
-    (:y_direct, DISCRETE)      => (:s, :u, :y_s, :t, :Δt, :ws),
+    (:y_feedthrough, DISCRETE)      => (:s, :u, :y_s, :t, :Δt, :ws),
     (:s_update, DISCRETE)       => (:s, :y, :u, :t, :Δt, :ws),
     (:guard, CONTINUOUS)            => (:x, :m, :y, :u, :t, :ws),
     (:handler, CONTINUOUS)          => (:x, :m, :y, :u, :t, :ws))

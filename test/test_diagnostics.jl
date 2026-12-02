@@ -1062,7 +1062,7 @@ function diagnostics_kind_set()
               "of pairs — it returns a tuple of entries written `\"child/face\" => face`, and " *
               "`()` for none (§8.6)"
         @test startswith(message(ProducedByTwoStages(path = "c", ports = [:y])),
-                         "`c`: `y` by `y_state` and by `y_direct` — ")
+                         "`c`: `y` by `y_state` and by `y_feedthrough` — ")
         @test startswith(message(DeclaredNotProduced(path = "", ports = [:y])),
                          "the root component: declared port(s) y produced by no stage — ")
         @test message(ConformanceFailure(path = "g", what = "y_state", reason = :field_type,
@@ -1257,7 +1257,7 @@ function diagnostics_kind_set()
         # The port classification's two refusals, in D-252's words: the kind's own
         # two stage names, and the remedy that names `y_state`.
         rendered = message(ProducedByTwoStages(path = "a/b", ports = [:y]))
-        @test occursin("`y` by `y_state` and by `y_direct`", rendered)
+        @test occursin("`y` by `y_state` and by `y_feedthrough`", rendered)
         rendered = message(DeclaredNotProduced(path = "a/b", ports = [:y], products = [:z],
                                                state_fields = [:q]))
         @test occursin("`y_state` returns them", rendered) &&
@@ -1286,7 +1286,7 @@ function diagnostics_kind_set()
               occursin("{x, t}", rendered)
         # A stage-1 port names no declaration at all, so that arm says so.
         @test occursin("produces no stage-1 port",
-                       bundle_field_message(:y_x, :undeclared, family = "y_direct"))
+                       bundle_field_message(:y_x, :undeclared, family = "y_feedthrough"))
 
         # The frame first, the raw throw second (§13.2, D-248).
         rendered = message(UserCodeFraming(path = "a/b", fn = "y_state",
@@ -1299,7 +1299,7 @@ function diagnostics_kind_set()
                                                cause = ErrorException("boom"))))
         # A non-empty `u` prints the synthesized inputs beside the bundle.
         @test occursin("inputs (in = 0.0,)",
-                       message(UserCodeFraming(path = "a/b", fn = "y_direct",
+                       message(UserCodeFraming(path = "a/b", fn = "y_feedthrough",
                                                bundle = [:u, :t], inputs = "(in = 0.0,)",
                                                cause = ErrorException("boom"))))
 

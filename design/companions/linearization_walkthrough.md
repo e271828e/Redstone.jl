@@ -512,7 +512,7 @@ order:
 1. `sweep_1`, the state-derived output stages. `Pendulum.y_state` publishes
    `("c", :θ)` = `Dual(0.3, 1,0,0,0)` and `("c", :ω)` = `Dual(0, 0,1,0,0)`.
    The partials ride along unchanged, since `y_state` copies.
-2. `sweep_2`, the feedthrough stages in feedthrough order. `Sum.y_direct`
+2. `sweep_2`, the feedthrough stages in feedthrough order. `Sum.y_feedthrough`
    reads its two input cells and publishes `("s", :e)` $= \tau - d$ =
    `Dual(2.899, 0,0,1,-1)`. That partials vector is already the second row
    of $D$.

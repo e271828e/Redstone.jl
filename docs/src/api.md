@@ -17,7 +17,7 @@ u_types
 y_types
 state_events
 y_state
-y_direct
+y_feedthrough
 x_deriv
 StateEvent
 x_projection

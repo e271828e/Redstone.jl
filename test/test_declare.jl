@@ -74,9 +74,9 @@ function test_declare()
         # A name appears iff the store or fact exists: the stateless gain sees no
         # `x`, the no-feedthrough stage sees no `u`, `t` is always there.
         @test bundle_names(y_state, Plant(), CONTINUOUS, ()) === (:x, :t)
-        @test bundle_names(y_direct, Plant(), CONTINUOUS, (:y,)) === (:x, :u, :y_x, :t)
+        @test bundle_names(y_feedthrough, Plant(), CONTINUOUS, (:y,)) === (:x, :u, :y_x, :t)
         @test bundle_names(x_deriv, Plant(), CONTINUOUS, (:y,)) === (:x, :u, :y, :t)
-        @test bundle_names(y_direct, Gain(1.0), CONTINUOUS, ()) === (:u, :t)
+        @test bundle_names(y_feedthrough, Gain(1.0), CONTINUOUS, ()) === (:u, :t)
 
         # A declared empty store puts no letter in the bundle (§5.2, D-263):
         # `Gain` declares `x_init(::Gain) = nothing`, and no bundle of it carries `x`.
@@ -87,8 +87,8 @@ function test_declare()
         # continuous one, and each tier's state letters are its own (D-195).
         @test bundle_names(y_state, DiscreteCounter(), DISCRETE, ()) === (:s, :t, :Δt)
         @test bundle_names(s_update, DiscreteCounter(), DISCRETE, (:n,)) === (:s, :y, :t, :Δt)
-        @test bundle_names(y_direct, DiscreteMap(), DISCRETE, ()) === (:u, :t, :Δt)
-        @test bundle_names(y_direct, DiscreteCounter(), DISCRETE, (:n,)) === (:s, :y_s, :t, :Δt)
+        @test bundle_names(y_feedthrough, DiscreteMap(), DISCRETE, ()) === (:u, :t, :Δt)
+        @test bundle_names(y_feedthrough, DiscreteCounter(), DISCRETE, (:n,)) === (:s, :y_s, :t, :Δt)
     end
 
     @testset "a foreign binding of a family name is the forgotten import (§8.1, D-246)" begin

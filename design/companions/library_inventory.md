@@ -15,7 +15,7 @@ language. There is no other way to write `2u + 3` than a Gain and a Bias,
 so Gain, Bias, Abs, Sign, Product, Min/Max, the trigonometric functions,
 the relational and logical operators and type conversion all exist as
 blocks. In Redstone a leaf's stage body is Julia. There `2u + 3` is
-one line of `y_direct`, and the same expression as a separate component
+one line of `y_feedthrough`, and the same expression as a separate component
 costs a build entry, a cell, a gather and a scatter, plus the
 per-component compile cost [§9.7][s9-7] measures. Shipping those components would also
 teach the diagram-granularity style the design rejects. [§13.7][s13-7]'s phrase is
@@ -166,7 +166,7 @@ from pinned data alone need no parameter.
 | `Junction{In, Out, N}(f)`, with `SumJunction{V, N}`, `Or{N}`, `And{N}` | shipped | one wire per input; the consumer's consolidated input |
 | `Pack{V, N}` and `Unpack{V, N}` | shipped | wires name whole ports: between scalar ports and an `SVector{N, V}` port, `Pack` a junction alias at a named fold |
 | `StopRequest`, reason as instance data | shipped | a `Bool` in, a `StopFlag` out, consumed by nobody; the request is the port's type, so any component may publish one |
-| `Fields{V}`, a `y_direct` leaf taking a struct-valued bundle port | shipped | publishes the bundle's fields as loose ports, one level deep, for a consumer wanting less than the bundle, since wiring is port-granular ([§4.3][s4-3], [D-276][d-276]) |
+| `Fields{V}`, a `y_feedthrough` leaf taking a struct-valued bundle port | shipped | publishes the bundle's fields as loose ports, one level deep, for a consumer wanting less than the bundle, since wiring is port-granular ([§4.3][s4-3], [D-276][d-276]) |
 | `Switch{V}` selecting between two inputs on a `Bool` | shipped | the `Bool` a junction's one `In` cannot type |
 | `Select{V, K}` choosing among inputs on an enum `K` | shipped | the N-way `Switch`, Simulink's Multiport Switch and Index Vector, keyed on `instances(K)` so the inputs wear the enum's names and a wire reads `sel/CRUISE` |
 | `Fn{U, Y}(f)`, one input of type `U` and one output of type `Y`; `Fn{U}(f)` for `Y = U` | shipped | the transform between two children that wires cannot express, a unit conversion or a sign flip; the feedthrough sibling of `Source{V}(f)` |
@@ -178,9 +178,9 @@ from pinned data alone need no parameter.
 selector's producer's, a `Comparator` when the selector reads a continuous
 quantity.
 
-**`Select`.** `y_direct` is a generated chain, `select === K1 ? u.K1 : …`, over
-`instances(K)` passed as a `Val`, since a generator runs in its own world and
-cannot call the enum's methods; no `Symbol` and no string is formed in the
+**`Select`.** `y_feedthrough` is a generated chain, `select === K1 ? u.K1 : …`,
+over `instances(K)` passed as a `Val`, since a generator runs in its own world
+and cannot call the enum's methods; no `Symbol` and no string is formed in the
 body, either of which allocates. It is type-stable since every data input is a
 `V`. The value set is closed, so no out-of-range case exists. The selector is
 `select`, as `Switch` spells it, and an enum with an instance of that name, or
@@ -193,7 +193,7 @@ an enum anyway. `Switch{V}` stays, `Bool` being no `Enum`.
 admitted on didactic value, for the structure the declaration layer forces, as
 the `Junction` is, not as a gain, so section 1's pricing still applies per
 instance. The port types are type parameters and never read off `f` ([D-033][d-033]), so
-a closure's output type is declared. `f` is applied in `y_direct`, so the component
+a closure's output type is declared. `f` is applied in `y_feedthrough`, so the component
 is a stage 2 leaf, and `f` walks under `Dual`, which the probe checks. It is the
 one-input `Junction` with its input bare ([D-437][d-437]), a struct of its own
 since the junction's `in1` is the N-ary spelling. A `Pinned{Y}` is the struct

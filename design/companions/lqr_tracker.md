@@ -236,7 +236,7 @@ parameters, the trap `linear_systems.md` section 4 records; a field declared
 `SMatrix{NU, NX, Float64}` is abstract and boxes at every sweep.
 
 `u` is a stage-2 output, so every input is a feedthrough edge whether
-`y_direct` reads it or not ([§5.4][s5-4]). The state vector `x` is assembled from
+`y_feedthrough` reads it or not ([§5.4][s5-4]). The state vector `x` is assembled from
 quantities the plant publishes from state, a `Pack` or a user leaf over the
 plant's outputs, and `z` is often a selection of the same, so neither closes
 a loop. A `v` or a `z_ref` wired through a memoryless function of the own
@@ -340,8 +340,8 @@ follow the selected command through `v`.
 
 **The wiring.** Sibling controllers feed a `Switch` selected by the mode,
 and the selected command goes down to the plant and back to every sibling's
-`v`. The `Switch` reads both inputs in `y_direct`, so structurally its output
-depends on each input, and sibling 1's `u` reaches the `Switch` and the
+`v`. The `Switch` reads both inputs in `y_feedthrough`, so structurally its
+output depends on each input, and sibling 1's `u` reaches the `Switch` and the
 `Switch` output reaches sibling 1's `v`, a cycle through sibling 1 itself.
 The remedy is a `UnitDelay` on the `Switch` output, fanned to every `v`. A
 sibling in standby then follows the selected command one tick old, and a sibling

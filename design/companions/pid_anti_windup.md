@@ -89,8 +89,8 @@ the discrete tier.
 Three things the textbook does not say decided the design.
 
 **A tracking input can close an artificial loop.** Written as one leaf with
-inputs `r`, `y`, `v` and the output `u` from `y_direct`, the controller has
-a stage-2 output, so every input is a feedthrough edge whether `y_direct`
+inputs `r`, `y`, `v` and the output `u` from `y_feedthrough`, the controller has
+a stage-2 output, so every input is a feedthrough edge whether `y_feedthrough`
 reads it or not. [§5.4][s5-4]'s last paragraph records this stage-2 conservatism: an
 input consumed only by `x_deriv` still creates the edge. Wire `v` from a
 memoryless clamp of the leaf's own `u` and the build refuses an
@@ -355,7 +355,7 @@ velocity form stays uncarried (section 6).
 **The stage split is the textbook's.** The discrete PID of the control
 texts computes the output from the integral term as it stands, then updates
 the integral with the current error and the back-calculation term. That is
-`y_direct` over `s` and `s_update` reading `y`, the PID's own fresh `u`
+`y_feedthrough` over `s` and `s_update` reading `y`, the PID's own fresh `u`
 and `u_raw` the update may read. Both outputs come from stage 2, so the
 PID is feedthrough as the continuous one is, and [§5.4][s5-4]'s refusal of a
 tracking input wired from a memoryless clamp of the own `u` holds for the
@@ -364,7 +364,7 @@ PID's, the members and the wires and no verdict ([§13.8][s13-8]), and the
 probe confirmed it.
 
 ```julia
-function y_direct(c::DiscretePID, (; s, u, Δt))
+function y_feedthrough(c::DiscretePID, (; s, u, Δt))
     d = (u.y - s.yf) / (c.τd + Δt)                          # backward Euler on the filter
     u_raw = c.Kp * (u.r - u.y) + s.q - c.Kd * d
     (u = clamp(u_raw, c.u_min, c.u_max), u_raw = u_raw)

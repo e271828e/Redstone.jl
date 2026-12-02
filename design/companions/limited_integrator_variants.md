@@ -160,7 +160,7 @@ continuously under any dither, while the latched integrator sits idle. Each
 spurious firing also ends the step at the crossing ([§10.4][s10-4]), fragmenting the
 grid with boundaries every component pays for. The integrator would also stop
 being the modes-and-events demonstrator, and a saturation flag would become
-a `y_direct` output with feedthrough from `u`.
+a `y_feedthrough` output with feedthrough from `u`.
 
 **The computed clamp without a release event.** Keep only the arrival event.
 Departures then cost nothing, and the kink in `ẋ` at a departure lands

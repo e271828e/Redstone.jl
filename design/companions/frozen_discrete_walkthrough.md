@@ -10,10 +10,10 @@ re-adjudication, to preserve the answer to one recurring question.*
 
 Everything here answers one question. Take a continuous component A, a
 discrete component B, and a continuous component C, wired in a chain: B's
-`y_direct` reads one of A's outputs and computes an output wired to one of C's
-inputs. Under a `Dual` activation, B's stages never run and B's cells are
+`y_feedthrough` reads one of A's outputs and computes an output wired to one of
+C's inputs. Under a `Dual` activation, B's stages never run and B's cells are
 frozen `Float64` constants with zero partials. **How can the AD chain work
-without calling `y_direct` between A's and C's output stages?**
+without calling `y_feedthrough` between A's and C's output stages?**
 
 The answer: the instantaneous chain A → B → C that the question pictures does
 not exist in the real system either. AD follows actual dataflow, and the
@@ -25,7 +25,7 @@ instantaneous dependence that the hybrid semantics never had.
 
 B is a sampled-data component — the model of a digital device. Its execution
 contract ([§6.3][s6-3]'s gated scheduling) is: at B's tick times $t_k$, its stages
-run — `y_direct` reads whatever B's inputs *are at that instant*,
+run — `y_feedthrough` reads whatever B's inputs *are at that instant*,
 `y_state` reads B's `s`, the two compute B's outputs and write them to
 B's cells, and `s_update` updates B's `s`. Between ticks, B's
 stages do not run at all; its cells **hold** — the zero-order hold (ZOH) that
@@ -66,8 +66,8 @@ approximation of a derivative too hard to get; it is the derivative.
 
 ## 4. The fictitious system
 
-Suppose instead the sweep ran B's `y_direct` on A's current `Dual` output. The
-partials would flow A → B → C, and the result would be the Jacobian of a
+Suppose instead the sweep ran B's `y_feedthrough` on A's current `Dual` output.
+The partials would flow A → B → C, and the result would be the Jacobian of a
 **fictitious system** — one in which B recomputes continuously, i.e. the
 sample-and-hold has been deleted and the digital controller replaced by a
 memoryless analog one. That Jacobian is *wrong* for the hybrid system being
@@ -86,8 +86,8 @@ $$\Phi : ((x_k, s_k), \mathrm{inputs}) \mapsto (x_{k+1}, s_{k+1})
 \qquad \text{(over the whole state, continuous } x \text{ and discrete } s
 \text{ alike: integrate one period, then run the due ticks)}$$
 
-and differentiating $\Phi$ is exactly where "call `y_direct` between A and C"
-becomes correct: the `Dual`s must flow through B's stages *at tick position
+and differentiating $\Phi$ is exactly where "call `y_feedthrough` between A and
+C" becomes correct: the `Dual`s must flow through B's stages *at tick position
 in the step*, with the real leaves of B's `s` walked. That is verbatim [§14.10][s14-10]'s
 recorded door — the sampled-data `Dual` activation, executable set
 "continuous chain + `x_deriv` + the discrete tier's output stages +

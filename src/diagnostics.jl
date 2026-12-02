@@ -1027,8 +1027,8 @@ end
 path(d::ProducedByTwoStages) = d.path
 message(d::ProducedByTwoStages) =
     "$(_at_path(d.path)): " *
-    join(("`$p` by `y_state` and by `y_direct`" for p in d.ports), ", ") *
-    " — a port is produced once: drop it from `y_direct`, or from its stage-1 " *
+    join(("`$p` by `y_state` and by `y_feedthrough`" for p in d.ports), ", ") *
+    " — a port is produced once: drop it from `y_feedthrough`, or from its stage-1 " *
     "producer (§5.3, §8.3)"
 
 "§8.3: a declared port no stage writes — a cell no one fills, reading as a silent zero."
@@ -1059,7 +1059,7 @@ message(d::UndeclaredReturnField) =
 "§5.2, §9.3: a stage method that returned bare `(;)`, producing no ports."
 Base.@kwdef struct DeadStage <: Diagnostic
     path::String
-    stage::String                            # "y_state" | "y_direct"
+    stage::String                            # "y_state" | "y_feedthrough"
 end
 path(d::DeadStage) = d.path
 message(d::DeadStage) =
@@ -1159,7 +1159,7 @@ message(d::GuardForm) =
 "§5.2, §13.2: a bundle field a component function destructured that its bundle does not carry, classified against the legal sets."
 Base.@kwdef struct BundleFieldError <: Diagnostic
     path::String
-    family::String                           # "y_state" | "y_direct" | "x_deriv" | "s_update" | "guard" | "handler"
+    family::String                           # "y_state" | "y_feedthrough" | "x_deriv" | "s_update" | "guard" | "handler"
     tier::Symbol                             # :continuous | :discrete
     field::Symbol                            # the requested field
     legal::Vector{Symbol}                    # the bundle's own field names, the list in hand
