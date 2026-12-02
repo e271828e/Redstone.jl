@@ -26,12 +26,14 @@ item changes what the spec says, the spec edit is part of the item.
   verified in the scratch worktree `../Redstone.jl-worktrees/input_mark`,
   cut at `a1f8656a`, with the gate at 11257 of 11257 and 23 mutants
   killed. The readings round is held and every reading is ruled. The docs
-  commit has landed, with D-500 and the companion
-  `design/companions/feedthrough_table.md`. The patch needs a rebase, since
-  master moved meanwhile, in the second scratch worktree
-  `../Redstone.jl-worktrees/input_mark_land`. The rebase, the record, the
-  cold review and the push are left. The rulings R11 to R13, the figures, what is open and
-  the handover are
+  have landed, with D-500 and the companion
+  `design/companions/feedthrough_table.md`. The patch is rebased onto
+  `508be433` and verified again, with the gate at 11274 of 11274 and 23
+  mutants killed, the record is committed, and the code has landed as
+  `bde15d9b`. Nothing is pushed. The cold review, its fixes, the push and
+  the scratch's clearing are left, for the session `input-mark-handover`.
+  The record, with the rulings R11 to R16, the figures, the review's
+  charter and the handover, is
   `design/increments/20261202_input_mark/notes_input_mark.md`. The
   analysis and the rulings R1 to R10 are
   `design/increments/roadmap_input_feedthrough.md`.

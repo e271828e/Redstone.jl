@@ -28,6 +28,10 @@ the cold review's charter.
 - Its patch is `input_mark_tip.patch` in this folder, taken against
   `508be433`. Section 4 gives its size. It carries the `code_map.md`
   entries and the tutorial's section of R10.
+- The code is landed as `bde15d9b`, the patch applied with `git apply` on
+  top of the record's commit `2f8ba635`. The gate on the real tree read
+  11274 of 11274 in 13m08s, and the examples 337 of 337. Nothing is
+  pushed.
 - The reports are `prototype/report_1.md` and `prototype/report_2.md` for
   the build and `prototype/report_3.md` for the rebase. `probes/` holds the
   probe scripts, the mutants' driver and both runs' results, the pages'
@@ -331,14 +335,60 @@ red. Beyond what it finds by itself, it weighs:
 
 ## 10. What is left
 
-- The code commit: the patch applied to the real tree with `git apply`,
-  the routed runners, one commit.
-- The cold review, the fixes as one commit, and the delta check.
-- The user's diff-verification of the arc, and the push.
+- The cold review of `bde15d9b` by section 9's charter, the fixes as one
+  commit, and the delta check.
+- The user's diff-verification of the arc, and the push. The arc is
+  `508be433`, `2377e1fa`, `f3bf90fd`, `2f8ba635`, `bde15d9b` and the
+  commits that follow.
+- The `pending.md` bullet's retirement and the inspector's bullet, of
+  section 7.
 - The scratch to clear after the push, by explicit path:
   `/Users/miguel/.julia/dev/Redstone.jl-worktrees/input_mark` and
   `/Users/miguel/.julia/dev/Redstone.jl-worktrees/input_mark_land`, both
   worktrees with no branch of their own, and beside them
   `input_mark_notes.md`, `input_mark_report_1.md`,
   `input_mark_report_2.md`, `input_mark_probes/`,
-  `input_mark_land_notes.md` and `input_mark_land_probes/`.
+  `input_mark_land_notes.md` and `input_mark_land_probes/`. The second
+  worktree holds the patch uncommitted on `508be433`, which the code
+  commit now carries. `input_mark_land_probes/` holds five scratch trees
+  among its files, `mutA/`, `mutB/`, `base508/`, `fresh508/` and
+  `freshf3b/`. What the record rests on is already in this folder.
+
+## 11. The handover
+
+The session `input-mark`, the second coordinator, landed the docs, ran the
+rebase, wrote this record and landed the code. It stops at about 370k
+tokens of context, between the code commit and the cold review, so that no
+agent is resumed across the handover. The session `input-mark-handover`
+takes over. It reads this file, the roadmap, the bullet and the rules, and
+never the old transcript.
+
+- Every ruling is in the roadmap's section 11, R1 to R10, in section 2
+  here, R11 to R16 and the readings accepted as built, or in D-500. None
+  lives in the transcript alone.
+- No agent of this increment is running, and none can be resumed by the
+  successor. The reviewer is a fresh high-tier agent that the successor
+  launches, so that the same session resumes it for the delta check.
+- **Two other increments queue behind this one's code commit**, and both
+  touch its files. The successor lists the peers first.
+  - The session `redstone-jl-98` lands the `probe_value` increment's code
+    next: `src/declare.jl`, `src/build.jl`, `src/diagnostics.jl`, six test
+    files, `design/code_map.md` and its `pending.md` bullet. Its log entry
+    is D-501.
+  - The session `fixes-handover` then lands the cursor item's follow-up,
+    with D-502, which supersedes D-499 and clears the cursor as each
+    dispatch returns. It changes `compile` in `src/build.jl` and three
+    lines of `_species` in `src/model.jl`, where this increment's two
+    runtime arms live, and turns the cursor's function field into an enum.
+    It rebases over this increment and checks the arms against
+    `LateMarkedReader`.
+- So the review reads `bde15d9b`, and its probes run against the tip it
+  finds. If D-502 has landed, the charter's second item reads D-502 for
+  D-499, and the reviewer looks at the two `_species` arms on the tip as
+  well. A fix lands on the tip, after a message to both sessions, with
+  explicit paths.
+- The rebase's two looseness notes on the tutorial's section stand as
+  ruled: the switch passes the cascade's command while the autopilot is
+  engaged, which the text says, and the airspeed PID's update reads the
+  selected command at its own 10 Hz ticks, which "in the same way" leaves
+  unsaid.
