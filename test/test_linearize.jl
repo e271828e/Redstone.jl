@@ -42,6 +42,17 @@ lin_vector_point() = combine(at("p", set(x = (q = SVector(0.1, 0.2),))),
 lin_pinned() = Group((; g = PinnedGain(), c = Pendulum());
                      local_wires = ("g/out" => "c/u",), input_wires = ("τ" => "g/e",))
 
+# An accumulator whose update alone reads its pinned input `e`, marked
+# `NoFeedthrough` over the pin, and its output `x + a` driving the pendulum.
+struct MarkedPinnedSum <: AbstractComponent end
+x_init(::MarkedPinnedSum) = 0.0
+u_types(::MarkedPinnedSum) = (a = Float64, e = NoFeedthrough{Pinned{Float64}})
+y_types(::MarkedPinnedSum) = Float64
+y_feedthrough(::MarkedPinnedSum, (; x, u)) = x + u.a
+x_deriv(::MarkedPinnedSum, (; u)) = u.e
+lin_marked_pinned() = Group((; g = MarkedPinnedSum(), c = Pendulum());
+                            local_wires = ("g/y" => "c/u",), input_wires = ("free" => "g/a", "τ" => "g/e"))
+
 # The pendulum's torque held by a discrete producer: `sampled_pend` again.
 lin_sampled() = Group((; ctl = DiscreteAccumulator(1.0), c = Pendulum());
                       local_wires = ("ctl/u" => "c/u",), input_wires = ("in" => "ctl/e",))
@@ -467,7 +478,7 @@ function test_linearize()
         @test d isa TapResolution && d.reason === :unseedable && d.pinning == [("ctl", :discrete, Float64)]
     end
 
-    @testset "the pinned root input is refused naming its consumer (§14.10, D-168, D-263)" begin
+    @testset "the pinned root input is refused naming its consumer and its pinned entry, a `NoFeedthrough` over it stripped (§8.2, §14.10, D-168, D-263)" begin
         sim = Simulation(lin_pinned(); Δt_frame = 1//10)
         d = only(diagnostics(failure(() -> linearize(sim, taps(u = (τ = get_input_face(:τ),)); about = set(u = (τ = 0.0,))))))
         @test d isa TapResolution && d.reason === :unseedable && d.field === :τ && d.tap === :u
@@ -476,6 +487,13 @@ function test_linearize()
         second_pinned = Group((; h = Gain(1.0), g = PinnedGain(), c = Pendulum());
                               local_wires = ("g/out" => "c/u",), input_wires = ("free" => "h/e", "τ" => "g/e"))
         sim = Simulation(second_pinned; Δt_frame = 1//10)
+        d = only(diagnostics(failure(() -> linearize(sim, taps(u = (τ = get_input_face(:τ),));
+                                                     about = set(u = (free = 0.0, τ = 0.0))))))
+        @test d isa TapResolution && d.reason === :unseedable && d.field === :τ &&
+              d.pinning == [("g", :continuous, Pinned{Float64})]
+        # A `NoFeedthrough` over the pin is no part of the pinning, so the
+        # refusal names the entry below it (§8.2).
+        sim = Simulation(lin_marked_pinned(); Δt_frame = 1//10)
         d = only(diagnostics(failure(() -> linearize(sim, taps(u = (τ = get_input_face(:τ),));
                                                      about = set(u = (free = 0.0, τ = 0.0))))))
         @test d isa TapResolution && d.reason === :unseedable && d.field === :τ &&

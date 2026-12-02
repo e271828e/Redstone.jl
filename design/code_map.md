@@ -48,9 +48,11 @@ in the `src/model.jl` entry.
   records what it finds instead of throwing, the walk reads the tier beside
   the class, and the store decides the tier. It records
   `StatelessWithoutOutputs` and runs the pinned-entry check, both from D-263,
-  and holds `IllegalPortType`'s nested-marker arm (D-265) and its not-a-type
-  arm, a contract declared `nothing` kept as one bare entry for it, both on
-  both tiers (§8.2).
+  and holds `IllegalPortType`'s `:mark_on_port` arm, a `NoFeedthrough` in
+  `y_types`, its nested-marker arm over either marker (D-265) and its
+  not-a-type arm, a contract declared `nothing` kept as one bare entry for
+  it, all on both tiers, each input entry read under its top `NoFeedthrough`
+  (§8.2).
 - Beside it the shape helper `store_fields`, a store's pairs in the keyed form,
   a bare store's one pair under its letter `x`, `s` or `m` and none for
   `nothing`, which build.jl reuses (D-438). The store isbits check
@@ -89,7 +91,7 @@ in the `src/model.jl` entry.
 
 Spec: §6.1, §7.1, §7.3, §8.1, §8.2, §8.5–§8.8, §9.1, §9.7, §13.1, §13.3,
 §14.2, Appendix C, D-061, D-094, D-130, D-171, D-184, D-207, D-209, D-211,
-D-212, D-231, D-251, D-263, D-265, D-289, D-437, D-438, D-472, D-473.
+D-212, D-231, D-251, D-263, D-265, D-289, D-437, D-438, D-472, D-473, D-500.
 
 ### `src/bindings.jl`
 
@@ -136,7 +138,10 @@ Spec: §11.2, §11.4, §11.6, §14.4.
   value, so the stage probes hold a bare return to its port's type alone
   (§5.2, §9.3, D-437).
 - The feedthrough graph, the builder's scratch. Each edge keeps its port and
-  face.
+  face. `_outputs` adds edges over declare.jl's `feedthrough_faces`, so a
+  `NoFeedthrough` face adds none, and `probe_stage2` and `compile`'s stage-2
+  entry hand `y_feedthrough` those faces alone, an empty group where its
+  bundle has no `u` (§5.3, §8.2).
 - Kahn's execution order, written into the `Outputs` (D-261):
   - one `ComponentOutputs` row per component, in walk order, holding its path
     and the two stage name lists;
@@ -183,7 +188,7 @@ Spec: §11.2, §11.4, §11.6, §14.4.
 Spec: §5.3, §5.5, §6.3, §13.8, §6.1, §7.1, §7.3, §8.2, §9.1–§9.4, §9.7, §10.4, §13.2,
 §13.5, D-012, D-051, D-179, D-208, D-210, D-229, D-235, D-236, D-237,
 D-248, D-250, D-252, D-253, D-256, D-261, D-263, D-289, D-315, D-316, D-437,
-D-438, D-465, D-468.
+D-438, D-465, D-468, D-500.
 
 ### `src/checkpoint.jl`
 
@@ -343,15 +348,25 @@ D-317, D-406, D-440, D-447, D-492, D-494, D-498.
 The declaration layer:
 
 - Both tiers' name families.
-- `Pinned`'s docstring and the one-arity `contract_at`, which walks a
-  continuous contract at its scalar and reads a discrete one as written in its
-  declared shape (D-263), with `declared_at`, its keyed form. The one
+- `Pinned`'s and `NoFeedthrough`'s docstrings and the one-arity `contract_at`,
+  which walks a continuous contract at its scalar and reads a discrete one as
+  written in its declared shape, a top `NoFeedthrough` stripped on both tiers
+  (D-263, §8.2), with `declared_at`, its keyed form. The one
   mechanism of the five letters: `default_name`, the letter a bare
   declaration's entry takes, `_keyed`, a declaration's value keyed under it,
   and `is_bare`, the shape read off the declared value, never off the keyed
   names (§8.2, D-437, D-438).
 - The bundle law, with the legal bundle sets `LEGAL_BUNDLE` and
   `classify_bundle_field` (§5.2, Appendix B).
+- The mark's readers (§5.2, §8.2): `withheld_faces`, the marked faces read
+  off the declaration as written, the one reader of the mark in the build,
+  and `feedthrough_faces`, the declared faces less those, which
+  `bundle_names`, build.jl's `_outputs`, `probe_stage2` and `compile`,
+  show.jl's `_feedthrough` and model.jl's `_species` share.
+  `y_feedthrough`'s bundle carries `u` only where some face is received.
+  `bundle_read_reason`, `:no_feedthrough` for a read of `u` the marks
+  withhold whole, `classify_bundle_field`'s class otherwise, shared by
+  `invoke_probed` and `_species`.
 - `probe_value`, with its enum arm (D-051).
 - The connection declarations `local_wires`, `input_wires` and
   `output_wires`, beside `transparent_container`.
@@ -366,14 +381,16 @@ The declaration layer:
 - The event surface `StateEvent`, `state_events` and `x_projection`.
 - The declaration family `DECLARATION_FAMILY` and `foreign_declarations`.
 - The user-code frame `invoke_declaration`, `invoke_probed` and
-  `at_component` (§13.2, D-248), the file's last section.
+  `at_component` (§13.2, D-248), the file's last section. `invoke_probed`
+  classifies a `FieldError` against the bundle's `u` on a withheld face as
+  `BundleFieldError` `:no_feedthrough` (§8.2).
 - The readers of a component, `has_stage`, `_declares`, `declared_at`, the two
   bundle-name functions and `foreign_declarations`, take it unspecialized, so a
   new component type compiles none of them again (§9.7, D-289).
 
 Spec: §2.3, §5.2, §6.3, §8.1, §8.2, §8.5–§8.7, §9.3, §9.7, §13.5, Appendix B, D-051,
 D-179, D-185, D-195, D-211, D-246, D-248, D-263, D-289, D-316, D-437, D-438,
-D-459, D-478.
+D-459, D-478, D-500.
 
 ### `src/deployment.jl`
 
@@ -492,7 +509,9 @@ D-459, D-460, D-461, D-463, D-465, D-466, D-484, D-485, D-486.
   `rates`, its chain by `_rate_link`, and its `timing` and a scope's by
   `_timing`, the fold's `Φ` under the key `phi` (D-478).
 - The primitive faces `_primitive_faces`, read off the declarations as written with a
-  `Pinned` entry unwrapped and flagged, a bare contract's face `u` or `y`, and the kind marker `_kind_marker`,
+  `Pinned` entry unwrapped and flagged, an input face's `NoFeedthrough`
+  unwrapped first and flagged as `no_feedthrough`, which an output face
+  omits, from format 3.0 (§8.2), a bare contract's face `u` or `y`, and the kind marker `_kind_marker`,
   §13.9's table in test order, its `struct` row the leaf walk's isbits cut
   and its `vector` row over `_static_shape` (D-433).
 - The instance context: `_qualified_name`, `_alias` over the parent module's
@@ -505,8 +524,8 @@ D-459, D-460, D-461, D-463, D-465, D-466, D-484, D-485, D-486.
 - Nothing here encodes text. `test_descriptor.jl` holds the round trip, with
   JSON and JSONSchema as the suite's dependencies alone.
 
-Spec: §8.5, §9.1, §9.2, §13.2, §13.8, §13.9, D-168, D-211, D-237, D-261, D-432,
-D-433, D-434, D-437, D-439, D-466, D-467, D-468, D-478, D-484, D-493.
+Spec: §8.2, §8.5, §9.1, §9.2, §13.2, §13.8, §13.9, D-168, D-211, D-237, D-261, D-432,
+D-433, D-434, D-437, D-439, D-466, D-467, D-468, D-478, D-484, D-493, D-500.
 
 ### `src/devices.jl`
 
@@ -617,6 +636,11 @@ D-256, D-261, D-268, D-270, D-315.
   `ReadResolution`'s `producer` field and reasons `:no_input_face`,
   `:internally_wired` and `:input_face_not_output` (D-277).
 - `TierUnreadable` and `StatelessWithoutOutputs` (D-263).
+- The mark's arms (§5.2, §8.2, §13.8): `BundleFieldError`'s `:no_feedthrough`,
+  its `legal` the faces `y_feedthrough` receives on a withheld face,
+  `IllegalPortType`'s `:mark_on_port` and its nested-marker message over
+  either marker, and `AlgebraicCycle`'s message naming the mark among its
+  exits.
 - `InternalInvariant`.
 - §13.4's runtime trio `CursorFrame`, `StepError` and `NonfiniteState`, whose
   leaf names a bare state's field `x` (D-438). `CursorFrame` carries the
@@ -657,13 +681,13 @@ D-256, D-261, D-268, D-270, D-315.
   and `attempt_budget`'s `:range`; `CheckpointMismatch`'s message counts
   nine parameters (D-460, D-462, D-463).
 
-Spec: §6.3, §8.7, §9.1, §9.2, §10.4, §10.5, §10.6, §10.7, §11.4, §11.6, §11.8, §12.2, §12.4,
-§12.6, §12.7, §13.1, §13.2, §13.4, §13.5, §14.4, §14.8, §14.9, §14.10,
+Spec: §5.2, §6.3, §8.2, §8.7, §9.1, §9.2, §10.4, §10.5, §10.6, §10.7, §11.4, §11.6, §11.8, §12.2, §12.4,
+§12.6, §12.7, §13.1, §13.2, §13.4, §13.5, §13.8, §14.4, §14.8, §14.9, §14.10,
 Appendix C, D-027, D-058, D-059, D-157, D-187, D-203, D-214, D-215, D-222,
 D-225, D-250, D-255, D-256,
 D-261, D-262, D-263, D-272, D-274, D-276, D-277, D-316, D-318, D-319, D-320,
 D-406, D-437, D-438, D-444, D-445, D-449, D-450, D-452, D-459, D-460, D-462,
-D-463, D-465, D-484, D-485, D-486, D-490, D-492, D-493.
+D-463, D-465, D-484, D-485, D-486, D-490, D-492, D-493, D-500.
 
 ### `src/executor.jl`
 
@@ -778,14 +802,17 @@ D-455, D-460, D-461.
   `mutable_position`. `Symbol` counts among the opaque leaves by D-243. The
   walk covers flatten `flatten!` and `_mflatten_expr`, reconstruct
   `reconstruct` and `_mreconstruct_expr`, and the activation retype.
-  - `Pinned` is the contract marker. It is defined here because the walk
-    dispatches on it.
-  - `retype_entry` strips the marker at the top of an entry alone (D-265). It
+  - `Pinned` and `NoFeedthrough` are the contract markers. They are defined
+    here because the walk dispatches on them. `_withholds` tests for
+    `NoFeedthrough` at the top of an entry and `_unmarked` strips it there
+    (§8.2).
+  - `retype_entry` strips a marker at the top of an entry alone, a
+    `NoFeedthrough` over a `Pinned` both (D-265, §8.2). It
     sits over `retype`, which replaces each `Float64` position by the scalar
     and pins a mutable type's parameters (D-263). An entry that is no type
     passes through it as written, for the walk's refusal in assembly.jl (§8.2).
   - `retype_value` is the value counterpart of `retype`, over `_leaf_values`.
-  - `_holds_marker` finds a marker below the top.
+  - `_holds_marker` finds either marker below the top.
 - The shape walk `nleaves`, `leaf_types` and `leaf_eltypes`, the last fixing the
   order of a cell's per-eltype offsets.
 - `StopFlag`, the stop-request enum, beside `Pinned` (D-316).
@@ -799,7 +826,7 @@ D-455, D-460, D-461.
   at generation for a bare `XT`, its failure on the field `x` (D-438).
 
 Spec: §4.1, §4.3, §4.4, §6.1, §7.1, §7.2, §8.2, §9.5, §13.4, §13.5,
-D-235, D-236, D-237, D-238, D-243, D-263, D-264, D-265, D-276, D-316, D-438.
+D-235, D-236, D-237, D-238, D-243, D-263, D-264, D-265, D-276, D-316, D-438, D-500.
 
 ### `src/library.jl`
 
@@ -855,19 +882,26 @@ The standard component library, the submodule `Redstone.Library`:
 - `AbstractAntiWindupController{Hold, Track}`, carrying `axis_ports`,
   `gated_error` and `correction_reference`, over
   `AbstractPID{V, Hold, Track, Fixed}` over `Float64` and static vectors,
-  carrying `data_ports`, `u_types`, `y_types` and `parameters`, over `PID` and
-  `DiscretePID`, with the marker `AsPort`, the roster `PID_PARAMETERS`, the
+  carrying `data_ports`, `u_types`, `y_types`, `parameters` and
+  `direct_parameters`, the roster `y_feedthrough` fetches, over `PID` and
+  `DiscretePID`, with the marker `AsPort`, the rosters `PID_PARAMETERS`,
+  `PID_INTEGRAL_PARAMETERS` and `PID_DIRECT_PARAMETERS`, the
   helper `shape_type`, the helpers `fixed_parameters`, `check_tracking`,
   `check_output_limits` and `check_time_constant`, shared with the trackers,
   the last also with `FirstOrderLag`, and `channel_type`, shared with
   `Comparator` (D-313, D-383, D-384, D-385).
 - `AbstractLQRTracker{NX, NU, NZ, Hold, Track, Fixed}`, an
-  `AbstractAntiWindupController`, carrying `data_ports`, `u_types`, `y_types`
-  and `parameters`, over `LQRTracker` and `DiscreteLQRTracker`, with the roster
-  `LQR_PARAMETERS`, the helpers `parameter_types`, `tracker_sizes` and
+  `AbstractAntiWindupController`, carrying `data_ports`, `u_types`, `y_types`,
+  `parameters` and `direct_parameters`, over `LQRTracker` and
+  `DiscreteLQRTracker`, with the rosters `LQR_PARAMETERS`,
+  `LQR_INTEGRAL_PARAMETERS` and `LQR_DIRECT_PARAMETERS`, the helpers
+  `parameter_types`, `tracker_sizes` and
   `check_shapes`, and `fixed_parameters`, `check_tracking`,
   `check_output_limits` and `check_time_constant` shared with the PID (D-383,
   D-384, D-385).
+- The controllers mark `NoFeedthrough` every input only their integral law
+  reads: `axis_ports`' three, the PID's scheduled `Ki` and `Tt`, the
+  trackers' `z` and scheduled `K_int` and `Tt` (§8.2).
 - `AbstractLinearSystem{FT}`, which carries the continuous linear systems'
   stages over their `realization` (D-313, D-437), over `StateSpace` with the
   helper `static_system`, over scalar or `SVector` ports by its matrix shapes,
@@ -894,7 +928,7 @@ file does (D-313). Nothing in the package depends on it but the precompile
 workload, so `src/Redstone.jl` includes it just before `precompile.jl`, the
 last file.
 
-Spec: §2.3, §5.4, §5.5, §6.2, §6.3, §8.1, §8.7, §10.4, §13.5, §13.7, D-141, D-179, D-231, D-311, D-312, D-313, D-316, D-383, D-384, D-385, D-437, D-438.
+Spec: §2.3, §5.4, §5.5, §6.2, §6.3, §8.1, §8.2, §8.7, §10.4, §13.5, §13.7, D-141, D-179, D-231, D-311, D-312, D-313, D-316, D-383, D-384, D-385, D-437, D-438, D-500.
 
 ### `src/linearize.jl`
 
@@ -938,7 +972,9 @@ Spec: §2.3, §5.4, §5.5, §6.2, §6.3, §8.1, §8.7, §10.4, §13.5, §13.7, D
   the member in the wrong list, the unseedable root input and a second seed
   at one site refused. The unseedable root input names its pinning consumers
   with their tiers, build.jl's `pinning_consumers` at the activation's scalar
-  (D-468), the duplicate the earlier label.
+  (D-468), the duplicate the earlier label. `_seeded_tap` names each
+  consumer's pinning entry with its `NoFeedthrough` mark stripped, since the
+  mark has no part in the pinning (§8.2, D-500).
 - `_tap_violation`, the tap-set builder: each of the five refusals is a
   `TapResolution`, its tap set read off the selector's kind by `_tap`. A
   read's own refusal stays the `ReadResolution` readers.jl raised (D-406).
@@ -958,9 +994,9 @@ Spec: §2.3, §5.4, §5.5, §6.2, §6.3, §8.1, §8.7, §10.4, §13.5, §13.7, D
   pinning meet reads the consumers' contracts keyed, a bare input under its
   face `u` (D-437).
 
-Spec: §9.7, §14.4, §14.10, D-036, D-168, D-197, D-213, D-263, D-272, D-274,
+Spec: §8.2, §9.7, §14.4, §14.10, D-036, D-168, D-197, D-213, D-263, D-272, D-274,
 D-276, D-277, D-317, D-319, D-406, D-428, D-437, D-438, D-458, D-468, D-475,
-D-490.
+D-490, D-500.
 
 ### `src/model.jl`
 
@@ -1080,8 +1116,9 @@ soon as nothing in it names a `Simulation` in a signature, and below
   `overlay!` (`:overlay`), the inner restore (`:restore`) and the services'
   evaluations in trim.jl (`:trim`) and linearize.jl (`:linearize`). Beside it
   the one `StepError` constructor `_wrap_step`, its one caller `_hosted`, and
-  the species rule `_species` with the runtime bundle-field match (§13.2,
-  §13.4, D-059, D-221, D-248, D-441).
+  the species rule `_species` with the runtime bundle-field match, a
+  withheld face matched against the names of the faces `y_feedthrough`
+  receives (§8.2, §13.2, §13.4, D-059, D-221, D-248, D-441).
 - The checkpoint's model-level half: `_fingerprint`, and `checkpoint(model)`
   over the rest gate `_assert_at_rest`, the status and the clock on a grid
   top, which `overlay!` and the simulation's doors share, with its two
@@ -1092,10 +1129,10 @@ soon as nothing in it names a `Simulation` in a signature, and below
   collecting `CheckpointMidFrame` into the same list, and an `ArgumentInvalid`
   on `t0` where a state's origin fails `_clock_integers` (D-457).
 
-Spec: §6.3, §9.2, §9.4, §9.5, §10.2–§10.6, §11.2, §11.8, §12.4, §12.6, §13.2,
+Spec: §6.3, §8.2, §9.2, §9.4, §9.5, §10.2–§10.6, §11.2, §11.8, §12.4, §12.6, §13.2,
 §13.4, §13.5, §14.1, §14.5, §14.8, D-059, D-157, D-185, D-213, D-221, D-223, D-248,
 D-250, D-254, D-260, D-274, D-317, D-318, D-319, D-320, D-429, D-445, D-447,
-D-449, D-450, D-452, D-454, D-460, D-481.
+D-449, D-450, D-452, D-454, D-460, D-481, D-500.
 
 ### `src/precompile.jl`
 
@@ -1226,8 +1263,9 @@ D-261, D-498.
   - each table prints each row's path, the root's empty path as `root`
     through `_path_label`, and the `Events` table holds only the components
     that declare an event;
-  - `_feedthrough` derives the line's edges from the structure's connections
-    and the producers' stage-2 names;
+  - `_feedthrough` derives the line's edges from the structure's connections,
+    the consumers' `feedthrough_faces` and the producers' stage-2 names
+    (§8.2);
   - every `(path, name)` pair, a feedthrough end or a route's hop, renders
     through `_named` in slash form, a bare port by its face `u` or `y` (D-437).
 - The `Structure`'s grid report after the anchor table: structure.jl's
@@ -1298,8 +1336,8 @@ D-261, D-498.
     the point where it fits and starts at the column's edge otherwise.
     `_column_table` builds `_table`'s rows from such columns.
 
-Spec: §9.2, §10.5, §11.2, §11.8, §12.6, §13.7, §14.8, §14.10, D-136, D-257, D-261, D-315, D-437,
-D-449, D-454, D-460, D-466, D-468, D-471, D-476, D-478, D-484, D-496, D-497.
+Spec: §8.2, §9.2, §10.5, §11.2, §11.8, §12.6, §13.7, §14.8, §14.10, D-136, D-257, D-261, D-315, D-437,
+D-449, D-454, D-460, D-466, D-468, D-471, D-476, D-478, D-484, D-496, D-497, D-500.
 
 ### `src/sim.jl`
 

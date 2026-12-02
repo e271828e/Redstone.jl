@@ -174,6 +174,10 @@ An entry states what the component allows to arrive. An unwrapped `Float64`
 position tolerates both the activation scalar and a frozen `Float64`, and a
 `Pinned` entry demands an arriving value that never carries partials.
 
+An entry wrapped in [`NoFeedthrough`](@ref) is an input that no output stage
+reads. [`y_feedthrough`](@ref) does not receive it, and it adds no
+[feedthrough](@ref g-feedthrough) edge.
+
 The build refuses a wire whose producer type does not fit the entry as
 `WireTypeMismatch`, and a producer that follows the scalar at a `Pinned` entry
 as `WalkingFaceAtFrozenEntry`. A `Pinned` marker below the top of an entry is
@@ -249,6 +253,34 @@ discrete [primitive](@ref g-primitive)'s entries never follow the scalar, so a
 `Pinned` entry there is refused as `DeclarationOnWrongTier`.
 """
 Pinned
+
+# Design: §5.2, §5.3, §8.2.
+# Defined in `leaves.jl` beside `Pinned`, since the entry walk strips it. The
+# build reads the mark through `withheld_faces` and strips it everywhere else.
+"""
+    NoFeedthrough{P}
+
+The marker on a [`u_types`](@ref) [entry](@ref g-entry) that no output stage
+reads, withheld from [`y_feedthrough`](@ref).
+
+`NoFeedthrough` wraps a whole entry of `u_types`, as in
+`u_types(::C) = (r = Float64, v = NoFeedthrough{Float64})`, or a
+[bare](@ref g-bare-contract) declaration whole. Over [`Pinned`](@ref) it stands
+outermost, as in `NoFeedthrough{Pinned{Float64}}`. The input is otherwise an
+ordinary input of type `P`, on both [tiers](@ref g-tier).
+
+The [bundle](@ref g-bundle) of `y_feedthrough` carries the unmarked inputs
+alone, and no `u` when every input is marked. [`x_deriv`](@ref),
+[`s_update`](@ref), the guards and the handlers receive every input. The build
+adds no [feedthrough](@ref g-feedthrough) edge for a marked input, so a wire
+into it closes no algebraic loop through the component's stage-2 outputs.
+
+A read of a marked input in `y_feedthrough` is refused as `BundleFieldError`, at
+the build's probe or as the `StepError` of the first evaluation that takes the
+branch. A marker below the top of an entry is refused as `IllegalPortType`, and
+so is a `NoFeedthrough` entry of [`y_types`](@ref).
+"""
+NoFeedthrough
 
 # --- what an assembly declares (§8.6) -----------------------------------------
 # All three are ordered collections of `Pair`s of strings, and every arrow reads
@@ -793,15 +825,16 @@ tier_word(tier::Tier) = tier === CONTINUOUS ? "continuous" : "discrete"
 """
 A contract declaration `fn` as the tier reads it (D-263), in its declared shape:
 on the continuous tier walked at `S`, a `Pinned` entry yielding its type
-(D-265); on the discrete tier as written. `S` is `Float64` for every reader but
+(D-265); on the discrete tier as written. A `NoFeedthrough` entry is its
+entry's on both tiers, the mark read by `withheld_faces` (§8.2). `S` is `Float64` for every reader but
 the structure step's wire pass, which also reads it at the marker. A bare
 contract stays its one type, so `is_bare` reads the shape off it (D-437).
 """
 function contract_at(fn, @nospecialize(comp), tier::Tier, ::Type{S} = Float64) where {S}
     _declares(fn, comp) || return NamedTuple()
     decl = invoke_declaration(fn, comp)
-    tier === CONTINUOUS || return decl
-    decl isa NamedTuple ? map(P -> retype_entry(S, P), decl) : retype_entry(S, decl)
+    entry_at(P) = tier === CONTINUOUS ? retype_entry(S, P) : _unmarked(P)
+    decl isa NamedTuple ? map(entry_at, decl) : entry_at(decl)
 end
 
 """
@@ -867,7 +900,9 @@ function bundle_names(fn, @nospecialize(comp), tier::Tier, stage1_ports::Tuple)
     else
         invoke_declaration(s_init, comp) !== nothing && push!(bundle_fields, :s)
     end
-    if fn === y_feedthrough || fn === update
+    if fn === y_feedthrough
+        !isempty(feedthrough_faces(comp, tier)) && push!(bundle_fields, :u)
+    elseif fn === update
         !isempty(declared_at(u_types, comp, tier)) && push!(bundle_fields, :u)
     end
     if fn === y_feedthrough
@@ -882,6 +917,25 @@ function bundle_names(fn, @nospecialize(comp), tier::Tier, stage1_ports::Tuple)
 end
 
 _declares_workspace(@nospecialize(comp)) = _declares(ws_init, comp, Type{Float64})
+
+"""
+The input faces `y_feedthrough`'s bundle withholds (§5.2, §8.2): the `u_types`
+entries wrapped in `NoFeedthrough`, a marked bare contract's face `u`, in
+declaration order. Read on the declaration as written, since the contract
+readers strip the mark.
+"""
+function withheld_faces(@nospecialize(comp))
+    _declares(u_types, comp) || return Symbol[]
+    Symbol[face for (face, P) in pairs(_keyed(invoke_declaration(u_types, comp), default_name(u_types)))
+           if _withholds(P)]
+end
+
+"""
+The input faces `y_feedthrough` receives, the declared ones less the withheld,
+in declaration order (§5.2, §8.2). Stage 2 depends on exactly these.
+"""
+feedthrough_faces(@nospecialize(comp), tier::Tier) =
+    filter(∉(withheld_faces(comp)), collect(keys(declared_at(u_types, comp, tier))))
 
 """
 Bundle field names for a guard or handler (§5.2): the update law's view of the
@@ -928,6 +982,17 @@ function classify_bundle_field(family::Symbol, tier::Tier, field::Symbol)
     field in _tier_names(tier === CONTINUOUS ? DISCRETE : CONTINUOUS) && return :wrong_tier
     :illegal_for_family
 end
+
+"""
+A bundle field read the bundle lacks, classified: `:no_feedthrough` where
+`y_feedthrough` reads `u` and the marks, the `withheld` faces, withhold every
+input (§8.2), and
+`classify_bundle_field`'s class otherwise. The probe and the runtime catch
+site share it.
+"""
+bundle_read_reason(family::Symbol, tier::Tier, withheld::Vector{Symbol}, field::Symbol) =
+    family === :y_feedthrough && field === :u && !isempty(withheld) ?
+        :no_feedthrough : classify_bundle_field(family, tier, field)
 
 # --- probe values (§9.3) -----------------------------------------------------
 # Root inputs are the one terminal with no producer; the build synthesizes their
@@ -991,7 +1056,15 @@ function invoke_probed(fn, family::Symbol, path::String, @nospecialize(comp), ti
             throw(DiagnosticError(BundleFieldError(path = path, family = String(family),
                 tier = tier === CONTINUOUS ? :continuous : :discrete, field = err.field,
                 legal = collect(keys(bundle)),
-                reason = classify_bundle_field(family, tier, err.field))))
+                reason = bundle_read_reason(family, tier, withheld_faces(comp), err.field))))
+        end
+        # A withheld face read off a `u` that carries the rest, matched against
+        # the bundle's own `u` (§5.2, §8.2).
+        if err isa FieldError && family === :y_feedthrough && haskey(bundle, :u) &&
+           err.type === typeof(bundle.u) && err.field in withheld_faces(comp)
+            throw(DiagnosticError(BundleFieldError(path = path, family = String(family),
+                tier = tier === CONTINUOUS ? :continuous : :discrete, field = err.field,
+                legal = collect(keys(bundle.u)), reason = :no_feedthrough)))
         end
         throw(DiagnosticError(UserCodeFraming(path = path, fn = String(family),
             bundle = collect(keys(bundle)), inputs = _inputs_spelling(bundle), cause = err)))

@@ -236,17 +236,24 @@ end
 # and so is a mutable type's parameters (D-263) and a whole entry wrapped in
 # `Pinned`, which `retype_entry` strips at the top alone (D-265).
 
-# The contract marker, documented with the declarations (`declare.jl`); defined
-# here because the entry walk dispatches on it.
+# The contract markers, documented with the declarations (`declare.jl`); defined
+# here because the entry walk dispatches on them. `NoFeedthrough` marks an input
+# no output stage reads, outermost over `Pinned` (§8.2).
 struct Pinned{P} end
+struct NoFeedthrough{P} end
 
 _is_marker(::Type{P}) where {P} = P isa DataType && P.name === Base.typename(Pinned)
+_withholds(@nospecialize(P)) = P isa DataType && P.name === Base.typename(NoFeedthrough)
 
-# The marker below the top of an entry, in a type parameter at any depth: the
+# An entry with its top `NoFeedthrough` stripped, any other entry as written.
+_unmarked(@nospecialize(P)) = _withholds(P) ? P.parameters[1] : P
+
+# Either marker below the top of an entry, in a type parameter at any depth: the
 # parameter-position pin D-263 rejected, refused as `IllegalPortType` (D-265).
 # Read on the declaration as written, so a top `Pinned{Q}` is checked on `Q`.
 _holds_marker(::Type{P}) where {P} =
-    P isa DataType && any(p isa Type && (_is_marker(p) || _holds_marker(p)) for p in P.parameters)
+    P isa DataType && any(p isa Type && (_is_marker(p) || _withholds(p) || _holds_marker(p))
+                          for p in P.parameters)
 
 # Design: §13.5, D-316.
 """
@@ -295,10 +302,11 @@ _retype_parameter(::Type{T}, p) where {T} = p
 """
     retype_entry(T, P)
 
-A contract entry at `T`: a `Pinned{P}` at its top yields `P`, which is also
-how the marker is stripped at nominal, and any other entry is `retype`
-(D-263, D-265).
+A contract entry at `T`: a `NoFeedthrough{P}` at its top is `P`'s entry, a
+`Pinned{P}` at its top yields `P`, which is also how the markers are stripped at
+nominal, and any other entry is `retype` (D-263, D-265).
 """
+retype_entry(::Type{T}, ::Type{NoFeedthrough{P}}) where {T,P} = retype_entry(T, P)
 retype_entry(::Type{T}, ::Type{Pinned{P}}) where {T,P} = P
 retype_entry(::Type{T}, ::Type{P}) where {T,P} = retype(T, P)
 # A value where a type goes, a tuple of types or a number, is left as written:

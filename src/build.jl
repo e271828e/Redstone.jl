@@ -189,7 +189,8 @@ over the feedthrough graph. The artifact carries the two name lists and the
 order; the graph stays the builder's scratch. Edges run producer → consumer for
 every consumed **stage-2** port; consuming a stage-1 port adds no edge, which is
 the whole structural payoff of the split — a stage-1 port takes no input and so
-carries no input dependence (§5.3). A stall is not reported as its residue: the
+carries no input dependence (§5.3). A face a `NoFeedthrough` mark withholds
+from `y_feedthrough` adds none either, since stage 2 never receives it (§8.2). A stall is not reported as its residue: the
 residue is *decomposed* into one `AlgebraicCycle` per strongly connected cluster
 below (§13.8, D-012), which is why `edges` keeps each dependence's port and face,
 which Kahn itself discards.
@@ -204,7 +205,8 @@ function _outputs(structure::Structure, decls::Vector{Decls}, stage1::Vector)
     edges = [Tuple{Int,Symbol,Symbol}[] for _ in 1:n_components]
     for (ci, entry) in enumerate(structure.components)
         has_stage(y_feedthrough, entry.instance) || continue
-        for face in keys(keyed_ins(decls[ci]))
+        # A face `y_feedthrough` does not receive adds no dependence (§8.2).
+        for face in feedthrough_faces(entry.instance, entry.tier)
             (producer_path, producer_port) = terminal_producer(structure, (entry.path, face))
             isempty(producer_path) && continue           # a root input: no producer to wait for
             producer_ci = index_of(structure, producer_path)
@@ -1070,9 +1072,9 @@ function probe_stage2(structure::Structure, decls::Vector{Decls},
         _frozen(entry.tier, T) && (products[ci] = carry.products[ci])
     end
 
-    in_values(ci, decl) = NamedTuple{tuple(keys(keyed_ins(decl))...)}(tuple(
+    in_values(ci, decl, faces = keys(keyed_ins(decl))) = NamedTuple{tuple(faces...)}(tuple(
         (_probe_input(structure, layout, products, ci, face, keyed_ins(decl)[face], T)
-         for face in keys(keyed_ins(decl)))...))
+         for face in faces)...))
 
     for ci in order
         entry = structure.components[ci]
@@ -1082,8 +1084,10 @@ function probe_stage2(structure::Structure, decls::Vector{Decls},
             comp, s1 = entry.instance, stage1[ci]      # read here, not captured: see `probe_stage1`
             stage = String(nameof(y_feedthrough))
             bundle_fields = bundle_names(y_feedthrough, comp, entry.tier, tuple(keys(s1)...))
+            # The stage receives its unmarked faces alone (§5.2, §8.2).
+            received = in_values(ci, decl, feedthrough_faces(comp, entry.tier))
             returned = invoke_probed(y_feedthrough, :y_feedthrough, path, comp, entry.tier,
-                                     _bundle_values(bundle_fields, decl, in_values(ci, decl), s1, T;
+                                     _bundle_values(bundle_fields, decl, received, s1, T;
                                                     ws = workspaces[ci], m = mstores[ci], Δt = 1.0))
             # The declared shape picks the law, as in `probe_stage1` (§9.3, D-437).
             if !is_bare(decl.outs)
@@ -1446,9 +1450,9 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
                                                 addr_group(path, names)
     # An input face's address is its terminal producer's, stored nowhere (D-315).
     input_addr(ci, face) = layout.addr[terminal_producer(structure, (components[ci].path, face))]
-    in_group(ci, decl) =
+    in_group(ci, decl, faces = keys(keyed_ins(decl))) =
         is_bare(decl.ins) ? input_addr(ci, default_name(u_types)) :
-        NamedTuple{tuple(keys(keyed_ins(decl))...)}(tuple((input_addr(ci, face) for face in keys(keyed_ins(decl)))...))
+        NamedTuple{tuple(faces...)}(tuple((input_addr(ci, face) for face in faces)...))
 
     # A cell holds what the build probe populated until a sweep first writes it
     # (§9.3): this is the table's pre-`init!` content, and a frozen
@@ -1492,8 +1496,12 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
         (has_stage(y_feedthrough, comp) && !frozen(ci)) || continue
         stage1_names = outputs.components[ci].stage1
         bundle_fields = bundle_names(y_feedthrough, comp, entry.tier, tuple(stage1_names...))
+        # The stage gathers its unmarked faces alone; a bundle without `u`
+        # gathers none (§5.2, §8.2).
+        received = feedthrough_faces(comp, entry.tier)
         push!(stage2_entries, StageEntry{typeof(decl.x),bundle_fields}(
-            y_feedthrough, comp, in_group(ci, decl), entry_addrs(decl, path, stage1_names),
+            y_feedthrough, comp, :u in bundle_fields ? in_group(ci, decl, received) : NamedTuple(),
+            entry_addrs(decl, path, stage1_names),
             entry_addrs(decl, path, outputs.components[ci].stage2), x_offs[ci], clock,
             sstores[ci], mstores[ci], workspaces[ci], Δt_c[ci], path, ci, cursor))
         push!(stage2_gates, gate(ci))

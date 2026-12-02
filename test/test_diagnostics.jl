@@ -1440,8 +1440,18 @@ function diagnostics_kind_set()
               "plant/power → sum/b, sum/e → ctl/e, ctl/out → plant/u. " *
               "Break it with a state, a `y_state` port, or a `UnitDelay`, which makes the " *
               "signal discrete, sampled every base tick and held in between (§5.5). If a " *
-              "member's output on the loop does not depend on its input on the loop, split " *
-              "or refactor that member (§5.4)"
+              "member's `y_feedthrough` does not read its input on the loop, mark that " *
+              "input `NoFeedthrough` in `u_types`. If it reads that input only for an " *
+              "output off the loop, split or refactor that member (§5.4, §8.2)"
+        # A read of a face the mark withholds names the mark and what the stage receives.
+        @test message(BundleFieldError(path = "a/b", family = "y_feedthrough", tier = :discrete, field = :v,
+                                       legal = [:r, :y], reason = :no_feedthrough)) ==
+              "`a/b`: `y_feedthrough` reads `v`, which a `NoFeedthrough` mark in `u_types` withholds " *
+              "from every output stage — it receives {r, y}. Drop the mark if an output needs the " *
+              "input (§5.2, §8.2)"
+        @test occursin("belongs on a `u_types` entry",
+                       message(IllegalPortType(path = "a", site = :port, name = :y,
+                                               declared = NoFeedthrough{Float64}, reason = :mark_on_port)))
 
         # The checkpoint's kinds read for both doors, `restore!` and replay's entry
         # pass, since the kind carries no operation (D-274): the checkpoint, never

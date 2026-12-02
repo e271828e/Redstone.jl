@@ -2344,6 +2344,109 @@ function build_warnings()
     end
 end
 
+# --- the input mark (§5.2, §8.2) -----------------------------------------------
+
+# An accumulator whose output reads `a` and whose update alone reads `b`, marked
+# or not, and the loop that feeds its own output back into `b`.
+struct MarkedSum <: AbstractComponent end
+x_init(::MarkedSum) = 0.0
+u_types(::MarkedSum) = (a = Float64, b = NoFeedthrough{Float64})
+y_types(::MarkedSum) = Float64
+y_feedthrough(::MarkedSum, (; x, u)) = x + u.a
+x_deriv(::MarkedSum, (; u)) = u.b
+struct UnmarkedSum <: AbstractComponent end
+x_init(::UnmarkedSum) = 0.0
+u_types(::UnmarkedSum) = (a = Float64, b = Float64)
+y_types(::UnmarkedSum) = Float64
+y_feedthrough(::UnmarkedSum, (; x, u)) = x + u.a
+x_deriv(::UnmarkedSum, (; u)) = u.b
+marked_loop(sum = MarkedSum()) =
+    Group((; sum, gain = Fn{Float64}(y -> 0.5 * y + 1.0), source = Constant(2.0));
+          local_wires = ("source/y" => "sum/a", "sum/y" => "gain/u", "gain/y" => "sum/b"))
+# A stage-2 read of the marked face, at the probe and on a branch past it; and
+# a bare marked contract read whole.
+struct MarkedReader <: AbstractComponent end
+x_init(::MarkedReader) = 0.0
+u_types(::MarkedReader) = (a = Float64, b = NoFeedthrough{Float64})
+y_types(::MarkedReader) = Float64
+y_feedthrough(::MarkedReader, (; u)) = u.a + u.b
+x_deriv(::MarkedReader, (; u)) = u.b
+struct LateMarkedReader <: AbstractComponent end
+x_init(::LateMarkedReader) = 0.0
+u_types(::LateMarkedReader) = (a = Float64, b = NoFeedthrough{Float64})
+y_types(::LateMarkedReader) = Float64
+y_feedthrough(::LateMarkedReader, (; u, t)) = t > 0.05 ? u.a + u.b : u.a
+x_deriv(::LateMarkedReader, (; u)) = u.b
+struct BareMarkedReader <: AbstractComponent end
+x_init(::BareMarkedReader) = 0.0
+u_types(::BareMarkedReader) = NoFeedthrough{Float64}
+y_types(::BareMarkedReader) = Float64
+y_feedthrough(::BareMarkedReader, (; x, u)) = x + u
+x_deriv(::BareMarkedReader, (; u)) = u
+struct LateBareMarkedReader <: AbstractComponent end
+x_init(::LateBareMarkedReader) = 0.0
+u_types(::LateBareMarkedReader) = NoFeedthrough{Float64}
+y_types(::LateBareMarkedReader) = Float64
+y_feedthrough(::LateBareMarkedReader, bundle) = bundle.t > 0.05 ? bundle.x + bundle.u : bundle.x
+x_deriv(::LateBareMarkedReader, (; u)) = u
+# The mark misplaced: on an output, and below the top of an input entry.
+struct MarkedPort <: AbstractComponent end
+x_init(::MarkedPort) = nothing
+y_types(::MarkedPort) = NoFeedthrough{Float64}
+y_feedthrough(::MarkedPort, _) = 1.0
+struct NestedMark <: AbstractComponent end
+x_init(::NestedMark) = nothing
+u_types(::NestedMark) = Pinned{NoFeedthrough{Float64}}
+y_types(::NestedMark) = Float64
+y_feedthrough(::NestedMark, (; u)) = u
+
+function build_input_mark()
+    @testset "a `NoFeedthrough` face adds no feedthrough edge, so a loop through it builds and the unmarked one is refused (§5.3, §8.2, §13.8)" begin
+        built = build(marked_loop(); activations = (Float64, LinearizeDual))
+        @test occursin("feedthrough: sum/y → gain/u\n", sprint(show, MIME"text/plain"(), built) * "\n")
+        d = only(diagnostics(failure(() -> build(marked_loop(UnmarkedSum())))))
+        @test d isa AlgebraicCycle && d.wires == ["sum/y" => "gain/u", "gain/y" => "sum/b"]
+        @test occursin("`NoFeedthrough`", message(d))
+    end
+
+    @testset "`y_feedthrough` receives the unmarked faces and the update every face, this instant's (§5.2, §8.2)" begin
+        # `b = 0.5 y + 1` and `y = x + 2`, so `ẋ = 0.5 x + 2` from 0: `x = 4 (e^{t/2} - 1)`.
+        sim = Simulation(marked_loop(); Δt_frame = 1//100)
+        init!(sim)
+        run!(sim; t_end = 1)
+        @test signal(sim, "sum") ≈ 4 * (exp(0.5) - 1) + 2 atol = 1e-8
+        @test bundle_names(y_feedthrough, MarkedSum(), CONTINUOUS, ()) == (:x, :u, :t)
+        @test bundle_names(y_feedthrough, BareMarkedReader(), CONTINUOUS, ()) == (:x, :t)
+        @test bundle_names(x_deriv, MarkedSum(), CONTINUOUS, ()) == (:x, :u, :y, :t)
+        @test withheld_faces(MarkedSum()) == [:b] && feedthrough_faces(MarkedSum(), CONTINUOUS) == [:a]
+    end
+
+    @testset "a stage-2 read of a marked face is `BundleFieldError` `:no_feedthrough`, at the probe and at run time (§5.2, §8.2, §13.2)" begin
+        d = diagnostic(failure(() -> build(MarkedReader())))
+        @test d isa BundleFieldError && d.reason === :no_feedthrough && d.field === :b && d.legal == [:a]
+        d = diagnostic(failure(() -> build(BareMarkedReader())))
+        @test d isa BundleFieldError && d.reason === :no_feedthrough && d.field === :u
+        sim = Simulation(LateMarkedReader(); Δt_frame = 1//100)
+        init!(sim, set(u = (a = 1.0, b = 2.0)))
+        err = failure(() -> run!(sim; t_end = 0.2))
+        @test err isa StepError{BundleFieldError}
+        @test err.cause.reason === :no_feedthrough && err.cause.field === :b && err.cause.legal == [:a]
+        # A bare marked contract read whole past the probe: the bundle has no `u`.
+        sim = Simulation(LateBareMarkedReader(); Δt_frame = 1//100)
+        init!(sim, set(u = 2.0))
+        err = failure(() -> run!(sim; t_end = 0.2))
+        @test err isa StepError{BundleFieldError}
+        @test err.cause.reason === :no_feedthrough && err.cause.field === :u && err.cause.legal == [:x, :t]
+    end
+
+    @testset "the mark is refused on an output and below the top of an entry (§8.2, D-265)" begin
+        d = only(filter(d -> d isa IllegalPortType, diagnostics(failure(() -> build(MarkedPort())))))
+        @test d isa IllegalPortType && d.reason === :mark_on_port
+        d = only(filter(d -> d isa IllegalPortType, diagnostics(failure(() -> build(single(NestedMark()))))))
+        @test d isa IllegalPortType && d.reason === :nested_marker
+    end
+end
+
 function test_build()
     build_probe_refusals()
     build_user_code_framing()
@@ -2368,4 +2471,5 @@ function test_build()
     build_specializations()
     build_dual_sweep()
     build_warnings()
+    build_input_mark()
 end

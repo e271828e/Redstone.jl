@@ -334,27 +334,22 @@ cruise(solution) = combine(set(u = (h_ref = 1000.0, V_ref = 50.0)),
                            at("cascade/V_ctl", set(s = (u_int = solution.δt, yf = 50.0))))
 
 """
-    selection(solution)
+    selection()
 
 The engage switch: a `Switch` per control, which selects the cascade's command
 `δe_auto` or `δt_auto` while the latched `engage` holds and the pilot's
-`δe_pilot` or `δt_pilot` otherwise, and a `UnitDelay` per control at the base
-tick that holds the selected command one tick old, starting at the trim triple
-`solution`. The `UnitDelay` `latch` holds `engage` at the air data system's
-multiplier, the cascade's slowest rate, so that one staged `engage` reaches the
-switches and every controller at the same tick, one tick of the latch after it
-is read. It publishes the selected commands as `δe` and `δt`, the delayed ones
-as `δe_prev` and `δt_prev`, and the latched flag as `engaged`.
+`δe_pilot` or `δt_pilot` otherwise. The `UnitDelay` `latch` holds `engage` at
+the air data system's multiplier, the cascade's slowest rate, so that one
+staged `engage` reaches the switches and every controller at the same tick,
+one tick of the latch after it is read. It publishes the selected commands as
+`δe` and `δt`, and the latched flag as `engaged`.
 """
-selection(solution) =
-    Group((; latch = UnitDelay(false), select_δe = Switch{Float64}(), select_δt = Switch{Float64}(),
-             command_δe = UnitDelay(solution.δe), command_δt = UnitDelay(solution.δt));
+selection() =
+    Group((; latch = UnitDelay(false), select_δe = Switch{Float64}(), select_δt = Switch{Float64}());
           input_wires = ("δe_auto" => "select_δe/in1", "δe_pilot" => "select_δe/in2",
                          "δt_auto" => "select_δt/in1", "δt_pilot" => "select_δt/in2", "engage" => "latch/u"),
-          local_wires = ("latch/y" => "select_δe/select", "latch/y" => "select_δt/select",
-                         "select_δe/y" => "command_δe/u", "select_δt/y" => "command_δt/u"),
-          output_wires = ("select_δe/y" => "δe", "select_δt/y" => "δt",
-                          "command_δe/y" => "δe_prev", "command_δt/y" => "δt_prev", "latch/y" => "engaged"),
+          local_wires = ("latch/y" => "select_δe/select", "latch/y" => "select_δt/select"),
+          output_wires = ("select_δe/y" => "δe", "select_δt/y" => "δt", "latch/y" => "engaged"),
           sample_times = (latch = Relative(sensor_multipliers.air_data),))
 
 """
@@ -364,21 +359,22 @@ Chapter 6's loop: `autopilot`'s with the engage switch between the cascade and
 the actuators, under the root inputs `h_ref`, `V_ref`, `δe_pilot`, `δt_pilot`
 and `engage`. `selection` latches `engage` and drives its switches and the
 cascade's `engaged` input from the latch. The cascade has its standby, and its
-tracking inputs read the selected commands one tick old, so the cascade not in
-command follows the pilot and its engagement is bumpless (`pid_anti_windup.md`,
-section 11). Without the delays the tracking wires close an algebraic loop
-through the switches. `hand_flown(solution)` is its initial condition.
+tracking inputs read the selected commands, so the cascade not in command
+follows the pilot and its engagement is bumpless (`pid_anti_windup.md`,
+section 11). The tracking wires close no algebraic loop through the switches,
+since the controllers' `v` is `NoFeedthrough`. `hand_flown(solution)` is its
+initial condition.
 """
 piloted(solution; noise_psd = sensor_noise_psd) =
     Group((; plant = Longitudinal(), sensing = sensing(; noise_psd), cascade = cascade(standby = true),
-             selection = selection(solution), actuators = actuators(solution));
+             selection = selection(), actuators = actuators(solution));
           input_wires = ("h_ref" => "cascade/h_ref", "V_ref" => "cascade/V_ref",
                          "δe_pilot" => "selection/δe_pilot", "δt_pilot" => "selection/δt_pilot",
                          "engage" => "selection/engage"),
           local_wires = (feedback_wires()...,
                          "cascade/δe" => "selection/δe_auto", "cascade/δt" => "selection/δt_auto",
                          "selection/δe" => "actuators/δe_cmd", "selection/δt" => "actuators/δt_cmd",
-                         "selection/δe_prev" => "cascade/δe_track", "selection/δt_prev" => "cascade/δt_track",
+                         "selection/δe" => "cascade/δe_track", "selection/δt" => "cascade/δt_track",
                          "selection/engaged" => "cascade/engaged"),
           output_wires = ("plant/h" => "h",))
 
@@ -464,34 +460,28 @@ after it, as in `"select_δe/TRACKER"`.
 @enum FlightMode MANUAL CASCADE TRACKER
 
 """
-    mode_selection(solution)
+    mode_selection()
 
 Chapter 9's selection among three commands: a `Select` per control, which
 picks the pilot's `δe_pilot` or `δt_pilot`, the cascade's `δe_cascade` or
 `δt_cascade`, or the tracker's `δe_tracker` or `δt_tracker` by the latched
-`mode`, a `FlightMode`, and a `UnitDelay` per control at the base tick that
-holds the selected command one tick old, starting at the trim triple
-`solution`. The `UnitDelay` `latch` holds `mode` at the air data system's
-multiplier, as `selection`'s holds `engage`, starting at `MANUAL`. Two `Fn`
-components derive from the latched mode the flags `cascade_engaged` and
+`mode`, a `FlightMode`. The `UnitDelay` `latch` holds `mode` at the air data
+system's multiplier, as `selection`'s holds `engage`, starting at `MANUAL`. Two
+`Fn` components derive from the latched mode the flags `cascade_engaged` and
 `tracker_engaged`, each true while its controller is in command. It publishes
-the selected commands as `δe` and `δt`, the delayed ones as `δe_prev` and
-`δt_prev`, and the two flags.
+the selected commands as `δe` and `δt`, and the two flags.
 """
-mode_selection(solution) =
+mode_selection() =
     Group((; latch = UnitDelay(MANUAL),
              select_δe = Select{Float64, FlightMode}(), select_δt = Select{Float64, FlightMode}(),
-             command_δe = UnitDelay(solution.δe), command_δt = UnitDelay(solution.δt),
              cascade_engaged = Fn{FlightMode, Bool}(==(CASCADE)), tracker_engaged = Fn{FlightMode, Bool}(==(TRACKER)));
           input_wires = ("δe_pilot" => "select_δe/MANUAL", "δe_cascade" => "select_δe/CASCADE",
                          "δe_tracker" => "select_δe/TRACKER",
                          "δt_pilot" => "select_δt/MANUAL", "δt_cascade" => "select_δt/CASCADE",
                          "δt_tracker" => "select_δt/TRACKER", "mode" => "latch/u"),
           local_wires = ("latch/y" => "select_δe/select", "latch/y" => "select_δt/select",
-                         "latch/y" => "cascade_engaged/u", "latch/y" => "tracker_engaged/u",
-                         "select_δe/y" => "command_δe/u", "select_δt/y" => "command_δt/u"),
+                         "latch/y" => "cascade_engaged/u", "latch/y" => "tracker_engaged/u"),
           output_wires = ("select_δe/y" => "δe", "select_δt/y" => "δt",
-                          "command_δe/y" => "δe_prev", "command_δt/y" => "δt_prev",
                           "cascade_engaged/y" => "cascade_engaged", "tracker_engaged/y" => "tracker_engaged"),
           sample_times = (latch = Relative(sensor_multipliers.air_data),))
 
@@ -544,14 +534,14 @@ beside the cascade, and `mode_selection` in place of `selection`, under the root
 inputs `h_ref`, `V_ref`, `δe_pilot`, `δt_pilot` and `mode`. `solution` is the
 trim triple of `level_flight()` and `linearization` the linearization of
 `longitudinal_taps()` there. Both controllers run all the time and read the same
-measurements, and the one not in command tracks the selected command one tick
-old (`pid_anti_windup.md`, section 11), so a change of `mode` hands command over
+measurements, and the one not in command tracks the selected command
+(`pid_anti_windup.md`, section 11), so a change of `mode` hands command over
 bumplessly. The tracker also reads `γ_meas`, which the cascade does not.
 `manual(solution)` is its initial condition.
 """
 flight_modes(solution, linearization; noise_psd = sensor_noise_psd) =
     Group((; plant = Longitudinal(), sensing = sensing(; noise_psd), cascade = cascade(standby = true),
-             tracker = tracker(linearization), selection = mode_selection(solution), actuators = actuators(solution));
+             tracker = tracker(linearization), selection = mode_selection(), actuators = actuators(solution));
           input_wires = ("h_ref" => ("cascade/h_ref", "tracker/h_ref"), "V_ref" => ("cascade/V_ref", "tracker/V_ref"),
                          "δe_pilot" => "selection/δe_pilot", "δt_pilot" => "selection/δt_pilot",
                          "mode" => "selection/mode"),
@@ -562,8 +552,8 @@ flight_modes(solution, linearization; noise_psd = sensor_noise_psd) =
                          "cascade/δe" => "selection/δe_cascade", "cascade/δt" => "selection/δt_cascade",
                          "tracker/δe" => "selection/δe_tracker", "tracker/δt" => "selection/δt_tracker",
                          "selection/δe" => "actuators/δe_cmd", "selection/δt" => "actuators/δt_cmd",
-                         "selection/δe_prev" => "cascade/δe_track", "selection/δt_prev" => "cascade/δt_track",
-                         "selection/δe_prev" => "tracker/δe_track", "selection/δt_prev" => "tracker/δt_track",
+                         "selection/δe" => "cascade/δe_track", "selection/δt" => "cascade/δt_track",
+                         "selection/δe" => "tracker/δe_track", "selection/δt" => "tracker/δt_track",
                          "selection/cascade_engaged" => "cascade/engaged",
                          "selection/tracker_engaged" => "tracker/engaged"))
 

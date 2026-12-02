@@ -260,7 +260,7 @@ and the [root input](@ref g-root-input) `mode` takes one of its instances.
 It has one input per instance, named after it, as in `"select_δe/TRACKER"`, and
 the input `select`. The group is chapter 6's `selection` with a `Select` per
 control. It keeps the latch at the air data system's multiplier, which now
-holds a mode and starts at `MANUAL`, and it keeps the two delays. Each
+holds a mode and starts at `MANUAL`. Each
 controller's `engaged` flag now comes from the latched mode through an `Fn`,
 true while the mode names that controller.
 
@@ -269,20 +269,17 @@ import Redstone.Library: Select, UnitDelay
 
 @enum FlightMode MANUAL CASCADE TRACKER
 
-mode_selection(solution) =
+mode_selection() =
     Group((; latch = UnitDelay(MANUAL),
              select_δe = Select{Float64, FlightMode}(), select_δt = Select{Float64, FlightMode}(),
-             command_δe = UnitDelay(solution.δe), command_δt = UnitDelay(solution.δt),
              cascade_engaged = Fn{FlightMode, Bool}(==(CASCADE)), tracker_engaged = Fn{FlightMode, Bool}(==(TRACKER)));
           input_wires = ("δe_pilot" => "select_δe/MANUAL", "δe_cascade" => "select_δe/CASCADE",
                          "δe_tracker" => "select_δe/TRACKER",
                          "δt_pilot" => "select_δt/MANUAL", "δt_cascade" => "select_δt/CASCADE",
                          "δt_tracker" => "select_δt/TRACKER", "mode" => "latch/u"),
           local_wires = ("latch/y" => "select_δe/select", "latch/y" => "select_δt/select",
-                         "latch/y" => "cascade_engaged/u", "latch/y" => "tracker_engaged/u",
-                         "select_δe/y" => "command_δe/u", "select_δt/y" => "command_δt/u"),
+                         "latch/y" => "cascade_engaged/u", "latch/y" => "tracker_engaged/u"),
           output_wires = ("select_δe/y" => "δe", "select_δt/y" => "δt",
-                          "command_δe/y" => "δe_prev", "command_δt/y" => "δt_prev",
                           "cascade_engaged/y" => "cascade_engaged", "tracker_engaged/y" => "tracker_engaged"),
           sample_times = (latch = Relative(sensor_multipliers.air_data),))
 ```
@@ -293,13 +290,13 @@ The root is chapter 6's `piloted` with the tracker beside the cascade. The new
 group keeps the child name `selection`, so chapter 6's paths still hold. The
 sensing, the cascade and the actuators are the shipped ones, unchanged. The
 tracker reads the four measurements the cascade reads, and `γ_meas`. Both
-controllers run all the time and both read the selected command one tick old,
-so the one not in command follows the one that is.
+controllers run all the time and both read the selected command, so the one
+not in command follows the one that is.
 
 ```@example tracker
 flight_modes(solution, linearization; noise_psd = sensor_noise_psd) =
     Group((; plant = Longitudinal(), sensing = sensing(; noise_psd), cascade = cascade(standby = true),
-             tracker = tracker(linearization), selection = mode_selection(solution), actuators = actuators(solution));
+             tracker = tracker(linearization), selection = mode_selection(), actuators = actuators(solution));
           input_wires = ("h_ref" => ("cascade/h_ref", "tracker/h_ref"), "V_ref" => ("cascade/V_ref", "tracker/V_ref"),
                          "δe_pilot" => "selection/δe_pilot", "δt_pilot" => "selection/δt_pilot",
                          "mode" => "selection/mode"),
@@ -310,8 +307,8 @@ flight_modes(solution, linearization; noise_psd = sensor_noise_psd) =
                          "cascade/δe" => "selection/δe_cascade", "cascade/δt" => "selection/δt_cascade",
                          "tracker/δe" => "selection/δe_tracker", "tracker/δt" => "selection/δt_tracker",
                          "selection/δe" => "actuators/δe_cmd", "selection/δt" => "actuators/δt_cmd",
-                         "selection/δe_prev" => "cascade/δe_track", "selection/δt_prev" => "cascade/δt_track",
-                         "selection/δe_prev" => "tracker/δe_track", "selection/δt_prev" => "tracker/δt_track",
+                         "selection/δe" => "cascade/δe_track", "selection/δt" => "cascade/δt_track",
+                         "selection/δe" => "tracker/δe_track", "selection/δt" => "tracker/δt_track",
                          "selection/cascade_engaged" => "cascade/engaged",
                          "selection/tracker_engaged" => "tracker/engaged"))
 ```
@@ -436,7 +433,7 @@ handovers = [k for k in 2:length(flight.t) if flight.mode[k] != flight.mode[k - 
 Each mode takes effect at a tick of the latch, 0.2 s after its write, as the
 engage did in chapter 6. The engage at 30.2 s is chapter 6's, 0.0006 rad on
 the elevator and 0.011 on the throttle. Between the two controllers the
-elevator command moves by 0.0025, 0.0028 and 0.0058 rad. The throttle moves
+elevator command moves by 0.0026, 0.0027 and 0.0058 rad. The throttle moves
 most at 65.2 s, in the middle of the climb, by 0.020. At 180.2 s the commands
 return to the pilot's, which sit at the trim.
 

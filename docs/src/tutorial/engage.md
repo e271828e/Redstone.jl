@@ -9,8 +9,8 @@ control, the pilot's command or the command of the autopilot of
 [chapter 5](autopilot.md). You fly the aircraft by hand through inputs that
 the run changes as it goes, and at 30 s you engage the autopilot. An autopilot
 that sat idle until then would take over with a jolt, so it must follow the
-pilot while it waits. The wires that let it follow close an algebraic loop,
-which the framework refuses and a delay breaks. The chapter ends with an
+pilot while it waits. The wires that let it follow close no algebraic loop,
+and the chapter shows how to tell. The chapter ends with an
 engage that moves the elevator command by 0.0006 rad.
 
 ## The cascade on standby
@@ -98,21 +98,18 @@ system's multiplier, the slowest rate of the cascade. Every multiplier divides
 the press at once. The latched flag drives the switches and leaves the group
 as the face `engaged`, for the cascade.
 
-The group publishes each selected command twice, as `δe` for the actuators and
-as `δe_prev` for the cascade to follow, and the same for the throttle. In this
-first version the two are one signal, straight from the switch. The function
-takes the trim's solution, which only the next version needs.
+The group publishes each selected command as `δe` or `δt`, for the actuators
+and for the cascade to follow.
 
 ```@example engage
 import Redstone.Library: Switch, UnitDelay
 
-selection(solution) =
+selection() =
     Group((; latch = UnitDelay(false), select_δe = Switch{Float64}(), select_δt = Switch{Float64}());
           input_wires = ("δe_auto" => "select_δe/in1", "δe_pilot" => "select_δe/in2",
                          "δt_auto" => "select_δt/in1", "δt_pilot" => "select_δt/in2", "engage" => "latch/u"),
           local_wires = ("latch/y" => "select_δe/select", "latch/y" => "select_δt/select"),
-          output_wires = ("select_δe/y" => "δe", "select_δt/y" => "δt",
-                          "select_δe/y" => "δe_prev", "select_δt/y" => "δt_prev", "latch/y" => "engaged"),
+          output_wires = ("select_δe/y" => "δe", "select_δt/y" => "δt", "latch/y" => "engaged"),
           sample_times = (latch = Relative(sensor_multipliers.air_data),))
 ```
 
@@ -122,7 +119,7 @@ from the aircraft to the sensing, from the sensing to the cascade and from the
 actuators to the aircraft. The examples package keeps them in one function,
 `feedback_wires`. Four new wires take the cascade's commands to the switches
 and the selected commands to the actuators. Two more are the tracking wires,
-from `δe_prev` and `δt_prev` to the cascade's `δe_track` and `δt_track`. The
+from `δe` and `δt` to the cascade's `δe_track` and `δt_track`. The
 last one takes the latched flag to the cascade, where chapter 5 had a constant
 `true`.
 
@@ -132,75 +129,61 @@ The flight below reads the altitude there.
 ```@example engage
 piloted(solution; noise_psd = sensor_noise_psd) =
     Group((; plant = Longitudinal(), sensing = sensing(; noise_psd), cascade = cascade(standby = true),
-             selection = selection(solution), actuators = actuators(solution));
+             selection = selection(), actuators = actuators(solution));
           input_wires = ("h_ref" => "cascade/h_ref", "V_ref" => "cascade/V_ref",
                          "δe_pilot" => "selection/δe_pilot", "δt_pilot" => "selection/δt_pilot",
                          "engage" => "selection/engage"),
           local_wires = (feedback_wires()...,
                          "cascade/δe" => "selection/δe_auto", "cascade/δt" => "selection/δt_auto",
                          "selection/δe" => "actuators/δe_cmd", "selection/δt" => "actuators/δt_cmd",
-                         "selection/δe_prev" => "cascade/δe_track", "selection/δt_prev" => "cascade/δt_track",
+                         "selection/δe" => "cascade/δe_track", "selection/δt" => "cascade/δt_track",
                          "selection/engaged" => "cascade/engaged"),
           output_wires = ("plant/h" => "h",))
 ```
 
-## The loop the tracking wires close
+## The tracking wires
 
-Before you build the model, follow the elevator's tracking wire. The switch's
-output follows its input `in1` within the instant. That input is the command
-of the pitch-rate controller, an output its `y_feedthrough` computes. The
-framework takes such an output to follow every input of its component within
-the instant, the value to follow among them, whatever the code reads.
-The value to follow is the switch's output. Each of the three depends on the
-next at one and the same instant, with no state anywhere on the way round.
-This is an
-[algebraic loop](@ref g-algebraic-loop), the name Simulink also gives it. The
-throttle's wire closes a second one through the airspeed controller. The outer
-loops close none, since they follow measurements, which come from the
-aircraft's state.
+The tracking wires run backwards, from the switches to the cascade. Follow
+the elevator's wire round its ring before you build.
 
-You can predict a loop from the declarations. An output computed by `y_state`
-cannot follow an input within the instant, and one computed by `y_feedthrough`
-can. A cycle of wires is an algebraic loop when every output on it is of the
-second kind.
+1. The cascade's `δe` is the command `u` of its innermost controller, the
+   pitch-rate PID.
+2. `select_δe` passes that command from `in1` to its output while the
+   autopilot is engaged.
+3. The group publishes the output as `δe`, and the tracking wire takes it
+   back to the same PID, as its tracking input `v`.
 
-The build finds both loops.
+Such a ring is what Simulink calls an algebraic loop when every output on
+it follows its input within the instant. The build refuses one, as the
+[quick start](../index.md) shows. You can predict it from the declarations.
+An output from [`y_state`](@ref) follows no input. An output from
+[`y_feedthrough`](@ref) follows every input, except those its component
+marks [`NoFeedthrough`](@ref).
 
-```@repl engage
-Simulation(piloted(solution); Δt_frame = 1//400, Δt_base = 1//200)
-```
-
-Each diagnostic names a loop's members and its wires, then the ways to break
-it. The first three put a state on the loop. The last two, a split or a
-refactoring, serve a member whose output on the loop does not depend on its
-input on the loop. Each controller here is one, since it reads `v` only when
-it updates its integral term. But both remedies change the controller's code,
-and `DiscretePID` is the library's.
-
-## A delay that breaks it
-
-The cure here is a `UnitDelay` on each selected command. A delay publishes
-what it stored at its previous tick, so its output does not follow its input
-within the instant, and the loop is open. The cascade then follows a command
-that is one tick old. The delays have no entry in `sample_times` and tick at
-every base tick, so the command is 5 ms old, which is short beside the 20 ms
-of `Tt`. They start at the trim's commands.
-
-Only `selection` changes. `piloted` is the function above, and calling it
-again builds the new group.
+Go round the ring with that rule. The switch computes its output in
+`y_feedthrough` and marks nothing, so `δe` follows the cascade's command
+within the instant. The PID computes `u` in `y_feedthrough` too, and its
+[`u_types`](@ref) marks the tracking input.
 
 ```@example engage
-selection(solution) =
-    Group((; latch = UnitDelay(false), select_δe = Switch{Float64}(), select_δt = Switch{Float64}(),
-             command_δe = UnitDelay(solution.δe), command_δt = UnitDelay(solution.δt));
-          input_wires = ("δe_auto" => "select_δe/in1", "δe_pilot" => "select_δe/in2",
-                         "δt_auto" => "select_δt/in1", "δt_pilot" => "select_δt/in2", "engage" => "latch/u"),
-          local_wires = ("latch/y" => "select_δe/select", "latch/y" => "select_δt/select",
-                         "select_δe/y" => "command_δe/u", "select_δt/y" => "command_δt/u"),
-          output_wires = ("select_δe/y" => "δe", "select_δt/y" => "δt",
-                          "command_δe/y" => "δe_prev", "command_δt/y" => "δt_prev", "latch/y" => "engaged"),
-          sample_times = (latch = Relative(sensor_multipliers.air_data),))
+import Redstone: u_types
+import Redstone.Library: DiscretePID
+
+u_types(DiscretePID(Kp = 1.0, Tt = 0.02, hold = true, tracking = true))
 ```
+
+The PID marks three inputs, and the last, `v`, is the tracking input. The
+mark says that no output of the PID reads `v`. Only the update of the
+integral term reads it, once every output of the instant is computed. So
+`u` does not follow `v`, and the ring is open at the PID. Each tick the PID
+computes its command, the switch selects, and the PID's update then reads
+the selected command. The throttle's ring is open at the airspeed PID in
+the same way.
+
+The framework enforces the mark and does not trust it. A component that
+marks an input commits to reading it in no output. `y_feedthrough` then
+does not receive that input at all, so a controller that read `v` for its
+command would fail at the read and could never return a stale value.
 
 The [condition](@ref g-condition) is chapter 5's `cruise` with values for the
 three new root inputs. The pilot's commands start at the trim, and the

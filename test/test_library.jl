@@ -704,6 +704,42 @@ function standby_siblings(controller_a, controller_b, plant; delay)
           local_wires = Tuple(wires))
 end
 
+# The trackers' twin of `standby_siblings` with no delay: two holding and
+# tracking trackers close the loop on `tracker_plant()` through a `Switch` on the
+# root input `mode`, which selects `a` while true. Each reads `mode`, or its
+# negation, as `engaged` on both channels, the constant zero code `free` as
+# `saturation`, and the selected command as `v`, straight from the switch.
+function tracker_siblings(controller)
+    wires = ("ref_a/y" => "a/z_ref", "ref_b/y" => "b/z_ref",
+             "plant/y" => "a/x", "plant/y" => "a/z", "plant/y" => "b/x", "plant/y" => "b/z",
+             "a/u" => "sel/in1", "b/u" => "sel/in2", "sel/y" => "plant/u", "sel/y" => "a/v", "sel/y" => "b/v",
+             "engaged_a/y" => "a/engaged", "engaged_b/y" => "b/engaged",
+             "free/y" => "a/saturation", "free/y" => "b/saturation")
+    Group((ref_a = Constant(SVector(1.0, 0.5)), ref_b = Constant(SVector(0.5, -0.25)), a = controller, b = controller,
+           sel = Switch{SVector{2, Float64}}(), plant = tracker_plant(),
+           engaged_a = Fn{Bool, SVector{2, Bool}}(mode -> SVector(mode, mode)),
+           engaged_b = Fn{Bool, SVector{2, Bool}}(mode -> SVector(!mode, !mode)),
+           free = Constant(SVector{2, Int8}(0, 0)));
+          input_wires = ("mode" => ("sel/select", "engaged_a/u", "engaged_b/u"),), local_wires = wires)
+end
+
+# A library PID with its marks stripped, as it was declared before them: every
+# declaration forwards to the wrapped controller, and `u_types` unwraps each
+# `NoFeedthrough` entry. A user may write it, and the standby refusal returns.
+struct MarksStripped{C} <: AbstractComponent
+    inner::C
+end
+stripped_entry(::Type{NoFeedthrough{P}}) where {P} = P
+stripped_entry(P) = P
+u_types(c::MarksStripped) = map(stripped_entry, u_types(c.inner))
+y_types(c::MarksStripped) = y_types(c.inner)
+y_feedthrough(c::MarksStripped, bundle) = y_feedthrough(c.inner, bundle)
+x_init(c::MarksStripped{<:PID}) = x_init(c.inner)
+x_deriv(c::MarksStripped{<:PID}, bundle) = x_deriv(c.inner, bundle)
+s_init(c::MarksStripped{<:DiscretePID}) = s_init(c.inner)
+y_state(c::MarksStripped{<:DiscretePID}, bundle) = y_state(c.inner, bundle)
+s_update(c::MarksStripped{<:DiscretePID}, bundle) = s_update(c.inner, bundle)
+
 # A discrete cascade: the outer PID's `u` is the inner PID's reference, the
 # inner PID drives a discrete integrator plant that both measure, and with
 # `hold` the inner code reaches the outer hold and a constant `true` its
@@ -2858,13 +2894,20 @@ function test_library()
         end
     end
 
-    @testset "the PID's ports follow its two axes (§13.7, D-313, D-385)" begin
+    @testset "the PID's ports follow its two axes, the integral law's marked `NoFeedthrough` (§13.7, §8.2, D-313, D-385)" begin
         @test u_types(PID(Kp = 1.0)) == (r = Float64, y = Float64)
-        @test u_types(PID(Kp = 1.0, hold = true)) == (r = Float64, y = Float64, saturation = Int8, engaged = Bool)
-        @test u_types(PID(Kp = 1.0, Tt = 1.0, tracking = true)) == (r = Float64, y = Float64, v = Float64)
+        @test u_types(PID(Kp = 1.0, hold = true)) ==
+              (r = Float64, y = Float64, saturation = NoFeedthrough{Int8}, engaged = NoFeedthrough{Bool})
+        @test u_types(PID(Kp = 1.0, Tt = 1.0, tracking = true)) == (r = Float64, y = Float64, v = NoFeedthrough{Float64})
         @test u_types(PID(Kp = 1.0, Tt = 1.0, hold = true, tracking = true)) ==
-              (r = Float64, y = Float64, saturation = Int8, engaged = Bool, v = Float64)
-        @test u_types(PID(Kp = SVector(1.0, 2.0), hold = true)).engaged === SVector{2, Bool}
+              (r = Float64, y = Float64, saturation = NoFeedthrough{Int8}, engaged = NoFeedthrough{Bool},
+               v = NoFeedthrough{Float64})
+        @test u_types(PID(Kp = SVector(1.0, 2.0), hold = true)).engaged === NoFeedthrough{SVector{2, Bool}}
+        @test u_types(PID(Kp = AsPort(), Ki = AsPort(), Tt = AsPort())) ==
+              (r = Float64, y = Float64, Kp = Float64, Ki = NoFeedthrough{Float64}, Tt = NoFeedthrough{Float64})
+        @test u_types(DiscreteLQRTracker(; merge(tracker_gains(), (K_int = AsPort(),))...)).K_int ===
+              NoFeedthrough{SMatrix{2, 2, Float64, 4}}
+        @test u_types(LQRTracker(; tracker_gains()...)).z === NoFeedthrough{SVector{2, Float64}}
         @test y_types(PID(Kp = 1.0)) == (u = Float64, u_raw = Float64)
         @test PID(Kp = 1.0, Tt = 1.0, hold = true, tracking = true) isa PID{Float64, true, true}
         @test PID(Kp = 1.0, Tt = 1.0, tracking = true) isa PID{Float64, false, true}
@@ -2972,14 +3015,8 @@ function test_library()
         @test isapprox(linearization.D, [2.5 -3.0]; atol = 1e-12)
     end
 
-    @testset "a tracking input wired from a clamp of the PID's own output closes a cycle (§5.4, §5.5)" begin
-        # `u` is a stage-2 output, so `v` makes a feedthrough edge though only the
-        # derivative reads it. The limits live inside the PID for this reason.
-        err = failure(() -> build(pid_clamp_loop()))
-        @test err isa DiagnosticError
-        d = only(diagnostics(err))
-        @test d isa AlgebraicCycle
-        @test d.wires == ["controller/u" => "sat/u", "sat/y" => "controller/v"]
+    @testset "a tracking input wired from a clamp of the PID's own output builds, `v` being `NoFeedthrough` (§5.4, §8.2)" begin
+        @test build(pid_clamp_loop(); activations = (Float64, LinearizeDual)) isa Build
     end
 
     @testset "a scheduled parameter is a port: it carries partials, freezes through `Freeze`, and closes a cycle from the own output (§13.7, §5.4, §14.10)" begin
@@ -2993,17 +3030,15 @@ function test_library()
         @test all(iszero, linearization.B[:, 3])
         frozen_linearization = pid_linearization(scheduled_pid_root(controller; frozen = true), operating_point)
         @test frozen_linearization.D[1, 3] == 0
-        # A port computed from the own output closes a cycle, through `Kp`, which
-        # `y_feedthrough` reads, and through `Ki`, which only `x_deriv` reads.
+        # A port computed from the own output closes a cycle through `Kp`, which
+        # `y_feedthrough` reads, and none through `Ki`, which only `x_deriv` reads
+        # and the PID marks `NoFeedthrough`.
         err = failure(() -> build(scheduled_pid_cycle()))
         @test err isa DiagnosticError
         d = only(diagnostics(err))
         @test d isa AlgebraicCycle
         @test d.wires == ["controller/u" => "gain/u", "gain/y" => "controller/Kp"]
-        err = failure(() -> build(scheduled_pid_cycle(:Ki)))
-        @test err isa DiagnosticError
-        d = only(diagnostics(err))
-        @test d isa AlgebraicCycle
+        @test build(scheduled_pid_cycle(:Ki); activations = (Float64, LinearizeDual)) isa Build
         samples = loop_samples(sim -> signal(sim, "", :y), scheduled_pid_loop(), 20)
         plain_samples = loop_samples(sim -> signal(sim, "", :y), pid_single_loop(pid_controller(false, false)), 20)
         @test maximum(abs.(samples .- plain_samples)) <= 1e-12
@@ -3223,7 +3258,7 @@ function test_library()
         @test y_feedthrough(DiscretePID(Kp = 1.0, Kd = 0.2, τd = 0.0),
                        (; s = (u_int = 0.0, yf = 0.4), u = (r = 0.0, y = 0.5), Δt)).u_raw == -2.5
         @test u_types(DiscretePID(Kp = 1.0, Tt = 1.0, hold = true, tracking = true)) ==
-              (r = Float64, y = Float64, saturation = Int8, engaged = Bool, v = Float64)
+              (r = Float64, y = Float64, saturation = NoFeedthrough{Int8}, engaged = NoFeedthrough{Bool}, v = NoFeedthrough{Float64})
         @test y_types(DiscretePID(Kp = 1.0)) == (u = Float64, u_raw = Float64, saturated = Int8)
         @test y_state(DiscretePID(Kp = 1.0), (; s = (u_int = 0.0, yf = 0.0, saturated = Int8(-1)))) ==
               (saturated = Int8(-1),)
@@ -3260,26 +3295,26 @@ function test_library()
         @test build(discrete_hold_loop(DiscretePID(; gains..., Tt = 1.0, hold = true))) isa Build
     end
 
-    @testset "a tracking input wired from a clamp of the discrete PID's own output closes a cycle (§5.4, §5.5)" begin
-        err = failure(() -> build(pid_clamp_loop(DiscretePID(Kp = 1.0, Ki = 0.5, Kd = 0.2, Tt = 1.0, tracking = true))))
-        @test err isa DiagnosticError
-        d = only(diagnostics(err))
-        @test d isa AlgebraicCycle
-        @test d.wires == ["controller/u" => "sat/u", "sat/y" => "controller/v"]
+    @testset "a tracking input wired from a clamp of the discrete PID's own output builds, `v` being `NoFeedthrough` (§5.4, §8.2)" begin
+        @test build(pid_clamp_loop(DiscretePID(Kp = 1.0, Ki = 0.5, Kd = 0.2, Tt = 1.0, tracking = true));
+                    activations = (Float64, LinearizeDual)) isa Build
     end
 
-    @testset "a tracking controller not engaged follows the selected command through a delay and engages without a bump, and the switch without the delay is a cycle (§13.7, §5.4, §13.8, D-385)" begin
-        # Each sibling's `u` reaches the switch and the switch's output its `v`, a
-        # cycle on either tier.
+    @testset "a tracking controller not engaged follows the selected command and engages without a bump, and the switch with no delay builds, `v` and `engaged` being `NoFeedthrough` (§13.7, §5.4, §8.2, §13.8, D-385)" begin
+        # Each sibling's `u` reaches the switch and the switch's output its `v`,
+        # which adds no edge on either tier.
         gains = (Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1)
         discrete_pair = DiscretePID(; gains..., Tt = 0.1, hold = true, tracking = true)
         continuous_pair = PID(; gains..., Tt = 0.1, hold = true, tracking = true)
-        d = only(diagnostics(failure(() -> build(standby_siblings(discrete_pair, discrete_pair, DiscreteIntegrator();
-                                                                  delay = false)))))
-        @test d isa AlgebraicCycle
-        d = only(diagnostics(failure(() -> build(standby_siblings(continuous_pair, continuous_pair, Integrator();
-                                                                  delay = false)))))
-        @test d isa AlgebraicCycle
+        # With the marks stripped the edges return, and with them the refusal.
+        for (pair, plant) in ((discrete_pair, DiscreteIntegrator()), (continuous_pair, Integrator()))
+            @test build(standby_siblings(pair, pair, plant; delay = false); activations = (Float64, LinearizeDual)) isa Build
+            stripped = MarksStripped(pair)
+            d = only(diagnostics(failure(() -> build(standby_siblings(stripped, stripped, plant; delay = false)))))
+            @test d isa AlgebraicCycle
+            @test d.wires == ["a/u" => "sel/in1", "sel/y" => "a/v", "sel/y" => "b/v", "b/u" => "sel/in2"]
+            @test build(standby_siblings(stripped, stripped, plant; delay = true)) isa Build
+        end
         @test build(standby_siblings(continuous_pair, continuous_pair, Integrator(); delay = true)) isa Build
         model = standby_siblings(discrete_pair, discrete_pair, DiscreteIntegrator(); delay = true)
         @test build(model; activations = (Float64, LinearizeDual)) isa Build
@@ -3332,12 +3367,12 @@ function test_library()
     end
 
     @testset "the tracker's ports and parameters follow its sizes and its two axes (§13.7, D-383, D-385)" begin
-        signals = (x = SVector{2, Float64}, z = SVector{2, Float64}, z_ref = SVector{2, Float64})
+        signals = (x = SVector{2, Float64}, z = NoFeedthrough{SVector{2, Float64}}, z_ref = SVector{2, Float64})
         @test u_types(LQRTracker(; tracker_gains()...)) == signals
         @test u_types(LQRTracker(; tracker_gains()..., hold = true, tracking = true)) ==
-              merge(signals, (saturation = SVector{2, Int8}, engaged = SVector{2, Bool}, v = SVector{2, Float64}))
+              merge(signals, (saturation = NoFeedthrough{SVector{2, Int8}}, engaged = NoFeedthrough{SVector{2, Bool}}, v = NoFeedthrough{SVector{2, Float64}}))
         @test u_types(DiscreteLQRTracker(; tracker_gains()..., hold = true)) ==
-              merge(signals, (saturation = SVector{2, Int8}, engaged = SVector{2, Bool}))
+              merge(signals, (saturation = NoFeedthrough{SVector{2, Int8}}, engaged = NoFeedthrough{SVector{2, Bool}}))
         @test y_types(LQRTracker(; tracker_gains()...)) == (u = SVector{2, Float64}, u_raw = SVector{2, Float64})
         @test y_types(DiscreteLQRTracker(; tracker_gains()...)) ==
               (u = SVector{2, Float64}, u_raw = SVector{2, Float64}, saturated = SVector{2, Int8})
@@ -3480,29 +3515,42 @@ function test_library()
         end
     end
 
-    @testset "a reference or a tracking input wired from the tracker's own output closes a cycle on either tier (§5.4, §5.5)" begin
-        # `z_ref` enters `u_raw` and `v` the integral term alone, and either
-        # closes a cycle.
+    @testset "a reference wired from the tracker's own output closes a cycle on either tier, and a tracking input does not (§5.4, §5.5, §8.2)" begin
+        # `z_ref` enters `u_raw` and closes a cycle; `v`, which the integral term
+        # alone reads, is `NoFeedthrough`.
         gains = tracker_loop_gains()
         for component_type in (LQRTracker, DiscreteLQRTracker)
             d = only(diagnostics(failure(() -> build(tracker_cycle(component_type(; gains...), :z_ref)))))
             @test d isa AlgebraicCycle
             @test d.wires == ["controller/u" => "feedback/in1", "feedback/y" => "controller/z_ref"]
+            @test build(tracker_cycle(component_type(; gains..., tracking = true), :v);
+                        activations = (Float64, LinearizeDual)) isa Build
         end
-        d = only(diagnostics(failure(() -> build(tracker_cycle(LQRTracker(; gains..., tracking = true), :v)))))
-        @test d isa AlgebraicCycle
-        @test d.wires == ["controller/u" => "feedback/in1", "feedback/y" => "controller/v"]
-        d = only(diagnostics(failure(() -> build(tracker_cycle(DiscreteLQRTracker(; gains..., tracking = true), :v)))))
-        @test d isa AlgebraicCycle
+    end
+
+    @testset "tracking trackers switched as siblings with no delay build on either tier, and the standby one follows the selected command (§13.7, §5.4, §8.2, D-385)" begin
+        # Each sibling's `u` reaches the switch and the switch's output its `v`,
+        # `NoFeedthrough` with `engaged` and `saturation`, so the feedthrough line
+        # names the switch's inputs alone. With `b` in command, `a`'s integral
+        # term converges on the selected command at `Tt = 1` as the plant settles.
+        for component_type in (LQRTracker, DiscreteLQRTracker)
+            model = tracker_siblings(component_type(; tracker_loop_gains()..., hold = true, tracking = true))
+            built = build(model; activations = (Float64, LinearizeDual))
+            @test occursin("feedthrough: a/u → sel/in1, b/u → sel/in2\n", sprint(show, MIME"text/plain"(), built) * "\n")
+            sim = Simulation(model; Δt_frame = 1//100, Δt_base = 1//100)
+            init!(sim, set(u = (mode = false,)))
+            step!(sim; frames = 200)
+            @test maximum(abs.(signal(sim, "a", :u) - signal(sim, "sel"))) > 0.5      # 0.549
+            step!(sim; frames = 1800)
+            @test maximum(abs.(signal(sim, "a", :u) - signal(sim, "sel"))) < 1e-3     # 1.6e-4
+        end
     end
 
     @testset "a cascade of the C172's shape: holding and tracking siblings over a tracker, the tracker's code holding the outer integrators (§13.7, §5.4, D-383, D-385)" begin
-        # Each sibling's `u` reaches the switch and the switch's output its `v`, so
-        # the cycle runs through the siblings alone; the tracker's `u` reaches the
-        # plant, whose `out` is stage 1.
-        d = only(diagnostics(failure(() -> build(tracker_cascade(delay = false)))))
-        @test d isa AlgebraicCycle
-        @test d.wires == ["a/u" => "sel/in1", "sel/y" => "a/v", "sel/y" => "b/v", "b/u" => "sel/in2"]
+        # Each sibling's `u` reaches the switch and the switch's output its `v`,
+        # which is `NoFeedthrough`, so the model builds with no delay; the
+        # tracker's `u` reaches the plant, whose `out` is stage 1.
+        @test build(tracker_cascade(delay = false); activations = (Float64, LinearizeDual)) isa Build
         model = tracker_cascade()
         @test build(model) isa Build
         @test build(model; activations = (Float64, LinearizeDual)) isa Build
@@ -3568,13 +3616,13 @@ function test_library()
         @test PID(Kp = SVector(1, 2)).fixed.Ki === SVector(0.0, 0.0)
         @test DiscretePID(Kp = 1, u_max = SVector(1.0, 2.0)) isa DiscretePID{SVector{2, Float64}, false, false}
         @test DiscretePID(Kp = 1, u_max = SVector(1.0, 2.0)).fixed.Kp === SVector(1.0, 1.0)
-        @test u_types(PID(Kp = SVector(1.0, 2.0), hold = true)).saturation === SVector{2, Int8}
+        @test u_types(PID(Kp = SVector(1.0, 2.0), hold = true)).saturation === NoFeedthrough{SVector{2, Int8}}
         @test PID(Kp = 1, Ki = AsPort()) isa PID{Float64, false, false, <:NamedTuple}
         @test PID(Kp = AsPort(), Ki = AsPort(), Kd = AsPort(), τd = AsPort(), Tt = AsPort(), u_min = AsPort(),
                   u_max = AsPort(), b = AsPort(), c = AsPort()) isa PID{Float64}
         @test PID(Kp = AsPort(), Ki = AsPort(), Kd = AsPort(), τd = AsPort(), Tt = AsPort(), u_min = AsPort(),
                   u_max = AsPort(), b = AsPort(), c = AsPort()).fixed === (;)
-        @test u_types(PID(Kp = SVector(1.0, 2.0), Ki = AsPort())).Ki === SVector{2, Float64}
+        @test u_types(PID(Kp = SVector(1.0, 2.0), Ki = AsPort())).Ki === NoFeedthrough{SVector{2, Float64}}
         @test LQRTracker(K_fbk = [1 0; 0 1], K_fwd = [1 -1; 2 4]) isa LQRTracker{2, 2, 2, false, false}
         @test DiscreteLQRTracker(K_fbk = [1 0; 0 1], K_fwd = [1 -1; 2 4]) isa DiscreteLQRTracker{2, 2, 2, false, false}
         @test all(v -> eltype(v) === Float64, values(LQRTracker(K_fbk = [1 0; 0 1], K_fwd = [1 -1; 2 4]).fixed))

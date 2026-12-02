@@ -902,14 +902,15 @@ message(d::StatelessWithoutOutputs) =
     "fields and the update law that drives them. Its leaf declarations are " *
     "$(_namelist(d.declarations)) (§8.2)"
 
-"§4.3, §7.1, §8.2, §13.5, D-215, D-237, D-243, D-265, D-316: a port type the leaf walk cannot lay out — no leaves, a mutable type on the walk, an opaque leaf at a root input, or the `Pinned` marker below the top of an entry; a `StopFlag` nested in another port type or at a root input; or an entry that is no type at all."
+"§4.3, §7.1, §8.2, §13.5, D-215, D-237, D-243, D-265, D-316: a port type the leaf walk cannot lay out — no leaves, a mutable type on the walk, an opaque leaf at a root input, a `Pinned` or `NoFeedthrough` marker below the top of an entry, or `NoFeedthrough` on an output port; a `StopFlag` nested in another port type or at a root input; or an entry that is no type at all."
 Base.@kwdef struct IllegalPortType <: Diagnostic
     path::String
     site::Symbol                             # :port | :face | :root_input
     name::Symbol
     declared::Any                            # the offending type; the value itself under :not_a_type
     reason::Symbol = :no_leaves              # :no_leaves | :mutable | :handle_at_root | :nested_marker |
-                                             # :stop_flag_nested | :stop_flag_at_root | :not_a_type
+                                             # :stop_flag_nested | :stop_flag_at_root | :not_a_type |
+                                             # :mark_on_port
     position::Any = nothing                  # :mutable — the dotted position of the mutable type, "" for the port itself
 end
 path(d::IllegalPortType) = d.path
@@ -923,9 +924,14 @@ function message(d::IllegalPortType)
                "port, a value such as `1.0` is written as its type, and a contract with no " *
                "entries is `(;)` or left undeclared (§8.2)"
     d.reason === :nested_marker &&
-        return "$(_at_path(d.path)): $site declares $(d.declared), with the `Pinned` " *
-               "marker below the top of the entry — the marker wraps a whole entry, and a field " *
-               "that never follows the scalar is typed concretely in its struct (§8.2, D-265)"
+        return "$(_at_path(d.path)): $site declares $(d.declared), with a `Pinned` or " *
+               "`NoFeedthrough` marker below the top of the entry — a marker wraps a whole " *
+               "entry, `NoFeedthrough` outermost, and a field that never follows the scalar is " *
+               "typed concretely in its struct (§8.2, D-265)"
+    d.reason === :mark_on_port &&
+        return "$(_at_path(d.path)): $site declares $(d.declared) — `NoFeedthrough` marks an " *
+               "input that no output stage reads, so it belongs on a `u_types` entry; a port " *
+               "computed from state alone is returned from `y_state` (§5.3, §8.2)"
     d.reason === :mutable &&
         return "$(_at_path(d.path)): $site declares $(d.declared), which is " *
                "mutable$(d.position == "" ? "" : " at `$(d.position)`") — a port value is " *
@@ -1009,15 +1015,16 @@ end
 path(d::AlgebraicCycle) = first(d.members)
 
 # The cluster read out: its wires as one loop, then every exit, the delay with
-# its tier caveat and the ladder's two remedies (§13.8, D-140, D-493).
+# its tier caveat, the mark and the ladder's two remedies (§13.8, D-140, D-493).
 _wirelist(wires) = join(("$p → $c" for (p, c) in wires), ", ")
 
 message(d::AlgebraicCycle) =
     "algebraic loop among $(_namelist(d.members)): $(_wirelist(d.wires)). " *
     "Break it with a state, a `y_state` port, or a `UnitDelay`, which makes the signal " *
-    "discrete, sampled every base tick and held in between (§5.5). If a member's output " *
-    "on the loop does not depend on its input on the loop, split or refactor that " *
-    "member (§5.4)"
+    "discrete, sampled every base tick and held in between (§5.5). If a member's " *
+    "`y_feedthrough` does not read its input on the loop, mark that input `NoFeedthrough` " *
+    "in `u_types`. If it reads that input only for an output off the loop, split or " *
+    "refactor that member (§5.4, §8.2)"
 
 "§8.3: one port written by both stages."
 Base.@kwdef struct ProducedByTwoStages <: Diagnostic
@@ -1156,14 +1163,16 @@ message(d::GuardForm) =
     "`Bool`-valued (non-localized) or returns the continuous sign value (localized) " *
     "(§2.3, §10.4)"
 
-"§5.2, §13.2: a bundle field a component function destructured that its bundle does not carry, classified against the legal sets."
+"§5.2, §8.2, §13.2: a bundle field a component function destructured that its bundle does not carry, classified against the legal sets, or an input face a `NoFeedthrough` mark withholds from `y_feedthrough`."
 Base.@kwdef struct BundleFieldError <: Diagnostic
     path::String
     family::String                           # "y_state" | "y_feedthrough" | "x_deriv" | "s_update" | "guard" | "handler"
     tier::Symbol                             # :continuous | :discrete
     field::Symbol                            # the requested field
-    legal::Vector{Symbol}                    # the bundle's own field names, the list in hand
-    reason::Symbol                           # :undeclared | :wrong_tier | :illegal_for_family
+    legal::Vector{Symbol}                    # the bundle's own field names, the list in hand; the
+                                             # faces `y_feedthrough` receives on a withheld face
+    reason::Symbol                           # :undeclared | :wrong_tier | :illegal_for_family |
+                                             # :no_feedthrough
 end
 path(d::BundleFieldError) = d.path
 
@@ -1176,6 +1185,10 @@ _bundle_declaration(field::Symbol) =
     field === :y  ? "y_types" : ""
 
 function message(d::BundleFieldError)
+    d.reason === :no_feedthrough &&
+        return "$(_at_path(d.path)): `$(d.family)` reads `$(d.field)`, which a `NoFeedthrough` " *
+               "mark in `u_types` withholds from every output stage — it receives " *
+               "$(_faceset(d.legal)). Drop the mark if an output needs the input (§5.2, §8.2)"
     head = "$(_at_path(d.path)): `$(d.family)` destructures `$(d.field)`"
     tail = " — the bundle carries $(_faceset(d.legal)) (§5.2"
     if d.reason === :undeclared

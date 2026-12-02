@@ -352,7 +352,7 @@ function test_descriptor()
             value = descriptor(built)
             round_trip(value)
             @test keys(value) == (:format_version, :redstone_version, :kind, :build)
-            @test value.format_version == (major = 2, minor = 0)
+            @test value.format_version == (major = 3, minor = 0)
             @test value.redstone_version == string(pkgversion(Redstone))
             @test value.kind == "build"
             @test value == descriptor(built)
@@ -602,11 +602,22 @@ function test_descriptor()
         @test face_of(node_at(body, "i"), :outputs, "y").type == "Int8"
         @test !face_of(node_at(body, "p"), :inputs, "phase").pinned
         pinned_gain = node_at(descriptor(build(fed(PinnedGain(), "e"))).build, "c")
-        @test face_of(pinned_gain, :inputs, "e") == (name = "e", type = "Float64", kind = (kind = "float",), pinned = true)
+        @test face_of(pinned_gain, :inputs, "e") == (name = "e", type = "Float64", kind = (kind = "float",), pinned = true, no_feedthrough = false)
         # a root face may carry a dot (D-418): the endpoint carries it whole
         @test body.structure.root_inputs ==
               [(name = "dut.k", type = "Float64", kind = (kind = "float",), pinned = false, pinned_by = [])]
         @test node_at(body, "").wires[end] == (from = (path = "", port = "dut.k"), to = (path = "dut", port = "k"))
+    end
+
+    @testset "an input face carries `no_feedthrough`, true where a `NoFeedthrough` mark wraps its entry, and an output face omits it (§8.2, §13.9)" begin
+        value = descriptor(build(marked_loop()))
+        round_trip(value)
+        sum_node = node_at(value.build, "sum")
+        @test face_of(sum_node, :inputs, "a") ==
+              (name = "a", type = "Float64", kind = (kind = "float",), pinned = false, no_feedthrough = false)
+        @test face_of(sum_node, :inputs, "b") ==
+              (name = "b", type = "Float64", kind = (kind = "float",), pinned = false, no_feedthrough = true)
+        @test !haskey(face_of(sum_node, :outputs, "y"), :no_feedthrough)
     end
 
     @testset "a primitive node carries its tier and timing, and the structure its anchors and scopes (§9.1, §13.9)" begin
@@ -685,10 +696,10 @@ function test_descriptor()
         @test (name = "sample_times", value = "NamedTuple()") in node_at(descriptor(build(single(long))).build, "").parameters
         @test summary.value == first(repr(long.value; context = (:compact => true, :limit => true)), 80) * "…"
     end
-    @testset "a bare face's name and a bare endpoint's port are `u` or `y`, at version two (§13.9, D-437)" begin
+    @testset "a bare face's name and a bare endpoint's port are `u` or `y`, from version two (§13.9, D-437)" begin
         value = descriptor(build(bare_ports_world()))
         round_trip(value)
-        @test value.format_version == (major = 2, minor = 0)
+        @test value.format_version == (major = 3, minor = 0)
         body = value.build
         flow = node_at(body, "plant/loop/flow")
         @test [face.name for face in flow.inputs] == ["u"] && [face.name for face in flow.outputs] == ["y"]

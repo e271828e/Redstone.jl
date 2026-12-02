@@ -1,6 +1,6 @@
 module Library
 
-import ..Redstone: AbstractComponent, Pinned, StateEvent, StopFlag, NO_STOP, STOP_REQUESTED,
+import ..Redstone: AbstractComponent, NoFeedthrough, Pinned, StateEvent, StopFlag, NO_STOP, STOP_REQUESTED,
     x_init, s_init, m_init, u_types, y_types, y_feedthrough, y_state, x_deriv, s_update,
     state_events, stop_reason
 using StaticArrays: StaticArray, SArray, SMatrix, SVector, SOneTo, SUnitRange, similar_type
@@ -2293,6 +2293,10 @@ struct AsPort end
 
 # The PID's parameters, in the order `Fixed` and `parameters` lay them out.
 const PID_PARAMETERS = (:Kp, :Ki, :Kd, :τd, :Tt, :u_min, :u_max, :b, :c)
+# Those only the integral law reads, whose ports are `NoFeedthrough`, and the
+# rest, which `y_feedthrough` fetches.
+const PID_INTEGRAL_PARAMETERS = (:Ki, :Tt)
+const PID_DIRECT_PARAMETERS = filter(∉(PID_INTEGRAL_PARAMETERS), PID_PARAMETERS)
 
 # Design: The parent carries what reads the axes alone. That is the axis ports,
 # the gate on the integrator's input and the correction's reference. Each family
@@ -2330,9 +2334,11 @@ precedence over the code. `gate(e) = saturation == sign(e) ? 0 : e`.
 abstract type AbstractAntiWindupController{Hold, Track} <: AbstractComponent end
 
 # The axis ports in the order `saturation`, `engaged`, `v`, at the code's type,
-# the flag's and the tracking input's.
+# the flag's and the tracking input's. Only the integral law reads them, so each
+# is `NoFeedthrough`.
 axis_ports(::AbstractAntiWindupController{Hold, Track}, code_type, flag_type, value_type) where {Hold, Track} =
-    merge(Hold ? (saturation = code_type, engaged = flag_type) : (;), Track ? (v = value_type,) : (;))
+    merge(Hold ? (saturation = NoFeedthrough{code_type}, engaged = NoFeedthrough{flag_type}) : (;),
+          Track ? (v = NoFeedthrough{value_type},) : (;))
 # The gate tests the sign, not `saturation != 0`: integration resumes once the
 # error points back into the range, while the path still reports saturation.
 # The `.!= 0` in front leaves a free channel's zero error ungated, so the
@@ -2380,12 +2386,17 @@ data_ports(c::AbstractPID{V}) where {V} =
     merge((r = V, y = V), axis_ports(c, saturation_type(V), channel_type(V, Bool), V))
 function u_types(c::AbstractPID{V, Hold, Track, Fixed}) where {V, Hold, Track, Fixed}
     scheduled = filter(∉(fieldnames(Fixed)), PID_PARAMETERS)
-    merge(data_ports(c), NamedTuple{scheduled}(ntuple(_ -> V, length(scheduled))))
+    merge(data_ports(c), NamedTuple{scheduled}(map(name -> name in PID_INTEGRAL_PARAMETERS ?
+                                                           NoFeedthrough{V} : V, scheduled)))
 end
 y_types(::AbstractPID{V}) where {V} = (u = V, u_raw = V)
-# The nine parameters in roster order, each from the field or from its port.
-# No port name is a parameter name, so the whole input bundle merges.
+# The nine parameters in roster order, each from the field or from its port,
+# and the direct law's alone for `y_feedthrough`, whose bundle lacks the
+# integral law's ports. No port name is a parameter name, so the whole input
+# bundle merges. The roster is a constant in each body, never an argument, so
+# the selection stays static.
 parameters(c::AbstractPID, u) = NamedTuple{PID_PARAMETERS}(merge(c.fixed, u))
+direct_parameters(c::AbstractPID, u) = NamedTuple{PID_DIRECT_PARAMETERS}(merge(c.fixed, u))
 
 # The type of the PID's shape, the keywords given as values broadcast to one;
 # `AsPort()` keywords take no part.
@@ -2429,14 +2440,15 @@ function check_output_limits(u_min, u_max)
     nothing
 end
 
-# Design: §5.4.
+# Design: §5.4, §8.2.
 # `pid_anti_windup.md` gives the reasoning, its section 4 the two axes and its
 # section 11 standby.
 # `hold` is the parameter `Hold` and `tracking` the parameter `Track`, two
 # independent type parameters. The error gate is
 # `gate(e) = saturation == sign(e) ? 0 : e`. The shape of the broadcast `V` is
-# the sum of the keywords' `zero`s. The limits live inside the component because
-# a tracking input wired from a memoryless clamp of its own `u` closes a cycle.
+# the sum of the keywords' `zero`s. The limits live inside the component: the
+# variant without tracking needs them, and the integral-law inputs are
+# `NoFeedthrough`, so a clamp of `u` wired to `v` closes no cycle.
 """
     PID(; Kp, Ki = 0.0, Kd = 0.0, τd = 0.1, Tt = Inf, u_min = -Inf, u_max = Inf,
           b = 1.0, c = 0.0, hold::Bool = false, tracking::Bool = false) -> PID
@@ -2513,14 +2525,13 @@ so a linearization sees the coupling through the port. A component tree that
 wants it frozen at its plain `Float64` value routes the port through
 [`Freeze`](@ref).
 
-`u` is a stage-2 output, so every input makes a
-[feedthrough](@ref g-feedthrough) edge, whether `y_feedthrough` reads it or
-not. A tracking input wired from a memoryless clamp of the component's own `u`
-is refused as an `AlgebraicCycle`, though `y_feedthrough` does not read `v`.
-`v` serves a value published from state, such as a stateful actuator's
-position. A parameter port computed memorylessly from `u` closes a cycle too,
-`Ki` and `Tt` included, which only the derivative reads. One read from a state
-is fine.
+The inputs only the integral term reads, `saturation`, `engaged`, `v` and the
+ports `Ki` and `Tt`, are declared [`NoFeedthrough`](@ref).
+They make no [feedthrough](@ref g-feedthrough) edge, so `v` may be wired from a
+memoryless function of the component's own `u`, such as a switch that selects
+it. Every other input makes one. A port among `Kp`, `Kd`, `τd`, `u_min`,
+`u_max`, `b` and `c` computed memorylessly from `u` is refused as an
+`AlgebraicCycle`. One read from a state is fine.
 
 # Keywords
 
@@ -2556,7 +2567,7 @@ end
 
 x_init(::PID{V}) where {V} = (u_int = zero(V), yf = zero(V))
 function y_feedthrough(c::PID, (; x, u))
-    p = parameters(c, u)
+    p = direct_parameters(c, u)
     w = u.y - p.c .* u.r
     u_raw = p.Kp .* (p.b .* u.r - u.y) + x.u_int - p.Kd .* (w - x.yf) ./ p.τd
     (u = clamp.(u_raw, p.u_min, p.u_max), u_raw = u_raw)
@@ -2651,9 +2662,10 @@ The code serves the hold of an outer controller in a cascade, wired to its input
 hold engages. As a stage-1 port the code closes no cycle through the outer
 controller's `u`.
 
-A tracking input wired from a memoryless clamp of the component's own `u` is
-refused as an `AlgebraicCycle`, as for `PID`, though `y_feedthrough` does not
-read `v`. A parameter port computed memorylessly from `u` closes a cycle likewise.
+The inputs only the integral term reads are declared
+[`NoFeedthrough`](@ref), as in `PID`, so `v` may be wired
+from a memoryless function of the component's own `u`. A port the direct law
+reads, computed memorylessly from `u`, is refused as an `AlgebraicCycle`.
 
 # Keywords
 
@@ -2693,7 +2705,7 @@ s_init(::DiscretePID{V}) where {V} = (u_int = zero(V), yf = zero(V), saturated =
 y_types(::DiscretePID{V}) where {V} = (u = V, u_raw = V, saturated = saturation_type(V))
 y_state(::DiscretePID, (; s)) = (saturated = s.saturated,)
 function y_feedthrough(c::DiscretePID, (; s, u, Δt))
-    p = parameters(c, u)
+    p = direct_parameters(c, u)
     deriv = (u.y - p.c .* u.r - s.yf) ./ (p.τd .+ Δt)
     u_raw = p.Kp .* (p.b .* u.r - u.y) + s.u_int - p.Kd .* deriv
     (u = clamp.(u_raw, p.u_min, p.u_max), u_raw = u_raw)
@@ -2710,6 +2722,10 @@ end
 
 # The tracker's parameters, in the order `Fixed` and `parameters` lay them out.
 const LQR_PARAMETERS = (:K_fbk, :K_fwd, :K_int, :x_trim, :u_trim, :z_trim, :Tt, :u_min, :u_max)
+# Those only the integral law reads, whose ports are `NoFeedthrough`, and the
+# rest, which `y_feedthrough` fetches.
+const LQR_INTEGRAL_PARAMETERS = (:K_int, :Tt)
+const LQR_DIRECT_PARAMETERS = filter(∉(LQR_INTEGRAL_PARAMETERS), LQR_PARAMETERS)
 
 # Design: The parameter order is the roster `LQR_PARAMETERS`.
 # The parent carries what the trackers' law shares past the gate and the
@@ -2743,18 +2759,22 @@ parameter_types(NX, NU, NZ) =
 
 # The methods both trackers share live here: `data_ports`, `u_types`,
 # `y_types` and the parameters' fetch. `DiscreteLQRTracker` adds its code to
-# `y_types`.
+# `y_types`. Only the integral law reads `z`, so it is `NoFeedthrough`.
 data_ports(c::AbstractLQRTracker{NX, NU, NZ}) where {NX, NU, NZ} =
-    merge((x = SVector{NX, Float64}, z = SVector{NZ, Float64}, z_ref = SVector{NZ, Float64}),
+    merge((x = SVector{NX, Float64}, z = NoFeedthrough{SVector{NZ, Float64}}, z_ref = SVector{NZ, Float64}),
           axis_ports(c, SVector{NU, Int8}, SVector{NU, Bool}, SVector{NU, Float64}))
 function u_types(c::AbstractLQRTracker{NX, NU, NZ}) where {NX, NU, NZ}
     scheduled = filter(∉(keys(c.fixed)), LQR_PARAMETERS)
-    merge(data_ports(c), NamedTuple{scheduled}(map(name -> parameter_types(NX, NU, NZ)[name], scheduled)))
+    types = parameter_types(NX, NU, NZ)
+    merge(data_ports(c), NamedTuple{scheduled}(map(name -> name in LQR_INTEGRAL_PARAMETERS ?
+                                                           NoFeedthrough{types[name]} : types[name],
+                                                   scheduled)))
 end
 y_types(::AbstractLQRTracker{NX, NU}) where {NX, NU} = (u = SVector{NU, Float64}, u_raw = SVector{NU, Float64})
-# The nine parameters in roster order, each from the field or from its port.
-# No port name is a parameter name, so the whole input bundle merges.
+# The nine parameters in roster order, each from the field or from its port,
+# and the direct law's alone for `y_feedthrough`, as for the PID.
 parameters(c::AbstractLQRTracker, u) = NamedTuple{LQR_PARAMETERS}(merge(c.fixed, u))
+direct_parameters(c::AbstractLQRTracker, u) = NamedTuple{LQR_DIRECT_PARAMETERS}(merge(c.fixed, u))
 
 # The sizes the values given carry, read off `K_fbk` first, then `K_fwd`,
 # `K_int` and the trims; a keyword given as `AsPort()` or left out carries none.
@@ -2795,9 +2815,9 @@ end
 # events per channel for a consumer that does not exist.
 # `hold` is the parameter `Hold` and `tracking` the parameter `Track`. The error
 # gate is `gate(e) = saturation == sign(e) ? 0 : e`. The first form passes every
-# keyword on to the second. The limits live inside the component because a
-# tracking input wired from a memoryless clamp of `u` closes a cycle. The
-# keyword list gives the nine parameters in roster order.
+# keyword on to the second. The limits live inside the component, which the
+# variant without tracking needs. The keyword list gives the nine parameters in
+# roster order.
 """
     LQRTracker(; K_fbk, K_fwd, K_int = zero(SMatrix{NU, NZ, Float64}),
                x_trim = zero(SVector{NX, Float64}), u_trim = zero(SVector{NU, Float64}),
@@ -2863,14 +2883,14 @@ sizes read is refused as an `ArgumentError`. A size no value carries, every
 carrier a port or left at its default, is refused likewise, naming the explicit
 spelling.
 
-`u` is a stage-2 output, so every input makes a
-[feedthrough](@ref g-feedthrough) edge, whether `y_feedthrough` reads it or
-not. An `x` assembled from what the plant publishes from state, and a `z` selected from
-the same, close no loop. A `z_ref` computed memorylessly from the component's
-own `u` closes an `AlgebraicCycle`, and the direct law reads it. A tracking
-input wired from a memoryless clamp of `u` closes one too, though only the
-derivative reads it. A parameter port computed memorylessly from `u` closes a
-cycle as well, `K_int` and `Tt` included, which only the derivative reads.
+The inputs only the integral term reads, `z`, `saturation`, `engaged`, `v` and
+the ports `K_int` and `Tt`, are declared
+[`NoFeedthrough`](@ref). They make no
+[feedthrough](@ref g-feedthrough) edge, so `v` may be wired from a memoryless
+function of the component's own `u`. Every other input makes one. An `x`
+assembled from what the plant publishes from state closes no loop. A `z_ref`,
+or a port the direct law reads, computed memorylessly from `u` is refused as an
+`AlgebraicCycle`.
 
 The component publishes no saturation code. The gains are designed outside, from
 [`trim!`](@ref Redstone.trim!) and [`linearize`](@ref Redstone.linearize).
@@ -2917,7 +2937,7 @@ LQRTracker(; K_fbk, K_fwd, kw...) =
 
 x_init(::LQRTracker{NX, NU}) where {NX, NU} = zero(SVector{NU, Float64})
 function y_feedthrough(c::LQRTracker, (; x, u))
-    p = parameters(c, u)
+    p = direct_parameters(c, u)
     u_raw = p.u_trim + p.K_fwd * (u.z_ref - p.z_trim) - p.K_fbk * (u.x - p.x_trim) + x
     (u = clamp.(u_raw, p.u_min, p.u_max), u_raw = u_raw)
 end
@@ -2999,11 +3019,10 @@ The code serves the hold of an outer controller in a cascade, wired to its input
 the hold engages. As a stage-1 port the code closes no cycle through the outer
 component's `u`.
 
-`u` is a stage-2 output, so every input makes a
-[feedthrough](@ref g-feedthrough) edge, as for `LQRTracker`. A `z_ref` or a
-tracking input computed memorylessly from the component's own `u` is refused as
-an `AlgebraicCycle`. `y_feedthrough` reads `z_ref` and not `v`. A parameter port
-computed memorylessly from `u` closes a cycle likewise.
+The inputs only the integral term reads are declared
+[`NoFeedthrough`](@ref), as in `LQRTracker`. A `z_ref`,
+or a port the direct law reads, computed memorylessly from the component's own
+`u` is refused as an `AlgebraicCycle`, and `v` so wired is not.
 
 # Keywords
 
@@ -3046,7 +3065,7 @@ y_types(::DiscreteLQRTracker{NX, NU}) where {NX, NU} =
     (u = SVector{NU, Float64}, u_raw = SVector{NU, Float64}, saturated = SVector{NU, Int8})
 y_state(::DiscreteLQRTracker, (; s)) = (saturated = s.saturated,)
 function y_feedthrough(c::DiscreteLQRTracker, (; s, u))
-    p = parameters(c, u)
+    p = direct_parameters(c, u)
     u_raw = p.u_trim + p.K_fwd * (u.z_ref - p.z_trim) - p.K_fbk * (u.x - p.x_trim) + s.u_int
     (u = clamp.(u_raw, p.u_min, p.u_max), u_raw = u_raw)
 end

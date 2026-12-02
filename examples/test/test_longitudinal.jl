@@ -472,7 +472,7 @@ end
             @test isempty(build(model).structure.anchors)
         end
         # The schedule's divisors, in base ticks: the IMU's 1, the INS's 4 and the air data's 20,
-        # the latch at the air data's, and the delays and limiters at the base tick. `autopilot` has
+        # the latch at the air data's, and the limiters at the base tick. `autopilot` has
         # no `selection`, `approach` holds `piloted` as `vehicle`, and chapter 9's model adds the
         # tracker at the IMU's.
         divisors = Dict("sensing/imu/q_noise" => 1, "sensing/imu/q_meas" => 1,
@@ -481,7 +481,7 @@ end
                         "sensing/air_data/h_noise" => 20, "sensing/air_data/h_meas" => 20,
                         "sensing/air_data/V_noise" => 20, "sensing/air_data/V_meas" => 20,
                         "cascade/q_ctl" => 1, "cascade/θ_ctl" => 4, "cascade/h_ctl" => 20, "cascade/V_ctl" => 20,
-                        "selection/latch" => 20, "selection/command_δe" => 1, "selection/command_δt" => 1,
+                        "selection/latch" => 20,
                         "actuators/δe_limiter" => 1, "actuators/δt_limiter" => 1)
         without_selection = filter(entry -> !startswith(entry.first, "selection/"), divisors)
         for (model, expected) in ((autopilot(solution), without_selection), (piloted(solution), divisors),
@@ -574,25 +574,13 @@ end
         @test sqrt(sum(abs2, noise) / length(noise)) ≈ 0.1321775674523705 atol = 1e-3
     end
 
-    @testset "chapter 6: the tracking wires without the delays close an algebraic loop per switch (§5.4, §13.8)" begin
+    @testset "chapter 6: the tracking wires take the selected commands straight to the controllers' `NoFeedthrough` input `v` and close no algebraic loop (§5.4, §8.2, §13.8)" begin
         model = piloted(solution)
-        undelayed = map(local_wires(model)) do wire
-            wire.first == "selection/δe_prev" ? ("selection/δe" => wire.second) :
-            wire.first == "selection/δt_prev" ? ("selection/δt" => wire.second) : wire
-        end
-        bypassed = Group(model; local_wires = undelayed)
-        refusal = try
-            build(bypassed)
-            nothing
-        catch err
-            err
-        end
-        @test refusal isa DiagnosticError
-        cycles = diagnostics(refusal)
-        @test length(cycles) == 2
-        @test all(d -> d isa AlgebraicCycle, cycles)
-        @test Set(Set(d.members) for d in cycles) ==
-              Set([Set(["cascade/q_ctl", "selection/select_δe"]), Set(["cascade/V_ctl", "selection/select_δt"])])
+        @test ("selection/δe" => "cascade/δe_track") in local_wires(model)
+        @test ("selection/δt" => "cascade/δt_track") in local_wires(model)
+        # The feedthrough line lists no edge into a controller's `v`.
+        edges = only(filter(startswith("  feedthrough:"), split(sprint(show, MIME"text/plain"(), build(model)), '\n')))
+        @test !occursin(r"/v(,|$)", edges)
     end
 
     hand = Simulation(piloted(solution); loop_deployment...)
@@ -820,23 +808,11 @@ end
         end
     end
 
-    @testset "chapter 9: the tracking wires without the delays close one algebraic loop through both selects and both controllers (§5.5, §13.8)" begin
+    @testset "chapter 9: the tracking wires take the selected commands straight to both controllers' `NoFeedthrough` input `v` and close no algebraic loop (§5.5, §8.2, §13.8)" begin
         model = flight_modes(solution, linearization)
-        undelayed = map(local_wires(model)) do wire
-            wire.first == "selection/δe_prev" ? ("selection/δe" => wire.second) :
-            wire.first == "selection/δt_prev" ? ("selection/δt" => wire.second) : wire
-        end
-        refusal = try
-            build(Group(model; local_wires = undelayed))
-            nothing
-        catch err
-            err
-        end
-        @test refusal isa DiagnosticError
-        cycle = only(diagnostics(refusal))
-        @test cycle isa AlgebraicCycle
-        @test Set(cycle.members) == Set(["cascade/q_ctl", "cascade/V_ctl", "selection/select_δe", "selection/select_δt",
-                                         "tracker/lqr", "tracker/track_pack", "tracker/u_unpack"])
+        @test ("selection/δe" => "tracker/δe_track") in local_wires(model)
+        edges = only(filter(startswith("  feedthrough:"), split(sprint(show, MIME"text/plain"(), build(model)), '\n')))
+        @test !occursin(r"/v(,|$)", edges)
     end
 
     by_cascade = fly_modes(solution, linearization, CASCADE)
@@ -931,15 +907,15 @@ end
         times = logged_times(tour)
         jump(column, t) = (k = findfirst(==(t), times); abs(column[k] - column[k - 1]))
         δe_selected, δt_selected = logged_face(tour, "selection", :δe), logged_face(tour, "selection", :δt)
-        # The probe's jumps of the selected elevator and throttle commands: 2.54e-3 and 2.03e-2 to the
-        # tracker mid-climb at 65.2 s, 2.78e-3 and 7.07e-3 to the cascade at 120.2 s, 5.82e-3 and
-        # 8.38e-3 to the tracker at 150.2 s.
-        @test jump(δe_selected, 65.2) ≈ 2.540e-3 atol = 5e-4
-        @test jump(δt_selected, 65.2) ≈ 2.032e-2 atol = 2e-3
-        @test jump(δe_selected, 120.2) ≈ 2.775e-3 atol = 5e-4
-        @test jump(δe_selected, 150.2) ≈ 5.821e-3 atol = 5e-4
-        @test jump(δt_selected, 120.2) ≈ 7.068e-3 atol = 1e-3
-        @test jump(δt_selected, 150.2) ≈ 8.380e-3 atol = 1e-3
+        # The probe's jumps of the selected elevator and throttle commands: 2.57e-3 and 2.03e-2 to the
+        # tracker mid-climb at 65.2 s, 2.68e-3 and 8.16e-3 to the cascade at 120.2 s, 5.84e-3 and
+        # 8.36e-3 to the tracker at 150.2 s.
+        @test jump(δe_selected, 65.2) ≈ 2.566e-3 atol = 5e-4
+        @test jump(δt_selected, 65.2) ≈ 2.034e-2 atol = 2e-3
+        @test jump(δe_selected, 120.2) ≈ 2.681e-3 atol = 5e-4
+        @test jump(δe_selected, 150.2) ≈ 5.842e-3 atol = 5e-4
+        @test jump(δt_selected, 120.2) ≈ 8.155e-3 atol = 1e-3
+        @test jump(δt_selected, 150.2) ≈ 8.359e-3 atol = 1e-3
         # The engage at 30.2 s is chapter 6's, and the hand-back to the pilot at 180.2 s jumps to
         # the pilot's commands at the trim: the probe's 6.28e-4 and 1.059e-2, 1.87e-3 and 4.19e-3.
         @test jump(δe_selected, 30.2) ≈ 6.28e-4 atol = 5e-5

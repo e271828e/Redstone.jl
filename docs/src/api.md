@@ -33,6 +33,7 @@ Relative
 Absolute
 stop_reason
 Pinned
+NoFeedthrough
 ```
 
 ## Build

@@ -1294,27 +1294,34 @@ function _species(model::Model, err::FieldError)
     stage1_ports = tuple(model.deployment.build.outputs.components[ci].stage1...)
     # Reading the names invokes declarations, and a throw here would replace the
     # author's error, the cursor frame and the `StepError` with a frame of its own.
-    legal_names = try
-        family === :guard || family === :handler ?
-            event_bundle_names(comp) :
-        family === :y_state ?
-            bundle_names(y_state, comp, tier, stage1_ports) :
-        family === :y_feedthrough ?
-            bundle_names(y_feedthrough, comp, tier, stage1_ports) :
-        family === :x_deriv || family === :s_update ?
-            bundle_names(update_of(tier), comp, tier, stage1_ports) :
-        return err
+    legal_names, withheld, received = try
+        (family === :guard || family === :handler ?
+             event_bundle_names(comp) :
+         family === :y_state ?
+             bundle_names(y_state, comp, tier, stage1_ports) :
+         family === :y_feedthrough ?
+             bundle_names(y_feedthrough, comp, tier, stage1_ports) :
+         family === :x_deriv || family === :s_update ?
+             bundle_names(update_of(tier), comp, tier, stage1_ports) :
+         return err),
+        withheld_faces(comp), feedthrough_faces(comp, tier)
     catch                             # an interrupt too: the frame has already failed (D-441)
         return err
     end
     # By names, not by the exact type: the runtime bundle's value types differ
     # from the probe's at a non-nominal activation, and the names are the law's
-    # invariant (§5.2).
-    (err.type <: NamedTuple && fieldnames(err.type) == legal_names) || return err
-    BundleFieldError(path = comp_entry.path, family = String(family),
-                     tier = tier === CONTINUOUS ? :continuous : :discrete, field = err.field,
-                     legal = collect(legal_names),
-                     reason = classify_bundle_field(family, tier, err.field))
+    # invariant (§5.2). A withheld face read off the `u` of `y_feedthrough`
+    # matches that `u`'s names, the faces the stage receives (§8.2).
+    err.type <: NamedTuple || return err
+    tier_name = tier === CONTINUOUS ? :continuous : :discrete
+    fieldnames(err.type) == legal_names &&
+        return BundleFieldError(path = comp_entry.path, family = String(family), tier = tier_name,
+                                field = err.field, legal = collect(legal_names),
+                                reason = bundle_read_reason(family, tier, withheld, err.field))
+    (family === :y_feedthrough && :u in legal_names && err.field in withheld &&
+     collect(fieldnames(err.type)) == received) || return err
+    BundleFieldError(path = comp_entry.path, family = String(family), tier = tier_name,
+                     field = err.field, legal = received, reason = :no_feedthrough)
 end
 
 # The fingerprint off the model, one function for its two sides: the take

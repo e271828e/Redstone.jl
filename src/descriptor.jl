@@ -7,7 +7,7 @@
 # does, and the suite validates the round trip (`test_descriptor.jl`).
 
 "The format's own version, independent of the package's (§13.9)."
-const DESCRIPTOR_FORMAT = (major = 2, minor = 0)
+const DESCRIPTOR_FORMAT = (major = 3, minor = 0)
 
 # The declarations whose method locations a type's row carries, in this order.
 const LOCATED_DECLARATIONS = (u_types, y_types, x_init, s_init, m_init, sample_times,
@@ -282,11 +282,16 @@ _endpoint((path, port)::Tuple{String,Symbol}) = (path = path, port = String(port
 # --- faces and the kind marker --------------------------------------------------
 
 # A primitive's faces as declared, a `Pinned` entry unwrapped and flagged, a bare
-# contract's one face named `u` or `y` (§13.9, D-437).
+# contract's one face named `u` or `y` (§13.9, D-437). An input face also carries
+# whether a `NoFeedthrough` mark withholds it from `y_feedthrough`, the mark
+# unwrapped first, so a client derives the feedthrough edges exactly (§8.2).
 function _primitive_faces(fn, @nospecialize(instance))
     _declares(fn, instance) || return NamedTuple[]
     decl = invoke_declaration(fn, instance)
-    NamedTuple[_primitive_face(name, P) for (name, P) in pairs(_keyed(decl, default_name(fn)))]
+    NamedTuple[fn === u_types ?
+                   merge(_primitive_face(name, _unmarked(P)), (no_feedthrough = _withholds(P),)) :
+                   _primitive_face(name, P)
+               for (name, P) in pairs(_keyed(decl, default_name(fn)))]
 end
 
 function _primitive_face(name::Symbol, @nospecialize(declared::Type))

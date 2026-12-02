@@ -249,14 +249,14 @@ Base.show(io::IO, build::Build) =
 
 # The feedthrough edges the execution order was computed over (§5.3, D-261),
 # derived rather than carried: a face of a component with a stage 2, fed by
-# another component's stage-2 port. A root input and a stage-1 port add none.
-# Each end is `path/name`.
-function _feedthrough(structure::Structure, outputs::Outputs, decls::Vector{Decls})
+# another component's stage-2 port. A root input, a stage-1 port and a face a
+# `NoFeedthrough` mark withholds add none (§8.2). Each end is `path/name`.
+function _feedthrough(structure::Structure, outputs::Outputs)
     edges = String[]
     for ci in outputs.order
         isempty(outputs.components[ci].stage2) && continue
         consumer = structure.components[ci]
-        for face in keys(keyed_ins(decls[ci]))
+        for face in feedthrough_faces(consumer.instance, consumer.tier)
             (producer, port_name) = terminal_producer(structure, (consumer.path, face))
             isempty(producer) && continue
             port_name in outputs.components[index_of(structure, producer)].stage2 || continue
@@ -272,7 +272,7 @@ end
 function _lines(build::Build)
     components = build.structure.components
     continuous = count(entry.tier === CONTINUOUS for entry in components)
-    edges = _feedthrough(build.structure, build.outputs, activation(build, Float64).decls)
+    edges = _feedthrough(build.structure, build.outputs)
     vcat(["Build: " * _count(length(components), "component") *
           " ($continuous continuous, $(length(components) - continuous) discrete); activations: " *
           _activations_label(build) * "; " * _count(length(build.warnings), "warning")],
