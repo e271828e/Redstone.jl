@@ -2834,8 +2834,8 @@ that is not a `NamedTuple` is read as one leaf against the tier's vocabulary
 ([§7.1][s7-1], [§7.3][s7-3]). A one-state integrator may declare either way:
 
 ```julia
-x_init(c::Integrator) = (q = c.x0,)      # named: one field, `q` to every service
-x_init(c::Integrator) = c.x0             # bare: one leaf, the field `x`
+x_init(c::Integrator) = (integral = c.x0,)   # named: one field, `integral` to every service
+x_init(c::Integrator) = c.x0                 # bare: one leaf, the field `x`
 ```
 
 Under the named form every service reaches a leaf by its field name. A
