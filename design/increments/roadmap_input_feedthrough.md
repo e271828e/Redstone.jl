@@ -3,8 +3,11 @@
 What the head of `pending.md`'s work order covers: two renames, landed on
 2026-12-02, then a mark on an input that no output stage reads. It records a design
 discussion with the user on 2026-12-02, at tip `af63e0c5`. `pending.md`'s
-bullets carry the state. Nothing here is prototyped. Section 11 lists the
-user's rulings and what is open, and section 12 lists what is unverified.
+bullets carry the state. The prototype came after this file, and its state,
+the rulings R11 to R13 and the figures are
+`20261202_input_mark/notes_input_mark.md`. The design landed in the spec and
+the log as D-500. Section 11 lists the user's rulings R1 to R10, and section
+12 the probes this file owed, which the notes' section 3 answers.
 
 This file uses the names the renames landed: `y_feedthrough` for
 `y_direct`, and `u_int` for the controllers' state `q`.
@@ -32,58 +35,9 @@ here.
 
 ## 2. The feedthrough table
 
-A component's instantaneous dependence is a table with its outputs as rows
-and its inputs as columns. A cell is filled when that output reads that
-input within the instant. `DiscretePID` with tracking:
-
-| | `r` | `y` | `v` |
-|---|---|---|---|
-| `u` | ● | ● | |
-| `u_raw` | ● | ● | |
-| `saturated` | | | |
-
-Asking an author for the whole table would be exact and tedious. The
-design declares its two margins instead.
-
-| Declaration | Says | Enforced by |
-|---|---|---|
-| a port returned from `y_state` | its row is empty | `y_state`'s bundle has no `u` |
-| `NoFeedthrough` on an input | its column is empty | `y_feedthrough`'s `u` omits the face |
-
-The build presumes every other cell filled. Those are the cells where a
-`y_feedthrough` port meets an unmarked input.
-
-One rule covers both margins: a stage depends on exactly the inputs its
-bundle carries. `y_state`'s bundle carries none, by its name.
-`y_feedthrough`'s carries the unmarked ones. A `y_feedthrough` whose inputs
-are all marked is a `y_state` under another name, and it is legal (R1).
-
-The two margins are not interchangeable. A component gets one visit per
-output function in the sweep. A mark changes what a function sees, not how
-many visits its component gets. So:
-
-- An output that needs a late input needs a second visit, which is the
-  second stage. The rigid body's acceleration needs the force.
-- A late input that only the update needs requires no extra visit. The
-  mark says so. The PID's integral term needs `v`, and no port does.
-
-What neither margin declares is an empty cell inside the presumed block.
-Two `y_feedthrough` ports that each read a different input, cross-coupled
-through a neighbor, still close a cycle. That is the third loop shape, and
-it keeps §5.4's ladder.
-
-### The decision by case
-
-The remedies read better as a decision than as a ladder.
-
-1. The output should depend on the input within the instant, all the way
-   round the loop. The loop is real, and the cure is a state or a delay
-   (§5.5).
-2. Otherwise, find the member whose output on the loop does not use its
-   input on the loop.
-   - The output uses no input. Return it from `y_state`.
-   - No output uses the input. Mark it `NoFeedthrough`.
-   - Neither holds. Refactor the wire away, or split the component (§5.4).
+Moved on 2026-12-02 to `../companions/feedthrough_table.md`. Its sections 1
+to 3 hold the table, its two margins, why they are not interchangeable and
+the remedy by case. §5.4 states the rule.
 
 ## 3. The mark
 
@@ -153,88 +107,12 @@ execution order can change, so a test that pins the order may move.
 
 ## 4. The worked example
 
-A body carries its velocity and its fuel mass. It publishes the velocity
-and the acceleration. An aerodynamics component returns the force from the
-velocity. A gravity-fed tank drains at a rate set by the acceleration.
-
-```julia
-struct Aero <: AbstractComponent; k::Float64; end
-x_init(::Aero)  = nothing
-u_types(::Aero) = (v = Float64,)
-y_types(::Aero) = (F = Float64,)
-y_feedthrough(c::Aero, (; u)) = (F = -c.k * u.v * abs(u.v),)
-
-struct Feed <: AbstractComponent; k::Float64; end
-x_init(::Feed)  = nothing
-u_types(::Feed) = (a = Float64,)
-y_types(::Feed) = (flow = Float64,)
-y_feedthrough(c::Feed, (; u)) = (flow = c.k * abs(u.a),)
-
-struct Body <: AbstractComponent end
-x_init(::Body)  = (v = 50.0, m = 10.0)
-y_types(::Body) = (v = Float64, a = Float64)
-
-vehicle() = Group((body = Body(), aero = Aero(0.3), feed = Feed(0.01));
-    local_wires = ("body/v" => "aero/v",  "aero/F"    => "body/F",
-                   "body/a" => "feed/a",  "feed/flow" => "body/flow"))
-```
-
-The wiring closes two loops through the body, and neither is real. The
-body's table has an empty row and an empty column.
-
-| | `F` | `flow` |
-|---|---|---|
-| `v` | | |
-| `a` | ● | |
-
-**One output function, with the mark.**
-
-```julia
-u_types(::Body) = (F = Float64, flow = NoFeedthrough{Float64})
-
-y_feedthrough(::Body, (; x, u)) = (v = x.v, a = u.F / x.m)   # u is (; F)
-x_deriv(::Body, (; y, u))       = (v = y.a, m = -u.flow)
-```
-
-The mark removes the edge from `feed`. The `aero` loop stays, since `v`
-comes out of the function that waits for `F`. Marking `F` as well removes
-the port `a`, which `y_feedthrough` can then no longer compute.
-
-**Two output functions, no mark.** Today's design.
-
-```julia
-u_types(::Body) = (F = Float64, flow = Float64)
-
-y_state(::Body, (; x))          = (v = x.v,)
-y_feedthrough(::Body, (; x, u)) = (a = u.F / x.m,)
-x_deriv(::Body, (; y, u))       = (v = y.a, m = -u.flow)
-```
-
-The `aero` loop is gone, since consuming a stage-1 port adds no edge. The
-`feed` loop stays, because the build presumes that `a` reads `flow`.
-
-**Two output functions, with the mark.**
-
-```julia
-u_types(::Body) = (F = Float64, flow = NoFeedthrough{Float64})
-
-y_state(::Body, (; x))          = (v = x.v,)
-y_feedthrough(::Body, (; x, u)) = (a = u.F / x.m,)           # u is (; F)
-x_deriv(::Body, (; y, u))       = (v = y.a, m = -u.flow)
-```
-
-Both loops are gone. The sweep runs `body` stage 1, then `aero`, `body`
-stage 2 and `feed`. The flow reads this instant's `flow`.
-
-| Scenario | `aero` loop | `feed` loop | Builds |
-|---|---|---|---|
-| one function, mark | refused | cured | no |
-| two functions, no mark | cured | refused | no |
-| two functions, mark | cured | cured | yes |
+Moved on 2026-12-02 to `../companions/feedthrough_table.md`. Its section 4
+holds the body with two loops, in its three declarations.
 
 ## 5. The alternatives weighed
 
-Raw material for the log entry's rejections.
+Raw material for the log entry's rejections, which D-500 now carries.
 
 - **A trusted flag**, and **a flag checked by a trace.** Section 3.
 - **A marker on an output type**, `v = FromState{Float64}`, in place of
@@ -264,6 +142,13 @@ Raw material for the log entry's rejections.
   and the aerodynamics maps `v_air` to the force. No margin is empty beyond
   `v`'s row. Three groups would order it. So does §5.4's refactoring, with
   the aerodynamics computing `v_air` from `body/v` and the wind.
+
+  A latent instance in `src/`, found by the prototype's sweep on 2026-12-02
+  and wired into no loop. The library's four controllers compute `u` through
+  a clamp that reads `u_min` and `u_max`, and `u_raw` reads neither. With a
+  limit given as a port, a wire from `u_raw` through a neighbor into that
+  limit would be the third shape, which neither the mark nor `y_state`
+  cures. The fixture `GearReader` is the other candidate.
 - **Replacing the two stages by groups.** Not recommended even at no cost
   of change. The stage names carry the dependence class at every
   definition site with no annotation, and either every author pays a
@@ -480,7 +365,8 @@ Ruled by the user on 2026-12-02:
 - **R10.** The tutorial's chapter 6 replaces its two sections on the loop
   by one on predicting it, and shows no refusal. Section 8.
 
-Open:
+Open when this file was written, and ruled in the readings round as the
+notes' section 2 records:
 
 - Whether a mark on a component with no `y_feedthrough` is legal. It has
   no effect. A refusal would hit a generic type whose stages depend on
@@ -489,6 +375,10 @@ Open:
 - How `show` and the descriptor render a marked face.
 
 ## 12. Unverified, and the probes owed
+
+The prototype answered each item. The verdicts and the figures are section 3
+of `20261202_input_mark/notes_input_mark.md`, and the third loop shape is
+its section 4.
 
 - That no tree shows the third loop shape rests on D-493's sentence. No
   search was made.

@@ -88,22 +88,25 @@ the discrete tier.
 
 Three things the textbook does not say decided the design.
 
-**A tracking input can close an artificial loop.** Written as one leaf with
-inputs `r`, `y`, `v` and the output `u` from `y_feedthrough`, the controller has
-a stage-2 output, so every input is a feedthrough edge whether `y_feedthrough`
-reads it or not. [§5.4][s5-4]'s last paragraph records this stage-2 conservatism: an
-input consumed only by `x_deriv` still creates the edge. Wire `v` from a
-memoryless clamp of the leaf's own `u` and the build refuses an
-`AlgebraicCycle`, though `u` does not route `v`, a dead hop by [§5.4][s5-4]'s
-test. The remedy is [§5.4][s5-4]'s middle rung, taken: the clamp of
-a controller's own output is the controller's business, so the limits live
-inside the PID and the correction reads the PID's own fresh `u`, which a
-derivative stage may do. The tracking input then serves what it is for: a
-value produced elsewhere, by a stateful actuator or an inner loop, whose
-publication from state breaks the cycle. An assembly of library components never
-meets the refusal, because its integrator is a component of its own by
-construction, which is [§5.4][s5-4]'s second remedy, the component split, for
-free.
+**A tracking input is read by the integral law alone.** Written as one leaf
+with inputs `r`, `y`, `v` and the output `u` from `y_feedthrough`, the
+controller has a stage-2 output that never reads `v`. The build presumes a
+stage-2 output to depend on every input its bundle carries ([§5.3][s5-3]). So the
+PID declares `v` `NoFeedthrough` ([§8.2][s8-2], [D-500][d-500]). `y_feedthrough`'s bundle
+then omits `v`, the update still reads it, and the build adds no
+feedthrough edge for it. A wire into `v` from a memoryless function of the
+leaf's own `u` closes no loop, which standby needs (section 11). Unmarked,
+such a wire would close an `AlgebraicCycle` though `u` does not route `v`,
+a dead hop by [§5.4][s5-4]'s test. A refactoring or a split, the other
+remedies of [§5.4][s5-4], change the controller's code. A `UnitDelay` on the
+wire adds a tick of lag for a loop that is not there. [D-500][d-500] prefers the
+mark to all three, and `feedthrough_table.md` sets it beside `y_state`.
+The limits live inside the PID all the same. The clamp of a controller's
+own output is the controller's business, the variant without tracking
+needs it, and the correction reads the PID's own fresh `u`, which a
+derivative stage may do. An assembly of library components needs no mark,
+because its integrator is a component of its own by construction, which is
+[§5.4][s5-4]'s component split, for free.
 
 **A saturation code flips on a declared boundary.** Conditional integration
 is a mode made silently when its switch reads a continuous quantity. But
@@ -313,10 +316,9 @@ integrator to every inner transient, and improves gated tracking, which
 pays nothing while the path is free. On peak, the hold alone beats ungated
 tracking at its better `Tt`, and the two together beat both.
 
-The tracking variant wired from a memoryless clamp of its own output is
-refused at build, an `AlgebraicCycle` through the clamp with the wires
-`controller/u → sat/u` and `sat/y → controller/v`. All four variants build under
-`(Float64, LinearizeDual)`. At a free operating point the two hold variants
+All four variants build under `(Float64, LinearizeDual)`, the tracking one
+also with `v` wired from a memoryless clamp of its own output, since `v` is
+`NoFeedthrough` ([D-500][d-500]). At a free operating point the two hold variants
 linearize as the plain PID, `A = [0 0; 0 -1/τd]`, `B = [Ki -Ki; 0 1/τd]`,
 `C = [1 Kd/τd]`, `D = [Kp (-Kp - Kd/τd)]`, since the correction is
 identically zero inside the limits and the gate passes the error; the
@@ -327,14 +329,15 @@ ungated tracking variant adds the tracking pole, `A₁₁ = -1/Tt`, with
 
 ## 8. What the episode says about the framework
 
-Stage-2 conservatism ([§5.4][s5-4]) is a constraint on how a leaf is designed, not
-only a diagnostic: a leaf with a stage-2 output cannot take as an input a
-memoryless function of that output, however its derivative uses it, and the
-design answer is to own the function. Where the function is the clamp of
-the leaf's own output, owning it is also the better controller. Its mirror is
-that an assembly of stateless folds and one integrator never meets the
-constraint, and that the integrator in it is precisely the component split
-[§5.4][s5-4] describes.
+Stage-2 conservatism ([§5.3][s5-3]) is a constraint on how a leaf is declared, not
+only a diagnostic. A leaf with a stage-2 output can take as an input a
+memoryless function of that output only if its output stage does not read
+that input. The leaf says so by marking the input `NoFeedthrough` ([D-500][d-500]).
+Owning the function is the other answer, and where the function is the
+clamp of the leaf's own output, owning it is also the better controller.
+The constraint's mirror is that an assembly of stateless folds and one
+integrator never meets it, and that the integrator in it is precisely the
+component split [§5.4][s5-4] describes.
 
 The declared boundary is what makes an external saturation signal usable.
 A gate on a continuous quantity is the silent mode the junction's docstring
@@ -357,11 +360,9 @@ texts computes the output from the integral term as it stands, then updates
 the integral with the current error and the back-calculation term. That is
 `y_feedthrough` over `s` and `s_update` reading `y`, the PID's own fresh `u`
 and `u_raw` the update may read. Both outputs come from stage 2, so the
-PID is feedthrough as the continuous one is, and [§5.4][s5-4]'s refusal of a
-tracking input wired from a memoryless clamp of the own `u` holds for the
-same reason. The limits stay inside. The diagnostic is the continuous
-PID's, the members and the wires and no verdict ([§13.8][s13-8]), and the
-probe confirmed it.
+PID is feedthrough as the continuous one is. It marks the same inputs
+`NoFeedthrough` ([D-500][d-500]), so a tracking input wired from a memoryless clamp
+of the own `u` closes no cycle on this tier either. The limits stay inside.
 
 ```julia
 function y_feedthrough(c::DiscretePID, (; s, u, Δt))
@@ -404,7 +405,8 @@ does not already give.
 **The law is shared, not the type.** The inputs, the gate and the
 reference rule are identical in both PIDs, and the outputs differ by
 `saturated` alone. With `parameters`, which fetches the
-nine parameters, they earn a supertype in the `AbstractLinearSystem` style,
+nine parameters, and `direct_parameters`, which fetches the seven the
+direct law reads, they earn a supertype in the `AbstractLinearSystem` style,
 `AbstractPID{V, Hold, Track, Fixed}`, which carries them or inherits them from
 `AbstractAntiWindupController` (section 10). The
 stores and the stages sit on each concrete type, and the field `fixed`
@@ -456,13 +458,15 @@ a vector PID with uniform gains spells at least one keyword as a vector,
 input port instead of a field, spelled `Kp = AsPort()` with the marker type
 `AsPort`. It takes no part in the shape, and when every value-carrying
 keyword is scheduled `V` is `Float64`. The struct stores the fixed
-parameters alone, and one function fetches all nine:
+parameters alone, one function fetches all nine, and a second fetches the
+seven the direct law reads:
 
 ```julia
 struct PID{V, Hold, Track, Fixed} <: AbstractPID{V, Hold, Track, Fixed}
     fixed::Fixed      # the parameters that are not ports, each a `V`, in roster order
 end
 parameters(c::AbstractPID, u) = NamedTuple{PID_PARAMETERS}(merge(c.fixed, u))
+direct_parameters(c::AbstractPID, u) = NamedTuple{PID_DIRECT_PARAMETERS}(merge(c.fixed, u))
 ```
 
 `merge` resolves at compile time, and the selection lays the nine out in
@@ -472,7 +476,9 @@ scheduled the merge reads `(:Kp, :Kd, :τd, :Tt, :u_max, :b, :c, :r, :y,
 whichever way the bundle lists them. Port and parameter names never
 collide, so merging the whole input bundle is safe. The ports are section
 4's four arms, now `data_ports`, merged by `u_types` with one `V` port
-per scheduled name.
+per scheduled name, wrapped as `NoFeedthrough{V}` for `Ki` and `Tt`.
+`y_feedthrough` calls `direct_parameters`, since its bundle lacks those two
+ports, and the update laws call `parameters`.
 
 **Nothing dispatches on the scheduled set.** Each set is one `Fixed` type,
 and a scheduled gain and a fixed gain enter the same expression, so the 512
@@ -480,12 +486,14 @@ sets share every method. `Hold` and `Track` keep type parameters of their
 own because they change the law. They pick the gate and the reference, and
 their four arms read as section 4's table.
 
-**A scheduled port is an ordinary input.** `u` is a stage-2 output, so every
-input is a feedthrough edge (section 3, [§5.4][s5-4]). A schedule computed
-memorylessly from the PID's own output closes an `AlgebraicCycle` as a
-clamped `v` does, on either tier ([§13.8][s13-8]). It does so whether the
-parameter enters the direct law, as every one but `Ki` and `Tt` does, or
-only the integral term, as `v` does. One read from a state is fine. Under a `Dual` activation a
+**A scheduled port is an ordinary input.** `u` is a stage-2 output, so
+every input its bundle carries is a feedthrough edge (section 3, [§5.3][s5-3]).
+`Ki` and `Tt` enter only the integral term, as `v` does, so the PID marks
+their ports `NoFeedthrough` with it ([D-500][d-500]). A schedule computed
+memorylessly from the PID's own output closes an `AlgebraicCycle` through
+any other parameter, which the direct law reads, on either tier
+([§13.8][s13-8]). Through `Ki` or `Tt` it closes none. One read from a
+state is fine. Under a `Dual` activation a
 scheduled gain carries partials, so a linearization sees the coupling
 through the schedule. A model that wants the gain frozen at its
 nominal value routes the port through `Freeze` ([§13.7][s13-7]).
@@ -577,8 +585,9 @@ broadcasts it.
 
 The fold changes the law only through the gate and the reference, so the
 components are `PID{V, Hold, Track, Fixed}` and its discrete twin, with
-`engaged` an ordinary input: a feedthrough edge like every other, since `u`
-is stage 2, and a `Bool` that a mode publishes flips on a boundary. The
+`engaged` an input like `saturation`. Only the integral law reads either,
+so both are `NoFeedthrough` and make no feedthrough edge ([D-500][d-500]). A `Bool`
+that a mode publishes flips on a boundary. The
 C172's outer PIDs are then `hold = true, tracking = true`, holding on the
 inner code while engaged and following the selected command while not, and
 the trackers the same with a constant zero code. Simulink's PID block
@@ -595,8 +604,10 @@ faces share one name space ([§8.6][s8-6], [D-210][d-210]), so one name on both 
 refuse the PID alone as a root ([D-384][d-384]). Section 3's objection to a code
 from a clamp is that it flips inside a step. On the discrete tier the store
 flips only on a tick boundary, which the gate's doctrine asks for, and the
-stage-1 publication breaks the cascade cycle an outer PID's hold would
-otherwise close. The code is one tick stale, so an outer integrator takes
+stage-1 publication closes no cycle through any consumer. An outer PID's
+hold marks `saturation`, so it would close none with a fresh code either
+([D-500][d-500]). A memoryless consumer that feeds the inner reference still would.
+The code is one tick stale, so an outer integrator takes
 one extra step before the hold engages. The PID never reads its own code;
 own windup stays the correction's. `PID` publishes none, since a continuous
 code would need a mode and events for a consumer that does not exist;
@@ -611,6 +622,7 @@ flight-stack precedents for a signed limit status reported up a cascade.
 [d-383]: ../log.md#d-383--admit-the-lqr-tracker-with-a-standby-axis-and-a-discrete-saturation-code-on-the-controller-blocks
 [d-384]: ../log.md#d-384--publish-the-discrete-controllers-saturation-code-as-saturated
 [d-385]: ../log.md#d-385--two-controller-axes-the-hold-with-two-inputs-and-the-tracking-reference
+[d-500]: ../log.md#d-500--mark-an-input-that-no-output-stage-reads-with-nofeedthroughp
 [s10-4]: ../spec.md#104-localization-mechanics
 [s13-7]: ../spec.md#137-tooling-consequences-face-routes-and-the-component-library
 [s13-8]: ../spec.md#138-cycle-diagnosis
@@ -619,4 +631,5 @@ flight-stack precedents for a signed limit status reported up a cascade.
 [s5-4]: ../spec.md#54-artificial-loops-and-the-escape-hatch
 [s6-3]: ../spec.md#63-rates-down-the-hierarchy
 [s7-3]: ../spec.md#73-discrete-state-modes-and-workspace
+[s8-2]: ../spec.md#82-the-declaration-inventory
 [s8-6]: ../spec.md#86-paths-wiring-and-faces

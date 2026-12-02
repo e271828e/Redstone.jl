@@ -13,7 +13,7 @@ is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
 - **A mark for an input that no output stage reads** (§5.3, §5.4, §8.2,
-  D-006, D-493). `NoFeedthrough{V}` on an entry of `u_types` withholds the
+  D-006, D-493, D-500). `NoFeedthrough{V}` on an entry of `u_types` withholds the
   face from `y_feedthrough`'s bundle, and the build adds no feedthrough
   edge for it. A wrong mark throws, since the stage cannot read what it
   did not receive. The library's four controllers read several inputs in
@@ -25,10 +25,12 @@ item changes what the spec says, the spec edit is part of the item.
   tutorial's closing follows it. Stage reached: the prototype is built and
   verified in the scratch worktree `../Redstone.jl-worktrees/input_mark`,
   cut at `a1f8656a`, with the gate at 11257 of 11257 and 23 mutants
-  killed. The readings round is held and every reading is ruled. Its
-  patch needs a rebase, since master moved meanwhile. The docs commit,
-  the rebase, the record, the cold review and the push are left, for a
-  fresh session. The rulings R11 to R13, the figures, what is open and
+  killed. The readings round is held and every reading is ruled. The docs
+  commit has landed, with D-500 and the companion
+  `design/companions/feedthrough_table.md`. The patch needs a rebase, since
+  master moved meanwhile, in the second scratch worktree
+  `../Redstone.jl-worktrees/input_mark_land`. The rebase, the record, the
+  cold review and the push are left. The rulings R11 to R13, the figures, what is open and
   the handover are
   `design/increments/20261202_input_mark/notes_input_mark.md`. The
   analysis and the rulings R1 to R10 are

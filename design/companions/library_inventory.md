@@ -358,10 +358,10 @@ off the state from stage 1. The reset is the level form of
 
 | Component | Status | Mechanism |
 |---|---|---|
-| `PID(; Kp, …, hold, tracking)` over `Float64` or an `SArray` | shipped | one law, `q̇ = Ki ε + (ref - u_raw) / Tt`, componentwise over a static vector, with two independent axes, the hold and the tracking reference `v` |
-| `DiscretePID(; Kp, …, hold, tracking)` | shipped | the positional law carried to the discrete tier, the ports, the gate, the reference rule and the parameters shared through `AbstractPID{V, Hold, Track, Fixed}` |
-| `LQRTracker(; K_fbk, K_fwd, …)` | shipped | the LQR tracker about a trim point; inputs `x`, `z` and `z_ref` as static vectors, outputs `u` and `u_raw` from stage 2; gains designed outside, from `trim!` and `linearize`; no saturation output |
-| `DiscreteLQRTracker(; K_fbk, K_fwd, …)` | shipped | the tracker on the discrete tier over `AbstractLQRTracker`, forward Euler on the integrator and the correction's exact step as `DiscretePID` |
+| `PID(; Kp, …, hold, tracking)` over `Float64` or an `SArray` | shipped | one law, `u̇_int = Ki ε + (ref - u_raw) / Tt`, componentwise over a static vector, with two independent axes, the hold and the tracking reference `v`; the inputs only the integral term reads, `saturation`, `engaged`, `v` and the ports `Ki` and `Tt`, are `NoFeedthrough` |
+| `DiscretePID(; Kp, …, hold, tracking)` | shipped | the positional law carried to the discrete tier, the ports and their `NoFeedthrough` marks, the gate, the reference rule and the parameters shared through `AbstractPID{V, Hold, Track, Fixed}` |
+| `LQRTracker(; K_fbk, K_fwd, …)` | shipped | the LQR tracker about a trim point; inputs `x`, `z` and `z_ref` as static vectors, outputs `u` and `u_raw` from stage 2; the inputs only the integral term reads, `z`, `saturation`, `engaged`, `v` and the ports `K_int` and `Tt`, are `NoFeedthrough`; gains designed outside, from `trim!` and `linearize`; no saturation output |
+| `DiscreteLQRTracker(; K_fbk, K_fwd, …)` | shipped | the tracker on the discrete tier over `AbstractLQRTracker`, with `LQRTracker`'s `NoFeedthrough` inputs, forward Euler on the integrator and the correction's exact step as `DiscretePID` |
 
 **`PID`.** The hold adds the saturation code that gates the integrator by sign
 and the flag `engaged` under which the error is gated off, not engaged taking
@@ -369,7 +369,11 @@ precedence. The tracking reference `v` is what `u_raw` converges to while
 limited or not engaged, so a component not in command follows the selected
 command and engages bumplessly, with the fallback to the own `u` while free.
 Otherwise back-calculation runs against the own limits. The three ports are at
-the output's shape, and `Ki` sits inside the integral. Every parameter is a `V`, and
+the output's shape, and `Ki` sits inside the integral. The inputs only the
+integral term reads, `saturation`, `engaged`, `v` and the ports `Ki` and `Tt`,
+are declared `NoFeedthrough` ([§8.2][s8-2], [D-500][d-500]). They make no feedthrough edge, so
+`v` may be wired from a memoryless function of the component's own `u`, such
+as a switch that selects it. Every parameter is a `V`, and
 any of them a port by `AsPort()`. The setpoint weights are `b = 1` and `c = 0`,
 so the derivative acts on the measurement by default. A fixed infinite `Tt` is
 refused with `tracking`. There is no saturation output, since a continuous code
@@ -377,9 +381,10 @@ would need a mode and events. See `pid_anti_windup.md`, section 4 for the table,
 section 10 for the vectors, the ports and the weights, section 11 for standby.
 
 **`DiscretePID`.** The sharing makes it componentwise over a static vector,
-every parameter a `V`, any of them a port by `AsPort()` and the weights `b = 1`
-and `c = 0`, as in `PID`. It uses forward Euler on the integral, backward Euler
-on the derivative filter so `τd = 0` is the backward difference, and the
+every parameter a `V`, any of them a port by `AsPort()`, the weights `b = 1`
+and `c = 0`, and the same inputs declared `NoFeedthrough`, as in `PID`. It
+uses forward Euler on the integral, backward Euler on the derivative filter
+so `τd = 0` is the backward difference, and the
 correction's step `1 - e^{-Δt/Tt}` so every `Tt` is stable and `Tt = 0` is
 instant, which makes standby follow exactly. A second output `saturated`, the
 own clamp's `Int8` code written to the store at the tick and published from
@@ -393,13 +398,17 @@ apart from the hold's input ([D-384][d-384]). See `pid_anti_windup.md`, sections
 integrator input channel by channel, `engaged` per channel, and the own clamp by
 back-calculation. The nine parameters are the three gains and the trim triple as
 static matrices and vectors and `Tt`, `u_min`, `u_max` per channel, any of them
-a port by `AsPort()`, which is how a gain schedule arrives. See
-`lqr_tracker.md`.
+a port by `AsPort()`, which is how a gain schedule arrives. The inputs only
+the integral term reads, `z`, `saturation`, `engaged`, `v` and the ports
+`K_int` and `Tt`, are declared `NoFeedthrough` ([D-500][d-500]). A `z_ref`, or a port
+the direct law reads, computed memorylessly from the own `u` is refused as an
+`AlgebraicCycle`, and `v` so wired is not. See `lqr_tracker.md`.
 
 **`DiscreteLQRTracker`.** The own clamp's `Int8` code vector is the output
 `saturated` ([D-384][d-384]), from stage 1 off the store, one tick stale, for the outer
 loops of a cascade, each channel reaching a scalar consumer through
-`Unpack{Int8, NU}`. See `lqr_tracker.md`, sections 6 and 7.
+`Unpack{Int8, NU}`. Its `NoFeedthrough` inputs are `LQRTracker`'s. See
+`lqr_tracker.md`, sections 6 and 7.
 
 A flag-gated reset face on a library PI component is sugar over exactly the
 edge-triggered reset event of [§5.3][s5-3], which resets a continuous
@@ -408,9 +417,9 @@ continuous-reset contract too.
 
 The PID assembly of library components, the first variant as a `Group`, is an
 example model in the tests, the inspector's example beside the component, not a
-library row. A tracking leaf wired from a memoryless clamp of its own output
-is refused as an `AlgebraicCycle`, artificial by [§5.4][s5-4]'s test, which is why the
-limits live inside the component.
+library row. A tracking leaf whose `v` is a memoryless clamp of its own
+output closes no cycle, since `v` is `NoFeedthrough` ([D-500][d-500]). The limits
+live inside the component because the variant without tracking needs them.
 
 ### Additions to shipped components
 
@@ -487,6 +496,7 @@ qualifies the two they share, `StateSpace` and `TransferFunction`.
 [d-362]: ../log.md#d-362--reset-maps-the-continuous-only-mode-store-and-the-rejected-all-in-one-component
 [d-384]: ../log.md#d-384--publish-the-discrete-controllers-saturation-code-as-saturated
 [d-437]: ../log.md#d-437--address-a-bare-contracts-port-by-the-default-face-u-or-y
+[d-500]: ../log.md#d-500--mark-an-input-that-no-output-stage-reads-with-nofeedthroughp
 [s10-6]: ../spec.md#106-event-iteration-at-boundaries-to-quiescence-budgeted
 [s13-5]: ../spec.md#135-termination-is-a-state-not-an-exception
 [s13-7]: ../spec.md#137-tooling-consequences-face-routes-and-the-component-library
@@ -494,7 +504,6 @@ qualifies the two they share, `StateSpace` and `TransferFunction`.
 [s3-1]: ../spec.md#31-continuous-component-the-hybrid-primitive
 [s4-3]: ../spec.md#43-table-mechanics-and-port-granularity
 [s5-3]: ../spec.md#53-structural-feedthrough-stage-roles-execution-order-and-step-boundaries
-[s5-4]: ../spec.md#54-artificial-loops-and-the-escape-hatch
 [s5-5]: ../spec.md#55-algebraic-loop-policy-reject-at-build-time
 [s6-1]: ../spec.md#61-connections-and-hierarchy
 [s6-2]: ../spec.md#62-aggregation-explicit-summing-junctions

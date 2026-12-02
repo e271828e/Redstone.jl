@@ -114,4 +114,7 @@ barrier, committed-state residuals, shim, port view, unmask point, state
 what-if, tail residue, run's-end sweep, sticky stopped status and the
 re-anchor; and the remedy ladder and the granularity guideline, at three uses
 each. D-471 added the joint period, in §9.2's chart paragraph and §13.9's
-parity sentence.
+parity sentence. D-500 added the no-feedthrough input, with a glossary entry
+from the start. It also restated §5.4's remedies by case, so the remedy
+ladder there is no coinage of the spec any more, and §10's ladder for
+stiffness is another.

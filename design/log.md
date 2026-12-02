@@ -498,6 +498,7 @@ were derived.
 | [D-497][d-497] | Print the latest published status on a `Simulation`'s display | ratified |
 | [D-498][d-498] | Exclude a harness `stage!` and a roster change under the roster's lock | ratified |
 | [D-499][d-499] | Clear the execution cursor's component as each pass over the entries returns | ratified |
+| [D-500][d-500] | Mark an input that no output stage reads with `NoFeedthrough{P}` | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -596,6 +597,12 @@ stage-2 conservatism. Every stage-2 output is presumed dependent on every
 wired input, so an input read only by `x_deriv` still makes a feedthrough edge
 when the leaf has stage-2 outputs ([§5.3][s5-3], [§5.4][s5-4]). The two output stages are a
 leaf's, since [§8.5][s8-5]'s class rule keeps every stage off an assembly.
+
+Annotation (2026-12-02): amended by [D-500][d-500]. The presumption covers the inputs
+`y_feedthrough`'s bundle carries, and an input marked `NoFeedthrough` is
+withheld from the stage and makes no edge. The second rejection below stands
+for a declaration the framework trusts or traces. [D-500][d-500]'s is enforced
+through the bundle.
 
 **Rejected.**
 - *N output groups with declared input subsets:* declaration/validation surface
@@ -5442,6 +5449,11 @@ remedy not taken; the `AbstractSteering` contract change is an
 Annotation (2026-12-02): amended by [D-493][d-493]. The cycle diagnostic no longer
 classifies a loop, so its message names the ladder's two remedies on every
 cycle.
+
+Annotation (2026-12-02): amended by [D-500][d-500]. The mark on an input that no
+output stage reads is a remedy beside the two-stage split, and [§5.4][s5-4] states
+the remedies by case and not as rungs. The re-factoring and the split stand,
+in their order, for the case the split and the mark leave.
 
 **Rejected.**
 - *A visibility level for split-orphaned intermediates (`unlisted`,
@@ -11871,6 +11883,10 @@ name.
   refusal would guard a walk that still strips at any depth, a latent trap;
   the top-only read removes the arm.
 
+Annotation (2026-12-02): [D-500][d-500] adds a second marker, `NoFeedthrough{P}`, on
+an entry of `u_types`. It is read at the top alone as this one is, and it
+stands outermost over it. `IllegalPortType` refuses either below the top.
+
 ### D-266 — Two doors for an AD-opaque implementation: the local rule and the `Freeze` block
 
 **Status.** ratified
@@ -15473,6 +15489,12 @@ recorded in [D-090][d-090]'s and [D-287][d-287]'s Rationales. The absence of dep
 annotations was recorded in [D-006][d-006]'s Rejected list.
 
 **Rejected.** None beyond the source entries' lists.
+
+Annotation (2026-12-02): amended by [D-500][d-500]. A component may declare of an
+input that no output stage reads it, with `NoFeedthrough{P}`. The first
+bullet's rule then withholds the face from `y_feedthrough`'s `u`, and the
+third bullet's mechanism reports a read of it. No per-output annotation
+exists, as the last bullet has it.
 
 ### D-342 — Pure output stages, the dependence-class names and supervisory resets
 
@@ -22772,6 +22794,11 @@ fail while drawing. With the major bumped it refuses the file in words.
 - *Stay at format 1.0, with [D-483][d-483] rebound to the inspector's registration:*
   it saves the number alone and gives up the worded refusal.
 
+Annotation (2026-12-02): amended by [D-500][d-500]. It takes the part of the third
+rejected alternative that changes no schedule, a declaration per input
+enforced through the bundle and not traced. The message's exits gain the
+mark, and the format moves to version 3.0.
+
 ### D-494 — The harness writer judges a value against its root input's type whoever claims the face
 
 **Status.** ratified
@@ -23051,6 +23078,177 @@ reads as the boundary's last phase. No path is known to reach it.
   inlining and the generated walks may not keep.
 - *A phase for publication and the hooks:* it changes the phase list for a
   case no path reaches.
+
+### D-500 — Mark an input that no output stage reads with `NoFeedthrough{P}`
+
+**Status.** ratified
+
+**Position.** `NoFeedthrough{P}` on an entry of `u_types` marks an input that
+no output stage reads. `y_feedthrough`'s bundle omits the face, and the build
+adds no feedthrough edge for it. The bundled rulings:
+
+- A stage depends on exactly the inputs its bundle carries. `y_state`'s
+  carries none, and `y_feedthrough`'s carries every input that is not marked.
+  The build presumes each stage-2 port dependent on each of those.
+- The mark is enforced through the bundle. A read of a marked face in
+  `y_feedthrough` is a `BundleFieldError` with the reason `:no_feedthrough`,
+  at the probe or as the `StepError` of the first evaluation that takes the
+  branch. The kind set gains no kind.
+- `x_deriv`, `s_update`, the guards and the handlers receive every input.
+- The marker wraps a whole entry of `u_types`, or a bare declaration whole,
+  on both tiers, and stands outermost over `Pinned`. Either marker below the
+  top of an entry is `IllegalPortType`, and so is `NoFeedthrough` in
+  `y_types`.
+- A mark is legal whatever stages the component defines. It has no effect
+  without a `y_feedthrough`. A `y_feedthrough` whose inputs are all marked is
+  legal, and its bundle has no `u`.
+- [§5.4][s5-4]'s remedies for an artificial loop are taken by case. They are
+  `y_state` where the port uses no input, the mark where no output stage
+  reads the input, and the re-factoring or the split otherwise. The cycle's
+  message names the mark among its exits.
+- A primitive's input face in the descriptor carries `no_feedthrough`, and
+  the format moves to version 3.0 under [D-483][d-483]'s rules.
+
+Amends [D-006][d-006], [D-140][d-140], [D-265][d-265], [D-341][d-341] and [D-493][d-493].
+
+**Spec.** [§5.2][s5-2], [§5.3][s5-3], [§5.4][s5-4], [§8.2][s8-2], [§13.2][s13-2], [§13.8][s13-8], [§13.9][s13-9], [Appendix A][sA],
+[Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+
+**Rationale.** The build presumed that every stage-2 port reads every wired
+input ([D-006][d-006]). An input that the update law alone reads then made a
+feedthrough edge whenever its component had a stage-2 port. [§5.4][s5-4] recorded
+the case and expected such components to be integrator-shaped, with no
+stage-2 port. The library's four controllers are not. `PID`, `DiscretePID`,
+`LQRTracker` and `DiscreteLQRTracker` compute their command in
+`y_feedthrough`, and read the tracking input `v`, the saturation code, the
+engage flag and the scheduled gains of the integral term in the integral law
+alone. The standby pattern wires `v` from a switch that selects the
+controller's own command. The build refused that as an `AlgebraicCycle`,
+artificial by [§5.4][s5-4]'s test, and a model broke it with a `UnitDelay` on the
+selected command, at one base tick of lag. The ladder offered a split of the
+controller or a re-factoring. Both change the controller's code, and neither
+is natural there.
+
+A component's instantaneous dependence is a table, with its ports as rows and
+its inputs as columns. Asking an author for every cell would be exact and
+tedious. The design declares the two margins instead. A port returned from
+`y_state` has an empty row, and a marked input has an empty column. One rule
+covers both, that a stage depends on exactly the inputs its bundle carries.
+The margins are not interchangeable. The sweep visits a component once per
+output stage, and a mark changes what a stage receives, not how many visits
+its component gets. A port that needs a late input needs the second stage,
+as the rigid body's acceleration needs the force. A late input that only the
+update law reads needs no extra visit, and the mark says so.
+`companions/feedthrough_table.md` works a body whose two loops take one
+margin each.
+
+The framework enforces a declaration by controlling what a function
+receives. [D-006][d-006] rejected per-output declarations because under-declaration
+is silent wrongness, and [D-493][d-493] dropped the tracer because a trace refutes a
+wrong declaration and cannot confirm a right one. Neither bears on a mark
+that decides what the stage receives. A mark on an input the stage reads
+throws at the read. A missing mark keeps the edge, and the build refuses the
+cycle as before. So no wrong mark yields a wrong value in silence. Not every
+wrong mark fails at build, since the probe runs one path, and a read on
+another branch throws at run time. An update can still pass a value to the
+next `y_feedthrough` through `ws`. `y_state` has the same gap, and the purity
+rule covers both ([§5.3][s5-3]).
+
+The mark is the part of [D-493][d-493]'s third rejected alternative that needs no
+change to the schedule. It declares per input, for all the ports of stage 2
+at once. What it leaves is the case where two stage-2 ports each read a
+different input and cross-couple through a neighbor, which keeps the
+re-factoring and the split. A sweep of the tests' 24 refusals on 2026-12-02
+found each a real loop or the mark's case. The one latent instance in the
+library is the controllers' limits, which `u` reads through its clamp and
+`u_raw` does not. A later design of output groups would narrow further, and
+the mark would still say that no group reads the face.
+
+The read of a marked face is the bundle law's own error, a name the bundle
+lacks, so it takes `BundleFieldError` and a reason. A mark without a
+`y_feedthrough` stays legal because a generic type can take its stage from a
+type parameter, as the linear systems do, and one `u_types` serves every
+instance. `NoFeedthrough` stands over `Pinned` because it describes the face
+and `Pinned` the value. A fused law that reads a marked input stays in the
+update, since a law fused into `y_feedthrough` makes every input it reads a
+feedthrough input ([D-015][d-015]).
+
+An existing component tree keeps its values, since every edge the mark
+removes was false. Its execution order can change. Linearization and trim
+differentiate the code that runs, so they do not change.
+
+The library marks every input of the four controllers that the integral law
+alone reads, not `v` alone. Each is a fact of the law. A mark is a
+commitment. Adding one later breaks nothing, and removing one can close a
+cycle in a user's tree. The prototype measured the standby loop building
+with no delay for all four under `(Float64, LinearizeDual)`, the refusal
+returning when a wrapper strips a PID's marks, and the narrowed stage
+stepping at 0 B.
+
+The released inspector derives the feedthrough edges from the stage lists
+([§13.9][s13-9]). Given the new field at version 2.1 it would accept the file and
+draw edges into marked faces, and so could show a loop in a model that
+builds. That is [D-483][d-483]'s test of a breaking change. At 3.0 the page refuses
+the file in words.
+
+**Rejected.**
+- *A trusted flag:* the stage still receives every input, and a wrong mark
+  reads a cell the sweep has not refreshed, possibly from another RK stage,
+  in silence.
+- *A flag checked by a trace:* a trace refutes a wrong mark and cannot
+  confirm a right one ([D-493][d-493]).
+- *A marker on an output type, `v = FromState{Float64}`, in place of
+  `y_state`:* the framework can withhold an argument from a function and
+  cannot withhold the inputs from part of a body. With one function the
+  scheduler would call it early with a stale input, keep the marked port and
+  call it again. The marker is then trusted, and every such component runs
+  twice per sweep, as [D-006][d-006]'s traced multi-pass did. Kept beside two
+  functions it repeats what the build reads from `y_state`'s return, and it
+  is the stage tag [§8.2][s8-2] refuses ([D-033][d-033]).
+- *N output groups with declared input subsets,* [D-006][d-006]'s first rejected
+  alternative: it subsumes both margins and cures the cross-coupled case. For
+  an input that only the update reads it adds no third function, so it is the
+  mark in a longer spelling. Its costs come with the third function. Ports
+  need a group tag, since [§8.2][s8-2]'s remainder rule works with two stages only, a
+  group that reads a sibling's ports adds edges inside the component, and it
+  reverses step 1 of `companions/fused_evaluation_lineage.md`. No tree shows
+  the cross-coupled case resisting the remedies.
+- *Replacing the two stages by groups:* the stage names carry the dependence
+  class at every definition site with no annotation. Either every author
+  pays a declaration or two spellings coexist.
+- *A split of each controller into an assembly, with an integral child that
+  has no stage-2 port:* no new concept, but the integral term becomes a
+  public port, a `state` read moves to the child's path, a parameter both
+  halves read fans in through `input_wires`, and a user's own controller of
+  the same shape stays trapped.
+- *Keeping the delay:* one tick of lag in the model for a loop that is not
+  there.
+- *A declaration of its own listing the marked faces:* a wrapper and a
+  method each add one name. The wrapper names the face once, serves a
+  contract computed from type parameters, and reads naturally on a bare
+  contract.
+- *The names `UpdateOnly` and `Indirect`:* the first is off, since the
+  guards and the handlers read the input too, and the second needs a gloss.
+- *Refusing a mark on a component with no `y_feedthrough`:* it would refuse
+  some instances of a generic type whose stage depends on a type parameter.
+- *A kind of its own for the read, `NoFeedthroughRead`:* cleaner data, at
+  the cost of a row in the kind set, an entry in the descriptor's function
+  list and a runtime species, for an error the bundle law already names.
+- *An empty `u` when every input is marked:* the bundle law's fields are
+  absent, never empty.
+- *Format 2.1:* the change adds one field, and a released page would accept
+  the file and misread it.
+
+**Divergence.** Simulink's S-function flags each input port as direct
+feedthrough or not, and has one output function. It declares empty columns
+and cannot declare an empty row, so a block that mixes outputs from state
+with outputs from inputs is split on the canvas. The flag is trusted. The
+reference page of `ssSetInputPortDirectFeedThrough`, read at release R2026b
+on 2026-12-02, says of an input flagged 0 and used all the same that "you
+might or might not see a delay of one simulation step in the input signal".
+The flag also defaults to 0, so a forgotten call is the unsafe case there.
+Here an unmarked input is the conservative one, and both margins are
+enforced.
 
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
@@ -23526,6 +23724,7 @@ reads as the boundary's last phase. No path is known to reach it.
 [d-497]: #d-497--print-the-latest-published-status-on-a-simulations-display
 [d-498]: #d-498--exclude-a-harness-stage-and-a-roster-change-under-the-rosters-lock
 [d-499]: #d-499--clear-the-execution-cursors-component-as-each-pass-over-the-entries-returns
+[d-500]: #d-500--mark-an-input-that-no-output-stage-reads-with-nofeedthroughp
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property

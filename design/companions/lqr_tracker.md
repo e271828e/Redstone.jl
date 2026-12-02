@@ -235,12 +235,15 @@ gain schedule reaches the tracker. The matrices are static with their length
 parameters, the trap `linear_systems.md` section 4 records; a field declared
 `SMatrix{NU, NX, Float64}` is abstract and boxes at every sweep.
 
-`u` is a stage-2 output, so every input is a feedthrough edge whether
-`y_feedthrough` reads it or not ([§5.4][s5-4]). The state vector `x` is assembled from
-quantities the plant publishes from state, a `Pack` or a user leaf over the
-plant's outputs, and `z` is often a selection of the same, so neither closes
-a loop. A `v` or a `z_ref` wired through a memoryless function of the own
-`u` does, and the refusal is the PID's.
+`u` is a stage-2 output, and the inputs only the integral law reads are
+`NoFeedthrough`, as the PID's are ([§8.2][s8-2], [D-500][d-500]). They are `z`,
+`saturation`, `engaged`, `v` and the ports `K_int` and `Tt`, and they make
+no feedthrough edge. Every other input makes one. The state vector `x` is
+assembled from quantities the plant publishes from state, a `Pack` or a
+user leaf over the plant's outputs, so it closes no loop. A `z_ref`, an
+`x` or a port the direct law reads, wired through a memoryless function of
+the own `u`, closes one, and the refusal is the PID's. A `v` so wired
+closes none.
 
 ## 5. What FlightPhysics did, and what the framework does instead
 
@@ -286,10 +289,10 @@ the achieved value instead, through `v`. Following the actuator position
 couples the outer integrator to the actuator lag during every free
 transient, the `Tt` squeeze of `pid_anti_windup.md` section 3, and that
 companion's cascade table ranks tracking alone as the weakest variant and
-hold with tracking as the best. Following the inner tracker's `u` meets a
-second problem: `u` is stage 2, so the outer `u` to the inner `z_ref` and the
-inner `u` back to the outer `v` is an algebraic cycle on either tier, and a
-`UnitDelay` has to break it.
+hold with tracking as the best. Following the inner tracker's `u` instead
+closes no cycle, since the outer controller's `v` is `NoFeedthrough`
+([D-500][d-500]). It still couples the outer integrator to the inner loop's
+transients.
 
 **The discrete tier makes the FlightPhysics mechanism legitimate.** The
 objection to a code from a clamp is that it flips inside a step, a mode made
@@ -300,7 +303,10 @@ produces for the limited integrators, and `y_state` publishes it as
 `saturation` because a root's input and output faces share one name space
 ([§8.6][s8-6], [D-210][d-210]), and one name on both would refuse the tracker alone as a
 root ([D-384][d-384]). It flips only on a tick boundary, which the gate's doctrine asks for,
-and its publication from stage 1 breaks the cascade cycle structurally. The
+and its publication from stage 1 closes no cycle through any consumer. A
+consumer that marks `saturation`, as the library's controllers do, would
+close none with a fresh code either ([D-500][d-500]). A memoryless consumer that
+feeds the inner reference still would. The
 code is one tick stale, as FlightPhysics's was, so an outer integrator takes
 one extra step before the hold engages. The tracker itself never reads its
 own code; its own windup is the correction's. `DiscretePID` publishes the
@@ -339,27 +345,31 @@ switches among three longitudinal trackers, and the two not in command
 follow the selected command through `v`.
 
 **The wiring.** Sibling controllers feed a `Switch` selected by the mode,
-and the selected command goes down to the plant and back to every sibling's
-`v`. The `Switch` reads both inputs in `y_feedthrough`, so structurally its
-output depends on each input, and sibling 1's `u` reaches the `Switch` and the
-`Switch` output reaches sibling 1's `v`, a cycle through sibling 1 itself.
-The remedy is a `UnitDelay` on the `Switch` output, fanned to every `v`. A
-sibling in standby then follows the selected command one tick old, and a sibling
-engaged sees its own one-tick-old output as `v`, under a hold its reference
-while the code is nonzero and ignored while the code is zero.
+and the selected command goes down to the plant and straight back to every
+sibling's `v`. The `Switch` reads both inputs in `y_feedthrough`, so
+structurally its output depends on each input, and sibling 1's `u` reaches
+the `Switch` and the `Switch` output reaches sibling 1's `v`. The ring
+closes no loop, since `v` is `NoFeedthrough` and sibling 1's `u` does not
+depend on it ([D-500][d-500]). Unmarked, the ring is an `AlgebraicCycle` through
+the siblings and the `Switch`, and the alternative the mark replaced is a
+`UnitDelay` on the `Switch` output, at one tick of lag. A sibling in
+standby follows the selected command, and a sibling engaged sees its own
+output as `v`, under a hold its reference while the code is nonzero and
+ignored while the code is zero.
 
 **The probe.** On 2026-10-14, before the brief, the wiring was built from
 shipped components against the tree at 53f35d0: two `DiscretePID`s with
 `tracking = true`, a `Switch` on a root input `mode`, a `DiscreteIntegrator`
 plant, at `h = 1//100`. The standby law was emulated with `Ki = AsPort()`
 fed zero while not in command, since the shipped tracking variant has no
-`engaged` port.
+`engaged` port. That tree had no mark, so each run with tracking read
+`v` through the `UnitDelay`.
 
 | probe | result |
 |---|---|
-| discrete siblings, `v` from the `Switch` output | `AlgebraicCycle` |
+| discrete siblings, `v` from the `Switch` output | `AlgebraicCycle`, `v` unmarked; builds with the mark ([D-500][d-500]) |
 | the same through a `UnitDelay` | builds |
-| continuous siblings, `v` from the `Switch` output | `AlgebraicCycle` |
+| continuous siblings, `v` from the `Switch` output | `AlgebraicCycle`, `v` unmarked; builds with the mark ([D-500][d-500]) |
 | the same through a `UnitDelay` | builds |
 | the engaged sibling tracking its own one-tick-old output, against a plain PID, over 4 s, `Tt = 1` | plant outputs within about `0.02` on a response of about `6` |
 | switchover after 2 s with the other sibling in command, plain siblings | bump `4.76` |
@@ -418,6 +428,7 @@ and the vector PID's `Ki` is componentwise.
 [d-383]: ../log.md#d-383--admit-the-lqr-tracker-with-a-standby-axis-and-a-discrete-saturation-code-on-the-controller-blocks
 [d-384]: ../log.md#d-384--publish-the-discrete-controllers-saturation-code-as-saturated
 [d-385]: ../log.md#d-385--two-controller-axes-the-hold-with-two-inputs-and-the-tracking-reference
+[d-500]: ../log.md#d-500--mark-an-input-that-no-output-stage-reads-with-nofeedthroughp
 [s13-7]: ../spec.md#137-tooling-consequences-face-routes-and-the-component-library
 [s14-10]: ../spec.md#1410-linearization-tap-selectors-one-seeded-pass-a-pure-query
 [s14-8]: ../spec.md#148-the-trim-service-solver-seam-scratch-stores-commit-and-report
@@ -426,4 +437,5 @@ and the vector PID's `Ki` is componentwise.
 [s5-4]: ../spec.md#54-artificial-loops-and-the-escape-hatch
 [s6-3]: ../spec.md#63-rates-down-the-hierarchy
 [s7-3]: ../spec.md#73-discrete-state-modes-and-workspace
+[s8-2]: ../spec.md#82-the-declaration-inventory
 [s8-6]: ../spec.md#86-paths-wiring-and-faces

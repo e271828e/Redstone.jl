@@ -348,15 +348,12 @@ is `piloted`'s, `cruise`'s with the pilot's commands at the trim and
 cascade's command while the autopilot is engaged and the pilot's
 otherwise. The pilot's commands `δe_pilot` and `δt_pilot` and the flag
 `engage` are root inputs of `piloted`. The selected commands leave the
-group twice, as they are for the actuators and one tick old through a
-`UnitDelay` at the base tick as `δe_prev` and `δt_prev`, which the cascade's
-`δe_track` and `δt_track` read. The cascade runs all the time. While the
+group as `δe` and `δt`, which the actuators read and the cascade's
+`δe_track` and `δt_track` read too. The cascade runs all the time. While the
 pilot flies it tracks the pilot's commands, so at the engage every
 integrator holds nearly the value that reproduces the current command.
-Without the delays the tracking wires close an algebraic loop through each
-switch, and the build refuses the model with two `AlgebraicCycle`
-diagnostics ([§13.8][s13-8]), the pitch-rate loop with the elevator's
-switch and the airspeed loop with the throttle's.
+The tracking wires close no algebraic loop through the switches, since the
+controllers' `v` is `NoFeedthrough` ([§8.2][s8-2], [D-500][d-500]).
 
 The flag is latched. One staged `engage` would otherwise reach the
 continuous switches at the next frame, the pitch-rate loop at its next
@@ -404,7 +401,8 @@ of them, the three rates as the log shows them, the hold after 75 s, the
 peak, the airspeed excursion, each sensor's grid and noise, and that the
 five noises are pairwise uncorrelated. With the noise off, each model's
 measurements equal the plant's outputs at their sensors' ticks. Under
-`piloted` it pins the refused loop, the staged
+`piloted` it pins that the tracking wires add no feedthrough edge into a
+controller's `v`, the staged
 writes, the standby gaps of the innermost and the outer loops, the instant
 the latch moves the switches, the jumps and the recapture.
 
@@ -488,13 +486,10 @@ control picks the pilot's command, the cascade's or the tracker's by the
 mode. A `Select` over an enum has one input per instance, named after it,
 as in `"select_δe/TRACKER"`. Both controllers run all the time, and the
 one not in command tracks the one that is (`pid_anti_windup.md`, section
-11). The selected commands leave the group twice, as `selection`'s do: as
-they are for the actuators, and one tick old through a `UnitDelay` at the
-base tick as `δe_prev` and `δt_prev`, which the cascade's innermost PIDs
-and the tracker read as their tracking inputs. Without the delays the
-tracking wires close one algebraic loop through both selects and both
-controllers, and the build refuses the model with an `AlgebraicCycle` of
-seven members ([§13.8][s13-8]).
+11). The selected commands leave the group as `selection`'s do, as `δe`
+and `δt`, which the actuators read and the cascade's innermost PIDs and
+the tracker read as their tracking inputs. The tracking wires close no
+algebraic loop, since every controller's `v` is `NoFeedthrough` ([D-500][d-500]).
 
 The mode is latched as `engage` is, in a `UnitDelay` at the air data
 system's multiplier that starts at `MANUAL`. The selects read the latch,
@@ -529,7 +524,7 @@ at 7 s, the jumps are 0.028 rad into the tracker and 0.005 rad back to the
 cascade. A standby controller matches the value of the command in force
 and not its slope. After a handover in a climb the command therefore moves
 on at the new law's pace, about 0.026 rad in the tenth of a second after
-the tour's handover at 65.2 s, where the tick's jump is 0.0025 rad. A
+the tour's handover at 65.2 s, where the tick's jump is 0.0026 rad. A
 hand-back to the pilot jumps by the gap between the controller's command
 and the pilot's, which is the pilot's to close.
 
@@ -554,7 +549,7 @@ under `piloted`, the cascade takes command at 30 s, the reference steps to
 1050 m at 60 s, the tracker takes command at 65 s in the middle of the
 climb, the cascade at 120 s, the tracker at 150 s and the pilot at 180 s.
 The latch moves at 30.2, 65.2, 120.2, 150.2 and 180.2 s. Between the two
-controllers the elevator command jumps by 0.0025, 0.0028 and 0.0058 rad,
+controllers the elevator command jumps by 0.0026, 0.0027 and 0.0058 rad,
 and the throttle command most at 65.2 s, by 0.020. Behind its actuator the
 elevator changes by at most 6.4e-4 rad between two snapshots in the tenth
 of a second after a handover.
@@ -562,7 +557,8 @@ of a second after a handover.
 The testset pins the gains, their independence of the taps' order and the
 refusals; the eigenvalues, the DC gain and the idle integral terms of the
 continuous loop; the rest
-at the trim under each mode; the refused loop; both climbs' peaks, times
+at the trim under each mode; that the tracking wires add no feedthrough
+edge into a controller's `v`; both climbs' peaks, times
 and airspeed excursions; the standby gaps; the latch's instants; the
 tour's jumps; and the command's largest changes under each controller. It
 also pins that the step settles with 20 ms of delay on both commands
@@ -608,12 +604,12 @@ against its deployment, so one taken on `piloted` alone is refused here as
 
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-208]: ../log.md#d-208--root-inputs-are-the-root-components-input-faces-whatever-its-class
+[d-500]: ../log.md#d-500--mark-an-input-that-no-output-stage-reads-with-nofeedthroughp
 [s10-4]: ../spec.md#104-localization-mechanics
 [s12-6]: ../spec.md#126-run-lifecycle-and-partial-advance
 [s12-7]: ../spec.md#127-replay-the-trace-re-drives-the-ordinary-loop
 [s13-5]: ../spec.md#135-termination-is-a-state-not-an-exception
 [s13-7]: ../spec.md#137-tooling-consequences-face-routes-and-the-component-library
-[s13-8]: ../spec.md#138-cycle-diagnosis
 [s14-10]: ../spec.md#1410-linearization-tap-selectors-one-seeded-pass-a-pure-query
 [s14-3]: ../spec.md#143-resolution-flatten-validate-compile-once
 [s14-7]: ../spec.md#147-the-trim-problem-namedtuple-decisions-declared-reads-named-residuals
@@ -621,5 +617,6 @@ against its deployment, so one taken on `piloted` alone is refused here as
 [s2-3]: ../spec.md#23-events-two-detection-policies
 [s3-2]: ../spec.md#32-periodic-discrete-component
 [s6-3]: ../spec.md#63-rates-down-the-hierarchy
+[s8-2]: ../spec.md#82-the-declaration-inventory
 [s8-7]: ../spec.md#87-rate-scopes
 [s9-2]: ../spec.md#92-the-build-and-deployment-artifacts

@@ -1159,8 +1159,10 @@ while the model runs ([§9.7][s9-7]). A cyclic graph is the subject of
 **A primitive has at most two output stages**, `y_state` and `y_feedthrough`,
 and defines the ones it needs ([D-006][d-006]). [Feedthrough](#g-feedthrough) (an
 instantaneous input→output dependence) is declared structurally, by function
-signature. There are no dependency annotations anywhere in the design ([D-006][d-006],
-[D-341][d-341]). `y_state` is stage 1 and `y_feedthrough` is stage 2.
+signature ([D-006][d-006], [D-341][d-341]). The design has one dependency
+annotation, the mark on a [no-feedthrough input](#g-no-feedthrough-input) (an
+input that no output stage reads) ([§5.3][s5-3], [D-500][d-500]). `y_state` is
+stage 1 and `y_feedthrough` is stage 2.
 
 ```julia
 # continuous component — maximal legal view set of each bundle in comments
@@ -1230,7 +1232,7 @@ corresponding store or fact exists for that component** ([D-074][d-074], [D-341]
 | `s` | the component declares a store in `s_init`, not `nothing` (discrete tier) ([D-297][d-297], [D-438][d-438]) |
 | `m` | the component declares a store in `m_init`, not `nothing` ([D-297][d-297], [D-438][d-438]) |
 | `ws` | the component declares `ws_init` |
-| `u` | the [function family](#g-function-family) (which bundle fields a given function may legally receive) may see inputs and the component declares `u_types` |
+| `u` | the [function family](#g-function-family) (which bundle fields a given function may legally receive) may see inputs and `u_types` declares an input the function receives ([D-500][d-500]) |
 | `y` | the component produces any table cell at all (it declares `y_types`) |
 | `y_x` / `y_s` | stage-1 ports exist, under the tier's own spelling |
 | `t` | always |
@@ -1243,6 +1245,12 @@ type, one port with the default face `u` or `y`) **the field carries the value
 itself**: `u` is the one input's value, and `y`, or `y_x`, the one output's
 ([D-437][d-437]).
 
+**In `y_feedthrough`, `u` carries the inputs that are not marked**
+([D-500][d-500]). The stage's `u` omits every no-feedthrough input. When every
+input is marked, a bare contract's one input included, the stage's bundle has
+no `u`. The field is absent, never empty. The update laws, the guards and the
+handlers receive every input ([§5.3][s5-3]).
+
 **The stage-1 [hand-down](#g-hand-down) carries the stage-1 *return*** ([D-285][d-285]).
 `y_x`, or `y_s` on the discrete tier, is what stage 1 returned in the same
 evaluation. A component with no stage-1 ports has no `y_x`/`y_s` in its
@@ -1250,8 +1258,9 @@ stage-2 bundle at all.
 
 A function that reads a name outside its bundle is an error, whether the name
 is an undeclared store, a fact of the other tier or a name illegal for that
-function ([D-341][d-341]). [§13.2][s13-2] describes how the build recognizes
-and reports it.
+function ([D-341][d-341]). A read of a marked input in `y_feedthrough` is the
+same error, since the stage's `u` lacks the face ([D-500][d-500]).
+[§13.2][s13-2] describes how the build recognizes and reports both.
 
 The per-function name sets are closed ([D-074][d-074], [D-341][d-341]), one set per function
 per tier. The update laws carry their tier in the name, so `x_deriv`
@@ -1368,14 +1377,26 @@ A declared output is produced by stage 1 or by stage 2, and by nothing else
 returning it from `y_state`** ([D-252][d-252]). The line is one method,
 `y_state(c, b) = (; q = b.x.q)`.
 
-`y_feedthrough` receives all wired inputs plus the stage-1 [hand-down](#g-hand-down)
+`y_feedthrough` receives the inputs plus the stage-1 [hand-down](#g-hand-down)
 ([D-006][d-006], [D-194][d-194]). The hand-down is the component's own stage-1 ports. A shared
 intermediate is therefore computed once and read, not re-derived. Stage 1
 declares it as a port, and stage 2 finds it in `y_x`, or `y_s` on the discrete
 tier ([D-194][d-194]). Stage 2 receives the [state views](#g-view)
 (zero-copy reconstructions of the component's stores) too.
-Conservatively, every stage-2 output is presumed dependent on every wired input
-([D-006][d-006]).
+
+**A stage depends on exactly the inputs its bundle carries**
+([D-500][d-500]). `y_state`'s bundle carries none. `y_feedthrough`'s carries
+every input except the [no-feedthrough inputs](#g-no-feedthrough-input), the
+ones the component marks as read by no output stage ([§8.2][s8-2]).
+Conservatively, every stage-2 output is presumed dependent on every input the
+stage receives ([D-006][d-006]). A marked input adds no feedthrough edge.
+
+**The mark is enforced through the bundle, never trusted**
+([D-500][d-500]). A stage cannot read an input it did not receive. A mark on
+an input that `y_feedthrough` reads is therefore an error at the read
+([§5.2][s5-2]), never a stale value. A missing mark keeps an edge the code
+does not need, and the build may then refuse a cycle through it
+([§5.4][s5-4]). Neither mistake yields a wrong value in silence.
 
 **`x_deriv` and `s_update` run after the [sweep](#g-sweep)** (one ordered pass through the stage
 functions against the current state) ([D-015][d-015]). They run when the full
@@ -1386,6 +1407,12 @@ Let `x_deriv`/`s_update` copy from `y`. The interfaces *reward*
 single-source-of-truth rather than making duplication unwritable. Nothing ever
 needs computing twice ([D-015][d-015], [D-035][d-035]). Computing a law twice invites drift, an
 edited law in one place and a stale copy in the other ([D-015][d-015], [D-342][d-342]).
+
+The update law, the guards and the handlers receive every input, marked or
+not, and each reads the value of this instant ([D-500][d-500]). A law that
+reads a marked input therefore lives in the update law, since no stage can
+compute it. Its value has no cell, and a second function that needs it
+computes it again.
 
 All output stages must be pure, with no side effects ([D-015][d-015], [D-342][d-342]). State
 types make mutation impossible anyway ([§7][s7]).
@@ -1579,14 +1606,13 @@ an "artificial algebraic loop". A genuine cycle in the instantaneous dependency
 graph is a different case, the [algebraic loop](#g-algebraic-loop) of [§5.5][s5-5]. The canonical artificial
 loop in vehicle simulation is rigid-body dynamics. Velocity out is pure state,
 and acceleration out is feedthrough from total force, which force models such
-as aerodynamics compute from that velocity. **The remedy ladder for
-artificial loops has three rungs** ([D-140][d-140]). The [two-stage split](#g-stage-function) (the two output
-stages every primitive provides) resolves the rigid-body case, and it is the
-rung that absorbs most artificial loops.
+as aerodynamics compute from that velocity. The [two-stage split](#g-stage-function) (the two output
+stages every primitive provides) resolves the rigid-body case, and it absorbs
+most artificial loops. This section gives the test that tells a real loop
+from an artificial one, then the table behind the declarations, then the
+remedies.
 
-What survives the split is the case where a single component's stage-2 outputs
-cross-couple through a neighbor. That case is port-level acyclic and stage-level
-cyclic. **Whether a cycle is real or artificial is decided [hop](#g-hop) by hop**
+**Whether a cycle is real or artificial is decided [hop](#g-hop) by hop**
 ([D-493][d-493]). Every wire holds. A hop runs through one member, a component
 on the cycle, from the [face](#g-face) (the name a port wears on its
 component's boundary) that one wire enters to the port the next wire leaves.
@@ -1594,8 +1620,39 @@ The hop holds iff that member's stage-2 function routes the face to the
 port. A loop is real iff a cycle
 survives over the holding hops, and artificial iff every cycle crosses a dead
 hop. The test is the author's. The build evaluates no hop, and its diagnostic
-names the cycle with every exit ([§13.8][s13-8]). The ladder's other two rungs
-are two remedies for an artificial loop, and they apply in this order.
+names the cycle with every exit ([§13.8][s13-8]).
+
+A component's instantaneous dependence is a table, with its ports as rows and
+its inputs as columns. A cell is filled when that port reads that input within
+the instant. The author declares the table's two margins and never its cells.
+A port returned from `y_state` has an empty row, since the stage's
+[bundle](#g-bundle) (the views a component function receives) has no `u`. A
+[no-feedthrough input](#g-no-feedthrough-input) (an input the component marks
+as read by no output stage) has an empty column, since `y_feedthrough`'s `u`
+omits it ([§5.3][s5-3]). The build presumes every other cell filled. The two
+margins are not interchangeable. The [sweep](#g-sweep) (one ordered pass
+through the stage functions) visits a component once per output stage, and a
+mark changes what a stage receives, not how many visits its component gets. A port that needs a late input therefore needs the second
+stage, and a late input that only the update law reads needs the mark.
+`companions/feedthrough_table.md` works an example of each.
+
+**The remedy for an artificial loop follows from what the member on a dead
+hop reads** ([D-140][d-140], [D-500][d-500]). The author finds the member
+whose port on the loop does not use its face on the loop, and that member's
+code places it in one of three cases.
+
+- The port uses no input. The member returns it from `y_state`, as the rigid
+  body returns its velocity.
+- No output stage reads the input. The member marks it as a no-feedthrough
+  input ([§8.2][s8-2]). The usual case is a controller with integral action
+  that tracks the command actually applied. It computes its own command from
+  the reference and the measurement, and only its integral law reads the
+  applied command.
+- Neither holds, because another stage-2 port of the member reads the input.
+  The member's stage-2 ports then cross-couple through a neighbor, a case
+  that is port-level acyclic and stage-level cyclic.
+
+The last case has two remedies, and they apply in this order.
 
 - Re-factor the [contract](#g-contract) (a component's declared interface).
   Before moving any code, re-examine the cycle's wires. An input the neighbor
@@ -1613,17 +1670,11 @@ are two remedies for an artificial loop, and they apply in this order.
   Its cost is binary visibility. Every intermediate shared across the new
   boundary becomes a declared, public port ([§8.3][s8-3], [D-343][d-343]).
 
-The component split is rare, and the ladder is what earns that word rather than
-asserting it ([D-140][d-140], [D-343][d-343]). The two-stage split dissolves the common shapes,
-and the contract re-factoring absorbs the false wires. What is left for the
-component split is cycles whose halves really are one component's own work.
-
-One consequence of stage-2 conservatism (the presumption that every stage-2
-output depends on every wired input, [§5.3][s5-3]) is worth recording. An input
-consumed only by `x_deriv`, never by `y_feedthrough`, still creates a
-feedthrough edge if the component has stage-2 outputs ([D-006][d-006]). In practice such
-components are integrator-shaped and have no stage-2 outputs. The remedy, if
-ever needed, is the same ladder.
+The component split is rare, and the cases before it are what earn that word
+rather than asserting it ([D-140][d-140], [D-343][d-343]). The two-stage split and the mark
+dissolve the common shapes, and the contract re-factoring absorbs the false
+wires. What is left for the component split is cycles whose halves really are
+one component's own work.
 
 ### 5.5 Algebraic loop policy: reject at build time
 
@@ -2982,9 +3033,11 @@ u_types(::Integrator{V}) where {V} = V           # bare: one port, the default f
 
 The shape is decided per declaration, so a bare `u_types` may sit beside a
 named `y_types`. The declaration
-admits two pieces of framework vocabulary. One is the `Pinned{P}` marker
+admits three pieces of framework vocabulary. One is the `Pinned{P}` marker
 (above). It wraps the whole entry, a bare declaration whole, and **a marker
-below the top of an entry is `IllegalPortType`** ([D-265][d-265]). The other is a `StopFlag` entry, which
+below the top of an entry is `IllegalPortType`** ([D-265][d-265]). The second
+is the `NoFeedthrough{P}` marker, which `u_types` alone admits (below). The
+third is a `StopFlag` entry, which
 places nothing and is left alone ([§13.5][s13-5]). A mutable type the walk
 meets in an entry of either contract is `IllegalPortType` too ([§4.3][s4-3],
 [D-237][d-237]). So is an entry that is no type at all, a tuple of types or
@@ -2997,6 +3050,46 @@ On a continuous consumer the declaration is [walked](#g-walked), which means
 that every `Float64` position follows the scalar and a `Pinned` leaf stays
 `Float64`. On a discrete consumer it pins wholesale. A `Pinned` entry there
 says nothing and is `DeclarationOnWrongTier` ([D-263][d-263]).
+
+**`NoFeedthrough{P}` marks a [no-feedthrough input](#g-no-feedthrough-input)**,
+an input that no output stage reads ([§5.3][s5-3], [D-500][d-500]). The usual
+author is a controller with integral action. The sketch below is a discrete
+one. Its command comes from the reference `r` and the measurement `y`, and
+only its integral law reads the tracking input `v`, the command actually
+applied.
+
+```julia
+u_types(::Controller{V}) where {V} = (r = V, y = V, v = NoFeedthrough{V})
+
+y_feedthrough(c::Controller, (; s, u, Δt)) = …   # u is (; r, y)
+s_update(c::Controller, (; s, u, y, Δt))   = …   # u is (; r, y, v)
+```
+
+`y_feedthrough`'s bundle omits the marked face, and the build adds no
+[feedthrough](#g-feedthrough) edge for it ([§5.2][s5-2]). A wire into `v`
+from a port that depends on the controller's own command therefore closes no
+algebraic loop. Everywhere else the entry reads as `P`, an ordinary input on
+either tier. The marker has three rules.
+
+- It wraps a whole entry, or a bare declaration whole, as `Pinned` does.
+  **Over `Pinned` it stands outermost**, as in
+  `NoFeedthrough{Pinned{Float64}}`, since it describes the face and `Pinned`
+  the value ([D-500][d-500]). Either marker below the top of an entry is
+  `IllegalPortType`, a `NoFeedthrough` under `Pinned` included.
+- **`NoFeedthrough` on an entry of `y_types` is `IllegalPortType`**
+  ([D-500][d-500]). A port computed from state alone is returned from
+  `y_state`.
+- **A mark is legal whatever stages the component defines**
+  ([D-500][d-500]). On a component with no `y_feedthrough` it has no effect.
+  A generic type can therefore share one `u_types` among parameterizations
+  that differ in their stages. A component may also mark every input, and its
+  `y_feedthrough` then receives no `u`.
+
+A read of a marked input in `y_feedthrough` is a `BundleFieldError`
+([§13.2][s13-2]). The build's probe catches a read on the path it runs. A
+read on another branch stops the run at the first evaluation that takes it.
+A mark is a commitment in a component's interface. Adding one later breaks
+no component tree. Removing one can close a cycle in a user's tree.
 
 **Entries are [face](#g-face) bounds, not cell types, and the reading is permissive**
 ([D-263][d-263], [D-078][d-078]). A face is the name a port wears on its component's
@@ -11590,6 +11683,17 @@ classifies the miss as an undeclared store, a wrong [tier](#g-tier) (the
 continuous or discrete side of the hybrid formalism), or a field illegal for
 this function. Nothing is recovered by reading message text.
 
+**A read of a marked input in `y_feedthrough` is a `BundleFieldError` with
+the reason `:no_feedthrough`** ([§8.2][s8-2], [D-500][d-500]). A marked
+input is a [no-feedthrough input](#g-no-feedthrough-input), one its component
+declares that no output stage reads. The stage's
+`u` lacks the face, so the `FieldError` carries the type of the bundle's `u`
+and the face read. The framework matches the pair as it matches the bundle's
+own, by type at the probe and by names at the runtime catch site. The result
+carries the faces the stage receives. When every input is marked the bundle
+has no `u`, and a read of `u` there takes the same reason with the bundle's
+field names.
+
 The probe raises the result as `BundleFieldError` ([Appendix C][sC],
 [D-248][d-248]). An example message is "`systems/plant`: `x_deriv`
 destructures `m`, but `systems/plant` declares no `m_init`". The message names
@@ -12761,7 +12865,7 @@ the raw stall residue nor a single back edge names the cluster correctly
 #### What the diagnostic tells the author
 
 **The diagnostic passes no verdict on the cycle** ([D-493][d-493]). The build
-presumes that every stage-2 output depends on every wired input
+presumes that every stage-2 output depends on every input its stage receives
 ([§5.3][s5-3]), and the cycle follows from that presumption alone. Whether a
 [hop](#g-hop) (a step of the cycle through one member) holds is a property of
 the member's code under every value it can meet. The author wrote that code
@@ -12771,10 +12875,15 @@ and is the one who can answer for it ([§5.4][s5-4]).
 `y_state` port or a `UnitDelay`. It says of the delay that it moves the signal
 to the discrete [tier](#g-tier) (the discrete side of the hybrid formalism),
 and does not offer it as a free remedy ([§5.5][s5-5], [§13.7][s13-7],
-[D-348][d-348]). The message adds that a member whose stage-2 function does
-not route the looped input calls for the remedy ladder's two exits, a narrowed
-[contract](#g-contract) (a component's declared interface) or a split
-([§5.4][s5-4], [D-140][d-140]). **The payload carries the cluster's members
+[D-348][d-348]). The message then gives the two cases of a member whose
+`y_feedthrough` does not route the looped input. **Where the function does
+not read that input, the message names the mark**, `NoFeedthrough` in
+`u_types`, which declares a
+[no-feedthrough input](#g-no-feedthrough-input) ([§8.2][s8-2],
+[D-500][d-500]). Where the function reads it only
+for a port off the loop, the message names the two remaining exits, a
+narrowed [contract](#g-contract) (a component's declared interface) or a
+split ([§5.4][s5-4], [D-140][d-140]). **The payload carries the cluster's members
 and its wires, and nothing else** ([D-493][d-493], [Appendix C][sC]).
 
 ### 13.9 The descriptor: an artifact rendered to data
@@ -12803,7 +12912,7 @@ as the projection still conforms. The writer lives in the core, beside the
 artifacts, so the core's own suite catches a refactor that would break it.
 
 **Every descriptor is one object with a header and one body** ([D-432][d-432]). The
-header holds `format_version`, an object `{"major": 2, "minor": 0}`
+header holds `format_version`, an object `{"major": 3, "minor": 0}`
 independent of Redstone's version; `redstone_version`, a string for
 information only; `kind`, `"build"`, `"deployment"` or `"failure"`
 ([D-434][d-434]); and optionally `name`, a label for the model that a writer outside
@@ -12819,8 +12928,11 @@ as of that release, and the two bump rules bind from then. The released page
 is the first reader that a commit to the core cannot keep in step. Until
 then the schema requires each section the format gains, and a reader keeps
 no path for an older file. That release has been made, and the rules bind.
-**The format stands at version 2.0, which drops the cycle's verdict, its dead
-hops and its tracing modes** ([D-493][d-493]).
+**The format stands at version 3.0, which adds `no_feedthrough` to a
+primitive's input face** ([D-500][d-500]). A reader of version 2.0 derives
+the feedthrough edges from the stage lists alone. It would accept the file
+and draw edges into marked faces, so the bump is major. Version 2.0 dropped
+the cycle's verdict, its dead hops and its tracing modes ([D-493][d-493]).
 
 **The descriptor carries every fact `show` prints of a `Build` or a
 `Deployment`, or the facts from which a client derives it exactly, and no
@@ -12844,7 +12956,10 @@ body has three sections, each the projection of one [artifact](#g-artifact)
   `const` of its own module binds a parameterization of its type, and its
   faces. A primitive's [face](#g-face) (the name a port wears on its component's boundary)
   carries its printed type, its kind marker and whether it is pinned; an
-  assembly's faces are names alone. **A [bare contract](#g-bare-contract)
+  input face also carries `no_feedthrough`, whether it is a
+  [no-feedthrough input](#g-no-feedthrough-input) (one its component marks
+  as read by no output stage) ([§8.2][s8-2], [D-500][d-500]); an assembly's
+  faces are names alone. **A [bare contract](#g-bare-contract)
   (one type, one port with the default face) carries `"u"` or `"y"` as its
   name**, as a wire endpoint on it carries it as its port, an ordinary string
   in a required string field, with no format bump ([D-437][d-437]). The root node carries no field and no
@@ -12857,7 +12972,7 @@ body has three sections, each the projection of one [artifact](#g-artifact)
   an anchor's period under the key `dt` ([D-467][d-467], [D-478][d-478]), `grid`
   is the [grid report](#g-grid-report) (which base ticks the anchors admit,
   with each constraint's share), described below, and a `types` table describes each type once. A root input has a primitive
-  face's shape. **A root input's `pinned` is the fan-out meet's**
+  face's shape, without `no_feedthrough`. **A root input's `pinned` is the fan-out meet's**
   ([§8.2][s8-2], [D-168][d-168], [D-468][d-468]). It is true when some consumer's
   entry refuses the root input's type walked to a `Dual`. The row also holds
   `pinned_by`, those consumers, each an endpoint of a path and a port, an
@@ -12882,11 +12997,13 @@ body has three sections, each the projection of one [artifact](#g-artifact)
 
 Nothing resolved is carried. The client resolves every face to its terminal
 producer once on load, the derivation `face_routes` performs
-([§13.7][s13-7]), and derives the feedthrough edges from the stage lists.
+([§13.7][s13-7]), and derives the feedthrough edges from the stage lists and
+the input faces' `no_feedthrough` flags. A stage-2 port of a primitive
+depends on each of its input faces that is not flagged.
 Initial states, cell layouts and compiled forms stay out, so an
 implementation change is never a format change. Faces come from each
-instance's own declarations, read as written, with a `Pinned` entry
-unwrapped and flagged. The instances are in the `Structure`, so a failure
+instance's own declarations, read as written, with a `Pinned` or
+`NoFeedthrough` entry unwrapped and flagged. The instances are in the `Structure`, so a failure
 after the structure step can still carry them. Port classes come from
 probing and live in `outputs` for that reason.
 
@@ -12948,7 +13065,8 @@ what a face's type is) exists because a client cannot evaluate
 `Angle <: Real` for a user's angle type, read `fieldnames(Pose)` for a pose
 struct or call `instances(FlightPhase)` for an enum of flight phases,
 and printed type names are not stable keys. A `Pinned` entry unwraps to its
-primitive and sets the face's `pinned` flag. The marker is the first row that
+primitive and sets the face's `pinned` flag. A `NoFeedthrough` entry unwraps
+first and sets `no_feedthrough`. The marker is the first row that
 matches, tested in this order because `Bool` is an `Integer`:
 
 | the declared type `T` | marker |
@@ -15166,6 +15284,12 @@ For component authors:
   as follows. Stage 1 publishes what you know from state alone. Stage 2 adds
   what needs inputs. Your dynamics read your own published results instead of
   recomputing them.
+- **The [no-feedthrough input](#g-no-feedthrough-input)** ([§5.3][s5-3],
+  [§8.2][s8-2]; [D-500][d-500]). A stage depends on exactly the inputs its
+  bundle carries. A port returned from `y_state` reads no input. An input
+  wrapped in `NoFeedthrough` in `u_types` reaches no output stage, and the
+  update law still reads it. Mark an input when the update law alone reads
+  it.
 - **One home per datum** ([§5.2][s5-2]; [D-035][d-035]). The [signal table](#g-signal-table)
   holds each [signal](#g-signal) (the value a cell holds) once, where it
   originates, and never a transported copy ([§4.3][s4-3]). The
@@ -15499,13 +15623,14 @@ What a [component](#g-component) or [assembly](#g-assembly) defines ([§8.2][s8-
   [bare store](#g-bare-store), one leaf, the field `x` or `m`, [§8.2][s8-2]), `ws_init(::C, ::Type{T})`
   (by allocation), `u_types` and `y_types` (by type, a `NamedTuple` or one
   type, a [bare contract](#g-bare-contract), [§8.2][s8-2]; `Pinned{P}` marking a
-  frozen leaf), and `state_events`. Its [stages](#g-stage-function) are
+  frozen leaf, and `NoFeedthrough{P}` an input that no output stage reads),
+  and `state_events`. Its [stages](#g-stage-function) are
   `y_state` and `y_feedthrough`, its update law `x_deriv`, and its event
   functions [guard](#g-guard)/handler pairs
   ([`StateEvent(guard, handler)`](#g-state-event)) and `x_projection`.
 - Discrete primitive. `s_init` (by value, in the same two forms), `ws_init(::C, ::Type{T})` and
-  `u_types`/`y_types`. Its stages are `y_state` and `y_feedthrough`, and its
-  update law `s_update`.
+  `u_types`/`y_types`, with `NoFeedthrough{P}` as on the continuous tier. Its
+  stages are `y_state` and `y_feedthrough`, and its update law `s_update`.
 - Assembly. `local_wires` (the [class](#g-class) marker),
   `input_wires`, `output_wires` and `sample_times`, and the optional
   `transparent_container` (default `nothing`).
@@ -16197,9 +16322,11 @@ collection ([§9.2][s9-2], [D-250][d-250]).
   contract, [D-437][d-437]), the offending type,
   and a `reason` against the leaf vocabulary ([§4.3][s4-3]). The reasons are
   `:no_leaves`, `:mutable` (with the dotted position of the mutable type),
-  `:handle_at_root` (an [opaque leaf](#g-opaque-leaf) at a root input) and
+  `:handle_at_root` (an [opaque leaf](#g-opaque-leaf) at a root input),
   `:nested_marker` (a
-  `Pinned` marker below the top of the entry, [D-265][d-265]). Two more reasons concern stop requests
+  `Pinned` or `NoFeedthrough` marker below the top of the entry,
+  [D-265][d-265], [D-500][d-500]) and `:mark_on_port` (`NoFeedthrough` on an
+  entry of `y_types`, [D-500][d-500]). Two more reasons concern stop requests
   ([§13.5][s13-5], [D-316][d-316]): `:stop_flag_nested`, a `StopFlag` leaf inside a
   port whose type is not `StopFlag` itself, and `:stop_flag_at_root`, a root
   input whose type carries a `StopFlag` anywhere. The last, `:not_a_type`, is
@@ -16258,8 +16385,12 @@ activation):
   probe; runtime thereafter · fail-fast, a `StepError` species at runtime.
   Component path, function family, the primitive's tier, requested field, the
   legal field set, and a `reason`, `:undeclared` (an undeclared store),
-  `:wrong_tier` (a wrong-tier fact) or `:illegal_for_family` (illegal for this
-  function family).
+  `:wrong_tier` (a wrong-tier fact), `:illegal_for_family` (illegal for this
+  function family) or `:no_feedthrough` (an input a `NoFeedthrough` mark
+  withholds from `y_feedthrough`, [§8.2][s8-2], [D-500][d-500]). Under the
+  last the requested field is the face read and the legal set the faces the
+  stage receives, or `u` and the bundle's field names when every input is
+  marked.
 - **`HandlerReturnKey`** ([§5.2][s5-2], [§9.5][s9-5]). Error · build ·
   collected over the handler's return, with its `ConformanceFailure`s,
   thrown at once ([D-431][d-431]). Component path, event name, offending key, the legal set
@@ -16774,6 +16905,14 @@ rule says every connection endpoint names an immediate child and one of its
 speaking only of its own children. That is the locality law ([§6.1][s6-1]).
 [Condition](#g-condition) [fragments](#g-fragment) follow it as unchecked guidance ([§14.2][s14-2]).
 
+<a id="g-no-feedthrough-input"></a>**no-feedthrough input** — an input that no output stage reads,
+declared by wrapping its `u_types` [entry](#g-entry) in `NoFeedthrough{P}`.
+`y_feedthrough`'s [bundle](#g-bundle) omits it, and the build adds no
+[feedthrough](#g-feedthrough) edge for it. The update law, the
+[guards](#g-guard) and the handlers receive it. A read of it in
+`y_feedthrough` is a `BundleFieldError` ([§5.3][s5-3], [§8.2][s8-2],
+[D-500][d-500]).
+
 <a id="g-periodic-discrete-component"></a>**periodic discrete component** — a [primitive](#g-primitive) with state `s`, update `s_update`
 at a declared rate, and two output stages whose [cells](#g-cell) hold zero-order between
 [ticks](#g-tick). It has no `m` [store](#g-store), and its `s` reaches others only through [signals](#g-signal)
@@ -16802,8 +16941,8 @@ come by declaration, values by execution, conformance by comparison
 output stages, `y_state` (no `u` in the [bundle](#g-bundle), hence structurally no
 [feedthrough](#g-feedthrough)) and `y_feedthrough`, and defines the ones it needs. One pair of names serves both [tiers](#g-tier), and
 each name's legal bundle set is tier-dependent ([D-220][d-220]). Feedthrough
-is thereby declared by signature, with no dependency annotations anywhere
-([§5.2][s5-2]).
+is thereby declared by signature. The one dependency annotation is the mark
+on a [no-feedthrough input](#g-no-feedthrough-input) ([§5.2][s5-2]).
 
 <a id="g-state-declaration"></a>**state declaration** — a [primitive's](#g-primitive) `x_init` or `s_init`, declaring its
 continuous or discrete state by initial value. Every primitive makes exactly
@@ -16875,8 +17014,9 @@ opaque tokens, and the [periphery's](#g-periphery) write side speaks only face n
 
 <a id="g-feedthrough"></a>**feedthrough** — an instantaneous input→output dependence. **Structural
 feedthrough** is this design's version. It is fixed by which stage produces
-a [port](#g-port) rather than annotated, and every stage-2 output is conservatively
-presumed dependent on every wired input ([§5.3][s5-3]).
+a [port](#g-port) and by which inputs that stage receives. Every stage-2
+output is conservatively presumed dependent on every input except the
+[no-feedthrough inputs](#g-no-feedthrough-input) ([§5.3][s5-3]).
 
 <a id="g-field-handle"></a>**field handle / function-valued signal** — an immutable query object carried
 on an ordinary [port](#g-port) that consumers evaluate at arguments of their own
@@ -18430,6 +18570,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-497]: log.md#d-497--print-the-latest-published-status-on-a-simulations-display
 [d-498]: log.md#d-498--exclude-a-harness-stage-and-a-roster-change-under-the-rosters-lock
 [d-499]: log.md#d-499--clear-the-execution-cursors-component-as-each-pass-over-the-entries-returns
+[d-500]: log.md#d-500--mark-an-input-that-no-output-stage-reads-with-nofeedthroughp
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

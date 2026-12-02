@@ -189,7 +189,7 @@ functions the tutorial's chapters call:
 - `pitch_hold(; discrete)`, one PID on the pitch angle, on either tier,
   under the root inputs `θ_ref` and `δt`;
 - the groups `sensing(; noise_psd)`, `cascade(; standby)`,
-  `actuators(solution)` and `selection(solution)`, and `feedback_wires()`,
+  `actuators(solution)` and `selection()`, and `feedback_wires()`,
   the root wires the next four models share;
 - `autopilot(solution; noise_psd)`, the cascade with its actuators and its
   sensing under the root inputs `h_ref` and `V_ref`, and
@@ -205,7 +205,7 @@ functions the tutorial's chapters call:
   linearization, by `lqr_tracker.md`'s sections 2 and 3, with its weights
   as `NamedTuple`s by label;
 - the enum `FlightMode`, with `MANUAL`, `CASCADE` and `TRACKER`, and the
-  groups `tracker(linearization)` and `mode_selection(solution)`;
+  groups `tracker(linearization)` and `mode_selection()`;
 - `flight_modes(solution, linearization; noise_psd)`, `piloted`'s loop
   with the tracker beside the cascade and a selection among the pilot and
   the two controllers, under the root inputs `h_ref`, `V_ref`,
@@ -252,8 +252,9 @@ holding between base ticks. It holds a step in the altitude reference
 within a tolerance, with its peak below a bound and its airspeed excursion
 at a pinned value. Each sensor's measurements change only at its ticks,
 each noise has its declared deviation, to 10%, and the five noises are
-pairwise uncorrelated. The piloted loop
-without its delays is refused with one cycle per switch. Its staged
+pairwise uncorrelated. The piloted loop takes its tracking wires
+straight from the switches and has no feedthrough edge into a
+controller's `v`. Its staged
 commands land on pinned snapshots. The standby cascade stays within pinned
 gaps of the pilot's commands, and its outer loops within pinned gaps of
 the measurements they track. The latched engage moves the switches and
@@ -271,8 +272,9 @@ same in a tap set of another order, and refuses a weight whose names are
 not the labels'; `tracker` refuses a linearization whose labels come in
 another order. The continuous tracker on the aircraft linearizes to the
 design's eigenvalues with a unit DC gain. The model rests at the trim
-under each mode with no step and no noise, and without its delays it is
-refused with one cycle through both selects and both controllers. It holds
+under each mode with no step and no noise, and its tracking wires come
+straight from the selects with no feedthrough edge into a controller's
+`v`. It holds
 a step in the altitude reference under either controller, with each peak,
 each settling time and each airspeed excursion at a pinned value. The same
 step settles with 20 ms of delay on both commands and with the tracker at
