@@ -185,13 +185,6 @@ breaking user code, and each may benefit from user feedback first.
   wrapper steps without allocating, and what trim and linearization need
   from it, pinned inputs or a local derivative rule. The Simulink
   explainer's page describes the workflow as not built until this lands.
-- **The status on the simulation's display** (§12.6, §11.8, D-476). The
-  display prints `warnings: none` above a status that holds occurrences,
-  since `warnings(sim)` is the artifacts' lists and runtime warnings live
-  in the status. One line of the latest status's counts under the devices
-  would show them. Raised on 2026-12-01 by
-  `design/reports/20261201_staged_write_dropped/report.md`, option B, and
-  not prototyped. To rule: whether the display takes the line.
 - **A staged call reads the claim index while a roster change rewrites
   it** (§11.3, §11.4, §11.8, Appendix C). `reclaim!` empties and refills
   the claim index in place, and a `stage!` on another task reads it

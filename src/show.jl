@@ -554,9 +554,19 @@ function _devices_line(sim::Simulation)
     "devices: " * join(("device $(entry.id) ($(_typename(entry.dev)))" for entry in sim.plane.roster), ", ")
 end
 
+# The latest published status in its compact form (§11.8, D-497), read as any
+# task reads it. A built simulation has none: no door has published, and a
+# snapshot a failed door left behind is an earlier run's.
+function _status_lines(sim::Simulation, state_label::Symbol)
+    snapshot = latest(sim)
+    state_label === :built || snapshot === nothing ? String[] :
+        ["  status: " * sprint(show, snapshot.status)]
+end
+
 # The state line, the input mode, the deployment in its compact form, the run's
-# outcome and log, the devices and the warnings. A running simulation's log is
-# the loop's, and goes unread; the lifecycle is read once, so the two agree.
+# outcome and log, the devices, the status and the warnings. A running
+# simulation's log is the loop's, and goes unread; the lifecycle is read once,
+# so the lines agree.
 function _lines(sim::Simulation)
     state_label = lifecycle(sim)
     record = termination(sim)
@@ -566,6 +576,7 @@ function _lines(sim::Simulation)
          record === nothing ? String[] : ["  " * _termination_line(record)],
          state_label === :running ? String[] : ["  " * _log_line(sim)],
          ["  " * _devices_line(sim)],
+         _status_lines(sim, state_label),
          _indented(_warning_lines(warnings(sim))))
 end
 

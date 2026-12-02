@@ -1270,7 +1270,8 @@ D-261.
   conventions:
   - the `Simulation`'s lifecycle and clock, its input mode on a line of its
     own, its deployment's compact form, the termination record, the
-    retained log's count off `logged`, unread while running, the devices
+    retained log's count off `logged`, unread while running, the devices,
+    the latest published status's compact form, none while built (D-497),
     and the warnings;
   - the `Series`' snapshot count and `t` span, and each column's label and
     element type, no values (§11.2);
@@ -1288,7 +1289,7 @@ D-261.
     `_column_table` builds `_table`'s rows from such columns.
 
 Spec: §9.2, §10.5, §11.2, §11.8, §12.6, §13.7, §14.8, §14.10, D-136, D-257, D-261, D-315, D-437,
-D-449, D-454, D-460, D-466, D-468, D-471, D-476, D-478, D-484, D-496.
+D-449, D-454, D-460, D-466, D-468, D-471, D-476, D-478, D-484, D-496, D-497.
 
 ### `src/sim.jl`
 

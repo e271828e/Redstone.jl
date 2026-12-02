@@ -634,7 +634,7 @@ function test_show()
         @test occursin("\n    MalformedDatum: 1 occurrence\n", final) && !occursin(rendered, final)
     end
 
-    @testset "Simulation: the state, the input mode, the deployment's compact form, the outcome, the log and the devices (§9.2, §12.6, D-476)" begin
+    @testset "Simulation: the state, the input mode, the deployment's compact form, the outcome, the log, the devices and the status (§9.2, §12.6, D-476, D-497)" begin
         deployment_line = "  deployment: Deployment(Δt_frame = 1//10, h_max = 1//10, RK4())"
         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
         @test plain(sim) == join(["Simulation: built", "  input mode: live", deployment_line, "  log: no snapshots",
@@ -642,8 +642,12 @@ function test_show()
         @test compact(sim) == "Simulation(built)"
         init!(sim, set(u = (in = 1.0,)); log = false)
         attach!(sim, TailProbe(), NoClaim())
+        # The status is the last published one, boundary zero's here, from
+        # before the attach: a built simulation has none to print.
+        quiet_line = "  status: FrameworkStatus(2 writers, no occurrences, unpaced)"
         @test plain(sim) == join(["Simulation: initialized, frame 0 at t = 0.0", "  input mode: live", deployment_line,
-                                  "  log: off", "  devices: device 1 (TailProbe)", "  warnings: none"], "\n")
+                                  "  log: off", "  devices: device 1 (TailProbe)", quiet_line,
+                                  "  warnings: none"], "\n")
         # Each termination source with what it holds; `HookedRamp` and `Tripwire`
         # are test_failures.jl's.
         requested = Simulation(tick_alarmed(); Δt_frame = 1//10, Δt_base = 1//10)
@@ -654,7 +658,7 @@ function test_show()
         @test plain(requested) ==
               join(["Simulation: stopped, frame 9 at t = 0.9", "  input mode: live", ticked_line,
                     "  termination: ModelRequestedStop at t = 0.9, by stop/y, reason \"three ticks counted\"",
-                    "  log: 10 snapshots", "  devices: none", "  warnings: none"], "\n")
+                    "  log: 10 snapshots", "  devices: none", quiet_line, "  warnings: none"], "\n")
         @test compact(requested) == "Simulation(stopped, frame 9 at t = 0.9)"
         ended = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
         init!(ended, set(u = (in = 1.0,)))
@@ -690,9 +694,33 @@ function test_show()
         text = plain(racing)
         wait(task)
         @test startswith(text, "Simulation: running, frame ") && !occursin("\n  log:", text)
+        # The status is read as any task reads it, so a running simulation prints
+        # the last one published, boundary zero's or a frame's.
+        @test occursin("\n  devices: device 1 (TailProbe)\n  status: FrameworkStatus(", text)
         # The clock where the frame threw, past the record's last published boundary.
         @test startswith(plain(errored), "Simulation: errored, frame 1 at t = 0.05\n")
         @test occursin("\n  termination: LoopError at t = 0.0, StepError\n  log: 1 snapshot\n", plain(errored))
+        # A runtime warning lives in the status, never in the artifacts' lists
+        # (§13.2): a claimed face written through the harness writer is counted
+        # on the status line, above `warnings: none`. `step!` spawns no task, so
+        # the count holds on every thread layout.
+        claimed = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        attach!(claimed, Pad("d"), Enumerated("a"))
+        init!(claimed, set(u = (a = 0.0, b = 0.0)))
+        stage!(claimed, "a" => 1)
+        @test occursin("\n  status: FrameworkStatus(3 writers, no occurrences, unpaced)\n", plain(claimed))
+        step!(claimed; frames = 1)
+        @test endswith(plain(claimed), "\n  devices: device 1 (Pad)\n" *
+                                       "  status: FrameworkStatus(3 writers, 1 occurrence, unpaced)\n" *
+                                       "  warnings: none")
+        # A door that throws at boundary zero leaves the simulation built, and
+        # the earlier run's status off its display; `Mine` is fixtures.jl's.
+        warm = Simulation(fed(Mine(), "sig"); Δt_frame = 1//10)
+        init!(warm, set(u = (in = false,)))
+        step!(warm; frames = 1)
+        failure(() -> init!(warm, set(u = (in = true,))))
+        @test lifecycle(warm) === :built && latest(warm) !== nothing
+        @test !occursin("status:", plain(warm))
     end
 
     @testset "Series: the snapshots' span and each column's element type (§11.2, D-476)" begin
