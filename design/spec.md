@@ -11848,6 +11848,18 @@ forgettable ones. Those are the evaluations of the [RHS](#g-flow) (the continuou
 derivative function) at interior RK stage points and the guard evaluations at
 the trial points of ITP or Brent root-finding ([§10.4][s10-4]).
 
+**The cursor names no component outside a pass over the executor's entries**
+([D-499][d-499]). A pass is a sweep, a guard evaluation, a firing or a projection. Each
+dispatch writes the component and the function, and each pass clears both as
+it returns. A throw inside a stage skips the clear, so its frame names that
+stage. A throw of the framework's own code between passes reaches the catch
+with no component, as does an interrupt that lands there, and the rendered
+frame gives the phase alone. A stage's span is its dispatch, which holds the
+framework's check of the stage's return ([§9.5][s9-5]). No framework code that can
+throw runs between two dispatches of one pass, so the clear costs one store
+per pass. The phase stays the last one entered. A throw after a boundary's
+last pass, in publication for one, still reads as that phase's.
+
 ```julia
 # the cursor: one mutable field of the executor, overwritten per dispatch
 mutable struct ExecutionCursor
@@ -18417,6 +18429,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-496]: log.md#d-496--print-the-deployments-schedule-block-as-its-heading-alone-where-nothing-ticks
 [d-497]: log.md#d-497--print-the-latest-published-status-on-a-simulations-display
 [d-498]: log.md#d-498--exclude-a-harness-stage-and-a-roster-change-under-the-rosters-lock
+[d-499]: log.md#d-499--clear-the-execution-cursors-component-as-each-pass-over-the-entries-returns
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop
