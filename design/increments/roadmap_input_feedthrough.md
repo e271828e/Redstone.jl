@@ -287,20 +287,36 @@ post-sweep functions that need it each compute it.
 
 ## 6. The comparison with Simulink
 
-From memory, and to be checked before it enters the log or a companion.
+Checked against MathWorks' documentation on 2026-12-02, at release R2026b.
+One claim is supported and not stated, and the last paragraph marks it.
 
 An S-function flags each input port as direct feedthrough or not, and has
 one output function. So Simulink declares empty columns and cannot declare
 an empty row. A block that mixes outputs from state with outputs from
 inputs is split on the canvas, which is cheap where an integrator is its
-own block. The flag is trusted: an output function that reads an input
-flagged as not direct gets an undefined value.
+own block.
+
+The flag is trusted. The reference page of
+`ssSetInputPortDirectFeedThrough` reads a flag of 0 as saying that the
+input "is not used in `mdlOutputs` or `mdlGetTimeOfNextVarHit`". Of an
+input used all the same it says: "you might or might not see a delay of
+one simulation step in the input signal." The flag also defaults to 0, so
+a forgotten call is the unsafe case there. An unmarked input here is the
+conservative one.
 
 Redstone's components are large, because the fused idiom keeps a law and
 its integrator together. Mixed rows are the norm, so the row margin is the
 primary one here. With the mark it has both margins, and both are
-enforced. `pid_anti_windup.md`, section 11, notes that Simulink's PID
-block takes its tracking signal on a `TR` port.
+enforced.
+
+The PID Controller block feeds the difference between its `TR` port and
+its output to the integrator's input, through the gain `Kt`.
+`pid_anti_windup.md`, section 11, cites the same port. MathWorks' example
+"Bumpless Control Transfer Between Manual and PID Control" wires `TR` from
+the switch that feeds the plant, so the engaged block tracks its own
+output, as the standby pattern does. The page names no delay on that wire
+and says nothing of the port's feedthrough. That the block takes the
+signal with no delay is therefore supported and not stated.
 
 ## 7. The library's controllers
 
@@ -483,4 +499,3 @@ Open:
   under `(Float64, LinearizeDual)`, and that removing the mark restores
   the refusal.
 - That the narrowed stage entry steps without allocating.
-- The Simulink facts of section 6.
