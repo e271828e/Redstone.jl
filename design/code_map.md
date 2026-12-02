@@ -291,13 +291,9 @@ D-256, D-268, D-269, D-317.
 - The compiled writer `Writer` and `Batch`, and the staging cells
   `StagingCell`, with the staging shim `_normalize`, where every staging
   diagnostic is raised and the harness writer's two refusals are thrown,
-  `ArgumentInvalid` with call `:stage!` (§11.4, D-044, D-492), the CAS merge
-  `stage_batch!` over the positional `_merge`, and the drain's compiled
-  scatter `_apply!` (D-202).
-- `_normalize`'s race arm, which the spec does not state. A harness face that
-  a roster change racing the call released, off both the surface the call
-  read and the claim index, is discarded as `OutOfClaimEntry` with no
-  incumbent (§11.4, D-492).
+  `ArgumentInvalid` with call `:stage!` (§11.4, D-044, D-492, D-494), the
+  CAS merge `stage_batch!` over the positional `_merge`, and the drain's
+  compiled scatter `_apply!` (D-202).
 - The per-writer drain `_drain!`, which sim.jl's `drain!` reaches through the
   roster's thunks. It returns whether a batch reached the table, the report
   the frame's freshness reads (§10.3, D-447).
@@ -335,7 +331,7 @@ D-256, D-268, D-269, D-317.
 
 Spec: §10.3, §10.7, §11.1–§11.4, §11.8, §12.2, §12.4, §12.6, §13.2, §13.5, §14.4, D-023,
 D-027, D-038, D-044, D-133, D-137, D-202, D-203, D-250, D-255, D-256, D-269, D-316,
-D-317, D-406, D-440, D-447, D-492.
+D-317, D-406, D-440, D-447, D-492, D-494.
 
 ### `src/declare.jl`
 
@@ -1417,7 +1413,7 @@ Spec: §6.3, §10.2–§10.7, §11.1–§11.5, §11.8, §12.1–§12.7, §13.4�
 §14, §14.1, §14.5, §14.6, §14.8, §14.10, D-027, D-101, D-198, D-203, D-218,
 D-219, D-223, D-232, D-233, D-250, D-253, D-254, D-255, D-256, D-260, D-261,
 D-268, D-269, D-270, D-274, D-316, D-317, D-318, D-319, D-407, D-429, D-445,
-D-447, D-450, D-451, D-452, D-474.
+D-447, D-450, D-451, D-452, D-474, D-492, D-494.
 
 ### `src/stepper.jl`
 

@@ -161,9 +161,10 @@ Traps the code does not warn about, each hit more than once while building.
   clocks (D-455); a derived index takes the helper its sibling door uses;
 - **a test that stages a root input reads it back with `get_input_face`** and
   pins the snapshot where it changes: `stage!` refuses a misspelled face at
-  its caller, but discards a face a rostered device claims into the harness
-  writer's diagnostic cell, never to the caller, and a write staged after
-  `step!` to a boundary reaches that boundary's tick one frame late;
+  its caller, but discards a face a rostered device claims, its value
+  converting, into the harness writer's diagnostic cell, never to the
+  caller, and a write staged after `step!` to a boundary reaches that
+  boundary's tick one frame late;
 - **`checkpoint` is refused after a `t*` stop and after an abandoned
   frame**, a stop at a step end inside a frame included. A test that
   checkpoints a stopped run stops it at a frame top: `t_end`, a stop request

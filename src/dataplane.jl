@@ -409,48 +409,51 @@ while stopped waits in the cell exactly as its entries wait in the staging
 cell.
 
 The harness writer's caller stands at the faulty line, so the two findings
-that are facts of the build, a face that names none of `root_inputs` and an
-unconvertible value, are refused there as `ArgumentInvalid` — the two checks
-of a condition's `u` entry (§14.3). They are collected over the call and
-thrown together, and nothing of the call is staged or recorded. A face a
-rostered claim covers is a fact of the roster: it is discarded under
-`ClaimedFaceEntry`, naming the incumbent, and the rest of the batch stands.
+that are facts of the build, a face that names none of the root inputs and a
+value that does not convert to its root input's declared type, are refused
+there as `ArgumentInvalid` — the two checks of a condition's `u` entry
+(§14.3). A root input off the surface has its value checked before the roster
+is read (D-494). The refusals are collected over the call and thrown together,
+and nothing of the call is staged or recorded. A face a rostered claim covers
+is a fact of the roster: with a value that converts, it is discarded under
+`ClaimedFaceEntry`, naming the incumbent and carrying the value as written,
+and the rest of the batch stands.
 
 The out-of-schema kind discriminates by writer (§11.3, Appendix C). A harness
 face a roster change racing the call has released is off both the surface the
-call read and the index, and is discarded under `OutOfClaimEntry`. `claimed_by`
-is the exclusivity index the roster maintains; `device` identifies a device
-writer and `nothing` the harness; `root_inputs`, the root's input faces, are
-read for the harness alone; `site` distinguishes ordinary staging from an
-attach's renormalization in the `ClaimedFaceEntry` payload. Returns `nothing`
-for a batch with no surviving entry.
+call read and the index, and is discarded under `OutOfClaimEntry` once its
+value converts. `claimed_by` is the exclusivity index the roster maintains;
+`device` identifies a device writer and `nothing` the harness; `layout`, the
+one the writers are compiled from, is read for the harness alone, for the root
+inputs and the declared type of a face off the surface; `site` distinguishes
+ordinary staging from an attach's renormalization in the `ClaimedFaceEntry`
+payload. Returns `nothing` for a batch with no surviving entry.
 """
 function _normalize(writer::Writer, entries, claimed_by::Dict{Symbol,String},
                     cell::DiagCell; device::Union{Nothing,String} = nothing,
-                    root_inputs = (), site::Symbol = :staging)
+                    layout = nothing, site::Symbol = :staging)
     staged = Any[writer.blank.staged...]
     mask = fill(false, length(writer.faces))
     findings = Diagnostic[]
     for (key, value) in entries
         face = Symbol(key)
         face_position = findfirst(==(face), writer.faces)
-        if face_position === nothing
-            incumbent = get(claimed_by, face, nothing)
-            if device !== nothing
-                push!(findings, OutOfClaimEntry(face, value, writer.faces, incumbent))
-            elseif !(face in root_inputs)
-                push!(findings, ArgumentInvalid(call = :stage!, reason = :unknown_root_input,
-                                                argument = face, value = value,
-                                                vocabulary = collect(Symbol, root_inputs)))
-            elseif incumbent !== nothing
-                push!(findings, ClaimedFaceEntry(face, incumbent, value, site))
-            else    # a roster change racing this call released the face after `writer` was read
-                push!(findings, OutOfClaimEntry(face, value, writer.faces, nothing))
-            end
+        if face_position === nothing && device !== nothing
+            push!(findings, OutOfClaimEntry(face, value, writer.faces,
+                                            get(claimed_by, face, nothing)))
+            continue
+        elseif face_position === nothing && !any(r -> first(r) === face, layout.root_inputs)
+            root_faces = Symbol[f for (f, _) in layout.root_inputs]
+            push!(findings, ArgumentInvalid(call = :stage!, reason = :unknown_root_input,
+                                            argument = face, value = value,
+                                            vocabulary = root_faces))
             continue
         end
-        declared = writer.types[face_position]
-        staged[face_position] = try
+        # A harness face off the surface is a root input still, and its value is
+        # checked against the declared type before the roster is read (D-494).
+        declared = face_position === nothing ? _port_type(layout.addr[("", face)]) :
+                                               writer.types[face_position]
+        converted = try
             convert(declared, value)
         catch
             push!(findings, device !== nothing ? EntryTypeMismatch(face, value, declared) :
@@ -458,6 +461,16 @@ function _normalize(writer::Writer, entries, claimed_by::Dict{Symbol,String},
                                             argument = face, value = value, related = declared))
             continue
         end
+        if face_position === nothing
+            incumbent = get(claimed_by, face, nothing)
+            if incumbent !== nothing
+                push!(findings, ClaimedFaceEntry(face, incumbent, value, site))
+            else    # a roster change racing this call released the face after `writer` was read
+                push!(findings, OutOfClaimEntry(face, value, writer.faces, nothing))
+            end
+            continue
+        end
+        staged[face_position] = converted
         mask[face_position] = true
     end
     any(d -> d isa ArgumentInvalid, findings) &&

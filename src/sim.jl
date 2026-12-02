@@ -2616,10 +2616,12 @@ end
 
 # --- the data plane (§11): staging, the drain, publication ---------------------
 
-# Design: §11.1, §11.3, §11.4, §11.8, §12.7, D-192, D-451, D-492.
+# Design: §11.1, §11.3, §11.4, §11.8, §12.7, D-192, D-451, D-492, D-494.
 # The harness writer (§11.3). The coalescing policy is a CAS merge (§11.4).
 # Every check runs here, on the writer's side, in the one shim. The two that are
-# facts of the build are refused at the caller, and a claimed face is recorded.
+# facts of the build are refused at the caller, a claimed face's value checked
+# before its claim (D-494), and a claimed face of a value that converts is
+# recorded.
 # A device stages through the handle its `attach!` returned,
 # `stage!(handle, writes...)` in devices.jl, the same shim against its own claim
 # set, every finding recorded.
@@ -2640,13 +2642,14 @@ is discarded as that advance ends. Batches merge, the newest value winning per
 
 A face that names no root input, and a value that does not convert to its root
 input's type, are refused as `ArgumentInvalid`. The refusal names every such
-write of the call, and nothing of the call is staged.
+write of the call, and nothing of the call is staged or recorded.
 
 A face a [rostered](@ref g-roster) [device](@ref g-device)
 [claims](@ref g-claim) lies outside the harness writer's
-[surface](@ref g-write-surface) and is discarded as `ClaimedFaceEntry`. The rest
-of the batch stands, and the finding goes to the harness writer's
-[diagnostic cell](@ref g-diagnostic-cell), not to the caller. A rostered
+[surface](@ref g-write-surface). A write to it of a value that converts is
+discarded as `ClaimedFaceEntry` and recorded in the harness writer's
+[diagnostic cell](@ref g-diagnostic-cell), not thrown to the caller. The rest of
+the batch stands, unless another write refuses the call. A rostered
 [greedy](@ref g-greedy-claim) device leaves the harness writer no face at all.
 
 A device stages through its [`DeviceHandle`](@ref) against its own claim, where
@@ -2656,7 +2659,7 @@ function stage!(sim::Simulation, writes::Pair...)
     plane = sim.plane
     harness = plane.harness
     batch = _normalize(harness, writes, plane.claimedby, plane.harness_diag;
-                       root_inputs = sim.model.deployment.build.structure.root_inputs)
+                       layout = sim.model.exec.act.layout)
     batch === nothing || stage_batch!(harness, batch)
     nothing
 end

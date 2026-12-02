@@ -174,8 +174,9 @@ function test_roster()
         attach!(sim, dev, Enumerated("a"))
         @test sim.plane.harness.faces == [:b]
         init!(sim, set(u = (a = 0.0, b = 0.0)))
-        stage!(sim, "a" => 1.0)                          # claimed: rejected into the harness cell
-        stage!(sim, "b" => 2.0)
+        # The claimed face is rejected into the harness cell, and the rest of
+        # its call stands.
+        stage!(sim, "a" => 1.0, "b" => 2.0)
         step!(sim; frames = 1)
         @test signal(sim, "", :a) === 0.0
         @test signal(sim, "", :b) === 2.0
@@ -204,6 +205,54 @@ function test_roster()
               refused.vocabulary == [:a, :b]
         @test isempty((@atomic sim.plane.harness_diag.batch).ring)
         @test (@atomic sim.plane.harness.cell.pending) === nothing
+    end
+
+    @testset "the harness writer checks a value against its root input's type before the roster (§11.4, D-494)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        attach!(sim, Pad("d"), Enumerated("a"))
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        # A value of the wrong type is a fact of the build under any roster, so
+        # a claimed face's is refused as a headless one is.
+        refusal = @test_throws DiagnosticError{Vector{Diagnostic}} stage!(sim, "a" => "high")
+        refused = only(diagnostics(refusal.value))
+        @test (refused.call, refused.reason, refused.argument) == (:stage!, :unconvertible, :a)
+        @test refused.value == "high" && refused.related === Float64
+        @test isempty((@atomic sim.plane.harness_diag.batch).ring)
+        @test (@atomic sim.plane.harness.cell.pending) === nothing
+        # Beside an entry that would stand, the refusal is collected with the
+        # call's others, and the call stages and records nothing.
+        refusal = @test_throws DiagnosticError stage!(sim, "b" => 2.0, "a" => "high", "bb" => 1.0)
+        @test [(d.reason, d.argument) for d in diagnostics(refusal.value)] ==
+              [(:unconvertible, :a), (:unknown_root_input, :bb)]
+        @test isempty((@atomic sim.plane.harness_diag.batch).ring)
+        @test (@atomic sim.plane.harness.cell.pending) === nothing
+        # A value that converts leaves the claim to decide: recorded as the
+        # caller wrote it, the rest of the call standing.
+        stage!(sim, "a" => 1, "b" => 2)
+        entry = only((@atomic sim.plane.harness_diag.batch).ring)
+        @test entry isa ClaimedFaceEntry && entry.face === :a && entry.value === 1 &&
+              entry.incumbent == "device 1 (Pad)"
+        step!(sim; frames = 1)
+        @test signal(sim, "", :a) === 0.0 && signal(sim, "", :b) === 2.0
+    end
+
+    @testset "a face a racing roster change released is recorded, never refused (§11.4, D-492)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        dev = Pad("d")
+        attach!(sim, dev, Enumerated("a"))
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        # A `stage!` racing a roster change can read the harness writer compiled
+        # before a `detach!` and the claim index after it. The released face is
+        # a root input off both, recorded with no incumbent, the rest standing.
+        # The arm's record is `pending.md`'s bullet on the claim index.
+        stale = sim.plane.harness
+        detach!(sim, dev)
+        batch = Redstone._normalize(stale, ("a" => 1.0, "b" => 2.0), sim.plane.claimedby,
+                                    sim.plane.harness_diag; layout = sim.model.exec.act.layout)
+        @test batch !== nothing && batch.mask == (true,)
+        entry = only((@atomic sim.plane.harness_diag.batch).ring)
+        @test entry isa OutOfClaimEntry && entry.face === :a && entry.incumbent === nothing &&
+              entry.surface == [:b]
     end
 
     @testset "the recompilation seam: a pending harness batch is renormalized at attach (§11.4)" begin
