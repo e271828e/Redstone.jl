@@ -1,0 +1,20 @@
+tree: /Users/miguel/.julia/dev/Redstone.jl-worktrees/input_mark_land_probes/base508
+== chapter 6: the engage on `piloted`
+switch at 30.2000: selected δe jump -6.2753e-04; actuator δe change act[k]-act[k-1] 0.0000e+00, act[k+1]-act[k] -3.0605e-05
+== the 50 m step, standby gaps
+standby tracker: peak 0.5268 at 5.0100, back under 0.1 at 5.0500 (50 ms after the step)
+  over [5.5, 60): δe 0.0330  δt 0.0518
+  over [15, 60): δe 0.0112  δt 0.0172
+standby cascade over [15, 60): δe 0.0108  δt 0.0168
+== handovers
+C→T at 60 s steady           t 60.2000  δe 3.7036e-03  δt 2.6821e-03  actuator 2.2668e-04
+T→C at 60 s steady           t 60.2000  δe 3.2152e-03  δt 2.1771e-04  actuator 8.2896e-05
+C→T at 10 s mid-climb        t 10.2000  δe 1.3487e-02  δt 1.7733e-02  actuator 6.7440e-04
+T→C at 10 s mid-climb        t 10.2000  δe 3.6391e-04  δt 1.2676e-02  actuator 1.7634e-04
+C→T at 7 s pull-up           t 7.2000  δe 2.7744e-02  δt 5.5377e-03  actuator 1.0756e-03
+T→C at 7 s pull-up           t 7.2000  δe 4.8776e-03  δt 1.9412e-03  actuator 6.1234e-05
+== the tour
+65.2: tick's jump -2.5396e-03; sel(65.3) - sel(65.2) -2.5753e-02; sel(65.3) - sel(65.1975) -2.8293e-02; largest |sel - sel(65.2)| over (65.2, 65.3] 2.5753e-02
+actuator after 65.2: largest change over 0.1 s 6.3522e-04
+actuator after 120.2: largest change over 0.1 s 1.0568e-04
+actuator after 150.2: largest change over 0.1 s 2.4744e-04

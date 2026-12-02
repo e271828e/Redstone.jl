@@ -73,7 +73,17 @@ piloted(solution; noise_psd = sensor_noise_psd) =
 --- output ---
 piloted (generic function with 1 method)
 
-=== block 5: import Redstone: combine
+=== block 5: import Redstone: u_types
+--- code ---
+import Redstone: u_types
+import Redstone.Library: DiscretePID
+
+u_types(DiscretePID(Kp = 1.0, Tt = 0.02, hold = true, tracking = true))
+
+--- output ---
+(r = Float64, y = Float64, saturation = Redstone.NoFeedthrough{Int8}, engaged = Redstone.NoFeedthrough{Bool}, v = Redstone.NoFeedthrough{Float64})
+
+=== block 6: import Redstone: combine
 --- code ---
 import Redstone: combine
 
@@ -83,7 +93,7 @@ hand_flown(solution) = combine(cruise(solution),
 --- output ---
 hand_flown (generic function with 1 method)
 
-=== block 6: import Redstone: init!, step!, stage!, run!
+=== block 7: import Redstone: init!, step!, stage!, run!
 --- code ---
 import Redstone: init!, step!, stage!, run!
 
@@ -109,9 +119,10 @@ Simulation: stopped, frame 36000 at t = 90.0
   termination: EndTimeReached at t = 90.0
   log: 36001 snapshots
   devices: none
+  status: FrameworkStatus(2 writers, no occurrences, unpaced)
   warnings: none
 
-=== block 7: import Redstone: series, reads, get_output, get_input_face, get_output_face
+=== block 8: import Redstone: series, reads, get_output, get_input_face, get_output_face
 --- code ---
 import Redstone: series, reads, get_output, get_input_face, get_output_face
 
@@ -128,7 +139,7 @@ first_time(flags) = flight.t[findfirst(flags)]
 --- output ---
 (pull = 5.0025, engage = 30.0025, engaged = 30.2)
 
-=== block 8: using CairoMakie
+=== block 9: using CairoMakie
 --- code ---
 using CairoMakie
 
@@ -147,7 +158,7 @@ fig
 
 --- figure: engage-4450d65d.png ---
 
-=== block 9: (δe = maximum(abs, (flight.δe_auto - flight.δe)[window(8, 30)]),
+=== block 10: (δe = maximum(abs, (flight.δe_auto - flight.δe)[window(8, 30)]),
 --- code ---
 (δe = maximum(abs, (flight.δe_auto - flight.δe)[window(8, 30)]),
  δt = maximum(abs, (flight.δt_auto - flight.δt)[window(5, 30)]))
@@ -155,7 +166,7 @@ fig
 --- output ---
 (δe = 0.004794240083171881, δt = 0.02552793819197685)
 
-=== block 10: around = window(29.8, 31)
+=== block 11: around = window(29.8, 31)
 --- code ---
 around = window(29.8, 31)
 fig = Figure()
@@ -169,7 +180,7 @@ fig
 
 --- figure: engage-e9237068.png ---
 
-=== block 11: k = findfirst(flight.engaged)
+=== block 12: k = findfirst(flight.engaged)
 --- code ---
 k = findfirst(flight.engaged)
 (t = flight.t[k], δe = flight.δe[k] - flight.δe[k - 1], δt = flight.δt[k] - flight.δt[k - 1],
@@ -178,7 +189,7 @@ k = findfirst(flight.engaged)
 --- output ---
 (t = 30.2, δe = -0.000627529120489221, δt = 0.010586745495292038, δe_steady = 0.002357464770672439)
 
-=== block 12: fig = Figure()
+=== block 13: fig = Figure()
 --- code ---
 fig = Figure()
 ax = Axis(fig[1, 1]; ylabel = "h (m)", xlabel = "t (s)")
@@ -188,14 +199,14 @@ fig
 
 --- figure: engage-50073722.png ---
 
-=== block 13: (by_hand = extrema(flight.h[by_hand]), held = maximum(abs, flight.h[window(80, 90)] .- 1000))
+=== block 14: (by_hand = extrema(flight.h[by_hand]), held = maximum(abs, flight.h[window(80, 90)] .- 1000))
 --- code ---
 (by_hand = extrema(flight.h[by_hand]), held = maximum(abs, flight.h[window(80, 90)] .- 1000))
 
 --- output ---
 (by_hand = (988.024963078453, 1016.7352363970014), held = 0.059635442778699144)
 
-=== block 14: import RedstoneExamples
+=== block 15: import RedstoneExamples
 --- code ---
 import RedstoneExamples
 
@@ -208,7 +219,7 @@ series(shipped, reads(h = get_output_face("h"))).h == flight.h
 --- output ---
 true
 
-=== block 15: import RedstoneExamples: piloted, hand_flown
+=== block 16: import RedstoneExamples: piloted, hand_flown
 --- code ---
 import RedstoneExamples: piloted, hand_flown
 

@@ -1,0 +1,83 @@
+== block
+(r = Float64, y = Float64, saturation = Redstone.NoFeedthrough{Int8}, engaged = Redstone.NoFeedthrough{Bool}, v = Redstone.NoFeedthrough{Float64})
+== show(build)
+Build: 23 components (6 continuous, 17 discrete); activations: Float64; no warnings
+  Structure: 23 components, no anchors, 3 rate scopes; root inputs: h_ref, V_ref, δe_pilot, δt_pilot, engage
+    components:
+      path                      tier        anchor  Dₐ  Φₐ  rates
+      plant                     continuous  A₀      1   0   —
+      sensing/imu/q_noise       discrete    A₀      1   0   imu = Relative(1, 0)
+      sensing/imu/q_meas        discrete    A₀      1   0   imu = Relative(1, 0)
+      sensing/ins/θ_noise       discrete    A₀      4   0   ins = Relative(4, 0)
+      sensing/ins/θ_meas        discrete    A₀      4   0   ins = Relative(4, 0)
+      sensing/ins/γ_noise       discrete    A₀      4   0   ins = Relative(4, 0)
+      sensing/ins/γ_meas        discrete    A₀      4   0   ins = Relative(4, 0)
+      sensing/air_data/h_noise  discrete    A₀      20  0   air_data = Relative(20, 0)
+      sensing/air_data/h_meas   discrete    A₀      20  0   air_data = Relative(20, 0)
+      sensing/air_data/V_noise  discrete    A₀      20  0   air_data = Relative(20, 0)
+      sensing/air_data/V_meas   discrete    A₀      20  0   air_data = Relative(20, 0)
+      cascade/h_ctl             discrete    A₀      20  0   h_ctl = Relative(20, 0)
+      cascade/θ_ctl             discrete    A₀      4   0   θ_ctl = Relative(4, 0)
+      cascade/q_ctl             discrete    A₀      1   0   q_ctl = Relative(1, 0)
+      cascade/V_ctl             discrete    A₀      20  0   V_ctl = Relative(20, 0)
+      cascade/free              continuous  A₀      1   0   —
+      selection/latch           discrete    A₀      20  0   latch = Relative(20, 0)
+      selection/select_δe       continuous  A₀      1   0   —
+      selection/select_δt       continuous  A₀      1   0   —
+      actuators/δe_limiter      discrete    A₀      1   0   —
+      actuators/δe_lag          continuous  A₀      1   0   —
+      actuators/δt_limiter      discrete    A₀      1   0   —
+      actuators/δt_lag          continuous  A₀      1   0   —
+    rate scopes:
+      path              key       anchor  Dₐ  Φₐ
+      sensing/imu       imu       A₀      1   0
+      sensing/ins       ins       A₀      4   0
+      sensing/air_data  air_data  A₀      20  0
+    anchors:
+      anchor  Δt       τ     scope  key
+      A₀      Δt_base  0//1  —      —
+    input routes:
+      h_ref → cascade/h_ref → cascade/h_ctl/r                  pinned by tier
+      V_ref → cascade/V_ref → cascade/V_ctl/r                  pinned by tier
+      δe_pilot → selection/δe_pilot → selection/select_δe/in2
+      δt_pilot → selection/δt_pilot → selection/select_δt/in2
+      engage → selection/engage → selection/latch/u
+    output routes:
+      h → plant/h
+  Outputs: execution order over 23 components
+    component                 stage 1           stage 2
+    plant                     V, γ, θ, q, h, α  —
+    sensing/imu/q_noise       y                 —
+    sensing/imu/q_meas        —                 y
+    sensing/ins/θ_noise       y                 —
+    sensing/ins/θ_meas        —                 y
+    sensing/ins/γ_noise       y                 —
+    sensing/ins/γ_meas        —                 y
+    sensing/air_data/h_noise  y                 —
+    sensing/air_data/h_meas   —                 y
+    sensing/air_data/V_noise  y                 —
+    sensing/air_data/V_meas   —                 y
+    cascade/free              y                 —
+    selection/latch           y                 —
+    actuators/δe_lag          y                 —
+    actuators/δt_lag          y                 —
+    cascade/h_ctl             saturated         u, u_raw
+    cascade/V_ctl             saturated         u, u_raw
+    cascade/θ_ctl             saturated         u, u_raw
+    selection/select_δt       —                 y
+    cascade/q_ctl             saturated         u, u_raw
+    actuators/δt_limiter      —                 y
+    selection/select_δe       —                 y
+    actuators/δe_limiter      —                 y
+  feedthrough: sensing/air_data/h_meas/y → cascade/h_ctl/y, sensing/air_data/V_meas/y → cascade/V_ctl/y, cascade/h_ctl/u → cascade/θ_ctl/r, sensing/ins/θ_meas/y → cascade/θ_ctl/y, cascade/V_ctl/u → selection/select_δt/in1, cascade/θ_ctl/u → cascade/q_ctl/r, sensing/imu/q_meas/y → cascade/q_ctl/y, selection/select_δt/y → actuators/δt_limiter/u, cascade/q_ctl/u → selection/select_δe/in1, selection/select_δe/y → actuators/δe_limiter/u
+  Events: no events over 23 components
+  warnings: none
+== execution order: ["plant", "sensing/imu/q_noise", "sensing/imu/q_meas", "sensing/ins/θ_noise", "sensing/ins/θ_meas", "sensing/ins/γ_noise", "sensing/ins/γ_meas", "sensing/air_data/h_noise", "sensing/air_data/h_meas", "sensing/air_data/V_noise", "sensing/air_data/V_meas", "cascade/free", "selection/latch", "actuators/δe_lag", "actuators/δt_lag", "cascade/h_ctl", "cascade/V_ctl", "cascade/θ_ctl", "selection/select_δt", "cascade/q_ctl", "actuators/δt_limiter", "selection/select_δe", "actuators/δe_limiter"]
+cascade/q_ctl: tier DISCRETE, stage1 [:saturated], stage2 [:u, :u_raw], withheld [:saturation, :engaged, :v], feedthrough faces [:r, :y]
+cascade/V_ctl: tier DISCRETE, stage1 [:saturated], stage2 [:u, :u_raw], withheld [:saturation, :engaged, :v], feedthrough faces [:r, :y]
+selection/select_δe: tier CONTINUOUS, stage1 Symbol[], stage2 [:y], withheld Symbol[], feedthrough faces [:in1, :in2, :select]
+selection/select_δt: tier CONTINUOUS, stage1 Symbol[], stage2 [:y], withheld Symbol[], feedthrough faces [:in1, :in2, :select]
+terminal producer of cascade/q_ctl/v: ("selection/select_δe", :y)
+terminal producer of cascade/V_ctl/v: ("selection/select_δt", :y)
+terminal producer of selection/select_δe/in1: ("cascade/q_ctl", :u)
+terminal producer of selection/select_δt/in1: ("cascade/V_ctl", :u)

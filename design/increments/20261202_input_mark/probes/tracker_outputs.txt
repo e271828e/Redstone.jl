@@ -377,6 +377,7 @@ Simulation: stopped, frame 76000 at t = 190.0
   termination: EndTimeReached at t = 190.0
   log: 65537 snapshots
   devices: none
+  status: FrameworkStatus(2 writers, no occurrences, unpaced)
   warnings: none
 
 === block 18: flight = series(sim, reads(mode = get_output("selection/latch"), δe = get_output("selection/select_δe"),

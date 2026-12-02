@@ -1,0 +1,67 @@
+Test Summary: | Pass  Total  Time
+leaves        |  165    165  0.6s
+Test Summary: | Pass  Total  Time
+declare       |   64     64  0.1s
+Test Summary: | Pass  Total   Time
+assembly      |  398    398  17.7s
+Test Summary: | Pass  Total   Time
+store         |  114    114  14.8s
+  Dual sweep: 149 covered, 63 skipped, 115 refused at nominal, in 32.3 s
+Test Summary: | Pass  Total     Time
+build         |  458    458  1m09.3s
+Test Summary: | Pass  Total     Time
+library       | 3549   3549  7m34.0s
+Test Summary: | Pass  Total   Time
+executor      |  122    122  39.7s
+Test Summary: | Pass  Total  Time
+continuous    |   25     25  3.6s
+Test Summary: | Pass  Total   Time
+discrete      |  317    317  15.4s
+Test Summary: | Pass  Total   Time
+stepper       |  117    117  30.3s
+Test Summary: | Pass  Total   Time
+events        |  117    117  14.0s
+Test Summary: | Pass  Total   Time
+localization  |   91     91  26.7s
+Test Summary: | Pass  Total   Time
+lattices      |  228    228  14.0s
+Test Summary: | Pass  Total   Time
+adaptive      |  131    131  29.5s
+Test Summary: | Pass  Total  Time
+dataplane     |   48     48  4.7s
+Test Summary: | Pass  Total  Time
+roster        |   99     99  4.1s
+Test Summary: | Pass  Total  Time
+bindings      |   66     66  1.7s
+Test Summary: | Pass  Total   Time
+devices       |  334    334  13.3s
+Test Summary: | Pass  Total   Time
+log           |  106    106  21.2s
+Test Summary: | Pass  Total   Time
+trace         |  611    611  31.1s
+Test Summary: | Pass  Total   Time
+readers       |  317    317  17.2s
+Test Summary: | Pass  Total   Time
+conditions    |  186    186  12.8s
+Test Summary: | Pass  Total     Time
+trim          |  331    331  1m51.1s
+Test Summary: | Pass  Total     Time
+linearize     |  194    194  1m07.2s
+Test Summary: | Pass  Total  Time
+diagnostics   | 1117   1117  5.3s
+Test Summary: | Pass  Total     Time
+failures      |  329    329  1m13.4s
+Test Summary: | Pass  Total   Time
+lifecycle     |  465    465  10.6s
+Test Summary: | Pass  Total  Time
+show          |  244    244  3.1s
+Test Summary: | Pass  Total   Time
+descriptor    |  930    930  15.2s
+Test Summary: | Pass  Total  Time
+precompile    |    1      1  1.3s
+Test Summary: |  Pass  Total      Time
+Redstone      | 11274  11274  18m43.3s
+real 1498.50
+user 1334.05
+sys 167.58
+exit 0

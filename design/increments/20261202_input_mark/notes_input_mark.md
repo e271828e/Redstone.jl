@@ -1,43 +1,37 @@
 # Notes: the input mark
 
-The increment that adds `NoFeedthrough{V}`, a mark on an input that no
-output stage reads. The item is the first bullet of `../../pending.md`'s
-work order. The design, the analysis behind it and the rulings R1 to R10
-are `../roadmap_input_feedthrough.md`. This file holds the rulings of the
-readings round with their reasons, the state of the prototype, and what
-the increment still owes. When the prototype settles it becomes the
-increment's record.
+The record of the increment that adds `NoFeedthrough{V}`, a mark on an input
+that no output stage reads. The item is the first bullet of
+`../../pending.md`'s work order. The design is D-500 with §5.2, §5.3, §5.4
+and §8.2. The analysis behind it and the rulings R1 to R10 are
+`../roadmap_input_feedthrough.md`. The prototype is the implementation, so
+no brief was written, and this file holds what the spec, the log and the
+roadmap do not: the rulings of the readings round, the shape built, the
+measurements, what the tests pin, the bookkeeping, what is out of scope and
+the cold review's charter.
 
 ## 1. The state on 2026-12-02
 
-- The two renames that precede the mark are landed, D-495 and the
-  integral term's, so the stage is `y_feedthrough` and the controllers'
-  state is `u_int`.
-- The prototype is built and verified, and it is the implementation. Two
-  high-tier agents built it in the scratch worktree
-  `/Users/miguel/.julia/dev/Redstone.jl-worktrees/input_mark`, cut at
-  `a1f8656a`, with its changes uncommitted. The first stopped at its
-  context limit with the scope built. The second finished the
-  verification and applied the rulings of section 2.
+- The two renames that precede the mark are landed, D-495 and the integral
+  term's, so the stage is `y_feedthrough` and the controllers' state is
+  `u_int`.
+- The docs are landed, before the code. `508be433` holds the spec, D-500
+  with its annotations, the companion `../../companions/feedthrough_table.md`
+  and the five companions swept. `2377e1fa` holds R38 of
+  `../roadmap_tutorial.md`. `f3bf90fd` corrects eight figures of
+  `../../companions/longitudinal_aircraft.md`, section 3 below.
+- The prototype is built, rebased and verified. Two high-tier agents built
+  it in the scratch worktree `../Redstone.jl-worktrees/input_mark`, cut at
+  `a1f8656a`. A third rebased it onto `508be433` in
+  `../Redstone.jl-worktrees/input_mark_land` and ran the whole verification
+  again there.
 - Its patch is `input_mark_tip.patch` in this folder, taken against
-  `a1f8656a`: 24 files, 652 lines added and 373 removed. It carries the
-  `code_map.md` entries.
-- **The patch no longer applies as it stands.** Master moved past
-  `a1f8656a` while the prototype ran, to `56eabf62` and beyond, and
-  another session holds uncommitted work in `src/build.jl`,
-  `src/model.jl` and `src/show.jl`, which the patch touches. `git apply
-  --check` fails first on `design/code_map.md`. The landing rebases it,
-  and reruns the gate on the result.
-- The two agents' reports are `prototype/report_1.md` and
-  `prototype/report_2.md`, and their notes `prototype/agents_notes.md`.
-  `probes/` holds their probe scripts, the mutants' driver and results,
-  the pages' outputs and the tails of the last gate and examples runs.
-  The scratch beside the worktree still holds the full logs, in
-  `input_mark_probes/`.
-- Both agents have reported, and none is running. They answered the
-  session `input-mark`, which closes here at its context limit. Section 6
-  is its handover.
-- Nothing of the increment's code or docs is in the real tree.
+  `508be433`. Section 4 gives its size. It carries the `code_map.md`
+  entries and the tutorial's section of R10.
+- The reports are `prototype/report_1.md` and `prototype/report_2.md` for
+  the build and `prototype/report_3.md` for the rebase. `probes/` holds the
+  probe scripts, the mutants' driver and both runs' results, the pages'
+  outputs and the tails of the gate and examples runs.
 
 ## 2. The readings round
 
@@ -91,22 +85,37 @@ to all of them:
   their two delays and the faces `δe_prev` and `δt_prev`.
 - `show` gains nothing. Its `feedthrough:` line loses the edge.
 
+Ruled by the user later the same day, on the tutorial's section for R10:
+
+- **R14. The section "The tracking wires" shows the mark in a code block**,
+  a PID's `u_types` printed, and does not ask the reader to take it on
+  faith.
+- **R15. The section's last paragraph stays**, worded so that the framework
+  enforces the commitment a mark makes and does not trust it.
+- **R16. `roadmap_tutorial.md` takes the amendments** of the roadmap's
+  section 8 as its R38: R5's clause, R33's sentence and row 6 of the arc.
+
 ## 3. What the verification measured
 
-All figures are on the final worktree, after every ruling.
+All figures are on the rebased tree at `508be433`, after every ruling.
+The figures at the cut are in `prototype/report_2.md`.
 
-- **The gate:** 11257 of 11257, in 12m51s. The `Dual` sweep covers 149,
-  skips 63, its pinned count unchanged, and refuses 115.
+- **The gate:** 11274 of 11274. The cut read 11257, and the 17 more are
+  master's own new tests. The `Dual` sweep covers 149, skips 63 and
+  refuses 115, as at the cut. The run took 18m43s on a machine that other
+  sessions were loading, against 12m51s at the cut.
 - **The examples:** 337 of 337.
 - **The mutants:** 23 run, each alone on its routed runner, and all 23
-  killed. `probes/mutants/results.tsv` lists them. One survived at first,
-  the runtime reason for a bare marked contract read whole, and a fixture
-  was added that kills it.
-- **Two weak pins, accepted by the agent and not yet by the user.** The
-  mutants that drop the trackers' mark on `z`, or on a scheduled `K_int`
-  or `Tt`, die only on the `u_types` equalities. No test builds a loop
-  through those faces. The cold review should weigh a build test.
-- **The roadmap's probes**, each answered:
+  killed, with the failure counts of the cut. Section 5 lists them.
+- **The docs builds:** the pages build of `engage` and `tracker` passes,
+  and every output equals the cut's, the new block of R10 and master's
+  D-497 status line apart. So every number in both pages holds. The
+  whole-site build passes too, with no warning but the deployment's skip,
+  so the four controllers' links to `NoFeedthrough` resolve.
+- **The docstring roster:** 201 entries and 221 docstrings, against the
+  base's 200 and 220, with every check empty.
+- **The roadmap's probes**, each answered at the cut and pinned by tests
+  that pass on the rebased tree:
   - The standby loop with no delay builds for all four controllers under
     `(Float64, LinearizeDual)`. A wrapper that strips a PID's marks
     brings the refusal back.
@@ -116,19 +125,132 @@ All figures are on the final worktree, after every ruling.
   - The narrowed stage steps at 0 B.
   - Four places read a raw `u_types` entry: the tier's classification,
     the descriptor's faces, the new `withheld_faces`, and the refusal of
-    an unseedable tap, which R13 covers.
-- **The docs build** of the engage and tracker pages passes. Every number
-  in `engage.md` holds. Two in `tracker.md` moved and are corrected, the
-  elevator's jumps from 0.0025 and 0.0028 rad to 0.0026 and 0.0027.
-  `longitudinal_aircraft.md` quotes the old pair and owes the same. The
-  whole-site build, which alone checks the docstrings' links, was not
-  run.
-- **A side effect to know.** One probe ran the README's `Pkg.add(url = …)`
-  block in the worktree's test environment. Pkg fetched the public
-  repository into the depot and failed before it wrote anything. The
-  worktree's `Manifest.toml` is identical to the real tree's.
+    an unseedable tap, which R13 covers. The rebase swept again and found
+    the same four.
+- **The companion's unpinned figures.** `longitudinal_aircraft.md`,
+  section 4, quotes twenty figures of the handovers that no test pins.
+  `probes/p_companion.jl` reproduces all twenty on the tree with the
+  delays, which validates its methods, and reads eight of them moved on
+  the rebased tree. They are the standby cascade's gaps and the jumps of
+  a handover into the cascade, which is where the delays' removal changes
+  what the tracking reads. `f3bf90fd` corrects the eight. The examples'
+  bounds on the gaps still hold.
+- **A side effect to know.** One probe at the cut ran the README's
+  `Pkg.add(url = …)` block in the worktree's test environment. Pkg
+  fetched the public repository into the depot and failed before it wrote
+  anything.
 
-## 4. Two findings
+## 4. The shape built
+
+The patch touches 24 files, with 698 lines added and 378 removed against
+`508be433`.
+
+- **`src/leaves.jl`.** `NoFeedthrough{P}` beside `Pinned`. `_withholds`
+  tests for the mark at the top of an entry and `_unmarked` strips it
+  there. `_holds_marker` finds either marker below the top.
+  `retype_entry` reads through the mark.
+- **`src/declare.jl`.** The docstring of `NoFeedthrough` and a paragraph
+  in `u_types`'. `contract_at` strips the mark on both tiers.
+  `withheld_faces` lists the marked faces off the declaration as written,
+  and `feedthrough_faces` is the declared faces less those. `bundle_names`
+  gives `y_feedthrough` a `u` only if some face is received.
+  `bundle_read_reason` is shared by the probe and the runtime catch site.
+  `invoke_probed` gains the arm for a `FieldError` against the type of the
+  bundle's `u`.
+- **`src/model.jl`.** `_species` gains the same two arms at run time,
+  matched by names.
+- **`src/assembly.jl`.** `classify_tier` refuses a mark in `y_types` as
+  `:mark_on_port`, strips the top mark, and refuses either marker below
+  the top as `:nested_marker`.
+- **`src/build.jl`.** `_outputs` loops over `feedthrough_faces`.
+  `probe_stage2` hands `y_feedthrough` the received faces, and the stage-2
+  entry of `compile` gathers them alone. Kahn's sort and the cycle
+  decomposition are unchanged.
+- **`src/show.jl`.** `_feedthrough(structure, outputs)` loops over
+  `feedthrough_faces` and no longer takes the activation's `Decls`.
+- **`src/descriptor.jl` and `src/descriptor.json`.** Each primitive input
+  face carries `no_feedthrough`, and the format is 3.0 (R11).
+- **`src/diagnostics.jl`.** `BundleFieldError`'s reason `:no_feedthrough`,
+  `IllegalPortType`'s `:mark_on_port` and its `:nested_marker` over both
+  markers, and the cycle message of R12.
+- **`src/linearize.jl`.** `_seeded_tap` names the pinning entry through
+  `_unmarked` (R13).
+- **`src/library.jl`.** The marks of the roadmap's section 7, all of them
+  (R9). `axis_ports` marks `saturation`, `engaged` and `v`. The PIDs mark
+  a scheduled `Ki` and `Tt`. The trackers mark `z` and a scheduled `K_int`
+  and `Tt`. Each family has `direct_parameters` beside `parameters`. The
+  four docstrings and two `# Design:` comments are rewritten.
+- **The examples.** `selection()` and `mode_selection()` without their
+  delays, and the models' tracking wires straight from the switches.
+- **The pages.** `engage.md` loses its two sections on the loop and gains
+  "The tracking wires" (R10, R14, R15). Its block prints the marks as
+  `Redstone.NoFeedthrough{…}`, since the module exports nothing, and the
+  prose quotes no spelled type. `tracker.md` loses its two delays.
+  The README's quick start prints the new cycle message.
+- **`docs/src/api.md` and `test/imports.jl`** take the new names.
+
+## 5. What the tests pin
+
+Each line is a mutant, the runner that kills it, and so the pin it shows.
+`probes/mutants/driver.jl` holds them as run at the cut, and
+`driver_rebased.jl` as run on the rebased tree, with each run's results
+beside it.
+
+| Mutant | Runner |
+|---|---|
+| M01 `_outputs` iterates every declared face | build |
+| M02 `bundle_names` gives `y_feedthrough` the full `u` | build |
+| M03 `compile` gathers the full `u` group | build |
+| M04 `invoke_probed` loses the face arm | build |
+| M05 `invoke_probed` classifies with `classify_bundle_field` | build |
+| M06 `_species` loses its withheld-face arm | build |
+| M07 `classify_tier` loses the `y_types` arm | build |
+| M08 `_holds_marker` no longer finds `NoFeedthrough` | build |
+| M09 `probe_stage2` hands `y_feedthrough` every face | build |
+| M10 `show`'s feedthrough line iterates every declared face | build |
+| M11 `retype_entry` loses its `NoFeedthrough` method | build |
+| M12 `_species`' first arm classifies with `classify_bundle_field` | build |
+| M13 the descriptor writes `no_feedthrough` false | descriptor |
+| M14 the descriptor reads a marked face's type unstripped | descriptor |
+| M15 the cycle message drops the mark | diagnostics |
+| M16 `axis_ports` drops the mark on `v` | library |
+| M17 `axis_ports` drops the marks on `saturation` and `engaged` | library |
+| M18 the PID drops its integral parameters' marks | library |
+| M19 the trackers drop the mark on `z` | library |
+| M20 the trackers drop their integral parameters' marks | library |
+| M21 the PIDs fetch the direct roster through an argument | library |
+| M22 `contract_at` keeps the mark on the discrete tier | library |
+| M23 the unseedable refusal names the entry with its mark | linearize |
+
+The pins behind them:
+
+- **`test/test_build.jl`, `build_input_mark()`.** A loop through a marked
+  face builds and its unmarked twin is refused, with the feedthrough line,
+  the cycle's wires and the message. The bundles' names, `withheld_faces`
+  and `feedthrough_faces`. A run against the closed form
+  `x = 4(e^{t/2} − 1)` at `atol = 1e-8`, which shows the update reads this
+  instant's value. The probe's and the runtime's reasons, for a face read
+  and for a bare marked contract read whole. The misplaced marks.
+- **`test/test_library.jl`.** The cured refusals build under
+  `(Float64, LinearizeDual)`: the clamp loop and the standby siblings on
+  both tiers, a scheduled `Ki`, the trackers' `v` and the tracker cascade.
+  The refusals that stay: a scheduled `Kp`, each tracker's `z_ref`, and a
+  PID with its marks stripped. The `u_types` equalities. The sweeps at
+  0 B.
+- **`test/test_diagnostics.jl`.** The three messages' texts.
+- **`test/test_descriptor.jl`.** Format 3.0 and the `no_feedthrough`
+  values.
+- **`test/test_linearize.jl`.** The pinning entry printed without its
+  mark.
+- **`examples/test/test_longitudinal.jl`.** Chapters 6 and 9 hold the
+  direct tracking wires and no feedthrough edge into a controller's `v`.
+
+**Two weak pins.** M19 and M20, with the part of M18 on `Tt`, die only on
+the `u_types` equalities. No test builds a loop through the trackers' `z`
+or through a scheduled `K_int` or `Tt`. The cold review weighs a build
+test for each.
+
+## 6. Two findings
 
 **The throttle's jump at the hand-back.** The examples' pin at 120.2 s
 moved from 7.07e-3 to 8.155e-3 when the command delays went. It is not a
@@ -148,59 +270,75 @@ candidates exist, wired into no loop. One is the fixture `GearReader`.
 The other is the library's four controllers: `u` reads `u_min` and `u_max`
 through its clamp, and `u_raw` reads neither. With a limit given as a
 port, a wire from `u_raw` through a neighbor into that limit would be the
-third shape, which neither the mark nor `y_state` cures. This is the first
-candidate found in `src/`, and it belongs beside the roadmap's section 5.
+third shape, which neither the mark nor `y_state` cures. D-500's Rationale
+and the roadmap's section 5 record it.
 
 Three fixtures have the library's shape, an input the output stage does
 not read, and none needs a mark: `Motor` and `ThrowingFeedthrough` are fed
 from the root, and `DerivativeFed` is the deliberate unmarked case of the
 cycle tests, whose comment predates the mark.
 
-## 5. What is open
+## 7. The bookkeeping
 
-- **The rebase of the patch**, section 1.
-- **The docs commit**, which lands before the code. The roadmap's section
-  10 lists it. The first report adds the sentences the patch contradicts:
-  §5.2, §5.3, §5.4's last paragraph, §8.2's "two pieces of framework
-  vocabulary", §13.8's exits, §13.9's format and face fields, Appendix B
-  for the new name and Appendix C for the two diagnostics' reasons. The
-  companions it names are `pid_anti_windup.md`, sections 3, 9, 10 and 11,
-  `lqr_tracker.md`, sections 4, 6 and 7, `longitudinal_aircraft.md` and
-  `examples_inventory.md` for the `_prev` faces and `selection(solution)`,
-  and the four controllers' inventory rows. The log's next free number is
-  past D-497.
-- **The roadmap.** Its section 12 is answered by section 3 here, and its
-  section 5 takes the controllers' latent third shape.
-- **The tutorial's section for R10.** The patch leaves a heading, "The
-  tracking wires", in `engage.md` with a comment in place of the text, and
-  `roadmap_tutorial.md` takes the amendments the roadmap's section 8
-  lists.
-- **The whole-site docs build**, for the four controllers' links to
-  `NoFeedthrough`.
-- **The weak pins** of section 3.
-- **The inspector.** Its page must skip a face with `no_feedthrough` when
-  it derives the edges, and take format 3.0. It gets a bullet when the
-  core's change lands.
-- **R4's question**, the stored `saturated` code, after the mark lands.
-- **The record's remaining sections**, the cold review, the fixes, the
-  push and the scratch's clearing, by `increment_rules.md`.
+- `design/code_map.md` takes the entries of the nine source files the
+  patch touches, each citing D-500. The entry of `src/linearize.jl` gains
+  R13's sentence.
+- The inventory rows and the companions landed with the docs, in
+  `508be433`.
+- The `pending.md` bullet retires with the push. A bullet for the
+  inspector takes its place in the list, since its page must skip a face
+  with `no_feedthrough` when it derives the edges, and take format 3.0.
+- §13.8 calls the last exits "a narrowed contract or a split", and the
+  message of R12 says "split or refactor". Both name the same two
+  remedies, and neither text changes.
 
-## 6. The handover
+## 8. Out of scope
 
-The session `input-mark` ran the design discussion, the readings round
-and both agents, and stops at about 370k tokens of context. A fresh
-session lands the increment. It reads this file, the roadmap, the bullet
-and the rules, and never the old transcript.
+- **R4's question**, the stored `saturated` code of the discrete
+  controllers. The user rules it once the mark has landed. The companions
+  say only what is true now: the stored code closes no cycle, a consumer
+  that marks `saturation` would close none with a fresh code either, and a
+  memoryless consumer that feeds the inner reference still would.
+- **The inspector's change**, which is its own repo's work after the
+  core's push.
+- **The controllers' latent third shape** of section 6.
+- **`library_inventory.md`'s paragraph on `DiscreteIntegrator`**, which
+  says that reading the reset flag in an output stage makes every input a
+  feedthrough edge. A mark on the integrand would narrow that. No one has
+  asked for it.
+- **The tutorial's closing**, the next bullet of the work order.
 
-- Every ruling is in the roadmap's section 11, R1 to R10, or in section 2
-  here, R11 to R13 and the readings accepted as built. None lives in the
-  transcript alone.
-- The order from here: write the docs commit and show it to the user;
-  rebase the patch in a fresh scratch worktree at the tip and rerun the
-  gate; complete this file as the record and show it to the user; apply
-  the patch; then the cold review.
-- The scratch to clear at the end, by explicit path:
-  `/Users/miguel/.julia/dev/Redstone.jl-worktrees/input_mark`, a worktree
-  with no branch of its own, and beside it `input_mark_notes.md`,
-  `input_mark_report_1.md`, `input_mark_report_2.md` and
-  `input_mark_probes/`.
+## 9. The cold review's charter
+
+One independent high-tier agent reviews the whole increment at its code
+commit, with an open mind, and "empty is acceptable". Its probes stay
+outside the tree. It runs the gate on the Julia floor `Project.toml`
+declares, and reverts each fix alone on a scratch copy to show a test goes
+red. Beyond what it finds by itself, it weighs:
+
+- The two weak pins of section 5, and whether each earns a build test.
+- A wrong mark on a branch the probe does not run, on both tiers and
+  inside an event round, since D-499 changed when the cursor names a
+  component.
+- The marks of the library against each controller's law, face by face: a
+  face marked that an output reads, and a face unmarked that none reads.
+- The page's section "The tracking wires" against the built model, and
+  against the rules for the pages in `../roadmap_tutorial.md`.
+- The descriptor at 3.0 against its schema, for a marked bare contract and
+  for a root input.
+- The landed docs against the code: §5.2 to §5.4, §8.2, §13.2, §13.8,
+  §13.9, Appendix C and D-500.
+
+## 10. What is left
+
+- The code commit: the patch applied to the real tree with `git apply`,
+  the routed runners, one commit.
+- The cold review, the fixes as one commit, and the delta check.
+- The user's diff-verification of the arc, and the push.
+- The scratch to clear after the push, by explicit path:
+  `/Users/miguel/.julia/dev/Redstone.jl-worktrees/input_mark` and
+  `/Users/miguel/.julia/dev/Redstone.jl-worktrees/input_mark_land`, both
+  worktrees with no branch of their own, and beside them
+  `input_mark_notes.md`, `input_mark_report_1.md`,
+  `input_mark_report_2.md`, `input_mark_probes/`,
+  `input_mark_land_notes.md` and `input_mark_land_probes/`.
