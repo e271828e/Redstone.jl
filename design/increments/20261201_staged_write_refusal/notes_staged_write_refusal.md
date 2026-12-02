@@ -32,7 +32,7 @@ the increment's record.
   the fix's records in `review/` and `fix/`.
 - The user pushed master on 2026-12-02, `e91a9278..75aa0c9f`, which
   carries the increment up to `7ec9ebb5`.
-- Open: the scratch is cleared, section 10.
+- The scratch is cleared, section 10. The increment is closed.
 - The report's option S, the account reset, landed on its own as
   `60d27148`.
 
@@ -376,13 +376,11 @@ The user pushed master on 2026-12-02, `e91a9278..75aa0c9f`. The push
 carries this increment up to `7ec9ebb5`, and above it the four commits
 of the increment that drops the cycle classification, D-493.
 
-Open: the scratch is cleared, all of it under
+The scratch was cleared on 2026-12-02, all of it under
 `../Redstone.jl-worktrees/`: the worktrees `staged_write_refusal` and
 `staged_write_refusal_docs`, and the folders
 `staged_write_refusal_probes`, `staged_write_refusal_review` and
-`staged_write_refusal_fix`. Nothing there is uncommitted work. The first
-worktree's diff is the fix's patch, the second's is the amendment as
-`9d737d82` landed it, and the folders hold logs beside files that
-`probes/`, `review/` and `fix/` here keep. The six
-`drop_cycle_classification*` entries beside them are the other
-increment's and stay.
+`staged_write_refusal_fix`. Nothing there was uncommitted work. The first
+worktree's diff was the fix's patch, the second's the amendment as
+`9d737d82` landed it, and the folders held logs beside files that
+`probes/`, `review/` and `fix/` here keep. The increment is closed.
