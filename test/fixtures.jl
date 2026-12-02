@@ -1042,8 +1042,8 @@ late_diverger_handler(::LateDiverger, (; m)) = (m = (blown = true,),)
 state_events(::LateDiverger) = (blow = StateEvent(late_diverger_guard, late_diverger_handler),)
 
 # --- the algebraic-cycle coverage set (§5.5, §13.8) ----------------------------
-# A member whose stage 2 does not route one of its inputs, and two gains whose
-# declarations hold at `Float64` alone.
+# A member whose stage 2 does not route one of its inputs, so that a loop
+# through that input is refused all the same.
 
 """
 Consumes `b` in `x_deriv` only: stage 2 routes `a` and not `b`, so a
@@ -1057,6 +1057,8 @@ u_types(::DerivativeFed) = (a = Float64, b = Float64)
 y_types(::DerivativeFed) = (y = Float64,)
 y_direct(::DerivativeFed, (; u)) = (y = 2u.a,)
 x_deriv(::DerivativeFed, (; u)) = (q = u.b,)
+
+# --- two gains held at `Float64`: a declared pin, a refused `Dual` (§8.2, §9.4) --
 
 """`Gain` with both ends pinned `Float64`."""
 struct PinnedGain <: AbstractComponent end

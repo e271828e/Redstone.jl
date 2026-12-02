@@ -173,9 +173,10 @@ Simulation(piloted(solution); Δt_frame = 1//400, Δt_base = 1//200)
 Each diagnostic names a loop's members and its wires, then the ways to break
 it. The first three put a state on the loop. The last two, a narrower
 [contract](@ref g-contract) or a split, serve a member whose `y_direct` does
-not use the input on the loop. Each controller here is such a member, since it
-reads `v` only when it updates its integral term. But both remedies change the
-controller's code, and `DiscretePID` is the library's.
+not route its input on the loop to its output on the loop. Each controller
+here is such a member, since it reads `v` only when it updates its integral
+term. But both remedies change the controller's code, and `DiscretePID` is the
+library's.
 
 ## A delay that breaks it
 

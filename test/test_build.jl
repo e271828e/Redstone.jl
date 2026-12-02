@@ -181,6 +181,23 @@ function build_algebraic_cycles()
         @test all(d -> !("e" in d.members), diags)
     end
 
+    @testset "two clusters joined by a one-way wire are two diagnostics, the wire in neither (§13.8, D-012)" begin
+        # `p ↔ q` feeds `x ↔ y` through `p/out → x/b`, and comes later in flatten
+        # order. The walk from `p` meets `x` already closed, so the upstream
+        # cluster is its own, and the joining wire belongs to no cluster.
+        err = failure(() -> build(Group((x = Sum(), y = Gain(1.0), p = Gain(1.0), q = Gain(1.0));
+                                        local_wires = ("x/e" => "y/e", "y/out" => "x/a",
+                                                 "p/out" => "q/e", "q/out" => "p/e",
+                                                 "p/out" => "x/b"))))
+        @test err isa DiagnosticError{Vector{Diagnostic}}
+        diags = diagnostics(err)
+        @test length(diags) == 2
+        @test diags[1].members == ["x", "y"]
+        @test diags[1].wires == ["x/e" => "y/e", "y/out" => "x/a"]
+        @test diags[2].members == ["p", "q"]
+        @test diags[2].wires == ["p/out" => "q/e", "q/out" => "p/e"]
+    end
+
     @testset "a self-wire is a one-member cluster with its wire (§13.8)" begin
         # A self-edge is a nontrivial SCC of size one, and the wire is its own.
         d = only(diagnostics(failure(() -> build(

@@ -1440,8 +1440,8 @@ function diagnostics_kind_set()
               "plant/power → sum/b, sum/e → ctl/e, ctl/out → plant/u — " *
               "break it with a state, a `y_state` port, or a `UnitDelay`, which makes the " *
               "signal discrete, sampled every base tick and held in between (§5.5); if a " *
-              "member's stage 2 does not use its input on the loop, narrow that member's " *
-              "contract or split it (§5.4)"
+              "member's stage 2 does not route its input on the loop to its output on the " *
+              "loop, narrow that member's contract or split it (§5.4)"
 
         # The checkpoint's kinds read for both doors, `restore!` and replay's entry
         # pass, since the kind carries no operation (D-274): the checkpoint, never

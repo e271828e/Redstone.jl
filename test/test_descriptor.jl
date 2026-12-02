@@ -688,7 +688,7 @@ function test_descriptor()
         @test (name = "sample_times", value = "NamedTuple()") in node_at(descriptor(build(single(long))).build, "").parameters
         @test summary.value == first(repr(long.value; context = (:compact => true, :limit => true)), 80) * "…"
     end
-    @testset "a bare face's name and a bare endpoint's port are `u` or `y`, at version one (§13.9, D-437)" begin
+    @testset "a bare face's name and a bare endpoint's port are `u` or `y`, at version two (§13.9, D-437)" begin
         value = descriptor(build(bare_ports_world()))
         round_trip(value)
         @test value.format_version == (major = 2, minor = 0)
