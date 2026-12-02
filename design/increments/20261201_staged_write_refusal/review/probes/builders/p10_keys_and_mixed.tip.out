@@ -1,0 +1,10 @@
+1             `stage!` writes root inputs, and `1` is no root input face — the root's inputs are `gain`, `count`, `flag`, 
+:gain         returned
+"gain"        returned
+nothing       `stage!` writes root inputs, and `nothing` is no root input face — the root's inputs are `gain`, `count`, `f
+1.5           `stage!` writes root inputs, and `1.5` is no root input face — the root's inputs are `gain`, `count`, `flag`
+:count => 1   `stage!` writes root inputs, and `:count => 1` is no root input face — the root's inputs are `gain`, `count`
+not a Pair    threw MethodError
+## a claimed face beside refused ones, then alone
+mixed: threw DiagnosticError{Vector{Diagnostic}}: unknown_root_input :gian; unconvertible :count; ring 0; pending nothing
+claimed alone: ring kinds [:ClaimedFaceEntry]; gain reads 3.0

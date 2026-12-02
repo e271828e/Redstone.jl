@@ -30,8 +30,9 @@ the increment's record.
 - This file is the increment's record, and no brief was written. The
   patch and the probes sit beside it, section 7, with the review's and
   the fix's records in `review/` and `fix/`.
-- Open: the user diff-verifies the arc and asks for the push, and the
-  scratch is cleared, section 10.
+- The user pushed master on 2026-12-02, `e91a9278..75aa0c9f`, which
+  carries the increment up to `7ec9ebb5`.
+- Open: the scratch is cleared, section 10.
 - The report's option S, the account reset, landed on its own as
   `60d27148`.
 
@@ -371,9 +372,17 @@ staged call reads the claim index while a roster change rewrites it",
 which also files the window and a write lost into a staging cell that
 `reclaim!` has taken.
 
-Open: the user diff-verifies the arc from `fdcb7244` to this commit and
-asks for the push. Then the scratch is cleared, all of it under
+The user pushed master on 2026-12-02, `e91a9278..75aa0c9f`. The push
+carries this increment up to `7ec9ebb5`, and above it the four commits
+of the increment that drops the cycle classification, D-493.
+
+Open: the scratch is cleared, all of it under
 `../Redstone.jl-worktrees/`: the worktrees `staged_write_refusal` and
 `staged_write_refusal_docs`, and the folders
 `staged_write_refusal_probes`, `staged_write_refusal_review` and
-`staged_write_refusal_fix`.
+`staged_write_refusal_fix`. Nothing there is uncommitted work. The first
+worktree's diff is the fix's patch, the second's is the amendment as
+`9d737d82` landed it, and the folders hold logs beside files that
+`probes/`, `review/` and `fix/` here keep. The six
+`drop_cycle_classification*` entries beside them are the other
+increment's and stay.
