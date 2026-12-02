@@ -10,14 +10,15 @@ prototype settles it becomes the increment's record.
 
 ## 1. The state on 2026-12-02
 
-- The amendment is landed with this file: §5.4, §5.5, §7.2, §9.4, §10.2,
+- The amendment is landed as `bf8471b9`, with this file: §5.4, §5.5, §7.2, §9.4, §10.2,
   §13.8, §13.9, Appendix C and the glossary in `../../spec.md`, D-493 with
   the supersessions and the annotations in `../../log.md`, and
   `../../pending.md`.
 - No file under `src/`, `test/`, `docs/` or `examples/` has moved. The
   code still classifies, and its format is still 1.0.
 - Next: the prototype, by a high-tier agent in a scratch worktree under
-  `../Redstone.jl-worktrees/`, then the readings round.
+  `../Redstone.jl-worktrees/`, then the readings round. Section 8 is the
+  handover to the session that runs them.
 
 ## 2. The user's rulings
 
@@ -157,3 +158,75 @@ of `routes.ts`, which are wire routes.
   the base for a later design.
 - The reports and the records of increments 36 and
   `20261201_classifier_selector`, which stay as history.
+
+## 8. The handover on 2026-12-02
+
+The session that settled the design and landed the amendment hands over
+before the prototype, at about 273k tokens of context and with no agent
+launched. The successor reads this file, the bullet of `../../pending.md`,
+`AGENTS.md` and the rules it names, never the old transcript.
+
+### The state at the tip
+
+- Master's tip is the commit that adds this section, on `861e4610`, with
+  nine commits unpushed. This increment's commits are `bf8471b9` and that
+  one. The commits between them belong to the staged write's increment,
+  another session's.
+- This increment has no worktree, no branch, no probe, no log and no
+  agent.
+- Every ruling is in section 2, and D-493 and §13.8 state the design. No
+  ruling lives elsewhere. The message's wording in ruling 2 is proposed,
+  not final.
+
+### The peer session
+
+- The session `tutorial-findings` runs the staged write's increment
+  (D-492, D-494) on the same working tree. The two sessions agreed a
+  protocol: each messages the other before it edits `design/spec.md`,
+  `design/log.md`, `design/pending.md` or `design/companions/`, and before
+  it applies a patch to the real tree, and reports the commit's hash
+  after. Each stages explicit paths only.
+- It addresses this increment's coordinator as `redstone-jl-3f`, the old
+  session. The successor announces itself to it first.
+- Its review fixes are being built in
+  `../Redstone.jl-worktrees/staged_write_refusal_fix`. The patch touches
+  `src/dataplane.jl`, `src/sim.jl`, `src/roster.jl`,
+  `test/test_roster.jl`, `test/test_dataplane.jl`, `design/code_map.md`
+  and `design/companions/inbound_periphery_walkthrough.md`. It will report
+  the fix commit's hash, and this increment's worktree is cut at that
+  commit or later. Its commit `850274ae` already added two message arms
+  to `ArgumentInvalid` in `src/diagnostics.jl` and rows to the rendering
+  testset of `test/test_diagnostics.jl`.
+- The next free entry was D-495 at the handover. Read `../../log.md`
+  before taking a number.
+
+### The steps left
+
+The pipeline is `../../rules/increment_rules.md`'s. Step 1, the
+amendment, is done.
+
+2. Cut the scratch worktree at the peer's fix commit.
+3. The prototype, by a high-tier agent, from section 4, with the gate and
+   the examples' runner in the worktree.
+4. The readings round, in one message to the user. Expected at least:
+   the message's final wording; the prose of the four library docstrings;
+   which trimmed tests keep a pin, the library's loops through `Switch`
+   and `Select` and chapter 9's bypassed cycle among them; whether the
+   tutorial's pages say "real" or "artificial" of a printed message; and
+   the gate's pinned counts.
+5. The record, shown to the user before anything lands.
+6. A docs commit for the readings, if a ruling changes the spec or the
+   log.
+7. The code commit on the real tree, after a message to the peer, with
+   the record and the patch in this folder.
+8. The cold review, by an independent high-tier agent.
+9. The fixes as one commit, and the reviewer's check of the delta.
+10. The user's diff check, then the push.
+11. The bullet of `../../pending.md` retired and the scratch cleared.
+12. In `RedstoneInspector.jl`, under its own `AGENTS.md`: the pin bump,
+    with the schema's copy, the generated types and the format's major.
+13. There, the removal of section 5's list.
+14. There, a release, so that the hosted page reads format 2.0.
+
+Steps 3, 8 and 9 are long agent runs. The user watches the usage they
+cost, so the coordinator asks before launching each.
