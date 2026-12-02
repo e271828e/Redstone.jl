@@ -12,22 +12,6 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **Two renames, a stage and a state.** `y_direct` becomes
-  `y_feedthrough` (§5.2, §5.3, D-220). §5.3's prose already calls it the
-  feedthrough stage, and the name pairs with the mark of the next bullet.
-  The state `q` of `PID`, `DiscretePID` and `DiscreteLQRTracker` becomes
-  `u_int`, the name `design/companions/lqr_tracker.md` gives the integral
-  term, since `q` clashes with the pitch rate in the tutorial. Each is
-  mechanical and lands docs first: the spec's sweep with a log entry that
-  amends D-220, then the code, and the companions with the inventory,
-  then the code. The inspector's repo takes the stage's rename in its
-  driver, its tests, a script and its fixtures. Ruled by the user on
-  2026-12-02. Stage reached: the stage's rename is landed, the spec and
-  the log as D-495 and then the code, the docs and the companions.
-  `u_int` is landed in the companions and the inventory, and the code, the
-  tests, the tutorial and the examples conform next. The user deferred the inspector's sweep on 2026-12-02,
-  so the inspector breaks against this core until it takes the rename. The scope, the counts and the finish line
-  are section 9 of `design/increments/roadmap_input_feedthrough.md`.
 - **A mark for an input that no output stage reads** (§5.3, §5.4, §8.2,
   D-006, D-493). `NoFeedthrough{V}` on an entry of `u_types` withholds the
   face from `y_feedthrough`'s bundle, and the build adds no feedthrough
@@ -41,6 +25,15 @@ item changes what the spec says, the spec edit is part of the item.
   tutorial's closing follows it. Stage reached: discussed with the user
   on 2026-12-02, with nothing prototyped. The analysis, the rulings R1 to
   R10, the open decisions and the probes owed are
+  `design/increments/roadmap_input_feedthrough.md`.
+- **The inspector takes `y_feedthrough`** (D-495). The core renamed the
+  stage on 2026-12-02, and the inspector's repo still defines components
+  with `y_direct` in `frontend/live/driver.jl`, `test/runtests.jl` and
+  `scripts/synthetic.jl`, so it breaks against this core until it takes
+  the rename. Its fixtures hold the name in docstring text and are
+  regenerated. The descriptor's format carries no stage name and does not
+  move. The user deferred the sweep on 2026-12-02, so it stands after the
+  mark. The renames' record is section 9 of
   `design/increments/roadmap_input_feedthrough.md`.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
@@ -232,6 +225,14 @@ breaking user code, and each may benefit from user feedback first.
   retires D-484's last bullet. The inspector ruled so for its timing tab
   on 2026-11-29 (`RedstoneInspector.jl/design/deployment_overlay.md`
   answer 9) and does not wait on this.
+- **`design/prototypes/dual_model_uses.jl` stops in its section 3**
+  (§9.2). Run on 2026-12-02, its sections 1 and 2 print and its section 3
+  throws `DeploymentInvalid`: `ctl` is unanchored and needs the base tick.
+  Its header says it was verified on 2026-11-26 at `4ee82793`, so a core
+  change since then, not the stage's rename, broke it. The script is the
+  source of every number `design/companions/dual_model_uses.md` quotes.
+  To do: pass `Δt_base` or anchor the scope, rerun, compare the numbers
+  with the companion's and update the header.
 
 ## Deviations
 

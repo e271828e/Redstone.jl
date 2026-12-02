@@ -37,13 +37,13 @@ The operating point `x₀`, `u₀` and `y₀` is the trim. The two outputs, `h` 
 
 The tracker commands both controls from one law. It adds three terms to the
 trim's controls. A feedback acts on the state's departure from the trim, a
-feedforward on the commanded departure, and an integral term ``q`` removes
-the error the first two leave.
+feedforward on the commanded departure, and an integral term ``u_\text{int}``
+removes the error the first two leave.
 
 ```math
 \begin{aligned}
-u &= u_\text{trim} + K_\text{fwd}\, (z_\text{ref} - z_\text{trim}) - K_\text{fbk}\, (x - x_\text{trim}) + q \\
-\dot q &= K_\text{int}\, (z_\text{ref} - z)
+u &= u_\text{trim} + K_\text{fwd}\, (z_\text{ref} - z_\text{trim}) - K_\text{fbk}\, (x - x_\text{trim}) + u_\text{int} \\
+\dot u_\text{int} &= K_\text{int}\, (z_\text{ref} - z)
 \end{aligned}
 ```
 

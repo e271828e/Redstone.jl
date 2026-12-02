@@ -2448,13 +2448,13 @@ The inputs are `r` and `y`, with the error `e = r - y`. Two outputs come from
 [stage 2](@ref g-stage-function), `u_raw` and `u`, its clamp to
 `[u_min, u_max]`:
 
-    u_raw = Kp (b r - y) + q - Kd (w - yf) / τd
+    u_raw = Kp (b r - y) + u_int - Kd (w - yf) / τd
 
 The [library component](@ref g-library-component) holds two continuous states.
-`q` is the integral term. `yf` is the weighted measurement `w = y - c r` through
-a lag, `ẏf = (w - yf) / τd`. One law moves the integral term:
+`u_int` is the integral term. `yf` is the weighted measurement `w = y - c r`
+through a lag, `ẏf = (w - yf) / τd`. One law moves the integral term:
 
-    q̇ = Ki ε + (ref - u_raw) / Tt
+    u̇_int = Ki ε + (ref - u_raw) / Tt
 
 Two independent keywords, `hold` and `tracking`, each adding inputs, fill the
 slots `ε` and `ref` over the error `e` by the table of
@@ -2464,8 +2464,8 @@ slots `ε` and `ref` over the error `e` by the table of
 [`LimitedIntegrator`](@ref) publishes for the path downstream. It gates the
 error by sign. `engaged` is a `Bool` that reads true while the component is in
 command. Not engaged, the error is gated to zero whatever the code. Without
-tracking, a component not engaged freezes. `q` then holds while the own clamp is
-free and back-calculates against it otherwise.
+tracking, a component not engaged freezes. `u_int` then holds while the own
+clamp is free and back-calculates against it otherwise.
 
 `tracking = true` adds the input `v`, a value the path delivered or the selected
 command. It takes the place of the own `u` as the correction's reference. With
@@ -2483,8 +2483,8 @@ A `u_min` above `u_max`, both given as values, is refused as an `ArgumentError`.
 So is a `τd` or a `Tt` given as a value and not positive in every channel. The
 default `Tt = Inf` passes.
 
-`q` holds the integral term in output units, with `Ki` inside the integral, so
-a change in `Ki` alters only future accumulation.
+`u_int` holds the integral term in output units, with `Ki` inside the integral,
+so a change in `Ki` alters only future accumulation.
 
 The setpoint weights `b` and `c` multiply `r` alone, and the integral's error
 stays `e`. `b` acts in the proportional term and `c` in the derivative's
@@ -2554,17 +2554,17 @@ function PID(; Kp, Ki = 0.0, Kd = 0.0, τd = 0.1, Tt = Inf, u_min = -Inf, u_max 
     PID{V, hold, tracking, typeof(fixed)}(fixed)
 end
 
-x_init(::PID{V}) where {V} = (q = zero(V), yf = zero(V))
+x_init(::PID{V}) where {V} = (u_int = zero(V), yf = zero(V))
 function y_feedthrough(c::PID, (; x, u))
     p = parameters(c, u)
     w = u.y - p.c .* u.r
-    u_raw = p.Kp .* (p.b .* u.r - u.y) + x.q - p.Kd .* (w - x.yf) ./ p.τd
+    u_raw = p.Kp .* (p.b .* u.r - u.y) + x.u_int - p.Kd .* (w - x.yf) ./ p.τd
     (u = clamp.(u_raw, p.u_min, p.u_max), u_raw = u_raw)
 end
 function x_deriv(c::PID, (; x, u, y))
     p = parameters(c, u)
-    (q  = p.Ki .* gated_error(c, u.r - u.y, u) + (correction_reference(c, u, y) - y.u_raw) ./ p.Tt,
-     yf = (u.y - p.c .* u.r - x.yf) ./ p.τd)
+    (u_int = p.Ki .* gated_error(c, u.r - u.y, u) + (correction_reference(c, u, y) - y.u_raw) ./ p.Tt,
+     yf    = (u.y - p.c .* u.r - x.yf) ./ p.τd)
 end
 
 # Design: §6.3, §8.7, §13.8.
@@ -2585,7 +2585,7 @@ anti-windup.
 The [library component](@ref g-library-component) takes the parameters,
 defaults, [ports](@ref g-port) and law of [`PID`](@ref) to the discrete
 [tier](@ref g-tier). Two [store](@ref g-store) fields stand in for its
-continuous states. `q` is the integral term, and `yf` is the weighted
+continuous states. `u_int` is the integral term, and `yf` is the weighted
 measurement `w = y - c r` through a lag. A third, `saturated`, holds its code.
 `Δt` is the [component](@ref g-component)'s own period.
 
@@ -2593,13 +2593,13 @@ The inputs are `r` and `y`, with the error `e = r - y`. Two outputs come from
 [stage 2](@ref g-stage-function), `u_raw` and `u`, its clamp to
 `[u_min, u_max]`:
 
-    u_raw = Kp (b r - y) + q - Kd (w - yf) / (τd + Δt)
+    u_raw = Kp (b r - y) + u_int - Kd (w - yf) / (τd + Δt)
 
 Each [tick](@ref g-tick) moves the lag by backward Euler,
 `yf⁺ = yf + Δt (w - yf) / (τd + Δt)`. It moves the integral term by forward
 Euler and the correction's exact step:
 
-    q⁺ = q + Δt Ki ε + β (ref - u_raw),    β = 1 - exp(-Δt / Tt)
+    u_int⁺ = u_int + Δt Ki ε + β (ref - u_raw),    β = 1 - exp(-Δt / Tt)
 
 The two anti-windup axes fill the slots `ε` and `ref` by the table of
 [`AbstractAntiWindupController`](@ref).
@@ -2616,7 +2616,7 @@ values, and so is a `τd` or a `Tt` given as a value and negative in any channel
 Either may be zero.
 
 The parameters, the inputs `r`, `y` and `v`, the outputs `u` and `u_raw` and the
-store fields `q` and `yf` share one type, the parameter `V`, `Float64` or an
+store fields `u_int` and `yf` share one type, the parameter `V`, `Float64` or an
 `SArray` of `Float64`. Over an `SArray` the law is componentwise, as in `PID`.
 The nine keywords given as values broadcast to one `V` by the rule of `PID`. A
 scalar therefore pairs with a vector, and a uniform vector gain spells one
@@ -2689,20 +2689,20 @@ function DiscretePID(; Kp, Ki = 0.0, Kd = 0.0, τd = 0.1, Tt = Inf, u_min = -Inf
     DiscretePID{V, hold, tracking, typeof(fixed)}(fixed)
 end
 
-s_init(::DiscretePID{V}) where {V} = (q = zero(V), yf = zero(V), saturated = zero(saturation_type(V)))
+s_init(::DiscretePID{V}) where {V} = (u_int = zero(V), yf = zero(V), saturated = zero(saturation_type(V)))
 y_types(::DiscretePID{V}) where {V} = (u = V, u_raw = V, saturated = saturation_type(V))
 y_state(::DiscretePID, (; s)) = (saturated = s.saturated,)
 function y_feedthrough(c::DiscretePID, (; s, u, Δt))
     p = parameters(c, u)
     deriv = (u.y - p.c .* u.r - s.yf) ./ (p.τd .+ Δt)
-    u_raw = p.Kp .* (p.b .* u.r - u.y) + s.q - p.Kd .* deriv
+    u_raw = p.Kp .* (p.b .* u.r - u.y) + s.u_int - p.Kd .* deriv
     (u = clamp.(u_raw, p.u_min, p.u_max), u_raw = u_raw)
 end
 function s_update(c::DiscretePID, (; s, u, y, Δt))
     p = parameters(c, u)
     β = -expm1.(-Δt ./ p.Tt)
-    (q  = s.q + Δt .* p.Ki .* gated_error(c, u.r - u.y, u) + β .* (correction_reference(c, u, y) - y.u_raw),
-     yf = s.yf + Δt .* (u.y - p.c .* u.r - s.yf) ./ (p.τd .+ Δt),
+    (u_int = s.u_int + Δt .* p.Ki .* gated_error(c, u.r - u.y, u) + β .* (correction_reference(c, u, y) - y.u_raw),
+     yf    = s.yf + Δt .* (u.y - p.c .* u.r - s.yf) ./ (p.τd .+ Δt),
      saturated = saturation_code.(y.u_raw, p.u_min, p.u_max))
 end
 
@@ -2815,13 +2815,13 @@ The inputs are `x`, the plant state, `z`, the command variables, and `z_ref`,
 their reference. Two outputs come from [stage 2](@ref g-stage-function), `u_raw`
 and `u`, its clamp to `[u_min, u_max]` per channel:
 
-    u_raw = u_trim + K_fwd (z_ref - z_trim) - K_fbk (x - x_trim) + q
+    u_raw = u_trim + K_fwd (z_ref - z_trim) - K_fbk (x - x_trim) + u_int
 
 The [library component](@ref g-library-component) holds one continuous state,
-the field `x`, written `q` below. It is the integral term in output units, one
-channel per control input. One law moves it:
+the field `x`, written `u_int` below. It is the integral term in output units,
+one channel per control input. One law moves it:
 
-    q̇ = ε + (ref - u_raw) / Tt
+    u̇_int = ε + (ref - u_raw) / Tt
 
 The two anti-windup axes of [`PID`](@ref), each adding inputs, fill the slots
 `ε` and `ref` over the integrator input `e = K_int (z_ref - z)`. They fill them
@@ -2949,20 +2949,20 @@ point, with anti-windup.
 
 The [library component](@ref g-library-component) takes the parameters,
 defaults, [ports](@ref g-port), outputs and law of [`LQRTracker`](@ref) to the
-discrete [tier](@ref g-tier). A [store](@ref g-store) field `q` stands in for
-its continuous state, and a second, `saturated`, holds its code. `Δt` is the
-[component](@ref g-component)'s own period.
+discrete [tier](@ref g-tier). A [store](@ref g-store) field `u_int` stands in
+for its continuous state, and a second, `saturated`, holds its code. `Δt` is
+the [component](@ref g-component)'s own period.
 
 The inputs are `x`, `z` and `z_ref`. Two outputs come from
 [stage 2](@ref g-stage-function), `u_raw` and `u`, its clamp to
 `[u_min, u_max]` per channel:
 
-    u_raw = u_trim + K_fwd (z_ref - z_trim) - K_fbk (x - x_trim) + q
+    u_raw = u_trim + K_fwd (z_ref - z_trim) - K_fbk (x - x_trim) + u_int
 
 Each [tick](@ref g-tick) moves the integral term by forward Euler and the
 correction's exact step:
 
-    q⁺ = q + Δt ε + β (ref - u_raw),    β = 1 - exp(-Δt / Tt)
+    u_int⁺ = u_int + Δt ε + β (ref - u_raw),    β = 1 - exp(-Δt / Tt)
 
 The two anti-windup axes fill the slots `ε` and `ref` over the integrator input
 `e = K_int (z_ref - z)`. They fill them channel by channel, by the table of
@@ -3041,19 +3041,19 @@ DiscreteLQRTracker(; K_fbk, K_fwd, kw...) =
     DiscreteLQRTracker{tracker_sizes("DiscreteLQRTracker", (; K_fbk, K_fwd, kw...))...}(; K_fbk, K_fwd, kw...)
 
 s_init(::DiscreteLQRTracker{NX, NU}) where {NX, NU} =
-    (q = zero(SVector{NU, Float64}), saturated = zero(SVector{NU, Int8}))
+    (u_int = zero(SVector{NU, Float64}), saturated = zero(SVector{NU, Int8}))
 y_types(::DiscreteLQRTracker{NX, NU}) where {NX, NU} =
     (u = SVector{NU, Float64}, u_raw = SVector{NU, Float64}, saturated = SVector{NU, Int8})
 y_state(::DiscreteLQRTracker, (; s)) = (saturated = s.saturated,)
 function y_feedthrough(c::DiscreteLQRTracker, (; s, u))
     p = parameters(c, u)
-    u_raw = p.u_trim + p.K_fwd * (u.z_ref - p.z_trim) - p.K_fbk * (u.x - p.x_trim) + s.q
+    u_raw = p.u_trim + p.K_fwd * (u.z_ref - p.z_trim) - p.K_fbk * (u.x - p.x_trim) + s.u_int
     (u = clamp.(u_raw, p.u_min, p.u_max), u_raw = u_raw)
 end
 function s_update(c::DiscreteLQRTracker, (; s, u, y, Δt))
     p = parameters(c, u)
     β = -expm1.(-Δt ./ p.Tt)
-    (q = s.q + Δt .* gated_error(c, p.K_int * (u.z_ref - u.z), u) + β .* (correction_reference(c, u, y) - y.u_raw),
+    (u_int = s.u_int + Δt .* gated_error(c, p.K_int * (u.z_ref - u.z), u) + β .* (correction_reference(c, u, y) - y.u_raw),
      saturated = saturation_code.(y.u_raw, p.u_min, p.u_max))
 end
 

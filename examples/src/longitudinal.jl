@@ -136,8 +136,9 @@ elevator, under the root inputs `θ_ref` and `δt`. The controller `θ_ctl` read
 `Kp = -2.0` and `Ki = -1.0`, negative since a positive elevator pitches down.
 It is the continuous `PID`, or with `discrete = true` the `DiscretePID` at
 50 Hz, the same law on the discrete tier. The integral term carries the
-elevator, so at trim it holds the trim elevator: the state `x.q` of the `PID`,
-the store `s.q` of the `DiscretePID`. `longitudinal_aircraft.md`, section 4.
+elevator, so at trim it holds the trim elevator: the state `x.u_int` of the
+`PID`, the store `s.u_int` of the `DiscretePID`. `longitudinal_aircraft.md`,
+section 4.
 """
 function pitch_hold(; discrete = false)
     gains = (Kp = -2.0, Ki = -1.0)
@@ -328,9 +329,9 @@ the measurement. `longitudinal_aircraft.md`, section 4.
 """
 cruise(solution) = combine(set(u = (h_ref = 1000.0, V_ref = 50.0)),
                            at("plant", set(x = (θ = solution.θ,))),
-                           at("cascade/h_ctl", set(s = (q = solution.θ, yf = 1000.0))),
-                           at("cascade/q_ctl", set(s = (q = solution.δe, yf = 0.0))),
-                           at("cascade/V_ctl", set(s = (q = solution.δt, yf = 50.0))))
+                           at("cascade/h_ctl", set(s = (u_int = solution.θ, yf = 1000.0))),
+                           at("cascade/q_ctl", set(s = (u_int = solution.δe, yf = 0.0))),
+                           at("cascade/V_ctl", set(s = (u_int = solution.δt, yf = 50.0))))
 
 """
     selection(solution)

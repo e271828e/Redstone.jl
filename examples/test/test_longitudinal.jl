@@ -38,16 +38,16 @@ frame_index(t) = round(Int, t * 400)
 # continuous PID's state or the discrete one's store. The reference starts `θ_step` above the trim.
 function pitch_hold_at_trim(solution; discrete = false, θ_step = 0.0)
     sim = Simulation(pitch_hold(; discrete); Δt_frame = 1//200)
-    integral = discrete ? set(s = (q = solution.δe,)) : set(x = (q = solution.δe,))
+    integral = discrete ? set(s = (u_int = solution.δe,)) : set(x = (u_int = solution.δe,))
     init!(sim, combine(set(u = (θ_ref = solution.θ + θ_step, δt = solution.δt)),
                        at("plant", set(x = (θ = solution.θ,))), at("θ_ctl", integral)))
     sim
 end
 
 # Chapter 4's tap set on the pitch hold: the plant's states but the altitude, the controller's
-# integral term as `ξ`, the reference in and the pitch angle out.
+# integral term `u_int`, the reference in and the pitch angle out.
 pitch_hold_taps() = taps(x = (V = get_state("plant", :V), γ = get_state("plant", :γ), θ = get_state("plant", :θ),
-                              q = get_state("plant", :q), ξ = get_state("θ_ctl", :q)),
+                              q = get_state("plant", :q), u_int = get_state("θ_ctl", :u_int)),
                          u = (θ_ref = get_input_face(:θ_ref),), y = (θ = get_output("plant", :θ),))
 
 # Chapter 4's hand-built loop: the aircraft's `A` and `b` from elevator to its states `(V, γ, θ, q)`,
@@ -334,7 +334,7 @@ end
 
     @testset "chapter 4: the continuous pitch hold linearizes with unit DC gain, the discrete one refuses (§14.10, D-272)" begin
         loop_taps = taps(x = (V = get_state("plant", :V), γ = get_state("plant", :γ), θ = get_state("plant", :θ),
-                              q = get_state("plant", :q), ξ = get_state("θ_ctl", :q)),
+                              q = get_state("plant", :q), u_int = get_state("θ_ctl", :u_int)),
                          u = (θ_ref = get_input_face(:θ_ref),), y = (θ = get_output("plant", :θ),))
         closed = linearize(pitch_hold_at_trim(solution), loop_taps)
         # The probe's eigenvalues: -2.047 ± 8.064im, -1.392, -0.642 and -0.052.
@@ -398,7 +398,7 @@ end
     @testset "chapter 4: the discrete pitch hold takes its base tick from its one anchor, refuses its integral term as a state, and moves the elevator only at its 50 Hz ticks (§6.3, §9.2, §14.3)" begin
         @test Redstone.Deployment(build(pitch_hold(discrete = true)); Δt_frame = 1//200).Δt_base == 1//50
         misplaced = combine(set(u = (θ_ref = solution.θ, δt = solution.δt)), at("plant", set(x = (θ = solution.θ,))),
-                            at("θ_ctl", set(x = (q = solution.δe,))))
+                            at("θ_ctl", set(x = (u_int = solution.δe,))))
         refusal = try
             init!(Simulation(pitch_hold(discrete = true); Δt_frame = 1//200), misplaced)
             nothing

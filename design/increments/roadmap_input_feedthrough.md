@@ -1,14 +1,13 @@
 # Roadmap: the no-feedthrough input
 
-What the first two bullets of `pending.md`'s work order cover: two renames,
-then a mark on an input that no output stage reads. It records a design
+What the head of `pending.md`'s work order covers: two renames, landed on
+2026-12-02, then a mark on an input that no output stage reads. It records a design
 discussion with the user on 2026-12-02, at tip `af63e0c5`. `pending.md`'s
 bullets carry the state. Nothing here is prototyped. Section 11 lists the
 user's rulings and what is open, and section 12 lists what is unverified.
 
-This file uses the names the renames land: `y_feedthrough` for today's
-`y_direct`, and `u_int` for the controllers' state `q`. Section 9 is the
-exception.
+This file uses the names the renames landed: `y_feedthrough` for
+`y_direct`, and `u_int` for the controllers' state `q`.
 
 ## 1. The problem
 
@@ -382,72 +381,39 @@ instant would need `v` unmarked.
 
 ## 9. The two renames
 
-This section goes when the renames land.
+Both landed on 2026-12-02, the inspector's repo excepted. The stage's
+rename is D-495, `75e439c6` for the spec and the log and `c47bf32d` for the
+code, the tests, the docs, the examples and the companions. The integral
+term's is `2742f80e` for the companions and the inventory, then the code's
+commit. The gate passed 11225 of 11225 before and after the stage's rename,
+and the examples 339 of 339.
 
-### `y_direct` to `y_feedthrough`
+What the sweep decided that this section had not stated:
 
-§5.3 already calls the stage "the feedthrough stage" and `y_state` "the
-no-feedthrough stage", so the rename aligns the API with the prose and
-gives the stage, the mark and the glossary one word. D-220 chose "direct"
-as short for direct feedthrough and weighed no `feedthrough` spelling.
-
-Its costs: thirteen characters against eight, most felt in the stateless
-one-liners. "Feedthrough" also names the `D u` term alone in linear
-systems. And a fully marked `y_feedthrough` has no feedthrough.
-
-Occurrences of `y_direct` at `af63e0c5`, by `rg -c`, to be recounted when
-the sweep starts:
-
-| Where | Count |
-|---|---|
-| `src/` | 55 |
-| `test/` | 115 |
-| `design/spec.md` | 50 |
-| `design/companions/` | 34 |
-| `docs/` | 8 |
-| `README.md` | 4 |
-| `examples/` | 2 |
-| `RedstoneInspector.jl/` | 41 |
-
-- The ruling lands first as a docs commit: the spec's sweep and a log
-  entry that amends D-220. The code, the tests, the docs and the
-  companions conform in the next commit. The log is not swept.
-- The frozen reports and the increments' records keep the old name, so
-  `AGENTS.md` takes a one-line hook for it.
-- The inspector's repo needs its own sweep. `frontend/live/driver.jl`,
-  `test/runtests.jl` and `scripts/synthetic.jl` define components with
-  `y_direct` and break against the renamed core. Its fixtures hold the
-  name inside docstring text and are regenerated. The descriptor's format
-  carries no stage name and does not move. Its own frozen records keep
-  the old name.
-- The cursor's `:y_direct` symbol reaches the rendered `StepError` text
-  that `test_diagnostics.jl` pins.
-- Done when the gate passes with the count it had, the battery is green,
-  and a grep for `y_direct` finds only the log, the frozen records and
-  the hook.
-
-### The controllers' `q` to `u_int`
-
-`q` clashes with the pitch rate. `loop.md` taps `get_state("plant", :q)`
-beside `get_state("θ_ctl", :q)` and relabels the second.
-
-`ξ` was weighed and not taken. `design/companions/lqr_tracker.md`, section
-3, uses it for the integral of the error, and relates it to the state as
-`q = -K_ξ ξ`. The examples' `K_ξ` and `qξ` follow that meaning. The state
-is the integral term, with the gain inside the integral. `ξ` is also the
-aileron angle in the British notation. The same companion already calls
-the term `u_int`, a part of the command in the command's units, beside the
-ports `u` and `u_raw`. `integral` was the plainer alternative, at more
-length.
-
-- In scope: the stores of `PID`, `DiscretePID` and `DiscreteLQRTracker`,
-  their docstrings, both controller companions, the inventory, the tests
-  and `loop.md`.
-- Unaffected: `LQRTracker`, whose one state is bare.
-- Left alone: `LimitedDoubleIntegrator`'s `q` and `v`, a position beside
-  its velocity.
-- Its own commit after the stage's rename, the companions and the
-  inventory first.
+- D-495 annotates D-267 beside D-220. D-267 coined `y_direct`, and its
+  Rationale argues the name.
+- The spec's two sentences that quoted the word read "no `feedthrough` in
+  the name", and the bold on the dependence class cites D-495.
+- The test fixtures named after the stage follow it,
+  `DeadFeedthroughStage` and `ThrowingFeedthrough`. `DirectRequester`
+  stays, since its "direct" is a publisher that is not nested.
+- `design/prototypes/dual_model_uses.jl` is swept, since it runs against
+  the core. It no longer runs to its end, for a reason older than the
+  sweep, which `pending.md` records.
+- The spec's code lines that the longer name pushes past 80 columns stay
+  long, as many already were.
+- `LQRTracker`'s docstring writes its bare state `u_int` in its formulas,
+  as `lqr_tracker.md` does. Its store is unchanged.
+- The formulas write the derivative `u̇_int` and the update `u_int⁺`, and
+  the tutorial's TeX writes `u_\text{int}`.
+- The tutorial's loop chapter taps the integral term as `u_int`, not `ξ`,
+  and drops the sentence that told it from the pitch rate. The examples'
+  test of that chapter follows.
+- `longitudinal_aircraft.md`, the examples and `autopilot.md` seed the
+  stores by the new name, beyond the scope this section listed.
+- The inspector's repo still defines components with `y_direct`, so it
+  breaks against this core until it takes the rename. The user deferred
+  that sweep.
 
 ## 10. What the spec, the log and the records owe the mark
 

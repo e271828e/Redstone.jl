@@ -574,7 +574,7 @@ function pid_linearization(model, inputs)
     sim = Simulation(model; Δt_frame = 1//100)
     init!(sim, set(u = inputs))
     real_names = filter(!=(:saturation), keys(inputs))
-    linearize(sim, taps(x = (q = get_state("controller", :q), yf = get_state("controller", :yf)),
+    linearize(sim, taps(x = (u_int = get_state("controller", :u_int), yf = get_state("controller", :yf)),
                         u = NamedTuple{real_names}(map(get_input_face, real_names)), y = (u = get_output_face(:u),)))
 end
 
@@ -604,7 +604,7 @@ pid_assembly(; Kp, Ki, Kd, τd, Tt, u_min, u_max) = Group((
         lag = FirstOrderLag(; τ = τd),
         der = Junction{Float64, Float64, 2}((y, yf) -> (y - yf) / τd),
         int = Integrator(),
-        raw = Junction{Float64, Float64, 3}((e, q, rate) -> Kp * e + q - Kd * rate),
+        raw = Junction{Float64, Float64, 3}((e, u_int, rate) -> Kp * e + u_int - Kd * rate),
         sat = Fn{Float64}(v -> clamp(v, u_min, u_max)),
         aw  = Junction{Float64, Float64, 3}((e, u, u_raw) -> Ki * e + (u - u_raw) / Tt));
       input_wires  = ("r" => "err/in1", "y" => ("err/in2", "lag/u", "der/in1")),
@@ -752,13 +752,13 @@ function switchover_bump(model)
 end
 
 # A cascade run `n` frames at `h = 1//100` from the root inputs `inputs`: after
-# each frame, the inner PID's `u_raw` and `saturated`, and the stored `q` of
+# each frame, the inner PID's `u_raw` and `saturated`, and the stored `u_int` of
 # the PID `outer`.
 function cascade_frames(model, n; outer = "outer", inputs = (;))
     sim = Simulation(model; Δt_frame = 1//100, Δt_base = 1//100)
     init!(sim, set(u = inputs))
     [(step!(sim; frames = 1);
-      (u_raw = signal(sim, "inner", :u_raw), saturated = signal(sim, "inner", :saturated), q = state(sim, outer).q))
+      (u_raw = signal(sim, "inner", :u_raw), saturated = signal(sim, "inner", :saturated), u_int = state(sim, outer).u_int))
      for _ in 1:n]
 end
 
@@ -2887,9 +2887,9 @@ function test_library()
         # engaged, the error is gated off whatever the code: `0.7 - 2` alone with
         # tracking, and `1 - 2` alone without, the freeze. The second pass
         # schedules `Kp` and `u_min`, their values moved into `u`.
-        x = (q = 0.3, yf = 0.1)
+        x = (u_int = 0.3, yf = 0.1)
         y = (u = 1.0, u_raw = 2.0)
-        for (hold, tracking, u, q_deriv) in
+        for (hold, tracking, u, u_int_deriv) in
                 ((false, false, (r = 3.0, y = 0.5), 0.25),
                  (true, false, (r = 3.0, y = 0.5, saturation = Int8(1), engaged = true), -1.0),    # the gate holds
                  (true, false, (r = 3.0, y = 0.5, saturation = Int8(-1), engaged = true), 0.25),
@@ -2911,7 +2911,7 @@ function test_library()
             @test outputs.u_raw ≈ 2.0 atol = 1e-12
             @test outputs.u == 1.0
             deriv = x_deriv(controller, (; x, u = inputs, y))
-            @test deriv.q ≈ q_deriv atol = 1e-12
+            @test deriv.u_int ≈ u_int_deriv atol = 1e-12
             @test deriv.yf == 4.0
         end
         # Every parameter scheduled reads its port: the second set and the
@@ -2923,7 +2923,7 @@ function test_library()
                   pid_law(component_type(; weighted_gains...), x, u, y)
         end
         # The weights: `w = 0.5 - 3`, `u_raw = (1.5 - 0.5) + 0.3 + 0.2 · 2.6 / 0.1`,
-        # `ẏf = -2.6 / 0.1`, `q̇ = 0.5 · 2.5 + (1 - 6.5)`; at `b = 1`, `c = 0` the
+        # `ẏf = -2.6 / 0.1`, `u̇_int = 0.5 · 2.5 + (1 - 6.5)`; at `b = 1`, `c = 0` the
         # first row exactly.
         gains = first(pid_gain_sets())
         weighted = PID(; gains..., b = 0.5, c = 1.0)
@@ -2932,7 +2932,7 @@ function test_library()
         @test outputs.u == 1.0
         deriv = x_deriv(weighted, (; x, u = (r = 3.0, y = 0.5), y = (u = 1.0, u_raw = 6.5)))
         @test deriv.yf ≈ -26.0 atol = 1e-12
-        @test deriv.q ≈ -4.25 atol = 1e-12
+        @test deriv.u_int ≈ -4.25 atol = 1e-12
         @test pid_law(PID(; gains..., b = 1.0, c = 0.0), x, (r = 3.0, y = 0.5), y) ===
               pid_law(pid_controller(false, false), x, (r = 3.0, y = 0.5), y)
     end
@@ -2956,7 +2956,7 @@ function test_library()
             init!(sim, set(u = inputs))
             real_inputs = tracking ? (r = get_input_face(:r), y = get_input_face(:y), v = get_input_face(:v)) :
                                      (r = get_input_face(:r), y = get_input_face(:y))
-            linearization = linearize(sim, taps(x = (q = get_state("controller", :q), yf = get_state("controller", :yf)),
+            linearization = linearize(sim, taps(x = (u_int = get_state("controller", :u_int), yf = get_state("controller", :yf)),
                                                 u = real_inputs, y = (u = get_output_face(:u),)))
             @test isapprox(linearization.A, expected.A; atol = 1e-12)
             @test isapprox(linearization.B, expected.B; atol = 1e-12)
@@ -3016,7 +3016,7 @@ function test_library()
         # passes.
         first_gains, second_gains = pid_gain_sets()
         stacked_gains = map(SVector, first_gains, second_gains)
-        x1, x2 = (q = 0.3, yf = 0.1), (q = -0.1, yf = 1.2)
+        x1, x2 = (u_int = 0.3, yf = 0.1), (u_int = -0.1, yf = 1.2)
         y1, y2 = (u = 1.0, u_raw = 2.0), (u = -0.5, u_raw = -0.9)
         x, y = map(SVector, x1, x2), map(SVector, y1, y2)
         for (hold, tracking, u1) in
@@ -3083,14 +3083,14 @@ function test_library()
         gains = (Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, u_min = -1.0, u_max = 1.0)
         @test build(pid_single_loop(PID(; gains..., Tt = 1.0)); activations = (Float64, LinearizeDual)) isa Build
         uncorrected, corrected =
-            (loop_samples(sim -> (y = signal(sim, "", :y), q = state(sim, "controller").q),
+            (loop_samples(sim -> (y = signal(sim, "", :y), u_int = state(sim, "controller").u_int),
                           pid_single_loop(PID(; gains..., Tt = Tt)), 40) for Tt in (Inf, 1.0))
         @test maximum(sample.y for sample in uncorrected) > 8.0    # 8.18
         @test maximum(sample.y for sample in corrected) < 5.5      # 5.33
         @test uncorrected[end].y ≈ 5.0 atol = 1e-4
         @test corrected[end].y ≈ 5.0 atol = 1e-4
         # The windup itself: the integral term peaks at 6.25 uncorrected, 0.67 corrected.
-        @test maximum(abs(sample.q) for sample in corrected) < maximum(abs(sample.q) for sample in uncorrected)
+        @test maximum(abs(sample.u_int) for sample in corrected) < maximum(abs(sample.u_int) for sample in uncorrected)
     end
 
     @testset "the PID assembled from library components runs and linearizes as the primitive (§13.7, §5.4, §8.5)" begin
@@ -3101,12 +3101,12 @@ function test_library()
         # changes the correction.
         for Tt in (1.0, 2.0)
             primitive_samples = loop_samples(sim -> (y = signal(sim, "", :y), u = signal(sim, "controller", :u),
-                                                 q = state(sim, "controller").q),
+                                                 u_int = state(sim, "controller").u_int),
                                          pid_single_loop(PID(; gains..., Tt = Tt)), 40)
             assembly_samples = loop_samples(sim -> (y = signal(sim, "", :y), u = signal(sim, "controller", :u),
-                                                    q = state(sim, "controller/int")),
+                                                    u_int = state(sim, "controller/int")),
                                             pid_single_loop(pid_assembly(; gains..., Tt = Tt)), 40)
-            for name in (:y, :u, :q)
+            for name in (:y, :u, :u_int)
                 @test maximum(abs(getfield(primitive_sample, name) - getfield(assembly_sample, name))
                               for (primitive_sample, assembly_sample) in zip(primitive_samples, assembly_samples)) ≤ 1e-9
             end
@@ -3114,8 +3114,8 @@ function test_library()
         # Each as the root, its ports as root inputs, at a free operating point.
         plain_matrices = (A = [0.0 0.0; 0.0 -10.0], B = [0.5 -0.5; 0.0 10.0], C = [1.0 2.0], D = [1.0 -3.0])
         for (model, state_taps) in
-                ((pid_root_model(pid_controller(false, false)), (q = get_state("controller", :q), yf = get_state("controller", :yf))),
-                 (pid_assembly(; gains...), (q = get_state("int"), yf = get_state("lag"))))
+                ((pid_root_model(pid_controller(false, false)), (u_int = get_state("controller", :u_int), yf = get_state("controller", :yf))),
+                 (pid_assembly(; gains...), (u_int = get_state("int"), yf = get_state("lag"))))
             @test build(model; activations = (Float64, LinearizeDual)) isa Build
             sim = Simulation(model; Δt_frame = 1//100)
             init!(sim, set(u = (r = 0.0, y = 0.0)))
@@ -3170,10 +3170,10 @@ function test_library()
         # so the update writes the code `1`.
         # The second pass schedules `Ki` and `Tt`, their values moved into `u`.
         gains = (Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 1.0, u_min = -1.0, u_max = 1.0)
-        s = (q = 0.3, yf = 0.1)
+        s = (u_int = 0.3, yf = 0.1)
         y = (u = 1.0, u_raw = 2.0)
         Δt = 0.01
-        for (hold, tracking, u, q_next) in
+        for (hold, tracking, u, u_int_next) in
                 ((false, false, (r = 3.0, y = 0.5), 0.30254983374916805),
                  (true, false, (r = 3.0, y = 0.5, saturation = Int8(1), engaged = true), 0.29004983374916804),    # the gate holds
                  (true, false, (r = 3.0, y = 0.5, saturation = Int8(-1), engaged = true), 0.30254983374916805),
@@ -3196,7 +3196,7 @@ function test_library()
             @test outputs.u_raw ≈ 2.0727272727272723 atol = 1e-12
             @test outputs.u == 1.0
             updated = s_update(controller, (; s, u = inputs, y, Δt))
-            @test updated.q ≈ q_next atol = 1e-12
+            @test updated.u_int ≈ u_int_next atol = 1e-12
             @test updated.yf ≈ 0.13636363636363635 atol = 1e-12
             @test updated.saturated === Int8(1)
         end
@@ -3204,28 +3204,28 @@ function test_library()
         @test s_update(DiscretePID(; gains...), (; s, u = (r = 3.0, y = 0.5), y = (u = 0.5, u_raw = 0.5), Δt)).saturated ===
               Int8(0)
         # The weights: `deriv = -2.6 / 0.11`, `u_raw = 1.3 + 0.2 · 2.6 / 0.11`,
-        # `yf⁺ = 0.1 - 0.026 / 0.11` and `q⁺ = 0.3 + 0.0125 + β (1 - u_raw)`.
+        # `yf⁺ = 0.1 - 0.026 / 0.11` and `u_int⁺ = 0.3 + 0.0125 + β (1 - u_raw)`.
         weighted = DiscretePID(; gains..., b = 0.5, c = 1.0)
         outputs = y_feedthrough(weighted, (; s, u = (r = 3.0, y = 0.5), Δt))
         @test outputs.u_raw ≈ 6.027272727272727 atol = 1e-12
         @test outputs.u == 1.0
         updated = s_update(weighted, (; s, u = (r = 3.0, y = 0.5), y = (u = 1.0, u_raw = 6.027272727272727), Δt))
-        @test updated.q ≈ 0.262477800575363 atol = 1e-12
+        @test updated.u_int ≈ 0.262477800575363 atol = 1e-12
         @test updated.yf ≈ -0.13636363636363638 atol = 1e-12
-        # The correction's step alone, `-β` from `q = 0` with `Ki = 0`: exactly
+        # The correction's step alone, `-β` from `u_int = 0` with `Ki = 0`: exactly
         # zero at `Tt = Inf` and exactly one at `Tt = 0`.
         for (Tt, β) in ((1.0, 0.009950166250831947), (Inf, 0.0), (0.0, 1.0))
             updated = s_update(DiscretePID(Kp = 1.0, Tt = Tt),
-                               (; s = (q = 0.0, yf = 0.0), u = (r = 0.0, y = 0.0), y, Δt))
-            @test -updated.q == β
+                               (; s = (u_int = 0.0, yf = 0.0), u = (r = 0.0, y = 0.0), y, Δt))
+            @test -updated.u_int == β
         end
         # At `τd = 0` the D term is the backward difference, `0.1 / Δt`.
         @test y_feedthrough(DiscretePID(Kp = 1.0, Kd = 0.2, τd = 0.0),
-                       (; s = (q = 0.0, yf = 0.4), u = (r = 0.0, y = 0.5), Δt)).u_raw == -2.5
+                       (; s = (u_int = 0.0, yf = 0.4), u = (r = 0.0, y = 0.5), Δt)).u_raw == -2.5
         @test u_types(DiscretePID(Kp = 1.0, Tt = 1.0, hold = true, tracking = true)) ==
               (r = Float64, y = Float64, saturation = Int8, engaged = Bool, v = Float64)
         @test y_types(DiscretePID(Kp = 1.0)) == (u = Float64, u_raw = Float64, saturated = Int8)
-        @test y_state(DiscretePID(Kp = 1.0), (; s = (q = 0.0, yf = 0.0, saturated = Int8(-1)))) ==
+        @test y_state(DiscretePID(Kp = 1.0), (; s = (u_int = 0.0, yf = 0.0, saturated = Int8(-1)))) ==
               (saturated = Int8(-1),)
         @test PID(Kp = 1.0) isa Redstone.Library.AbstractPID{Float64, false, false}
         @test DiscretePID(Kp = 1.0, Tt = 1.0, hold = true, tracking = true) isa Redstone.Library.AbstractPID{Float64, true, true}
@@ -3290,9 +3290,9 @@ function test_library()
 
     @testset "a hold without tracking freezes its integrator while not engaged and back-calculates against its own clamp (§13.7, D-385)" begin
         # The discrete pair of the testset above without tracking, `v` unwired: with
-        # `b` in command, `a`'s clamp is free, so its `q` holds, and at the
+        # `b` in command, `a`'s clamp is free, so its `u_int` holds, and at the
         # switchover its output carries none of the selected command. With limits
-        # of its own, `a`'s `q` moves on exactly the frames its `u_raw` passes
+        # of its own, `a`'s `u_int` moves on exactly the frames its `u_raw` passes
         # `u_max`, 50 to 86, and holds before and after.
         gains = (Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 0.1)
         frozen_pair = DiscretePID(; gains..., hold = true)
@@ -3300,9 +3300,9 @@ function test_library()
         @test build(model; activations = (Float64, LinearizeDual)) isa Build
         sim = Simulation(model; Δt_frame = 1//100, Δt_base = 1//100)
         init!(sim, set(u = (mode = false,)))
-        q0 = state(sim, "a").q
-        qs = [(step!(sim; frames = 1); state(sim, "a").q) for _ in 1:200]
-        @test all(q -> q === q0, qs)
+        u_int0 = state(sim, "a").u_int
+        u_ints = [(step!(sim; frames = 1); state(sim, "a").u_int) for _ in 1:200]
+        @test all(u_int -> u_int === u_int0, u_ints)
         tracking_pair = DiscretePID(; gains..., hold = true, tracking = true)
         @test switchover_bump(model) -
               switchover_bump(standby_siblings(tracking_pair, tracking_pair, DiscreteIntegrator(); delay = true)) ≈
@@ -3312,10 +3312,10 @@ function test_library()
                                  Δt_frame = 1//100, Δt_base = 1//100)
         init!(limited_sim, set(u = (mode = false,)))
         limited_frames = [(step!(limited_sim; frames = 1);
-                           (u_raw = signal(limited_sim, "a", :u_raw), q = state(limited_sim, "a").q)) for _ in 1:200]
-        moved = [limited_frames[k].q !== (k == 1 ? 0.0 : limited_frames[k - 1].q) for k in 1:200]
+                           (u_raw = signal(limited_sim, "a", :u_raw), u_int = state(limited_sim, "a").u_int)) for _ in 1:200]
+        moved = [limited_frames[k].u_int !== (k == 1 ? 0.0 : limited_frames[k - 1].u_int) for k in 1:200]
         @test findall(moved) == findall(frame -> frame.u_raw > 1.0, limited_frames) == 50:86
-        @test limited_frames[end].q ≈ -2.9858991837419993 atol = 1e-9
+        @test limited_frames[end].u_int ≈ -2.9858991837419993 atol = 1e-9
     end
 
     @testset "the discrete PID's code reaches an outer controller one tick late and stops its integrator (§13.7, §7.3, D-383)" begin
@@ -3327,8 +3327,8 @@ function test_library()
         @test free[first_saturated].saturated === Int8(0)
         @test free[first_saturated + 1].saturated === Int8(1)
         stretch = findall(frame -> frame.saturated == 1, free)
-        @test all(k -> held[k].q < free[k].q, stretch)
-        @test maximum(frame -> frame.q, free) - maximum(frame -> frame.q, held) ≈ 1.2635695014151755 atol = 1e-9    # 6.26 against 5.00
+        @test all(k -> held[k].u_int < free[k].u_int, stretch)
+        @test maximum(frame -> frame.u_int, free) - maximum(frame -> frame.u_int, held) ≈ 1.2635695014151755 atol = 1e-9    # 6.26 against 5.00
     end
 
     @testset "the tracker's ports and parameters follow its sizes and its two axes (§13.7, D-383, D-385)" begin
@@ -3379,7 +3379,7 @@ function test_library()
     end
 
     @testset "the tracker's law is the feedforward, the feedback and the gated integral, on both tiers (§13.7, D-383, D-385)" begin
-        # `u_raw = u_trim + K_fwd (0.4, -0.4) - (0.2, 0.3) + q = (0.95, -0.75)`, clamped
+        # `u_raw = u_trim + K_fwd (0.4, -0.4) - (0.2, 0.3) + u_int = (0.95, -0.75)`, clamped
         # to `u = (0.95, -0.7)`; the integrator input `K_int (0.5, -0.5)` is
         # `(0.25, -0.125)`, and the correction reads `(0, 0.05) / Tt` against `u` or
         # `(-0.75, 0.45) / Tt` against `v`. `Tt = 2` and `u_min = -0.7` keep every
@@ -3392,10 +3392,10 @@ function test_library()
         signals = (x = SVector(0.3, 0.1), z = SVector(0.4, 0.7), z_ref = SVector(0.9, 0.2))
         v = SVector(0.2, -0.3)
         x = SVector(0.05, -0.05)
-        s = (q = SVector(0.05, -0.05), saturated = zero(SVector{2, Int8}))
+        s = (u_int = SVector(0.05, -0.05), saturated = zero(SVector{2, Int8}))
         Δt = 0.01
         engaged, not_engaged = SVector(true, true), SVector(false, false)
-        for (hold, tracking, axis_inputs, q_deriv, q_next) in
+        for (hold, tracking, axis_inputs, u_int_deriv, u_int_next) in
                 ((false, false, (;), SVector(0.25, -0.1), SVector(0.0525, -0.05100062395963412)),
                  (true, false, (saturation = SVector{2, Int8}(1, 0), engaged), SVector(0.0, -0.1),
                   SVector(0.05, -0.05100062395963412)),    # the gate holds channel 1
@@ -3426,16 +3426,16 @@ function test_library()
             outputs = y_feedthrough(controller, (; x, u))
             @test outputs.u_raw ≈ SVector(0.95, -0.75) atol = 1e-12
             @test outputs.u ≈ SVector(0.95, -0.7) atol = 1e-12
-            @test x_deriv(controller, (; x, u, y = outputs)) ≈ q_deriv atol = 1e-12
+            @test x_deriv(controller, (; x, u, y = outputs)) ≈ u_int_deriv atol = 1e-12
             controller = DiscreteLQRTracker(; gains..., scheduled..., hold, tracking)
             outputs = y_feedthrough(controller, (; s, u, Δt))
             @test outputs.u_raw ≈ SVector(0.95, -0.75) atol = 1e-12
             @test outputs.u ≈ SVector(0.95, -0.7) atol = 1e-12
             updated = s_update(controller, (; s, u, y = outputs, Δt))
-            @test updated.q ≈ q_next atol = 1e-12
+            @test updated.u_int ≈ u_int_next atol = 1e-12
             @test updated.saturated === SVector{2, Int8}(0, -1)
         end
-        @test y_state(DiscreteLQRTracker(; tracker_gains()...), (; s = (q = s.q, saturated = SVector{2, Int8}(1, -1)))) ==
+        @test y_state(DiscreteLQRTracker(; tracker_gains()...), (; s = (u_int = s.u_int, saturated = SVector{2, Int8}(1, -1)))) ==
               (saturated = SVector{2, Int8}(1, -1),)
         @test Redstone.has_stage(y_state, DiscreteLQRTracker(; tracker_gains()...))
         @test !Redstone.has_stage(y_state, LQRTracker(; tracker_gains()...))
@@ -3515,8 +3515,8 @@ function test_library()
         @test free[first_saturated].saturated === SVector{2, Int8}(0, -1)
         @test free[first_saturated + 1].saturated === SVector{2, Int8}(1, 0)
         stretch = findall(frame -> frame.saturated[1] == 1, free)
-        @test all(k -> held[k].q < free[k].q, stretch)
-        @test maximum(k -> free[k].q - held[k].q, stretch) ≈ 0.21385439553190302 atol = 1e-9
+        @test all(k -> held[k].u_int < free[k].u_int, stretch)
+        @test maximum(k -> free[k].u_int - held[k].u_int, stretch) ≈ 0.21385439553190302 atol = 1e-9
     end
 
     @testset "every keyword constructor builds a `Float64` component from integer keywords, and a flag keyword or a misfit shape refuses one (§7.2)" begin

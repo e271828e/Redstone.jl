@@ -308,9 +308,9 @@ import Redstone: at, combine
 
 cruise(solution) = combine(set(u = (h_ref = 1000.0, V_ref = 50.0)),
                            at("plant", set(x = (θ = solution.θ,))),
-                           at("cascade/h_ctl", set(s = (q = solution.θ, yf = 1000.0))),
-                           at("cascade/q_ctl", set(s = (q = solution.δe, yf = 0.0))),
-                           at("cascade/V_ctl", set(s = (q = solution.δt, yf = 50.0))))
+                           at("cascade/h_ctl", set(s = (u_int = solution.θ, yf = 1000.0))),
+                           at("cascade/q_ctl", set(s = (u_int = solution.δe, yf = 0.0))),
+                           at("cascade/V_ctl", set(s = (u_int = solution.δt, yf = 50.0))))
 ```
 
 If the condition is right, nothing moves. To see that, switch every noise off

@@ -43,8 +43,7 @@ You do not write this law. The standard library, `Redstone.Library`, ships it
 as [`PID`](@ref Redstone.Library.PID), a
 [library component](@ref g-library-component) made of the same declarations as
 your aircraft. Its inputs are the reference `r` and the measurement `y`, and
-its output is the command `u`. Its integral term is a state named `q`, which
-has nothing to do with the aircraft's pitch rate.
+its output is the command `u`. Its integral term is a state named `u_int`.
 
 Until now the aircraft was the whole model. To put two components in one
 model you need an [assembly](@ref g-assembly), a component that holds children
@@ -105,7 +104,7 @@ import Redstone: init!, at, combine, state
 
 trim_point(θ_ref) = combine(set(u = (; θ_ref, δt = solution.δt)),
                             at("plant", set(x = (θ = solution.θ,))),
-                            at("θ_ctl", set(x = (q = solution.δe,))))
+                            at("θ_ctl", set(x = (u_int = solution.δe,))))
 
 init!(loop, trim_point(solution.θ))
 state(loop, "θ_ctl")
@@ -120,7 +119,7 @@ which this controller does not use.
 With the loop at rest on the trim you can linearize it, as chapter 3
 linearized the aircraft. The [tap set](@ref g-taps) now selects each state at
 its component's path. It takes four of the aircraft's states and the
-controller's integral term, labeled `ξ`. The altitude is left out. It feeds
+controller's integral term `u_int`. The altitude is left out. It feeds
 nothing back, and its zero eigenvalue would make `A` singular, where the gain
 computed below needs the inverse of `A`. The one input is the reference, and
 the one output is the pitch angle.
@@ -130,7 +129,7 @@ import Redstone: linearize, labeled, taps, get_state, get_input_face, get_output
 import ComponentArrays
 
 loop_taps = taps(x = (V = get_state("plant", :V), γ = get_state("plant", :γ), θ = get_state("plant", :θ),
-                      q = get_state("plant", :q), ξ = get_state("θ_ctl", :q)),
+                      q = get_state("plant", :q), u_int = get_state("θ_ctl", :u_int)),
                  u = (θ_ref = get_input_face(:θ_ref),),
                  y = (θ = get_output("plant", :θ),))
 closed = labeled(linearize(loop, loop_taps))
@@ -139,9 +138,9 @@ closed = labeled(linearize(loop, loop_taps))
 The `ẋ₀` column confirms that the loop is at rest. Its largest entry is 5e-12,
 a residual of the trim.
 
-The matrices show the controller. Row `q` of `A` holds −24.5 in the `ξ`
-column, the elevator's effect on the pitching acceleration. Row `ξ` holds 1 in
-the `θ` column. That is `-Ki`, since the integral term accumulates `Ki` times
+The matrices show the controller. Row `q` of `A` holds −24.5 in the `u_int`
+column, the elevator's effect on the pitching acceleration. Row `u_int` holds 1
+in the `θ` column. That is `-Ki`, since the integral term accumulates `Ki` times
 the error.
 
 The eigenvalues of `A` are the modes of the closed loop.
@@ -330,7 +329,7 @@ The discrete controller keeps its integral term there, so the condition says
 ```@example loop
 discrete_point(θ_ref) = combine(set(u = (; θ_ref, δt = solution.δt)),
                                 at("plant", set(x = (θ = solution.θ,))),
-                                at("θ_ctl", set(s = (q = solution.δe,))))
+                                at("θ_ctl", set(s = (u_int = solution.δe,))))
 
 init!(discrete_loop, discrete_point(solution.θ + 0.05))
 run!(discrete_loop; t_end = 9.0)
