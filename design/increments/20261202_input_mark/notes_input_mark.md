@@ -46,19 +46,24 @@ Ruled by the user:
   into marked faces, so it could show a loop in a model that builds. That
   is D-483's test of a breaking change, a file the page accepts and
   misreads. At 3.0 the page refuses the file in words.
-- **R12. The cycle message's last clause**, in the user's wording: "If a
-  member's output on the loop does not depend on its input on the loop,
-  mark that input `NoFeedthrough` in `u_types`. Otherwise split or
-  refactor that member (§5.4, §8.2)". The prototype's clause carried the
-  condition "where no output stage reads it" inside one sentence. The
-  coordinator reads "Otherwise" as "where the mark does not apply". A
-  mark on an input that another output reads fails at the build's probe,
-  and that message says to drop the mark.
+- **R12. The cycle message's last clause**, ruled twice. The final text:
+  "If a member's `y_feedthrough` does not read its input on the loop, mark
+  that input `NoFeedthrough` in `u_types`. If it reads that input only for
+  an output off the loop, split or refactor that member (§5.4, §8.2)".
+  The clause has one condition and two cases. An output on the loop that
+  does not depend on the input on the loop is true where no output reads
+  the input, and where another output does. The mark applies to the first
+  alone. The user's first wording joined the two remedies by "Otherwise",
+  which negates the shared condition and cannot tell the cases apart. The
+  final text gives each sentence its own condition, stated as what the
+  author checks in one function. The third case needs no words: a stage
+  that reads the input for the output on the loop makes the loop real,
+  which the message's sentence before covers.
 - **R13. The refusal of an unseedable tap strips the mark** before it
   prints the `u_types` entry, since that message is about pinning.
 
-Accepted as built. The coordinator recommended each, and the user ruled on
-the three points above and opposed none of these:
+Accepted as built. The coordinator recommended each, and the user agreed
+to all of them:
 
 - A mark on a component with no `y_feedthrough` is legal and has no
   effect. A refusal would hit a generic type whose stage depends on a
