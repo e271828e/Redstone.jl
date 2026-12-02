@@ -397,7 +397,7 @@ instant would need `v` unmarked.
 
 ## 9. The two renames
 
-Both landed on 2026-12-02, the inspector's repo excepted. The stage's
+Both landed on 2026-12-02, in the inspector's repo too. The stage's
 rename is D-495, `75e439c6` for the spec and the log and `c47bf32d` for the
 code, the tests, the docs, the examples and the companions. The integral
 term's is `2742f80e` for the companions and the inventory, then the code's
@@ -427,9 +427,10 @@ What the sweep decided that this section had not stated:
   test of that chapter follows.
 - `longitudinal_aircraft.md`, the examples and `autopilot.md` seed the
   stores by the new name, beyond the scope this section listed.
-- The inspector's repo still defines components with `y_direct`, so it
-  breaks against this core until it takes the rename. The user deferred
-  that sweep.
+- The inspector takes both at `f83a9af` of `RedstoneInspector.jl`, which
+  pins the core at `ecf2bb7` and rebuilds the fixtures. The pin resolves
+  only once the core is pushed, so the core is pushed first.
+  `RedstoneInspector.jl/design/roadmap.md` holds its entry.
 
 ## 10. What the spec, the log and the records owe the mark
 

@@ -28,15 +28,6 @@ item changes what the spec says, the spec edit is part of the item.
   beside it, and its readings go to the user next. The analysis, the
   rulings R1 to R10, the open decisions and the probes owed are
   `design/increments/roadmap_input_feedthrough.md`.
-- **The inspector takes `y_feedthrough`** (D-495). The core renamed the
-  stage on 2026-12-02, and the inspector's repo still defines components
-  with `y_direct` in `frontend/live/driver.jl`, `test/runtests.jl` and
-  `scripts/synthetic.jl`, so it breaks against this core until it takes
-  the rename. Its fixtures hold the name in docstring text and are
-  regenerated. The descriptor's format carries no stage name and does not
-  move. The user deferred the sweep on 2026-12-02, so it stands after the
-  mark. The renames' record is section 9 of
-  `design/increments/roadmap_input_feedthrough.md`.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
