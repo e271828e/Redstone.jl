@@ -349,26 +349,28 @@ function test_show()
                              "  warnings: none")
     end
 
-    @testset "Deployment: with no base tick, the parameters omit it and its schedule prints it symbolic (§9.2, D-484)" begin
+    @testset "Deployment: with no base tick the parameters omit it, and a schedule with no rows prints its heading alone (§9.2, D-484, D-496)" begin
         unbound = Deployment(build(unticked_scope()); Δt_frame = 1//100)
         @test compact(unbound) == "Deployment(Δt_frame = 1//100, h_max = 1//100, RK4())"
         @test startswith(plain(unbound), "Deployment: Δt_frame = 1//100, h_max = 1//100, RK4(); ")
-        # A rate scope with no discrete member: the anchors and the scope's
-        # row, no component table and no chart. `A₀` prints the base tick
-        # symbolic and the row's seconds are dashes.
-        @test schedule_block(unbound) ==
-              ["schedule: no rows, 1 rate scope",
-               "  anchors:",
-               "    anchor  Δt       τ     D₀  Φ₀",
-               "    A₀      Δt_base  0//1  1   0",
-               "  rate scopes:",
-               "    path  key  anchor  Dₐ  Φₐ  D₀  Φ₀  Δt  τ",
-               "    s     s    A₀      2   1   2   1   —   —"]
-        # A given base tick is printed and gives the scope its seconds.
+        # A rate scope with no discrete member: nothing ticks, so the block is
+        # its heading, which still counts the scope. The scope's row is the
+        # `Schedule`'s own to print.
+        @test schedule_block(unbound) == ["schedule: no rows, 1 rate scope"]
+        @test endswith(plain(unbound.schedule), "\n    path  key  anchor  D₀  Φ₀\n    s     s    A₀      2   1")
+        # A given base tick is printed among the parameters, and the block
+        # stays its heading.
         given = Deployment(build(unticked_scope()); Δt_frame = 1//100, Δt_base = 1//300)
         @test startswith(compact(given), "Deployment(Δt_frame = 1//100, Δt_base = 1//300, h_max")
-        @test schedule_block(given)[[4, 7]] == ["    A₀      1//300  0//1  1   0",
-                                                "    s     s    A₀      2   1   2   1   1//150  1//300"]
+        @test schedule_block(given) == ["schedule: no rows, 1 rate scope"]
+        # An anchor over continuous components derives a base tick, and still
+        # nothing ticks: no admissible line, no anchor table, no scope row.
+        anchored = Deployment(build(Group((; s = Group((; g = Gain(1.0)); input_wires = ("in" => "g/e",)));
+                                          input_wires = ("in" => "s/in",),
+                                          sample_times = (; s = Absolute(1//50, 1//100))));
+                              Δt_frame = 1//100)
+        @test startswith(compact(anchored), "Deployment(Δt_frame = 1//100, Δt_base = 1//100, h_max")
+        @test schedule_block(anchored) == ["schedule: no rows, 1 rate scope"]
     end
 
     @testset "Deployment: each row under the four frames' symbols, the seconds exact (§9.2, D-471, D-478)" begin

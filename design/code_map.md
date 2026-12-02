@@ -1233,7 +1233,8 @@ D-261.
   binary guard at 100.
 - The `Deployment`'s `schedule:` block, its own and not the `Schedule`'s
   lines (D-471):
-  - `_schedule_lines` prints the anchor table with each anchor's `Δt`,
+  - `_schedule_lines` prints the heading alone where the schedule has no
+    rows (D-496). Otherwise it prints the anchor table with each anchor's `Δt`,
     `τ`, `D₀` and `Φ₀`, then one row per discrete component and per rate
     scope with `Dₐ`, `Φₐ`, `D₀`, `Φ₀`, `Δt` and `τ`. It reads `(Dₐ, Φₐ)` from the
     structure, whose discrete components and scopes stand in the schedule's
@@ -1244,8 +1245,7 @@ D-261.
     the whole factor between them, dropped at 1, and no line where the
     structure has no anchors;
   - `_seconds_label` prints a count of base ticks as exact seconds, the
-    product taken in `Int128`, and a dash where no base tick is bound, whose
-    `A₀` row then prints `Δt_base` symbolic (D-484);
+    product taken in `Int128`;
   - `_chart_lines` draws one column per unit of the `Lattice` over the joint
     period, `lcm(hyperperiod·base, frame)` units, with the frame tops' row
     first and the binary guard at 100 columns. A row's column is blank
@@ -1288,7 +1288,7 @@ D-261.
     `_column_table` builds `_table`'s rows from such columns.
 
 Spec: §9.2, §10.5, §11.2, §11.8, §12.6, §13.7, §14.8, §14.10, D-136, D-257, D-261, D-315, D-437,
-D-449, D-454, D-460, D-466, D-468, D-471, D-476, D-478, D-484.
+D-449, D-454, D-460, D-466, D-468, D-471, D-476, D-478, D-484, D-496.
 
 ### `src/sim.jl`
 

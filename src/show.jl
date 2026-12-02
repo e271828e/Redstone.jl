@@ -328,10 +328,8 @@ function _steps_line(deployment::Deployment)
 end
 
 # A count of base ticks in seconds, exact (D-471). The product of two `Int`s
-# fits `Int128`, and a `Rational` prints alike at every width. With no base tick
-# bound, a count has no seconds, and prints a dash (D-484).
+# fits `Int128`, and a `Rational` prints alike at every width.
 _seconds_label(ticks::Int, Δt_base::Rational{Int}) = repr(ticks * Rational{Int128}(Δt_base))
-_seconds_label(::Int, ::Nothing) = "—"
 
 # The chart against the frame tops (§9.2, D-471): one column per `Δt_unit`
 # over the joint period, the least common multiple of the hyperperiod and the
@@ -367,8 +365,8 @@ end
 # by, the clause dropped at `Q = 1`. A structure with no anchors admits every
 # base tick and gets no line. A bound deployment's base tick divides every pool
 # entry, so `Q` is whole, and the division runs in `Int128` as the anchors'
-# counts do. A deployment with no base tick has no anchors (D-484).
-function _admissible_line(structure::Structure, Δt_base::Union{Nothing,Rational{Int}})
+# counts do.
+function _admissible_line(structure::Structure, Δt_base::Rational{Int})
     admissible = _grid_report(structure.anchors).admissible
     admissible === nothing && return nothing
     Q = something(_as_int(Rational{Int128}(admissible) / Δt_base))
@@ -379,21 +377,22 @@ end
 # The schedule under the four frames' symbols (§9.2, D-471, D-478), the
 # deployment's own block: the base tick against the coarsest admissible one,
 # where the structure has anchors; the anchor table with each anchor's seconds
-# pair and its counts, `A₀` at `Δt_base` by its value, or symbolic where none
-# is bound, a rate scope's seconds then dashes (D-484); one row per discrete component
+# pair and its counts, `A₀` at `Δt_base` by its value; one row per discrete component
 # with `(Dₐ, Φₐ)`, `(D₀, Φ₀)` and `(Δt, τ)`, the seconds exact; the rate-scope rows
 # under the same columns; and the chart. `(Dₐ, Φₐ)` are the structure's, whose
 # discrete components and scopes stand in the schedule's order, and the
 # anchors' counts are derived by the constructor's own division, since the
-# `Schedule` holds neither (D-261). No rows and no scopes is the heading alone.
+# `Schedule` holds neither (D-261). No rows is the heading alone, whatever
+# anchors and rate scopes the structure holds, since nothing then ticks (D-496).
+# A row binds a base tick (D-484), so past the heading `Δt_base` is a value.
 function _schedule_lines(deployment::Deployment)
-    schedule, structure, Δt_base = deployment.schedule, deployment.build.structure, deployment.Δt_base
+    schedule, structure = deployment.schedule, deployment.build.structure
     lines = ["schedule: " * _schedule_counts(schedule)]
-    isempty(schedule.rows) && isempty(schedule.scopes) && return lines
+    isempty(schedule.rows) && return lines
+    Δt_base = deployment.Δt_base::Rational{Int}
     admissible_line = _admissible_line(structure, Δt_base)
     admissible_line === nothing || push!(lines, "  " * admissible_line)
-    anchor_rows = [[_anchor_name(0), Δt_base === nothing ? "Δt_base" : repr(Δt_base),
-                    string(zero(Rational{Int})), "1", "0"]]
+    anchor_rows = [[_anchor_name(0), repr(Δt_base), string(zero(Rational{Int})), "1", "0"]]
     for (k, anchor) in enumerate(structure.anchors)
         D_anchor, Φ_anchor = _anchor_counts(anchor, Δt_base)   # whole on a bound deployment
         push!(anchor_rows, [_anchor_name(k), string(anchor.Δt), string(anchor.τ),
@@ -404,13 +403,11 @@ function _schedule_lines(deployment::Deployment)
     timing_cells(timing::Timing, D_0::Int, Φ_0::Int) =
         [_anchor_name(timing.anchor), string(timing.D), string(timing.Φ), string(D_0), string(Φ_0),
          _seconds_label(D_0, Δt_base), _seconds_label(Φ_0, Δt_base)]
-    if !isempty(schedule.rows)
-        discrete = [entry for entry in structure.components if entry.tier === DISCRETE]
-        push!(lines, "  components:")
-        append!(lines, _table("    ", ["path", "anchor", "Dₐ", "Φₐ", "D₀", "Φ₀", "Δt", "τ"],
-                              Vector{String}[[_path_label(row.path); timing_cells(entry.timing, row.D, row.Φ)]
-                                             for (row, entry) in zip(schedule.rows, discrete)]))
-    end
+    discrete = [entry for entry in structure.components if entry.tier === DISCRETE]
+    push!(lines, "  components:")
+    append!(lines, _table("    ", ["path", "anchor", "Dₐ", "Φₐ", "D₀", "Φ₀", "Δt", "τ"],
+                          Vector{String}[[_path_label(row.path); timing_cells(entry.timing, row.D, row.Φ)]
+                                         for (row, entry) in zip(schedule.rows, discrete)]))
     if !isempty(schedule.scopes)
         push!(lines, "  rate scopes:")
         append!(lines, _table("    ", ["path", "key", "anchor", "Dₐ", "Φₐ", "D₀", "Φ₀", "Δt", "τ"],
@@ -418,8 +415,7 @@ function _schedule_lines(deployment::Deployment)
                                               timing_cells(scope.timing, row.D, row.Φ)]
                                              for (row, scope) in zip(schedule.scopes, structure.scopes)]))
     end
-    isempty(schedule.rows) || append!(lines, _indented(_chart_lines(deployment)))
-    lines
+    append!(lines, _indented(_chart_lines(deployment)))
 end
 
 # The parameters, the steps per frame, the build in its compact form (a reader

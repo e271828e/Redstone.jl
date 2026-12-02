@@ -278,13 +278,12 @@ end
 # back as token lines: the heading with the hyperperiod over the rows' `D`, the
 # base tick against the grid report's coarsest where the structure has
 # anchors, the anchors' rows, and the component and rate-scope rows under the four frames'
-# symbols, each `Δt` and `τ` its count times `dt_base`, exact, or a dash where
-# the body holds no `dt_base`, whose `A₀` row then reads it symbolic. The chart comes
+# symbols, each `Δt` and `τ` its count times `dt_base`, exact. The chart comes
 # back as its heading and each row's label and marks: one column per gcd of the
 # two periods over the joint period, the frame tops first, and no row past the
-# guard. No rows is no chart.
+# guard. No rows is the heading alone, whatever scopes the body holds (D-496),
+# and only such a body lacks `dt_base` (D-484).
 function client_schedule(body)
-    dt_base = haskey(body, "dt_base") ? _rational_of(body["dt_base"]) : nothing
     dt_frame = _rational_of(body["dt_frame"])
     structure, schedule = body["build"]["structure"], body["schedule"]
     nodes = Dict(node["path"] => node for node in structure["nodes"])
@@ -294,7 +293,8 @@ function client_schedule(body)
     lines = [tokens("schedule: " * (isempty(rows) ? "no rows" : count_text(length(rows), "row")) *
                     (isempty(scopes) ? "" : ", " * count_text(length(scopes), "rate scope")) *
                     (isempty(rows) ? "" : ", hyperperiod " * count_text(hyperperiod, "base tick")))]
-    isempty(rows) && isempty(scopes) && return lines, nothing
+    isempty(rows) && return lines, nothing
+    dt_base = _rational_of(body["dt_base"])
     # the base tick against the grid report's coarsest, where the structure has anchors
     if haskey(structure["grid"], "admissible")
         admissible = _rational_of(structure["grid"]["admissible"])
@@ -303,20 +303,18 @@ function client_schedule(body)
                             (Q == 1 ? "" : " $(repr(admissible)) divided by $Q")))
     end
     push!(lines, ["anchors:"], ["anchor", "Δt", "τ", "D₀", "Φ₀"],
-          ["A₀", dt_base === nothing ? "Δt_base" : repr(dt_base), "0//1", "1", "0"])
+          ["A₀", repr(dt_base), "0//1", "1", "0"])
     for (k, (anchor, counts)) in enumerate(zip(structure["anchors"], schedule["anchors"]))
         push!(lines, [_anchor_text(k), _rational_text(anchor["dt"]), _rational_text(anchor["tau"]),
                       string(counts["D"]), string(counts["phi"])])
     end
-    seconds(count) = dt_base === nothing ? "—" : repr(count * dt_base)
+    seconds(count) = repr(count * dt_base)
     timing_cells(timing, row) =
         [_anchor_text(timing["anchor"]), string(timing["D"]), string(timing["phi"]),
          string(row["D"]), string(row["phi"]), seconds(row["D"]), seconds(row["phi"])]
-    if !isempty(rows)
-        push!(lines, ["components:"], ["path", "anchor", "Dₐ", "Φₐ", "D₀", "Φ₀", "Δt", "τ"])
-        for row in rows
-            push!(lines, [_path_text(row["path"]); timing_cells(nodes[row["path"]]["timing"], row)])
-        end
+    push!(lines, ["components:"], ["path", "anchor", "Dₐ", "Φₐ", "D₀", "Φ₀", "Δt", "τ"])
+    for row in rows
+        push!(lines, [_path_text(row["path"]); timing_cells(nodes[row["path"]]["timing"], row)])
     end
     if !isempty(scopes)
         # a scope's `(Dₐ, Φₐ)` by its path and key, which needs no order
@@ -327,7 +325,6 @@ function client_schedule(body)
                           timing_cells(scope_timing[(row["path"], row["key"])], row)])
         end
     end
-    isempty(rows) && return lines, nothing
     unit = gcd(dt_frame, dt_base)
     frame, base = Int(dt_frame / unit), Int(dt_base / unit)
     span = lcm(hyperperiod * base, big(frame))

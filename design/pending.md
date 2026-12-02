@@ -208,17 +208,6 @@ breaking user code, and each may benefit from user feedback first.
   and not yet probed: a `stage!` that read the old harness writer merges
   its batch into a cell `reclaim!` has already taken, and the write is
   lost in silence. A swap does not cure that, and the lock does.
-- **`show(::Deployment)`'s schedule block where nothing ticks** (§9.2,
-  D-484). With no schedule row the block still prints the anchors and the
-  rate scopes, and with no base tick it prints `Δt_base` symbolic on the
-  `A₀` row and a dash under a scope's `Δt` and `τ`. None of it bears on
-  the run: the loop reads no base tick without a row, and a rate scope
-  frames only the discrete components beneath it. `show(::Structure)`
-  prints the anchors and the scopes as declared. To rule: whether the
-  block prints its heading alone where the schedule has no rows, which
-  retires D-484's last bullet. The inspector ruled so for its timing tab
-  on 2026-11-29 (`RedstoneInspector.jl/design/deployment_overlay.md`
-  answer 9) and does not wait on this.
 
 ## Deviations
 
