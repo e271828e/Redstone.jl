@@ -31,9 +31,12 @@ prototype settles it becomes the increment's record.
   review's fixes as `e546b4b8`, all on master and unpushed. The cold
   review is done and its reviewer signed off on the arc
   `c43bef0a..e546b4b8`. Section 16 is the review's record.
-- Next: the user's diff check, step 10 of section 8. Section 17 says what
-  waits for the user, with the questions the coordinator would have
-  asked.
+- The user pushed master to `75aa0c9f` on 2026-12-02, and step 11 is
+  done. Section 18 records the close. The increment's bullet is retired
+  from `../../pending.md`, and an unordered item there points at the
+  questions of section 17, which stay open.
+- Next: steps 12 to 14 of section 8, in `RedstoneInspector.jl`, from the
+  bullet filed there.
 
 ## 2. The user's rulings
 
@@ -689,3 +692,30 @@ and cleared at step 11:
 The logs of the two runs on the real tree are `realtree_suite.log` and
 `realtree_examples.log` in the prototyper's probes, and
 `realtree_subset.log` in the fixer's.
+
+## 18. The push and the close, 2026-12-02
+
+- The user diff-checked the arc and pushed master,
+  `e91a9278..75aa0c9f`. The push carried the peer's `7ec9ebb5` as well,
+  so the peer did not run its own.
+- The user deferred the questions of section 17, saying that none affects
+  the inspector's share. They stay open, and the unordered item "The
+  cycle diagnosis's open questions" of `../../pending.md` points at them.
+- The bullet "Drop the cycle classification" is retired from
+  `../../pending.md`.
+- The scratch is cleared. The coordinator compared the uncommitted diffs
+  of the prototyper's and the fixer's worktrees with
+  `drop_cycle_classification_tip.patch` and
+  `fix/drop_cycle_classification_fix.patch`, found them equal, and
+  removed the three worktrees. The three probe folders were deleted by
+  path. The logs of the runs on the real tree went with them, and their
+  figures are in sections 11 and 16. The peer's scratch stays.
+- The inspector's share is filed as the first bullet of
+  `RedstoneInspector.jl/design/pending.md`'s work order, "The core's
+  format 2.0, at the next pin bump", committed there as `f52bba2` and not
+  pushed. The coordinator read `RedstoneInspector.jl/AGENTS.md` and
+  checked section 5's list against that tree: every file it names exists,
+  and four fixtures carry a cycle, `failure_dead.json`,
+  `failure_cycle.json`, `failure_nested.json` and
+  `failure_user_types.json`. The page refuses an unknown major through
+  `MAJOR` in `frontend/src/lib/loader.ts`. The list stays unbuilt.

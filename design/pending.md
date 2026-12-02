@@ -12,19 +12,6 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **Drop the cycle classification** (§13.8, D-493). The build names a
-  rejected cycle and passes no verdict on it. `src/tracer.jl` goes whole,
-  `AlgebraicCycle` keeps its members and its wires, the message names
-  every exit, and the descriptor's `cycle` loses `classification`, `dead`
-  and `traced` as the format moves to 2.0. Stage reached: the spec's
-  amendment and the entry are landed, the code is committed as
-  `c43bef0a`, reviewed cold and fixed as `e546b4b8`, and nothing is
-  pushed. The user's diff check and the push are next. The user's
-  rulings, the coordinator's overnight readings, the record and the
-  inspector's share are
-  `design/increments/20261202_drop_cycle_classification/notes_drop_cycle_classification.md`.
-  The inspector follows at its next pin bump, which takes the format's
-  major, and both land before the first release.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
@@ -122,6 +109,13 @@ breaking user code, and each may benefit from user feedback first.
   reached it. Whether the message tells a throw inside a stage body from
   one outside it is open. Evidence:
   `design/increments/20261120_descriptor_content/probe_localization_inf.jl`.
+- **The cycle diagnosis's open questions** (§5.4, §13.8, D-493). The
+  increment that dropped the classification closed with the user's
+  questions open: the message's last clause, the tutorial's paragraph on
+  it, folding `_probe_direct!` into `probe_stage2`'s loop, and whether
+  §5.4's fallback archetype fits its own hop test. Each, with the
+  coordinator's reading, is section 17 of
+  `design/increments/20261202_drop_cycle_classification/notes_drop_cycle_classification.md`.
 - **Publication's garbage** (§9.8, §10.7, §11.2, D-269). A paced
   hardware-in-the-loop run needs that no collection pause breaks a frame
   deadline, and publication allocates at every boundary. An analysis on a
