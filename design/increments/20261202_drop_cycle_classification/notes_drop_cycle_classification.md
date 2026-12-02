@@ -27,8 +27,13 @@ prototype settles it becomes the increment's record.
 - Sections 10 to 15 are the increment's record. Section 4's sizing and
   section 6's list were written before the prototype, and sections 10 and
   11 replace them.
-- Next: the code commit, the cold review and its fixes. The push and
-  steps 10 to 14 of section 8 wait for the user.
+- The record is committed as `e059aa1b`, the code as `c43bef0a` and the
+  review's fixes as `e546b4b8`, all on master and unpushed. The cold
+  review is done and its reviewer signed off on the arc
+  `c43bef0a..e546b4b8`. Section 16 is the review's record.
+- Next: the user's diff check, step 10 of section 8. Section 17 says what
+  waits for the user, with the questions the coordinator would have
+  asked.
 
 ## 2. The user's rulings
 
@@ -270,7 +275,8 @@ its reason. None is the user's, and each awaits the user's check at step
    branch, which is the member the clause already names. "The neighbor's"
    would send the reader to another component. The old hint had the same
    fault, naming one member as both the split's target and the fallback's
-   consumer. Rejected: the proposal as worded.
+   consumer. Rejected: the proposal as worded. Reading 11 amends the
+   clause's condition after the review.
 2. **The four library docstrings keep which input the direct law reads
    and drop the verdict.** `PID` and `DiscretePID` say that a tracking
    input wired from a memoryless clamp of the component's own `u` is
@@ -320,7 +326,7 @@ its reason. None is the user's, and each awaits the user's check at step
    No page says "real" or "artificial" of a printed message. Rejected: one
    sentence naming the five exits and no more. This is the reading the
    coordinator would most have asked the user about, the prose being the
-   tutorial's.
+   tutorial's. Reading 11 amends the third sentence after the review.
 6. **No pinned count moves.** The `Dual` sweep's skipped count stays at
    63, its floor of 90 covered holds at 144, and `DUAL_PINNED` and
    `NOMINAL_PASSTHROUGH` are unchanged. Section 11 has the figures.
@@ -353,6 +359,26 @@ its reason. None is the user's, and each awaits the user's check at step
     check. It agreed, and it will name `bf8471b9`, `a40a5b42` and
     `2cfd9ff4` to the user first, the docs commits of this increment that
     sit below its tip.
+11. **The message says "route", after the review.** The clause reads "if
+    a member's stage 2 does not route its input on the loop to its output
+    on the loop, narrow that member's contract or split it (§5.4)". Ruling
+    2's proposal and the prototype said "does not use its input on the
+    loop". §13.8 and D-493 say "does not route the looped input", and
+    §5.4 defines the hop from a face to a port. "Use" is narrower: a
+    member whose `y_direct` uses the input for another output, and does
+    not route it to the port on the loop, is §5.4's case for the split,
+    and the old clause told its author that neither remedy applied. The
+    reviewer's `review/probe_split_case.jl` shows it. `engage.md`'s third
+    sentence follows: "serve a member whose `y_direct` does not route its
+    input on the loop to its output on the loop". Rejected: keeping
+    "use", which is shorter and was the user's proposed word. The
+    message conforms to the spec's sentence, and the spec is unchanged.
+12. **`_probe_direct!` stays, and its folding is put to the user.** The
+    review found that the function was factored out of `probe_stage2`'s
+    loop for the classifier, in `ba0e17b6`, and now has one caller. The
+    coordinator did not fold it back: it serves the nominal probe, so it
+    is no remnant of the tracer, and a refactor is the user's to approve.
+    Section 17 has its scope and cost.
 
 ## 10. The shape built
 
@@ -362,8 +388,10 @@ adds no file.
 - `src/tracer.jl` is deleted, 494 lines.
 - `src/Redstone.jl` loses the include and `using Random`, and
   `Project.toml` the `Random` dependency. Nothing in `src/`, `test/`,
-  `examples/` or `docs/` uses it, and `Pkg.resolve()` leaves the manifest
-  unchanged.
+  `examples/` or `docs/` uses it. The untracked root `Manifest.toml`
+  still lists `Random` among Redstone's own dependencies, and Pkg warns
+  that the project has changed since the manifest was resolved, until a
+  `Pkg.resolve()` on each machine.
 - `src/build.jl`. `_cycle_diagnostics(structure, edges, remaining)` loses
   the four arguments that fed `_classify` and pushes the cycle as built.
   `_outputs` loses `mstores`, and `_nominal` calls it so.
@@ -444,6 +472,11 @@ them.
   `selfloop`, which drops the self-edge clause of the SCC filter: red.
 - "a tangle is one cluster with every wire among its members" (§13.8,
   D-012). `nosort`: red.
+- Added by the review's fixes: "two clusters joined by a one-way wire are
+  two diagnostics, the wire in neither" (§13.8, D-012), six assertions
+  from `Sum` and `Gain`. Mutant `tarjan_cross`, which turns `_tarjan`'s
+  `elseif successor in on_stack` into `else`: red, and it survived the
+  suite before the testset.
 - New: "a loop through a hop stage 2 does not route is refused all the
   same, and carries no verdict" (§5.3, §13.8, D-493). Mutant `field`,
   which gives `AlgebraicCycle` a `classification` field: red.
@@ -458,18 +491,22 @@ them.
   writes a `classification`: red, and the schema refuses it on the round
   trip.
 - `test_descriptor.jl`, the format's version at two sites, and the
-  schema's `const 2`. Mutant: `DESCRIPTOR_FORMAT` back to 1. Not run.
+  schema's `const 2`. Mutant: `DESCRIPTOR_FORMAT` back to 1. Run by the
+  reviewer: red, 79 failures.
 - `test_diagnostics.jl`, the rendering testset's "the cycle's one form"
   (§5.5, §13.8, D-493): the whole message by `==`. Mutant `no_ladder`,
-  which drops the last clause: red.
+  which drops the last clause: red. Reading 11 changed the clause, so
+  `probes/mutant.py`'s `no_ladder` matches the code at `c43bef0a` and not
+  after. Restoring the old clause alone turns the pin red too.
 - `test_library.jl`, the testsets of reading 3 that pin wires. `nosort`:
   14 failures.
 - The refusals pinned by `isa` alone, and the examples' two chapters.
-  Mutant: the stall never throws. Not run.
+  Mutant: the stall never throws. Run by the reviewer: red, 1 failure and
+  30 errors.
 
-Not built: a mutant that evaluates hops again and drops an unrouted edge
-in `_outputs`. The `DerivativeFed` testset is written to turn red under
-it, and the cold review's charter asks for it.
+The prototyper left unbuilt a mutant that evaluates hops again and drops
+an unrouted edge in `_outputs`. The reviewer built it, and it turns the
+tangle's and the `DerivativeFed` testsets red.
 
 ## 13. Probes the record keeps
 
@@ -539,3 +576,116 @@ outside the tree, and an empty review is acceptable.
 Acceptable survivors: a refusal pinned by `isa` alone, where the wires
 are pinned by a sibling testset. Out of the review's reach: the
 inspector's share, the reports, and declared feedthrough.
+
+## 16. The cold review and its fixes, 2026-12-02
+
+An independent high-tier agent reviewed `c43bef0a` in the scratch
+worktree `../Redstone.jl-worktrees/drop_cycle_classification_review`. Its
+notes, its three probes and its mutant scripts are in `review/` of this
+folder, and the fixer's patch is `fix/drop_cycle_classification_fix.patch`.
+
+**Its verdict.** The removal is whole, and the code builds and runs
+green. No name, helper, import, field or fixture is left that served the
+tracer alone. Of the 166 assertions that left the suite, none pinned a
+property that outlives the tracer: it read the 21 dropped testsets, the
+trimmed blocks and the 22 removed fixtures. The pins of section 12 hold.
+
+**Its runs**, on Julia 1.13.3, the floor `Project.toml` declares, at
+`c43bef0a`: the gate 11219 of 11219, `Pkg.test()` 11219 of 11219, the
+examples 339 of 339, the whole site's docs build and the battery clean,
+and the README's quick start printing the README's line byte for byte.
+
+**Its findings and the coordinator's rulings.**
+
+- F1, an untrue sentence. The message's clause said "use" where §13.8
+  says "route", and so missed §5.4's split case. Accepted, as reading 11.
+- F2, a missing test. A broken Tarjan, the mutant `tarjan_cross`, passed
+  the suite and the examples, and under it a cluster that feeds another
+  goes unreported. No test had two clusters joined by a wire. The gap is
+  older than this increment. Accepted: one testset in `test_build.jl`.
+- F3, a testset name of `test_descriptor.jl` that said "at version one"
+  over an assertion of 2.0. Accepted.
+- F4, `_probe_direct!`'s single caller. Not applied, as reading 12.
+- F5, a heading comment of `test/fixtures.jl` that filed two gains under
+  the cycle's fixtures. Accepted: the gains take a heading of their own.
+- F6, bookkeeping: the stage on the bullet of `../../pending.md`, and
+  section 10's sentence on the manifest. Both corrected with this
+  section.
+
+**Its mutants.** `hop_eval`, `format1`, `nothrow`, `one_cluster`,
+`frame_interrupt` and `no_ladder` turned a test red. `tarjan_cross`
+survived, and F2's testset is its test. It did not rerun `field`,
+`discrete_edges`, `selfloop`, `nosort` and `descriptor_key`, which edit
+the pinned expression directly.
+
+**The fixes.** A fresh high-tier agent made them in
+`../Redstone.jl-worktrees/drop_cycle_classification_fix`, and they landed
+as `e546b4b8`: seven files, 31 insertions and 10 deletions. Its gate gave
+11225 of 11225, six over 11219 for the new testset, and the examples 339
+of 339. The `Dual` sweep is unchanged at 144, 63 and 111, the testset
+using existing fixtures. On the real tree `build diagnostics descriptor`
+gave 2482 of 2482.
+
+**The delta check.** The reviewer, resumed, read `e546b4b8` and signed
+off on the arc `c43bef0a..e546b4b8`. It restored the old clause alone
+and the rendering pin turned red. It applied `tarjan_cross` alone and
+the new testset turned red. `review/probe_split_case.jl` now reads a
+message that is true of its model.
+
+## 17. What waits for the user
+
+The night's work stops before step 10 of section 8. Nothing is pushed.
+
+**The commits**, on master above the peer's `7ec9ebb5`:
+
+- `e059aa1b`, the record, the prototype's patch and its probes.
+- `c43bef0a`, the code of D-493.
+- `e546b4b8`, the review's fixes.
+- The commit that adds this section, with the review's and the fix's
+  records.
+
+`bf8471b9`, `a40a5b42` and `2cfd9ff4` are this increment's earlier docs
+commits and sit below `7ec9ebb5`. The peer's push carries them, and it
+names them to the user first.
+
+**The questions the coordinator would have asked.**
+
+1. The message's last clause, readings 1 and 11. Its final wording is
+   the coordinator's and the reviewer's, not ruling 2's proposal.
+2. `engage.md`'s paragraph, reading 5. It tells the reader that the
+   page's own loops are of the kind the last two remedies serve, and why
+   the page takes a delay all the same.
+3. `_probe_direct!`, reading 12. Folding it into `probe_stage2`'s loop
+   touches about 25 lines of `src/build.jl` and one bullet of
+   `../../code_map.md`, changes no behavior, and takes the gate as its
+   check.
+4. §5.4's fallback archetype. An input a member consumes only in a
+   fallback branch is routed in that branch, so by the hop's definition
+   the hop holds and the loop is real, yet §5.4 gives it as the first
+   case of the contract's rung. The reviewer raised it under F1. It is a
+   question on §5.4's wording and no code depends on it.
+5. Which tests keep a pin, readings 3 and 4, and the test F2 added, which
+   pins a property this increment did not touch.
+6. The real tree's untracked `Manifest.toml` wants one `Pkg.resolve()`,
+   which the coordinator did not run on a file the peer session shares.
+
+**The steps left** are 10 to 14 of section 8. At step 11 the coordinator
+reads `RedstoneInspector.jl/AGENTS.md`, which no session of this
+increment has read.
+
+**The scratch**, all under `/Users/miguel/.julia/dev/Redstone.jl-worktrees/`
+and cleared at step 11:
+
+- `drop_cycle_classification` and `drop_cycle_classification_probes`,
+  the prototyper's. The worktree holds the prototype uncommitted at
+  `977c054b`.
+- `drop_cycle_classification_review` and
+  `drop_cycle_classification_review_probes`, the reviewer's, clean at
+  `e546b4b8`.
+- `drop_cycle_classification_fix` and
+  `drop_cycle_classification_fix_probes`, the fixer's. The worktree holds
+  the fix uncommitted at `c43bef0a`.
+
+The logs of the two runs on the real tree are `realtree_suite.log` and
+`realtree_examples.log` in the prototyper's probes, and
+`realtree_subset.log` in the fixer's.
