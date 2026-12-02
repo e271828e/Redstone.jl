@@ -12,6 +12,32 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
+- **Two renames, a stage and a state.** `y_direct` becomes
+  `y_feedthrough` (§5.2, §5.3, D-220). §5.3's prose already calls it the
+  feedthrough stage, and the name pairs with the mark of the next bullet.
+  The state `q` of `PID`, `DiscretePID` and `DiscreteLQRTracker` becomes
+  `u_int`, the name `design/companions/lqr_tracker.md` gives the integral
+  term, since `q` clashes with the pitch rate in the tutorial. Each is
+  mechanical and lands docs first: the spec's sweep with a log entry that
+  amends D-220, then the code, and the companions with the inventory,
+  then the code. The inspector's repo takes the stage's rename in its
+  driver, its tests, a script and its fixtures. Ruled by the user on
+  2026-12-02 and not started. The scope, the counts and the finish line
+  are section 9 of `design/increments/roadmap_input_feedthrough.md`.
+- **A mark for an input that no output stage reads** (§5.3, §5.4, §8.2,
+  D-006, D-493). `NoFeedthrough{V}` on an entry of `u_types` withholds the
+  face from `y_feedthrough`'s bundle, and the build adds no feedthrough
+  edge for it. A wrong mark throws, since the stage cannot read what it
+  did not receive. The library's four controllers read several inputs in
+  the update alone, the tracking input `v` among them, so the standby
+  pattern closes an `AlgebraicCycle` that is artificial by §5.4's test,
+  and the tutorial's engage chapter breaks it with a `UnitDelay` on each
+  selected command. The item marks those faces, and the engage and
+  tracker chapters drop their delays. It follows the renames, and the
+  tutorial's closing follows it. Stage reached: discussed with the user
+  on 2026-12-02, with nothing prototyped. The analysis, the rulings R1 to
+  R10, the open decisions and the probes owed are
+  `design/increments/roadmap_input_feedthrough.md`.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
@@ -109,38 +135,6 @@ breaking user code, and each may benefit from user feedback first.
   reached it. Whether the message tells a throw inside a stage body from
   one outside it is open. Evidence:
   `design/increments/20261120_descriptor_content/probe_localization_inf.jl`.
-- **A tracking controller in its own standby loop** (§5.3, §5.4, §8.3,
-  D-493). `DiscretePID`'s `y_direct` does not read `v`, which enters
-  `s_update` alone, but stage-2 conservatism presumes that `u` depends on
-  it. The standby pattern wires `v` from a switch that selects the
-  controller's own `u`, so the build refuses an `AlgebraicCycle` that is
-  artificial by §5.4's test. The tutorial's engage chapter breaks it with
-  a `UnitDelay` on each selected command, at one base tick of lag.
-  `PID`, `LQRTracker` and `DiscreteLQRTracker` have the same shape. The
-  refusal is recorded in `design/companions/pid_anti_windup.md`. Two
-  cures, discussed with the user on 2026-12-02 and not probed:
-  - Split the controller into an assembly. An assembly is a plain struct
-    with component fields (§8.4, D-039), so the type, its constructor and
-    the dispatch on `AbstractPID` stay. An integral child holds `q`,
-    publishes it from `y_state`, and updates from `r`, `y`, `v` and the
-    law's fresh `u`. A law child computes `u` from `q` as it stands. The
-    loop then ends at an input of a child with no stage-2 output, and the
-    order is the textbook's. The boundary is today's, and `q` travels on
-    an inner wire. Its costs: `q` becomes a declared port of the child,
-    so it is public under §8.3, listed, logged, addressable and part of
-    what a substitute must publish. A `state` read of the integral term
-    moves to the child's path, as in the tutorial's loop and engage
-    chapters. A parameter port read by both halves fans in through
-    `input_wires`. Whether a read of the boundary port by path still
-    resolves is unchecked. The engage chapter would drop its delays.
-  - Declare which inputs a stage-2 port reads, and schedule on it. This
-    is D-493's third rejected alternative. It dissolves the loop without
-    splitting any component. D-493 rejected it partly because no
-    component tree had shown a loop the ladder handles badly, and the
-    library's own standby pattern, whose only answers are a delay or a
-    split of every controller, is evidence toward it.
-
-  To rule: either cure, or neither, keeping the delay.
 - **Publication's garbage** (§9.8, §10.7, §11.2, D-269). A paced
   hardware-in-the-loop run needs that no collection pause breaks a frame
   deadline, and publication allocates at every boundary. An analysis on a

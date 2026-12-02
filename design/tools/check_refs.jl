@@ -84,7 +84,8 @@ const ROSTER = [DECISIONS,
                 "companions/dual_model_uses.md",
                 "companions/time_quantities.md",
                 "increments/roadmap_api_audit.md",
-                "increments/roadmap_publication_garbage.md"]
+                "increments/roadmap_publication_garbage.md",
+                "increments/roadmap_input_feedthrough.md"]
 
 # The companions that cite their own numbered sections (see the advisory above).
 const SELF_CITING = ["companions/event_visibility_walkthrough.md",

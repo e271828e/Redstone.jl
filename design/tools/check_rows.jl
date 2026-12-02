@@ -55,7 +55,8 @@ const FILES = [SPEC,
                "companions/dual_model_uses.md",
                "companions/time_quantities.md",
                "increments/roadmap_api_audit.md",
-               "increments/roadmap_publication_garbage.md"]
+               "increments/roadmap_publication_garbage.md",
+               "increments/roadmap_input_feedthrough.md"]
 
 # One citation group: "row 80", "rows 185–187", "rows 7 and 37", "rows 33, 34
 # and 55". The inner token is a number or an (en- or hyphen-dashed) range.
