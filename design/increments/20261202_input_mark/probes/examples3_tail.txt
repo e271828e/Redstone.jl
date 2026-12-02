@@ -1,0 +1,3 @@
+Test Summary: | Pass  Total   Time
+Longitudinal  |  337    337  47.1s
+EXIT 0

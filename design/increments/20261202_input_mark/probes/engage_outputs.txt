@@ -1,0 +1,214 @@
+=== block 1: import Redstone: Simulation, trim!, set
+--- code ---
+import Redstone: Simulation, trim!, set
+import RedstoneExamples: Longitudinal, level_flight, cruise, sensing, actuators, feedback_wires,
+                         sensor_multipliers, sensor_noise_psd
+
+solution = trim!(Simulation(Longitudinal(); Δt_frame = 1//100), level_flight(); baseline = set()).solution
+
+--- output ---
+(θ = 0.019930198715528237, δe = 0.025058167737049112, δt = 0.37233719527321874)
+
+=== block 2: import Redstone: Group, Relative
+--- code ---
+import Redstone: Group, Relative
+import Redstone.Library: DiscretePID, Constant
+
+function cascade(; standby = false)
+    pid(; gains...) = DiscretePID(; gains..., Tt = 0.02, hold = true, tracking = standby)
+    # with standby, the outer controllers also read the inner measurements, and two faces join
+    θ_readers, q_readers = standby ? (("θ_ctl/y", "h_ctl/v"), ("q_ctl/y", "θ_ctl/v")) : ("θ_ctl/y", "q_ctl/y")
+    tracking_wires = standby ? ("δe_track" => "q_ctl/v", "δt_track" => "V_ctl/v") : ()
+    Group((; h_ctl = pid(Kp = 0.01, Ki = 0.001, u_min = -0.26, u_max = 0.26),
+             θ_ctl = pid(Kp = 2.0, Ki = 0.5, u_min = -0.5, u_max = 0.5),
+             q_ctl = pid(Kp = -0.2, Ki = -0.4, u_min = -0.5, u_max = 0.5),
+             V_ctl = pid(Kp = 0.2, Ki = 0.05, u_min = 0.0, u_max = 1.0),
+             free = Constant(Int8(0)));
+          input_wires = ("h_ref" => "h_ctl/r", "h_meas" => "h_ctl/y", "θ_meas" => θ_readers, "q_meas" => q_readers,
+                         "V_ref" => "V_ctl/r", "V_meas" => "V_ctl/y",
+                         "engaged" => ("h_ctl/engaged", "θ_ctl/engaged", "q_ctl/engaged", "V_ctl/engaged"),
+                         tracking_wires...),
+          # outermost first, each controller's hold on the one inside it
+          local_wires = ("h_ctl/u" => "θ_ctl/r", "θ_ctl/u" => "q_ctl/r",
+                         "θ_ctl/saturated" => "h_ctl/saturation", "q_ctl/saturated" => "θ_ctl/saturation",
+                         "free/y" => "q_ctl/saturation", "free/y" => "V_ctl/saturation"),
+          output_wires = ("q_ctl/u" => "δe", "V_ctl/u" => "δt"),
+          sample_times = (h_ctl = Relative(sensor_multipliers.air_data), θ_ctl = Relative(sensor_multipliers.ins),
+                          q_ctl = Relative(sensor_multipliers.imu), V_ctl = Relative(sensor_multipliers.air_data)))
+end
+
+--- output ---
+cascade (generic function with 1 method)
+
+=== block 3: import Redstone.Library: Switch, UnitDelay
+--- code ---
+import Redstone.Library: Switch, UnitDelay
+
+selection() =
+    Group((; latch = UnitDelay(false), select_δe = Switch{Float64}(), select_δt = Switch{Float64}());
+          input_wires = ("δe_auto" => "select_δe/in1", "δe_pilot" => "select_δe/in2",
+                         "δt_auto" => "select_δt/in1", "δt_pilot" => "select_δt/in2", "engage" => "latch/u"),
+          local_wires = ("latch/y" => "select_δe/select", "latch/y" => "select_δt/select"),
+          output_wires = ("select_δe/y" => "δe", "select_δt/y" => "δt", "latch/y" => "engaged"),
+          sample_times = (latch = Relative(sensor_multipliers.air_data),))
+
+--- output ---
+selection (generic function with 1 method)
+
+=== block 4: piloted(solution; noise_psd = sensor_noise_psd) =
+--- code ---
+piloted(solution; noise_psd = sensor_noise_psd) =
+    Group((; plant = Longitudinal(), sensing = sensing(; noise_psd), cascade = cascade(standby = true),
+             selection = selection(), actuators = actuators(solution));
+          input_wires = ("h_ref" => "cascade/h_ref", "V_ref" => "cascade/V_ref",
+                         "δe_pilot" => "selection/δe_pilot", "δt_pilot" => "selection/δt_pilot",
+                         "engage" => "selection/engage"),
+          local_wires = (feedback_wires()...,
+                         "cascade/δe" => "selection/δe_auto", "cascade/δt" => "selection/δt_auto",
+                         "selection/δe" => "actuators/δe_cmd", "selection/δt" => "actuators/δt_cmd",
+                         "selection/δe" => "cascade/δe_track", "selection/δt" => "cascade/δt_track",
+                         "selection/engaged" => "cascade/engaged"),
+          output_wires = ("plant/h" => "h",))
+
+--- output ---
+piloted (generic function with 1 method)
+
+=== block 5: import Redstone: combine
+--- code ---
+import Redstone: combine
+
+hand_flown(solution) = combine(cruise(solution),
+                               set(u = (δe_pilot = solution.δe, δt_pilot = solution.δt, engage = false)))
+
+--- output ---
+hand_flown (generic function with 1 method)
+
+=== block 6: import Redstone: init!, step!, stage!, run!
+--- code ---
+import Redstone: init!, step!, stage!, run!
+
+function fly_by_hand!(sim, solution)
+    step!(sim; t_plus = 5)
+    stage!(sim, "δe_pilot" => solution.δe - 0.02)
+    step!(sim; t_plus = 2)
+    stage!(sim, "δe_pilot" => solution.δe)
+    step!(sim; t_plus = 23)
+    stage!(sim, "engage" => true)
+end
+
+sim = Simulation(piloted(solution); Δt_frame = 1//400, Δt_base = 1//200)
+init!(sim, hand_flown(solution))
+fly_by_hand!(sim, solution)
+run!(sim; t_end = 90)
+sim
+
+--- output ---
+Simulation: stopped, frame 36000 at t = 90.0
+  input mode: live
+  deployment: Deployment(Δt_frame = 1//400, Δt_base = 1//200, h_max = 1//400, RK4())
+  termination: EndTimeReached at t = 90.0
+  log: 36001 snapshots
+  devices: none
+  warnings: none
+
+=== block 7: import Redstone: series, reads, get_output, get_input_face, get_output_face
+--- code ---
+import Redstone: series, reads, get_output, get_input_face, get_output_face
+
+flight = series(sim, reads(δe_pilot = get_input_face("δe_pilot"), engage = get_input_face("engage"),
+                           engaged = get_output("selection/latch"),
+                           δe = get_output("selection/select_δe"), δt = get_output("selection/select_δt"),
+                           δe_auto = get_output("cascade/q_ctl", :u), δt_auto = get_output("cascade/V_ctl", :u),
+                           h = get_output_face("h")))
+first_time(flags) = flight.t[findfirst(flags)]
+
+(pull = first_time(flight.δe_pilot .!= solution.δe), engage = first_time(flight.engage),
+ engaged = first_time(flight.engaged))
+
+--- output ---
+(pull = 5.0025, engage = 30.0025, engaged = 30.2)
+
+=== block 8: using CairoMakie
+--- code ---
+using CairoMakie
+
+window(t_from, t_to) = t_from .<= flight.t .< t_to
+by_hand = window(0, 30)
+fig = Figure()
+ax_δe = Axis(fig[1, 1]; ylabel = "δe (rad)")
+ax_δt = Axis(fig[2, 1]; ylabel = "δt", xlabel = "t (s)")
+lines!(ax_δe, flight.t[by_hand], flight.δe_auto[by_hand]; color = :black)
+lines!(ax_δe, flight.t[by_hand], flight.δe[by_hand]; color = :crimson)
+lines!(ax_δt, flight.t[by_hand], flight.δt_auto[by_hand]; color = :black)
+lines!(ax_δt, flight.t[by_hand], flight.δt[by_hand]; color = :slategray)
+linkxaxes!(ax_δe, ax_δt)
+hidexdecorations!(ax_δe; grid = false)
+fig
+
+--- figure: engage-4450d65d.png ---
+
+=== block 9: (δe = maximum(abs, (flight.δe_auto - flight.δe)[window(8, 30)]),
+--- code ---
+(δe = maximum(abs, (flight.δe_auto - flight.δe)[window(8, 30)]),
+ δt = maximum(abs, (flight.δt_auto - flight.δt)[window(5, 30)]))
+
+--- output ---
+(δe = 0.004794240083171881, δt = 0.02552793819197685)
+
+=== block 10: around = window(29.8, 31)
+--- code ---
+around = window(29.8, 31)
+fig = Figure()
+ax_δe = Axis(fig[1, 1]; ylabel = "δe (rad)")
+ax_δt = Axis(fig[2, 1]; ylabel = "δt", xlabel = "t (s)")
+lines!(ax_δe, flight.t[around], flight.δe[around]; color = :crimson)
+lines!(ax_δt, flight.t[around], flight.δt[around]; color = :slategray)
+linkxaxes!(ax_δe, ax_δt)
+hidexdecorations!(ax_δe; grid = false)
+fig
+
+--- figure: engage-e9237068.png ---
+
+=== block 11: k = findfirst(flight.engaged)
+--- code ---
+k = findfirst(flight.engaged)
+(t = flight.t[k], δe = flight.δe[k] - flight.δe[k - 1], δt = flight.δt[k] - flight.δt[k - 1],
+ δe_steady = maximum(abs, diff(flight.δe[window(80, 90)])))
+
+--- output ---
+(t = 30.2, δe = -0.000627529120489221, δt = 0.010586745495292038, δe_steady = 0.002357464770672439)
+
+=== block 12: fig = Figure()
+--- code ---
+fig = Figure()
+ax = Axis(fig[1, 1]; ylabel = "h (m)", xlabel = "t (s)")
+hlines!(ax, 1000.0; color = :darkorange, linestyle = :dash)
+lines!(ax, flight.t, flight.h; color = :darkorange)
+fig
+
+--- figure: engage-50073722.png ---
+
+=== block 13: (by_hand = extrema(flight.h[by_hand]), held = maximum(abs, flight.h[window(80, 90)] .- 1000))
+--- code ---
+(by_hand = extrema(flight.h[by_hand]), held = maximum(abs, flight.h[window(80, 90)] .- 1000))
+
+--- output ---
+(by_hand = (988.024963078453, 1016.7352363970014), held = 0.059635442778699144)
+
+=== block 14: import RedstoneExamples
+--- code ---
+import RedstoneExamples
+
+shipped = Simulation(RedstoneExamples.piloted(solution); Δt_frame = 1//400, Δt_base = 1//200)
+init!(shipped, RedstoneExamples.hand_flown(solution))
+fly_by_hand!(shipped, solution)
+run!(shipped; t_end = 90)
+series(shipped, reads(h = get_output_face("h"))).h == flight.h
+
+--- output ---
+true
+
+=== block 15: import RedstoneExamples: piloted, hand_flown
+--- code ---
+import RedstoneExamples: piloted, hand_flown
+

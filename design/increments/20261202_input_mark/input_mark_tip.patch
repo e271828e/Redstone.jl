@@ -1,0 +1,2049 @@
+diff --git a/README.md b/README.md
+index 037385f4..cd105dde 100644
+--- a/README.md
++++ b/README.md
+@@ -112,7 +112,7 @@ closes an algebraic loop, and the build refuses the tree:
+ ```
+ julia> build(loop("power"))
+ ERROR: DiagnosticError: 1 diagnostics
+-  AlgebraicCycle: algebraic loop among `plant`, `ctl`: plant/power → ctl/meas, ctl/y → plant/u. Break it with a state, a `y_state` port, or a `UnitDelay`, which makes the signal discrete, sampled every base tick and held in between (§5.5). If a member's output on the loop does not depend on its input on the loop, split or refactor that member (§5.4)
++  AlgebraicCycle: algebraic loop among `plant`, `ctl`: plant/power → ctl/meas, ctl/y → plant/u. Break it with a state, a `y_state` port, or a `UnitDelay`, which makes the signal discrete, sampled every base tick and held in between (§5.5). If a member's `y_feedthrough` does not read its input on the loop, mark that input `NoFeedthrough` in `u_types`. If it reads that input only for an output off the loop, split or refactor that member (§5.4, §8.2)
+ ```
+ 
+ ## Documentation
+diff --git a/design/code_map.md b/design/code_map.md
+index 16e1601b..711fa94c 100644
+--- a/design/code_map.md
++++ b/design/code_map.md
+@@ -48,9 +48,11 @@ in the `src/model.jl` entry.
+   records what it finds instead of throwing, the walk reads the tier beside
+   the class, and the store decides the tier. It records
+   `StatelessWithoutOutputs` and runs the pinned-entry check, both from D-263,
+-  and holds `IllegalPortType`'s nested-marker arm (D-265) and its not-a-type
+-  arm, a contract declared `nothing` kept as one bare entry for it, both on
+-  both tiers (§8.2).
++  and holds `IllegalPortType`'s `:mark_on_port` arm, a `NoFeedthrough` in
++  `y_types`, its nested-marker arm over either marker (D-265) and its
++  not-a-type arm, a contract declared `nothing` kept as one bare entry for
++  it, all on both tiers, each input entry read under its top `NoFeedthrough`
++  (§8.2).
+ - Beside it the shape helper `store_fields`, a store's pairs in the keyed form,
+   a bare store's one pair under its letter `x`, `s` or `m` and none for
+   `nothing`, which build.jl reuses (D-438). The store isbits check
+@@ -136,7 +138,10 @@ Spec: §11.2, §11.4, §11.6, §14.4.
+   value, so the stage probes hold a bare return to its port's type alone
+   (§5.2, §9.3, D-437).
+ - The feedthrough graph, the builder's scratch. Each edge keeps its port and
+-  face.
++  face. `_outputs` adds edges over declare.jl's `feedthrough_faces`, so a
++  `NoFeedthrough` face adds none, and `probe_stage2` and `compile`'s stage-2
++  entry hand `y_feedthrough` those faces alone, an empty group where its
++  bundle has no `u` (§5.3, §8.2).
+ - Kahn's execution order, written into the `Outputs` (D-261):
+   - one `ComponentOutputs` row per component, in walk order, holding its path
+     and the two stage name lists;
+@@ -337,15 +342,25 @@ D-317, D-406, D-440, D-447, D-492, D-494.
+ The declaration layer:
+ 
+ - Both tiers' name families.
+-- `Pinned`'s docstring and the one-arity `contract_at`, which walks a
+-  continuous contract at its scalar and reads a discrete one as written in its
+-  declared shape (D-263), with `declared_at`, its keyed form. The one
++- `Pinned`'s and `NoFeedthrough`'s docstrings and the one-arity `contract_at`,
++  which walks a continuous contract at its scalar and reads a discrete one as
++  written in its declared shape, a top `NoFeedthrough` stripped on both tiers
++  (D-263, §8.2), with `declared_at`, its keyed form. The one
+   mechanism of the five letters: `default_name`, the letter a bare
+   declaration's entry takes, `_keyed`, a declaration's value keyed under it,
+   and `is_bare`, the shape read off the declared value, never off the keyed
+   names (§8.2, D-437, D-438).
+ - The bundle law, with the legal bundle sets `LEGAL_BUNDLE` and
+   `classify_bundle_field` (§5.2, Appendix B).
++- The mark's readers (§5.2, §8.2): `withheld_faces`, the marked faces read
++  off the declaration as written, the one reader of the mark in the build,
++  and `feedthrough_faces`, the declared faces less those, which
++  `bundle_names`, build.jl's `_outputs`, `probe_stage2` and `compile`,
++  show.jl's `_feedthrough` and model.jl's `_species` share.
++  `y_feedthrough`'s bundle carries `u` only where some face is received.
++  `bundle_read_reason`, `:no_feedthrough` for a read of `u` the marks
++  withhold whole, `classify_bundle_field`'s class otherwise, shared by
++  `invoke_probed` and `_species`.
+ - `probe_value`, with its enum arm (D-051).
+ - The connection declarations `local_wires`, `input_wires` and
+   `output_wires`, beside `transparent_container`.
+@@ -360,7 +375,9 @@ The declaration layer:
+ - The event surface `StateEvent`, `state_events` and `x_projection`.
+ - The declaration family `DECLARATION_FAMILY` and `foreign_declarations`.
+ - The user-code frame `invoke_declaration`, `invoke_probed` and
+-  `at_component` (§13.2, D-248), the file's last section.
++  `at_component` (§13.2, D-248), the file's last section. `invoke_probed`
++  classifies a `FieldError` against the bundle's `u` on a withheld face as
++  `BundleFieldError` `:no_feedthrough` (§8.2).
+ - The readers of a component, `has_stage`, `_declares`, `declared_at`, the two
+   bundle-name functions and `foreign_declarations`, take it unspecialized, so a
+   new component type compiles none of them again (§9.7, D-289).
+@@ -486,7 +503,9 @@ D-459, D-460, D-461, D-463, D-465, D-466, D-484, D-485, D-486.
+   `rates`, its chain by `_rate_link`, and its `timing` and a scope's by
+   `_timing`, the fold's `Φ` under the key `phi` (D-478).
+ - The primitive faces `_primitive_faces`, read off the declarations as written with a
+-  `Pinned` entry unwrapped and flagged, a bare contract's face `u` or `y`, and the kind marker `_kind_marker`,
++  `Pinned` entry unwrapped and flagged, an input face's `NoFeedthrough`
++  unwrapped first and flagged as `no_feedthrough`, which an output face
++  omits, from format 3.0 (§8.2), a bare contract's face `u` or `y`, and the kind marker `_kind_marker`,
+   §13.9's table in test order, its `struct` row the leaf walk's isbits cut
+   and its `vector` row over `_static_shape` (D-433).
+ - The instance context: `_qualified_name`, `_alias` over the parent module's
+@@ -499,7 +518,7 @@ D-459, D-460, D-461, D-463, D-465, D-466, D-484, D-485, D-486.
+ - Nothing here encodes text. `test_descriptor.jl` holds the round trip, with
+   JSON and JSONSchema as the suite's dependencies alone.
+ 
+-Spec: §8.5, §9.1, §9.2, §13.2, §13.8, §13.9, D-168, D-211, D-237, D-261, D-432,
++Spec: §8.2, §8.5, §9.1, §9.2, §13.2, §13.8, §13.9, D-168, D-211, D-237, D-261, D-432,
+ D-433, D-434, D-437, D-439, D-466, D-467, D-468, D-478, D-484, D-493.
+ 
+ ### `src/devices.jl`
+@@ -611,6 +630,11 @@ D-256, D-261, D-268, D-270, D-315.
+   `ReadResolution`'s `producer` field and reasons `:no_input_face`,
+   `:internally_wired` and `:input_face_not_output` (D-277).
+ - `TierUnreadable` and `StatelessWithoutOutputs` (D-263).
++- The mark's arms (§5.2, §8.2, §13.8): `BundleFieldError`'s `:no_feedthrough`,
++  its `legal` the faces `y_feedthrough` receives on a withheld face,
++  `IllegalPortType`'s `:mark_on_port` and its nested-marker message over
++  either marker, and `AlgebraicCycle`'s message naming the mark among its
++  exits.
+ - `InternalInvariant`.
+ - §13.4's runtime trio `CursorFrame`, `StepError` and `NonfiniteState`, whose
+   leaf names a bare state's field `x` (D-438). `CursorFrame` carries the
+@@ -651,8 +675,8 @@ D-256, D-261, D-268, D-270, D-315.
+   and `attempt_budget`'s `:range`; `CheckpointMismatch`'s message counts
+   nine parameters (D-460, D-462, D-463).
+ 
+-Spec: §6.3, §8.7, §9.1, §9.2, §10.4, §10.5, §10.6, §10.7, §11.4, §11.6, §11.8, §12.2, §12.4,
+-§12.6, §12.7, §13.1, §13.2, §13.4, §13.5, §14.4, §14.8, §14.9, §14.10,
++Spec: §5.2, §6.3, §8.2, §8.7, §9.1, §9.2, §10.4, §10.5, §10.6, §10.7, §11.4, §11.6, §11.8, §12.2, §12.4,
++§12.6, §12.7, §13.1, §13.2, §13.4, §13.5, §13.8, §14.4, §14.8, §14.9, §14.10,
+ Appendix C, D-027, D-058, D-059, D-157, D-187, D-203, D-214, D-215, D-222,
+ D-225, D-250, D-255, D-256,
+ D-261, D-262, D-263, D-272, D-274, D-276, D-277, D-316, D-318, D-319, D-320,
+@@ -769,14 +793,17 @@ D-455, D-460, D-461.
+   `mutable_position`. `Symbol` counts among the opaque leaves by D-243. The
+   walk covers flatten `flatten!` and `_mflatten_expr`, reconstruct
+   `reconstruct` and `_mreconstruct_expr`, and the activation retype.
+-  - `Pinned` is the contract marker. It is defined here because the walk
+-    dispatches on it.
+-  - `retype_entry` strips the marker at the top of an entry alone (D-265). It
++  - `Pinned` and `NoFeedthrough` are the contract markers. They are defined
++    here because the walk dispatches on them. `_withholds` tests for
++    `NoFeedthrough` at the top of an entry and `_unmarked` strips it there
++    (§8.2).
++  - `retype_entry` strips a marker at the top of an entry alone, a
++    `NoFeedthrough` over a `Pinned` both (D-265, §8.2). It
+     sits over `retype`, which replaces each `Float64` position by the scalar
+     and pins a mutable type's parameters (D-263). An entry that is no type
+     passes through it as written, for the walk's refusal in assembly.jl (§8.2).
+   - `retype_value` is the value counterpart of `retype`, over `_leaf_values`.
+-  - `_holds_marker` finds a marker below the top.
++  - `_holds_marker` finds either marker below the top.
+ - The shape walk `nleaves`, `leaf_types` and `leaf_eltypes`, the last fixing the
+   order of a cell's per-eltype offsets.
+ - `StopFlag`, the stop-request enum, beside `Pinned` (D-316).
+@@ -846,19 +873,26 @@ The standard component library, the submodule `Redstone.Library`:
+ - `AbstractAntiWindupController{Hold, Track}`, carrying `axis_ports`,
+   `gated_error` and `correction_reference`, over
+   `AbstractPID{V, Hold, Track, Fixed}` over `Float64` and static vectors,
+-  carrying `data_ports`, `u_types`, `y_types` and `parameters`, over `PID` and
+-  `DiscretePID`, with the marker `AsPort`, the roster `PID_PARAMETERS`, the
++  carrying `data_ports`, `u_types`, `y_types`, `parameters` and
++  `direct_parameters`, the roster `y_feedthrough` fetches, over `PID` and
++  `DiscretePID`, with the marker `AsPort`, the rosters `PID_PARAMETERS`,
++  `PID_INTEGRAL_PARAMETERS` and `PID_DIRECT_PARAMETERS`, the
+   helper `shape_type`, the helpers `fixed_parameters`, `check_tracking`,
+   `check_output_limits` and `check_time_constant`, shared with the trackers,
+   the last also with `FirstOrderLag`, and `channel_type`, shared with
+   `Comparator` (D-313, D-383, D-384, D-385).
+ - `AbstractLQRTracker{NX, NU, NZ, Hold, Track, Fixed}`, an
+-  `AbstractAntiWindupController`, carrying `data_ports`, `u_types`, `y_types`
+-  and `parameters`, over `LQRTracker` and `DiscreteLQRTracker`, with the roster
+-  `LQR_PARAMETERS`, the helpers `parameter_types`, `tracker_sizes` and
++  `AbstractAntiWindupController`, carrying `data_ports`, `u_types`, `y_types`,
++  `parameters` and `direct_parameters`, over `LQRTracker` and
++  `DiscreteLQRTracker`, with the rosters `LQR_PARAMETERS`,
++  `LQR_INTEGRAL_PARAMETERS` and `LQR_DIRECT_PARAMETERS`, the helpers
++  `parameter_types`, `tracker_sizes` and
+   `check_shapes`, and `fixed_parameters`, `check_tracking`,
+   `check_output_limits` and `check_time_constant` shared with the PID (D-383,
+   D-384, D-385).
++- The controllers mark `NoFeedthrough` every input only their integral law
++  reads: `axis_ports`' three, the PID's scheduled `Ki` and `Tt`, the
++  trackers' `z` and scheduled `K_int` and `Tt` (§8.2).
+ - `AbstractLinearSystem{FT}`, which carries the continuous linear systems'
+   stages over their `realization` (D-313, D-437), over `StateSpace` with the
+   helper `static_system`, over scalar or `SVector` ports by its matrix shapes,
+@@ -885,7 +919,7 @@ file does (D-313). Nothing in the package depends on it but the precompile
+ workload, so `src/Redstone.jl` includes it just before `precompile.jl`, the
+ last file.
+ 
+-Spec: §2.3, §5.4, §5.5, §6.2, §6.3, §8.1, §8.7, §10.4, §13.5, §13.7, D-141, D-179, D-231, D-311, D-312, D-313, D-316, D-383, D-384, D-385, D-437, D-438.
++Spec: §2.3, §5.4, §5.5, §6.2, §6.3, §8.1, §8.2, §8.7, §10.4, §13.5, §13.7, D-141, D-179, D-231, D-311, D-312, D-313, D-316, D-383, D-384, D-385, D-437, D-438.
+ 
+ ### `src/linearize.jl`
+ 
+@@ -1071,8 +1105,9 @@ soon as nothing in it names a `Simulation` in a signature, and below
+   `overlay!` (`:overlay`), the inner restore (`:restore`) and the services'
+   evaluations in trim.jl (`:trim`) and linearize.jl (`:linearize`). Beside it
+   the one `StepError` constructor `_wrap_step`, its one caller `_hosted`, and
+-  the species rule `_species` with the runtime bundle-field match (§13.2,
+-  §13.4, D-059, D-221, D-248, D-441).
++  the species rule `_species` with the runtime bundle-field match, a
++  withheld face matched against the names of the faces `y_feedthrough`
++  receives (§8.2, §13.2, §13.4, D-059, D-221, D-248, D-441).
+ - The checkpoint's model-level half: `_fingerprint`, and `checkpoint(model)`
+   over the rest gate `_assert_at_rest`, the status and the clock on a grid
+   top, which `overlay!` and the simulation's doors share, with its two
+@@ -1083,7 +1118,7 @@ soon as nothing in it names a `Simulation` in a signature, and below
+   collecting `CheckpointMidFrame` into the same list, and an `ArgumentInvalid`
+   on `t0` where a state's origin fails `_clock_integers` (D-457).
+ 
+-Spec: §6.3, §9.2, §9.4, §9.5, §10.2–§10.6, §11.2, §11.8, §12.4, §12.6, §13.2,
++Spec: §6.3, §8.2, §9.2, §9.4, §9.5, §10.2–§10.6, §11.2, §11.8, §12.4, §12.6, §13.2,
+ §13.4, §13.5, §14.1, §14.5, §14.8, D-059, D-157, D-185, D-213, D-221, D-223, D-248,
+ D-250, D-254, D-260, D-274, D-317, D-318, D-319, D-320, D-429, D-445, D-447,
+ D-449, D-450, D-452, D-454, D-460, D-481.
+@@ -1216,8 +1251,9 @@ D-261.
+   - each table prints each row's path, the root's empty path as `root`
+     through `_path_label`, and the `Events` table holds only the components
+     that declare an event;
+-  - `_feedthrough` derives the line's edges from the structure's connections
+-    and the producers' stage-2 names;
++  - `_feedthrough` derives the line's edges from the structure's connections,
++    the consumers' `feedthrough_faces` and the producers' stage-2 names
++    (§8.2);
+   - every `(path, name)` pair, a feedthrough end or a route's hop, renders
+     through `_named` in slash form, a bare port by its face `u` or `y` (D-437).
+ - The `Structure`'s grid report after the anchor table: structure.jl's
+@@ -1287,7 +1323,7 @@ D-261.
+     the point where it fits and starts at the column's edge otherwise.
+     `_column_table` builds `_table`'s rows from such columns.
+ 
+-Spec: §9.2, §10.5, §11.2, §11.8, §12.6, §13.7, §14.8, §14.10, D-136, D-257, D-261, D-315, D-437,
++Spec: §8.2, §9.2, §10.5, §11.2, §11.8, §12.6, §13.7, §14.8, §14.10, D-136, D-257, D-261, D-315, D-437,
+ D-449, D-454, D-460, D-466, D-468, D-471, D-476, D-478, D-484.
+ 
+ ### `src/sim.jl`
+diff --git a/docs/src/api.md b/docs/src/api.md
+index 404b4189..34316b89 100644
+--- a/docs/src/api.md
++++ b/docs/src/api.md
+@@ -33,6 +33,7 @@ Relative
+ Absolute
+ stop_reason
+ Pinned
++NoFeedthrough
+ ```
+ 
+ ## Build
+diff --git a/docs/src/tutorial/engage.md b/docs/src/tutorial/engage.md
+index 5a575caa..4ebf1c74 100644
+--- a/docs/src/tutorial/engage.md
++++ b/docs/src/tutorial/engage.md
+@@ -9,8 +9,8 @@ control, the pilot's command or the command of the autopilot of
+ [chapter 5](autopilot.md). You fly the aircraft by hand through inputs that
+ the run changes as it goes, and at 30 s you engage the autopilot. An autopilot
+ that sat idle until then would take over with a jolt, so it must follow the
+-pilot while it waits. The wires that let it follow close an algebraic loop,
+-which the framework refuses and a delay breaks. The chapter ends with an
++pilot while it waits. The wires that let it follow close no algebraic loop,
++and the chapter shows how to tell. The chapter ends with an
+ engage that moves the elevator command by 0.0006 rad.
+ 
+ ## The cascade on standby
+@@ -98,21 +98,18 @@ system's multiplier, the slowest rate of the cascade. Every multiplier divides
+ the press at once. The latched flag drives the switches and leaves the group
+ as the face `engaged`, for the cascade.
+ 
+-The group publishes each selected command twice, as `δe` for the actuators and
+-as `δe_prev` for the cascade to follow, and the same for the throttle. In this
+-first version the two are one signal, straight from the switch. The function
+-takes the trim's solution, which only the next version needs.
++The group publishes each selected command as `δe` or `δt`, for the actuators
++and for the cascade to follow.
+ 
+ ```@example engage
+ import Redstone.Library: Switch, UnitDelay
+ 
+-selection(solution) =
++selection() =
+     Group((; latch = UnitDelay(false), select_δe = Switch{Float64}(), select_δt = Switch{Float64}());
+           input_wires = ("δe_auto" => "select_δe/in1", "δe_pilot" => "select_δe/in2",
+                          "δt_auto" => "select_δt/in1", "δt_pilot" => "select_δt/in2", "engage" => "latch/u"),
+           local_wires = ("latch/y" => "select_δe/select", "latch/y" => "select_δt/select"),
+-          output_wires = ("select_δe/y" => "δe", "select_δt/y" => "δt",
+-                          "select_δe/y" => "δe_prev", "select_δt/y" => "δt_prev", "latch/y" => "engaged"),
++          output_wires = ("select_δe/y" => "δe", "select_δt/y" => "δt", "latch/y" => "engaged"),
+           sample_times = (latch = Relative(sensor_multipliers.air_data),))
+ ```
+ 
+@@ -122,7 +119,7 @@ from the aircraft to the sensing, from the sensing to the cascade and from the
+ actuators to the aircraft. The examples package keeps them in one function,
+ `feedback_wires`. Four new wires take the cascade's commands to the switches
+ and the selected commands to the actuators. Two more are the tracking wires,
+-from `δe_prev` and `δt_prev` to the cascade's `δe_track` and `δt_track`. The
++from `δe` and `δt` to the cascade's `δe_track` and `δt_track`. The
+ last one takes the latched flag to the cascade, where chapter 5 had a constant
+ `true`.
+ 
+@@ -132,75 +129,22 @@ The flight below reads the altitude there.
+ ```@example engage
+ piloted(solution; noise_psd = sensor_noise_psd) =
+     Group((; plant = Longitudinal(), sensing = sensing(; noise_psd), cascade = cascade(standby = true),
+-             selection = selection(solution), actuators = actuators(solution));
++             selection = selection(), actuators = actuators(solution));
+           input_wires = ("h_ref" => "cascade/h_ref", "V_ref" => "cascade/V_ref",
+                          "δe_pilot" => "selection/δe_pilot", "δt_pilot" => "selection/δt_pilot",
+                          "engage" => "selection/engage"),
+           local_wires = (feedback_wires()...,
+                          "cascade/δe" => "selection/δe_auto", "cascade/δt" => "selection/δt_auto",
+                          "selection/δe" => "actuators/δe_cmd", "selection/δt" => "actuators/δt_cmd",
+-                         "selection/δe_prev" => "cascade/δe_track", "selection/δt_prev" => "cascade/δt_track",
++                         "selection/δe" => "cascade/δe_track", "selection/δt" => "cascade/δt_track",
+                          "selection/engaged" => "cascade/engaged"),
+           output_wires = ("plant/h" => "h",))
+ ```
+ 
+-## The loop the tracking wires close
+-
+-Before you build the model, follow the elevator's tracking wire. The switch's
+-output follows its input `in1` within the instant. That input is the command
+-of the pitch-rate controller, an output its `y_feedthrough` computes. The
+-framework takes such an output to follow every input of its component within
+-the instant, the value to follow among them, whatever the code reads.
+-The value to follow is the switch's output. Each of the three depends on the
+-next at one and the same instant, with no state anywhere on the way round.
+-This is an
+-[algebraic loop](@ref g-algebraic-loop), the name Simulink also gives it. The
+-throttle's wire closes a second one through the airspeed controller. The outer
+-loops close none, since they follow measurements, which come from the
+-aircraft's state.
+-
+-You can predict a loop from the declarations. An output computed by `y_state`
+-cannot follow an input within the instant, and one computed by `y_feedthrough`
+-can. A cycle of wires is an algebraic loop when every output on it is of the
+-second kind.
+-
+-The build finds both loops.
+-
+-```@repl engage
+-Simulation(piloted(solution); Δt_frame = 1//400, Δt_base = 1//200)
+-```
+-
+-Each diagnostic names a loop's members and its wires, then the ways to break
+-it. The first three put a state on the loop. The last two, a split or a
+-refactoring, serve a member whose output on the loop does not depend on its
+-input on the loop. Each controller here is one, since it reads `v` only when
+-it updates its integral term. But both remedies change the controller's code,
+-and `DiscretePID` is the library's.
+-
+-## A delay that breaks it
+-
+-The cure here is a `UnitDelay` on each selected command. A delay publishes
+-what it stored at its previous tick, so its output does not follow its input
+-within the instant, and the loop is open. The cascade then follows a command
+-that is one tick old. The delays have no entry in `sample_times` and tick at
+-every base tick, so the command is 5 ms old, which is short beside the 20 ms
+-of `Tt`. They start at the trim's commands.
+-
+-Only `selection` changes. `piloted` is the function above, and calling it
+-again builds the new group.
++## The tracking wires
+ 
+-```@example engage
+-selection(solution) =
+-    Group((; latch = UnitDelay(false), select_δe = Switch{Float64}(), select_δt = Switch{Float64}(),
+-             command_δe = UnitDelay(solution.δe), command_δt = UnitDelay(solution.δt));
+-          input_wires = ("δe_auto" => "select_δe/in1", "δe_pilot" => "select_δe/in2",
+-                         "δt_auto" => "select_δt/in1", "δt_pilot" => "select_δt/in2", "engage" => "latch/u"),
+-          local_wires = ("latch/y" => "select_δe/select", "latch/y" => "select_δt/select",
+-                         "select_δe/y" => "command_δe/u", "select_δt/y" => "command_δt/u"),
+-          output_wires = ("select_δe/y" => "δe", "select_δt/y" => "δt",
+-                          "command_δe/y" => "δe_prev", "command_δt/y" => "δt_prev", "latch/y" => "engaged"),
+-          sample_times = (latch = Relative(sensor_multipliers.air_data),))
+-```
++<!-- R10: the coordinator writes this section, which predicts from the
++declarations that the tracking wires close no loop. -->
+ 
+ The [condition](@ref g-condition) is chapter 5's `cruise` with values for the
+ three new root inputs. The pilot's commands start at the trim, and the
+diff --git a/docs/src/tutorial/tracker.md b/docs/src/tutorial/tracker.md
+index bc355d8b..9c9d59f7 100644
+--- a/docs/src/tutorial/tracker.md
++++ b/docs/src/tutorial/tracker.md
+@@ -260,7 +260,7 @@ and the [root input](@ref g-root-input) `mode` takes one of its instances.
+ It has one input per instance, named after it, as in `"select_δe/TRACKER"`, and
+ the input `select`. The group is chapter 6's `selection` with a `Select` per
+ control. It keeps the latch at the air data system's multiplier, which now
+-holds a mode and starts at `MANUAL`, and it keeps the two delays. Each
++holds a mode and starts at `MANUAL`. Each
+ controller's `engaged` flag now comes from the latched mode through an `Fn`,
+ true while the mode names that controller.
+ 
+@@ -269,20 +269,17 @@ import Redstone.Library: Select, UnitDelay
+ 
+ @enum FlightMode MANUAL CASCADE TRACKER
+ 
+-mode_selection(solution) =
++mode_selection() =
+     Group((; latch = UnitDelay(MANUAL),
+              select_δe = Select{Float64, FlightMode}(), select_δt = Select{Float64, FlightMode}(),
+-             command_δe = UnitDelay(solution.δe), command_δt = UnitDelay(solution.δt),
+              cascade_engaged = Fn{FlightMode, Bool}(==(CASCADE)), tracker_engaged = Fn{FlightMode, Bool}(==(TRACKER)));
+           input_wires = ("δe_pilot" => "select_δe/MANUAL", "δe_cascade" => "select_δe/CASCADE",
+                          "δe_tracker" => "select_δe/TRACKER",
+                          "δt_pilot" => "select_δt/MANUAL", "δt_cascade" => "select_δt/CASCADE",
+                          "δt_tracker" => "select_δt/TRACKER", "mode" => "latch/u"),
+           local_wires = ("latch/y" => "select_δe/select", "latch/y" => "select_δt/select",
+-                         "latch/y" => "cascade_engaged/u", "latch/y" => "tracker_engaged/u",
+-                         "select_δe/y" => "command_δe/u", "select_δt/y" => "command_δt/u"),
++                         "latch/y" => "cascade_engaged/u", "latch/y" => "tracker_engaged/u"),
+           output_wires = ("select_δe/y" => "δe", "select_δt/y" => "δt",
+-                          "command_δe/y" => "δe_prev", "command_δt/y" => "δt_prev",
+                           "cascade_engaged/y" => "cascade_engaged", "tracker_engaged/y" => "tracker_engaged"),
+           sample_times = (latch = Relative(sensor_multipliers.air_data),))
+ ```
+@@ -293,13 +290,13 @@ The root is chapter 6's `piloted` with the tracker beside the cascade. The new
+ group keeps the child name `selection`, so chapter 6's paths still hold. The
+ sensing, the cascade and the actuators are the shipped ones, unchanged. The
+ tracker reads the four measurements the cascade reads, and `γ_meas`. Both
+-controllers run all the time and both read the selected command one tick old,
+-so the one not in command follows the one that is.
++controllers run all the time and both read the selected command, so the one
++not in command follows the one that is.
+ 
+ ```@example tracker
+ flight_modes(solution, linearization; noise_psd = sensor_noise_psd) =
+     Group((; plant = Longitudinal(), sensing = sensing(; noise_psd), cascade = cascade(standby = true),
+-             tracker = tracker(linearization), selection = mode_selection(solution), actuators = actuators(solution));
++             tracker = tracker(linearization), selection = mode_selection(), actuators = actuators(solution));
+           input_wires = ("h_ref" => ("cascade/h_ref", "tracker/h_ref"), "V_ref" => ("cascade/V_ref", "tracker/V_ref"),
+                          "δe_pilot" => "selection/δe_pilot", "δt_pilot" => "selection/δt_pilot",
+                          "mode" => "selection/mode"),
+@@ -310,8 +307,8 @@ flight_modes(solution, linearization; noise_psd = sensor_noise_psd) =
+                          "cascade/δe" => "selection/δe_cascade", "cascade/δt" => "selection/δt_cascade",
+                          "tracker/δe" => "selection/δe_tracker", "tracker/δt" => "selection/δt_tracker",
+                          "selection/δe" => "actuators/δe_cmd", "selection/δt" => "actuators/δt_cmd",
+-                         "selection/δe_prev" => "cascade/δe_track", "selection/δt_prev" => "cascade/δt_track",
+-                         "selection/δe_prev" => "tracker/δe_track", "selection/δt_prev" => "tracker/δt_track",
++                         "selection/δe" => "cascade/δe_track", "selection/δt" => "cascade/δt_track",
++                         "selection/δe" => "tracker/δe_track", "selection/δt" => "tracker/δt_track",
+                          "selection/cascade_engaged" => "cascade/engaged",
+                          "selection/tracker_engaged" => "tracker/engaged"))
+ ```
+@@ -436,7 +433,7 @@ handovers = [k for k in 2:length(flight.t) if flight.mode[k] != flight.mode[k -
+ Each mode takes effect at a tick of the latch, 0.2 s after its write, as the
+ engage did in chapter 6. The engage at 30.2 s is chapter 6's, 0.0006 rad on
+ the elevator and 0.011 on the throttle. Between the two controllers the
+-elevator command moves by 0.0025, 0.0028 and 0.0058 rad. The throttle moves
++elevator command moves by 0.0026, 0.0027 and 0.0058 rad. The throttle moves
+ most at 65.2 s, in the middle of the climb, by 0.020. At 180.2 s the commands
+ return to the pilot's, which sit at the trim.
+ 
+diff --git a/examples/src/longitudinal.jl b/examples/src/longitudinal.jl
+index d4d352fd..c42497d4 100644
+--- a/examples/src/longitudinal.jl
++++ b/examples/src/longitudinal.jl
+@@ -334,27 +334,22 @@ cruise(solution) = combine(set(u = (h_ref = 1000.0, V_ref = 50.0)),
+                            at("cascade/V_ctl", set(s = (u_int = solution.δt, yf = 50.0))))
+ 
+ """
+-    selection(solution)
++    selection()
+ 
+ The engage switch: a `Switch` per control, which selects the cascade's command
+ `δe_auto` or `δt_auto` while the latched `engage` holds and the pilot's
+-`δe_pilot` or `δt_pilot` otherwise, and a `UnitDelay` per control at the base
+-tick that holds the selected command one tick old, starting at the trim triple
+-`solution`. The `UnitDelay` `latch` holds `engage` at the air data system's
+-multiplier, the cascade's slowest rate, so that one staged `engage` reaches the
+-switches and every controller at the same tick, one tick of the latch after it
+-is read. It publishes the selected commands as `δe` and `δt`, the delayed ones
+-as `δe_prev` and `δt_prev`, and the latched flag as `engaged`.
+-"""
+-selection(solution) =
+-    Group((; latch = UnitDelay(false), select_δe = Switch{Float64}(), select_δt = Switch{Float64}(),
+-             command_δe = UnitDelay(solution.δe), command_δt = UnitDelay(solution.δt));
++`δe_pilot` or `δt_pilot` otherwise. The `UnitDelay` `latch` holds `engage` at
++the air data system's multiplier, the cascade's slowest rate, so that one
++staged `engage` reaches the switches and every controller at the same tick,
++one tick of the latch after it is read. It publishes the selected commands as
++`δe` and `δt`, and the latched flag as `engaged`.
++"""
++selection() =
++    Group((; latch = UnitDelay(false), select_δe = Switch{Float64}(), select_δt = Switch{Float64}());
+           input_wires = ("δe_auto" => "select_δe/in1", "δe_pilot" => "select_δe/in2",
+                          "δt_auto" => "select_δt/in1", "δt_pilot" => "select_δt/in2", "engage" => "latch/u"),
+-          local_wires = ("latch/y" => "select_δe/select", "latch/y" => "select_δt/select",
+-                         "select_δe/y" => "command_δe/u", "select_δt/y" => "command_δt/u"),
+-          output_wires = ("select_δe/y" => "δe", "select_δt/y" => "δt",
+-                          "command_δe/y" => "δe_prev", "command_δt/y" => "δt_prev", "latch/y" => "engaged"),
++          local_wires = ("latch/y" => "select_δe/select", "latch/y" => "select_δt/select"),
++          output_wires = ("select_δe/y" => "δe", "select_δt/y" => "δt", "latch/y" => "engaged"),
+           sample_times = (latch = Relative(sensor_multipliers.air_data),))
+ 
+ """
+@@ -364,21 +359,22 @@ Chapter 6's loop: `autopilot`'s with the engage switch between the cascade and
+ the actuators, under the root inputs `h_ref`, `V_ref`, `δe_pilot`, `δt_pilot`
+ and `engage`. `selection` latches `engage` and drives its switches and the
+ cascade's `engaged` input from the latch. The cascade has its standby, and its
+-tracking inputs read the selected commands one tick old, so the cascade not in
+-command follows the pilot and its engagement is bumpless (`pid_anti_windup.md`,
+-section 11). Without the delays the tracking wires close an algebraic loop
+-through the switches. `hand_flown(solution)` is its initial condition.
++tracking inputs read the selected commands, so the cascade not in command
++follows the pilot and its engagement is bumpless (`pid_anti_windup.md`,
++section 11). The tracking wires close no algebraic loop through the switches,
++since the controllers' `v` is `NoFeedthrough`. `hand_flown(solution)` is its
++initial condition.
+ """
+ piloted(solution; noise_psd = sensor_noise_psd) =
+     Group((; plant = Longitudinal(), sensing = sensing(; noise_psd), cascade = cascade(standby = true),
+-             selection = selection(solution), actuators = actuators(solution));
++             selection = selection(), actuators = actuators(solution));
+           input_wires = ("h_ref" => "cascade/h_ref", "V_ref" => "cascade/V_ref",
+                          "δe_pilot" => "selection/δe_pilot", "δt_pilot" => "selection/δt_pilot",
+                          "engage" => "selection/engage"),
+           local_wires = (feedback_wires()...,
+                          "cascade/δe" => "selection/δe_auto", "cascade/δt" => "selection/δt_auto",
+                          "selection/δe" => "actuators/δe_cmd", "selection/δt" => "actuators/δt_cmd",
+-                         "selection/δe_prev" => "cascade/δe_track", "selection/δt_prev" => "cascade/δt_track",
++                         "selection/δe" => "cascade/δe_track", "selection/δt" => "cascade/δt_track",
+                          "selection/engaged" => "cascade/engaged"),
+           output_wires = ("plant/h" => "h",))
+ 
+@@ -464,34 +460,28 @@ after it, as in `"select_δe/TRACKER"`.
+ @enum FlightMode MANUAL CASCADE TRACKER
+ 
+ """
+-    mode_selection(solution)
++    mode_selection()
+ 
+ Chapter 9's selection among three commands: a `Select` per control, which
+ picks the pilot's `δe_pilot` or `δt_pilot`, the cascade's `δe_cascade` or
+ `δt_cascade`, or the tracker's `δe_tracker` or `δt_tracker` by the latched
+-`mode`, a `FlightMode`, and a `UnitDelay` per control at the base tick that
+-holds the selected command one tick old, starting at the trim triple
+-`solution`. The `UnitDelay` `latch` holds `mode` at the air data system's
+-multiplier, as `selection`'s holds `engage`, starting at `MANUAL`. Two `Fn`
+-components derive from the latched mode the flags `cascade_engaged` and
++`mode`, a `FlightMode`. The `UnitDelay` `latch` holds `mode` at the air data
++system's multiplier, as `selection`'s holds `engage`, starting at `MANUAL`. Two
++`Fn` components derive from the latched mode the flags `cascade_engaged` and
+ `tracker_engaged`, each true while its controller is in command. It publishes
+-the selected commands as `δe` and `δt`, the delayed ones as `δe_prev` and
+-`δt_prev`, and the two flags.
++the selected commands as `δe` and `δt`, and the two flags.
+ """
+-mode_selection(solution) =
++mode_selection() =
+     Group((; latch = UnitDelay(MANUAL),
+              select_δe = Select{Float64, FlightMode}(), select_δt = Select{Float64, FlightMode}(),
+-             command_δe = UnitDelay(solution.δe), command_δt = UnitDelay(solution.δt),
+              cascade_engaged = Fn{FlightMode, Bool}(==(CASCADE)), tracker_engaged = Fn{FlightMode, Bool}(==(TRACKER)));
+           input_wires = ("δe_pilot" => "select_δe/MANUAL", "δe_cascade" => "select_δe/CASCADE",
+                          "δe_tracker" => "select_δe/TRACKER",
+                          "δt_pilot" => "select_δt/MANUAL", "δt_cascade" => "select_δt/CASCADE",
+                          "δt_tracker" => "select_δt/TRACKER", "mode" => "latch/u"),
+           local_wires = ("latch/y" => "select_δe/select", "latch/y" => "select_δt/select",
+-                         "latch/y" => "cascade_engaged/u", "latch/y" => "tracker_engaged/u",
+-                         "select_δe/y" => "command_δe/u", "select_δt/y" => "command_δt/u"),
++                         "latch/y" => "cascade_engaged/u", "latch/y" => "tracker_engaged/u"),
+           output_wires = ("select_δe/y" => "δe", "select_δt/y" => "δt",
+-                          "command_δe/y" => "δe_prev", "command_δt/y" => "δt_prev",
+                           "cascade_engaged/y" => "cascade_engaged", "tracker_engaged/y" => "tracker_engaged"),
+           sample_times = (latch = Relative(sensor_multipliers.air_data),))
+ 
+@@ -544,14 +534,14 @@ beside the cascade, and `mode_selection` in place of `selection`, under the root
+ inputs `h_ref`, `V_ref`, `δe_pilot`, `δt_pilot` and `mode`. `solution` is the
+ trim triple of `level_flight()` and `linearization` the linearization of
+ `longitudinal_taps()` there. Both controllers run all the time and read the same
+-measurements, and the one not in command tracks the selected command one tick
+-old (`pid_anti_windup.md`, section 11), so a change of `mode` hands command over
++measurements, and the one not in command tracks the selected command
++(`pid_anti_windup.md`, section 11), so a change of `mode` hands command over
+ bumplessly. The tracker also reads `γ_meas`, which the cascade does not.
+ `manual(solution)` is its initial condition.
+ """
+ flight_modes(solution, linearization; noise_psd = sensor_noise_psd) =
+     Group((; plant = Longitudinal(), sensing = sensing(; noise_psd), cascade = cascade(standby = true),
+-             tracker = tracker(linearization), selection = mode_selection(solution), actuators = actuators(solution));
++             tracker = tracker(linearization), selection = mode_selection(), actuators = actuators(solution));
+           input_wires = ("h_ref" => ("cascade/h_ref", "tracker/h_ref"), "V_ref" => ("cascade/V_ref", "tracker/V_ref"),
+                          "δe_pilot" => "selection/δe_pilot", "δt_pilot" => "selection/δt_pilot",
+                          "mode" => "selection/mode"),
+@@ -562,8 +552,8 @@ flight_modes(solution, linearization; noise_psd = sensor_noise_psd) =
+                          "cascade/δe" => "selection/δe_cascade", "cascade/δt" => "selection/δt_cascade",
+                          "tracker/δe" => "selection/δe_tracker", "tracker/δt" => "selection/δt_tracker",
+                          "selection/δe" => "actuators/δe_cmd", "selection/δt" => "actuators/δt_cmd",
+-                         "selection/δe_prev" => "cascade/δe_track", "selection/δt_prev" => "cascade/δt_track",
+-                         "selection/δe_prev" => "tracker/δe_track", "selection/δt_prev" => "tracker/δt_track",
++                         "selection/δe" => "cascade/δe_track", "selection/δt" => "cascade/δt_track",
++                         "selection/δe" => "tracker/δe_track", "selection/δt" => "tracker/δt_track",
+                          "selection/cascade_engaged" => "cascade/engaged",
+                          "selection/tracker_engaged" => "tracker/engaged"))
+ 
+diff --git a/examples/test/test_longitudinal.jl b/examples/test/test_longitudinal.jl
+index ee35c8a4..2cd68b87 100644
+--- a/examples/test/test_longitudinal.jl
++++ b/examples/test/test_longitudinal.jl
+@@ -472,7 +472,7 @@ end
+             @test isempty(build(model).structure.anchors)
+         end
+         # The schedule's divisors, in base ticks: the IMU's 1, the INS's 4 and the air data's 20,
+-        # the latch at the air data's, and the delays and limiters at the base tick. `autopilot` has
++        # the latch at the air data's, and the limiters at the base tick. `autopilot` has
+         # no `selection`, `approach` holds `piloted` as `vehicle`, and chapter 9's model adds the
+         # tracker at the IMU's.
+         divisors = Dict("sensing/imu/q_noise" => 1, "sensing/imu/q_meas" => 1,
+@@ -481,7 +481,7 @@ end
+                         "sensing/air_data/h_noise" => 20, "sensing/air_data/h_meas" => 20,
+                         "sensing/air_data/V_noise" => 20, "sensing/air_data/V_meas" => 20,
+                         "cascade/q_ctl" => 1, "cascade/θ_ctl" => 4, "cascade/h_ctl" => 20, "cascade/V_ctl" => 20,
+-                        "selection/latch" => 20, "selection/command_δe" => 1, "selection/command_δt" => 1,
++                        "selection/latch" => 20,
+                         "actuators/δe_limiter" => 1, "actuators/δt_limiter" => 1)
+         without_selection = filter(entry -> !startswith(entry.first, "selection/"), divisors)
+         for (model, expected) in ((autopilot(solution), without_selection), (piloted(solution), divisors),
+@@ -574,25 +574,13 @@ end
+         @test sqrt(sum(abs2, noise) / length(noise)) ≈ 0.1321775674523705 atol = 1e-3
+     end
+ 
+-    @testset "chapter 6: the tracking wires without the delays close an algebraic loop per switch (§5.4, §13.8)" begin
++    @testset "chapter 6: the tracking wires take the selected commands straight to the controllers' `NoFeedthrough` input `v` and close no algebraic loop (§5.4, §8.2, §13.8)" begin
+         model = piloted(solution)
+-        undelayed = map(local_wires(model)) do wire
+-            wire.first == "selection/δe_prev" ? ("selection/δe" => wire.second) :
+-            wire.first == "selection/δt_prev" ? ("selection/δt" => wire.second) : wire
+-        end
+-        bypassed = Group(model; local_wires = undelayed)
+-        refusal = try
+-            build(bypassed)
+-            nothing
+-        catch err
+-            err
+-        end
+-        @test refusal isa DiagnosticError
+-        cycles = diagnostics(refusal)
+-        @test length(cycles) == 2
+-        @test all(d -> d isa AlgebraicCycle, cycles)
+-        @test Set(Set(d.members) for d in cycles) ==
+-              Set([Set(["cascade/q_ctl", "selection/select_δe"]), Set(["cascade/V_ctl", "selection/select_δt"])])
++        @test ("selection/δe" => "cascade/δe_track") in local_wires(model)
++        @test ("selection/δt" => "cascade/δt_track") in local_wires(model)
++        # The feedthrough line lists no edge into a controller's `v`.
++        edges = only(filter(startswith("  feedthrough:"), split(sprint(show, MIME"text/plain"(), build(model)), '\n')))
++        @test !occursin(r"/v(,|$)", edges)
+     end
+ 
+     hand = Simulation(piloted(solution); loop_deployment...)
+@@ -820,23 +808,11 @@ end
+         end
+     end
+ 
+-    @testset "chapter 9: the tracking wires without the delays close one algebraic loop through both selects and both controllers (§5.5, §13.8)" begin
++    @testset "chapter 9: the tracking wires take the selected commands straight to both controllers' `NoFeedthrough` input `v` and close no algebraic loop (§5.5, §8.2, §13.8)" begin
+         model = flight_modes(solution, linearization)
+-        undelayed = map(local_wires(model)) do wire
+-            wire.first == "selection/δe_prev" ? ("selection/δe" => wire.second) :
+-            wire.first == "selection/δt_prev" ? ("selection/δt" => wire.second) : wire
+-        end
+-        refusal = try
+-            build(Group(model; local_wires = undelayed))
+-            nothing
+-        catch err
+-            err
+-        end
+-        @test refusal isa DiagnosticError
+-        cycle = only(diagnostics(refusal))
+-        @test cycle isa AlgebraicCycle
+-        @test Set(cycle.members) == Set(["cascade/q_ctl", "cascade/V_ctl", "selection/select_δe", "selection/select_δt",
+-                                         "tracker/lqr", "tracker/track_pack", "tracker/u_unpack"])
++        @test ("selection/δe" => "tracker/δe_track") in local_wires(model)
++        edges = only(filter(startswith("  feedthrough:"), split(sprint(show, MIME"text/plain"(), build(model)), '\n')))
++        @test !occursin(r"/v(,|$)", edges)
+     end
+ 
+     by_cascade = fly_modes(solution, linearization, CASCADE)
+@@ -931,15 +907,15 @@ end
+         times = logged_times(tour)
+         jump(column, t) = (k = findfirst(==(t), times); abs(column[k] - column[k - 1]))
+         δe_selected, δt_selected = logged_face(tour, "selection", :δe), logged_face(tour, "selection", :δt)
+-        # The probe's jumps of the selected elevator and throttle commands: 2.54e-3 and 2.03e-2 to the
+-        # tracker mid-climb at 65.2 s, 2.78e-3 and 7.07e-3 to the cascade at 120.2 s, 5.82e-3 and
+-        # 8.38e-3 to the tracker at 150.2 s.
+-        @test jump(δe_selected, 65.2) ≈ 2.540e-3 atol = 5e-4
+-        @test jump(δt_selected, 65.2) ≈ 2.032e-2 atol = 2e-3
+-        @test jump(δe_selected, 120.2) ≈ 2.775e-3 atol = 5e-4
+-        @test jump(δe_selected, 150.2) ≈ 5.821e-3 atol = 5e-4
+-        @test jump(δt_selected, 120.2) ≈ 7.068e-3 atol = 1e-3
+-        @test jump(δt_selected, 150.2) ≈ 8.380e-3 atol = 1e-3
++        # The probe's jumps of the selected elevator and throttle commands: 2.57e-3 and 2.03e-2 to the
++        # tracker mid-climb at 65.2 s, 2.68e-3 and 8.16e-3 to the cascade at 120.2 s, 5.84e-3 and
++        # 8.36e-3 to the tracker at 150.2 s.
++        @test jump(δe_selected, 65.2) ≈ 2.566e-3 atol = 5e-4
++        @test jump(δt_selected, 65.2) ≈ 2.034e-2 atol = 2e-3
++        @test jump(δe_selected, 120.2) ≈ 2.681e-3 atol = 5e-4
++        @test jump(δe_selected, 150.2) ≈ 5.842e-3 atol = 5e-4
++        @test jump(δt_selected, 120.2) ≈ 8.155e-3 atol = 1e-3
++        @test jump(δt_selected, 150.2) ≈ 8.359e-3 atol = 1e-3
+         # The engage at 30.2 s is chapter 6's, and the hand-back to the pilot at 180.2 s jumps to
+         # the pilot's commands at the trim: the probe's 6.28e-4 and 1.059e-2, 1.87e-3 and 4.19e-3.
+         @test jump(δe_selected, 30.2) ≈ 6.28e-4 atol = 5e-5
+diff --git a/src/assembly.jl b/src/assembly.jl
+index e5e3f3f1..8709425b 100644
+--- a/src/assembly.jl
++++ b/src/assembly.jl
+@@ -775,9 +775,11 @@ function classify_tier(path::String, @nospecialize(comp), diags::Vector{Diagnost
+                                            announced = Symbol(tier_word(tier))))
+     end
+     # Both contracts read on the declaration as written, one report per entry:
+-    # an entry that is no type is refused and read no further (§8.2), the
+-    # marker below the top of an entry is refused on both tiers (§8.2, D-265),
+-    # and a top marker says nothing where every leaf pins (§8.2, D-263).
++    # an entry that is no type is refused and read no further (§8.2), a
++    # `NoFeedthrough` on an output is refused, either marker below the top of
++    # an entry is refused on both tiers (§8.2, D-265), and a top `Pinned` says
++    # nothing where every leaf pins (§8.2, D-263). An input's top
++    # `NoFeedthrough` is legal on both tiers, and the rest is read under it.
+     for (name, fn) in ((:u_types, u_types), (:y_types, y_types))
+         _declares(fn, comp) || continue
+         site = name === :u_types ? :face : :port
+@@ -786,15 +788,21 @@ function classify_tier(path::String, @nospecialize(comp), diags::Vector{Diagnost
+         # `_keyed` reads `nothing` as no entry, a store's spelling; on a contract
+         # it is one bare value, refused below (§8.2).
+         entries = declared === nothing ? NamedTuple{(letter,)}((nothing,)) : _keyed(declared, letter)
+-        for (entry_name, P) in pairs(entries)
++        for (entry_name, written) in pairs(entries)
++            if fn === y_types && _withholds(written)
++                push!(diags, IllegalPortType(path = path, site = site, name = entry_name,
++                                             declared = written, reason = :mark_on_port))
++                continue
++            end
++            P = _unmarked(written)
+             if !(P isa Type)
+                 push!(diags, IllegalPortType(path = path, site = site, name = entry_name,
+                                              declared = P, reason = :not_a_type))
+                 continue
+             end
+-            _holds_marker(P) &&
++            (_withholds(P) || _holds_marker(P)) &&
+                 push!(diags, IllegalPortType(path = path, site = site, name = entry_name,
+-                                             declared = P, reason = :nested_marker))
++                                             declared = written, reason = :nested_marker))
+             tier === DISCRETE && _is_marker(P) &&
+                 push!(diags, DeclarationOnWrongTier(path = path, declaration = name,
+                                                    reason = :pinned_entry, entry = entry_name,
+diff --git a/src/build.jl b/src/build.jl
+index ec525109..2cf6852e 100644
+--- a/src/build.jl
++++ b/src/build.jl
+@@ -189,7 +189,8 @@ over the feedthrough graph. The artifact carries the two name lists and the
+ order; the graph stays the builder's scratch. Edges run producer → consumer for
+ every consumed **stage-2** port; consuming a stage-1 port adds no edge, which is
+ the whole structural payoff of the split — a stage-1 port takes no input and so
+-carries no input dependence (§5.3). A stall is not reported as its residue: the
++carries no input dependence (§5.3). A face a `NoFeedthrough` mark withholds
++from `y_feedthrough` adds none either, since stage 2 never receives it (§8.2). A stall is not reported as its residue: the
+ residue is *decomposed* into one `AlgebraicCycle` per strongly connected cluster
+ below (§13.8, D-012), which is why `edges` keeps each dependence's port and face,
+ which Kahn itself discards.
+@@ -204,7 +205,8 @@ function _outputs(structure::Structure, decls::Vector{Decls}, stage1::Vector)
+     edges = [Tuple{Int,Symbol,Symbol}[] for _ in 1:n_components]
+     for (ci, entry) in enumerate(structure.components)
+         has_stage(y_feedthrough, entry.instance) || continue
+-        for face in keys(keyed_ins(decls[ci]))
++        # A face `y_feedthrough` does not receive adds no dependence (§8.2).
++        for face in feedthrough_faces(entry.instance, entry.tier)
+             (producer_path, producer_port) = terminal_producer(structure, (entry.path, face))
+             isempty(producer_path) && continue           # a root input: no producer to wait for
+             producer_ci = index_of(structure, producer_path)
+@@ -1070,9 +1072,9 @@ function probe_stage2(structure::Structure, decls::Vector{Decls},
+         _frozen(entry.tier, T) && (products[ci] = carry.products[ci])
+     end
+ 
+-    in_values(ci, decl) = NamedTuple{tuple(keys(keyed_ins(decl))...)}(tuple(
++    in_values(ci, decl, faces = keys(keyed_ins(decl))) = NamedTuple{tuple(faces...)}(tuple(
+         (_probe_input(structure, layout, products, ci, face, keyed_ins(decl)[face], T)
+-         for face in keys(keyed_ins(decl)))...))
++         for face in faces)...))
+ 
+     for ci in order
+         entry = structure.components[ci]
+@@ -1082,8 +1084,10 @@ function probe_stage2(structure::Structure, decls::Vector{Decls},
+             comp, s1 = entry.instance, stage1[ci]      # read here, not captured: see `probe_stage1`
+             stage = String(nameof(y_feedthrough))
+             bundle_fields = bundle_names(y_feedthrough, comp, entry.tier, tuple(keys(s1)...))
++            # The stage receives its unmarked faces alone (§5.2, §8.2).
++            received = in_values(ci, decl, feedthrough_faces(comp, entry.tier))
+             returned = invoke_probed(y_feedthrough, :y_feedthrough, path, comp, entry.tier,
+-                                     _bundle_values(bundle_fields, decl, in_values(ci, decl), s1, T;
++                                     _bundle_values(bundle_fields, decl, received, s1, T;
+                                                     ws = workspaces[ci], m = mstores[ci], Δt = 1.0))
+             # The declared shape picks the law, as in `probe_stage1` (§9.3, D-437).
+             if !is_bare(decl.outs)
+@@ -1446,9 +1450,9 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
+                                                 addr_group(path, names)
+     # An input face's address is its terminal producer's, stored nowhere (D-315).
+     input_addr(ci, face) = layout.addr[terminal_producer(structure, (components[ci].path, face))]
+-    in_group(ci, decl) =
++    in_group(ci, decl, faces = keys(keyed_ins(decl))) =
+         is_bare(decl.ins) ? input_addr(ci, default_name(u_types)) :
+-        NamedTuple{tuple(keys(keyed_ins(decl))...)}(tuple((input_addr(ci, face) for face in keys(keyed_ins(decl)))...))
++        NamedTuple{tuple(faces...)}(tuple((input_addr(ci, face) for face in faces)...))
+ 
+     # A cell holds what the build probe populated until a sweep first writes it
+     # (§9.3): this is the table's pre-`init!` content, and a frozen
+@@ -1492,8 +1496,12 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
+         (has_stage(y_feedthrough, comp) && !frozen(ci)) || continue
+         stage1_names = outputs.components[ci].stage1
+         bundle_fields = bundle_names(y_feedthrough, comp, entry.tier, tuple(stage1_names...))
++        # The stage gathers its unmarked faces alone; a bundle without `u`
++        # gathers none (§5.2, §8.2).
++        received = feedthrough_faces(comp, entry.tier)
+         push!(stage2_entries, StageEntry{typeof(decl.x),bundle_fields}(
+-            y_feedthrough, comp, in_group(ci, decl), entry_addrs(decl, path, stage1_names),
++            y_feedthrough, comp, :u in bundle_fields ? in_group(ci, decl, received) : NamedTuple(),
++            entry_addrs(decl, path, stage1_names),
+             entry_addrs(decl, path, outputs.components[ci].stage2), x_offs[ci], clock,
+             sstores[ci], mstores[ci], workspaces[ci], Δt_c[ci], path, ci, cursor))
+         push!(stage2_gates, gate(ci))
+diff --git a/src/declare.jl b/src/declare.jl
+index 5e2cef0b..8502a6e5 100644
+--- a/src/declare.jl
++++ b/src/declare.jl
+@@ -174,6 +174,10 @@ An entry states what the component allows to arrive. An unwrapped `Float64`
+ position tolerates both the activation scalar and a frozen `Float64`, and a
+ `Pinned` entry demands an arriving value that never carries partials.
+ 
++An entry wrapped in [`NoFeedthrough`](@ref) is an input that no output stage
++reads. [`y_feedthrough`](@ref) does not receive it, and it adds no
++[feedthrough](@ref g-feedthrough) edge.
++
+ The build refuses a wire whose producer type does not fit the entry as
+ `WireTypeMismatch`, and a producer that follows the scalar at a `Pinned` entry
+ as `WalkingFaceAtFrozenEntry`. A `Pinned` marker below the top of an entry is
+@@ -250,6 +254,34 @@ discrete [primitive](@ref g-primitive)'s entries never follow the scalar, so a
+ """
+ Pinned
+ 
++# Design: §5.2, §5.3, §8.2.
++# Defined in `leaves.jl` beside `Pinned`, since the entry walk strips it. The
++# build reads the mark through `withheld_faces` and strips it everywhere else.
++"""
++    NoFeedthrough{P}
++
++The marker on a [`u_types`](@ref) [entry](@ref g-entry) that no output stage
++reads, withheld from [`y_feedthrough`](@ref).
++
++`NoFeedthrough` wraps a whole entry of `u_types`, as in
++`u_types(::C) = (r = Float64, v = NoFeedthrough{Float64})`, or a
++[bare](@ref g-bare-contract) declaration whole. Over [`Pinned`](@ref) it stands
++outermost, as in `NoFeedthrough{Pinned{Float64}}`. The input is otherwise an
++ordinary input of type `P`, on both [tiers](@ref g-tier).
++
++The [bundle](@ref g-bundle) of `y_feedthrough` carries the unmarked inputs
++alone, and no `u` when every input is marked. [`x_deriv`](@ref),
++[`s_update`](@ref), the guards and the handlers receive every input. The build
++adds no [feedthrough](@ref g-feedthrough) edge for a marked input, so a wire
++into it closes no algebraic loop through the component's stage-2 outputs.
++
++A read of a marked input in `y_feedthrough` is refused as `BundleFieldError`, at
++the build's probe or as the `StepError` of the first evaluation that takes the
++branch. A marker below the top of an entry is refused as `IllegalPortType`, and
++so is a `NoFeedthrough` entry of [`y_types`](@ref).
++"""
++NoFeedthrough
++
+ # --- what an assembly declares (§8.6) -----------------------------------------
+ # All three are ordered collections of `Pair`s of strings, and every arrow reads
+ # along the signal flow. Direction is declared by the method, never inferred: the
+@@ -793,15 +825,16 @@ tier_word(tier::Tier) = tier === CONTINUOUS ? "continuous" : "discrete"
+ """
+ A contract declaration `fn` as the tier reads it (D-263), in its declared shape:
+ on the continuous tier walked at `S`, a `Pinned` entry yielding its type
+-(D-265); on the discrete tier as written. `S` is `Float64` for every reader but
++(D-265); on the discrete tier as written. A `NoFeedthrough` entry is its
++entry's on both tiers, the mark read by `withheld_faces` (§8.2). `S` is `Float64` for every reader but
+ the structure step's wire pass, which also reads it at the marker. A bare
+ contract stays its one type, so `is_bare` reads the shape off it (D-437).
+ """
+ function contract_at(fn, @nospecialize(comp), tier::Tier, ::Type{S} = Float64) where {S}
+     _declares(fn, comp) || return NamedTuple()
+     decl = invoke_declaration(fn, comp)
+-    tier === CONTINUOUS || return decl
+-    decl isa NamedTuple ? map(P -> retype_entry(S, P), decl) : retype_entry(S, decl)
++    entry_at(P) = tier === CONTINUOUS ? retype_entry(S, P) : _unmarked(P)
++    decl isa NamedTuple ? map(entry_at, decl) : entry_at(decl)
+ end
+ 
+ """
+@@ -867,7 +900,9 @@ function bundle_names(fn, @nospecialize(comp), tier::Tier, stage1_ports::Tuple)
+     else
+         invoke_declaration(s_init, comp) !== nothing && push!(bundle_fields, :s)
+     end
+-    if fn === y_feedthrough || fn === update
++    if fn === y_feedthrough
++        !isempty(feedthrough_faces(comp, tier)) && push!(bundle_fields, :u)
++    elseif fn === update
+         !isempty(declared_at(u_types, comp, tier)) && push!(bundle_fields, :u)
+     end
+     if fn === y_feedthrough
+@@ -883,6 +918,25 @@ end
+ 
+ _declares_workspace(@nospecialize(comp)) = _declares(ws_init, comp, Type{Float64})
+ 
++"""
++The input faces `y_feedthrough`'s bundle withholds (§5.2, §8.2): the `u_types`
++entries wrapped in `NoFeedthrough`, a marked bare contract's face `u`, in
++declaration order. Read on the declaration as written, since the contract
++readers strip the mark.
++"""
++function withheld_faces(@nospecialize(comp))
++    _declares(u_types, comp) || return Symbol[]
++    Symbol[face for (face, P) in pairs(_keyed(invoke_declaration(u_types, comp), default_name(u_types)))
++           if _withholds(P)]
++end
++
++"""
++The input faces `y_feedthrough` receives, the declared ones less the withheld,
++in declaration order (§5.2, §8.2). Stage 2 depends on exactly these.
++"""
++feedthrough_faces(@nospecialize(comp), tier::Tier) =
++    filter(∉(withheld_faces(comp)), collect(keys(declared_at(u_types, comp, tier))))
++
+ """
+ Bundle field names for a guard or handler (§5.2): the update law's view of the
+ world — `x, m, y, u, t [, ws]` — one closed set shared by both halves, on the
+@@ -929,6 +983,17 @@ function classify_bundle_field(family::Symbol, tier::Tier, field::Symbol)
+     :illegal_for_family
+ end
+ 
++"""
++A bundle field read the bundle lacks, classified: `:no_feedthrough` where
++`y_feedthrough` reads `u` and the marks, the `withheld` faces, withhold every
++input (§8.2), and
++`classify_bundle_field`'s class otherwise. The probe and the runtime catch
++site share it.
++"""
++bundle_read_reason(family::Symbol, tier::Tier, withheld::Vector{Symbol}, field::Symbol) =
++    family === :y_feedthrough && field === :u && !isempty(withheld) ?
++        :no_feedthrough : classify_bundle_field(family, tier, field)
++
+ # --- probe values (§9.3) -----------------------------------------------------
+ # Root inputs are the one terminal with no producer; the build synthesizes their
+ # values here. Overridable per type — that is the seam a constrained type uses
+@@ -991,7 +1056,15 @@ function invoke_probed(fn, family::Symbol, path::String, @nospecialize(comp), ti
+             throw(DiagnosticError(BundleFieldError(path = path, family = String(family),
+                 tier = tier === CONTINUOUS ? :continuous : :discrete, field = err.field,
+                 legal = collect(keys(bundle)),
+-                reason = classify_bundle_field(family, tier, err.field))))
++                reason = bundle_read_reason(family, tier, withheld_faces(comp), err.field))))
++        end
++        # A withheld face read off a `u` that carries the rest, matched against
++        # the bundle's own `u` (§5.2, §8.2).
++        if err isa FieldError && family === :y_feedthrough && haskey(bundle, :u) &&
++           err.type === typeof(bundle.u) && err.field in withheld_faces(comp)
++            throw(DiagnosticError(BundleFieldError(path = path, family = String(family),
++                tier = tier === CONTINUOUS ? :continuous : :discrete, field = err.field,
++                legal = collect(keys(bundle.u)), reason = :no_feedthrough)))
+         end
+         throw(DiagnosticError(UserCodeFraming(path = path, fn = String(family),
+             bundle = collect(keys(bundle)), inputs = _inputs_spelling(bundle), cause = err)))
+diff --git a/src/descriptor.jl b/src/descriptor.jl
+index b8877c34..9d76a672 100644
+--- a/src/descriptor.jl
++++ b/src/descriptor.jl
+@@ -7,7 +7,7 @@
+ # does, and the suite validates the round trip (`test_descriptor.jl`).
+ 
+ "The format's own version, independent of the package's (§13.9)."
+-const DESCRIPTOR_FORMAT = (major = 2, minor = 0)
++const DESCRIPTOR_FORMAT = (major = 3, minor = 0)
+ 
+ # The declarations whose method locations a type's row carries, in this order.
+ const LOCATED_DECLARATIONS = (u_types, y_types, x_init, s_init, m_init, sample_times,
+@@ -282,11 +282,16 @@ _endpoint((path, port)::Tuple{String,Symbol}) = (path = path, port = String(port
+ # --- faces and the kind marker --------------------------------------------------
+ 
+ # A primitive's faces as declared, a `Pinned` entry unwrapped and flagged, a bare
+-# contract's one face named `u` or `y` (§13.9, D-437).
++# contract's one face named `u` or `y` (§13.9, D-437). An input face also carries
++# whether a `NoFeedthrough` mark withholds it from `y_feedthrough`, the mark
++# unwrapped first, so a client derives the feedthrough edges exactly (§8.2).
+ function _primitive_faces(fn, @nospecialize(instance))
+     _declares(fn, instance) || return NamedTuple[]
+     decl = invoke_declaration(fn, instance)
+-    NamedTuple[_primitive_face(name, P) for (name, P) in pairs(_keyed(decl, default_name(fn)))]
++    NamedTuple[fn === u_types ?
++                   merge(_primitive_face(name, _unmarked(P)), (no_feedthrough = _withholds(P),)) :
++                   _primitive_face(name, P)
++               for (name, P) in pairs(_keyed(decl, default_name(fn)))]
+ end
+ 
+ function _primitive_face(name::Symbol, @nospecialize(declared::Type))
+diff --git a/src/descriptor.json b/src/descriptor.json
+index dd9b568e..24bb939f 100644
+--- a/src/descriptor.json
++++ b/src/descriptor.json
+@@ -2,7 +2,7 @@
+   "$schema": "http://json-schema.org/draft-07/schema#",
+   "$id": "https://e271828e.github.io/Redstone.jl/stable/descriptor.json",
+   "title": "Redstone descriptor",
+-  "description": "The projection of a Build, a Deployment or a carrier exception, a failed build's or a service's, to data (spec §13.9, D-432, D-434, D-467, D-468, D-483). Version 2.0. The writer is `descriptor` in src/descriptor.jl; this file is the shape of record, strict about the writer's output: every object closes with additionalProperties false, and a field that does not apply is omitted, never null. The design record is RedstoneInspector.jl/design/descriptor_design.md. The format stayed at version 1.0 and changed freely until RedstoneInspector.jl's first release, the schema requiring each section it gained, and the bump rules bind from that release (D-467, D-483). Version 2.0 drops the cycle's verdict, its dead hops and its tracing modes (D-493). `name` is optional, a label for the model that a writer outside the core supplies; `descriptor` never writes it.",
++  "description": "The projection of a Build, a Deployment or a carrier exception, a failed build's or a service's, to data (spec §13.9, D-432, D-434, D-467, D-468, D-483). Version 3.0. The writer is `descriptor` in src/descriptor.jl; this file is the shape of record, strict about the writer's output: every object closes with additionalProperties false, and a field that does not apply is omitted, never null. The design record is RedstoneInspector.jl/design/descriptor_design.md. The format stayed at version 1.0 and changed freely until RedstoneInspector.jl's first release, the schema requiring each section it gained, and the bump rules bind from that release (D-467, D-483). Version 2.0 drops the cycle's verdict, its dead hops and its tracing modes (D-493). Version 3.0 adds an input face's `no_feedthrough`, a major bump since a 2.0 reader would draw feedthrough edges into the faces it marks (§8.2, D-483). `name` is optional, a label for the model that a writer outside the core supplies; `descriptor` never writes it.",
+   "type": "object",
+   "properties": {
+     "format_version": { "$ref": "#/definitions/FormatVersion" },
+@@ -37,7 +37,7 @@
+       "description": "The format's own version, independent of Redstone's. A minor bump only adds fields; a major bump may break readers.",
+       "type": "object",
+       "properties": {
+-        "major": { "type": "integer", "const": 2 },
++        "major": { "type": "integer", "const": 3 },
+         "minor": { "type": "integer", "minimum": 0 }
+       },
+       "required": ["major", "minor"],
+@@ -259,13 +259,14 @@
+       ]
+     },
+     "PrimitiveFace": {
+-      "description": "A primitive's face: its name, the declared type as printed (display text), the kind marker, and whether the declaration was wrapped in Pinned.",
++      "description": "A primitive's face: its name, the declared type as printed (display text), the kind marker, and whether the declaration was wrapped in Pinned. An input face also carries `no_feedthrough`, whether its entry is wrapped in NoFeedthrough, which withholds it from y_feedthrough so that it adds no feedthrough edge (§8.2); an output face omits it.",
+       "type": "object",
+       "properties": {
+         "name": { "type": "string" },
+         "type": { "type": "string" },
+         "kind": { "$ref": "#/definitions/KindMarker" },
+-        "pinned": { "type": "boolean" }
++        "pinned": { "type": "boolean" },
++        "no_feedthrough": { "type": "boolean" }
+       },
+       "required": ["name", "type", "kind", "pinned"],
+       "additionalProperties": false
+diff --git a/src/diagnostics.jl b/src/diagnostics.jl
+index 703bdd83..9faac044 100644
+--- a/src/diagnostics.jl
++++ b/src/diagnostics.jl
+@@ -902,14 +902,15 @@ message(d::StatelessWithoutOutputs) =
+     "fields and the update law that drives them. Its leaf declarations are " *
+     "$(_namelist(d.declarations)) (§8.2)"
+ 
+-"§4.3, §7.1, §8.2, §13.5, D-215, D-237, D-243, D-265, D-316: a port type the leaf walk cannot lay out — no leaves, a mutable type on the walk, an opaque leaf at a root input, or the `Pinned` marker below the top of an entry; a `StopFlag` nested in another port type or at a root input; or an entry that is no type at all."
++"§4.3, §7.1, §8.2, §13.5, D-215, D-237, D-243, D-265, D-316: a port type the leaf walk cannot lay out — no leaves, a mutable type on the walk, an opaque leaf at a root input, a `Pinned` or `NoFeedthrough` marker below the top of an entry, or `NoFeedthrough` on an output port; a `StopFlag` nested in another port type or at a root input; or an entry that is no type at all."
+ Base.@kwdef struct IllegalPortType <: Diagnostic
+     path::String
+     site::Symbol                             # :port | :face | :root_input
+     name::Symbol
+     declared::Any                            # the offending type; the value itself under :not_a_type
+     reason::Symbol = :no_leaves              # :no_leaves | :mutable | :handle_at_root | :nested_marker |
+-                                             # :stop_flag_nested | :stop_flag_at_root | :not_a_type
++                                             # :stop_flag_nested | :stop_flag_at_root | :not_a_type |
++                                             # :mark_on_port
+     position::Any = nothing                  # :mutable — the dotted position of the mutable type, "" for the port itself
+ end
+ path(d::IllegalPortType) = d.path
+@@ -923,9 +924,14 @@ function message(d::IllegalPortType)
+                "port, a value such as `1.0` is written as its type, and a contract with no " *
+                "entries is `(;)` or left undeclared (§8.2)"
+     d.reason === :nested_marker &&
+-        return "$(_at_path(d.path)): $site declares $(d.declared), with the `Pinned` " *
+-               "marker below the top of the entry — the marker wraps a whole entry, and a field " *
+-               "that never follows the scalar is typed concretely in its struct (§8.2, D-265)"
++        return "$(_at_path(d.path)): $site declares $(d.declared), with a `Pinned` or " *
++               "`NoFeedthrough` marker below the top of the entry — a marker wraps a whole " *
++               "entry, `NoFeedthrough` outermost, and a field that never follows the scalar is " *
++               "typed concretely in its struct (§8.2, D-265)"
++    d.reason === :mark_on_port &&
++        return "$(_at_path(d.path)): $site declares $(d.declared) — `NoFeedthrough` marks an " *
++               "input that no output stage reads, so it belongs on a `u_types` entry; a port " *
++               "computed from state alone is returned from `y_state` (§5.3, §8.2)"
+     d.reason === :mutable &&
+         return "$(_at_path(d.path)): $site declares $(d.declared), which is " *
+                "mutable$(d.position == "" ? "" : " at `$(d.position)`") — a port value is " *
+@@ -1009,15 +1015,16 @@ end
+ path(d::AlgebraicCycle) = first(d.members)
+ 
+ # The cluster read out: its wires as one loop, then every exit, the delay with
+-# its tier caveat and the ladder's two remedies (§13.8, D-140, D-493).
++# its tier caveat, the mark and the ladder's two remedies (§13.8, D-140, D-493).
+ _wirelist(wires) = join(("$p → $c" for (p, c) in wires), ", ")
+ 
+ message(d::AlgebraicCycle) =
+     "algebraic loop among $(_namelist(d.members)): $(_wirelist(d.wires)). " *
+     "Break it with a state, a `y_state` port, or a `UnitDelay`, which makes the signal " *
+-    "discrete, sampled every base tick and held in between (§5.5). If a member's output " *
+-    "on the loop does not depend on its input on the loop, split or refactor that " *
+-    "member (§5.4)"
++    "discrete, sampled every base tick and held in between (§5.5). If a member's " *
++    "`y_feedthrough` does not read its input on the loop, mark that input `NoFeedthrough` " *
++    "in `u_types`. If it reads that input only for an output off the loop, split or " *
++    "refactor that member (§5.4, §8.2)"
+ 
+ "§8.3: one port written by both stages."
+ Base.@kwdef struct ProducedByTwoStages <: Diagnostic
+@@ -1156,14 +1163,16 @@ message(d::GuardForm) =
+     "`Bool`-valued (non-localized) or returns the continuous sign value (localized) " *
+     "(§2.3, §10.4)"
+ 
+-"§5.2, §13.2: a bundle field a component function destructured that its bundle does not carry, classified against the legal sets."
++"§5.2, §8.2, §13.2: a bundle field a component function destructured that its bundle does not carry, classified against the legal sets, or an input face a `NoFeedthrough` mark withholds from `y_feedthrough`."
+ Base.@kwdef struct BundleFieldError <: Diagnostic
+     path::String
+     family::String                           # "y_state" | "y_feedthrough" | "x_deriv" | "s_update" | "guard" | "handler"
+     tier::Symbol                             # :continuous | :discrete
+     field::Symbol                            # the requested field
+-    legal::Vector{Symbol}                    # the bundle's own field names, the list in hand
+-    reason::Symbol                           # :undeclared | :wrong_tier | :illegal_for_family
++    legal::Vector{Symbol}                    # the bundle's own field names, the list in hand; the
++                                             # faces `y_feedthrough` receives on a withheld face
++    reason::Symbol                           # :undeclared | :wrong_tier | :illegal_for_family |
++                                             # :no_feedthrough
+ end
+ path(d::BundleFieldError) = d.path
+ 
+@@ -1176,6 +1185,10 @@ _bundle_declaration(field::Symbol) =
+     field === :y  ? "y_types" : ""
+ 
+ function message(d::BundleFieldError)
++    d.reason === :no_feedthrough &&
++        return "$(_at_path(d.path)): `$(d.family)` reads `$(d.field)`, which a `NoFeedthrough` " *
++               "mark in `u_types` withholds from every output stage — it receives " *
++               "$(_faceset(d.legal)). Drop the mark if an output needs the input (§5.2, §8.2)"
+     head = "$(_at_path(d.path)): `$(d.family)` destructures `$(d.field)`"
+     tail = " — the bundle carries $(_faceset(d.legal)) (§5.2"
+     if d.reason === :undeclared
+diff --git a/src/leaves.jl b/src/leaves.jl
+index 07116e4b..9a0866a2 100644
+--- a/src/leaves.jl
++++ b/src/leaves.jl
+@@ -236,17 +236,24 @@ end
+ # and so is a mutable type's parameters (D-263) and a whole entry wrapped in
+ # `Pinned`, which `retype_entry` strips at the top alone (D-265).
+ 
+-# The contract marker, documented with the declarations (`declare.jl`); defined
+-# here because the entry walk dispatches on it.
++# The contract markers, documented with the declarations (`declare.jl`); defined
++# here because the entry walk dispatches on them. `NoFeedthrough` marks an input
++# no output stage reads, outermost over `Pinned` (§8.2).
+ struct Pinned{P} end
++struct NoFeedthrough{P} end
+ 
+ _is_marker(::Type{P}) where {P} = P isa DataType && P.name === Base.typename(Pinned)
++_withholds(@nospecialize(P)) = P isa DataType && P.name === Base.typename(NoFeedthrough)
+ 
+-# The marker below the top of an entry, in a type parameter at any depth: the
++# An entry with its top `NoFeedthrough` stripped, any other entry as written.
++_unmarked(@nospecialize(P)) = _withholds(P) ? P.parameters[1] : P
++
++# Either marker below the top of an entry, in a type parameter at any depth: the
+ # parameter-position pin D-263 rejected, refused as `IllegalPortType` (D-265).
+ # Read on the declaration as written, so a top `Pinned{Q}` is checked on `Q`.
+ _holds_marker(::Type{P}) where {P} =
+-    P isa DataType && any(p isa Type && (_is_marker(p) || _holds_marker(p)) for p in P.parameters)
++    P isa DataType && any(p isa Type && (_is_marker(p) || _withholds(p) || _holds_marker(p))
++                          for p in P.parameters)
+ 
+ # Design: §13.5, D-316.
+ """
+@@ -295,10 +302,11 @@ _retype_parameter(::Type{T}, p) where {T} = p
+ """
+     retype_entry(T, P)
+ 
+-A contract entry at `T`: a `Pinned{P}` at its top yields `P`, which is also
+-how the marker is stripped at nominal, and any other entry is `retype`
+-(D-263, D-265).
++A contract entry at `T`: a `NoFeedthrough{P}` at its top is `P`'s entry, a
++`Pinned{P}` at its top yields `P`, which is also how the markers are stripped at
++nominal, and any other entry is `retype` (D-263, D-265).
+ """
++retype_entry(::Type{T}, ::Type{NoFeedthrough{P}}) where {T,P} = retype_entry(T, P)
+ retype_entry(::Type{T}, ::Type{Pinned{P}}) where {T,P} = P
+ retype_entry(::Type{T}, ::Type{P}) where {T,P} = retype(T, P)
+ # A value where a type goes, a tuple of types or a number, is left as written:
+diff --git a/src/library.jl b/src/library.jl
+index c73c4ea4..e4801258 100644
+--- a/src/library.jl
++++ b/src/library.jl
+@@ -1,6 +1,6 @@
+ module Library
+ 
+-import ..Redstone: AbstractComponent, Pinned, StateEvent, StopFlag, NO_STOP, STOP_REQUESTED,
++import ..Redstone: AbstractComponent, NoFeedthrough, Pinned, StateEvent, StopFlag, NO_STOP, STOP_REQUESTED,
+     x_init, s_init, m_init, u_types, y_types, y_feedthrough, y_state, x_deriv, s_update,
+     state_events, stop_reason
+ using StaticArrays: StaticArray, SArray, SMatrix, SVector, SOneTo, SUnitRange, similar_type
+@@ -2293,6 +2293,10 @@ struct AsPort end
+ 
+ # The PID's parameters, in the order `Fixed` and `parameters` lay them out.
+ const PID_PARAMETERS = (:Kp, :Ki, :Kd, :τd, :Tt, :u_min, :u_max, :b, :c)
++# Those only the integral law reads, whose ports are `NoFeedthrough`, and the
++# rest, which `y_feedthrough` fetches.
++const PID_INTEGRAL_PARAMETERS = (:Ki, :Tt)
++const PID_DIRECT_PARAMETERS = filter(∉(PID_INTEGRAL_PARAMETERS), PID_PARAMETERS)
+ 
+ # Design: The parent carries what reads the axes alone. That is the axis ports,
+ # the gate on the integrator's input and the correction's reference. Each family
+@@ -2330,9 +2334,11 @@ precedence over the code. `gate(e) = saturation == sign(e) ? 0 : e`.
+ abstract type AbstractAntiWindupController{Hold, Track} <: AbstractComponent end
+ 
+ # The axis ports in the order `saturation`, `engaged`, `v`, at the code's type,
+-# the flag's and the tracking input's.
++# the flag's and the tracking input's. Only the integral law reads them, so each
++# is `NoFeedthrough`.
+ axis_ports(::AbstractAntiWindupController{Hold, Track}, code_type, flag_type, value_type) where {Hold, Track} =
+-    merge(Hold ? (saturation = code_type, engaged = flag_type) : (;), Track ? (v = value_type,) : (;))
++    merge(Hold ? (saturation = NoFeedthrough{code_type}, engaged = NoFeedthrough{flag_type}) : (;),
++          Track ? (v = NoFeedthrough{value_type},) : (;))
+ # The gate tests the sign, not `saturation != 0`: integration resumes once the
+ # error points back into the range, while the path still reports saturation.
+ # The `.!= 0` in front leaves a free channel's zero error ungated, so the
+@@ -2380,12 +2386,17 @@ data_ports(c::AbstractPID{V}) where {V} =
+     merge((r = V, y = V), axis_ports(c, saturation_type(V), channel_type(V, Bool), V))
+ function u_types(c::AbstractPID{V, Hold, Track, Fixed}) where {V, Hold, Track, Fixed}
+     scheduled = filter(∉(fieldnames(Fixed)), PID_PARAMETERS)
+-    merge(data_ports(c), NamedTuple{scheduled}(ntuple(_ -> V, length(scheduled))))
++    merge(data_ports(c), NamedTuple{scheduled}(map(name -> name in PID_INTEGRAL_PARAMETERS ?
++                                                           NoFeedthrough{V} : V, scheduled)))
+ end
+ y_types(::AbstractPID{V}) where {V} = (u = V, u_raw = V)
+-# The nine parameters in roster order, each from the field or from its port.
+-# No port name is a parameter name, so the whole input bundle merges.
++# The nine parameters in roster order, each from the field or from its port,
++# and the direct law's alone for `y_feedthrough`, whose bundle lacks the
++# integral law's ports. No port name is a parameter name, so the whole input
++# bundle merges. The roster is a constant in each body, never an argument, so
++# the selection stays static.
+ parameters(c::AbstractPID, u) = NamedTuple{PID_PARAMETERS}(merge(c.fixed, u))
++direct_parameters(c::AbstractPID, u) = NamedTuple{PID_DIRECT_PARAMETERS}(merge(c.fixed, u))
+ 
+ # The type of the PID's shape, the keywords given as values broadcast to one;
+ # `AsPort()` keywords take no part.
+@@ -2429,14 +2440,15 @@ function check_output_limits(u_min, u_max)
+     nothing
+ end
+ 
+-# Design: §5.4.
++# Design: §5.4, §8.2.
+ # `pid_anti_windup.md` gives the reasoning, its section 4 the two axes and its
+ # section 11 standby.
+ # `hold` is the parameter `Hold` and `tracking` the parameter `Track`, two
+ # independent type parameters. The error gate is
+ # `gate(e) = saturation == sign(e) ? 0 : e`. The shape of the broadcast `V` is
+-# the sum of the keywords' `zero`s. The limits live inside the component because
+-# a tracking input wired from a memoryless clamp of its own `u` closes a cycle.
++# the sum of the keywords' `zero`s. The limits live inside the component: the
++# variant without tracking needs them, and the integral-law inputs are
++# `NoFeedthrough`, so a clamp of `u` wired to `v` closes no cycle.
+ """
+     PID(; Kp, Ki = 0.0, Kd = 0.0, τd = 0.1, Tt = Inf, u_min = -Inf, u_max = Inf,
+           b = 1.0, c = 0.0, hold::Bool = false, tracking::Bool = false) -> PID
+@@ -2513,14 +2525,13 @@ so a linearization sees the coupling through the port. A component tree that
+ wants it frozen at its plain `Float64` value routes the port through
+ [`Freeze`](@ref).
+ 
+-`u` is a stage-2 output, so every input makes a
+-[feedthrough](@ref g-feedthrough) edge, whether `y_feedthrough` reads it or
+-not. A tracking input wired from a memoryless clamp of the component's own `u`
+-is refused as an `AlgebraicCycle`, though `y_feedthrough` does not read `v`.
+-`v` serves a value published from state, such as a stateful actuator's
+-position. A parameter port computed memorylessly from `u` closes a cycle too,
+-`Ki` and `Tt` included, which only the derivative reads. One read from a state
+-is fine.
++The inputs only the integral term reads, `saturation`, `engaged`, `v` and the
++ports `Ki` and `Tt`, are declared [`NoFeedthrough`](@ref).
++They make no [feedthrough](@ref g-feedthrough) edge, so `v` may be wired from a
++memoryless function of the component's own `u`, such as a switch that selects
++it. Every other input makes one. A port among `Kp`, `Kd`, `τd`, `u_min`,
++`u_max`, `b` and `c` computed memorylessly from `u` is refused as an
++`AlgebraicCycle`. One read from a state is fine.
+ 
+ # Keywords
+ 
+@@ -2556,7 +2567,7 @@ end
+ 
+ x_init(::PID{V}) where {V} = (u_int = zero(V), yf = zero(V))
+ function y_feedthrough(c::PID, (; x, u))
+-    p = parameters(c, u)
++    p = direct_parameters(c, u)
+     w = u.y - p.c .* u.r
+     u_raw = p.Kp .* (p.b .* u.r - u.y) + x.u_int - p.Kd .* (w - x.yf) ./ p.τd
+     (u = clamp.(u_raw, p.u_min, p.u_max), u_raw = u_raw)
+@@ -2651,9 +2662,10 @@ The code serves the hold of an outer controller in a cascade, wired to its input
+ hold engages. As a stage-1 port the code closes no cycle through the outer
+ controller's `u`.
+ 
+-A tracking input wired from a memoryless clamp of the component's own `u` is
+-refused as an `AlgebraicCycle`, as for `PID`, though `y_feedthrough` does not
+-read `v`. A parameter port computed memorylessly from `u` closes a cycle likewise.
++The inputs only the integral term reads are declared
++[`NoFeedthrough`](@ref), as in `PID`, so `v` may be wired
++from a memoryless function of the component's own `u`. A port the direct law
++reads, computed memorylessly from `u`, is refused as an `AlgebraicCycle`.
+ 
+ # Keywords
+ 
+@@ -2693,7 +2705,7 @@ s_init(::DiscretePID{V}) where {V} = (u_int = zero(V), yf = zero(V), saturated =
+ y_types(::DiscretePID{V}) where {V} = (u = V, u_raw = V, saturated = saturation_type(V))
+ y_state(::DiscretePID, (; s)) = (saturated = s.saturated,)
+ function y_feedthrough(c::DiscretePID, (; s, u, Δt))
+-    p = parameters(c, u)
++    p = direct_parameters(c, u)
+     deriv = (u.y - p.c .* u.r - s.yf) ./ (p.τd .+ Δt)
+     u_raw = p.Kp .* (p.b .* u.r - u.y) + s.u_int - p.Kd .* deriv
+     (u = clamp.(u_raw, p.u_min, p.u_max), u_raw = u_raw)
+@@ -2710,6 +2722,10 @@ end
+ 
+ # The tracker's parameters, in the order `Fixed` and `parameters` lay them out.
+ const LQR_PARAMETERS = (:K_fbk, :K_fwd, :K_int, :x_trim, :u_trim, :z_trim, :Tt, :u_min, :u_max)
++# Those only the integral law reads, whose ports are `NoFeedthrough`, and the
++# rest, which `y_feedthrough` fetches.
++const LQR_INTEGRAL_PARAMETERS = (:K_int, :Tt)
++const LQR_DIRECT_PARAMETERS = filter(∉(LQR_INTEGRAL_PARAMETERS), LQR_PARAMETERS)
+ 
+ # Design: The parameter order is the roster `LQR_PARAMETERS`.
+ # The parent carries what the trackers' law shares past the gate and the
+@@ -2743,18 +2759,22 @@ parameter_types(NX, NU, NZ) =
+ 
+ # The methods both trackers share live here: `data_ports`, `u_types`,
+ # `y_types` and the parameters' fetch. `DiscreteLQRTracker` adds its code to
+-# `y_types`.
++# `y_types`. Only the integral law reads `z`, so it is `NoFeedthrough`.
+ data_ports(c::AbstractLQRTracker{NX, NU, NZ}) where {NX, NU, NZ} =
+-    merge((x = SVector{NX, Float64}, z = SVector{NZ, Float64}, z_ref = SVector{NZ, Float64}),
++    merge((x = SVector{NX, Float64}, z = NoFeedthrough{SVector{NZ, Float64}}, z_ref = SVector{NZ, Float64}),
+           axis_ports(c, SVector{NU, Int8}, SVector{NU, Bool}, SVector{NU, Float64}))
+ function u_types(c::AbstractLQRTracker{NX, NU, NZ}) where {NX, NU, NZ}
+     scheduled = filter(∉(keys(c.fixed)), LQR_PARAMETERS)
+-    merge(data_ports(c), NamedTuple{scheduled}(map(name -> parameter_types(NX, NU, NZ)[name], scheduled)))
++    types = parameter_types(NX, NU, NZ)
++    merge(data_ports(c), NamedTuple{scheduled}(map(name -> name in LQR_INTEGRAL_PARAMETERS ?
++                                                           NoFeedthrough{types[name]} : types[name],
++                                                   scheduled)))
+ end
+ y_types(::AbstractLQRTracker{NX, NU}) where {NX, NU} = (u = SVector{NU, Float64}, u_raw = SVector{NU, Float64})
+-# The nine parameters in roster order, each from the field or from its port.
+-# No port name is a parameter name, so the whole input bundle merges.
++# The nine parameters in roster order, each from the field or from its port,
++# and the direct law's alone for `y_feedthrough`, as for the PID.
+ parameters(c::AbstractLQRTracker, u) = NamedTuple{LQR_PARAMETERS}(merge(c.fixed, u))
++direct_parameters(c::AbstractLQRTracker, u) = NamedTuple{LQR_DIRECT_PARAMETERS}(merge(c.fixed, u))
+ 
+ # The sizes the values given carry, read off `K_fbk` first, then `K_fwd`,
+ # `K_int` and the trims; a keyword given as `AsPort()` or left out carries none.
+@@ -2795,9 +2815,9 @@ end
+ # events per channel for a consumer that does not exist.
+ # `hold` is the parameter `Hold` and `tracking` the parameter `Track`. The error
+ # gate is `gate(e) = saturation == sign(e) ? 0 : e`. The first form passes every
+-# keyword on to the second. The limits live inside the component because a
+-# tracking input wired from a memoryless clamp of `u` closes a cycle. The
+-# keyword list gives the nine parameters in roster order.
++# keyword on to the second. The limits live inside the component, which the
++# variant without tracking needs. The keyword list gives the nine parameters in
++# roster order.
+ """
+     LQRTracker(; K_fbk, K_fwd, K_int = zero(SMatrix{NU, NZ, Float64}),
+                x_trim = zero(SVector{NX, Float64}), u_trim = zero(SVector{NU, Float64}),
+@@ -2863,14 +2883,14 @@ sizes read is refused as an `ArgumentError`. A size no value carries, every
+ carrier a port or left at its default, is refused likewise, naming the explicit
+ spelling.
+ 
+-`u` is a stage-2 output, so every input makes a
+-[feedthrough](@ref g-feedthrough) edge, whether `y_feedthrough` reads it or
+-not. An `x` assembled from what the plant publishes from state, and a `z` selected from
+-the same, close no loop. A `z_ref` computed memorylessly from the component's
+-own `u` closes an `AlgebraicCycle`, and the direct law reads it. A tracking
+-input wired from a memoryless clamp of `u` closes one too, though only the
+-derivative reads it. A parameter port computed memorylessly from `u` closes a
+-cycle as well, `K_int` and `Tt` included, which only the derivative reads.
++The inputs only the integral term reads, `z`, `saturation`, `engaged`, `v` and
++the ports `K_int` and `Tt`, are declared
++[`NoFeedthrough`](@ref). They make no
++[feedthrough](@ref g-feedthrough) edge, so `v` may be wired from a memoryless
++function of the component's own `u`. Every other input makes one. An `x`
++assembled from what the plant publishes from state closes no loop. A `z_ref`,
++or a port the direct law reads, computed memorylessly from `u` is refused as an
++`AlgebraicCycle`.
+ 
+ The component publishes no saturation code. The gains are designed outside, from
+ [`trim!`](@ref Redstone.trim!) and [`linearize`](@ref Redstone.linearize).
+@@ -2917,7 +2937,7 @@ LQRTracker(; K_fbk, K_fwd, kw...) =
+ 
+ x_init(::LQRTracker{NX, NU}) where {NX, NU} = zero(SVector{NU, Float64})
+ function y_feedthrough(c::LQRTracker, (; x, u))
+-    p = parameters(c, u)
++    p = direct_parameters(c, u)
+     u_raw = p.u_trim + p.K_fwd * (u.z_ref - p.z_trim) - p.K_fbk * (u.x - p.x_trim) + x
+     (u = clamp.(u_raw, p.u_min, p.u_max), u_raw = u_raw)
+ end
+@@ -2999,11 +3019,10 @@ The code serves the hold of an outer controller in a cascade, wired to its input
+ the hold engages. As a stage-1 port the code closes no cycle through the outer
+ component's `u`.
+ 
+-`u` is a stage-2 output, so every input makes a
+-[feedthrough](@ref g-feedthrough) edge, as for `LQRTracker`. A `z_ref` or a
+-tracking input computed memorylessly from the component's own `u` is refused as
+-an `AlgebraicCycle`. `y_feedthrough` reads `z_ref` and not `v`. A parameter port
+-computed memorylessly from `u` closes a cycle likewise.
++The inputs only the integral term reads are declared
++[`NoFeedthrough`](@ref), as in `LQRTracker`. A `z_ref`,
++or a port the direct law reads, computed memorylessly from the component's own
++`u` is refused as an `AlgebraicCycle`, and `v` so wired is not.
+ 
+ # Keywords
+ 
+@@ -3046,7 +3065,7 @@ y_types(::DiscreteLQRTracker{NX, NU}) where {NX, NU} =
+     (u = SVector{NU, Float64}, u_raw = SVector{NU, Float64}, saturated = SVector{NU, Int8})
+ y_state(::DiscreteLQRTracker, (; s)) = (saturated = s.saturated,)
+ function y_feedthrough(c::DiscreteLQRTracker, (; s, u))
+-    p = parameters(c, u)
++    p = direct_parameters(c, u)
+     u_raw = p.u_trim + p.K_fwd * (u.z_ref - p.z_trim) - p.K_fbk * (u.x - p.x_trim) + s.u_int
+     (u = clamp.(u_raw, p.u_min, p.u_max), u_raw = u_raw)
+ end
+diff --git a/src/linearize.jl b/src/linearize.jl
+index dd6d824e..de98ab4f 100644
+--- a/src/linearize.jl
++++ b/src/linearize.jl
+@@ -550,8 +550,10 @@ end
+ # consumer tolerates it, D-168's meet. A consumer whose entry refuses the walked
+ # type is a pinning consumer, build.jl's `pinning_consumers` at this
+ # activation's scalar, named with its tier and its declared entry: a continuous
+-# one pins by declaration (D-263), a discrete one by tier (§8.2). The face is the
+-# root input the mount step landed on, so the meet is right at a mount (D-277).
++# one pins by declaration (D-263), a discrete one by tier (§8.2). The entry is
++# named with its `NoFeedthrough` stripped, which has no part in the pinning
++# (§8.2). The face is the root input the mount step landed on, so the meet is
++# right at a mount (D-277).
+ function _seeded_tap(::Val{:u}, entry::CellRead{A,C}, ::GetInputFace, read::MountedRead,
+                      build::Build, act::Activation{T}, diags::Vector{Diagnostic}) where {A,C,T}
+     structure = build.structure
+@@ -563,8 +565,8 @@ function _seeded_tap(::Val{:u}, entry::CellRead{A,C}, ::GetInputFace, read::Moun
+     walked_type = retype(T, root_type)
+     pinning = Tuple{String,Symbol,Any}[
+         (consumer.path, Symbol(tier_word(consumer.tier)),
+-         _keyed(invoke_declaration(u_types, structure.components[index_of(structure, consumer.path)].instance),
+-                default_name(u_types))[consumer.port])
++         _unmarked(_keyed(invoke_declaration(u_types, structure.components[index_of(structure, consumer.path)].instance),
++                          default_name(u_types))[consumer.port]))
+         for consumer in pinning_consumers(structure, T)[k]]
+     addr = act.layout.addr[("", face)]
+     # The seeded cell's type is the meet's own witness.
+diff --git a/src/model.jl b/src/model.jl
+index bb595cfd..44c8a82f 100644
+--- a/src/model.jl
++++ b/src/model.jl
+@@ -1297,27 +1297,34 @@ function _species(model::Model, err::FieldError)
+     stage1_ports = tuple(model.deployment.build.outputs.components[ci].stage1...)
+     # Reading the names invokes declarations, and a throw here would replace the
+     # author's error, the cursor frame and the `StepError` with a frame of its own.
+-    legal_names = try
+-        family === :guard || family === :handler ?
+-            event_bundle_names(comp) :
+-        family === :y_state ?
+-            bundle_names(y_state, comp, tier, stage1_ports) :
+-        family === :y_feedthrough ?
+-            bundle_names(y_feedthrough, comp, tier, stage1_ports) :
+-        family === :x_deriv || family === :s_update ?
+-            bundle_names(update_of(tier), comp, tier, stage1_ports) :
+-        return err
++    legal_names, withheld, received = try
++        (family === :guard || family === :handler ?
++             event_bundle_names(comp) :
++         family === :y_state ?
++             bundle_names(y_state, comp, tier, stage1_ports) :
++         family === :y_feedthrough ?
++             bundle_names(y_feedthrough, comp, tier, stage1_ports) :
++         family === :x_deriv || family === :s_update ?
++             bundle_names(update_of(tier), comp, tier, stage1_ports) :
++         return err),
++        withheld_faces(comp), feedthrough_faces(comp, tier)
+     catch                             # an interrupt too: the frame has already failed (D-441)
+         return err
+     end
+     # By names, not by the exact type: the runtime bundle's value types differ
+     # from the probe's at a non-nominal activation, and the names are the law's
+-    # invariant (§5.2).
+-    (err.type <: NamedTuple && fieldnames(err.type) == legal_names) || return err
+-    BundleFieldError(path = comp_entry.path, family = String(family),
+-                     tier = tier === CONTINUOUS ? :continuous : :discrete, field = err.field,
+-                     legal = collect(legal_names),
+-                     reason = classify_bundle_field(family, tier, err.field))
++    # invariant (§5.2). A withheld face read off the `u` of `y_feedthrough`
++    # matches that `u`'s names, the faces the stage receives (§8.2).
++    err.type <: NamedTuple || return err
++    tier_name = tier === CONTINUOUS ? :continuous : :discrete
++    fieldnames(err.type) == legal_names &&
++        return BundleFieldError(path = comp_entry.path, family = String(family), tier = tier_name,
++                                field = err.field, legal = collect(legal_names),
++                                reason = bundle_read_reason(family, tier, withheld, err.field))
++    (family === :y_feedthrough && :u in legal_names && err.field in withheld &&
++     collect(fieldnames(err.type)) == received) || return err
++    BundleFieldError(path = comp_entry.path, family = String(family), tier = tier_name,
++                     field = err.field, legal = received, reason = :no_feedthrough)
+ end
+ 
+ # The fingerprint off the model, one function for its two sides: the take
+diff --git a/src/show.jl b/src/show.jl
+index 7b805d3b..63bbd1ed 100644
+--- a/src/show.jl
++++ b/src/show.jl
+@@ -249,14 +249,14 @@ Base.show(io::IO, build::Build) =
+ 
+ # The feedthrough edges the execution order was computed over (§5.3, D-261),
+ # derived rather than carried: a face of a component with a stage 2, fed by
+-# another component's stage-2 port. A root input and a stage-1 port add none.
+-# Each end is `path/name`.
+-function _feedthrough(structure::Structure, outputs::Outputs, decls::Vector{Decls})
++# another component's stage-2 port. A root input, a stage-1 port and a face a
++# `NoFeedthrough` mark withholds add none (§8.2). Each end is `path/name`.
++function _feedthrough(structure::Structure, outputs::Outputs)
+     edges = String[]
+     for ci in outputs.order
+         isempty(outputs.components[ci].stage2) && continue
+         consumer = structure.components[ci]
+-        for face in keys(keyed_ins(decls[ci]))
++        for face in feedthrough_faces(consumer.instance, consumer.tier)
+             (producer, port_name) = terminal_producer(structure, (consumer.path, face))
+             isempty(producer) && continue
+             port_name in outputs.components[index_of(structure, producer)].stage2 || continue
+@@ -272,7 +272,7 @@ end
+ function _lines(build::Build)
+     components = build.structure.components
+     continuous = count(entry.tier === CONTINUOUS for entry in components)
+-    edges = _feedthrough(build.structure, build.outputs, activation(build, Float64).decls)
++    edges = _feedthrough(build.structure, build.outputs)
+     vcat(["Build: " * _count(length(components), "component") *
+           " ($continuous continuous, $(length(components) - continuous) discrete); activations: " *
+           _activations_label(build) * "; " * _count(length(build.warnings), "warning")],
+diff --git a/test/imports.jl b/test/imports.jl
+index e412c2cf..b7b3703b 100644
+--- a/test/imports.jl
++++ b/test/imports.jl
+@@ -27,7 +27,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
+     KINDS, KindCounts, LEGAL_BUNDLE, LINEARIZE_WIDTH, LevelEntry, LevenbergMarquardt, Linearization, LinearizeDual,
+     LinearizeTag, LoopError, LoopHooks, MalformedDatum, Marker, MissingInit,
+     MissingProbeValue, Model, ModelRequestedStop, ModelState,
+-    NO_STOP, NoHooks, NonfiniteState, NotAttached, OutOfClaimEntry, Outputs, PRIMITIVE, Pacer, PacerStatus,
++    NO_STOP, NoFeedthrough, NoHooks, NonfiniteState, NotAttached, OutOfClaimEntry, Outputs, PRIMITIVE, Pacer, PacerStatus,
+     PathResolution,
+     Pinned, ProbeDual, ProbeTag, ProducedByTwoStages, RK4, RK4Stepper,
+     RatesViolation, ReadResolution,
+@@ -58,7 +58,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
+     checkpoint, local_wires, children, claims,
+     classify, classify_bundle_field, classify_tier, closed, combine, compile, compile_plan,
+     condition, declarations, declarations_found, declared_at, descriptor,
+-    detach!, diagnostic, diagnostics, drain!, evaluate!, event_bundle_names, face_routes, flatten!, flatten_tree!,
++    detach!, diagnostic, diagnostics, drain!, evaluate!, event_bundle_names, face_routes, feedthrough_faces, flatten!, flatten_tree!,
+     foreign_declarations, frame!, frame_top!, gather, gather_cell, gather_reads, get_deriv, get_input_face,
+     get_mode, get_output, get_output_face, get_state, has_stage, incumbent_status, index_of, init!, integrate!,
+     invoke_declaration, invoke_probed,
+@@ -76,7 +76,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
+     scatter_cell!, series, set, settled!, severity, shutdown!, signal, solve, stage!, stale, state,
+     state_events, step!, taps,
+     stop!, stop_reason, terminal_producer, termination, trace, transparent_container, trim!, u_types, unblock!,
+-    wait_deadline!, wait_next_snapshot, warnings, ws_init,
++    wait_deadline!, wait_next_snapshot, warnings, withheld_faces, ws_init,
+     x_deriv, x_init, x_projection, y_feedthrough, y_state, y_types
+ import Redstone.Library: Junction, SumJunction, Or, And, Pack, Unpack, Switch, Source, Fn, Select, Fields,
+     Constant, Freeze, StopRequest, Sequence, UnitDelay, Delay, DiscreteIntegrator, DiscreteLimitedIntegrator, RateLimiter, Backlash,
+diff --git a/test/test_build.jl b/test/test_build.jl
+index ce853f56..00d43e6f 100644
+--- a/test/test_build.jl
++++ b/test/test_build.jl
+@@ -2344,6 +2344,109 @@ function build_warnings()
+     end
+ end
+ 
++# --- the input mark (§5.2, §8.2) -----------------------------------------------
++
++# An accumulator whose output reads `a` and whose update alone reads `b`, marked
++# or not, and the loop that feeds its own output back into `b`.
++struct MarkedSum <: AbstractComponent end
++x_init(::MarkedSum) = 0.0
++u_types(::MarkedSum) = (a = Float64, b = NoFeedthrough{Float64})
++y_types(::MarkedSum) = Float64
++y_feedthrough(::MarkedSum, (; x, u)) = x + u.a
++x_deriv(::MarkedSum, (; u)) = u.b
++struct UnmarkedSum <: AbstractComponent end
++x_init(::UnmarkedSum) = 0.0
++u_types(::UnmarkedSum) = (a = Float64, b = Float64)
++y_types(::UnmarkedSum) = Float64
++y_feedthrough(::UnmarkedSum, (; x, u)) = x + u.a
++x_deriv(::UnmarkedSum, (; u)) = u.b
++marked_loop(sum = MarkedSum()) =
++    Group((; sum, gain = Fn{Float64}(y -> 0.5 * y + 1.0), source = Constant(2.0));
++          local_wires = ("source/y" => "sum/a", "sum/y" => "gain/u", "gain/y" => "sum/b"))
++# A stage-2 read of the marked face, at the probe and on a branch past it; and
++# a bare marked contract read whole.
++struct MarkedReader <: AbstractComponent end
++x_init(::MarkedReader) = 0.0
++u_types(::MarkedReader) = (a = Float64, b = NoFeedthrough{Float64})
++y_types(::MarkedReader) = Float64
++y_feedthrough(::MarkedReader, (; u)) = u.a + u.b
++x_deriv(::MarkedReader, (; u)) = u.b
++struct LateMarkedReader <: AbstractComponent end
++x_init(::LateMarkedReader) = 0.0
++u_types(::LateMarkedReader) = (a = Float64, b = NoFeedthrough{Float64})
++y_types(::LateMarkedReader) = Float64
++y_feedthrough(::LateMarkedReader, (; u, t)) = t > 0.05 ? u.a + u.b : u.a
++x_deriv(::LateMarkedReader, (; u)) = u.b
++struct BareMarkedReader <: AbstractComponent end
++x_init(::BareMarkedReader) = 0.0
++u_types(::BareMarkedReader) = NoFeedthrough{Float64}
++y_types(::BareMarkedReader) = Float64
++y_feedthrough(::BareMarkedReader, (; x, u)) = x + u
++x_deriv(::BareMarkedReader, (; u)) = u
++struct LateBareMarkedReader <: AbstractComponent end
++x_init(::LateBareMarkedReader) = 0.0
++u_types(::LateBareMarkedReader) = NoFeedthrough{Float64}
++y_types(::LateBareMarkedReader) = Float64
++y_feedthrough(::LateBareMarkedReader, bundle) = bundle.t > 0.05 ? bundle.x + bundle.u : bundle.x
++x_deriv(::LateBareMarkedReader, (; u)) = u
++# The mark misplaced: on an output, and below the top of an input entry.
++struct MarkedPort <: AbstractComponent end
++x_init(::MarkedPort) = nothing
++y_types(::MarkedPort) = NoFeedthrough{Float64}
++y_feedthrough(::MarkedPort, _) = 1.0
++struct NestedMark <: AbstractComponent end
++x_init(::NestedMark) = nothing
++u_types(::NestedMark) = Pinned{NoFeedthrough{Float64}}
++y_types(::NestedMark) = Float64
++y_feedthrough(::NestedMark, (; u)) = u
++
++function build_input_mark()
++    @testset "a `NoFeedthrough` face adds no feedthrough edge, so a loop through it builds and the unmarked one is refused (§5.3, §8.2, §13.8)" begin
++        built = build(marked_loop(); activations = (Float64, LinearizeDual))
++        @test occursin("feedthrough: sum/y → gain/u\n", sprint(show, MIME"text/plain"(), built) * "\n")
++        d = only(diagnostics(failure(() -> build(marked_loop(UnmarkedSum())))))
++        @test d isa AlgebraicCycle && d.wires == ["sum/y" => "gain/u", "gain/y" => "sum/b"]
++        @test occursin("`NoFeedthrough`", message(d))
++    end
++
++    @testset "`y_feedthrough` receives the unmarked faces and the update every face, this instant's (§5.2, §8.2)" begin
++        # `b = 0.5 y + 1` and `y = x + 2`, so `ẋ = 0.5 x + 2` from 0: `x = 4 (e^{t/2} - 1)`.
++        sim = Simulation(marked_loop(); Δt_frame = 1//100)
++        init!(sim)
++        run!(sim; t_end = 1)
++        @test signal(sim, "sum") ≈ 4 * (exp(0.5) - 1) + 2 atol = 1e-8
++        @test bundle_names(y_feedthrough, MarkedSum(), CONTINUOUS, ()) == (:x, :u, :t)
++        @test bundle_names(y_feedthrough, BareMarkedReader(), CONTINUOUS, ()) == (:x, :t)
++        @test bundle_names(x_deriv, MarkedSum(), CONTINUOUS, ()) == (:x, :u, :y, :t)
++        @test withheld_faces(MarkedSum()) == [:b] && feedthrough_faces(MarkedSum(), CONTINUOUS) == [:a]
++    end
++
++    @testset "a stage-2 read of a marked face is `BundleFieldError` `:no_feedthrough`, at the probe and at run time (§5.2, §8.2, §13.2)" begin
++        d = diagnostic(failure(() -> build(MarkedReader())))
++        @test d isa BundleFieldError && d.reason === :no_feedthrough && d.field === :b && d.legal == [:a]
++        d = diagnostic(failure(() -> build(BareMarkedReader())))
++        @test d isa BundleFieldError && d.reason === :no_feedthrough && d.field === :u
++        sim = Simulation(LateMarkedReader(); Δt_frame = 1//100)
++        init!(sim, set(u = (a = 1.0, b = 2.0)))
++        err = failure(() -> run!(sim; t_end = 0.2))
++        @test err isa StepError{BundleFieldError}
++        @test err.cause.reason === :no_feedthrough && err.cause.field === :b && err.cause.legal == [:a]
++        # A bare marked contract read whole past the probe: the bundle has no `u`.
++        sim = Simulation(LateBareMarkedReader(); Δt_frame = 1//100)
++        init!(sim, set(u = 2.0))
++        err = failure(() -> run!(sim; t_end = 0.2))
++        @test err isa StepError{BundleFieldError}
++        @test err.cause.reason === :no_feedthrough && err.cause.field === :u && err.cause.legal == [:x, :t]
++    end
++
++    @testset "the mark is refused on an output and below the top of an entry (§8.2, D-265)" begin
++        d = only(filter(d -> d isa IllegalPortType, diagnostics(failure(() -> build(MarkedPort())))))
++        @test d isa IllegalPortType && d.reason === :mark_on_port
++        d = only(filter(d -> d isa IllegalPortType, diagnostics(failure(() -> build(single(NestedMark()))))))
++        @test d isa IllegalPortType && d.reason === :nested_marker
++    end
++end
++
+ function test_build()
+     build_probe_refusals()
+     build_user_code_framing()
+@@ -2368,4 +2471,5 @@ function test_build()
+     build_specializations()
+     build_dual_sweep()
+     build_warnings()
++    build_input_mark()
+ end
+diff --git a/test/test_descriptor.jl b/test/test_descriptor.jl
+index 6d16e68e..4a503838 100644
+--- a/test/test_descriptor.jl
++++ b/test/test_descriptor.jl
+@@ -355,7 +355,7 @@ function test_descriptor()
+             value = descriptor(built)
+             round_trip(value)
+             @test keys(value) == (:format_version, :redstone_version, :kind, :build)
+-            @test value.format_version == (major = 2, minor = 0)
++            @test value.format_version == (major = 3, minor = 0)
+             @test value.redstone_version == string(pkgversion(Redstone))
+             @test value.kind == "build"
+             @test value == descriptor(built)
+@@ -605,13 +605,24 @@ function test_descriptor()
+         @test face_of(node_at(body, "i"), :outputs, "y").type == "Int8"
+         @test !face_of(node_at(body, "p"), :inputs, "phase").pinned
+         pinned_gain = node_at(descriptor(build(fed(PinnedGain(), "e"))).build, "c")
+-        @test face_of(pinned_gain, :inputs, "e") == (name = "e", type = "Float64", kind = (kind = "float",), pinned = true)
++        @test face_of(pinned_gain, :inputs, "e") == (name = "e", type = "Float64", kind = (kind = "float",), pinned = true, no_feedthrough = false)
+         # a root face may carry a dot (D-418): the endpoint carries it whole
+         @test body.structure.root_inputs ==
+               [(name = "dut.k", type = "Float64", kind = (kind = "float",), pinned = false, pinned_by = [])]
+         @test node_at(body, "").wires[end] == (from = (path = "", port = "dut.k"), to = (path = "dut", port = "k"))
+     end
+ 
++    @testset "an input face carries `no_feedthrough`, true where a `NoFeedthrough` mark wraps its entry, and an output face omits it (§8.2, §13.9)" begin
++        value = descriptor(build(marked_loop()))
++        round_trip(value)
++        sum_node = node_at(value.build, "sum")
++        @test face_of(sum_node, :inputs, "a") ==
++              (name = "a", type = "Float64", kind = (kind = "float",), pinned = false, no_feedthrough = false)
++        @test face_of(sum_node, :inputs, "b") ==
++              (name = "b", type = "Float64", kind = (kind = "float",), pinned = false, no_feedthrough = true)
++        @test !haskey(face_of(sum_node, :outputs, "y"), :no_feedthrough)
++    end
++
+     @testset "a primitive node carries its tier and timing, and the structure its anchors and scopes (§9.1, §13.9)" begin
+         body = descriptor(build(MultiRate())).build
+         @test node_at(body, "gnss").tier == "discrete"
+@@ -688,10 +699,10 @@ function test_descriptor()
+         @test (name = "sample_times", value = "NamedTuple()") in node_at(descriptor(build(single(long))).build, "").parameters
+         @test summary.value == first(repr(long.value; context = (:compact => true, :limit => true)), 80) * "…"
+     end
+-    @testset "a bare face's name and a bare endpoint's port are `u` or `y`, at version two (§13.9, D-437)" begin
++    @testset "a bare face's name and a bare endpoint's port are `u` or `y`, from version two (§13.9, D-437)" begin
+         value = descriptor(build(bare_ports_world()))
+         round_trip(value)
+-        @test value.format_version == (major = 2, minor = 0)
++        @test value.format_version == (major = 3, minor = 0)
+         body = value.build
+         flow = node_at(body, "plant/loop/flow")
+         @test [face.name for face in flow.inputs] == ["u"] && [face.name for face in flow.outputs] == ["y"]
+diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
+index edd3db2b..fe97bb6c 100644
+--- a/test/test_diagnostics.jl
++++ b/test/test_diagnostics.jl
+@@ -1440,8 +1440,18 @@ function diagnostics_kind_set()
+               "plant/power → sum/b, sum/e → ctl/e, ctl/out → plant/u. " *
+               "Break it with a state, a `y_state` port, or a `UnitDelay`, which makes the " *
+               "signal discrete, sampled every base tick and held in between (§5.5). If a " *
+-              "member's output on the loop does not depend on its input on the loop, split " *
+-              "or refactor that member (§5.4)"
++              "member's `y_feedthrough` does not read its input on the loop, mark that " *
++              "input `NoFeedthrough` in `u_types`. If it reads that input only for an " *
++              "output off the loop, split or refactor that member (§5.4, §8.2)"
++        # A read of a face the mark withholds names the mark and what the stage receives.
++        @test message(BundleFieldError(path = "a/b", family = "y_feedthrough", tier = :discrete, field = :v,
++                                       legal = [:r, :y], reason = :no_feedthrough)) ==
++              "`a/b`: `y_feedthrough` reads `v`, which a `NoFeedthrough` mark in `u_types` withholds " *
++              "from every output stage — it receives {r, y}. Drop the mark if an output needs the " *
++              "input (§5.2, §8.2)"
++        @test occursin("belongs on a `u_types` entry",
++                       message(IllegalPortType(path = "a", site = :port, name = :y,
++                                               declared = NoFeedthrough{Float64}, reason = :mark_on_port)))
+ 
+         # The checkpoint's kinds read for both doors, `restore!` and replay's entry
+         # pass, since the kind carries no operation (D-274): the checkpoint, never
+diff --git a/test/test_library.jl b/test/test_library.jl
+index 2db87625..a078cc74 100644
+--- a/test/test_library.jl
++++ b/test/test_library.jl
+@@ -704,6 +704,42 @@ function standby_siblings(controller_a, controller_b, plant; delay)
+           local_wires = Tuple(wires))
+ end
+ 
++# The trackers' twin of `standby_siblings` with no delay: two holding and
++# tracking trackers close the loop on `tracker_plant()` through a `Switch` on the
++# root input `mode`, which selects `a` while true. Each reads `mode`, or its
++# negation, as `engaged` on both channels, the constant zero code `free` as
++# `saturation`, and the selected command as `v`, straight from the switch.
++function tracker_siblings(controller)
++    wires = ("ref_a/y" => "a/z_ref", "ref_b/y" => "b/z_ref",
++             "plant/y" => "a/x", "plant/y" => "a/z", "plant/y" => "b/x", "plant/y" => "b/z",
++             "a/u" => "sel/in1", "b/u" => "sel/in2", "sel/y" => "plant/u", "sel/y" => "a/v", "sel/y" => "b/v",
++             "engaged_a/y" => "a/engaged", "engaged_b/y" => "b/engaged",
++             "free/y" => "a/saturation", "free/y" => "b/saturation")
++    Group((ref_a = Constant(SVector(1.0, 0.5)), ref_b = Constant(SVector(0.5, -0.25)), a = controller, b = controller,
++           sel = Switch{SVector{2, Float64}}(), plant = tracker_plant(),
++           engaged_a = Fn{Bool, SVector{2, Bool}}(mode -> SVector(mode, mode)),
++           engaged_b = Fn{Bool, SVector{2, Bool}}(mode -> SVector(!mode, !mode)),
++           free = Constant(SVector{2, Int8}(0, 0)));
++          input_wires = ("mode" => ("sel/select", "engaged_a/u", "engaged_b/u"),), local_wires = wires)
++end
++
++# A library PID with its marks stripped, as it was declared before them: every
++# declaration forwards to the wrapped controller, and `u_types` unwraps each
++# `NoFeedthrough` entry. A user may write it, and the standby refusal returns.
++struct MarksStripped{C} <: AbstractComponent
++    inner::C
++end
++stripped_entry(::Type{NoFeedthrough{P}}) where {P} = P
++stripped_entry(P) = P
++u_types(c::MarksStripped) = map(stripped_entry, u_types(c.inner))
++y_types(c::MarksStripped) = y_types(c.inner)
++y_feedthrough(c::MarksStripped, bundle) = y_feedthrough(c.inner, bundle)
++x_init(c::MarksStripped{<:PID}) = x_init(c.inner)
++x_deriv(c::MarksStripped{<:PID}, bundle) = x_deriv(c.inner, bundle)
++s_init(c::MarksStripped{<:DiscretePID}) = s_init(c.inner)
++y_state(c::MarksStripped{<:DiscretePID}, bundle) = y_state(c.inner, bundle)
++s_update(c::MarksStripped{<:DiscretePID}, bundle) = s_update(c.inner, bundle)
++
+ # A discrete cascade: the outer PID's `u` is the inner PID's reference, the
+ # inner PID drives a discrete integrator plant that both measure, and with
+ # `hold` the inner code reaches the outer hold and a constant `true` its
+@@ -2858,13 +2894,20 @@ function test_library()
+         end
+     end
+ 
+-    @testset "the PID's ports follow its two axes (§13.7, D-313, D-385)" begin
++    @testset "the PID's ports follow its two axes, the integral law's marked `NoFeedthrough` (§13.7, §8.2, D-313, D-385)" begin
+         @test u_types(PID(Kp = 1.0)) == (r = Float64, y = Float64)
+-        @test u_types(PID(Kp = 1.0, hold = true)) == (r = Float64, y = Float64, saturation = Int8, engaged = Bool)
+-        @test u_types(PID(Kp = 1.0, Tt = 1.0, tracking = true)) == (r = Float64, y = Float64, v = Float64)
++        @test u_types(PID(Kp = 1.0, hold = true)) ==
++              (r = Float64, y = Float64, saturation = NoFeedthrough{Int8}, engaged = NoFeedthrough{Bool})
++        @test u_types(PID(Kp = 1.0, Tt = 1.0, tracking = true)) == (r = Float64, y = Float64, v = NoFeedthrough{Float64})
+         @test u_types(PID(Kp = 1.0, Tt = 1.0, hold = true, tracking = true)) ==
+-              (r = Float64, y = Float64, saturation = Int8, engaged = Bool, v = Float64)
+-        @test u_types(PID(Kp = SVector(1.0, 2.0), hold = true)).engaged === SVector{2, Bool}
++              (r = Float64, y = Float64, saturation = NoFeedthrough{Int8}, engaged = NoFeedthrough{Bool},
++               v = NoFeedthrough{Float64})
++        @test u_types(PID(Kp = SVector(1.0, 2.0), hold = true)).engaged === NoFeedthrough{SVector{2, Bool}}
++        @test u_types(PID(Kp = AsPort(), Ki = AsPort(), Tt = AsPort())) ==
++              (r = Float64, y = Float64, Kp = Float64, Ki = NoFeedthrough{Float64}, Tt = NoFeedthrough{Float64})
++        @test u_types(DiscreteLQRTracker(; merge(tracker_gains(), (K_int = AsPort(),))...)).K_int ===
++              NoFeedthrough{SMatrix{2, 2, Float64, 4}}
++        @test u_types(LQRTracker(; tracker_gains()...)).z === NoFeedthrough{SVector{2, Float64}}
+         @test y_types(PID(Kp = 1.0)) == (u = Float64, u_raw = Float64)
+         @test PID(Kp = 1.0, Tt = 1.0, hold = true, tracking = true) isa PID{Float64, true, true}
+         @test PID(Kp = 1.0, Tt = 1.0, tracking = true) isa PID{Float64, false, true}
+@@ -2972,14 +3015,8 @@ function test_library()
+         @test isapprox(linearization.D, [2.5 -3.0]; atol = 1e-12)
+     end
+ 
+-    @testset "a tracking input wired from a clamp of the PID's own output closes a cycle (§5.4, §5.5)" begin
+-        # `u` is a stage-2 output, so `v` makes a feedthrough edge though only the
+-        # derivative reads it. The limits live inside the PID for this reason.
+-        err = failure(() -> build(pid_clamp_loop()))
+-        @test err isa DiagnosticError
+-        d = only(diagnostics(err))
+-        @test d isa AlgebraicCycle
+-        @test d.wires == ["controller/u" => "sat/u", "sat/y" => "controller/v"]
++    @testset "a tracking input wired from a clamp of the PID's own output builds, `v` being `NoFeedthrough` (§5.4, §8.2)" begin
++        @test build(pid_clamp_loop(); activations = (Float64, LinearizeDual)) isa Build
+     end
+ 
+     @testset "a scheduled parameter is a port: it carries partials, freezes through `Freeze`, and closes a cycle from the own output (§13.7, §5.4, §14.10)" begin
+@@ -2993,17 +3030,15 @@ function test_library()
+         @test all(iszero, linearization.B[:, 3])
+         frozen_linearization = pid_linearization(scheduled_pid_root(controller; frozen = true), operating_point)
+         @test frozen_linearization.D[1, 3] == 0
+-        # A port computed from the own output closes a cycle, through `Kp`, which
+-        # `y_feedthrough` reads, and through `Ki`, which only `x_deriv` reads.
++        # A port computed from the own output closes a cycle through `Kp`, which
++        # `y_feedthrough` reads, and none through `Ki`, which only `x_deriv` reads
++        # and the PID marks `NoFeedthrough`.
+         err = failure(() -> build(scheduled_pid_cycle()))
+         @test err isa DiagnosticError
+         d = only(diagnostics(err))
+         @test d isa AlgebraicCycle
+         @test d.wires == ["controller/u" => "gain/u", "gain/y" => "controller/Kp"]
+-        err = failure(() -> build(scheduled_pid_cycle(:Ki)))
+-        @test err isa DiagnosticError
+-        d = only(diagnostics(err))
+-        @test d isa AlgebraicCycle
++        @test build(scheduled_pid_cycle(:Ki); activations = (Float64, LinearizeDual)) isa Build
+         samples = loop_samples(sim -> signal(sim, "", :y), scheduled_pid_loop(), 20)
+         plain_samples = loop_samples(sim -> signal(sim, "", :y), pid_single_loop(pid_controller(false, false)), 20)
+         @test maximum(abs.(samples .- plain_samples)) <= 1e-12
+@@ -3223,7 +3258,7 @@ function test_library()
+         @test y_feedthrough(DiscretePID(Kp = 1.0, Kd = 0.2, τd = 0.0),
+                        (; s = (u_int = 0.0, yf = 0.4), u = (r = 0.0, y = 0.5), Δt)).u_raw == -2.5
+         @test u_types(DiscretePID(Kp = 1.0, Tt = 1.0, hold = true, tracking = true)) ==
+-              (r = Float64, y = Float64, saturation = Int8, engaged = Bool, v = Float64)
++              (r = Float64, y = Float64, saturation = NoFeedthrough{Int8}, engaged = NoFeedthrough{Bool}, v = NoFeedthrough{Float64})
+         @test y_types(DiscretePID(Kp = 1.0)) == (u = Float64, u_raw = Float64, saturated = Int8)
+         @test y_state(DiscretePID(Kp = 1.0), (; s = (u_int = 0.0, yf = 0.0, saturated = Int8(-1)))) ==
+               (saturated = Int8(-1),)
+@@ -3260,26 +3295,26 @@ function test_library()
+         @test build(discrete_hold_loop(DiscretePID(; gains..., Tt = 1.0, hold = true))) isa Build
+     end
+ 
+-    @testset "a tracking input wired from a clamp of the discrete PID's own output closes a cycle (§5.4, §5.5)" begin
+-        err = failure(() -> build(pid_clamp_loop(DiscretePID(Kp = 1.0, Ki = 0.5, Kd = 0.2, Tt = 1.0, tracking = true))))
+-        @test err isa DiagnosticError
+-        d = only(diagnostics(err))
+-        @test d isa AlgebraicCycle
+-        @test d.wires == ["controller/u" => "sat/u", "sat/y" => "controller/v"]
++    @testset "a tracking input wired from a clamp of the discrete PID's own output builds, `v` being `NoFeedthrough` (§5.4, §8.2)" begin
++        @test build(pid_clamp_loop(DiscretePID(Kp = 1.0, Ki = 0.5, Kd = 0.2, Tt = 1.0, tracking = true));
++                    activations = (Float64, LinearizeDual)) isa Build
+     end
+ 
+-    @testset "a tracking controller not engaged follows the selected command through a delay and engages without a bump, and the switch without the delay is a cycle (§13.7, §5.4, §13.8, D-385)" begin
+-        # Each sibling's `u` reaches the switch and the switch's output its `v`, a
+-        # cycle on either tier.
++    @testset "a tracking controller not engaged follows the selected command and engages without a bump, and the switch with no delay builds, `v` and `engaged` being `NoFeedthrough` (§13.7, §5.4, §8.2, §13.8, D-385)" begin
++        # Each sibling's `u` reaches the switch and the switch's output its `v`,
++        # which adds no edge on either tier.
+         gains = (Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1)
+         discrete_pair = DiscretePID(; gains..., Tt = 0.1, hold = true, tracking = true)
+         continuous_pair = PID(; gains..., Tt = 0.1, hold = true, tracking = true)
+-        d = only(diagnostics(failure(() -> build(standby_siblings(discrete_pair, discrete_pair, DiscreteIntegrator();
+-                                                                  delay = false)))))
+-        @test d isa AlgebraicCycle
+-        d = only(diagnostics(failure(() -> build(standby_siblings(continuous_pair, continuous_pair, Integrator();
+-                                                                  delay = false)))))
+-        @test d isa AlgebraicCycle
++        # With the marks stripped the edges return, and with them the refusal.
++        for (pair, plant) in ((discrete_pair, DiscreteIntegrator()), (continuous_pair, Integrator()))
++            @test build(standby_siblings(pair, pair, plant; delay = false); activations = (Float64, LinearizeDual)) isa Build
++            stripped = MarksStripped(pair)
++            d = only(diagnostics(failure(() -> build(standby_siblings(stripped, stripped, plant; delay = false)))))
++            @test d isa AlgebraicCycle
++            @test d.wires == ["a/u" => "sel/in1", "sel/y" => "a/v", "sel/y" => "b/v", "b/u" => "sel/in2"]
++            @test build(standby_siblings(stripped, stripped, plant; delay = true)) isa Build
++        end
+         @test build(standby_siblings(continuous_pair, continuous_pair, Integrator(); delay = true)) isa Build
+         model = standby_siblings(discrete_pair, discrete_pair, DiscreteIntegrator(); delay = true)
+         @test build(model; activations = (Float64, LinearizeDual)) isa Build
+@@ -3332,12 +3367,12 @@ function test_library()
+     end
+ 
+     @testset "the tracker's ports and parameters follow its sizes and its two axes (§13.7, D-383, D-385)" begin
+-        signals = (x = SVector{2, Float64}, z = SVector{2, Float64}, z_ref = SVector{2, Float64})
++        signals = (x = SVector{2, Float64}, z = NoFeedthrough{SVector{2, Float64}}, z_ref = SVector{2, Float64})
+         @test u_types(LQRTracker(; tracker_gains()...)) == signals
+         @test u_types(LQRTracker(; tracker_gains()..., hold = true, tracking = true)) ==
+-              merge(signals, (saturation = SVector{2, Int8}, engaged = SVector{2, Bool}, v = SVector{2, Float64}))
++              merge(signals, (saturation = NoFeedthrough{SVector{2, Int8}}, engaged = NoFeedthrough{SVector{2, Bool}}, v = NoFeedthrough{SVector{2, Float64}}))
+         @test u_types(DiscreteLQRTracker(; tracker_gains()..., hold = true)) ==
+-              merge(signals, (saturation = SVector{2, Int8}, engaged = SVector{2, Bool}))
++              merge(signals, (saturation = NoFeedthrough{SVector{2, Int8}}, engaged = NoFeedthrough{SVector{2, Bool}}))
+         @test y_types(LQRTracker(; tracker_gains()...)) == (u = SVector{2, Float64}, u_raw = SVector{2, Float64})
+         @test y_types(DiscreteLQRTracker(; tracker_gains()...)) ==
+               (u = SVector{2, Float64}, u_raw = SVector{2, Float64}, saturated = SVector{2, Int8})
+@@ -3480,29 +3515,42 @@ function test_library()
+         end
+     end
+ 
+-    @testset "a reference or a tracking input wired from the tracker's own output closes a cycle on either tier (§5.4, §5.5)" begin
+-        # `z_ref` enters `u_raw` and `v` the integral term alone, and either
+-        # closes a cycle.
++    @testset "a reference wired from the tracker's own output closes a cycle on either tier, and a tracking input does not (§5.4, §5.5, §8.2)" begin
++        # `z_ref` enters `u_raw` and closes a cycle; `v`, which the integral term
++        # alone reads, is `NoFeedthrough`.
+         gains = tracker_loop_gains()
+         for component_type in (LQRTracker, DiscreteLQRTracker)
+             d = only(diagnostics(failure(() -> build(tracker_cycle(component_type(; gains...), :z_ref)))))
+             @test d isa AlgebraicCycle
+             @test d.wires == ["controller/u" => "feedback/in1", "feedback/y" => "controller/z_ref"]
++            @test build(tracker_cycle(component_type(; gains..., tracking = true), :v);
++                        activations = (Float64, LinearizeDual)) isa Build
++        end
++    end
++
++    @testset "tracking trackers switched as siblings with no delay build on either tier, and the standby one follows the selected command (§13.7, §5.4, §8.2, D-385)" begin
++        # Each sibling's `u` reaches the switch and the switch's output its `v`,
++        # `NoFeedthrough` with `engaged` and `saturation`, so the feedthrough line
++        # names the switch's inputs alone. With `b` in command, `a`'s integral
++        # term converges on the selected command at `Tt = 1` as the plant settles.
++        for component_type in (LQRTracker, DiscreteLQRTracker)
++            model = tracker_siblings(component_type(; tracker_loop_gains()..., hold = true, tracking = true))
++            built = build(model; activations = (Float64, LinearizeDual))
++            @test occursin("feedthrough: a/u → sel/in1, b/u → sel/in2\n", sprint(show, MIME"text/plain"(), built) * "\n")
++            sim = Simulation(model; Δt_frame = 1//100, Δt_base = 1//100)
++            init!(sim, set(u = (mode = false,)))
++            step!(sim; frames = 200)
++            @test maximum(abs.(signal(sim, "a", :u) - signal(sim, "sel"))) > 0.5      # 0.549
++            step!(sim; frames = 1800)
++            @test maximum(abs.(signal(sim, "a", :u) - signal(sim, "sel"))) < 1e-3     # 1.6e-4
+         end
+-        d = only(diagnostics(failure(() -> build(tracker_cycle(LQRTracker(; gains..., tracking = true), :v)))))
+-        @test d isa AlgebraicCycle
+-        @test d.wires == ["controller/u" => "feedback/in1", "feedback/y" => "controller/v"]
+-        d = only(diagnostics(failure(() -> build(tracker_cycle(DiscreteLQRTracker(; gains..., tracking = true), :v)))))
+-        @test d isa AlgebraicCycle
+     end
+ 
+     @testset "a cascade of the C172's shape: holding and tracking siblings over a tracker, the tracker's code holding the outer integrators (§13.7, §5.4, D-383, D-385)" begin
+-        # Each sibling's `u` reaches the switch and the switch's output its `v`, so
+-        # the cycle runs through the siblings alone; the tracker's `u` reaches the
+-        # plant, whose `out` is stage 1.
+-        d = only(diagnostics(failure(() -> build(tracker_cascade(delay = false)))))
+-        @test d isa AlgebraicCycle
+-        @test d.wires == ["a/u" => "sel/in1", "sel/y" => "a/v", "sel/y" => "b/v", "b/u" => "sel/in2"]
++        # Each sibling's `u` reaches the switch and the switch's output its `v`,
++        # which is `NoFeedthrough`, so the model builds with no delay; the
++        # tracker's `u` reaches the plant, whose `out` is stage 1.
++        @test build(tracker_cascade(delay = false); activations = (Float64, LinearizeDual)) isa Build
+         model = tracker_cascade()
+         @test build(model) isa Build
+         @test build(model; activations = (Float64, LinearizeDual)) isa Build
+@@ -3568,13 +3616,13 @@ function test_library()
+         @test PID(Kp = SVector(1, 2)).fixed.Ki === SVector(0.0, 0.0)
+         @test DiscretePID(Kp = 1, u_max = SVector(1.0, 2.0)) isa DiscretePID{SVector{2, Float64}, false, false}
+         @test DiscretePID(Kp = 1, u_max = SVector(1.0, 2.0)).fixed.Kp === SVector(1.0, 1.0)
+-        @test u_types(PID(Kp = SVector(1.0, 2.0), hold = true)).saturation === SVector{2, Int8}
++        @test u_types(PID(Kp = SVector(1.0, 2.0), hold = true)).saturation === NoFeedthrough{SVector{2, Int8}}
+         @test PID(Kp = 1, Ki = AsPort()) isa PID{Float64, false, false, <:NamedTuple}
+         @test PID(Kp = AsPort(), Ki = AsPort(), Kd = AsPort(), τd = AsPort(), Tt = AsPort(), u_min = AsPort(),
+                   u_max = AsPort(), b = AsPort(), c = AsPort()) isa PID{Float64}
+         @test PID(Kp = AsPort(), Ki = AsPort(), Kd = AsPort(), τd = AsPort(), Tt = AsPort(), u_min = AsPort(),
+                   u_max = AsPort(), b = AsPort(), c = AsPort()).fixed === (;)
+-        @test u_types(PID(Kp = SVector(1.0, 2.0), Ki = AsPort())).Ki === SVector{2, Float64}
++        @test u_types(PID(Kp = SVector(1.0, 2.0), Ki = AsPort())).Ki === NoFeedthrough{SVector{2, Float64}}
+         @test LQRTracker(K_fbk = [1 0; 0 1], K_fwd = [1 -1; 2 4]) isa LQRTracker{2, 2, 2, false, false}
+         @test DiscreteLQRTracker(K_fbk = [1 0; 0 1], K_fwd = [1 -1; 2 4]) isa DiscreteLQRTracker{2, 2, 2, false, false}
+         @test all(v -> eltype(v) === Float64, values(LQRTracker(K_fbk = [1 0; 0 1], K_fwd = [1 -1; 2 4]).fixed))
+diff --git a/test/test_linearize.jl b/test/test_linearize.jl
+index 1a320c5b..79622a40 100644
+--- a/test/test_linearize.jl
++++ b/test/test_linearize.jl
+@@ -42,6 +42,17 @@ lin_vector_point() = combine(at("p", set(x = (q = SVector(0.1, 0.2),))),
+ lin_pinned() = Group((; g = PinnedGain(), c = Pendulum());
+                      local_wires = ("g/out" => "c/u",), input_wires = ("τ" => "g/e",))
+ 
++# An accumulator whose update alone reads its pinned input `e`, marked
++# `NoFeedthrough` over the pin, and its output `x + a` driving the pendulum.
++struct MarkedPinnedSum <: AbstractComponent end
++x_init(::MarkedPinnedSum) = 0.0
++u_types(::MarkedPinnedSum) = (a = Float64, e = NoFeedthrough{Pinned{Float64}})
++y_types(::MarkedPinnedSum) = Float64
++y_feedthrough(::MarkedPinnedSum, (; x, u)) = x + u.a
++x_deriv(::MarkedPinnedSum, (; u)) = u.e
++lin_marked_pinned() = Group((; g = MarkedPinnedSum(), c = Pendulum());
++                            local_wires = ("g/y" => "c/u",), input_wires = ("free" => "g/a", "τ" => "g/e"))
++
+ # The pendulum's torque held by a discrete producer: `sampled_pend` again.
+ lin_sampled() = Group((; ctl = DiscreteAccumulator(1.0), c = Pendulum());
+                       local_wires = ("ctl/u" => "c/u",), input_wires = ("in" => "ctl/e",))
+@@ -467,7 +478,7 @@ function test_linearize()
+         @test d isa TapResolution && d.reason === :unseedable && d.pinning == [("ctl", :discrete, Float64)]
+     end
+ 
+-    @testset "the pinned root input is refused naming its consumer (§14.10, D-168, D-263)" begin
++    @testset "the pinned root input is refused naming its consumer and its pinned entry, a `NoFeedthrough` over it stripped (§8.2, §14.10, D-168, D-263)" begin
+         sim = Simulation(lin_pinned(); Δt_frame = 1//10)
+         d = only(diagnostics(failure(() -> linearize(sim, taps(u = (τ = get_input_face(:τ),)); about = set(u = (τ = 0.0,))))))
+         @test d isa TapResolution && d.reason === :unseedable && d.field === :τ && d.tap === :u
+@@ -480,6 +491,13 @@ function test_linearize()
+                                                      about = set(u = (free = 0.0, τ = 0.0))))))
+         @test d isa TapResolution && d.reason === :unseedable && d.field === :τ &&
+               d.pinning == [("g", :continuous, Pinned{Float64})]
++        # A `NoFeedthrough` over the pin is no part of the pinning, so the
++        # refusal names the entry below it (§8.2).
++        sim = Simulation(lin_marked_pinned(); Δt_frame = 1//10)
++        d = only(diagnostics(failure(() -> linearize(sim, taps(u = (τ = get_input_face(:τ),));
++                                                     about = set(u = (free = 0.0, τ = 0.0))))))
++        @test d isa TapResolution && d.reason === :unseedable && d.field === :τ &&
++              d.pinning == [("g", :continuous, Pinned{Float64})]
+     end
+ 
+     @testset "resolution collects every tap violation into one refusal (§14.10, §13.1)" begin

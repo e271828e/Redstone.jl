@@ -1,0 +1,437 @@
+=== block 1: import Redstone: Simulation, trim!, set, linearize
+--- code ---
+import Redstone: Simulation, trim!, set, linearize
+import RedstoneExamples: Longitudinal, level_flight, longitudinal_taps, sensing, cascade, actuators, feedback_wires,
+                         sensor_multipliers, sensor_noise_psd, cruise
+
+aircraft = Simulation(Longitudinal(); Δt_frame = 1//100)
+solution = trim!(aircraft, level_flight(); baseline = set()).solution
+linearization = linearize(aircraft, longitudinal_taps())
+
+--- output ---
+Linearization: 5 states, 2 inputs, 2 outputs
+  states:
+         x₀          ẋ₀
+    V    50.0        5.33191e-14
+    γ     0.0        4.59138e-12
+    θ     0.0199302  0.0
+    q     0.0        2.62017e-13
+    h  1000.0        0.0
+  inputs:
+        u₀
+    δe  0.0250582
+    δt  0.372337
+  outputs:
+         y₀
+    h  1000.0
+    V    50.0
+  A:
+        V             γ          θ         q      h
+    V  -0.0372263    -4.89572   -4.91428   0.0    0.0
+    γ   0.00783316   -2.46861    2.46861   0.0    0.0
+    θ   0.0           0.0        0.0       1.0    0.0
+    q   1.04807e-14  20.4167   -20.4167   -3.675  0.0
+    h   0.0          50.0        0.0       0.0    0.0
+  B:
+        δe    δt
+    V    0.0  2.4995
+    γ    0.0  0.000996444
+    θ    0.0  0.0
+    q  -24.5  0.0
+    h    0.0  0.0
+  C:
+       V    γ    θ    q    h
+    h  0.0  0.0  0.0  0.0  1.0
+    V  1.0  0.0  0.0  0.0  0.0
+  D:
+       δe   δt
+    h  0.0  0.0
+    V  0.0  0.0
+
+=== block 2: using ControlSystemsBase: lqr, Continuous
+--- code ---
+using ControlSystemsBase: lqr, Continuous
+using StaticArrays: SMatrix
+using LinearAlgebra: Diagonal
+
+function lqr_gains(linearization; qx = map(e -> 1 / e^2, (V = 5.0, γ = 0.1, θ = 0.1, q = 0.5, h = 20.0)),
+                   qξ = map(e -> 1 / e^2, (h = 100.0, V = 25.0)), r = map(e -> 1 / e^2, (δe = 0.2, δt = 0.3)))
+    (; A, B, C, D, x_labels, u_labels, y_labels) = linearization
+    n_x, n_z = size(A, 1), size(C, 1)
+    A_aug = [A zeros(n_x, n_z); C zeros(n_z, n_z)]
+    B_aug = [B; D]
+    Q = Diagonal(vcat(weights_by_label(qx, x_labels, :qx), weights_by_label(qξ, y_labels, :qξ)))
+    K = lqr(Continuous, A_aug, B_aug, Matrix(Q), Matrix(Diagonal(weights_by_label(r, u_labels, :r))))
+    K_x, K_ξ = K[:, 1:n_x], K[:, n_x+1:end]
+    M = inv([A B; C D])
+    M_12, M_22 = M[1:n_x, n_x+1:end], M[n_x+1:end, n_x+1:end]
+    (K_fbk = SMatrix{size(K_x)...}(K_x), K_fwd = SMatrix{size(M_22)...}(M_22 + K_x * M_12),
+     K_int = SMatrix{size(K_ξ)...}(K_ξ))
+end
+
+# The weights of a keyword of `lqr_gains`, a `NamedTuple` by label, as a vector in
+# the order of `labels`; a set of names other than the labels' is refused.
+function weights_by_label(weights, labels, keyword)
+    Set(keys(weights)) == Set(labels) || throw(ArgumentError(
+        "`$keyword` names $(keys(weights)), where the linearization's labels are $labels"))
+    [weights[label] for label in labels]
+end
+
+--- output ---
+weights_by_label (generic function with 1 method)
+
+=== block 3: gains = lqr_gains(linearization)
+--- code ---
+gains = lqr_gains(linearization)
+gains.K_fbk
+
+--- output ---
+2×5 StaticArraysCore.SMatrix{2, 5, Float64, 10} with indices SOneTo(2)×SOneTo(5):
+ 0.00988542  -1.42661   -1.92267    -0.432624    -0.0181087
+ 0.100448     0.130592  -0.0335987  -0.00213861   0.0150383
+
+=== block 4: import Redstone: Group, init!, combine, at, taps, get_state, get_input_face, get_output
+--- code ---
+import Redstone: Group, init!, combine, at, taps, get_state, get_input_face, get_output
+import Redstone.Library: LQRTracker, Pack, Unpack
+
+function design_loop(linearization)
+    (; x₀, u₀, y₀) = linearization
+    law = LQRTracker(; lqr_gains(linearization)..., x_trim = x₀, u_trim = u₀, z_trim = y₀)
+    Group((; plant = Longitudinal(), lqr = law, x_pack = Pack{Float64, 5}(), z_pack = Pack{Float64, 2}(),
+             z_ref_pack = Pack{Float64, 2}(), u_unpack = Unpack{Float64, 2}());
+          input_wires = ("h_ref" => "z_ref_pack/in1", "V_ref" => "z_ref_pack/in2"),
+          local_wires = ("plant/V" => "x_pack/in1", "plant/γ" => "x_pack/in2", "plant/θ" => "x_pack/in3",
+                         "plant/q" => "x_pack/in4", "plant/h" => "x_pack/in5", "plant/h" => "z_pack/in1",
+                         "plant/V" => "z_pack/in2", "x_pack/y" => "lqr/x", "z_pack/y" => "lqr/z",
+                         "z_ref_pack/y" => "lqr/z_ref", "lqr/u" => "u_unpack/u",
+                         "u_unpack/out1" => "plant/δe", "u_unpack/out2" => "plant/δt"))
+end
+
+--- output ---
+design_loop (generic function with 1 method)
+
+=== block 5: loop = Simulation(design_loop(linearization); Δt_frame = 1//100)
+--- code ---
+loop = Simulation(design_loop(linearization); Δt_frame = 1//100)
+init!(loop, combine(set(u = (h_ref = 1000.0, V_ref = 50.0)), at("plant", set(x = (θ = solution.θ,)))))
+closed = linearize(loop, taps(x = (V = get_state("plant", :V), γ = get_state("plant", :γ), θ = get_state("plant", :θ),
+                                   q = get_state("plant", :q), h = get_state("plant", :h),
+                                   q_δe = get_state("lqr", "[1]"), q_δt = get_state("lqr", "[2]")),
+                              u = (h_ref = get_input_face(:h_ref), V_ref = get_input_face(:V_ref)),
+                              y = (h = get_output("plant", :h), V = get_output("plant", :V))))
+
+--- output ---
+Linearization: 7 states, 2 inputs, 2 outputs
+  states:
+            x₀          ẋ₀
+    V       50.0        5.33191e-14
+    γ        0.0        4.59138e-12
+    θ        0.0199302  0.0
+    q        0.0        2.62017e-13
+    h     1000.0        0.0
+    q_δe     0.0        0.0
+    q_δt     0.0        0.0
+  inputs:
+             u₀
+    h_ref  1000.0
+    V_ref    50.0
+  outputs:
+         y₀
+    h  1000.0
+    V    50.0
+  A:
+           V             γ          θ          q            h           q_δe   q_δt
+    V     -0.288296     -5.22214   -4.8303     0.00534547  -0.0375882     0.0  2.4995
+    γ      0.00773307   -2.46874    2.46865    2.13101e-6  -1.49848e-5    0.0  0.000996444
+    θ      0.0           0.0        0.0        1.0          0.0           0.0  0.0
+    q      0.242193    -14.5353   -67.522    -14.2743      -0.443663    -24.5  0.0
+    h      0.0          50.0        0.0        0.0          0.0           0.0  0.0
+    q_δe  -0.00299961    0.0        0.0        0.0          0.00185409    0.0  0.0
+    q_δt  -0.0111245     0.0        0.0        0.0         -0.00112485    0.0  0.0
+  B:
+          h_ref        V_ref
+    V      0.0375882    0.272952
+    γ      1.49848e-5   0.000108814
+    θ      0.0          0.0
+    q      0.443663    -0.456683
+    h      0.0          0.0
+    q_δe  -0.00185409   0.00299961
+    q_δt   0.00112485   0.0111245
+  C:
+       V    γ    θ    q    h    q_δe  q_δt
+    h  0.0  0.0  0.0  0.0  1.0  0.0   0.0
+    V  1.0  0.0  0.0  0.0  0.0  0.0   0.0
+  D:
+       h_ref  V_ref
+    h  0.0    0.0
+    V  0.0    0.0
+
+=== block 6: using LinearAlgebra: eigvals
+--- code ---
+using LinearAlgebra: eigvals
+
+(; A, B, C, D) = linearization
+A_aug = [A zeros(5, 2); C zeros(2, 2)]
+B_aug = [B; D]
+in_order(λs) = sort(λs; by = λ -> (real(λ), imag(λ)))
+design = in_order(eigvals(A_aug - B_aug * [gains.K_fbk gains.K_int]))
+achieved = in_order(eigvals(closed.A))
+[design achieved]
+
+--- output ---
+7×2 Matrix{ComplexF64}:
+  -6.71168-3.48085im     -6.71168-3.48085im
+  -6.71168+3.48085im     -6.71168+3.48085im
+  -2.96935+0.0im         -2.96935+0.0im
+ -0.202718-0.0945969im  -0.202718-0.0945969im
+ -0.202718+0.0945969im  -0.202718+0.0945969im
+ -0.116593-0.0882035im  -0.116593-0.0882035im
+ -0.116593+0.0882035im  -0.116593+0.0882035im
+
+=== block 7: maximum(abs, achieved - design)
+--- code ---
+maximum(abs, achieved - design)
+
+--- output ---
+9.699054745056637e-15
+
+=== block 8: closed.D - closed.C * (closed.A \ closed.B)
+--- code ---
+closed.D - closed.C * (closed.A \ closed.B)
+
+--- output ---
+2×2 Matrix{Float64}:
+  1.0          -2.04388e-16
+ -2.40686e-17   1.0
+
+=== block 9: -(closed.A \ closed.B)[6:7, :]
+--- code ---
+-(closed.A \ closed.B)[6:7, :]
+
+--- output ---
+2×2 Matrix{Float64}:
+  3.31312e-18  2.49922e-18
+ -2.23689e-18  0.0
+
+=== block 10: import Redstone: Relative
+--- code ---
+import Redstone: Relative
+import Redstone.Library: DiscreteLQRTracker, Constant, Fn
+using StaticArrays: SVector
+
+function tracker(linearization)
+    (; x₀, u₀, y₀, x_labels, u_labels, y_labels) = linearization
+    (x_labels, u_labels, y_labels) == ((:V, :γ, :θ, :q, :h), (:δe, :δt), (:h, :V)) || throw(ArgumentError(
+        "the tracker packs the labels (V, γ, θ, q, h), (δe, δt) and (h, V); the linearization has " *
+        "$x_labels, $u_labels and $y_labels"))
+    law = DiscreteLQRTracker(; lqr_gains(linearization)..., x_trim = x₀, u_trim = u₀, z_trim = y₀, Tt = 0.02,
+                             u_min = SVector(-0.5, 0.0), u_max = SVector(0.5, 1.0), hold = true, tracking = true)
+    Group((; lqr = law, x_pack = Pack{Float64, 5}(), z_pack = Pack{Float64, 2}(), z_ref_pack = Pack{Float64, 2}(),
+             track_pack = Pack{Float64, 2}(), u_unpack = Unpack{Float64, 2}(), free = Constant(SVector{2, Int8}(0, 0)),
+             engaged_pair = Fn{Bool, SVector{2, Bool}}(engaged -> SVector(engaged, engaged)));
+          input_wires = ("V_meas" => ("x_pack/in1", "z_pack/in2"), "γ_meas" => "x_pack/in2", "θ_meas" => "x_pack/in3",
+                         "q_meas" => "x_pack/in4", "h_meas" => ("x_pack/in5", "z_pack/in1"),
+                         "h_ref" => "z_ref_pack/in1", "V_ref" => "z_ref_pack/in2",
+                         "δe_track" => "track_pack/in1", "δt_track" => "track_pack/in2", "engaged" => "engaged_pair/u"),
+          local_wires = ("x_pack/y" => "lqr/x", "z_pack/y" => "lqr/z", "z_ref_pack/y" => "lqr/z_ref",
+                         "track_pack/y" => "lqr/v", "free/y" => "lqr/saturation", "engaged_pair/y" => "lqr/engaged",
+                         "lqr/u" => "u_unpack/u"),
+          output_wires = ("u_unpack/out1" => "δe", "u_unpack/out2" => "δt"),
+          sample_times = (lqr = Relative(sensor_multipliers.imu),))
+end
+
+--- output ---
+tracker (generic function with 1 method)
+
+=== block 11: import Redstone.Library: Select, UnitDelay
+--- code ---
+import Redstone.Library: Select, UnitDelay
+
+@enum FlightMode MANUAL CASCADE TRACKER
+
+mode_selection() =
+    Group((; latch = UnitDelay(MANUAL),
+             select_δe = Select{Float64, FlightMode}(), select_δt = Select{Float64, FlightMode}(),
+             cascade_engaged = Fn{FlightMode, Bool}(==(CASCADE)), tracker_engaged = Fn{FlightMode, Bool}(==(TRACKER)));
+          input_wires = ("δe_pilot" => "select_δe/MANUAL", "δe_cascade" => "select_δe/CASCADE",
+                         "δe_tracker" => "select_δe/TRACKER",
+                         "δt_pilot" => "select_δt/MANUAL", "δt_cascade" => "select_δt/CASCADE",
+                         "δt_tracker" => "select_δt/TRACKER", "mode" => "latch/u"),
+          local_wires = ("latch/y" => "select_δe/select", "latch/y" => "select_δt/select",
+                         "latch/y" => "cascade_engaged/u", "latch/y" => "tracker_engaged/u"),
+          output_wires = ("select_δe/y" => "δe", "select_δt/y" => "δt",
+                          "cascade_engaged/y" => "cascade_engaged", "tracker_engaged/y" => "tracker_engaged"),
+          sample_times = (latch = Relative(sensor_multipliers.air_data),))
+
+--- output ---
+mode_selection (generic function with 1 method)
+
+=== block 12: flight_modes(solution, linearization; noise_psd = sensor_noise_psd) =
+--- code ---
+flight_modes(solution, linearization; noise_psd = sensor_noise_psd) =
+    Group((; plant = Longitudinal(), sensing = sensing(; noise_psd), cascade = cascade(standby = true),
+             tracker = tracker(linearization), selection = mode_selection(), actuators = actuators(solution));
+          input_wires = ("h_ref" => ("cascade/h_ref", "tracker/h_ref"), "V_ref" => ("cascade/V_ref", "tracker/V_ref"),
+                         "δe_pilot" => "selection/δe_pilot", "δt_pilot" => "selection/δt_pilot",
+                         "mode" => "selection/mode"),
+          local_wires = (feedback_wires()...,
+                         "sensing/q_meas" => "tracker/q_meas", "sensing/θ_meas" => "tracker/θ_meas",
+                         "sensing/h_meas" => "tracker/h_meas", "sensing/V_meas" => "tracker/V_meas",
+                         "sensing/γ_meas" => "tracker/γ_meas",
+                         "cascade/δe" => "selection/δe_cascade", "cascade/δt" => "selection/δt_cascade",
+                         "tracker/δe" => "selection/δe_tracker", "tracker/δt" => "selection/δt_tracker",
+                         "selection/δe" => "actuators/δe_cmd", "selection/δt" => "actuators/δt_cmd",
+                         "selection/δe" => "cascade/δe_track", "selection/δt" => "cascade/δt_track",
+                         "selection/δe" => "tracker/δe_track", "selection/δt" => "tracker/δt_track",
+                         "selection/cascade_engaged" => "cascade/engaged",
+                         "selection/tracker_engaged" => "tracker/engaged"))
+
+--- output ---
+flight_modes (generic function with 1 method)
+
+=== block 13: manual(solution) = combine(cruise(solution),
+--- code ---
+manual(solution) = combine(cruise(solution),
+                           set(u = (δe_pilot = solution.δe, δt_pilot = solution.δt, mode = MANUAL)))
+
+--- output ---
+manual (generic function with 1 method)
+
+=== block 14: import Redstone: step!, stage!, run!, override, series, reads
+--- code ---
+import Redstone: step!, stage!, run!, override, series, reads
+
+function climb(model, condition)
+    sim = Simulation(model; Δt_frame = 1//400, Δt_base = 1//200)
+    init!(sim, condition)
+    step!(sim; t_plus = 5)
+    stage!(sim, "h_ref" => 1050.0)
+    run!(sim; t_end = 120)
+    series(sim, reads(h = get_output("plant", :h), V = get_output("plant", :V)))
+end
+
+under(mode) = override(manual(solution), set(u = (mode = mode,)))
+
+by_cascade = climb(flight_modes(solution, linearization), under(CASCADE))
+by_tracker = climb(flight_modes(solution, linearization), under(TRACKER))
+
+--- output ---
+Series: 48001 snapshots, t = 0.0 to 120.0
+  column  eltype
+  h       Float64
+  V       Float64
+
+=== block 15: using CairoMakie
+--- code ---
+using CairoMakie
+
+fig = Figure()
+ax_h = Axis(fig[1, 1]; ylabel = "h (m)")
+ax_V = Axis(fig[2, 1]; ylabel = "V (m/s)", xlabel = "t (s)")
+lines!(ax_h, [0, 5, 5, 120], [1000, 1000, 1050, 1050]; color = :darkorange, linestyle = :dash)
+lines!(ax_h, by_cascade.t, by_cascade.h; color = :black, linestyle = :dash)
+lines!(ax_h, by_tracker.t, by_tracker.h; color = :darkorange)
+hlines!(ax_V, 50.0; color = :royalblue, linestyle = :dash)
+lines!(ax_V, by_cascade.t, by_cascade.V; color = :black, linestyle = :dash)
+lines!(ax_V, by_tracker.t, by_tracker.V; color = :royalblue)
+linkxaxes!(ax_h, ax_V)
+hidexdecorations!(ax_h; grid = false)
+fig
+
+--- figure: tracker-5661b5af.png ---
+
+=== block 16: figures(flight) = (peak = maximum(flight.h), V_excursion = maximum(abs, flight.V .- 50),
+--- code ---
+figures(flight) = (peak = maximum(flight.h), V_excursion = maximum(abs, flight.V .- 50),
+                   within_1m_after = flight.t[findlast(h -> abs(h - 1050) > 1, flight.h)] - 5)
+(cascade = figures(by_cascade), tracker = figures(by_tracker))
+
+--- output ---
+(cascade = (peak = 1050.0630463040648, V_excursion = 3.8990837465804873, within_1m_after = 24.37), tracker = (peak = 1052.6424400095214, V_excursion = 1.3209687266424623, within_1m_after = 31.127499999999998))
+
+=== block 17: function fly_tour!(sim, solution)
+--- code ---
+function fly_tour!(sim, solution)
+    writes = (5 => "δe_pilot" => solution.δe - 0.02, 7 => "δe_pilot" => solution.δe, 30 => "mode" => CASCADE,
+              60 => "h_ref" => 1050.0, 65 => "mode" => TRACKER, 120 => "mode" => CASCADE,
+              150 => "mode" => TRACKER, 180 => "mode" => MANUAL)
+    t_now = 0
+    for (t, write) in writes
+        step!(sim; t_plus = t - t_now)
+        stage!(sim, write)
+        t_now = t
+    end
+    run!(sim; t_end = 190)
+end
+
+sim = Simulation(flight_modes(solution, linearization); Δt_frame = 1//400, Δt_base = 1//200)
+init!(sim, manual(solution))
+fly_tour!(sim, solution)
+sim
+
+--- output ---
+Simulation: stopped, frame 76000 at t = 190.0
+  input mode: live
+  deployment: Deployment(Δt_frame = 1//400, Δt_base = 1//200, h_max = 1//400, RK4())
+  termination: EndTimeReached at t = 190.0
+  log: 65537 snapshots
+  devices: none
+  warnings: none
+
+=== block 18: flight = series(sim, reads(mode = get_output("selection/latch"), δe = get_output("selection/select_δe"),
+--- code ---
+flight = series(sim, reads(mode = get_output("selection/latch"), δe = get_output("selection/select_δe"),
+                           δt = get_output("selection/select_δt"), δe_surface = get_output("actuators/δe_lag"),
+                           h = get_output("plant", :h)))
+handovers = [k for k in 2:length(flight.t) if flight.mode[k] != flight.mode[k - 1]]
+[(t = flight.t[k], mode = Symbol(flight.mode[k]), δe = flight.δe[k] - flight.δe[k - 1],
+  δt = flight.δt[k] - flight.δt[k - 1]) for k in handovers]
+
+--- output ---
+5-element Vector{@NamedTuple{t::Float64, mode::Symbol, δe::Float64, δt::Float64}}:
+ (t = 30.2, mode = :CASCADE, δe = -0.000627529120489221, δt = 0.010586745495292038)
+ (t = 65.2, mode = :TRACKER, δe = -0.002565820536867311, δt = -0.02034404330270989)
+ (t = 120.2, mode = :CASCADE, δe = -0.0026807289609342075, δt = -0.008155170000801848)
+ (t = 150.2, mode = :TRACKER, δe = -0.0058422189696380675, δt = 0.008359006547070669)
+ (t = 180.2, mode = :MANUAL, δe = 0.0018705853239341028, δt = -0.004193263508478706)
+
+=== block 19: fig = Figure()
+--- code ---
+fig = Figure()
+ax_h = Axis(fig[1, 1]; ylabel = "h (m)")
+ax_δe = Axis(fig[2, 1]; ylabel = "δe (rad)", xlabel = "t (s)")
+lines!(ax_h, [0, 60, 60, 190], [1000, 1000, 1050, 1050]; color = :darkorange, linestyle = :dash)
+lines!(ax_h, flight.t, flight.h; color = :darkorange)
+lines!(ax_δe, flight.t, flight.δe; color = :crimson)
+linkxaxes!(ax_h, ax_δe)
+hidexdecorations!(ax_h; grid = false)
+fig
+
+--- figure: tracker-19915e33.png ---
+
+=== block 20: window(t_from, t_to) = t_from .<= flight.t .< t_to
+--- code ---
+window(t_from, t_to) = t_from .<= flight.t .< t_to
+largest_change(column, t_from, t_to) = maximum(abs, diff(column[window(t_from, t_to)]))
+(tracker = largest_change(flight.δe, 115, 120), cascade = largest_change(flight.δe, 145, 150),
+ tracker_surface = largest_change(flight.δe_surface, 115, 120), cascade_surface = largest_change(flight.δe_surface, 145, 150))
+
+--- output ---
+(tracker = 0.010353768892254114, cascade = 0.002442744352101678, tracker_surface = 0.00043628210651939017, cascade_surface = 0.00012607245294837463)
+
+=== block 21: import RedstoneExamples
+--- code ---
+import RedstoneExamples
+
+shipped = climb(RedstoneExamples.flight_modes(solution, linearization),
+                override(RedstoneExamples.manual(solution), set(u = (mode = RedstoneExamples.TRACKER,))))
+shipped.h == by_tracker.h
+
+--- output ---
+true
+
+=== block 22: import RedstoneExamples: flight_modes, manual, MANUAL, CASCADE, TRACKER
+--- code ---
+import RedstoneExamples: flight_modes, manual, MANUAL, CASCADE, TRACKER
+

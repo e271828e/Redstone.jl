@@ -22,12 +22,16 @@ item changes what the spec says, the spec edit is part of the item.
   and the tutorial's engage chapter breaks it with a `UnitDelay` on each
   selected command. The item marks those faces, and the engage and
   tracker chapters drop their delays. It follows the renames, and the
-  tutorial's closing follows it. Stage reached: the prototype is built in
-  the scratch worktree `../Redstone.jl-worktrees/input_mark`, cut at
-  `a1f8656a`, and a successor agent is finishing its verification. The
-  readings round is held. Its rulings R11 to R13, the state and what is
-  open are `design/increments/20261202_input_mark/notes_input_mark.md`.
-  The analysis and the rulings R1 to R10 are
+  tutorial's closing follows it. Stage reached: the prototype is built and
+  verified in the scratch worktree `../Redstone.jl-worktrees/input_mark`,
+  cut at `a1f8656a`, with the gate at 11257 of 11257 and 23 mutants
+  killed. The readings round is held and every reading is ruled. Its
+  patch needs a rebase, since master moved meanwhile. The docs commit,
+  the rebase, the record, the cold review and the push are left, for a
+  fresh session. The rulings R11 to R13, the figures, what is open and
+  the handover are
+  `design/increments/20261202_input_mark/notes_input_mark.md`. The
+  analysis and the rulings R1 to R10 are
   `design/increments/roadmap_input_feedthrough.md`.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
