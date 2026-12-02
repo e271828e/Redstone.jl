@@ -5551,11 +5551,13 @@ A `Deployment`'s one-line form gives its time quantities and its algorithm.
   from the structure and derives each anchor's counts, since the `Schedule`
   holds neither ([D-261][d-261]). The rate chains stay on the structure's
   table and on `show(::Schedule)`'s.
-- **A deployment with no base tick prints `Δt_base` symbolic on its `A₀`
-  row**, as the structure's table does ([D-484][d-484]). A rate-scope row then
-  prints its counts and a dash under `Δt` and `τ`, since a count of base
-  ticks has no seconds there. Such a row comes from a `Relative` key on an
-  assembly that holds only continuous components.
+- **Where the schedule has no rows, the block is its heading alone**
+  ([D-496][d-496]). The heading still counts the rate scopes. Such a schedule comes
+  from a structure with no discrete component, whatever rate scopes and
+  anchors its assemblies declare. Nothing ticks there. The loop reads no
+  base tick ([§10.5][s10-5]), and a rate scope frames only the discrete components
+  beneath it. `show(::Structure)` prints the anchors and the rate scopes as
+  declared, and `show(::Schedule)` prints each scope's counts.
 - **`show(::Deployment)` prints each `Δt` and `τ` exact**, as `D₀·Δt_base`
   and `Φ₀·Δt_base` ([D-471][d-471]). `show(::Schedule)` prints the float its row
   holds.
@@ -18389,6 +18391,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-493]: log.md#d-493--drop-the-cycle-classification-and-the-feedthrough-tracer
 [d-494]: log.md#d-494--the-harness-writer-judges-a-value-against-its-root-inputs-type-whoever-claims-the-face
 [d-495]: log.md#d-495--rename-y_direct-to-y_feedthrough
+[d-496]: log.md#d-496--print-the-deployments-schedule-block-as-its-heading-alone-where-nothing-ticks
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop
