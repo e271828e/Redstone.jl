@@ -64,7 +64,7 @@ mutable struct DeviceHandle{B<:AbstractBinding,G<:Union{Nothing,Reader}}
     const who::String
     const b::B
     const writer::Writer
-    const claimedby::Dict{Symbol,String}        # the plane's exclusivity index, by reference
+    const claimedby::ClaimIndex                 # the plane's exclusivity index, by reference
     const control::Control
     const published::Published
     const diag_cell::DiagCell
@@ -528,7 +528,7 @@ function port_views(handle::DeviceHandle)
         # The empty path also holds the root's exported outputs, which no writer drives.
         incumbent = live ? handle.who :
                     producer_path == "" && face in root_inputs ?
-                    get(handle.claimedby, face, "harness") : ""
+                    something(face_incumbent(handle.claimedby, face), "harness") : ""
         PortView(path, port_name, source, live, live ? findfirst(==(face), faces) : 0,
                  addr[source], incumbent)
     end

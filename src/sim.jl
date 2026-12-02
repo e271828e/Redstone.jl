@@ -2548,8 +2548,8 @@ function attach!(sim::Simulation, dev::AbstractDevice, new_binding::AbstractBind
         _claim(plane, sim.model.exec.act.layout, new_binding, _typename(dev)) : Symbol[]
     claim_diags = Diagnostic[]
     for face in claim                                 # claims: face exclusivity
-        haskey(plane.claimedby, face) && push!(claim_diags, ClaimConflict(
-            face = face, device = _typename(dev), incumbent = plane.claimedby[face]))
+        haskey(plane.claimedby.incumbents, face) && push!(claim_diags, ClaimConflict(
+            face = face, device = _typename(dev), incumbent = plane.claimedby.incumbents[face]))
     end
     isempty(claim_diags) || throw(DiagnosticError(claim_diags))
     # The output side: reads → one gather, resolved before admission commits.
@@ -2616,7 +2616,7 @@ end
 
 # --- the data plane (§11): staging, the drain, publication ---------------------
 
-# Design: §11.1, §11.3, §11.4, §11.8, §12.7, D-192, D-451, D-492, D-494.
+# Design: §11.1, §11.3, §11.4, §11.8, §12.7, D-192, D-451, D-492, D-494, D-498.
 # The harness writer (§11.3). The coalescing policy is a CAS merge (§11.4).
 # Every check runs here, on the writer's side, in the one shim. The two that are
 # facts of the build are refused at the caller, a claimed face's value checked
@@ -2657,10 +2657,14 @@ every finding is recorded and none is refused.
 """
 function stage!(sim::Simulation, writes::Pair...)
     plane = sim.plane
-    harness = plane.harness
-    batch = _normalize(harness, writes, plane.claimedby, plane.harness_diag;
-                       layout = sim.model.exec.act.layout)
-    batch === nothing || stage_batch!(harness, batch)
+    # The roster's lock from the read of the writer to the merge (D-498): a
+    # roster change on another task recompiles the writer and replaces its cell.
+    @lock plane.claimedby.lock begin
+        harness = plane.harness
+        batch = _normalize(harness, writes, plane.claimedby, plane.harness_diag;
+                           layout = sim.model.exec.act.layout)
+        batch === nothing || stage_batch!(harness, batch)
+    end
     nothing
 end
 

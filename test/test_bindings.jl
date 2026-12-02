@@ -244,7 +244,7 @@ function test_bindings()
         handle = attach!(sim, Pad("t"), Readout(alt = get_output_face("y")))
         @test sim.plane.roster[1].id == 1
         # An output-only binding stakes no claim: the harness keeps every face.
-        @test isempty(sim.plane.claimedby)
+        @test isempty(sim.plane.claimedby.incumbents)
     end
 
     @testset "the compiled gather: wait → gather → map_output on the device task (§11.2, §12.3)" begin

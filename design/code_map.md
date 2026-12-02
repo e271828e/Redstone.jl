@@ -293,6 +293,12 @@ D-256, D-268, D-269, D-317.
   `ArgumentInvalid` with call `:stage!` (§11.4, D-044, D-492, D-494), the
   CAS merge `stage_batch!` over the positional `_merge`, and the drain's
   compiled scatter `_apply!` (D-202).
+- `ClaimIndex`, the exclusivity index beside the roster's lock, which the
+  plane and every handle share, and `face_incumbent`, one lookup under the
+  lock. The lock guards the index and the harness writer: roster.jl's
+  `reclaim!` holds it for its body, sim.jl's `stage!` for its call, and a
+  device's two reads of the index, the shim's and devices.jl's `port_views`,
+  for one lookup each (§11.3, D-498).
 - The per-writer drain `_drain!`, which sim.jl's `drain!` reaches through the
   roster's thunks. It returns whether a batch reached the table, the report
   the frame's freshness reads (§10.3, D-447).
@@ -330,7 +336,7 @@ D-256, D-268, D-269, D-317.
 
 Spec: §10.3, §10.7, §11.1–§11.4, §11.8, §12.2, §12.4, §12.6, §13.2, §13.5, §14.4, D-023,
 D-027, D-038, D-044, D-133, D-137, D-202, D-203, D-250, D-255, D-256, D-269, D-316,
-D-317, D-406, D-440, D-447, D-492, D-494.
+D-317, D-406, D-440, D-447, D-492, D-494, D-498.
 
 ### `src/declare.jl`
 
@@ -1192,7 +1198,8 @@ D-276, D-277, D-315, D-406, D-407, D-437, D-438, D-488, D-490.
   - the plane's harness thunk is the `_no_drain` sentinel until a door or a
     roster change compiles it;
   - `reclaim!` takes the store and the run's trace from `attach!` and
-    `detach!` rather than reading either off the plane.
+    `detach!` rather than reading either off the plane, and runs under the
+    roster's lock, dataplane.jl's `ClaimIndex` (D-498).
 - `_install_writers!`, the file's last section, with `_writer_schemas`
   (§11.5, D-261): the trace's schema-list growth rule, and the one site a
   drain thunk is compiled at, against the executor's store and the run's
@@ -1202,7 +1209,7 @@ D-276, D-277, D-315, D-406, D-407, D-437, D-438, D-488, D-490.
   and account, and §11.2's published holder with them (D-256).
 
 Spec: §11.2, §11.3, §11.4, §11.5, §11.6, §11.8, §12.4, D-255, D-256, D-260,
-D-261.
+D-261, D-498.
 
 ### `src/show.jl`
 
@@ -1361,7 +1368,8 @@ D-449, D-454, D-460, D-466, D-468, D-471, D-476, D-478, D-484, D-496, D-497.
 - §12.2's thread-budget check `report_thread_budget!` (D-027).
 - Staging, the drain with its replay substitution, and publication:
   `stage!`, `drain!`, `_replay_drain!` and `publish!`, with the run's copy of
-  the roster (§11.3). Both drains fold the model's diagnostic cell into the
+  the roster (§11.3). `stage!` holds the roster's lock from reading the
+  harness writer to merging its batch (D-498). Both drains fold the model's diagnostic cell into the
   loop's account beside the loop's own cell (§11.8, D-317). Both return
   whether a batch reached the table, the drain's report (§10.3, D-447).
 - The loop's `LoopHooks`, one per advance, per `init!` and per restore: the
@@ -1413,7 +1421,7 @@ Spec: §6.3, §10.2–§10.7, §11.1–§11.5, §11.8, §12.1–§12.7, §13.4�
 §14, §14.1, §14.5, §14.6, §14.8, §14.10, D-027, D-101, D-198, D-203, D-218,
 D-219, D-223, D-232, D-233, D-250, D-253, D-254, D-255, D-256, D-260, D-261,
 D-268, D-269, D-270, D-274, D-316, D-317, D-318, D-319, D-407, D-429, D-445,
-D-447, D-450, D-451, D-452, D-474, D-492, D-494.
+D-447, D-450, D-451, D-452, D-474, D-492, D-494, D-498.
 
 ### `src/stepper.jl`
 

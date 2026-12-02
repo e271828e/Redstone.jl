@@ -185,26 +185,6 @@ breaking user code, and each may benefit from user feedback first.
   wrapper steps without allocating, and what trim and linearization need
   from it, pinned inputs or a local derivative rule. The Simulink
   explainer's page describes the workflow as not built until this lands.
-- **A staged call reads the claim index while a roster change rewrites
-  it** (§11.3, §11.4, §11.8, Appendix C). `reclaim!` empties and refills
-  the claim index in place, and a `stage!` on another task reads it
-  unsynchronized, so the read throws `UndefRefError` a few times in
-  200,000 calls. Both calls are stopped-simulation calls, since the roster
-  is frozen per run (D-106), so the window is a roster change on one task
-  beside a `stage!` on another while the simulation is stopped. It
-  predates D-492. Found on 2026-12-01 by the probe
-  `p07_concurrent_attach.jl` that the staged write's record keeps. To do:
-  the roster change swaps a fresh index in, or the read takes the roster's
-  lock. The same read leaves `_normalize` its race arm. A harness face off
-  both the surface the call read and the index is recorded as
-  `OutOfClaimEntry` with no incumbent, where §11.8 and Appendix C give
-  that kind to a device alone. This bullet is the arm's record. The fix
-  decides its fate. Under the lock the arm is unreachable and goes, with
-  its test in `test_roster.jl`. Under a swapped index it stays reachable
-  unless the writer and the index are swapped as one. Read off the code
-  and not yet probed: a `stage!` that read the old harness writer merges
-  its batch into a cell `reclaim!` has already taken, and the write is
-  lost in silence. A swap does not cure that, and the lock does.
 
 ## Deviations
 

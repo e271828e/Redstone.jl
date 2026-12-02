@@ -395,6 +395,27 @@ function Writer(layout::Layout, faces::Vector{Symbol})
 end
 
 """
+The exclusivity index (§11.3): face → the device that claims it, beside the
+roster's lock (D-498). The lock guards what a roster change derives, this
+table and the harness writer compiled over its complement. `reclaim!`
+(roster.jl) holds it while it rewrites both, and the harness writer's `stage!`
+(sim.jl) holds it from reading the writer to merging its batch, so a staged
+call sees the two wholly before or wholly after a roster change. A device's
+writer is its own and never recompiled, so its staging takes no lock, and
+its reads of the table take it one lookup at a time, through `face_incumbent`.
+The loop never takes it. The plane and every handle share the one index.
+"""
+struct ClaimIndex
+    lock::ReentrantLock
+    incumbents::Dict{Symbol,String}
+end
+ClaimIndex() = ClaimIndex(ReentrantLock(), Dict{Symbol,String}())
+
+# One face's incumbent, or `nothing`, read under the roster's lock.
+face_incumbent(index::ClaimIndex, face::Symbol) =
+    @lock index.lock get(index.incumbents, face, nothing)
+
+"""
 §11.4's shim, run at staging on the writer's own side: the author's face ⇒
 value pairs become a batch — name → position, convert to the root input's declared
 type, set the mask. Every diagnostic site follows the compilation here, to
@@ -419,17 +440,17 @@ is a fact of the roster: with a value that converts, it is discarded under
 `ClaimedFaceEntry`, naming the incumbent and carrying the value as written,
 and the rest of the batch stands.
 
-The out-of-schema kind discriminates by writer (§11.3, Appendix C). A harness
-face a roster change racing the call has released is off both the surface the
-call read and the index, and is discarded under `OutOfClaimEntry` once its
-value converts. `claimed_by` is the exclusivity index the roster maintains;
+The out-of-schema kind discriminates by writer (§11.3, Appendix C). The
+harness writer's caller holds the roster's lock (D-498), so a root input off
+its surface has an incumbent in the index. `claimed_by` is the exclusivity
+index the roster maintains;
 `device` identifies a device writer and `nothing` the harness; `layout`, the
 one the writers are compiled from, is read for the harness alone, for the root
 inputs and the declared type of a face off the surface; `site` distinguishes
 ordinary staging from an attach's renormalization in the `ClaimedFaceEntry`
 payload. Returns `nothing` for a batch with no surviving entry.
 """
-function _normalize(writer::Writer, entries, claimed_by::Dict{Symbol,String},
+function _normalize(writer::Writer, entries, claimed_by::ClaimIndex,
                     cell::DiagCell; device::Union{Nothing,String} = nothing,
                     layout = nothing, site::Symbol = :staging)
     staged = Any[writer.blank.staged...]
@@ -440,7 +461,7 @@ function _normalize(writer::Writer, entries, claimed_by::Dict{Symbol,String},
         face_position = findfirst(==(face), writer.faces)
         if face_position === nothing && device !== nothing
             push!(findings, OutOfClaimEntry(face, value, writer.faces,
-                                            get(claimed_by, face, nothing)))
+                                            face_incumbent(claimed_by, face)))
             continue
         elseif face_position === nothing && !any(r -> first(r) === face, layout.root_inputs)
             root_faces = Symbol[f for (f, _) in layout.root_inputs]
@@ -461,13 +482,8 @@ function _normalize(writer::Writer, entries, claimed_by::Dict{Symbol,String},
                                             argument = face, value = value, related = declared))
             continue
         end
-        if face_position === nothing
-            incumbent = get(claimed_by, face, nothing)
-            if incumbent !== nothing
-                push!(findings, ClaimedFaceEntry(face, incumbent, value, site))
-            else    # a roster change racing this call released the face after `writer` was read
-                push!(findings, OutOfClaimEntry(face, value, writer.faces, nothing))
-            end
+        if face_position === nothing    # a root input off the surface: a rostered device claims it
+            push!(findings, ClaimedFaceEntry(face, claimed_by.incumbents[face], value, site))
             continue
         end
         staged[face_position] = converted

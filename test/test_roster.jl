@@ -26,6 +26,16 @@ claims(::Drifted) = ("a",)
 struct Unwritten <: AbstractBinding end              # output side only: absent here
 is_output(::Unwritten) = true
 
+# A staged value that records, as the shim converts it, whether the roster's
+# lock is held (§11.3, D-498). On one task, only the call converting it can
+# hold the lock.
+struct LockWitness
+    lock::ReentrantLock
+    held::Vector{Bool}
+end
+Base.convert(::Type{Float64}, witness::LockWitness) =
+    (push!(witness.held, islocked(witness.lock)); 1.0)
+
 # Empties the roster from its loop body and reports one datum, then stops the
 # run once a frame top has drained the report. The write reaches past §11.3's
 # gate, which refuses `detach!` while running; `shutdown!` is logged.
@@ -236,23 +246,39 @@ function test_roster()
         @test signal(sim, "", :a) === 0.0 && signal(sim, "", :b) === 2.0
     end
 
-    @testset "a face a racing roster change released is recorded, never refused (§11.4, D-492)" begin
+    @testset "the harness writer stages under the roster's lock, which a roster change waits for (§11.3, D-498)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         dev = Pad("d")
         attach!(sim, dev, Enumerated("a"))
         init!(sim, set(u = (a = 0.0, b = 0.0)))
-        # A `stage!` racing a roster change can read the harness writer compiled
-        # before a `detach!` and the claim index after it. The released face is
-        # a root input off both, recorded with no incumbent, the rest standing.
-        # The arm's record is `pending.md`'s bullet on the claim index.
-        stale = sim.plane.harness
-        detach!(sim, dev)
-        batch = Redstone._normalize(stale, ("a" => 1.0, "b" => 2.0), sim.plane.claimedby,
-                                    sim.plane.harness_diag; layout = sim.model.exec.act.layout)
-        @test batch !== nothing && batch.mask == (true,)
-        entry = only((@atomic sim.plane.harness_diag.batch).ring)
-        @test entry isa OutOfClaimEntry && entry.face === :a && entry.incumbent === nothing &&
-              entry.surface == [:b]
+        roster_lock = sim.plane.claimedby.lock
+        # The shim converts a staged value while `stage!` holds the lock, and
+        # the call releases it, a refused one included.
+        witness = LockWitness(roster_lock, Bool[])
+        stage!(sim, "b" => witness)
+        @test witness.held == [true] && !islocked(roster_lock)
+        @test_throws DiagnosticError stage!(sim, "b" => "high")
+        @test !islocked(roster_lock)
+        # A roster change on another task waits for the lock: while this task
+        # holds it, the harness writer and the index stand. The wait cannot end
+        # early under a lock that holds, so its length bounds only how long a
+        # missing one has to show.
+        old_harness = sim.plane.harness
+        lock(roster_lock)
+        change = Threads.@spawn detach!(sim, dev)
+        try
+            @test timedwait(() -> istaskdone(change), 0.2; pollint = 0.01) === :timed_out
+            @test sim.plane.harness === old_harness
+            @test sim.plane.claimedby.incumbents == Dict(:a => "device 1 (Pad)")
+            stage!(sim, "b" => 3.0)     # this task's own call passes, into the cell the change will take
+        finally
+            unlock(roster_lock)
+        end
+        @test timedwait(() -> istaskdone(change), 60.0; pollint = 0.01) === :ok
+        @test sim.plane.harness !== old_harness && isempty(sim.plane.claimedby.incumbents)
+        # The write staged ahead of the change waits in the new writer's cell.
+        step!(sim; frames = 1)
+        @test signal(sim, "", :b) === 3.0
     end
 
     @testset "the recompilation seam: a pending harness batch is renormalized at attach (§11.4)" begin

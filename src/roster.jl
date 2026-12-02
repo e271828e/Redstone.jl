@@ -333,7 +333,7 @@ mutable struct DataPlane
     loop_account::WriterAccount     # and the account behind it
     published::Published            # §11.2's `@atomic latest` holder
     run_tasks::Dict{Int,Task}       # the run's device tasks, by device id (§12.2, D-193)
-    claimedby::Dict{Symbol,String}  # face → incumbent: the exclusivity index
+    claimedby::ClaimIndex           # face → incumbent: the exclusivity index, with the roster's lock
     next_id::Int
 end
 
@@ -341,7 +341,7 @@ function DataPlane(layout::Layout)
     harness = Writer(layout, Symbol[f for (f, _) in layout.root_inputs])
     DataPlane(RosterEntry[], harness, _no_drain, DiagCell(EMPTY_DIAG),
               WriterAccount(), DiagCell(EMPTY_DIAG), WriterAccount(), Published(nothing),
-              Dict{Int,Task}(), Dict{Symbol,String}(), 1)
+              Dict{Int,Task}(), ClaimIndex(), 1)
 end
 
 """
@@ -355,7 +355,7 @@ collapse; the empty enumeration is the honest may-write-nothing degenerate.
 """
 function _claim(plane::DataPlane, layout::Layout, b::AbstractBinding, device::String)
     face_set = Symbol[f for (f, _) in layout.root_inputs]
-    is_greedy(b) && return Symbol[f for f in face_set if !haskey(plane.claimedby, f)]
+    is_greedy(b) && return Symbol[f for f in face_set if !haskey(plane.claimedby.incumbents, f)]
     claim = Symbol[]
     for claimed in claims(b)
         face = Symbol(claimed)
@@ -374,6 +374,11 @@ complement — the faces no rostered device speaks for — so it moves exactly
 when the roster does, and is as fixed within a run as any claim set. Being
 always present, the harness cell gets the compilation unasked.
 
+The whole of it runs under the roster's lock (D-498), which the harness
+writer's `stage!` holds too: a call staged from another task lands wholly
+before the change, in the cell taken below, or wholly after it, in the new
+writer's.
+
 The recompilation has one seam (§11.4): a pending harness batch staged before
 a stopped-sim `attach!` may hold the old shape, or may name a face the new
 claim covers. The batch is taken, reshaped through the new schema and
@@ -388,22 +393,25 @@ the thunks scatter into and the trace they grow are the executor's and the
 current run's, passed in by `attach!` and `detach!` (D-260, D-261).
 """
 function reclaim!(plane::DataPlane, layout::Layout, store, trc)
-    empty!(plane.claimedby)
-    for entry in plane.roster, face in _handle(entry).writer.faces
-        plane.claimedby[face] = _who(entry)
-    end
-    old = plane.harness
-    taken = @atomicswap old.cell.pending = nothing
-    harness = Writer(layout, Symbol[f for (f, _) in layout.root_inputs
-                                    if !haskey(plane.claimedby, f)])
-    plane.harness = harness
-    _install_writers!(plane, store, trc)   # §11.5: the schema list grows, the thunks follow
-    if taken !== nothing
-        batch = taken[]
-        entries = [old.faces[i] => batch.staged[i] for i in 1:length(old.faces) if batch.mask[i]]
-        renormalized = _normalize(plane.harness, entries, plane.claimedby, plane.harness_diag;
-                                  layout, site = :renormalization)
-        renormalized === nothing || stage_batch!(plane.harness, renormalized)
+    index = plane.claimedby
+    @lock index.lock begin
+        empty!(index.incumbents)
+        for entry in plane.roster, face in _handle(entry).writer.faces
+            index.incumbents[face] = _who(entry)
+        end
+        old = plane.harness
+        taken = @atomicswap old.cell.pending = nothing
+        harness = Writer(layout, Symbol[f for (f, _) in layout.root_inputs
+                                        if !haskey(index.incumbents, f)])
+        plane.harness = harness
+        _install_writers!(plane, store, trc)   # §11.5: the schema list grows, the thunks follow
+        if taken !== nothing
+            batch = taken[]
+            entries = [old.faces[i] => batch.staged[i] for i in 1:length(old.faces) if batch.mask[i]]
+            renormalized = _normalize(plane.harness, entries, index, plane.harness_diag;
+                                      layout, site = :renormalization)
+            renormalized === nothing || stage_batch!(plane.harness, renormalized)
+        end
     end
     nothing
 end
