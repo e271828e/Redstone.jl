@@ -101,6 +101,31 @@ findings list is made eagerly, 48 B per call on a device's staging too,
 and the `:unconvertible` message prints the declared type and the value's
 as `ConditionResolution`'s does. The cold review weighs both.
 
+Three more are the user's, made on 2026-12-02 on the cold review's
+findings.
+
+10. **The harness writer checks a value before it consults the roster**,
+    D-494. The code decided a claimed face's fate before it looked at the
+    value, so one faulty line was refused headless, recorded while a
+    front end claimed the face, and refused again once it detached. The
+    alternative judged a claimed face by the roster alone. Reason: a
+    value of the wrong type is a fact of the build under any roster,
+    D-492's own argument.
+11. **The race arm's record is the pending bullet "A staged call reads
+    the claim index while a roster change rewrites it"**, and the bullet
+    of `design/code_map.md` goes. The arm departs from §11.8 and from
+    Appendix C's `OutOfClaimEntry` row, which give that kind to a device
+    alone. The coordinator proposed an entry in the Deviations list. The
+    user's reason: the arm is the by-product of the defect that bullet
+    files, the user takes the item soon, and its fix decides the arm's
+    fate.
+12. **The race arm takes a deterministic pin**, and ruling 5's survivor
+    goes. The review reached the arm with no race: it keeps the harness
+    writer from before a `detach!` and calls `_normalize` with the index
+    from after. Ruling 5's position stands, and its premise that no
+    deterministic test reaches the race does not. A lock on the read
+    would delete the pin with the arm.
+
 ## 3. Outside the increment
 
 - A roster change rewrites the claim index in place while a `stage!` on
