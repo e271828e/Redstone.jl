@@ -222,11 +222,21 @@ amendment, is done.
 8. The cold review, by an independent high-tier agent.
 9. The fixes as one commit, and the reviewer's check of the delta.
 10. The user's diff check, then the push.
-11. The bullet of `../../pending.md` retired and the scratch cleared.
+11. The bullet of `../../pending.md` retired and the scratch cleared. The
+    coordinator then hands the inspector's share on. It reads
+    `RedstoneInspector.jl/AGENTS.md`, files the work where that repo's
+    rules put it, a bullet of its `design/pending.md` if they ask for
+    one, and gives the user the first prompt of the inspector's session,
+    with the core's pushed hash and section 5 here. That session starts
+    soon after the push: the hosted page stays at 0.1.3 until the
+    inspector's release, and it fails while drawing a cycle that the new
+    core wrote.
 12. In `RedstoneInspector.jl`, under its own `AGENTS.md`: the pin bump,
     with the schema's copy, the generated types and the format's major.
 13. There, the removal of section 5's list.
 14. There, a release, so that the hosted page reads format 2.0.
 
 Steps 3, 8 and 9 are long agent runs. The user watches the usage they
-cost, so the coordinator asks before launching each.
+cost, so the coordinator asks before launching each. Step 10 is the
+user's and nothing is pushed overnight, and steps 12 to 14 follow the
+push, so none of them runs unattended.
