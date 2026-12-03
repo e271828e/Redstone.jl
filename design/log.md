@@ -23265,6 +23265,12 @@ The flag also defaults to 0, so a forgotten call is the unsafe case there.
 Here an unmarked input is the conservative one, and both margins are
 enforced.
 
+Annotation (2026-12-03): the guarantee covers a read. A stage that tests
+for a marked face's presence, with `haskey` or `get`, takes the absent
+branch and nothing throws. The mark stays true, since that output does not
+follow the input, and the bundle law has the same gap for every field it
+omits ([§5.2][s5-2]).
+
 ### D-501 — Mirror the leaf walk in `probe_value`'s chain and synthesize at the declared type
 
 **Status.** ratified
