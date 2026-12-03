@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://e271828e.github.io/Redstone.jl/stable/descriptor.json",
   "title": "Redstone descriptor",
-  "description": "The projection of a Build, a Deployment or a carrier exception, a failed build's or a service's, to data (spec §13.9, D-432, D-434, D-467, D-468, D-483). Version 2.0. The writer is `descriptor` in src/descriptor.jl; this file is the shape of record, strict about the writer's output: every object closes with additionalProperties false, and a field that does not apply is omitted, never null. The design record is RedstoneInspector.jl/design/descriptor_design.md. The format stayed at version 1.0 and changed freely until RedstoneInspector.jl's first release, the schema requiring each section it gained, and the bump rules bind from that release (D-467, D-483). Version 2.0 drops the cycle's verdict, its dead hops and its tracing modes (D-493). `name` is optional, a label for the model that a writer outside the core supplies; `descriptor` never writes it.",
+  "description": "The projection of a Build, a Deployment or a carrier exception, a failed build's or a service's, to data (spec §13.9, D-432, D-434, D-467, D-468, D-483). Version 3.0. The writer is `descriptor` in src/descriptor.jl; this file is the shape of record, strict about the writer's output: every object closes with additionalProperties false, and a field that does not apply is omitted, never null. The design record is RedstoneInspector.jl/design/descriptor_design.md. The format stayed at version 1.0 and changed freely until RedstoneInspector.jl's first release, the schema requiring each section it gained, and the bump rules bind from that release (D-467, D-483). Version 2.0 drops the cycle's verdict, its dead hops and its tracing modes (D-493). Version 3.0 adds an input face's `no_feedthrough`, a major bump since a 2.0 reader would draw feedthrough edges into the faces it marks (§8.2, D-483). `name` is optional, a label for the model that a writer outside the core supplies; `descriptor` never writes it.",
   "type": "object",
   "properties": {
     "format_version": { "$ref": "#/definitions/FormatVersion" },
@@ -37,7 +37,7 @@
       "description": "The format's own version, independent of Redstone's. A minor bump only adds fields; a major bump may break readers.",
       "type": "object",
       "properties": {
-        "major": { "type": "integer", "const": 2 },
+        "major": { "type": "integer", "const": 3 },
         "minor": { "type": "integer", "minimum": 0 }
       },
       "required": ["major", "minor"],
@@ -226,7 +226,7 @@
             "tier": { "type": "string", "enum": ["continuous", "discrete"] },
             "timing": { "$ref": "#/definitions/Timing" },
             "rates": { "type": "array", "items": { "$ref": "#/definitions/RateLink" } },
-            "inputs": { "type": "array", "items": { "$ref": "#/definitions/PrimitiveFace" } },
+            "inputs": { "type": "array", "items": { "$ref": "#/definitions/PrimitiveInputFace" } },
             "outputs": { "type": "array", "items": { "$ref": "#/definitions/PrimitiveFace" } }
           },
           "required": ["path", "class", "tier", "timing", "rates", "type", "signature", "inputs", "outputs", "parameters"],
@@ -259,7 +259,7 @@
       ]
     },
     "PrimitiveFace": {
-      "description": "A primitive's face: its name, the declared type as printed (display text), the kind marker, and whether the declaration was wrapped in Pinned.",
+      "description": "A primitive's output face: its name, the declared type as printed (display text), the kind marker, and whether the declaration was wrapped in Pinned. It carries no `no_feedthrough`.",
       "type": "object",
       "properties": {
         "name": { "type": "string" },
@@ -268,6 +268,19 @@
         "pinned": { "type": "boolean" }
       },
       "required": ["name", "type", "kind", "pinned"],
+      "additionalProperties": false
+    },
+    "PrimitiveInputFace": {
+      "description": "A primitive's input face: an output face's fields and `no_feedthrough`, whether its entry is wrapped in NoFeedthrough, which withholds it from y_feedthrough so that it adds no feedthrough edge (§8.2).",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "type": { "type": "string" },
+        "kind": { "$ref": "#/definitions/KindMarker" },
+        "pinned": { "type": "boolean" },
+        "no_feedthrough": { "type": "boolean" }
+      },
+      "required": ["name", "type", "kind", "pinned", "no_feedthrough"],
       "additionalProperties": false
     },
     "RootInput": {
