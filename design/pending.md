@@ -238,24 +238,6 @@ breaking user code, and each may benefit from user feedback first.
   the entries carry beyond that. It follows the named ports' increment,
   whose record holds the finding as F7:
   `design/increments/20261203_named_ports/notes_named_ports.md`.
-- **The build's time on a large model** (§9.1, D-315). A warm build of the
-  examples' aircraft under `flight_modes`, 33 components, takes 9 ms at the
-  activations `(Float64, ProbeDual)`. A fleet of ten under one root takes
-  614 ms and a fleet of forty 32 s, with the cube of the count. The cause
-  is found. `terminal_producer` finds a level and a parent by linear
-  search, so one call costs time in proportion to the count, and
-  `cell_layout` resolves every input face of the model once per root
-  input. A level's width does not matter. The scans are fixed:
-  `cell_layout` and `_check_wires` now group each root input's consumers in
-  one pass, and the fleet of ten builds in about 120 ms. That leaves the
-  build at the square of the count, and two changes, each measured on a
-  prototype. The first gives `Structure` index tables for the lookups, and
-  brings the build to 104 ms at ten aircraft and 0.44 s at forty. It is a
-  ruling beside D-315 first, which says that `Structure` holds no resolved
-  table. The second is the Kahn loop of `_outputs`, a square with a small
-  constant. The figures, the four shapes measured, the
-  prototypes' patches and what was not measured are
-  `design/reports/20261203_build_time_large_model/report.md`.
 - **The first build's compile on a heavy root** (§9.7, D-289). The first
   build of a session takes about 3.5 s for the examples' aircraft and 14 to
   15 s for a fleet of ten, against 0.6 s warm. The growth is LLVM's time on
