@@ -1,0 +1,12 @@
+Vec3                  true  isva=true nargs=2 sig=Tuple{Type{Vec3}, Vararg{Real}}
+Vec3{Float64}         false  -
+Flat3                 true  isva=true nargs=2 sig=Tuple{Type{Flat3}, Vararg{Real}}
+KwDefault             true  isva=false nargs=1 sig=Tuple{Type{KwDefault}}
+KwDefault{Float64}    true  isva=false nargs=1 sig=Tuple{Type{KwDefault{T}}} where T
+PartialDefault        true  isva=false nargs=1 sig=Tuple{Type{PartialDefault}}
+Offset                true  isva=false nargs=1 sig=Tuple{Type{Offset}}
+KwOnly                true  isva=false nargs=1 sig=Tuple{Type{KwOnly}}
+Both                  true  isva=false nargs=1 sig=Tuple{Type{Both}}
+RQ                    true  isva=false nargs=1 sig=Tuple{Type{RQ}}
+RQ{Float64}           false  -
+NamedTuple            true  isva=false nargs=1 sig=Tuple{Type{NamedTuple}}

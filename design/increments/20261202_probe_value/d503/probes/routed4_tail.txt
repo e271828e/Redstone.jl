@@ -1,0 +1,6 @@
+build         |  555    555  1m07.5s
+Test Summary: | Pass  Total  Time
+diagnostics   | 1164   1164  2.9s
+Test Summary: | Pass  Total     Time
+selected      | 1719   1719  1m25.6s
+exit 0

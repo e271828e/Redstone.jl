@@ -1,0 +1,6 @@
+  2 dependencies successfully precompiled in 18 seconds. 62 already precompiled.
+     Testing Running tests...
+Test Summary: | Pass  Total   Time
+Longitudinal  |  344    344  48.8s
+     Testing RedstoneExamples tests passed 
+exit 0

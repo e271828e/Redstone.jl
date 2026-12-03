@@ -1,0 +1,12 @@
+MUTANT X00 control, no edit                          GREEN 
+MUTANT X01 name's branch removed                     RED   fail=5 error=2
+MUTANT X02 name consulted first                      RED   fail=1 error=0
+MUTANT X03 name's value kept whatever its type       RED   fail=4 error=3
+MUTANT X04 name's other type a :wrong_type miss      RED   fail=4 error=3
+MUTANT X05 name's throw falls to the fields          RED   fail=0 error=1
+MUTANT X07 name's catch frames the carrier           RED   fail=2 error=1
+MUTANT Y3 filter refuses keyword methods             RED   fail=1 error=2
+MUTANT Y4 frame spells `P()` again                   RED   fail=2 error=0
+MUTANT Y5 frame names no remedy                      RED   fail=2 error=0
+MUTANT Y1 name's branch calls a vararg method        RED   fail=0 error=1
+MUTANT Y2 own branch calls a vararg method           RED   fail=0 error=1

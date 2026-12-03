@@ -1,0 +1,7 @@
+descriptor    |  932    932  11.8s
+Test Summary: | Pass  Total  Time
+precompile    |    1      1  1.2s
+Test Summary: |  Pass  Total      Time
+Redstone      | 11602  11602  12m36.3s
+exit 0
+  Dual sweep: 158 covered, 63 skipped, 118 refused at nominal, in 27.8 s

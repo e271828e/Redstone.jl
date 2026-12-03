@@ -478,5 +478,56 @@ ruled each on the coordinator's recommendation.
   over needs a new payload.
 
 D-503 reached origin before V1 was ruled, so D-505 is a new entry and
-D-503 takes an annotation. The builder's revision under V1 and V2, its
-gate, the landing and the delta check are left.
+D-503 takes an annotation.
+
+The builder revised under V1 and V2, and then moved the vararg rule's
+citations to D-505. Its three reports are `d503/report_1.md` to
+`report_3.md`, and `d503/probes/` holds its probes, its mutants' harness
+and results, its notes and the tails of its runs.
+
+- **The shape.** `src/declare.jl` gains `_states_default(callee)`, which
+  is `hasmethod(callee, Tuple{})` and the method that call reaches not
+  vararg, and `_call_default(callee, P)`, which frames a throw at `P`.
+  The fallback arm calls the type's own method, else its unparameterized
+  name's and keeps the value where it is a `P`, else builds from the
+  fields. `src/diagnostics.jl` changes `_probe_value_frame` alone: the
+  frame of a throwing zero-argument method names it by the name the two
+  methods share, and the lift's frame says that rebuilding the type at
+  the activation's scalar threw and names the two remedies.
+  `src/build.jl` is untouched.
+- **The patch** is `probe_value_d503.patch`, taken against `5c7ae1ef`: 5
+  files, 215 lines added and 36 removed. It applied at `48bc1e42` with no
+  conflict and landed as `8f757f2b`.
+- **In the scratch worktree**, on the base `5c7ae1ef`: the gate at 11598
+  of 11598, exit 0, the examples at 337 of 337, build at 555 from 528,
+  and diagnostics at 1164 as before. The Dual sweep reads 156 covered, 63 skipped, 118 refused,
+  from 155, 63 and 118: `Attitude` is new and covered.
+- **On the real tree at the landed commit**, run by the coordinator: the
+  full suite at 11602 of 11602, exit 0, the examples at 344 of 344, and
+  the sweep at 158 covered, 63 skipped, 118 refused. The base had moved
+  under the patch by other sessions' commits. `48bc1e42` adds two swept
+  fixtures, and `e3008fe9` changed the examples' tests.
+- **The mutants**, each over `test_build` and `test_diagnostics` whole,
+  the control green (`d503/probes/mutants_results.txt`). Red: X01 the
+  name's branch removed, X02 the name consulted first, X03 the name's
+  value kept whatever its type, X04 the name's other type as a
+  `:wrong_type` miss, X05 the name's throw falling to the fields, X07 the
+  name's catch framing the carrier, Y3 the filter refusing keyword
+  methods, Y4 the frame spelling `P()` again, Y5 the frame naming no
+  remedy. Y1 and Y2 drop the filter on the name's branch and on the
+  type's own, each in a process of its own, and each is red by the stack
+  overflow, which a `@testset` does catch.
+- **A round voided.** The builder's first pass under the rulings had a
+  red control. Its fixture `Vec3{T}` left `T` unbounded, so the vararg
+  method was more specific than the default constructor and the test's
+  own `Vec3(0.0, 0.0, 0.0)` recursed. The fixture is `Vec3{T<:Real}`, and
+  every figure above is from the pass after it.
+- **Not built.** No word in the `:refused` miss on a method passed over
+  (V3). The remedy "a zero-argument constructor `X()`" in
+  `MissingProbeValue`'s message stays, though a vararg `X(xs...)` no
+  longer serves as one.
+
+What is left: the delta check by an independent agent, the user's
+diff-verification, the push, and the clearing of the scratch, which is
+section 11's list with the worktree `probe_value_x1` and
+`probe_value_x1_probes/` added.

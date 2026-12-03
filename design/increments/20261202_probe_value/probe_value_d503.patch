@@ -1,0 +1,397 @@
+diff --git a/design/code_map.md b/design/code_map.md
+index 8fd0da96..682eadc5 100644
+--- a/design/code_map.md
++++ b/design/code_map.md
+@@ -379,7 +379,10 @@ The declaration layer:
+   failed on, raised through `_refusing`, which `_passes_chain` lets through
+   every catch in the chain. `_construct` builds a value from its parts'
+   values: it flattens them to leaves and rebuilds the type with leaves.jl's
+-  `reconstruct` (§9.3, §13.2, D-501).
++  `reconstruct` (§9.3, §13.2, D-501). `_states_default` tells whether a
++  zero-argument call reaches a method that is no vararg method, and
++  `_call_default` calls that method, the type's own or its unparameterized
++  name's (D-503, D-505).
+ - The connection declarations `local_wires`, `input_wires` and
+   `output_wires`, beside `transparent_container`.
+ - The optional declaration `stop_reason` (D-316).
+@@ -403,7 +406,7 @@ The declaration layer:
+ 
+ Spec: §2.3, §5.2, §6.3, §8.1, §8.2, §8.5–§8.7, §9.3, §9.7, §13.5, Appendix B, D-051,
+ D-179, D-185, D-195, D-211, D-246, D-248, D-263, D-289, D-316, D-437, D-438,
+-D-459, D-478, D-500, D-501.
++D-459, D-478, D-500, D-501, D-503, D-505.
+ 
+ ### `src/deployment.jl`
+ 
+@@ -655,6 +658,8 @@ D-256, D-261, D-268, D-270, D-315.
+   either marker, and `AlgebraicCycle`'s message naming the mark among its
+   exits.
+ - `InternalInvariant`.
++- `MissingProbeValue`, and `UserCodeFraming`'s probe-value frame
++  `_probe_value_frame` (§9.3, §13.2, D-501, D-503).
+ - §13.4's runtime trio `CursorFrame`, `StepError` and `NonfiniteState`, whose
+   leaf names a bare state's field `x` (D-438). `CursorFrame` carries the
+   attempt, 0 outside integration, which its four-field form spells, and
+@@ -694,13 +699,13 @@ D-256, D-261, D-268, D-270, D-315.
+   and `attempt_budget`'s `:range`; `CheckpointMismatch`'s message counts
+   nine parameters (D-460, D-462, D-463).
+ 
+-Spec: §5.2, §6.3, §8.2, §8.7, §9.1, §9.2, §10.4, §10.5, §10.6, §10.7, §11.4, §11.6, §11.8, §12.2, §12.4,
++Spec: §5.2, §6.3, §8.2, §8.7, §9.1, §9.2, §9.3, §10.4, §10.5, §10.6, §10.7, §11.4, §11.6, §11.8, §12.2, §12.4,
+ §12.6, §12.7, §13.1, §13.2, §13.4, §13.5, §13.8, §14.4, §14.8, §14.9, §14.10,
+ Appendix C, D-027, D-058, D-059, D-157, D-187, D-203, D-214, D-215, D-222,
+ D-225, D-250, D-255, D-256,
+ D-261, D-262, D-263, D-272, D-274, D-276, D-277, D-316, D-318, D-319, D-320,
+ D-406, D-437, D-438, D-444, D-445, D-449, D-450, D-452, D-459, D-460, D-462,
+-D-463, D-465, D-484, D-485, D-486, D-490, D-492, D-493, D-500.
++D-463, D-465, D-484, D-485, D-486, D-490, D-492, D-493, D-500, D-501, D-503.
+ 
+ ### `src/executor.jl`
+ 
+diff --git a/src/declare.jl b/src/declare.jl
+index fef982d9..1a0ea49a 100644
+--- a/src/declare.jl
++++ b/src/declare.jl
+@@ -995,7 +995,7 @@ bundle_read_reason(family::Symbol, tier::Tier, withheld::Vector{Symbol}, field::
+     family === :y_feedthrough && field === :u && !isempty(withheld) ?
+         :no_feedthrough : classify_bundle_field(family, tier, field)
+ 
+-# --- probe values (§9.3, D-501) -----------------------------------------------
++# --- probe values (§9.3, D-501, D-503, D-505) ---------------------------------
+ # Root inputs are the one terminal with no producer; the build synthesizes their
+ # values here, at the declared type. The chain has the leaf walk's four arms, and
+ # each part is reached through `synthesize_probe_value`, so an author's method on
+@@ -1022,13 +1022,31 @@ probe_value(::Type{E}) where {E<:Enum} = first(instances(E))
+ # Element-wise: a static array type has a `P()` that throws for every size but zero.
+ probe_value(::Type{P}) where {P<:StaticArray} =
+     _construct(P, Any[synthesize_probe_value(eltype(P)) for _ in 1:length(P)])
+-# A struct, a `Tuple` or a `NamedTuple`: the author's `P()` where one exists,
+-# else its fields' probe values.
++# A struct, a `Tuple` or a `NamedTuple`: the author's `P()` where one states a
++# default, else its unparameterized name's where that returns a `P` (D-503), else its
++# fields' probe values. The value's type decides, since Base's `NamedTuple()`
++# returns `(;)` at every `NamedTuple` type.
+ function probe_value(::Type{P}) where {P}
+-    hasmethod(P, Tuple{}) ||
+-        return _construct(P, Any[synthesize_probe_value(F) for F in fieldtypes(P)])
++    _states_default(P) && return _call_default(P, P)
++    unparameterized = P.name.wrapper
++    if unparameterized !== P && _states_default(unparameterized)
++        value = _call_default(unparameterized, P)
++        value isa P && return value
++    end
++    _construct(P, Any[synthesize_probe_value(F) for F in fieldtypes(P)])
++end
++
++# A zero-argument call on `callee` reaches a method that states a default: one
++# that is no vararg method, which takes any count and may recurse at none, as
++# `V(xs::Real...) = V(promote(xs...)...)` does. A keyword or optional-argument
++# method counts, so `@kwdef` serves (D-505).
++_states_default(callee) = hasmethod(callee, Tuple{}) && !which(callee, Tuple{}).isva
++
++# An author's zero-argument method, `P`'s own or its unparameterized name's
++# (`callee`): a throw is framed at `P` (§13.2).
++function _call_default(callee, ::Type{P}) where {P}
+     try
+-        P()
++        callee()
+     catch err
+         _passes_chain(err) && rethrow()
+         throw(DiagnosticError(UserCodeFraming(fn = String(nameof(P)), inner = P, cause = err)))
+diff --git a/src/diagnostics.jl b/src/diagnostics.jl
+index 4710e485..f3d4d205 100644
+--- a/src/diagnostics.jl
++++ b/src/diagnostics.jl
+@@ -1257,7 +1257,7 @@ Base.@kwdef struct UserCodeFraming <: Diagnostic
+     inputs::String = ""                      # the synthesized inputs as a spelling; empty without `u`;
+                                              # at a probe value's lift, the value lifted
+     face::Union{Nothing,Symbol} = nothing    # a probe value's: the root input, once `cell_layout` fills it
+-    inner::Any = nothing                     # a probe value's: the type the method was called at (§9.3)
++    inner::Any = nothing                     # a probe value's: the type the method was called for (§9.3)
+     cause::Exception
+ end
+ path(d::UserCodeFraming) = d.path
+@@ -1273,22 +1273,28 @@ function message(d::UserCodeFraming)
+     head * "\n  cause: " * sprint(showerror, d.cause)
+ end
+ 
+-# A probe value's frame names the call: the constructor the lift called at the
+-# activation's scalar where `inputs` spells the value lifted, else `probe_value`
+-# at its type or the type's `P()`. Without a face, a component's code called the
+-# chain, and the component frame filled in its path.
++# A probe value's frame names the call: the lift's rebuild at the activation's
++# scalar where `inputs` spells the value lifted, else `probe_value` at its type,
++# else a zero-argument method, the type's `P()` or its unparameterized name's
++# (D-503), which the frame names by the name the two share. The lift's throw may
++# come from a part's constructor, so its sentence names the rebuild, not a
++# constructor. Without a face, a component's code called the chain, and the
++# component frame filled in its path.
+ function _probe_value_frame(d::UserCodeFraming)
+     where_ran = d.face === nothing ? "$(_at_path(d.path)): " : "root input `$(d.face)`: "
+     isempty(d.inputs) ||
+-        return where_ran * "the constructor of `$(d.inner)` threw while the build lifted " *
+-               "the probe value `$(d.inputs)` to the activation's scalar (§9.3, §13.2)"
++        return where_ran * "rebuilding `$(d.inner)` from the probe value `$(d.inputs)` at " *
++               "the activation's scalar threw — give the type and its parts constructors " *
++               "that take any scalar, or mark the consuming entry `Pinned` to keep the " *
++               "input at `Float64` (§8.2, §9.3, §13.2)"
+     during = d.face === nothing ? "the component's code called the probe-value chain" :
+                                   "the build synthesized a probe value"
+     d.fn == "probe_value" &&
+         return where_ran * "`probe_value(::Type{$(d.inner)})` threw while " * during *
+                " (§9.3, §13.2)"
+-    where_ran * "`$(d.inner)()` threw while " * during * "; a method " *
+-    "`probe_value(::Type{$(d.inner)})` can state its probe value instead (§9.3, §13.2)"
++    where_ran * "a zero-argument method of `$(d.fn)` threw while " * during * " for " *
++    "`$(d.inner)`; a method `probe_value(::Type{$(d.inner)})` can state its probe value " *
++    "instead (§9.3, §13.2)"
+ end
+ 
+ # ==============================================================================
+diff --git a/test/test_build.jl b/test/test_build.jl
+index bc53eb2e..b96cfaff 100644
+--- a/test/test_build.jl
++++ b/test/test_build.jl
+@@ -828,6 +828,89 @@ struct ZeroArgOnly
+ end
+ probe_value(::Type{ZeroArgOnly}) = ZeroArgOnly()
+ 
++# A family's default stated once, on its unparameterized name (D-503).
++# `RQuat`'s constructor normalizes, so its fields' zeros would make four `NaN`s.
++# `Attitude` takes it at a root input and joins the `Dual` sweep.
++struct RQuat{T}
++    w::T
++    x::T
++    y::T
++    z::T
++    function RQuat{T}(w, x, y, z) where {T}
++        magnitude = sqrt(w^2 + x^2 + y^2 + z^2)
++        new{T}(w / magnitude, x / magnitude, y / magnitude, z / magnitude)
++    end
++end
++RQuat(w::T, x::T, y::T, z::T) where {T} = RQuat{T}(w, x, y, z)
++RQuat() = RQuat(1.0, 0.0, 0.0, 0.0)
++struct Attitude <: AbstractComponent end
++x_init(::Attitude) = nothing
++u_types(::Attitude) = (q = RQuat{Float64},)
++y_types(::Attitude) = (s = Float64,)
++y_feedthrough(::Attitude, (; u)) = (s = u.q.w,)
++
++# Both spellings, the type's own `P()` and its name's; and a parametric
++# `@kwdef`, which defines the type's own.
++struct TwoDefaults{T}
++    v::T
++end
++TwoDefaults() = TwoDefaults(1.0)
++TwoDefaults{Float64}() = TwoDefaults(2.0)
++Base.@kwdef struct KwDefault{T}
++    v::T = 0.5
++end
++
++# A name's default of one parameterization states none for another: the chain
++# goes on to the fields, which `Banded` admits and `Pegged` refuses but at `L`.
++struct Banded{T,L}
++    v::T
++end
++Banded() = Banded{Float64,1}(0.5)
++struct Pegged{T,L}
++    v::T
++    Pegged{T,L}(v) where {T,L} = v == L ? new{T,L}(v) : throw(ArgumentError("Pegged{T, $L} takes $L"))
++end
++Pegged() = Pegged{Float64,1}(1.0)
++
++# A vararg method states no default (D-505): the promoting idiom recurses at
++# zero arguments, through the name's branch on `Vec3` and the type's own on
++# `Flat3`. An optional argument does state one.
++struct Vec3{T<:Real}
++    a::T
++    b::T
++    c::T
++end
++Vec3(xs::Real...) = Vec3(promote(xs...)...)
++struct Flat3
++    a::Float64
++    b::Float64
++    c::Float64
++end
++Flat3(xs::Real...) = Flat3(promote(xs...)...)
++struct Halved{T}
++    a::T
++    b::T
++end
++Halved(a = 0.25) = Halved(a, a)
++# A name's default that throws, and one that calls the chain on a type that misses.
++struct RaisingDefault{T}
++    v::T
++end
++RaisingDefault() = RaisingDefault(sqrt(-1.0))
++struct HoldsPositiveBeside{T}
++    p::Positive
++    v::T
++end
++HoldsPositiveBeside() = HoldsPositiveBeside(probe_value(Positive), 0.0)
++
++# The lift frame's second remedy: `Pinned` on the entry keeps the input at its
++# declared type. A `UnionAll`, as `Probed`.
++struct PinnedProbed{P} <: AbstractComponent end
++x_init(::PinnedProbed) = nothing
++u_types(::PinnedProbed{P}) where {P} = (q = Pinned{P},)
++y_types(::PinnedProbed) = (s = Float64,)
++y_feedthrough(::PinnedProbed, _) = (s = 1.0,)
++
+ # The probe values the layout holds for `in`, at `Float64` and at `ProbeDual`.
+ function probed_values(P)
+     probed_build = build(fed(Probed{P}(), :q); activations = (Float64, ProbeDual))
+@@ -938,6 +1021,53 @@ function build_port_type_refusals()
+         @test probed_values(Clamped{Float64}) === (Clamped(0.5), Clamped(ProbeDual(0.5)))
+     end
+ 
++    @testset "a parametric type with no `T()` of its own takes its unparameterized name's, where that is of the declared type (§9.3, D-503)" begin
++        # What sends each fixture to its branch: `RQuat()` is no method of
++        # `RQuat{Float64}`, `@kwdef` defines the type's own, Base's
++        # `NamedTuple()` returns `(;)` at every `NamedTuple`, and `Tuple` has none.
++        @test !hasmethod(RQuat{Float64}, Tuple{}) && hasmethod(RQuat, Tuple{})
++        @test hasmethod(KwDefault{Float64}, Tuple{})
++        @test hasmethod(NamedTuple, Tuple{}) && NamedTuple() === (;)
++        @test !hasmethod(Tuple, Tuple{})
++
++        # The name's default, at `Float64` and lifted at `ProbeDual`, where the
++        # fields' zeros would normalize to `NaN`s.
++        expected = RQuat(1.0, 0.0, 0.0, 0.0)
++        nominal, dual = probed_values(RQuat{Float64})
++        @test nominal === expected && dual === retype_value(ProbeDual, expected)
++        @test !any(isnan, (dual.w.value, dual.x.value, dual.y.value, dual.z.value))
++        attitude_build = build(Group((; c = Attitude()); input_wires = ("in" => "c/q",));
++                               activations = (Float64, ProbeDual))
++        @test (:in, expected) in activation(attitude_build, Float64).layout.root_inputs
++
++        # The type's own `P()` wins, a parametric `@kwdef`'s included.
++        @test first(probed_values(TwoDefaults{Float64})) === TwoDefaults(2.0)
++        @test probed_values(KwDefault{Float64}) === (KwDefault(0.5), KwDefault(ProbeDual(0.5)))
++
++        # The value is kept where it is of the declared type; another
++        # parameterization goes on to the fields, never a miss.
++        @test first(probed_values(Banded{Float64,1})) === Banded{Float64,1}(0.5)
++        @test first(probed_values(Pegged{Float64,1})) === Pegged{Float64,1}(1.0)
++        @test probed_values(Banded{Float64,2}) ===
++              (Banded{Float64,2}(0.0), Banded{ProbeDual,2}(ProbeDual(0.0)))
++        @test probed_values(@NamedTuple{a::Float64, b::Float64}) ===
++              ((a = 0.0, b = 0.0), (a = ProbeDual(0.0), b = ProbeDual(0.0)))
++    end
++
++    @testset "a vararg method states no default, on the type's own branch and on its name's, and the chain goes on (§9.3, D-505)" begin
++        # The zero-argument call reaches the vararg method, which would recurse.
++        @test which(Vec3, Tuple{}).isva && which(Flat3, Tuple{}).isva
++        @test !which(Halved, Tuple{}).isva
++
++        # Both build from their fields; under the old reading either overflows.
++        @test probed_values(Vec3{Float64}) ===
++              (Vec3(0.0, 0.0, 0.0), Vec3(ProbeDual(0.0), ProbeDual(0.0), ProbeDual(0.0)))
++        @test retype(ProbeDual, Flat3) === Flat3
++        @test probed_values(Flat3) === (Flat3(0.0, 0.0, 0.0), Flat3(0.0, 0.0, 0.0))
++        # An optional argument states one, as a keyword does.
++        @test first(probed_values(Halved{Float64})) === Halved(0.25, 0.25)
++    end
++
+     @testset "a miss names the face, the declared type and the type it failed on, collected (§9.3, D-501)" begin
+         # A constructor that refuses its fields' values is a miss with its cause.
+         err = failure(() -> build(Group((; c = Unsynthesized()); input_wires = ("in" => "c/q",))))
+@@ -975,9 +1105,15 @@ function build_port_type_refusals()
+         @test d isa MissingProbeValue && d.reason === :refused
+         @test d.inner === Tuple{ZeroArgOnly,Float64} && d.cause isa MethodError
+ 
+-        # A miss inside an author's `P()` or constructor is the chain's, never
+-        # framed as theirs nor blamed on the type that called it.
+-        for P in (HoldsPositive, Shifted)
++        # A name's default of another parameterization is no `:wrong_type`: the
++        # chain goes on to the fields, and their refusal is the miss (D-503).
++        d = only(diagnostics(failure(() -> build(fed(Probed{Pegged{Float64,2}}(), :q)))))
++        @test d isa MissingProbeValue && d.reason === :refused
++        @test d.inner === Pegged{Float64,2} && d.cause isa ArgumentError && d.observed === nothing
++
++        # A miss inside an author's `P()`, its name's or a constructor is the
++        # chain's, never framed as theirs nor blamed on the type that called it.
++        for P in (HoldsPositive, HoldsPositiveBeside{Float64}, Shifted)
+             err = failure(() -> build(fed(Probed{P}(), :q)))
+             @test err isa DiagnosticError{Vector{Diagnostic}}
+             d = only(diagnostics(err))
+@@ -1005,6 +1141,10 @@ function build_port_type_refusals()
+         d = diagnostic(failure(() -> build(fed(Probed{PartialDefault}(), :q))))
+         @test d isa UserCodeFraming && d.face === :in && d.fn == "PartialDefault"
+         @test d.inner === PartialDefault && d.cause isa UndefKeywordError
++        # The name's method that throws is framed at the declared type (D-503).
++        d = diagnostic(failure(() -> build(fed(Probed{RaisingDefault{Float64}}(), :q))))
++        @test d isa UserCodeFraming && path(d) == "" && d.face === :in && d.fn == "RaisingDefault"
++        @test d.inner === RaisingDefault{Float64} && d.cause isa DomainError
+         # An interrupt is no user code failing, and passes the frame (§13.2).
+         @test failure(() -> build(fed(Probed{InterruptingProbe}(), :q))) isa InterruptException
+     end
+@@ -1023,6 +1163,11 @@ function build_port_type_refusals()
+                                            activations = (Float64, ProbeDual))))
+         @test d isa UserCodeFraming && d.face === :in && d.fn == "QuietOnly"
+         @test d.inner === QuietOnly{ProbeDual} && d.inputs == "<shows nothing>"
++        # `Pinned` on the entry, a remedy the frame names, keeps the input at
++        # its declared type, and the build passes.
++        pinned_build = build(fed(PinnedProbed{FloatOnly{Float64}}(), :q);
++                             activations = (Float64, ProbeDual))
++        @test (:in, FloatOnly{Float64}(0.0)) in activation(pinned_build, ProbeDual).layout.root_inputs
+     end
+ 
+     @testset "a component's code that calls the chain is framed at its path, with no face (§9.3, §13.2)" begin
+diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
+index d62da172..2fea7248 100644
+--- a/test/test_diagnostics.jl
++++ b/test/test_diagnostics.jl
+@@ -1365,33 +1365,38 @@ function diagnostics_kind_set()
+         @test startswith(rendered, "root input `pilot`: `probe_value(::Type{Some{Float64}})` threw " *
+                                    "while the build synthesized a probe value (§9.3, §13.2)")
+         @test occursin("boom", split(rendered, "cause:")[2])
+-        # A `P()` names the method that can replace it.
++        # A zero-argument method, the type's `P()` or its name's, is named by
++        # the name the two share, with the method that can replace it at the
++        # declared type (D-503).
+         @test startswith(message(UserCodeFraming(fn = "Some", face = :pilot, inner = Some{Float64},
+                                                  cause = ErrorException("boom"))),
+-                         "root input `pilot`: `Some{Float64}()` threw while the build synthesized " *
+-                         "a probe value; a method `probe_value(::Type{Some{Float64}})` can state " *
+-                         "its probe value instead (§9.3, §13.2)")
+-        # The lift's constructor, with the value it lifted.
++                         "root input `pilot`: a zero-argument method of `Some` threw while the " *
++                         "build synthesized a probe value for `Some{Float64}`; a method " *
++                         "`probe_value(::Type{Some{Float64}})` can state its probe value instead " *
++                         "(§9.3, §13.2)")
++        # The lift's rebuild, with the value it lifted: a part's constructor may
++        # be the one that threw, and two remedies reach any of them.
+         @test startswith(message(UserCodeFraming(fn = "Some", face = :pilot, inputs = "Some(0.0)",
+                                                  inner = Some{Float64}, cause = ErrorException("boom"))),
+-                         "root input `pilot`: the constructor of `Some{Float64}` threw while the " *
+-                         "build lifted the probe value `Some(0.0)` to the activation's scalar " *
+-                         "(§9.3, §13.2)")
++                         "root input `pilot`: rebuilding `Some{Float64}` from the probe value " *
++                         "`Some(0.0)` at the activation's scalar threw — give the type and its " *
++                         "parts constructors that take any scalar, or mark the consuming entry " *
++                         "`Pinned` to keep the input at `Float64` (§8.2, §9.3, §13.2)")
+         # A value whose `show` prints nothing spells as a placeholder, never as
+         # the empty `inputs` of the chain's frames.
+         spelling = _value_spelling(QuietOnly{Float64}(0.0))
+         @test spelling == "<shows nothing>"
+         @test startswith(message(UserCodeFraming(fn = "Some", face = :pilot, inputs = spelling,
+                                                  inner = Some{Float64}, cause = ErrorException("boom"))),
+-                         "root input `pilot`: the constructor of `Some{Float64}` threw while the " *
+-                         "build lifted the probe value `<shows nothing>` to the activation's " *
+-                         "scalar (§9.3, §13.2)")
++                         "root input `pilot`: rebuilding `Some{Float64}` from the probe value " *
++                         "`<shows nothing>` at the activation's scalar threw")
+         # Under a component, its code called the chain, at its path.
+         @test startswith(message(UserCodeFraming(path = "a/b", fn = "Some", inner = Some{Float64},
+                                                  cause = ErrorException("boom"))),
+-                         "`a/b`: `Some{Float64}()` threw while the component's code called the " *
+-                         "probe-value chain; a method `probe_value(::Type{Some{Float64}})` can " *
+-                         "state its probe value instead (§9.3, §13.2)")
++                         "`a/b`: a zero-argument method of `Some` threw while the component's " *
++                         "code called the probe-value chain for `Some{Float64}`; a method " *
++                         "`probe_value(::Type{Some{Float64}})` can state its probe value instead " *
++                         "(§9.3, §13.2)")
+         # A non-empty `u` prints the synthesized inputs beside the bundle.
+         @test occursin("inputs (in = 0.0,)",
+                        message(UserCodeFraming(path = "a/b", fn = "y_feedthrough",
