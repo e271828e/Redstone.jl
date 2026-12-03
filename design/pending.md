@@ -253,9 +253,8 @@ the code conforms.
   junction's inputs and an unpack's outputs take names in place of a count,
   as in `Pack{Float64, (:h, :V)}()` and `Unpack{Float64, (:δe, :δt)}()`, and
   the constructors refuse a count below one, no name and a repeated name. The
-  spec and D-311 name the inputs `in1` to `inN` alone, and the docstrings
-  say nothing of the names. The user settled the shape and ordered the code
-  first. The docstrings, then the spec, a log entry and the inventory's row
-  are left, each for the user's approval. The record, with the rulings and
-  the findings, is
+  spec and D-311 name the inputs `in1` to `inN` alone. The user settled the
+  shape and ordered the code first. The spec, a log entry and the
+  inventory's row are left, for the user's approval. The record, with the
+  rulings and the findings, is
   `design/increments/20261203_named_ports/notes_named_ports.md`.

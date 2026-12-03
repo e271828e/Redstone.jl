@@ -33,14 +33,19 @@ check_ports(owner, kind, ports) = throw(ArgumentError(
 # `P` is the inputs' count or their names, checked by the inner constructor,
 # which every other constructor and every alias reaches.
 """
-    Junction{In, Out, N}(f) -> Junction{In, Out, N}
+    Junction{In, Out, P}(f) -> Junction{In, Out, P}
 
-A continuous [primitive](@ref g-primitive) that publishes a fold of its `N`
-inputs as its one output.
+A continuous [primitive](@ref g-primitive) that publishes a fold of its inputs
+as its one output.
 
-The inputs `in1` to `inN` are typed `In`. The one output, `y`, is typed `Out`,
-and a wire names it as in `"sum/y"`. It publishes `y = f(in1, …, inN)`, the
-fold applied in positional order.
+The inputs are typed `In`, and the parameter `P` names them. A count `N` gives
+`in1` to `inN`, and a tuple of names, such as `(:aero, :thrust)`, gives those
+names. The one output, `y`, is typed `Out`, and a wire names it as in
+`"sum/y"`. It publishes the fold `f` of the inputs, applied in the order of
+their names.
+
+A count below one, an empty tuple and a repeated name are each refused as an
+`ArgumentError`.
 
 The [library component](@ref g-library-component) is stateless. A user writes a
 custom fold, such as a weighted blend or a mass-properties composition, at the
@@ -69,44 +74,46 @@ end
 
 # Design: §6.2, D-437.
 """
-    SumJunction{V, N}() -> SumJunction{V, N}
+    SumJunction{V, P}() -> SumJunction{V, P}
 
-A continuous [primitive](@ref g-primitive) that publishes the sum of its `N`
+A continuous [primitive](@ref g-primitive) that publishes the sum of its
 inputs.
 
-It is the [`Junction`](@ref) at `+`, with the inputs `in1` to `inN` and the
-output `y` all typed `V`.
+It is the [`Junction`](@ref) at `+`, with the inputs and the output `y` all
+typed `V`. `P` is the inputs' count or their names, as there, so
+`SumJunction{Float64, (:aero, :thrust)}()` takes the wires `"sum/aero"` and
+`"sum/thrust"`.
 """
-const SumJunction{V, N} = Junction{V, V, N, typeof(+)}
+const SumJunction{V, P} = Junction{V, V, P, typeof(+)}
 
 # Design: §13.7, D-437.
 """
-    Or{N}() -> Or{N}
+    Or{P}() -> Or{P}
 
 A continuous [primitive](@ref g-primitive) that publishes the logical or of its
-`N` `Bool` inputs.
+`Bool` inputs.
 
-It is the [`Junction`](@ref) at `|`, with the inputs `in1` to `inN` and the
-output `y` all `Bool`. It gives one consolidated `Bool` to a consumer that
-wants one.
+It is the [`Junction`](@ref) at `|`, with the inputs and the output `y` all
+`Bool`, and `P` the inputs' count or their names. It gives one consolidated
+`Bool` to a consumer that wants one.
 
 See also [`And`](@ref).
 """
-const Or{N}  = Junction{Bool, Bool, N, typeof(|)}
+const Or{P}  = Junction{Bool, Bool, P, typeof(|)}
 
 # Design: §13.7, D-437.
 """
-    And{N}() -> And{N}
+    And{P}() -> And{P}
 
 A continuous [primitive](@ref g-primitive) that publishes the logical and of its
-`N` `Bool` inputs.
+`Bool` inputs.
 
-It is the [`Junction`](@ref) at `&`, with the inputs `in1` to `inN` and the
-output `y` all `Bool`.
+It is the [`Junction`](@ref) at `&`, with the inputs and the output `y` all
+`Bool`, and `P` the inputs' count or their names.
 
 See also [`Or`](@ref).
 """
-const And{N} = Junction{Bool, Bool, N, typeof(&)}
+const And{P} = Junction{Bool, Bool, P, typeof(&)}
 
 pack(args...) = SVector(args)
 
@@ -118,21 +125,22 @@ pack(args...) = SVector(args)
 # `P`, since an alias cannot compute the length of the names. `Pack{V, P}` is
 # therefore a `UnionAll` over `N`, which the constructor fills.
 """
-    Pack{V, N}() -> Pack{V, N}
+    Pack{V, P}() -> Pack{V, P}
 
-A continuous [primitive](@ref g-primitive) that publishes its `N` inputs packed
+A continuous [primitive](@ref g-primitive) that publishes its inputs packed
 into one `SVector`.
 
-It is a [`Junction`](@ref) with the inputs `in1` to `inN` typed `V` and the
-output `y` an `SVector{N, V}`.
+It is a [`Junction`](@ref) with the inputs typed `V`, and `P` their count or
+their names. The output `y` is an `SVector` of `V` that holds the inputs in the
+order of their names, so `Pack{Float64, (:h, :V)}()` publishes `(h, V)`.
 
 See also [`Unpack`](@ref).
 """
 const Pack{V, P, N} = Junction{V, SVector{N, V}, P, typeof(pack)}
 
-(::Type{SumJunction{V, N}})() where {V, N} = SumJunction{V, N}(+)
-(::Type{Or{N}})() where {N} = Or{N}(|)
-(::Type{And{N}})() where {N} = And{N}(&)
+(::Type{SumJunction{V, P}})() where {V, P} = SumJunction{V, P}(+)
+(::Type{Or{P}})() where {P} = Or{P}(|)
+(::Type{And{P}})() where {P} = And{P}(&)
 # The vector's length is the names' count, or the count itself. A `P` that is
 # neither passes through to the junction's check, which refuses it.
 (::Type{Pack{V, P}})() where {V, P} = Pack{V, P, P isa Tuple ? length(P) : P}(pack)
@@ -203,15 +211,20 @@ y_feedthrough(c::Fn, (; u)) = c.f(u)
 # allocate at every sweep. `P` is the outputs' count or their names, checked
 # by the inner constructor.
 """
-    Unpack{V, N}() -> Unpack{V, N}
+    Unpack{V, P}() -> Unpack{V, P}
 
-A continuous [primitive](@ref g-primitive) that publishes the `N` elements of
-its `SVector` input as `N` outputs.
+A continuous [primitive](@ref g-primitive) that publishes the elements of its
+`SVector` input as outputs of their own.
 
-The one input, `u`, is an `SVector{N, V}`, and the outputs `out1` to `outN`
-are typed `V`, with `outi = u[i]`. A wire names the input as in
-`"unpack/u"`. The [library component](@ref g-library-component) is stateless,
-and the inverse of [`Pack`](@ref).
+The one input, `u`, is an `SVector` of `V`. The parameter `P` names the
+outputs, each typed `V`, and sets the vector's length. A count `N` gives `out1`
+to `outN`, and a tuple of names gives those names, each output the element at
+its name's position. A wire names the input as in `"unpack/u"`. The
+[library component](@ref g-library-component) is stateless, and the inverse of
+[`Pack`](@ref).
+
+A count below one, an empty tuple and a repeated name are each refused as an
+`ArgumentError`.
 """
 struct Unpack{V, P} <: AbstractComponent
     function Unpack{V, P}() where {V, P}
