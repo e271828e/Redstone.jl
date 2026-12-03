@@ -1,0 +1,6 @@
+Q4        Q4(3.0, 4.0)
+WR, -1    WR{Float64}(-1.0)
+RQ, raw   RQ{Float64}([0.0, 0.0, 0.0, 2.0])
+RQ, Dual  RQ{ForwardDiff.Dual{Nothing, Float64, 2}}
+Pose2     Pose2{Float64}([1.0, 2.0, 3.0], RQ{Float64}([4.0, 5.0, 6.0, 7.0]), WR{Float64}(8.0))  allocs=0
+isbits    true  inferred=Any[Pose2{Float64}]

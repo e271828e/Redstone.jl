@@ -92,6 +92,20 @@ item changes what the spec says, the spec edit is part of the item.
   `design/increments/20261203_walk_refusals/notes_walk_refusals.md`, whose
   section 7 has the launch and section 8 the rescope. It precedes the API
   audit, whose friction review would meet these types.
+- **The framework calls no constructor of a type it does not own** (§4.3,
+  §7.1, §9.3, D-501, D-503, D-505). The store is to rebuild a struct from
+  its leaves without its constructor, and `probe_value`'s chain is to
+  value a struct through its owner's method alone, with no `P()` arm and
+  no fallback to the fields' probe values. The user ruled the strict chain
+  on 2026-12-03 and ratified the rulings N1 to N7. The increment
+  supersedes D-503 and D-505, amends D-501, carries the `Char` field's
+  refusal and stands in for the constructor check of the bullet above.
+  Stage reached: the analysis is recorded with its probes, the rulings and
+  the seams left for the readings round, and neither the docs amendment
+  nor a prototype exists. The amendment lands first, and the prototype is
+  cut at the walk refusals' code commit. The record is
+  `design/increments/20261203_no_constructors/notes_no_constructors.md`.
+  It precedes the API audit for the reason the bullet above gives.
 - **The API audit.** The API is reviewed as a whole before the release: the
   friction review first, then the exported-name audit. Until the second
   runs the module exports nothing (D-226). It decides the export list, the

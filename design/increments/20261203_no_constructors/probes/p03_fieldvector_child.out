@@ -1,0 +1,4 @@
+which: (::Type{SA})(x...) where SA<:StaticArray @ StaticArrays ~/.julia/packages/StaticArrays/KPzOA/src/convert.jl:173
+inside a function: ErrorException
+The constructor for Unit3(::Float64, ::Float64, ::Float64) is missing!
+exit 0

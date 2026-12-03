@@ -1,0 +1,6 @@
+Any buffer, right types : WR{Float64}(1.5, 2)
+Any buffer, wrong types : Any[1, 2] -> TypeError: TypeError: in new, expected Float64, got a value of type Int64
+Any buffer, wrong types : Any[1.5, 2.0] -> TypeError: TypeError: in new, expected Int64, got a value of type Float64
+Any buffer, wrong types : Any["a", 2] -> TypeError: TypeError: in new, expected Float64, got a value of type String
+new Char: '\0'
+1.13.3
