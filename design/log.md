@@ -23564,9 +23564,11 @@ The refusals break no model that ran. A count below one constructed before
 and never built, refused as `BundleFieldError`, `IllegalPortType` or, below
 zero, `UserCodeFraming`. A repeated name surfaced as Julia's
 `duplicate field name in NamedTuple`, with no component named. An input named
-`u` or `y` is legal below the root, since wires resolve by direction, and the
-check lets it pass. At a primitive root it meets the output's face and is
-refused as `FaceNameCollision` ([§8.6][s8-6]). The probes and the measurements are in
+`u` or `y` is legal, since wires resolve by direction, and the check lets it
+pass. A primitive root is the one exception, since its inputs and outputs
+share one set of faces. There a junction's input named `y` meets its output,
+and an unpack's output named `u` meets its input, and the build refuses
+either as `FaceNameCollision` ([§8.6][s8-6]). The probes and the measurements are in
 `increments/20261203_named_ports/`.
 
 **Rejected.**
