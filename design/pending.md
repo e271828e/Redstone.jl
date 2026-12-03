@@ -212,6 +212,21 @@ breaking user code, and each may benefit from user feedback first.
   the entries carry beyond that. It follows the named ports' increment,
   whose record holds the finding as F7:
   `design/increments/20261203_named_ports/notes_named_ports.md`.
+- **The build's time on a large model.** A warm build of the examples'
+  aircraft under `flight_modes`, 33 components, takes 9.1 ms at the
+  activations `(Float64, ProbeDual)`. A fleet of ten of them under one
+  root, 330 components, takes 626 ms. That is 69 times as long for 10 times
+  the components, near the square of the count. Both figures are the best
+  of five on Julia 1.13.3, taken on 2026-12-03 at `e54cb23e`, and they are
+  the only two points. The cause is unknown. The fleet's root passes every
+  aircraft's inputs through with `input_passthrough`, so one wide level's
+  wiring is a candidate beside the build's own passes, and neither was
+  examined. The item times each step of the build on fleets of several
+  sizes, and on a deep model of the same count, to find which step grows
+  and whether a level's width or the count of components drives it. The
+  first build of a session, which compiles, is unmeasured. The fleet is
+  built as in
+  `design/reports/20261203_cursor_forced_interrupt_and_chain/probes/ab_aircraft.jl`.
 
 ## Deviations
 
