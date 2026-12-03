@@ -1,0 +1,10 @@
+
+=== discrete Pinned and NoFeedthrough{Pinned}
+  threw DiagnosticError{Vector{Diagnostic}}: DiagnosticError: 2 diagnostics
+  DeclarationOnWrongTier: `d`: entry `q` is declared `Pinned` in `u_types`, but this leaf is discrete, where every leaf is pinned — drop the marker (§8.2, §8.5)
+  DeclarationOnWrongTier: `d`: entry `r` is declared `Pinned` in `u_types`, but this leaf is discrete, where every leaf is pinned — drop the marker (§8.2, §8.5)
+
+=== continuous NoFeedthrough
+  root_types = Type[Float64]
+  [Float64] q = 0.0 :: Float64
+  [ProbeTag] q = Dual{ProbeTag}(0.0,0.0) :: ForwardDiff.Dual{ProbeTag, Float64, 1}

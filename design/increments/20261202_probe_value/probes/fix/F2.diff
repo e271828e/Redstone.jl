@@ -1,0 +1,7 @@
+844,847c844
+<         source = d.inner <: Real ? "a `probe_value` method or `zero` returned it, and each" :
+<                  d.inner <: StaticArray ? "a `probe_value` method returned it, and such a method" :
+<                  "a `probe_value` method or the zero-argument constructor `$(d.inner)()` " *
+<                  "returned it, and each"
+---
+>         source = "a `probe_value` method"

@@ -1,0 +1,5 @@
+1287,1288c1287
+<     where_ran * "`$(d.inner)()` threw while " * during * "; a method " *
+<     "`probe_value(::Type{$(d.inner)})` can state its probe value instead (§9.3, §13.2)"
+---
+>     where_ran * "`$(d.inner)()` threw while " * during * " (§9.3, §13.2)"

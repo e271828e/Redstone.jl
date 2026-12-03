@@ -1,0 +1,15 @@
+
+=== one continuous, one discrete
+  [Float64] in = Ranged2{Float64}(0.07) :: Ranged2{Float64}
+  [LinearizeTag] in = Ranged2{Float64}(0.07) :: Ranged2{Float64}
+  [ProbeTag] in = Ranged2{Float64}(0.07) :: Ranged2{Float64}
+  threw DiagnosticError{Vector{Diagnostic}}: DiagnosticError: 2 diagnostics
+  DeploymentInvalid: `Δt_frame` must be exact — an integer or a Rational (`Δt_frame = 1//100`): grid derivation is GCD arithmetic, ill-defined over floats (§9.2, §10.5)
+  DeploymentInvalid: deployment needs the base tick: `d` is/are unanchored, with period `Dₐ·Δt_base`, and a domain rate is not a framework default. Pass it, `Simulation(…; Δt_base = …)`, or anchor the scope that holds them with `Absolute` (§9.2)
+
+=== two continuous
+  [Float64] in = Ranged2{Float64}(0.07) :: Ranged2{Float64}
+  [LinearizeTag] in = Ranged2{ForwardDiff.Dual{LinearizeTag, Float64, 8}}(Dual{LinearizeTag}(0.07,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)) :: Ranged2{ForwardDiff.Dual{LinearizeTag, Float64, 8}}
+  [ProbeTag] in = Ranged2{ForwardDiff.Dual{ProbeTag, Float64, 1}}(Dual{ProbeTag}(0.07,0.0)) :: Ranged2{ForwardDiff.Dual{ProbeTag, Float64, 1}}
+  threw DiagnosticError{Vector{Diagnostic}}: DiagnosticError: 1 diagnostics
+  DeploymentInvalid: `Δt_frame` must be exact — an integer or a Rational (`Δt_frame = 1//100`): grid derivation is GCD arithmetic, ill-defined over floats (§9.2, §10.5)

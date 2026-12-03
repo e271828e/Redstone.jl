@@ -127,7 +127,9 @@ Spec: §11.2, §11.4, §11.6, §14.4.
   probes. `cell_layout` synthesizes each root input's probe value at its
   declared type and lifts it to the cell with `_embed`. It turns the chain's
   `ProbeValueMiss` into `MissingProbeValue`, collected, and fills the face into
-  its `UserCodeFraming`, fail-fast (§9.3, §13.2).
+  its `UserCodeFraming`, fail-fast. A throw of the type's constructor at the
+  lift is framed there too, with the face and the probe value's spelling in
+  `inputs` (§9.3, §13.2).
 - `ProbeTag`/`ProbeDual`, the canonical probe scalar (§9.4).
 - The probe's embedding of products and of root inputs' probe values, `_embed`.
 - The return checks `_check_derivative`, `_check_update`, `_check_state_write`
@@ -375,8 +377,9 @@ The declaration layer:
   frames an author's throw as `UserCodeFraming` and refuses a value of another
   type. The chain's miss is `ProbeValueMiss`, a private exception on the type it
   failed on, raised through `_refusing`, which `_passes_chain` lets through
-  every catch in the chain; `_construct` builds a value from its parts' with
-  leaves.jl's `reconstruct` (§9.3, §13.2, D-501).
+  every catch in the chain. `_construct` builds a value from its parts'
+  values: it flattens them to leaves and rebuilds the type with leaves.jl's
+  `reconstruct` (§9.3, §13.2, D-501).
 - The connection declarations `local_wires`, `input_wires` and
   `output_wires`, beside `transparent_container`.
 - The optional declaration `stop_reason` (D-316).
@@ -392,7 +395,8 @@ The declaration layer:
 - The user-code frame `invoke_declaration`, `invoke_probed` and
   `at_component` (§13.2, D-248), the file's last section. `invoke_probed`
   classifies a `FieldError` against the bundle's `u` on a withheld face as
-  `BundleFieldError` `:no_feedthrough` (§8.2).
+  `BundleFieldError` `:no_feedthrough` (§8.2). `_value_spelling` is the one
+  line a frame prints for a value, whatever its `show` does.
 - The readers of a component, `has_stage`, `_declares`, `declared_at`, the two
   bundle-name functions and `foreign_declarations`, take it unspecialized, so a
   new component type compiles none of them again (§9.7, D-289).

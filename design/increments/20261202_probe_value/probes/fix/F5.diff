@@ -1,0 +1,4 @@
+1047c1047
+<     value isa P || throw(ProbeValueMiss(:wrong_type, P, nothing, typeof(value)))
+---
+>     value isa P || P <: Real || throw(ProbeValueMiss(:wrong_type, P, nothing, typeof(value)))

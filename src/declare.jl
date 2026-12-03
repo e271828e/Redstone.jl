@@ -1019,7 +1019,7 @@ _passes_chain(err) = err isa ProbeValueMiss || _passes_frame(err)
 # A real is an atom: `zero`, never `P()`.
 probe_value(::Type{P}) where {P<:Real} = _refusing(() -> zero(P), P)
 probe_value(::Type{E}) where {E<:Enum} = first(instances(E))
-# Element-wise: a static array's own `P()` is the empty array, and throws.
+# Element-wise: a static array type has a `P()` that throws for every size but zero.
 probe_value(::Type{P}) where {P<:StaticArray} =
     _construct(P, Any[synthesize_probe_value(eltype(P)) for _ in 1:length(P)])
 # A struct, a `Tuple` or a `NamedTuple`: the author's `P()` where one exists,
@@ -1124,12 +1124,15 @@ function invoke_probed(fn, family::Symbol, path::String, @nospecialize(comp), ti
     end
 end
 
-# One line, whatever the author's `show` does. A `show` that throws must not
-# replace the throw the frame is already carrying.
-function _inputs_spelling(bundle::NamedTuple)
-    haskey(bundle, :u) || return ""
-    try replace(sprint(show, bundle.u; context = :compact => true), '\n' => ' ')
+_inputs_spelling(bundle::NamedTuple) = haskey(bundle, :u) ? _value_spelling(bundle.u) : ""
+
+# One line, never empty, whatever the author's `show` does: a lift's frame is
+# told apart by its spelling. A `show` that throws must not replace the throw
+# the frame is already carrying.
+function _value_spelling(value)
+    spelling = try replace(sprint(show, value; context = :compact => true), '\n' => ' ')
     catch err; err isa InterruptException ? rethrow() : "<unshowable>" end
+    isempty(spelling) ? "<shows nothing>" : spelling
 end
 
 """

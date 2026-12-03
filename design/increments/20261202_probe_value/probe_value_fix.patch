@@ -1,0 +1,419 @@
+diff --git a/design/code_map.md b/design/code_map.md
+index a102b6bb..ca52c6c1 100644
+--- a/design/code_map.md
++++ b/design/code_map.md
+@@ -127,7 +127,9 @@ Spec: §11.2, §11.4, §11.6, §14.4.
+   probes. `cell_layout` synthesizes each root input's probe value at its
+   declared type and lifts it to the cell with `_embed`. It turns the chain's
+   `ProbeValueMiss` into `MissingProbeValue`, collected, and fills the face into
+-  its `UserCodeFraming`, fail-fast (§9.3, §13.2).
++  its `UserCodeFraming`, fail-fast. A throw of the type's constructor at the
++  lift is framed there too, with the face and the probe value's spelling in
++  `inputs` (§9.3, §13.2).
+ - `ProbeTag`/`ProbeDual`, the canonical probe scalar (§9.4).
+ - The probe's embedding of products and of root inputs' probe values, `_embed`.
+ - The return checks `_check_derivative`, `_check_update`, `_check_state_write`
+@@ -375,8 +377,9 @@ The declaration layer:
+   frames an author's throw as `UserCodeFraming` and refuses a value of another
+   type. The chain's miss is `ProbeValueMiss`, a private exception on the type it
+   failed on, raised through `_refusing`, which `_passes_chain` lets through
+-  every catch in the chain; `_construct` builds a value from its parts' with
+-  leaves.jl's `reconstruct` (§9.3, §13.2, D-501).
++  every catch in the chain. `_construct` builds a value from its parts'
++  values: it flattens them to leaves and rebuilds the type with leaves.jl's
++  `reconstruct` (§9.3, §13.2, D-501).
+ - The connection declarations `local_wires`, `input_wires` and
+   `output_wires`, beside `transparent_container`.
+ - The optional declaration `stop_reason` (D-316).
+@@ -392,7 +395,8 @@ The declaration layer:
+ - The user-code frame `invoke_declaration`, `invoke_probed` and
+   `at_component` (§13.2, D-248), the file's last section. `invoke_probed`
+   classifies a `FieldError` against the bundle's `u` on a withheld face as
+-  `BundleFieldError` `:no_feedthrough` (§8.2).
++  `BundleFieldError` `:no_feedthrough` (§8.2). `_value_spelling` is the one
++  line a frame prints for a value, whatever its `show` does.
+ - The readers of a component, `has_stage`, `_declares`, `declared_at`, the two
+   bundle-name functions and `foreign_declarations`, take it unspecialized, so a
+   new component type compiles none of them again (§9.7, D-289).
+diff --git a/src/build.jl b/src/build.jl
+index e385c8ed..a9926c94 100644
+--- a/src/build.jl
++++ b/src/build.jl
+@@ -464,7 +464,18 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
+             end
+             rethrow()
+         end
+-        push!(root_inputs, (face, _embed(cell_type, value, T)))
++        # The lift calls the type's own constructor at the activation's scalar,
++        # user code framed the same way; the probe value's spelling in `inputs`
++        # tells this frame from the chain's.
++        lifted = try
++            _embed(cell_type, value, T)
++        catch err
++            _passes_frame(err) && rethrow()
++            throw(DiagnosticError(UserCodeFraming(fn = String(nameof(cell_type)), face = face,
++                                                  inputs = _value_spelling(value),
++                                                  inner = cell_type, cause = err)))
++        end
++        push!(root_inputs, (face, lifted))
+     end
+     isempty(diags) || throw(DiagnosticError(diags))
+     # Assembly output faces alone: a primitive's input face enters nothing, since
+diff --git a/src/declare.jl b/src/declare.jl
+index 555f2ef2..fef982d9 100644
+--- a/src/declare.jl
++++ b/src/declare.jl
+@@ -1019,7 +1019,7 @@ _passes_chain(err) = err isa ProbeValueMiss || _passes_frame(err)
+ # A real is an atom: `zero`, never `P()`.
+ probe_value(::Type{P}) where {P<:Real} = _refusing(() -> zero(P), P)
+ probe_value(::Type{E}) where {E<:Enum} = first(instances(E))
+-# Element-wise: a static array's own `P()` is the empty array, and throws.
++# Element-wise: a static array type has a `P()` that throws for every size but zero.
+ probe_value(::Type{P}) where {P<:StaticArray} =
+     _construct(P, Any[synthesize_probe_value(eltype(P)) for _ in 1:length(P)])
+ # A struct, a `Tuple` or a `NamedTuple`: the author's `P()` where one exists,
+@@ -1124,12 +1124,15 @@ function invoke_probed(fn, family::Symbol, path::String, @nospecialize(comp), ti
+     end
+ end
+ 
+-# One line, whatever the author's `show` does. A `show` that throws must not
+-# replace the throw the frame is already carrying.
+-function _inputs_spelling(bundle::NamedTuple)
+-    haskey(bundle, :u) || return ""
+-    try replace(sprint(show, bundle.u; context = :compact => true), '\n' => ' ')
++_inputs_spelling(bundle::NamedTuple) = haskey(bundle, :u) ? _value_spelling(bundle.u) : ""
++
++# One line, never empty, whatever the author's `show` does: a lift's frame is
++# told apart by its spelling. A `show` that throws must not replace the throw
++# the frame is already carrying.
++function _value_spelling(value)
++    spelling = try replace(sprint(show, value; context = :compact => true), '\n' => ' ')
+     catch err; err isa InterruptException ? rethrow() : "<unshowable>" end
++    isempty(spelling) ? "<shows nothing>" : spelling
+ end
+ 
+ """
+diff --git a/src/diagnostics.jl b/src/diagnostics.jl
+index 24b97386..ea7aec1f 100644
+--- a/src/diagnostics.jl
++++ b/src/diagnostics.jl
+@@ -819,7 +819,8 @@ end
+ §9.3, D-501: a root input whose declared type the synthesis chain cannot value,
+ built by `cell_layout` from the chain's miss on `inner`, the declared type or a
+ part of it. `:refused` is a throw out of that type's `zero` or constructor;
+-`:wrong_type` a value of another type.
++`:wrong_type` a value of another type, out of a `probe_value` method, a `zero`
++or a `T()`.
+ """
+ Base.@kwdef struct MissingProbeValue <: Diagnostic
+     face::Symbol                               # the root input face
+@@ -833,19 +834,29 @@ path(::MissingProbeValue) = ""                 # a root input's path is the root
+ # The remedy spells the type with its parameters, so the types are interpolated
+ # directly, as `IllegalPortType` does; `_typename` would strip them. It names
+ # what the inner type's arm consults: a real takes `zero` and a static array its
+-# elements' values, so a `probe_value` method alone reaches either.
++# elements' values, so a `probe_value` method alone reaches either. A `Tuple` or a
++# `NamedTuple` refuses no values itself, so its miss is a part that cannot be
++# rebuilt from its leaves, and names no method on it.
+ function message(d::MissingProbeValue)
+     head = "root input `$(d.face)` declares `$(d.declared)`, and the build synthesizes " *
+            "no probe value for it: "
+-    d.reason === :wrong_type &&
+-        return head * "the value synthesized for `$(d.inner)` is a `$(d.observed)` — a " *
+-               "`probe_value` method returns a value of the type it is called at (§9.3)"
++    if d.reason === :wrong_type
++        source = d.inner <: Real ? "a `probe_value` method or `zero` returned it, and each" :
++                 d.inner <: StaticArray ? "a `probe_value` method returned it, and such a method" :
++                 "a `probe_value` method or the zero-argument constructor `$(d.inner)()` " *
++                 "returned it, and each"
++        return head * "the value synthesized for `$(d.inner)` is a `$(d.observed)` — " * source *
++               " returns a value of the type it is called at (§9.3)"
++    end
+     clause = d.inner <: Real ?
+         "`$(d.inner)` is a `Real`, which takes `zero`, and `zero` threw — define " *
+         "`probe_value(::Type{$(d.inner)})`" :
+         d.inner <: StaticArray ?
+         "the constructor of `$(d.inner)` refused its elements' probe values — define " *
+         "`probe_value(::Type{$(d.inner)})`" :
++        d.inner <: Union{Tuple,NamedTuple} ?
++        "`$(d.inner)` refuses no values of its own, so a part of it cannot be rebuilt " *
++        "from its leaves" :
+         "the constructor of `$(d.inner)` refused its fields' probe values — define " *
+         "`probe_value(::Type{$(d.inner)})` or a zero-argument constructor `$(d.inner)()`"
+     head * clause * " (§9.3)\n  cause: " * sprint(showerror, d.cause)
+@@ -1240,7 +1251,8 @@ Base.@kwdef struct UserCodeFraming <: Diagnostic
+     path::String = ""                        # empty until the component frame fills it
+     fn::String                               # the method's name
+     bundle::Vector{Symbol} = Symbol[]        # the bundle's field names; empty for a declaration
+-    inputs::String = ""                      # the synthesized inputs as a spelling; empty without `u`
++    inputs::String = ""                      # the synthesized inputs as a spelling; empty without `u`;
++                                             # at a probe value's lift, the value lifted
+     face::Union{Nothing,Symbol} = nothing    # a probe value's: the root input, once `cell_layout` fills it
+     inner::Any = nothing                     # a probe value's: the type the method was called at (§9.3)
+     cause::Exception
+@@ -1248,13 +1260,9 @@ end
+ path(d::UserCodeFraming) = d.path
+ 
+ # The frame first, the raw throw second: the didactic sentence says where the
+-# code ran, and `showerror` on the cause says what it said (§13.2). A probe
+-# value's method is `probe_value` at its type or the type's `P()`.
++# code ran, and `showerror` on the cause says what it said (§13.2).
+ function message(d::UserCodeFraming)
+-    head = d.inner !== nothing ?
+-        (d.face === nothing ? "" : "root input `$(d.face)`: ") * "`" *
+-        (d.fn == "probe_value" ? "probe_value(::Type{$(d.inner)})" : "$(d.inner)()") *
+-        "` threw while the build synthesized a probe value (§9.3, §13.2)" :
++    head = d.inner !== nothing ? _probe_value_frame(d) :
+         isempty(d.bundle) ?
+         "$(_at_path(d.path)): `$(d.fn)` threw while the build read its declarations (§13.2)" :
+         "$(_at_path(d.path)): `$(d.fn)` threw during the build's probe — bundle " *
+@@ -1262,6 +1270,24 @@ function message(d::UserCodeFraming)
+     head * "\n  cause: " * sprint(showerror, d.cause)
+ end
+ 
++# A probe value's frame names the call: the constructor the lift called at the
++# activation's scalar where `inputs` spells the value lifted, else `probe_value`
++# at its type or the type's `P()`. Without a face, a component's code called the
++# chain, and the component frame filled in its path.
++function _probe_value_frame(d::UserCodeFraming)
++    where_ran = d.face === nothing ? "$(_at_path(d.path)): " : "root input `$(d.face)`: "
++    isempty(d.inputs) ||
++        return where_ran * "the constructor of `$(d.inner)` threw while the build lifted " *
++               "the probe value `$(d.inputs)` to the activation's scalar (§9.3, §13.2)"
++    during = d.face === nothing ? "the component's code called the probe-value chain" :
++                                  "the build synthesized a probe value"
++    d.fn == "probe_value" &&
++        return where_ran * "`probe_value(::Type{$(d.inner)})` threw while " * during *
++               " (§9.3, §13.2)"
++    where_ran * "`$(d.inner)()` threw while " * during * "; a method " *
++    "`probe_value(::Type{$(d.inner)})` can state its probe value instead (§9.3, §13.2)"
++end
++
+ # ==============================================================================
+ # Deployment, periphery and services (§9.1, §11, §12, §13.5, §14)
+ # ==============================================================================
+diff --git a/test/imports.jl b/test/imports.jl
+index 7e134cbc..60cdf9ef 100644
+--- a/test/imports.jl
++++ b/test/imports.jl
+@@ -51,7 +51,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
+     _declares, _declares_workspace, _holds_marker, _kind, _leaf_values, _cell_key, _compile_feed, _compile_reads, _gates, _heartbeat,
+     _fire!, _frame_at, _frames_fit, _frames_to, _grid_report, _last_frame, _nearest, _prime_powers, _rounded_quotient, _guards!, _mflatten_expr, _mreconstruct_expr, _ports, _projects!,
+     report_cell!, report_thread_budget!, _restore_state!, _saturated, _take!, _termination_line,
+-    _total, _typename, _walk!, _walk_at,
++    _total, _typename, _value_spelling, _walk!, _walk_at,
+     _walked_children, _warn!, _workspace, activation, anchor!, apply!, at, at_component, attach!,
+     binding, boundary!,
+     build, bundle_names, capture_stores, check_state_leaves, check_store_form, check_stores,
+diff --git a/test/test_build.jl b/test/test_build.jl
+index 97cada08..796f4ccf 100644
+--- a/test/test_build.jl
++++ b/test/test_build.jl
+@@ -791,6 +791,43 @@ struct Shifted
+     Shifted(a) = new(a + probe_value(Positive).a)
+ end
+ 
++# The framework's own arm checked like an author's: a real whose `zero` returns
++# another type.
++struct ZeroAsFloat <: Real
++    v::Float64
++end
++Base.zero(::Type{ZeroAsFloat}) = 0.0
++
++# A constructor that admits `Float64` alone, which the lift calls at `ProbeDual`.
++struct FloatOnly{T}
++    v::T
++    FloatOnly{T}(v) where {T} =
++        T === Float64 ? new{T}(v) : throw(ArgumentError("FloatOnly takes Float64 alone"))
++end
++# The same, with a `show` that prints nothing.
++struct QuietOnly{T}
++    v::T
++    QuietOnly{T}(v) where {T} =
++        T === Float64 ? new{T}(v) : throw(ArgumentError("QuietOnly takes Float64 alone"))
++end
++Base.show(::IO, ::QuietOnly) = nothing
++
++# A declaration that calls the chain on a type whose `P()` throws.
++struct CallsChain <: AbstractComponent end
++x_init(::CallsChain) = (x = probe_value(PartialDefault).a,)
++y_types(::CallsChain) = (y = Float64,)
++y_state(::CallsChain, (; x)) = (y = x.x,)
++x_deriv(::CallsChain, (; x)) = (x = -x.x,)
++
++# A struct with no positional constructor, which its override values, held in a
++# tuple that cannot be rebuilt from its leaves (R6's limit).
++struct ZeroArgOnly
++    a::Float64
++    b::Float64
++    ZeroArgOnly() = new(1.0, 0.0)
++end
++probe_value(::Type{ZeroArgOnly}) = ZeroArgOnly()
++
+ # The probe values the layout holds for `in`, at `Float64` and at `ProbeDual`.
+ function probed_values(P)
+     probed_build = build(fed(Probed{P}(), :q); activations = (Float64, ProbeDual))
+@@ -927,6 +964,16 @@ function build_port_type_refusals()
+         @test d.inner === Wrapped && d.observed === Float64 && d.cause === nothing
+         d = only(diagnostics(failure(() -> build(fed(Probed{Tuple{Float64,Wrapped}}(), :q)))))
+         @test d.reason === :wrong_type && d.declared === Tuple{Float64,Wrapped} && d.inner === Wrapped
++        # The framework's own arms are checked too: a `zero` of another type.
++        d = only(diagnostics(failure(() -> build(fed(Probed{ZeroAsFloat}(), :q)))))
++        @test d isa MissingProbeValue && d.reason === :wrong_type
++        @test d.inner === ZeroAsFloat && d.observed === Float64
++
++        # A tuple refuses nothing itself: a part that cannot be rebuilt from its
++        # leaves is a miss on the tuple, with the part's refusal as its cause.
++        d = only(diagnostics(failure(() -> build(fed(Probed{Tuple{ZeroArgOnly,Float64}}(), :q)))))
++        @test d isa MissingProbeValue && d.reason === :refused
++        @test d.inner === Tuple{ZeroArgOnly,Float64} && d.cause isa MethodError
+ 
+         # A miss inside an author's `P()` or constructor is the chain's, never
+         # framed as theirs nor blamed on the type that called it.
+@@ -962,6 +1009,28 @@ function build_port_type_refusals()
+         @test failure(() -> build(fed(Probed{InterruptingProbe}(), :q))) isa InterruptException
+     end
+ 
++    @testset "the lift's constructor that refuses the activation's scalar is framed with the face (§9.3, §13.2)" begin
++        # It admits `Float64` alone, so the nominal build passes and `ProbeDual`
++        # is framed, naming the cell type and the value before the lift.
++        @test build(fed(Probed{FloatOnly{Float64}}(), :q)) isa Build
++        d = diagnostic(failure(() -> build(fed(Probed{FloatOnly{Float64}}(), :q);
++                                           activations = (Float64, ProbeDual))))
++        @test d isa UserCodeFraming && path(d) == "" && d.face === :in
++        @test d.fn == "FloatOnly" && d.inner === FloatOnly{ProbeDual} && d.cause isa ArgumentError
++        @test endswith(d.inputs, "FloatOnly{Float64}(0.0)")
++        # A value that shows as nothing still spells, so the frame stays the lift's.
++        d = diagnostic(failure(() -> build(fed(Probed{QuietOnly{Float64}}(), :q);
++                                           activations = (Float64, ProbeDual))))
++        @test d isa UserCodeFraming && d.face === :in && d.fn == "QuietOnly"
++        @test d.inner === QuietOnly{ProbeDual} && d.inputs == "<shows nothing>"
++    end
++
++    @testset "a component's code that calls the chain is framed at its path, with no face (§9.3, §13.2)" begin
++        d = diagnostic(failure(() -> build(Group((; c = CallsChain())))))
++        @test d isa UserCodeFraming && path(d) == "c" && d.face === nothing
++        @test d.fn == "PartialDefault" && d.inner === PartialDefault && d.cause isa UndefKeywordError
++    end
++
+     @testset "an opaque leaf is accepted by identity alone (D-237)" begin
+         # Built at `T`, the handle's cell follows the activation and the query
+         # carries partials.
+diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
+index 7003edf3..008fab8f 100644
+--- a/test/test_diagnostics.jl
++++ b/test/test_diagnostics.jl
+@@ -392,8 +392,14 @@ function diagnostics_kind_set()
+                               inner = Rational{Int}, cause = ArgumentError("too low")),
+             MissingProbeValue(face = :in, declared = SVector{2,Float64}, reason = :refused,
+                               inner = SVector{2,Float64}, cause = ArgumentError("too low")),
++            MissingProbeValue(face = :in, declared = Tuple{Float64,Some{Float64}}, reason = :refused,
++                              inner = Tuple{Float64,Some{Float64}}, cause = ArgumentError("too low")),
+             MissingProbeValue(face = :in, declared = Tuple{Float64,Some{Float64}}, reason = :wrong_type,
+                               inner = Some{Float64}, observed = Float64),
++            MissingProbeValue(face = :in, declared = Rational{Int}, reason = :wrong_type,
++                              inner = Rational{Int}, observed = Float64),
++            MissingProbeValue(face = :in, declared = SVector{2,Float64}, reason = :wrong_type,
++                              inner = SVector{2,Float64}, observed = Float64),
+             ChildNameCollision(path = "a", name = "b", reason = :sample_times_sugar,
+                                declarations = ["container field `kids`, element `b`"], field = :kids),
+             ChildNameCollision(path = "a", name = "b", reason = :sibling_field,
+@@ -472,7 +478,12 @@ function diagnostics_kind_set()
+                             inputs = "", cause = ErrorException("boom")),
+             UserCodeFraming(fn = "probe_value", face = :in, inner = Some{Float64},
+                             cause = ErrorException("boom")),
+-            UserCodeFraming(fn = "Some", inner = Some{Float64}, cause = ErrorException("boom")),
++            UserCodeFraming(fn = "Some", face = :in, inner = Some{Float64},
++                            cause = ErrorException("boom")),
++            UserCodeFraming(fn = "Some", face = :in, inputs = "Some(0.0)", inner = Some{Float64},
++                            cause = ErrorException("boom")),
++            UserCodeFraming(path = "a/b", fn = "Some", inner = Some{Float64},
++                            cause = ErrorException("boom")),
+             # Deployment, periphery and services
+             MissingInit(op = :run!, status = :built),
+             ServiceLifecycle(op = :attach!, status = :running, legal = [:built, :initialized]),
+@@ -1262,11 +1273,32 @@ function diagnostics_kind_set()
+                                              inner = SVector{2,Float64}, cause = ArgumentError("too low")))
+         @test occursin("refused its elements' probe values — define " *
+                        "`probe_value(::Type{$(SVector{2,Float64})})` (§9.3)", rendered)
+-        # A value of another type names both types, and has no cause.
++        # A tuple refuses nothing itself, so its miss names no method on it and
++        # leaves the part's refusal to the cause.
++        rendered = message(MissingProbeValue(face = :pilot, declared = Tuple{Float64,Some{Float64}},
++                                             reason = :refused, inner = Tuple{Float64,Some{Float64}},
++                                             cause = ArgumentError("too low")))
++        @test occursin("`Tuple{Float64, Some{Float64}}` refuses no values of its own, so a part of " *
++                       "it cannot be rebuilt from its leaves (§9.3)", rendered)
++        @test !occursin("define", rendered)
++        @test endswith(rendered, "\n  cause: ArgumentError: too low")
++        # A value of another type names both types and what the inner type's arm
++        # called, and has no cause.
+         rendered = message(MissingProbeValue(face = :pilot, declared = Tuple{Float64,Some{Float64}},
+                                              reason = :wrong_type, inner = Some{Float64}, observed = Float64))
+         @test endswith(rendered, "the value synthesized for `Some{Float64}` is a `Float64` — a " *
+-                                 "`probe_value` method returns a value of the type it is called at (§9.3)")
++                                 "`probe_value` method or the zero-argument constructor " *
++                                 "`Some{Float64}()` returned it, and each returns a value of the " *
++                                 "type it is called at (§9.3)")
++        rendered = message(MissingProbeValue(face = :pilot, declared = Rational{Int},
++                                             reason = :wrong_type, inner = Rational{Int}, observed = Float64))
++        @test endswith(rendered, "is a `Float64` — a `probe_value` method or `zero` returned it, " *
++                                 "and each returns a value of the type it is called at (§9.3)")
++        rendered = message(MissingProbeValue(face = :pilot, declared = SVector{2,Float64},
++                                             reason = :wrong_type, inner = SVector{2,Float64},
++                                             observed = Float64))
++        @test endswith(rendered, "is a `Float64` — a `probe_value` method returned it, and such a " *
++                                 "method returns a value of the type it is called at (§9.3)")
+ 
+         # The empty selection states the fix with the list in hand: the selector
+         # named, and the faces it kept nothing of (§8.8, D-251).
+@@ -1333,9 +1365,33 @@ function diagnostics_kind_set()
+         @test startswith(rendered, "root input `pilot`: `probe_value(::Type{Some{Float64}})` threw " *
+                                    "while the build synthesized a probe value (§9.3, §13.2)")
+         @test occursin("boom", split(rendered, "cause:")[2])
+-        @test startswith(message(UserCodeFraming(fn = "Some", inner = Some{Float64},
++        # A `P()` names the method that can replace it.
++        @test startswith(message(UserCodeFraming(fn = "Some", face = :pilot, inner = Some{Float64},
++                                                 cause = ErrorException("boom"))),
++                         "root input `pilot`: `Some{Float64}()` threw while the build synthesized " *
++                         "a probe value; a method `probe_value(::Type{Some{Float64}})` can state " *
++                         "its probe value instead (§9.3, §13.2)")
++        # The lift's constructor, with the value it lifted.
++        @test startswith(message(UserCodeFraming(fn = "Some", face = :pilot, inputs = "Some(0.0)",
++                                                 inner = Some{Float64}, cause = ErrorException("boom"))),
++                         "root input `pilot`: the constructor of `Some{Float64}` threw while the " *
++                         "build lifted the probe value `Some(0.0)` to the activation's scalar " *
++                         "(§9.3, §13.2)")
++        # A value whose `show` prints nothing spells as a placeholder, never as
++        # the empty `inputs` of the chain's frames.
++        spelling = _value_spelling(QuietOnly{Float64}(0.0))
++        @test spelling == "<shows nothing>"
++        @test startswith(message(UserCodeFraming(fn = "Some", face = :pilot, inputs = spelling,
++                                                 inner = Some{Float64}, cause = ErrorException("boom"))),
++                         "root input `pilot`: the constructor of `Some{Float64}` threw while the " *
++                         "build lifted the probe value `<shows nothing>` to the activation's " *
++                         "scalar (§9.3, §13.2)")
++        # Under a component, its code called the chain, at its path.
++        @test startswith(message(UserCodeFraming(path = "a/b", fn = "Some", inner = Some{Float64},
+                                                  cause = ErrorException("boom"))),
+-                         "`Some{Float64}()` threw while the build synthesized a probe value")
++                         "`a/b`: `Some{Float64}()` threw while the component's code called the " *
++                         "probe-value chain; a method `probe_value(::Type{Some{Float64}})` can " *
++                         "state its probe value instead (§9.3, §13.2)")
+         # A non-empty `u` prints the synthesized inputs beside the bundle.
+         @test occursin("inputs (in = 0.0,)",
+                        message(UserCodeFraming(path = "a/b", fn = "y_feedthrough",
+diff --git a/test/test_trim.jl b/test/test_trim.jl
+index d1207dd7..9d220a62 100644
+--- a/test/test_trim.jl
++++ b/test/test_trim.jl
+@@ -279,7 +279,8 @@ function test_trim()
+ 
+     @testset "a decision lands in a container root input, and the input reads back (§9.3, §14.7, §14.8)" begin
+         # The knob's real part holds the lag at x = 0.6 in gear `down`, the gain
+-        # 2, so 2·re(z) = 0.6; the baseline's gear `up` would give 0.6.
++        # 2, so 2·re(z) = 0.6 and re = 0.3. Had the decision left the baseline's
++        # gear `up`, the gain 1, the solution would be re = 0.6.
+         decide_re(d) = combine(at("c", set(x = (x = 0.6,))),
+                                set(u = (in = (z = complex(d.re, 0.0), gear = down),)))
+         problem = TrimProblem(guess = (re = 0.0,), lower = (re = -Inf,), upper = (re = Inf,),

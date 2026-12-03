@@ -1,0 +1,88 @@
+
+=== lift refusal, value with an empty show
+  UserCodeFraming path=""
+  MESSAGE: root input `in`: `QuietOnly{ForwardDiff.Dual{ProbeTag, Float64, 1}}()` threw while the build synthesized a probe value; a method `probe_value(::Type{QuietOnly{ForwardDiff.Dual{ProbeTag, Float64, 1}}})` can state its probe value instead (§9.3, §13.2)
+  cause: ArgumentError: Float64 alone
+  DESCRIPTOR: (kind = "UserCodeFraming", severity = "error", path = "", message = "root input `in`: `QuietOnly{ForwardDiff.Dual{ProbeTag, Float64, 1}}()` threw while the build synthesized a probe value; a method `probe_value(::Type{QuietOnly{ForwardDiff.Dual{ProbeTag, Float64, 1}}})` can state its probe value instead (§9.3, §13.2)\n  cause: ArgumentError: Float64 alone", var"function" = "QuietOnly")
+
+=== lift refusal, ordinary show
+  UserCodeFraming path=""
+  MESSAGE: root input `in`: the constructor of `LoudOnly{ForwardDiff.Dual{ProbeTag, Float64, 1}}` threw while the build lifted the probe value `LoudOnly{Float64}(0.0)` to the activation's scalar (§9.3, §13.2)
+  cause: ArgumentError: Float64 alone
+  DESCRIPTOR: (kind = "UserCodeFraming", severity = "error", path = "", message = "root input `in`: the constructor of `LoudOnly{ForwardDiff.Dual{ProbeTag, Float64, 1}}` threw while the build lifted the probe value `LoudOnly{Float64}(0.0)` to the activation's scalar (§9.3, §13.2)\n  cause: ArgumentError: Float64 alone", var"function" = "LoudOnly")
+
+=== lift refusal, nested in an SVector of 3
+  UserCodeFraming path=""
+  MESSAGE: root input `in`: the constructor of `SVector{3, LoudOnly{ForwardDiff.Dual{ProbeTag, Float64, 1}}}` threw while the build lifted the probe value `LoudOnly{Float64}[LoudOnly{Float64}(0.0), LoudOnly{Float64}(0.0), LoudOnly{Float64}(0.0)]` to the activation's scalar (§9.3, §13.2)
+  cause: ArgumentError: Float64 alone
+  DESCRIPTOR: (kind = "UserCodeFraming", severity = "error", path = "", message = "root input `in`: the constructor of `SVector{3, LoudOnly{ForwardDiff.Dual{ProbeTag, Float64, 1}}}` threw while the build lifted the probe value `LoudOnly{Float64}[LoudOnly{Float64}(0.0), LoudOnly{Float64}(0.0), LoudOnly{Float64}(0.0)]` to the activation's scalar (§9.3, §13.2)\n  cause: ArgumentError: Float64 alone", var"function" = "SArray")
+
+=== vararg ctor
+  UserCodeFraming path=""
+  MESSAGE: root input `in`: `VA()` threw while the build synthesized a probe value; a method `probe_value(::Type{VA})` can state its probe value instead (§9.3, §13.2)
+  cause: ArgumentError: reducing over an empty collection is not allowed; consider supplying `init` to the reducer
+  DESCRIPTOR: (kind = "UserCodeFraming", severity = "error", path = "", message = "root input `in`: `VA()` threw while the build synthesized a probe value; a method `probe_value(::Type{VA})` can state its probe value instead (§9.3, §13.2)\n  cause: ArgumentError: reducing over an empty collection is not allowed; consider supplying `init` to the reducer", var"function" = "VA")
+
+=== Real whose zero returns Float64
+  MissingProbeValue path=""
+  MESSAGE: root input `in` declares `Fixed`, and the build synthesizes no probe value for it: the value synthesized for `Fixed` is a `Float64` — a `probe_value` method or `zero` returned it, and each returns a value of the type it is called at (§9.3)
+  DESCRIPTOR: (kind = "MissingProbeValue", severity = "error", path = "", message = "root input `in` declares `Fixed`, and the build synthesizes no probe value for it: the value synthesized for `Fixed` is a `Float64` — a `probe_value` method or `zero` returned it, and each returns a value of the type it is called at (§9.3)")
+
+=== P() returning another type
+  MissingProbeValue path=""
+  MESSAGE: root input `in` declares `OtherP{Float64}`, and the build synthesizes no probe value for it: the value synthesized for `OtherP{Float64}` is a `OtherP{Int64}` — a `probe_value` method or the zero-argument constructor `OtherP{Float64}()` returned it, and each returns a value of the type it is called at (§9.3)
+  DESCRIPTOR: (kind = "MissingProbeValue", severity = "error", path = "", message = "root input `in` declares `OtherP{Float64}`, and the build synthesizes no probe value for it: the value synthesized for `OtherP{Float64}` is a `OtherP{Int64}` — a `probe_value` method or the zero-argument constructor `OtherP{Float64}()` returned it, and each returns a value of the type it is called at (§9.3)")
+
+=== R6 Tuple
+  MissingProbeValue path=""
+  MESSAGE: root input `in` declares `Tuple{Q4, Float64}`, and the build synthesizes no probe value for it: `Tuple{Q4, Float64}` refuses no values of its own, so a part of it cannot be rebuilt from its leaves (§9.3)
+  cause: MethodError: no method matching Q4(::Float64, ::Float64, ::Float64, ::Float64)
+The type `Q4` exists, but no method is defined for this combination of argument types when trying to construct it.
+
+Closest candidates are:
+  Q4()
+   @ Main ~/.julia/dev/Redstone.jl-worktrees/probe_value_review_probes/probe5.jl:58
+
+  DESCRIPTOR: (kind = "MissingProbeValue", severity = "error", path = "", message = "root input `in` declares `Tuple{Q4, Float64}`, and the build synthesizes no probe value for it: `Tuple{Q4, Float64}` refuses no values of its own, so a part of it cannot be rebuilt from its leaves (§9.3)\n  cause: MethodError: no method matching Q4(::Float64, ::Float64, ::Float64, ::Float64)\nThe type `Q4` exists, but no method is defined for this combination of argument types when trying to construct it.\n\nClosest candidates are:\n  Q4()\n   @ Main ~/.julia/dev/Redstone.jl-worktrees/probe_value_review_probes/probe5.jl:58\n")
+
+=== R6 NamedTuple
+  MissingProbeValue path=""
+  MESSAGE: root input `in` declares `@NamedTuple{q::Q4}`, and the build synthesizes no probe value for it: `@NamedTuple{q::Q4}` refuses no values of its own, so a part of it cannot be rebuilt from its leaves (§9.3)
+  cause: MethodError: no method matching Q4(::Float64, ::Float64, ::Float64, ::Float64)
+The type `Q4` exists, but no method is defined for this combination of argument types when trying to construct it.
+
+Closest candidates are:
+  Q4()
+   @ Main ~/.julia/dev/Redstone.jl-worktrees/probe_value_review_probes/probe5.jl:58
+
+  DESCRIPTOR: (kind = "MissingProbeValue", severity = "error", path = "", message = "root input `in` declares `@NamedTuple{q::Q4}`, and the build synthesizes no probe value for it: `@NamedTuple{q::Q4}` refuses no values of its own, so a part of it cannot be rebuilt from its leaves (§9.3)\n  cause: MethodError: no method matching Q4(::Float64, ::Float64, ::Float64, ::Float64)\nThe type `Q4` exists, but no method is defined for this combination of argument types when trying to construct it.\n\nClosest candidates are:\n  Q4()\n   @ Main ~/.julia/dev/Redstone.jl-worktrees/probe_value_review_probes/probe5.jl:58\n")
+
+=== R6 struct (X2)
+  MissingProbeValue path=""
+  MESSAGE: root input `in` declares `HoldsQ4`, and the build synthesizes no probe value for it: the constructor of `HoldsQ4` refused its fields' probe values — define `probe_value(::Type{HoldsQ4})` or a zero-argument constructor `HoldsQ4()` (§9.3)
+  cause: MethodError: no method matching Q4(::Float64, ::Float64, ::Float64, ::Float64)
+The type `Q4` exists, but no method is defined for this combination of argument types when trying to construct it.
+
+Closest candidates are:
+  Q4()
+   @ Main ~/.julia/dev/Redstone.jl-worktrees/probe_value_review_probes/probe5.jl:58
+
+  DESCRIPTOR: (kind = "MissingProbeValue", severity = "error", path = "", message = "root input `in` declares `HoldsQ4`, and the build synthesizes no probe value for it: the constructor of `HoldsQ4` refused its fields' probe values — define `probe_value(::Type{HoldsQ4})` or a zero-argument constructor `HoldsQ4()` (§9.3)\n  cause: MethodError: no method matching Q4(::Float64, ::Float64, ::Float64, ::Float64)\nThe type `Q4` exists, but no method is defined for this combination of argument types when trying to construct it.\n\nClosest candidates are:\n  Q4()\n   @ Main ~/.julia/dev/Redstone.jl-worktrees/probe_value_review_probes/probe5.jl:58\n")
+
+=== Tuple holding a refusing struct
+  MissingProbeValue path=""
+  MESSAGE: root input `in` declares `Tuple{Pos, Float64}`, and the build synthesizes no probe value for it: the constructor of `Pos` refused its fields' probe values — define `probe_value(::Type{Pos})` or a zero-argument constructor `Pos()` (§9.3)
+  cause: ArgumentError: positive
+  DESCRIPTOR: (kind = "MissingProbeValue", severity = "error", path = "", message = "root input `in` declares `Tuple{Pos, Float64}`, and the build synthesizes no probe value for it: the constructor of `Pos` refused its fields' probe values — define `probe_value(::Type{Pos})` or a zero-argument constructor `Pos()` (§9.3)\n  cause: ArgumentError: positive")
+
+=== declaration calls the chain, a nested author method throws
+  UserCodeFraming path="g/c"
+  MESSAGE: `g/c`: `probe_value(::Type{Thrower})` threw while the component's code called the probe-value chain (§9.3, §13.2)
+  cause: thrower broken
+  DESCRIPTOR: (kind = "UserCodeFraming", severity = "error", path = "g/c", message = "`g/c`: `probe_value(::Type{Thrower})` threw while the component's code called the probe-value chain (§9.3, §13.2)\n  cause: thrower broken", var"function" = "probe_value")
+
+=== a stage calls the chain at the probe
+  UserCodeFraming path="c"
+  MESSAGE: `c`: `probe_value(::Type{Thrower})` threw while the component's code called the probe-value chain (§9.3, §13.2)
+  cause: thrower broken
+  DESCRIPTOR: (kind = "UserCodeFraming", severity = "error", path = "c", message = "`c`: `probe_value(::Type{Thrower})` threw while the component's code called the probe-value chain (§9.3, §13.2)\n  cause: thrower broken", var"function" = "probe_value")

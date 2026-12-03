@@ -279,7 +279,8 @@ function test_trim()
 
     @testset "a decision lands in a container root input, and the input reads back (§9.3, §14.7, §14.8)" begin
         # The knob's real part holds the lag at x = 0.6 in gear `down`, the gain
-        # 2, so 2·re(z) = 0.6; the baseline's gear `up` would give 0.6.
+        # 2, so 2·re(z) = 0.6 and re = 0.3. Had the decision left the baseline's
+        # gear `up`, the gain 1, the solution would be re = 0.6.
         decide_re(d) = combine(at("c", set(x = (x = 0.6,))),
                                set(u = (in = (z = complex(d.re, 0.0), gear = down),)))
         problem = TrimProblem(guess = (re = 0.0,), lower = (re = -Inf,), upper = (re = Inf,),

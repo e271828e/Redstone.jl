@@ -379,3 +379,25 @@ the user's absence:
 - **N3, fixed in the docs.** Decision A7: §13.2 and Appendix C's
   `UserCodeFraming` entry name the lift's frame and the frame at a
   component's path with no face.
+
+The landing of the fixes:
+
+- N1's fix is the fixer's second report, `review/fix_report_2.md`. A value
+  whose `show` prints nothing is spelled `<shows nothing>`. Its routed
+  runs read build 512 and diagnostics 1163, and its mutant is red.
+- The fix patch is `probe_value_fix.patch`, taken against `30d737e7`:
+  8 files. It was rebased from `42165be4` over the input mark's fix
+  commit `7d3dbbf0` with no conflict.
+- On the rebased tree, in the scratch worktree: the gate at 11564 of
+  11564, exit 0 (`probes/fix/gate_rebased.log`), and the examples at 337
+  of 337.
+- `probes/review/` holds the reviewer's probes and mutant results, and
+  `probes/fix/` the fixer's mutant diffs.
+
+What is left: the user's review of sections 9 to 11, the rulings on X1
+to X3, the push, and the clearing of the scratch. The scratch is the
+worktrees `probe_value` and `probe_value_review` under
+`../Redstone.jl-worktrees/`, with `probe_value_probes/`,
+`probe_value_review_probes/`, `probe_value_fix_probes/`,
+`probe_value_notes.md`, `probe_value_record.md` and the two
+`probe_value_report_*.md` beside them.

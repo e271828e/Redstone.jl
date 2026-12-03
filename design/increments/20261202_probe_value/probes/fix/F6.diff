@@ -1,0 +1,7 @@
+857,860c857
+<         d.inner <: Union{Tuple,NamedTuple} ?
+<         "`$(d.inner)` refuses no values of its own, so a part of it cannot be rebuilt " *
+<         "from its leaves" :
+<         "the constructor of `$(d.inner)` refused its fields' probe values — define " *
+---
+>                 "the constructor of `$(d.inner)` refused its fields' probe values — define " *

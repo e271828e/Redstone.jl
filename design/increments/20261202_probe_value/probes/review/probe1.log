@@ -1,0 +1,165 @@
+
+=== vararg outer ctor :: VA
+  threw DiagnosticError{UserCodeFraming}
+  kind UserCodeFraming
+    path = ""
+    fn = "VA"
+    bundle = Symbol[]
+    inputs = ""
+    face = :in
+    inner = VA
+    cause = ArgumentError: ArgumentError: reducing over an empty collection is not allowed; consider supplying `init` to the reducer
+  MESSAGE: root input `in`: `VA()` threw while the build synthesized a probe value (§9.3, §13.2)
+  cause: ArgumentError: reducing over an empty collection is not allowed; consider supplying `init` to the reducer
+
+=== vararg outer ctor, total :: VA2
+  [Float64] value = VA2(0.0, 1.0) :: VA2
+  [ForwardDiff.Dual{ProbeTag, Float64, 1}] value = VA2(0.0, 1.0) :: VA2
+
+=== parametric zero-arg at Float32 alone, declared Float64 :: PZ{Float64}
+  threw DiagnosticError{Vector{Diagnostic}}
+  kind MissingProbeValue
+    face = :in
+    declared = PZ{Float64}
+    reason = :refused
+    inner = PZ{Float64}
+    observed = nothing
+    cause = ArgumentError: ArgumentError: PZ positive
+  MESSAGE: root input `in` declares `PZ{Float64}`, and the build synthesizes no probe value for it: the constructor of `PZ{Float64}` refused its fields' probe values — define `probe_value(::Type{PZ{Float64}})` or a zero-argument constructor `PZ{Float64}()` (§9.3)
+  cause: ArgumentError: PZ positive
+
+=== parametric zero-arg at Float32, declared Float32 :: PZ{Float32}
+  [Float64] value = PZ{Float32}(1.0f0) :: PZ{Float32}
+  [ForwardDiff.Dual{ProbeTag, Float64, 1}] value = PZ{Float32}(1.0f0) :: PZ{Float32}
+
+=== parametric zero-arg on the UnionAll alone :: PU{Float64}
+  threw DiagnosticError{Vector{Diagnostic}}
+  kind MissingProbeValue
+    face = :in
+    declared = PU{Float64}
+    reason = :refused
+    inner = PU{Float64}
+    observed = nothing
+    cause = ArgumentError: ArgumentError: PU positive
+  MESSAGE: root input `in` declares `PU{Float64}`, and the build synthesizes no probe value for it: the constructor of `PU{Float64}` refused its fields' probe values — define `probe_value(::Type{PU{Float64}})` or a zero-argument constructor `PU{Float64}()` (§9.3)
+  cause: ArgumentError: PU positive
+
+=== nested SVector of structs :: SVector{2, SVector{2, NoDef{Float64}}}
+  [Float64] value = SVector{2, NoDef{Float64}}[[NoDef{Float64}(0.0, 0.0), NoDef{Float64}(0.0, 0.0)], [NoDef{Float64}(0.0, 0.0), NoDef{Float64}(0.0, 0.0)]] :: SVector{2, SVector{2, NoDef{Float64}}}
+  [ForwardDiff.Dual{ProbeTag, Float64, 1}] value = SVector{2, NoDef{ForwardDiff.Dual{ProbeTag, Float64, 1}}}[[NoDef{ForwardDiff.Dual{ProbeTag, Float64, 1}}(Dual{ProbeTag}(0.0,0.0), Dual{ProbeTag}(0.0,0.0)), NoDef{ForwardDiff.Dual{ProbeTag, Float64, 1}}(Dual{ProbeTag}(0.0,0.0), Dual{ProbeTag}(0.0,0.0))], [NoDef{ForwardDiff.Dual{ProbeTag, Float64, 1}}(Dual{ProbeTag}(0.0,0.0), Dual{ProbeTag}(0.0,0.0)), NoDef{ForwardDiff.Dual{ProbeTag, Float64, 1}}(Dual{ProbeTag}(0.0,0.0), Dual{ProbeTag}(0.0,0.0))]] :: SVector{2, SVector{2, NoDef{ForwardDiff.Dual{ProbeTag, Float64, 1}}}}
+
+=== SMatrix of structs :: SMatrix{2, 2, WD, 4}
+  [Float64] value = WD[WD(0.5, down) WD(0.5, down); WD(0.5, down) WD(0.5, down)] :: SMatrix{2, 2, WD, 4}
+  [ForwardDiff.Dual{ProbeTag, Float64, 1}] value = WD[WD(0.5, down) WD(0.5, down); WD(0.5, down) WD(0.5, down)] :: SMatrix{2, 2, WD, 4}
+
+=== FieldVector :: Pt
+  [Float64] value = [0.0, 0.0, 0.0] :: Pt
+  [ForwardDiff.Dual{ProbeTag, Float64, 1}] value = [0.0, 0.0, 0.0] :: Pt
+
+=== parametric FieldVector :: PtP{Float64}
+  [Float64] value = [0.0, 0.0] :: PtP{Float64}
+  [ForwardDiff.Dual{ProbeTag, Float64, 1}] value = ForwardDiff.Dual{ProbeTag, Float64, 1}[Dual{ProbeTag}(0.0,0.0), Dual{ProbeTag}(0.0,0.0)] :: PtP{ForwardDiff.Dual{ProbeTag, Float64, 1}}
+
+=== FieldVector with invariant and a P() :: UnitPt
+  threw DiagnosticError{Vector{Diagnostic}}
+  kind MissingProbeValue
+    face = :in
+    declared = UnitPt
+    reason = :refused
+    inner = UnitPt
+    observed = nothing
+    cause = ArgumentError: ArgumentError: unit
+  MESSAGE: root input `in` declares `UnitPt`, and the build synthesizes no probe value for it: the constructor of `UnitPt` refused its elements' probe values — define `probe_value(::Type{UnitPt})` (§9.3)
+  cause: ArgumentError: unit
+
+=== MVector :: MVector{2, Float64}
+  threw DiagnosticError{Vector{Diagnostic}}
+  kind IllegalPortType
+    path = ""
+    site = :root_input
+    name = :in
+    declared = MVector{2, Float64}
+    reason = :mutable
+    position = ""
+  MESSAGE: the root component: root input `in` declares MVector{2, Float64}, which is mutable — a port value is immutable, bulk data rides behind an immutable handle (§4.4)
+
+=== SizedVector :: SizedVector{2, Float64, Vector{Float64}}
+  threw TypeError
+  TypeError: in SizedArray, in TData, expected TData<:AbstractVector{T}, got Type{Vector{Float64}}
+
+=== one-instance enum :: Lonely
+  [Float64] value = only_one :: Lonely
+  [ForwardDiff.Dual{ProbeTag, Float64, 1}] value = only_one :: Lonely
+
+=== SVector of one-instance enum :: SVector{2, Lonely}
+  [Float64] value = Lonely[only_one, only_one] :: SVector{2, Lonely}
+  [ForwardDiff.Dual{ProbeTag, Float64, 1}] value = Lonely[only_one, only_one] :: SVector{2, Lonely}
+
+=== Real whose zero returns Float64 :: Fixed
+  threw DiagnosticError{Vector{Diagnostic}}
+  kind MissingProbeValue
+    face = :in
+    declared = Fixed
+    reason = :wrong_type
+    inner = Fixed
+    observed = Float64
+    cause = Nothing: nothing
+  MESSAGE: root input `in` declares `Fixed`, and the build synthesizes no probe value for it: the value synthesized for `Fixed` is a `Float64` — a `probe_value` method returns a value of the type it is called at (§9.3)
+
+=== Real with no zero :: NoZero
+  [Float64] value = NoZero(0.0) :: NoZero
+  [ForwardDiff.Dual{ProbeTag, Float64, 1}] value = NoZero(0.0) :: NoZero
+
+=== ctor mutating a global and allocating :: Counted{Float64}
+  [Float64] value = Counted{Float64}(0.0) :: Counted{Float64}
+  [ForwardDiff.Dual{ProbeTag, Float64, 1}] value = Counted{ForwardDiff.Dual{ProbeTag, Float64, 1}}(Dual{ProbeTag}(0.0,0.0)) :: Counted{ForwardDiff.Dual{ProbeTag, Float64, 1}}
+  constructor calls: 3
+
+=== tuple of tuples :: Tuple{Tuple{Float64, Int64}, Tuple{Gear, Tuple{Float32}}}
+  [Float64] value = ((0.0, 0), (up, (0.0f0,))) :: Tuple{Tuple{Float64, Int64}, Tuple{Gear, Tuple{Float32}}}
+  [ForwardDiff.Dual{ProbeTag, Float64, 1}] value = ((Dual{ProbeTag}(0.0,0.0), 0), (up, (0.0f0,))) :: Tuple{Tuple{ForwardDiff.Dual{ProbeTag, Float64, 1}, Int64}, Tuple{Gear, Tuple{Float32}}}
+
+=== NamedTuple of tuple :: @NamedTuple{a::Tuple{Float64, Float64}, b::Int64}
+  [Float64] value = (a = (0.0, 0.0), b = 0) :: @NamedTuple{a::Tuple{Float64, Float64}, b::Int64}
+  [ForwardDiff.Dual{ProbeTag, Float64, 1}] value = (a = (Dual{ProbeTag}(0.0,0.0), Dual{ProbeTag}(0.0,0.0)), b = 0) :: @NamedTuple{a::Tuple{ForwardDiff.Dual{ProbeTag, Float64, 1}, ForwardDiff.Dual{ProbeTag, Float64, 1}}, b::Int64}
+
+=== override on abstract supertype :: Q1
+  [Float64] value = Q1(1.0) :: Q1
+  [ForwardDiff.Dual{ProbeTag, Float64, 1}] value = Q1(1.0) :: Q1
+
+=== SVector of override on abstract supertype :: SVector{2, Q1}
+  [Float64] value = Q1[Q1(1.0), Q1(1.0)] :: SVector{2, Q1}
+  [ForwardDiff.Dual{ProbeTag, Float64, 1}] value = Q1[Q1(1.0), Q1(1.0)] :: SVector{2, Q1}
+
+=== override on abstract Real supertype :: R1
+  [Float64] value = R1(1.0) :: R1
+  [ForwardDiff.Dual{ProbeTag, Float64, 1}] value = R1(1.0) :: R1
+
+=== override on AbstractVector{Gear}, ambiguous with StaticArray arm? :: SVector{2, Gear}
+  [Float64] value = Gear[up, up] :: SVector{2, Gear}
+  [ForwardDiff.Dual{ProbeTag, Float64, 1}] value = Gear[up, up] :: SVector{2, Gear}
+hasmethod(Tuple{Float64, Float64}, Tuple{}) = false
+hasmethod(@NamedTuple{a::Float64}, Tuple{}) = false
+hasmethod(ComplexF64, Tuple{}) = false
+hasmethod(Pair{Float64, Float64}, Tuple{}) = false
+hasmethod(Tuple{NoDef{Float64}, Float64}, Tuple{}) = false
+hasmethod(Some{Float64}, Tuple{}) = false
+
+=== Some{Float64} :: Some{Float64}
+  [Float64] value = Some(0.0) :: Some{Float64}
+  [ForwardDiff.Dual{ProbeTag, Float64, 1}] value = Some(Dual{ProbeTag}(0.0,0.0)) :: Some{ForwardDiff.Dual{ProbeTag, Float64, 1}}
+
+=== P() returning another type :: OtherP{Float64}
+  threw DiagnosticError{Vector{Diagnostic}}
+  kind MissingProbeValue
+    face = :in
+    declared = OtherP{Float64}
+    reason = :wrong_type
+    inner = OtherP{Float64}
+    observed = OtherP{Int64}
+    cause = Nothing: nothing
+  MESSAGE: root input `in` declares `OtherP{Float64}`, and the build synthesizes no probe value for it: the value synthesized for `OtherP{Float64}` is a `OtherP{Int64}` — a `probe_value` method returns a value of the type it is called at (§9.3)
+
+=== normalizing quaternion, RQ() on the UnionAll :: RQ{Float64}
+  [Float64] value = RQ{Float64}(NaN, NaN, NaN, NaN) :: RQ{Float64}
+  [ForwardDiff.Dual{ProbeTag, Float64, 1}] value = RQ{ForwardDiff.Dual{ProbeTag, Float64, 1}}(Dual{ProbeTag}(NaN,NaN), Dual{ProbeTag}(NaN,NaN), Dual{ProbeTag}(NaN,NaN), Dual{ProbeTag}(NaN,NaN)) :: RQ{ForwardDiff.Dual{ProbeTag, Float64, 1}}

@@ -1,0 +1,214 @@
+
+=== SizedVector nominal only
+  threw TypeError
+  TypeError: in SizedArray, in TData, expected TData<:AbstractVector{T}, got Type{Vector{Float64}}
+
+Stacktrace:
+ [1] retype
+   @ ~/.julia/dev/Redstone.jl-worktrees/probe_value_review/src/leaves.jl:292 [inlined]
+ [2] retype_entry(::Type{T}, ::Type{SizedVector{2, Float64, Vector{Float64}}})
+   @ Redstone ~/.julia/dev/Redstone.jl-worktrees/probe_value_review/src/leaves.jl:311
+ [3] (::Redstone.var"#entry_at#contract_at##0"{T, Tier})(P::Type)
+   @ Redstone ~/.julia/dev/Redstone.jl-worktrees/probe_value_review/src/declare.jl:836
+ [4] map
+   @ ./tuple.jl:354 [inlined]
+ [5] map(::Redstone.var"#entry_at#contract_at##0"{T, Tier}, ::@NamedTuple{q::DataType})
+   @ Base ./namedtuple.jl:263
+=== Pinned root input
+  [Float64] in = Ranged2{Float64}(0.07) :: Ranged2{Float64}
+  [ForwardDiff.Dual{LinearizeTag, Float64, 8}] in = Ranged2{Float64}(0.07) :: Ranged2{Float64}
+  [ForwardDiff.Dual{ProbeTag, Float64, 1}] in = Ranged2{Float64}(0.07) :: Ranged2{Float64}
+
+=== walked Ranged2 root input
+  [Float64] in = Ranged2{Float64}(0.07) :: Ranged2{Float64}
+  [ForwardDiff.Dual{LinearizeTag, Float64, 8}] in = Ranged2{ForwardDiff.Dual{LinearizeTag, Float64, 8}}(Dual{LinearizeTag}(0.07,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)) :: Ranged2{ForwardDiff.Dual{LinearizeTag, Float64, 8}}
+
+=== one continuous, one discrete consumer
+  threw DiagnosticError{Vector{Diagnostic}}
+  kind FaceNameCollision
+    path = ""
+    faces = ["in"]
+    site = :assembly
+  MESSAGE: the root component: face name(s) in appear twice — face names are unique across `input_wires` and `output_wires` together; to route one input face to several children, write `name => (path, path, …)` (§8.6)
+
+=== two continuous consumers
+  threw DiagnosticError{Vector{Diagnostic}}
+  kind FaceNameCollision
+    path = ""
+    faces = ["in"]
+    site = :assembly
+  MESSAGE: the root component: face name(s) in appear twice — face names are unique across `input_wires` and `output_wires` together; to route one input face to several children, write `name => (path, path, …)` (§8.6)
+
+=== lift that refuses the Dual
+  threw ArgumentError
+  ArgumentError: FloatOnly at Float64 alone
+
+Stacktrace:
+  [1] FloatOnly{ForwardDiff.Dual{ProbeTag, Float64, 1}}(v::ForwardDiff.Dual{ProbeTag, Float64, 1})
+    @ Main ~/.julia/dev/Redstone.jl-worktrees/probe_value_review_probes/probe2.jl:91
+  [2] macro expansion
+    @ ~/.julia/dev/Redstone.jl-worktrees/probe_value_review/src/leaves.jl:227 [inlined]
+  [3] reconstruct
+    @ ~/.julia/dev/Redstone.jl-worktrees/probe_value_review/src/leaves.jl:223 [inlined]
+  [4] _embed(::Type{FloatOnly{ForwardDiff.Dual{ProbeTag, Float64, 1}}}, v::FloatOnly{Float64}, ::Type{ForwardDiff.Dual{ProbeTag, Float64, 1}})
+    @ Redstone ~/.julia/dev/Redstone.jl-worktrees/probe_value_review/src/build.jl:155
+  [5] cell_layout(structure::Structure, decls::Vector{Redstone.Decls}, ::Type{ForwardDiff.Dual{ProbeTag, Float64, 1}})
+    @ Redstone ~/.julia/dev/Redstone.jl-worktrees/probe_value_review/src/build.jl:467
+  [6] _activate(structure::Structure, outputs::Outputs, nominal::Redstone.Activation{Float64}, ::Type{ForwardDiff.Dual{ProbeTag, Float64, 1}})
+    @ Redstone ~/.julia/dev/Redstone.jl-worktrees/probe_value_review/src/build.jl:1026
+  [7] activation(build::Build, ::Type{ForwardDiff.Dual{ProbeTag, Float64, 1}})
+    @ Redstone ~/.julia/dev/Redstone.jl-worktrees/probe_value_review/src/build.jl:962
+  [8] (::Redstone.var"#355#356"{Tuple{DataType, DataType}, Vector{Diagnostic}})()
+    @ Redstone ~/.julia/dev/Redstone.jl-worktrees/probe_value_review/src/build.jl:788
+  [9] with(::Redstone.var"#355#356"{Tuple{DataType, DataType}, Vector{Diagnostic}}, ::Pair{Base.ScopedValues.ScopedValue{Union{Nothing, Vector{Diagnostic}}}, Vector{Diagnostic}})
+    @ Base.ScopedValues ./scopedvalues.jl:324
+ [10] build(root::AbstractComponent; activations::Tuple{DataType, DataType})
+    @ Redstone ~/.julia/dev/Redstone.jl-worktrees/probe_value_review/src/build.jl:768
+ [11] build
+    @ ~/.julia/dev/Redstone.jl-worktrees/probe_value_review/src/build.jl:756 [inlined]
+ [12] try_build(label::String, model::Group{@NamedTuple{c::PV{FloatOnly{Float64}}}, Tuple{}, Tuple{Pair{String, String}}, Tuple{}, @NamedTuple{}}; acts::Tuple{DataType, DataType})
+    @ Main ~/.julia/dev/Redstone.jl-worktrees/probe_value_review_probes/probe2.jl:33
+=== declaration calling probe_value on a throwing P()
+  threw DiagnosticError{UserCodeFraming}
+  kind UserCodeFraming
+    path = "inner/c"
+    fn = "BadDefault"
+    bundle = Symbol[]
+    inputs = ""
+    face = nothing
+    inner = BadDefault
+    cause = ErrorException: BadDefault() is broken
+  MESSAGE: `BadDefault()` threw while the build synthesized a probe value (§9.3, §13.2)
+  cause: BadDefault() is broken
+
+=== R6: Q4 alone (no 4-arg ctor, override)
+  [Float64] in = Q4(1.0, 0.0, 0.0, 0.0) :: Q4
+  [ForwardDiff.Dual{ProbeTag, Float64, 1}] in = Q4(1.0, 0.0, 0.0, 0.0) :: Q4
+
+=== R6: struct holding Q4
+  threw DiagnosticError{Vector{Diagnostic}}
+  kind MissingProbeValue
+    face = :in
+    declared = HoldsQ4
+    reason = :refused
+    inner = HoldsQ4
+    observed = nothing
+    cause = MethodError: MethodError: no method matching Q4(::Float64, ::Float64, ::Float64, ::Float64)
+The type `Q4` exists, but no method is defined for this combination of argument types when trying to construct it.
+
+Closest candidates are:
+  Q4()
+   @ Main ~/.julia/dev/Redstone.jl-worktrees/probe_value_review_probes/pro
+  MESSAGE: root input `in` declares `HoldsQ4`, and the build synthesizes no probe value for it: the constructor of `HoldsQ4` refused its fields' probe values — define `probe_value(::Type{HoldsQ4})` or a zero-argument constructor `HoldsQ4()` (§9.3)
+  cause: MethodError: no method matching Q4(::Float64, ::Float64, ::Float64, ::Float64)
+The type `Q4` exists, but no method is defined for this combination of argument types when trying to construct it.
+
+Closest candidates are:
+  Q4()
+   @ Main ~/.julia/dev/Redstone.jl-worktrees/probe_value_review_probes/probe2.jl:111
+
+
+=== R6: tuple holding Q4
+  threw DiagnosticError{Vector{Diagnostic}}
+  kind MissingProbeValue
+    face = :in
+    declared = Tuple{Q4, Float64}
+    reason = :refused
+    inner = Tuple{Q4, Float64}
+    observed = nothing
+    cause = MethodError: MethodError: no method matching Q4(::Float64, ::Float64, ::Float64, ::Float64)
+The type `Q4` exists, but no method is defined for this combination of argument types when trying to construct it.
+
+Closest candidates are:
+  Q4()
+   @ Main ~/.julia/dev/Redstone.jl-worktrees/probe_value_review_probes/pro
+  MESSAGE: root input `in` declares `Tuple{Q4, Float64}`, and the build synthesizes no probe value for it: the constructor of `Tuple{Q4, Float64}` refused its fields' probe values — define `probe_value(::Type{Tuple{Q4, Float64}})` or a zero-argument constructor `Tuple{Q4, Float64}()` (§9.3)
+  cause: MethodError: no method matching Q4(::Float64, ::Float64, ::Float64, ::Float64)
+The type `Q4` exists, but no method is defined for this combination of argument types when trying to construct it.
+
+Closest candidates are:
+  Q4()
+   @ Main ~/.julia/dev/Redstone.jl-worktrees/probe_value_review_probes/probe2.jl:111
+
+
+=== R6: SVector of Q4
+  threw DiagnosticError{Vector{Diagnostic}}
+  kind MissingProbeValue
+    face = :in
+    declared = SVector{2, Q4}
+    reason = :refused
+    inner = SVector{2, Q4}
+    observed = nothing
+    cause = MethodError: MethodError: no method matching Q4(::Float64, ::Float64, ::Float64, ::Float64)
+The type `Q4` exists, but no method is defined for this combination of argument types when trying to construct it.
+
+Closest candidates are:
+  Q4()
+   @ Main ~/.julia/dev/Redstone.jl-worktrees/probe_value_review_probes/pro
+  MESSAGE: root input `in` declares `SVector{2, Q4}`, and the build synthesizes no probe value for it: the constructor of `SVector{2, Q4}` refused its elements' probe values — define `probe_value(::Type{SVector{2, Q4}})` (§9.3)
+  cause: MethodError: no method matching Q4(::Float64, ::Float64, ::Float64, ::Float64)
+The type `Q4` exists, but no method is defined for this combination of argument types when trying to construct it.
+
+Closest candidates are:
+  Q4()
+   @ Main ~/.julia/dev/Redstone.jl-worktrees/probe_value_review_probes/probe2.jl:111
+
+
+=== override at depth, inside a NamedTuple
+  [Float64] in = (a = Above{Float64}(2.0), b = 0.0) :: @NamedTuple{a::Above{Float64}, b::Float64}
+  [ForwardDiff.Dual{ProbeTag, Float64, 1}] in = (a = Above{ForwardDiff.Dual{ProbeTag, Float64, 1}}(Dual{ProbeTag}(2.0,0.0)), b = Dual{ProbeTag}(0.0,0.0)) :: @NamedTuple{a::Above{ForwardDiff.Dual{ProbeTag, Float64, 1}}, b::ForwardDiff.Dual{ProbeTag, Float64, 1}}
+
+=== struct with an abstract Real field
+  threw DiagnosticError{Vector{Diagnostic}}
+  kind IllegalPortType
+    path = ""
+    site = :root_input
+    name = :in
+    declared = AbsField
+    reason = :handle_at_root
+    position = nothing
+  MESSAGE: the root component: root input `in` declares AbsField, an opaque leaf, which has no synthesis and no producer here — wire a component that emits it, or a stub child in a rig (§8.2, §13.7, D-237, D-364)
+
+=== transforming ctor inside a struct (P() defined on inner)
+  [Float64] in = HoldsDeg(Deg(0.027415567780803774), 0.0) :: HoldsDeg
+  [ForwardDiff.Dual{ProbeTag, Float64, 1}] in = HoldsDeg(Deg(0.027415567780803774), 0.0) :: HoldsDeg
+
+=== Bool
+  [Float64] in = false :: Bool
+  [ForwardDiff.Dual{ProbeTag, Float64, 1}] in = false :: Bool
+
+=== Rational{Int}
+  [Float64] in = 0//1 :: Rational{Int64}
+  [ForwardDiff.Dual{ProbeTag, Float64, 1}] in = 0//1 :: Rational{Int64}
+
+=== Complex{Int}
+  [Float64] in = 0 + 0im :: Complex{Int64}
+  [ForwardDiff.Dual{ProbeTag, Float64, 1}] in = 0 + 0im :: Complex{Int64}
+
+=== Real whose zero throws
+  threw DiagnosticError{Vector{Diagnostic}}
+  kind MissingProbeValue
+    face = :in
+    declared = ZThrows
+    reason = :refused
+    inner = ZThrows
+    observed = nothing
+    cause = DomainError: DomainError with 0:
+no zero
+  MESSAGE: root input `in` declares `ZThrows`, and the build synthesizes no probe value for it: `ZThrows` is a `Real`, which takes `zero`, and `zero` threw — define `probe_value(::Type{ZThrows})` (§9.3)
+  cause: DomainError with 0:
+no zero
+
+=== Real whose zero throws, inside a struct
+  threw DiagnosticError{Vector{Diagnostic}}
+  kind MissingProbeValue
+    face = :in
+    declared = Tuple{ZThrows, Float64}
+    reason = :refused
+    inner = ZThrows
+    observed = nothing
+    cause = DomainError: DomainError with 0:
+no zero
+  MESSAGE: root input `in` declares `Tuple{ZThrows, Float64}`, and the build synthesizes no probe value for it: `ZThrows` is a `Real`, which takes `zero`, and `zero` threw — define `probe_value(::Type{ZThrows})` (§9.3)
+  cause: DomainError with 0:
+no zero

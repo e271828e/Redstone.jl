@@ -464,7 +464,18 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
             end
             rethrow()
         end
-        push!(root_inputs, (face, _embed(cell_type, value, T)))
+        # The lift calls the type's own constructor at the activation's scalar,
+        # user code framed the same way; the probe value's spelling in `inputs`
+        # tells this frame from the chain's.
+        lifted = try
+            _embed(cell_type, value, T)
+        catch err
+            _passes_frame(err) && rethrow()
+            throw(DiagnosticError(UserCodeFraming(fn = String(nameof(cell_type)), face = face,
+                                                  inputs = _value_spelling(value),
+                                                  inner = cell_type, cause = err)))
+        end
+        push!(root_inputs, (face, lifted))
     end
     isempty(diags) || throw(DiagnosticError(diags))
     # Assembly output faces alone: a primitive's input face enters nothing, since

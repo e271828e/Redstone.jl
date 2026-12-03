@@ -1,0 +1,11 @@
+470,477c470
+<         lifted = try
+<             _embed(cell_type, value, T)
+<         catch err
+<             _passes_frame(err) && rethrow()
+<             throw(DiagnosticError(UserCodeFraming(fn = String(nameof(cell_type)), face = face,
+<                                                   inputs = _value_spelling(value),
+<                                                   inner = cell_type, cause = err)))
+<         end
+---
+>         lifted = _embed(cell_type, value, T)

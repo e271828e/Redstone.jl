@@ -791,6 +791,43 @@ struct Shifted
     Shifted(a) = new(a + probe_value(Positive).a)
 end
 
+# The framework's own arm checked like an author's: a real whose `zero` returns
+# another type.
+struct ZeroAsFloat <: Real
+    v::Float64
+end
+Base.zero(::Type{ZeroAsFloat}) = 0.0
+
+# A constructor that admits `Float64` alone, which the lift calls at `ProbeDual`.
+struct FloatOnly{T}
+    v::T
+    FloatOnly{T}(v) where {T} =
+        T === Float64 ? new{T}(v) : throw(ArgumentError("FloatOnly takes Float64 alone"))
+end
+# The same, with a `show` that prints nothing.
+struct QuietOnly{T}
+    v::T
+    QuietOnly{T}(v) where {T} =
+        T === Float64 ? new{T}(v) : throw(ArgumentError("QuietOnly takes Float64 alone"))
+end
+Base.show(::IO, ::QuietOnly) = nothing
+
+# A declaration that calls the chain on a type whose `P()` throws.
+struct CallsChain <: AbstractComponent end
+x_init(::CallsChain) = (x = probe_value(PartialDefault).a,)
+y_types(::CallsChain) = (y = Float64,)
+y_state(::CallsChain, (; x)) = (y = x.x,)
+x_deriv(::CallsChain, (; x)) = (x = -x.x,)
+
+# A struct with no positional constructor, which its override values, held in a
+# tuple that cannot be rebuilt from its leaves (R6's limit).
+struct ZeroArgOnly
+    a::Float64
+    b::Float64
+    ZeroArgOnly() = new(1.0, 0.0)
+end
+probe_value(::Type{ZeroArgOnly}) = ZeroArgOnly()
+
 # The probe values the layout holds for `in`, at `Float64` and at `ProbeDual`.
 function probed_values(P)
     probed_build = build(fed(Probed{P}(), :q); activations = (Float64, ProbeDual))
@@ -927,6 +964,16 @@ function build_port_type_refusals()
         @test d.inner === Wrapped && d.observed === Float64 && d.cause === nothing
         d = only(diagnostics(failure(() -> build(fed(Probed{Tuple{Float64,Wrapped}}(), :q)))))
         @test d.reason === :wrong_type && d.declared === Tuple{Float64,Wrapped} && d.inner === Wrapped
+        # The framework's own arms are checked too: a `zero` of another type.
+        d = only(diagnostics(failure(() -> build(fed(Probed{ZeroAsFloat}(), :q)))))
+        @test d isa MissingProbeValue && d.reason === :wrong_type
+        @test d.inner === ZeroAsFloat && d.observed === Float64
+
+        # A tuple refuses nothing itself: a part that cannot be rebuilt from its
+        # leaves is a miss on the tuple, with the part's refusal as its cause.
+        d = only(diagnostics(failure(() -> build(fed(Probed{Tuple{ZeroArgOnly,Float64}}(), :q)))))
+        @test d isa MissingProbeValue && d.reason === :refused
+        @test d.inner === Tuple{ZeroArgOnly,Float64} && d.cause isa MethodError
 
         # A miss inside an author's `P()` or constructor is the chain's, never
         # framed as theirs nor blamed on the type that called it.
@@ -960,6 +1007,28 @@ function build_port_type_refusals()
         @test d.inner === PartialDefault && d.cause isa UndefKeywordError
         # An interrupt is no user code failing, and passes the frame (§13.2).
         @test failure(() -> build(fed(Probed{InterruptingProbe}(), :q))) isa InterruptException
+    end
+
+    @testset "the lift's constructor that refuses the activation's scalar is framed with the face (§9.3, §13.2)" begin
+        # It admits `Float64` alone, so the nominal build passes and `ProbeDual`
+        # is framed, naming the cell type and the value before the lift.
+        @test build(fed(Probed{FloatOnly{Float64}}(), :q)) isa Build
+        d = diagnostic(failure(() -> build(fed(Probed{FloatOnly{Float64}}(), :q);
+                                           activations = (Float64, ProbeDual))))
+        @test d isa UserCodeFraming && path(d) == "" && d.face === :in
+        @test d.fn == "FloatOnly" && d.inner === FloatOnly{ProbeDual} && d.cause isa ArgumentError
+        @test endswith(d.inputs, "FloatOnly{Float64}(0.0)")
+        # A value that shows as nothing still spells, so the frame stays the lift's.
+        d = diagnostic(failure(() -> build(fed(Probed{QuietOnly{Float64}}(), :q);
+                                           activations = (Float64, ProbeDual))))
+        @test d isa UserCodeFraming && d.face === :in && d.fn == "QuietOnly"
+        @test d.inner === QuietOnly{ProbeDual} && d.inputs == "<shows nothing>"
+    end
+
+    @testset "a component's code that calls the chain is framed at its path, with no face (§9.3, §13.2)" begin
+        d = diagnostic(failure(() -> build(Group((; c = CallsChain())))))
+        @test d isa UserCodeFraming && path(d) == "c" && d.face === nothing
+        @test d.fn == "PartialDefault" && d.inner === PartialDefault && d.cause isa UndefKeywordError
     end
 
     @testset "an opaque leaf is accepted by identity alone (D-237)" begin

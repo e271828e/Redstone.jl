@@ -1,0 +1,4 @@
+1134c1134
+<     isempty(spelling) ? "<shows nothing>" : spelling
+---
+>     spelling

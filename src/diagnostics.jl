@@ -819,7 +819,8 @@ end
 §9.3, D-501: a root input whose declared type the synthesis chain cannot value,
 built by `cell_layout` from the chain's miss on `inner`, the declared type or a
 part of it. `:refused` is a throw out of that type's `zero` or constructor;
-`:wrong_type` a value of another type.
+`:wrong_type` a value of another type, out of a `probe_value` method, a `zero`
+or a `T()`.
 """
 Base.@kwdef struct MissingProbeValue <: Diagnostic
     face::Symbol                               # the root input face
@@ -833,19 +834,29 @@ path(::MissingProbeValue) = ""                 # a root input's path is the root
 # The remedy spells the type with its parameters, so the types are interpolated
 # directly, as `IllegalPortType` does; `_typename` would strip them. It names
 # what the inner type's arm consults: a real takes `zero` and a static array its
-# elements' values, so a `probe_value` method alone reaches either.
+# elements' values, so a `probe_value` method alone reaches either. A `Tuple` or a
+# `NamedTuple` refuses no values itself, so its miss is a part that cannot be
+# rebuilt from its leaves, and names no method on it.
 function message(d::MissingProbeValue)
     head = "root input `$(d.face)` declares `$(d.declared)`, and the build synthesizes " *
            "no probe value for it: "
-    d.reason === :wrong_type &&
-        return head * "the value synthesized for `$(d.inner)` is a `$(d.observed)` — a " *
-               "`probe_value` method returns a value of the type it is called at (§9.3)"
+    if d.reason === :wrong_type
+        source = d.inner <: Real ? "a `probe_value` method or `zero` returned it, and each" :
+                 d.inner <: StaticArray ? "a `probe_value` method returned it, and such a method" :
+                 "a `probe_value` method or the zero-argument constructor `$(d.inner)()` " *
+                 "returned it, and each"
+        return head * "the value synthesized for `$(d.inner)` is a `$(d.observed)` — " * source *
+               " returns a value of the type it is called at (§9.3)"
+    end
     clause = d.inner <: Real ?
         "`$(d.inner)` is a `Real`, which takes `zero`, and `zero` threw — define " *
         "`probe_value(::Type{$(d.inner)})`" :
         d.inner <: StaticArray ?
         "the constructor of `$(d.inner)` refused its elements' probe values — define " *
         "`probe_value(::Type{$(d.inner)})`" :
+        d.inner <: Union{Tuple,NamedTuple} ?
+        "`$(d.inner)` refuses no values of its own, so a part of it cannot be rebuilt " *
+        "from its leaves" :
         "the constructor of `$(d.inner)` refused its fields' probe values — define " *
         "`probe_value(::Type{$(d.inner)})` or a zero-argument constructor `$(d.inner)()`"
     head * clause * " (§9.3)\n  cause: " * sprint(showerror, d.cause)
@@ -1240,7 +1251,8 @@ Base.@kwdef struct UserCodeFraming <: Diagnostic
     path::String = ""                        # empty until the component frame fills it
     fn::String                               # the method's name
     bundle::Vector{Symbol} = Symbol[]        # the bundle's field names; empty for a declaration
-    inputs::String = ""                      # the synthesized inputs as a spelling; empty without `u`
+    inputs::String = ""                      # the synthesized inputs as a spelling; empty without `u`;
+                                             # at a probe value's lift, the value lifted
     face::Union{Nothing,Symbol} = nothing    # a probe value's: the root input, once `cell_layout` fills it
     inner::Any = nothing                     # a probe value's: the type the method was called at (§9.3)
     cause::Exception
@@ -1248,18 +1260,32 @@ end
 path(d::UserCodeFraming) = d.path
 
 # The frame first, the raw throw second: the didactic sentence says where the
-# code ran, and `showerror` on the cause says what it said (§13.2). A probe
-# value's method is `probe_value` at its type or the type's `P()`.
+# code ran, and `showerror` on the cause says what it said (§13.2).
 function message(d::UserCodeFraming)
-    head = d.inner !== nothing ?
-        (d.face === nothing ? "" : "root input `$(d.face)`: ") * "`" *
-        (d.fn == "probe_value" ? "probe_value(::Type{$(d.inner)})" : "$(d.inner)()") *
-        "` threw while the build synthesized a probe value (§9.3, §13.2)" :
+    head = d.inner !== nothing ? _probe_value_frame(d) :
         isempty(d.bundle) ?
         "$(_at_path(d.path)): `$(d.fn)` threw while the build read its declarations (§13.2)" :
         "$(_at_path(d.path)): `$(d.fn)` threw during the build's probe — bundle " *
         _faceset(d.bundle) * (isempty(d.inputs) ? "" : ", inputs $(d.inputs)") * " (§13.2)"
     head * "\n  cause: " * sprint(showerror, d.cause)
+end
+
+# A probe value's frame names the call: the constructor the lift called at the
+# activation's scalar where `inputs` spells the value lifted, else `probe_value`
+# at its type or the type's `P()`. Without a face, a component's code called the
+# chain, and the component frame filled in its path.
+function _probe_value_frame(d::UserCodeFraming)
+    where_ran = d.face === nothing ? "$(_at_path(d.path)): " : "root input `$(d.face)`: "
+    isempty(d.inputs) ||
+        return where_ran * "the constructor of `$(d.inner)` threw while the build lifted " *
+               "the probe value `$(d.inputs)` to the activation's scalar (§9.3, §13.2)"
+    during = d.face === nothing ? "the component's code called the probe-value chain" :
+                                  "the build synthesized a probe value"
+    d.fn == "probe_value" &&
+        return where_ran * "`probe_value(::Type{$(d.inner)})` threw while " * during *
+               " (§9.3, §13.2)"
+    where_ran * "`$(d.inner)()` threw while " * during * "; a method " *
+    "`probe_value(::Type{$(d.inner)})` can state its probe value instead (§9.3, §13.2)"
 end
 
 # ==============================================================================

@@ -1,0 +1,4 @@
+1282c1282
+<     during = d.face === nothing ? "the component's code called the probe-value chain" :
+---
+>     during = d.face === nothing ? "the build synthesized a probe value" :
