@@ -1,0 +1,12 @@
+  [4ec0a83e] Unicode v1.11.0
+  [e66e0078] CompilerSupportLibraries_jll v1.5.5+2
+  [4536629a] OpenBLAS_jll v0.3.30+0
+  [05823500] OpenLibm_jll v0.8.7+0
+  [bea87d4a] SuiteSparse_jll v7.10.1+0
+  [8e850b90] libblastrampoline_jll v5.15.0+0
+        Info Packages marked with ⌃ have new versions available and may be upgradable.
+     Testing Running tests...
+Test Summary: | Pass  Total   Time
+Longitudinal  |  337    337  52.5s
+     Testing RedstoneExamples tests passed 
+EXIT 0

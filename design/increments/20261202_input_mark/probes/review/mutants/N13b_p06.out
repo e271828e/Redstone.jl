@@ -1,0 +1,9 @@
+DiscreteLQRTracker  x           unmarked  loop: cycle     stripped: n_a
+DiscreteLQRTracker  z           marked    loop: other: DiagnosticError: UserCodeFraming: `c`: `y_feedthrough` threw during the build's probe — bundle {s, u, y_s, t, Δt}, inputs (x = [0.0, 0.0], z_ref = [0.0, 0.0]  stripped: cycle
+DiscreteLQRTracker  z_ref       unmarked  loop: cycle     stripped: n_a
+DiscreteLQRTracker  saturation  marked    loop: other: DiagnosticError: UserCodeFraming: `c`: `y_feedthrough` threw during the build's probe — bundle {s, u, y_s, t, Δt}, inputs (x = [0.0, 0.0], z_ref = [0.0, 0.0]  stripped: cycle
+DiscreteLQRTracker  engaged     marked    loop: other: DiagnosticError: UserCodeFraming: `c`: `y_feedthrough` threw during the build's probe — bundle {s, u, y_s, t, Δt}, inputs (x = [0.0, 0.0], z_ref = [0.0, 0.0]  stripped: cycle
+DiscreteLQRTracker  v           marked    loop: other: DiagnosticError: UserCodeFraming: `c`: `y_feedthrough` threw during the build's probe — bundle {s, u, y_s, t, Δt}, inputs (x = [0.0, 0.0], z_ref = [0.0, 0.0]  stripped: cycle
+DiscreteLQRTracker  K_int       marked    loop: other: DiagnosticError: UserCodeFraming: `c`: `y_feedthrough` threw during the build's probe — bundle {s, u, y_s, t, Δt}, inputs (x = [0.0, 0.0], z_ref = [0.0, 0.0]  stripped: cycle
+DiscreteLQRTracker  Tt          marked    loop: other: DiagnosticError: UserCodeFraming: `c`: `y_feedthrough` threw during the build's probe — bundle {s, u, y_s, t, Δt}, inputs (x = [0.0, 0.0], z_ref = [0.0, 0.0]  stripped: cycle
+restored

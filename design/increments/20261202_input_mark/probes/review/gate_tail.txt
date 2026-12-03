@@ -1,0 +1,8 @@
+show          |  244    244  3.6s
+Test Summary: | Pass  Total   Time
+descriptor    |  930    930  20.7s
+Test Summary: | Pass  Total  Time
+precompile    |    1      1  1.5s
+Test Summary: |  Pass  Total      Time
+Redstone      | 11355  11355  16m06.8s
+EXIT 0

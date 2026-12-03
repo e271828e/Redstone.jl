@@ -426,3 +426,71 @@ worktree with no branch, and beside it `input_mark_review_probes/` and
   would show nothing new for a routed runner's cost.
 - The charter's second item reads D-502 for D-499, as section 11 foresaw,
   and the reviewer checks the two `_species` arms on the tip.
+
+**The review's verdict.** No defect in the behavior. The gate read 11355
+of 11355 on Julia 1.13.3 at `8ae278ee`, in 16m07s, and the examples 337 of
+337. The report is `review/report_review.md`, and `probes/review/` holds
+the probes `p01` to `p07`, the mutants' driver with its results, and the
+tails of both runs. M03, M06 and M12 died again on the tip. Of the
+reviewer's seven mutants, N13a died, N04 is equivalent, and N01, N02, N03,
+N07 and N13b survived, which F1 to F3 below answer. All six items of the
+charter hold, apart from the findings.
+
+The coordinator's rulings on the findings:
+
+- **C3. F1 to F4, the missing tests, are accepted.**
+  - F1 is a build sweep over each marked face of the four controllers,
+    with the integral parameters scheduled. It is the build test the two
+    weak pins of section 5 lacked. It must kill N13b, a
+    `DiscreteLQRTracker` that fetches the whole roster in `y_feedthrough`,
+    which a user would meet as a refusal of any scheduled `K_int` or `Tt`.
+  - F2 pins the refusal of a doubled mark, `NoFeedthrough{NoFeedthrough{P}}`.
+  - F3 pins three guards that keep the reason `:no_feedthrough` off a read
+    that no mark explains.
+  - F4 pins a wrong mark past the probe in two more places, inside an
+    event round and on the discrete tier, each with the cursor's frame,
+    since D-502 changed when the cursor names a component. The reads under
+    `Dual` stay unpinned: they go through the same two arms, which M06 and
+    M12 kill, and the reviewer's `p02` and `p03` show them classified.
+- **C4. F5 is accepted: the schema splits `PrimitiveFace`** into an input
+  face that requires `no_feedthrough` and an output face that does not
+  admit it. §13.9 already says so, and the schema calls itself strict
+  about the writer's output, so this conforms the code to the spec. The
+  writer's output does not change, so the format stays 3.0. The inspector
+  has not taken 3.0 yet, which makes this the cheapest time.
+- **C5. F6 and F7 are accepted.** `engage.md` regains its glossary link to
+  the algebraic loop, by rule 19 of the pages. `code_map.md` and the
+  comment over `withheld_faces` stop calling it the mark's one reader.
+- **C6. F8 is declined.** Under `:not_a_type` the diagnostic prints the
+  value under the mark, so `NoFeedthrough{3}` reads "declares 3, which is
+  no type". The reviewer asked for the entry as written, as the other two
+  reasons print it. But `NoFeedthrough{3}` is a type in Julia, and `3` is
+  the thing that is none. The message's remedy, "a value such as `1.0` is
+  written as its type", fits the stripped value. The field's comment in
+  `IllegalPortType` says "the value itself under `:not_a_type`". The user
+  may overturn this: it is one word in `classify_tier`.
+- **C7. N04 is an acceptable survivor.** The bundle is gathered by its
+  field names alone, so the input group's address that `compile` stores
+  for a bundle with no `u` goes unread.
+- **C8. The fixer is a fresh high-tier agent in a scratch worktree**,
+  `/Users/miguel/.julia/dev/Redstone.jl-worktrees/input_mark_fix`, cut at
+  `42165be4`, with `input_mark_fix_probes/` and `input_mark_fix_notes.md`
+  beside it, which join the scratch to clear. It commits nothing. It runs
+  the routed runners and shows each new test red under its mutant. The
+  coordinator applies its patch on the tip, since three sessions land
+  commits on the real tree tonight, and the reviewer runs the gate on the
+  landed commit at the delta check.
+
+Left for the user, with no action taken:
+
+- A bare `NoFeedthrough`, written with no parameter, is refused as
+  `AbstractAtRoot` or `WireTypeMismatch`, never in the mark's own words.
+  A bare `Pinned` behaves the same way and did before this increment. A
+  refusal in words would cover both markers.
+- A stage that tests `haskey(u, :v)` on a marked face takes the branch for
+  an absent field, and nothing throws. The guarantee of D-500 is about a
+  read, and this is no read. The reviewer judged it the author's own
+  defensive code.
+- The reviewer did not run the docs builds, the allocation sweeps or the
+  record's other 20 mutants on the tip, by C2. The gate covers the 0 B
+  tests, and the fixer runs the page's build for F6.
