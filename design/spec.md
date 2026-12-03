@@ -5842,6 +5842,21 @@ a static array never consult `T()`. A real is one leaf, and `zero` values it.
 A static array type has a zero-argument method that throws for every size but
 zero.
 
+**A parametric type with no `T()` of its own takes the one its unparameterized
+name has** ([D-503][d-503]). An author often writes the default once for the whole
+family, as `RQuat()` for every `RQuat{T}`, and that method is none of
+`RQuat{Float64}`'s. The build calls it where the declared type has no
+zero-argument method, and keeps the value where it is of the declared type. A
+value of another type states no default for the declared one, and the build
+goes on to the fields' probe values. A throw out of the method is framed as a
+`T()`'s throw is.
+
+The chain trusts a constructor that returns. A constructor that projects its
+arguments onto its invariant where another would refuse them, as a normalizing
+one does, can turn the fields' probe values into a value outside that
+invariant, and no check finds it ([D-503][d-503]). Such a type states its default
+through `T()` or a `probe_value` method.
+
 `probe_value` is overridable, and **an author's method wins at any depth**
 ([D-501][d-501]). The chain values every part through `probe_value`, so a method on an
 element type also serves the arrays and structs that hold it. A type whose
@@ -18634,6 +18649,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-500]: log.md#d-500--mark-an-input-that-no-output-stage-reads-with-nofeedthroughp
 [d-501]: log.md#d-501--mirror-the-leaf-walk-in-probe_values-chain-and-synthesize-at-the-declared-type
 [d-502]: log.md#d-502--clear-the-execution-cursors-component-as-each-dispatch-returns
+[d-503]: log.md#d-503--consult-the-unparameterized-names-zero-argument-constructor-in-probe_values-chain
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

@@ -401,3 +401,44 @@ worktrees `probe_value` and `probe_value_review` under
 `probe_value_review_probes/`, `probe_value_fix_probes/`,
 `probe_value_notes.md`, `probe_value_record.md` and the two
 `probe_value_report_*.md` beside them.
+
+## 12. The user's reading and rulings, 2026-12-03
+
+A second coordinator read the record, both review reports and the code
+cold, probed the three open questions on master at `e54cb23e`, and put
+its reading to the user. The commits through `bcc71b70` were on origin by
+then.
+
+- **A1 to A7 are ratified.** Two wordings go in with them, both in the
+  lift's frame, which `_probe_value_frame` renders.
+  - **On A6.** The sentence says the constructor of the cell type threw,
+    which is false where a part's constructor threw. It says that
+    rebuilding the type at the activation's scalar threw, which is true at
+    every raiser.
+  - **On A2.** The frame names no remedy. It names two: a constructor that
+    takes any scalar, and `Pinned` on the entry.
+- **X1 is ruled as the coordinator of section 10 recommended**, and D-503
+  carries it. Where the declared type has no zero-argument method, the
+  chain calls its unparameterized name's and keeps the value where it is
+  of the declared type. Three facts of the probe shaped the rule
+  (`../20261203_walk_refusals/probes/p01_open_questions`):
+  - `@kwdef` on a parametric type defines the concrete type's method too,
+    so the gap is the hand-written `RQuat() = …` alone;
+  - `NamedTuple()` exists and returns the empty one, so a value of
+    another type must fall through to the fields and be no miss;
+  - a normalizing type with no default at all still takes a NaN, which
+    the rule does not touch. The user accepted that. No check of the
+    value's leaves is added, since a probe value never reaches a run, and
+    §9.3 and D-503 now say what a projecting constructor does.
+- **X2 and X3 leave this increment.** The probe found them wider than
+  section 10 has them, and one gap: placement does not refuse every type
+  the leaf walk cannot rebuild. The user settled a shape of three changes,
+  which is its own increment, `../20261203_walk_refusals/`, with its
+  record `notes_walk_refusals.md`. Its constructor check will refuse some
+  of this increment's fixtures at placement, such as `Q4` inside a
+  `Tuple`, so its prototype is cut after D-503's code lands.
+
+What is left: D-503's code with the two wordings, built in the fresh
+scratch worktree `../Redstone.jl-worktrees/probe_value_x1`, its delta
+check, the user's diff-verification, the push, and the clearing of the
+scratch, which that worktree and its probes join.
