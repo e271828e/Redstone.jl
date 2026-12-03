@@ -1,0 +1,11 @@
+WIRES pairs        fleet  10 root  0.845 s first build   3.816 s second  0.631 s root inputs 50 type 52876 chars
+    first build compiles 430 methods in 3.28 s; 0 name the root, 0.00 s
+WIRES nospecialize fleet  10 root  0.737 s first build   3.938 s second  0.635 s root inputs 50 type 52869 chars
+    first build compiles 443 methods in 3.39 s; 0 name the root, 0.00 s
+WIRES loop         fleet  10 root  0.740 s first build   5.807 s second  0.633 s root inputs 50 type 52889 chars
+    first build compiles 446 methods in 5.22 s; 1 name the root, 1.69 s
+        1694.2 ms  Main.var"#looped##0#looped##1"{NTuple{10, Symbol}}, Redstone.Group{NamedTuple{(:a1, :a2, :
+WIRES closure      fleet  10 root  0.743 s first build  10.909 s second  0.640 s root inputs 50 type 52891 chars
+    first build compiles 446 methods in 10.28 s; 2 name the root, 6.95 s
+        4288.5 ms  typeof(Base.grow_to!), Array{Pair{String, String}, 1}, Base.Iterators.Flatten{Base.Generat
+        2656.9 ms  Main.var"#root_of##4#root_of##5"{NTuple{10, Symbol}}, Redstone.Group{NamedTuple{(:a1, :a2,

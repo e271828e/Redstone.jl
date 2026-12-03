@@ -212,21 +212,41 @@ breaking user code, and each may benefit from user feedback first.
   the entries carry beyond that. It follows the named ports' increment,
   whose record holds the finding as F7:
   `design/increments/20261203_named_ports/notes_named_ports.md`.
-- **The build's time on a large model.** A warm build of the examples'
-  aircraft under `flight_modes`, 33 components, takes 9.1 ms at the
-  activations `(Float64, ProbeDual)`. A fleet of ten of them under one
-  root, 330 components, takes 626 ms. That is 69 times as long for 10 times
-  the components, near the square of the count. Both figures are the best
-  of five on Julia 1.13.3, taken on 2026-12-03 at `e54cb23e`, and they are
-  the only two points. The cause is unknown. The fleet's root passes every
-  aircraft's inputs through with `input_passthrough`, so one wide level's
-  wiring is a candidate beside the build's own passes, and neither was
-  examined. The item times each step of the build on fleets of several
-  sizes, and on a deep model of the same count, to find which step grows
-  and whether a level's width or the count of components drives it. The
-  first build of a session, which compiles, is unmeasured. The fleet is
-  built as in
-  `design/reports/20261203_cursor_forced_interrupt_and_chain/probes/ab_aircraft.jl`.
+- **The build's time on a large model** (§9.1, D-315). A warm build of the
+  examples' aircraft under `flight_modes`, 33 components, takes 9 ms at the
+  activations `(Float64, ProbeDual)`. A fleet of ten under one root takes
+  614 ms and a fleet of forty 32 s, with the cube of the count. The cause
+  is found. `terminal_producer` finds a level and a parent by linear
+  search, so one call costs time in proportion to the count, and
+  `cell_layout` resolves every input face of the model once per root
+  input. A level's width does not matter. Three changes are left, each
+  measured on a prototype. The first groups each root input's consumers in
+  one pass, in `cell_layout` and in `_check_wires`. It is local to
+  `src/build.jl` and gives 116 ms at ten aircraft, and the user took it as
+  a loose fix on 2026-12-03. The second gives `Structure` index tables for
+  the lookups. With the first it gives 104 ms at ten aircraft and 0.44 s at
+  forty. It is a ruling beside D-315 first, which says that `Structure`
+  holds no resolved table. The third is the Kahn loop of `_outputs`, a
+  square with a small constant. The figures, the four shapes measured, the
+  prototypes' patches and what was not measured are
+  `design/reports/20261203_build_time_large_model/report.md`.
+- **The first build's compile on a heavy root** (§9.7, D-289). The first
+  build of a session takes about 3.5 s for the examples' aircraft and 14 to
+  15 s for a fleet of ten, against 0.6 s warm. The growth is LLVM's time on
+  methods that move the root by value, about 0.1 s per aircraft and per
+  method. It ends at eleven aircraft, where the root passes 32 kB and Julia
+  stops storing it inline. Two sites of the framework compile for the
+  root's type: the table of instances in `Structure`'s constructor, through
+  `Base` methods, and a `Group`'s three wire declarations. A prototype of
+  both, thirteen lines, leaves no method of the framework typed by the
+  root, and the fleet with plain wires then builds first in 3.8 s. The user
+  took the first site as a loose fix on 2026-12-03, and the second is
+  proposed. Two questions follow them: whether D-289's specialization test
+  should count such methods, and what the documentation says of a wire
+  function on a large root, where a closure over a generator still costs
+  7 s. Section 6 of
+  `design/reports/20261203_build_time_large_model/report.md` holds the
+  figures and the patches.
 
 ## Deviations
 

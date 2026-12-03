@@ -1,0 +1,80 @@
+COUNTS fleet 10 components 330 levels 91 root_inputs 50 input_faces 660 ports 490 wires 1290 widest_level 10 children
+LOOKUPS terminal_producer 7.83 us a call over 660 faces, index_of 0.37 us a call
+LOOKUPS terminal_producer allocates 15087 bytes a call
+ Count  Overhead File                                                                                                                             Line Function
+ =====  ======== ====                                                                                                                             ==== ========
+    63         0 @Redstone/src/structure.jl                                                                                                      1067 terminal_producer(structure::Redstone.Structure, face::Tuple{String, Symbol})
+    65         0 @Redstone/src/assembly.jl                                                                                                         33 leaf_declarations(comp::Any)
+    66         0 @Redstone/src/assembly.jl                                                                                                        853 _walked_children(base::String, assembly::Any)
+    66        66 @Base/iddict.jl                                                                                                                   92 get
+    67         0 @Redstone/src/structure.jl                                                                                                       632 (::Redstone.var"#_walk!##2#_walk!##3"{Redstone.StructureDraft, String, @NamedTuple{anchor:
+    68         0 @Base/iterators.jl                                                                                                              1301 iterate
+    68         0 @Base/strings/substring.jl                                                                                                       252 _string(::String, ::Vararg{String})
+    70        70 @Base/tuple.jl                                                                                                                    33 getindex
+    70         0 @Base/strings/substring.jl                                                                                                       259 _string(::String, ::Vararg{String})
+    70         0 @Base/iterators.jl                                                                                                              1324 iterate
+    73        73 @Base/int.jl                                                                                                                      87 +
+    73         0 @Redstone/src/assembly.jl                                                                                                        297 resolve_terminal
+    75         0 @Base/strings/substring.jl                                                                                                       263 _string(::String, ::Vararg{String})
+    79         0 @Redstone/src/structure.jl                                                                                                        56 resolve_dest(draft::Redstone.StructureDraft, entry::String, base::String, assembly::Any, p
+    80         0 @Redstone/src/structure.jl                                                                                                       647 (::Redstone.var"#_walk!##2#_walk!##3"{Redstone.StructureDraft, String, @NamedTuple{anchor:
+    80         0 @Redstone/src/structure.jl                                                                                                        95 _fanout(draft::Redstone.StructureDraft, entry::String, base::String, comp::Any, inner::Str
+    84        74 @Redstone/src/build.jl                                                                                                            29 keyed_ins
+    89        39 @Base/reflection.jl                                                                                                              298 invoke_default_compiler(::Symbol, ::Type, ::Vararg{Any})
+   100         0 @Redstone/src/structure.jl                                                                                                      1020 #_level_index##0
+   122         0 @Redstone/src/structure.jl                                                                                                      1019 _level_index
+   133        42 none                                                                                                                               ? (::Redstone.var"#_root_input_cell##0#_root_input_cell##1"{Redstone.Structure, Vector{Redst
+   138         2 @Base/array.jl                                                                                                                  2454 findnext
+   149        78 @Base/tuple.jl                                                                                                                    74 iterate
+   154         0 @Redstone/src/assembly.jl                                                                                                         59 classify(path::String, comp::Any)
+   161        53 @Base/reflection.jl                                                                                                              960 which(f::Any, t::Any)
+   190         2 @Base/generator.jl                                                                                                                48 iterate
+   230        14 @Redstone/src/declare.jl                                                                                                         814 _declares(::Function, ::Any)
+   282         0 @Redstone/src/structure.jl                                                                                                       595 (::Redstone.var"#_walk!##2#_walk!##3"{Redstone.StructureDraft, String, @NamedTuple{anchor:
+   305       305 @Base/strings/string.jl                                                                                                          190 ==
+   320         0 @Redstone/src/structure.jl                                                                                                       440 flatten_tree!
+   320         0 @Redstone/src/structure.jl                                                                                                       442 #flatten_tree!##0
+   320         0 @Redstone/src/structure.jl                                                                                                       575 _walk!(draft::Redstone.StructureDraft, path::String, comp::Any, scope::@NamedTuple{anchor:
+   329         0 @Redstone/src/build.jl                                                                                                           782 (::Redstone.var"#355#356"{Tuple{DataType, DataType}, Vector{Redstone.Diagnostic}})()
+   426         0 @Redstone/src/declare.jl                                                                                                        1152 at_component(thunk::Function, path::String)
+   574         0 @Redstone/src/structure.jl                                                                                                      1065 terminal_producer(structure::Redstone.Structure, face::Tuple{String, Symbol})
+   613         0 @Base/strings/substring.jl                                                                                                       253 _string(::String, ::Vararg{String})
+   613       609 @Base/strings/string.jl                                                                                                          136 _string_n
+   655         0 @Base/iterators.jl                                                                                                              1305 iterate
+   723         0 @Base/anyall.jl                                                                                                                  210 _all(f::Redstone.var"#_root_input_cell##6#_root_input_cell##7"{ForwardDiff.Dual{Redstone.P
+   758         0 @Redstone/src/build.jl                                                                                                          1037 _activate(structure::Redstone.Structure, outputs::Redstone.Outputs, nominal::Redstone.Acti
+   786         0 @Redstone/src/build.jl                                                                                                           799 (::Redstone.var"#355#356"{Tuple{DataType, DataType}, Vector{Redstone.Diagnostic}})()
+   786         0 @Redstone/src/build.jl                                                                                                           973 activation(build::Redstone.Build, ::Type{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}})
+   894         0 @Redstone/src/structure.jl                                                                                                      1056 terminal_producer(structure::Redstone.Structure, face::Tuple{String, Symbol})
+   952         0 @Base/iterators.jl                                                                                                              1328 iterate
+  1009         0 @Redstone/src/build.jl                                                                                                          1012 _nominal(structure::Redstone.Structure)
+  1023         0 @Base/anyall.jl                                                                                                                  217 _all(f::Redstone.var"#_root_input_cell##6#_root_input_cell##7"{ForwardDiff.Dual{Redstone.P
+  1093         0 @Redstone/src/build.jl                                                                                                           795 (::Redstone.var"#355#356"{Tuple{DataType, DataType}, Vector{Redstone.Diagnostic}})()
+  1211         0 @Redstone/src/assembly.jl                                                                                                         77 _join
+  1211         0 @Base/strings/basic.jl                                                                                                           261 *
+  1211       296 @Base/strings/substring.jl                                                                                                       234 string
+  1394         0 @Redstone/src/structure.jl                                                                                                      1024 #_parent_index##2
+  1395         0 @Base/anyall.jl                                                                                                                  124 _any
+  1434         0 @Redstone/src/structure.jl                                                                                                      1024 #_parent_index##0
+  1435         0 @Base/reducedim.jl                                                                                                              1010 any
+  1435         0 @Base/reducedim.jl                                                                                                              1010 #any#767
+  1437         0 @Base/array.jl                                                                                                                  2454 findnext(testf::Redstone.var"#_parent_index##0#_parent_index##1"{String}, A::Vector{Redsto
+  1468         0 @Redstone/src/structure.jl                                                                                                      1023 _parent_index
+  1596         0 none                                                                                                                               ? #_root_input_cell##4
+  1603         0 @Base/iterators.jl                                                                                                               547 iterate
+  1616         0 @Base/generator.jl                                                                                                                45 iterate
+  1621         8 @Base/array.jl                                                                                                                  2505 findfirst
+  1746         0 @Redstone/src/build.jl                                                                                                           424 cell_layout(structure::Redstone.Structure, decls::Vector{Redstone.Decls}, ::Type{ForwardDi
+  1746         0 @Redstone/src/build.jl                                                                                                           530 _root_input_cell(structure::Redstone.Structure, decls::Vector{Redstone.Decls}, root_index:
+  1746         0 @Base/anyall.jl                                                                                                                  202 all(f::Function, itr::Base.Iterators.Flatten{Base.Generator{Base.Iterators.Enumerate{Vecto
+  2251         0 @Base/client.jl                                                                                                                  577 _start()
+  2251         0 @Base/client.jl                                                                                                                  344 exec_options(opts::Base.JLOptions)
+  2251         0 @Base/Base.jl                                                                                                                    309 include(mod::Module, _path::String)
+  2251         0 @Base/loading.jl                                                                                                                3124 _include(mapexpr::Function, mod::Module, _path::String)
+  2251         0 @Base/loading.jl                                                                                                                3064 include_string(mapexpr::typeof(identity), mod::Module, code::String, filename::String)
+  2251         0 @Base/boot.jl                                                                                                                    489 eval(m::Module, e::Any)
+  2251         0 /private/tmp/claude-501/-Users-miguel--julia-dev-Redstone-jl/53951f63-37db-41fd-b9ed-14352d687482/scratchpad/probes/profile.jl    30 top-level scope
+  2251         0 @Redstone/src/build.jl                                                                                                           767 kwcall(::@NamedTuple{activations::Tuple{DataType, DataType}}, ::typeof(Redstone.build), ro
+  2251         0 @Redstone/src/build.jl                                                                                                           779 build(root::Redstone.AbstractComponent; activations::Tuple{DataType, DataType})
+  2251         1 @Base/scopedvalues.jl                                                                                                            324 with(::Redstone.var"#355#356"{Tuple{DataType, DataType}, Vector{Redstone.Diagnostic}}, ::P
+Total snapshots: 3149. Utilization: 100% across all threads and tasks. Use the `groupby` kwarg to break down by thread and/or task.

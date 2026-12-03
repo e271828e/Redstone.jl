@@ -1,0 +1,35 @@
+COUNTS fleet 10 components 330 levels 91 root_inputs 50 input_faces 660 ports 490 wires 1290 widest_level 10 children
+LOOKUPS terminal_producer 0.08 us a call over 660 faces, index_of 0.01 us a call
+LOOKUPS terminal_producer allocates 390 bytes a call
+ Count  Overhead File                                                                                                                             Line Function
+ =====  ======== ====                                                                                                                             ==== ========
+    62         0 @Redstone/src/assembly.jl                                                                                                        297 resolve_terminal
+    63         0 @Redstone/src/build.jl                                                                                                           798 (::Redstone.var"#351#352"{Tuple{DataType, DataType}, Vector{Redstone.Diagnostic}})()
+    63        63 @Base/iddict.jl                                                                                                                   92 get
+    64         0 @Redstone/src/assembly.jl                                                                                                        853 _walked_children(base::String, assembly::Any)
+    67         0 @Redstone/src/structure.jl                                                                                                       658 (::Redstone.var"#_walk!##2#_walk!##3"{Redstone.StructureDraft, String, @NamedTuple{anchor:
+    84        45 @Base/reflection.jl                                                                                                              298 invoke_default_compiler(::Symbol, ::Type, ::Vararg{Any})
+   102         0 @Redstone/src/assembly.jl                                                                                                         33 leaf_declarations(comp::Any)
+   131         0 @Redstone/src/structure.jl                                                                                                        95 _fanout(draft::Redstone.StructureDraft, entry::String, base::String, comp::Any, inner::Str
+   132         0 @Redstone/src/structure.jl                                                                                                       673 (::Redstone.var"#_walk!##2#_walk!##3"{Redstone.StructureDraft, String, @NamedTuple{anchor:
+   132         0 @Redstone/src/structure.jl                                                                                                        56 resolve_dest(draft::Redstone.StructureDraft, entry::String, base::String, assembly::Any, p
+   204       106 @Base/reflection.jl                                                                                                              960 which(f::Any, t::Any)
+   213         0 @Redstone/src/assembly.jl                                                                                                         59 classify(path::String, comp::Any)
+   267        11 @Redstone/src/declare.jl                                                                                                         814 _declares(::Function, ::Any)
+   278         0 @Redstone/src/structure.jl                                                                                                       621 (::Redstone.var"#_walk!##2#_walk!##3"{Redstone.StructureDraft, String, @NamedTuple{anchor:
+   359         0 @Redstone/src/structure.jl                                                                                                       466 flatten_tree!
+   359         0 @Redstone/src/structure.jl                                                                                                       468 #flatten_tree!##0
+   359         0 @Redstone/src/structure.jl                                                                                                       601 _walk!(draft::Redstone.StructureDraft, path::String, comp::Any, scope::@NamedTuple{anchor:
+   366         0 @Redstone/src/build.jl                                                                                                           785 (::Redstone.var"#351#352"{Tuple{DataType, DataType}, Vector{Redstone.Diagnostic}})()
+   442         0 @Redstone/src/declare.jl                                                                                                        1152 at_component(thunk::Function, path::String)
+   488         0 @Base/client.jl                                                                                                                  577 _start()
+   488         0 @Base/client.jl                                                                                                                  344 exec_options(opts::Base.JLOptions)
+   488         0 @Base/Base.jl                                                                                                                    309 include(mod::Module, _path::String)
+   488         0 @Base/loading.jl                                                                                                                3124 _include(mapexpr::Function, mod::Module, _path::String)
+   488         0 @Base/loading.jl                                                                                                                3064 include_string(mapexpr::typeof(identity), mod::Module, code::String, filename::String)
+   488         0 @Base/boot.jl                                                                                                                    489 eval(m::Module, e::Any)
+   488         0 /private/tmp/claude-501/-Users-miguel--julia-dev-Redstone-jl/53951f63-37db-41fd-b9ed-14352d687482/scratchpad/probes/profile.jl    30 top-level scope
+   488         0 @Redstone/src/build.jl                                                                                                           770 kwcall(::@NamedTuple{activations::Tuple{DataType, DataType}}, ::typeof(Redstone.build), ro
+   488         0 @Redstone/src/build.jl                                                                                                           782 build(root::Redstone.AbstractComponent; activations::Tuple{DataType, DataType})
+   488         0 @Base/scopedvalues.jl                                                                                                            324 with(::Redstone.var"#351#352"{Tuple{DataType, DataType}, Vector{Redstone.Diagnostic}}, ::P
+Total snapshots: 519. Utilization: 100% across all threads and tasks. Use the `groupby` kwarg to break down by thread and/or task.

@@ -1,0 +1,28 @@
+FLEET   1 components    33 build       9.05 ms  steps' sum       9.02 ms
+FLEET   2 components    66 build      22.18 ms  steps' sum      21.86 ms
+FLEET   5 components   165 build     115.05 ms  steps' sum     111.21 ms
+FLEET  10 components   330 build     614.43 ms  steps' sum     607.29 ms
+FLEET  20 components   660 build    4206.93 ms  steps' sum    4199.71 ms
+FLEET  40 components  1320 build   32497.11 ms  steps' sum   32200.05 ms
+
+step                                 1         2         5        10        20        40   order
+StructureDraft                   0.001     0.001     0.003     0.005     0.001     0.001    0.41
+flatten_tree!                    5.727    12.052    31.626    66.232   134.866   311.794    1.21
+_check_trial_binding             0.002     0.002     0.004     0.007     0.010     0.022    1.16
+_check_event_declarations        0.006     0.009     0.022     0.041     0.082     0.161    0.98
+_check_wires                     0.536     1.104     3.513     9.451    29.256   105.278    1.85
+Structure                        0.024     0.035     0.092     0.168     0.248     0.482    0.96
+N _declarations                  0.155     0.302     0.747     1.467     2.966     5.900    0.99
+N _mstores                       0.005     0.008     0.020     0.036     0.072     0.143    0.99
+N _workspaces                    0.018     0.035     0.086     0.168     0.336     0.665    0.99
+N probe_stage1                   0.084     0.142     0.353     0.666     1.282     2.600    1.02
+N _outputs                       0.232     0.545     2.011     5.928    20.225    73.538    1.86
+N cell_layout                    0.522     2.882    37.973   292.053  2277.252 18264.445    3.00
+N probe_stage2                   0.684     1.435     4.593    11.960    36.719   134.731    1.88
+N probe_events                   0.029     0.053     0.140     0.264     0.506     1.013    1.00
+D _declarations                  0.169     0.307     0.778     1.484     2.964     5.871    0.99
+D _mstores                       0.004     0.008     0.018     0.034     0.069     0.132    0.94
+D _workspaces                    0.018     0.035     0.085     0.168     0.333     0.653    0.97
+D probe_stage1                   0.038     0.060     0.158     0.278     0.523     1.019    0.96
+D cell_layout                    0.432     2.174    26.968   211.844  1677.624 13244.846    2.98
+D probe_stage2                   0.336     0.669     2.025     5.032    14.375    46.752    1.70

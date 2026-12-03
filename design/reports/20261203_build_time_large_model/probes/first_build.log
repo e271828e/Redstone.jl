@@ -1,0 +1,6 @@
+FIRST fleet   1  load+trim   4.96 s  root   5.301 s (compile   5.299)  first build    3.748 s (compile   3.716)  second    0.011 s
+FIRST fleet   1  load+trim   5.04 s  root   6.911 s (compile   6.909)  first build    3.647 s (compile   3.616)  second    0.010 s
+FIRST fleet   2  load+trim   4.95 s  root   5.868 s (compile   5.866)  first build    5.574 s (compile   5.526)  second    0.024 s
+FIRST fleet   5  load+trim   4.73 s  root   5.918 s (compile   5.916)  first build    8.922 s (compile   8.743)  second    0.137 s
+FIRST fleet  10  load+trim   4.71 s  root   6.383 s (compile   6.380)  first build   14.604 s (compile  13.855)  second    0.670 s
+FIRST fleet  20  load+trim   5.14 s  root   9.563 s (compile   9.558)  first build   10.443 s (compile   4.454)  second    5.508 s

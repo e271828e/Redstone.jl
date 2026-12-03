@@ -1,0 +1,20 @@
+--- snap_r/src/assembly.jl	2026-12-03 21:06:01
++++ snap_t/src/assembly.jl	2026-12-03 21:08:18
+@@ -994,11 +994,12 @@
+ # assembly's declaration body does: the passthrough helpers get the assembly
+ # they take, and their warnings reach the build's list. `g` is untyped so that
+ # no function of the package but the five declarations dispatches on a `Group`.
+-_declared(fn::Function, g) = _entries(fn(g))
+-_declared(wires, g) = wires
++# PROTOTYPE: the group unspecialized on the way to the wire function.
++_declared(fn::Function, @nospecialize(g)) = _entries(fn(g))
++_declared(wires, @nospecialize(g)) = wires
+ 
+-local_wires(g::Group) = _declared(g.local_wires, g)
+-input_wires(g::Group) = _declared(g.input_wires, g)
+-output_wires(g::Group) = _declared(g.output_wires, g)
++local_wires(@nospecialize(g::Group)) = _declared(getfield(g, :local_wires), g)
++input_wires(@nospecialize(g::Group)) = _declared(getfield(g, :input_wires), g)
++output_wires(@nospecialize(g::Group)) = _declared(getfield(g, :output_wires), g)
+ sample_times(g::Group) = g.sample_times
+ transparent_container(::Group) = :children  # COV_EXCL_LINE

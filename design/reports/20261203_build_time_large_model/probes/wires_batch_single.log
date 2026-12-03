@@ -1,0 +1,7 @@
+WIRES single       fleet  10 root  0.776 s first build   8.556 s second  0.664 s root inputs 50 type 52903 chars
+    first build compiles 487 methods in 7.94 s; 3 name the root, 3.76 s
+        1752.5 ms  Type{Base.Dict{String, Redstone.AbstractComponent}}, Pair{String, Redstone.Group{NamedTupl
+        1171.1 ms  Type{Pair{A, B} where B where A}, String, Redstone.Group{NamedTuple{(:a1, :a2, :a3, :a4, :
+         837.8 ms  typeof(Redstone.input_wires), Redstone.Group{NamedTuple{(:a1, :a2, :a3, :a4, :a5, :a6, :a7
+WIRES single       fleet  10 root  0.831 s first build   3.899 s second  0.632 s root inputs 50 type 52903 chars
+    first build compiles 443 methods in 3.35 s; 0 name the root, 0.00 s

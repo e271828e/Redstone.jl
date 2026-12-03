@@ -1,0 +1,111 @@
+diff -ru snap/src/structure.jl snap_a/src/structure.jl
+--- snap/src/structure.jl	2026-12-03 12:46:54
++++ snap_a/src/structure.jl	2026-12-03 13:09:22
+@@ -211,6 +211,31 @@
+ # stored under a primitive's or an assembly's input face. The component index
+ # `ci` is the position in `components`; nothing pushes into a `Structure`'s
+ # vectors after construction.
++# PROTOTYPE: the tables the lookups read, built once at construction.
++struct StructureIndex
++    components::Dict{String,Int}           # component path => `ci`
++    levels::Dict{String,Int}               # level path => its row
++    parents::Dict{String,Int}              # child path => its parent's row
++    wires::Vector{Dict{Tuple{String,Symbol},Tuple{String,Symbol}}}   # per level: consumer => producer
++end
++
++function StructureIndex(components, levels)
++    parents = Dict{String,Int}()
++    wires = Dict{Tuple{String,Symbol},Tuple{String,Symbol}}[]
++    for (k, level) in enumerate(levels)
++        for child in level.children
++            get!(parents, _join(level.path, child.segment), k)
++        end
++        into = Dict{Tuple{String,Symbol},Tuple{String,Symbol}}()
++        for (producer, consumer) in level.wires
++            get!(into, consumer, producer)
++        end
++        push!(wires, into)
++    end
++    StructureIndex(Dict(entry.path => ci for (ci, entry) in enumerate(components)),
++                   Dict(level.path => k for (k, level) in enumerate(levels)), parents, wires)
++end
++
+ """
+     Structure
+ 
+@@ -247,6 +272,7 @@
+     root_inputs::Vector{Symbol}            # root input faces, in order
+     root_types::Vector{Type}               # per root input: the type the wire pass fixed (D-236, D-261)
+     levels::Vector{LevelEntry}             # one per assembly, in walk pre-order, the root first (D-315)
++    index::StructureIndex                  # PROTOTYPE: the lookups' tables, derived from the rows above
+ end
+ 
+ # The structure step's accumulator, disposable: the per-component columns and
+@@ -292,7 +318,7 @@
+                    Dict{String,Vector{Pair{Tuple{String,Symbol},Tuple{String,Symbol}}}}())
+ 
+ function index_of(structure::Structure, path::String)
+-    ci = findfirst(entry -> entry.path == path, structure.components)
++    ci = get(structure.index.components, path, nothing)
+     ci === nothing && throw(InternalInvariant("no component at path `$path`"))
+     ci
+ end
+@@ -508,12 +534,12 @@
+     isempty(levels) &&
+         push!(levels, LevelEntry("", draft.root, Child[],
+                                  Pair{Tuple{String,Symbol},Tuple{String,Symbol}}[]))
+-    Structure([ComponentEntry(path, instance, tier, rates, timing)
+-               for (path, instance, tier, rates, timing) in
+-                   zip(draft.paths, draft.instances, Vector{Tier}(draft.tiers),
+-                       draft.rates, draft.timings)],
+-              draft.anchors, draft.scopes, draft.root_inputs, Vector{Type}(root_types),
+-              levels)
++    components = [ComponentEntry(path, instance, tier, rates, timing)
++                  for (path, instance, tier, rates, timing) in
++                      zip(draft.paths, draft.instances, Vector{Tier}(draft.tiers),
++                          draft.rates, draft.timings)]
++    Structure(components, draft.anchors, draft.scopes, draft.root_inputs, Vector{Type}(root_types),
++              levels, StructureIndex(components, levels))
+ end
+ 
+ # `chain` is the links above `comp`, outermost first, and `link` its own — the
+@@ -1016,13 +1042,11 @@
+ 
+ # The index of the level row at `path`, `nothing` at a primitive's path. A
+ # primitive root has the one row, with no children.
+-_level_index(structure::Structure, path::String) =
+-    findfirst(level -> level.path == path, structure.levels)
++_level_index(structure::Structure, path::String) = get(structure.index.levels, path, nothing)
+ 
+ # The index of the level row declaring the child at `path`, `nothing` at the root.
+-_parent_index(structure::Structure, path::String) =
+-    findfirst(level -> any(child -> _join(level.path, child.segment) == path, level.children),
+-              structure.levels)
++_parent_index(structure::Structure, path::String) = get(structure.index.parents, path, nothing)
++_wire_into(structure::Structure, k::Int, face::Tuple{String,Symbol}) = get(structure.index.wires[k], face, nothing)
+ 
+ # The producer of the wire `level` declares into `face`, or `nothing`.
+ function _wire_into(level::LevelEntry, face::Tuple{String,Symbol})
+@@ -1051,11 +1075,11 @@
+ function terminal_producer(structure::Structure, face::Tuple{String,Symbol})
+     path = first(face)
+     k = _level_index(structure, path)
+-    producer = k === nothing ? nothing : _wire_into(structure.levels[k], face)
++    producer = k === nothing ? nothing : _wire_into(structure, k, face)
+     if producer === nothing
+         k = _parent_index(structure, path)
+         k === nothing && return face
+-        producer = _wire_into(structure.levels[k], face)
++        producer = _wire_into(structure, k, face)
+         producer === nothing && return face
+     end
+     while true
+@@ -1067,7 +1091,7 @@
+             k = _level_index(structure, producer_path)
+             k === nothing && return producer                # a primitive's port
+         end
+-        producer = _wire_into(structure.levels[k], producer)
++        producer = _wire_into(structure, k, producer)
+     end
+ end
+ 

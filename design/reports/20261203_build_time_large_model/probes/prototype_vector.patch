@@ -1,0 +1,25 @@
+--- snap/src/structure.jl	2026-12-03 12:46:54
++++ snap_r/src/structure.jl	2026-12-03 21:06:01
+@@ -491,14 +491,19 @@
+ # `Structure`'s vector after this call.
+ function Structure(draft::StructureDraft, root_types::Vector{Any})
+     # One row per level path, its instance off its parent's child list.
+-    instances_by_path = Dict{String,AbstractComponent}("" => draft.root)
++    # PROTOTYPE: the instances in a vector, which `push!` enters without a
++    # specialization on their types, and the paths in a table of indices.
++    held = AbstractComponent[]
++    push!(held, draft.root)
++    slot_by_path = Dict{String,Int}("" => 1)
+     for (parent_path, (kids, _)) in draft.child_lists, (segment, kid) in kids
+-        instances_by_path[_join(parent_path, segment)] = kid
++        push!(held, kid)
++        slot_by_path[_join(parent_path, segment)] = length(held)
+     end
+     levels = LevelEntry[]
+     for path in draft.level_paths
+         kids, fields = draft.child_lists[path]
+-        push!(levels, LevelEntry(path, instances_by_path[path],
++        push!(levels, LevelEntry(path, held[slot_by_path[path]],
+                                  [Child(segment, field, kid)
+                                   for ((segment, kid), field) in zip(kids, fields)],
+                                  draft.wires[path]))

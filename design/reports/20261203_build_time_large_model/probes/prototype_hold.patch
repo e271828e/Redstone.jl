@@ -1,0 +1,23 @@
+--- snap/src/structure.jl	2026-12-03 12:46:54
++++ snap_q/src/structure.jl	2026-12-03 20:57:56
+@@ -489,11 +489,18 @@
+ # types the wire pass fixed. The walk is clean, so no recorded failure is left
+ # and the tiers and root types narrow (§13.1, D-229). No code pushes into a
+ # `Structure`'s vector after this call.
++# PROTOTYPE: the instance unspecialized, so the table's `setindex!` compiles once.
++function _hold!(table::Dict{String,AbstractComponent}, path::String, @nospecialize(comp))
++    table[path] = comp::AbstractComponent
++    nothing
++end
++
+ function Structure(draft::StructureDraft, root_types::Vector{Any})
+     # One row per level path, its instance off its parent's child list.
+-    instances_by_path = Dict{String,AbstractComponent}("" => draft.root)
++    instances_by_path = Dict{String,AbstractComponent}()
++    _hold!(instances_by_path, "", draft.root)
+     for (parent_path, (kids, _)) in draft.child_lists, (segment, kid) in kids
+-        instances_by_path[_join(parent_path, segment)] = kid
++        _hold!(instances_by_path, _join(parent_path, segment), kid)
+     end
+     levels = LevelEntry[]
+     for path in draft.level_paths

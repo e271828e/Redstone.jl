@@ -1,0 +1,10 @@
+STAGE n  2 sizeof   5984 bytes inline true  fields    10  typed  0.000  llvm raw  0.005  llvm opt  0.113  native  0.150  first call  0.162 s
+STAGE n  5 sizeof  14960 bytes inline true  fields    26  typed  0.000  llvm raw  0.011  llvm opt  0.267  native  0.511  first call  0.548 s
+STAGE n  8 sizeof  23936 bytes inline true  fields    42  typed  0.000  llvm raw  0.020  llvm opt  0.462  native  0.998  first call  1.025 s
+STAGE n  9 sizeof  26928 bytes inline true  fields    47  typed  0.000  llvm raw  0.020  llvm opt  0.521  native  1.091  first call  1.138 s
+STAGE n 10 sizeof  29920 bytes inline true  fields    52  typed  0.000  llvm raw  0.022  llvm opt  0.556  native  0.983  first call  1.015 s
+STAGE n 11 sizeof  32912 bytes inline false fields    58  typed  0.000  llvm raw  0.001  llvm opt  0.001  native  0.002  first call  0.001 s
+STAGE n 12 sizeof  35904 bytes inline false fields    63  typed  0.000  llvm raw  0.001  llvm opt  0.002  native  0.003  first call  0.002 s
+STAGE n 13 sizeof  38896 bytes inline false fields    68  typed  0.000  llvm raw  0.001  llvm opt  0.001  native  0.002  first call  0.001 s
+STAGE n 16 sizeof  47872 bytes inline false fields    84  typed  0.000  llvm raw  0.001  llvm opt  0.001  native  0.002  first call  0.002 s
+STAGE n 20 sizeof  59840 bytes inline false fields   105  typed  0.000  llvm raw  0.001  llvm opt  0.001  native  0.002  first call  0.001 s

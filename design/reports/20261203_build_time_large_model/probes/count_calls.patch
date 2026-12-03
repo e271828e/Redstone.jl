@@ -1,0 +1,27 @@
+diff -ru snap_b/src/assembly.jl snap_c/src/assembly.jl
+--- snap_b/src/assembly.jl	2026-12-03 13:11:31
++++ snap_c/src/assembly.jl	2026-12-03 13:24:52
+@@ -55,7 +55,9 @@
+ end
+ 
+ """The class of `comp` at `path`, or a `DiagnosticError` naming what makes it unreadable."""
++const CLASSIFY_CALLS = Ref(0)
+ function classify(path::String, @nospecialize(comp))
++    CLASSIFY_CALLS[] += 1
+     leaves = leaf_declarations(comp)
+     if _declares(local_wires, comp)
+         isempty(leaves) ||
+diff -ru snap_b/src/declare.jl snap_c/src/declare.jl
+--- snap_b/src/declare.jl	2026-12-03 13:11:31
++++ snap_c/src/declare.jl	2026-12-03 13:24:52
+@@ -811,8 +811,9 @@
+ matched method's own signature is what answers: a fallback carries `Any` in the
+ component position.
+ """
++const DECLARES_CALLS = Ref(0)
+ _declares(fn, @nospecialize(comp), extra...) =
+-    hasmethod(fn, Tuple{typeof(comp),extra...}) &&
++    (DECLARES_CALLS[] += 1; true) && hasmethod(fn, Tuple{typeof(comp),extra...}) &&
+     Base.unwrap_unionall(which(fn, Tuple{typeof(comp),extra...}).sig).parameters[2] !== Any
+ 
+ # --- tiers (§8.2) -------------------------------------------------------------

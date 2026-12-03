@@ -1,0 +1,73 @@
+WIRES loop         fleet  10 root  0.767 s first build   8.521 s second  0.676 s root inputs 50 type 52889 chars
+    first build compiles 487 methods in 7.93 s; 3 name the root, 4.23 s
+        1759.6 ms  typeof(Redstone.input_wires), Redstone.Group{NamedTuple{(:a1, :a2, :a3, :a4, :a5, :a6, :a7
+        1332.4 ms  Type{Base.Dict{String, Redstone.AbstractComponent}}, Pair{String, Redstone.Group{NamedTupl
+        1140.8 ms  Type{Pair{A, B} where B where A}, String, Redstone.Group{NamedTuple{(:a1, :a2, :a3, :a4, :
+WIRES nospecialize fleet  10 root  0.687 s first build   7.687 s second  0.742 s root inputs 50 type 52869 chars
+    first build compiles 485 methods in 7.09 s; 3 name the root, 3.24 s
+        1424.7 ms  Type{Base.Dict{String, Redstone.AbstractComponent}}, Pair{String, Redstone.Group{NamedTupl
+        1043.1 ms  Type{Pair{A, B} where B where A}, String, Redstone.Group{NamedTuple{(:a1, :a2, :a3, :a4, :
+         770.3 ms  typeof(Redstone.input_wires), Redstone.Group{NamedTuple{(:a1, :a2, :a3, :a4, :a5, :a6, :a7
+WIRES pairs        fleet   1 root  0.000 s first build   3.748 s second  0.012 s root inputs 5 type 5363 chars
+    first build compiles 471 methods in 3.84 s; 3 name the root, 0.16 s
+         112.4 ms  Type{Base.Dict{String, Redstone.AbstractComponent}}, Pair{String, Redstone.Group{NamedTupl
+          44.4 ms  Type{Pair{A, B} where B where A}, String, Redstone.Group{NamedTuple{(:a1,), Tuple{Redstone
+           5.8 ms  typeof(Redstone.input_wires), Redstone.Group{NamedTuple{(:a1,), Tuple{Redstone.Group{Named
+WIRES pairs        fleet   5 root  0.372 s first build   6.001 s second  0.121 s root inputs 25 type 26480 chars
+    first build compiles 472 methods in 5.91 s; 3 name the root, 1.24 s
+         666.9 ms  Type{Base.Dict{String, Redstone.AbstractComponent}}, Pair{String, Redstone.Group{NamedTupl
+         550.2 ms  Type{Pair{A, B} where B where A}, String, Redstone.Group{NamedTuple{(:a1, :a2, :a3, :a4, :
+          25.5 ms  typeof(Redstone.input_wires), Redstone.Group{NamedTuple{(:a1, :a2, :a3, :a4, :a5), NTuple{
+WIRES pairs        fleet  20 root  2.997 s first build   8.286 s second  4.942 s root inputs 100 type 105677 chars
+    first build compiles 472 methods in 3.78 s; 3 name the root, 0.01 s
+          10.1 ms  Type{Base.Dict{String, Redstone.AbstractComponent}}, Pair{String, Redstone.Group{NamedTupl
+           1.9 ms  typeof(Redstone.input_wires), Redstone.Group{NamedTuple{(:a1, :a2, :a3, :a4, :a5, :a6, :a7
+           1.7 ms  Type{Pair{A, B} where B where A}, String, Redstone.Group{NamedTuple{(:a1, :a2, :a3, :a4, :
+WIRES closure      fleet  10 root  0.666 s first build  14.355 s second  0.665 s root inputs 50 type 52891 chars
+    first build compiles 487 methods in 13.81 s; 4 name the root, 9.95 s
+        4244.7 ms  typeof(Base.grow_to!), Array{Pair{String, String}, 1}, Base.Iterators.Flatten{Base.Generat
+        3176.5 ms  typeof(Redstone.input_wires), Redstone.Group{NamedTuple{(:a1, :a2, :a3, :a4, :a5, :a6, :a7
+        1455.2 ms  Type{Base.Dict{String, Redstone.AbstractComponent}}, Pair{String, Redstone.Group{NamedTupl
+        1078.4 ms  Type{Pair{A, B} where B where A}, String, Redstone.Group{NamedTuple{(:a1, :a2, :a3, :a4, :
+WIRES closure      fleet  12 root  1.244 s first build   5.060 s second  1.095 s root inputs 60 type 63451 chars
+    first build compiles 487 methods in 4.07 s; 4 name the root, 0.23 s
+         206.5 ms  typeof(Redstone.input_wires), Redstone.Group{NamedTuple{(:a1, :a2, :a3, :a4, :a5, :a6, :a7
+          13.7 ms  typeof(Base.grow_to!), Array{Pair{String, String}, 1}, Base.Iterators.Flatten{Base.Generat
+           8.8 ms  Type{Base.Dict{String, Redstone.AbstractComponent}}, Pair{String, Redstone.Group{NamedTupl
+           1.6 ms  Type{Pair{A, B} where B where A}, String, Redstone.Group{NamedTuple{(:a1, :a2, :a3, :a4, :
+WIRES closure      fleet  14 root  1.542 s first build   5.613 s second  1.616 s root inputs 70 type 74011 chars
+    first build compiles 487 methods in 4.01 s; 4 name the root, 0.20 s
+         168.3 ms  typeof(Redstone.input_wires), Redstone.Group{NamedTuple{(:a1, :a2, :a3, :a4, :a5, :a6, :a7
+          16.2 ms  typeof(Base.grow_to!), Array{Pair{String, String}, 1}, Base.Iterators.Flatten{Base.Generat
+           9.2 ms  Type{Base.Dict{String, Redstone.AbstractComponent}}, Pair{String, Redstone.Group{NamedTupl
+           1.7 ms  Type{Pair{A, B} where B where A}, String, Redstone.Group{NamedTuple{(:a1, :a2, :a3, :a4, :
+WIRES closure      fleet  15 root  1.572 s first build   5.577 s second  1.972 s root inputs 75 type 79291 chars
+    first build compiles 487 methods in 3.71 s; 4 name the root, 0.19 s
+         159.3 ms  typeof(Redstone.input_wires), Redstone.Group{NamedTuple{(:a1, :a2, :a3, :a4, :a5, :a6, :a7
+          15.6 ms  typeof(Base.grow_to!), Array{Pair{String, String}, 1}, Base.Iterators.Flatten{Base.Generat
+           8.8 ms  Type{Base.Dict{String, Redstone.AbstractComponent}}, Pair{String, Redstone.Group{NamedTupl
+           1.3 ms  Type{Pair{A, B} where B where A}, String, Redstone.Group{NamedTuple{(:a1, :a2, :a3, :a4, :
+WIRES closure      fleet  16 root  1.785 s first build   6.581 s second  2.394 s root inputs 80 type 84571 chars
+    first build compiles 487 methods in 4.28 s; 4 name the root, 0.27 s
+         191.1 ms  typeof(Redstone.input_wires), Redstone.Group{NamedTuple{(:a1, :a2, :a3, :a4, :a5, :a6, :a7
+          69.7 ms  typeof(Base.grow_to!), Array{Pair{String, String}, 1}, Base.Iterators.Flatten{Base.Generat
+           8.9 ms  Type{Base.Dict{String, Redstone.AbstractComponent}}, Pair{String, Redstone.Group{NamedTupl
+           1.7 ms  Type{Pair{A, B} where B where A}, String, Redstone.Group{NamedTuple{(:a1, :a2, :a3, :a4, :
+WIRES closure      fleet  17 root  1.888 s first build   6.523 s second  2.777 s root inputs 85 type 89851 chars
+    first build compiles 487 methods in 3.83 s; 4 name the root, 0.18 s
+         160.7 ms  typeof(Redstone.input_wires), Redstone.Group{NamedTuple{(:a1, :a2, :a3, :a4, :a5, :a6, :a7
+          14.2 ms  typeof(Base.grow_to!), Array{Pair{String, String}, 1}, Base.Iterators.Flatten{Base.Generat
+           8.4 ms  Type{Base.Dict{String, Redstone.AbstractComponent}}, Pair{String, Redstone.Group{NamedTupl
+           1.7 ms  Type{Pair{A, B} where B where A}, String, Redstone.Group{NamedTuple{(:a1, :a2, :a3, :a4, :
+WIRES closure      fleet  18 root  1.961 s first build   7.281 s second  3.423 s root inputs 90 type 95131 chars
+    first build compiles 487 methods in 3.88 s; 4 name the root, 0.19 s
+         164.7 ms  typeof(Redstone.input_wires), Redstone.Group{NamedTuple{(:a1, :a2, :a3, :a4, :a5, :a6, :a7
+          14.1 ms  typeof(Base.grow_to!), Array{Pair{String, String}, 1}, Base.Iterators.Flatten{Base.Generat
+           9.3 ms  Type{Base.Dict{String, Redstone.AbstractComponent}}, Pair{String, Redstone.Group{NamedTupl
+           1.6 ms  Type{Pair{A, B} where B where A}, String, Redstone.Group{NamedTuple{(:a1, :a2, :a3, :a4, :
+WIRES closure      fleet  20 root  2.132 s first build   8.113 s second  4.386 s root inputs 100 type 105691 chars
+    first build compiles 487 methods in 3.84 s; 4 name the root, 0.19 s
+         161.6 ms  typeof(Redstone.input_wires), Redstone.Group{NamedTuple{(:a1, :a2, :a3, :a4, :a5, :a6, :a7
+          13.8 ms  typeof(Base.grow_to!), Array{Pair{String, String}, 1}, Base.Iterators.Flatten{Base.Generat
+           8.5 ms  Type{Base.Dict{String, Redstone.AbstractComponent}}, Pair{String, Redstone.Group{NamedTupl
+           1.6 ms  Type{Pair{A, B} where B where A}, String, Redstone.Group{NamedTuple{(:a1, :a2, :a3, :a4, :
