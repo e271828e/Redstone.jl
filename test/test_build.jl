@@ -2357,7 +2357,8 @@ const DECLARATION_LAYER = (
     event_bundle_names, children, _children, _walked_children, _contract,
     resolve_terminal, resolve_source, _workspace, _check_handler,
     resolve_dest, _check_transparent, _container_fields, _elements, _element_keys,
-    _is_container, terminal_producer, face_routes, membership, LevelEntry, Child)
+    _is_container, terminal_producer, face_routes, membership, LevelEntry, Child,
+    local_wires, input_wires, output_wires)
 
 # The layer's functions that take no scalar: the list less those that take one
 # in an argument, a `::Type{T}` parameter (`declarations`, `declared_at`,

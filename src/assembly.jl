@@ -994,11 +994,15 @@ _entries(wires) = wires
 # assembly's declaration body does: the passthrough helpers get the assembly
 # they take, and their warnings reach the build's list. `g` is untyped so that
 # no function of the package but the five declarations dispatches on a `Group`.
-_declared(fn::Function, g) = _entries(fn(g))
-_declared(wires, g) = wires
+# The three wire declarations and `_declared` take the group unspecialized, so
+# they compile once for every `Group`, and a short wire function is inlined
+# into `_declared` with the group opaque. `getfield` reads the field without a
+# `getproperty` compiled for the group's type (§9.7, D-289).
+_declared(fn::Function, @nospecialize(g)) = _entries(fn(g))
+_declared(wires, @nospecialize(g)) = wires
 
-local_wires(g::Group) = _declared(g.local_wires, g)
-input_wires(g::Group) = _declared(g.input_wires, g)
-output_wires(g::Group) = _declared(g.output_wires, g)
+local_wires(@nospecialize(g::Group)) = _declared(getfield(g, :local_wires), g)
+input_wires(@nospecialize(g::Group)) = _declared(getfield(g, :input_wires), g)
+output_wires(@nospecialize(g::Group)) = _declared(getfield(g, :output_wires), g)
 sample_times(g::Group) = g.sample_times
 transparent_container(::Group) = :children  # COV_EXCL_LINE

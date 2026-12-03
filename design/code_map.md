@@ -83,7 +83,9 @@ in the `src/model.jl` entry.
   `_declared`, which calls a wire field that holds a function (D-473),
   written through the
   assembly declarations alone. No build step names it, and `precompile.jl`'s
-  workload is its one caller in `src/` (§8.5, D-184, D-472).
+  workload is its one caller in `src/` (§8.5, D-184, D-472). Its three wire
+  declarations and `_declared` take the group unspecialized, so a new root
+  type compiles none of them again (§9.7, D-289).
 - The class and child readers, the path resolvers and the build primitives
   take components, assemblies and the root unspecialized, and `_children`
   reads a container through `_elements` and `_element_keys`, so a new
@@ -1625,6 +1627,9 @@ D-456, D-457, D-458.
   root unspecialized, so a new component or root type compiles none of them
   again (§9.7, D-289). A function that takes a connection or its endpoint
   tuple, as `_fanout` does, still compiles once per connection type.
+  `Structure`'s constructor finds each level's instance in a vector through
+  a table of indices, since a `Dict` of instances compiles its `setindex!`
+  once per component type.
 
 Spec: §6.1, §6.3, §8.1, §8.2, §8.5–§8.7, §9.1, §9.2, §9.7, §10.5, §13.1, §13.3,
 §13.7, Appendix C, D-130, D-187, D-208, D-210, D-211, D-229, D-236, D-246,

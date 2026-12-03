@@ -238,23 +238,6 @@ breaking user code, and each may benefit from user feedback first.
   the entries carry beyond that. It follows the named ports' increment,
   whose record holds the finding as F7:
   `design/increments/20261203_named_ports/notes_named_ports.md`.
-- **The first build's compile on a heavy root** (§9.7, D-289). The first
-  build of a session takes about 3.5 s for the examples' aircraft and 14 to
-  15 s for a fleet of ten, against 0.6 s warm. The growth is LLVM's time on
-  methods that move the root by value, about 0.1 s per aircraft and per
-  method. It ends at eleven aircraft, where the root passes 32 kB and Julia
-  stops storing it inline. Two sites of the framework compile for the
-  root's type: the table of instances in `Structure`'s constructor, through
-  `Base` methods, and a `Group`'s three wire declarations. A prototype of
-  both, thirteen lines, leaves no method of the framework typed by the
-  root, and the fleet with plain wires then builds first in 3.8 s. The user
-  took the first site as a loose fix on 2026-12-03, and the second is
-  proposed. Two questions follow them: whether D-289's specialization test
-  should count such methods, and what the documentation says of a wire
-  function on a large root, where a closure over a generator still costs
-  7 s. Section 6 of
-  `design/reports/20261203_build_time_large_model/report.md` holds the
-  figures and the patches.
 
 ## Deviations
 

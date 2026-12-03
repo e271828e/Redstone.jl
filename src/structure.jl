@@ -485,15 +485,21 @@ end
 # and the tiers and root types narrow (§13.1, D-229). No code pushes into a
 # `Structure`'s vector after this call.
 function Structure(draft::StructureDraft, root_types::Vector{Any})
-    # One row per level path, its instance off its parent's child list.
-    instances_by_path = Dict{String,AbstractComponent}("" => draft.root)
+    # One row per level path, its instance off its parent's child list. The
+    # instances sit in a vector, with each path's index in a table. `push!` is
+    # inlined here, where a `Dict` of instances would compile its `setindex!`
+    # once per component type, the root's included (§9.7, D-289).
+    tree_instances = AbstractComponent[]
+    push!(tree_instances, draft.root)
+    index_by_path = Dict{String,Int}("" => 1)
     for (parent_path, (kids, _)) in draft.child_lists, (segment, kid) in kids
-        instances_by_path[_join(parent_path, segment)] = kid
+        push!(tree_instances, kid)
+        index_by_path[_join(parent_path, segment)] = length(tree_instances)
     end
     levels = LevelEntry[]
     for path in draft.level_paths
         kids, fields = draft.child_lists[path]
-        push!(levels, LevelEntry(path, instances_by_path[path],
+        push!(levels, LevelEntry(path, tree_instances[index_by_path[path]],
                                  [Child(segment, field, kid)
                                   for ((segment, kid), field) in zip(kids, fields)],
                                  draft.wires[path]))
