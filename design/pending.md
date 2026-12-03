@@ -158,8 +158,9 @@ breaking user code, and each may benefit from user feedback first.
   1.14.0-beta2 delivers Ctrl-C as 1.13 does:
   `design/reports/20261201_ctrlc_julia_114_beta2/report.md`. The break and a
   candidate design are `design/reports/20261016_ctrlc_julia_114/report.md`,
-  which predates master's severities and its shielded `disable_sigint`. It
-  is taken up when 1.15 branches or its cancellation names become public
+  which predates master's severities, its check that unwinds to a
+  cancellation point, and its shielded `disable_sigint`. It is taken up
+  when 1.15 branches or its cancellation names become public
   (JuliaLang/julia#64025), whichever comes first. The build tests for an
   `InterruptException` too, outside §12.4 and outside both reports, and
   the item covers those sites: `_passes_frame` and the guard of
