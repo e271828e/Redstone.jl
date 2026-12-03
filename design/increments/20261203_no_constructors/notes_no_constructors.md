@@ -96,6 +96,16 @@ A later ruling of the user's, the same day:
 - **N8. The `Real` arm widens to `Number`.** A `Number` takes `zero`,
   which its owner defined, so a `Complex` needs no method and the
   framework adopts no Base type by name. The walk's atom stays a `Real`.
+- **N9. The amendment's draft is agreed**, as `amendment_draft.md`
+  beside this file, with five calls the coordinator put to the user. One
+  log entry covers both cuts. D-501 is amended and not superseded,
+  though its headline, that the chain mirrors the leaf walk, falls.
+  §9.3's bold headline becomes "the framework's methods value only what
+  holds no invariant of its own". The Rationale's paragraph on a
+  constructor acting at a read stays, and the prototype observes both
+  effects before the entry lands. The array bullet says "a static array"
+  until section 5's first reading is ruled. The amendment lands after
+  the prototype's readings round and before the code commit.
 
 ## 4. What falls elsewhere
 
@@ -178,6 +188,9 @@ to the reading the prototype tests, and each says so.
 
 ## 6. What the docs owe
 
+`amendment_draft.md` holds the agreed text of the log entry and of
+§9.3, and lists the rest as not drafted.
+
 - §9.3's chain paragraphs, rewritten, and its didactic message.
 - A sentence in §4.3 or §7.1 that the store rebuilds a value without
   its constructor, and what placement refuses for it.
@@ -228,3 +241,104 @@ StructArrays rebuilds a concrete struct the same way, in
   model that needs it.
 - `retype`, with a parameter that is `Float64` and types no field.
 - The heap reals, as in the walk refusals' S4.
+
+## 9. The shape the prototype starts from
+
+A sketch from the analysis, read off the code at `3a8c40f2` and not
+built. The prototyper checks it against the tip it is cut at.
+
+- `src/leaves.jl`. The struct arm of `_reconstruct_expr` and of
+  `_mreconstruct_expr` returns `Expr(:new, P, args...)`. The `Tuple` and
+  `NamedTuple` arms stay. A position walk beside `mutable_position`
+  finds a primitive type that is neither a `Real` nor an enum, for
+  `place!`'s refusal under N6.
+- `src/build.jl`. `cell_layout` drops the `try` around `_embed`, since
+  the lift runs no user code, and its catch of the chain's miss drops
+  `cause`.
+- `src/declare.jl`. The chain becomes the methods below.
+  `synthesize_probe_value` keeps its frame and its test of the value's
+  type. `_construct`, `_refusing` and the `hasmethod` arm go, with
+  D-503's and D-505's code.
+- `src/diagnostics.jl`. `MissingProbeValue` drops `cause` and its
+  message keeps two branches. `_probe_value_frame` loses its lift branch
+  and its `P()` branch. `IllegalPortType` gains N6's reason.
+- `test/`. Round-trip pins in `test_leaves.jl` for a struct with no
+  positional constructor, one with its constructor on the name alone and
+  a normalizing one, each `===` at `Float64` and rebuilt at the `Dual`.
+  `test_build.jl`'s probe value testset flips its field-valued fixtures
+  to a miss and retires the `:refused`, `T()`, D-503 and D-505 pins.
+  `test_diagnostics.jl`'s renderings follow.
+
+```julia
+struct ProbeValueMiss <: Exception
+    reason::Symbol      # :no_method | :wrong_type
+    inner::Any
+    observed::Any
+end
+
+probe_value(::Type{P}) where {P<:Number}      = zero(P)
+probe_value(::Type{E}) where {E<:Enum}        = first(instances(E))
+probe_value(::Type{P}) where {P<:StaticArray} =
+    P(ntuple(_ -> synthesize_probe_value(eltype(P)), length(P)))
+probe_value(::Type{P}) where {P<:Tuple}       = map(synthesize_probe_value, fieldtypes(P))
+probe_value(::Type{P}) where {P<:NamedTuple}  = P(map(synthesize_probe_value, fieldtypes(P)))
+probe_value(::Type{P}) where {P}              = throw(ProbeValueMiss(:no_method, P, nothing))
+```
+
+The array method reads `StaticArray` here. Under section 5's first
+reading it narrows to `SArray`.
+
+## 10. The handover, 2026-12-03
+
+The session `signal-types` hands over to `signal-types-handover` before
+the prototype's launch, so that the session that launches the prototyper
+also holds it through the readings round. Its context stood near 300k
+tokens.
+
+The state at the tip:
+
+- This increment has landed records alone: this file, its probes, the
+  amendment's draft and the pending bullet. No source changed. No
+  worktree exists and no agent was launched.
+- The rulings are section 3's N1 to N9. The readings under test and the
+  open seams are section 5's. The amendment's agreed text is
+  `amendment_draft.md`, beside this file.
+- Nothing is recorded outside this folder. The session's scratch
+  directory holds nothing the record rests on.
+
+What the successor waits for and does:
+
+1. **The walk refusals' code commit.** The session `walk-refusals` sends
+   its hash. The prototype is cut there, ahead of that increment's
+   review. Its readings R1 to R6 are ratified, in section 9 of its
+   notes. R1 makes the storage check one predicate, `_stored_mutable`,
+   read by the mutability test and by `retype`. It does not depend on
+   the walk's array arm, so under section 5's first reading a
+   `SizedVector` can stay a `:mutable` refusal. Its docs commit takes
+   D-506, so this increment's entry is D-507 or later.
+2. **The launch**, modeled on section 7 of
+   `../20261203_walk_refusals/notes_walk_refusals.md`. One high-tier
+   agent prototypes the whole increment in a scratch worktree under
+   `../Redstone.jl-worktrees/` and commits nothing. It hands the
+   remaining docs wordings back as text. It tests section 5's two
+   readings, with the probe of `retype` on a captured `Float64` at a
+   `Dual` activation. It observes what a validating and a normalizing
+   constructor do today at a read of a state the stepper advanced, which
+   the amendment's Rationale states from the code alone.
+3. **The readings round** with the user, then the amendment as the docs
+   commit, then the patch, as `../../rules/increment_rules.md` orders
+   them.
+
+What this increment owes other sessions:
+
+- `root-input-probes`: that session has ended. It asked for the log
+  entry's number, which now goes on its parked bullet of
+  `../../pending.md` when the entry exists. Its arc is parked by N2, and
+  its delta check's six findings stay unfixed behind this increment
+  (`f10df554`). They come due under N7.
+- `walk-refusals`: nothing. It has section 5's two readings, which touch
+  its changes 2 and 3.
+
+The peers' scratch, by absolute path, none of it this increment's:
+`/Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals`, with
+`walk_refusals_probes/` and `walk_refusals_notes.md` beside it.
