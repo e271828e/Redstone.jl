@@ -63,6 +63,26 @@ item changes what the spec says, the spec edit is part of the item.
   README keeps its quick start, shows three of the chapters condensed with
   the plot and the diagram, and links to the tutorial; the interactive part
   is the binding's few lines until the live inspector gives a recording.
+- **The root input's probe value: what the review left open** (§9.3,
+  D-501). The increment that makes `probe_value`'s chain mirror the leaf
+  walk is landed, reviewed cold and fixed, as `0c21ac35` and `bcc71b70`,
+  and not pushed. The user was away for the review, so the coordinator's
+  decisions A1 to A7 wait for the user's reading. Three questions wait
+  for a ruling:
+  - a zero-argument constructor defined on the unparameterized type, such
+    as `RQuat()` for `RQuat{T}`, is not consulted, and a normalizing
+    constructor then yields a NaN probe value in silence, which touches
+    D-501's first bullet and §9.3's own example;
+  - a struct with no positional constructor passes placement and fails at
+    the first gather, since the leaf walk's need of one has no check;
+  - a `SizedVector` port type throws a raw `TypeError` where it should be
+    refused as `IllegalPortType`.
+
+  The push and the clearing of the scratch are left too. The record, with
+  the decisions in sections 9 to 11 and the scratch's paths, is
+  `design/increments/20261202_probe_value/notes_probe_value.md`. It
+  precedes the API audit, whose friction review would meet the first
+  question.
 - **The API audit.** The API is reviewed as a whole before the release: the
   friction review first, then the exported-name audit. Until the second
   runs the module exports nothing (D-226). It decides the export list, the
