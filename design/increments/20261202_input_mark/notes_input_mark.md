@@ -586,3 +586,18 @@ to C10, C6's decline of F8 among them. The user also accepted that the
 reviewer did not rerun the docs builds, the allocation sweeps or the
 record's other 20 mutants on the tip. The other two items left for the
 user, the bare marker and the `haskey` test, are under discussion.
+The user then ruled both, to be done after the push:
+
+- **The bare marker is fixed**, as a loose local fix of its own and not as
+  part of this increment, since a bare `Pinned` predates it. A marker
+  written with no parameter, or with an open one such as
+  `NoFeedthrough{<:Real}`, is today read as an abstract entry and refused
+  as `AbstractAtRoot` or `WireTypeMismatch`, whose advice points away from
+  the slip. `classify_tier` gains an arm that refuses it as
+  `IllegalPortType` with a reason of its own, for both markers, with the
+  reason in Appendix C.
+- **D-500's Rationale gains one sentence** among its limits: the guarantee
+  covers a read, so a stage that tests for a marked face's presence, with
+  `haskey` or `get`, takes the absent branch and nothing throws. No code
+  changes, since the mark stays truthful and the bundle law has the same
+  gap for every field it omits.
