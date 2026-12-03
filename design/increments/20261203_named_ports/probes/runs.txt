@@ -49,3 +49,13 @@ exit 0
 == examples.log
 Longitudinal | 337 337 44.2s
 exit 0
+== the tracker example, named_ports_tracker
+== examples.log
+Longitudinal | 342 342 50.4s
+== examples_2.log
+Longitudinal | 344 344 53.9s
+exit 0
+== real_tree_examples.log
+Longitudinal | 344 344 50.5s
+== docs_full.log
+exit 0

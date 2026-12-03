@@ -315,3 +315,55 @@ The landing: master stood at `274d6f79`, clean. `input-mark-handover` was
 no longer listed. `redstone-jl-98` and `redstone-jl-fe` were idle, were told
 the paths and the window, and raised nothing. The code is `0a3e4774`, and
 this section is the commit after it.
+
+## 10. The tracker example, 2026-12-03
+
+U10's step, built in `../Redstone.jl-worktrees/named_ports_tracker`, cut at
+`5d483b5a`, and landed as `e3008fe9`.
+
+- **The shape.** `tracker` in `examples/src/longitudinal.jl` gives each
+  pack the labels of its vector, `Pack{Float64, x_labels}()`, and the
+  unpack the input labels. The wires stay written by hand and name a label
+  each, as in `"x_pack/V"`. The tutorial's page shows the same code in both
+  of its blocks, the design loop's and the tracker's, and the testset's
+  copy of the design loop follows.
+- **It supersedes K8** of
+  `../20261201_tutorial_tracker/notes_tutorial_tracker.md`, which wrote the
+  wires by position and had `tracker` refuse another label order. K8
+  rejected wires built from the labels as a block the reader cannot read.
+  Named ports are a third shape, which K8 did not have: the wires are still
+  read, and the labels order the vectors.
+- **The limits were positional too.** `u_min` and `u_max` were written in
+  the order `(δe, δt)`. With the guard gone, a linearization with its
+  inputs in another order would have swapped the two controls' limits in
+  silence. They are now `NamedTuple`s by label, ordered by `u_labels`. This
+  is the coordinator's addition to what the user asked, and the page shows
+  it.
+- **The guard is dropped, and nothing is lost.** Its one job left was
+  labels of other names. `lqr_gains` refuses those first, since its default
+  weights name the labels, and the testset now pins that refusal.
+- **What the tests pin**, in chapter 9's testset of
+  `examples/test/test_longitudinal.jl`. A permuted linearization gives the
+  commands of the standard one to 1e-9 in three cases: both commands inside
+  their limits with the throttle above 0.5, both saturated, and not engaged
+  with two unequal tracking inputs. The probe's largest gap was 8.7e-15
+  (`probes/tracker_permuted.jl`). The five mutants each take one vector or
+  the limits by a fixed order, and all five died
+  (`probes/tracker_mutants.py`, `probes/tracker_mutants.log`): the limits,
+  the state's pack, the unpack and the two output packs fail three
+  assertions each, and the tracking pack fails the not-engaged one.
+- **The measurements.** The examples read 344 of 344, in the worktree and
+  on the real tree. The whole docs build was green in the worktree. The
+  page's numbers are the testset's pins, which hold. No file of `src/` or
+  `test/` changed, so the gate did not run.
+- **The companions.** One sentence each of
+  `../../companions/longitudinal_aircraft.md` and
+  `../../companions/examples_inventory.md` said that `tracker` refuses
+  another label order, and now says it gives the same controller.
+- **The log entry's number.** D-503 was taken on 2026-12-03 by the probe
+  value's increment, so step 3's entry takes the next free one.
+- **The landing.** Master stood at `5b01ad83`, clean. `redstone-jl-98`,
+  `redstone-jl-1a` and `redstone-jl-fe` were told the paths and the window
+  and raised nothing.
+
+What is left is U11's last two steps, the docstrings and then the records.
