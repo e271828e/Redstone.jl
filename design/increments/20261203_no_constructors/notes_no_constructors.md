@@ -91,6 +91,12 @@ same day:
 - **N7.** The checks deferred by N2 come due again if the prototype
   meets a blocker, since D-503 would then stand.
 
+A later ruling of the user's, the same day:
+
+- **N8. The `Real` arm widens to `Number`.** A `Number` takes `zero`,
+  which its owner defined, so a `Complex` needs no method and the
+  framework adopts no Base type by name. The walk's atom stays a `Real`.
+
 ## 4. What falls elsewhere
 
 - Change 1 of the walk refusals' S1, the constructor check in `place!`,
@@ -113,9 +119,6 @@ commit, ahead of their review.
 None of these is ruled. On three of them the user agreed, on 2026-12-03,
 to the reading the prototype tests, and each says so.
 
-- Whether the `Real` arm widens to `Number`, so that a `Complex` takes
-  its owner's `zero`. The alternative is a list of adopted Base types,
-  which is the framework stating defaults for types it does not own.
 - The enum arm keeps the first instance. It is the one value the
   framework still picks, and every instance of an enum is valid.
 - **The store takes no array arm**, the reading the user agreed to test.
