@@ -1002,6 +1002,9 @@ function test_library()
         @test named isa Pack{Float64, (:h, :V)} && Pack{Float64, 2}() isa Pack{Float64, 2}
         @test named isa Pack{Float64, (:h, :V), 2} && !(named isa Pack{Float64, 2})
         @test typeof(Pack{Float64, (:V, :γ, :θ)}()) === Junction{Float64, SVector{3, Float64}, (:V, :γ, :θ), typeof(Redstone.Library.pack)}
+        # A length spelled by hand that disagrees with the names is a wrong `Out`, which the build refuses.
+        err = failure(() -> build(pack_model(Pack{Float64, (:h, :V), 3}(Redstone.Library.pack), "h", "V")))
+        @test err isa DiagnosticError && any(d -> d isa ConformanceFailure, diagnostics(err))
         @test Redstone._alias(typeof(named)) == "Redstone.Library.Pack"
         sim = Simulation(pack_model(named, "h", "V"); Δt_frame = 1//10)
         init!(sim, set())
@@ -1044,6 +1047,7 @@ function test_library()
         @test u_types(named) == SVector{2, Float64}
         @test y_types(named) == (δe = Float64, δt = Float64)
         @test y_types(Unpack{Float64, (:δe,)}()) == (δe = Float64,)
+        @test u_types(Unpack{Float64, (:δe,)}()) == SVector{1, Float64}
         @test y_feedthrough(named, (; u = SVector(1.0, 2.0))) === (δe = 1.0, δt = 2.0)
         sim = Simulation(named_round_trip_root(); Δt_frame = 1//100)
         init!(sim, set(u = (h = 1.0, V = 2.0)))

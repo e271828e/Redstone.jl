@@ -41,11 +41,11 @@ as its one output.
 The inputs are typed `In`, and the parameter `P` names them. A count `N` gives
 `in1` to `inN`, and a tuple of names, such as `(:aero, :thrust)`, gives those
 names. The one output, `y`, is typed `Out`, and a wire names it as in
-`"sum/y"`. It publishes the fold `f` of the inputs, applied in the order of
-their names.
+`"sum/y"`. It publishes the fold `f` of the inputs, taken in the order `P`
+gives them.
 
-A count below one, an empty tuple and a repeated name are each refused as an
-`ArgumentError`.
+A count below one, an empty tuple, a repeated name and a parameter that is
+neither, such as a bare `:name`, are each refused as an `ArgumentError`.
 
 The [library component](@ref g-library-component) is stateless. A user writes a
 custom fold, such as a weighted blend or a mass-properties composition, at the
@@ -132,7 +132,7 @@ into one `SVector`.
 
 It is a [`Junction`](@ref) with the inputs typed `V`, and `P` their count or
 their names. The output `y` is an `SVector` of `V` that holds the inputs in the
-order of their names, so `Pack{Float64, (:h, :V)}()` publishes `(h, V)`.
+order `P` gives them, so `Pack{Float64, (:h, :V)}()` publishes `(h, V)`.
 
 See also [`Unpack`](@ref).
 """
@@ -223,8 +223,8 @@ its name's position. A wire names the input as in `"unpack/u"`. The
 [library component](@ref g-library-component) is stateless, and the inverse of
 [`Pack`](@ref).
 
-A count below one, an empty tuple and a repeated name are each refused as an
-`ArgumentError`.
+A count below one, an empty tuple, a repeated name and a parameter that is
+neither, such as a bare `:name`, are each refused as an `ArgumentError`.
 """
 struct Unpack{V, P} <: AbstractComponent
     function Unpack{V, P}() where {V, P}

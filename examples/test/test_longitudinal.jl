@@ -128,8 +128,6 @@ function design_loop(linearization)
                          "u_unpack/δe" => "plant/δe", "u_unpack/δt" => "plant/δt"))
 end
 
-# The design loop's tap set: the plant's states and the tracker's two integral terms, the references
-# in and the commands out.
 # The commands of `tracker(linearization)` alone, a tenth of a second after it reads the
 # root inputs `inputs`.
 function tracker_commands(linearization, inputs)
@@ -139,6 +137,8 @@ function tracker_commands(linearization, inputs)
     (Redstone.signal(sim, "u_unpack", :δe), Redstone.signal(sim, "u_unpack", :δt))
 end
 
+# The design loop's tap set: the plant's states and the tracker's two integral terms, the references
+# in and the commands out.
 design_taps() = taps(x = (V = get_state("plant", :V), γ = get_state("plant", :γ), θ = get_state("plant", :θ),
                           q = get_state("plant", :q), h = get_state("plant", :h),
                           q_δe = get_state("lqr", "[1]"), q_δt = get_state("lqr", "[2]")),

@@ -23544,8 +23544,9 @@ inputs of a linearization do. Wires written by position leave the author to
 keep the order by hand. Under names the labels order the vector, each wire
 reads as what it carries, and a missing label fails at its wire. The junction
 already owns the input names of every N-to-1 component, so `SumJunction`,
-`Or`, `And` and `Pack` gain names with no code of their own. `Unpack` is a
-struct of its own and takes the same choice on its outputs.
+`Or` and `And` gain names with no code of their own, and `Pack` with a
+constructor that fills its length. `Unpack` is a struct of its own and takes
+the same choice on its outputs.
 
 For five of the six components the names sit in the parameter the braces
 fill, so those braces cannot refuse them. A tuple of labels passes with no
@@ -23560,11 +23561,13 @@ abstract. A hand can spell a `Pack` whose length and names disagree, which
 the build refuses as any wrong `Out`.
 
 The refusals break no model that ran. A count below one constructed before
-and never built, refused as `BundleFieldError` or `IllegalPortType`. A
-repeated name surfaced as Julia's `duplicate field name in NamedTuple`, with
-no component named. An input named `u` or `y` is legal, since wires resolve
-by direction, and the check lets it pass. The probes and the measurements are
-in `increments/20261203_named_ports/`.
+and never built, refused as `BundleFieldError`, `IllegalPortType` or, below
+zero, `UserCodeFraming`. A repeated name surfaced as Julia's
+`duplicate field name in NamedTuple`, with no component named. An input named
+`u` or `y` is legal below the root, since wires resolve by direction, and the
+check lets it pass. At a primitive root it meets the output's face and is
+refused as `FaceNameCollision` ([§8.6][s8-6]). The probes and the measurements are in
+`increments/20261203_named_ports/`.
 
 **Rejected.**
 - *A separate `NamedPack` beside `Pack`:* a second mechanism for one problem,

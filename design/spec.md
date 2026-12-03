@@ -12663,7 +12663,7 @@ engines or sensors, belong in separate packages built on the framework.
 Simulink's library is a language, while this is a toolbox.
 
 The spec names a library component where a ruling spells it: the `Junction`, with
-`SumJunction{V, P}`, `Or{P}`, `And{P}` and `Pack{V, P}` as its named forms,
+`SumJunction{V, P}`, `Or{P}`, `And{P}` and `Pack{V, P}` as its aliases,
 `Unpack{V, P}`, `UnitDelay{V}`,
 `Constant{V}`, `Freeze{V}`, `StopRequest` and `StateSpace`. The full inventory, and the Simulink mapping that prunes it, live
 in `companions/library_inventory.md`. `UnitDelay` is the spelling the second
@@ -12748,7 +12748,7 @@ frozen and root-input contributors are all admissible behind it.
 vector input and one output per element. **`Unpack`'s outputs take the same
 parameter** ([D-504][d-504]), `out1` to `outN` under a count and the names under a
 tuple, with the same refusals. Each vector holds its ports' values in the
-order of their names. **`Pack`'s alias carries the names ahead of the
+order `P` gives them. **`Pack`'s alias carries the names ahead of the
 vector's length**, as `Pack{V, P, N}` ([D-504][d-504]). An alias cannot compute a
 length from a tuple of names, so the constructor fills `N`, and
 `Pack{Float64, (:h, :V)}()` builds a `Pack{Float64, (:h, :V), 2}`.
