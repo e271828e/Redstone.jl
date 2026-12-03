@@ -504,6 +504,7 @@ were derived.
 | [D-503][d-503] | Consult the unparameterized name's zero-argument constructor in `probe_value`'s chain | ratified |
 | [D-504][d-504] | Name a junction's inputs and an unpack's outputs by a count or a tuple of names | ratified |
 | [D-505][d-505] | Pass over a vararg method as a zero-argument constructor in `probe_value`'s chain | ratified |
+| [D-506][d-506] | Refuse a port type the leaf walk can neither retype nor store | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -10002,6 +10003,10 @@ Annotation (2026-09-24): the marker pass retypes the plain declarations at
 the marker scalar instead of calling two-argument ones; the relation and
 both clauses are unchanged ([D-263][d-263]).
 
+Annotation (2026-12-03): amended by [D-506][d-506]. A pinned producer whose type cannot
+follow the scalar has no lifted form, so the abstract arm decides it on its
+declaration alone. A root input of such a type keeps its declared type.
+
 **Rejected.**
 - *Equality modulo embedding, with nominal identity on struct types (the built
   shape):* refuses an abstract entry's lawful concrete producer, so [§4.4][s4-4]'s
@@ -11749,6 +11754,10 @@ Annotation (2026-10-29): the stateless spelling is `nothing`,
 the grounds above; the rejection of `nothing` below rested on
 `StoreNotNamedTuple`, which [D-435][d-435] retires, and on a sentinel's silence, which
 a mandatory declaration does not have.
+
+Annotation (2026-12-03): amended by [D-506][d-506]. A static array stored in a mutable
+type pins as a mutable type does. An entry whose parameters a bound keeps from
+following the scalar is refused unless `Pinned` keeps it as declared.
 
 **Rejected.**
 - *Superseded position — the mandated two-argument forms on the continuous
@@ -23650,6 +23659,78 @@ count. The probes are in `increments/20261202_probe_value/`.
 - *The rule on the unparameterized name's branch alone:* the two branches would
   read a `T()` by two rules, and the type's own branch has the same overflow.
 
+### D-506 — Refuse a port type the leaf walk can neither retype nor store
+
+**Status.** ratified
+
+**Position.** The leaf walk refuses at build a port type it can neither
+retype nor store, and no site that retypes throws.
+- A static array stored in a mutable type is a mutable type to the walk.
+  Placement refuses it as `IllegalPortType` `:mutable`, and its parameters pin
+  as [D-263][d-263] pins a mutable type's.
+- A walked entry whose type parameters a bound keeps from following the scalar
+  is `IllegalPortType` `:scalar_bound`. The structure step raises it on the
+  continuous tier, testing each unpinned entry at the marker scalar. Its
+  message names two cures, `Pinned` on the entry and a bound widened to `Real`.
+- A root input whose type cannot follow the scalar keeps its declared type at
+  every activation, and its concrete consumers are its pinning consumers.
+- A pinned producer whose type cannot follow the scalar is decided on its
+  declaration alone at an abstract entry. An entry that walks refuses it as
+  `WalkingFaceAtFrozenEntry`, with a message of its own for that direction.
+
+Amends [D-236][d-236] and [D-263][d-263].
+
+**Spec.** [§4.3][s4-3], [§8.2][s8-2], [Appendix C][sC]
+
+**Rationale.** `retype` rebuilds a parametric type with each `Float64`
+parameter replaced by the activation's scalar, and it pins a mutable type's
+parameters ([D-263][d-263]). Where a bound ties a parameter that walks to one that is
+pinned, no such type exists, and the rebuild threw a raw `TypeError`.
+StaticArrays' `SizedVector` ties its storage parameter to its element type,
+and so does a field handle `Table{T, A<:AbstractVector{T}}` that holds a
+`Vector`. The wire pass retypes every continuous contract at the marker scalar
+([D-236][d-236]), so a build at `Float64` alone threw too.
+
+The `SizedVector` had a second fault. The mutability test read a static
+array's element type and never its storage, so the type passed. By the code's
+reading, the walk would then have placed it as its elements' leaves and
+rebuilt its `Vector` at every gather. Reading the storage makes it a mutable
+type, refused as an `MVector` is. Its parameters then pin, and it never meets
+the bound.
+
+Every other such type is refused where it is declared. `Pinned` is the
+existing door for a type that must not walk ([D-263][d-263]), and it cures every case.
+A bound that only narrows the scalar, as `T<:AbstractFloat` does, has a second
+cure in the author's hands. The message names it, since a wider bound keeps
+the derivative that `Pinned` drops. The test runs at the marker scalar alone.
+The marker pass is the first to retype, and a type that rebuilds at the marker
+is taken to rebuild at any scalar.
+
+The same throw sat at four more sites that retype: a root input's cell type,
+the pinning consumers that `show` and the descriptor read, linearization's
+input tap, and the wire relation's abstract arm. A root input that every
+consumer pins has no walked candidate in [D-168][d-168]'s meet, so it keeps its
+declared type. [D-236][d-236]'s abstract arm admits a pinned producer through its
+lifted form. Where none exists no embedding exists, and the wire is refused.
+`WalkingFaceAtFrozenEntry` carries that refusal although its name reads in the
+other direction, since `WireTypeMismatch` is a mismatch at `Float64` and this
+wire matches there.
+
+Measured on a prototype on 2026-12-03, the checks add about 0.01% to a warm
+build of 330 components and 0.4% to the first build of a fresh process. The
+probes are in `increments/20261203_walk_refusals/`.
+
+**Rejected.**
+- *An `isbitstype` rule at a root input:* the design already refuses a
+  non-isbits root input, as `:handle_at_root` ([D-237][d-237], [D-243][d-243]), and the
+  `SizedVector` passed by the hole the storage check closes at every site. The
+  rule would not be sufficient, since a struct holding a `Char` is isbits, and
+  it would rule on the heap reals, `BigFloat` among them, as a side effect.
+- *Pinning by rule a type that cannot follow the scalar, in place of refusing
+  it:* the declared type would stand in for the walked one. A `Pinned`
+  consumer's entry equals it, so that consumer would read as not pinning, and
+  the root input as seedable while its cell stays at `Float64`.
+
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
 [d-002]: #d-002--adopt-the-causal-port-based-paradigm
@@ -24130,6 +24211,7 @@ count. The probes are in `increments/20261202_probe_value/`.
 [d-503]: #d-503--consult-the-unparameterized-names-zero-argument-constructor-in-probe_values-chain
 [d-504]: #d-504--name-a-junctions-inputs-and-an-unpacks-outputs-by-a-count-or-a-tuple-of-names
 [d-505]: #d-505--pass-over-a-vararg-method-as-a-zero-argument-constructor-in-probe_values-chain
+[d-506]: #d-506--refuse-a-port-type-the-leaf-walk-can-neither-retype-nor-store
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property

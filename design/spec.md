@@ -1016,7 +1016,10 @@ such a leaf. **A `Symbol` is an opaque leaf too** ([§7.3][s7-3],
 [D-243][d-243]). So a `Symbol` mode publishes like any other. **A mutable type
 the walk meets in a port value is refused, and so is an opaque leaf surfacing
 as a root input** ([§4.4][s4-4], [D-237][d-237]). A
-[root input](#g-root-input) is a source cell the periphery feeds.
+[root input](#g-root-input) is a source cell the periphery feeds. **A static
+array stored in a mutable type counts as a mutable type** ([D-506][d-506]).
+StaticArrays' `SizedVector` over a `Vector` is one. Its type is immutable, but
+its elements sit in storage that every read of the port would allocate again.
 
 #### Granularity, read side
 
@@ -3165,7 +3168,11 @@ structure step by retyping them at a marker scalar. No user stage code runs
 An abstract entry's leaves cannot be enumerated. **The walk clause decides an
 abstract entry on the whole declaration** ([D-236][d-236]). The producer's
 declaration at the marker, or the same with every pinned leaf lifted to the
-marker, must be `<:` the entry at the marker ([D-236][d-236]).
+marker, must be `<:` the entry at the marker ([D-236][d-236]). Some pinned
+types have no lifted form, because a bound among their parameters refuses the
+scalar (below). **Such a producer is decided on its declaration alone**
+([D-506][d-506]). An abstract entry that walks then refuses it, and the diagnostic says
+which side walks.
 
 The walk clause admits an [opaque leaf](#g-opaque-leaf) ([§4.3][s4-3]), a handle stored whole,
 on the same terms as a pinned or walking leaf. An opaque leaf has no scalar
@@ -3273,7 +3280,10 @@ follows the scalar only when every consumer tolerates. Concretely, the
 root-input cells at an activation are the root-input type with every leaf
 following the scalar when every consumer's entry admits that type, and the
 root-input type itself otherwise. A mixture of pins across leaves therefore
-pins the whole root input ([D-236][d-236]).
+pins the whole root input ([D-236][d-236]). **A root input whose type cannot
+follow the scalar keeps its declared type at every activation** ([D-506][d-506]). The
+build has refused every entry that would walk it (below), so each concrete
+entry left among its consumers pins it, by `Pinned` or by its tier.
 
 Two consumers of one root input may agree at nominal and still differ in
 tolerance. `SVector{3, Float64}` and `Pinned{SVector{3, Float64}}` are one
@@ -3364,7 +3374,9 @@ leaf and legible on the page. The leaf forms read as follows.
   build-time data is declared `Pinned` ([D-237][d-237], [D-263][d-263]).
 - A mutable type's parameters pin by rule ([D-263][d-263]). No stage can
   produce a `Vector{Dual}` inside a handle without copying the grid at every
-  evaluation, so there is no choice for a marker to record.
+  evaluation, so there is no choice for a marker to record. A static array
+  stored in a mutable type pins the same way, and placement refuses it
+  ([§4.3][s4-3], [D-506][d-506]).
 
 **A handle keeps its bulk at `Float64` and its activation-dependent part in
 the parameter** ([D-263][d-263]). The rule reads off the shape. References are
@@ -3396,6 +3408,21 @@ position follows the scalar" reads the declaration as written, so a
 concretely typed field is frozen without appearing in the contract
 ([D-265][d-265], [D-297][d-297]). The walkthrough `handle_walk_walkthrough.md` works a static
 terrain and a moving deck through one consumer.
+
+A bound among a type's parameters can keep the type from following the
+scalar. The illustrative handle `Table{T, A<:AbstractVector{T}}` is a lookup
+table whose storage type `A` is bounded by its scalar `T`. Declared
+`Table{Float64, Vector{Float64}}`, it would walk to a `Table` of the
+activation's scalar over a `Vector{Float64}`, which the bound forbids. A
+struct whose scalar parameter is bounded by `AbstractFloat` cannot walk
+either, since the scalar of a `Dual` activation is a `Real` and no
+`AbstractFloat`. **A walked entry whose type parameters cannot follow the
+scalar is `IllegalPortType`** ([D-506][d-506]). The structure step tests every unpinned
+entry of a continuous component at the marker scalar, and names the component
+and its face or port ([§9.1][s9-1]). Two cures exist. `Pinned` keeps the entry as
+declared at every activation. Where the type is the author's own and the
+bound only narrows the scalar parameter, widening it to `Real` lets the entry
+walk. That keeps the derivative through the port, which `Pinned` drops.
 
 A custom struct is a first-class port type, as in
 `contact = GearContact{Float64}`, under the scoping that [§7.2][s7-2] establishes. Here
@@ -16303,7 +16330,11 @@ collection ([§9.2][s9-2], [D-250][d-250]).
   collected. Consumer path and entry name, producer path and face name, the
   offending leaf, both declared leaf types; both remedies in the message
   ("remove the entry's `Pinned` if the consumer promotes; feed it from a
-  non-walking source if the freeze is genuine").
+  non-walking source if the freeze is genuine"). A pinned producer whose type
+  cannot follow the scalar, feeding an abstract entry that walks, raises it
+  in the other direction ([D-506][d-506]). The message then says which side walks and
+  names its own remedies, `Pinned` on the entry too or an entry the pinned
+  type satisfies at every activation.
 - **`PathResolution`** ([§6.1][s6-1], [§13.3][s13-3], [§14.3][s14-3]). Error · build, a
   service resolving a service path, or a [value read](#g-value-read) (a
   read that returns what one home holds) on a path ([D-440][d-440]) ·
@@ -16432,13 +16463,17 @@ collection ([§9.2][s9-2], [D-250][d-250]).
   `:port` for `y_types`, or `:root_input`), port name (`u` or `y` on a bare
   contract, [D-437][d-437]), the offending type,
   and a `reason` against the leaf vocabulary ([§4.3][s4-3]). The reasons are
-  `:no_leaves`, `:mutable` (with the dotted position of the mutable type),
+  `:no_leaves`, `:mutable` (with the dotted position of the mutable type,
+  which may be a static array stored in one),
   `:handle_at_root` (an [opaque leaf](#g-opaque-leaf) at a root input),
   `:nested_marker` (a
   `Pinned` or `NoFeedthrough` marker below the top of the entry,
   [D-265][d-265], [D-500][d-500]), `:mark_on_port` (`NoFeedthrough` on an
-  entry of `y_types`, [D-500][d-500]) and `:marker_without_type` (either
-  marker with no one type under it, as `Pinned` written alone). Two more
+  entry of `y_types`, [D-500][d-500]), `:marker_without_type` (either
+  marker with no one type under it, as `Pinned` written alone) and
+  `:scalar_bound` (a walked entry whose type parameters a bound keeps from
+  following the scalar, [D-506][d-506]). The message of the last names both cures,
+  `Pinned` on the entry and a bound widened to `Real`. Two more
   reasons concern stop requests
   ([§13.5][s13-5], [D-316][d-316]): `:stop_flag_nested`, a `StopFlag` leaf inside a
   port whose type is not `StopFlag` itself, and `:stop_flag_at_root`, a root
@@ -18695,6 +18730,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-503]: log.md#d-503--consult-the-unparameterized-names-zero-argument-constructor-in-probe_values-chain
 [d-504]: log.md#d-504--name-a-junctions-inputs-and-an-unpacks-outputs-by-a-count-or-a-tuple-of-names
 [d-505]: log.md#d-505--pass-over-a-vararg-method-as-a-zero-argument-constructor-in-probe_values-chain
+[d-506]: log.md#d-506--refuse-a-port-type-the-leaf-walk-can-neither-retype-nor-store
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop
