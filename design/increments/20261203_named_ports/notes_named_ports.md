@@ -441,3 +441,118 @@ sends the hash.
 `named_ports_tracker_probes` and `named_ports_docstrings_probes`. The
 first two worktrees hold step 1's patch uncommitted, which is on master.
 What the record rests on is already in `probes/` here.
+
+## 12. The docstrings and the records, 2026-12-03
+
+**The docstrings, step 3**, landed as `d769b8e7` by `pack-update-fable`,
+which reported these figures. In the worktree `named_ports_docstrings` the
+gate read 11571 of 11571 in 13m52s, and the whole docs build was green, its
+one warning the skipped deployment. `design/tools/docstring_roster.jl` read
+clean on all six checks, and `claims.jl` in `named_ports_docstrings_probes`
+checked each new sentence against the code. On the real tree the routed
+runners read `library` 3710 of 3710 and `build` 528 of 528. The aliases
+`SumJunction`, `Or` and `And` spell their parameter `P`, which closes C5.
+
+**The records, step 4**, landed as `9f9128a7` by the successor,
+`pack-update-handover`. It touches `spec.md`, `log.md`,
+`companions/library_inventory.md`, `code_map.md` and `pending.md`, whose
+deviation bullet is gone.
+
+The user's rulings, made in session on the drafts.
+
+- **U13. D-504 and the spec's text as drafted.** The entry amends D-311,
+  which takes an annotation and stays ratified. §6.2 is in Part I, so it
+  says that the inputs are numbered or named and spells nothing. §13.7
+  carries the braces, the refusals, `Pack` and `Unpack`, and one bold for
+  each of the entry's five rulings. The spec now names `Pack` and
+  `Unpack`, which no ruling spelled before.
+- **U14. The site-specific junction's paragraph of §13.7 is reworded, and
+  D-037 takes an annotation.** The paragraph said that a named
+  site-specific junction documents a fixed contributor set better than
+  generated input ports. The generic junction under names now documents
+  the same set where the inputs share a type. The site-specific junction
+  keeps the one case the generic one cannot spell, inputs of different
+  types. A fold with logic of its own is no second reason, since
+  `Junction{In, Out, P}(f)` takes any fold.
+- **U15. The aliases' parameter reads `P` in §13.7 and in the glossary's
+  *summing junction*, and `N` in §8.1 and in Appendix A's "Contracts by
+  type".** Those two speak of arity, and `Or{N}` at a count is a true
+  spelling still.
+- **U16. §6.2's running example stays counted.** `wr_sum` keeps `in1` to
+  `in3`, since the bullets under "What the explicit form buys" argue from
+  the count. The named form appears once, in §13.7.
+- **U17. A cold review runs**, by the charter below. The code map's length
+  stays an item of its own, which the user takes up separately.
+
+The successor's, made while the user was away, for review.
+
+- **R1. The refusals are reported "at construction".** The draft the user
+  approved said the fault "is reported where the type is written". A
+  field annotation writes the type and reports nothing, so §13.7 says "at
+  construction, before any build".
+- **R2. Three passages are left as they are.** The inventory's sentence on
+  `in1…inN` says "usually". The code map's line on bare contracts, "`in1`
+  and `out1` at one", holds under a count. The annotations of 2026-10-12
+  on D-062 and D-073 spell `Junction{In, Out, N, F}` and
+  `SumJunction{Wrench{Float64}, 3}` in the vocabulary of their day, which
+  `rules/log_rules.md`'s rule 2 keeps.
+- **R3. The spec's sketch simplifies the code.** It shows two plain
+  methods, `input_names`, where the source reads the names through the
+  generated `resolve_names`. `rules/spec_rules.md` allows a simplified
+  sketch, and the generated form is an allocation matter the code map
+  records.
+- **R4. Step 4 was built in a worktree while step 3's gate ran**, since
+  the main tree was the first session's until its hash. The worktree is
+  `named_ports_records`, cut at `caaab0ea`, and its patch is
+  `named_ports_records_probes/landing.patch`. The patch applied clean on
+  `d769b8e7`, and the bullet was deleted on the real tree.
+
+The measurements. The battery read green in the worktree and on the real
+tree: `linkify`, `check_refs`, `check_rows`, `check_glossary --strict` and
+`check_bold`, with `linkify` a no-op on re-run. The post-commit hook rebuilt
+the three PDFs. No file of `src/` or `test/` changed, so no runner ran.
+
+The landing. Master stood at `d769b8e7`, clean. `redstone-jl-98`,
+`redstone-jl-1a`, `redstone-jl-fe` and `walk-refusals` were told the paths
+and the window. `redstone-jl-98` and `walk-refusals` answered that nothing
+of theirs overlapped, and the other two had not answered at the commit.
+
+**The state at the tip.** Origin holds `58bf4bb6`. Unpushed and this
+increment's: `0a3e4774` with `5d483b5a`, `e3008fe9` with `ce9a73e5`,
+`caaab0ea`, `d769b8e7`, `9f9128a7` and this record. The push is the
+user's, after the review.
+
+**The cold review's charter.** One independent high-tier agent reviews the
+whole increment at `9f9128a7`: the code of `b270bb90` and `0a3e4774`, the
+tracker example of `e3008fe9`, the docstrings of `d769b8e7` and the records
+of `9f9128a7`. It reads with an open mind, and "empty is acceptable". Its
+probes stay outside the tree. It runs the gate on the Julia floor
+`Project.toml` declares, and the examples' suite. No agent built or
+reviewed any step, so it has no fix to revert and writes its own mutants
+where a pin looks weak. Beyond what it finds by itself, it weighs:
+
+- The check at construction against every route to a `Junction` and an
+  `Unpack`: the four aliases, the full-parameter form, a tuple that mixes
+  a symbol with another value, and a tuple of no symbol at all.
+- A `Pack` whose length and names disagree, spelled by hand as
+  `Pack{V, P, N}(pack)`. D-504's Rationale says the build refuses it as
+  any wrong `Out`, and no test of section 5 or 9 is named for it.
+- Section 9's claim that no mutant was needed for the second round, and
+  whether `Pack`'s computed length is pinned for a count and for names.
+- Allocations and the `Dual` activation for the named forms of
+  `SumJunction`, `Or` and `And`, which the testsets reach through `Pack`
+  and `Unpack` alone.
+- A name that collides with a face or a keyword, such as `y`, `u` or
+  `in1` beside a count's own `in1`, on a wire, a read and the descriptor.
+- The tracker example and the tutorial's page against the built model,
+  with section 10's claim that dropping the guard loses nothing.
+- The landed docs against the code, sentence by sentence: §6.2, §13.7,
+  the glossary's *summing junction*, D-504 with its two annotations, the
+  inventory's two rows, and the six docstrings.
+- The passages U15, U16 and R2 left alone, and any other sentence of the
+  spec, the companions or `docs/` that still states the count as the rule.
+
+**The scratch**, added to section 11's list: the worktree
+`/Users/miguel/.julia/dev/Redstone.jl-worktrees/named_ports_records` and
+the folder
+`/Users/miguel/.julia/dev/Redstone.jl-worktrees/named_ports_records_probes`.
