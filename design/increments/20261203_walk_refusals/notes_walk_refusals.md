@@ -157,8 +157,9 @@ are not built into `place!`.
 - Nothing is added at run time.
 
 The fleet's build takes 63 times as long for 10 times the components,
-and 69 times in the first run, at 9.1 ms and 626 ms. That is recorded on its own bullet of `../../pending.md`'s unordered
-list and is no part of this increment.
+and 69 times in the first run, at 9.1 ms and 626 ms. That is no part of
+this increment. Its cause and its fix are recorded in
+`../../reports/20261203_build_time_large_model/report.md`.
 
 ## 5. Out of scope
 
@@ -225,8 +226,10 @@ D-503's build. The patch is rebased on it before it is applied.
 
 The user ruled in another session, `signal-types`, while the prototype
 was in flight, and confirmed the ruling in the coordinator's session. It
-is not in the spec or the log at this writing. That session writes its
-record and the docs amendment, and builds it as an increment of its own.
+is not in the spec or the log at this writing. That session writes the
+docs amendment and builds it as an increment of its own, whose record,
+with the rulings N1 to N8, is
+`../20261203_no_constructors/notes_no_constructors.md`.
 
 - **The store rebuilds a struct without calling its constructor.** The
   struct arm of `_reconstruct_expr` and of `_mreconstruct_expr` is to emit
@@ -285,3 +288,96 @@ regroups the root-input loop of `cell_layout` and changes the signature
 of `_root_input_cell`, with no change of behavior. The prototype's diff
 applies on it by a three-way check, and the patch is rebased on it and
 its tests run again before it is applied.
+
+## 9. The readings round, 2026-12-03
+
+The prototyper built the reduced shape and reported its readings. Its
+three reports are `../../../../Redstone.jl-worktrees/walk_refusals_report_1.md`
+to `_3.md`, beside the worktree until the record's commit copies what it
+rests on into this folder. The user ratified every reading on the
+coordinator's recommendation, with two changes of wording.
+
+- **R1. The storage check is one predicate, read by the mutability test
+  and by `retype`.** `_stored_mutable(P)` holds for a mutable type and for
+  a concrete static array with a mutable field. A `SizedVector` over a
+  `Vector` is then `:mutable` at placement, and `retype` pins its
+  parameters as it pins a mutable type's (D-263), so it never meets the
+  bound. The full mutability test at the entry was rejected. It leaves
+  `retype` throwing for its four other callers, and the new reason would
+  claim the `SizedVector` before placement could say `:mutable`. The full
+  test at every node of the recursion was rejected too, since it throws a
+  `MethodError` on `Tuple{2}`, the size parameter of every `SVector`
+  (`w02_retype_site`).
+- **R2. The new refusal is raised in the structure walk's per-entry
+  check**, beside `:nested_marker`, where the path, the site and the name
+  are in hand. It tests an entry at the marker scalar, on the continuous
+  tier, where the entry's top is not `Pinned`. The wire pass retypes at
+  the marker first, so a refusal raised at an activation would come after
+  the throw (`w04_cases`).
+- **R3. Four more sites retype, and each handles a type no type walks
+  from.** The probe found raw `TypeError`s beyond section 1's table, with
+  a struct whose parameter is bounded by `AbstractFloat`. One helper,
+  `_walked_type`, is `retype`, or `nothing` on a `TypeError`.
+  - A root input's cell keeps its declared type. The walk has refused
+    every walked consumer entry by then, so every consumer left pins.
+  - `pinning_consumers`, which `show` and the descriptor read, counts the
+    concrete entries as pinning.
+  - Linearization's `u` tap refuses as `:unseedable` and names the
+    consumer, as for any pinned root input (`w08_linearize`).
+  - A pinned producer feeding an abstract entry that walks is refused,
+    since no embedding exists (D-236). At the tip it threw raw.
+
+  Making `retype` total, by returning the type unchanged where the
+  rebuild fails, was rejected. It pins the type by rule, which is the
+  log's second rejected alternative. A `Pinned` consumer's entry would
+  then equal the walked candidate, so the consumer would read as not
+  pinning. This was reasoned from the code and not probed.
+- **R3's fourth site keeps its kind and takes a message arm.** The wire
+  refusal is `WalkingFaceAtFrozenEntry`, whose message called the entry
+  frozen and the producer walking, the reverse of this raiser. Four of
+  its six clauses were false there, and no existing raiser has this
+  direction (`w09_state_and_frozen`). The arm says the entry walks, the
+  producer is pinned and no type walks from it, and names two cures:
+  `Pinned` on the entry too, or an entry the pinned type satisfies at
+  every activation. The kind's docstring line covers both directions.
+  `WireTypeMismatch` was rejected, since it is defined as a mismatch at
+  `Float64` and this wire matches there. No payload field is added, on
+  the user's ground in A5 and V2 of the probe value's record: one rare
+  raiser earns none. The kind's name still reads in one direction.
+- **R4. The marker is the witness for every activation.** A type that
+  rebuilds at the marker is taken to rebuild at any scalar. A struct
+  bounded by `AbstractFloat` is therefore refused on a `Float64`-only
+  build too. It threw raw there at the tip, so nothing regresses. A test
+  at each activation's scalar cannot run before the marker pass.
+- **R5. The reason is `:scalar_bound`, and its message names two cures.**
+  `:coupled_bound` was too narrow, since the `AbstractFloat` bound
+  couples nothing. S1 asks for `Pinned` as the cure. The user added the
+  second: where the type is the author's own and the bound only narrows
+  the parameter, widening it to any `Real` lets the entry walk, which
+  keeps the derivative that `Pinned` drops. The prototyper checked every
+  sentence against both raisers (`w10_messages`).
+- **R6. The comment on `_mutable_position` that names `BigInt` stays.**
+  `ismutabletype(BigInt)` is `true` on Julia 1.13.3.
+
+Two more points were settled in the round.
+
+- **Change 2 lands as S1 has it.** The other increment tests a reading
+  under which the store has no array arm, and a `SizedVector` would then
+  be an opaque leaf and no `:mutable` refusal. Without change 2 a
+  `Pinned{SizedVector}` passes placement today and would allocate a
+  `Vector` at every gather. That session keeps the storage check where
+  R1 puts it, or removes it with the arm.
+- **The state site needs nothing.** An `x_init` holding a `SizedVector`,
+  the `AbstractFloat`-bounded struct or the coupled handle is
+  `IllegalStateLeaf` `:wrapper` at the tip and on the prototype alike
+  (`w09_state_and_frozen`). The state vocabulary refuses each before
+  `retype_value` reaches it.
+
+The prototype stood at 11643 of 11643 on the gate before the two
+wordings, and at 4597 of 4597 on the routed subset after them, with
+sixteen mutants red and none surviving. Both runs were at `8f757f2b`.
+Master has since taken two fixes that the patch meets, in `src/build.jl`
+as `78d5d742` and in `src/assembly.jl`. The patch conflicts in
+`src/build.jl` by a three-way check. The prototyper stopped at 395k
+tokens, short of its limit, and handed the rebase to a successor, which
+rebases the worktree, runs the gate once and writes the final patch.
