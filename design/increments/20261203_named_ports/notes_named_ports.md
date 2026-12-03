@@ -673,3 +673,14 @@ increments'.
   here. The full logs of the gates, the examples and the mutants stay in
   the two probes folders until then.
 - The code map's length, on `pending.md`'s unordered list.
+
+## 14. The user's review, 2026-12-03
+
+- **U18. F9 is left as it is.** A count that is not an `Int` is rare and
+  is refused at construction, so the fallback's message stays. Mutant MF
+  survives.
+- **U19. V1 to V8 and R1 to R4 are accepted as built.** D-504's Rationale
+  keeps V4's correction in place, with no annotation.
+
+What is left is the diff-verification of the arc, the push and the clearing
+of the scratch.
