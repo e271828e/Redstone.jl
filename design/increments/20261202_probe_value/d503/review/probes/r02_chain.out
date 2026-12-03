@@ -1,0 +1,18 @@
+1 UnitPair{2,Float64} partial default => OK nominal UnitPair{2, Float64}([NaN, NaN])
+1b Band{Float64,1} alias default => MissingProbeValue : root input `in` declares `Band1{Float64}`, and the build synthesizes no probe value for it: the constructor of `Band1{Float64}` refused its fields' probe values — define `probe_value(::Type{Band1{Float64}})` or a zero-argument constructor `Band1{Float64}()` (§9.3)
+2 RQ{Float64} => RQ{Float64}(1.0, 0.0, 0.0, 0.0)  calls(two builds)=4
+2 Tuple{RQ{Float64}, Float64} => (RQ{Float64}(1.0, 0.0, 0.0, 0.0), 0.0)  calls(two builds)=4
+2 @NamedTuple{q::RQ{Float64}, a::Float64} => (q = RQ{Float64}(1.0, 0.0, 0.0, 0.0), a = 0.0)  calls(two builds)=4
+2 SVector{2, RQ{Float64}} => RQ{Float64}[RQ{Float64}(1.0, 0.0, 0.0, 0.0), RQ{Float64}(1.0, 0.0, 0.0, 0.0)]  calls(two builds)=8
+3a NonP{Float64}, name returns nothing => OK nominal NonP{Float64}(0.0)
+   calls=4
+3b NonQ{Float64}, name returns Float64 => OK nominal NonQ{Float64}(0.0)
+4 OwnVa own which isva: true
+4 OwnVa{Float64} own vararg, name default => OK nominal OwnVa{Float64}(2.0)
+5 ViaAbs{Float64} supertype generic => OK nominal ViaAbs{Float64}(1.0)
+6a Raises{Float64} => UserCodeFraming : root input `in`: a zero-argument method of `Raises` threw while the build synthesized a probe value for `Raises{Float64}`; a method `probe_value(::Type{Raises{Float64}})` can state its probe value instead (§9.3, §13.2)
+6b Tuple{Raises{Float64},Float64} => UserCodeFraming : root input `in`: a zero-argument method of `Raises` threw while the build synthesized a probe value for `Raises{Float64}`; a method `probe_value(::Type{Raises{Float64}})` can state its probe value instead (§9.3, §13.2)
+6c SVector{2,Raises{Float64}} => UserCodeFraming : root input `in`: a zero-argument method of `Raises` threw while the build synthesized a probe value for `Raises{Float64}`; a method `probe_value(::Type{Raises{Float64}})` can state its probe value instead (§9.3, §13.2)
+7 Positive2{Float64} default bypasses check => UserCodeFraming : root input `in`: rebuilding `Positive2{ForwardDiff.Dual{ProbeTag, Float64, 1}}` from the probe value `Positive2{Float64}(0.0)` at the activation's scalar threw — give the type and its parts constructors that take any scalar, or mark the consuming entry `Pinned` to keep the input at `Float64` (§8.2, §9.3, §13.2)
+root input `in`: rebuilding `Positive2{ForwardDiff.Dual{ProbeTag, Float64, 1}}` from the probe value `Positive2{Float64}(0.0)` at the activation's scalar threw — give the type and its parts constructors that take any scalar, or mark the consuming entry `Pinned` to keep the input at `Float64` (§8.2, §9.3, §13.2)
+  cause: ArgumentError: positive

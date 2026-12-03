@@ -1,0 +1,4 @@
+Warning: detected a stack overflow; program state may be corrupted, so further execution might be unreliable.
+isva: false
+threw DiagnosticError{UserCodeFraming}: DiagnosticError: UserCodeFraming: root input `in`: `probe_value(::Type{KVP{Float64}})` threw while the build synthesized a probe value (§9.3, §13.2)
+exit 0

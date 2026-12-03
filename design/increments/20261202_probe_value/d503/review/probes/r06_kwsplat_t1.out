@@ -1,0 +1,10 @@
+Warning: detected a stack overflow; program state may be corrupted, so further execution might be unreliable.
+Warning: detected a stack overflow; program state may be corrupted, so further execution might be unreliable.
+Warning: detected a stack overflow; program state may be corrupted, so further execution might be unreliable.
+┌ Warning: Assignment to `r` in soft scope is ambiguous because a global variable by the same name exists: `r` will be treated as a new local. Disambiguate by using `local r` to suppress this warning or `global r` to assign to the existing global variable.
+└ @ ~/.julia/dev/Redstone.jl-worktrees/probe_value_x1_review_probes/r06_kwsplat.jl:13
+isva: false
+threw DiagnosticError{UserCodeFraming}: DiagnosticError: UserCodeFraming: root input `in`: `probe_value(::Type{KVP{Float64}})` threw while the build synthesized a probe value (§9.3, §13.2)
+rerun 1: threw DiagnosticError: UserCodeFraming: root input `in`: `probe_value(::Type{KVP{Float64}})` threw while the build synthesized a probe value (§9.3, §13.2) | cause StackOverflowError
+rerun 2: threw DiagnosticError: UserCodeFraming: root input `in`: `probe_value(::Type{KVP{Float64}})` threw while the build synthesized a probe value (§9.3, §13.2) | cause StackOverflowError
+exit 0

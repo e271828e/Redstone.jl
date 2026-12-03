@@ -581,3 +581,50 @@ parking. Its session was told of the ruling by `signal-types` and
 dropped its constructor check, which a store that calls no constructor
 does not need.
 
+## 15. The delta check, recorded and not acted on, 2026-12-03
+
+One independent high-tier agent reviewed the four commits cold, in the
+scratch worktree `../Redstone.jl-worktrees/probe_value_x1_review` at
+`bdf17032`. It was running when the item was parked, so it ran to its
+end. Its report is `d503/review/report_1.md`, and
+`d503/review/probes/` holds its probes, its mutants' harness and
+results, and its notes. Nothing below is fixed, by section 14.
+
+The strict chain's record is
+`../20261203_no_constructors/notes_no_constructors.md`. Its rulings N2
+and N7 are the ones that stop this arc and say when its checks come due.
+
+- **No defect against D-503 and D-505.** The fallback arm does what they
+  rule in every branch and order the reviewer probed. Its routed run
+  reads 3522 of 3522. Of its seventeen mutants the control is green,
+  twelve are red, one is an equivalent it accepts, and two survive as F3
+  and F4.
+- **F1, a judgment call.** A default stated on a partial application of
+  the name, as `UnitPair{N}()` for `UnitPair{N, T}`, is not consulted,
+  and a normalizing constructor yields a NaN in silence. An alias's
+  default is not consulted either. D-503 says "unparameterized name", so
+  the code conforms, and neither §9.3 nor D-503 says that a partial
+  application does not count. This is X1's class of failure, and the
+  type took the same NaN before D-503.
+- **F2, a judgment call, and the one finding that master is worse for.**
+  A keyword splat on the name, `KVP(; kw...) = KVP(values(kw)...)`, is
+  not vararg, so the chain calls `KVP()`, which recurses without end. The
+  build stops with a frame that names `probe_value(::Type{KVP{Float64}})`,
+  a method the author never wrote, in three runs of three. Before D-503
+  that type built from its fields. A type that is not parametric already
+  behaved so through its own branch. The idiom is rare. The coordinator
+  read the reviewer's probe and its output, `r06_kwsplat`, and did not
+  rerun it. It went to the user with the report.
+- **F3 and F4, missing tests.** Nothing pins that the rule reads the
+  method the call reaches, with a vararg method beside a plain `T()`.
+  Nothing pins that a vararg method on the type itself goes on to the
+  name's method. The mutants are B4 and B5.
+- **F5 and F6, nits.** The lift frame's first remedy does not cure a
+  constructor that takes any scalar and refuses the value. §9.3, §13.2,
+  Appendix C and the code map still say "constructor" where the message
+  now says "rebuilding".
+
+Under the strict chain the `T()` arm and the lift's frame go, and F1 to
+F6 go with them. If D-503 comes due by N7, F1 and F2 each need a ruling,
+F3 and F4 a fixture each, and F6 the docs' wording.
+

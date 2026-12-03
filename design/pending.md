@@ -62,14 +62,19 @@ item changes what the spec says, the spec edit is part of the item.
   fields go, and the store rebuilds a struct without calling its
   constructor. The user parked this item on that ruling. `8f757f2b` stays
   on master, not reverted, until the strict chain's increment deletes its
-  lines. Stage reached: a delta check of `8f757f2b` is running, and its
-  findings are recorded with no fixer. Its fixes and the user's
-  diff-verification are deferred until the strict chain's prototype
-  passes the gate. If that prototype meets a blocker, D-503 stays the
-  standing design and both come due. The scratch is cleared but for the
-  delta check's worktree. The record, with the rulings in sections 12 and
-  13 and the parking in section 14, is
-  `design/increments/20261202_probe_value/notes_probe_value.md`.
+  lines. Stage reached: the delta check of `8f757f2b` found no defect
+  against D-503 and D-505, and left two judgment calls, two missing tests
+  and two nits, recorded with no fixer. One of them makes master worse
+  than it was: a keyword splat on the unparameterized name now recurses,
+  and the build stops with a frame that names a method the author never
+  wrote. Their fixes and the user's diff-verification are deferred until
+  the strict chain's prototype passes the gate. If that prototype meets a
+  blocker, D-503 stays the standing design and both come due. The scratch
+  is cleared. The record, with the rulings in sections 12 and 13, the
+  parking in section 14 and the delta check in section 15, is
+  `design/increments/20261202_probe_value/notes_probe_value.md`, and the
+  strict chain's is
+  `design/increments/20261203_no_constructors/notes_no_constructors.md`.
 - **Placement refuses what the leaf walk cannot rebuild** (§7.1, §8.2,
   §9.3, D-237, D-263). The probe value review's other two open questions
   are one gap. A struct with no positional constructor on its concrete

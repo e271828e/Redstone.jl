@@ -1,0 +1,24 @@
+Amb hasmethod: false
+Amb which threw: ErrorException Calling invoke(f, t, args...) would throw:
+MethodError: Amb() is ambiguous.
+
+Candidates:
+  Amb(xs::String...)
+    @ Main
+AmbOwn hasmethod: false
+AmbOwn which threw: ErrorException
+QP{Float64} hasmethod: true which: (::Type{T})() where T<:AbsQ @ Main ~/.julia/dev/Redstone.jl-worktrees/probe_value_x1_review_probes/r01_julia_facts.jl:16
+QP hasmethod: true QP() = QP{Float64}(1.0)
+Gain{2,Float64} hasmethod: false; Gain hasmethod: false; Gain{2}(): Gain{2, Float64}((1.0, 1.0))
+Gain{2,Float64}.name.wrapper = Gain
+Band{Float64,1}: own false name false alias true
+KV which isva: false
+OV which: OV() @ Main ~/.julia/dev/Redstone.jl-worktrees/probe_value_x1_review_probes/r01_julia_facts.jl:40 isva false OV()=OV(1.0)
+ComplexF64 wrapper Complex hasmethod(W)=false
+Pair{Float64, Float64} wrapper Pair hasmethod(W)=false
+Some{Float64} wrapper Some hasmethod(W)=false
+Tuple{Float64} wrapper Tuple hasmethod(W)=false
+@NamedTuple{a::Float64} wrapper NamedTuple hasmethod(W)=true isva=false
+Rational{Int64} wrapper Rational hasmethod(W)=false
+UnitRange{Int64} wrapper UnitRange hasmethod(W)=false
+Base.OneTo{Int64} wrapper Base.OneTo hasmethod(W)=false

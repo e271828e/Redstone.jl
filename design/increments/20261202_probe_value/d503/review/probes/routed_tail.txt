@@ -1,0 +1,6 @@
+Test Summary: | Pass  Total   Time
+descriptor    |  932    932  21.9s
+Test Summary: | Pass  Total     Time
+selected      | 3522   3522  3m23.9s
+JULIA_LOAD_PATH="@" julia -t auto --startup-file=no --check-bounds=yes         259.08s user 9.42s system 100% cpu 4:27.60 total
+exit 0

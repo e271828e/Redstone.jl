@@ -1,0 +1,3 @@
+landed: Both -> Both(7.0); OwnVa{Float64} -> OwnVa{Float64}(2.0)
+B4: Both -> Both(0.0); OwnVa{Float64} -> OwnVa{Float64}(2.0)
+B5: Both -> Both(7.0); OwnVa{Float64} -> OwnVa{Float64}(0.0)
