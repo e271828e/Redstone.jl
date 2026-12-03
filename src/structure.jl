@@ -296,11 +296,6 @@ function index_of(structure::Structure, path::String)
     ci === nothing && throw(InternalInvariant("no component at path `$path`"))
     ci
 end
-function index_of(draft::StructureDraft, path::String)
-    ci = findfirst(==(path), draft.paths)
-    ci === nothing && throw(InternalInvariant("no component at path `$path`"))
-    ci
-end
 
 # --- the sample-time fold (§6.3, §8.7, §9.1) ------------------------------------
 # Nested rate declarations compile to one `(a, Dₐ, Φₐ)` timing per component,

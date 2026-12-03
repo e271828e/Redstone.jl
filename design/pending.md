@@ -219,15 +219,15 @@ breaking user code, and each may benefit from user feedback first.
   is found. `terminal_producer` finds a level and a parent by linear
   search, so one call costs time in proportion to the count, and
   `cell_layout` resolves every input face of the model once per root
-  input. A level's width does not matter. Three changes are left, each
-  measured on a prototype. The first groups each root input's consumers in
-  one pass, in `cell_layout` and in `_check_wires`. It is local to
-  `src/build.jl` and gives 116 ms at ten aircraft, and the user took it as
-  a loose fix on 2026-12-03. The second gives `Structure` index tables for
-  the lookups. With the first it gives 104 ms at ten aircraft and 0.44 s at
-  forty. It is a ruling beside D-315 first, which says that `Structure`
-  holds no resolved table. The third is the Kahn loop of `_outputs`, a
-  square with a small constant. The figures, the four shapes measured, the
+  input. A level's width does not matter. The scans are fixed:
+  `cell_layout` and `_check_wires` now group each root input's consumers in
+  one pass, and the fleet of ten builds in about 120 ms. That leaves the
+  build at the square of the count, and two changes, each measured on a
+  prototype. The first gives `Structure` index tables for the lookups, and
+  brings the build to 104 ms at ten aircraft and 0.44 s at forty. It is a
+  ruling beside D-315 first, which says that `Structure` holds no resolved
+  table. The second is the Kahn loop of `_outputs`, a square with a small
+  constant. The figures, the four shapes measured, the
   prototypes' patches and what was not measured are
   `design/reports/20261203_build_time_large_model/report.md`.
 - **The first build's compile on a heavy root** (§9.7, D-289). The first

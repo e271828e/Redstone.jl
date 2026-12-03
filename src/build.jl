@@ -420,8 +420,16 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
             place!(entry.path, :port, port_name, P)
         end
     end
+    # Each root input's consumer entries, grouped in one pass over the faces: a
+    # scan per root input costs the faces times the root inputs.
+    root_consumers = Dict{Symbol,Vector{Any}}(face => Any[] for face in structure.root_inputs)
+    for (ci, entry) in enumerate(structure.components),
+        (consumer_face, input_type) in pairs(keyed_ins(decls[ci]))
+        producer_path, root_face = terminal_producer(structure, (entry.path, consumer_face))
+        isempty(producer_path) && push!(root_consumers[root_face], input_type)
+    end
     for (i, face) in enumerate(structure.root_inputs)
-        cell_type = _root_input_cell(structure, decls, i, face, T)
+        cell_type = _root_input_cell(structure, root_consumers[face], i, T)
         # A request is the model's, never an operator's (§12.1, §13.5, D-316),
         # so a root input carrying a `StopFlag` anywhere is refused. A mutable
         # `cell_type` is left to `place!`'s own arm, as in the check below.
@@ -519,14 +527,10 @@ end
 # following `T` when every consumer's entry at `T` admits it, the root-input type
 # itself otherwise. The structure step fixed the type and checked the entries, so nothing
 # is recorded here; at nominal the two candidates coincide.
-function _root_input_cell(structure::Structure, decls::Vector{Decls}, root_index::Int, face::Symbol,
+function _root_input_cell(structure::Structure, consumer_types::Vector{Any}, root_index::Int,
                           ::Type{T}) where {T}
     P_F = structure.root_types[root_index]
     walked_type = retype(T, P_F)
-    consumer_types = (keyed_ins(decls[ci])[consumer_face]
-                      for (ci, entry) in enumerate(structure.components)
-                      for consumer_face in keys(keyed_ins(decls[ci]))
-                      if terminal_producer(structure, (entry.path, consumer_face)) == ("", face))
     all(input_type -> _accepts_wire(input_type, walked_type, T), consumer_types) ? walked_type : P_F
 end
 
@@ -882,10 +886,11 @@ function _check_wires(draft::StructureDraft, diags::Vector{Diagnostic})
                                 for ci in eachindex(draft.paths)]
     ins_F, outs_F = contracts_at(u_types, Float64), contracts_at(y_types, Float64)
     ins_M, outs_M = contracts_at(u_types, Marker), contracts_at(y_types, Marker)
+    index_by_path = Dict(path => ci for (ci, path) in enumerate(draft.paths))
     for (ci, consumer_conns) in enumerate(conns),
         (face, (producer_path, producer_port)) in consumer_conns
         isempty(producer_path) && continue           # a root input: typed below
-        producer_ci = index_of(draft, producer_path)
+        producer_ci = index_by_path[producer_path]
         P_F, V_F = ins_F[ci][face], outs_F[producer_ci][producer_port]
         if !_accepts_wire(P_F, V_F, Float64)
             push!(diags, WireTypeMismatch(path = draft.paths[ci], face = face, declared = P_F,
@@ -904,15 +909,17 @@ function _check_wires(draft::StructureDraft, diags::Vector{Diagnostic})
                                               observed = observed))
     end
     root_types = Any[]
+    # Each root input's consumers, grouped in one pass over the connections.
+    consumers_by_face = Dict(face => (String[], Symbol[], Any[]) for face in draft.root_inputs)
+    for (ci, consumer_conns) in enumerate(conns), (consumer_face, producer) in consumer_conns
+        isempty(first(producer)) || continue
+        paths, faces, consumer_types = consumers_by_face[last(producer)]
+        push!(paths, draft.paths[ci]); push!(faces, consumer_face)
+        push!(consumer_types, ins_F[ci][consumer_face])
+    end
     for face in draft.root_inputs
-        paths, faces, consumer_types, routed = String[], Symbol[], Any[], false
-        for (ci, consumer_conns) in enumerate(conns), (consumer_face, producer) in consumer_conns
-            producer === ("", face) || continue
-            routed = true
-            push!(paths, draft.paths[ci]); push!(faces, consumer_face)
-            push!(consumer_types, ins_F[ci][consumer_face])
-        end
-        routed || throw(InternalInvariant("root input face `$face` routes to no input"))
+        paths, faces, consumer_types = consumers_by_face[face]
+        isempty(paths) && throw(InternalInvariant("root input face `$face` routes to no input"))
         concrete = findall(isconcretetype, consumer_types)
         if isempty(concrete)
             push!(diags, AbstractAtRoot(face = face, paths = paths, declared = consumer_types))
