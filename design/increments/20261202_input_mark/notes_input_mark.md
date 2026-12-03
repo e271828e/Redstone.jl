@@ -580,3 +580,9 @@ The increment is clean to push from the reviewer's side. The pipeline now
 stops for the user: the review of C1 to C10 and of the three items left
 open, the diff-verification of the arc, and the push. Of "what is left"
 above, the first item is done.
+
+**The user's review**, on 2026-12-03. The user ratified every ruling, C1
+to C10, C6's decline of F8 among them. The user also accepted that the
+reviewer did not rerun the docs builds, the allocation sweeps or the
+record's other 20 mutants on the tip. The other two items left for the
+user, the bare marker and the `haskey` test, are under discussion.
