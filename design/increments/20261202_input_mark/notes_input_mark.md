@@ -601,3 +601,20 @@ The user then ruled both, to be done after the push:
   `haskey` or `get`, takes the absent branch and nothing throws. No code
   changes, since the mark stays truthful and the bundle law has the same
   gap for every field it omits.
+
+**The push.** The user pushed `master` on 2026-12-03, with `origin` at
+`30f8c25a`. The push carried the whole arc, and other sessions' commits
+with it. After it:
+
+- The `pending.md` bullet is retired, and the inspector's bullet stands at
+  the head of the work order, as section 7 asked. It names the format,
+  the face to skip and `PrimitiveInputFace`.
+- D-500 has its annotation on a test for a face's presence. The log's
+  first standing rule asks for an annotation, not a sentence added to the
+  Rationale.
+- The marker fix is built in the scratch worktree
+  `/Users/miguel/.julia/dev/Redstone.jl-worktrees/open_marker`, with
+  `open_marker_probes/` beside it, as its own loose fix with the reason
+  `:marker_without_type`. It lands as its own commit, and its scratch goes
+  then.
+- The increment's scratch of section 10 and of this section is cleared.

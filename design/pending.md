@@ -12,36 +12,19 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **A mark for an input that no output stage reads** (§5.3, §5.4, §8.2,
-  D-006, D-493, D-500). `NoFeedthrough{V}` on an entry of `u_types` withholds the
-  face from `y_feedthrough`'s bundle, and the build adds no feedthrough
-  edge for it. A wrong mark throws, since the stage cannot read what it
-  did not receive. The library's four controllers read several inputs in
-  the update alone, the tracking input `v` among them, so the standby
-  pattern closes an `AlgebraicCycle` that is artificial by §5.4's test,
-  and the tutorial's engage chapter breaks it with a `UnitDelay` on each
-  selected command. The item marks those faces, and the engage and
-  tracker chapters drop their delays. It follows the renames, and the
-  tutorial's closing follows it. Stage reached: the prototype is built and
-  verified in the scratch worktree `../Redstone.jl-worktrees/input_mark`,
-  cut at `a1f8656a`, with the gate at 11257 of 11257 and 23 mutants
-  killed. The readings round is held and every reading is ruled. The docs
-  have landed, with D-500 and the companion
-  `design/companions/feedthrough_table.md`. The patch is rebased onto
-  `508be433` and verified again, with the gate at 11274 of 11274 and 23
-  mutants killed, the record is committed, and the code has landed as
-  `bde15d9b`. The cold review found no defect, and its fixes, which are
-  tests, the schema's two face definitions and two docs nits, have landed
-  as `7d3dbbf0`. The reviewer's delta check found them clean, with the
-  gate at 11528 of 11528 and the examples at 337 of 337. Nothing is
-  pushed. The user's review of the coordinator's rulings C1 to C10, the
-  diff-verification, the push and the scratch's clearing are left, for
-  the session `input-mark-handover`.
-  The record, with the rulings R11 to R16, the figures, the review's
-  charter, the handover and the successor's log, is
-  `design/increments/20261202_input_mark/notes_input_mark.md`. The
-  analysis and the rulings R1 to R10 are
-  `design/increments/roadmap_input_feedthrough.md`.
+- **The inspector takes the descriptor's format 3.0** (§13.9, D-483,
+  D-500). The descriptor now carries `no_feedthrough` on each input face
+  of a primitive, and the schema names that face `PrimitiveInputFace`,
+  with `PrimitiveFace` left as the output face. The released page derives
+  the feedthrough edges from the stage lists, so it must skip a marked
+  face, or it draws a loop in a model that builds. The work is the
+  inspector repo's: the schema's copy with the generated types, the edge
+  derivation, the fixtures rebuilt at a core pin that holds `7d3dbbf0`,
+  and `RedstoneInspector.jl/design/descriptor_design.md`, which names
+  `PrimitiveFace`. It follows the core's push of 2026-12-03, which carried
+  the mark. The mark's record is
+  `design/increments/20261202_input_mark/notes_input_mark.md`, and its
+  analysis `design/increments/roadmap_input_feedthrough.md`.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
