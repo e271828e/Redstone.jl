@@ -269,12 +269,12 @@ approach's phase bodies allocate nothing.
 
 The three-mode loop has its own. `lqr_gains` gives the pinned gains, the
 same in a tap set of another order, and refuses a weight whose names are
-not the labels'; `tracker` refuses a linearization whose labels come in
-another order. The continuous tracker on the aircraft linearizes to the
-design's eigenvalues with a unit DC gain. The model rests at the trim
-under each mode with no step and no noise, and its tracking wires come
-straight from the selects with no feedthrough edge into a controller's
-`v`. It holds
+not the labels'; `tracker` gives the same commands from a linearization
+whose labels come in another order. The continuous tracker on the aircraft
+linearizes to the design's eigenvalues with a unit DC gain. The model rests
+at the trim under each mode with no step and no noise, and its tracking
+wires come straight from the selects with no feedthrough edge into a
+controller's `v`. It holds
 a step in the altitude reference under either controller, with each peak,
 each settling time and each airspeed excursion at a pinned value. The same
 step settles with 20 ms of delay on both commands and with the tracker at

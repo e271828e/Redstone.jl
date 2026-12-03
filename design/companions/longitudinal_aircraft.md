@@ -429,9 +429,10 @@ the fastest one's rate, the IMU's 200 Hz. The group packs the state, the
 measurement, the reference and the tracking vectors from the scalar faces
 it takes, unpacks the command into `δe` and `δt`, and widens its flag
 `engaged` into the tracker's vector of two, so the tracker's vector shape
-never crosses a boundary. The packs are wired by hand in the order of
-`longitudinal_taps()`'s labels, so `tracker` refuses a linearization whose
-state, input or output labels come in another order. The trim triple is
+never crosses a boundary. Each pack takes the labels of its vector as the
+names of its inputs, the unpack the input labels as the names of its outputs,
+and the limits are taken by label, so a linearization whose labels come in
+another order gives the same controller. The trim triple is
 the linearization's operating point, and no number is copied by hand. The
 tracker's own limits are those of the cascade's innermost loops, ±0.5 rad
 on the elevator and 0 to 1 on the throttle, its hold input reads a zero

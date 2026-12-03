@@ -496,33 +496,36 @@ its trims are the linearization's operating point, so no number is copied by
 hand. It takes the cascade's faces, the references `h_ref` and `V_ref`, the
 measurements `h_meas`, `θ_meas`, `q_meas` and `V_meas`, the tracking inputs
 `δe_track` and `δt_track` and the flag `engaged`, and beside them the measured
-flight path angle `γ_meas`. It packs them into the tracker's vectors in the
-order of `longitudinal_taps()`'s labels, and publishes `δe` and `δt`. Those
-wires are written by hand, so a linearization whose state labels are not
-`(V, γ, θ, q, h)`, whose input labels are not `(δe, δt)` or whose output labels
-are not `(h, V)`, in that order, is refused as an `ArgumentError`.
+flight path angle `γ_meas`. It packs them into the tracker's vectors and
+publishes `δe` and `δt`. Each pack takes the labels of its vector as the names
+of its inputs, and the unpack the input labels as the names of its outputs, so
+the vectors follow the linearization's own order and each wire names the label
+it carries. A linearization with its taps in another order therefore gives the
+same controller. One whose labels are other names is refused as an
+`ArgumentError`, by `lqr_gains`.
 The tracker runs at the IMU's multiplier, holds on a constant zero code and
 tracks while not engaged, with `Tt = 0.02` s and the limits of the cascade's
-innermost loops, ±0.5 rad on the elevator and 0 to 1 on the throttle.
+innermost loops, ±0.5 rad on the elevator and 0 to 1 on the throttle, taken by
+label as well.
 """
 function tracker(linearization)
     (; x₀, u₀, y₀, x_labels, u_labels, y_labels) = linearization
-    (x_labels, u_labels, y_labels) == ((:V, :γ, :θ, :q, :h), (:δe, :δt), (:h, :V)) || throw(ArgumentError(
-        "the tracker packs the labels (V, γ, θ, q, h), (δe, δt) and (h, V); the linearization has " *
-        "$x_labels, $u_labels and $y_labels"))
+    u_min, u_max = (δe = -0.5, δt = 0.0), (δe = 0.5, δt = 1.0)
     law = DiscreteLQRTracker(; lqr_gains(linearization)..., x_trim = x₀, u_trim = u₀, z_trim = y₀, Tt = 0.02,
-                             u_min = SVector(-0.5, 0.0), u_max = SVector(0.5, 1.0), hold = true, tracking = true)
-    Group((; lqr = law, x_pack = Pack{Float64, 5}(), z_pack = Pack{Float64, 2}(), z_ref_pack = Pack{Float64, 2}(),
-             track_pack = Pack{Float64, 2}(), u_unpack = Unpack{Float64, 2}(), free = Constant(SVector{2, Int8}(0, 0)),
+                             u_min = SVector(values(u_min[u_labels])), u_max = SVector(values(u_max[u_labels])),
+                             hold = true, tracking = true)
+    Group((; lqr = law, x_pack = Pack{Float64, x_labels}(), z_pack = Pack{Float64, y_labels}(),
+             z_ref_pack = Pack{Float64, y_labels}(), track_pack = Pack{Float64, u_labels}(),
+             u_unpack = Unpack{Float64, u_labels}(), free = Constant(SVector{2, Int8}(0, 0)),
              engaged_pair = Fn{Bool, SVector{2, Bool}}(engaged -> SVector(engaged, engaged)));
-          input_wires = ("V_meas" => ("x_pack/in1", "z_pack/in2"), "γ_meas" => "x_pack/in2", "θ_meas" => "x_pack/in3",
-                         "q_meas" => "x_pack/in4", "h_meas" => ("x_pack/in5", "z_pack/in1"),
-                         "h_ref" => "z_ref_pack/in1", "V_ref" => "z_ref_pack/in2",
-                         "δe_track" => "track_pack/in1", "δt_track" => "track_pack/in2", "engaged" => "engaged_pair/u"),
+          input_wires = ("V_meas" => ("x_pack/V", "z_pack/V"), "γ_meas" => "x_pack/γ", "θ_meas" => "x_pack/θ",
+                         "q_meas" => "x_pack/q", "h_meas" => ("x_pack/h", "z_pack/h"),
+                         "h_ref" => "z_ref_pack/h", "V_ref" => "z_ref_pack/V",
+                         "δe_track" => "track_pack/δe", "δt_track" => "track_pack/δt", "engaged" => "engaged_pair/u"),
           local_wires = ("x_pack/y" => "lqr/x", "z_pack/y" => "lqr/z", "z_ref_pack/y" => "lqr/z_ref",
                          "track_pack/y" => "lqr/v", "free/y" => "lqr/saturation", "engaged_pair/y" => "lqr/engaged",
                          "lqr/u" => "u_unpack/u"),
-          output_wires = ("u_unpack/out1" => "δe", "u_unpack/out2" => "δt"),
+          output_wires = ("u_unpack/δe" => "δe", "u_unpack/δt" => "δt"),
           sample_times = (lqr = Relative(sensor_multipliers.imu),))
 end
 

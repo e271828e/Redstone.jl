@@ -120,26 +120,27 @@ its three trims are the linearization's operating point.
 
 The tracker's [ports](@ref g-port) are vectors. `x` holds the five states,
 `z` and `z_ref` the two outputs, and `u` the two controls. A
-[`Pack`](@ref Redstone.Library.Pack) gathers scalar signals into one vector, in
-the order of its inputs `in1` to `in5`. An
-[`Unpack`](@ref Redstone.Library.Unpack) splits a vector into `out1` and
-`out2`. The wires below follow the order of the tap set's labels.
+[`Pack`](@ref Redstone.Library.Pack) gathers scalar signals into one vector.
+Given a tuple of names, it names its inputs after them and packs in their
+order. An [`Unpack`](@ref Redstone.Library.Unpack) splits a vector into outputs
+it names the same way. Each one below takes the labels of the vector it
+carries, so a wire names its label, as in `"x_pack/V"`.
 
 ```@example tracker
 import Redstone: Group, init!, combine, at, taps, get_state, get_input_face, get_output
 import Redstone.Library: LQRTracker, Pack, Unpack
 
 function design_loop(linearization)
-    (; x₀, u₀, y₀) = linearization
+    (; x₀, u₀, y₀, x_labels, u_labels, y_labels) = linearization
     law = LQRTracker(; lqr_gains(linearization)..., x_trim = x₀, u_trim = u₀, z_trim = y₀)
-    Group((; plant = Longitudinal(), lqr = law, x_pack = Pack{Float64, 5}(), z_pack = Pack{Float64, 2}(),
-             z_ref_pack = Pack{Float64, 2}(), u_unpack = Unpack{Float64, 2}());
-          input_wires = ("h_ref" => "z_ref_pack/in1", "V_ref" => "z_ref_pack/in2"),
-          local_wires = ("plant/V" => "x_pack/in1", "plant/γ" => "x_pack/in2", "plant/θ" => "x_pack/in3",
-                         "plant/q" => "x_pack/in4", "plant/h" => "x_pack/in5", "plant/h" => "z_pack/in1",
-                         "plant/V" => "z_pack/in2", "x_pack/y" => "lqr/x", "z_pack/y" => "lqr/z",
+    Group((; plant = Longitudinal(), lqr = law, x_pack = Pack{Float64, x_labels}(), z_pack = Pack{Float64, y_labels}(),
+             z_ref_pack = Pack{Float64, y_labels}(), u_unpack = Unpack{Float64, u_labels}());
+          input_wires = ("h_ref" => "z_ref_pack/h", "V_ref" => "z_ref_pack/V"),
+          local_wires = ("plant/V" => "x_pack/V", "plant/γ" => "x_pack/γ", "plant/θ" => "x_pack/θ",
+                         "plant/q" => "x_pack/q", "plant/h" => "x_pack/h", "plant/h" => "z_pack/h",
+                         "plant/V" => "z_pack/V", "x_pack/y" => "lqr/x", "z_pack/y" => "lqr/z",
                          "z_ref_pack/y" => "lqr/z_ref", "lqr/u" => "u_unpack/u",
-                         "u_unpack/out1" => "plant/δe", "u_unpack/out2" => "plant/δt"))
+                         "u_unpack/δe" => "plant/δe", "u_unpack/δt" => "plant/δt"))
 end
 ```
 
@@ -220,9 +221,9 @@ are those of the cascade's two loops that command the controls. `hold` and
 saturation codes, both zero, and an [`Fn`](@ref Redstone.Library.Fn) turns the
 one `engaged` flag into a pair.
 
-The pack wires are written by hand, in the order of the labels, and nothing
-ties a wire to a label. The function therefore opens by refusing a
-linearization whose labels are not these, in this order.
+As in the design loop, each pack takes the labels of its vector, and so does
+the unpack. The two limits are written by label and ordered the same way. A
+tap set in another order therefore gives the same controller.
 
 ```@example tracker
 import Redstone: Relative
@@ -231,22 +232,22 @@ using StaticArrays: SVector
 
 function tracker(linearization)
     (; x₀, u₀, y₀, x_labels, u_labels, y_labels) = linearization
-    (x_labels, u_labels, y_labels) == ((:V, :γ, :θ, :q, :h), (:δe, :δt), (:h, :V)) || throw(ArgumentError(
-        "the tracker packs the labels (V, γ, θ, q, h), (δe, δt) and (h, V); the linearization has " *
-        "$x_labels, $u_labels and $y_labels"))
+    u_min, u_max = (δe = -0.5, δt = 0.0), (δe = 0.5, δt = 1.0)
     law = DiscreteLQRTracker(; lqr_gains(linearization)..., x_trim = x₀, u_trim = u₀, z_trim = y₀, Tt = 0.02,
-                             u_min = SVector(-0.5, 0.0), u_max = SVector(0.5, 1.0), hold = true, tracking = true)
-    Group((; lqr = law, x_pack = Pack{Float64, 5}(), z_pack = Pack{Float64, 2}(), z_ref_pack = Pack{Float64, 2}(),
-             track_pack = Pack{Float64, 2}(), u_unpack = Unpack{Float64, 2}(), free = Constant(SVector{2, Int8}(0, 0)),
+                             u_min = SVector(values(u_min[u_labels])), u_max = SVector(values(u_max[u_labels])),
+                             hold = true, tracking = true)
+    Group((; lqr = law, x_pack = Pack{Float64, x_labels}(), z_pack = Pack{Float64, y_labels}(),
+             z_ref_pack = Pack{Float64, y_labels}(), track_pack = Pack{Float64, u_labels}(),
+             u_unpack = Unpack{Float64, u_labels}(), free = Constant(SVector{2, Int8}(0, 0)),
              engaged_pair = Fn{Bool, SVector{2, Bool}}(engaged -> SVector(engaged, engaged)));
-          input_wires = ("V_meas" => ("x_pack/in1", "z_pack/in2"), "γ_meas" => "x_pack/in2", "θ_meas" => "x_pack/in3",
-                         "q_meas" => "x_pack/in4", "h_meas" => ("x_pack/in5", "z_pack/in1"),
-                         "h_ref" => "z_ref_pack/in1", "V_ref" => "z_ref_pack/in2",
-                         "δe_track" => "track_pack/in1", "δt_track" => "track_pack/in2", "engaged" => "engaged_pair/u"),
+          input_wires = ("V_meas" => ("x_pack/V", "z_pack/V"), "γ_meas" => "x_pack/γ", "θ_meas" => "x_pack/θ",
+                         "q_meas" => "x_pack/q", "h_meas" => ("x_pack/h", "z_pack/h"),
+                         "h_ref" => "z_ref_pack/h", "V_ref" => "z_ref_pack/V",
+                         "δe_track" => "track_pack/δe", "δt_track" => "track_pack/δt", "engaged" => "engaged_pair/u"),
           local_wires = ("x_pack/y" => "lqr/x", "z_pack/y" => "lqr/z", "z_ref_pack/y" => "lqr/z_ref",
                          "track_pack/y" => "lqr/v", "free/y" => "lqr/saturation", "engaged_pair/y" => "lqr/engaged",
                          "lqr/u" => "u_unpack/u"),
-          output_wires = ("u_unpack/out1" => "δe", "u_unpack/out2" => "δt"),
+          output_wires = ("u_unpack/δe" => "δe", "u_unpack/δt" => "δt"),
           sample_times = (lqr = Relative(sensor_multipliers.imu),))
 end
 ```

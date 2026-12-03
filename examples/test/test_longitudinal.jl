@@ -116,20 +116,29 @@ on_grid(t, rate) = isapprox(rate * t, round(rate * t); atol = 1e-6)
 # the linearization's operating point and reading the plant's state, under the root inputs `h_ref`
 # and `V_ref`.
 function design_loop(linearization)
-    (; x₀, u₀, y₀) = linearization
+    (; x₀, u₀, y₀, x_labels, u_labels, y_labels) = linearization
     law = LQRTracker(; lqr_gains(linearization)..., x_trim = x₀, u_trim = u₀, z_trim = y₀)
-    Group((; plant = Longitudinal(), lqr = law, x_pack = Pack{Float64, 5}(), z_pack = Pack{Float64, 2}(),
-             z_ref_pack = Pack{Float64, 2}(), u_unpack = Unpack{Float64, 2}());
-          input_wires = ("h_ref" => "z_ref_pack/in1", "V_ref" => "z_ref_pack/in2"),
-          local_wires = ("plant/V" => "x_pack/in1", "plant/γ" => "x_pack/in2", "plant/θ" => "x_pack/in3",
-                         "plant/q" => "x_pack/in4", "plant/h" => "x_pack/in5", "plant/h" => "z_pack/in1",
-                         "plant/V" => "z_pack/in2", "x_pack/y" => "lqr/x", "z_pack/y" => "lqr/z",
+    Group((; plant = Longitudinal(), lqr = law, x_pack = Pack{Float64, x_labels}(), z_pack = Pack{Float64, y_labels}(),
+             z_ref_pack = Pack{Float64, y_labels}(), u_unpack = Unpack{Float64, u_labels}());
+          input_wires = ("h_ref" => "z_ref_pack/h", "V_ref" => "z_ref_pack/V"),
+          local_wires = ("plant/V" => "x_pack/V", "plant/γ" => "x_pack/γ", "plant/θ" => "x_pack/θ",
+                         "plant/q" => "x_pack/q", "plant/h" => "x_pack/h", "plant/h" => "z_pack/h",
+                         "plant/V" => "z_pack/V", "x_pack/y" => "lqr/x", "z_pack/y" => "lqr/z",
                          "z_ref_pack/y" => "lqr/z_ref", "lqr/u" => "u_unpack/u",
-                         "u_unpack/out1" => "plant/δe", "u_unpack/out2" => "plant/δt"))
+                         "u_unpack/δe" => "plant/δe", "u_unpack/δt" => "plant/δt"))
 end
 
 # The design loop's tap set: the plant's states and the tracker's two integral terms, the references
 # in and the commands out.
+# The commands of `tracker(linearization)` alone, a tenth of a second after it reads the
+# root inputs `inputs`.
+function tracker_commands(linearization, inputs)
+    sim = Simulation(RedstoneExamples.tracker(linearization); loop_deployment...)
+    init!(sim, set(u = inputs))
+    step!(sim; t_plus = 1//10)
+    (Redstone.signal(sim, "u_unpack", :δe), Redstone.signal(sim, "u_unpack", :δt))
+end
+
 design_taps() = taps(x = (V = get_state("plant", :V), γ = get_state("plant", :γ), θ = get_state("plant", :θ),
                           q = get_state("plant", :q), h = get_state("plant", :h),
                           q_δe = get_state("lqr", "[1]"), q_δt = get_state("lqr", "[2]")),
@@ -765,10 +774,31 @@ end
         @test_throws ArgumentError lqr_gains(linearization; qx = (V = 1.0, γ = 1.0, θ = 1.0, q = 1.0))
         @test_throws ArgumentError lqr_gains(linearization; qξ = (h = 1.0, V = 1.0, γ = 1.0))
         @test_throws ArgumentError lqr_gains(linearization; r = (δe = 1.0, δT = 1.0))
-        # The tracker's pack wires follow `longitudinal_taps()`'s order, written by hand, so the
-        # permuted linearization is refused where `lqr_gains` takes it.
-        @test_throws ArgumentError RedstoneExamples.tracker(permuted)
-        @test RedstoneExamples.tracker(linearization) isa Group
+        # The tracker's packs, its unpack and its limits take the labels, so the permuted
+        # linearization gives the same controller. The first inputs leave both commands inside
+        # their limits, the throttle above 0.5, and the second saturate both, so a vector or a
+        # limit taken by position moves a command. The probe's largest gap: 8.7e-15.
+        trim = NamedTuple{linearization.x_labels}(Tuple(linearization.x₀))
+        for (ΔV, Δh, saturated) in ((-1.0, -5.0, false), (-3.0, -40.0, true))
+            inputs = (V_meas = trim.V + ΔV, γ_meas = trim.γ + 0.01, θ_meas = trim.θ + 0.02, q_meas = 0.03,
+                      h_meas = trim.h + Δh, h_ref = trim.h, V_ref = trim.V, δe_track = 0.0, δt_track = 0.0, engaged = true)
+            δe, δt = tracker_commands(linearization, inputs)
+            @test (δe == -0.5 && δt == 1.0) == saturated
+            @test saturated || (-0.5 < δe < 0.5 && 0.5 < δt < 1.0)
+            @test all(isapprox.(tracker_commands(permuted, inputs), (δe, δt); atol = 1e-9))
+        end
+        # Not engaged, the tracker follows the tracking inputs, which the fourth pack carries.
+        following = (V_meas = trim.V, γ_meas = trim.γ, θ_meas = trim.θ, q_meas = 0.0, h_meas = trim.h, h_ref = trim.h,
+                     V_ref = trim.V, δe_track = 0.1, δt_track = 0.6, engaged = false)
+        followed = tracker_commands(linearization, following)
+        @test !isapprox(followed[1], followed[2]; atol = 1e-3)
+        @test all(isapprox.(tracker_commands(permuted, following), followed; atol = 1e-9))
+        # Labels of other names are refused by `lqr_gains`, whose default weights name them.
+        renamed = linearize(aircraft, taps(x = (V = get_state("", :V), γ = get_state("", :γ), θ = get_state("", :θ),
+                                                q = get_state("", :q), alt = get_state("", :h)),
+                                           u = (δe = get_input_face(:δe), δt = get_input_face(:δt)),
+                                           y = (h = get_output("", :h), V = get_output("", :V))))
+        @test_throws ArgumentError RedstoneExamples.tracker(renamed)
     end
 
     @testset "chapter 9: the continuous tracker on the aircraft linearizes to the design's closed-loop eigenvalues, with unit DC gain from the references and none to its integral terms (§14.10)" begin
