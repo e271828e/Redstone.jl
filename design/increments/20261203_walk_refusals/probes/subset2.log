@@ -1,0 +1,116 @@
+
+[86486] signal 15: Terminated: 15
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals/test/runtests.jl:2
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+_xzm_xzone_malloc_tiny at /usr/lib/system/libsystem_malloc.dylib (unknown line)
+malloc_type_aligned_alloc at /usr/lib/system/libsystem_malloc.dylib (unknown line)
+_ZnwmSt11align_val_t at /usr/lib/libc++abi.dylib (unknown line)
+_ZnwmSt11align_val_tRKSt9nothrow_t at /usr/lib/libc++abi.dylib (unknown line)
+_ZN4llvm15allocate_bufferEmm at /Users/miguel/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZN4llvm20BumpPtrAllocatorImplINS_15MallocAllocatorELm4096ELm4096ELm128EE12AllocateSlowEmmNS_5AlignE at /Users/miguel/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZN4llvm12MachineInstr10addOperandERNS_15MachineFunctionERKNS_14MachineOperandE at /Users/miguel/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZN4llvm12MachineInstr18addRegisterDefinedENS_8RegisterEPKNS_18TargetRegisterInfoE at /Users/miguel/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZN4llvm12MachineInstr21setPhysRegsDeadExceptENS_8ArrayRefINS_8RegisterEEERKNS_18TargetRegisterInfoE at /Users/miguel/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZN4llvm12InstrEmitter15EmitMachineNodeEPNS_6SDNodeEbbRNS_13SmallDenseMapINS_7SDValueENS_8RegisterELj16ENS_12DenseMapInfoIS4_vEENS_6detail12DenseMapPairIS4_S5_EEEE at /Users/miguel/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZZN4llvm18ScheduleDAGSDNodes12EmitScheduleERNS_26MachineInstrBundleIteratorINS_12MachineInstrELb0EEEENK3$_0clEPNS_6SDNodeEbbRNS_13SmallDenseMapINS_7SDValueENS_8RegisterELj16ENS_12DenseMapInfoIS9_vEENS_6detail12DenseMapPairIS9_SA_EEEE at /Users/miguel/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZN4llvm18ScheduleDAGSDNodes12EmitScheduleERNS_26MachineInstrBundleIteratorINS_12MachineInstrELb0EEE at /Users/miguel/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZN4llvm16SelectionDAGISel17CodeGenAndEmitDAGEv at /Users/miguel/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZN4llvm16SelectionDAGISel20SelectAllBasicBlocksERKNS_8FunctionE at /Users/miguel/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZN4llvm16SelectionDAGISel20runOnMachineFunctionERNS_15MachineFunctionE at /Users/miguel/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZN4llvm22SelectionDAGISelLegacy20runOnMachineFunctionERNS_15MachineFunctionE at /Users/miguel/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZN4llvm19MachineFunctionPass13runOnFunctionERNS_8FunctionE at /Users/miguel/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZN4llvm13FPPassManager13runOnFunctionERNS_8FunctionE at /Users/miguel/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZN4llvm13FPPassManager11runOnModuleERNS_6ModuleE at /Users/miguel/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZN4llvm6legacy15PassManagerImpl3runERNS_6ModuleE at /Users/miguel/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+operator() at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/builder-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/trusted/build/builder-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/jitlayers.cpp:1627
+addModule at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/builder-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/trusted/build/builder-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/jitlayers.cpp:2130
+jl_compile_codeinst_now at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/builder-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/trusted/build/builder-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/jitlayers.cpp:681
+jl_compile_codeinst_impl at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/builder-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/trusted/build/builder-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/jitlayers.cpp:875
+jl_compile_method_internal at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/builder-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/trusted/build/builder-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/gf.c:3739
+_jl_invoke at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/builder-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/trusted/build/builder-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/gf.c:4201 [inlined]
+ijl_apply_generic at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/builder-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/trusted/build/builder-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/gf.c:4410
+#probe_stage2##5 at /Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals/src/build.jl:1183
+with at ./scopedvalues.jl:324
+unknown function (ip: 0x157d28267) at (unknown file)
+at_component at /Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals/src/declare.jl:1170
+probe_stage2 at /Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals/src/build.jl:1179
+unknown function (ip: 0x157d11acb) at (unknown file)
+_nominal at /Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals/src/build.jl:1032
+#356 at /Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals/src/build.jl:814
+with at ./scopedvalues.jl:324
+#build#354 at /Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals/src/build.jl:798
+build at /Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals/src/build.jl:786 [inlined]
+#Simulation#625 at /Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals/src/sim.jl:397
+Simulation at /Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals/src/sim.jl:397 [inlined]
+macro expansion at /Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals/test/test_assembly.jl:167 [inlined]
+macro expansion at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/builder-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/trusted/build/builder-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/usr/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+assembly_container_children at /Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals/test/test_assembly.jl:167
+test_assembly at /Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals/test/test_assembly.jl:1700
+macro expansion at /Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals/test/RedstoneTests.jl:53 [inlined]
+macro expansion at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/builder-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/trusted/build/builder-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/usr/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+live at /Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals/test/RedstoneTests.jl:53
+unknown function (ip: 0x156e2146f) at (unknown file)
+macro expansion at /Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals/test/RedstoneTests.jl:113 [inlined]
+macro expansion at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/builder-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/trusted/build/builder-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/usr/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+runonly at /Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals/test/RedstoneTests.jl:112
+jl_apply at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/builder-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/trusted/build/builder-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/julia.h:2319 [inlined]
+jl_f__apply_iterate at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/builder-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/trusted/build/builder-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/builtins.c:876
+jl_apply at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/builder-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/trusted/build/builder-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/julia.h:2319 [inlined]
+do_call at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/builder-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/trusted/build/builder-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/interpreter.c:123
+eval_stmt_value at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/builder-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/trusted/build/builder-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/interpreter.c:194 [inlined]
+eval_body at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/builder-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/trusted/build/builder-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/interpreter.c:675
+jl_interpret_toplevel_thunk at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/builder-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/trusted/build/builder-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/interpreter.c:884
+jl_toplevel_eval_flex at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/builder-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/trusted/build/builder-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/toplevel.c:742
+jl_eval_toplevel_stmts at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/builder-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/trusted/build/builder-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/toplevel.c:585
+jl_toplevel_eval_flex at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/builder-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/trusted/build/builder-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/toplevel.c:683
+ijl_toplevel_eval at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/builder-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/trusted/build/builder-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/toplevel.c:754 [inlined]
+ijl_toplevel_eval_in at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/builder-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/trusted/build/builder-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/toplevel.c:799
+eval at ./boot.jl:489
+include_string at ./loading.jl:3064
+_include at ./loading.jl:3124
+include at ./Base.jl:309
+exec_options at ./client.jl:344
+_start at ./client.jl:577
+jfptr__start_51249.1 at /Users/miguel/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/lib/julia/sys.dylib (unknown line)
+jl_apply at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/builder-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/trusted/build/builder-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/julia.h:2319 [inlined]
+true_main at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/builder-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/trusted/build/builder-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/jlapi.c:985
+jl_repl_entrypoint at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/builder-honeycrisp-XG3Q6T6R70.1/019ebd63-635e-4155-b60a-9d2815900786/trusted/build/builder-honeycrisp-XG3Q6T6R70-1/julialang/julia-ci/src/jlapi.c:1152
+unknown function (ip: 0x0) at (unknown file)
+Allocations: 57558036 (Pool: 57557308; Big: 728); GC: 36

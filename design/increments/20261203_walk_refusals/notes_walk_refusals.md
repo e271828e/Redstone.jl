@@ -292,9 +292,8 @@ its tests run again before it is applied.
 ## 9. The readings round, 2026-12-03
 
 The prototyper built the reduced shape and reported its readings. Its
-three reports are `../../../../Redstone.jl-worktrees/walk_refusals_report_1.md`
-to `_3.md`, beside the worktree until the record's commit copies what it
-rests on into this folder. The user ratified every reading on the
+three reports are `prototype/report_1.md` to `report_3.md`. The user
+ratified every reading on the
 coordinator's recommendation, with two changes of wording.
 
 - **R1. The storage check is one predicate, read by the mutability test
@@ -376,8 +375,199 @@ Two more points were settled in the round.
 The prototype stood at 11643 of 11643 on the gate before the two
 wordings, and at 4597 of 4597 on the routed subset after them, with
 sixteen mutants red and none surviving. Both runs were at `8f757f2b`.
-Master has since taken two fixes that the patch meets, in `src/build.jl`
-as `78d5d742` and in `src/assembly.jl`. The patch conflicts in
-`src/build.jl` by a three-way check. The prototyper stopped at 395k
-tokens, short of its limit, and handed the rebase to a successor, which
-rebases the worktree, runs the gate once and writes the final patch.
+The prototyper stopped at 395k tokens, short of its limit, and handed the
+rebase to a successor.
+
+## 10. The rebase, 2026-12-03
+
+Master took two loose fixes that the patch meets while the prototype
+ran, `78d5d742` in `src/build.jl` and `f627fd31` in `src/assembly.jl` and
+`test/test_build.jl`, and then this increment's docs. A second high-tier
+agent rebased the patch in a fresh worktree,
+`../Redstone.jl-worktrees/walk_refusals_rebased`, cut at `cba55e42`. Its
+report is `prototype/report_4.md`.
+
+- **One conflict**, at the head of `_root_input_cell`. Master's signature
+  stands, with the consumer types passed in, and the prototype's three
+  lines go ahead of its unchanged test.
+- **D-506 is cited** in the `:scalar_bound` message and on the docstring
+  lines of `IllegalPortType` and `WalkingFaceAtFrozenEntry`. The new
+  message arm of the second cites no decision, as its existing arm does
+  not. Both are the coordinator's choices.
+- **The patch carries the code map's entries.** It is
+  `walk_refusals.patch`, 598 lines over eleven files, and it applies on
+  `cba55e42`. The patch before the rebase is
+  `prototype/walk_refusals_8f757f2b.patch`, and the one that still held
+  change 1 is `prototype/with_change1.patch`.
+
+## 11. The shape built
+
+Line numbers are the rebased tree's, which the code commit's are.
+
+- **`src/leaves.jl`.** `_stored_mutable` (93) holds for a mutable type and
+  for a concrete static array with a mutable field. `_mutable_position`
+  (105) and `retype` (306) read it where they read `ismutabletype`.
+  `_walked_type` (316) is `retype`, or `nothing` on a `TypeError`.
+  `_accepts_wire` (418) becomes a function, and its abstract arm refuses
+  a producer with no walked type.
+- **`src/assembly.jl`.** The per-entry check of the structure walk gains
+  an arm after `:nested_marker` (817). It raises `IllegalPortType`
+  `:scalar_bound` on the continuous tier, for an entry whose top is not
+  `Pinned` and whose type has no walked form at the marker. The payload's
+  `declared` is the entry as written.
+- **`src/build.jl`.** `_root_input_cell` (530) returns the declared type
+  where no type walks. `pinning_consumers` (549) computes the walked type
+  once per root input and counts the concrete entries as pinning where
+  there is none. `cell_layout` and `place!` are untouched.
+- **`src/linearize.jl`.** The `u` tap calls `_walked_type` (565).
+- **`src/diagnostics.jl`.** `IllegalPortType` gains the reason and its
+  message arm (981). `WalkingFaceAtFrozenEntry` gains a message arm (479),
+  chosen where the entry is abstract and no type walks from the producer.
+  Neither kind gains a field.
+- **`test/`.** `test_build.jl` gains two testsets (1024, 1037) and the
+  fixtures `SizedPair`, `AbstractBoundTable`, `BoundTable`, `FloatBound`,
+  `Emits`, `DProbed`, `emitted` and `emitted_to`. `test_linearize.jl`
+  gains `BoundedPair` and `Decaying`. Every component among them is
+  parametric, so the `Dual` sweep does not see it. `test_leaves.jl` and
+  `test_diagnostics.jl` gain assertions, and `imports.jl` three names.
+
+No existing fixture is refused by the two changes.
+
+## 12. Measurements
+
+At `(Float64, ProbeDual)` on Julia 1.13.3, on the rebased tree
+(`probes/r_w06_cost`). The best of five for the builds.
+
+| | `flight_modes`, 33 components | ten of them, 330 components |
+|---|---|---|
+| warm build | 8.5 ms | 117.1 ms |
+| the walk's `:scalar_bound` test | 5.9 μs over 46 entries, 0.07% | 59.5 μs over 460 entries, 0.05% |
+| `mutable_position` as built | 9.8 μs over 158 cells, 0.12% | 97.9 μs over 1580 cells, 0.08% |
+
+- `mutable_position` cost 10.7 μs and 100 μs at the tip (section 4), so
+  the storage read adds nothing measurable.
+- The fleet's warm build was 648 ms before `78d5d742`, which is why
+  section 4's percentages no longer hold.
+- The first build of a fresh process grew by 4 ms, from 1.125 s to
+  1.129 s as the mean of three runs each, or 0.4% (`probes/w06_w07`,
+  `probes/w07_firstbuild`). That was measured at `8f757f2b` and not
+  again after the rebase.
+- Nothing is added at run time. The gate's allocation testsets pass.
+
+The gate reads 11645 of 11645 on the rebased tree, against 11602 at
+`f627fd31`, in `probes/r_gate.log`. The examples read 344 of 344. The
+`Dual` sweep reads 158 covered, 63 skipped and 118 refused, as at the
+tip.
+
+## 13. What the tests pin, by property
+
+Each mutant was applied to the rebased tree and seen red, with the
+unmutated run green (`probes/r_mutants.py`, `probes/r_mutants.out`). M15
+and M16 were first seen red before the rebase (`probes/mutants2.out`).
+
+- **`test_build.jl`, "a static array stored in a mutable type is refused
+  as mutable, at every site and at nominal alone"** (§4.3, D-506). A
+  `SizedVector` over a `Vector` is `:mutable` at position `""` at a wired
+  port, a root input and a `Pinned` root input, at nominal alone and at
+  both activations, and at `"[1]"` inside an `SVector`. Red under M1, the
+  storage read dropped from `_stored_mutable`, under M2,
+  `_mutable_position` reading `ismutabletype`, and under M3, `retype`
+  reading it.
+- **`test_build.jl`, "a walked entry whose parameters cannot follow the
+  scalar is refused at the walk, and `Pinned` keeps it"** (§8.2, D-506).
+  The coupled handle on both ends of a wire gives two `:scalar_bound`
+  refusals with path, site, name and declared type, and the
+  `AbstractFloat`-bounded struct at a root input gives one at its
+  consumer's face. `Pinned` on both ends builds, with the `Dual` cell as
+  declared. A `Pinned` root input and one with a discrete consumer keep
+  their value at the `Dual` and name the pinning consumer. A pinned
+  producer into an abstract entry that walks is
+  `WalkingFaceAtFrozenEntry`. A failed build's structure reads through
+  `pinning_consumers`. Red under M5, `_walked_type` rethrowing, M6,
+  `_accepts_wire` admitting where no walked type exists, M7, the walk's
+  arm removed, M8, its test for a marker dropped, M9, its tier test
+  dropped, M10, `_root_input_cell` calling `retype`, M11, no consumer
+  pinning where no type walks, and M12, `pinning_consumers` calling
+  `retype`.
+- **`test_leaves.jl`, the flat shape** (§7.1). `mutable_position` of a
+  `SizedVector` over a `Vector`, of an `MVector`, and of a `SizedVector`
+  over an `SVector`, which is `nothing`. Red under M1 and M2.
+- **`test_leaves.jl`, the activation walk** (§7.2). `retype` pins a
+  `SizedVector` over a `Vector`, at the top and inside an `SVector`. One
+  over an `SVector` walks, and so does an abstract `StaticVector`.
+  `retype` throws on `Diagonal{Float64, Vector{Float64}}` at the marker
+  and `_walked_type` reads `nothing`. Red under M3, M4, the
+  `isconcretetype` guard dropped, and M5.
+- **`test_leaves.jl`, the wire relation's abstract arm** (§8.2, D-236).
+  That `Diagonal` is refused at `AbstractMatrix` of the marker and
+  accepted at `AbstractMatrix{Float64}`. Red under M6.
+- **`test_linearize.jl`, the pinned root input** (§14.10). A `Pinned`
+  root input of a bounded type as a `u` tap is `:unseedable` and names
+  its consumer. Red under M13, the tap calling `retype`, M11 and M12.
+- **`test_diagnostics.jl`, the roster and the rendering.** The
+  `:scalar_bound` message names the site, the bound and both cures. Red
+  under M14, the arm removed, and M16, the widening clause removed. The
+  new arm of `WalkingFaceAtFrozenEntry` says which side walks, and the
+  existing arm is pinned for an abstract entry fed by a walking producer.
+  Red under M15, the new arm removed.
+
+## 14. Bookkeeping
+
+- **Docs.** The spec's §4.3, §8.2 and Appendix C and the log's D-506
+  landed as `2f089bea`, with annotations on D-236 and D-263. The record's
+  commit corrects D-506's cost figure, which the docs commit took from
+  the prototype before `78d5d742` made the build five times as fast.
+- **The code map.** The entries of `src/assembly.jl`, `src/build.jl`,
+  `src/diagnostics.jl` and `src/leaves.jl` change, and D-506 joins their
+  Spec lists. The patch carries them.
+- **`pending.md`.** The bullet retires when the arc closes. The heap
+  reals (S4) then take an unordered bullet. The question of an opaque
+  leaf's parameters takes one too, unless the other increment's readings
+  on a function type still carry it.
+- **The other increment** cuts its prototype from this one's code commit.
+  Its session, `signal-types-handover`, gets the hash.
+
+## 15. Out of scope, as the prototype met it
+
+Beside section 5:
+
+- Four findings belong to the other increment, and its record has the
+  probes it wanted: a closure port that builds and fails at the first
+  gather (`probes/w05_closure`), a `FieldVector` with no positional
+  constructor (`probes/w01b_fieldvector_child`), a constructor that
+  exists at `Float64` alone, and a vararg forwarding method that
+  overflows at the `Dual` (`probes/w03_vararg`).
+- R4's limit. A type that rebuilds at the marker and not at some other
+  scalar is not refused at the walk. None is known.
+
+## 16. The cold review
+
+One high-tier agent, independent of both builders, reviews the code
+commit against D-506, the spec's §4.3, §8.2 and Appendix C, and sections
+8 to 13 above. Its stance is open, its probes sit outside the tree, and
+an empty review is acceptable.
+
+- **The gate** runs on the Julia floor `Project.toml` declares.
+- **The sweep.** D-506 states a principle, that no site that retypes
+  throws. The reviewer greps every call of `retype`, `retype_entry`,
+  `retype_value` and `_walked_type` in `src/` and `ext/` and says of each
+  why it cannot throw, or shows that it does. The read cursor in
+  `src/linearize.jl` and `_accepts`' own arm in `src/leaves.jl` are two
+  the prototype did not change.
+- **The storage check.** It probes static arrays the tests do not hold:
+  a `SizedMatrix`, a `SizedVector` over an `MVector`, a mutable
+  `FieldVector`, and each inside a struct field, a `Tuple` and a
+  `NamedTuple`.
+- **The bound.** It probes a bound on a parameter that is no scalar, a
+  bound two levels down, an entry under `NoFeedthrough`, a discrete
+  consumer, and an output port, at nominal alone and at both
+  activations.
+- **The messages.** Every sentence of the two new arms is checked at
+  each raiser, the root input among them.
+- **Mutants.** It reverts each change alone on a scratch copy and shows a
+  test goes red. The sixteen of section 13 are a start, not the list.
+- **The first build.** It measures the first build of a fresh process on
+  the commit and on its parent, since section 12's figure predates the
+  rebase.
+- **Survivors it may accept**: a mutant of a message's wording outside
+  the asserted fragments, and R4's limit, each named with its reason.

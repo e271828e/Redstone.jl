@@ -1,0 +1,43 @@
+
+--- Main.W03.Vec3{Float64}
+  retype(ProbeDual, P) = Main.W03.Vec3{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+  hasmethod(P, fieldtypes) = true
+  reached: Tuple{Type{Main.W03.Vec3{T}} where T<:Real, Any, Any, Any}
+
+--- Main.W03.Vec3{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+  retype(ProbeDual, P) = Main.W03.Vec3{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+  hasmethod(P, fieldtypes) = true
+  reached: Tuple{Type{Main.W03.Vec3{T}} where T<:Real, Any, Any, Any}
+
+--- Main.W03.Flat3
+  retype(ProbeDual, P) = Main.W03.Flat3
+  hasmethod(P, fieldtypes) = true
+  reached: Tuple{Type{Main.W03.Flat3}, Float64, Float64, Float64}
+
+--- Main.W03.Splat3{Float64}
+  retype(ProbeDual, P) = Main.W03.Splat3{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+  hasmethod(P, fieldtypes) = true
+  reached: vararg Tuple{Type{Main.W03.Splat3{T}}, Vararg{Real}} where T
+
+--- Main.W03.Splat3{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+  retype(ProbeDual, P) = Main.W03.Splat3{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+  hasmethod(P, fieldtypes) = true
+  reached: vararg Tuple{Type{Main.W03.Splat3{T}}, Vararg{Real}} where T
+
+--- Main.W03.Narrow3{Float64}
+  retype(ProbeDual, P) = Main.W03.Narrow3{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+  hasmethod(P, fieldtypes) = true
+  reached: Tuple{Type{Main.W03.Narrow3{T}}, Float64, Float64, Float64} where T
+
+--- Main.W03.Narrow3{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+  retype(ProbeDual, P) = Main.W03.Narrow3{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+  hasmethod(P, fieldtypes) = true
+  reached: vararg Tuple{Type{Main.W03.Narrow3{T}}, Vararg{Real}} where T
+
+  walk's call Vec3{Float64}: Vec3{Float64}(1.0, 1.0, 1.0)
+  walk's call Vec3{D}: Vec3{ForwardDiff.Dual{Nothing, Float64, 1}}(Dual{Nothing}(1.0,0.0), Dual{Nothing}(1.0,0.0), Dual{Nothing}(1.0,0.0))
+  walk's call Flat3: Flat3(1.0, 1.0, 1.0)
+  walk's call Splat3{Float64}: Splat3{Float64}(1.0, 1.0, 1.0)
+  walk's call Splat3{D}: Splat3{ForwardDiff.Dual{Nothing, Float64, 1}}(Dual{Nothing}(1.0,0.0), Dual{Nothing}(1.0,0.0), Dual{Nothing}(1.0,0.0))
+  walk's call Narrow3{Float64}: Narrow3{Float64}(1.0, 1.0, 1.0)
+  walk's call Narrow3{D}: child died, no result line; first stderr line: Warning: detected a stack overflow; program state may be corrupted, so further execution might be unreliable.

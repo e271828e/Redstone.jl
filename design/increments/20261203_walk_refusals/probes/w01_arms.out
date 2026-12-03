@@ -1,0 +1,153 @@
+    child: ErrorException
+
+--- struct with only T()  Main.W01.Q4
+  arm: struct, positional
+  hasmethod witness: false
+  method reached:    none
+  mutable_position:  nothing
+  walk's call:       throws MethodError: MethodError: no method matching Main.W01.Q4(::Float64, ::Float64, ::Float64, ::Float64)
+The type `Main.W01.Q4` exists, but no method is defined for this combina
+
+--- constructor on the name alone, Float64  Main.W01.WR{Float64}
+  arm: struct, positional
+  hasmethod witness: false
+  method reached:    none
+  mutable_position:  nothing
+  walk's call:       throws MethodError: MethodError: no method matching Main.W01.WR{Float64}(::Float64)
+The type `Main.W01.WR{Float64}` exists, but no method is defined for this combination of argumen
+
+--- constructor on the name alone, Dual  Main.W01.WR{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+  arm: struct, positional
+  hasmethod witness: false
+  method reached:    none
+  mutable_position:  nothing
+  walk's call:       throws MethodError: MethodError: no method matching Main.W01.WR{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}(::ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1})
+The type `Main.W
+
+--- plain parametric, Float64  Main.W01.Plain{Float64}
+  arm: struct, positional
+  hasmethod witness: true
+  method reached:    Tuple{Type{Main.W01.Plain{T}} where T, Any, Any} @ Main.W01
+  mutable_position:  nothing
+  walk's call:       builds: Main.W01.Plain{Float64}(1.0, 1.0)
+
+--- plain parametric, Dual  Main.W01.Plain{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+  arm: struct, positional
+  hasmethod witness: true
+  method reached:    Tuple{Type{Main.W01.Plain{T}} where T, Any, Any} @ Main.W01
+  mutable_position:  nothing
+  walk's call:       builds: Main.W01.Plain{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}(Dual{Redstone.ProbeTag}(1.0,0.0), Dual{Redstone.ProbeTag}(2.0,0.0))
+
+--- complex  ComplexF64
+  arm: struct, positional
+  hasmethod witness: true
+  method reached:    Tuple{Type{Complex{T}} where T<:Real, Any, Any} @ Base
+  mutable_position:  nothing
+  walk's call:       builds: 1.0 + 1.0im
+
+--- Char field  Main.W01.WithChar
+  arm: struct, positional
+  hasmethod witness: true
+  method reached:    Tuple{Type{Main.W01.WithChar}, Float64, Char} @ Main.W01
+  mutable_position:  nothing
+  walk's call:       throws MethodError: MethodError: no method matching Char()
+The type `Char` exists, but no method is defined for this combination of argument types when trying to construct it.
+
+Clo
+
+Char alone: _atom=false nleaves=0 isprimitivetype=true hasmethod(Char, Tuple{})=false
+Nothing: hasmethod(Nothing, Tuple{})=true Nothing()=nothing
+
+--- NamedTuple holding nothing  @NamedTuple{a::Float64, n::Nothing}
+  arm: NamedTuple(tuple)
+  hasmethod witness: false
+  method reached:    none
+  mutable_position:  nothing
+  walk's call:       builds: (a = 1.0, n = nothing)
+
+--- Tuple holding an empty struct  Tuple{Float64, Main.W01.Empty}
+  arm: Tuple literal
+  hasmethod witness: false
+  method reached:    none
+  mutable_position:  nothing
+  walk's call:       builds: (1.0, Main.W01.Empty())
+
+--- Tuple  Tuple{Float64, Int64}
+  arm: Tuple literal
+  hasmethod witness: false
+  method reached:    none
+  mutable_position:  nothing
+  walk's call:       builds: (1.0, 1)
+
+--- NamedTuple  @NamedTuple{a::Float64, g::Int64}
+  arm: NamedTuple(tuple)
+  hasmethod witness: false
+  method reached:    none
+  mutable_position:  nothing
+  walk's call:       builds: (a = 1.0, g = 1)
+
+Tuple witness: hasmethod(Tuple{Float64,Int}, Tuple{Float64,Int}) = false
+NamedTuple witness at its one-tuple call: true
+
+--- SVector  StaticArraysCore.SVector{3, Float64}
+  arm: static array
+  hasmethod witness: true
+  method reached:    vararg Tuple{Type{SA}, Vararg{Any}} where SA<:StaticArraysCore.StaticArray @ StaticArrays
+  mutable_position:  nothing
+  walk's call:       builds: [1.0, 1.0, 1.0]
+
+--- SMatrix  StaticArraysCore.SMatrix{2, 2, Float64, 4}
+  arm: static array
+  hasmethod witness: true
+  method reached:    vararg Tuple{Type{SA}, Vararg{Any}} where SA<:StaticArraysCore.StaticArray @ StaticArrays
+  mutable_position:  nothing
+  walk's call:       builds: [1.0 1.0; 1.0 1.0]
+
+--- SVector of Dual  StaticArraysCore.SVector{2, ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+  arm: static array
+  hasmethod witness: true
+  method reached:    vararg Tuple{Type{SA}, Vararg{Any}} where SA<:StaticArraysCore.StaticArray @ StaticArrays
+  mutable_position:  nothing
+  walk's call:       builds: ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}[Dual{Redstone.ProbeTag}(1.0,0.0), Dual{Redstone.ProbeTag}(2.0,0.0)]
+
+--- SHermitianCompact  StaticArrays.SHermitianCompact{2, Float64, 3}
+  arm: static array
+  hasmethod witness: true
+  method reached:    vararg Tuple{Type{SA}, Vararg{Any}} where SA<:StaticArraysCore.StaticArray @ StaticArrays
+  mutable_position:  nothing
+  walk's call:       builds: [1.0 1.0; 1.0 1.0]
+
+--- FieldVector, default constructor  Main.W01.Point3
+  arm: static array
+  hasmethod witness: true
+  method reached:    Tuple{Type{Main.W01.Point3}, Float64, Float64, Float64} @ Main.W01
+  mutable_position:  nothing
+  walk's call:       builds: [1.0, 1.0, 1.0]
+
+--- parametric FieldVector, Dual  Main.W01.Spin3{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+  arm: static array
+  hasmethod witness: true
+  method reached:    Tuple{Type{Main.W01.Spin3{T}} where T, Any, Any, Any} @ Main.W01
+  mutable_position:  nothing
+  walk's call:       builds: ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}[Dual{Redstone.ProbeTag}(1.0,0.0), Dual{Redstone.ProbeTag}(2.0,0.0), Dual{Redstone.ProbeTag}(3.0,0.0)]
+
+SizedVector immutable storage: true
+
+--- SizedVector over an SVector  StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}
+  arm: static array
+  hasmethod witness: true
+  method reached:    vararg Tuple{Type{SA}, Vararg{Any}} where SA<:StaticArraysCore.StaticArray @ StaticArrays
+  mutable_position:  nothing
+  walk's call:       builds: [1.0, 1.0]
+
+--- SizedVector over a Vector  StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}
+  arm: static array
+  hasmethod witness: true
+  method reached:    vararg Tuple{Type{SA}, Vararg{Any}} where SA<:StaticArraysCore.StaticArray @ StaticArrays
+  mutable_position:  nothing
+  walk's call:       builds: [1.0, 1.0]
+
+--- FieldVector with only T()  Unit3
+  hasmethod witness: true
+  method reached:    vararg Tuple{Type{SA}, Vararg{Any}} where SA<:StaticArraysCore.StaticArray @ StaticArrays
+  the walk's call is run in a child process (it may overflow):

@@ -1,0 +1,12 @@
+
+--- closure captures a Float64: isbits true, opaque false, fields (Float64,)
+  Redstone.StepError{MethodError}: StepError: in `u` y_feedthrough, event round 1 of the frame from boundary 0 (t = 0.0):
+  init!(sim2, condition) under the same condition reproduces it
+  cause: MethodError: no method matching Main.W05
+
+--- closure captures nothing: isbits true, opaque false, fields ()
+  Redstone.DiagnosticError{Vector{Redstone.Diagnostic}}: DiagnosticError: 1 diagnostics
+  IllegalPortType: `c`: port `y` declares Main.W05.var"#47#48", which has no leaves
+
+--- closure captures a String: isbits false, opaque true, fields (String,)
+  ran a frame, s = 2.0

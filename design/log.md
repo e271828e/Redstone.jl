@@ -23716,8 +23716,9 @@ lifted form. Where none exists no embedding exists, and the wire is refused.
 other direction, since `WireTypeMismatch` is a mismatch at `Float64` and this
 wire matches there.
 
-Measured on a prototype on 2026-12-03, the checks add about 0.01% to a warm
-build of 330 components and 0.4% to the first build of a fresh process. The
+Measured on the prototype on 2026-12-03, the walk's test costs about 0.05% of
+a warm build of 330 components, and the storage read adds nothing measurable.
+The first build of a fresh process grew by 0.4%, measured before a rebase. The
 probes are in `increments/20261203_walk_refusals/`.
 
 **Rejected.**

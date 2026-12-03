@@ -1,0 +1,28 @@
+Q4, wired port                                IllegalPortType no_constructor at "" declared Main.W04.Q4
+Q4, root input                                IllegalPortType no_constructor at "" declared Main.W04.Q4
+Tuple{Q4,Float64}, wired port                 IllegalPortType no_constructor at "1" declared Tuple{Main.W04.Q4, Float64}
+WR{Float64}, wired port                       IllegalPortType no_constructor at "" declared Main.W04.WR{Float64}
+WR{Float64}, root input                       IllegalPortType no_constructor at "" declared Main.W04.WR{Float64}
+WithChar, wired port                          IllegalPortType no_leaves at "c" declared Main.W04.WithChar
+WithChar, root input                          IllegalPortType no_leaves at "c" declared Main.W04.WithChar
+SZ, wired port                                IllegalPortType mutable at "" declared StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}
+SZ, root input                                IllegalPortType mutable at "" declared StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}
+SZ, root input, Float64 alone                 IllegalPortType mutable at "" declared StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}
+Pinned{SZ}, root input                        IllegalPortType mutable at "" declared StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}
+SVector{2,SZ}, wired port                     IllegalPortType mutable at "[1]" declared StaticArraysCore.SVector{2, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}
+TB, wired port                                IllegalPortType scalar_bound declared Main.W04.Table{Float64, Vector{Float64}}; IllegalPortType scalar_bound declared Main.W04.Table{Float64, Vector{Float64}}
+TB, wired port, Float64 alone                 IllegalPortType scalar_bound declared Main.W04.Table{Float64, Vector{Float64}}; IllegalPortType scalar_bound declared Main.W04.Table{Float64, Vector{Float64}}
+Pinned{TB}, wired port                        builds
+Pinned{TB} into an abstract walking entry     WalkingFaceAtFrozenEntry declared Main.W04.AbstractTable{T}
+Pinned{TB}, root input                        IllegalPortType handle_at_root declared Main.W04.Table{Float64, Vector{Float64}}
+Angle{Float64}, wired port                    IllegalPortType scalar_bound declared Main.W04.Angle{Float64}; IllegalPortType scalar_bound declared Main.W04.Angle{Float64}
+Angle{Float64}, root input                    IllegalPortType scalar_bound declared Main.W04.Angle{Float64}
+Pinned{Angle{Float64}}, wired port            builds
+Pinned{Angle{Float64}}, root input            builds, pinning Tuple{String, Symbol, Redstone.Tier}[("c", :q, Redstone.CONTINUOUS)]
+Angle{Float64}, discrete root input           builds, pinning Tuple{String, Symbol, Redstone.Tier}[("c", :q, Redstone.DISCRETE)]
+FloatCtor{Float64}, stage-2 wired port        IllegalPortType no_constructor at "" declared Main.W04.FloatCtor{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+FloatCtor{Float64}, stage-1 wired port        IllegalPortType no_constructor at "" declared Main.W04.FloatCtor{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+FloatCtor{Float64}, root input                IllegalPortType no_constructor at "" declared Main.W04.FloatCtor{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+
+carried structure of Pinned{TB}, root input:        pinning_consumers [1]
+carried structure of SZ, root input:                pinning_consumers [0]

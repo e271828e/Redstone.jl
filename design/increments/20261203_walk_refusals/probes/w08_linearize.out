@@ -1,0 +1,1 @@
+Redstone.TapResolution (:unseedable, Tuple{String, Symbol, Any}[("c", :continuous, Redstone.Pinned{Main.W08.Gain1{Float64}})])

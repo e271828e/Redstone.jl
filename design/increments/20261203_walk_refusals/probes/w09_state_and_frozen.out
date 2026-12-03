@@ -1,0 +1,7 @@
+(1) x_init stores
+Main.W09.FB{Float64}                                        IllegalStateLeaf wrapper
+Main.W09.BT{Float64, Vector{Float64}}                       IllegalStateLeaf wrapper
+StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}   IllegalStateLeaf wrapper
+
+(2) WalkingFaceAtFrozenEntry at the abstract arm
+`b/q` is declared Main.W09.AbstractBT{T}, frozen, but `a/o` declares Main.W09.BT{Float64, Vector{Float64}} there, which walks with the activation — remove the entry's `Pinned` if the consumer promotes; feed it from a non-walking source if the freeze is genuine (§6.1, §8.2)

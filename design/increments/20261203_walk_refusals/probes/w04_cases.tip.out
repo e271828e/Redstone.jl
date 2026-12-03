@@ -1,0 +1,29 @@
+Q4, wired port                                builds
+Q4, root input                                builds
+Tuple{Q4,Float64}, wired port                 raw MethodError: MethodError: no method matching Main.W04.Q4(::Float64, ::Float64, ::Float64, ::Float64)
+The type `Main.W04.Q4` exists, but no method is defi
+WR{Float64}, wired port                       raw MethodError: MethodError: no method matching Main.W04.WR{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}(::ForwardDiff.Dual{Redstone.ProbeTag, Float64, 
+WR{Float64}, root input                       MissingProbeValue refused declared Main.W04.WR{Float64}
+WithChar, wired port                          builds
+WithChar, root input                          MissingProbeValue refused declared Main.W04.WithChar
+SZ, wired port                                raw TypeError: TypeError: in SizedArray, in TData, expected TData<:AbstractVector{T}, got Type{Vector{Float64}}
+SZ, root input                                raw TypeError: TypeError: in SizedArray, in TData, expected TData<:AbstractVector{T}, got Type{Vector{Float64}}
+SZ, root input, Float64 alone                 raw TypeError: TypeError: in SizedArray, in TData, expected TData<:AbstractVector{T}, got Type{Vector{Float64}}
+Pinned{SZ}, root input                        raw TypeError: TypeError: in SizedArray, in TData, expected TData<:AbstractVector{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}, got Type{Vector{Float64
+SVector{2,SZ}, wired port                     raw TypeError: TypeError: in SizedArray, in TData, expected TData<:AbstractVector{T}, got Type{Vector{Float64}}
+TB, wired port                                raw TypeError: TypeError: in Table, in A, expected A<:AbstractVector{T}, got Type{Vector{Float64}}
+TB, wired port, Float64 alone                 raw TypeError: TypeError: in Table, in A, expected A<:AbstractVector{T}, got Type{Vector{Float64}}
+Pinned{TB}, wired port                        builds
+Pinned{TB} into an abstract walking entry     raw TypeError: TypeError: in Table, in A, expected A<:AbstractVector{T}, got Type{Vector{Float64}}
+Pinned{TB}, root input                        IllegalPortType handle_at_root declared Main.W04.Table{Float64, Vector{Float64}}
+Angle{Float64}, wired port                    raw TypeError: TypeError: in Angle, in T, expected T<:AbstractFloat, got Type{T}
+Angle{Float64}, root input                    raw TypeError: TypeError: in Angle, in T, expected T<:AbstractFloat, got Type{T}
+Pinned{Angle{Float64}}, wired port            builds
+Pinned{Angle{Float64}}, root input            raw TypeError: TypeError: in Angle, in T, expected T<:AbstractFloat, got Type{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+Angle{Float64}, discrete root input           raw TypeError: TypeError: in Angle, in T, expected T<:AbstractFloat, got Type{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+FloatCtor{Float64}, stage-2 wired port        raw MethodError: MethodError: no method matching Main.W04.FloatCtor{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}(::ForwardDiff.Dual{Redstone.ProbeTag, Fl
+FloatCtor{Float64}, stage-1 wired port        raw MethodError: MethodError: no method matching Main.W04.FloatCtor{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}(::ForwardDiff.Dual{Redstone.ProbeTag, Fl
+FloatCtor{Float64}, root input                UserCodeFraming
+
+carried structure of Pinned{TB}, root input:        raw TypeError
+carried structure of SZ, root input:                raw MethodError

@@ -1,0 +1,662 @@
+diff --git a/src/assembly.jl b/src/assembly.jl
+index de6a6a04..442dfbe3 100644
+--- a/src/assembly.jl
++++ b/src/assembly.jl
+@@ -777,7 +777,8 @@ function classify_tier(path::String, @nospecialize(comp), diags::Vector{Diagnost
+     # Both contracts read on the declaration as written, one report per entry:
+     # an entry that is no type is refused and read no further (§8.2), a
+     # `NoFeedthrough` on an output is refused, either marker below the top of
+-    # an entry is refused on both tiers (§8.2, D-265), and a top `Pinned` says
++    # an entry is refused on both tiers (§8.2, D-265), a walked entry whose
++    # parameters cannot follow the scalar is refused, and a top `Pinned` says
+     # nothing where every leaf pins (§8.2, D-263). An input's top
+     # `NoFeedthrough` is legal on both tiers, and the rest is read under it.
+     for (name, fn) in ((:u_types, u_types), (:y_types, y_types))
+@@ -805,9 +806,16 @@ function classify_tier(path::String, @nospecialize(comp), diags::Vector{Diagnost
+                                              declared = P, reason = :not_a_type))
+                 continue
+             end
+-            (_withholds(P) || _holds_marker(P)) &&
++            if _withholds(P) || _holds_marker(P)
+                 push!(diags, IllegalPortType(path = path, site = site, name = entry_name,
+                                              declared = written, reason = :nested_marker))
++            elseif tier === CONTINUOUS && !_is_marker(P) && _walked_type(Marker, P) === nothing
++                # The wire pass retypes a walked entry at the marker: a bound
++                # among its parameters that refuses the scalar leaves no type to
++                # walk to, and `Pinned` keeps the entry as declared (§8.2).
++                push!(diags, IllegalPortType(path = path, site = site, name = entry_name,
++                                             declared = written, reason = :scalar_bound))
++            end
+             tier === DISCRETE && _is_marker(P) &&
+                 push!(diags, DeclarationOnWrongTier(path = path, declaration = name,
+                                                    reason = :pinned_entry, entry = entry_name,
+diff --git a/src/build.jl b/src/build.jl
+index a9926c94..434d8e95 100644
+--- a/src/build.jl
++++ b/src/build.jl
+@@ -385,8 +385,8 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
+     root_inputs = Tuple{Symbol,Any}[]
+     offsets = Dict{DataType,Int}()
+     # Placement collects (§13.1): every leafless declaration in the model is
+-    # named, every mutable one and every handle surfacing as a root input
+-    # (D-237), and the barrier throws before the alias pass, which would
++    # named, every mutable one, every one the walk cannot rebuild and every
++    # handle surfacing as a root input (D-237), and the barrier throws before the alias pass, which would
+     # otherwise look up an address placement never made.
+     diags = Diagnostic[]
+     function place!(path, site::Symbol, name, ::Type{P}) where {P}
+@@ -401,6 +401,17 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
+             push!(diags, IllegalPortType(path = path, site = site, name = name, declared = P))
+             return false
+         end
++        # The gather calls a struct's concrete type on its fields, at this
++        # activation's cell type; a primitive type it has no leaf for is dropped
++        # (§4.3, §7.1).
++        rebuild_site = rebuild_position(P)
++        if rebuild_site !== nothing
++            position, node = rebuild_site
++            push!(diags, IllegalPortType(path = path, site = site, name = name, declared = P,
++                                         reason = isprimitivetype(node) ? :no_leaves : :no_constructor,
++                                         position = position))
++            return false
++        end
+         # The roster is per port, so a request nested in another port type
+         # would have no entry of its own (§13.5, D-316).
+         if P !== StopFlag && StopFlag in leaves
+@@ -522,7 +533,10 @@ end
+ function _root_input_cell(structure::Structure, decls::Vector{Decls}, root_index::Int, face::Symbol,
+                           ::Type{T}) where {T}
+     P_F = structure.root_types[root_index]
+-    walked_type = retype(T, P_F)
++    walked_type = _walked_type(T, P_F)
++    # No type walks to `T`: the structure walk refused every walked entry, so
++    # every consumer pins the root input.
++    walked_type === nothing && return P_F
+     consumer_types = (keyed_ins(decls[ci])[consumer_face]
+                       for (ci, entry) in enumerate(structure.components)
+                       for consumer_face in keys(keyed_ins(decls[ci]))
+@@ -541,13 +555,18 @@ end
+ # scalar, the one its activation's cells follow.
+ function pinning_consumers(structure::Structure, ::Type{T} = ProbeDual) where {T}
+     pinning = [@NamedTuple{path::String, port::Symbol, tier::Tier}[] for _ in structure.root_inputs]
++    walked_types = [_walked_type(T, root_type) for root_type in structure.root_types]
+     for entry in structure.components
+         for (face, input_type) in pairs(declared_at(u_types, entry.instance, entry.tier, T))
+             producer_path, root_face = terminal_producer(structure, (entry.path, face))
+             isempty(producer_path) || continue
+             k = findfirst(==(root_face), structure.root_inputs)
+-            _accepts_wire(input_type, retype(T, structure.root_types[k]), T) ||
+-                push!(pinning[k], (path = entry.path, port = face, tier = entry.tier))
++            # Where no type walks to `T`, a concrete entry pins, by declaration or
++            # by tier, since the structure walk refused a walked one, and an
++            # abstract co-consumer takes the declared type.
++            pins = walked_types[k] === nothing ? isconcretetype(input_type) :
++                   !_accepts_wire(input_type, walked_types[k], T)
++            pins && push!(pinning[k], (path = entry.path, port = face, tier = entry.tier))
+         end
+     end
+     pinning
+@@ -1033,8 +1052,10 @@ function _activate(structure::Structure, outputs::Outputs, nominal::Activation{F
+     mstores = _mstores(structure)
+     workspaces = _workspaces(structure, T)
+ 
+-    stage1 = probe_stage1(structure, decls, workspaces, mstores, T)
++    # Placement first: the stage probes rebuild a `Float64` return at `T`,
++    # through the call a refused cell type has no method for (§4.3).
+     layout = cell_layout(structure, decls, T)
++    stage1 = probe_stage1(structure, decls, workspaces, mstores, T)
+     products = probe_stage2(structure, decls, stage1, outputs.order, layout,
+                             workspaces, mstores, nominal, T)
+     Activation{T}(decls, products, layout)
+diff --git a/src/diagnostics.jl b/src/diagnostics.jl
+index f3d4d205..27e8455c 100644
+--- a/src/diagnostics.jl
++++ b/src/diagnostics.jl
+@@ -932,7 +932,7 @@ message(d::StatelessWithoutOutputs) =
+     "fields and the update law that drives them. Its leaf declarations are " *
+     "$(_namelist(d.declarations)) (§8.2)"
+ 
+-"§4.3, §7.1, §8.2, §13.5, D-215, D-237, D-243, D-265, D-316: a port type the leaf walk cannot lay out — no leaves, a mutable type on the walk, an opaque leaf at a root input, a `Pinned` or `NoFeedthrough` marker below the top of an entry, or `NoFeedthrough` on an output port; a `StopFlag` nested in another port type or at a root input; or an entry that is no type at all."
++"§4.3, §7.1, §8.2, §13.5, D-215, D-237, D-243, D-265, D-316: a port type the leaf walk cannot lay out — no leaves, a mutable type on the walk, a struct it cannot rebuild, a walked entry whose parameters cannot follow the scalar, an opaque leaf at a root input, a `Pinned` or `NoFeedthrough` marker below the top of an entry, or `NoFeedthrough` on an output port; a `StopFlag` nested in another port type or at a root input; or an entry that is no type at all."
+ Base.@kwdef struct IllegalPortType <: Diagnostic
+     path::String
+     site::Symbol                             # :port | :face | :root_input
+@@ -940,8 +940,9 @@ Base.@kwdef struct IllegalPortType <: Diagnostic
+     declared::Any                            # the offending type; the value itself under :not_a_type
+     reason::Symbol = :no_leaves              # :no_leaves | :mutable | :handle_at_root | :nested_marker |
+                                              # :stop_flag_nested | :stop_flag_at_root | :not_a_type |
+-                                             # :mark_on_port | :marker_without_type
+-    position::Any = nothing                  # :mutable — the dotted position of the mutable type, "" for the port itself
++                                             # :mark_on_port | :marker_without_type | :no_constructor |
++                                             # :scalar_bound
++    position::Any = nothing                  # :mutable, :no_constructor, :no_leaves — the dotted position, "" for the port itself
+ end
+ path(d::IllegalPortType) = d.path
+ function message(d::IllegalPortType)
+@@ -969,6 +970,24 @@ function message(d::IllegalPortType)
+         return "$(_at_path(d.path)): $site declares $(d.declared), which is " *
+                "mutable$(d.position == "" ? "" : " at `$(d.position)`") — a port value is " *
+                "immutable, bulk data rides behind an immutable handle (§4.4)"
++    d.reason === :no_constructor &&
++        return "$(_at_path(d.path)): $site declares $(d.declared), which the leaf walk cannot " *
++               "rebuild from its leaves: it calls " *
++               (d.position == "" ? "`$(d.declared)`" : "the struct at `$(d.position)`") *
++               " on its fields in order, and no method takes them — give the type a " *
++               "constructor of its fields on the concrete type at any scalar, as " *
++               "`S{T}(a, b) where {T}`; a method on the name alone, `S(a, b)`, is not the " *
++               "one the walk calls (§4.3, §7.1)"
++    d.reason === :scalar_bound &&
++        return "$(_at_path(d.path)): $site declares $(d.declared), which the leaf walk cannot " *
++               "retype: a bound among its type parameters refuses the scalar a `Float64` " *
++               "parameter takes at another activation — mark the entry `Pinned`, which keeps " *
++               "the type as declared at every activation (§8.2, D-263)"
++    d.reason === :no_leaves && d.position isa String && !isempty(d.position) &&
++        return "$(_at_path(d.path)): $site declares $(d.declared), which holds at " *
++               "`$(d.position)` a primitive type that is neither a real nor an enum, so it " *
++               "has no leaves and the walk would drop its value — hold it as a real, an " *
++               "enum or an integer code (§4.3)"
+     d.reason === :handle_at_root &&
+         return "$(_at_path(d.path)): root input `$(d.name)` declares $(d.declared), an opaque " *
+                "leaf, which has no synthesis and no producer here — wire a component that " *
+diff --git a/src/leaves.jl b/src/leaves.jl
+index 79592eb7..59b63f37 100644
+--- a/src/leaves.jl
++++ b/src/leaves.jl
+@@ -88,17 +88,23 @@ function _leaf_names!(out, ::Type{P}, prefix) where {P}
+     out
+ end
+ 
++# A mutable type, or a static array stored in one, as a `SizedVector` over a
++# `Vector`: immutable itself, it rebuilds its storage at every gather (§4.4).
++_stored_mutable(::Type{P}) where {P} =
++    ismutabletype(P) || P <: StaticArray && isconcretetype(P) && any(ismutabletype, fieldtypes(P))
++
+ """
+     mutable_position(P)
+ 
+ The dotted name and type of the first mutable type the leaf walk over `P`
+-meets, or `nothing`. Layout-time only — `place!`'s refusal (D-237).
++meets, a static array stored in one included, or `nothing`. Layout-time only —
++`place!`'s refusal (D-237).
+ """
+ mutable_position(::Type{P}) where {P} = _mutable_position(P, "")
+ 
+ function _mutable_position(::Type{P}, prefix) where {P}
+     P === Symbol && return nothing               # an opaque leaf by ruling (D-243)
+-    ismutabletype(P) && return (prefix, P)       # a mutable `Real` too, such as `BigInt`
++    _stored_mutable(P) && return (prefix, P)     # a mutable `Real` too, such as `BigInt`
+     P <: Real && return nothing                  # a leaf: the walk never looks inside one
+     P <: StaticArray &&
+         return _mutable_position(eltype(P), string(prefix, "[", join(ones(Int, ndims(P)), ","), "]"))
+@@ -111,6 +117,32 @@ function _mutable_position(::Type{P}, prefix) where {P}
+     nothing
+ end
+ 
++"""
++    rebuild_position(P)
++
++The dotted name and type of the first node the leaf walk over `P` cannot
++rebuild, or `nothing`. The walk rebuilds a struct by calling its concrete type
++on its fields in order, so a struct with no such method is one, and so is a
++primitive type that is neither a real nor an enum, as `Char`, which holds no
++leaf. A tuple is a literal and a static array is built through StaticArrays'
++own method, so neither is asked. Layout-time only — `place!`'s refusal (§4.3).
++"""
++rebuild_position(::Type{P}) where {P} = _rebuild_position(P, "")
++
++function _rebuild_position(::Type{P}, prefix) where {P}
++    P <: StaticArray &&
++        return _rebuild_position(eltype(P), string(prefix, "[", join(ones(Int, ndims(P)), ","), "]"))
++    _atom(P) && return nothing                   # stored whole, never called
++    isprimitivetype(P) && return (prefix, P)
++    P <: Union{Tuple,NamedTuple} || hasmethod(P, Tuple{fieldtypes(P)...}) || return (prefix, P)
++    for (name, field_type) in zip(fieldnames(P), fieldtypes(P))
++        position = _rebuild_position(
++            field_type, isempty(prefix) ? string(name) : string(prefix, ".", name))
++        position === nothing || return position
++    end
++    nothing
++end
++
+ # --- expression builders (compile time) --------------------------------------
+ 
+ # Returns (expr, next_base): `expr` reconstructs a `P` from `buffer` starting at
+@@ -290,17 +322,32 @@ An input port of this type is an ordinary input.
+ 
+ `P` with every `Float64` position replaced by `T`; a position already at `T`
+ stays, so the walk is idempotent. A mutable type's parameters pin by rule
+-(D-263). The marker is not this walk's business: `retype_entry` strips it at
++(D-263), and so do those of a static array stored in one, which placement
++refuses. A bound among `P`'s parameters that refuses `T` throws a `TypeError`,
++which `_walked_type` reads as no walked type. The marker is not this walk's business: `retype_entry` strips it at
+ the top of an entry, and one below the top never reaches a walk (D-265).
+ Build time only.
+ """
+ retype(::Type{T}, ::Type{Float64}) where {T} = T
+ function retype(::Type{T}, ::Type{P}) where {T,P}
+     P === T && return P
+-    P isa DataType && !isempty(P.parameters) && !ismutabletype(P) || return P
++    P isa DataType && !isempty(P.parameters) && !_stored_mutable(P) || return P
+     P.name.wrapper{(_retype_parameter(T, p) for p in P.parameters)...}
+ end
+ 
++# `retype(T, P)`, or `nothing` where a bound among `P`'s parameters refuses the
++# scalar, as `Table{T, A<:AbstractVector{T}}` with its storage pinned does: no
++# type walks to `T`. The structure walk refuses a walked entry so (§8.2), and a
++# root input whose consumers all pin keeps its declared type.
++function _walked_type(::Type{T}, ::Type{P}) where {T,P}
++    try
++        retype(T, P)
++    catch err
++        err isa TypeError || rethrow()
++        nothing
++    end
++end
++
+ _retype_parameter(::Type{T}, p::Type) where {T} = retype(T, p)
+ # A variadic tuple's tail, `Vararg{Float64}` or `Vararg{Float64, N}`, is no
+ # type but carries one, which follows the scalar like any parameter.
+@@ -390,12 +437,16 @@ retyped at activation `T` (§8.2, D-236, D-263)? A concrete entry is `_accepts`,
+ decided on the type, with a frozen opaque arrival admitted as the producer's
+ cell (D-264). An abstract entry has no leaves to walk, so it is decided on
+ the whole declaration: `V` as declared, or `V` with every pinned leaf lifted
+-to `T`, must be `<:` `P`. The two candidates are exact whenever `P`'s
+-parameters are uniformly `T` or uniformly pinned; the mixed case is D-236's
+-recorded limit.
++to `T`, where that type exists, must be `<:` `P`. The two candidates are exact
++whenever `P`'s parameters are uniformly `T` or uniformly pinned; the mixed case
++is D-236's recorded limit.
+ """
+-_accepts_wire(::Type{P}, ::Type{V}, ::Type{T}) where {P,V,T} =
+-    isconcretetype(P) ? _accepts(P, V, T, true) : (V <: P || retype(T, V) <: P)
++function _accepts_wire(::Type{P}, ::Type{V}, ::Type{T}) where {P,V,T}
++    isconcretetype(P) && return _accepts(P, V, T, true)
++    V <: P && return true
++    walked_type = _walked_type(T, V)
++    walked_type !== nothing && walked_type <: P
++end
+ 
+ """
+     flatten!(buffer, offset, value)
+diff --git a/src/linearize.jl b/src/linearize.jl
+index de98ab4f..dc4d8e16 100644
+--- a/src/linearize.jl
++++ b/src/linearize.jl
+@@ -562,7 +562,7 @@ function _seeded_tap(::Val{:u}, entry::CellRead{A,C}, ::GetInputFace, read::Moun
+     _check_seedable(read, P, C, _resolved_type(P, C), diags) || return nothing
+     k = findfirst(==(face), structure.root_inputs)
+     root_type = structure.root_types[k]
+-    walked_type = retype(T, root_type)
++    walked_type = _walked_type(T, root_type)
+     pinning = Tuple{String,Symbol,Any}[
+         (consumer.path, Symbol(tier_word(consumer.tier)),
+          _unmarked(_keyed(invoke_declaration(u_types, structure.components[index_of(structure, consumer.path)].instance),
+diff --git a/test/imports.jl b/test/imports.jl
+index 60cdf9ef..8ccfdbee 100644
+--- a/test/imports.jl
++++ b/test/imports.jl
+@@ -45,7 +45,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
+     TrimTag, TwoProducers, UnboundedRun, UnconnectedInput, UndeclaredReturnField,
+     UninitializedInputs, UnknownFaceSelection, UnknownPort, UserCodeFraming,
+     WALK_FACES, WalkingFaceAtFrozenEntry, WireTypeMismatch, WriterStatus,
+-    _accepts, _accepts_wire, _bump, _check_handler, _check_root_faces, _check_transparent,
++    _accepts, _accepts_wire, _walked_type, _port_type, _bump, _check_handler, _check_root_faces, _check_transparent,
+     _check_wire_shape,
+     _children, _container_fields, _contract, _element_keys, _elements, _is_container,
+     _declares, _declares_workspace, _holds_marker, _kind, _leaf_values, _cell_key, _compile_feed, _compile_reads, _gates, _heartbeat,
+@@ -66,12 +66,12 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
+     is_bare, is_greedy, is_input, is_output, keyed_ins, keyed_outs, kinds,
+     labeled, latest, leaf_declarations, leaf_eltypes, leaf_names, leaf_types, lifecycle, live!, logged,
+     logline, loop, m_init, map_input, map_output, margin, margin!, membership, message, mode, modes,
+-    mutable_position, nleaves, offtick_boundary!, orphaned,
++    mutable_position, nleaves, offtick_boundary!, orphaned, pinning_consumers,
+     output_wires, output_faces, output_passthrough, overlay!,
+     override, pace, pace!, path, pause!, paused, peek, pending, phase_bodies,
+     port_views, probe_value, publish!, reads,
+     reconstruct, replay!, report!, resolve, resolve_condition, resolve_dest, restore!,
+-    resolve_source, resolve_terminal, resume!, retype, retype_entry, retype_value, run!, run_frame!, running,
++    rebuild_position, resolve_source, resolve_terminal, resume!, retype, retype_entry, retype_value, run!, run_frame!, running,
+     s_init, s_update, sample_times,
+     scatter_cell!, series, set, settled!, severity, shutdown!, signal, solve, stage!, stale, state,
+     state_events, step!, taps,
+diff --git a/test/test_build.jl b/test/test_build.jl
+index b96cfaff..de63f1bd 100644
+--- a/test/test_build.jl
++++ b/test/test_build.jl
+@@ -819,14 +819,13 @@ y_types(::CallsChain) = (y = Float64,)
+ y_state(::CallsChain, (; x)) = (y = x.x,)
+ x_deriv(::CallsChain, (; x)) = (x = -x.x,)
+ 
+-# A struct with no positional constructor, which its override values, held in a
+-# tuple that cannot be rebuilt from its leaves (R6's limit).
+-struct ZeroArgOnly
++# A struct whose constructor refuses the value its own override returns, held
++# in a tuple that cannot then be rebuilt from its leaves (R6's limit).
++struct Stamped
+     a::Float64
+-    b::Float64
+-    ZeroArgOnly() = new(1.0, 0.0)
++    Stamped(a) = a == 0 ? new(1.0) : throw(ArgumentError("Stamped takes 0"))
+ end
+-probe_value(::Type{ZeroArgOnly}) = ZeroArgOnly()
++probe_value(::Type{Stamped}) = Stamped(0.0)
+ 
+ # A family's default stated once, on its unparameterized name (D-503).
+ # `RQuat`'s constructor normalizes, so its fields' zeros would make four `NaN`s.
+@@ -911,6 +910,69 @@ u_types(::PinnedProbed{P}) where {P} = (q = Pinned{P},)
+ y_types(::PinnedProbed) = (s = Float64,)
+ y_feedthrough(::PinnedProbed, _) = (s = 1.0,)
+ 
++# Port types the leaf walk cannot rebuild (§4.3, §7.1): a struct whose one
++# constructor takes no arguments, one whose positional constructor is on its
++# name alone, one whose positional constructor is at `Float64` alone, and a
++# `Char` field, which holds no leaf.
++struct NoPositional
++    w::Float64
++    x::Float64
++    NoPositional() = new(1.0, 0.0)
++end
++struct NameOnly{T}
++    v::T
++    NameOnly(v::T) where {T} = 0 <= v <= 1 ? new{T}(v) : throw(ArgumentError("NameOnly takes [0, 1]"))
++end
++struct ScalarOnly{T}
++    v::T
++    ScalarOnly{Float64}(v::Float64) = new{Float64}(v)
++end
++struct HoldsChar
++    a::Float64
++    c::Char
++end
++# A static array stored in a mutable type (§4.4).
++const SizedPair = SizedVector{2,Float64,Vector{Float64}}
++# A field handle whose storage parameter its bound couples to its scalar one,
++# and an isbits struct whose bound refuses every scalar but a float: neither
++# walks to a `Dual` (§8.2).
++abstract type AbstractBoundTable{T} end
++struct BoundTable{T,A<:AbstractVector{T}} <: AbstractBoundTable{T}
++    data::A
++end
++struct FloatBound{T<:AbstractFloat}
++    v::T
++end
++
++# A producer of any `P`, stage 2 or stage 1, its value at `Float64` stated per
++# type, and a discrete consumer. `UnionAll`s, as `Probed`.
++emitted(::Type{NoPositional}) = NoPositional()
++emitted(::Type{Tuple{NoPositional,Float64}}) = (NoPositional(), 1.0)
++emitted(::Type{NameOnly{Float64}}) = NameOnly(0.5)
++emitted(::Type{ScalarOnly{Float64}}) = ScalarOnly{Float64}(0.5)
++emitted(::Type{HoldsChar}) = HoldsChar(1.0, 'a')
++emitted(::Type{SizedPair}) = SizedPair([1.0, 2.0])
++emitted(::Type{SVector{2,SizedPair}}) = SVector(SizedPair([1.0, 2.0]), SizedPair([3.0, 4.0]))
++emitted(::Type{BoundTable{Float64,Vector{Float64}}}) = BoundTable{Float64,Vector{Float64}}([1.0, 2.0])
++emitted(::Type{FloatBound{Float64}}) = FloatBound(0.5)
++emitted(::Type{Pinned{P}}) where {P} = emitted(P)
++struct Emits{P} <: AbstractComponent end
++x_init(::Emits) = nothing
++y_types(::Emits{P}) where {P} = (o = P,)
++y_feedthrough(::Emits{P}, _) where {P} = (o = emitted(P),)
++struct EmitsFirst{P} <: AbstractComponent end
++x_init(::EmitsFirst) = nothing
++y_types(::EmitsFirst{P}) where {P} = (o = P,)
++y_state(::EmitsFirst{P}, _) where {P} = (o = emitted(P),)
++struct DProbed{P} <: AbstractComponent end
++s_init(::DProbed) = nothing
++u_types(::DProbed{P}) where {P} = (q = P,)
++y_types(::DProbed) = (s = Float64,)
++y_feedthrough(::DProbed, _) = (s = 1.0,)
++# `P` produced by `a` and consumed as `C` by `b`.
++emitted_to(P, C = P; producer = Emits) =
++    Group((; a = producer{P}(), b = Probed{C}()); local_wires = ("a/o" => "b/q",))
++
+ # The probe values the layout holds for `in`, at `Float64` and at `ProbeDual`.
+ function probed_values(P)
+     probed_build = build(fed(Probed{P}(), :q); activations = (Float64, ProbeDual))
+@@ -989,6 +1051,91 @@ function build_port_type_refusals()
+         @test d.declared === @NamedTuple{flag::StopFlag, x::Float64}
+     end
+ 
++    @testset "a struct the walk cannot rebuild is refused at placement, at each activation's cell type (§4.3, §7.1)" begin
++        both = (Float64, ProbeDual)
++        # A call on the fields with no method, the port type itself and a
++        # struct inside it, at a wired port and at a root input, the nominal
++        # activation's cell type named.
++        for (model, site, at) in ((emitted_to(NoPositional), :port, "a"),
++                                  (fed(Probed{NoPositional}(), :q), :root_input, ""))
++            d = only(diagnostics(failure(() -> build(model))))
++            @test d isa IllegalPortType && d.reason === :no_constructor
++            @test d.site === site && path(d) == at && d.position == "" && d.declared === NoPositional
++        end
++        d = only(diagnostics(failure(() -> build(emitted_to(Tuple{NoPositional,Float64})))))
++        @test d.reason === :no_constructor && d.position == "1"
++        @test d.declared === Tuple{NoPositional,Float64}
++        # A positional method on the name alone is not the concrete type's.
++        @test hasmethod(NameOnly, Tuple{Float64}) && !hasmethod(NameOnly{Float64}, Tuple{Float64})
++        for model in (emitted_to(NameOnly{Float64}), fed(Probed{NameOnly{Float64}}(), :q))
++            d = only(diagnostics(failure(() -> build(model))))
++            @test d.reason === :no_constructor && d.declared === NameOnly{Float64}
++        end
++        # A method at `Float64` alone: the nominal build passes and the `Dual`
++        # activation's cell type is refused, at a stage-2 port, a stage-1 port,
++        # which placement now precedes, and a root input, ahead of the lift.
++        for model in (emitted_to(ScalarOnly{Float64}),
++                      emitted_to(ScalarOnly{Float64}; producer = EmitsFirst),
++                      fed(Probed{ScalarOnly{Float64}}(), :q))
++            @test build(model) isa Build
++            d = only(diagnostics(failure(() -> build(model; activations = both))))
++            @test d isa IllegalPortType && d.reason === :no_constructor
++            @test d.declared === ScalarOnly{ProbeDual} && d.position == ""
++        end
++        # A `Char` holds no leaf, so the walk would drop it: `:no_leaves` at its
++        # position, at a wired port and at a root input ahead of the chain.
++        for model in (emitted_to(HoldsChar), fed(Probed{HoldsChar}(), :q))
++            d = only(diagnostics(failure(() -> build(model))))
++            @test d isa IllegalPortType && d.reason === :no_leaves && d.position == "c"
++            @test d.declared === HoldsChar
++        end
++    end
++
++    @testset "a static array stored in a mutable type is refused as mutable, at every site and at nominal alone (§4.4, D-237, D-263)" begin
++        for (model, site) in ((emitted_to(SizedPair), :port), (fed(Probed{SizedPair}(), :q), :root_input),
++                              (fed(Probed{Pinned{SizedPair}}(), :q), :root_input))
++            for activations in ((), (Float64, ProbeDual))
++                d = only(diagnostics(failure(() -> build(model; activations))))
++                @test d isa IllegalPortType && d.reason === :mutable && d.site === site
++                @test d.position == "" && d.declared === SizedPair
++            end
++        end
++        d = only(diagnostics(failure(() -> build(emitted_to(SVector{2,SizedPair})))))
++        @test d.reason === :mutable && d.position == "[1]"
++    end
++
++    @testset "a walked entry whose parameters cannot follow the scalar is refused at the walk, and `Pinned` keeps it (§8.2, D-263)" begin
++        both = (Float64, ProbeDual)
++        table = BoundTable{Float64,Vector{Float64}}
++        # Both ends of the wire, at the structure step, a `Float64`-only build
++        # included, since the wire pass retypes at the marker.
++        err = failure(() -> build(emitted_to(table)))
++        @test Set((path(d), d.site, d.name, d.reason, d.declared) for d in diagnostics(err)) ==
++              Set([("a", :port, :o, :scalar_bound, table), ("b", :face, :q, :scalar_bound, table)])
++        d = only(diagnostics(failure(() -> build(fed(Probed{FloatBound{Float64}}(), :q)))))
++        @test d isa IllegalPortType && d.reason === :scalar_bound
++        @test path(d) == "c" && d.site === :face && d.declared === FloatBound{Float64}
++        # `Pinned` on both ends builds at both activations, the cell as declared.
++        pinned_build = build(emitted_to(Pinned{table}); activations = both)
++        @test _port_type(activation(pinned_build, ProbeDual).layout.addr[("a", :o)]) === table
++        # A root input every consumer pins keeps its declared type at the
++        # `Dual`, by declaration and by tier, and names its pinning consumer.
++        for (model, tier) in ((fed(Probed{Pinned{FloatBound{Float64}}}(), :q), CONTINUOUS),
++                              (fed(DProbed{FloatBound{Float64}}(), :q), DISCRETE))
++            root_build = build(model; activations = both)
++            @test (:in, FloatBound(0.0)) in activation(root_build, ProbeDual).layout.root_inputs
++            @test pinning_consumers(root_build.structure) == [[(path = "c", port = :q, tier = tier)]]
++        end
++        # A pinned producer into an abstract entry that walks: no lift of it
++        # exists, so the walk clause refuses the wire (D-236).
++        d = only(diagnostics(failure(() -> build(emitted_to(Pinned{table}, AbstractBoundTable{Float64})))))
++        @test d isa WalkingFaceAtFrozenEntry && path(d) == "b" && d.face === :q
++        # The carried structure of a failed build reads as `show` reads it.
++        err = failure(() -> build(fed(Probed{Pinned{table}}(), :q)))
++        @test only(diagnostics(err)).reason === :handle_at_root
++        @test length(only(pinning_consumers(err.structure))) == 1
++    end
++
+     @testset "a root input of each walked kind is valued from its parts, then lifted to the activation (§9.3, D-501)" begin
+         # The value at `Float64`, and the same value at `ProbeDual`, lifted leaf
+         # by leaf where the walked type takes the scalar. `retype_value` is the
+@@ -1101,9 +1248,9 @@ function build_port_type_refusals()
+ 
+         # A tuple refuses nothing itself: a part that cannot be rebuilt from its
+         # leaves is a miss on the tuple, with the part's refusal as its cause.
+-        d = only(diagnostics(failure(() -> build(fed(Probed{Tuple{ZeroArgOnly,Float64}}(), :q)))))
++        d = only(diagnostics(failure(() -> build(fed(Probed{Tuple{Stamped,Float64}}(), :q)))))
+         @test d isa MissingProbeValue && d.reason === :refused
+-        @test d.inner === Tuple{ZeroArgOnly,Float64} && d.cause isa MethodError
++        @test d.inner === Tuple{Stamped,Float64} && d.cause isa ArgumentError
+ 
+         # A name's default of another parameterization is no `:wrong_type`: the
+         # chain goes on to the fields, and their refusal is the miss (D-503).
+diff --git a/test/test_descriptor.jl b/test/test_descriptor.jl
+index 0da8523a..c9c322c5 100644
+--- a/test/test_descriptor.jl
++++ b/test/test_descriptor.jl
+@@ -28,13 +28,15 @@ face_of(node, side, name) = only(face for face in getfield(node, side) if face.n
+ # One face of every kind in §13.9's table, with a `Pinned` one and a dotted root
+ # face: the constants pin their outputs, the gear is an enum, the phase a
+ # `Symbol`, `armed` a `Bool`, the terrain handle `stub` emits and the closure
+-# `fn` emits are opaque, and so is `dut`'s abstract `terrain` entry (D-433).
++# `fn` emits are opaque, and so is `dut`'s abstract `terrain` entry (D-433). The
++# closure captures a `Vector`, so the walk stores it whole: one capturing an
++# isbits value is a struct the walk cannot rebuild (§4.3).
+ kinds_model() =
+     Group((; i = Constant(Int8(0)), r = Constant(1//2), v = Constant(SVector(1.0, 2.0)),
+              mat = Constant(SMatrix{2,2}(1.0, 2.0, 3.0, 4.0)), nt = Constant((a = 1.0, b = 2.0)),
+              g = GearMode(), s = PhaseSelector(), p = PhaseReader(),
+              stub = Constant(height_field(Terrain(h0 = 1.5))), dut = TerrainGain(),
+-             fn = Constant(let k = 2.0; x -> k * x end), tup = TupleOut(), free = FreeSizeIn(), pose = PoseOut());
++             fn = Constant(let table = [2.0]; x -> table[1] * x end), tup = TupleOut(), free = FreeSizeIn(), pose = PoseOut());
+           local_wires = ("s/phase" => "p/phase", "stub/y" => "dut/terrain", "v/y" => "free/v"),
+           input_wires = ("dut.k" => "dut/k",))
+ 
+diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
+index 2fea7248..574f3c00 100644
+--- a/test/test_diagnostics.jl
++++ b/test/test_diagnostics.jl
+@@ -427,6 +427,14 @@ function diagnostics_kind_set()
+                             reason = :stop_flag_at_root),
+             IllegalPortType(path = "a/b", site = :port, name = :y, declared = (Float64, Int),
+                             reason = :not_a_type),
++            IllegalPortType(path = "a/b", site = :port, name = :y, declared = ComplexF64,
++                            reason = :no_constructor, position = ""),
++            IllegalPortType(path = "", site = :root_input, name = :q, declared = Tuple{ComplexF64,Int},
++                            reason = :no_constructor, position = "1"),
++            IllegalPortType(path = "a/b", site = :port, name = :y, declared = Tuple{Float64,Char},
++                            reason = :no_leaves, position = "2"),
++            IllegalPortType(path = "a/b", site = :face, name = :q, declared = Diagonal{Float64,Vector{Float64}},
++                            reason = :scalar_bound),
+             EmptyStore(path = "a/b", store = :x_init),
+             EmptyStore(path = "a/b", store = :m_init),
+             IllegalStoreField(path = "a/b", store = :s_init, name = :label, declared = String),
+@@ -1504,6 +1512,34 @@ function diagnostics_kind_set()
+                                                      declared = Float64, observed = Marker))
+         @test occursin("remove the entry's `Pinned`", rendered)
+ 
++        # A port type the walk cannot rebuild names the call it makes and the
++        # concrete type it makes it on; one whose parameters cannot follow the
++        # scalar names `Pinned` as the cure (§4.3, §8.2).
++        rendered = message(IllegalPortType(path = "a/b", site = :port, name = :y,
++                                           declared = ComplexF64, reason = :no_constructor,
++                                           position = ""))
++        @test startswith(rendered, "`a/b`: port `y` declares ComplexF64, which the leaf walk " *
++                                   "cannot rebuild from its leaves: it calls `ComplexF64` on its " *
++                                   "fields in order, and no method takes them")
++        @test occursin("on the concrete type at any scalar", rendered)
++        rendered = message(IllegalPortType(path = "", site = :root_input, name = :q,
++                                           declared = Tuple{ComplexF64,Int}, reason = :no_constructor,
++                                           position = "1"))
++        @test occursin("it calls the struct at `1` on its fields in order", rendered)
++        rendered = message(IllegalPortType(path = "a/b", site = :port, name = :y,
++                                           declared = Tuple{Float64,Char}, reason = :no_leaves,
++                                           position = "2"))
++        @test occursin("holds at `2` a primitive type that is neither a real nor an enum", rendered) &&
++              occursin("integer code (§4.3)", rendered)
++        @test message(IllegalPortType(path = "a/b", site = :port, name = :y, declared = Char)) ==
++              "`a/b`: port `y` declares Char, which has no leaves"
++        rendered = message(IllegalPortType(path = "a/b", site = :face, name = :q,
++                                           declared = Diagonal{Float64,Vector{Float64}},
++                                           reason = :scalar_bound))
++        @test startswith(rendered, "`a/b`: input face `q` declares") &&
++              occursin("cannot retype: a bound among its type parameters refuses the scalar", rendered) &&
++              occursin("mark the entry `Pinned`", rendered)
++
+         # A stop request out of place (§13.5, D-316) says what a request is and
+         # where it belongs: a port of its own, and the control plane for an
+         # operator's stop.
+diff --git a/test/test_leaves.jl b/test/test_leaves.jl
+index 4c3c3ae5..8553cb25 100644
+--- a/test/test_leaves.jl
++++ b/test/test_leaves.jl
+@@ -188,6 +188,30 @@ function leaves_shape()
+         @test mutable_position(MutableReal) == ("", MutableReal)
+         @test mutable_position(SVector{2,BigInt}) == ("[1]", BigInt)
+         @test mutable_position(Rational{BigInt}) === nothing
++
++        # A static array is read for what it is stored in: one stored in a
++        # `Vector` is refused as an `MVector` is, the array itself spelled `""`,
++        # and one stored in an `SVector` is not (§4.4).
++        @test mutable_position(SizedVector{2,Float64,Vector{Float64}}) ==
++              ("", SizedVector{2,Float64,Vector{Float64}})
++        @test mutable_position(MVector{2,Float64}) == ("", MVector{2,Float64})
++        @test mutable_position(SizedVector{2,Float64,SVector{2,Float64}}) === nothing
++    end
++
++    @testset "the first node the walk cannot rebuild, at the struct arm alone (§4.3, §7.1)" begin
++        # A primitive type that is neither a real nor an enum holds no leaf, at
++        # any depth, a static array's element spelled by its first index.
++        @test rebuild_position(Tuple{Float64,Char}) == ("2", Char)
++        @test rebuild_position(SVector{2,@NamedTuple{a::Float64, c::Char}}) == ("[1].c", Char)
++        # What the walk calls has a method: a struct's default constructor, a
++        # tuple's literal, a `NamedTuple`'s one tuple, an empty singleton, and a
++        # static array through StaticArrays' own method. An opaque leaf is
++        # stored whole and never called.
++        for P in (ComplexF64, Pose, Body, Tagged{D8}, Tuple{Float64,Int},
++                  @NamedTuple{a::Float64, n::Nothing}, SVector{2,ComplexF64},
++                  SHermitianCompact{2,Float64,3}, Gear, HeightField, Framed)
++            @test rebuild_position(P) === nothing
++        end
+     end
+ end
+ 
+@@ -334,6 +358,21 @@ function leaves_retype()
+         @test !_holds_marker(Pinned{SVector{2,Float64}})
+         @test !_holds_marker(OffsetField{Float64})
+         @test !_holds_marker(Float64)
++
++        # A static array stored in a mutable type pins as a mutable type does,
++        # so its walk never meets its storage's bound; one stored in an
++        # `SVector` walks, and an abstract one has no storage to read (§4.4).
++        @test retype(D8, SizedVector{2,Float64,Vector{Float64}}) ===
++              SizedVector{2,Float64,Vector{Float64}}
++        @test retype(Marker, SVector{2,SizedVector{2,Float64,Vector{Float64}}}) ===
++              SVector{2,SizedVector{2,Float64,Vector{Float64}}}
++        @test retype(D8, SizedVector{2,Float64,SVector{2,Float64}}) === SizedVector{2,D8,SVector{2,D8}}
++        @test retype(D8, StaticVector{3,Float64}) === StaticVector{3,D8}
++        # A bound that ties a walking parameter to a pinned one leaves no walked
++        # type, which `retype` throws on and `_walked_type` reads as `nothing`.
++        @test_throws TypeError retype(Marker, Diagonal{Float64,Vector{Float64}})
++        @test _walked_type(Marker, Diagonal{Float64,Vector{Float64}}) === nothing
++        @test _walked_type(D8, SVector{3,Float64}) === SVector{3,D8}
+     end
+ end
+ 
+@@ -363,6 +402,9 @@ function leaves_wire_relation()
+         @test _accepts_wire(Real, D8, D8)
+         @test _accepts_wire(Real, Float64, D8)
+         @test _accepts_wire(Handle, HandleA, D8)      # §4.4's substitutability
++        # A pinned producer with no walked type is decided as declared alone.
++        @test !_accepts_wire(AbstractMatrix{D8}, Diagonal{Float64,Vector{Float64}}, D8)
++        @test _accepts_wire(AbstractMatrix{Float64}, Diagonal{Float64,Vector{Float64}}, D8)
+         @test !_accepts_wire(Handle, Float64, D8)
+ 
+         # At nominal every lift is the identity and the relation is §6.1's bound

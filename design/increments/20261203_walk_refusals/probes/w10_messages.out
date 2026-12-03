@@ -1,0 +1,6 @@
+`c`: input face `q` declares Main.W10.FB{Float64}, which the leaf walk cannot retype: a bound among its type parameters refuses the scalar a `Float64` parameter takes at another activation — where the type is your own and the bound only narrows that parameter, widen it to admit any `Real` and the entry walks, which keeps the derivative through the port; otherwise mark the entry `Pinned`, which keeps the type as declared at every activation (§8.2, D-263)
+
+`c`: input face `q` declares Main.W10.BT{Float64, Vector{Float64}}, which the leaf walk cannot retype: a bound among its type parameters refuses the scalar a `Float64` parameter takes at another activation — where the type is your own and the bound only narrows that parameter, widen it to admit any `Real` and the entry walks, which keeps the derivative through the port; otherwise mark the entry `Pinned`, which keeps the type as declared at every activation (§8.2, D-263)
+
+`b/q` is declared Main.W10.AbstractBT{T}, which walks with the activation, but `a/o` declares Main.W10.BT{Float64, Vector{Float64}} there, pinned, and no type walks from it — mark the entry `Pinned` too, or declare it so that the pinned type satisfies it at every activation (§6.1, §8.2)
+

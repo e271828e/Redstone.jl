@@ -1,0 +1,12 @@
+
+=== one aircraft, flight_modes
+  warm build, best of 5: 9.4 ms   (components: 33)
+  placed cells: 158, distinct types: 11
+  change 2, mutable_position as built   9.3 μs over all placed cells
+  change 3, the walk's entry test       6.7 μs over 46 continuous entries
+
+=== fleet of ten
+  warm build, best of 5: 648.0 ms   (components: 330)
+  placed cells: 1580, distinct types: 11
+  change 2, mutable_position as built   94.5 μs over all placed cells
+  change 3, the walk's entry test       67.6 μs over 460 continuous entries

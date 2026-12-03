@@ -1,0 +1,7 @@
+(1) x_init stores
+StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}   IllegalStateLeaf wrapper
+Main.W09.FB{Float64}                                        IllegalStateLeaf wrapper
+Main.W09.BT{Float64, Vector{Float64}}                       IllegalStateLeaf wrapper
+
+(2) WalkingFaceAtFrozenEntry at the abstract arm
+raw TypeError

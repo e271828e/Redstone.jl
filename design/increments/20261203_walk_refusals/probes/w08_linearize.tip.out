@@ -1,0 +1,1 @@
+TypeError TypeError: in Gain1, in T, expected T<:AbstractFloat, got Type{ForwardDiff.Dual{Redstone.LinearizeTag, Float64, 8}}

@@ -1,0 +1,34 @@
+what the full mutability test meets inside the recursion:
+  mutable_position(Tuple{2}) = throws MethodError: MethodError: no method matching _mutable_position(::Int64, ::String)
+The function `_mutable_position` exists, but no met
+  mutable_position(Tuple{2, 2}) = throws MethodError: MethodError: no method matching _mutable_position(::Int64, ::String)
+The function `_mutable_position` exists, but no met
+  fieldtypes(StaticVector{3,Float64}), an abstract static array: throws ArgumentError
+
+=== tip, with change 2 alone
+  retype(ProbeDual, SZ): throws TypeError
+  SZ at a root input              raw TypeError: TypeError: in SizedArray, in TData, expected TData<:AbstractVector{T}, got Type{Vector{Float64}}
+  Pinned{SZ} at a root input      IllegalPortType mutable at ""
+  SZ on a wired port              raw TypeError: TypeError: in SizedArray, in TData, expected TData<:AbstractVector{T}, got Type{Vector{Float64}}
+  SVector{2,SZ} on a wired port   raw TypeError: TypeError: in SizedArray, in TData, expected TData<:AbstractVector{T}, got Type{Vector{Float64}}
+
+=== (A) mutable_position at the entry, in retype_entry
+  retype(ProbeDual, SZ): throws TypeError
+  SZ at a root input              IllegalPortType mutable at ""
+  Pinned{SZ} at a root input      IllegalPortType mutable at ""
+  SZ on a wired port              IllegalPortType mutable at ""
+  SVector{2,SZ} on a wired port   IllegalPortType mutable at "[1]"
+
+=== (C) mutable_position at every node of retype's recursion
+  retype(ProbeDual, SZ): StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}
+  SZ at a root input              IllegalPortType mutable at ""
+  Pinned{SZ} at a root input      IllegalPortType mutable at ""
+  SZ on a wired port              IllegalPortType mutable at ""
+  SVector{2,SZ} on a wired port   IllegalPortType mutable at "[1]"
+
+=== (B) the storage read at every node of retype's recursion
+  retype(ProbeDual, SZ): StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}
+  SZ at a root input              IllegalPortType mutable at ""
+  Pinned{SZ} at a root input      IllegalPortType mutable at ""
+  SZ on a wired port              IllegalPortType mutable at ""
+  SVector{2,SZ} on a wired port   IllegalPortType mutable at "[1]"
