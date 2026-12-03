@@ -1,0 +1,3 @@
+cgc      ci [2, 3, 4]  W mul CLR W CALL CLR W mul CLR W CALL CLR
+csc      ci [2, 3, 4]  W mul CLR W CALL CLR W LOOP CLR W CALL CLR
+clc      ci [2, 3, 4]  W mul CLR W CALL CLR W mul×4000 CLR W CALL CLR

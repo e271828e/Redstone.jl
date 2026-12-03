@@ -157,15 +157,25 @@ breaking user code, and each may benefit from user feedback first.
   wrapper steps without allocating, and what trim and linearization need
   from it, pinned inputs or a local derivative rule. The Simulink
   explainer's page describes the workflow as not built until this lands.
-- **The cursor's clear per dispatch on a chain of trivial stages** (§13.4,
-  D-502). The walk D-502 compiles runs a chain of 64 one-multiply
-  components 3 to 11% slower than the code before D-499, on an Apple M4.
-  Every other model measured runs level or faster. The cause is not known.
-  Three things are unmeasured: the same chain on x86, a model of real size,
-  and an interrupt forced into a stage that cannot throw, which §13.4 says
-  may find no component. The variant that keeps the cursor on each entry
-  never lost on any model and is the way back if a model needs it. The
-  figures and that variant's patch are
+- **The cursor under a forced interrupt, and the walk's loss on a chain of
+  trivial stages** (§12.4, §13.4, D-502). Two findings of 2026-12-03 wait
+  for a ruling. The first is that the walk D-502 compiles can name a stage
+  that has returned. Where a stage with no call in it follows one behind a
+  call in a chunk, the compiler drops the clear between them, and a forced
+  interrupt landing in the second is framed as the first's. §13.4 says it
+  finds no component. The examples' aircraft has the window, at the
+  elevator lag's `x_deriv`. Two variants do not have it: the one that keeps
+  the cursor on each entry, and a candidate that keeps the landed walk and
+  writes the cursor with stores the compiler keeps. On a fleet of ten
+  aircraft, 330 components, those two and the landed code run at 0.93, 0.86
+  and 0.78 of the code before D-499. The second finding is that the loss on
+  the chain of 64 one-multiply components, 3 to 12% on an Apple M4, is the
+  processor's. The time a value takes through a cell depends on how many
+  instructions separate the cell's store from the load that reads it, and
+  the landed walk leaves none. The same chain on x86 is unmeasured. The
+  figures, the candidates and the candidate's patch are
+  `design/reports/20261203_cursor_forced_interrupt_and_chain/report.md`.
+  The first investigation's are
   `design/reports/20261202_cursor_dispatch_clear/report.md`.
 
 ## Deviations

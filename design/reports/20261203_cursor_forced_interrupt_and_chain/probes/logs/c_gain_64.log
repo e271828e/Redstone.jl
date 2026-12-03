@@ -1,0 +1,15 @@
+PROCESS 1 order v0 vA v5 v0 vA v5
+CASE v0     least   839.4  median   842.5  spread   5.9
+CASE vA     least   845.6  median   848.9  spread   6.4
+CASE v5     least   918.5  median   920.2  spread   2.7
+CASE v0     least   819.4  median   822.5  spread   5.6
+CASE vA     least   848.1  median   849.3  spread   1.8
+CASE v5     least   905.3  median   905.3  spread   0.8
+PROCESS 2 order vA v5 v0 vA v5 v0
+CASE vA     least   845.8  median   851.2  spread   8.6
+CASE v5     least   980.9  median   982.4  spread   3.5
+CASE v0     least   861.1  median   866.7  spread   7.7
+CASE vA     least   827.6  median   829.5  spread   3.3
+CASE v5     least   977.7  median   979.0  spread   2.1
+CASE v0     least   861.9  median   863.9  spread   7.3
+DONE

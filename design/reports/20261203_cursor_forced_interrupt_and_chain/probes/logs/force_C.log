@@ -1,0 +1,9 @@
+WARNING: Force throwing a SIGINT
+RESULT C clc cause InterruptException component "g2" fn y_feedthrough phase integrate
+  components ["plant", "g1", "g2", "g3"]
+  at + float.jl:492 [inlined]
+  at macro expansion mixed_fixtures.jl:58 [inlined]
+  at long_body mixed_fixtures.jl:58 [inlined]
+  at y_feedthrough mixed_fixtures.jl:62 [inlined]
+  at run_entry! executor.jl:206 [inlined]
+  at macro expansion executor.jl:592 [inlined]

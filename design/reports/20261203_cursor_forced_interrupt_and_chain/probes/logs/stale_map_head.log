@@ -1,0 +1,13 @@
+cgc      ci [2, 3, 4]  mul W2 CALL mul W4 CALL CLR
+cggc     ci [2, 3, 4, 5]  mul W2 CALL mul mul W5 CALL CLR
+csc      ci [2, 3, 4]  mul W2 CALL CLR LOOP W4 CALL CLR
+cgs      ci [2, 3, 4]  mul W2 CALL mul W4 LOOP CLR
+cgsc     ci [2, 3, 4, 5]  mul W2 CALL W3 mul CLR LOOP W5 CALL CLR
+csgc     ci [2, 3, 4, 5]  mul W2 CALL CLR LOOP mul W5 CALL CLR
+ccs      ci [2, 3, 4]  mul W2 CALL W3 CALL W4 LOOP CLR
+cs       ci [2, 3]  mul W2 CALL W3 LOOP CLR
+cg       ci [2, 3]  mul W2 CALL W3 mul CLR
+gcg      ci [2, 3, 4]  mul mul W3 CALL W4 mul CLR
+cpc      ci [2, 3, 4]  mul W2 CALL W3 LOOP poll LOOP W4 CALL CLR
+cac      ci [2, 3, 4]  mul W2 CALL W3 alloc W4 CALL CLR
+clc      ci [2, 3, 4]  mul W2 CALL mul×4000 W4 CALL CLR

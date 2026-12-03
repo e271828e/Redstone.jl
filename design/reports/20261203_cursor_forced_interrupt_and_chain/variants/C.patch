@@ -1,0 +1,152 @@
+diff -ru a/src/executor.jl b/src/executor.jl
+--- a/src/executor.jl	2026-12-03 01:59:43
++++ b/src/executor.jl	2026-12-03 01:59:43
+@@ -34,16 +34,22 @@
+ dispatch's clear into the next one's store.
+ """
+ mutable struct ExecutionCursor
+-    comp::Int        # the component's index in the flat, 0 = none
+-    fn::CursorFn     # the function the dispatch runs, FN_NONE = none
++    @atomic at::Int  # the dispatch: the component's index in the flat, shifted over the function; 0 = none
+     phase::Symbol    # :drain | :integrate | :arrival | :validation | :trial | :project | :round | :ticks |
+                      # :evaluation, a service's bare evaluation
+     index::Int       # the RK stage, the event round, the trial ordinal, the evaluation ordinal;
+                      # 0 where none applies
+     attempt::Int     # the step's attempt ordinal, from 1 inside `:integrate`; 0 elsewhere
+ end
+-ExecutionCursor() = ExecutionCursor(0, FN_NONE, :drain, 0, 0)
++ExecutionCursor() = ExecutionCursor(0, :drain, 0, 0)
+ 
++# The dispatch word is written by a monotonic atomic store: a plain store instruction that the
++# compiler neither drops nor merges, so the cursor holds what the source says at every instruction.
++@inline _dispatch!(cursor::ExecutionCursor, ci::Int, fn::CursorFn) =
++    (@atomic :monotonic cursor.at = (ci << 3) | Int(fn); nothing)
++@inline _comp(cursor::ExecutionCursor) = (@atomic :monotonic cursor.at) >> 3
++@inline _fn(cursor::ExecutionCursor) = CursorFn((@atomic :monotonic cursor.at) & 7)
++
+ """
+ A phase transition: written by the model's own code, never per dispatch (§13.4,
+ D-317). It clears the attempt, which only the Model's attempt loop writes, after
+@@ -66,8 +72,7 @@
+ around a stage that cannot throw.
+ """
+ @inline function _clear_dispatch!(cursor::ExecutionCursor)
+-    cursor.comp = 0
+-    cursor.fn = FN_NONE
++    @atomic :monotonic cursor.at = 0
+     nothing
+ end
+ 
+@@ -197,14 +202,14 @@
+ end
+ 
+ @inline function run_entry!(entry::StageEntry, store, xbuf, ẋbuf, cursor)
+-    cursor.comp = entry.ci; cursor.fn = _cursor_fn(entry.fn) # the dispatch store (§13.4)
++    _dispatch!(cursor, entry.ci, _cursor_fn(entry.fn)) # the dispatch store (§13.4)
+     y = entry.fn(entry.comp, make_bundle(entry, store, xbuf))
+     scatter_group!(store, entry.outputs, y, activation_scalar(entry.clock), entry.path, entry.fn_name)
+     _clear_dispatch!(cursor)
+ end
+ 
+ @inline function run_entry!(entry::RHSEntry{Comp,XT}, store, xbuf, ẋbuf, cursor) where {Comp,XT}
+-    cursor.comp = entry.ci; cursor.fn = FN_X_DERIV
++    _dispatch!(cursor, entry.ci, FN_X_DERIV)
+     ẋ = x_deriv(entry.comp, make_bundle(entry, store, xbuf))
+     flatten_state!(ẋbuf, entry.x_off, ẋ, XT, activation_scalar(entry.clock), entry.path,
+                    :x_deriv, :x_init, nothing)
+@@ -215,7 +220,7 @@
+ # store, which is what makes the update block order-free with disjoint writes
+ # (§9.7).
+ @inline function run_entry!(entry::UpdateEntry, store, xbuf, ẋbuf, cursor)
+-    cursor.comp = entry.ci; cursor.fn = FN_S_UPDATE
++    _dispatch!(cursor, entry.ci, FN_S_UPDATE)
+     _store_successor!(entry.sstore, s_update(entry.comp, make_bundle(entry, store, xbuf)),
+                       entry.path, :s_update)
+     _clear_dispatch!(cursor)
+@@ -289,7 +294,7 @@
+     ProjectEntry{typeof(comp),XT,typeof(clock)}(comp, x_off, clock, path, ci)
+ 
+ @inline function run_project!(entry::ProjectEntry{Comp,XT}, xbuf, cursor) where {Comp,XT}
+-    cursor.comp = entry.ci; cursor.fn = FN_X_PROJECTION
++    _dispatch!(cursor, entry.ci, FN_X_PROJECTION)
+     flatten_state!(xbuf, entry.x_off,
+                    x_projection(entry.comp, reconstruct(XT, xbuf, entry.x_off)),
+                    XT, activation_scalar(entry.clock), entry.path, :x_projection,
+@@ -390,7 +395,7 @@
+ @generated _guard_walk(entries::Tuple, store, xbuf, now, σs, cursor) =
+     _unrolled(i -> :(_guard_entry!(entries[$i], store, xbuf, now, σs, cursor)), fieldcount(entries))
+ @inline function _guard_entry!(entry, store, xbuf, now, σs, cursor)
+-    cursor.comp = entry.ci; cursor.fn = FN_GUARD
++    _dispatch!(cursor, entry.ci, FN_GUARD)
+     σ = entry.guard(entry.comp, make_bundle(entry, store, xbuf))
+     now[entry.event_index] = _holding(σ)
+     # The numeric sample, for the localization brackets (§10.4). The guard's
+@@ -410,7 +415,7 @@
+     _unrolled(i -> :(_fire_entry!(entries[$i], store, xbuf, fire, cursor)), fieldcount(entries))
+ @inline function _fire_entry!(entry, store, xbuf, fire, cursor)
+     if fire[entry.event_index]
+-        cursor.comp = entry.ci; cursor.fn = FN_HANDLER
++        _dispatch!(cursor, entry.ci, FN_HANDLER)
+         _latch!(entry, entry.handler(entry.comp, make_handler_bundle(entry, store, xbuf)), xbuf)
+         _fire_project!(entry, xbuf, cursor)
+         _clear_dispatch!(cursor)
+@@ -493,7 +498,7 @@
+ 
+ @inline function _fire_project!(entry::EventEntry{G,H,P,Comp,XT}, xbuf, cursor) where {G,H,P,Comp,XT}
+     P === Nothing && return nothing
+-    cursor.fn = FN_X_PROJECTION # the component is the handler's own
++    _dispatch!(cursor, _comp(cursor), FN_X_PROJECTION) # the component is the handler's own
+     flatten_state!(xbuf, entry.x_off,
+                    entry.projection(entry.comp, reconstruct(XT, xbuf, entry.x_off)), XT,
+                    activation_scalar(entry.clock), entry.path, :x_projection, :state, nothing)
+@@ -506,12 +511,12 @@
+ # typed through this barrier, never as the `Any` the build collects it in.
+ function _event_bodies(entry::EventEntry, store, xbuf, cursor::ExecutionCursor)
+     function guard()
+-        cursor.comp = entry.ci; cursor.fn = FN_GUARD
++        _dispatch!(cursor, entry.ci, FN_GUARD)
+         σ = entry.guard(entry.comp, make_bundle(entry, store, xbuf))
+         _clear_dispatch!(cursor)
+         σ
+     end
+-    handler() = (cursor.comp = entry.ci; cursor.fn = FN_HANDLER;
++    handler() = (_dispatch!(cursor, entry.ci, FN_HANDLER);
+                  _latch!(entry, entry.handler(entry.comp, make_handler_bundle(entry, store, xbuf)), xbuf);
+                  _fire_project!(entry, xbuf, cursor); _clear_dispatch!(cursor))
+     (guard = guard, handler = handler)
+diff -ru a/src/model.jl b/src/model.jl
+--- a/src/model.jl	2026-12-03 01:59:43
++++ b/src/model.jl	2026-12-03 01:59:43
+@@ -986,7 +986,7 @@
+     xblocks = exec.act.layout.xblocks
+     owner = findfirst(b -> flat_index in b, xblocks)::Int
+     cursor = exec.cursor                      # the phase and the attempt stay the integrate's, but
+-    cursor.comp = owner; cursor.fn = FN_NONE  # the sweep is the framework's own act between the
++    _dispatch!(cursor, owner, FN_NONE)  # the sweep is the framework's own act between the
+     cursor.index = 0                          # stages and the commit — no stage, so no ordinal
+     x_leaf_names = leaf_names(typeof(_keyed(exec.act.decls[owner].x, default_name(x_init))))
+     throw(DiagnosticError(NonfiniteState(
+@@ -1266,9 +1266,9 @@
+         "a StepError reached the catch site (§13.4), which is its only constructor — " *
+         "something inside the boundary sequence wrapped one"))
+     cursor = model.exec.cursor
+-    StepError(CursorFrame(cursor.comp == 0 ? nothing :
+-                              model.deployment.build.structure.components[cursor.comp].path,
+-                          _fn_name(cursor.fn), cursor.phase, cursor.index, cursor.attempt),
++    StepError(CursorFrame(_comp(cursor) == 0 ? nothing :
++                              model.deployment.build.structure.components[_comp(cursor)].path,
++                          _fn_name(_fn(cursor)), cursor.phase, cursor.index, cursor.attempt),
+               _seconds(model.exec.clock.t), entry_boundary, host, _species(model, err))
+ end
+ 
+@@ -1287,8 +1287,8 @@
+ # the frame and the function through the cursor.
+ function _species(model::Model, err::FieldError)
+     cursor = model.exec.cursor
+-    cursor.comp == 0 && return err
+-    ci, family = cursor.comp, _fn_name(cursor.fn)
++    _comp(cursor) == 0 && return err
++    ci, family = _comp(cursor), _fn_name(_fn(cursor))
+     comp_entry = model.deployment.build.structure.components[ci]
+     comp, tier = comp_entry.instance, comp_entry.tier
+     stage1_ports = tuple(model.deployment.build.outputs.components[ci].stage1...)

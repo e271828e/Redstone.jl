@@ -1,0 +1,4 @@
+RESULT head csc cause InterruptException component nothing fn none phase round
+  at y_feedthrough mixed_fixtures.jl:13 [inlined]
+RESULT head cs cause InterruptException component "g2" fn y_feedthrough phase integrate
+  at y_feedthrough mixed_fixtures.jl:13 [inlined]

@@ -1,0 +1,16 @@
+CASE v0     ring  least  2.429  median  2.430 ns/link  rounds 2.43 2.43 2.43 2.43 2.43 2.43
+CASE v0     open  least  2.019  median  2.024 ns/link  rounds 2.02 2.03 2.02 2.02 2.03 2.03
+CASE vA     ring  least  2.542  median  2.634 ns/link  rounds 2.54 2.65 2.64 2.65 2.63 2.59
+CASE vA     open  least  2.011  median  2.013 ns/link  rounds 2.01 2.01 2.01 2.01 2.01 2.01
+CASE v5     ring  least  3.057  median  3.058 ns/link  rounds 3.06 3.06 3.06 3.06 3.06 3.06
+CASE v5     open  least  2.689  median  2.694 ns/link  rounds 2.69 2.7 2.69 2.69 2.69 2.69
+CASE C      ring  least  2.811  median  2.812 ns/link  rounds 2.81 2.81 2.81 2.81 2.81 2.81
+CASE C      open  least  2.315  median  2.316 ns/link  rounds 2.32 2.31 2.32 2.32 2.32 2.31
+CASE v0     ring  least  2.429  median  2.432 ns/link  rounds 2.43 2.43 2.43 2.43 2.43 2.43
+CASE v0     open  least  2.019  median  2.024 ns/link  rounds 2.02 2.03 2.02 2.02 2.03 2.03
+CASE vA     ring  least  2.491  median  2.493 ns/link  rounds 2.49 2.49 2.49 2.49 2.49 2.49
+CASE vA     open  least  2.008  median  2.010 ns/link  rounds 2.01 2.01 2.01 2.01 2.01 2.01
+CASE v5     ring  least  3.057  median  3.058 ns/link  rounds 3.06 3.06 3.06 3.06 3.06 3.06
+CASE v5     open  least  1.683  median  1.683 ns/link  rounds 1.68 1.68 1.68 1.68 1.68 1.68
+CASE C      ring  least  2.811  median  2.812 ns/link  rounds 2.81 2.81 2.81 2.81 2.81 2.81
+CASE C      open  least  2.315  median  2.316 ns/link  rounds 2.32 2.32 2.32 2.32 2.32 2.32

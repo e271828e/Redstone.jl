@@ -1,0 +1,19 @@
+PROCESS 1 order v0h v1h Ah head v0h v1h Ah head
+CASE v0h    least  4231.1  median  4248.1  spread  25.0
+CASE v1h    least  4146.2  median  4170.3  spread  50.1
+CASE Ah     least  3883.8  median  3903.6  spread  51.7
+CASE head   least  3320.7  median  3339.4  spread 158.9
+CASE v0h    least  4241.9  median  4247.3  spread  26.5
+CASE v1h    least  4186.1  median  4205.6  spread  26.2
+CASE Ah     least  3963.3  median  3986.7  spread  44.9
+CASE head   least  3408.1  median  3423.4  spread  49.4
+PROCESS 2 order v1h Ah head v0h v1h Ah head v0h
+CASE v1h    least  4166.0  median  4177.7  spread  78.5
+CASE Ah     least  3980.0  median  3991.6  spread  25.0
+CASE head   least  3272.6  median  3283.3  spread  28.2
+CASE v0h    least  4292.9  median  4301.5  spread  26.8
+CASE v1h    least  4149.7  median  4180.5  spread  45.1
+CASE Ah     least  3945.6  median  3961.9  spread  52.5
+CASE head   least  3285.4  median  3303.0  spread 172.9
+CASE v0h    least  4209.9  median  4255.3  spread 108.8
+DONE
