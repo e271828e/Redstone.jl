@@ -203,6 +203,15 @@ breaking user code, and each may benefit from user feedback first.
   `design/companions/pid_anti_windup.md`, whose section 11 holds the
   reasoning. And it would drop a field from both stores. It is a ruling
   beside D-383 first, then the library, the companions and the tutorial.
+- **The code map's length.** `design/code_map.md` is read whole before any
+  build in `src/` or `test/`, and it has grown to about 50k tokens over
+  1823 lines. That is over 12% of a coding agent's usable context under the
+  limits of `rules/increment_rules.md`, a steep price to pay before the
+  first edit. `AGENTS.md` still gives it as about 27k tokens. The item
+  looks into what an agent needs from the map before it builds, and what
+  the entries carry beyond that. It follows the named ports' increment,
+  whose record holds the finding as F7:
+  `design/increments/20261203_named_ports/notes_named_ports.md`.
 
 ## Deviations
 
