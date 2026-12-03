@@ -88,17 +88,23 @@ function _leaf_names!(out, ::Type{P}, prefix) where {P}
     out
 end
 
+# A mutable type, or a static array stored in one, as a `SizedVector` over a
+# `Vector`: immutable itself, it rebuilds its storage at every gather (§4.4).
+_stored_mutable(::Type{P}) where {P} =
+    ismutabletype(P) || P <: StaticArray && isconcretetype(P) && any(ismutabletype, fieldtypes(P))
+
 """
     mutable_position(P)
 
 The dotted name and type of the first mutable type the leaf walk over `P`
-meets, or `nothing`. Layout-time only — `place!`'s refusal (D-237).
+meets, a static array stored in one included, or `nothing`. Layout-time only —
+`place!`'s refusal (D-237).
 """
 mutable_position(::Type{P}) where {P} = _mutable_position(P, "")
 
 function _mutable_position(::Type{P}, prefix) where {P}
     P === Symbol && return nothing               # an opaque leaf by ruling (D-243)
-    ismutabletype(P) && return (prefix, P)       # a mutable `Real` too, such as `BigInt`
+    _stored_mutable(P) && return (prefix, P)     # a mutable `Real` too, such as `BigInt`
     P <: Real && return nothing                  # a leaf: the walk never looks inside one
     P <: StaticArray &&
         return _mutable_position(eltype(P), string(prefix, "[", join(ones(Int, ndims(P)), ","), "]"))
@@ -290,15 +296,30 @@ An input port of this type is an ordinary input.
 
 `P` with every `Float64` position replaced by `T`; a position already at `T`
 stays, so the walk is idempotent. A mutable type's parameters pin by rule
-(D-263). The marker is not this walk's business: `retype_entry` strips it at
+(D-263), and so do those of a static array stored in one, which placement
+refuses. A bound among `P`'s parameters that refuses `T` throws a `TypeError`,
+which `_walked_type` reads as no walked type. The marker is not this walk's business: `retype_entry` strips it at
 the top of an entry, and one below the top never reaches a walk (D-265).
 Build time only.
 """
 retype(::Type{T}, ::Type{Float64}) where {T} = T
 function retype(::Type{T}, ::Type{P}) where {T,P}
     P === T && return P
-    P isa DataType && !isempty(P.parameters) && !ismutabletype(P) || return P
+    P isa DataType && !isempty(P.parameters) && !_stored_mutable(P) || return P
     P.name.wrapper{(_retype_parameter(T, p) for p in P.parameters)...}
+end
+
+# `retype(T, P)`, or `nothing` where a bound among `P`'s parameters refuses the
+# scalar, as `Table{T, A<:AbstractVector{T}}` with its storage pinned does: no
+# type walks to `T`. The structure walk refuses a walked entry so (§8.2), and a
+# root input whose consumers all pin keeps its declared type.
+function _walked_type(::Type{T}, ::Type{P}) where {T,P}
+    try
+        retype(T, P)
+    catch err
+        err isa TypeError || rethrow()
+        nothing
+    end
 end
 
 _retype_parameter(::Type{T}, p::Type) where {T} = retype(T, p)
@@ -390,12 +411,16 @@ retyped at activation `T` (§8.2, D-236, D-263)? A concrete entry is `_accepts`,
 decided on the type, with a frozen opaque arrival admitted as the producer's
 cell (D-264). An abstract entry has no leaves to walk, so it is decided on
 the whole declaration: `V` as declared, or `V` with every pinned leaf lifted
-to `T`, must be `<:` `P`. The two candidates are exact whenever `P`'s
-parameters are uniformly `T` or uniformly pinned; the mixed case is D-236's
-recorded limit.
+to `T`, where that type exists, must be `<:` `P`. The two candidates are exact
+whenever `P`'s parameters are uniformly `T` or uniformly pinned; the mixed case
+is D-236's recorded limit.
 """
-_accepts_wire(::Type{P}, ::Type{V}, ::Type{T}) where {P,V,T} =
-    isconcretetype(P) ? _accepts(P, V, T, true) : (V <: P || retype(T, V) <: P)
+function _accepts_wire(::Type{P}, ::Type{V}, ::Type{T}) where {P,V,T}
+    isconcretetype(P) && return _accepts(P, V, T, true)
+    V <: P && return true
+    walked_type = _walked_type(T, V)
+    walked_type !== nothing && walked_type <: P
+end
 
 """
     flatten!(buffer, offset, value)

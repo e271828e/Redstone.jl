@@ -52,7 +52,9 @@ in the `src/model.jl` entry.
   `y_types`, its nested-marker arm over either marker (D-265), its arm for
   a marker without its type and its not-a-type arm, a contract declared
   `nothing` kept as one bare entry for it, all on both tiers, each input
-  entry read under its top `NoFeedthrough` (§8.2).
+  entry read under its top `NoFeedthrough` (§8.2). Its `:scalar_bound` arm,
+  on the continuous tier alone, refuses an unpinned entry whose type
+  parameters cannot follow the scalar, tested at the marker (D-506).
 - Beside it the shape helper `store_fields`, a store's pairs in the keyed form,
   a bare store's one pair under its letter `x`, `s` or `m` and none for
   `nothing`, which build.jl reuses (D-438). The store isbits check
@@ -93,7 +95,8 @@ in the `src/model.jl` entry.
 
 Spec: §6.1, §7.1, §7.3, §8.1, §8.2, §8.5–§8.8, §9.1, §9.7, §13.1, §13.3,
 §14.2, Appendix C, D-061, D-094, D-130, D-171, D-184, D-207, D-209, D-211,
-D-212, D-231, D-251, D-263, D-265, D-289, D-437, D-438, D-472, D-473, D-500.
+D-212, D-231, D-251, D-263, D-265, D-289, D-437, D-438, D-472, D-473, D-500,
+D-506.
 
 ### `src/bindings.jl`
 
@@ -160,7 +163,9 @@ Spec: §11.2, §11.4, §11.6, §14.4.
   type walked to a scalar, `ProbeDual` by default, read off the `Structure`
   alone; show.jl's input-route marks, descriptor.jl's root inputs and
   linearize.jl's unseedable refusal, at its activation's scalar, share it
-  (§8.2, §13.7, §13.9, D-168, D-468).
+  (§8.2, §13.7, §13.9, D-168, D-468). A root input no type walks from keeps
+  its declared type in `_root_input_cell`, and its concrete entries pin it
+  (D-506).
 - The layout, with the root-input meet (D-168, D-236), `IllegalPortType`'s
   three layout arms (D-237) and its two stop-request arms (D-316), and the flat
   `x` ranges every offset is read from (D-261). `Requester` is one entry of the
@@ -195,7 +200,7 @@ Spec: §11.2, §11.4, §11.6, §14.4.
 Spec: §5.3, §5.5, §6.3, §13.8, §6.1, §7.1, §7.3, §8.2, §9.1–§9.4, §9.7, §10.4, §13.2,
 §13.5, D-012, D-051, D-179, D-208, D-210, D-229, D-235, D-236, D-237,
 D-248, D-250, D-252, D-253, D-256, D-261, D-263, D-289, D-315, D-316, D-437,
-D-438, D-465, D-468, D-500, D-501.
+D-438, D-465, D-468, D-500, D-501, D-506.
 
 ### `src/checkpoint.jl`
 
@@ -659,6 +664,10 @@ D-256, D-261, D-268, D-270, D-315.
   `IllegalPortType`'s `:mark_on_port` and its nested-marker message over
   either marker, and `AlgebraicCycle`'s message naming the mark among its
   exits.
+- `IllegalPortType`'s `:scalar_bound`, whose message names two cures, a bound
+  widened to `Real` and `Pinned`, and `WalkingFaceAtFrozenEntry`'s arm for a
+  pinned producer no type walks from at an abstract entry that walks, read
+  off the payload (D-506).
 - `InternalInvariant`.
 - `MissingProbeValue`, and `UserCodeFraming`'s probe-value frame
   `_probe_value_frame` (§9.3, §13.2, D-501, D-503).
@@ -707,7 +716,8 @@ Appendix C, D-027, D-058, D-059, D-157, D-187, D-203, D-214, D-215, D-222,
 D-225, D-250, D-255, D-256,
 D-261, D-262, D-263, D-272, D-274, D-276, D-277, D-316, D-318, D-319, D-320,
 D-406, D-437, D-438, D-444, D-445, D-449, D-450, D-452, D-459, D-460, D-462,
-D-463, D-465, D-484, D-485, D-486, D-490, D-492, D-493, D-500, D-501, D-503.
+D-463, D-465, D-484, D-485, D-486, D-490, D-492, D-493, D-500, D-501, D-503,
+D-506.
 
 ### `src/executor.jl`
 
@@ -823,6 +833,8 @@ D-455, D-460, D-461.
   `mutable_position`. `Symbol` counts among the opaque leaves by D-243. The
   walk covers flatten `flatten!` and `_mflatten_expr`, reconstruct
   `reconstruct` and `_mreconstruct_expr`, and the activation retype.
+  `mutable_position` reads `_stored_mutable`, a mutable type or a static
+  array stored in one (D-506).
   - `Pinned` and `NoFeedthrough` are the contract markers. They are defined
     here because the walk dispatches on them. `_withholds` tests for
     `NoFeedthrough` at the top of an entry and `_unmarked` strips it there
@@ -830,8 +842,13 @@ D-455, D-460, D-461.
   - `retype_entry` strips a marker at the top of an entry alone, a
     `NoFeedthrough` over a `Pinned` both (D-265, §8.2). It
     sits over `retype`, which replaces each `Float64` position by the scalar
-    and pins a mutable type's parameters (D-263). An entry that is no type
-    passes through it as written, for the walk's refusal in assembly.jl (§8.2).
+    and pins a mutable type's parameters, a static array stored in one
+    included (D-263, D-506). An entry that is no type passes through it as
+    written, for the walk's refusal in assembly.jl (§8.2). `_walked_type` is
+    `retype`, or `nothing` where a bound among the parameters refuses the
+    scalar. The structure walk's `:scalar_bound`, `_root_input_cell`,
+    `pinning_consumers`, linearize.jl's `u` tap, `_accepts_wire`'s abstract
+    arm and `WalkingFaceAtFrozenEntry`'s message read it.
   - `retype_value` is the value counterpart of `retype`, over `_leaf_values`.
   - `_holds_marker` finds either marker below the top, and
     `_marker_without_type` either marker with no one type under it (§8.2).
@@ -843,12 +860,14 @@ D-455, D-460, D-461.
 - Embed-accept's relation `_accepts`, decided on the type (D-238). At a store
   it accepts an opaque leaf by identity (D-237). At a wire it admits an opaque
   leaf as the producer's cell (D-264).
-- The wire relation `_accepts_wire`, with its abstract arm (D-236).
+- The wire relation `_accepts_wire`, with its abstract arm, which refuses a
+  producer with no walked type (D-236, D-506).
 - The checked state write `flatten_state!` (D-235), with its bare arm decided
   at generation for a bare `XT`, its failure on the field `x` (D-438).
 
 Spec: §4.1, §4.3, §4.4, §6.1, §7.1, §7.2, §8.2, §9.5, §13.4, §13.5,
-D-235, D-236, D-237, D-238, D-243, D-263, D-264, D-265, D-276, D-316, D-438, D-500.
+D-235, D-236, D-237, D-238, D-243, D-263, D-264, D-265, D-276, D-316, D-438, D-500,
+D-506.
 
 ### `src/library.jl`
 

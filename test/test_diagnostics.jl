@@ -427,6 +427,8 @@ function diagnostics_kind_set()
                             reason = :stop_flag_at_root),
             IllegalPortType(path = "a/b", site = :port, name = :y, declared = (Float64, Int),
                             reason = :not_a_type),
+            IllegalPortType(path = "a/b", site = :face, name = :q, declared = Diagonal{Float64,Vector{Float64}},
+                            reason = :scalar_bound),
             EmptyStore(path = "a/b", store = :x_init),
             EmptyStore(path = "a/b", store = :m_init),
             IllegalStoreField(path = "a/b", store = :s_init, name = :label, declared = String),
@@ -1503,6 +1505,30 @@ function diagnostics_kind_set()
                                                      producer_port = :val, leaf = "",
                                                      declared = Float64, observed = Marker))
         @test occursin("remove the entry's `Pinned`", rendered)
+
+        # A walked entry whose parameters cannot follow the scalar names
+        # `Pinned` as the cure (§8.2).
+        rendered = message(IllegalPortType(path = "a/b", site = :face, name = :q,
+                                           declared = Diagonal{Float64,Vector{Float64}},
+                                           reason = :scalar_bound))
+        @test startswith(rendered, "`a/b`: input face `q` declares") &&
+              occursin("cannot retype: a bound among its type parameters refuses the scalar", rendered) &&
+              occursin("widen it to admit any `Real` and the entry walks", rendered) &&
+              occursin("otherwise mark the entry `Pinned`", rendered)
+        # A pinned producer no type walks from, at an abstract entry that walks,
+        # is the walk clause's other direction, named as such (§6.1, D-236).
+        rendered = message(WalkingFaceAtFrozenEntry(path = "b", face = :q, producer_path = "a",
+                                                     producer_port = :o, leaf = nothing,
+                                                     declared = AbstractMatrix{Marker},
+                                                     observed = Diagonal{Float64,Vector{Float64}}))
+        @test occursin("which walks with the activation, but `a/o` declares", rendered) &&
+              occursin("pinned, and no type walks from it — mark the entry `Pinned` too, or " *
+                       "declare it so that the pinned type satisfies it at every activation",
+                       rendered)
+        # The abstract arm's walking producer keeps the frozen entry's text.
+        @test occursin("frozen, but", message(WalkingFaceAtFrozenEntry(
+            path = "b", face = :q, producer_path = "a", producer_port = :o, leaf = nothing,
+            declared = AbstractVector{Float64}, observed = SVector{3,Marker})))
 
         # A stop request out of place (§13.5, D-316) says what a request is and
         # where it belongs: a port of its own, and the control plane for an

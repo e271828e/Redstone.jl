@@ -530,7 +530,10 @@ end
 function _root_input_cell(structure::Structure, consumer_types::Vector{Any}, root_index::Int,
                           ::Type{T}) where {T}
     P_F = structure.root_types[root_index]
-    walked_type = retype(T, P_F)
+    walked_type = _walked_type(T, P_F)
+    # No type walks to `T`: the structure walk refused every walked entry, so
+    # every consumer pins the root input.
+    walked_type === nothing && return P_F
     all(input_type -> _accepts_wire(input_type, walked_type, T), consumer_types) ? walked_type : P_F
 end
 
@@ -545,13 +548,18 @@ end
 # scalar, the one its activation's cells follow.
 function pinning_consumers(structure::Structure, ::Type{T} = ProbeDual) where {T}
     pinning = [@NamedTuple{path::String, port::Symbol, tier::Tier}[] for _ in structure.root_inputs]
+    walked_types = [_walked_type(T, root_type) for root_type in structure.root_types]
     for entry in structure.components
         for (face, input_type) in pairs(declared_at(u_types, entry.instance, entry.tier, T))
             producer_path, root_face = terminal_producer(structure, (entry.path, face))
             isempty(producer_path) || continue
             k = findfirst(==(root_face), structure.root_inputs)
-            _accepts_wire(input_type, retype(T, structure.root_types[k]), T) ||
-                push!(pinning[k], (path = entry.path, port = face, tier = entry.tier))
+            # Where no type walks to `T`, a concrete entry pins, by declaration or
+            # by tier, since the structure walk refused a walked one, and an
+            # abstract co-consumer takes the declared type.
+            pins = walked_types[k] === nothing ? isconcretetype(input_type) :
+                   !_accepts_wire(input_type, walked_types[k], T)
+            pins && push!(pinning[k], (path = entry.path, port = face, tier = entry.tier))
         end
     end
     pinning

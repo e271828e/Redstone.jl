@@ -463,7 +463,7 @@ message(d::WireTypeMismatch) =
      _at_port(d.producer_path, d.producer_port)) *
     "::$(d.observed)"
 
-"§6.1, §8.2: a walking producer leaf feeding a pinned entry leaf of a continuous consumer."
+"§6.1, §8.2, D-506: a walking producer leaf feeding a pinned entry leaf of a continuous consumer, or a pinned producer no type walks from feeding an abstract entry that walks."
 Base.@kwdef struct WalkingFaceAtFrozenEntry <: Diagnostic
     path::String                             # the consumer
     face::Symbol                             # its entry
@@ -474,13 +474,22 @@ Base.@kwdef struct WalkingFaceAtFrozenEntry <: Diagnostic
     observed::Any                            # the producer's declaration there, at the marker
 end
 path(d::WalkingFaceAtFrozenEntry) = d.path
-message(d::WalkingFaceAtFrozenEntry) =
+# The other direction, read off the payload: an abstract entry that walks, fed
+# by a pinned producer whose bound leaves no type to walk to (D-236).
+function message(d::WalkingFaceAtFrozenEntry)
+    d.leaf === nothing && _walked_type(Marker, d.observed) === nothing &&
+        return _at_port(d.path, d.face) * " is declared $(d.declared), which walks with the " *
+               "activation, but $(_at_port(d.producer_path, d.producer_port)) declares " *
+               "$(d.observed) there, pinned, and no type walks from it — mark the entry " *
+               "`Pinned` too, or declare it so that the pinned type satisfies it at every " *
+               "activation (§6.1, §8.2)"
     _at_port(d.path, d.face) *
     (d.leaf === nothing || isempty(d.leaf) ? "" : " at leaf `$(d.leaf)`") *
     " is declared $(d.declared), frozen, but $(_at_port(d.producer_path, d.producer_port)) " *
     "declares $(d.observed) there, which walks with the activation — remove the entry's " *
     "`Pinned` if the consumer promotes; feed it from a non-walking source if the freeze " *
     "is genuine (§6.1, §8.2)"
+end
 
 "§8.2: a root input whose consumers all declare abstract entries, so no type determines it."
 Base.@kwdef struct AbstractAtRoot <: Diagnostic
@@ -932,7 +941,7 @@ message(d::StatelessWithoutOutputs) =
     "fields and the update law that drives them. Its leaf declarations are " *
     "$(_namelist(d.declarations)) (§8.2)"
 
-"§4.3, §7.1, §8.2, §13.5, D-215, D-237, D-243, D-265, D-316: a port type the leaf walk cannot lay out — no leaves, a mutable type on the walk, an opaque leaf at a root input, a `Pinned` or `NoFeedthrough` marker below the top of an entry, or `NoFeedthrough` on an output port; a `StopFlag` nested in another port type or at a root input; or an entry that is no type at all."
+"§4.3, §7.1, §8.2, §13.5, D-215, D-237, D-243, D-265, D-316, D-506: a port type the leaf walk cannot lay out — no leaves, a mutable type on the walk, a walked entry whose parameters cannot follow the scalar, an opaque leaf at a root input, a `Pinned` or `NoFeedthrough` marker below the top of an entry, or `NoFeedthrough` on an output port; a `StopFlag` nested in another port type or at a root input; or an entry that is no type at all."
 Base.@kwdef struct IllegalPortType <: Diagnostic
     path::String
     site::Symbol                             # :port | :face | :root_input
@@ -940,7 +949,7 @@ Base.@kwdef struct IllegalPortType <: Diagnostic
     declared::Any                            # the offending type; the value itself under :not_a_type
     reason::Symbol = :no_leaves              # :no_leaves | :mutable | :handle_at_root | :nested_marker |
                                              # :stop_flag_nested | :stop_flag_at_root | :not_a_type |
-                                             # :mark_on_port | :marker_without_type
+                                             # :mark_on_port | :marker_without_type | :scalar_bound
     position::Any = nothing                  # :mutable — the dotted position of the mutable type, "" for the port itself
 end
 path(d::IllegalPortType) = d.path
@@ -969,6 +978,13 @@ function message(d::IllegalPortType)
         return "$(_at_path(d.path)): $site declares $(d.declared), which is " *
                "mutable$(d.position == "" ? "" : " at `$(d.position)`") — a port value is " *
                "immutable, bulk data rides behind an immutable handle (§4.4)"
+    d.reason === :scalar_bound &&
+        return "$(_at_path(d.path)): $site declares $(d.declared), which the leaf walk cannot " *
+               "retype: a bound among its type parameters refuses the scalar a `Float64` " *
+               "parameter takes at another activation — where the type is your own and the " *
+               "bound only narrows that parameter, widen it to admit any `Real` and the entry " *
+               "walks, which keeps the derivative through the port; otherwise mark the entry " *
+               "`Pinned`, which keeps the type as declared at every activation (§8.2, D-263, D-506)"
     d.reason === :handle_at_root &&
         return "$(_at_path(d.path)): root input `$(d.name)` declares $(d.declared), an opaque " *
                "leaf, which has no synthesis and no producer here — wire a component that " *

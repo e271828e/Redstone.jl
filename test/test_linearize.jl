@@ -65,6 +65,20 @@ lin_closed_A(θ = 0.3) = [0 1; -PEND_G_L*cos(θ) -PEND_C]
 
 # A continuous component whose derivative reads the clock, `q̇ = -t·q² + u`, so
 # a linearization at the wrong time reads another slope.
+# A root input whose type has no walked type (§8.2): a static vector whose
+# bound refuses every scalar but a float, kept at `Float64` by its consumer's
+# `Pinned`. A `UnionAll`, so the `Dual` sweep never sees it.
+struct BoundedPair{T<:AbstractFloat} <: FieldVector{2,T}
+    v::T
+    w::T
+end
+struct Decaying{P} <: AbstractComponent end
+x_init(::Decaying) = (x = 1.0,)
+u_types(::Decaying{P}) where {P} = (k = Pinned{P},)
+y_types(::Decaying) = (y = Float64,)
+y_state(::Decaying, (; x)) = (y = x.x,)
+x_deriv(::Decaying, (; x, u)) = (x = -u.k[1] * x.x,)
+
 struct TimedDecay <: AbstractComponent end
 x_init(::TimedDecay) = (q = 1.0,)
 u_types(::TimedDecay) = (u = Float64,)
@@ -498,6 +512,14 @@ function test_linearize()
                                                      about = set(u = (free = 0.0, τ = 0.0))))))
         @test d isa TapResolution && d.reason === :unseedable && d.field === :τ &&
               d.pinning == [("g", :continuous, Pinned{Float64})]
+        # A root input no type walks from is pinned by its consumers, and the
+        # tap names them rather than throwing on the missing walked type.
+        sim = Simulation(fed(Decaying{BoundedPair{Float64}}(), :k); Δt_frame = 1//10)
+        init!(sim, set(u = (in = BoundedPair(1.0, 0.0),)))
+        d = only(diagnostics(failure(() -> linearize(sim, taps(x = (x = get_state("c", :x),),
+                                                               u = (in = get_input_face("in[1]"),))))))
+        @test d isa TapResolution && d.reason === :unseedable &&
+              d.pinning == [("c", :continuous, Pinned{BoundedPair{Float64}})]
     end
 
     @testset "resolution collects every tap violation into one refusal (§14.10, §13.1)" begin

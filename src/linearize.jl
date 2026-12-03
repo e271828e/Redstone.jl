@@ -562,7 +562,7 @@ function _seeded_tap(::Val{:u}, entry::CellRead{A,C}, ::GetInputFace, read::Moun
     _check_seedable(read, P, C, _resolved_type(P, C), diags) || return nothing
     k = findfirst(==(face), structure.root_inputs)
     root_type = structure.root_types[k]
-    walked_type = retype(T, root_type)
+    walked_type = _walked_type(T, root_type)
     pinning = Tuple{String,Symbol,Any}[
         (consumer.path, Symbol(tier_word(consumer.tier)),
          _unmarked(_keyed(invoke_declaration(u_types, structure.components[index_of(structure, consumer.path)].instance),

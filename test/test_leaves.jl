@@ -188,6 +188,14 @@ function leaves_shape()
         @test mutable_position(MutableReal) == ("", MutableReal)
         @test mutable_position(SVector{2,BigInt}) == ("[1]", BigInt)
         @test mutable_position(Rational{BigInt}) === nothing
+
+        # A static array is read for what it is stored in: one stored in a
+        # `Vector` is refused as an `MVector` is, the array itself spelled `""`,
+        # and one stored in an `SVector` is not (§4.4).
+        @test mutable_position(SizedVector{2,Float64,Vector{Float64}}) ==
+              ("", SizedVector{2,Float64,Vector{Float64}})
+        @test mutable_position(MVector{2,Float64}) == ("", MVector{2,Float64})
+        @test mutable_position(SizedVector{2,Float64,SVector{2,Float64}}) === nothing
     end
 end
 
@@ -334,6 +342,21 @@ function leaves_retype()
         @test !_holds_marker(Pinned{SVector{2,Float64}})
         @test !_holds_marker(OffsetField{Float64})
         @test !_holds_marker(Float64)
+
+        # A static array stored in a mutable type pins as a mutable type does,
+        # so its walk never meets its storage's bound; one stored in an
+        # `SVector` walks, and an abstract one has no storage to read (§4.4).
+        @test retype(D8, SizedVector{2,Float64,Vector{Float64}}) ===
+              SizedVector{2,Float64,Vector{Float64}}
+        @test retype(Marker, SVector{2,SizedVector{2,Float64,Vector{Float64}}}) ===
+              SVector{2,SizedVector{2,Float64,Vector{Float64}}}
+        @test retype(D8, SizedVector{2,Float64,SVector{2,Float64}}) === SizedVector{2,D8,SVector{2,D8}}
+        @test retype(D8, StaticVector{3,Float64}) === StaticVector{3,D8}
+        # A bound that ties a walking parameter to a pinned one leaves no walked
+        # type, which `retype` throws on and `_walked_type` reads as `nothing`.
+        @test_throws TypeError retype(Marker, Diagonal{Float64,Vector{Float64}})
+        @test _walked_type(Marker, Diagonal{Float64,Vector{Float64}}) === nothing
+        @test _walked_type(D8, SVector{3,Float64}) === SVector{3,D8}
     end
 end
 
@@ -363,6 +386,9 @@ function leaves_wire_relation()
         @test _accepts_wire(Real, D8, D8)
         @test _accepts_wire(Real, Float64, D8)
         @test _accepts_wire(Handle, HandleA, D8)      # §4.4's substitutability
+        # A pinned producer with no walked type is decided as declared alone.
+        @test !_accepts_wire(AbstractMatrix{D8}, Diagonal{Float64,Vector{Float64}}, D8)
+        @test _accepts_wire(AbstractMatrix{Float64}, Diagonal{Float64,Vector{Float64}}, D8)
         @test !_accepts_wire(Handle, Float64, D8)
 
         # At nominal every lift is the identity and the relation is §6.1's bound

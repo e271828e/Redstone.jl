@@ -777,7 +777,8 @@ function classify_tier(path::String, @nospecialize(comp), diags::Vector{Diagnost
     # Both contracts read on the declaration as written, one report per entry:
     # an entry that is no type is refused and read no further (§8.2), a
     # `NoFeedthrough` on an output is refused, either marker below the top of
-    # an entry is refused on both tiers (§8.2, D-265), and a top `Pinned` says
+    # an entry is refused on both tiers (§8.2, D-265), a walked entry whose
+    # parameters cannot follow the scalar is refused, and a top `Pinned` says
     # nothing where every leaf pins (§8.2, D-263). An input's top
     # `NoFeedthrough` is legal on both tiers, and the rest is read under it.
     for (name, fn) in ((:u_types, u_types), (:y_types, y_types))
@@ -805,9 +806,16 @@ function classify_tier(path::String, @nospecialize(comp), diags::Vector{Diagnost
                                              declared = P, reason = :not_a_type))
                 continue
             end
-            (_withholds(P) || _holds_marker(P)) &&
+            if _withholds(P) || _holds_marker(P)
                 push!(diags, IllegalPortType(path = path, site = site, name = entry_name,
                                              declared = written, reason = :nested_marker))
+            elseif tier === CONTINUOUS && !_is_marker(P) && _walked_type(Marker, P) === nothing
+                # The wire pass retypes a walked entry at the marker: a bound
+                # among its parameters that refuses the scalar leaves no type to
+                # walk to, and `Pinned` keeps the entry as declared (§8.2).
+                push!(diags, IllegalPortType(path = path, site = site, name = entry_name,
+                                             declared = written, reason = :scalar_bound))
+            end
             tier === DISCRETE && _is_marker(P) &&
                 push!(diags, DeclarationOnWrongTier(path = path, declaration = name,
                                                    reason = :pinned_entry, entry = entry_name,

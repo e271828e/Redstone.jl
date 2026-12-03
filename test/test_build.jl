@@ -911,6 +911,38 @@ u_types(::PinnedProbed{P}) where {P} = (q = Pinned{P},)
 y_types(::PinnedProbed) = (s = Float64,)
 y_feedthrough(::PinnedProbed, _) = (s = 1.0,)
 
+# A static array stored in a mutable type (§4.4).
+const SizedPair = SizedVector{2,Float64,Vector{Float64}}
+# A field handle whose storage parameter its bound couples to its scalar one,
+# and an isbits struct whose bound refuses every scalar but a float: neither
+# walks to a `Dual` (§8.2).
+abstract type AbstractBoundTable{T} end
+struct BoundTable{T,A<:AbstractVector{T}} <: AbstractBoundTable{T}
+    data::A
+end
+struct FloatBound{T<:AbstractFloat}
+    v::T
+end
+
+# A producer of any `P`, its value at `Float64` stated per type, and a discrete
+# consumer. `UnionAll`s, as `Probed`.
+emitted(::Type{SizedPair}) = SizedPair([1.0, 2.0])
+emitted(::Type{SVector{2,SizedPair}}) = SVector(SizedPair([1.0, 2.0]), SizedPair([3.0, 4.0]))
+emitted(::Type{BoundTable{Float64,Vector{Float64}}}) = BoundTable{Float64,Vector{Float64}}([1.0, 2.0])
+emitted(::Type{FloatBound{Float64}}) = FloatBound(0.5)
+emitted(::Type{Pinned{P}}) where {P} = emitted(P)
+struct Emits{P} <: AbstractComponent end
+x_init(::Emits) = nothing
+y_types(::Emits{P}) where {P} = (o = P,)
+y_feedthrough(::Emits{P}, _) where {P} = (o = emitted(P),)
+struct DProbed{P} <: AbstractComponent end
+s_init(::DProbed) = nothing
+u_types(::DProbed{P}) where {P} = (q = P,)
+y_types(::DProbed) = (s = Float64,)
+y_feedthrough(::DProbed, _) = (s = 1.0,)
+# `P` produced by `a` and consumed as `C` by `b`.
+emitted_to(P, C = P) = Group((; a = Emits{P}(), b = Probed{C}()); local_wires = ("a/o" => "b/q",))
+
 # The probe values the layout holds for `in`, at `Float64` and at `ProbeDual`.
 function probed_values(P)
     probed_build = build(fed(Probed{P}(), :q); activations = (Float64, ProbeDual))
@@ -987,6 +1019,51 @@ function build_port_type_refusals()
         @test d isa IllegalPortType && d.reason === :stop_flag_at_root
         @test d.site === :root_input && path(d) == "" && d.name === :st
         @test d.declared === @NamedTuple{flag::StopFlag, x::Float64}
+    end
+
+    @testset "a static array stored in a mutable type is refused as mutable, at every site and at nominal alone (§4.4, D-237, D-263)" begin
+        for (model, site) in ((emitted_to(SizedPair), :port), (fed(Probed{SizedPair}(), :q), :root_input),
+                              (fed(Probed{Pinned{SizedPair}}(), :q), :root_input))
+            for activations in ((), (Float64, ProbeDual))
+                d = only(diagnostics(failure(() -> build(model; activations))))
+                @test d isa IllegalPortType && d.reason === :mutable && d.site === site
+                @test d.position == "" && d.declared === SizedPair
+            end
+        end
+        d = only(diagnostics(failure(() -> build(emitted_to(SVector{2,SizedPair})))))
+        @test d.reason === :mutable && d.position == "[1]"
+    end
+
+    @testset "a walked entry whose parameters cannot follow the scalar is refused at the walk, and `Pinned` keeps it (§8.2, D-263)" begin
+        both = (Float64, ProbeDual)
+        table = BoundTable{Float64,Vector{Float64}}
+        # Both ends of the wire, at the structure step, a `Float64`-only build
+        # included, since the wire pass retypes at the marker.
+        err = failure(() -> build(emitted_to(table)))
+        @test Set((path(d), d.site, d.name, d.reason, d.declared) for d in diagnostics(err)) ==
+              Set([("a", :port, :o, :scalar_bound, table), ("b", :face, :q, :scalar_bound, table)])
+        d = only(diagnostics(failure(() -> build(fed(Probed{FloatBound{Float64}}(), :q)))))
+        @test d isa IllegalPortType && d.reason === :scalar_bound
+        @test path(d) == "c" && d.site === :face && d.declared === FloatBound{Float64}
+        # `Pinned` on both ends builds at both activations, the cell as declared.
+        pinned_build = build(emitted_to(Pinned{table}); activations = both)
+        @test _port_type(activation(pinned_build, ProbeDual).layout.addr[("a", :o)]) === table
+        # A root input every consumer pins keeps its declared type at the
+        # `Dual`, by declaration and by tier, and names its pinning consumer.
+        for (model, tier) in ((fed(Probed{Pinned{FloatBound{Float64}}}(), :q), CONTINUOUS),
+                              (fed(DProbed{FloatBound{Float64}}(), :q), DISCRETE))
+            root_build = build(model; activations = both)
+            @test (:in, FloatBound(0.0)) in activation(root_build, ProbeDual).layout.root_inputs
+            @test pinning_consumers(root_build.structure) == [[(path = "c", port = :q, tier = tier)]]
+        end
+        # A pinned producer into an abstract entry that walks: no lift of it
+        # exists, so the walk clause refuses the wire (D-236).
+        d = only(diagnostics(failure(() -> build(emitted_to(Pinned{table}, AbstractBoundTable{Float64})))))
+        @test d isa WalkingFaceAtFrozenEntry && path(d) == "b" && d.face === :q
+        # The carried structure of a failed build reads as `show` reads it.
+        err = failure(() -> build(fed(Probed{Pinned{table}}(), :q)))
+        @test only(diagnostics(err)).reason === :handle_at_root
+        @test length(only(pinning_consumers(err.structure))) == 1
     end
 
     @testset "a root input of each walked kind is valued from its parts, then lifted to the activation (§9.3, D-501)" begin
