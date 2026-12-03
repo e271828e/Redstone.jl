@@ -5857,8 +5857,8 @@ every activation, and neither ever meets a `Dual`.
 **A type the chain cannot value is `MissingProbeValue`, a collected build
 error** ([D-501][d-501]). The chain fails where a constructor refuses its fields' probe
 values, where a real's `zero` throws, and where a static array refuses its
-elements' values. A `probe_value` method that returns a value of another type
-is the same error. The diagnostic is didactic. It names the
+elements' values. A `probe_value` method, a `zero` or a `T()` that returns a
+value of another type is the same error. The diagnostic is didactic. It names the
 [face](#g-face), the declared type and the type the chain failed on, which may
 sit inside the declared one. It names the remedies that reach that type, and
 it carries the refusal as its cause. Take the root input `engine.mixture`, the
@@ -5875,7 +5875,9 @@ static array the message names the method alone.
 `UserCodeFraming`** ([§13.2][s13-2], [D-501][d-501]). Either is user code, so its throw is the
 author's bug and not a missing value. The frame names the face and the method,
 and the build stops at it. A partial `@kwdef` reports here, since its `T()`
-exists and throws for want of a keyword.
+exists and throws for want of a keyword. The lift rebuilds the value with the
+type's own constructor at the activation's scalar. A constructor that throws
+there is framed the same way.
 
 Synthesis never meets an abstract type. Root inputs are concrete by the
 tight-bound rule, and the root-input type is the consuming entry evaluated at
@@ -14168,7 +14170,7 @@ any write. Pre-write means all-or-nothing. A rejected init leaves the sim
 exactly as it was, the same posture as failed trim.
 
 **The [probe](#g-probe-value)-value barrier is structural** ([D-068][d-068]). The `probe_value` synthesis
-(zero, false, the first enum value or `T()`) exists so build-time probes can
+(zero, the first enum value, `T()` or the fields' values) exists so build-time probes can
 exercise code with fabricated inputs ([§9.3][s9-3]). A fabricated zero is a fine probe
 input and a terrible flight condition. A silently zeroed `mixture`, the
 fuel-air mixture setting of an illustrative piston-engine component, kills the
@@ -16342,8 +16344,8 @@ collection ([§9.2][s9-2], [D-250][d-250]).
 - **`MissingProbeValue`** ([§9.3][s9-3]). Error · build · collected. Face
   name, declared type, the type the chain failed on, a `reason` and its
   evidence ([D-501][d-501]). The reason is `:refused`, with the throw of a constructor
-  or of `zero` as `cause`, or `:wrong_type`, with the type of the value a
-  `probe_value` method returned.
+  or of `zero` as `cause`, or `:wrong_type`, with the type of the value that
+  a `probe_value` method, a `zero` or a `T()` returned.
 - **`ChildNameCollision`** ([§8.5][s8-5]). Error · build · collected as
   `ContainerMixed` is. Assembly path, the colliding child name, a `reason`,
   `:sample_times_sugar` (a bare container key against the `sample_times` sugar,

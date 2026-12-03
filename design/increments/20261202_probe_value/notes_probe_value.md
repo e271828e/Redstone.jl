@@ -252,3 +252,91 @@ said.
   near a `probe_value` call, a citation of the `T()` fallback as the
   chain's end, `MissingProbeValue` built with two fields.
 - Acceptable survivors: M29, for the reason of R7.
+
+## 9. The review's record
+
+One independent high-tier agent reviewed the increment cold on 2026-12-03,
+in the scratch worktree `../Redstone.jl-worktrees/probe_value_review` at
+`8ae278ee`. Its report is `review/report_1.md`. Its probes, mutant harness
+and logs are in `../Redstone.jl-worktrees/probe_value_review_probes/`
+until the scratch is cleared.
+
+- **The gate**: 11355 of 11355, exit 0, on Julia 1.13.3, the floor. The
+  battery is clean.
+- **The rebase** lost nothing from either side.
+- **The mutants**: the reviewer's own eighteen. M31 and M32 die, and each
+  of C1's two fixtures kills exactly its own. Three survive as
+  equivalents the reviewer accepts. M29 is accepted as R7 has it. Two
+  survive as missing tests, F4 and F5 below.
+
+The findings, with the coordinator's adjudication. The user was away and
+had delegated, so each adjudication is the coordinator's and waits for
+the user's review. Section 10 lists them as decisions.
+
+- **F1, open.** A parametric type whose default is a `T()` on the
+  `UnionAll` is not consulted: the fallback asks
+  `hasmethod(P, Tuple{})` on the concrete type alone. For
+  `struct RQ{T}` with `RQ() = RQ(1.0, 0.0, 0.0, 0.0)` and a normalizing
+  constructor, the chain builds from four zeros and gets
+  `RQ{Float64}(NaN, NaN, NaN, NaN)`, with no diagnostic. The old chain
+  refused it. §9.3's own `RQuat` example names that default. Not fixed:
+  it is a design call, see X1.
+- **F2, fixed.** The `:wrong_type` message, §9.3 and Appendix C blamed a
+  `probe_value` method, and the check also catches a `zero` or a `T()`
+  that returns another type.
+- **F3, fixed.** The lift calls the type's constructor at the `Dual`
+  scalar, and a throw there left the build raw, with no face. The old
+  chain reported that case as a miss.
+- **F4, fixed.** A declaration that calls `probe_value` on a type whose
+  `T()` throws gets a frame through `at_component`, whose message dropped
+  the path and spoke of a root input. Section 5's sentence "No build path
+  frames a probe value under a component frame" was false.
+- **F5, fixed.** No test pinned R4 for the framework's own arms.
+- **F6, fixed in the wording.** Under R6's limit, a miss on a `Tuple` or
+  a `NamedTuple` named a `probe_value` method on it as the remedy, which
+  is the piracy D-501 removed. What lies under it is open, see X2.
+- **F7, fixed.** §14.6 still listed the old chain.
+- **F8, fixed.** The frame of a throwing `T()` named no remedy, which a
+  vararg constructor's author needs (R5's edge).
+- **F9, fixed.** Three unclear comments.
+
+## 10. Decisions taken in the user's absence, 2026-12-03
+
+For the user's review. None is pushed.
+
+- **A1. The docs corrections land before the fixes**, as their own
+  commit: §9.3 names `zero` and `T()` beside the method for a value of
+  another type, and says the lift's constructor is framed. Appendix C's
+  `MissingProbeValue` entry and §14.6 follow, and two bullets of D-501
+  are corrected in place. D-501 was a day old and unpushed, and both
+  bullets misstated what the ratified R3 and R4 already rule.
+- **A2. F3 is read as R3's own rule at a site the prototype missed**, not
+  as a new ruling: the type's constructor is user code the build
+  invokes, so its throw at the lift is `UserCodeFraming` with the face.
+  The alternative, a miss on the cell type, was rejected because the
+  remedies a miss names, a method or a `T()`, do not reach a constructor
+  that refuses a `Dual`.
+- **A3. F6 is fixed in the message alone.** A `Tuple` or a `NamedTuple`
+  cannot refuse on its own, so its miss says that a part of it could not
+  be rebuilt from its leaves and names no method on it.
+- **A4. F8 adds a remedy to the frame of a throwing `T()`**: define
+  `probe_value(::Type{X})`.
+
+Left open, for the user to rule:
+
+- **X1. F1, a `T()` defined on the `UnionAll`.** The coordinator
+  recommends that the fallback also consult the wrapper's zero-argument
+  method where the concrete type has none, and keep its value where it
+  is of the declared type. `RQuat()` is how Julia authors spell that
+  default, and §9.3 cites it. The other course is to say in §9.3 that
+  `T()` means the concrete type's, which leaves the silent NaN for the
+  idiom. Either changes D-501's first bullet or its reading, so neither
+  was applied.
+- **X2. A port type that cannot be rebuilt from its leaves is found
+  late.** A struct with no positional constructor, such as one whose only
+  constructor is `Q4() = new(1, 0, 0, 0)`, passes placement. It fails at
+  the first gather, or now at the synthesis of a type that holds it. The
+  walk's requirement of a positional constructor has no check of its
+  own. This predates the increment and is wider than root inputs. It is
+  not recorded in `pending.md` yet.
+- **X3. A `SizedVector` port type**, as section 7 has it.

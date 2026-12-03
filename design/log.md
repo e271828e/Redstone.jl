@@ -23287,10 +23287,11 @@ bundled rulings:
   reason `:refused` and the refusal as its cause. It names the face, the
   declared type, the type the chain failed on and the remedies that reach
   that type.
-- A `probe_value` method that returns a value of another type is
-  `MissingProbeValue` with the reason `:wrong_type`, at any depth.
+- A value of another type out of a `probe_value` method, a `zero` or a `T()`
+  is `MissingProbeValue` with the reason `:wrong_type`, at any depth.
 - A `probe_value` method or a `T()` that throws is `UserCodeFraming`,
-  fail-fast, carrying the face and the type. An interrupt passes unframed.
+  fail-fast, carrying the face and the type. So is the type's constructor
+  where it throws at the lift. An interrupt passes unframed.
 
 Amends [D-051][d-051] and [D-248][d-248].
 
