@@ -618,3 +618,17 @@ with it. After it:
   `:marker_without_type`. It lands as its own commit, and its scratch goes
   then.
 - The increment's scratch of section 10 and of this section is cleared.
+
+**The marker fix**, `c7c8ae28`, a loose fix outside the increment. A
+marker written without its type, `Pinned` or `NoFeedthrough` alone,
+`NoFeedthrough{<:Real}` or `NoFeedthrough{Pinned}`, is `IllegalPortType`
+with the reason `:marker_without_type`. The reason avoids "bare", which
+names an unnamed contract here. `classify_tier` tests the entry under its
+top mark with `_marker_without_type` of `leaves.jl`. §8.2 states the
+refusal in one unbolded sentence and Appendix C lists the reason, with no
+log entry, as for `:not_a_type`. The gate read 11573 of 11573 on Julia
+1.13.3 with the patch on `30f8c25a`, and the examples 337 of 337. No
+mutant was run: the test's four cases each reach a different clause, by
+reading. A marker without its type inside another type's parameter, as in
+`Pinned{NoFeedthrough}`, is left out. Its scratch is cleared with the
+rest, so no scratch of this unit is left.
