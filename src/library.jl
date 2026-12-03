@@ -13,9 +13,25 @@ import ForwardDiff
 
 # --- the junction (§13.7, D-311) -------------------------------------------------
 
+# The names a port parameter stands for, a count's numbered under the prefix
+# and a tuple of names itself. Generated, so a stage body reads a constant
+# tuple, where names built in the body would allocate at every sweep.
+@generated resolve_names(::Val{prefix}, ::Val{P}) where {prefix, P} =
+    QuoteNode(P isa Int ? ntuple(i -> Symbol(prefix, i), P) : P)
+
+# A port parameter is a count of one or more, or one or more distinct names.
+check_ports(owner, kind, n::Int) = n ≥ 1 ||
+    throw(ArgumentError("$owner takes at least one $kind; got the count $n."))
+check_ports(owner, kind, port_names::Tuple{Symbol, Vararg{Symbol}}) = allunique(port_names) ||
+    throw(ArgumentError("$owner takes distinct $kind names; got $port_names."))
+check_ports(owner, kind, ports) = throw(ArgumentError(
+    "$owner takes a count or at least one $kind name; got $(repr(ports))."))
+
 # Design: §2.3, §6.2, D-437.
 # `F` is the fold's type, inferred by the constructor.
 # The fold `f` is instance data.
+# `P` is the inputs' count or their names, checked by the inner constructor,
+# which every other constructor and every alias reaches.
 """
     Junction{In, Out, N}(f) -> Junction{In, Out, N}
 
@@ -39,13 +55,18 @@ modes, such as [`Relay`](@ref), declare one.
 
 See also [`SumJunction`](@ref), [`Or`](@ref), [`And`](@ref), [`Pack`](@ref).
 """
-struct Junction{In, Out, N, F} <: AbstractComponent
+struct Junction{In, Out, P, F} <: AbstractComponent
     f::F
+    function Junction{In, Out, P, F}(f) where {In, Out, P, F}
+        check_ports("Junction", "input", P)
+        new{In, Out, P, F}(f)
+    end
 end
-(::Type{Junction{In, Out, N}})(f) where {In, Out, N} = Junction{In, Out, N, typeof(f)}(f)
+(::Type{Junction{In, Out, P}})(f) where {In, Out, P} = Junction{In, Out, P, typeof(f)}(f)
 # A type as the fold, `Junction{Int, Float64, 1}(Float64)`, is held as `Type{T}`
 # and not as `DataType`, which fixes no method and would dispatch at every call.
-(::Type{Junction{In, Out, N}})(f::Type{T}) where {In, Out, N, T} = Junction{In, Out, N, Type{T}}(f)
+(::Type{Junction{In, Out, P}})(f::Type{T}) where {In, Out, P, T} = Junction{In, Out, P, Type{T}}(f)
+(::Type{Junction{In, Out}})(f, port_names::Symbol...) where {In, Out} = Junction{In, Out, port_names}(f)
 
 # Design: §6.2, D-437.
 """
@@ -94,6 +115,9 @@ pack(args...) = SVector(args)
 # The fold is the named function `pack` and not `SVector`, whose type is a
 # `UnionAll` that fixes no method, so the sweep would dispatch on it at every
 # call and allocate.
+# The alias carries the vector's length `N` beside the inputs' count or names
+# `P`, since an alias cannot compute the length of the names. `Pack{V, N}` is
+# therefore a `UnionAll` over `P`, and the constructors keep the two agreeing.
 """
     Pack{V, N}() -> Pack{V, N}
 
@@ -105,16 +129,25 @@ output `y` an `SVector{N, V}`.
 
 See also [`Unpack`](@ref).
 """
-const Pack{V, N} = Junction{V, SVector{N, V}, N, typeof(pack)}
+const Pack{V, N, P} = Junction{V, SVector{N, V}, P, typeof(pack)}
 
 (::Type{SumJunction{V, N}})() where {V, N} = SumJunction{V, N}(+)
 (::Type{Or{N}})() where {N} = Or{N}(|)
 (::Type{And{N}})() where {N} = And{N}(&)
-(::Type{Pack{V, N}})() where {V, N} = Pack{V, N}(pack)
+# `Pack{V, N}()` takes a count alone. Names there would be the vector's length
+# too, a type the build fails on with a raw `TypeError`.
+(::Type{Pack{V, N}})() where {V, N} = N isa Int ? Pack{V, N, N}(pack) : throw(ArgumentError(
+    "Pack{V, N}() takes a count; got $(repr(N)). Names go in the arguments, as in Pack{V}(:a, :b)."))
+(::Type{SumJunction{V}})(port_names::Symbol...) where {V} = SumJunction{V, port_names}(+)
+(::Type{Or})(port_names::Symbol...) = Or{port_names}(|)
+(::Type{And})(port_names::Symbol...) = And{port_names}(&)
+(::Type{Pack{V}})(port_names::Symbol...) where {V} = Pack{V, length(port_names), port_names}(pack)
 
 x_init(::Junction) = nothing
-u_types(::Junction{In, Out, N}) where {In, Out, N} =
-    NamedTuple{ntuple(i -> Symbol(:in, i), N)}(ntuple(_ -> In, N))
+function u_types(::Junction{In, Out, P}) where {In, Out, P}
+    port_names = resolve_names(Val(:in), Val(P))
+    NamedTuple{port_names}(ntuple(_ -> In, length(port_names)))
+end
 y_types(::Junction{In, Out}) where {In, Out} = Out
 y_feedthrough(j::Junction, (; u)) = j.f(u...)
 
@@ -171,11 +204,10 @@ y_feedthrough(c::Fn, (; u)) = c.f(u)
 
 # --- the structure components (§13.7, D-313) ------------------------------------
 
-@generated unpack_names(::Val{N}) where {N} = ntuple(i -> Symbol(:out, i), N)
-
-# Design: D-437. The output names come from the generated `unpack_names`,
+# Design: D-437. The output names come from the generated `resolve_names`,
 # which hands the body a constant tuple, where names built in the body would
-# allocate at every sweep.
+# allocate at every sweep. `P` is the outputs' count or their names, checked
+# by the inner constructor.
 """
     Unpack{V, N}() -> Unpack{V, N}
 
@@ -187,15 +219,24 @@ are typed `V`, with `outi = u[i]`. A wire names the input as in
 `"unpack/u"`. The [library component](@ref g-library-component) is stateless,
 and the inverse of [`Pack`](@ref).
 """
-struct Unpack{V, N} <: AbstractComponent end
+struct Unpack{V, P} <: AbstractComponent
+    function Unpack{V, P}() where {V, P}
+        check_ports("Unpack", "output", P)
+        new{V, P}()
+    end
+end
+(::Type{Unpack{V}})(port_names::Symbol...) where {V} = Unpack{V, port_names}()
 x_init(::Unpack) = nothing
-u_types(::Unpack{V, N}) where {V, N} = SVector{N, V}
-y_types(::Unpack{V, N}) where {V, N} = NamedTuple{unpack_names(Val(N))}(ntuple(_ -> V, N))
-y_feedthrough(::Unpack{V, N}, (; u)) where {V, N} = NamedTuple{unpack_names(Val(N))}(Tuple(u))
+u_types(::Unpack{V, P}) where {V, P} = SVector{length(resolve_names(Val(:out), Val(P))), V}
+function y_types(::Unpack{V, P}) where {V, P}
+    port_names = resolve_names(Val(:out), Val(P))
+    NamedTuple{port_names}(ntuple(_ -> V, length(port_names)))
+end
+y_feedthrough(::Unpack{V, P}, (; u)) where {V, P} = NamedTuple{resolve_names(Val(:out), Val(P))}(Tuple(u))
 
 # Design: §4.3, §8.2, D-276, D-437.
 # `fieldnames(V)` folds to a constant tuple in the body, so no generated helper
-# is needed where `Unpack` needs `unpack_names`. `V` is the nominal type; the
+# is needed where `Unpack` needs `resolve_names`. `V` is the nominal type; the
 # leaf walk substitutes the scalar in the field types, so under a `Dual`
 # activation `u` is the walked type and its fields the walked fields.
 """

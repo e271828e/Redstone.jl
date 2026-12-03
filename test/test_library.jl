@@ -39,9 +39,10 @@ window_model(K) =
 fed_by(src, c; sample_times = (;)) =
     Group((; k = src, c = c); local_wires = ("k/y" => "c/u",), sample_times = sample_times)
 
-# A pack over a walking source and a pinned one.
-pack_model(p) = Group((; a = Ramp(0.0), b = Constant(2.0), p = p);
-                      local_wires = ("a/out" => "p/in1", "b/y" => "p/in2"))
+# A pack over a walking source and a pinned one, wired to the two inputs named.
+pack_model(p, walking = "in1", pinned = "in2") =
+    Group((; a = Ramp(0.0), b = Constant(2.0), p = p);
+          local_wires = ("a/out" => "p/$walking", "b/y" => "p/$pinned"))
 
 # A pack under the root inputs `a` and `b` and the root output `v`.
 pack_root_model() = Group((; p = Pack{Float64, 2}()); input_wires = ("a" => "p/in1", "b" => "p/in2"),
@@ -58,6 +59,13 @@ unpack_root_model() = Group((; u = Unpack{Float64, 2}()); input_wires = ("v" => 
 round_trip_model() =
     Group((; a = Ramp(0.0), b = Constant(2.0), p = Pack{Float64, 2}(), u = Unpack{Float64, 2}());
           local_wires = ("a/out" => "p/in1", "b/y" => "p/in2", "p/y" => "u/u"))
+
+# A pack into an unpack, both with named ports, under the root inputs `h` and
+# `V` and the root outputs `δe` and `δt`.
+named_round_trip_root() =
+    Group((; p = Pack{Float64}(:h, :V), u = Unpack{Float64}(:δe, :δt));
+          input_wires = ("h" => "p/h", "V" => "p/V"), local_wires = ("p/y" => "u/u",),
+          output_wires = ("u/δe" => "δe", "u/δt" => "δt"))
 
 # A switch under the root inputs `in1`, `in2` and `select` and the root output
 # `out`.
@@ -894,6 +902,51 @@ function test_library()
         @test y_feedthrough(positional, (; u = (in1 = 1.0, in2 = 2.0, in3 = 3.0))) == 123.0
     end
 
+    @testset "names in place of a count name a junction's inputs, and the fold takes them in the names' order (§13.7, §6.2, D-311)" begin
+        @test u_types(SumJunction{Float64}(:aero, :thrust)) == (aero = Float64, thrust = Float64)
+        @test typeof(SumJunction{Float64}(:aero, :thrust)) === Junction{Float64, Float64, (:aero, :thrust), typeof(+)}
+        @test u_types(Or(:low_fuel, :overheat)) == (low_fuel = Bool, overheat = Bool)
+        @test typeof(Or(:low_fuel, :overheat)) === Junction{Bool, Bool, (:low_fuel, :overheat), typeof(|)}
+        @test typeof(And(:armed, :ready)) === Junction{Bool, Bool, (:armed, :ready), typeof(&)}
+        @test u_types(And(:armed)) == (armed = Bool,)
+        named = Junction{Float64, Float64}((a, b, c) -> 100a + 10b + c, :hundreds, :tens, :units)
+        @test named isa Junction{Float64, Float64, (:hundreds, :tens, :units)}
+        @test u_types(named) == (hundreds = Float64, tens = Float64, units = Float64)
+        @test y_feedthrough(named, (; u = (hundreds = 1.0, tens = 2.0, units = 3.0))) == 123.0
+        # A type as the fold is held as `Type{T}` under names too.
+        @test typeof(Junction{Int, Float64}(Float64, :n)) === Junction{Int, Float64, (:n,), Type{Float64}}
+    end
+
+    @testset "a junction and an unpack refuse a count below one, no name, a repeated name and a parameter that is neither, at construction (§13.7)" begin
+        below_one = (() -> SumJunction{Float64, 0}(), () -> Or{-1}(), () -> And{0}(), () -> Pack{Float64, 0}(),
+                     () -> Junction{Float64, Float64, 0}(+), () -> Unpack{Float64, 0}())
+        unnamed = (() -> SumJunction{Float64}(), () -> Or(), () -> And(), () -> Pack{Float64}(),
+                   () -> Junction{Float64, Float64}(+), () -> Unpack{Float64}())
+        repeated = (() -> SumJunction{Float64}(:a, :b, :a), () -> Or(:a, :a), () -> And(:a, :a),
+                    () -> Pack{Float64}(:h, :V, :h), () -> Junction{Float64, Float64}(+, :a, :a),
+                    () -> SumJunction{Float64, (:a, :a)}(), () -> Unpack{Float64}(:a, :a),
+                    () -> Unpack{Float64, (:a, :a)}())
+        neither = (() -> Junction{Float64, Float64, 2.0}(+), () -> Junction{Float64, Float64, (:a, 1)}(+),
+                   () -> SumJunction{Float64, :a}(), () -> Unpack{Float64, 2.0}(), () -> Unpack{Float64, (:a, 1)}())
+        # Each refusal names its own fault, so one check cannot stand in for another.
+        for (constructors, fault) in ((below_one, "got the count"), (unnamed, "a count or at least one"),
+                                      (repeated, "distinct"), (neither, "a count or at least one"))
+            for construct in constructors
+                @test_throws ArgumentError construct()
+                @test_throws fault construct()
+            end
+        end
+        @test_throws "Junction" SumJunction{Float64, 0}()
+        @test_throws "input" SumJunction{Float64, 0}()
+        @test_throws "Unpack" Unpack{Float64, 0}()
+        @test_throws "output" Unpack{Float64, 0}()
+        # A pack's braces take a count alone, since names there would be the vector's length too.
+        for N in ((:h, :V), 2.0, :h)
+            @test_throws ArgumentError Pack{Float64, N}()
+            @test_throws "Pack{V}(:a, :b)" Pack{Float64, N}()
+        end
+    end
+
     @testset "the gates fold their inputs at `|` and `&` (§13.7, D-311)" begin
         for (gate, truth) in ((Or{3}(), any), (And{3}(), all)),
             inputs in ((true, false, false), (false, true, true), (true, true, true),
@@ -933,6 +986,27 @@ function test_library()
         @test isapprox(linearization.D, [1 0; 0 1]; atol = 1e-12)
     end
 
+    @testset "a pack under names takes them as its inputs and packs in their order, the junction still (§13.7, §14.10, D-311)" begin
+        named = Pack{Float64}(:h, :V)
+        @test u_types(named) == (h = Float64, V = Float64)
+        @test y_types(named) == SVector{2, Float64}
+        @test typeof(named) === Junction{Float64, SVector{2, Float64}, (:h, :V), typeof(Redstone.Library.pack)}
+        @test named isa Pack{Float64, 2} && Pack{Float64, 2}() isa Pack{Float64, 2}
+        @test Redstone._alias(typeof(named)) == "Redstone.Library.Pack"
+        sim = Simulation(pack_model(named, "h", "V"); Δt_frame = 1//10)
+        init!(sim, set())
+        step!(sim; t_plus = 0.3)
+        @test isapprox(signal(sim, "p"), SVector(0.3, 2.0); atol = 1e-12)
+        # The vector follows the names' order, not the wires'.
+        swapped = Simulation(pack_model(Pack{Float64}(:V, :h), "h", "V"); Δt_frame = 1//10)
+        init!(swapped, set())
+        step!(swapped; t_plus = 0.3)
+        @test isapprox(signal(swapped, "p"), SVector(2.0, 0.3); atol = 1e-12)
+        @test build(pack_model(named, "h", "V"); activations = (Float64, LinearizeDual)) isa Build
+        # A wire to a count's name finds no such input on a named pack.
+        @test UnknownPort in kinds(failure(() -> build(pack_model(named))))
+    end
+
     @testset "the unpack splits a static vector into scalar ports, named `out1` on (§13.7, D-313)" begin
         sim = Simulation(unpack_model(); Δt_frame = 1//10)
         init!(sim, set())
@@ -952,6 +1026,22 @@ function test_library()
         @test signal(round_sim, "u", :out1) ≈ 0.3 atol = 1e-12
         @test signal(round_sim, "u", :out2) == 2.0
         @test build(round_trip_model(); activations = (Float64, LinearizeDual)) isa Build
+    end
+
+    @testset "an unpack under names takes them as its outputs, and a named round trip linearizes to the identity (§13.7, §14.10, D-313)" begin
+        named = Unpack{Float64}(:δe, :δt)
+        @test typeof(named) === Unpack{Float64, (:δe, :δt)}
+        @test u_types(named) == SVector{2, Float64}
+        @test y_types(named) == (δe = Float64, δt = Float64)
+        @test y_types(Unpack{Float64}(:δe)) == (δe = Float64,)
+        @test y_feedthrough(named, (; u = SVector(1.0, 2.0))) === (δe = 1.0, δt = 2.0)
+        sim = Simulation(named_round_trip_root(); Δt_frame = 1//100)
+        init!(sim, set(u = (h = 1.0, V = 2.0)))
+        @test (signal(sim, "u", :δe), signal(sim, "u", :δt)) == (1.0, 2.0)
+        linearization = linearize(sim, taps(u = (h = get_input_face(:h), V = get_input_face(:V)),
+                                            y = (δe = get_output_face(:δe), δt = get_output_face(:δt))))
+        @test isapprox(linearization.D, [1 0; 0 1]; atol = 1e-12)
+        @test build(named_round_trip_root(); activations = (Float64, LinearizeDual)) isa Build
     end
 
     @testset "the switch publishes the selected input and linearizes to its selection (§13.7, §14.10, D-313)" begin
@@ -1182,6 +1272,7 @@ function test_library()
                       Group((; k = Constant(2), j = Junction{Int, Float64, 1}(Float64)); local_wires = ("k/y" => "j/in1",)),
                       vector_select_model()))...,
                  (switch_root(), (in1 = 1.0, in2 = -1.0, select = true)),
+                 (named_round_trip_root(), (h = 1.0, V = 2.0)),
                  (select_root(), (climb = 1.0, cruise = 2.0, descent = 3.0, leg = DESCENT)),
                  (course_model(), (a = 1.5,)),
                  (course_model(Fn{Course{Float64}, Pinned{Course{Float64}}}(strip_partials)), (a = 1.5,)),

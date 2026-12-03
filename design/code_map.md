@@ -843,9 +843,12 @@ D-235, D-236, D-237, D-238, D-243, D-263, D-264, D-265, D-276, D-316, D-438, D-5
 The standard component library, the submodule `Redstone.Library`:
 
 - `Junction`, with the aliases `SumJunction`, `Or`, `And` and, at the fold
-  `pack`, `Pack` (D-311, D-313).
-- `Unpack`, its output names from the generated `unpack_names`, and `Switch`
-  (D-313).
+  `pack`, `Pack` (D-311, D-313). Its third parameter is the inputs' count or
+  their names, read through the generated `resolve_names` and checked at
+  construction by `check_ports`. `Pack`'s alias carries the vector's length
+  beside it.
+- `Unpack`, its outputs' count or names read and checked through the same
+  two helpers, and `Switch` (D-313).
 - `Fn`, the one-input `Junction` with its input bare, its `f` a field typed
   by a parameter; a `Pinned` output is the struct `Freeze`'s spelling
   (D-033, D-266, D-312, D-313).

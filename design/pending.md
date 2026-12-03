@@ -175,3 +175,14 @@ introducing a deviation adds its bullet, and the one retiring it deletes it.
 Where the code's shape is coherent and the spec may be what moves, the call
 is the user's; a ruling lands docs-commit-first, then the bullet retires or
 the code conforms.
+
+- **Named ports on the junction and the unpack** (§6.2, §13.7, D-311). A
+  junction's inputs and an unpack's outputs take names in place of a count,
+  as in `Pack{Float64}(:h, :V)` and `Unpack{Float64}(:δe, :δt)`, and the
+  constructors refuse a count below one, no name and a repeated name. The
+  spec and D-311 name the inputs `in1` to `inN` alone, and the docstrings
+  say nothing of the names. The user settled the shape and ordered the code
+  first. The docstrings, then the spec, a log entry and the inventory's row
+  are left, each for the user's approval. The record, with the rulings and
+  the findings, is
+  `design/increments/20261203_named_ports/notes_named_ports.md`.
