@@ -995,7 +995,7 @@ bundle_read_reason(family::Symbol, tier::Tier, withheld::Vector{Symbol}, field::
     family === :y_feedthrough && field === :u && !isempty(withheld) ?
         :no_feedthrough : classify_bundle_field(family, tier, field)
 
-# --- probe values (§9.3, D-501) -----------------------------------------------
+# --- probe values (§9.3, D-501, D-503, D-505) ---------------------------------
 # Root inputs are the one terminal with no producer; the build synthesizes their
 # values here, at the declared type. The chain has the leaf walk's four arms, and
 # each part is reached through `synthesize_probe_value`, so an author's method on
@@ -1022,13 +1022,31 @@ probe_value(::Type{E}) where {E<:Enum} = first(instances(E))
 # Element-wise: a static array type has a `P()` that throws for every size but zero.
 probe_value(::Type{P}) where {P<:StaticArray} =
     _construct(P, Any[synthesize_probe_value(eltype(P)) for _ in 1:length(P)])
-# A struct, a `Tuple` or a `NamedTuple`: the author's `P()` where one exists,
-# else its fields' probe values.
+# A struct, a `Tuple` or a `NamedTuple`: the author's `P()` where one states a
+# default, else its unparameterized name's where that returns a `P` (D-503), else its
+# fields' probe values. The value's type decides, since Base's `NamedTuple()`
+# returns `(;)` at every `NamedTuple` type.
 function probe_value(::Type{P}) where {P}
-    hasmethod(P, Tuple{}) ||
-        return _construct(P, Any[synthesize_probe_value(F) for F in fieldtypes(P)])
+    _states_default(P) && return _call_default(P, P)
+    unparameterized = P.name.wrapper
+    if unparameterized !== P && _states_default(unparameterized)
+        value = _call_default(unparameterized, P)
+        value isa P && return value
+    end
+    _construct(P, Any[synthesize_probe_value(F) for F in fieldtypes(P)])
+end
+
+# A zero-argument call on `callee` reaches a method that states a default: one
+# that is no vararg method, which takes any count and may recurse at none, as
+# `V(xs::Real...) = V(promote(xs...)...)` does. A keyword or optional-argument
+# method counts, so `@kwdef` serves (D-505).
+_states_default(callee) = hasmethod(callee, Tuple{}) && !which(callee, Tuple{}).isva
+
+# An author's zero-argument method, `P`'s own or its unparameterized name's
+# (`callee`): a throw is framed at `P` (§13.2).
+function _call_default(callee, ::Type{P}) where {P}
     try
-        P()
+        callee()
     catch err
         _passes_chain(err) && rethrow()
         throw(DiagnosticError(UserCodeFraming(fn = String(nameof(P)), inner = P, cause = err)))

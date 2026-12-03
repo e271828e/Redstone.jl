@@ -1257,7 +1257,7 @@ Base.@kwdef struct UserCodeFraming <: Diagnostic
     inputs::String = ""                      # the synthesized inputs as a spelling; empty without `u`;
                                              # at a probe value's lift, the value lifted
     face::Union{Nothing,Symbol} = nothing    # a probe value's: the root input, once `cell_layout` fills it
-    inner::Any = nothing                     # a probe value's: the type the method was called at (§9.3)
+    inner::Any = nothing                     # a probe value's: the type the method was called for (§9.3)
     cause::Exception
 end
 path(d::UserCodeFraming) = d.path
@@ -1273,22 +1273,28 @@ function message(d::UserCodeFraming)
     head * "\n  cause: " * sprint(showerror, d.cause)
 end
 
-# A probe value's frame names the call: the constructor the lift called at the
-# activation's scalar where `inputs` spells the value lifted, else `probe_value`
-# at its type or the type's `P()`. Without a face, a component's code called the
-# chain, and the component frame filled in its path.
+# A probe value's frame names the call: the lift's rebuild at the activation's
+# scalar where `inputs` spells the value lifted, else `probe_value` at its type,
+# else a zero-argument method, the type's `P()` or its unparameterized name's
+# (D-503), which the frame names by the name the two share. The lift's throw may
+# come from a part's constructor, so its sentence names the rebuild, not a
+# constructor. Without a face, a component's code called the chain, and the
+# component frame filled in its path.
 function _probe_value_frame(d::UserCodeFraming)
     where_ran = d.face === nothing ? "$(_at_path(d.path)): " : "root input `$(d.face)`: "
     isempty(d.inputs) ||
-        return where_ran * "the constructor of `$(d.inner)` threw while the build lifted " *
-               "the probe value `$(d.inputs)` to the activation's scalar (§9.3, §13.2)"
+        return where_ran * "rebuilding `$(d.inner)` from the probe value `$(d.inputs)` at " *
+               "the activation's scalar threw — give the type and its parts constructors " *
+               "that take any scalar, or mark the consuming entry `Pinned` to keep the " *
+               "input at `Float64` (§8.2, §9.3, §13.2)"
     during = d.face === nothing ? "the component's code called the probe-value chain" :
                                   "the build synthesized a probe value"
     d.fn == "probe_value" &&
         return where_ran * "`probe_value(::Type{$(d.inner)})` threw while " * during *
                " (§9.3, §13.2)"
-    where_ran * "`$(d.inner)()` threw while " * during * "; a method " *
-    "`probe_value(::Type{$(d.inner)})` can state its probe value instead (§9.3, §13.2)"
+    where_ran * "a zero-argument method of `$(d.fn)` threw while " * during * " for " *
+    "`$(d.inner)`; a method `probe_value(::Type{$(d.inner)})` can state its probe value " *
+    "instead (§9.3, §13.2)"
 end
 
 # ==============================================================================

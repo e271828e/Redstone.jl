@@ -828,6 +828,89 @@ struct ZeroArgOnly
 end
 probe_value(::Type{ZeroArgOnly}) = ZeroArgOnly()
 
+# A family's default stated once, on its unparameterized name (D-503).
+# `RQuat`'s constructor normalizes, so its fields' zeros would make four `NaN`s.
+# `Attitude` takes it at a root input and joins the `Dual` sweep.
+struct RQuat{T}
+    w::T
+    x::T
+    y::T
+    z::T
+    function RQuat{T}(w, x, y, z) where {T}
+        magnitude = sqrt(w^2 + x^2 + y^2 + z^2)
+        new{T}(w / magnitude, x / magnitude, y / magnitude, z / magnitude)
+    end
+end
+RQuat(w::T, x::T, y::T, z::T) where {T} = RQuat{T}(w, x, y, z)
+RQuat() = RQuat(1.0, 0.0, 0.0, 0.0)
+struct Attitude <: AbstractComponent end
+x_init(::Attitude) = nothing
+u_types(::Attitude) = (q = RQuat{Float64},)
+y_types(::Attitude) = (s = Float64,)
+y_feedthrough(::Attitude, (; u)) = (s = u.q.w,)
+
+# Both spellings, the type's own `P()` and its name's; and a parametric
+# `@kwdef`, which defines the type's own.
+struct TwoDefaults{T}
+    v::T
+end
+TwoDefaults() = TwoDefaults(1.0)
+TwoDefaults{Float64}() = TwoDefaults(2.0)
+Base.@kwdef struct KwDefault{T}
+    v::T = 0.5
+end
+
+# A name's default of one parameterization states none for another: the chain
+# goes on to the fields, which `Banded` admits and `Pegged` refuses but at `L`.
+struct Banded{T,L}
+    v::T
+end
+Banded() = Banded{Float64,1}(0.5)
+struct Pegged{T,L}
+    v::T
+    Pegged{T,L}(v) where {T,L} = v == L ? new{T,L}(v) : throw(ArgumentError("Pegged{T, $L} takes $L"))
+end
+Pegged() = Pegged{Float64,1}(1.0)
+
+# A vararg method states no default (D-505): the promoting idiom recurses at
+# zero arguments, through the name's branch on `Vec3` and the type's own on
+# `Flat3`. An optional argument does state one.
+struct Vec3{T<:Real}
+    a::T
+    b::T
+    c::T
+end
+Vec3(xs::Real...) = Vec3(promote(xs...)...)
+struct Flat3
+    a::Float64
+    b::Float64
+    c::Float64
+end
+Flat3(xs::Real...) = Flat3(promote(xs...)...)
+struct Halved{T}
+    a::T
+    b::T
+end
+Halved(a = 0.25) = Halved(a, a)
+# A name's default that throws, and one that calls the chain on a type that misses.
+struct RaisingDefault{T}
+    v::T
+end
+RaisingDefault() = RaisingDefault(sqrt(-1.0))
+struct HoldsPositiveBeside{T}
+    p::Positive
+    v::T
+end
+HoldsPositiveBeside() = HoldsPositiveBeside(probe_value(Positive), 0.0)
+
+# The lift frame's second remedy: `Pinned` on the entry keeps the input at its
+# declared type. A `UnionAll`, as `Probed`.
+struct PinnedProbed{P} <: AbstractComponent end
+x_init(::PinnedProbed) = nothing
+u_types(::PinnedProbed{P}) where {P} = (q = Pinned{P},)
+y_types(::PinnedProbed) = (s = Float64,)
+y_feedthrough(::PinnedProbed, _) = (s = 1.0,)
+
 # The probe values the layout holds for `in`, at `Float64` and at `ProbeDual`.
 function probed_values(P)
     probed_build = build(fed(Probed{P}(), :q); activations = (Float64, ProbeDual))
@@ -938,6 +1021,53 @@ function build_port_type_refusals()
         @test probed_values(Clamped{Float64}) === (Clamped(0.5), Clamped(ProbeDual(0.5)))
     end
 
+    @testset "a parametric type with no `T()` of its own takes its unparameterized name's, where that is of the declared type (§9.3, D-503)" begin
+        # What sends each fixture to its branch: `RQuat()` is no method of
+        # `RQuat{Float64}`, `@kwdef` defines the type's own, Base's
+        # `NamedTuple()` returns `(;)` at every `NamedTuple`, and `Tuple` has none.
+        @test !hasmethod(RQuat{Float64}, Tuple{}) && hasmethod(RQuat, Tuple{})
+        @test hasmethod(KwDefault{Float64}, Tuple{})
+        @test hasmethod(NamedTuple, Tuple{}) && NamedTuple() === (;)
+        @test !hasmethod(Tuple, Tuple{})
+
+        # The name's default, at `Float64` and lifted at `ProbeDual`, where the
+        # fields' zeros would normalize to `NaN`s.
+        expected = RQuat(1.0, 0.0, 0.0, 0.0)
+        nominal, dual = probed_values(RQuat{Float64})
+        @test nominal === expected && dual === retype_value(ProbeDual, expected)
+        @test !any(isnan, (dual.w.value, dual.x.value, dual.y.value, dual.z.value))
+        attitude_build = build(Group((; c = Attitude()); input_wires = ("in" => "c/q",));
+                               activations = (Float64, ProbeDual))
+        @test (:in, expected) in activation(attitude_build, Float64).layout.root_inputs
+
+        # The type's own `P()` wins, a parametric `@kwdef`'s included.
+        @test first(probed_values(TwoDefaults{Float64})) === TwoDefaults(2.0)
+        @test probed_values(KwDefault{Float64}) === (KwDefault(0.5), KwDefault(ProbeDual(0.5)))
+
+        # The value is kept where it is of the declared type; another
+        # parameterization goes on to the fields, never a miss.
+        @test first(probed_values(Banded{Float64,1})) === Banded{Float64,1}(0.5)
+        @test first(probed_values(Pegged{Float64,1})) === Pegged{Float64,1}(1.0)
+        @test probed_values(Banded{Float64,2}) ===
+              (Banded{Float64,2}(0.0), Banded{ProbeDual,2}(ProbeDual(0.0)))
+        @test probed_values(@NamedTuple{a::Float64, b::Float64}) ===
+              ((a = 0.0, b = 0.0), (a = ProbeDual(0.0), b = ProbeDual(0.0)))
+    end
+
+    @testset "a vararg method states no default, on the type's own branch and on its name's, and the chain goes on (§9.3, D-505)" begin
+        # The zero-argument call reaches the vararg method, which would recurse.
+        @test which(Vec3, Tuple{}).isva && which(Flat3, Tuple{}).isva
+        @test !which(Halved, Tuple{}).isva
+
+        # Both build from their fields; under the old reading either overflows.
+        @test probed_values(Vec3{Float64}) ===
+              (Vec3(0.0, 0.0, 0.0), Vec3(ProbeDual(0.0), ProbeDual(0.0), ProbeDual(0.0)))
+        @test retype(ProbeDual, Flat3) === Flat3
+        @test probed_values(Flat3) === (Flat3(0.0, 0.0, 0.0), Flat3(0.0, 0.0, 0.0))
+        # An optional argument states one, as a keyword does.
+        @test first(probed_values(Halved{Float64})) === Halved(0.25, 0.25)
+    end
+
     @testset "a miss names the face, the declared type and the type it failed on, collected (§9.3, D-501)" begin
         # A constructor that refuses its fields' values is a miss with its cause.
         err = failure(() -> build(Group((; c = Unsynthesized()); input_wires = ("in" => "c/q",))))
@@ -975,9 +1105,15 @@ function build_port_type_refusals()
         @test d isa MissingProbeValue && d.reason === :refused
         @test d.inner === Tuple{ZeroArgOnly,Float64} && d.cause isa MethodError
 
-        # A miss inside an author's `P()` or constructor is the chain's, never
-        # framed as theirs nor blamed on the type that called it.
-        for P in (HoldsPositive, Shifted)
+        # A name's default of another parameterization is no `:wrong_type`: the
+        # chain goes on to the fields, and their refusal is the miss (D-503).
+        d = only(diagnostics(failure(() -> build(fed(Probed{Pegged{Float64,2}}(), :q)))))
+        @test d isa MissingProbeValue && d.reason === :refused
+        @test d.inner === Pegged{Float64,2} && d.cause isa ArgumentError && d.observed === nothing
+
+        # A miss inside an author's `P()`, its name's or a constructor is the
+        # chain's, never framed as theirs nor blamed on the type that called it.
+        for P in (HoldsPositive, HoldsPositiveBeside{Float64}, Shifted)
             err = failure(() -> build(fed(Probed{P}(), :q)))
             @test err isa DiagnosticError{Vector{Diagnostic}}
             d = only(diagnostics(err))
@@ -1005,6 +1141,10 @@ function build_port_type_refusals()
         d = diagnostic(failure(() -> build(fed(Probed{PartialDefault}(), :q))))
         @test d isa UserCodeFraming && d.face === :in && d.fn == "PartialDefault"
         @test d.inner === PartialDefault && d.cause isa UndefKeywordError
+        # The name's method that throws is framed at the declared type (D-503).
+        d = diagnostic(failure(() -> build(fed(Probed{RaisingDefault{Float64}}(), :q))))
+        @test d isa UserCodeFraming && path(d) == "" && d.face === :in && d.fn == "RaisingDefault"
+        @test d.inner === RaisingDefault{Float64} && d.cause isa DomainError
         # An interrupt is no user code failing, and passes the frame (§13.2).
         @test failure(() -> build(fed(Probed{InterruptingProbe}(), :q))) isa InterruptException
     end
@@ -1023,6 +1163,11 @@ function build_port_type_refusals()
                                            activations = (Float64, ProbeDual))))
         @test d isa UserCodeFraming && d.face === :in && d.fn == "QuietOnly"
         @test d.inner === QuietOnly{ProbeDual} && d.inputs == "<shows nothing>"
+        # `Pinned` on the entry, a remedy the frame names, keeps the input at
+        # its declared type, and the build passes.
+        pinned_build = build(fed(PinnedProbed{FloatOnly{Float64}}(), :q);
+                             activations = (Float64, ProbeDual))
+        @test (:in, FloatOnly{Float64}(0.0)) in activation(pinned_build, ProbeDual).layout.root_inputs
     end
 
     @testset "a component's code that calls the chain is framed at its path, with no face (§9.3, §13.2)" begin

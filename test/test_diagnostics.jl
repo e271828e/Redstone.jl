@@ -1365,33 +1365,38 @@ function diagnostics_kind_set()
         @test startswith(rendered, "root input `pilot`: `probe_value(::Type{Some{Float64}})` threw " *
                                    "while the build synthesized a probe value (§9.3, §13.2)")
         @test occursin("boom", split(rendered, "cause:")[2])
-        # A `P()` names the method that can replace it.
+        # A zero-argument method, the type's `P()` or its name's, is named by
+        # the name the two share, with the method that can replace it at the
+        # declared type (D-503).
         @test startswith(message(UserCodeFraming(fn = "Some", face = :pilot, inner = Some{Float64},
                                                  cause = ErrorException("boom"))),
-                         "root input `pilot`: `Some{Float64}()` threw while the build synthesized " *
-                         "a probe value; a method `probe_value(::Type{Some{Float64}})` can state " *
-                         "its probe value instead (§9.3, §13.2)")
-        # The lift's constructor, with the value it lifted.
+                         "root input `pilot`: a zero-argument method of `Some` threw while the " *
+                         "build synthesized a probe value for `Some{Float64}`; a method " *
+                         "`probe_value(::Type{Some{Float64}})` can state its probe value instead " *
+                         "(§9.3, §13.2)")
+        # The lift's rebuild, with the value it lifted: a part's constructor may
+        # be the one that threw, and two remedies reach any of them.
         @test startswith(message(UserCodeFraming(fn = "Some", face = :pilot, inputs = "Some(0.0)",
                                                  inner = Some{Float64}, cause = ErrorException("boom"))),
-                         "root input `pilot`: the constructor of `Some{Float64}` threw while the " *
-                         "build lifted the probe value `Some(0.0)` to the activation's scalar " *
-                         "(§9.3, §13.2)")
+                         "root input `pilot`: rebuilding `Some{Float64}` from the probe value " *
+                         "`Some(0.0)` at the activation's scalar threw — give the type and its " *
+                         "parts constructors that take any scalar, or mark the consuming entry " *
+                         "`Pinned` to keep the input at `Float64` (§8.2, §9.3, §13.2)")
         # A value whose `show` prints nothing spells as a placeholder, never as
         # the empty `inputs` of the chain's frames.
         spelling = _value_spelling(QuietOnly{Float64}(0.0))
         @test spelling == "<shows nothing>"
         @test startswith(message(UserCodeFraming(fn = "Some", face = :pilot, inputs = spelling,
                                                  inner = Some{Float64}, cause = ErrorException("boom"))),
-                         "root input `pilot`: the constructor of `Some{Float64}` threw while the " *
-                         "build lifted the probe value `<shows nothing>` to the activation's " *
-                         "scalar (§9.3, §13.2)")
+                         "root input `pilot`: rebuilding `Some{Float64}` from the probe value " *
+                         "`<shows nothing>` at the activation's scalar threw")
         # Under a component, its code called the chain, at its path.
         @test startswith(message(UserCodeFraming(path = "a/b", fn = "Some", inner = Some{Float64},
                                                  cause = ErrorException("boom"))),
-                         "`a/b`: `Some{Float64}()` threw while the component's code called the " *
-                         "probe-value chain; a method `probe_value(::Type{Some{Float64}})` can " *
-                         "state its probe value instead (§9.3, §13.2)")
+                         "`a/b`: a zero-argument method of `Some` threw while the component's " *
+                         "code called the probe-value chain for `Some{Float64}`; a method " *
+                         "`probe_value(::Type{Some{Float64}})` can state its probe value instead " *
+                         "(§9.3, §13.2)")
         # A non-empty `u` prints the synthesized inputs beside the bundle.
         @test occursin("inputs (in = 0.0,)",
                        message(UserCodeFraming(path = "a/b", fn = "y_feedthrough",

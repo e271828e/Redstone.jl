@@ -379,7 +379,10 @@ The declaration layer:
   failed on, raised through `_refusing`, which `_passes_chain` lets through
   every catch in the chain. `_construct` builds a value from its parts'
   values: it flattens them to leaves and rebuilds the type with leaves.jl's
-  `reconstruct` (§9.3, §13.2, D-501).
+  `reconstruct` (§9.3, §13.2, D-501). `_states_default` tells whether a
+  zero-argument call reaches a method that is no vararg method, and
+  `_call_default` calls that method, the type's own or its unparameterized
+  name's (D-503, D-505).
 - The connection declarations `local_wires`, `input_wires` and
   `output_wires`, beside `transparent_container`.
 - The optional declaration `stop_reason` (D-316).
@@ -403,7 +406,7 @@ The declaration layer:
 
 Spec: §2.3, §5.2, §6.3, §8.1, §8.2, §8.5–§8.7, §9.3, §9.7, §13.5, Appendix B, D-051,
 D-179, D-185, D-195, D-211, D-246, D-248, D-263, D-289, D-316, D-437, D-438,
-D-459, D-478, D-500, D-501.
+D-459, D-478, D-500, D-501, D-503, D-505.
 
 ### `src/deployment.jl`
 
@@ -655,6 +658,8 @@ D-256, D-261, D-268, D-270, D-315.
   either marker, and `AlgebraicCycle`'s message naming the mark among its
   exits.
 - `InternalInvariant`.
+- `MissingProbeValue`, and `UserCodeFraming`'s probe-value frame
+  `_probe_value_frame` (§9.3, §13.2, D-501, D-503).
 - §13.4's runtime trio `CursorFrame`, `StepError` and `NonfiniteState`, whose
   leaf names a bare state's field `x` (D-438). `CursorFrame` carries the
   attempt, 0 outside integration, which its four-field form spells, and
@@ -694,13 +699,13 @@ D-256, D-261, D-268, D-270, D-315.
   and `attempt_budget`'s `:range`; `CheckpointMismatch`'s message counts
   nine parameters (D-460, D-462, D-463).
 
-Spec: §5.2, §6.3, §8.2, §8.7, §9.1, §9.2, §10.4, §10.5, §10.6, §10.7, §11.4, §11.6, §11.8, §12.2, §12.4,
+Spec: §5.2, §6.3, §8.2, §8.7, §9.1, §9.2, §9.3, §10.4, §10.5, §10.6, §10.7, §11.4, §11.6, §11.8, §12.2, §12.4,
 §12.6, §12.7, §13.1, §13.2, §13.4, §13.5, §13.8, §14.4, §14.8, §14.9, §14.10,
 Appendix C, D-027, D-058, D-059, D-157, D-187, D-203, D-214, D-215, D-222,
 D-225, D-250, D-255, D-256,
 D-261, D-262, D-263, D-272, D-274, D-276, D-277, D-316, D-318, D-319, D-320,
 D-406, D-437, D-438, D-444, D-445, D-449, D-450, D-452, D-459, D-460, D-462,
-D-463, D-465, D-484, D-485, D-486, D-490, D-492, D-493, D-500.
+D-463, D-465, D-484, D-485, D-486, D-490, D-492, D-493, D-500, D-501, D-503.
 
 ### `src/executor.jl`
 
