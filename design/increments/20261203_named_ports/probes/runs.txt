@@ -31,3 +31,21 @@ exit 0
 == examples_2.log
 Longitudinal | 337 337 57.2s
 exit 0
+== second round, named_ports_braces
+== red_library.log
+library | 3461 5 3 3469 4m41.6s
+exit 1
+== gate.log
+build | 528 528 57.4s
+library | 3710 3710 4m59.6s
+descriptor | 932 932 11.9s
+precompile | 1 1 1.1s
+Redstone | 11571 11571 11m44.8s
+exit 0
+== real_tree_routed.log
+library | 3710 3710 5m03.4s
+build | 528 528 58.2s
+exit 0
+== examples.log
+Longitudinal | 337 337 44.2s
+exit 0

@@ -255,3 +255,63 @@ The testsets, all in `test/test_library.jl`:
   `../Redstone.jl-worktrees/named_ports_probes` stay until the user has
   reviewed step 1. The probes this record cites are copied to `probes/`
   here, with the tails of the runs in `probes/runs.txt`.
+
+## 9. The second round, 2026-12-03
+
+The user reviewed step 1 and ruled again. This section amends sections 2,
+4, 6 and 8, and holds where they differ.
+
+- **Why names in `Pack`'s braces failed.** The alias put the vector's
+  length ahead of the names, so `Pack{Float64, (:h, :V)}` bound the names
+  to the length and gave the output type `SVector{(:h, :V), Float64}`.
+  Julia forms that type, and the constructor reused the parameter as the
+  names. Nothing read the length until the build's layout pass:
+  `cell_layout`, `place!`, then `leaf_types` at `src/leaves.jl:46`, whose
+  `length` reaches StaticArrays' `Size`, which asserts a tuple of integers.
+  The frames are `probes/swapped_alias.jl`'s first half.
+- **U8. The braces are the one spelling of the names.**
+  `Pack{Float64, (:h, :V)}()`, `Unpack{Float64, (:δe, :δt)}()`,
+  `SumJunction{V, (:a, :b)}()`, `Or{(:a, :b)}()`, `And{(:a, :b)}()` and
+  `Junction{In, Out, (:a, :b)}(f)`. It supersedes U3, C3 and C4, and the six
+  argument-form constructors are gone. For five of the six the names live
+  in the parameter the braces fill, so the argument form was sugar over the
+  brace form, and refusing names in those braces was not possible. U3's one
+  reason was that `Pack` could offer no other form cleanly, which U9
+  removes. A tuple of labels passes with no splat, what is written is what
+  a type prints, and sugar added later breaks nothing where sugar removed
+  after a release would. The costs are a noisier literal and the comma of a
+  one-name tuple, `Or{(:armed,)}()`. `Or{:armed}()` is refused at
+  construction, its message showing `:armed`.
+- **U9. `Pack`'s alias is `Pack{V, P, N}`**, the names ahead of the length.
+  `Pack{Float64, (:h, :V)}` then binds the names and leaves the length
+  free, and the constructor fills it with the names' count. Each form makes
+  an instance of the type it is called on. `Pack{V, P}` is a `UnionAll`
+  over `N`, so F1 stands with the two parameters' roles exchanged.
+  `probes/swapped_alias.jl`'s second half tried the shape before it was
+  built.
+- **U10. The tracker example takes the names.** It was the user's first
+  reason for the change, and it is the next step. F5 describes it.
+- **U11. The order of what is left**: the tracker example with the
+  tutorial's page, then the docstrings, then the records. The deviation
+  bullet retires with the records.
+- **U12. The code map's length is an item of its own**, on `pending.md`'s
+  unordered list, taken up after this increment. F7 is its origin.
+
+What the second round measured, in the worktree
+`../Redstone.jl-worktrees/named_ports_braces`, cut at `5a606732`:
+
+- Red first: the rewritten tests against step 1's source read 5 failed and
+  3 errored in `library`, all on `Pack`'s braces.
+- The gate: 11571 of 11571 in 11m45s. The examples: 337 of 337.
+- On the real tree, the routed runners: `library` 3710 of 3710 and `build` 528 of 528.
+- No mutant ran. M1 to M5 and M8 mutate code this round left as it was. M6
+  and M7 mutated two of the constructors U8 removed. The one new
+  expression, the length `Pack`'s constructor computes, is pinned by the
+  type assertions of the named pack's testset.
+- `src/library.jl` lost 14 lines and gained 7, and `test/test_library.jl`
+  changed 25 for 23.
+
+The landing: master stood at `274d6f79`, clean. `input-mark-handover` was
+no longer listed. `redstone-jl-98` and `redstone-jl-fe` were idle, were told
+the paths and the window, and raised nothing. The code is `0a3e4774`, and
+this section is the commit after it.
