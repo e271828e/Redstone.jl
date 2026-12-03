@@ -12036,9 +12036,11 @@ store. The cursor holds the component and the function as plain values and no
 reference, and one cursor reaches every dispatch of a walk as an argument. The
 compiler then merges a dispatch's clear into the next dispatch's store, and
 it drops both stores around a stage that cannot throw. An interrupt forced
-into such a stage may therefore find no component. The phase stays the last
-one entered. A throw after a boundary's last dispatch, in publication for one,
-still reads as that phase's.
+into such a stage may therefore find no component, or an earlier stage of the
+same walk that has returned. The compiler drops no store that a throw could
+read, so an exception a stage throws always finds that stage. The phase stays
+the last one entered. A throw after a boundary's last dispatch, in publication
+for one, still reads as that phase's.
 
 ```julia
 # the cursor: one mutable field of the executor, overwritten per dispatch

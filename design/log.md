@@ -23463,6 +23463,24 @@ reads as the boundary's last phase. No path is known to reach it.
 - *A phase for publication and the hooks:* it changes the phase list for a
   case no path reaches.
 
+Annotation (2026-12-03): the Rationale's sentence on a forced interrupt is
+incomplete. Where a stage with no call in it follows a stage behind a call in
+the same walk, the compiler can drop the clear between them. An interrupt
+forced into the second stage then finds the first, which has returned. A
+forced SIGINT measured on 2026-12-03 was framed so. An exception a stage
+throws always finds that stage, since the compiler drops no store that a
+throw could read. The stores also survive across a safepoint poll and an
+allocation, where Julia delivers an interrupt it does not force. The walk
+stays as built, ruled on 2026-12-03. The window is a stage of a few
+instructions, the run ends `errored` either way, and the backtrace names the
+place. Two shapes close the window and were not taken. The cursor held by
+each entry ran a fleet of ten aircraft, 330 components, at 0.93 of the time
+before [D-499][d-499]. This walk with stores the compiler keeps ran it at 0.86, and
+the walk as built at 0.78. [§13.4][s13-4] states the corrected reading. The
+measurements are
+`reports/20261203_cursor_forced_interrupt_and_chain/report.md`, which also
+gives the cause of the loss on the one-multiply chain, left open above.
+
 ### D-503 — Consult the unparameterized name's zero-argument constructor in `probe_value`'s chain
 
 **Status.** ratified
