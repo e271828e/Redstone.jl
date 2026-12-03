@@ -226,7 +226,7 @@
             "tier": { "type": "string", "enum": ["continuous", "discrete"] },
             "timing": { "$ref": "#/definitions/Timing" },
             "rates": { "type": "array", "items": { "$ref": "#/definitions/RateLink" } },
-            "inputs": { "type": "array", "items": { "$ref": "#/definitions/PrimitiveFace" } },
+            "inputs": { "type": "array", "items": { "$ref": "#/definitions/PrimitiveInputFace" } },
             "outputs": { "type": "array", "items": { "$ref": "#/definitions/PrimitiveFace" } }
           },
           "required": ["path", "class", "tier", "timing", "rates", "type", "signature", "inputs", "outputs", "parameters"],
@@ -259,7 +259,19 @@
       ]
     },
     "PrimitiveFace": {
-      "description": "A primitive's face: its name, the declared type as printed (display text), the kind marker, and whether the declaration was wrapped in Pinned. An input face also carries `no_feedthrough`, whether its entry is wrapped in NoFeedthrough, which withholds it from y_feedthrough so that it adds no feedthrough edge (§8.2); an output face omits it.",
+      "description": "A primitive's output face: its name, the declared type as printed (display text), the kind marker, and whether the declaration was wrapped in Pinned. It carries no `no_feedthrough`.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "type": { "type": "string" },
+        "kind": { "$ref": "#/definitions/KindMarker" },
+        "pinned": { "type": "boolean" }
+      },
+      "required": ["name", "type", "kind", "pinned"],
+      "additionalProperties": false
+    },
+    "PrimitiveInputFace": {
+      "description": "A primitive's input face: an output face's fields and `no_feedthrough`, whether its entry is wrapped in NoFeedthrough, which withholds it from y_feedthrough so that it adds no feedthrough edge (§8.2).",
       "type": "object",
       "properties": {
         "name": { "type": "string" },
@@ -268,7 +280,7 @@
         "pinned": { "type": "boolean" },
         "no_feedthrough": { "type": "boolean" }
       },
-      "required": ["name", "type", "kind", "pinned"],
+      "required": ["name", "type", "kind", "pinned", "no_feedthrough"],
       "additionalProperties": false
     },
     "RootInput": {

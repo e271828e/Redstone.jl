@@ -609,7 +609,7 @@ function test_descriptor()
         @test node_at(body, "").wires[end] == (from = (path = "", port = "dut.k"), to = (path = "dut", port = "k"))
     end
 
-    @testset "an input face carries `no_feedthrough`, true where a `NoFeedthrough` mark wraps its entry, and an output face omits it (§8.2, §13.9)" begin
+    @testset "an input face carries `no_feedthrough`, true where a `NoFeedthrough` mark wraps its entry, and an output face omits it, as the schema requires (§8.2, §13.9)" begin
         value = descriptor(build(marked_loop()))
         round_trip(value)
         sum_node = node_at(value.build, "sum")
@@ -618,6 +618,15 @@ function test_descriptor()
         @test face_of(sum_node, :inputs, "b") ==
               (name = "b", type = "Float64", kind = (kind = "float",), pinned = false, no_feedthrough = true)
         @test !haskey(face_of(sum_node, :outputs, "y"), :no_feedthrough)
+        # The schema refuses an input face without the flag and an output face with it.
+        forged = JSON.parse(JSON.json(value))
+        forged_sum = only(node for node in forged["build"]["structure"]["nodes"] if node["path"] == "sum")
+        delete!(only(face for face in forged_sum["inputs"] if face["name"] == "b"), "no_feedthrough")
+        @test JSONSchema.validate(DESCRIPTOR_SCHEMA, forged) !== nothing
+        forged = JSON.parse(JSON.json(value))
+        forged_sum = only(node for node in forged["build"]["structure"]["nodes"] if node["path"] == "sum")
+        only(forged_sum["outputs"])["no_feedthrough"] = false
+        @test JSONSchema.validate(DESCRIPTOR_SCHEMA, forged) !== nothing
     end
 
     @testset "a primitive node carries its tier and timing, and the structure its anchors and scopes (§9.1, §13.9)" begin

@@ -9,9 +9,9 @@ control, the pilot's command or the command of the autopilot of
 [chapter 5](autopilot.md). You fly the aircraft by hand through inputs that
 the run changes as it goes, and at 30 s you engage the autopilot. An autopilot
 that sat idle until then would take over with a jolt, so it must follow the
-pilot while it waits. The wires that let it follow close no algebraic loop,
-and the chapter shows how to tell. The chapter ends with an
-engage that moves the elevator command by 0.0006 rad.
+pilot while it waits. The wires that let it follow close no
+[algebraic loop](@ref g-algebraic-loop), and the chapter shows how to tell.
+The chapter ends with an engage that moves the elevator command by 0.0006 rad.
 
 ## The cascade on standby
 

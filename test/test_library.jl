@@ -731,9 +731,9 @@ function tracker_siblings(controller)
           input_wires = ("mode" => ("sel/select", "engaged_a/u", "engaged_b/u"),), local_wires = wires)
 end
 
-# A library PID with its marks stripped, as it was declared before them: every
-# declaration forwards to the wrapped controller, and `u_types` unwraps each
-# `NoFeedthrough` entry. A user may write it, and the standby refusal returns.
+# A library controller with its marks stripped, as it was declared before them:
+# every declaration forwards to the wrapped controller, and `u_types` unwraps
+# each `NoFeedthrough` entry. A user may write it, and the refusals return.
 struct MarksStripped{C} <: AbstractComponent
     inner::C
 end
@@ -742,11 +742,23 @@ stripped_entry(P) = P
 u_types(c::MarksStripped) = map(stripped_entry, u_types(c.inner))
 y_types(c::MarksStripped) = y_types(c.inner)
 y_feedthrough(c::MarksStripped, bundle) = y_feedthrough(c.inner, bundle)
-x_init(c::MarksStripped{<:PID}) = x_init(c.inner)
-x_deriv(c::MarksStripped{<:PID}, bundle) = x_deriv(c.inner, bundle)
-s_init(c::MarksStripped{<:DiscretePID}) = s_init(c.inner)
-y_state(c::MarksStripped{<:DiscretePID}, bundle) = y_state(c.inner, bundle)
-s_update(c::MarksStripped{<:DiscretePID}, bundle) = s_update(c.inner, bundle)
+x_init(c::MarksStripped{<:Union{PID, LQRTracker}}) = x_init(c.inner)
+x_deriv(c::MarksStripped{<:Union{PID, LQRTracker}}, bundle) = x_deriv(c.inner, bundle)
+s_init(c::MarksStripped{<:Union{DiscretePID, DiscreteLQRTracker}}) = s_init(c.inner)
+y_state(c::MarksStripped{<:Union{DiscretePID, DiscreteLQRTracker}}, bundle) = y_state(c.inner, bundle)
+s_update(c::MarksStripped{<:Union{DiscretePID, DiscreteLQRTracker}}, bundle) = s_update(c.inner, bundle)
+
+# A controller's own `u` fed back into one face, by identity where the types
+# agree and as a zero of the face's type otherwise, its other faces root inputs.
+# The loop passes through that face alone.
+function face_loop(controller, face)
+    entries = map(stripped_entry, u_types(controller))
+    face_type, output_type = entries[face], y_types(controller).u
+    feedback = Fn{output_type, face_type}(face_type === output_type ? identity : (_ -> zero(face_type)))
+    Group((; controller, feedback);
+          local_wires = ("controller/u" => "feedback/u", "feedback/y" => "controller/$face"),
+          input_wires = Tuple(String(name) => "controller/$name" for name in keys(entries) if name !== face))
+end
 
 # A discrete cascade: the outer PID's `u` is the inner PID's reference, the
 # inner PID drives a discrete integrator plant that both measure, and with
@@ -3616,6 +3628,25 @@ function test_library()
             @test d.wires == ["controller/u" => "feedback/in1", "feedback/y" => "controller/z_ref"]
             @test build(tracker_cycle(component_type(; gains..., tracking = true), :v);
                         activations = (Float64, LinearizeDual)) isa Build
+        end
+    end
+
+    @testset "a loop from a controller's own output into any one of its marked faces builds, and with the marks stripped is refused, on both families and tiers (§5.4, §5.5, §8.2)" begin
+        # The faces are listed here, not read off the marks, so a dropped mark fails.
+        anti_windup = (hold = true, tracking = true)
+        pid_gains = (Kp = 1.0, Ki = AsPort(), Kd = 0.2, Tt = AsPort(), anti_windup...)
+        tracker_scheduled = (tracker_loop_gains()..., K_int = AsPort(), Tt = AsPort(), anti_windup...)
+        pid_faces = (:saturation, :engaged, :v, :Ki, :Tt)
+        tracker_faces = (:z, :saturation, :engaged, :v, :K_int, :Tt)
+        for (controller, faces) in ((PID(; pid_gains...), pid_faces), (DiscretePID(; pid_gains...), pid_faces),
+                                    (LQRTracker(; tracker_scheduled...), tracker_faces),
+                                    (DiscreteLQRTracker(; tracker_scheduled...), tracker_faces))
+            for face in faces
+                @test build(face_loop(controller, face); activations = (Float64, LinearizeDual)) isa Build
+                d = only(diagnostics(failure(() -> build(face_loop(MarksStripped(controller), face)))))
+                @test d isa AlgebraicCycle
+                @test d.wires == ["controller/u" => "feedback/u", "feedback/y" => "controller/$face"]
+            end
         end
     end
 

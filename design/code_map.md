@@ -362,8 +362,8 @@ The declaration layer:
 - The bundle law, with the legal bundle sets `LEGAL_BUNDLE` and
   `classify_bundle_field` (§5.2, Appendix B).
 - The mark's readers (§5.2, §8.2): `withheld_faces`, the marked faces read
-  off the declaration as written, the one reader of the mark in the build,
-  and `feedthrough_faces`, the declared faces less those, which
+  off the declaration as written, the edges' and bundles' one reader of the
+  mark, and `feedthrough_faces`, the declared faces less those, which
   `bundle_names`, build.jl's `_outputs`, `probe_stage2` and `compile`,
   show.jl's `_feedthrough` and model.jl's `_species` share.
   `y_feedthrough`'s bundle carries `u` only where some face is received.

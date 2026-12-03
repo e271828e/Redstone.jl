@@ -2535,6 +2535,43 @@ u_types(::LateBareMarkedReader) = NoFeedthrough{Float64}
 y_types(::LateBareMarkedReader) = Float64
 y_feedthrough(::LateBareMarkedReader, bundle) = bundle.t > 0.05 ? bundle.x + bundle.u : bundle.x
 x_deriv(::LateBareMarkedReader, (; u)) = u
+# The read past the probe on the discrete tier, and in the sweep after an
+# event's handler, which jumps `q` past the branch's threshold.
+struct LateDiscreteMarkedReader <: AbstractComponent end
+s_init(::LateDiscreteMarkedReader) = (k = 0,)
+u_types(::LateDiscreteMarkedReader) = (a = Float64, b = NoFeedthrough{Float64})
+y_types(::LateDiscreteMarkedReader) = Float64
+y_feedthrough(::LateDiscreteMarkedReader, (; s, u)) = s.k > 3 ? u.a + u.b : u.a
+s_update(::LateDiscreteMarkedReader, (; s)) = (k = s.k + 1,)
+struct JumpMarkedReader <: AbstractComponent end
+x_init(::JumpMarkedReader) = (q = 0.0,)
+u_types(::JumpMarkedReader) = (a = Float64, b = NoFeedthrough{Float64})
+y_types(::JumpMarkedReader) = Float64
+y_feedthrough(::JumpMarkedReader, (; x, u)) = x.q > 5 ? u.a + u.b : u.a
+x_deriv(::JumpMarkedReader, _) = (q = 1.0,)
+marked_jump_guard(::JumpMarkedReader, (; x)) = x.q - 0.25
+marked_jump_handler(::JumpMarkedReader, _) = (x = (q = 10.0,),)
+state_events(::JumpMarkedReader) = (jump = StateEvent(marked_jump_guard, marked_jump_handler),)
+# Reads the reason does not name: `u` where no input is declared, and a field
+# named like the marked face off the author's own tuple, at the probe and past it.
+struct InputlessReader <: AbstractComponent end
+x_init(::InputlessReader) = 0.0
+y_types(::InputlessReader) = Float64
+y_feedthrough(::InputlessReader, (; x, u)) = x + u
+x_deriv(::InputlessReader, _) = 0.0
+const OWN_TUPLE = (q = 1.0,)
+struct OwnTupleReader <: AbstractComponent end
+x_init(::OwnTupleReader) = 0.0
+u_types(::OwnTupleReader) = (a = Float64, b = NoFeedthrough{Float64})
+y_types(::OwnTupleReader) = Float64
+y_feedthrough(::OwnTupleReader, (; u)) = u.a + OWN_TUPLE.b
+x_deriv(::OwnTupleReader, (; u)) = u.b
+struct LateOwnTupleReader <: AbstractComponent end
+x_init(::LateOwnTupleReader) = 0.0
+u_types(::LateOwnTupleReader) = (a = Float64, b = NoFeedthrough{Float64})
+y_types(::LateOwnTupleReader) = Float64
+y_feedthrough(::LateOwnTupleReader, (; u, t)) = t > 0.05 ? u.a + OWN_TUPLE.b : u.a
+x_deriv(::LateOwnTupleReader, (; u)) = u.b
 # The mark misplaced: on an output, and below the top of an input entry.
 struct MarkedPort <: AbstractComponent end
 x_init(::MarkedPort) = nothing
@@ -2545,6 +2582,12 @@ x_init(::NestedMark) = nothing
 u_types(::NestedMark) = Pinned{NoFeedthrough{Float64}}
 y_types(::NestedMark) = Float64
 y_feedthrough(::NestedMark, (; u)) = u
+struct DoubleMark <: AbstractComponent end
+x_init(::DoubleMark) = 0.0
+u_types(::DoubleMark) = (a = NoFeedthrough{NoFeedthrough{Float64}},)
+y_types(::DoubleMark) = Float64
+y_feedthrough(::DoubleMark, (; x)) = x
+x_deriv(::DoubleMark, (; u)) = u.a
 
 function build_input_mark()
     @testset "a `NoFeedthrough` face adds no feedthrough edge, so a loop through it builds and the unmarked one is refused (§5.3, §8.2, §13.8)" begin
@@ -2583,12 +2626,35 @@ function build_input_mark()
         err = failure(() -> run!(sim; t_end = 0.2))
         @test err isa StepError{BundleFieldError}
         @test err.cause.reason === :no_feedthrough && err.cause.field === :u && err.cause.legal == [:x, :t]
+        # Past the probe on the discrete tier, and in the sweep after a handler.
+        sim = Simulation(LateDiscreteMarkedReader(); Δt_frame = 1//100, Δt_base = 1//100)
+        init!(sim, set(u = (a = 1.0, b = 2.0)))
+        err = failure(() -> run!(sim; t_end = 1))
+        @test err isa StepError{BundleFieldError} && err.cursor == CursorFrame("", :y_feedthrough, :round, 1)
+        @test err.cause.reason === :no_feedthrough && err.cause.field === :b && err.cause.legal == [:a]
+        sim = Simulation(JumpMarkedReader(); Δt_frame = 1//100)
+        init!(sim, set(u = (a = 1.0, b = 2.0)))
+        err = failure(() -> run!(sim; t_end = 1))
+        @test err isa StepError{BundleFieldError} && err.cursor == CursorFrame("", :y_feedthrough, :round, 2)
+        @test err.cause.reason === :no_feedthrough && err.cause.field === :b && err.cause.legal == [:a]
+    end
+
+    @testset "`:no_feedthrough` names only a marked face read off `y_feedthrough`'s `u`: a read of `u` where no input is declared, or of the author's own tuple, is not one (§5.2, §8.2, §13.2)" begin
+        d = diagnostic(failure(() -> build(InputlessReader())))
+        @test d isa BundleFieldError && d.reason === :undeclared
+        @test diagnostic(failure(() -> build(OwnTupleReader()))) isa UserCodeFraming
+        sim = Simulation(LateOwnTupleReader(); Δt_frame = 1//100)
+        init!(sim, set(u = (a = 1.0, b = 2.0)))
+        err = failure(() -> run!(sim; t_end = 0.2))
+        @test err isa StepError && err.cause isa FieldError
     end
 
     @testset "the mark is refused on an output and below the top of an entry (§8.2, D-265)" begin
         d = only(filter(d -> d isa IllegalPortType, diagnostics(failure(() -> build(MarkedPort())))))
         @test d isa IllegalPortType && d.reason === :mark_on_port
         d = only(filter(d -> d isa IllegalPortType, diagnostics(failure(() -> build(single(NestedMark()))))))
+        @test d isa IllegalPortType && d.reason === :nested_marker
+        d = only(filter(d -> d isa IllegalPortType, diagnostics(failure(() -> build(single(DoubleMark()))))))
         @test d isa IllegalPortType && d.reason === :nested_marker
     end
 end

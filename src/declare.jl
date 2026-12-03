@@ -255,8 +255,9 @@ discrete [primitive](@ref g-primitive)'s entries never follow the scalar, so a
 Pinned
 
 # Design: §5.2, §5.3, §8.2.
-# Defined in `leaves.jl` beside `Pinned`, since the entry walk strips it. The
-# build reads the mark through `withheld_faces` and strips it everywhere else.
+# Defined in `leaves.jl` beside `Pinned`, since the entry walk strips it.
+# `withheld_faces` reads the mark, `classify_tier` and the descriptor read and
+# strip it, and `contract_at` and `_seeded_tap` strip it.
 """
     NoFeedthrough{P}
 
