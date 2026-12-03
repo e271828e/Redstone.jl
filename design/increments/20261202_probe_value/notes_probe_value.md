@@ -215,8 +215,10 @@ said.
 - **The four paths on a container root input.** M28 the old chain is red
   on all three files. M29 no lift is green there, the accepted survivor
   of R7.
-- **Not pinned**: `at_component`'s copy of `face` and `inner`. No build
-  path frames a probe value under a component frame.
+- **Not pinned** at the code commit: `at_component`'s copy of `face` and
+  `inner`. The sentence that stood here, that no build path frames a
+  probe value under a component frame, was false: a declaration that
+  calls `probe_value` reaches it. The review's F4 pins it.
 
 ## 6. Bookkeeping
 
@@ -340,3 +342,40 @@ Left open, for the user to rule:
   own. This predates the increment and is wider than root inputs. It is
   not recorded in `pending.md` yet.
 - **X3. A `SizedVector` port type**, as section 7 has it.
+
+## 11. The fixes and the delta check, 2026-12-03
+
+One fresh high-tier agent fixed F2 to F6, F8 and F9 in the scratch
+worktree `../Redstone.jl-worktrees/probe_value`, at `42165be4`. Its report
+is `review/fix_report_1.md`. The reviewer, resumed with its context,
+verified the delta, and its report is `review/report_2.md`.
+
+- **The fixer's gate**: 11387 of 11387, exit 0, which is 11355 plus 32,
+  ten in `test_build.jl` and twenty-two in `test_diagnostics.jl`. The
+  examples at 337 of 337. Its seven mutants, one per fix and a second
+  for F4's wording, are red.
+- **The delta check**: F2 to F9 closed. The reviewer's mutants on the
+  fixed tree, MB and MC of its first report among them, are red.
+- **F5's mutant behaves otherwise than the review said.** With the type
+  check skipped for a `Real`, the build does not pass in silence. It
+  stops at the `InternalInvariant` fence of `_probe_input`. The test
+  pins the proper diagnostic either way.
+
+Three new points from the delta check, adjudicated by the coordinator in
+the user's absence:
+
+- **N1, fixed.** The fixer told the lift's frame from a throwing `T()`'s
+  by a non-empty `inputs` field, which carries the lifted value's
+  spelling. A type whose `show` prints nothing then read as a `T()`
+  frame, with a remedy that cannot work. Decision A5: the spelling a
+  lift frame carries is never empty, and a fixture with an empty `show`
+  pins it. The discriminator stays implicit, in the `inputs` field. A
+  field of its own on `UserCodeFraming` was the alternative, rejected
+  for one raiser's sake.
+- **N2, accepted as it is.** Decision A6: where a constructor nested in
+  the root input's type throws at the lift, the frame names the whole
+  cell type and the descriptor's `function` reads its name, `SArray`
+  for a static array. The cause line names the part.
+- **N3, fixed in the docs.** Decision A7: §13.2 and Appendix C's
+  `UserCodeFraming` entry name the lift's frame and the frame at a
+  component's path with no face.

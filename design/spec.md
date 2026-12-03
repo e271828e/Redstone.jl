@@ -11701,9 +11701,11 @@ framing therefore renders first and the raw throw second. **The framed set is
 every user-authored method the build invokes** ([D-248][d-248]). The declarations of [§8.2][s8-2]
 and the probed functions of [§9.3][s9-3] are framed alike, each reached through one
 framing accessor rather than a bare call. A declaration takes no bundle, so only
-the plain framing applies to it. A root input's `probe_value` method and its
-zero-argument constructor are framed too, and that frame carries the face and
-the type under the root's path ([§9.3][s9-3], [D-501][d-501]). Three exceptions pass through the framing
+the plain framing applies to it. A root input's `probe_value` method, its
+zero-argument constructor and its constructor at the lift are framed too, and
+that frame carries the face and the type under the root's path. Where a
+component's own code calls `probe_value`, the frame carries that component's
+path and no face ([§9.3][s9-3], [D-501][d-501]). Three exceptions pass through the framing
 unwrapped, because none of them is user code failing. They are a `DiagnosticError`
 carrier a check inside the call threw, an `InternalInvariant` (the exception a
 framework self-check raises, outside the kind set) ([D-215][d-215]), and an
@@ -16448,9 +16450,11 @@ activation):
   Component path, which function, the bundle's field names, the synthesized
   inputs as a spelling, the original exception as `cause`. Every
   user-authored method the build invokes is framed, declarations included
-  ([D-248][d-248]). The frame of a root input's `probe_value` method or
-  zero-argument constructor carries the face and the type, under the root's
-  path ([D-501][d-501]).
+  ([D-248][d-248]). The frame of a root input's `probe_value` method,
+  zero-argument constructor or constructor at the lift carries the face and
+  the type, under the root's path, and the lift's carries the lifted value as
+  a spelling. Where a component's code calls `probe_value`, the frame carries
+  that component's path and no face ([D-501][d-501]).
 
 **Deployment, periphery and services:**
 
