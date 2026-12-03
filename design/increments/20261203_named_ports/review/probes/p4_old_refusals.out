@@ -1,0 +1,13 @@
+SumJunction{Float64,0}() constructs               BUILT
+SumJunction{Float64,0} in a group                 DiagnosticError{BundleFieldError}: DiagnosticError: BundleFieldError: `c`: `y_feedthrough` destructures `u`, but `c` declares no `u_types` — the bundle carries {t} (§5.2)
+Pack{Float64,0} in a group                        DiagnosticError{Vector{Diagnostic}}: DiagnosticError: 1 diagnostics
+  IllegalPortType: `c`: port `y` declares SVector{0, Float64}, which has no leaves
+Or{0} in a group                                  DiagnosticError{BundleFieldError}: DiagnosticError: BundleFieldError: `c`: `y_feedthrough` destructures `u`, but `c` declares no `u_types` — the bundle carries {t} (§5.2)
+Unpack{Float64,0} fed a vector                    DiagnosticError{Vector{Diagnostic}}: DiagnosticError: 1 diagnostics
+  IllegalPortType: `k`: port `y` declares SVector{0, Float64}, which has no leaves
+SumJunction{Float64,0} as the root                DiagnosticError{BundleFieldError}: DiagnosticError: BundleFieldError: the root component: `y_feedthrough` destructures `u`, but the root component declares no `u_types` — the bundle carries {t} (
+SumJunction{Float64,-1} as the root               DiagnosticError{UserCodeFraming}: DiagnosticError: UserCodeFraming: the root component: `u_types` threw while the build read its declarations (§13.2)
+  cause: ArgumentError: tuple length should 
+Junction{F64,F64,(:a,:a)}(+) constructs           BUILT
+u_types of it                                     MethodError: MethodError: no method matching ntuple(::Redstone.Library.var"#u_types##0#u_types##1", ::Tuple{Symbol, Symbol})
+The function `ntuple` exists, but no method is defined for this combination of argument 

@@ -1,0 +1,81 @@
+┌ Warning: Assignment to `sim` in soft scope is ambiguous because a global variable by the same name exists: `sim` will be treated as a new local. Disambiguate by using `local sim` to suppress this warning or `global sim` to assign to the existing global variable.
+└ @ ~/.julia/dev/Redstone.jl-worktrees/named_ports_review_probes/p2_build.jl:96
+ERROR: LoadError: DiagnosticError: 1 diagnostics
+  DeploymentInvalid: deployment needs the base tick: `d` is/are unanchored, with period `Dₐ·Δt_base`, and a domain rate is not a framework default. Pass it, `Simulation(…; Δt_base = …)`, or anchor the scope that holds them with `Absolute` (§9.2)
+Stacktrace:
+ [1] Deployment(build::Build; Δt_frame::Rational{Int64}, Δt_base::Nothing, h_max::Nothing, h_min::Nothing, algorithm::RK4, firing_budget::Int64, localization_tol::Float64, localization_budget::Int64, attempt_budget::Int64)
+   @ Redstone ~/.julia/dev/Redstone.jl-worktrees/named_ports_review/src/deployment.jl:588
+ [2] Deployment
+   @ ~/.julia/dev/Redstone.jl-worktrees/named_ports_review/src/deployment.jl:568 [inlined]
+ [3] #Simulation#623
+   @ ~/.julia/dev/Redstone.jl-worktrees/named_ports_review/src/sim.jl:395 [inlined]
+ [4] Simulation(root::Group{@NamedTuple{r::Ramp, k::Constant{Float64}, d::UnitDelay{Float64}, s::Junction{Float64, Float64, (:aero, :thrust, :drag), typeof(+)}}, NTuple{4, Pair{String, String}}, Tuple{}, Tuple{}, @NamedTuple{}}; kw::@Kwargs{Δt_frame::Rational{Int64}})
+   @ Redstone ~/.julia/dev/Redstone.jl-worktrees/named_ports_review/src/sim.jl:397
+ [5] top-level scope
+   @ ~/.julia/dev/Redstone.jl-worktrees/named_ports_review_probes/p2_build.jl:96
+ [6] include(mod::Module, _path::String)
+   @ Base ./Base.jl:309
+ [7] exec_options(opts::Base.JLOptions)
+   @ Base ./client.jl:344
+ [8] _start()
+   @ Base ./client.jl:577
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/named_ports_review_probes/p2_build.jl:95
+=== bullet 2: Pack whose length and names disagree
+Pack{F64,(:h,:V),3}(pack), wired h,V                        DiagnosticError kinds = DataType[ConformanceFailure]
+    DiagnosticError: 1 diagnostics
+  ConformanceFailure: `p`: y_feedthrough returns `y`::SVector{2, Float64}, declared SVector{3, Float64}
+Pack{F64,2,3}(pack), wired in1,in2                          DiagnosticError kinds = DataType[ConformanceFailure]
+    DiagnosticError: 1 diagnostics
+  ConformanceFailure: `p`: y_feedthrough returns `y`::SVector{2, Float64}, declared SVector{3, Float64}
+Pack{F64,(:h,:V,:q),2}(pack), wired h,V,q                   DiagnosticError kinds = DataType[ConformanceFailure]
+    DiagnosticError: 1 diagnostics
+  ConformanceFailure: `p`: y_feedthrough returns `y`::SVector{3, Float64}, declared SVector{2, Float64}
+Pack{F64,(:h,:V),3}(pack) under LinearizeDual               DiagnosticError kinds = DataType[ConformanceFailure]
+    DiagnosticError: 1 diagnostics
+  ConformanceFailure: `p`: y_feedthrough returns `y`::SVector{2, Float64}, declared SVector{3, Float64}
+control: Pack{F64,(:h,:V)}() wired h,V                      BUILT
+Junction{F64,SVector{3,F64},2}(pack)                        DiagnosticError kinds = DataType[ConformanceFailure]
+    DiagnosticError: 1 diagnostics
+  ConformanceFailure: `p`: y_feedthrough returns `y`::SVector{2, Float64}, declared SVector{3, Float64}
+Junction{F64,Int,2}(+) (wrong scalar Out)                   DiagnosticError kinds = DataType[ConformanceFailure]
+    DiagnosticError: 1 diagnostics
+  ConformanceFailure: `p`: y_feedthrough returns `y`::Float64, declared Int64
+
+=== bullet 5: names that collide with a face or a keyword
+SumJunction{F64,(:y,:u)} wired a→s/y, b→s/u, s/y→sink       BUILT
+    signal(sim, "s")        = 2.3
+    signal(sim, "s", :y)     = 2.3
+    signal(sim, "s", :u)     = ERR DiagnosticError: ReadResolution: the read is signal("s", :u), and `u` is an *input* of `s`, fed by `b/y` — an input holds no signal of its own, so read the one it carries there, with `get_output("b", :y)` or `signal(source, "b", :y)` (§14.4, D-488)
+    signal(sim, "s/y")       = ERR DiagnosticError: PathResolution: `signal`: `s/y` names no child `y` of `s` — it has no children
+    signal(sim, "sink")      = 4.6
+    signal(sim, "total")     = ERR DiagnosticError: PathResolution: `signal`: `total` names no child `total` of the root component — its children are a, b, s, sink
+    descriptor s: inputs = NamedTuple[(name = "y", type = "Float64", kind = (kind = "float",), pinned = false, no_feedthrough = false), (name = "u", type = "Float64", kind = (kind = "float",), pinned = false, no_feedthrough = false)] outputs = NamedTuple[(name = "y", type = "Float64", kind = (kind = "float",), pinned = false)]
+    descriptor s: alias = Redstone.Library.SumJunction signature = Junction{Float64, Float64, (:y, :u), typeof(+)}
+SumJunction{F64,(:y,:b)} as the root                        DiagnosticError kinds = DataType[FaceNameCollision]
+    DiagnosticError: 1 diagnostics
+  FaceNameCollision: the root component: face name(s) y appear twice — at the root a primitive's faces are its `u_types` and `y_types` keys together, and a key declared in both is the same build error a duplicate assembly face name is (§8.6)
+Unpack{F64,(:u,:v)} as the root                             DiagnosticError kinds = DataType[FaceNameCollision]
+    DiagnosticError: 1 diagnostics
+  FaceNameCollision: the root component: face name(s) u appear twice — at the root a primitive's faces are its `u_types` and `y_types` keys together, and a key declared in both is the same build error a duplicate assembly face name is (§8.6)
+SumJunction{F64,(:u,:b)} as the root (u is no output)       BUILT
+Unpack{F64,(:u,:v)} wired k→unp/u, unp/u→sink               BUILT
+    signal(sim, "unp", :u) = 1.0   sink = 10.0
+Pack{F64,(:in2,:in1)} a(0.3)→in1, b(2.0)→in2: y = [2.0, 0.3]  (names' order: in2 first)
+SumJunction{F64,(Symbol(""), :c)} wired to p/               DiagnosticError kinds = DataType[FaceNameIllegal, PathResolution, UnconnectedInput]
+    DiagnosticError: 3 diagnostics
+  FaceNameIllegal: `p`: a face name is empty — a face name is never empty, and a bare port is spelled by omitting the name, one type as the whole `u_types` or `y_types`, its face then `u` or `y` (§8.6, D-437)
+  PathResolution: local_wires at the root component, entry `"a/out" => "p/"`: `p/` is not an endpoint — a terminal path names a child and one of its ports or faces (§8.6)
+  UnconnectedInput: `p/` declared Float64 is fed by nothing — every input is fed exactly once, by a local wire or by an `input_wires` chain ending at a root input face (§6.1)
+SumJunction{F64,(Symbol("a/b"), :c)} wired to p/a/b         DiagnosticError kinds = DataType[FaceNameIllegal, PathResolution, UnconnectedInput]
+    DiagnosticError: 3 diagnostics
+  FaceNameIllegal: `p`: face name `a/b` contains `/`, which is reserved for structural paths (§8.6)
+  PathResolution: local_wires at the root component, entry `"a/out" => "p/a/b"`: `p/a/b` reaches past `p` — a connection endpoint names an immediate child and one of its faces, so an endpoint path is one child segment (plus the key segment where the child is a container element) and one face name; route through `p`'s own face instead, declared level by level (§6.1)
+  UnconnectedInput: `p/a/b` declared Float64 is fed by nothing — every input is fed exactly once, by 
+SumJunction{F64,(Symbol("v[1]"), :c)} wired to p/v[1]       BUILT
+SumJunction{F64,(Symbol("x.y"), :c)} wired to p/x.y         BUILT
+SumJunction{F64,(Symbol("1"), :c)} wired to p/1             BUILT
+
+=== bullet 4: Dual and allocations for named SumJunction, Or, And
+Or named                       allocs = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]  LinearizeDual: built  ProbeDual: built  g = true
+And named                      allocs = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]  LinearizeDual: built  ProbeDual: built  g = false
+Or counted                     allocs = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]  LinearizeDual: built  ProbeDual: built  g = true

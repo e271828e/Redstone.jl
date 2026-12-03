@@ -1,0 +1,9 @@
+
+=== bullet 4: Dual and allocations for named SumJunction, Or, And
+Or named                       allocs = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]  LinearizeDual: built  ProbeDual: built  g = true
+And named                      allocs = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]  LinearizeDual: built  ProbeDual: built  g = false
+Or counted                     allocs = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]  LinearizeDual: built  ProbeDual: built  g = true
+SumJunction named              allocs = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]  LinearizeDual: built  ProbeDual: built  g = 4.0
+SumJunction counted            allocs = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]  LinearizeDual: built  ProbeDual: built  g = 4.0
+Junction named custom fold     allocs = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]  LinearizeDual: built  ProbeDual: built  g = 123.0
+named sum D = [1.0 1.0]  s = 3.0

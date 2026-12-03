@@ -1,0 +1,4 @@
+isconcretetype(fieldtype(PackedPair, :p)) = false
+counted, field Pack{Float64,2}           allocs = [0, 0, 0, 0, 0, 0, 0, 0]  LinearizeDual: built  u = [0.3, 2.0]
+named, field Pack{Float64,(:h,:V)}       allocs = [0, 0, 0, 0, 0, 0, 0, 0]  LinearizeDual: built  u = [0.3, 2.0]
+counted, field Pack{Float64,2,2}         allocs = [0, 0, 0, 0, 0, 0, 0, 0]  LinearizeDual: built  u = [0.3, 2.0]

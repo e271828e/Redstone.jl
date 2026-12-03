@@ -556,3 +556,120 @@ where a pin looks weak. Beyond what it finds by itself, it weighs:
 `/Users/miguel/.julia/dev/Redstone.jl-worktrees/named_ports_records` and
 the folder
 `/Users/miguel/.julia/dev/Redstone.jl-worktrees/named_ports_records_probes`.
+
+## 13. The cold review and its fixes, 2026-12-03
+
+One independent high-tier agent reviewed the whole increment at `33cb9800`,
+by section 12's charter, in the worktree `named_ports_review`. Its report is
+`review/report_review.md`, its check of the fixes `review/report_delta.md`,
+and its probes with their outputs `review/probes/`. The user was away, so
+the rulings below are the successor's, for review.
+
+**The verdict.** The increment is sound, and the review found no defect in
+the code. Two pins were missing, and some sentences of the docs were
+imprecise.
+
+**The reviewer's measurements**, at `33cb9800`. The gate read 11571 of 11571
+in 12m22s of test time, on Julia 1.13.3, the floor. The examples read 344 of
+344. Seven mutants of `src/library.jl` ran against `library build`. MA to ME
+died: `Pack`'s length fixed at 2 under names and under a count, an empty
+tuple admitted, and the names reversed in `resolve_names` and in the
+unpack's stage. MF and MG survived, and the rulings on F9 and F1 take them.
+Every route to a `Junction` and an `Unpack` runs the check, 22 parameters
+over 8 routes. The named forms of `SumJunction`, `Or`, `And` and a custom
+junction allocate nothing and build under `LinearizeDual` and `ProbeDual`.
+A field typed `Pack{Float64, 2}`, abstract since U9, costs the loop
+nothing.
+
+**The rulings on the findings.**
+
+- **V1. F1 accepted.** A named `Unpack`'s vector length was pinned at two
+  names alone, and mutant MG, the length fixed at 2, survived. One test at
+  one name is added.
+- **V2. F2 accepted.** D-504 says the build refuses a `Pack` whose length
+  and names disagree, which the reviewer's probe confirms, and no test
+  pinned it. One test is added on `Pack{Float64, (:h, :V), 3}(pack)`.
+- **V3. F3 accepted.** The docstrings of `Junction` and `Unpack` named
+  three refusals where the code has four. They now add "a parameter that is
+  neither, such as a bare `:name`".
+- **V4. F4 to F6 accepted, and D-504's Rationale is reworded in place.**
+  `Pack` gained names with a constructor that fills its length, and not
+  with no code. A count below zero was refused as `UserCodeFraming` before
+  the increment. A port named `u` or `y` is legal except at a primitive
+  root. `rules/log_rules.md`'s rule 1 annotates an entry and never rewrites
+  it. The entry had landed the same day and nothing was pushed, and the
+  sentences were imprecise as first written, with no position changed. So
+  the successor corrected them where they stand. The user may prefer an
+  annotation.
+- **V5. F7 accepted, with other wording than the reviewer's.** "In the
+  order of their names" can read as lexical order, which puts `in10` ahead
+  of `in2`. The reviewer proposed "in the order `P` lists them". Under a
+  count `P` lists nothing, so the two docstrings and §13.7's sentence on
+  the vectors say "in the order `P` gives them", after the docstring's own
+  "A count `N` gives `in1` to `inN`".
+- **V6. F8 accepted.** §13.7's list said "as its named forms", which now
+  reads as the forms under names. It says "as its aliases".
+- **V7. F9 is left for the user.** `Junction{Float64, Float64, Int32(2)}(+)`
+  is refused with "takes a count or at least one input name; got 2.",
+  which reads as a contradiction. The reviewer's fix shows the type in the
+  fallback's message. Mutant MF, which admits any `Integer`, survives, and
+  the reviewer calls it acceptable, since such a count is refused at
+  construction today and would fail later under the mutant.
+- **V8. F10 accepted.** `e3008fe9` left the comment of `design_taps` above
+  `tracker_commands` in `examples/test/test_longitudinal.jl`. It is moved.
+
+V3 and V5 change sentences of the docstrings the user approved at step 3.
+
+**The fixes**, built in the worktree `named_ports_fix`, cut at `33cb9800`,
+and landed as `0366db5c`. They touch `src/library.jl` in its docstrings
+alone, `test/test_library.jl`, `examples/test/test_longitudinal.jl`,
+`log.md` and `spec.md`. In the worktree the gate read 11573 of 11573 in
+11m02s of test time, with `library` 3712 of 3712 and `build` 528 of 528.
+The examples read 344 of 344. `design/tools/docstring_roster.jl` read clean
+on its six checks, and the whole docs build was green, its one warning the
+skipped deployment. The battery read green, and `audit_fragments.jl` found
+every fragment of the log kept. On the real tree the routed runners read
+`library` 3712 of 3712 and `build` 528 of 528 before the commit.
+
+**The delta check**, by the reviewer resumed with its context intact. The
+fixes close F1 to F8 and F10. MG now dies at the new test,
+`test/test_library.jl:1050`. A new mutant MH reads `Pack`'s declared output
+off its names, so a disagreeing `Pack` builds, and it dies at
+`test/test_library.jl:1007` alone, which makes that test the one pin on the
+claim. The reviewer did not run the gate again, since the fixer had.
+
+It found one new fault, the successor's. The reworded sentence of V4 said
+that an input named `u` or `y` collides at a primitive root. That holds for
+`y` and not for `u`. A junction's output is `y`, so a root junction with an
+input named `u` builds. An unpack's output named `u` collides with its
+input at the root. The sentence is corrected as `9784278a`, which no agent
+checked. It rests on lines 54 to 60 of `review/probes/p2_build.out`.
+
+**The landings.** At each of the two, master was clean and the peers
+`redstone-jl-98`, `redstone-jl-1a`, `redstone-jl-fe` and `walk-refusals`
+were told the paths and the window. `walk-refusals` answered at the first
+that nothing overlapped. Nobody else had answered at either commit, and
+nobody raised anything.
+
+**The state at the tip.** Origin holds `58bf4bb6`. Unpushed and this
+increment's: `0a3e4774` with `5d483b5a`, `e3008fe9` with `ce9a73e5`,
+`caaab0ea`, `d769b8e7`, `9f9128a7` with `33cb9800`, `0366db5c`, `9784278a`
+and this record. `5c7ae1ef` and `5b01ad83`, unpushed too, are other
+increments'.
+
+**What is left, all of it the user's.**
+
+- The review of this section's rulings and of section 12's R1 to R4, with
+  V4's choice between a correction in place and an annotation.
+- F9, the message for a count that is no `Int`.
+- The diff-verification of the arc, then the push.
+- The clearing of the scratch after the push, by
+  `rules/increment_rules.md`'s rule 8. Beside section 11's and section 12's
+  lists, under `/Users/miguel/.julia/dev/Redstone.jl-worktrees/`: the
+  worktrees `named_ports_review` and `named_ports_fix`, the copies
+  `named_ports_review_mutant` and `named_ports_review_old`, which are no
+  worktrees, and the folders `named_ports_review_probes` and
+  `named_ports_fix_probes`. What the record rests on is in `review/probes/`
+  here. The full logs of the gates, the examples and the mutants stay in
+  the two probes folders until then.
+- The code map's length, on `pending.md`'s unordered list.

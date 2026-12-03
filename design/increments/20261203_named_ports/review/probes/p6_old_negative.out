@@ -1,0 +1,6 @@
+SumJunction{Float64,-1} in a group      DiagnosticError{UserCodeFraming}: DiagnosticError: UserCodeFraming: `c`: `u_types` threw while the build read its declarations (§13.2)   cause: ArgumentError: tuple length sh
+Or{-2} in a group                       DiagnosticError{UserCodeFraming}: DiagnosticError: UserCodeFraming: `c`: `u_types` threw while the build read its declarations (§13.2)   cause: ArgumentError: tuple length sh
+Pack{Float64,-1} in a group             DiagnosticError{UserCodeFraming}: DiagnosticError: UserCodeFraming: `c`: `u_types` threw while the build read its declarations (§13.2)   cause: ArgumentError: tuple length sh
+Unpack{Float64,-1} in a group           DiagnosticError{UserCodeFraming}: DiagnosticError: UserCodeFraming: `c`: `y_types` threw while the build read its declarations (§13.2)   cause: ArgumentError: tuple length sh
+Pack{Float64,-1} as the root            DiagnosticError{UserCodeFraming}: DiagnosticError: UserCodeFraming: the root component: `u_types` threw while the build read its declarations (§13.2)   cause: ArgumentError: 
+Unpack{Float64,-1} as the root          DiagnosticError{UserCodeFraming}: DiagnosticError: UserCodeFraming: the root component: `y_types` threw while the build read its declarations (§13.2)   cause: ArgumentError: 

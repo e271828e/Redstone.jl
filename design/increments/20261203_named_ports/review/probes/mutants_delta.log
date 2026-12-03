@@ -1,0 +1,9 @@
+MG a named unpack's vector length fixed at 2 | exit 1 | 476s
+     library | 3711 1 3712 4m50.9s
+     build | 528 528 54.5s
+    red at test/test_library.jl:1050
+MH Pack's declared output read off its names, not its Out | exit 1 | 478s
+     library | 3711 1 3712 4m52.9s
+     build | 528 528 54.6s
+    red at test/test_library.jl:1007
+driver exit 0

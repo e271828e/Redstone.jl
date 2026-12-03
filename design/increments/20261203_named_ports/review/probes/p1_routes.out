@@ -1,0 +1,231 @@
+== P = count 2
+  Junction{Float64,Float64,P}(+)                    OK  -> Junction{Float64, Float64, 2, typeof(+)}
+  Junction{Float64,Float64,P}(Float64) (Type fold)  OK  -> Junction{Float64, Float64, 2, Type{Float64}}
+  Junction{Float64,Float64,P,typeof(+)}(+)          OK  -> Junction{Float64, Float64, 2, typeof(+)}
+  SumJunction{Float64,P}()                          OK  -> Junction{Float64, Float64, 2, typeof(+)}
+  Or{P}()                                           OK  -> Junction{Bool, Bool, 2, typeof(|)}
+  And{P}()                                          OK  -> Junction{Bool, Bool, 2, typeof(&)}
+  Pack{Float64,P}()                                 OK  -> Junction{Float64, SVector{2, Float64}, 2, typeof(Redstone.Library.pack)}
+  Unpack{Float64,P}()                               OK  -> Unpack{Float64, 2}
+== P = count 0
+  Junction{Float64,Float64,P}(+)                    ERR -> ArgumentError: ArgumentError: Junction takes at least one input; got the count 0.
+  Junction{Float64,Float64,P}(Float64) (Type fold)  ERR -> ArgumentError: ArgumentError: Junction takes at least one input; got the count 0.
+  Junction{Float64,Float64,P,typeof(+)}(+)          ERR -> ArgumentError: ArgumentError: Junction takes at least one input; got the count 0.
+  SumJunction{Float64,P}()                          ERR -> ArgumentError: ArgumentError: Junction takes at least one input; got the count 0.
+  Or{P}()                                           ERR -> ArgumentError: ArgumentError: Junction takes at least one input; got the count 0.
+  And{P}()                                          ERR -> ArgumentError: ArgumentError: Junction takes at least one input; got the count 0.
+  Pack{Float64,P}()                                 ERR -> ArgumentError: ArgumentError: Junction takes at least one input; got the count 0.
+  Unpack{Float64,P}()                               ERR -> ArgumentError: ArgumentError: Unpack takes at least one output; got the count 0.
+== P = count -1
+  Junction{Float64,Float64,P}(+)                    ERR -> ArgumentError: ArgumentError: Junction takes at least one input; got the count -1.
+  Junction{Float64,Float64,P}(Float64) (Type fold)  ERR -> ArgumentError: ArgumentError: Junction takes at least one input; got the count -1.
+  Junction{Float64,Float64,P,typeof(+)}(+)          ERR -> ArgumentError: ArgumentError: Junction takes at least one input; got the count -1.
+  SumJunction{Float64,P}()                          ERR -> ArgumentError: ArgumentError: Junction takes at least one input; got the count -1.
+  Or{P}()                                           ERR -> ArgumentError: ArgumentError: Junction takes at least one input; got the count -1.
+  And{P}()                                          ERR -> ArgumentError: ArgumentError: Junction takes at least one input; got the count -1.
+  Pack{Float64,P}()                                 ERR -> ArgumentError: ArgumentError: Junction takes at least one input; got the count -1.
+  Unpack{Float64,P}()                               ERR -> ArgumentError: ArgumentError: Unpack takes at least one output; got the count -1.
+== P = Int32(2)
+  Junction{Float64,Float64,P}(+)                    ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got 2.
+  Junction{Float64,Float64,P}(Float64) (Type fold)  ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got 2.
+  Junction{Float64,Float64,P,typeof(+)}(+)          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got 2.
+  SumJunction{Float64,P}()                          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got 2.
+  Or{P}()                                           ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got 2.
+  And{P}()                                          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got 2.
+  Pack{Float64,P}()                                 ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got 2.
+  Unpack{Float64,P}()                               ERR -> ArgumentError: ArgumentError: Unpack takes a count or at least one output name; got 2.
+== P = UInt8(2)
+  Junction{Float64,Float64,P}(+)                    ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got 0x02.
+  Junction{Float64,Float64,P}(Float64) (Type fold)  ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got 0x02.
+  Junction{Float64,Float64,P,typeof(+)}(+)          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got 0x02.
+  SumJunction{Float64,P}()                          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got 0x02.
+  Or{P}()                                           ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got 0x02.
+  And{P}()                                          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got 0x02.
+  Pack{Float64,P}()                                 ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got 0x02.
+  Unpack{Float64,P}()                               ERR -> ArgumentError: ArgumentError: Unpack takes a count or at least one output name; got 0x02.
+== P = true (a Bool)
+  Junction{Float64,Float64,P}(+)                    ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got true.
+  Junction{Float64,Float64,P}(Float64) (Type fold)  ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got true.
+  Junction{Float64,Float64,P,typeof(+)}(+)          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got true.
+  SumJunction{Float64,P}()                          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got true.
+  Or{P}()                                           ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got true.
+  And{P}()                                          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got true.
+  Pack{Float64,P}()                                 ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got true.
+  Unpack{Float64,P}()                               ERR -> ArgumentError: ArgumentError: Unpack takes a count or at least one output name; got true.
+== P = 2.0
+  Junction{Float64,Float64,P}(+)                    ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got 2.0.
+  Junction{Float64,Float64,P}(Float64) (Type fold)  ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got 2.0.
+  Junction{Float64,Float64,P,typeof(+)}(+)          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got 2.0.
+  SumJunction{Float64,P}()                          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got 2.0.
+  Or{P}()                                           ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got 2.0.
+  And{P}()                                          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got 2.0.
+  Pack{Float64,P}()                                 ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got 2.0.
+  Unpack{Float64,P}()                               ERR -> ArgumentError: ArgumentError: Unpack takes a count or at least one output name; got 2.0.
+== P = ()
+  Junction{Float64,Float64,P}(+)                    ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got ().
+  Junction{Float64,Float64,P}(Float64) (Type fold)  ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got ().
+  Junction{Float64,Float64,P,typeof(+)}(+)          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got ().
+  SumJunction{Float64,P}()                          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got ().
+  Or{P}()                                           ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got ().
+  And{P}()                                          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got ().
+  Pack{Float64,P}()                                 ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got ().
+  Unpack{Float64,P}()                               ERR -> ArgumentError: ArgumentError: Unpack takes a count or at least one output name; got ().
+== P = (:a,)
+  Junction{Float64,Float64,P}(+)                    OK  -> Junction{Float64, Float64, (:a,), typeof(+)}
+  Junction{Float64,Float64,P}(Float64) (Type fold)  OK  -> Junction{Float64, Float64, (:a,), Type{Float64}}
+  Junction{Float64,Float64,P,typeof(+)}(+)          OK  -> Junction{Float64, Float64, (:a,), typeof(+)}
+  SumJunction{Float64,P}()                          OK  -> Junction{Float64, Float64, (:a,), typeof(+)}
+  Or{P}()                                           OK  -> Junction{Bool, Bool, (:a,), typeof(|)}
+  And{P}()                                          OK  -> Junction{Bool, Bool, (:a,), typeof(&)}
+  Pack{Float64,P}()                                 OK  -> Junction{Float64, SVector{1, Float64}, (:a,), typeof(Redstone.Library.pack)}
+  Unpack{Float64,P}()                               OK  -> Unpack{Float64, (:a,)}
+== P = (:a, :b)
+  Junction{Float64,Float64,P}(+)                    OK  -> Junction{Float64, Float64, (:a, :b), typeof(+)}
+  Junction{Float64,Float64,P}(Float64) (Type fold)  OK  -> Junction{Float64, Float64, (:a, :b), Type{Float64}}
+  Junction{Float64,Float64,P,typeof(+)}(+)          OK  -> Junction{Float64, Float64, (:a, :b), typeof(+)}
+  SumJunction{Float64,P}()                          OK  -> Junction{Float64, Float64, (:a, :b), typeof(+)}
+  Or{P}()                                           OK  -> Junction{Bool, Bool, (:a, :b), typeof(|)}
+  And{P}()                                          OK  -> Junction{Bool, Bool, (:a, :b), typeof(&)}
+  Pack{Float64,P}()                                 OK  -> Junction{Float64, SVector{2, Float64}, (:a, :b), typeof(Redstone.Library.pack)}
+  Unpack{Float64,P}()                               OK  -> Unpack{Float64, (:a, :b)}
+== P = (:a, :a)
+  Junction{Float64,Float64,P}(+)                    ERR -> ArgumentError: ArgumentError: Junction takes distinct input names; got (:a, :a).
+  Junction{Float64,Float64,P}(Float64) (Type fold)  ERR -> ArgumentError: ArgumentError: Junction takes distinct input names; got (:a, :a).
+  Junction{Float64,Float64,P,typeof(+)}(+)          ERR -> ArgumentError: ArgumentError: Junction takes distinct input names; got (:a, :a).
+  SumJunction{Float64,P}()                          ERR -> ArgumentError: ArgumentError: Junction takes distinct input names; got (:a, :a).
+  Or{P}()                                           ERR -> ArgumentError: ArgumentError: Junction takes distinct input names; got (:a, :a).
+  And{P}()                                          ERR -> ArgumentError: ArgumentError: Junction takes distinct input names; got (:a, :a).
+  Pack{Float64,P}()                                 ERR -> ArgumentError: ArgumentError: Junction takes distinct input names; got (:a, :a).
+  Unpack{Float64,P}()                               ERR -> ArgumentError: ArgumentError: Unpack takes distinct output names; got (:a, :a).
+== P = (:a, 1)
+  Junction{Float64,Float64,P}(+)                    ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got (:a, 1).
+  Junction{Float64,Float64,P}(Float64) (Type fold)  ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got (:a, 1).
+  Junction{Float64,Float64,P,typeof(+)}(+)          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got (:a, 1).
+  SumJunction{Float64,P}()                          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got (:a, 1).
+  Or{P}()                                           ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got (:a, 1).
+  And{P}()                                          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got (:a, 1).
+  Pack{Float64,P}()                                 ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got (:a, 1).
+  Unpack{Float64,P}()                               ERR -> ArgumentError: ArgumentError: Unpack takes a count or at least one output name; got (:a, 1).
+== P = (1, 2)
+  Junction{Float64,Float64,P}(+)                    ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got (1, 2).
+  Junction{Float64,Float64,P}(Float64) (Type fold)  ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got (1, 2).
+  Junction{Float64,Float64,P,typeof(+)}(+)          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got (1, 2).
+  SumJunction{Float64,P}()                          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got (1, 2).
+  Or{P}()                                           ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got (1, 2).
+  And{P}()                                          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got (1, 2).
+  Pack{Float64,P}()                                 ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got (1, 2).
+  Unpack{Float64,P}()                               ERR -> ArgumentError: ArgumentError: Unpack takes a count or at least one output name; got (1, 2).
+== P = (1, :a)
+  Junction{Float64,Float64,P}(+)                    ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got (1, :a).
+  Junction{Float64,Float64,P}(Float64) (Type fold)  ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got (1, :a).
+  Junction{Float64,Float64,P,typeof(+)}(+)          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got (1, :a).
+  SumJunction{Float64,P}()                          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got (1, :a).
+  Or{P}()                                           ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got (1, :a).
+  And{P}()                                          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got (1, :a).
+  Pack{Float64,P}()                                 ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got (1, :a).
+  Unpack{Float64,P}()                               ERR -> ArgumentError: ArgumentError: Unpack takes a count or at least one output name; got (1, :a).
+== P = ("a", "b")
+  Junction{Float64,Float64,P}(+)                    ERR -> TypeError: TypeError: in Type, in parameter, expected Type, got a value of type Tuple{String, String}
+  Junction{Float64,Float64,P}(Float64) (Type fold)  ERR -> TypeError: TypeError: in Type, in parameter, expected Type, got a value of type Tuple{String, String}
+  Junction{Float64,Float64,P,typeof(+)}(+)          ERR -> TypeError: TypeError: in Type, in parameter, expected Type, got a value of type Tuple{String, String}
+  SumJunction{Float64,P}()                          ERR -> TypeError: TypeError: in Type, in parameter, expected Type, got a value of type Tuple{String, String}
+  Or{P}()                                           ERR -> TypeError: TypeError: in Type, in parameter, expected Type, got a value of type Tuple{String, String}
+  And{P}()                                          ERR -> TypeError: TypeError: in Type, in parameter, expected Type, got a value of type Tuple{String, String}
+  Pack{Float64,P}()                                 ERR -> TypeError: TypeError: in Type, in parameter, expected Type, got a value of type Tuple{String, String}
+  Unpack{Float64,P}()                               ERR -> TypeError: TypeError: in Type, in parameter, expected Type, got a value of type Tuple{String, String}
+== P = :a (bare symbol)
+  Junction{Float64,Float64,P}(+)                    ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got :a.
+  Junction{Float64,Float64,P}(Float64) (Type fold)  ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got :a.
+  Junction{Float64,Float64,P,typeof(+)}(+)          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got :a.
+  SumJunction{Float64,P}()                          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got :a.
+  Or{P}()                                           ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got :a.
+  And{P}()                                          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got :a.
+  Pack{Float64,P}()                                 ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got :a.
+  Unpack{Float64,P}()                               ERR -> ArgumentError: ArgumentError: Unpack takes a count or at least one output name; got :a.
+== P = Tuple{} (a type)
+  Junction{Float64,Float64,P}(+)                    ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got Tuple{}.
+  Junction{Float64,Float64,P}(Float64) (Type fold)  ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got Tuple{}.
+  Junction{Float64,Float64,P,typeof(+)}(+)          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got Tuple{}.
+  SumJunction{Float64,P}()                          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got Tuple{}.
+  Or{P}()                                           ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got Tuple{}.
+  And{P}()                                          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got Tuple{}.
+  Pack{Float64,P}()                                 ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got Tuple{}.
+  Unpack{Float64,P}()                               ERR -> ArgumentError: ArgumentError: Unpack takes a count or at least one output name; got Tuple{}.
+== P = (:a, (:b,))
+  Junction{Float64,Float64,P}(+)                    ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got (:a, (:b,)).
+  Junction{Float64,Float64,P}(Float64) (Type fold)  ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got (:a, (:b,)).
+  Junction{Float64,Float64,P,typeof(+)}(+)          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got (:a, (:b,)).
+  SumJunction{Float64,P}()                          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got (:a, (:b,)).
+  Or{P}()                                           ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got (:a, (:b,)).
+  And{P}()                                          ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got (:a, (:b,)).
+  Pack{Float64,P}()                                 ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got (:a, (:b,)).
+  Unpack{Float64,P}()                               ERR -> ArgumentError: ArgumentError: Unpack takes a count or at least one output name; got (:a, (:b,)).
+== P = (Symbol(""),)
+  Junction{Float64,Float64,P}(+)                    OK  -> Junction{Float64, Float64, (Symbol(""),), typeof(+)}
+  Junction{Float64,Float64,P}(Float64) (Type fold)  OK  -> Junction{Float64, Float64, (Symbol(""),), Type{Float64}}
+  Junction{Float64,Float64,P,typeof(+)}(+)          OK  -> Junction{Float64, Float64, (Symbol(""),), typeof(+)}
+  SumJunction{Float64,P}()                          OK  -> Junction{Float64, Float64, (Symbol(""),), typeof(+)}
+  Or{P}()                                           OK  -> Junction{Bool, Bool, (Symbol(""),), typeof(|)}
+  And{P}()                                          OK  -> Junction{Bool, Bool, (Symbol(""),), typeof(&)}
+  Pack{Float64,P}()                                 OK  -> Junction{Float64, SVector{1, Float64}, (Symbol(""),), typeof(Redstone.Library.pack)}
+  Unpack{Float64,P}()                               OK  -> Unpack{Float64, (Symbol(""),)}
+== P = (Symbol("a/b"),)
+  Junction{Float64,Float64,P}(+)                    OK  -> Junction{Float64, Float64, (Symbol("a/b"),), typeof(+)}
+  Junction{Float64,Float64,P}(Float64) (Type fold)  OK  -> Junction{Float64, Float64, (Symbol("a/b"),), Type{Float64}}
+  Junction{Float64,Float64,P,typeof(+)}(+)          OK  -> Junction{Float64, Float64, (Symbol("a/b"),), typeof(+)}
+  SumJunction{Float64,P}()                          OK  -> Junction{Float64, Float64, (Symbol("a/b"),), typeof(+)}
+  Or{P}()                                           OK  -> Junction{Bool, Bool, (Symbol("a/b"),), typeof(|)}
+  And{P}()                                          OK  -> Junction{Bool, Bool, (Symbol("a/b"),), typeof(&)}
+  Pack{Float64,P}()                                 OK  -> Junction{Float64, SVector{1, Float64}, (Symbol("a/b"),), typeof(Redstone.Library.pack)}
+  Unpack{Float64,P}()                               OK  -> Unpack{Float64, (Symbol("a/b"),)}
+== P = (:in1, :in1)
+  Junction{Float64,Float64,P}(+)                    ERR -> ArgumentError: ArgumentError: Junction takes distinct input names; got (:in1, :in1).
+  Junction{Float64,Float64,P}(Float64) (Type fold)  ERR -> ArgumentError: ArgumentError: Junction takes distinct input names; got (:in1, :in1).
+  Junction{Float64,Float64,P,typeof(+)}(+)          ERR -> ArgumentError: ArgumentError: Junction takes distinct input names; got (:in1, :in1).
+  SumJunction{Float64,P}()                          ERR -> ArgumentError: ArgumentError: Junction takes distinct input names; got (:in1, :in1).
+  Or{P}()                                           ERR -> ArgumentError: ArgumentError: Junction takes distinct input names; got (:in1, :in1).
+  And{P}()                                          ERR -> ArgumentError: ArgumentError: Junction takes distinct input names; got (:in1, :in1).
+  Pack{Float64,P}()                                 ERR -> ArgumentError: ArgumentError: Junction takes distinct input names; got (:in1, :in1).
+  Unpack{Float64,P}()                               ERR -> ArgumentError: ArgumentError: Unpack takes distinct output names; got (:in1, :in1).
+== P = (:y, :u)
+  Junction{Float64,Float64,P}(+)                    OK  -> Junction{Float64, Float64, (:y, :u), typeof(+)}
+  Junction{Float64,Float64,P}(Float64) (Type fold)  OK  -> Junction{Float64, Float64, (:y, :u), Type{Float64}}
+  Junction{Float64,Float64,P,typeof(+)}(+)          OK  -> Junction{Float64, Float64, (:y, :u), typeof(+)}
+  SumJunction{Float64,P}()                          OK  -> Junction{Float64, Float64, (:y, :u), typeof(+)}
+  Or{P}()                                           OK  -> Junction{Bool, Bool, (:y, :u), typeof(|)}
+  And{P}()                                          OK  -> Junction{Bool, Bool, (:y, :u), typeof(&)}
+  Pack{Float64,P}()                                 OK  -> Junction{Float64, SVector{2, Float64}, (:y, :u), typeof(Redstone.Library.pack)}
+  Unpack{Float64,P}()                               OK  -> Unpack{Float64, (:y, :u)}
+== Other routes
+Or{:armed}()                                        ERR -> ArgumentError: ArgumentError: Junction takes a count or at least one input name; got :armed.
+Pack{Float64,2,2}() (three params, no fold)         ERR -> MethodError: MethodError: no method matching Junction{Float64, SVector{2, Float64}, 2, typeof(Redstone.Library.pack)}()
+The type `Junction{Float64, SVector{2, Float64}, 2, t
+Pack{Float64,(:h,:V),2}(pack)                       OK  -> Junction{Float64, SVector{2, Float64}, (:h, :V), typeof(Redstone.Library.pack)}
+Pack{Float64,(:h,:V),3}(pack) (disagree)            OK  -> Junction{Float64, SVector{3, Float64}, (:h, :V), typeof(Redstone.Library.pack)}
+Pack{Float64,2,3}(pack) (disagree)                  OK  -> Junction{Float64, SVector{3, Float64}, 2, typeof(Redstone.Library.pack)}
+Pack{Float64,(:h,:V)}(pack)                         ERR -> MethodError: MethodError: no method matching (Junction{Float64, SVector{N, Float64}, (:h, :V), typeof(Redstone.Library.pack)} where N)(::typeof(Redstone.Library.pack))
+The t
+Junction(+) bare                                    ERR -> MethodError: MethodError: no method matching Junction(::typeof(+))
+The type `Junction` exists, but no method is defined for this combination of argument types when trying to
+Junction{Float64}(+)                                ERR -> MethodError: MethodError: no method matching (Junction{Float64})(::typeof(+))
+The type `Junction{Float64}` exists, but no method is defined for this combination of argument 
+Junction{Float64,Float64}(+)                        ERR -> MethodError: MethodError: no method matching (Junction{Float64, Float64})(::typeof(+))
+The type `Junction{Float64, Float64}` exists, but no method is defined for this combin
+Unpack{Float64}()                                   ERR -> MethodError: MethodError: no method matching (Unpack{Float64})()
+The type `Unpack{Float64}` exists, but no method is defined for this combination of argument types when tryi
+Unpack()                                            ERR -> MethodError: MethodError: no method matching Unpack()
+The type `Unpack` exists, but no method is defined for this combination of argument types when trying to construct it.
+Unpack{Float64,0}.instance (singleton bypass)       OK  -> Unpack{Float64, 0}
+SumJunction{Float64,(:a,:b)}(+) (fold given)        OK  -> Junction{Float64, Float64, (:a, :b), typeof(+)}
+SumJunction{Float64,(:a,:b)}(-) (other fold, alias type)ERR -> MethodError: MethodError: Cannot `convert` an object of type typeof(-) to an object of type typeof(+)
+The function `convert` exists, but no method is defined for this combin
+convert(Junction{...,0,...}, j)                     ERR -> MethodError: MethodError: Cannot `convert` an object of type 
+  Junction{Float64,Float64,2,typeof(+)} to an object of type 
+  Junction{Float64,Float64,0,typeof(+)}
+The funct
+== typeof checks
+Junction{Float64, SVector{2, Float64}, (:h, :V), typeof(Redstone.Library.pack)}
+Junction{Float64, SVector{2, Float64}, 2, typeof(Redstone.Library.pack)}
+true
+isconcretetype(Pack{Float64,2}) = false
+isconcretetype(SumJunction{Float64,2}) = true

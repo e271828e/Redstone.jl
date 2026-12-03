@@ -1,0 +1,43 @@
+MA Pack's length under names fixed at 2 | exit 1 | 474s
+     library | 3709 1 3710 4m49.4s
+     build | 528 528 54.5s
+    red at test/test_library.jl:1004
+MB Pack's length under a count fixed at 2 | exit 1 | 475s
+     library | 3709 1 3710 4m50.1s
+     build | 528 528 54.4s
+    red at test/test_library.jl:980
+MC an empty tuple admitted as names | exit 1 | 477s
+     library | 3698 12 3710 4m52.4s
+     build | 528 528 54.4s
+    red at test/test_library.jl:947
+    red at test/test_library.jl:948
+MD names resolved in reverse | exit 1 | 477s
+     library | 3702 8 3710 4m51.7s
+     build | 528 528 54.7s
+    red at test/test_library.jl:1009
+    red at test/test_library.jl:1014
+    red at test/test_library.jl:1045
+    red at test/test_library.jl:1047
+    red at test/test_library.jl:918
+    red at test/test_library.jl:920
+    red at test/test_library.jl:926
+    red at test/test_library.jl:998
+ME the unpack's stage takes its names reversed | exit 1 | 476s
+     library | 3701 9 3710 4m51.0s
+     build | 528 528 54.5s
+    red at test/test_library.jl:1023
+    red at test/test_library.jl:1032
+    red at test/test_library.jl:1036
+    red at test/test_library.jl:1037
+    red at test/test_library.jl:1047
+    red at test/test_library.jl:1050
+    red at test/test_library.jl:1053
+    red at test/test_library.jl:3677
+    red at test/test_library.jl:3687
+MF a count of any Integer type admitted | exit 0 | 474s
+     library | 3710 3710 4m49.2s
+     build | 528 528 54.6s
+MG a named unpack's vector length fixed at 2 | exit 0 | 476s
+     library | 3710 3710 4m51.4s
+     build | 528 528 54.6s
+driver exit 0
