@@ -49,10 +49,10 @@ in the `src/model.jl` entry.
   the class, and the store decides the tier. It records
   `StatelessWithoutOutputs` and runs the pinned-entry check, both from D-263,
   and holds `IllegalPortType`'s `:mark_on_port` arm, a `NoFeedthrough` in
-  `y_types`, its nested-marker arm over either marker (D-265) and its
-  not-a-type arm, a contract declared `nothing` kept as one bare entry for
-  it, all on both tiers, each input entry read under its top `NoFeedthrough`
-  (§8.2).
+  `y_types`, its nested-marker arm over either marker (D-265), its arm for
+  a marker without its type and its not-a-type arm, a contract declared
+  `nothing` kept as one bare entry for it, all on both tiers, each input
+  entry read under its top `NoFeedthrough` (§8.2).
 - Beside it the shape helper `store_fields`, a store's pairs in the keyed form,
   a bare store's one pair under its letter `x`, `s` or `m` and none for
   `nothing`, which build.jl reuses (D-438). The store isbits check
@@ -826,7 +826,8 @@ D-455, D-460, D-461.
     and pins a mutable type's parameters (D-263). An entry that is no type
     passes through it as written, for the walk's refusal in assembly.jl (§8.2).
   - `retype_value` is the value counterpart of `retype`, over `_leaf_values`.
-  - `_holds_marker` finds either marker below the top.
+  - `_holds_marker` finds either marker below the top, and
+    `_marker_without_type` either marker with no one type under it (§8.2).
 - The shape walk `nleaves`, `leaf_types` and `leaf_eltypes`, the last fixing the
   order of a cell's per-eltype offsets.
 - `StopFlag`, the stop-request enum, beside `Pinned` (D-316).

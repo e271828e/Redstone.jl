@@ -248,6 +248,15 @@ _withholds(@nospecialize(P)) = P isa DataType && P.name === Base.typename(NoFeed
 # An entry with its top `NoFeedthrough` stripped, any other entry as written.
 _unmarked(@nospecialize(P)) = _withholds(P) ? P.parameters[1] : P
 
+# Either marker with no one type under it, as `Pinned` alone or
+# `NoFeedthrough{<:Real}`. Unrefused, it would read as an abstract entry.
+function _marker_without_type(@nospecialize(P))
+    P isa UnionAll || return false
+    body = Base.unwrap_unionall(P)
+    body isa DataType && (body.name === Base.typename(Pinned) ||
+                          body.name === Base.typename(NoFeedthrough))
+end
+
 # Either marker below the top of an entry, in a type parameter at any depth: the
 # parameter-position pin D-263 rejected, refused as `IllegalPortType` (D-265).
 # Read on the declaration as written, so a top `Pinned{Q}` is checked on `Q`.

@@ -940,7 +940,7 @@ Base.@kwdef struct IllegalPortType <: Diagnostic
     declared::Any                            # the offending type; the value itself under :not_a_type
     reason::Symbol = :no_leaves              # :no_leaves | :mutable | :handle_at_root | :nested_marker |
                                              # :stop_flag_nested | :stop_flag_at_root | :not_a_type |
-                                             # :mark_on_port
+                                             # :mark_on_port | :marker_without_type
     position::Any = nothing                  # :mutable — the dotted position of the mutable type, "" for the port itself
 end
 path(d::IllegalPortType) = d.path
@@ -962,6 +962,9 @@ function message(d::IllegalPortType)
         return "$(_at_path(d.path)): $site declares $(d.declared) — `NoFeedthrough` marks an " *
                "input that no output stage reads, so it belongs on a `u_types` entry; a port " *
                "computed from state alone is returned from `y_state` (§5.3, §8.2)"
+    d.reason === :marker_without_type &&
+        return "$(_at_path(d.path)): $site declares $(d.declared), a marker with no one type " *
+               "under it — a marker wraps the entry's type, as in `NoFeedthrough{Float64}` (§8.2)"
     d.reason === :mutable &&
         return "$(_at_path(d.path)): $site declares $(d.declared), which is " *
                "mutable$(d.position == "" ? "" : " at `$(d.position)`") — a port value is " *

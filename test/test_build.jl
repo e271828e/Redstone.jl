@@ -2641,6 +2641,13 @@ u_types(::LateOwnTupleReader) = (a = Float64, b = NoFeedthrough{Float64})
 y_types(::LateOwnTupleReader) = Float64
 y_feedthrough(::LateOwnTupleReader, (; u, t)) = t > 0.05 ? u.a + OWN_TUPLE.b : u.a
 x_deriv(::LateOwnTupleReader, (; u)) = u.b
+# A marker with no one type under it, the entry given as the type parameter.
+struct TypelessMarker{M} <: AbstractComponent end
+x_init(::TypelessMarker) = 0.0
+u_types(::TypelessMarker{M}) where {M} = (a = M,)
+y_types(::TypelessMarker) = Float64
+y_state(::TypelessMarker, (; x)) = x
+x_deriv(::TypelessMarker, _) = 0.0
 # The mark misplaced: on an output, and below the top of an input entry.
 struct MarkedPort <: AbstractComponent end
 x_init(::MarkedPort) = nothing
@@ -2725,6 +2732,14 @@ function build_input_mark()
         @test d isa IllegalPortType && d.reason === :nested_marker
         d = only(filter(d -> d isa IllegalPortType, diagnostics(failure(() -> build(single(DoubleMark()))))))
         @test d isa IllegalPortType && d.reason === :nested_marker
+    end
+
+    @testset "a marker written without its type is refused as one, never read as an abstract entry (§8.2)" begin
+        for M in (NoFeedthrough, Pinned, NoFeedthrough{<:Real}, NoFeedthrough{Pinned})
+            d = only(filter(d -> d isa IllegalPortType, diagnostics(failure(() -> build(TypelessMarker{M}())))))
+            @test d isa IllegalPortType && d.reason === :marker_without_type
+            @test d.site === :face && d.name === :a && d.declared === M
+        end
     end
 end
 

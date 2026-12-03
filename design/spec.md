@@ -3075,7 +3075,9 @@ either tier. The marker has three rules.
   **Over `Pinned` it stands outermost**, as in
   `NoFeedthrough{Pinned{Float64}}`, since it describes the face and `Pinned`
   the value ([D-500][d-500]). Either marker below the top of an entry is
-  `IllegalPortType`, a `NoFeedthrough` under `Pinned` included.
+  `IllegalPortType`, a `NoFeedthrough` under `Pinned` included. So is either
+  marker written without its type, as `NoFeedthrough` alone, which would
+  otherwise read as an abstract entry.
 - **`NoFeedthrough` on an entry of `y_types` is `IllegalPortType`**
   ([D-500][d-500]). A port computed from state alone is returned from
   `y_state`.
@@ -16376,8 +16378,10 @@ collection ([§9.2][s9-2], [D-250][d-250]).
   `:handle_at_root` (an [opaque leaf](#g-opaque-leaf) at a root input),
   `:nested_marker` (a
   `Pinned` or `NoFeedthrough` marker below the top of the entry,
-  [D-265][d-265], [D-500][d-500]) and `:mark_on_port` (`NoFeedthrough` on an
-  entry of `y_types`, [D-500][d-500]). Two more reasons concern stop requests
+  [D-265][d-265], [D-500][d-500]), `:mark_on_port` (`NoFeedthrough` on an
+  entry of `y_types`, [D-500][d-500]) and `:marker_without_type` (either
+  marker with no one type under it, as `Pinned` written alone). Two more
+  reasons concern stop requests
   ([§13.5][s13-5], [D-316][d-316]): `:stop_flag_nested`, a `StopFlag` leaf inside a
   port whose type is not `StopFlag` itself, and `:stop_flag_at_root`, a root
   input whose type carries a `StopFlag` anywhere. The last, `:not_a_type`, is

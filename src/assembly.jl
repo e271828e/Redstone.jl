@@ -795,6 +795,11 @@ function classify_tier(path::String, @nospecialize(comp), diags::Vector{Diagnost
                 continue
             end
             P = _unmarked(written)
+            if _marker_without_type(P)
+                push!(diags, IllegalPortType(path = path, site = site, name = entry_name,
+                                             declared = written, reason = :marker_without_type))
+                continue
+            end
             if !(P isa Type)
                 push!(diags, IllegalPortType(path = path, site = site, name = entry_name,
                                              declared = P, reason = :not_a_type))

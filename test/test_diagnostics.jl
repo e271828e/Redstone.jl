@@ -1547,6 +1547,10 @@ function diagnostics_kind_set()
         @test occursin("belongs on a `u_types` entry",
                        message(IllegalPortType(path = "a", site = :port, name = :y,
                                                declared = NoFeedthrough{Float64}, reason = :mark_on_port)))
+        @test endswith(message(IllegalPortType(path = "a", site = :face, name = :v,
+                                               declared = Pinned, reason = :marker_without_type)),
+                       "a marker with no one type under it — a marker wraps the entry's type, " *
+                       "as in `NoFeedthrough{Float64}` (§8.2)")
 
         # The checkpoint's kinds read for both doors, `restore!` and replay's entry
         # pass, since the kind carries no operation (D-274): the checkpoint, never
