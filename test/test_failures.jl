@@ -106,6 +106,20 @@ struct ThrowingSettle <: FrameHooks end
 frame_top!(::ThrowingSettle) = false
 settled!(::ThrowingSettle) = error("the settle hook failed")
 
+# A stage behind a call, and a stage the compiler inlines that throws on a late
+# branch. The compiler drops a cursor store that no call can read before the
+# next store overwrites it (§13.4, D-502). Between two stages behind a call,
+# the inlined one is where the first stage's name would outlive its dispatch.
+struct BehindCall <: AbstractComponent end
+x_init(::BehindCall) = nothing
+y_types(::BehindCall) = (q = Float64,)
+@noinline y_state(::BehindCall, (; t)) = (q = t,)
+
+struct LateInlinedThrow <: AbstractComponent end
+x_init(::LateInlinedThrow) = nothing
+y_types(::LateInlinedThrow) = (q = Float64,)
+@inline y_state(::LateInlinedThrow, (; t)) = t < 0.05 ? (q = 1.0,) : throw(Detonated())
+
 # --- §9.5's always-on check at the write (D-235) --------------------------------
 # Every fixture below conforms on the branch the probe sees at `t = 0` and
 # diverges on the one a later frame takes — the case the probe cannot reach and
@@ -246,6 +260,15 @@ function failures_runtime()
         @test err isa StepError{ErrorException}
         @test err.cursor == CursorFrame(nothing, :none, :round, 1)
         @test err.boundary == 3 && err.host === :loop
+    end
+
+    @testset "a throw in an inlined stage names it, not the stage behind a call before it (§13.4, D-502)" begin
+        sim = Simulation(Group((before = BehindCall(), late = LateInlinedThrow(), after = BehindCall()));
+                         Δt_frame = 1//10)
+        init!(sim)
+        err = failure(() -> run!(sim; t_end = 5.0))
+        @test err isa StepError{Detonated}
+        @test err.cursor.path == "late" && err.cursor.fn === :y_state
     end
 
     @testset "a throw mid-integration names the component, `x_deriv` and the stage (§13.4)" begin
