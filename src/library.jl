@@ -66,7 +66,6 @@ end
 # A type as the fold, `Junction{Int, Float64, 1}(Float64)`, is held as `Type{T}`
 # and not as `DataType`, which fixes no method and would dispatch at every call.
 (::Type{Junction{In, Out, P}})(f::Type{T}) where {In, Out, P, T} = Junction{In, Out, P, Type{T}}(f)
-(::Type{Junction{In, Out}})(f, port_names::Symbol...) where {In, Out} = Junction{In, Out, port_names}(f)
 
 # Design: §6.2, D-437.
 """
@@ -115,9 +114,9 @@ pack(args...) = SVector(args)
 # The fold is the named function `pack` and not `SVector`, whose type is a
 # `UnionAll` that fixes no method, so the sweep would dispatch on it at every
 # call and allocate.
-# The alias carries the vector's length `N` beside the inputs' count or names
-# `P`, since an alias cannot compute the length of the names. `Pack{V, N}` is
-# therefore a `UnionAll` over `P`, and the constructors keep the two agreeing.
+# The alias carries the vector's length `N` after the inputs' count or names
+# `P`, since an alias cannot compute the length of the names. `Pack{V, P}` is
+# therefore a `UnionAll` over `N`, which the constructor fills.
 """
     Pack{V, N}() -> Pack{V, N}
 
@@ -129,19 +128,14 @@ output `y` an `SVector{N, V}`.
 
 See also [`Unpack`](@ref).
 """
-const Pack{V, N, P} = Junction{V, SVector{N, V}, P, typeof(pack)}
+const Pack{V, P, N} = Junction{V, SVector{N, V}, P, typeof(pack)}
 
 (::Type{SumJunction{V, N}})() where {V, N} = SumJunction{V, N}(+)
 (::Type{Or{N}})() where {N} = Or{N}(|)
 (::Type{And{N}})() where {N} = And{N}(&)
-# `Pack{V, N}()` takes a count alone. Names there would be the vector's length
-# too, a type the build fails on with a raw `TypeError`.
-(::Type{Pack{V, N}})() where {V, N} = N isa Int ? Pack{V, N, N}(pack) : throw(ArgumentError(
-    "Pack{V, N}() takes a count; got $(repr(N)). Names go in the arguments, as in Pack{V}(:a, :b)."))
-(::Type{SumJunction{V}})(port_names::Symbol...) where {V} = SumJunction{V, port_names}(+)
-(::Type{Or})(port_names::Symbol...) = Or{port_names}(|)
-(::Type{And})(port_names::Symbol...) = And{port_names}(&)
-(::Type{Pack{V}})(port_names::Symbol...) where {V} = Pack{V, length(port_names), port_names}(pack)
+# The vector's length is the names' count, or the count itself. A `P` that is
+# neither passes through to the junction's check, which refuses it.
+(::Type{Pack{V, P}})() where {V, P} = Pack{V, P, P isa Tuple ? length(P) : P}(pack)
 
 x_init(::Junction) = nothing
 function u_types(::Junction{In, Out, P}) where {In, Out, P}
@@ -225,7 +219,6 @@ struct Unpack{V, P} <: AbstractComponent
         new{V, P}()
     end
 end
-(::Type{Unpack{V}})(port_names::Symbol...) where {V} = Unpack{V, port_names}()
 x_init(::Unpack) = nothing
 u_types(::Unpack{V, P}) where {V, P} = SVector{length(resolve_names(Val(:out), Val(P))), V}
 function y_types(::Unpack{V, P}) where {V, P}

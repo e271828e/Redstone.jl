@@ -63,7 +63,7 @@ round_trip_model() =
 # A pack into an unpack, both with named ports, under the root inputs `h` and
 # `V` and the root outputs `δe` and `δt`.
 named_round_trip_root() =
-    Group((; p = Pack{Float64}(:h, :V), u = Unpack{Float64}(:δe, :δt));
+    Group((; p = Pack{Float64, (:h, :V)}(), u = Unpack{Float64, (:δe, :δt)}());
           input_wires = ("h" => "p/h", "V" => "p/V"), local_wires = ("p/y" => "u/u",),
           output_wires = ("u/δe" => "δe", "u/δt" => "δt"))
 
@@ -915,31 +915,31 @@ function test_library()
     end
 
     @testset "names in place of a count name a junction's inputs, and the fold takes them in the names' order (§13.7, §6.2, D-311)" begin
-        @test u_types(SumJunction{Float64}(:aero, :thrust)) == (aero = Float64, thrust = Float64)
-        @test typeof(SumJunction{Float64}(:aero, :thrust)) === Junction{Float64, Float64, (:aero, :thrust), typeof(+)}
-        @test u_types(Or(:low_fuel, :overheat)) == (low_fuel = Bool, overheat = Bool)
-        @test typeof(Or(:low_fuel, :overheat)) === Junction{Bool, Bool, (:low_fuel, :overheat), typeof(|)}
-        @test typeof(And(:armed, :ready)) === Junction{Bool, Bool, (:armed, :ready), typeof(&)}
-        @test u_types(And(:armed)) == (armed = Bool,)
-        named = Junction{Float64, Float64}((a, b, c) -> 100a + 10b + c, :hundreds, :tens, :units)
+        @test u_types(SumJunction{Float64, (:aero, :thrust)}()) == (aero = Float64, thrust = Float64)
+        @test typeof(SumJunction{Float64, (:aero, :thrust)}()) === Junction{Float64, Float64, (:aero, :thrust), typeof(+)}
+        @test u_types(Or{(:low_fuel, :overheat)}()) == (low_fuel = Bool, overheat = Bool)
+        @test typeof(Or{(:low_fuel, :overheat)}()) === Junction{Bool, Bool, (:low_fuel, :overheat), typeof(|)}
+        @test typeof(And{(:armed, :ready)}()) === Junction{Bool, Bool, (:armed, :ready), typeof(&)}
+        @test u_types(And{(:armed,)}()) == (armed = Bool,)
+        named = Junction{Float64, Float64, (:hundreds, :tens, :units)}((a, b, c) -> 100a + 10b + c)
         @test named isa Junction{Float64, Float64, (:hundreds, :tens, :units)}
         @test u_types(named) == (hundreds = Float64, tens = Float64, units = Float64)
         @test y_feedthrough(named, (; u = (hundreds = 1.0, tens = 2.0, units = 3.0))) == 123.0
         # A type as the fold is held as `Type{T}` under names too.
-        @test typeof(Junction{Int, Float64}(Float64, :n)) === Junction{Int, Float64, (:n,), Type{Float64}}
+        @test typeof(Junction{Int, Float64, (:n,)}(Float64)) === Junction{Int, Float64, (:n,), Type{Float64}}
     end
 
     @testset "a junction and an unpack refuse a count below one, no name, a repeated name and a parameter that is neither, at construction (§13.7)" begin
         below_one = (() -> SumJunction{Float64, 0}(), () -> Or{-1}(), () -> And{0}(), () -> Pack{Float64, 0}(),
                      () -> Junction{Float64, Float64, 0}(+), () -> Unpack{Float64, 0}())
-        unnamed = (() -> SumJunction{Float64}(), () -> Or(), () -> And(), () -> Pack{Float64}(),
-                   () -> Junction{Float64, Float64}(+), () -> Unpack{Float64}())
-        repeated = (() -> SumJunction{Float64}(:a, :b, :a), () -> Or(:a, :a), () -> And(:a, :a),
-                    () -> Pack{Float64}(:h, :V, :h), () -> Junction{Float64, Float64}(+, :a, :a),
-                    () -> SumJunction{Float64, (:a, :a)}(), () -> Unpack{Float64}(:a, :a),
+        unnamed = (() -> SumJunction{Float64, ()}(), () -> Or{()}(), () -> And{()}(), () -> Pack{Float64, ()}(),
+                   () -> Junction{Float64, Float64, ()}(+), () -> Unpack{Float64, ()}())
+        repeated = (() -> SumJunction{Float64, (:a, :b, :a)}(), () -> Or{(:a, :a)}(), () -> And{(:a, :a)}(),
+                    () -> Pack{Float64, (:h, :V, :h)}(), () -> Junction{Float64, Float64, (:a, :a)}(+),
                     () -> Unpack{Float64, (:a, :a)}())
         neither = (() -> Junction{Float64, Float64, 2.0}(+), () -> Junction{Float64, Float64, (:a, 1)}(+),
-                   () -> SumJunction{Float64, :a}(), () -> Unpack{Float64, 2.0}(), () -> Unpack{Float64, (:a, 1)}())
+                   () -> SumJunction{Float64, :a}(), () -> Pack{Float64, 2.0}(), () -> Pack{Float64, :h}(),
+                   () -> Pack{Float64, (:h, 1)}(), () -> Unpack{Float64, 2.0}(), () -> Unpack{Float64, (:a, 1)}())
         # Each refusal names its own fault, so one check cannot stand in for another.
         for (constructors, fault) in ((below_one, "got the count"), (unnamed, "a count or at least one"),
                                       (repeated, "distinct"), (neither, "a count or at least one"))
@@ -952,11 +952,6 @@ function test_library()
         @test_throws "input" SumJunction{Float64, 0}()
         @test_throws "Unpack" Unpack{Float64, 0}()
         @test_throws "output" Unpack{Float64, 0}()
-        # A pack's braces take a count alone, since names there would be the vector's length too.
-        for N in ((:h, :V), 2.0, :h)
-            @test_throws ArgumentError Pack{Float64, N}()
-            @test_throws "Pack{V}(:a, :b)" Pack{Float64, N}()
-        end
     end
 
     @testset "the gates fold their inputs at `|` and `&` (§13.7, D-311)" begin
@@ -999,18 +994,21 @@ function test_library()
     end
 
     @testset "a pack under names takes them as its inputs and packs in their order, the junction still (§13.7, §14.10, D-311)" begin
-        named = Pack{Float64}(:h, :V)
+        named = Pack{Float64, (:h, :V)}()
         @test u_types(named) == (h = Float64, V = Float64)
         @test y_types(named) == SVector{2, Float64}
         @test typeof(named) === Junction{Float64, SVector{2, Float64}, (:h, :V), typeof(Redstone.Library.pack)}
-        @test named isa Pack{Float64, 2} && Pack{Float64, 2}() isa Pack{Float64, 2}
+        # Each form makes an instance of the type it is called on, the vector's length the alias's third parameter.
+        @test named isa Pack{Float64, (:h, :V)} && Pack{Float64, 2}() isa Pack{Float64, 2}
+        @test named isa Pack{Float64, (:h, :V), 2} && !(named isa Pack{Float64, 2})
+        @test typeof(Pack{Float64, (:V, :γ, :θ)}()) === Junction{Float64, SVector{3, Float64}, (:V, :γ, :θ), typeof(Redstone.Library.pack)}
         @test Redstone._alias(typeof(named)) == "Redstone.Library.Pack"
         sim = Simulation(pack_model(named, "h", "V"); Δt_frame = 1//10)
         init!(sim, set())
         step!(sim; t_plus = 0.3)
         @test isapprox(signal(sim, "p"), SVector(0.3, 2.0); atol = 1e-12)
         # The vector follows the names' order, not the wires'.
-        swapped = Simulation(pack_model(Pack{Float64}(:V, :h), "h", "V"); Δt_frame = 1//10)
+        swapped = Simulation(pack_model(Pack{Float64, (:V, :h)}(), "h", "V"); Δt_frame = 1//10)
         init!(swapped, set())
         step!(swapped; t_plus = 0.3)
         @test isapprox(signal(swapped, "p"), SVector(2.0, 0.3); atol = 1e-12)
@@ -1041,11 +1039,11 @@ function test_library()
     end
 
     @testset "an unpack under names takes them as its outputs, and a named round trip linearizes to the identity (§13.7, §14.10, D-313)" begin
-        named = Unpack{Float64}(:δe, :δt)
+        named = Unpack{Float64, (:δe, :δt)}()
         @test typeof(named) === Unpack{Float64, (:δe, :δt)}
         @test u_types(named) == SVector{2, Float64}
         @test y_types(named) == (δe = Float64, δt = Float64)
-        @test y_types(Unpack{Float64}(:δe)) == (δe = Float64,)
+        @test y_types(Unpack{Float64, (:δe,)}()) == (δe = Float64,)
         @test y_feedthrough(named, (; u = SVector(1.0, 2.0))) === (δe = 1.0, δt = 2.0)
         sim = Simulation(named_round_trip_root(); Δt_frame = 1//100)
         init!(sim, set(u = (h = 1.0, V = 2.0)))
