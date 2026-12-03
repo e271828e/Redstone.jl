@@ -68,7 +68,8 @@ the `:mutable` arm no longer catches it, and the comment on
 ## 2. What is settled
 
 The user settled these on 2026-12-03, on the coordinator's
-recommendation.
+recommendation. Section 8 withdraws change 1 of S1, and S2 with it, the
+same day.
 
 - **S1. Three changes, one increment.**
   1. A constructor check in `place!`. At every struct the walk rebuilds
@@ -219,3 +220,68 @@ code at `8f757f2b` and neither probed before the launch.
 The master tip may still gain one small fix to `src/declare.jl`,
 `src/diagnostics.jl` and the two test files, from the delta check of
 D-503's build. The patch is rebased on it before it is applied.
+
+## 8. The rescope, 2026-12-03
+
+The user ruled in another session, `signal-types`, while the prototype
+was in flight, and confirmed the ruling in the coordinator's session. It
+is not in the spec or the log at this writing. That session writes its
+record and the docs amendment, and builds it as an increment of its own.
+
+- **The store rebuilds a struct without calling its constructor.** The
+  struct arm of `_reconstruct_expr` and of `_mreconstruct_expr` is to emit
+  `Expr(:new, P, args...)` in place of `Expr(:call, P, args...)`. A gather
+  reads back a value its producer built, so no constructor runs in the
+  store or in the lift. `Q4` and `WR{T}` then rebuild.
+- **`probe_value`'s chain values only what the framework owns**: a real,
+  an enum, a static array, a `Tuple` and a `NamedTuple`. A struct's owner
+  states its value through a `probe_value` method. D-503 and D-505 are to
+  be superseded.
+- **The reason.** D-051, D-501, D-503, D-505 and change 1 each patched a
+  guess about a type the framework does not own. The user chose
+  strictness over the convenience.
+
+What it does to this increment:
+
+- **Change 1 of S1 leaves.** No constructor check enters `place!`, and no
+  reason is added for it. The first three types of section 1's table,
+  `Q4`, `WR{T}` and the struct with a `Char` field, behave after this
+  increment as the table has them, and take no pin from it.
+- **S2 falls.** The walk no longer calls a constructor, so the question
+  of which one has no object.
+- **The `Char` field goes to the other increment.** `Expr(:new, Char)`
+  returns garbage bits with no error on Julia 1.13.3, as that session
+  reports, so its refusal must land with the change of the struct arm.
+- **Changes 2 and 3 stand as S1 has them**, and so do S3 and S4.
+- **Section 3 loses four seams**: the check at a static-array node, the
+  `Char` field's reason, the check at each activation's cell types, and
+  the probe value's fixtures the check would refuse. The two seams
+  section 7 added go with them.
+- **The log entry rejects two alternatives, not three**: the `isbitstype`
+  rule at the root (S3), and pinning a coupled handle by rule. The docs
+  owe no sentence on what the walk needs of a struct, and Appendix C
+  gains one reason.
+- **Section 4's row for change 1 no longer applies.**
+
+What the coordinator did on the relay, before the user confirmed it:
+
+- **The prototyper saved its whole diff before removing anything**, as
+  `../Redstone.jl-worktrees/walk_refusals_probes/with_change1.patch`. It
+  then removed the constructor check, its reason, the position it had
+  given the `Char` node and their tests, and put back the fixtures it had
+  altered for the check alone.
+- **Three of its probes pass to the other increment**, which reads them
+  in place: `w01_arms`, `w01b_fieldvector_child` and `w03_vararg`, in the
+  same folder. Before the rescope the prototyper read the check as asked
+  at the struct arm alone, with a primitive node that is no leaf, such as
+  `Char`, reported under `:no_leaves` with its position.
+- **This increment lands first.** The other session cuts its prototype
+  from this increment's code commit, before the cold review, and takes a
+  review fix that touches `place!` or `src/leaves.jl` as a rebase. The
+  coordinator sends it the hash.
+
+A loose fix landed on master as `78d5d742` while the prototype ran. It
+regroups the root-input loop of `cell_layout` and changes the signature
+of `_root_input_cell`, with no change of behavior. The prototype's diff
+applies on it by a three-way check, and the patch is rebased on it and
+its tests run again before it is applied.

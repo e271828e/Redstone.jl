@@ -77,18 +77,21 @@ item changes what the spec says, the spec edit is part of the item.
   build, or takes a `MissingProbeValue` whose remedies cannot work. A
   struct with a `Char` field takes one that asks for type piracy. A
   `SizedVector`, and a field handle whose parameters a bound couples,
-  throw a raw `TypeError` from `retype`. The user settled three changes:
-  a constructor check in `place!`, a storage check in the mutability
-  test's static-array arm, and a refusal in place of `retype`'s raw
-  throw that names `Pinned`. Each of the first and the third adds a
-  reason to `IllegalPortType`. Stage reached: the analysis is recorded
-  with its probes, the rulings S1 to S4, the seams left for the readings
-  round and the checks' measured cost. The prototype is in flight in
-  `../Redstone.jl-worktrees/walk_refusals`, cut at `8f757f2b`, and the
-  readings round with the user comes next. The record is
+  throw a raw `TypeError` from `retype`. The user settled three changes
+  and withdrew the first the same day. The store is to rebuild a struct
+  without calling its constructor, in an increment of its own that
+  follows this one and also carries the `Char` field's refusal, so the
+  constructor check in `place!` is not built. This increment keeps two
+  changes: a storage check in the mutability test's static-array arm, and
+  a refusal in place of `retype`'s raw throw that names `Pinned`, with one
+  new reason of `IllegalPortType`. Stage reached: the analysis is recorded
+  with its probes, the rulings S1 to S4 and the checks' measured cost. The
+  prototype is in flight in `../Redstone.jl-worktrees/walk_refusals`, cut
+  at `8f757f2b` and reduced to the two changes, and the readings round
+  with the user comes next. The record is
   `design/increments/20261203_walk_refusals/notes_walk_refusals.md`, whose
-  section 7 has the launch. It precedes the API audit, whose friction
-  review would meet these types.
+  section 7 has the launch and section 8 the rescope. It precedes the API
+  audit, whose friction review would meet these types.
 - **The API audit.** The API is reviewed as a whole before the release: the
   friction review first, then the exported-name audit. Until the second
   runs the module exports nothing (D-226). It decides the export list, the
