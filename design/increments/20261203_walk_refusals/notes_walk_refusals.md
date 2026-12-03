@@ -5,7 +5,8 @@ item is the bullet "Placement refuses what the leaf walk cannot rebuild"
 of `../../pending.md`'s work order. Its two questions came out of the
 probe value increment's review as X2 and X3
 (`../20261202_probe_value/notes_probe_value.md`, section 10). Drafted on
-2026-12-03 at `5c7ae1ef`. No prototype exists yet. A fresh session launches it.
+2026-12-03 at `5c7ae1ef`. The prototype was launched the same day, as
+section 7 records.
 
 ## 1. What the analysis found
 
@@ -178,3 +179,43 @@ nothing.
   `isbitstype`.
 - `probes/p04_buildtime.jl`, `.out`: the checks' cost and the two builds.
 - `probes/p05_hasmethod.jl`, `.out`: one `hasmethod` call.
+
+## 7. The prototype's launch, 2026-12-03
+
+A coordinating session launched the prototype once D-503's code had
+landed as `8f757f2b`. The user was away and delegated the pipeline up to
+the readings round, which waits for them.
+
+- **The worktree** is `../Redstone.jl-worktrees/walk_refusals`, detached
+  at `8f757f2b`, with the root `Manifest.toml` copied in. The probes go to
+  `../Redstone.jl-worktrees/walk_refusals_probes/` and the prototyper's
+  notes to `../Redstone.jl-worktrees/walk_refusals_notes.md`.
+- **One high-tier agent prototypes the whole increment.** It edits `src/`
+  and `test/` alone and commits nothing.
+- **The prototyper hands the docs' wordings back as text.** They are the
+  sentence on what the walk needs of a struct, Appendix C's two reasons,
+  the log entry and the code map's entries. The coordinator lands them as
+  the docs commit once the user has ratified the readings. The user
+  agreed to this before leaving.
+- **The first build of a fresh process is measured**, before and after,
+  since section 4 leaves it unmeasured. The user agreed to this too.
+- **The log entry is D-506 or later.** D-504 went to the named ports and
+  D-505 to the vararg ruling on `probe_value`'s chain.
+
+The coordinator added two seams to section 3's list, both read off the
+code at `8f757f2b` and neither probed before the launch.
+
+- **Which arms of `_reconstruct_expr` the constructor check asks at.**
+  The function builds a value in four ways: a static array calls its type
+  on its elements, a `Tuple` is a literal, a `NamedTuple` takes one
+  tuple, and any other struct takes its fields positionally. Only the
+  first and the last call a constructor a user may have replaced.
+- **A vararg constructor.** D-505 found that
+  `Vec3(xs::Real...) = Vec3(promote(xs...)...)` recurses without end on a
+  call with no arguments. `hasmethod` is `true` for a vararg method, so
+  the prototyper probes what the walk's positional call reaches for such
+  a type, and whether `hasmethod` is a true witness there.
+
+The master tip may still gain one small fix to `src/declare.jl`,
+`src/diagnostics.jl` and the two test files, from the delta check of
+D-503's build. The patch is rebased on it before it is applied.

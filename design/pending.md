@@ -79,10 +79,12 @@ item changes what the spec says, the spec edit is part of the item.
   throw that names `Pinned`. Each of the first and the third adds a
   reason to `IllegalPortType`. Stage reached: the analysis is recorded
   with its probes, the rulings S1 to S4, the seams left for the readings
-  round and the checks' measured cost, and no prototype exists. A fresh
-  session launches it once the bullet above closes. The record is
-  `design/increments/20261203_walk_refusals/notes_walk_refusals.md`. It
-  precedes the API audit, whose friction review would meet these types.
+  round and the checks' measured cost. The prototype is in flight in
+  `../Redstone.jl-worktrees/walk_refusals`, cut at `8f757f2b`, and the
+  readings round with the user comes next. The record is
+  `design/increments/20261203_walk_refusals/notes_walk_refusals.md`, whose
+  section 7 has the launch. It precedes the API audit, whose friction
+  review would meet these types.
 - **The API audit.** The API is reviewed as a whole before the release: the
   friction review first, then the exported-name audit. Until the second
   runs the module exports nothing (D-226). It decides the export list, the
