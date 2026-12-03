@@ -367,3 +367,77 @@ U10's step, built in `../Redstone.jl-worktrees/named_ports_tracker`, cut at
   and raised nothing.
 
 What is left is U11's last two steps, the docstrings and then the records.
+
+## 11. The handover, 2026-12-03
+
+The first session, `pack-update-fable`, hands over at about 391k tokens of
+context. The successor is the session `pack-update-handover`. It reads this
+file, `../../pending.md`'s deviation bullet and the rules, never the old
+transcript.
+
+**The state at the tip.** Master is `ce9a73e5`. Origin holds step 1's first
+cut, `b270bb90` with its record `58bf4bb6`. Unpushed and this increment's:
+`0a3e4774` with `5d483b5a`, the braces, and `e3008fe9` with `ce9a73e5`, the
+tracker example. The push is the user's.
+
+**Step 3, the docstrings, is the first session's to land.** The user
+approved the drafts on 2026-12-03. The six docstrings and the aliases'
+parameter renamed `P` are built in
+`/Users/miguel/.julia/dev/Redstone.jl-worktrees/named_ports_docstrings`,
+cut at `ce9a73e5`, with the patch at
+`/Users/miguel/.julia/dev/Redstone.jl-worktrees/named_ports_docstrings_probes/landing.patch`.
+`design/tools/docstring_roster.jl` reads clean, and `claims.jl` in that
+probes folder checks each new sentence against the code. The gate and the
+whole docs build were running there at the handover. The first session
+lands the step with the bullet's sentence on the docstrings removed, adds
+the hash below, and tells the successor.
+
+**Step 4, the records, is the successor's.** It is proposed to the user
+before any edit, since the spec's wording is not settled, and it lands as
+one docs commit that retires the deviation bullet.
+
+- The spec. §6.2 says a junction has "N inputs of one type, `in1` to
+  `inN`". §13.7's paragraph "Arity and port types come from type
+  parameters" says `Junction{In, Out, N, F}` builds `(in1 = In, …, inN =
+  In)`, and its code sketch spells the struct and `SumJunction{V, N}`. A
+  search for `in1`, `Pack` and `Unpack` over `spec.md`, Appendix B
+  included, finds the rest. `rules/spec_rules.md` is read first.
+- The log. One new entry at the next free number, D-504 on 2026-12-03. Its
+  position is sections 2, 9 and 4 here: the port parameter is a count or a
+  tuple of names, on `Junction` and on `Unpack`; the braces are its one
+  spelling; `Pack{V, P, N}`; the construction-time check. Its rejected
+  alternatives are a separate `NamedPack`; `Pack` as its own struct; the
+  names as arguments, U3, with C3's refusal on `Pack`'s braces; and sugar
+  kept beside the braces. D-311's position says `(in1 = In, …, inN = In)`,
+  so `rules/log_rules.md` decides whether it takes an annotation.
+- `../../companions/library_inventory.md`, the row of `Pack{V, N}` and
+  `Unpack{V, N}`, which calls `Pack` "a junction alias at a named fold".
+- `../../code_map.md`, the citation line of the `src/library.jl` entry and
+  its two bullets, for the new entry's number.
+- `../../pending.md`: the deviation bullet goes with that commit.
+- The battery, and the post-commit hook's PDFs, which a commit on the spec
+  or the log rebuilds.
+
+**Where each ruling lives.** The user's rulings U1 to U12 and the
+coordinator's C1 to C7 are sections 2 and 9. Section 9 holds where the two
+differ. Section 10 holds the tracker example and K8's supersession. Nothing
+is ruled anywhere else.
+
+**What is open.** Whether a cold review runs, which is the user's call.
+The item on the code map's length, on `pending.md`'s unordered list, which
+the user wants to look into once this increment is finished.
+
+**How the user works here.** A change is proposed before it is made, and
+each step waits for the user's word. Before a landing the session lists the
+peers, tells them the paths and the window, stages explicit paths alone and
+sends the hash.
+
+**The scratch**, all of it this increment's, cleared after the push by
+`increment_rules.md`'s rule 8. Under
+`/Users/miguel/.julia/dev/Redstone.jl-worktrees/`: the worktrees
+`named_ports`, `named_ports_mutants`, `named_ports_braces`,
+`named_ports_tracker` and `named_ports_docstrings`, and the folders
+`named_ports_probes`, `named_ports_braces_probes`,
+`named_ports_tracker_probes` and `named_ports_docstrings_probes`. The
+first two worktrees hold step 1's patch uncommitted, which is on master.
+What the record rests on is already in `probes/` here.
