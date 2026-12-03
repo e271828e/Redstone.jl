@@ -560,3 +560,23 @@ the stash and name the scratch copy as the way to a clean tip.
   `input_mark_review`, `input_mark_fix`, their `_probes/` folders and
   their `_notes.md` files, all under
   `/Users/miguel/.julia/dev/Redstone.jl-worktrees/`.
+
+**The delta check.** The reviewer, resumed with its context intact, found
+`7d3dbbf0` clean: it honors F1 to F7 and holds nothing else. On Julia
+1.13.3 at `7d3dbbf0` the gate read 11528 of 11528 in 12m03s, and the
+examples 337 of 337. The count is above the review's 11355 by this fix's
+tests and by the other increments' that landed between. The report is
+`review/report_delta.md`, the two runs' tails are in `probes/review/`, and
+`probes/fix/` holds the fixer's mutant driver with its results.
+
+- The reviewer judged both of the fixer's choices sound, C9 and C10.
+- It reran no mutant on the fix. Its verdicts on the kills rest on the
+  fixer's logs, where it read each failing line, and on its own probes
+  `p06` and `p07`. The coordinator accepted that: each kill fails at the
+  new test's own line, and the fixer ran each mutant alone on its routed
+  runner.
+
+The increment is clean to push from the reviewer's side. The pipeline now
+stops for the user: the review of C1 to C10 and of the three items left
+open, the diff-verification of the arc, and the push. Of "what is left"
+above, the first item is done.

@@ -1,0 +1,5 @@
+     Testing Running tests...
+Test Summary: | Pass  Total   Time
+Longitudinal  |  337    337  45.0s
+     Testing RedstoneExamples tests passed 
+EXIT 0

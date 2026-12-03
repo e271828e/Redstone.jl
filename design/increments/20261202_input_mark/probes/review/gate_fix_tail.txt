@@ -1,0 +1,5 @@
+Test Summary: | Pass  Total  Time
+precompile    |    1      1  1.2s
+Test Summary: |  Pass  Total      Time
+Redstone      | 11528  11528  12m02.9s
+EXIT 0

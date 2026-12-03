@@ -32,9 +32,11 @@ item changes what the spec says, the spec edit is part of the item.
   mutants killed, the record is committed, and the code has landed as
   `bde15d9b`. The cold review found no defect, and its fixes, which are
   tests, the schema's two face definitions and two docs nits, have landed
-  as `7d3dbbf0`. Nothing is pushed. The reviewer's delta check, the user's
-  review of the coordinator's rulings C1 to C10, the push and the
-  scratch's clearing are left, for the session `input-mark-handover`.
+  as `7d3dbbf0`. The reviewer's delta check found them clean, with the
+  gate at 11528 of 11528 and the examples at 337 of 337. Nothing is
+  pushed. The user's review of the coordinator's rulings C1 to C10, the
+  diff-verification, the push and the scratch's clearing are left, for
+  the session `input-mark-handover`.
   The record, with the rulings R11 to R16, the figures, the review's
   charter, the handover and the successor's log, is
   `design/increments/20261202_input_mark/notes_input_mark.md`. The
