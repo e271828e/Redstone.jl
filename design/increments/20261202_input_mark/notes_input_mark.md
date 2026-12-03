@@ -494,3 +494,69 @@ Left for the user, with no action taken:
 - The reviewer did not run the docs builds, the allocation sweeps or the
   record's other 20 mutants on the tip, by C2. The gate covers the 0 B
   tests, and the fixer runs the page's build for F6.
+
+**The fix.** `7d3dbbf0`, "Fix the input mark's review findings", on the
+tip `98154159`. A fresh high-tier agent built it in its scratch worktree
+and committed nothing. The coordinator applied its patch to the real tree,
+rewrapped one line of `code_map.md`, ran the routed runners there and
+committed the seven paths. On the real tree `build` read 508 of 508,
+`descriptor` 932 of 932, `diagnostics` 1139 of 1139 and `library` 3712 of
+3712. The whole-site docs build passed in the fixer's worktree, and the
+page's link resolves to the glossary's entry.
+
+What the fix pins, each with the mutant that turns it red, run alone on its
+routed runner:
+
+| Finding | Pin | Mutant | Runner |
+|---|---|---|---|
+| F1 | a loop from a controller's own `u` into each of its marked faces builds under `(Float64, LinearizeDual)`, and with the marks stripped is refused with the loop's two wires, for 22 faces of the four controllers | N13b, M18's `Tt` half, M19, M20 | library |
+| F2 | `NoFeedthrough{NoFeedthrough{Float64}}` is `IllegalPortType` `:nested_marker` | N07 | build |
+| F3 | a read of `u` where no input is declared is `:undeclared` | N01 | build |
+| F3 | a read off the author's own tuple, on the probed path, is `UserCodeFraming` | N03 | build |
+| F3 | the same read past the probe is a `StepError` carrying the `FieldError` | N02 | build |
+| F4 | a marked face read past the probe, on the discrete tier and in the sweep after a handler, is a `StepError` carrying `BundleFieldError` `:no_feedthrough`, with the cursor frames `("", :y_feedthrough, :round, 1)` and `("", :y_feedthrough, :round, 2)` | M06 | build |
+| F5 | the schema refuses an input face without `no_feedthrough` and an output face with it | the schema reverted | descriptor |
+
+So the two weak pins of section 5 are closed: M19, M20 and the `Tt` half
+of M18 now die by behavior, not on the `u_types` equalities alone.
+
+The fixer's choices, which the coordinator accepted:
+
+- **C9. F1 reuses the tests' wrapper `MarksStripped`**, widened to the
+  trackers, and adds no wrapper that strips one mark. In the helper
+  `face_loop` only the looped face is on the loop, and every other face is
+  a root input. So a build with every mark stripped is refused exactly
+  when that face carries an edge. The faces are listed by hand, since a
+  mutant that drops a mark would also drop the face from `withheld_faces`.
+- **C10. The schema keeps the name `PrimitiveFace` for the output face**
+  and adds `PrimitiveInputFace`. The inspector's frontend generates its
+  types from the schema's definition names, and its code uses
+  `PrimitiveFace`, so its sync to 3.0 changes less. The inspector's bullet
+  of section 7 gains this: its `descriptor_design.md` names
+  `PrimitiveFace`, and the page must learn `PrimitiveInputFace`.
+
+**One incident.** The fixer ran `git stash` in its worktree to probe the
+clean tip. Every worktree of a repository shares one stash list, so the
+entry showed on the real tree, where other sessions work, and for some
+minutes the fixes lived in it alone. The coordinator had it popped and
+warned the peers. The pop was clean, and every runner count above was
+taken after it. A prompt for an agent in a scratch worktree should forbid
+the stash and name the scratch copy as the way to a clean tip.
+
+**What is left**, which replaces section 10's list:
+
+- The reviewer's delta check of `7d3dbbf0`, with the gate and the
+  examples on it. The reviewer is resumed, and its verdict enters this
+  section.
+- The user's review of the rulings C1 to C10, C6 above all, and of the
+  three items left for the user.
+- The user's diff-verification of the arc and the push. The arc is
+  `508be433`, `2377e1fa`, `f3bf90fd`, `2f8ba635`, `bde15d9b`, `e2302de4`,
+  `841c68d8`, `3b49047d`, `7d3dbbf0` and this record's commits. Other
+  sessions' commits sit between them on `master`.
+- The `pending.md` bullet's retirement and the inspector's bullet, with
+  the push.
+- The scratch to clear after the push: section 10's paths, and
+  `input_mark_review`, `input_mark_fix`, their `_probes/` folders and
+  their `_notes.md` files, all under
+  `/Users/miguel/.julia/dev/Redstone.jl-worktrees/`.

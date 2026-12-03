@@ -30,10 +30,13 @@ item changes what the spec says, the spec edit is part of the item.
   `design/companions/feedthrough_table.md`. The patch is rebased onto
   `508be433` and verified again, with the gate at 11274 of 11274 and 23
   mutants killed, the record is committed, and the code has landed as
-  `bde15d9b`. Nothing is pushed. The cold review, its fixes, the push and
-  the scratch's clearing are left, for the session `input-mark-handover`.
+  `bde15d9b`. The cold review found no defect, and its fixes, which are
+  tests, the schema's two face definitions and two docs nits, have landed
+  as `7d3dbbf0`. Nothing is pushed. The reviewer's delta check, the user's
+  review of the coordinator's rulings C1 to C10, the push and the
+  scratch's clearing are left, for the session `input-mark-handover`.
   The record, with the rulings R11 to R16, the figures, the review's
-  charter and the handover, is
+  charter, the handover and the successor's log, is
   `design/increments/20261202_input_mark/notes_input_mark.md`. The
   analysis and the rulings R1 to R10 are
   `design/increments/roadmap_input_feedthrough.md`.
