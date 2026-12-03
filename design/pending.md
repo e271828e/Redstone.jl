@@ -46,26 +46,30 @@ item changes what the spec says, the spec edit is part of the item.
   README keeps its quick start, shows three of the chapters condensed with
   the plot and the diagram, and links to the tutorial; the interactive part
   is the binding's few lines until the live inspector gives a recording.
-- **The root input's probe value: the unparameterized name's default**
-  (§9.3, D-501, D-503, D-505). The increment that makes `probe_value`'s chain
+- **The root input's probe value: parked behind the strict chain** (§9.3,
+  D-501, D-503, D-505). The increment that makes `probe_value`'s chain
   mirror the leaf walk is landed, reviewed cold, fixed and pushed, as
   `0c21ac35` and `bcc71b70`. The user ratified the coordinator's decisions
-  A1 to A7 on 2026-12-03, with two wordings for the lift's frame, and
-  ruled the review's first open question as D-503. A zero-argument
-  constructor on the unparameterized type, such as `RQuat()` for
-  `RQuat{T}`, was not consulted, and a normalizing constructor then
-  yielded a NaN probe value in silence. The chain now consults it where
-  the declared type has none, and keeps its value where it is of the
-  declared type. A vararg method is no such constructor, by D-505, since a
-  promoting one called with nothing overflows the stack past every frame.
-  Stage reached: the docs have landed, with D-503 and D-505, and the code
-  with the two wordings has landed as `8f757f2b`, with the full suite at
-  11602 of 11602 on the real tree and the examples at 344 of 344. Its
-  delta check, the user's diff-verification, the push and the clearing of
-  the scratch are left. The record, with the rulings in sections 12 and 13 and the
-  scratch's paths, is
-  `design/increments/20261202_probe_value/notes_probe_value.md`. It
-  precedes the next bullet, whose prototype is cut after this code lands.
+  A1 to A7 on 2026-12-03 and ruled the review's first open question as
+  D-503, with D-505 after it: the chain consults the unparameterized
+  name's zero-argument constructor, such as `RQuat()` for `RQuat{T}`, and
+  passes over a vararg method. The docs landed with both entries, and the
+  code as `8f757f2b`, with the full suite at 11602 of 11602 on the real
+  tree. The same day the user ruled a strict chain in another session,
+  which supersedes D-503 and D-505 and is in neither the spec nor the log
+  yet. As that session reports it, a struct's owner states its probe value
+  through a `probe_value` method, the `T()` arm and the fallback to the
+  fields go, and the store rebuilds a struct without calling its
+  constructor. The user parked this item on that ruling. `8f757f2b` stays
+  on master, not reverted, until the strict chain's increment deletes its
+  lines. Stage reached: a delta check of `8f757f2b` is running, and its
+  findings are recorded with no fixer. Its fixes and the user's
+  diff-verification are deferred until the strict chain's prototype
+  passes the gate. If that prototype meets a blocker, D-503 stays the
+  standing design and both come due. The scratch is cleared but for the
+  delta check's worktree. The record, with the rulings in sections 12 and
+  13 and the parking in section 14, is
+  `design/increments/20261202_probe_value/notes_probe_value.md`.
 - **Placement refuses what the leaf walk cannot rebuild** (§7.1, §8.2,
   §9.3, D-237, D-263). The probe value review's other two open questions
   are one gap. A struct with no positional constructor on its concrete

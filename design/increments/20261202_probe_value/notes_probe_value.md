@@ -531,3 +531,53 @@ What is left: the delta check by an independent agent, the user's
 diff-verification, the push, and the clearing of the scratch, which is
 section 11's list with the worktree `probe_value_x1` and
 `probe_value_x1_probes/` added.
+
+## 14. Parked, 2026-12-03
+
+The session `signal-types` reported that the user had ruled a strict
+probe chain there the same day, and asked that this arc stop where it
+stood. The user confirmed the parking in this session. The ruling is that
+session's to record, and at the parking it was in neither the spec nor
+the log. As reported:
+
+- the chain values a real, an enum, a static array, a `Tuple` and a
+  `NamedTuple` itself, and a struct's owner states its value through a
+  `probe_value` method;
+- the `T()` arm goes whole, with the unparameterized name's method
+  (D-503), the vararg rule (D-505) and the fallback to the fields' probe
+  values;
+- the store rebuilds a struct without calling its constructor, so the
+  lift runs no user code, and its frame goes with the two wordings of
+  section 12.
+
+What the parking settles for this increment:
+
+- **Nothing is reverted.** `8f757f2b` and the docs commits stay on
+  master. The strict chain's increment deletes their lines in its own
+  diff, and its log entry supersedes D-503 and D-505.
+- **The delta check runs to its end.** It was already running when the
+  message came. Its findings are recorded here, and no fixer is launched.
+  A finding that is a hazard on master as it stands goes to the user.
+- **The fixes and the user's diff-verification are deferred**, not
+  cancelled, until the strict chain's prototype passes the gate. If that
+  prototype meets a blocker, D-503 stays the standing design and both
+  come due.
+- **The scratch is cleared**, on the user's word, but for the delta
+  check's worktree `../Redstone.jl-worktrees/probe_value_x1_review` and
+  `probe_value_x1_review_probes/`, which go once its findings and probes
+  are committed. Removed: the worktrees `probe_value`,
+  `probe_value_review` and `probe_value_x1`, the folders
+  `probe_value_probes/`, `probe_value_review_probes/`,
+  `probe_value_fix_probes/` and `probe_value_x1_probes/`, and the files
+  `probe_value_notes.md`, `probe_value_record.md` and the two
+  `probe_value_report_*.md`. The uncommitted diffs of the two worktrees
+  that had one were first compared with `probe_value_fix.patch` and
+  `probe_value_d503.patch` and found equal. What was in the scratch alone
+  was the runs' whole logs, the mutants' logs and copies of the tree.
+
+The next increment, placement's refusals
+(`../20261203_walk_refusals/`), was cut from `8f757f2b` before the
+parking. Its session was told of the ruling by `signal-types` and
+dropped its constructor check, which a store that calls no constructor
+does not need.
+
