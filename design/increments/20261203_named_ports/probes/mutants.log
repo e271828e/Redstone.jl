@@ -1,0 +1,21 @@
+M1 a count of zero admitted | exit 1 | library | 3626 14 3640 6m22.9s
+    red: a junction and an unpack refuse a count below one, no name, a repeated
+M2 a repeated name admitted | exit 1 | library | 3624 16 3640 6m57.6s
+    red: a junction and an unpack refuse a count below one, no name, a repeated
+M3 the junction's check dropped | exit 1 | library | 3600 40 3640 7m14.6s
+    red: a junction and an unpack refuse a count below one, no name, a repeated
+M4 the unpack's check dropped | exit 1 | library | 3626 14 3640 6m39.5s
+    red: a junction and an unpack refuse a count below one, no name, a repeated
+M5 names resolved as a count | exit 1 | library | 3575 8 3 3586 6m00.9s
+    red: a pack under names takes them as its inputs and packs in their order, 
+    red: an unpack under names takes them as its outputs, and a named round tri
+    red: names in place of a count name a junction's inputs, and the fold takes
+    red: the stateless components' phase bodies and their quiet boundaries allo
+M6 the pack's names reversed | exit 1 | library | 3634 6 3640 6m52.4s
+    red: a pack under names takes them as its inputs and packs in their order, 
+    red: an unpack under names takes them as its outputs, and a named round tri
+M7 the unpack's names reversed | exit 1 | library | 3635 5 3640 7m32.3s
+    red: an unpack under names takes them as its outputs, and a named round tri
+M8 the fallback refusal as a count's | exit 1 | library | 3629 11 3640 7m09.5s
+    red: a junction and an unpack refuse a count below one, no name, a repeated
+exit 0

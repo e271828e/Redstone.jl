@@ -1,0 +1,33 @@
+== red_library.log
+library | 3329 54 10 3393 5m53.8s
+exit 1
+== green_routed.log
+library | 3640 3640 6m19.7s
+build | 500 500 1m14.3s
+descriptor | 930 930 15.4s
+precompile | 1 1 1.4s
+exit 0
+== gate.log
+build | 500 500 1m09.8s
+library | 3640 3640 6m37.4s
+descriptor | 930 930 14.8s
+precompile | 1 1 1.2s
+Redstone | 11446 11446 15m30.4s
+exit 0
+== gate_2.log
+build | 500 500 1m07.6s
+library | 3646 3646 6m15.9s
+descriptor | 930 930 13.2s
+precompile | 1 1 1.2s
+Redstone | 11452 11452 14m29.7s
+exit 0
+== real_tree_routed.log
+library | 3646 3646 7m20.6s
+build | 500 500 1m27.9s
+exit 0
+== examples.log
+Longitudinal | 337 337 1m04.9s
+exit 0
+== examples_2.log
+Longitudinal | 337 337 57.2s
+exit 0

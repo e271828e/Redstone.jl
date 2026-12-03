@@ -1,0 +1,257 @@
+# Notes: named ports on the junction and the unpack
+
+The record of the change that lets a junction's inputs and an unpack's
+outputs take names in place of a count, as in `Pack{Float64}(:h, :V)` and
+`Unpack{Float64}(:δe, :δt)`. The user settled the shape in session on
+2026-12-02 and ordered the work in three steps: the code with its tests, the
+docstrings, and the records. Step 1 is built and landed. Steps 2 and 3 are
+left, each for the user's approval. The user was away for step 1 and asked
+for the findings and the decisions to be recorded for review, so this file
+holds what the spec and the log do not carry yet: the rulings, the shape
+built, the measurements, what the tests pin, the findings and what is left.
+The item's bullet is in `../../pending.md`'s deviation list.
+
+## 1. The state on 2026-12-03
+
+- Step 1 was built in the scratch worktree
+  `../Redstone.jl-worktrees/named_ports`, cut at `8441dd36`. It touches
+  `src/library.jl`, `test/test_library.jl` and the library entry of
+  `../../code_map.md`.
+- The code is ahead of the spec. §6.2, §13.7 and D-311 still name a
+  junction's inputs `in1` to `inN` alone, and the deviation bullet says so.
+  No log entry is written. D-503 was the next free number on 2026-12-03.
+- The docstrings of `Junction`, `SumJunction`, `Or`, `And`, `Pack` and
+  `Unpack` are unchanged. Each is still true of the count form and silent on
+  the names. Finding F6 lists what step 2 owes them.
+- No agent built or reviewed the change. The user asked the session to build
+  step 1 itself, so the pipeline of `../../rules/increment_rules.md` did not
+  run. Whether a cold review follows is the user's call.
+
+## 2. The rulings
+
+The user's, made in session on 2026-12-02, each with its reason.
+
+- **U1. The names live in the junction.** The third parameter of
+  `Junction` is a count or a tuple of names, and `u_types` reads the names
+  off it. The junction already owns the names of every N-to-1 component, so
+  `SumJunction`, `Or` and `And` gain names with no code of their own.
+  Rejected: a separate `NamedPack` beside `Pack`, a second mechanism for one
+  problem; and `Pack` as its own struct with a count-or-names parameter,
+  which fixed `Pack` alone and retired the fold D-311 gives it.
+- **U2. `Pack`'s alias carries both the length and the names.**
+  `Pack{V, N, P}` is `Junction{V, SVector{N, V}, P, typeof(pack)}`. An alias
+  cannot compute the length of a names tuple, so the length is a parameter
+  of its own and the constructors keep the two agreeing. The price is a
+  type a hand can spell with the two disagreeing, which the build refuses as
+  any wrong `Out`.
+- **U3. A count goes in the braces and names go in the arguments.**
+  `Pack{Float64, 2}()` and `Pack{Float64}(:h, :V)`, and likewise
+  `SumJunction{V}(names...)`, `Or(names...)`, `And(names...)`,
+  `Junction{In, Out}(f, names...)` and `Unpack{V}(names...)`. It is the one
+  spelling `Pack` can offer cleanly, so the others follow it.
+- **U4. The constructor refuses no name and a repeated name.**
+- **U5. The constructor refuses a count below one.**
+- **U6. `Unpack` takes the same choice on its outputs.**
+- **U7. The code lands first**, then the docstrings, then the records, each
+  step approved on its own. Step 1 is built in a worktree and lands after
+  coordinating with the sessions `input-mark-handover` and `redstone-jl-98`.
+
+The coordinator's, made while the user was away, for review.
+
+- **C1. One generated helper resolves the names of both components.**
+  `resolve_names(Val(prefix), Val(P))` numbers a count under the prefix,
+  `in` or `out`, and returns a names tuple as it is. It replaces
+  `unpack_names` and the plain `input_names` of the user's sketch.
+  `Unpack` builds its names inside `y_feedthrough`, so they must be constants
+  there, and one helper is one naming rule.
+- **C2. One check serves both, in each struct's inner constructor.**
+  `check_ports(owner, kind, P)` throws an `ArgumentError`, as `Fields` does.
+  Every route to a junction ends in the full-parameter constructor, the
+  aliases and both spellings included, so the inner constructor is the one
+  place that catches them all. A parameter that is neither a count nor a
+  tuple of symbols is refused there too, where it was a `MethodError` at the
+  build.
+- **C3. `Pack`'s braces refuse names.** `Pack{Float64, (:h, :V)}()` put the
+  names in the vector's length, constructed, and failed at the build on a
+  raw `TypeError` from StaticArrays (`probes/brace_pack.jl`). It now throws
+  an `ArgumentError` that points to `Pack{V}(:a, :b)`. Rejected: making the
+  brace form work, which goes through the meaningless type
+  `SVector{(:h, :V), Float64}` and adds a second spelling U3 does not ask
+  for.
+- **C4. The braces of the other four accept names, unadvertised.**
+  `SumJunction{V, (:a, :b)}()`, `Or{(:a, :b)}()`, `And{(:a, :b)}()`,
+  `Junction{In, Out, (:a, :b)}(f)` and `Unpack{V, (:a, :b)}()` work, since
+  the names sit in that parameter. The check covers them. Nothing documents
+  the form, and step 2's docstrings would show the argument form alone.
+  This leaves `Pack` the one alias whose braces refuse names, by C3.
+- **C5. The struct parameters are renamed `P`**, on `Junction` and `Unpack`,
+  since they no longer always hold a count. The aliases `SumJunction{V, N}`,
+  `Or{N}` and `And{N}` keep `N` until step 2 settles their signature lines.
+- **C6. The code lands ahead of the spec, with a deviation bullet.**
+  `increment_rules.md` lands a doc amendment first. U7 orders the code
+  first, so the commit adds the bullet `pending.md`'s deviation list asks
+  for, and step 3 retires it.
+- **C7. The code map's library entry is edited with the code.**
+  `unpack_names` went and two helpers appeared, which the map's own rule
+  makes an edit of the entry. Its citations wait for the log entry.
+
+## 3. What the verification measured
+
+All in the worktree, under the gate's flags.
+
+- **Red first.** The new tests ran against the unchanged source:
+  `library` read 3329 passed, 54 failed and 10 errored. Every failure and
+  error was in the five testsets the change adds or extends.
+- **The routed files** on the first cut of the patch: `library` 3640 of
+  3640, `build` 500 of 500, `descriptor` 930 of 930, `precompile` 1 of 1.
+- **The gate** on the first cut: 11446 of 11446 in 15m30s. On the final
+  patch, with C3: 11452 of 11452 in 14m30s.
+- **The examples**: 337 of 337 on the first cut, and 337 of 337 on the
+  final patch.
+- **Allocations.** The named round trip joins the stateless components'
+  allocation testset, whose phase bodies and quiet boundaries read zero.
+  A probe before the build measured a named pack and a named unpack against
+  the counted ones in one model, and each pair allocated alike.
+- **`Dual`.** The named pack, the named unpack and the named round trip
+  each build under `(Float64, LinearizeDual)`, and the round trip
+  linearizes to the identity.
+
+## 4. The shape built
+
+- `Junction{In, Out, P, F}`, `P` a count or a tuple of names. Its inner
+  constructor calls `check_ports("Junction", "input", P)`.
+  `Junction{In, Out}(f, port_names::Symbol...)` is the names form.
+- `resolve_names(::Val{prefix}, ::Val{P})`, generated, and `check_ports`,
+  three methods: a count, a tuple of one or more symbols, and anything else.
+- `const Pack{V, N, P} = Junction{V, SVector{N, V}, P, typeof(pack)}`.
+  `Pack{V, N}()` builds `Pack{V, N, N}` and refuses an `N` that is not an
+  `Int`. `Pack{V}(port_names...)` builds
+  `Pack{V, length(port_names), port_names}`.
+- `SumJunction{V}(port_names...)`, `Or(port_names...)` and
+  `And(port_names...)`, each one line over the alias's brace form.
+- `Unpack{V, P}`, a struct with the same check on its outputs, and
+  `Unpack{V}(port_names...)`. Its vector's length is the length of the
+  resolved names.
+- The size: `src/library.jl` 57 lines added and 16 removed, `test/test_library.jl`
+  94 added and 3 removed.
+
+## 5. What the tests pin
+
+The mutants ran one at a time against `library`, in a second worktree, on
+the first cut of the patch. The driver and its output are
+`probes/mutants.py` and `probes/mutants.log`.
+
+| Mutant | `library` | Testsets red |
+|---|---|---|
+| M1, a count of zero admitted | 14 of 3640 failed | the refusals |
+| M2, a repeated name admitted | 16 failed | the refusals |
+| M3, the junction's check dropped | 40 failed | the refusals |
+| M4, the unpack's check dropped | 14 failed | the refusals |
+| M5, names resolved as a count | 8 failed and 3 errored of 3586 | the junction's names, the named pack, the named unpack, the stateless allocations |
+| M6, the pack's names reversed | 6 failed | the named pack, the named unpack's round trip |
+| M7, the unpack's names reversed | 5 failed | the named unpack |
+| M8, the fallback's message swapped for the count's | 11 failed | the refusals |
+
+All eight died.
+
+C3's refusal has no mutant run. Its three assertions fail without it, since
+the brace form then constructs for a tuple and throws a `MethodError` or
+the check's own message for the other two.
+
+The testsets, all in `test/test_library.jl`:
+
+- "names in place of a count name a junction's inputs, and the fold takes
+  them in the names' order" pins the four name constructors, their types and
+  the fold's order.
+- "a junction and an unpack refuse a count below one, no name, a repeated
+  name and a parameter that is neither, at construction" pins the check,
+  each fault by a fragment of its own message, so one refusal cannot stand
+  in for another, and C3.
+- "a pack under names takes them as its inputs and packs in their order,
+  the junction still" pins the type, the alias membership, the descriptor's
+  `Pack` label, a run, the vector's order under swapped names, and the
+  `UnknownPort` a wire to `in1` earns on a named pack.
+- "an unpack under names takes them as its outputs, and a named round trip
+  linearizes to the identity" pins the type, both contracts, the stage's
+  return, a run and the linearization.
+- The stateless allocation testset takes the named round trip.
+
+## 6. The findings
+
+- **F1. `Pack{V, N}` is no longer a concrete type.** It is a `UnionAll`
+  over the names parameter. Calling it works as before, and
+  `typeof(Pack{Float64, 2}())` is unchanged. A field or a `Vector` typed
+  `Pack{Float64, 2}` would now be abstract. Nothing in `src/`, `test/`,
+  `examples/` or `docs/` types anything so.
+- **F2. A count below one constructed before and never built.**
+  `SumJunction{Float64, 0}()` was refused by the build as
+  `BundleFieldError`, and `Pack{Float64, 0}()` as `IllegalPortType`. U5
+  therefore breaks no model that ran.
+- **F3. An input named `y` or `u` is legal and harmless.** Wires resolve by
+  direction, and a read takes the bare output as `signal(sim, "p")`. A names
+  tuple taken from a linearization's labels makes the case likelier. The
+  check does not refuse it.
+- **F4. A repeated name, unchecked, surfaced as Julia's own error.**
+  `duplicate field name in NamedTuple`, thrown from `u_types` with no
+  component named. U4 replaces it.
+- **F5. The tracker of the examples would read better with names.**
+  `tracker` in `examples/src/longitudinal.jl` packs by position and guards
+  the linearization's label order by hand. `Pack{Float64}(x_labels...)` and
+  wires such as `"x_pack/V"` would let the labels order the vector, and a
+  missing label would fail at its wire. The tutorial's tracker chapter shows
+  the same wires. Neither is touched. It is a candidate for the tutorial's
+  closing or an item of its own.
+- **F6. What the docstrings owe, for step 2.** `Junction`: a signature line
+  for the names form, "the inputs `in1` to `inN`" made conditional on a
+  count, and the refusals. `SumJunction`, `Or`, `And`: a signature line each,
+  and "its `N` inputs" in the summaries. `Pack`: a signature line and the
+  order of the vector. `Unpack`: a signature line, "the outputs `out1` to
+  `outN`" made conditional, and the refusals. The drafts shown to the user
+  on 2026-12-02 are in the session and are not copied here.
+- **F7. `AGENTS.md` understates the code map's size.** It says about 27k
+  tokens, and the file reads as about 50k. For this change the session read
+  the first 772 lines whole and the entries of `src/library.jl`,
+  `src/precompile.jl` and `test/imports.jl`, and searched the rest for the
+  names it touches.
+- **F8. A session named `pack-update-opus` was live** when step 1 began. The
+  user did not name it among the sessions to coordinate with. Section 7 says
+  what the landing found.
+
+## 7. The landing
+
+- Both sessions answered that nothing of theirs overlapped and asked for
+  this change to land first. `redstone-jl-98` holds a fix commit for the
+  probe value's review, on `src/declare.jl`, `src/build.jl`,
+  `src/diagnostics.jl`, three test files and the code map's entries for the
+  first two. `input-mark-handover` plans the input mark review's fixes,
+  which may add testsets to `test/test_library.jl` beside the input mark's
+  own. Each was sent the hash.
+- Master moved from `8441dd36` to `3b49047d` while step 1 was built, by
+  docs commits alone. The patch applied clean, and the four files were
+  byte for byte the worktree's.
+- The battery was green on the real tree. The routed runners there read
+  `library` 3646 of 3646 and `build` 500 of 500. The gate was not run again
+  on the real tree, whose `src/` and `test/` were the worktree's.
+- The code is `b270bb90`. This record is the commit after it. Nothing is
+  pushed.
+- `pack-update-opus` was no longer listed at the landing, and no commit
+  between `f3bf90fd` and `b270bb90` but the input mark's `bde15d9b` touches
+  `src/library.jl` or `test/test_library.jl`.
+
+## 8. What is left
+
+- **Step 2, the docstrings**, by `../../rules/docstring_rules.md`. F6 lists
+  them. Each new sentence is checked against the code, rule 23.
+- **Step 3, the records.** §6.2 and §13.7 of the spec, which state `in1` to
+  `inN` as the rule. A log entry, D-503 if still free, with U1's two
+  rejected alternatives and C3's. The row of `Pack` and `Unpack` in
+  `../../companions/library_inventory.md`. The code map's citations. Then
+  the deviation bullet retires.
+- **Open for the user**: C3 and C4 together, whether the braces should take
+  names everywhere, nowhere, or as built; F5; and whether a cold review
+  runs.
+- **The scratch.** The worktrees `../Redstone.jl-worktrees/named_ports` and
+  `../Redstone.jl-worktrees/named_ports_mutants` and the folder
+  `../Redstone.jl-worktrees/named_ports_probes` stay until the user has
+  reviewed step 1. The probes this record cites are copied to `probes/`
+  here, with the tails of the runs in `probes/runs.txt`.
