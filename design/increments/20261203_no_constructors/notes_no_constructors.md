@@ -2,10 +2,10 @@
 
 The record of the analysis and the rulings that precede this increment's
 prototype. The session `signal-types` drafted it on 2026-12-03 and
-committed it on `5d2a9a00`. No prototype exists yet. The increment
-replaces change 1 of `../20261203_walk_refusals/notes_walk_refusals.md`
-and supersedes D-503 and D-505, whose arc is
-`../20261202_probe_value/notes_probe_value.md`.
+committed it on `5d2a9a00`. The prototype is in flight, as section 11
+records. The increment replaces change 1 of
+`../20261203_walk_refusals/notes_walk_refusals.md` and supersedes D-503
+and D-505, whose arc is `../20261202_probe_value/notes_probe_value.md`.
 
 ## 1. What the analysis found
 
@@ -342,3 +342,39 @@ What this increment owes other sessions:
 The peers' scratch, by absolute path, none of it this increment's:
 `/Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals`, with
 `walk_refusals_probes/` and `walk_refusals_notes.md` beside it.
+
+## 11. The prototype's launch, 2026-12-04
+
+The session `signal-types-handover` took the handover and launched the
+prototype on the user's go, once the walk refusals' code had landed as
+`9681d307`.
+
+- **The worktree** is
+  `/Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors`,
+  detached at `9681d307`, with the root `Manifest.toml` copied in. The
+  probes go to `no_constructors_probes/` beside it, the prototyper's
+  notes to `no_constructors_notes.md`, and the launch prompt is
+  `no_constructors_prompt.md`, all in the same folder.
+- **One high-tier agent prototypes the whole increment**, as section 10
+  lists. It edits `src/` and `test/`, and `examples/` only where their
+  runner would otherwise go red. It commits nothing and hands the docs'
+  wordings back as text.
+- **The user kept three additions to section 10's list.** The first
+  build of a fresh process is measured before and after, as for the walk
+  refusals. A sweep of `examples/`, `docs/src/`, `README.md` and the
+  companions reports every struct root input the chain values today with
+  no method. If Cut A or the strict chain meets a blocker, the
+  prototyper stops and reports, since N7 then applies.
+- **The prototyper reads the walk refusals' record** for what it is cut
+  on: sections 8 and 9, section 11's shape, section 12's baseline, the
+  four findings section 15 leaves to this increment, and section 14's
+  question on an opaque leaf's parameters, which the reading on a
+  function type may settle.
+
+The walk refusals' cold review runs on `9681d307` in a scratch worktree.
+A fix commit may follow on `src/leaves.jl` and the files beside it, and
+this increment takes it as a rebase of the patch.
+
+The peers' scratch has grown since section 10, none of it this
+increment's: `walk_refusals_rebased` and `walk_refusals_review` in the
+same folder, with the review's notes and probes beside them.

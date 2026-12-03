@@ -107,12 +107,13 @@ item changes what the spec says, the spec edit is part of the item.
   supersedes D-503 and D-505, amends D-501, carries the `Char` field's
   refusal and stands in for the constructor check of the bullet above.
   Stage reached: the analysis is recorded with its probes, the rulings,
-  the two readings the prototype tests and the amendment's agreed draft,
-  and no prototype exists. The prototype is cut at the walk refusals' code
-  commit. The amendment lands after the prototype's readings round and
+  the two readings the prototype tests and the amendment's agreed draft.
+  The prototype is in flight in `../Redstone.jl-worktrees/no_constructors`,
+  cut at the walk refusals' code commit `9681d307`, and the readings round
+  with the user comes next. The amendment lands after that round and
   before the code commit, with a log entry after D-506. The session
-  `signal-types` handed over on 2026-12-03 before the launch, and section
-  10 of the record is the handover. The record is
+  `signal-types` handed over on 2026-12-03 before the launch. Section 10
+  of the record is the handover and section 11 the launch. The record is
   `design/increments/20261203_no_constructors/notes_no_constructors.md`.
   It precedes the API audit for the reason the bullet above gives.
 - **The API audit.** The API is reviewed as a whole before the release: the
