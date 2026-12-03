@@ -571,3 +571,48 @@ an empty review is acceptable.
   rebase.
 - **Survivors it may accept**: a mutant of a message's wording outside
   the asserted fragments, and R4's limit, each named with its reason.
+
+## 17. The landing and the state at the tip, 2026-12-04
+
+The coordinator applied `walk_refusals.patch` to the main tree on top of
+`251bc963`, ran the gate and the examples there, and committed the
+eleven files as `9681d307`. The gate read 11645 of 11645 and the
+examples 344 of 344. Nothing is pushed.
+
+The user had delegated the pipeline short of design decisions, so the
+record was committed and the code landed without a prior showing. The
+user's diff-verification of the arc comes before the push.
+
+| What | Commit |
+|---|---|
+| the analysis and the bullet | `5b01ad83` |
+| the launch | `81c846c4` |
+| the rescope | `5d2a9a00` |
+| the readings round | `5bbadc01` |
+| the docs, with D-506 | `2f089bea` |
+| the record, the patch, the reports and the probes | `251bc963` |
+| the code | `9681d307` |
+
+What is open:
+
+- **The cold review** of `9681d307`, by section 16's charter. One
+  high-tier agent runs it in
+  `../Redstone.jl-worktrees/walk_refusals_review`, with its probes in
+  `../Redstone.jl-worktrees/walk_refusals_review_probes/` and its notes
+  in `../Redstone.jl-worktrees/walk_refusals_review_notes.md`. It may add
+  a worktree `walk_refusals_review_parent` at `251bc963` for the first
+  build's figure. An agent answers only the session that launched it, so
+  a successor coordinator launches a fresh reviewer from this record and
+  the commit.
+- **Then** the adjudication, the fix commit, the reviewer's delta check,
+  the user's diff-verification, the push, and the clearing of the
+  scratch.
+- **The scratch** is the worktrees `walk_refusals`, at `8f757f2b`,
+  `walk_refusals_rebased`, at `cba55e42`, and the review's, all under
+  `../Redstone.jl-worktrees/`, with `walk_refusals_probes/`,
+  `walk_refusals_notes.md` and `walk_refusals_report_1.md` to `_4.md`
+  beside them. This folder holds a copy of everything the record rests
+  on, so all of it can go when the arc closes.
+- **The other increment**, in the session `signal-types-handover`, cuts
+  its prototype from `9681d307` and has the hash. A review fix that
+  touches `src/leaves.jl` is announced to it before it lands.

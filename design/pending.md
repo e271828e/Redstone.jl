@@ -89,14 +89,15 @@ item changes what the spec says, the spec edit is part of the item.
   constructor check in `place!` is not built. This increment keeps two
   changes: a storage check in the mutability test's static-array arm, and
   a refusal in place of `retype`'s raw throw that names `Pinned`, with one
-  new reason of `IllegalPortType`. Stage reached: the analysis is recorded
-  with its probes, the rulings S1 to S4 and the checks' measured cost. The
-  prototype is in flight in `../Redstone.jl-worktrees/walk_refusals`, cut
-  at `8f757f2b` and reduced to the two changes, and the readings round
-  with the user comes next. The record is
+  new reason of `IllegalPortType`. Stage reached: the readings are
+  ratified, the docs have landed as `2f089bea` with D-506, and the code
+  as `9681d307`, with the gate at 11645 of 11645 on the real tree and the
+  examples at 344 of 344. The cold review is in flight. Its fixes, the
+  delta check, the user's diff-verification, the push and the clearing of
+  the scratch are left. The record is
   `design/increments/20261203_walk_refusals/notes_walk_refusals.md`, whose
-  section 7 has the launch and section 8 the rescope. It precedes the API
-  audit, whose friction review would meet these types.
+  section 17 has the state at the tip and the scratch's paths. It
+  precedes the API audit, whose friction review would meet these types.
 - **The framework calls no constructor of a type it does not own** (§4.3,
   §7.1, §9.3, D-501, D-503, D-505). The store is to rebuild a struct from
   its leaves without its constructor, and `probe_value`'s chain is to
