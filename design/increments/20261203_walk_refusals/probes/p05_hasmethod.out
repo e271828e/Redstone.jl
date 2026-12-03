@@ -1,0 +1,3 @@
+ComplexF64    0.59 μs per hasmethod check
+RQ{Float64}   0.71 μs per hasmethod check
+Holder        0.63 μs per hasmethod check

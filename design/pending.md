@@ -62,6 +62,23 @@ item changes what the spec says, the spec edit is part of the item.
   The record, with the rulings in section 12 and the scratch's paths, is
   `design/increments/20261202_probe_value/notes_probe_value.md`. It
   precedes the next bullet, whose prototype is cut after this code lands.
+- **Placement refuses what the leaf walk cannot rebuild** (§7.1, §8.2,
+  §9.3, D-237, D-263). The probe value review's other two open questions
+  are one gap. A struct with no positional constructor on its concrete
+  type builds and fails at `init!`, or throws a raw `MethodError` at
+  build, or takes a `MissingProbeValue` whose remedies cannot work. A
+  struct with a `Char` field takes one that asks for type piracy. A
+  `SizedVector`, and a field handle whose parameters a bound couples,
+  throw a raw `TypeError` from `retype`. The user settled three changes:
+  a constructor check in `place!`, a storage check in the mutability
+  test's static-array arm, and a refusal in place of `retype`'s raw
+  throw that names `Pinned`. Each of the first and the third adds a
+  reason to `IllegalPortType`. Stage reached: the analysis is recorded
+  with its probes, the rulings S1 to S4, the seams left for the readings
+  round and the checks' measured cost, and no prototype exists. A fresh
+  session launches it once the bullet above closes. The record is
+  `design/increments/20261203_walk_refusals/notes_walk_refusals.md`. It
+  precedes the API audit, whose friction review would meet these types.
 - **The API audit.** The API is reviewed as a whole before the release: the
   friction review first, then the exported-name audit. Until the second
   runs the module exports nothing (D-226). It decides the export list, the

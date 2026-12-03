@@ -1,0 +1,18 @@
+
+=== one aircraft, flight_modes
+  warm build, best of 5: 9.9 ms   (components: 33)
+  placed cells over both activations: 158, distinct types: 11
+  change 1, constructor check   9.0 μs over all placed cells
+  change 2, storage check       7.8 μs over all placed cells
+  mutable_position, as today    10.7 μs over all placed cells
+  retype_entry calls in one build: 775, parametric: 88
+  change 3, entry test          41.6 μs over all those calls
+
+=== fleet of ten
+  warm build, best of 5: 623.9 ms   (components: 330)
+  placed cells over both activations: 1580, distinct types: 11
+  change 1, constructor check   86.7 μs over all placed cells
+  change 2, storage check       87.0 μs over all placed cells
+  mutable_position, as today    100.4 μs over all placed cells
+  retype_entry calls in one build: 7750, parametric: 880
+  change 3, entry test          387.8 μs over all those calls

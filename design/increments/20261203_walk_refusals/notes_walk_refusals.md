@@ -1,0 +1,180 @@
+# Notes: placement refuses what the leaf walk cannot rebuild
+
+The record of the analysis that precedes this increment's prototype. The
+item is the bullet "Placement refuses what the leaf walk cannot rebuild"
+of `../../pending.md`'s work order. Its two questions came out of the
+probe value increment's review as X2 and X3
+(`../20261202_probe_value/notes_probe_value.md`, section 10). Drafted on
+2026-12-03 at `5c7ae1ef`. No prototype exists yet. A fresh session launches it.
+
+## 1. What the analysis found
+
+Measured on master on Julia 1.13.3, first at `e54cb23e` and again at
+`5c7ae1ef`, with the same findings. `probes/` holds each script with the
+second run's output.
+
+Five kinds of port type pass the build's checks today and fail late, raw,
+or with a message that misleads (`probes/p01_open_questions`,
+`probes/p02_pinned`):
+
+| Type | Site | What happens today |
+|---|---|---|
+| `Q4`, whose only constructor is `Q4() = new(…)` | wired port | builds at both activations, then `StepError{MethodError}` at `init!`, in the consumer's `y_feedthrough` |
+| `Q4`, the same | root input | builds, with `Q4()` as its probe value |
+| `WR{T}`, whose inner constructor is `WR(v::T) where {T}` | wired port | raw `MethodError` at build, with no path |
+| `WR{T}`, the same | root input | `MissingProbeValue` that says the constructor refused its fields' probe values and names two remedies, neither of which can work |
+| a struct with a `Char` field | root input | `MissingProbeValue` that asks for `probe_value(::Type{Char})`, which is type piracy |
+| `SizedVector{2, Float64, Vector{Float64}}` | any | raw `TypeError` from `retype`, on a `Float64`-only build too |
+| `Table{T, A<:AbstractVector{T}}`, a field handle | wired port | the same raw `TypeError` |
+
+What lies under them:
+
+- **The walk rebuilds a struct by calling its concrete type on its
+  fields.** `_reconstruct_expr` emits `P(args...)` with `P` concrete. `Q4`
+  has no such method. `WR{Float64}(v)` has none either, since the author
+  wrote the constructor on `WR` alone, a common way to spell a validating
+  constructor. `Char` is a type the walk takes for a struct of no fields
+  and rebuilds as `Char()`. No check asks whether the call has a method.
+  `hasmethod(P, Tuple{fieldtypes(P)...})` is `false` for `Q4` and
+  `WR{Float64}`, and `true` for a normalizing `RQ{Float64}` and for
+  `ComplexF64`.
+- **The mutability test never reads a static array's storage.**
+  `mutable_position(SizedVector{2, Float64, Vector{Float64}})` is
+  `nothing`. The static-array arm of `_mutable_position` reads the element
+  type alone, and `SizedArray` is an immutable struct around a `Vector`.
+  `MVector` is refused only because the type itself is mutable. By the
+  code's reading, and not observed since `retype` throws first, the walk
+  would place a `SizedVector` as its elements' leaves and allocate a
+  `Vector` at every gather.
+- **`retype` throws where a bound couples a parameter that follows the
+  scalar to one that is pinned.** It replaces `Float64` parameters and
+  pins a mutable type's (D-263). `SizedArray` bounds its storage parameter
+  by its element parameter, and so does `Table`. The structure step's wire
+  pass retypes every contract at the marker scalar, which is why a
+  `Float64`-only build throws too. `Pinned{Table{…}}` on both ends builds
+  at `(Float64, ProbeDual)`. `Pinned{SizedVector{…}}` on a root input
+  still throws at the `Dual` activation.
+
+The root input's present test was compared with `isbitstype` over 22
+types (`probes/p03_isbits`). They agree on every ordinary type and differ
+on three kinds: the `SizedVector`, which passes and is not isbits; the
+heap reals `BigFloat` and `Rational{BigInt}`, which pass as one real leaf
+and are not isbits; and a struct with a `Char` or `Ptr` field, which is
+isbits and passes placement. `BigFloat` is immutable on Julia 1.13, so
+the `:mutable` arm no longer catches it, and the comment on
+`_mutable_position` in `src/leaves.jl` still expects it to.
+
+## 2. What is settled
+
+The user settled these on 2026-12-03, on the coordinator's
+recommendation.
+
+- **S1. Three changes, one increment.**
+  1. A constructor check in `place!`. At every struct the walk rebuilds
+     by a call, that call has a method, or the type is refused as
+     `IllegalPortType` with a new reason and the position. It covers
+     `Q4`, `WR{T}` and the `Char` field.
+  2. A storage check in the mutability test. The static-array arm also
+     reads what the array is stored in, so a `SizedVector` takes the
+     `:mutable` refusal an `MVector` takes.
+  3. No raw throw from `retype`. It leaves alone a type the mutability
+     test will refuse, so the `SizedVector` reaches change 2. Where
+     rebuilding the type still fails, as for the coupled handle, the
+     build raises `IllegalPortType` with a second new reason, and the
+     message names `Pinned` as the cure.
+- **S2. The walk stays strict.** It calls the concrete type's
+  constructor and does not fall back to the unparameterized name's. The
+  call is generated code on the evaluation path, and a call on the
+  concrete type returns that type. The probe value's chain does consult
+  the unparameterized name's `T()` (D-503), which is one checked call at
+  build. The asymmetry is meant.
+- **S3. No `isbitstype` rule at a root input.** The user asked whether a
+  non-isbits type should be allowed there at all. The design already
+  refuses one, as `:handle_at_root` (D-237, D-243), and the `SizedVector`
+  passes by the hole change 2 closes at every site. An `isbitstype` test
+  would not be sufficient, since the `Char` struct is isbits, and it
+  would rule on the heap reals as a side effect.
+- **S4. The heap reals are out of scope.** Whether a real leaf must be
+  isbits is its own question, over every port.
+
+## 3. What the prototype's readings will meet
+
+None of these is ruled.
+
+- The names of the two new reasons, and each message with its remedy.
+- Whether the constructor check also asks at a static-array node, where
+  the walk calls `P` on its elements, and how a position is spelled
+  there.
+- Whether the `Char` field reports under the constructor reason or under
+  `:no_leaves` with a position.
+- Where the refusal of change 3 is raised and how it gets its path.
+  `retype_entry` runs under `contract_at`, in the structure step, before
+  placement.
+- Where change 3's test sits. `retype` recurses into type parameters,
+  and a parameter such as StaticArrays' `Tuple{3}` is no type the
+  mutability test can walk, so the test likely belongs at the entry and
+  not in the recursion. This is reasoned from the code and not probed.
+- The check runs at each activation's cell types, since a constructor
+  may exist at `Float64` and not at the `Dual`.
+- The probe value increment's fixtures that the constructor check will
+  refuse at placement, such as `Q4` inside a `Tuple`, and what is then
+  left to raise the `Tuple` clause of `MissingProbeValue`'s message, of
+  which R6's limit is one raiser.
+- The comment on `_mutable_position` that names `BigInt`.
+
+The docs owe a sentence on what the walk needs of a struct, the two
+reasons in Appendix C's `IllegalPortType` entry, and a log entry. The
+entry is earned by three rejected alternatives: an `isbitstype` rule at
+the root (S3), a fallback to the unparameterized name's constructor in
+the walk (S2), and pinning a coupled handle by rule in place of refusing
+it. The last was set aside without a probe.
+
+## 4. Measurements
+
+The three checks were written in a probe and timed over what a real
+build handles, at `(Float64, ProbeDual)` (`probes/p04_buildtime`). They
+are not built into `place!`.
+
+| | `flight_modes`, 33 components | ten of them under one root, 330 components |
+|---|---|---|
+| warm build today, best of five | 9.9 ms | 624 ms |
+| change 1 over every placed cell | 9.0 μs | 87 μs |
+| change 2 over every placed cell | 7.8 μs | 87 μs |
+| change 3 over every `retype_entry` call | 42 μs | 388 μs |
+| added in all | 58 μs, 0.6% | 0.56 ms, 0.09% |
+
+- `mutable_position` as it runs today costs 10.7 μs and 100 μs over the
+  same cells.
+- The fleet places 1580 cells of 11 distinct types over the two
+  activations, and one build makes 7750 `retype_entry` calls, 880 of them
+  on a parametric type. No cache was used.
+- One `hasmethod` call on a struct takes 0.6 to 0.7 μs
+  (`probes/p05_hasmethod`). Were every cell of the fleet a struct of
+  three nested structs, change 1 would cost about 3.3 ms, or 0.5%.
+- The first build of a session, which compiles, is unmeasured.
+- Nothing is added at run time.
+
+The fleet's build takes 63 times as long for 10 times the components,
+and 69 times in the first run, at 9.1 ms and 626 ms. That is recorded on its own bullet of `../../pending.md`'s unordered
+list and is no part of this increment.
+
+## 5. Out of scope
+
+- The heap reals (S4).
+- The build's time on a large model.
+- Whether an opaque leaf's parameters should follow the scalar at all.
+
+## 6. The probes
+
+Each ran against the real tree, read-only, under `--project=test`, but
+`p04`, which ran under `--project=examples/test`, and `p05`, which loads
+nothing.
+
+- `probes/p01_open_questions.jl`, `.out`: the three open questions of the
+  probe value's review, X1 among them, which D-503 ruled.
+- `probes/p02_pinned.jl`, `.out`: `Pinned` on the coupled handle and on
+  the `SizedVector`.
+- `probes/p03_isbits.jl`, `.out`: the root input's test against
+  `isbitstype`.
+- `probes/p04_buildtime.jl`, `.out`: the checks' cost and the two builds.
+- `probes/p05_hasmethod.jl`, `.out`: one `hasmethod` call.

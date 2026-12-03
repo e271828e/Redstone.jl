@@ -1,0 +1,41 @@
+Float64                                        isbits=true  PASSES (1 leaves)
+Bool                                           isbits=true  PASSES (1 leaves)
+Gear                                           isbits=true  PASSES (1 leaves)
+SVector{3, Float64}                            isbits=true  PASSES (3 leaves)
+SMatrix{2, 2, Float64, 4}                      isbits=true  PASSES (4 leaves)
+FV                                             isbits=true  PASSES (2 leaves)
+ComplexF64                                     isbits=true  PASSES (2 leaves)
+Tuple{Float64, Int64}                          isbits=true  PASSES (2 leaves)
+@NamedTuple{z::ComplexF64, gear::Gear}         isbits=true  PASSES (3 leaves)
+SVector{2, ComplexF64}                         isbits=true  PASSES (4 leaves)
+SizedVector{2, Float64, Vector{Float64}}       isbits=false PASSES (2 leaves)
+MVector{2, Float64}                            isbits=false refused :mutable
+Symbol                                         isbits=false refused :handle_at_root
+String                                         isbits=false refused :mutable
+HoldsVec                                       isbits=false refused :handle_at_root
+HoldsAbs                                       isbits=false refused :handle_at_root
+SVector{2, Symbol}                             isbits=false refused :handle_at_root
+BigFloat                                       isbits=false PASSES (1 leaves)
+Rational{BigInt}                               isbits=false PASSES (1 leaves)
+HoldsChar                                      isbits=true  PASSES (1 leaves)
+HoldsPtr                                       isbits=true  PASSES (1 leaves)
+Char                                           isbits=true  refused :no_leaves
+
+=== build with root input HoldsChar
+  threw DiagnosticError{Vector{Diagnostic}}
+  root input `in` declares `HoldsChar`, and the build synthesizes no probe value for it: the constructor of `Char` refused its fields' probe values — define `probe_value(::Type{Char})` or a zero-argument constructor `Char()` (§9.3)
+  cause: MethodError: no method matching Char()
+The type `Char` exists, but no method is defined for this combination of argument types when trying to construct it.
+
+Closest candidates are:
+  Char(!Matched::LinearAlgebra.WrapperChar)
+   @ LinearAlgebra ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/LinearAlgebra/src/LinearAlgebra.jl:602
+  Char(!Matched::UInt32)
+   @ Base char.jl:170
+  Char(!Matched::Union{Int8, UInt8})
+   @ Base char.jl:188
+  ...
+
+
+=== build with root input Rational{BigInt}
+  builds: Tuple{Symbol, Any}[(:in, 0//1)]
