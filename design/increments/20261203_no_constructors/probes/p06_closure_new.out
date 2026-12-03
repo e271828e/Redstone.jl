@@ -1,0 +1,4 @@
+type var"#2#3"{Float64}  isbits=true  fields=(:k,) (Float64,)  parameters=svec(Float64)
+new at Float64: 30.0  same type=true
+new at Dual:    Dual{Nothing}(30.0,0.0)
+hasmethod(P, Tuple{Float64}) = false

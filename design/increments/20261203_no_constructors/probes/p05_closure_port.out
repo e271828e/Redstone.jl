@@ -1,0 +1,14 @@
+
+--- closure captures a Float64: isbits true, opaque false, fields (Float64,)
+  rebuild_position: ("", Main.W05.var"#45#46"{Float64})
+  Redstone.DiagnosticError{Vector{Redstone.Diagnostic}}: DiagnosticError: 1 diagnostics
+  IllegalPortType: `c`: port `y` declares Main.W05.var"#45#46"{Float64}, which the leaf walk cannot rebuild from its leaves: it calls `Main.W05.var"#45#46"{Float64}` on 
+
+--- closure captures nothing: isbits true, opaque false, fields ()
+  rebuild_position: ("", Main.W05.var"#47#48")
+  Redstone.DiagnosticError{Vector{Redstone.Diagnostic}}: DiagnosticError: 1 diagnostics
+  IllegalPortType: `c`: port `y` declares Main.W05.var"#47#48", which has no leaves
+
+--- closure captures a String: isbits false, opaque true, fields (String,)
+  rebuild_position: nothing
+  ran a frame, s = 2.0

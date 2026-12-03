@@ -110,19 +110,46 @@ commit, ahead of their review.
 
 ## 5. What the prototype's readings will meet
 
-None of these is ruled.
+None of these is ruled. On three of them the user agreed, on 2026-12-03,
+to the reading the prototype tests, and each says so.
 
 - Whether the `Real` arm widens to `Number`, so that a `Complex` takes
   its owner's `zero`. The alternative is a list of adopted Base types,
   which is the framework stating defaults for types it does not own.
 - The enum arm keeps the first instance. It is the one value the
   framework still picks, and every instance of an enum is valid.
-- Which static arrays take the array arm. Under Cut A that arm still
-  calls `P(elements...)`, and for a `FieldVector` subtype that is the
-  author's constructor. One with no positional constructor fails there
-  (`probes/p03_fieldvector_child`). The chain's array arm has the same
-  reach, so it values such a type from its elements where its owner
-  wrote no method.
+- **The store takes no array arm**, the reading the user agreed to test.
+  Under Cut A alone the array arm still calls `P(elements...)`, and for
+  a `FieldVector` subtype that is the author's constructor. One with no
+  positional constructor fails there today
+  (`probes/p03_fieldvector_child`). An `SArray` is a struct of one tuple
+  field. The struct arm finds the same leaves in the same order, and
+  `new` rebuilds it as its own constructor does, with no allocation
+  (`probes/p04_sarray_struct`). The array arms of `nleaves`,
+  `leaf_types`, the two rebuild builders, the two flatten builders,
+  `_leaf_values` and `_mutable_position` then go. `SArray` keeps an arm
+  in `leaf_names`, for the index spelling of a leaf address, and a
+  method in the chain, as a plain container with no invariant. A
+  `FieldVector` subtype is then a struct like any other: rebuilt with
+  `new`, named by its fields and valued by its owner. Left to read:
+  - a malformed `SArray` type, whose length and stored tuple disagree,
+    which the walk would lay out;
+  - where the walk refusals' storage check sits once `_mutable_position`
+    has no array arm, and what a `SizedVector` then is;
+  - the allocation testsets on real models.
+- **A function type is one opaque leaf, whatever it captures**, the
+  reading the user agreed to test in place of a ban. Today a closure's
+  treatment follows its captures. One that captures a `Float64` is
+  walked, builds and fails at `init!`. One that captures a `String` is
+  an opaque leaf and runs. One that captures nothing has no leaves
+  (`probes/p05_closure_port`). `new` rebuilds the first at `Float64` and
+  at a `Dual` (`probes/p06_closure_new`), so Cut A alone would admit it
+  as a walked value, while §13.9 and D-433 mark a function type opaque
+  in the descriptor. A ban on `P <: Function` was set aside. It would
+  retire D-433's row, and it would refuse a named callable struct, which
+  is a field handle by the glossary. Owed before a ruling: a probe of
+  `retype` on a captured `Float64`, which is a type parameter, at a
+  `Dual` activation.
 - `new` does not convert. A leaf of another type throws a `TypeError`
   where `P(args...)` converted. `_embed`, `retype_value` and
   `_drop_partials` pass exact types by the code's reading.
@@ -137,9 +164,14 @@ None of these is ruled.
 - Whether an example or a companion has a struct root input the chain
   values today with no method. `examples/src/longitudinal.jl` declares
   scalars alone.
-- A read of a state whose struct has a normalizing constructor. By the
-  code's reading the constructor runs today at every read of `x`. No
-  probe has observed it.
+- A value written leaf by leaf. The stepper advances the flat state
+  buffer and linearization seeds single sites of it, so a struct read
+  back after either was built by no constructor. By the code's reading a
+  constructor acts on such a read today: a validating one throws and a
+  normalizing one projects. Cut A ends both, and `x_projection` is where
+  an invariant is restored. No probe has observed either effect. A port
+  that is no root input is written whole from a stage's return, and is
+  unaffected.
 
 ## 6. What the docs owe
 
@@ -171,6 +203,16 @@ All ran on Julia 1.13.3. None loads Redstone.
   `FieldVector` whose only constructor takes no argument. It is the walk
   refusals' prototyper's `w01b_fieldvector_child`, copied from its
   scratch.
+- `probes/p04_sarray_struct.jl`, `.out`: an `SArray` walked as a struct,
+  on StaticArrays 1.9.25. A vector, a matrix, a vector of vectors and a
+  `Dual` vector keep their leaves and order, and a struct of two static
+  arrays comes back `===` to the constructor's.
+- `probes/p05_closure_port.jl`, `.out`, `.tip.out`: three closures as
+  port values, at the tip and on the walk refusals' prototype with its
+  change 1. It is that prototyper's `w05_closure`, copied from its
+  scratch, and it ran against that worktree.
+- `probes/p06_closure_new.jl`, `.out`: a closure that captures a
+  `Float64`, rebuilt through `Expr(:new)` at `Float64` and at a `Dual`.
 
 StructArrays rebuilds a concrete struct the same way, in
 `bypass_constructor`.
