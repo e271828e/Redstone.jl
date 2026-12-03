@@ -442,3 +442,41 @@ What is left: D-503's code with the two wordings, built in the fresh
 scratch worktree `../Redstone.jl-worktrees/probe_value_x1`, its delta
 check, the user's diff-verification, the push, and the clearing of the
 scratch, which that worktree and its probes join.
+
+## 13. D-503's build and its readings, 2026-12-03
+
+One high-tier agent built D-503 and the two wordings in the scratch
+worktree `../Redstone.jl-worktrees/probe_value_x1`, cut at `5c7ae1ef`,
+with its probes in `../Redstone.jl-worktrees/probe_value_x1_probes/`. Its
+first revision passed the gate at 11599 of 11599 and the examples at 337
+of 337, with twelve mutants red. It reported three readings, and the user
+ruled each on the coordinator's recommendation.
+
+- **V1. A vararg method is no `T()` to the chain, on both branches.** This
+  amends R5, whose known edge counted a vararg outer constructor and
+  framed its throw, and D-505 carries it. The builder had kept R5's rule
+  for the unparameterized name and found that the promoting constructor
+  `Vec3(xs::Real...) = Vec3(promote(xs...)...)` then recurses without
+  end. `Vec3{Float64}` had built from its fields before D-503. The
+  coordinator confirmed that a `try` inside a function does not catch the
+  `StackOverflowError` on Julia 1.13.3, in three runs of three, and that
+  one at top level does. The builder saw one process die on an illegal
+  instruction. Master had the same overflow for a type that is not
+  parametric, through the type's own branch. The chain now calls a
+  zero-argument constructor only where the method the call reaches is
+  not vararg. A method with keyword or optional arguments still counts.
+- **V2. The frame of a throwing method on the unparameterized name takes
+  no payload field.** The builder had added `called` to
+  `UserCodeFraming`, so that the message could tell `RQuat()` from
+  `RQuat{Float64}()`. One sentence true at both raisers replaces it. The
+  ground is A5's: a field for one raiser is not worth it. The chain calls
+  at most one of the two methods, the type's own first, and V1 makes the
+  frame rare.
+- **V3. The `:refused` miss stays as it is** where the unparameterized
+  name's method returned another parameterization and the fields were
+  then refused. Its remedies are correct, and a word on the method passed
+  over needs a new payload.
+
+D-503 reached origin before V1 was ruled, so D-505 is a new entry and
+D-503 takes an annotation. The builder's revision under V1 and V2, its
+gate, the landing and the delta check are left.

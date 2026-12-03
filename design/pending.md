@@ -47,7 +47,7 @@ item changes what the spec says, the spec edit is part of the item.
   the plot and the diagram, and links to the tutorial; the interactive part
   is the binding's few lines until the live inspector gives a recording.
 - **The root input's probe value: the unparameterized name's default**
-  (§9.3, D-501, D-503). The increment that makes `probe_value`'s chain
+  (§9.3, D-501, D-503, D-505). The increment that makes `probe_value`'s chain
   mirror the leaf walk is landed, reviewed cold, fixed and pushed, as
   `0c21ac35` and `bcc71b70`. The user ratified the coordinator's decisions
   A1 to A7 on 2026-12-03, with two wordings for the lift's frame, and
@@ -56,10 +56,14 @@ item changes what the spec says, the spec edit is part of the item.
   `RQuat{T}`, was not consulted, and a normalizing constructor then
   yielded a NaN probe value in silence. The chain now consults it where
   the declared type has none, and keeps its value where it is of the
-  declared type. Stage reached: the docs have landed, with D-503. D-503's
-  code with the two wordings, its delta check, the user's
-  diff-verification, the push and the clearing of the scratch are left.
-  The record, with the rulings in section 12 and the scratch's paths, is
+  declared type. A vararg method is no such constructor, by D-505, since a
+  promoting one called with nothing overflows the stack past every frame.
+  Stage reached: the docs have landed, with D-503 and D-505, and the code
+  is built in the scratch worktree and under revision by the rulings V1
+  and V2. The landing of the code with the two wordings, its delta check,
+  the user's diff-verification, the push and the clearing of the scratch
+  are left. The record, with the rulings in sections 12 and 13 and the
+  scratch's paths, is
   `design/increments/20261202_probe_value/notes_probe_value.md`. It
   precedes the next bullet, whose prototype is cut after this code lands.
 - **Placement refuses what the leaf walk cannot rebuild** (§7.1, §8.2,

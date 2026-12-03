@@ -5853,6 +5853,15 @@ value of another type states no default for the declared one, and the build
 goes on to the fields' probe values. A throw out of the method is framed as a
 `T()`'s throw is.
 
+**A vararg method is no `T()` to the chain** ([D-505][d-505]). A constructor such as
+`Vec3(xs...)`, for an illustrative three-vector `Vec3{T}`, matches a call with
+no arguments and states no default by it. Called so, a constructor that
+promotes its arguments and forwards them calls itself without end, and no
+frame catches the stack overflow. The chain reads a type's `T()`, and its
+unparameterized name's, as present only where the method that call reaches is
+not vararg. A method with keyword or optional arguments still counts, and the
+`@kwdef` convention is served.
+
 The chain trusts a constructor that returns. A constructor that projects its
 arguments onto its invariant where another would refuse them, as a normalizing
 one does, can turn the fields' probe values into a value outside that
@@ -18683,6 +18692,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-502]: log.md#d-502--clear-the-execution-cursors-component-as-each-dispatch-returns
 [d-503]: log.md#d-503--consult-the-unparameterized-names-zero-argument-constructor-in-probe_values-chain
 [d-504]: log.md#d-504--name-a-junctions-inputs-and-an-unpacks-outputs-by-a-count-or-a-tuple-of-names
+[d-505]: log.md#d-505--pass-over-a-vararg-method-as-a-zero-argument-constructor-in-probe_values-chain
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop
