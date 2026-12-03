@@ -1848,10 +1848,11 @@ There is no framework aggregation mechanism. There are no multi-connection
 [ports](#g-port), no declared fold ops and no identity-element opt-outs ([D-323][d-323]). Every
 input port takes exactly one connection, everywhere ([§6.1][s6-1]).
 
-A junction is an ordinary stateless component with N inputs of one type,
-`in1` to `inN`, and one output, `y`. It computes a fold its instance holds.
-Its arity and its port types are type parameters, and the fold is instance
-data ([D-311][d-311]). A [summing junction](#g-summing-junction) folds with
+A junction is an ordinary stateless component with N inputs of one type and
+one output, `y`. It computes a fold its instance holds. Its inputs are
+numbered, `in1` to `inN`, or carry names its type gives them ([D-504][d-504]). Its
+port types and its inputs' count or names are type parameters, and the fold
+is instance data ([D-311][d-311]). A [summing junction](#g-summing-junction) folds with
 `+`. The library of [§13.7][s13-7] supplies the junction, its summing form and
 the Bool gates.
 
@@ -1890,7 +1891,8 @@ local_wires(::Systems) = (
   composition with its transport terms, or weighted blends. It is not
   restricted to a declared commutative-associative binary op.
 - **Fold order is author-visible** ([D-037][d-037]). It is the positional
-  order of the junction's inputs. Reassigning contributors to different slots
+  order of the junction's inputs. Under names it is the order in which the
+  type lists them. Reassigning contributors to different slots
   changes summation order, hence bits, because float addition is not
   associative. The ordering is deterministic per configuration and under
   author control, which is strictly more explicit than a framework-canonical
@@ -12661,7 +12663,8 @@ engines or sensors, belong in separate packages built on the framework.
 Simulink's library is a language, while this is a toolbox.
 
 The spec names a library component where a ruling spells it: the `Junction`, with
-`SumJunction{V, N}`, `Or{N}` and `And{N}` as its named forms, `UnitDelay{V}`,
+`SumJunction{V, P}`, `Or{P}`, `And{P}` and `Pack{V, P}` as its named forms,
+`Unpack{V, P}`, `UnitDelay{V}`,
 `Constant{V}`, `Freeze{V}`, `StopRequest` and `StateSpace`. The full inventory, and the Simulink mapping that prunes it, live
 in `companions/library_inventory.md`. `UnitDelay` is the spelling the second
 loop-breaking remedy ([§5.5][s5-5]) needs. `Constant{V}` is the source component ([D-143][d-143]).
@@ -12691,33 +12694,48 @@ declaration rules to validate them. If a three-input OR gate is painful to
 write under the declaration rules, the rules are wrong.
 
 **Arity and port types come from type parameters** ([D-311][d-311]).
-`Junction{In, Out, N, F}` builds `(in1 = In, …, inN = In)` programmatically
-and applies the fold its instance holds, so `Or{N}` is the junction at `|`
-and `And{N}` at `&`, each a constant alias. A gate exists for its consumer,
+`Junction{In, Out, P, F}` builds its input contract from `P` and applies the
+fold its instance holds, so `Or{P}` is the junction at `|` and `And{P}` at
+`&`, each a constant alias. A gate exists for its consumer,
 which wants one consolidated `Bool` input instead of several. That is a
 derivation [§8.2][s8-2] blesses, and an early validation that the contract
 functions support parametric components.
 
+**The parameter `P` is the inputs' count or their names** ([D-504][d-504]). A count
+`N` builds `(in1 = In, …, inN = In)`. A tuple of names builds one input per
+name, so `SumJunction{Wrench{Float64}, (:aero, :pwp, :ldg)}` takes the wire
+`"aero/wrench" => "wr_sum/aero"`. The fold takes the inputs in the tuple's
+order. **The braces are the names' one spelling** ([D-504][d-504]), and no
+constructor takes names as arguments. A tuple of one name keeps its comma, as
+in `Or{(:armed,)}`.
+
 ```julia
-struct Junction{In, Out, N, F} <: AbstractComponent
+struct Junction{In, Out, P, F} <: AbstractComponent
     f::F                              # the fold, N-ary; instance data
 end
-const SumJunction{V, N} = Junction{V, V, N, typeof(+)}
+const SumJunction{V, P} = Junction{V, V, P, typeof(+)}
+
+input_names(N::Int) = ntuple(i -> Symbol(:in, i), N)   # a count numbers the inputs
+input_names(names::Tuple) = names                      # names stand as written
 
 x_init(::Junction) = nothing          # stateless, continuous: the state declaration is the tier marker (§8.2)
-u_types(::Junction{In, Out, N}) where {In, Out, N} =
-    NamedTuple{ntuple(i -> Symbol(:in, i), N)}(ntuple(_ -> In, N))
+u_types(::Junction{In, Out, P}) where {In, Out, P} =
+    NamedTuple{input_names(P)}(ntuple(_ -> In, length(input_names(P))))
 y_types(::Junction{In, Out}) where {In, Out} = Out    # bare: one output, the face y (§8.2)
 y_feedthrough(j::Junction, (; u)) = j.f(u...)
 ```
 
-The parameters are the nominal port types and the arity, as in
+The parameters are the nominal port types and the count or the names, as in
 `SumJunction{Wrench{Float64}, 3}`, and the fold is instance data
 ([D-311][d-311]). `Wrench` is an illustrative force-and-torque type, here
 parametrized by its scalar type as a walked type of [§7.2][s7-2].
-`SumJunction{V, N}` is the `Junction` at `+`. A custom fold, such as a
+`SumJunction{V, P}` is the `Junction` at `+`. A custom fold, such as a
 weighted blend or a mass-properties composition, is written at the site as
-`Junction{In, Out, N}(f)`, which infers `F`.
+`Junction{In, Out, P}(f)`, which infers `F`.
+
+**The junction's constructor refuses a count below one, an empty tuple, a
+repeated name and a parameter that is neither** ([D-504][d-504]), each as an
+`ArgumentError`. The fault is reported at construction, before any build.
 
 The junction is a continuous primitive, so its contract is written at nominal
 `Float64` and the [leaf walk](#g-leaf-walk) (the framework's derivation of per-activation types
@@ -12725,14 +12743,28 @@ from a declared nominal type) retypes it ([§8.2][s8-2], [D-263][d-263]). An inp
 `Wrench{Float64}` is the tolerant form a promoting consumer writes. Walking,
 frozen and root-input contributors are all admissible behind it.
 
-A named site-specific junction documents a fixed contributor set better than
-generated input ports, at the price of hard-coding it into a type ([D-037][d-037]). An
-example is `VehicleWrenchSum`, a junction that totals an aircraft's wrenches.
-Its contract `u_types(::VehicleWrenchSum) = (aero = …, ldg = …, pwp = …)`
-names one input entry per contributor, the aerodynamics, landing-gear and
-powerplant children of the aircraft's systems assembly `Systems`
-([§6.2][s6-2]). The generic positional form remains the tool for
-configuration-variable sites. Both are plain components, and the framework is
+`Pack{V, P}` is the junction at a fold that packs its inputs into one
+`SVector`. `Unpack{V, P}` is its inverse, a component of its own with one
+vector input and one output per element. **`Unpack`'s outputs take the same
+parameter** ([D-504][d-504]), `out1` to `outN` under a count and the names under a
+tuple, with the same refusals. Each vector holds its ports' values in the
+order of their names. **`Pack`'s alias carries the names ahead of the
+vector's length**, as `Pack{V, P, N}` ([D-504][d-504]). An alias cannot compute a
+length from a tuple of names, so the constructor fills `N`, and
+`Pack{Float64, (:h, :V)}()` builds a `Pack{Float64, (:h, :V), 2}`.
+
+A named site-specific junction is a component its author writes for one
+site, at the price of hard-coding the contributor set into a type
+([D-037][d-037]). An example is `VehicleWrenchSum`, a junction that totals an
+aircraft's wrenches. Its contract
+`u_types(::VehicleWrenchSum) = (aero = …, ldg = …, pwp = …)` names one input
+entry per contributor, the aerodynamics, landing-gear and powerplant children
+of the aircraft's systems assembly `Systems` ([§6.2][s6-2]). The generic
+junction under names documents the same set where the inputs share a type, as
+`SumJunction{Wrench{Float64}, (:aero, :ldg, :pwp)}` does ([D-504][d-504]). The
+site-specific junction keeps the case the generic one cannot spell, inputs of
+different types. The generic junction, counted or named, remains the tool for
+configuration-variable sites. All are plain components, and the framework is
 not involved.
 
 **Wrench, mass properties and internal angular momentum each get their own
@@ -17155,7 +17187,7 @@ field by field or whole as a [bare store](#g-bare-store). The framework overwrit
 
 <a id="g-summing-junction"></a>**summing junction** — an ordinary library
 [component](#g-component) performing N-to-1 aggregation through explicit wires. It is
-`SumJunction{V, N}`, the generic `Junction` at `+`, or a named site-specific
+`SumJunction{V, P}`, the generic `Junction` at `+`, or a named site-specific
 variant ([§13.7][s13-7]). There is no framework aggregation mechanism, and fold order is
 the junction's positional input order ([§6.2][s6-2]).
 
@@ -18650,6 +18682,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-501]: log.md#d-501--mirror-the-leaf-walk-in-probe_values-chain-and-synthesize-at-the-declared-type
 [d-502]: log.md#d-502--clear-the-execution-cursors-component-as-each-dispatch-returns
 [d-503]: log.md#d-503--consult-the-unparameterized-names-zero-argument-constructor-in-probe_values-chain
+[d-504]: log.md#d-504--name-a-junctions-inputs-and-an-unpacks-outputs-by-a-count-or-a-tuple-of-names
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

@@ -502,6 +502,7 @@ were derived.
 | [D-501][d-501] | Mirror the leaf walk in `probe_value`'s chain and synthesize at the declared type | ratified |
 | [D-502][d-502] | Clear the execution cursor's component as each dispatch returns | ratified |
 | [D-503][d-503] | Consult the unparameterized name's zero-argument constructor in `probe_value`'s chain | ratified |
+| [D-504][d-504] | Name a junction's inputs and an unpack's outputs by a count or a tuple of names | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -1445,6 +1446,12 @@ and not only at a generic one ([§6.2][s6-2]). The tree walks of the second reje
 are FlightPhysics' generated functions `get_wr_b`, `get_mp_b` and `get_hr_b`
 ([§6.2][s6-2]), not FlightCore's. The junctions, the idiom, the author-visible fold
 order and the guarded sugar stand.
+
+Annotation (2026-12-03): since [D-504][d-504] the generic junction's inputs take
+names as well as a count, so it documents a fixed contributor set where the
+inputs share a type. The Position's "generic positional" reads as the
+generic junction in either form. The named site-specific junction stands
+for inputs of different types.
 
 **Rejected.**
 - *Reduce-ports ([D-007][d-007], reversed):* the declaration vocabulary's last wrapper;
@@ -14437,6 +14444,10 @@ audit's ruling on the submodule, and is left to it.
 Annotation (2026-11-12): the library is the submodule `Redstone.Library`
 since [D-453][d-453]. The aliases and the rest stand.
 
+Annotation (2026-12-03): amended by [D-504][d-504]. The third parameter is the inputs'
+count or a tuple of their names, and `(in1 = In, …, inN = In)` is the
+contract under a count. The aliases follow the parameter.
+
 **Rejected.**
 - *Three separate types:* three copies of one shape, where the arity-via-type
   derivation [§8.2][s8-2] blesses is validated once.
@@ -23503,6 +23514,74 @@ shows in the frame of a probed stage that throws on it. The probes are in
   probe-scoped, and physically silly values are acceptable by construction
   ([§9.3][s9-3]).
 
+### D-504 — Name a junction's inputs and an unpack's outputs by a count or a tuple of names
+
+**Status.** ratified
+
+**Position.** The third parameter of `Junction{In, Out, P, F}` is the inputs'
+count or a tuple of their names. A count `N` gives `in1` to `inN`, and a tuple
+such as `(:h, :V)` gives those names, which the fold takes in the tuple's
+order. The bundled rulings:
+
+- `Unpack{V, P}` takes the same parameter on its outputs, `out1` to `outN`
+  under a count, and the vector's length is the count of its outputs.
+- The braces are the names' one spelling, as in `SumJunction{V, (:a, :b)}()`,
+  `Or{(:a, :b)}()`, `And{(:a, :b)}()`, `Junction{In, Out, (:a, :b)}(f)`,
+  `Pack{Float64, (:h, :V)}()` and `Unpack{Float64, (:δe, :δt)}()`. No
+  constructor takes names as arguments.
+- `Pack{V, P, N}` is `Junction{V, SVector{N, V}, P, typeof(pack)}`, the names
+  ahead of the vector's length. `Pack{V, P}()` fills `N`.
+- The constructors of `Junction` and `Unpack` refuse a count below one, an
+  empty tuple, a repeated name and a parameter that is neither a count nor a
+  tuple of names, each as an `ArgumentError`.
+
+Amends [D-311][d-311].
+
+**Spec.** [§6.2][s6-2], [§13.7][s13-7]
+
+**Rationale.** A vector's elements often have meanings, as the states and
+inputs of a linearization do. Wires written by position leave the author to
+keep the order by hand. Under names the labels order the vector, each wire
+reads as what it carries, and a missing label fails at its wire. The junction
+already owns the input names of every N-to-1 component, so `SumJunction`,
+`Or`, `And` and `Pack` gain names with no code of their own. `Unpack` is a
+struct of its own and takes the same choice on its outputs.
+
+For five of the six components the names sit in the parameter the braces
+fill, so those braces cannot refuse them. A tuple of labels passes with no
+splat, and what is written is what a type prints. The costs are a noisier
+literal and the comma of a one-name tuple, `Or{(:armed,)}()`. `Or{:armed}()`
+is refused at construction.
+
+An alias cannot compute the length of a names tuple, so `Pack` carries the
+length as a parameter of its own, and its constructor keeps the two agreeing.
+`Pack{V, P}` is therefore a `UnionAll` over `N`, and a field typed so is
+abstract. A hand can spell a `Pack` whose length and names disagree, which
+the build refuses as any wrong `Out`.
+
+The refusals break no model that ran. A count below one constructed before
+and never built, refused as `BundleFieldError` or `IllegalPortType`. A
+repeated name surfaced as Julia's `duplicate field name in NamedTuple`, with
+no component named. An input named `u` or `y` is legal, since wires resolve
+by direction, and the check lets it pass. The probes and the measurements are
+in `increments/20261203_named_ports/`.
+
+**Rejected.**
+- *A separate `NamedPack` beside `Pack`:* a second mechanism for one problem,
+  which names the pack's inputs alone.
+- *`Pack` as its own struct with a count-or-names parameter:* fixes `Pack`
+  alone and retires the fold [D-311][d-311] gives it.
+- *Names as constructor arguments, `Pack{Float64}(:h, :V)`, with the count
+  alone in the braces:* the first shape built. The argument form was sugar
+  over the braces for five of the six, whose braces took names all the same,
+  and `Pack`'s braces had to refuse them with a pointer to the other form.
+- *The argument form kept beside the braces:* two spellings of one thing.
+  Sugar added later breaks nothing, where sugar removed after a release would.
+- *`Pack{V, N, P}`, the length ahead of the names:* `Pack{Float64, (:h, :V)}`
+  binds the names to the length and forms `SVector{(:h, :V), Float64}`.
+  Nothing reads the length until the build's layout pass, which fails on a
+  raw `TypeError` from StaticArrays.
+
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
 [d-002]: #d-002--adopt-the-causal-port-based-paradigm
@@ -23981,6 +24060,7 @@ shows in the frame of a probed stage that throws on it. The probes are in
 [d-501]: #d-501--mirror-the-leaf-walk-in-probe_values-chain-and-synthesize-at-the-declared-type
 [d-502]: #d-502--clear-the-execution-cursors-component-as-each-dispatch-returns
 [d-503]: #d-503--consult-the-unparameterized-names-zero-argument-constructor-in-probe_values-chain
+[d-504]: #d-504--name-a-junctions-inputs-and-an-unpacks-outputs-by-a-count-or-a-tuple-of-names
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property

@@ -163,8 +163,8 @@ from pinned data alone need no parameter.
 
 | Component | Status | Mechanism |
 |---|---|---|
-| `Junction{In, Out, N}(f)`, with `SumJunction{V, N}`, `Or{N}`, `And{N}` | shipped | one wire per input; the consumer's consolidated input |
-| `Pack{V, N}` and `Unpack{V, N}` | shipped | wires name whole ports: between scalar ports and an `SVector{N, V}` port, `Pack` a junction alias at a named fold |
+| `Junction{In, Out, P}(f)`, with `SumJunction{V, P}`, `Or{P}`, `And{P}` | shipped | one wire per input, numbered under a count or named by a tuple ([D-504][d-504]); the consumer's consolidated input |
+| `Pack{V, P}` and `Unpack{V, P}` | shipped | wires name whole ports: between scalar ports, numbered or named as the junction's, and an `SVector` port, `Pack` a junction alias at the fold `pack` |
 | `StopRequest`, reason as instance data | shipped | a `Bool` in, a `StopFlag` out, consumed by nobody; the request is the port's type, so any component may publish one |
 | `Fields{V}`, a `y_feedthrough` leaf taking a struct-valued bundle port | shipped | publishes the bundle's fields as loose ports, one level deep, for a consumer wanting less than the bundle, since wiring is port-granular ([§4.3][s4-3], [D-276][d-276]) |
 | `Switch{V}` selecting between two inputs on a `Bool` | shipped | the `Bool` a junction's one `In` cannot type |
@@ -497,6 +497,7 @@ qualifies the two they share, `StateSpace` and `TransferFunction`.
 [d-384]: ../log.md#d-384--publish-the-discrete-controllers-saturation-code-as-saturated
 [d-437]: ../log.md#d-437--address-a-bare-contracts-port-by-the-default-face-u-or-y
 [d-500]: ../log.md#d-500--mark-an-input-that-no-output-stage-reads-with-nofeedthroughp
+[d-504]: ../log.md#d-504--name-a-junctions-inputs-and-an-unpacks-outputs-by-a-count-or-a-tuple-of-names
 [s10-6]: ../spec.md#106-event-iteration-at-boundaries-to-quiescence-budgeted
 [s13-5]: ../spec.md#135-termination-is-a-state-not-an-exception
 [s13-7]: ../spec.md#137-tooling-consequences-face-routes-and-the-component-library

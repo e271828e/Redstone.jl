@@ -851,9 +851,9 @@ The standard component library, the submodule `Redstone.Library`:
   `pack`, `Pack` (D-311, D-313). Its third parameter is the inputs' count or
   their names, read through the generated `resolve_names` and checked at
   construction by `check_ports`. `Pack`'s alias carries the vector's length
-  beside it.
+  beside it (D-504).
 - `Unpack`, its outputs' count or names read and checked through the same
-  two helpers, and `Switch` (D-313).
+  two helpers (D-504), and `Switch` (D-313).
 - `Fn`, the one-input `Junction` with its input bare, its `f` a field typed
   by a parameter; a `Pinned` output is the struct `Freeze`'s spelling
   (D-033, D-266, D-312, D-313).
@@ -946,7 +946,7 @@ file does (D-313). Nothing in the package depends on it but the precompile
 workload, so `src/Redstone.jl` includes it just before `precompile.jl`, the
 last file.
 
-Spec: §2.3, §5.4, §5.5, §6.2, §6.3, §8.1, §8.2, §8.7, §10.4, §13.5, §13.7, D-141, D-179, D-231, D-311, D-312, D-313, D-316, D-383, D-384, D-385, D-437, D-438, D-500.
+Spec: §2.3, §5.4, §5.5, §6.2, §6.3, §8.1, §8.2, §8.7, §10.4, §13.5, §13.7, D-141, D-179, D-231, D-311, D-312, D-313, D-316, D-383, D-384, D-385, D-437, D-438, D-500, D-504.
 
 ### `src/linearize.jl`
 
