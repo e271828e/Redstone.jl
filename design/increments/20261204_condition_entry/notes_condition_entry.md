@@ -794,5 +794,52 @@ patch is `condition_entry_fix.patch`, SHA-1 `5b1ec3a7…`, six files with
   (`fix/landing_gate.log`), 76 more than before: `conditions` rose from
   409 to 485.
 
-The reviewer is resumed for the delta check on `bdcdfc1a`.
+Section 24 has the delta check.
+
+## 24. The delta check and the state at the tip, 2026-12-04
+
+The reviewer, resumed with its context, verified `da4bd812` to
+`bdcdfc1a`. Its answer is `review/report_2_delta.md`.
+
+- **Every prior finding is closed**, F5 as ruled and F7 apart from the
+  nit below. Nothing in the code's delta traces to no finding.
+- **The seven mutants that survived the first review are red** on the
+  fix, and so are its own two on C2's `Union` and `UnionAll` arms.
+- **C2 by its own probe.** `_carries` throws on none of its hostile
+  parameters. A full `Vector{Union{Nothing,D8}}` takes step 3 on both
+  paths with its partials, and is refused for `m` and `s`. Its 284 step
+  cases are byte-identical to the first review's, so C2 changes no step
+  for them.
+- **The abstract-`Dual` limit.** It found the record accurate and
+  reproduced the stake: with a `convert` that accepts an
+  `AbstractVector{<:Dual}` and keeps the values, a decision lands as a
+  constant in a frozen field. `Vector{Real}`, `Some{Dual}` and a struct
+  with an abstract field are of the same class. It advised against a
+  wider refusal, which would turn a foreign tag's `Dual` into
+  `:unconvertible` where the suite pins a frame.
+- **D1, a nit, fixed.** The walkthrough said the plan writes every trim
+  decision as authored. A decision in a struct root input converts at
+  the cell's type. The sentence now says both, in `3b9a8148`.
+- **The gate** was not run again: the fixer ran it on this content and
+  the suite read the same 12023 on the real tree.
+
+**The state at the tip.** The arc sits on `138affff`, which is
+`origin/master`, and nothing is pushed.
+
+| commit | what |
+|---|---|
+| `3baf7938` | docs: D-509, §14.3, §8.2, §13.2, Appendix C, annotations |
+| `81f69487` | code: the entry's rule, the frame, the operating point |
+| `9a933639`, `377f9fbf`, `3b9a8148` | docs: the review's fixes and D1 |
+| `bdcdfc1a` | code: the review's fixes |
+
+The record's own commits sit between them. What is open: the user's
+diff of the arc, then the push, then the scratch. The scratch is four
+worktrees under `../Redstone.jl-worktrees/`, `condition_entry`,
+`condition_entry_review`, `condition_entry_fix` and none other, with
+`condition_entry_probes/`, `condition_entry_review_probes/`,
+`condition_entry_fix_probes/`, the three agents' notes and
+`condition_entry_report.md` beside them. This folder already holds what
+the record rests on from the prototype and the fix. The review's probes
+are copied in before the scratch is cleared.
 

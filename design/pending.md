@@ -52,9 +52,10 @@ item changes what the spec says, the spec edit is part of the item.
   landed as `3baf7938` with D-509, and the code as `81f69487`, the suite
   green, neither pushed. The cold review returned, and the record's
   section 22 holds its findings and rulings. Its fixes landed as
-  `9a933639`, `377f9fbf` and `bdcdfc1a`, the suite green at 12023,
-  nothing pushed. The reviewer's delta check runs, and the user's diff
-  follows. The record is
+  `9a933639`, `377f9fbf` and `bdcdfc1a`, the suite green at 12023, and
+  the reviewer's delta check closed every finding. Nothing is pushed.
+  The user's diff of the arc is next, then the push and the scratch, by
+  the record's section 24. The record is
   `design/increments/20261204_condition_entry/notes_condition_entry.md`.
   It follows the no-constructors increment, pushed on 2026-12-04, whose
   record is
