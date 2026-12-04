@@ -834,7 +834,7 @@ The reviewer, resumed with its context, verified `da4bd812` to
 | `bdcdfc1a` | code: the review's fixes |
 
 The record's own commits sit between them. What is open: the user's
-diff of the arc, then the push, then the scratch. The scratch is four
+diff of the arc, then the push, then the scratch. The scratch is three
 worktrees under `../Redstone.jl-worktrees/`, `condition_entry`,
 `condition_entry_review`, `condition_entry_fix` and none other, with
 `condition_entry_probes/`, `condition_entry_review_probes/`,
