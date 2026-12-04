@@ -12,19 +12,6 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **The inspector takes the descriptor's format 3.0** (§13.9, D-483,
-  D-500). The descriptor now carries `no_feedthrough` on each input face
-  of a primitive, and the schema names that face `PrimitiveInputFace`,
-  with `PrimitiveFace` left as the output face. The released page derives
-  the feedthrough edges from the stage lists, so it must skip a marked
-  face, or it draws a loop in a model that builds. The work is the
-  inspector repo's: the schema's copy with the generated types, the edge
-  derivation, the fixtures rebuilt at a core pin that holds `7d3dbbf0`,
-  and `RedstoneInspector.jl/design/descriptor_design.md`, which names
-  `PrimitiveFace`. It follows the core's push of 2026-12-03, which carried
-  the mark. The mark's record is
-  `design/increments/20261202_input_mark/notes_input_mark.md`, and its
-  analysis `design/increments/roadmap_input_feedthrough.md`.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,

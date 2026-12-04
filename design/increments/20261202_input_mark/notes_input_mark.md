@@ -632,3 +632,13 @@ mutant was run: the test's four cases each reach a different clause, by
 reading. A marker without its type inside another type's parameter, as in
 `Pinned{NoFeedthrough}`, is left out. Its scratch is cleared with the
 rest, so no scratch of this unit is left.
+
+**The inspector's bullet retired.** The inspector took format 3.0 at its
+`838c796` on 2026-12-04, with the core pinned at `956242b`: its
+feedthrough edges skip a face marked `no_feedthrough` and equal
+`_feedthrough` on every model its fixture script builds, and its detail
+pane shows the mark. Its v0.1.5 released it the same day, so the hosted
+page and the installed bundle read 3.0. The record is
+`RedstoneInspector.jl/design/increments/20261204_pin_956242b/notes_pin_956242b.md`.
+The work order's bullet "The inspector takes the descriptor's format 3.0"
+is retired.
