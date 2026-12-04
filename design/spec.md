@@ -5873,17 +5873,21 @@ Exactly one kind of terminal has no producer, the
 [root inputs](#g-root-input). **The build
 synthesizes their values via `probe_value(::Type)`** ([D-051][d-051]).
 **The framework's methods value only what holds no invariant of its own**
-([D-507][d-507]). They cover four kinds of type:
+([D-507][d-507]). They cover five kinds of type:
 
 - a `Number`, with `zero(T)`, which is `false` for a `Bool`;
 - an enum, with its first instance;
+- a singleton type, with its one instance;
 - an `SArray`, built element by element from the element type's
   `probe_value`;
 - a `Tuple` and a `NamedTuple`, built from their fields' probe values.
 
 A `Number` takes `zero`, its owner's word for the value, so a complex number
-needs no method. Every instance of an enum is valid. The three containers hold
-no invariant beyond their shape. Any other static array is a struct ([§4.3][s4-3]).
+needs no method. Every instance of an enum is valid. A singleton type is a
+type with no fields, such as `Nothing`. **A singleton type takes its one
+instance** ([D-508][d-508]). The type holds that instance, so the chain reads it and
+calls no constructor. The three containers hold no invariant beyond their
+shape. Any other static array is a struct ([§4.3][s4-3]).
 
 **A struct's probe value is its owner's to state** ([D-507][d-507]). The owner writes a
 `probe_value` method on the type. For `RQuat`, an illustrative unit-quaternion
@@ -5894,8 +5898,8 @@ probe_value(::Type{RQuat{T}}) where {T} = RQuat{T}(1, 0, 0, 0)
 ```
 
 The framework cannot tell a struct that holds an invariant from one that does
-not, so it values none. It calls no constructor of the struct, with arguments
-or without.
+not, so it values no struct with fields. It calls no constructor of the
+struct, with arguments or without.
 
 `probe_value` is overridable, and **an author's method wins at any depth**
 ([D-501][d-501]). The chain values every part through `probe_value`, so a method on an
@@ -5910,7 +5914,7 @@ into a cell ([§9.5][s9-5]). It rebuilds the value without the type's constructo
 every read of a cell does ([§4.3][s4-3]). A method written at `Float64` therefore
 serves every activation, and no user code ever meets a `Dual`.
 
-**A struct with no method is `MissingProbeValue`, a collected build error**
+**A struct with fields and no method is `MissingProbeValue`, a collected build error**
 ([D-501][d-501], [D-507][d-507]). A `probe_value` method or a `zero` that returns a value of
 another type is the same error. The diagnostic is didactic. It names the
 [face](#g-face), the declared type and the type the chain stopped at, which
@@ -18743,6 +18747,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-504]: log.md#d-504--name-a-junctions-inputs-and-an-unpacks-outputs-by-a-count-or-a-tuple-of-names
 [d-506]: log.md#d-506--refuse-a-port-type-the-leaf-walk-can-neither-retype-nor-store
 [d-507]: log.md#d-507--call-no-constructor-of-a-struct-the-framework-does-not-own-in-the-store-or-in-probe_values-chain
+[d-508]: log.md#d-508--value-a-singleton-type-by-its-one-instance-in-probe_values-chain
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop
