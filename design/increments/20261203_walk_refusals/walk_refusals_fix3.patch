@@ -1,0 +1,54 @@
+diff --git a/src/build.jl b/src/build.jl
+index f391b4cf..f74e0045 100644
+--- a/src/build.jl
++++ b/src/build.jl
+@@ -537,12 +537,12 @@ end
+ # Each root input's pinning consumers, in the order of `structure.root_inputs`:
+ # the consumer faces the root input feeds whose entry refuses its type walked to
+ # `T`, D-168's meet, or refuses its own declaration retyped to `T` where no type
+-# walks from the root input, in walk order and declaration order. A discrete consumer pins by tier,
+-# its entry read as written, and a continuous one by declaration, a `Pinned`
+-# entry or an abstract one that admits no `T`. It reads the `Structure` alone,
+-# so `show`, the descriptor and a failure past the structure step share it.
+-# `ProbeDual` stands for "a `Dual`"; `linearize` passes its own scalar, the one
+-# its activation's cells follow.
++# walks from the root input, in walk order and declaration order. A discrete
++# consumer pins by tier, its entry read as written, and a continuous one by
++# declaration, a `Pinned` entry or an abstract one that admits no `T`. It reads
++# the `Structure` alone, so `show`, the descriptor and a failure past the
++# structure step share it. `ProbeDual` stands for "a `Dual`"; `linearize`
++# passes its own scalar, the one its activation's cells follow.
+ function pinning_consumers(structure::Structure, ::Type{T} = ProbeDual) where {T}
+     pinning = [@NamedTuple{path::String, port::Symbol, tier::Tier}[] for _ in structure.root_inputs]
+     walked_types = [_walked_type(T, root_type) for root_type in structure.root_types]
+diff --git a/test/imports.jl b/test/imports.jl
+index 1c71f01f..593f3843 100644
+--- a/test/imports.jl
++++ b/test/imports.jl
+@@ -46,7 +46,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
+     UninitializedInputs, UnknownFaceSelection, UnknownPort, UserCodeFraming,
+     WALK_FACES, WalkingFaceAtFrozenEntry, WireTypeMismatch, WriterStatus,
+     _accepts, _accepts_wire, _walked_type, _port_type, _bump, _check_handler, _check_root_faces, _check_transparent,
+-    _check_wire_shape,
++    _check_wire_shape, _entry_walks,
+     _children, _container_fields, _contract, _element_keys, _elements, _is_container,
+     _declares, _declares_workspace, _holds_marker, _kind, _leaf_values, _cell_key, _compile_feed, _compile_reads, _gates, _heartbeat,
+     _fire!, _frame_at, _frames_fit, _frames_to, _grid_report, _last_frame, _nearest, _prime_powers, _rounded_quotient, _guards!, _mflatten_expr, _mreconstruct_expr, _ports, _projects!,
+diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
+index a8edeeaf..eb1468c1 100644
+--- a/test/test_diagnostics.jl
++++ b/test/test_diagnostics.jl
+@@ -1505,6 +1505,13 @@ function diagnostics_kind_set()
+                   occursin(" from its concrete consumers, a type that does not follow the scalar — " *
+                            "mark the entry `Pinned`, or declare it", rendered)
+         end
++        # The entry walks where the marker sits among its parameters, at any
++        # depth and in a variadic tail; `retype` enters no `Union`, `UnionAll`
++        # or bare `Vararg`.
++        @test _entry_walks(Tuple{Vararg{Marker}}) && _entry_walks(Tuple{Vararg{Marker,2}}) &&
++              _entry_walks(AbstractVector{SVector{2,Marker}})
++        @test !_entry_walks(Tuple{Vararg}) && !_entry_walks(Union{Marker,Nothing}) &&
++              !_entry_walks(AbstractVector{<:Real})
+         # The abstract arm's walking producer keeps the frozen entry's text.
+         @test occursin("frozen, but", message(WalkingFaceAtFrozenEntry(
+             path = "b", face = :q, producer_path = "a", producer_port = :o, leaf = nothing,

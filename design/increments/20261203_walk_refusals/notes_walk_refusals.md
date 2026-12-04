@@ -863,3 +863,43 @@ The reviewer verified `8f16d269` (`prototype/review_report_3.md`,
   whose cure is to remove the entry's `Pinned`, which it does not carry.
   The direction is right and the cure's wording is not. It goes beside
   the other items of section 15.
+
+## 23. The state at the tip, 2026-12-04
+
+The last fix landed as `06c7b97d`: direct assertions on `_entry_walks`
+turn E1 and E4 red, and a comment is reflowed. `diagnostics build` read
+1743 of 1743 on the same code. The patch is `walk_refusals_fix3.patch`.
+Nothing is pushed.
+
+The arc's commits on master, in order, interleaved with other sessions'
+work: `81c846c4` the launch, `5d2a9a00` the rescope, `5bbadc01` the
+readings round, `2f089bea` the docs, `251bc963` the record, `9681d307`
+the code, `79085b37` the landing, `da0b68cb` the review's rulings,
+`9a0a4290` the pinning ruling, `85d99e5c` the fix, `466c2f4a` its record,
+`2409fe50` the delta's docs, `8f16d269` the delta's fix, `079731e6` the
+last delta's record, `06c7b97d` the last fix, and the commit of this
+section. The other increment's D-507 (`5b09bd80`) and code (`6d9f7c47`)
+sit among them, unpushed too.
+
+What is left: the user's diff-verification of the arc, the push, and the
+clearing of the scratch. The pending bullet retires with the push. The
+heap reals and the abstract element types took an unordered bullet,
+"A real leaf that is not isbits". An opaque leaf's parameters, section
+5's third item, is settled by D-507 and takes none.
+
+The scratch, all under `../Redstone.jl-worktrees/`:
+
+- worktrees `walk_refusals` (at `8f757f2b`), `walk_refusals_rebased`,
+  `walk_refusals_review`, `walk_refusals_review_parent` and
+  `walk_refusals_fix`;
+- `walk_refusals_probes/`, `walk_refusals_review_probes/` and
+  `walk_refusals_fix_probes/`;
+- `walk_refusals_notes.md`, `walk_refusals_review_notes.md`,
+  `walk_refusals_fix_notes.md`, `walk_refusals_report_1.md` to `_4.md`,
+  `walk_refusals_review_report_1.md` and `_2.md`, and
+  `walk_refusals_fix_report_1.md` to `_5.md`.
+
+This folder holds a copy of every report, probe, mutant script and patch
+the record cites, so all of the scratch can go. The agents of this arc
+were launched by the coordinating session `walk-refusals` and answer it
+alone.

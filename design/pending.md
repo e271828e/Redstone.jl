@@ -46,29 +46,22 @@ item changes what the spec says, the spec edit is part of the item.
   README keeps its quick start, shows three of the chapters condensed with
   the plot and the diagram, and links to the tutorial; the interactive part
   is the binding's few lines until the live inspector gives a recording.
-- **Placement refuses what the leaf walk cannot rebuild** (§7.1, §8.2,
-  §9.3, D-237, D-263). The probe value review's other two open questions
-  are one gap. A struct with no positional constructor on its concrete
-  type builds and fails at `init!`, or throws a raw `MethodError` at
-  build, or takes a `MissingProbeValue` whose remedies cannot work. A
-  struct with a `Char` field takes one that asks for type piracy. A
-  `SizedVector`, and a field handle whose parameters a bound couples,
-  throw a raw `TypeError` from `retype`. The user settled three changes
-  and withdrew the first the same day. The store is to rebuild a struct
-  without calling its constructor, in an increment of its own that
-  follows this one and also carries the `Char` field's refusal, so the
-  constructor check in `place!` is not built. This increment keeps two
-  changes: a storage check in the mutability test's static-array arm, and
-  a refusal in place of `retype`'s raw throw that names `Pinned`, with one
-  new reason of `IllegalPortType`. Stage reached: the readings are
-  ratified, the docs have landed as `2f089bea` with D-506, and the code
-  as `9681d307`, with the gate at 11645 of 11645 on the real tree and the
-  examples at 344 of 344. The cold review is in flight. Its fixes, the
-  delta check, the user's diff-verification, the push and the clearing of
-  the scratch are left. The record is
+- **Placement refuses what the leaf walk cannot rebuild** (§8.2, D-506).
+  A field handle whose parameters a bound couples, and a struct whose
+  scalar parameter a bound narrows, threw a raw `TypeError` from `retype`
+  at build. The build now refuses such an entry as `IllegalPortType`
+  `:scalar_bound`, with `Pinned` and a widened bound as cures. A root
+  input of such a type keeps its declared type, and an abstract
+  co-consumer that walks is refused as on a wire. The storage check of
+  the same increment was superseded by D-507 before the push. Stage
+  reached: the docs, the code, the cold review, its fixes and two delta
+  checks have landed, the last code commit being `06c7b97d` with the gate
+  at 11675 of 11675 and the examples at 344 of 344. The user's
+  diff-verification of the arc, the push and the clearing of the scratch
+  are left. The record is
   `design/increments/20261203_walk_refusals/notes_walk_refusals.md`, whose
-  section 17 has the state at the tip and the scratch's paths. It
-  precedes the API audit, whose friction review would meet these types.
+  section 23 has the state at the tip, the arc's commits and the scratch's
+  paths. The bullet retires with the push.
 - **The framework calls no constructor of a type it does not own** (§4.3,
   §7.1, §9.3, D-501, D-503, D-505). The store is to rebuild a struct from
   its leaves without its constructor, and `probe_value`'s chain is to
@@ -157,6 +150,15 @@ Items with no order among them. Nothing prevents any of them before the
 first release, but each is low priority, additive, and lands without
 breaking user code, and each may benefit from user feedback first.
 
+- **A real leaf that is not isbits** (§4.3, §7.2, D-237). A port leaf
+  whose type is a heap real, `BigFloat` or `Rational{BigInt}`, passes the
+  walk as one real leaf. So does an abstract element type, as in
+  `SVector{2, Real}`, or a `FieldVector` with untyped fields. Each builds
+  and runs, and allocates at every gather, about 128 B a frame for the
+  `SVector{2, Real}` against its `Float64` form. The question is whether
+  a real leaf must be isbits, over every port. It was left out of the
+  walk refusals' increment as its ruling S4:
+  `design/increments/20261203_walk_refusals/notes_walk_refusals.md`.
 - **Publication's garbage** (§9.8, §10.7, §11.2, D-269). A paced
   hardware-in-the-loop run needs that no collection pause breaks a frame
   deadline, and publication allocates at every boundary. An analysis on a
