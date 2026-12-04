@@ -616,3 +616,92 @@ What is open:
 - **The other increment**, in the session `signal-types-handover`, cuts
   its prototype from `9681d307` and has the hash. A review fix that
   touches `src/leaves.jl` is announced to it before it lands.
+
+## 18. The cold review and its rulings, 2026-12-04
+
+One high-tier agent reviewed `9681d307` cold, by section 16's charter. Its
+report is `prototype/review_report_1.md`, with its probes and mutants in
+`review/`. The gate read 11645 of 11645 and the examples 344 of 344. The
+sixteen mutants of section 13 were red. Of its own ten, four were red and
+six survived. The first build of a fresh process did not move beyond the
+spread of its runs, 1.140 s against 1.135 s as the mean of three.
+
+The user ruled F1 and F2 on 2026-12-04, on the coordinator's
+recommendation, after a fixer had probed both.
+
+- **F1. A root input's abstract co-consumer that walks is refused as on a
+  wire.** A root input whose type cannot follow the scalar, a consumer
+  that pins it, and a continuous co-consumer with an abstract entry that
+  walks built at nominal and threw a raw `InternalInvariant` at the `Dual`,
+  in the stage probes. At the parent the same model threw a raw
+  `TypeError` from `retype`, so the throw had moved and not gone. The wire
+  of the same shape was refused at nominal by R3. The structure step's
+  root-input pass now runs the walk clause on such a co-consumer and raises
+  `WalkingFaceAtFrozenEntry`, with an empty producer path. The fixer ran
+  the check as a throwaway edit over the routed subset and the examples,
+  and it fired on no existing model. The message takes a branch for a root
+  input, which declares nothing and takes its type from the consumers that
+  pin it. Spec §8.2 and D-506's third bullet said every entry that would
+  walk such a root input was refused, which was false for an abstract one,
+  and both are amended.
+- **F1's second half. A consumer pins a root input by one test, whether
+  the root input's type follows the scalar or not.** At a root input that
+  follows the scalar, `show` and the descriptor listed a `Pinned` or
+  discrete abstract co-consumer as pinning, and at one that does not they
+  listed only the concrete entries. R3 had read the second case alone.
+- **F2. The storage check is to read a static array's storage at any
+  depth, and is held.**
+  `_stored_mutable` read the array's own fields, so a `SizedVector` over a
+  view of a `Vector` passed. It built, reached its consumer as another
+  type, and allocated 80 B more per frame. A `SizedVector` over a
+  `SizedVector` over a `Vector` was refused as `:scalar_bound`, whose cure,
+  `Pinned`, then failed as `ConformanceFailure`. The fixer tabulated
+  predicates over fifteen static arrays and more (`fix/f2_storage`,
+  `fix/f2b_predicate`). The coordinator's own, isbits elements in an array
+  that is not isbits, admitted a static array of non-isbits elements over a
+  view. The fixer's holds the array stored-mutable when it is mutable, or
+  when it is not isbits and some field holds anything but its elements,
+  recursively. A `FieldVector` with untyped fields is admitted as before.
+  Its fields are its elements, untyped, and it stores no mutable type, so
+  a `:mutable` refusal would mislead. Its boxed fields allocate, which is
+  the next section's question.
+  After the ruling, the session of the other increment,
+  `signal-types-handover`, reported that its readings round weighs
+  removing the static-array clause of `_stored_mutable` altogether, so
+  that a `SizedVector` over a `Vector` becomes an opaque leaf (D-237) and
+  four of this increment's pins go red. That is a recommendation to the
+  user and not a ruling. The coordinator held F2's docs and code, put the
+  order to the user, and went on with the rest. D-506 keeps its one-level
+  wording until then, and its claim that `Pinned` cures every case stays
+  false for a `SizedVector` over a `SizedVector`.
+
+The coordinator adjudicated the rest.
+
+- **F3 and F4, missing tests.** One pins `pinning_consumers`' arm for an
+  abstract co-consumer, on a model F1 leaves building. One pins that the
+  `:scalar_bound` payload carries the entry as written, with a
+  `NoFeedthrough` entry. The reviewer's mutants R19 and R22 turn them red.
+- **F5.** A fixture block in `test_linearize.jl` sat between another
+  fixture and its comment, and moves above the comment.
+- **F6, small docs errors.** The code map overstated the wire relation's
+  abstract arm, which decides a producer with no walked type on its
+  declaration alone. The `retype` docstring was not reflowed. The D-263
+  annotation omitted that the refusal is the continuous tier's. The two
+  new testsets cite D-506, and §4.3 in place of §4.4.
+- **The wire refusal's new message drops "too"** from "mark the entry
+  `Pinned` too", which misread a producer pinned by its tier, and cites
+  D-506. The coordinator had kept it without a decision, and reversed
+  that.
+- **F7 is no change.** The `:scalar_bound` message is true as hedged.
+- **Four mutants survive by reason.** R21 catches every exception in
+  `_walked_type`, and no failure of `retype` but a `TypeError` is known.
+  R23 drops a guard on the message arm that no raiser reaches unguarded.
+  R26 takes the `Dual` as the walk's witness, which is R4's limit. R32
+  reads `all` for `any` over a static array's fields, and every such array
+  has one storage field.
+
+An `SVector{2, Real}` port builds and runs with boxed elements, about
+128 B more per frame than its `Float64` form, and so does a `FieldVector`
+with untyped fields. That is an abstract element type, not a storage
+question. It joins the heap reals on the unordered bullet when this one
+retires.

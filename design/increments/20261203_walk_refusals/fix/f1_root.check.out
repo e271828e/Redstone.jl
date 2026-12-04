@@ -1,0 +1,140 @@
+F1CHECK fires: consumer="d" face=q entry_at_marker=AbstractVector{T} root_type=Main.F1.BP{Float64} walked=false
+F1CHECK fires: consumer="d" face=q entry_at_marker=AbstractVector{T} root_type=Main.F1.BP{Float64} walked=false
+F1CHECK fires: consumer="d" face=q entry_at_marker=AbstractVector{T} root_type=Main.F1.BP{Float64} walked=false
+F1CHECK fires: consumer="d" face=q entry_at_marker=AbstractVector{T} root_type=Main.F1.BP{Float64} walked=false
+F1CHECK fires: consumer="d" face=q entry_at_marker=AbstractVector{T} root_type=Main.F1.BP{Float64} walked=false
+F1CHECK fires: consumer="d" face=q entry_at_marker=AbstractVector{T} root_type=Main.F1.BP{Float64} walked=false
+F1CHECK fires: consumer="d" face=q entry_at_marker=Main.F1.AF{T} root_type=Main.F1.FB2{Float64} walked=false
+F1CHECK fires: consumer="d" face=q entry_at_marker=Main.F1.AF{T} root_type=Main.F1.FB2{Float64} walked=false
+F1CHECK fires: consumer="d" face=q entry_at_marker=Main.F1.AF{T} root_type=Main.F1.FB2{Float64} walked=false
+F1CHECK fires: consumer="d" face=q entry_at_marker=StaticArraysCore.StaticArray{Tuple{2}, T, 1} root_type=Main.F1.BP{Float64} walked=false
+F1CHECK fires: consumer="d" face=q entry_at_marker=StaticArraysCore.StaticArray{Tuple{2}, T, 1} root_type=Main.F1.BP{Float64} walked=false
+F1CHECK fires: consumer="d" face=q entry_at_marker=StaticArraysCore.StaticArray{Tuple{2}, T, 1} root_type=Main.F1.BP{Float64} walked=false
+
+== Pinned{BP} + AbstractVector{Float64}
+  nominal: WalkingFaceAtFrozenEntry
+  both:    WalkingFaceAtFrozenEntry
+  payload: Redstone.WalkingFaceAtFrozenEntry("d", :q, "", :in, nothing, AbstractVector{T}, Main.F1.BP{Float64})
+  message: `d/q` is declared AbstractVector{T}, which walks with the activation, but `in` declares Main.F1.BP{Float64} there, pinned, and no type walks from it — mark the entry `Pinned`, or declare it so that the pinned type satisfies it at every activation (§6.1, §8.2, D-506)
+
+== DC{BP} + AbstractVector{Float64}
+  nominal: WalkingFaceAtFrozenEntry
+  both:    WalkingFaceAtFrozenEntry
+  payload: Redstone.WalkingFaceAtFrozenEntry("d", :q, "", :in, nothing, AbstractVector{T}, Main.F1.BP{Float64})
+  message: `d/q` is declared AbstractVector{T}, which walks with the activation, but `in` declares Main.F1.BP{Float64} there, pinned, and no type walks from it — mark the entry `Pinned`, or declare it so that the pinned type satisfies it at every activation (§6.1, §8.2, D-506)
+
+== Pinned{FB2} + AF{Float64}
+  nominal: WalkingFaceAtFrozenEntry
+  both:    WalkingFaceAtFrozenEntry
+  payload: Redstone.WalkingFaceAtFrozenEntry("d", :q, "", :in, nothing, Main.F1.AF{T}, Main.F1.FB2{Float64})
+  message: `d/q` is declared Main.F1.AF{T}, which walks with the activation, but `in` declares Main.F1.FB2{Float64} there, pinned, and no type walks from it — mark the entry `Pinned`, or declare it so that the pinned type satisfies it at every activation (§6.1, §8.2, D-506)
+
+== Pinned{BP} + StaticVector{2,Float64}
+  nominal: WalkingFaceAtFrozenEntry
+  both:    WalkingFaceAtFrozenEntry
+  payload: Redstone.WalkingFaceAtFrozenEntry("d", :q, "", :in, nothing, StaticArraysCore.StaticArray{Tuple{2}, T, 1}, Main.F1.BP{Float64})
+  message: `d/q` is declared StaticArraysCore.StaticArray{Tuple{2}, T, 1}, which walks with the activation, but `in` declares Main.F1.BP{Float64} there, pinned, and no type walks from it — mark the entry `Pinned`, or declare it so that the pinned type satisfies it at every activation (§6.1, §8.2, D-506)
+
+== Pinned{BP} + DC{AbstractVector{Float64}} (discrete abstract)
+  nominal: OK
+  both:    OK
+  pinning_consumers: Vector{@NamedTuple{path::String, port::Symbol, tier::Redstone.Tier}}[[(path = "c", port = :q, tier = Redstone.CONTINUOUS)]]
+  descriptor root inputs: @NamedTuple{name::String, type::String, kind::@NamedTuple{kind::String, shape::Vector{Int64}, element::@NamedTuple{kind::String}}, pinned::Bool, pinned_by::Vector{@NamedTuple{path::String, port::String}}}[(name = "in", type = "Main.F1.BP{Float64}", kind = (kind = "vector", shape = [2], element = (kind = "float",)), pinned = 1, pinned_by = [(path = "c", port = "q")])]
+  show:
+    | Build: 2 components (1 continuous, 1 discrete); activations: Float64; no warnings
+    |   Structure: 2 components, no anchors, no rate scopes; root inputs: in
+    |     components:
+    |       path  tier        anchor  Dₐ  Φₐ  rates
+    |       c     continuous  A₀      1   0   —
+    |       d     discrete    A₀      1   0   —
+    |     anchors:
+    |       anchor  Δt       τ     scope  key
+    |       A₀      Δt_base  0//1  —      —
+    |     input routes:
+    |       in → c/q  pinned by declaration
+    |       in → d/q
+    |   Outputs: execution order over 2 components
+    |     component  stage 1  stage 2
+    |     c          —        s
+    |     d          —        s
+    |   feedthrough: none
+    |   Events: no events over 2 components
+    |   warnings: none
+
+== Pinned{BP} + Pinned{AbstractVector{Float64}} (cure)
+  nominal: OK
+  both:    OK
+  pinning_consumers: Vector{@NamedTuple{path::String, port::Symbol, tier::Redstone.Tier}}[[(path = "c", port = :q, tier = Redstone.CONTINUOUS)]]
+  descriptor root inputs: @NamedTuple{name::String, type::String, kind::@NamedTuple{kind::String, shape::Vector{Int64}, element::@NamedTuple{kind::String}}, pinned::Bool, pinned_by::Vector{@NamedTuple{path::String, port::String}}}[(name = "in", type = "Main.F1.BP{Float64}", kind = (kind = "vector", shape = [2], element = (kind = "float",)), pinned = 1, pinned_by = [(path = "c", port = "q")])]
+  show:
+    | Build: 2 components (2 continuous, 0 discrete); activations: Float64; no warnings
+    |   Structure: 2 components, no anchors, no rate scopes; root inputs: in
+    |     components:
+    |       path  tier        anchor  Dₐ  Φₐ  rates
+    |       c     continuous  A₀      1   0   —
+    |       d     continuous  A₀      1   0   —
+    |     anchors:
+    |       anchor  Δt       τ     scope  key
+    |       A₀      Δt_base  0//1  —      —
+    |     input routes:
+    |       in → c/q  pinned by declaration
+    |       in → d/q
+    |   Outputs: execution order over 2 components
+    |     component  stage 1  stage 2
+    |     c          —        s
+    |     d          —        s
+    |   feedthrough: none
+    |   Events: no events over 2 components
+    |   warnings: none
+
+== Pinned{BP} + AbstractVector{<:Real} (cure)
+  nominal: OK
+  both:    OK
+  pinning_consumers: Vector{@NamedTuple{path::String, port::Symbol, tier::Redstone.Tier}}[[(path = "c", port = :q, tier = Redstone.CONTINUOUS)]]
+  descriptor root inputs: @NamedTuple{name::String, type::String, kind::@NamedTuple{kind::String, shape::Vector{Int64}, element::@NamedTuple{kind::String}}, pinned::Bool, pinned_by::Vector{@NamedTuple{path::String, port::String}}}[(name = "in", type = "Main.F1.BP{Float64}", kind = (kind = "vector", shape = [2], element = (kind = "float",)), pinned = 1, pinned_by = [(path = "c", port = "q")])]
+  show:
+    | Build: 2 components (2 continuous, 0 discrete); activations: Float64; no warnings
+    |   Structure: 2 components, no anchors, no rate scopes; root inputs: in
+    |     components:
+    |       path  tier        anchor  Dₐ  Φₐ  rates
+    |       c     continuous  A₀      1   0   —
+    |       d     continuous  A₀      1   0   —
+    |     anchors:
+    |       anchor  Δt       τ     scope  key
+    |       A₀      Δt_base  0//1  —      —
+    |     input routes:
+    |       in → c/q  pinned by declaration
+    |       in → d/q
+    |   Outputs: execution order over 2 components
+    |     component  stage 1  stage 2
+    |     c          —        s
+    |     d          —        s
+    |   feedthrough: none
+    |   Events: no events over 2 components
+    |   warnings: none
+
+== control: Pinned{SVector} + AbstractVector{Float64}
+  nominal: OK
+  both:    OK
+  pinning_consumers: Vector{@NamedTuple{path::String, port::Symbol, tier::Redstone.Tier}}[[(path = "c", port = :q, tier = Redstone.CONTINUOUS)]]
+  descriptor root inputs: @NamedTuple{name::String, type::String, kind::@NamedTuple{kind::String, shape::Vector{Int64}, element::@NamedTuple{kind::String}}, pinned::Bool, pinned_by::Vector{@NamedTuple{path::String, port::String}}}[(name = "in", type = "StaticArraysCore.SVector{2, Float64}", kind = (kind = "vector", shape = [2], element = (kind = "float",)), pinned = 1, pinned_by = [(path = "c", port = "q")])]
+  show:
+    | Build: 2 components (2 continuous, 0 discrete); activations: Float64; no warnings
+    |   Structure: 2 components, no anchors, no rate scopes; root inputs: in
+    |     components:
+    |       path  tier        anchor  Dₐ  Φₐ  rates
+    |       c     continuous  A₀      1   0   —
+    |       d     continuous  A₀      1   0   —
+    |     anchors:
+    |       anchor  Δt       τ     scope  key
+    |       A₀      Δt_base  0//1  —      —
+    |     input routes:
+    |       in → c/q  pinned by declaration
+    |       in → d/q
+    |   Outputs: execution order over 2 components
+    |     component  stage 1  stage 2
+    |     c          —        s
+    |     d          —        s
+    |   feedthrough: none
+    |   Events: no events over 2 components
+    |   warnings: none

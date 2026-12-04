@@ -1,0 +1,17 @@
+R22: RED (exit 1)
+      a bundle field the bundle lacks is `BundleFieldError`, classified (§13.2)                                                                                                         |   16           16   0.1s
+      a stage-2 read of a marked face is `BundleFieldError` `:no_feedthrough`, at the probe and at run time (§5.2, §8.2, §13.2)                                                         |   10           10   3.3s
+    Test Summary:                                                                                                                                                                         | Pass  Fail  Total     Time
+        a bundle field the bundle lacks is `BundleFieldError`, classified (§13.2)                                                                                                         |   16           16     0.1s
+        a stage-2 read of a marked face is `BundleFieldError` `:no_feedthrough`, at the probe and at run time (§5.2, §8.2, §13.2)                                                         |   10           10     3.3s
+    ERROR: LoadError: Some tests did not pass: 579 passed, 1 failed, 0 errored, 0 broken.
+T1 'too' restored: RED (exit 1)
+    rendering: the carrier compiler-style, the didactic style (§13.1, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals_fix/test/test_diagnostics.jl:1524
+    Test Summary:                                                                                  | Pass  Fail  Total  Time
+    Test Summary:                                                                                    | Pass  Fail  Total   Time
+    ERROR: LoadError: Some tests did not pass: 1169 passed, 1 failed, 0 errored, 0 broken.
+T2 D-506 dropped: RED (exit 1)
+    rendering: the carrier compiler-style, the didactic style (§13.1, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals_fix/test/test_diagnostics.jl:1524
+    Test Summary:                                                                                  | Pass  Fail  Total  Time
+    Test Summary:                                                                                    | Pass  Fail  Total   Time
+    ERROR: LoadError: Some tests did not pass: 1169 passed, 1 failed, 0 errored, 0 broken.

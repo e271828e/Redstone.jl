@@ -1,0 +1,48 @@
+diff --git a/src/build.jl b/src/build.jl
+index 89cf8bf7..1c1ba21b 100644
+--- a/src/build.jl
++++ b/src/build.jl
+@@ -918,15 +918,15 @@ function _check_wires(draft::StructureDraft, diags::Vector{Diagnostic})
+     end
+     root_types = Any[]
+     # Each root input's consumers, grouped in one pass over the connections.
+-    consumers_by_face = Dict(face => (String[], Symbol[], Any[]) for face in draft.root_inputs)
++    consumers_by_face = Dict(face => (String[], Symbol[], Any[], Int[]) for face in draft.root_inputs)
+     for (ci, consumer_conns) in enumerate(conns), (consumer_face, producer) in consumer_conns
+         isempty(first(producer)) || continue
+-        paths, faces, consumer_types = consumers_by_face[last(producer)]
++        paths, faces, consumer_types, cis = consumers_by_face[last(producer)]
+         push!(paths, draft.paths[ci]); push!(faces, consumer_face)
+-        push!(consumer_types, ins_F[ci][consumer_face])
++        push!(consumer_types, ins_F[ci][consumer_face]); push!(cis, ci)
+     end
+     for face in draft.root_inputs
+-        paths, faces, consumer_types = consumers_by_face[face]
++        paths, faces, consumer_types, cis = consumers_by_face[face]
+         isempty(paths) && throw(InternalInvariant("root input face `$face` routes to no input"))
+         concrete = findall(isconcretetype, consumer_types)
+         if isempty(concrete)
+@@ -940,10 +940,22 @@ function _check_wires(draft::StructureDraft, diags::Vector{Diagnostic})
+                                                declared = consumer_types[concrete]))
+         for k in eachindex(consumer_types)           # abstract co-consumers: the bound clause
+             k in concrete && continue
+-            _accepts_wire(consumer_types[k], P_F, Float64) ||
++            if !_accepts_wire(consumer_types[k], P_F, Float64)
+                 push!(diags, WireTypeMismatch(path = paths[k], face = faces[k],
+                                               declared = consumer_types[k], producer_path = "",
+                                               producer_port = face, observed = P_F))
++            elseif draft.tiers[cis[k]] === CONTINUOUS
++                P_M = ins_M[cis[k]][faces[k]]
++                if !_accepts_wire(P_M, P_F, Marker)
++                    println(stderr, "F1CHECK fires: consumer=", repr(paths[k]), " face=", faces[k],
++                            " entry_at_marker=", P_M, " root_type=", P_F,
++                            " walked=", _walked_type(Marker, P_F) !== nothing)
++                    push!(diags, WalkingFaceAtFrozenEntry(path = paths[k], face = faces[k],
++                                                          producer_path = "", producer_port = face,
++                                                          leaf = nothing, declared = P_M,
++                                                          observed = P_F))
++                end
++            end
+         end
+         push!(root_types, P_F)
+     end

@@ -1,0 +1,208 @@
+
+== Pinned{BP} + AbstractVector{Float64}
+  nominal: OK
+  both:    RAW Redstone.InternalInvariant: InternalInvariant: internal invariant violated: probe input `d/q`: Main.F1.BP{Float64} at an entry declaring AbstractVector{ForwardDiff.Dual{Redstone.ProbeTag, 
+  pinning_consumers: Vector{@NamedTuple{path::String, port::Symbol, tier::Redstone.Tier}}[[(path = "c", port = :q, tier = Redstone.CONTINUOUS)]]
+  descriptor root inputs: @NamedTuple{name::String, type::String, kind::@NamedTuple{kind::String, shape::Vector{Int64}, element::@NamedTuple{kind::String}}, pinned::Bool, pinned_by::Vector{@NamedTuple{path::String, port::String}}}[(name = "in", type = "Main.F1.BP{Float64}", kind = (kind = "vector", shape = [2], element = (kind = "float",)), pinned = 1, pinned_by = [(path = "c", port = "q")])]
+  show:
+    | Build: 2 components (2 continuous, 0 discrete); activations: Float64; no warnings
+    |   Structure: 2 components, no anchors, no rate scopes; root inputs: in
+    |     components:
+    |       path  tier        anchor  Dₐ  Φₐ  rates
+    |       c     continuous  A₀      1   0   —
+    |       d     continuous  A₀      1   0   —
+    |     anchors:
+    |       anchor  Δt       τ     scope  key
+    |       A₀      Δt_base  0//1  —      —
+    |     input routes:
+    |       in → c/q  pinned by declaration
+    |       in → d/q
+    |   Outputs: execution order over 2 components
+    |     component  stage 1  stage 2
+    |     c          —        s
+    |     d          —        s
+    |   feedthrough: none
+    |   Events: no events over 2 components
+    |   warnings: none
+
+== DC{BP} + AbstractVector{Float64}
+  nominal: OK
+  both:    RAW Redstone.InternalInvariant: InternalInvariant: internal invariant violated: probe input `d/q`: Main.F1.BP{Float64} at an entry declaring AbstractVector{ForwardDiff.Dual{Redstone.ProbeTag, 
+  pinning_consumers: Vector{@NamedTuple{path::String, port::Symbol, tier::Redstone.Tier}}[[(path = "c", port = :q, tier = Redstone.DISCRETE)]]
+  descriptor root inputs: @NamedTuple{name::String, type::String, kind::@NamedTuple{kind::String, shape::Vector{Int64}, element::@NamedTuple{kind::String}}, pinned::Bool, pinned_by::Vector{@NamedTuple{path::String, port::String}}}[(name = "in", type = "Main.F1.BP{Float64}", kind = (kind = "vector", shape = [2], element = (kind = "float",)), pinned = 1, pinned_by = [(path = "c", port = "q")])]
+  show:
+    | Build: 2 components (1 continuous, 1 discrete); activations: Float64; no warnings
+    |   Structure: 2 components, no anchors, no rate scopes; root inputs: in
+    |     components:
+    |       path  tier        anchor  Dₐ  Φₐ  rates
+    |       c     discrete    A₀      1   0   —
+    |       d     continuous  A₀      1   0   —
+    |     anchors:
+    |       anchor  Δt       τ     scope  key
+    |       A₀      Δt_base  0//1  —      —
+    |     input routes:
+    |       in → c/q  pinned by tier
+    |       in → d/q
+    |   Outputs: execution order over 2 components
+    |     component  stage 1  stage 2
+    |     c          —        s
+    |     d          —        s
+    |   feedthrough: none
+    |   Events: no events over 2 components
+    |   warnings: none
+
+== Pinned{FB2} + AF{Float64}
+  nominal: OK
+  both:    RAW Redstone.InternalInvariant: InternalInvariant: internal invariant violated: probe input `d/q`: Main.F1.FB2{Float64} at an entry declaring Main.F1.AF{ForwardDiff.Dual{Redstone.ProbeTag, Flo
+  pinning_consumers: Vector{@NamedTuple{path::String, port::Symbol, tier::Redstone.Tier}}[[(path = "c", port = :q, tier = Redstone.CONTINUOUS)]]
+  descriptor root inputs: @NamedTuple{name::String, type::String, kind::@NamedTuple{kind::String, fields::Vector{String}}, pinned::Bool, pinned_by::Vector{@NamedTuple{path::String, port::String}}}[(name = "in", type = "Main.F1.FB2{Float64}", kind = (kind = "struct", fields = ["v"]), pinned = 1, pinned_by = [(path = "c", port = "q")])]
+  show:
+    | Build: 2 components (2 continuous, 0 discrete); activations: Float64; no warnings
+    |   Structure: 2 components, no anchors, no rate scopes; root inputs: in
+    |     components:
+    |       path  tier        anchor  Dₐ  Φₐ  rates
+    |       c     continuous  A₀      1   0   —
+    |       d     continuous  A₀      1   0   —
+    |     anchors:
+    |       anchor  Δt       τ     scope  key
+    |       A₀      Δt_base  0//1  —      —
+    |     input routes:
+    |       in → c/q  pinned by declaration
+    |       in → d/q
+    |   Outputs: execution order over 2 components
+    |     component  stage 1  stage 2
+    |     c          —        s
+    |     d          —        s
+    |   feedthrough: none
+    |   Events: no events over 2 components
+    |   warnings: none
+
+== Pinned{BP} + StaticVector{2,Float64}
+  nominal: OK
+  both:    RAW Redstone.InternalInvariant: InternalInvariant: internal invariant violated: probe input `d/q`: Main.F1.BP{Float64} at an entry declaring StaticArraysCore.StaticArray{Tuple{2}, ForwardDiff.
+  pinning_consumers: Vector{@NamedTuple{path::String, port::Symbol, tier::Redstone.Tier}}[[(path = "c", port = :q, tier = Redstone.CONTINUOUS)]]
+  descriptor root inputs: @NamedTuple{name::String, type::String, kind::@NamedTuple{kind::String, shape::Vector{Int64}, element::@NamedTuple{kind::String}}, pinned::Bool, pinned_by::Vector{@NamedTuple{path::String, port::String}}}[(name = "in", type = "Main.F1.BP{Float64}", kind = (kind = "vector", shape = [2], element = (kind = "float",)), pinned = 1, pinned_by = [(path = "c", port = "q")])]
+  show:
+    | Build: 2 components (2 continuous, 0 discrete); activations: Float64; no warnings
+    |   Structure: 2 components, no anchors, no rate scopes; root inputs: in
+    |     components:
+    |       path  tier        anchor  Dₐ  Φₐ  rates
+    |       c     continuous  A₀      1   0   —
+    |       d     continuous  A₀      1   0   —
+    |     anchors:
+    |       anchor  Δt       τ     scope  key
+    |       A₀      Δt_base  0//1  —      —
+    |     input routes:
+    |       in → c/q  pinned by declaration
+    |       in → d/q
+    |   Outputs: execution order over 2 components
+    |     component  stage 1  stage 2
+    |     c          —        s
+    |     d          —        s
+    |   feedthrough: none
+    |   Events: no events over 2 components
+    |   warnings: none
+
+== Pinned{BP} + DC{AbstractVector{Float64}} (discrete abstract)
+  nominal: OK
+  both:    OK
+  pinning_consumers: Vector{@NamedTuple{path::String, port::Symbol, tier::Redstone.Tier}}[[(path = "c", port = :q, tier = Redstone.CONTINUOUS)]]
+  descriptor root inputs: @NamedTuple{name::String, type::String, kind::@NamedTuple{kind::String, shape::Vector{Int64}, element::@NamedTuple{kind::String}}, pinned::Bool, pinned_by::Vector{@NamedTuple{path::String, port::String}}}[(name = "in", type = "Main.F1.BP{Float64}", kind = (kind = "vector", shape = [2], element = (kind = "float",)), pinned = 1, pinned_by = [(path = "c", port = "q")])]
+  show:
+    | Build: 2 components (1 continuous, 1 discrete); activations: Float64; no warnings
+    |   Structure: 2 components, no anchors, no rate scopes; root inputs: in
+    |     components:
+    |       path  tier        anchor  Dₐ  Φₐ  rates
+    |       c     continuous  A₀      1   0   —
+    |       d     discrete    A₀      1   0   —
+    |     anchors:
+    |       anchor  Δt       τ     scope  key
+    |       A₀      Δt_base  0//1  —      —
+    |     input routes:
+    |       in → c/q  pinned by declaration
+    |       in → d/q
+    |   Outputs: execution order over 2 components
+    |     component  stage 1  stage 2
+    |     c          —        s
+    |     d          —        s
+    |   feedthrough: none
+    |   Events: no events over 2 components
+    |   warnings: none
+
+== Pinned{BP} + Pinned{AbstractVector{Float64}} (cure)
+  nominal: OK
+  both:    OK
+  pinning_consumers: Vector{@NamedTuple{path::String, port::Symbol, tier::Redstone.Tier}}[[(path = "c", port = :q, tier = Redstone.CONTINUOUS)]]
+  descriptor root inputs: @NamedTuple{name::String, type::String, kind::@NamedTuple{kind::String, shape::Vector{Int64}, element::@NamedTuple{kind::String}}, pinned::Bool, pinned_by::Vector{@NamedTuple{path::String, port::String}}}[(name = "in", type = "Main.F1.BP{Float64}", kind = (kind = "vector", shape = [2], element = (kind = "float",)), pinned = 1, pinned_by = [(path = "c", port = "q")])]
+  show:
+    | Build: 2 components (2 continuous, 0 discrete); activations: Float64; no warnings
+    |   Structure: 2 components, no anchors, no rate scopes; root inputs: in
+    |     components:
+    |       path  tier        anchor  Dₐ  Φₐ  rates
+    |       c     continuous  A₀      1   0   —
+    |       d     continuous  A₀      1   0   —
+    |     anchors:
+    |       anchor  Δt       τ     scope  key
+    |       A₀      Δt_base  0//1  —      —
+    |     input routes:
+    |       in → c/q  pinned by declaration
+    |       in → d/q
+    |   Outputs: execution order over 2 components
+    |     component  stage 1  stage 2
+    |     c          —        s
+    |     d          —        s
+    |   feedthrough: none
+    |   Events: no events over 2 components
+    |   warnings: none
+
+== Pinned{BP} + AbstractVector{<:Real} (cure)
+  nominal: OK
+  both:    OK
+  pinning_consumers: Vector{@NamedTuple{path::String, port::Symbol, tier::Redstone.Tier}}[[(path = "c", port = :q, tier = Redstone.CONTINUOUS)]]
+  descriptor root inputs: @NamedTuple{name::String, type::String, kind::@NamedTuple{kind::String, shape::Vector{Int64}, element::@NamedTuple{kind::String}}, pinned::Bool, pinned_by::Vector{@NamedTuple{path::String, port::String}}}[(name = "in", type = "Main.F1.BP{Float64}", kind = (kind = "vector", shape = [2], element = (kind = "float",)), pinned = 1, pinned_by = [(path = "c", port = "q")])]
+  show:
+    | Build: 2 components (2 continuous, 0 discrete); activations: Float64; no warnings
+    |   Structure: 2 components, no anchors, no rate scopes; root inputs: in
+    |     components:
+    |       path  tier        anchor  Dₐ  Φₐ  rates
+    |       c     continuous  A₀      1   0   —
+    |       d     continuous  A₀      1   0   —
+    |     anchors:
+    |       anchor  Δt       τ     scope  key
+    |       A₀      Δt_base  0//1  —      —
+    |     input routes:
+    |       in → c/q  pinned by declaration
+    |       in → d/q
+    |   Outputs: execution order over 2 components
+    |     component  stage 1  stage 2
+    |     c          —        s
+    |     d          —        s
+    |   feedthrough: none
+    |   Events: no events over 2 components
+    |   warnings: none
+
+== control: Pinned{SVector} + AbstractVector{Float64}
+  nominal: OK
+  both:    OK
+  pinning_consumers: Vector{@NamedTuple{path::String, port::Symbol, tier::Redstone.Tier}}[[(path = "c", port = :q, tier = Redstone.CONTINUOUS)]]
+  descriptor root inputs: @NamedTuple{name::String, type::String, kind::@NamedTuple{kind::String, shape::Vector{Int64}, element::@NamedTuple{kind::String}}, pinned::Bool, pinned_by::Vector{@NamedTuple{path::String, port::String}}}[(name = "in", type = "StaticArraysCore.SVector{2, Float64}", kind = (kind = "vector", shape = [2], element = (kind = "float",)), pinned = 1, pinned_by = [(path = "c", port = "q")])]
+  show:
+    | Build: 2 components (2 continuous, 0 discrete); activations: Float64; no warnings
+    |   Structure: 2 components, no anchors, no rate scopes; root inputs: in
+    |     components:
+    |       path  tier        anchor  Dₐ  Φₐ  rates
+    |       c     continuous  A₀      1   0   —
+    |       d     continuous  A₀      1   0   —
+    |     anchors:
+    |       anchor  Δt       τ     scope  key
+    |       A₀      Δt_base  0//1  —      —
+    |     input routes:
+    |       in → c/q  pinned by declaration
+    |       in → d/q
+    |   Outputs: execution order over 2 components
+    |     component  stage 1  stage 2
+    |     c          —        s
+    |     d          —        s
+    |   feedthrough: none
+    |   Events: no events over 2 components
+    |   warnings: none

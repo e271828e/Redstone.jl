@@ -1,0 +1,6 @@
+walk_refusals_review run 1: first build: 1.104 s
+walk_refusals_review_parent run 1: first build: 1.099 s
+walk_refusals_review run 2: first build: 1.114 s
+walk_refusals_review_parent run 2: first build: 1.165 s
+walk_refusals_review run 3: first build: 1.201 s
+walk_refusals_review_parent run 3: first build: 1.141 s

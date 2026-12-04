@@ -1,0 +1,5 @@
+M0 leaves build linearize diagnostics | RESULT M0 GREEN
+R19 buildall show descriptor linearize | RESULT R19 GREEN
+R22 buildall diagnostics | RESULT R22 GREEN
+R23 diagnostics buildall | RESULT R23 GREEN
+worktree status after: ''

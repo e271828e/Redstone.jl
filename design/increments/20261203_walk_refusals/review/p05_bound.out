@@ -1,0 +1,215 @@
+== FB
+  wire PE{P} -> PC{P} [0]                                    => REFUSED
+    IllegalPortType scalar_bound port path="a" pos=nothing declared=Main.P05.FB{Float64}
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=Main.P05.FB{Float64}
+  wire PE{Pinned} -> PC{Pinned} [0]                          => OK built
+  wire PE{Pinned} -> PC{NoFeedthrough{P}} [0]                => REFUSED
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=Redstone.NoFeedthrough{Main.P05.FB{Float64}}
+  wire PE{Pinned} -> PC{NoFeedthrough{Pinned{P}}} [0]        => OK built
+  wire PE{Pinned} -> DC{P} [0]                               => OK built
+  wire DE{P} -> DC{P} [0]                                    => OK built
+  wire DE{P} -> PC{Pinned{P}} [0]                            => OK built
+  root PC{P} [0]                                             => REFUSED
+    IllegalPortType scalar_bound face path="c" pos=nothing declared=Main.P05.FB{Float64}
+  root PC{Pinned{P}} [0]                                     => OK built
+  root PC{NoFeedthrough{Pinned{P}}} [0]                      => OK built
+  root DC{P} [0]                                             => OK built
+  output PE{P} alone [0]                                     => REFUSED
+    IllegalPortType scalar_bound port path="c" pos=nothing declared=Main.P05.FB{Float64}
+  wire PE{P} -> PC{P} [2]                                    => REFUSED
+    IllegalPortType scalar_bound port path="a" pos=nothing declared=Main.P05.FB{Float64}
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=Main.P05.FB{Float64}
+  wire PE{Pinned} -> PC{Pinned} [2]                          => OK built
+  wire PE{Pinned} -> PC{NoFeedthrough{P}} [2]                => REFUSED
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=Redstone.NoFeedthrough{Main.P05.FB{Float64}}
+  wire PE{Pinned} -> PC{NoFeedthrough{Pinned{P}}} [2]        => OK built
+  wire PE{Pinned} -> DC{P} [2]                               => OK built
+  wire DE{P} -> DC{P} [2]                                    => OK built
+  wire DE{P} -> PC{Pinned{P}} [2]                            => OK built
+  root PC{P} [2]                                             => REFUSED
+    IllegalPortType scalar_bound face path="c" pos=nothing declared=Main.P05.FB{Float64}
+  root PC{Pinned{P}} [2]                                     => OK built
+  root PC{NoFeedthrough{Pinned{P}}} [2]                      => OK built
+  root DC{P} [2]                                             => OK built
+  output PE{P} alone [2]                                     => REFUSED
+    IllegalPortType scalar_bound port path="c" pos=nothing declared=Main.P05.FB{Float64}
+== no-scalar bound WA{SVector}
+  wire PE{P} -> PC{P} [0]                                    => REFUSED
+    IllegalPortType scalar_bound port path="a" pos=nothing declared=Main.P05.WA{StaticArraysCore.SVector{2, Float64}}
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=Main.P05.WA{StaticArraysCore.SVector{2, Float64}}
+  wire PE{Pinned} -> PC{Pinned} [0]                          => OK built
+  wire PE{Pinned} -> PC{NoFeedthrough{P}} [0]                => REFUSED
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=Redstone.NoFeedthrough{Main.P05.WA{StaticArraysCore.SVector{2, Float64}}}
+  wire PE{Pinned} -> PC{NoFeedthrough{Pinned{P}}} [0]        => OK built
+  wire PE{Pinned} -> DC{P} [0]                               => OK built
+  wire DE{P} -> DC{P} [0]                                    => OK built
+  wire DE{P} -> PC{Pinned{P}} [0]                            => OK built
+  root PC{P} [0]                                             => REFUSED
+    IllegalPortType scalar_bound face path="c" pos=nothing declared=Main.P05.WA{StaticArraysCore.SVector{2, Float64}}
+  root PC{Pinned{P}} [0]                                     => OK built
+  root PC{NoFeedthrough{Pinned{P}}} [0]                      => OK built
+  root DC{P} [0]                                             => OK built
+  output PE{P} alone [0]                                     => REFUSED
+    IllegalPortType scalar_bound port path="c" pos=nothing declared=Main.P05.WA{StaticArraysCore.SVector{2, Float64}}
+  wire PE{P} -> PC{P} [2]                                    => REFUSED
+    IllegalPortType scalar_bound port path="a" pos=nothing declared=Main.P05.WA{StaticArraysCore.SVector{2, Float64}}
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=Main.P05.WA{StaticArraysCore.SVector{2, Float64}}
+  wire PE{Pinned} -> PC{Pinned} [2]                          => OK built
+  wire PE{Pinned} -> PC{NoFeedthrough{P}} [2]                => REFUSED
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=Redstone.NoFeedthrough{Main.P05.WA{StaticArraysCore.SVector{2, Float64}}}
+  wire PE{Pinned} -> PC{NoFeedthrough{Pinned{P}}} [2]        => OK built
+  wire PE{Pinned} -> DC{P} [2]                               => OK built
+  wire DE{P} -> DC{P} [2]                                    => OK built
+  wire DE{P} -> PC{Pinned{P}} [2]                            => OK built
+  root PC{P} [2]                                             => REFUSED
+    IllegalPortType scalar_bound face path="c" pos=nothing declared=Main.P05.WA{StaticArraysCore.SVector{2, Float64}}
+  root PC{Pinned{P}} [2]                                     => OK built
+  root PC{NoFeedthrough{Pinned{P}}} [2]                      => OK built
+  root DC{P} [2]                                             => OK built
+  output PE{P} alone [2]                                     => REFUSED
+    IllegalPortType scalar_bound port path="c" pos=nothing declared=Main.P05.WA{StaticArraysCore.SVector{2, Float64}}
+== custom bounded Real
+  wire PE{P} -> PC{P} [0]                                    => REFUSED
+    IllegalPortType scalar_bound port path="a" pos=nothing declared=Main.P05.MyReal{Float64}
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=Main.P05.MyReal{Float64}
+  wire PE{Pinned} -> PC{Pinned} [0]                          => OK built
+  wire PE{Pinned} -> PC{NoFeedthrough{P}} [0]                => REFUSED
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=Redstone.NoFeedthrough{Main.P05.MyReal{Float64}}
+  wire PE{Pinned} -> PC{NoFeedthrough{Pinned{P}}} [0]        => OK built
+  wire PE{Pinned} -> DC{P} [0]                               => OK built
+  wire DE{P} -> DC{P} [0]                                    => OK built
+  wire DE{P} -> PC{Pinned{P}} [0]                            => OK built
+  root PC{P} [0]                                             => REFUSED
+    IllegalPortType scalar_bound face path="c" pos=nothing declared=Main.P05.MyReal{Float64}
+  root PC{Pinned{P}} [0]                                     => OK built
+  root PC{NoFeedthrough{Pinned{P}}} [0]                      => OK built
+  root DC{P} [0]                                             => OK built
+  output PE{P} alone [0]                                     => REFUSED
+    IllegalPortType scalar_bound port path="c" pos=nothing declared=Main.P05.MyReal{Float64}
+  wire PE{P} -> PC{P} [2]                                    => REFUSED
+    IllegalPortType scalar_bound port path="a" pos=nothing declared=Main.P05.MyReal{Float64}
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=Main.P05.MyReal{Float64}
+  wire PE{Pinned} -> PC{Pinned} [2]                          => OK built
+  wire PE{Pinned} -> PC{NoFeedthrough{P}} [2]                => REFUSED
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=Redstone.NoFeedthrough{Main.P05.MyReal{Float64}}
+  wire PE{Pinned} -> PC{NoFeedthrough{Pinned{P}}} [2]        => OK built
+  wire PE{Pinned} -> DC{P} [2]                               => OK built
+  wire DE{P} -> DC{P} [2]                                    => OK built
+  wire DE{P} -> PC{Pinned{P}} [2]                            => OK built
+  root PC{P} [2]                                             => REFUSED
+    IllegalPortType scalar_bound face path="c" pos=nothing declared=Main.P05.MyReal{Float64}
+  root PC{Pinned{P}} [2]                                     => OK built
+  root PC{NoFeedthrough{Pinned{P}}} [2]                      => OK built
+  root DC{P} [2]                                             => OK built
+  output PE{P} alone [2]                                     => REFUSED
+    IllegalPortType scalar_bound port path="c" pos=nothing declared=Main.P05.MyReal{Float64}
+== two down SVector{2,FB}
+  wire PE{P} -> PC{P} [0]                                    => REFUSED
+    IllegalPortType scalar_bound port path="a" pos=nothing declared=StaticArraysCore.SVector{2, Main.P05.FB{Float64}}
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=StaticArraysCore.SVector{2, Main.P05.FB{Float64}}
+  wire PE{Pinned} -> PC{Pinned} [0]                          => OK built
+  wire PE{Pinned} -> PC{NoFeedthrough{P}} [0]                => REFUSED
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=Redstone.NoFeedthrough{StaticArraysCore.SVector{2, Main.P05.FB{Float64}}}
+  wire PE{Pinned} -> PC{NoFeedthrough{Pinned{P}}} [0]        => OK built
+  wire PE{Pinned} -> DC{P} [0]                               => OK built
+  wire DE{P} -> DC{P} [0]                                    => OK built
+  wire DE{P} -> PC{Pinned{P}} [0]                            => OK built
+  root PC{P} [0]                                             => REFUSED
+    IllegalPortType scalar_bound face path="c" pos=nothing declared=StaticArraysCore.SVector{2, Main.P05.FB{Float64}}
+  root PC{Pinned{P}} [0]                                     => OK built
+  root PC{NoFeedthrough{Pinned{P}}} [0]                      => OK built
+  root DC{P} [0]                                             => OK built
+  output PE{P} alone [0]                                     => REFUSED
+    IllegalPortType scalar_bound port path="c" pos=nothing declared=StaticArraysCore.SVector{2, Main.P05.FB{Float64}}
+  wire PE{P} -> PC{P} [2]                                    => REFUSED
+    IllegalPortType scalar_bound port path="a" pos=nothing declared=StaticArraysCore.SVector{2, Main.P05.FB{Float64}}
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=StaticArraysCore.SVector{2, Main.P05.FB{Float64}}
+  wire PE{Pinned} -> PC{Pinned} [2]                          => OK built
+  wire PE{Pinned} -> PC{NoFeedthrough{P}} [2]                => REFUSED
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=Redstone.NoFeedthrough{StaticArraysCore.SVector{2, Main.P05.FB{Float64}}}
+  wire PE{Pinned} -> PC{NoFeedthrough{Pinned{P}}} [2]        => OK built
+  wire PE{Pinned} -> DC{P} [2]                               => OK built
+  wire DE{P} -> DC{P} [2]                                    => OK built
+  wire DE{P} -> PC{Pinned{P}} [2]                            => OK built
+  root PC{P} [2]                                             => REFUSED
+    IllegalPortType scalar_bound face path="c" pos=nothing declared=StaticArraysCore.SVector{2, Main.P05.FB{Float64}}
+  root PC{Pinned{P}} [2]                                     => OK built
+  root PC{NoFeedthrough{Pinned{P}}} [2]                      => OK built
+  root DC{P} [2]                                             => OK built
+  output PE{P} alone [2]                                     => REFUSED
+    IllegalPortType scalar_bound port path="c" pos=nothing declared=StaticArraysCore.SVector{2, Main.P05.FB{Float64}}
+== two down NT{a::FB}
+  wire PE{P} -> PC{P} [0]                                    => REFUSED
+    IllegalPortType scalar_bound port path="a" pos=nothing declared=@NamedTuple{a::Main.P05.FB{Float64}}
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=@NamedTuple{a::Main.P05.FB{Float64}}
+  wire PE{Pinned} -> PC{Pinned} [0]                          => OK built
+  wire PE{Pinned} -> PC{NoFeedthrough{P}} [0]                => REFUSED
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=Redstone.NoFeedthrough{@NamedTuple{a::Main.P05.FB{Float64}}}
+  wire PE{Pinned} -> PC{NoFeedthrough{Pinned{P}}} [0]        => OK built
+  wire PE{Pinned} -> DC{P} [0]                               => OK built
+  wire DE{P} -> DC{P} [0]                                    => OK built
+  wire DE{P} -> PC{Pinned{P}} [0]                            => OK built
+  root PC{P} [0]                                             => REFUSED
+    IllegalPortType scalar_bound face path="c" pos=nothing declared=@NamedTuple{a::Main.P05.FB{Float64}}
+  root PC{Pinned{P}} [0]                                     => OK built
+  root PC{NoFeedthrough{Pinned{P}}} [0]                      => OK built
+  root DC{P} [0]                                             => OK built
+  output PE{P} alone [0]                                     => REFUSED
+    IllegalPortType scalar_bound port path="c" pos=nothing declared=@NamedTuple{a::Main.P05.FB{Float64}}
+  wire PE{P} -> PC{P} [2]                                    => REFUSED
+    IllegalPortType scalar_bound port path="a" pos=nothing declared=@NamedTuple{a::Main.P05.FB{Float64}}
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=@NamedTuple{a::Main.P05.FB{Float64}}
+  wire PE{Pinned} -> PC{Pinned} [2]                          => OK built
+  wire PE{Pinned} -> PC{NoFeedthrough{P}} [2]                => REFUSED
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=Redstone.NoFeedthrough{@NamedTuple{a::Main.P05.FB{Float64}}}
+  wire PE{Pinned} -> PC{NoFeedthrough{Pinned{P}}} [2]        => OK built
+  wire PE{Pinned} -> DC{P} [2]                               => OK built
+  wire DE{P} -> DC{P} [2]                                    => OK built
+  wire DE{P} -> PC{Pinned{P}} [2]                            => OK built
+  root PC{P} [2]                                             => REFUSED
+    IllegalPortType scalar_bound face path="c" pos=nothing declared=@NamedTuple{a::Main.P05.FB{Float64}}
+  root PC{Pinned{P}} [2]                                     => OK built
+  root PC{NoFeedthrough{Pinned{P}}} [2]                      => OK built
+  root DC{P} [2]                                             => OK built
+  output PE{P} alone [2]                                     => REFUSED
+    IllegalPortType scalar_bound port path="c" pos=nothing declared=@NamedTuple{a::Main.P05.FB{Float64}}
+== two down Tuple{FB,Float64}
+  wire PE{P} -> PC{P} [0]                                    => REFUSED
+    IllegalPortType scalar_bound port path="a" pos=nothing declared=Tuple{Main.P05.FB{Float64}, Float64}
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=Tuple{Main.P05.FB{Float64}, Float64}
+  wire PE{Pinned} -> PC{Pinned} [0]                          => OK built
+  wire PE{Pinned} -> PC{NoFeedthrough{P}} [0]                => REFUSED
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=Redstone.NoFeedthrough{Tuple{Main.P05.FB{Float64}, Float64}}
+  wire PE{Pinned} -> PC{NoFeedthrough{Pinned{P}}} [0]        => OK built
+  wire PE{Pinned} -> DC{P} [0]                               => OK built
+  wire DE{P} -> DC{P} [0]                                    => OK built
+  wire DE{P} -> PC{Pinned{P}} [0]                            => OK built
+  root PC{P} [0]                                             => REFUSED
+    IllegalPortType scalar_bound face path="c" pos=nothing declared=Tuple{Main.P05.FB{Float64}, Float64}
+  root PC{Pinned{P}} [0]                                     => OK built
+  root PC{NoFeedthrough{Pinned{P}}} [0]                      => OK built
+  root DC{P} [0]                                             => OK built
+  output PE{P} alone [0]                                     => REFUSED
+    IllegalPortType scalar_bound port path="c" pos=nothing declared=Tuple{Main.P05.FB{Float64}, Float64}
+  wire PE{P} -> PC{P} [2]                                    => REFUSED
+    IllegalPortType scalar_bound port path="a" pos=nothing declared=Tuple{Main.P05.FB{Float64}, Float64}
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=Tuple{Main.P05.FB{Float64}, Float64}
+  wire PE{Pinned} -> PC{Pinned} [2]                          => OK built
+  wire PE{Pinned} -> PC{NoFeedthrough{P}} [2]                => REFUSED
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=Redstone.NoFeedthrough{Tuple{Main.P05.FB{Float64}, Float64}}
+  wire PE{Pinned} -> PC{NoFeedthrough{Pinned{P}}} [2]        => OK built
+  wire PE{Pinned} -> DC{P} [2]                               => OK built
+  wire DE{P} -> DC{P} [2]                                    => OK built
+  wire DE{P} -> PC{Pinned{P}} [2]                            => OK built
+  root PC{P} [2]                                             => REFUSED
+    IllegalPortType scalar_bound face path="c" pos=nothing declared=Tuple{Main.P05.FB{Float64}, Float64}
+  root PC{Pinned{P}} [2]                                     => OK built
+  root PC{NoFeedthrough{Pinned{P}}} [2]                      => OK built
+  root DC{P} [2]                                             => OK built
+  output PE{P} alone [2]                                     => REFUSED
+    IllegalPortType scalar_bound port path="c" pos=nothing declared=Tuple{Main.P05.FB{Float64}, Float64}
+== state: x_init holding a bounded custom Real
+XR [0]                                                       => REFUSED
+    IllegalStateLeaf eltype  path="c" declared=Main.P05.MyReal{Float64}
+XR [2]                                                       => REFUSED
+    IllegalStateLeaf eltype  path="c" declared=Main.P05.MyReal{Float64}

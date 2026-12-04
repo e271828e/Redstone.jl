@@ -1,0 +1,570 @@
+Julia 1.13.3
+control Float64 alloc per 100 frames: ("same type", 91360)
+
+================ predicate present ================
+
+-- SVector{2,Float64}   isbits=true concrete=true
+   now=false A=false B=false
+   mutable_position: nothing
+   _walked_type(Marker): StaticArraysCore.SVector{2, T}
+   w0  OK
+   w2  OK
+   p2  OK
+   r2  OK
+   d2  OK
+   run: OK ("same type", 92960)
+
+-- SMatrix{2,2,Float64,4}   isbits=true concrete=true
+   now=false A=false B=false
+   mutable_position: nothing
+   _walked_type(Marker): StaticArraysCore.SMatrix{2, 2, T, 4}
+   w0  OK
+   w2  OK
+   p2  OK
+   r2  OK
+   d2  OK
+   run: OK ("same type", 96160)
+
+-- isbits FieldVector FV{Float64}   isbits=true concrete=true
+   now=false A=false B=false
+   mutable_position: nothing
+   _walked_type(Marker): Main.F2.FV{T}
+   w0  OK
+   w2  OK
+   p2  OK
+   r2  OK
+   d2  OK
+   run: OK ("same type", 92960)
+
+-- mutable FieldVector MFV{Float64}   isbits=false concrete=true
+   now=true A=true B=true
+   mutable_position: ("", Main.F2.MFV{Float64})
+   _walked_type(Marker): Main.F2.MFV{Float64}
+   w0  IllegalPortType :mutable@port pos=""
+   w2  IllegalPortType :mutable@port pos=""
+   p2  IllegalPortType :mutable@port pos=""
+   r2  IllegalPortType :mutable@root_input pos=""
+   d2  IllegalPortType :mutable@port pos=""
+
+-- MVector{2,Float64}   isbits=false concrete=true
+   now=true A=true B=true
+   mutable_position: ("", StaticArraysCore.MVector{2, Float64})
+   _walked_type(Marker): StaticArraysCore.MVector{2, Float64}
+   w0  IllegalPortType :mutable@port pos=""
+   w2  IllegalPortType :mutable@port pos=""
+   p2  IllegalPortType :mutable@port pos=""
+   r2  IllegalPortType :mutable@root_input pos=""
+   d2  IllegalPortType :mutable@port pos=""
+
+-- SizedVector over Vector   isbits=false concrete=true
+   now=true A=true B=true
+   mutable_position: ("", StaticArraysCore.SizedVector{2, Float64, Vector{Float64}})
+   _walked_type(Marker): StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}
+   w0  IllegalPortType :mutable@port pos=""
+   w2  IllegalPortType :mutable@port pos=""
+   p2  IllegalPortType :mutable@port pos=""
+   r2  IllegalPortType :mutable@root_input pos=""
+   d2  IllegalPortType :mutable@port pos=""
+
+-- SizedVector over SVector   isbits=true concrete=true
+   now=false A=false B=false
+   mutable_position: nothing
+   _walked_type(Marker): StaticArraysCore.SizedVector{2, T, StaticArraysCore.SVector{2, T}}
+   w0  ConformanceFailure :field_type
+   w2  ConformanceFailure :field_type
+   p2  ConformanceFailure :field_type
+   r2  MissingProbeValue :wrong_type
+   d2  ConformanceFailure :field_type
+
+-- SizedVector over MVector   isbits=false concrete=true
+   now=true A=true B=true
+   mutable_position: ("", StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}})
+   _walked_type(Marker): StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}
+   w0  IllegalPortType :mutable@port pos=""
+   w2  IllegalPortType :mutable@port pos=""
+   p2  IllegalPortType :mutable@port pos=""
+   r2  IllegalPortType :mutable@root_input pos=""
+   d2  IllegalPortType :mutable@port pos=""
+
+-- SizedVector over SubArray of Vector   isbits=false concrete=true
+   now=false A=true B=true
+   mutable_position: nothing
+   _walked_type(Marker): StaticArraysCore.SizedVector{2, T, SubArray{T, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}}
+   w0  OK
+   w2  ConformanceFailure :field_type
+   p2  OK
+   r2  MissingProbeValue :wrong_type
+   d2  OK
+   run: OK ("ARRIVES AS StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}", 99360)
+
+-- SizedVector over SizedVector over Vector   isbits=false concrete=true
+   now=false A=true B=true
+   mutable_position: nothing
+   _walked_type(Marker): nothing
+   w0  IllegalPortType :scalar_bound@port; IllegalPortType :scalar_bound@face
+   w2  IllegalPortType :scalar_bound@port; IllegalPortType :scalar_bound@face
+   p2  ConformanceFailure :field_type
+   r2  IllegalPortType :scalar_bound@face
+   d2  ConformanceFailure :field_type
+
+-- SizedMatrix over Matrix   isbits=false concrete=true
+   now=true A=true B=true
+   mutable_position: ("", StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}})
+   _walked_type(Marker): StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}
+   w0  IllegalPortType :mutable@port pos=""
+   w2  IllegalPortType :mutable@port pos=""
+   p2  IllegalPortType :mutable@port pos=""
+   r2  IllegalPortType :mutable@root_input pos=""
+   d2  IllegalPortType :mutable@port pos=""
+
+-- SVector{2,Symbol}   isbits=false concrete=true
+   now=false A=false B=false
+   mutable_position: nothing
+   _walked_type(Marker): StaticArraysCore.SVector{2, Symbol}
+   w0  OK
+   w2  OK
+   p2  OK
+   r2  IllegalPortType :handle_at_root@root_input
+   d2  OK
+   run: OK ("same type", 100960)
+
+-- SVector{2,H} (non-isbits handle)   isbits=false concrete=true
+   now=false A=false B=false
+   mutable_position: nothing
+   _walked_type(Marker): StaticArraysCore.SVector{2, Main.F2.H}
+   w0  OK
+   w2  OK
+   p2  OK
+   r2  IllegalPortType :handle_at_root@root_input
+   d2  OK
+   run: OK ("same type", 113760)
+
+-- SVector{2,Real} (abstract eltype)   isbits=false concrete=true
+   now=false A=false B=true
+   mutable_position: nothing
+   _walked_type(Marker): StaticArraysCore.SVector{2, Real}
+   w0  OK
+   w2  OK
+   p2  OK
+   r2  OK
+   d2  OK
+   run: OK ("same type", 105760)
+
+-- SizedVector, storage AbstractVector{Float64}   isbits=false concrete=true
+   now=false A=true B=true
+   mutable_position: nothing
+   _walked_type(Marker): StaticArraysCore.SizedVector{2, T, AbstractVector{T}}
+   w0  OK
+   w2  ConformanceFailure :field_type
+   p2  OK
+   r2  MissingProbeValue :wrong_type
+   d2  OK
+   run: OK ("ARRIVES AS StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}", 99360)
+
+-- extra: FieldVector with Any fields   isbits=false concrete=true
+   now=false A=true B=true
+   mutable_position: nothing
+   _walked_type(Marker): Main.F2.FVA
+   w0  OK
+   w2  OK
+   p2  OK
+   r2  OK
+   d2  OK
+   run: OK ("same type", 96160)
+
+-- extra: SizedVector{Symbol} over SubArray   isbits=false concrete=true
+   now=false A=false B=true
+   mutable_position: nothing
+   _walked_type(Marker): StaticArraysCore.SizedVector{2, Symbol, SubArray{Symbol, 1, Vector{Symbol}, Tuple{UnitRange{Int64}}, true}}
+   w0  OK
+   w2  OK
+   p2  OK
+   r2  IllegalPortType :handle_at_root@root_input
+   d2  OK
+   run: OK ("ARRIVES AS StaticArraysCore.SizedVector{2, Symbol, Vector{Symbol}}", 112160)
+
+-- extra: SizedVector{H} over SizedVector{H} over Vector   isbits=false concrete=true
+   now=false A=false B=true
+   mutable_position: nothing
+   _walked_type(Marker): StaticArraysCore.SizedVector{2, Main.F2.H, StaticArraysCore.SizedVector{2, Main.F2.H, Vector{Main.F2.H}}}
+   w0  ConformanceFailure :field_type
+   w2  ConformanceFailure :field_type
+   p2  ConformanceFailure :field_type
+   r2  IllegalPortType :handle_at_root@root_input
+   d2  ConformanceFailure :field_type
+
+================ predicate A ================
+
+-- SVector{2,Float64}   isbits=true concrete=true
+   now=false A=false B=false
+   mutable_position: nothing
+   _walked_type(Marker): StaticArraysCore.SVector{2, T}
+   w0  OK
+   w2  OK
+   p2  OK
+   r2  OK
+   d2  OK
+   run: OK ("same type", 92960)
+
+-- SMatrix{2,2,Float64,4}   isbits=true concrete=true
+   now=false A=false B=false
+   mutable_position: nothing
+   _walked_type(Marker): StaticArraysCore.SMatrix{2, 2, T, 4}
+   w0  OK
+   w2  OK
+   p2  OK
+   r2  OK
+   d2  OK
+   run: OK ("same type", 96160)
+
+-- isbits FieldVector FV{Float64}   isbits=true concrete=true
+   now=false A=false B=false
+   mutable_position: nothing
+   _walked_type(Marker): Main.F2.FV{T}
+   w0  OK
+   w2  OK
+   p2  OK
+   r2  OK
+   d2  OK
+   run: OK ("same type", 92960)
+
+-- mutable FieldVector MFV{Float64}   isbits=false concrete=true
+   now=true A=true B=true
+   mutable_position: ("", Main.F2.MFV{Float64})
+   _walked_type(Marker): Main.F2.MFV{Float64}
+   w0  IllegalPortType :mutable@port pos=""
+   w2  IllegalPortType :mutable@port pos=""
+   p2  IllegalPortType :mutable@port pos=""
+   r2  IllegalPortType :mutable@root_input pos=""
+   d2  IllegalPortType :mutable@port pos=""
+
+-- MVector{2,Float64}   isbits=false concrete=true
+   now=true A=true B=true
+   mutable_position: ("", StaticArraysCore.MVector{2, Float64})
+   _walked_type(Marker): StaticArraysCore.MVector{2, Float64}
+   w0  IllegalPortType :mutable@port pos=""
+   w2  IllegalPortType :mutable@port pos=""
+   p2  IllegalPortType :mutable@port pos=""
+   r2  IllegalPortType :mutable@root_input pos=""
+   d2  IllegalPortType :mutable@port pos=""
+
+-- SizedVector over Vector   isbits=false concrete=true
+   now=true A=true B=true
+   mutable_position: ("", StaticArraysCore.SizedVector{2, Float64, Vector{Float64}})
+   _walked_type(Marker): StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}
+   w0  IllegalPortType :mutable@port pos=""
+   w2  IllegalPortType :mutable@port pos=""
+   p2  IllegalPortType :mutable@port pos=""
+   r2  IllegalPortType :mutable@root_input pos=""
+   d2  IllegalPortType :mutable@port pos=""
+
+-- SizedVector over SVector   isbits=true concrete=true
+   now=false A=false B=false
+   mutable_position: nothing
+   _walked_type(Marker): StaticArraysCore.SizedVector{2, T, StaticArraysCore.SVector{2, T}}
+   w0  ConformanceFailure :field_type
+   w2  ConformanceFailure :field_type
+   p2  ConformanceFailure :field_type
+   r2  MissingProbeValue :wrong_type
+   d2  ConformanceFailure :field_type
+
+-- SizedVector over MVector   isbits=false concrete=true
+   now=true A=true B=true
+   mutable_position: ("", StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}})
+   _walked_type(Marker): StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}
+   w0  IllegalPortType :mutable@port pos=""
+   w2  IllegalPortType :mutable@port pos=""
+   p2  IllegalPortType :mutable@port pos=""
+   r2  IllegalPortType :mutable@root_input pos=""
+   d2  IllegalPortType :mutable@port pos=""
+
+-- SizedVector over SubArray of Vector   isbits=false concrete=true
+   now=false A=true B=true
+   mutable_position: ("", StaticArraysCore.SizedVector{2, Float64, SubArray{Float64, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}})
+   _walked_type(Marker): StaticArraysCore.SizedVector{2, Float64, SubArray{Float64, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}}
+   w0  IllegalPortType :mutable@port pos=""
+   w2  IllegalPortType :mutable@port pos=""
+   p2  IllegalPortType :mutable@port pos=""
+   r2  IllegalPortType :mutable@root_input pos=""
+   d2  IllegalPortType :mutable@port pos=""
+
+-- SizedVector over SizedVector over Vector   isbits=false concrete=true
+   now=false A=true B=true
+   mutable_position: ("", StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}})
+   _walked_type(Marker): StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}
+   w0  IllegalPortType :mutable@port pos=""
+   w2  IllegalPortType :mutable@port pos=""
+   p2  IllegalPortType :mutable@port pos=""
+   r2  IllegalPortType :mutable@root_input pos=""
+   d2  IllegalPortType :mutable@port pos=""
+
+-- SizedMatrix over Matrix   isbits=false concrete=true
+   now=true A=true B=true
+   mutable_position: ("", StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}})
+   _walked_type(Marker): StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}
+   w0  IllegalPortType :mutable@port pos=""
+   w2  IllegalPortType :mutable@port pos=""
+   p2  IllegalPortType :mutable@port pos=""
+   r2  IllegalPortType :mutable@root_input pos=""
+   d2  IllegalPortType :mutable@port pos=""
+
+-- SVector{2,Symbol}   isbits=false concrete=true
+   now=false A=false B=false
+   mutable_position: nothing
+   _walked_type(Marker): StaticArraysCore.SVector{2, Symbol}
+   w0  OK
+   w2  OK
+   p2  OK
+   r2  IllegalPortType :handle_at_root@root_input
+   d2  OK
+   run: OK ("same type", 100960)
+
+-- SVector{2,H} (non-isbits handle)   isbits=false concrete=true
+   now=false A=false B=false
+   mutable_position: nothing
+   _walked_type(Marker): StaticArraysCore.SVector{2, Main.F2.H}
+   w0  OK
+   w2  OK
+   p2  OK
+   r2  IllegalPortType :handle_at_root@root_input
+   d2  OK
+   run: OK ("same type", 113760)
+
+-- SVector{2,Real} (abstract eltype)   isbits=false concrete=true
+   now=false A=false B=true
+   mutable_position: nothing
+   _walked_type(Marker): StaticArraysCore.SVector{2, Real}
+   w0  OK
+   w2  OK
+   p2  OK
+   r2  OK
+   d2  OK
+   run: OK ("same type", 105760)
+
+-- SizedVector, storage AbstractVector{Float64}   isbits=false concrete=true
+   now=false A=true B=true
+   mutable_position: ("", StaticArraysCore.SizedVector{2, Float64, AbstractVector{Float64}})
+   _walked_type(Marker): StaticArraysCore.SizedVector{2, Float64, AbstractVector{Float64}}
+   w0  IllegalPortType :mutable@port pos=""
+   w2  IllegalPortType :mutable@port pos=""
+   p2  IllegalPortType :mutable@port pos=""
+   r2  IllegalPortType :mutable@root_input pos=""
+   d2  IllegalPortType :mutable@port pos=""
+
+-- extra: FieldVector with Any fields   isbits=false concrete=true
+   now=false A=true B=true
+   mutable_position: ("", Main.F2.FVA)
+   _walked_type(Marker): Main.F2.FVA
+   w0  IllegalPortType :mutable@port pos=""
+   w2  IllegalPortType :mutable@port pos=""
+   p2  IllegalPortType :mutable@port pos=""
+   r2  IllegalPortType :mutable@root_input pos=""
+   d2  IllegalPortType :mutable@port pos=""
+
+-- extra: SizedVector{Symbol} over SubArray   isbits=false concrete=true
+   now=false A=false B=true
+   mutable_position: nothing
+   _walked_type(Marker): StaticArraysCore.SizedVector{2, Symbol, SubArray{Symbol, 1, Vector{Symbol}, Tuple{UnitRange{Int64}}, true}}
+   w0  OK
+   w2  OK
+   p2  OK
+   r2  IllegalPortType :handle_at_root@root_input
+   d2  OK
+   run: OK ("ARRIVES AS StaticArraysCore.SizedVector{2, Symbol, Vector{Symbol}}", 112160)
+
+-- extra: SizedVector{H} over SizedVector{H} over Vector   isbits=false concrete=true
+   now=false A=false B=true
+   mutable_position: nothing
+   _walked_type(Marker): StaticArraysCore.SizedVector{2, Main.F2.H, StaticArraysCore.SizedVector{2, Main.F2.H, Vector{Main.F2.H}}}
+   w0  ConformanceFailure :field_type
+   w2  ConformanceFailure :field_type
+   p2  ConformanceFailure :field_type
+   r2  IllegalPortType :handle_at_root@root_input
+   d2  ConformanceFailure :field_type
+
+================ predicate B ================
+
+-- SVector{2,Float64}   isbits=true concrete=true
+   now=false A=false B=false
+   mutable_position: nothing
+   _walked_type(Marker): StaticArraysCore.SVector{2, T}
+   w0  OK
+   w2  OK
+   p2  OK
+   r2  OK
+   d2  OK
+   run: OK ("same type", 92960)
+
+-- SMatrix{2,2,Float64,4}   isbits=true concrete=true
+   now=false A=false B=false
+   mutable_position: nothing
+   _walked_type(Marker): StaticArraysCore.SMatrix{2, 2, T, 4}
+   w0  OK
+   w2  OK
+   p2  OK
+   r2  OK
+   d2  OK
+   run: OK ("same type", 96160)
+
+-- isbits FieldVector FV{Float64}   isbits=true concrete=true
+   now=false A=false B=false
+   mutable_position: nothing
+   _walked_type(Marker): Main.F2.FV{T}
+   w0  OK
+   w2  OK
+   p2  OK
+   r2  OK
+   d2  OK
+   run: OK ("same type", 92960)
+
+-- mutable FieldVector MFV{Float64}   isbits=false concrete=true
+   now=true A=true B=true
+   mutable_position: ("", Main.F2.MFV{Float64})
+   _walked_type(Marker): Main.F2.MFV{Float64}
+   w0  IllegalPortType :mutable@port pos=""
+   w2  IllegalPortType :mutable@port pos=""
+   p2  IllegalPortType :mutable@port pos=""
+   r2  IllegalPortType :mutable@root_input pos=""
+   d2  IllegalPortType :mutable@port pos=""
+
+-- MVector{2,Float64}   isbits=false concrete=true
+   now=true A=true B=true
+   mutable_position: ("", StaticArraysCore.MVector{2, Float64})
+   _walked_type(Marker): StaticArraysCore.MVector{2, Float64}
+   w0  IllegalPortType :mutable@port pos=""
+   w2  IllegalPortType :mutable@port pos=""
+   p2  IllegalPortType :mutable@port pos=""
+   r2  IllegalPortType :mutable@root_input pos=""
+   d2  IllegalPortType :mutable@port pos=""
+
+-- SizedVector over Vector   isbits=false concrete=true
+   now=true A=true B=true
+   mutable_position: ("", StaticArraysCore.SizedVector{2, Float64, Vector{Float64}})
+   _walked_type(Marker): StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}
+   w0  IllegalPortType :mutable@port pos=""
+   w2  IllegalPortType :mutable@port pos=""
+   p2  IllegalPortType :mutable@port pos=""
+   r2  IllegalPortType :mutable@root_input pos=""
+   d2  IllegalPortType :mutable@port pos=""
+
+-- SizedVector over SVector   isbits=true concrete=true
+   now=false A=false B=false
+   mutable_position: nothing
+   _walked_type(Marker): StaticArraysCore.SizedVector{2, T, StaticArraysCore.SVector{2, T}}
+   w0  ConformanceFailure :field_type
+   w2  ConformanceFailure :field_type
+   p2  ConformanceFailure :field_type
+   r2  MissingProbeValue :wrong_type
+   d2  ConformanceFailure :field_type
+
+-- SizedVector over MVector   isbits=false concrete=true
+   now=true A=true B=true
+   mutable_position: ("", StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}})
+   _walked_type(Marker): StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}
+   w0  IllegalPortType :mutable@port pos=""
+   w2  IllegalPortType :mutable@port pos=""
+   p2  IllegalPortType :mutable@port pos=""
+   r2  IllegalPortType :mutable@root_input pos=""
+   d2  IllegalPortType :mutable@port pos=""
+
+-- SizedVector over SubArray of Vector   isbits=false concrete=true
+   now=false A=true B=true
+   mutable_position: ("", StaticArraysCore.SizedVector{2, Float64, SubArray{Float64, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}})
+   _walked_type(Marker): StaticArraysCore.SizedVector{2, Float64, SubArray{Float64, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}}
+   w0  IllegalPortType :mutable@port pos=""
+   w2  IllegalPortType :mutable@port pos=""
+   p2  IllegalPortType :mutable@port pos=""
+   r2  IllegalPortType :mutable@root_input pos=""
+   d2  IllegalPortType :mutable@port pos=""
+
+-- SizedVector over SizedVector over Vector   isbits=false concrete=true
+   now=false A=true B=true
+   mutable_position: ("", StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}})
+   _walked_type(Marker): StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}
+   w0  IllegalPortType :mutable@port pos=""
+   w2  IllegalPortType :mutable@port pos=""
+   p2  IllegalPortType :mutable@port pos=""
+   r2  IllegalPortType :mutable@root_input pos=""
+   d2  IllegalPortType :mutable@port pos=""
+
+-- SizedMatrix over Matrix   isbits=false concrete=true
+   now=true A=true B=true
+   mutable_position: ("", StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}})
+   _walked_type(Marker): StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}
+   w0  IllegalPortType :mutable@port pos=""
+   w2  IllegalPortType :mutable@port pos=""
+   p2  IllegalPortType :mutable@port pos=""
+   r2  IllegalPortType :mutable@root_input pos=""
+   d2  IllegalPortType :mutable@port pos=""
+
+-- SVector{2,Symbol}   isbits=false concrete=true
+   now=false A=false B=false
+   mutable_position: nothing
+   _walked_type(Marker): StaticArraysCore.SVector{2, Symbol}
+   w0  OK
+   w2  OK
+   p2  OK
+   r2  IllegalPortType :handle_at_root@root_input
+   d2  OK
+   run: OK ("same type", 100960)
+
+-- SVector{2,H} (non-isbits handle)   isbits=false concrete=true
+   now=false A=false B=false
+   mutable_position: nothing
+   _walked_type(Marker): StaticArraysCore.SVector{2, Main.F2.H}
+   w0  OK
+   w2  OK
+   p2  OK
+   r2  IllegalPortType :handle_at_root@root_input
+   d2  OK
+   run: OK ("same type", 113760)
+
+-- SVector{2,Real} (abstract eltype)   isbits=false concrete=true
+   now=false A=false B=true
+   mutable_position: ("", StaticArraysCore.SVector{2, Real})
+   _walked_type(Marker): StaticArraysCore.SVector{2, Real}
+   w0  IllegalPortType :mutable@port pos=""
+   w2  IllegalPortType :mutable@port pos=""
+   p2  IllegalPortType :mutable@port pos=""
+   r2  IllegalPortType :mutable@root_input pos=""
+   d2  IllegalPortType :mutable@port pos=""
+
+-- SizedVector, storage AbstractVector{Float64}   isbits=false concrete=true
+   now=false A=true B=true
+   mutable_position: ("", StaticArraysCore.SizedVector{2, Float64, AbstractVector{Float64}})
+   _walked_type(Marker): StaticArraysCore.SizedVector{2, Float64, AbstractVector{Float64}}
+   w0  IllegalPortType :mutable@port pos=""
+   w2  IllegalPortType :mutable@port pos=""
+   p2  IllegalPortType :mutable@port pos=""
+   r2  IllegalPortType :mutable@root_input pos=""
+   d2  IllegalPortType :mutable@port pos=""
+
+-- extra: FieldVector with Any fields   isbits=false concrete=true
+   now=false A=true B=true
+   mutable_position: ("", Main.F2.FVA)
+   _walked_type(Marker): Main.F2.FVA
+   w0  IllegalPortType :mutable@port pos=""
+   w2  IllegalPortType :mutable@port pos=""
+   p2  IllegalPortType :mutable@port pos=""
+   r2  IllegalPortType :mutable@root_input pos=""
+   d2  IllegalPortType :mutable@port pos=""
+
+-- extra: SizedVector{Symbol} over SubArray   isbits=false concrete=true
+   now=false A=false B=true
+   mutable_position: ("", StaticArraysCore.SizedVector{2, Symbol, SubArray{Symbol, 1, Vector{Symbol}, Tuple{UnitRange{Int64}}, true}})
+   _walked_type(Marker): StaticArraysCore.SizedVector{2, Symbol, SubArray{Symbol, 1, Vector{Symbol}, Tuple{UnitRange{Int64}}, true}}
+   w0  IllegalPortType :mutable@port pos=""
+   w2  IllegalPortType :mutable@port pos=""
+   p2  IllegalPortType :mutable@port pos=""
+   r2  IllegalPortType :mutable@root_input pos=""
+   d2  IllegalPortType :mutable@port pos=""
+
+-- extra: SizedVector{H} over SizedVector{H} over Vector   isbits=false concrete=true
+   now=false A=false B=true
+   mutable_position: ("", StaticArraysCore.SizedVector{2, Main.F2.H, StaticArraysCore.SizedVector{2, Main.F2.H, Vector{Main.F2.H}}})
+   _walked_type(Marker): StaticArraysCore.SizedVector{2, Main.F2.H, StaticArraysCore.SizedVector{2, Main.F2.H, Vector{Main.F2.H}}}
+   w0  IllegalPortType :mutable@port pos=""
+   w2  IllegalPortType :mutable@port pos=""
+   p2  IllegalPortType :mutable@port pos=""
+   r2  IllegalPortType :mutable@root_input pos=""
+   d2  IllegalPortType :mutable@port pos=""

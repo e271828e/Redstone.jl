@@ -3282,8 +3282,12 @@ following the scalar when every consumer's entry admits that type, and the
 root-input type itself otherwise. A mixture of pins across leaves therefore
 pins the whole root input ([D-236][d-236]). **A root input whose type cannot
 follow the scalar keeps its declared type at every activation** ([D-506][d-506]). The
-build has refused every entry that would walk it (below), so each concrete
-entry left among its consumers pins it, by `Pinned` or by its tier.
+build refuses every unpinned entry of a continuous consumer that would walk
+it. A concrete entry is refused for its own type (below). **An abstract entry
+that walks is refused as on a wire, as `WalkingFaceAtFrozenEntry`** ([D-506][d-506]).
+The entries left either pin the root input, by `Pinned` or by their tier, or
+admit its declared type at any scalar. A consumer pins it by the same test as
+at a root input that follows the scalar.
 
 Two consumers of one root input may agree at nominal and still differ in
 tolerance. `SVector{3, Float64}` and `Pinned{SVector{3, Float64}}` are one
@@ -16333,8 +16337,10 @@ collection ([§9.2][s9-2], [D-250][d-250]).
   non-walking source if the freeze is genuine"). A pinned producer whose type
   cannot follow the scalar, feeding an abstract entry that walks, raises it
   in the other direction ([D-506][d-506]). The message then says which side walks and
-  names its own remedies, `Pinned` on the entry too or an entry the pinned
-  type satisfies at every activation.
+  names its own remedies, `Pinned` on the entry or an entry the pinned type
+  satisfies at every activation. A root input whose type cannot follow the
+  scalar raises it at an abstract co-consumer that walks. The message then
+  says that the root input takes its type from the consumers that pin it.
 - **`PathResolution`** ([§6.1][s6-1], [§13.3][s13-3], [§14.3][s14-3]). Error · build, a
   service resolving a service path, or a [value read](#g-value-read) (a
   read that returns what one home holds) on a path ([D-440][d-440]) ·

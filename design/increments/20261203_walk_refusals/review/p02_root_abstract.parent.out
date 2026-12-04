@@ -1,0 +1,18 @@
+== root input of a type with no walked form: a pinning consumer and an abstract walking co-consumer
+Pinned{BP} + AbstractVector{Float64} acts=0                  => OK built
+DC{BP} + AbstractVector{Float64} acts=0                      => OK built
+Pinned{FB2} + AF{Float64} acts=0                             => OK built
+Pinned{BP} + StaticVector{2,Float64} acts=0                  => OK built
+Pinned{BP} + AbstractVector{Float64} acts=2                  => RAW TypeError: TypeError: in BP, in T, expected T<:AbstractFloat, got Type{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+DC{BP} + AbstractVector{Float64} acts=2                      => RAW TypeError: TypeError: in BP, in T, expected T<:AbstractFloat, got Type{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+Pinned{FB2} + AF{Float64} acts=2                             => RAW TypeError: TypeError: in FB2, in T, expected T<:AbstractFloat, got Type{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+Pinned{BP} + StaticVector{2,Float64} acts=2                  => RAW TypeError: TypeError: in BP, in T, expected T<:AbstractFloat, got Type{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+== the wire analogue
+PE{Pinned{BP}} -> AbstractVector{Float64} acts=0             => RAW TypeError: TypeError: in BP, in T, expected T<:AbstractFloat, got Type{T}
+PE{Pinned{FB2}} -> AF{Float64} acts=0                        => RAW TypeError: TypeError: in FB2, in T, expected T<:AbstractFloat, got Type{T}
+PE{Pinned{BP}} -> AbstractVector{Float64} acts=2             => RAW TypeError: TypeError: in BP, in T, expected T<:AbstractFloat, got Type{T}
+PE{Pinned{FB2}} -> AF{Float64} acts=2                        => RAW TypeError: TypeError: in FB2, in T, expected T<:AbstractFloat, got Type{T}
+== the root case where a lift exists, for comparison
+Pinned{SV2} + AbstractVector{Float64} acts=0                 => OK built
+Pinned{SV2} + AbstractVector{Float64} acts=2                 => OK built
+SV2 root cell at Dual: StaticArraysCore.SVector{2, Float64}

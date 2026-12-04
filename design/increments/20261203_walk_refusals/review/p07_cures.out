@@ -1,0 +1,13 @@
+cure 1: Pinned{ABT{Float64}} fed by Pinned producer [0]      => OK built
+cure 1: Pinned{ABT{Float64}} fed by discrete producer [0]    => OK built
+cure 2: ABT (UnionAll) fed by Pinned producer [0]            => OK built
+widened bound BPW walks on a wire [0]                        => OK built
+root input fed two: Pinned{BP} + Pinned{AbstractVector{Float64}} [0] => OK built
+root input fed two: Pinned{BP} + AbstractVector (UnionAll) [0] => OK built
+cure 1: Pinned{ABT{Float64}} fed by Pinned producer [2]      => OK built
+cure 1: Pinned{ABT{Float64}} fed by discrete producer [2]    => OK built
+cure 2: ABT (UnionAll) fed by Pinned producer [2]            => OK built
+widened bound BPW walks on a wire [2]                        => OK built
+root input fed two: Pinned{BP} + Pinned{AbstractVector{Float64}} [2] => OK built
+root input fed two: Pinned{BP} + AbstractVector (UnionAll) [2] => OK built
+BPW cell at Dual: Main.P07.BPW{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}

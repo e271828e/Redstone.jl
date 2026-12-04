@@ -1,0 +1,39 @@
+== root input: pinned concrete consumer + abstract walking co-consumer
+Pinned{TBL} + ABT{Float64} acts=()                           => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Main.P01.BT2{Float64, Vector{Float64}}
+DC{TBL} + ABT{Float64} acts=()                               => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Main.P01.BT2{Float64, Vector{Float64}}
+Pinned{TBL} + ABT{Float64} acts=(Float64, ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}) => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Main.P01.BT2{Float64, Vector{Float64}}
+DC{TBL} + ABT{Float64} acts=(Float64, ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}) => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Main.P01.BT2{Float64, Vector{Float64}}
+== the same in the pre-existing pinned case (walked type exists)
+Pinned{SV2} + AbstractVector{Float64} acts=()                => OK built
+Pinned{SV2} + AbstractVector{Float64} acts=(Float64, ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}) => OK built
+== wire: pinned producer to abstract walking entry (the tested direction)
+PE{Pinned{TBL}} -> ABT{Float64} acts=()                      => REFUSED
+    WalkingFaceAtFrozenEntry   path="b" declared=Main.P01.ABT{T}
+DE{TBL} -> PC ABT{Float64} acts=()                           => REFUSED
+    WalkingFaceAtFrozenEntry   path="b" declared=Main.P01.ABT{T}
+DE{TBL} -> PC Pinned{TBL} acts=()                            => OK built
+DE{TBL} -> DC TBL acts=()                                    => OK built
+PE{Pinned{SV2}} -> AbstractVector{Float64} acts=()           => OK built
+PE{Pinned{TBL}} -> ABT{Float64} acts=(Float64, ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}) => REFUSED
+    WalkingFaceAtFrozenEntry   path="b" declared=Main.P01.ABT{T}
+DE{TBL} -> PC ABT{Float64} acts=(Float64, ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}) => REFUSED
+    WalkingFaceAtFrozenEntry   path="b" declared=Main.P01.ABT{T}
+DE{TBL} -> PC Pinned{TBL} acts=(Float64, ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}) => OK built
+DE{TBL} -> DC TBL acts=(Float64, ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}) => OK built
+PE{Pinned{SV2}} -> AbstractVector{Float64} acts=(Float64, ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}) => OK built
+== state: x_init holding a bounded FieldVector
+XS acts=()                                                   => REFUSED
+    IllegalStateLeaf wrapper  path="c" declared=Main.P01.BP{Float64}
+XS acts=(Float64, ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}) => REFUSED
+    IllegalStateLeaf wrapper  path="c" declared=Main.P01.BP{Float64}
+XS2 (FB state) acts=()                                       => REFUSED
+    IllegalStateLeaf wrapper  path="c" declared=Main.P01.FB{Float64}
+XS2 (FB state) acts=(Float64, ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}) => REFUSED
+    IllegalStateLeaf wrapper  path="c" declared=Main.P01.FB{Float64}
+== failed build's structure through pinning_consumers / show
+structure: nothing
+showerror                                                    => OK 514

@@ -10005,7 +10005,9 @@ both clauses are unchanged ([D-263][d-263]).
 
 Annotation (2026-12-03): amended by [D-506][d-506]. A pinned producer whose type cannot
 follow the scalar has no lifted form, so the abstract arm decides it on its
-declaration alone. A root input of such a type keeps its declared type.
+declaration alone. A root input of such a type keeps its declared type, and an
+abstract co-consumer that walks refuses it as an abstract entry refuses such a
+producer.
 
 **Rejected.**
 - *Equality modulo embedding, with nominal identity on struct types (the built
@@ -11757,7 +11759,8 @@ a mandatory declaration does not have.
 
 Annotation (2026-12-03): amended by [D-506][d-506]. A static array stored in a mutable
 type pins as a mutable type does. An entry whose parameters a bound keeps from
-following the scalar is refused unless `Pinned` keeps it as declared.
+following the scalar is refused on the continuous tier, unless `Pinned` keeps
+it as declared.
 
 **Rejected.**
 - *Superseded position — the mandated two-argument forms on the continuous
@@ -23673,7 +23676,9 @@ retype nor store, and no site that retypes throws.
   continuous tier, testing each unpinned entry at the marker scalar. Its
   message names two cures, `Pinned` on the entry and a bound widened to `Real`.
 - A root input whose type cannot follow the scalar keeps its declared type at
-  every activation, and its concrete consumers are its pinning consumers.
+  every activation. An abstract co-consumer that walks refuses it as
+  `WalkingFaceAtFrozenEntry`. Its other consumers pin it by the test that
+  applies at a root input that follows the scalar.
 - A pinned producer whose type cannot follow the scalar is decided on its
   declaration alone at an abstract entry. An entry that walks refuses it as
   `WalkingFaceAtFrozenEntry`, with a message of its own for that direction.
@@ -23710,7 +23715,11 @@ The same throw sat at four more sites that retype: a root input's cell type,
 the pinning consumers that `show` and the descriptor read, linearization's
 input tap, and the wire relation's abstract arm. A root input that every
 consumer pins has no walked candidate in [D-168][d-168]'s meet, so it keeps its
-declared type. [D-236][d-236]'s abstract arm admits a pinned producer through its
+declared type. Its abstract co-consumers are checked against that type in the
+structure step, by the walk clause that an abstract entry takes on a wire.
+Without the check, one that walks met a cell it could not take only when the
+stage probes ran at a `Dual` activation, and the build threw there.
+[D-236][d-236]'s abstract arm admits a pinned producer through its
 lifted form. Where none exists no embedding exists, and the wire is refused.
 `WalkingFaceAtFrozenEntry` carries that refusal although its name reads in the
 other direction, since `WireTypeMismatch` is a mismatch at `Float64` and this

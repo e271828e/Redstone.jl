@@ -1,0 +1,4 @@
+walks: SVector{2,Float64} + Pinned{AbstractVector{Float64}}           ["c", "d"]
+walks: SVector{2,Float64} + discrete AbstractVector{Float64}          ["c", "d"]
+no walked type: BP{Float64} + Pinned{AbstractVector{Float64}}         ["c"]
+no walked type: BP{Float64} + discrete AbstractVector{Float64}        ["c"]

@@ -1,0 +1,27 @@
+StaticArraysCore.SVector{2, Float64}                                                                           A=false B'=false
+StaticArraysCore.SMatrix{2, 2, Float64, 4}                                                                     A=false B'=false
+Main.F2B.Named{Float64}                                                                                        A=false B'=false
+StaticArraysCore.MVector{2, Float64}                                                                           A=true B'=true
+StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}                                                      A=true B'=true
+StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}                                 A=false B'=false
+StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}                                 A=true B'=true
+StaticArraysCore.SizedVector{2, Float64, SubArray{Float64, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}} A=true B'=true
+StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}            A=true B'=true
+StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}                                                A=true B'=true
+StaticArraysCore.SVector{2, Symbol}                                                                            A=false B'=false
+StaticArraysCore.SVector{2, Main.F2B.H}                                                                        A=false B'=false
+StaticArraysCore.SVector{2, Real}                                                                              A=false B'=false
+StaticArraysCore.SizedVector{2, Float64, AbstractVector{Float64}}                                              A=true B'=true
+Main.F2B.FVA                                                                                                   A=true B'=true
+StaticArraysCore.SizedVector{2, Symbol, SubArray{Symbol, 1, Vector{Symbol}, Tuple{UnitRange{Int64}}, true}}    A=false B'=true
+StaticArraysCore.SizedVector{2, Main.F2B.H, StaticArraysCore.SizedVector{2, Main.F2B.H, Vector{Main.F2B.H}}}   A=false B'=true
+StaticArraysCore.SVector{2, BigFloat}                                                                          A=false B'=false
+StaticArraysCore.SVector{2, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}                         A=false B'=false
+StaticArraysCore.SizedVector{2, Real, StaticArraysCore.SVector{2, Real}}                                       A=false B'=false
+StaticArraysCore.SVector{0, Float64}                                                                           A=false B'=false
+StaticArraysCore.SizedVector{0, Float64, Vector{Float64}}                                                      A=true B'=true
+
+value type: StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}
+w0: IllegalPortType :mutable@port pos=""
+`a`: port `o` declares StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}, which is mutable — a port value is immutable, bulk data rides behind an immutable handle (§4.4)
+reconstruct: StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}

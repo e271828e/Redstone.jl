@@ -1,0 +1,425 @@
+== mutable_position, _stored_mutable, _walked_type(Marker), _walked_type(ProbeDual)
+SizedMatrix over Matrix                       mp=("", StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}})  stored=true  walked(M)=StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}
+SizedVector over MVector                      mp=("", StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}})  stored=true  walked(M)=StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}
+mutable FieldVector                           mp=("", Main.P03.MFV)  stored=true  walked(M)=Main.P03.MFV
+SizedVector over SizedVector over Vector      mp=nothing  stored=false  walked(M)=nothing
+SizedVector over SubArray                     mp=nothing  stored=false  walked(M)=StaticArraysCore.SizedVector{2, T, SubArray{T, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}}
+SizedVector over SVector                      mp=nothing  stored=false  walked(M)=StaticArraysCore.SizedVector{2, T, StaticArraysCore.SVector{2, T}}
+immutable FieldVector                         mp=nothing  stored=false  walked(M)=Main.P03.IFV
+== nested: in a struct field, a Tuple, a NamedTuple, an SVector
+Holder{SizedMatrix over Matrix}                              mp=nothing  walked(M)=ok
+Tuple{SizedMatrix over Matrix}                               mp=nothing  walked(M)=ok
+NT{SizedMatrix over Matrix}                                  mp=nothing  walked(M)=ok
+SVector{SizedMatrix over Matrix}                             mp=("[1]", StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}})  walked(M)=ok
+Holder{SizedVector over MVector}                             mp=nothing  walked(M)=ok
+Tuple{SizedVector over MVector}                              mp=nothing  walked(M)=ok
+NT{SizedVector over MVector}                                 mp=nothing  walked(M)=ok
+SVector{SizedVector over MVector}                            mp=("[1]", StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}})  walked(M)=ok
+Holder{mutable FieldVector}                                  mp=nothing  walked(M)=ok
+Tuple{mutable FieldVector}                                   mp=nothing  walked(M)=ok
+NT{mutable FieldVector}                                      mp=nothing  walked(M)=ok
+SVector{mutable FieldVector}                                 mp=("[1]", Main.P03.MFV)  walked(M)=ok
+Holder{SizedVector over SizedVector over Vector}             mp=nothing  walked(M)=nothing
+Tuple{SizedVector over SizedVector over Vector}              mp=nothing  walked(M)=nothing
+NT{SizedVector over SizedVector over Vector}                 mp=nothing  walked(M)=nothing
+SVector{SizedVector over SizedVector over Vector}            mp=nothing  walked(M)=nothing
+Holder{SizedVector over SubArray}                            mp=nothing  walked(M)=ok
+Tuple{SizedVector over SubArray}                             mp=nothing  walked(M)=ok
+NT{SizedVector over SubArray}                                mp=nothing  walked(M)=ok
+SVector{SizedVector over SubArray}                           mp=nothing  walked(M)=ok
+Holder{SizedVector over SVector}                             mp=nothing  walked(M)=ok
+Tuple{SizedVector over SVector}                              mp=nothing  walked(M)=ok
+NT{SizedVector over SVector}                                 mp=nothing  walked(M)=ok
+SVector{SizedVector over SVector}                            mp=nothing  walked(M)=ok
+Holder{immutable FieldVector}                                mp=nothing  walked(M)=ok
+Tuple{immutable FieldVector}                                 mp=nothing  walked(M)=ok
+NT{immutable FieldVector}                                    mp=nothing  walked(M)=ok
+SVector{immutable FieldVector}                               mp=nothing  walked(M)=ok
+== builds: wire, root input, Pinned root input; nominal and both
+wire {SizedMatrix over Matrix} acts=0                        => REFUSED
+    IllegalPortType mutable port path="a" pos="" declared=StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}
+root {SizedMatrix over Matrix} acts=0                        => REFUSED
+    IllegalPortType mutable root_input path="" pos="" declared=StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}
+root Pinned {SizedMatrix over Matrix} acts=0                 => REFUSED
+    IllegalPortType mutable root_input path="" pos="" declared=StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}
+wire {SizedMatrix over Matrix} acts=2                        => REFUSED
+    IllegalPortType mutable port path="a" pos="" declared=StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}
+root {SizedMatrix over Matrix} acts=2                        => REFUSED
+    IllegalPortType mutable root_input path="" pos="" declared=StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}
+root Pinned {SizedMatrix over Matrix} acts=2                 => REFUSED
+    IllegalPortType mutable root_input path="" pos="" declared=StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}
+wire Holder{SizedMatrix over Matrix} acts=0                  => OK built
+root Holder{SizedMatrix over Matrix} acts=0                  => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Main.P03.Holder{StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}}
+root Pinned Holder{SizedMatrix over Matrix} acts=0           => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Main.P03.Holder{StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}}
+wire Holder{SizedMatrix over Matrix} acts=2                  => OK built
+root Holder{SizedMatrix over Matrix} acts=2                  => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Main.P03.Holder{StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}}
+root Pinned Holder{SizedMatrix over Matrix} acts=2           => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Main.P03.Holder{StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}}
+wire Tuple{SizedMatrix over Matrix} acts=0                   => OK built
+root Tuple{SizedMatrix over Matrix} acts=0                   => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Tuple{StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}, Float64}
+root Pinned Tuple{SizedMatrix over Matrix} acts=0            => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Tuple{StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}, Float64}
+wire Tuple{SizedMatrix over Matrix} acts=2                   => REFUSED
+    ConformanceFailure field_type  path="a" declared=Tuple{StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}, ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+root Tuple{SizedMatrix over Matrix} acts=2                   => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Tuple{StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}, Float64}
+root Pinned Tuple{SizedMatrix over Matrix} acts=2            => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Tuple{StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}, Float64}
+wire NT{SizedMatrix over Matrix} acts=0                      => OK built
+root NT{SizedMatrix over Matrix} acts=0                      => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=@NamedTuple{a::StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}, k::Float64}
+root Pinned NT{SizedMatrix over Matrix} acts=0               => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=@NamedTuple{a::StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}, k::Float64}
+wire NT{SizedMatrix over Matrix} acts=2                      => REFUSED
+    ConformanceFailure field_type  path="a" declared=@NamedTuple{a::StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}, k::ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+root NT{SizedMatrix over Matrix} acts=2                      => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=@NamedTuple{a::StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}, k::Float64}
+root Pinned NT{SizedMatrix over Matrix} acts=2               => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=@NamedTuple{a::StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}, k::Float64}
+wire SVector{SizedMatrix over Matrix} acts=0                 => REFUSED
+    IllegalPortType mutable port path="a" pos="[1]" declared=StaticArraysCore.SVector{2, StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}}
+root SVector{SizedMatrix over Matrix} acts=0                 => REFUSED
+    IllegalPortType mutable root_input path="" pos="[1]" declared=StaticArraysCore.SVector{2, StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}}
+root Pinned SVector{SizedMatrix over Matrix} acts=0          => REFUSED
+    IllegalPortType mutable root_input path="" pos="[1]" declared=StaticArraysCore.SVector{2, StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}}
+wire SVector{SizedMatrix over Matrix} acts=2                 => REFUSED
+    IllegalPortType mutable port path="a" pos="[1]" declared=StaticArraysCore.SVector{2, StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}}
+root SVector{SizedMatrix over Matrix} acts=2                 => REFUSED
+    IllegalPortType mutable root_input path="" pos="[1]" declared=StaticArraysCore.SVector{2, StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}}
+root Pinned SVector{SizedMatrix over Matrix} acts=2          => REFUSED
+    IllegalPortType mutable root_input path="" pos="[1]" declared=StaticArraysCore.SVector{2, StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}}
+wire {SizedVector over MVector} acts=0                       => REFUSED
+    IllegalPortType mutable port path="a" pos="" declared=StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}
+root {SizedVector over MVector} acts=0                       => REFUSED
+    IllegalPortType mutable root_input path="" pos="" declared=StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}
+root Pinned {SizedVector over MVector} acts=0                => REFUSED
+    IllegalPortType mutable root_input path="" pos="" declared=StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}
+wire {SizedVector over MVector} acts=2                       => REFUSED
+    IllegalPortType mutable port path="a" pos="" declared=StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}
+root {SizedVector over MVector} acts=2                       => REFUSED
+    IllegalPortType mutable root_input path="" pos="" declared=StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}
+root Pinned {SizedVector over MVector} acts=2                => REFUSED
+    IllegalPortType mutable root_input path="" pos="" declared=StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}
+wire Holder{SizedVector over MVector} acts=0                 => REFUSED
+    ConformanceFailure field_type  path="a" declared=Main.P03.Holder{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}}
+root Holder{SizedVector over MVector} acts=0                 => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Main.P03.Holder{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}}
+root Pinned Holder{SizedVector over MVector} acts=0          => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Main.P03.Holder{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}}
+wire Holder{SizedVector over MVector} acts=2                 => REFUSED
+    ConformanceFailure field_type  path="a" declared=Main.P03.Holder{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}}
+root Holder{SizedVector over MVector} acts=2                 => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Main.P03.Holder{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}}
+root Pinned Holder{SizedVector over MVector} acts=2          => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Main.P03.Holder{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}}
+wire Tuple{SizedVector over MVector} acts=0                  => REFUSED
+    ConformanceFailure field_type  path="a" declared=Tuple{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}, Float64}
+root Tuple{SizedVector over MVector} acts=0                  => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Tuple{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}, Float64}
+root Pinned Tuple{SizedVector over MVector} acts=0           => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Tuple{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}, Float64}
+wire Tuple{SizedVector over MVector} acts=2                  => REFUSED
+    ConformanceFailure field_type  path="a" declared=Tuple{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}, Float64}
+root Tuple{SizedVector over MVector} acts=2                  => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Tuple{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}, Float64}
+root Pinned Tuple{SizedVector over MVector} acts=2           => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Tuple{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}, Float64}
+wire NT{SizedVector over MVector} acts=0                     => REFUSED
+    ConformanceFailure field_type  path="a" declared=@NamedTuple{a::StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}, k::Float64}
+root NT{SizedVector over MVector} acts=0                     => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=@NamedTuple{a::StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}, k::Float64}
+root Pinned NT{SizedVector over MVector} acts=0              => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=@NamedTuple{a::StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}, k::Float64}
+wire NT{SizedVector over MVector} acts=2                     => REFUSED
+    ConformanceFailure field_type  path="a" declared=@NamedTuple{a::StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}, k::Float64}
+root NT{SizedVector over MVector} acts=2                     => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=@NamedTuple{a::StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}, k::Float64}
+root Pinned NT{SizedVector over MVector} acts=2              => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=@NamedTuple{a::StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}, k::Float64}
+wire SVector{SizedVector over MVector} acts=0                => REFUSED
+    IllegalPortType mutable port path="a" pos="[1]" declared=StaticArraysCore.SVector{2, StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}}
+root SVector{SizedVector over MVector} acts=0                => REFUSED
+    IllegalPortType mutable root_input path="" pos="[1]" declared=StaticArraysCore.SVector{2, StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}}
+root Pinned SVector{SizedVector over MVector} acts=0         => REFUSED
+    IllegalPortType mutable root_input path="" pos="[1]" declared=StaticArraysCore.SVector{2, StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}}
+wire SVector{SizedVector over MVector} acts=2                => REFUSED
+    IllegalPortType mutable port path="a" pos="[1]" declared=StaticArraysCore.SVector{2, StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}}
+root SVector{SizedVector over MVector} acts=2                => REFUSED
+    IllegalPortType mutable root_input path="" pos="[1]" declared=StaticArraysCore.SVector{2, StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}}
+root Pinned SVector{SizedVector over MVector} acts=2         => REFUSED
+    IllegalPortType mutable root_input path="" pos="[1]" declared=StaticArraysCore.SVector{2, StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}}
+wire {mutable FieldVector} acts=0                            => REFUSED
+    IllegalPortType mutable port path="a" pos="" declared=Main.P03.MFV
+root {mutable FieldVector} acts=0                            => REFUSED
+    IllegalPortType mutable root_input path="" pos="" declared=Main.P03.MFV
+root Pinned {mutable FieldVector} acts=0                     => REFUSED
+    IllegalPortType mutable root_input path="" pos="" declared=Main.P03.MFV
+wire {mutable FieldVector} acts=2                            => REFUSED
+    IllegalPortType mutable port path="a" pos="" declared=Main.P03.MFV
+root {mutable FieldVector} acts=2                            => REFUSED
+    IllegalPortType mutable root_input path="" pos="" declared=Main.P03.MFV
+root Pinned {mutable FieldVector} acts=2                     => REFUSED
+    IllegalPortType mutable root_input path="" pos="" declared=Main.P03.MFV
+wire Holder{mutable FieldVector} acts=0                      => OK built
+root Holder{mutable FieldVector} acts=0                      => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Main.P03.Holder{Main.P03.MFV}
+root Pinned Holder{mutable FieldVector} acts=0               => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Main.P03.Holder{Main.P03.MFV}
+wire Holder{mutable FieldVector} acts=2                      => OK built
+root Holder{mutable FieldVector} acts=2                      => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Main.P03.Holder{Main.P03.MFV}
+root Pinned Holder{mutable FieldVector} acts=2               => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Main.P03.Holder{Main.P03.MFV}
+wire Tuple{mutable FieldVector} acts=0                       => OK built
+root Tuple{mutable FieldVector} acts=0                       => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Tuple{Main.P03.MFV, Float64}
+root Pinned Tuple{mutable FieldVector} acts=0                => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Tuple{Main.P03.MFV, Float64}
+wire Tuple{mutable FieldVector} acts=2                       => REFUSED
+    ConformanceFailure field_type  path="a" declared=Tuple{Main.P03.MFV, ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+root Tuple{mutable FieldVector} acts=2                       => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Tuple{Main.P03.MFV, Float64}
+root Pinned Tuple{mutable FieldVector} acts=2                => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Tuple{Main.P03.MFV, Float64}
+wire NT{mutable FieldVector} acts=0                          => OK built
+root NT{mutable FieldVector} acts=0                          => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=@NamedTuple{a::Main.P03.MFV, k::Float64}
+root Pinned NT{mutable FieldVector} acts=0                   => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=@NamedTuple{a::Main.P03.MFV, k::Float64}
+wire NT{mutable FieldVector} acts=2                          => REFUSED
+    ConformanceFailure field_type  path="a" declared=@NamedTuple{a::Main.P03.MFV, k::ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+root NT{mutable FieldVector} acts=2                          => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=@NamedTuple{a::Main.P03.MFV, k::Float64}
+root Pinned NT{mutable FieldVector} acts=2                   => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=@NamedTuple{a::Main.P03.MFV, k::Float64}
+wire SVector{mutable FieldVector} acts=0                     => REFUSED
+    IllegalPortType mutable port path="a" pos="[1]" declared=StaticArraysCore.SVector{2, Main.P03.MFV}
+root SVector{mutable FieldVector} acts=0                     => REFUSED
+    IllegalPortType mutable root_input path="" pos="[1]" declared=StaticArraysCore.SVector{2, Main.P03.MFV}
+root Pinned SVector{mutable FieldVector} acts=0              => REFUSED
+    IllegalPortType mutable root_input path="" pos="[1]" declared=StaticArraysCore.SVector{2, Main.P03.MFV}
+wire SVector{mutable FieldVector} acts=2                     => REFUSED
+    IllegalPortType mutable port path="a" pos="[1]" declared=StaticArraysCore.SVector{2, Main.P03.MFV}
+root SVector{mutable FieldVector} acts=2                     => REFUSED
+    IllegalPortType mutable root_input path="" pos="[1]" declared=StaticArraysCore.SVector{2, Main.P03.MFV}
+root Pinned SVector{mutable FieldVector} acts=2              => REFUSED
+    IllegalPortType mutable root_input path="" pos="[1]" declared=StaticArraysCore.SVector{2, Main.P03.MFV}
+wire {SizedVector over SizedVector over Vector} acts=0       => REFUSED
+    IllegalPortType scalar_bound port path="a" pos=nothing declared=StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}
+root {SizedVector over SizedVector over Vector} acts=0       => REFUSED
+    IllegalPortType scalar_bound face path="c" pos=nothing declared=StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}
+root Pinned {SizedVector over SizedVector over Vector} acts=0 => REFUSED
+    MissingProbeValue wrong_type  path="" declared=StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}
+wire {SizedVector over SizedVector over Vector} acts=2       => REFUSED
+    IllegalPortType scalar_bound port path="a" pos=nothing declared=StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}
+root {SizedVector over SizedVector over Vector} acts=2       => REFUSED
+    IllegalPortType scalar_bound face path="c" pos=nothing declared=StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}
+root Pinned {SizedVector over SizedVector over Vector} acts=2 => REFUSED
+    MissingProbeValue wrong_type  path="" declared=StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}
+wire Holder{SizedVector over SizedVector over Vector} acts=0 => REFUSED
+    IllegalPortType scalar_bound port path="a" pos=nothing declared=Main.P03.Holder{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}}
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=Main.P03.Holder{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}}
+root Holder{SizedVector over SizedVector over Vector} acts=0 => REFUSED
+    IllegalPortType scalar_bound face path="c" pos=nothing declared=Main.P03.Holder{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}}
+root Pinned Holder{SizedVector over SizedVector over Vector} acts=0 => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Main.P03.Holder{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}}
+wire Holder{SizedVector over SizedVector over Vector} acts=2 => REFUSED
+    IllegalPortType scalar_bound port path="a" pos=nothing declared=Main.P03.Holder{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}}
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=Main.P03.Holder{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}}
+root Holder{SizedVector over SizedVector over Vector} acts=2 => REFUSED
+    IllegalPortType scalar_bound face path="c" pos=nothing declared=Main.P03.Holder{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}}
+root Pinned Holder{SizedVector over SizedVector over Vector} acts=2 => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Main.P03.Holder{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}}
+wire Tuple{SizedVector over SizedVector over Vector} acts=0  => REFUSED
+    IllegalPortType scalar_bound port path="a" pos=nothing declared=Tuple{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}, Float64}
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=Tuple{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}, Float64}
+root Tuple{SizedVector over SizedVector over Vector} acts=0  => REFUSED
+    IllegalPortType scalar_bound face path="c" pos=nothing declared=Tuple{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}, Float64}
+root Pinned Tuple{SizedVector over SizedVector over Vector} acts=0 => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Tuple{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}, Float64}
+wire Tuple{SizedVector over SizedVector over Vector} acts=2  => REFUSED
+    IllegalPortType scalar_bound port path="a" pos=nothing declared=Tuple{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}, Float64}
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=Tuple{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}, Float64}
+root Tuple{SizedVector over SizedVector over Vector} acts=2  => REFUSED
+    IllegalPortType scalar_bound face path="c" pos=nothing declared=Tuple{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}, Float64}
+root Pinned Tuple{SizedVector over SizedVector over Vector} acts=2 => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Tuple{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}, Float64}
+wire NT{SizedVector over SizedVector over Vector} acts=0     => REFUSED
+    IllegalPortType scalar_bound port path="a" pos=nothing declared=@NamedTuple{a::StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}, k::Float64}
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=@NamedTuple{a::StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}, k::Float64}
+root NT{SizedVector over SizedVector over Vector} acts=0     => REFUSED
+    IllegalPortType scalar_bound face path="c" pos=nothing declared=@NamedTuple{a::StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}, k::Float64}
+root Pinned NT{SizedVector over SizedVector over Vector} acts=0 => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=@NamedTuple{a::StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}, k::Float64}
+wire NT{SizedVector over SizedVector over Vector} acts=2     => REFUSED
+    IllegalPortType scalar_bound port path="a" pos=nothing declared=@NamedTuple{a::StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}, k::Float64}
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=@NamedTuple{a::StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}, k::Float64}
+root NT{SizedVector over SizedVector over Vector} acts=2     => REFUSED
+    IllegalPortType scalar_bound face path="c" pos=nothing declared=@NamedTuple{a::StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}, k::Float64}
+root Pinned NT{SizedVector over SizedVector over Vector} acts=2 => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=@NamedTuple{a::StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}, k::Float64}
+wire SVector{SizedVector over SizedVector over Vector} acts=0 => REFUSED
+    IllegalPortType scalar_bound port path="a" pos=nothing declared=StaticArraysCore.SVector{2, StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}}
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=StaticArraysCore.SVector{2, StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}}
+root SVector{SizedVector over SizedVector over Vector} acts=0 => REFUSED
+    IllegalPortType scalar_bound face path="c" pos=nothing declared=StaticArraysCore.SVector{2, StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}}
+root Pinned SVector{SizedVector over SizedVector over Vector} acts=0 => REFUSED
+    MissingProbeValue wrong_type  path="" declared=StaticArraysCore.SVector{2, StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}}
+wire SVector{SizedVector over SizedVector over Vector} acts=2 => REFUSED
+    IllegalPortType scalar_bound port path="a" pos=nothing declared=StaticArraysCore.SVector{2, StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}}
+    IllegalPortType scalar_bound face path="b" pos=nothing declared=StaticArraysCore.SVector{2, StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}}
+root SVector{SizedVector over SizedVector over Vector} acts=2 => REFUSED
+    IllegalPortType scalar_bound face path="c" pos=nothing declared=StaticArraysCore.SVector{2, StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}}
+root Pinned SVector{SizedVector over SizedVector over Vector} acts=2 => REFUSED
+    MissingProbeValue wrong_type  path="" declared=StaticArraysCore.SVector{2, StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}}
+wire {SizedVector over SubArray} acts=0                      => OK built
+root {SizedVector over SubArray} acts=0                      => REFUSED
+    MissingProbeValue wrong_type  path="" declared=StaticArraysCore.SizedVector{2, Float64, SubArray{Float64, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}}
+root Pinned {SizedVector over SubArray} acts=0               => REFUSED
+    MissingProbeValue wrong_type  path="" declared=StaticArraysCore.SizedVector{2, Float64, SubArray{Float64, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}}
+wire {SizedVector over SubArray} acts=2                      => REFUSED
+    ConformanceFailure field_type  path="a" declared=StaticArraysCore.SizedVector{2, ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}, SubArray{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}}
+root {SizedVector over SubArray} acts=2                      => REFUSED
+    MissingProbeValue wrong_type  path="" declared=StaticArraysCore.SizedVector{2, Float64, SubArray{Float64, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}}
+root Pinned {SizedVector over SubArray} acts=2               => REFUSED
+    MissingProbeValue wrong_type  path="" declared=StaticArraysCore.SizedVector{2, Float64, SubArray{Float64, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}}
+wire Holder{SizedVector over SubArray} acts=0                => OK built
+root Holder{SizedVector over SubArray} acts=0                => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Main.P03.Holder{StaticArraysCore.SizedVector{2, Float64, SubArray{Float64, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}}}
+root Pinned Holder{SizedVector over SubArray} acts=0         => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Main.P03.Holder{StaticArraysCore.SizedVector{2, Float64, SubArray{Float64, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}}}
+wire Holder{SizedVector over SubArray} acts=2                => REFUSED
+    ConformanceFailure field_type  path="a" declared=Main.P03.Holder{StaticArraysCore.SizedVector{2, ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}, SubArray{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}}}
+root Holder{SizedVector over SubArray} acts=2                => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Main.P03.Holder{StaticArraysCore.SizedVector{2, Float64, SubArray{Float64, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}}}
+root Pinned Holder{SizedVector over SubArray} acts=2         => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Main.P03.Holder{StaticArraysCore.SizedVector{2, Float64, SubArray{Float64, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}}}
+wire Tuple{SizedVector over SubArray} acts=0                 => OK built
+root Tuple{SizedVector over SubArray} acts=0                 => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Tuple{StaticArraysCore.SizedVector{2, Float64, SubArray{Float64, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}}, Float64}
+root Pinned Tuple{SizedVector over SubArray} acts=0          => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Tuple{StaticArraysCore.SizedVector{2, Float64, SubArray{Float64, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}}, Float64}
+wire Tuple{SizedVector over SubArray} acts=2                 => REFUSED
+    ConformanceFailure field_type  path="a" declared=Tuple{StaticArraysCore.SizedVector{2, ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}, SubArray{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}}, ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+root Tuple{SizedVector over SubArray} acts=2                 => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Tuple{StaticArraysCore.SizedVector{2, Float64, SubArray{Float64, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}}, Float64}
+root Pinned Tuple{SizedVector over SubArray} acts=2          => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=Tuple{StaticArraysCore.SizedVector{2, Float64, SubArray{Float64, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}}, Float64}
+wire NT{SizedVector over SubArray} acts=0                    => OK built
+root NT{SizedVector over SubArray} acts=0                    => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=@NamedTuple{a::StaticArraysCore.SizedVector{2, Float64, SubArray{Float64, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}}, k::Float64}
+root Pinned NT{SizedVector over SubArray} acts=0             => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=@NamedTuple{a::StaticArraysCore.SizedVector{2, Float64, SubArray{Float64, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}}, k::Float64}
+wire NT{SizedVector over SubArray} acts=2                    => REFUSED
+    ConformanceFailure field_type  path="a" declared=@NamedTuple{a::StaticArraysCore.SizedVector{2, ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}, SubArray{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}}, k::ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+root NT{SizedVector over SubArray} acts=2                    => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=@NamedTuple{a::StaticArraysCore.SizedVector{2, Float64, SubArray{Float64, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}}, k::Float64}
+root Pinned NT{SizedVector over SubArray} acts=2             => REFUSED
+    IllegalPortType handle_at_root root_input path="" pos=nothing declared=@NamedTuple{a::StaticArraysCore.SizedVector{2, Float64, SubArray{Float64, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}}, k::Float64}
+wire SVector{SizedVector over SubArray} acts=0               => OK built
+root SVector{SizedVector over SubArray} acts=0               => REFUSED
+    MissingProbeValue wrong_type  path="" declared=StaticArraysCore.SVector{2, StaticArraysCore.SizedVector{2, Float64, SubArray{Float64, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}}}
+root Pinned SVector{SizedVector over SubArray} acts=0        => REFUSED
+    MissingProbeValue wrong_type  path="" declared=StaticArraysCore.SVector{2, StaticArraysCore.SizedVector{2, Float64, SubArray{Float64, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}}}
+wire SVector{SizedVector over SubArray} acts=2               => REFUSED
+    ConformanceFailure field_type  path="a" declared=StaticArraysCore.SVector{2, StaticArraysCore.SizedVector{2, ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}, SubArray{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}}}
+root SVector{SizedVector over SubArray} acts=2               => REFUSED
+    MissingProbeValue wrong_type  path="" declared=StaticArraysCore.SVector{2, StaticArraysCore.SizedVector{2, Float64, SubArray{Float64, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}}}
+root Pinned SVector{SizedVector over SubArray} acts=2        => REFUSED
+    MissingProbeValue wrong_type  path="" declared=StaticArraysCore.SVector{2, StaticArraysCore.SizedVector{2, Float64, SubArray{Float64, 1, Vector{Float64}, Tuple{UnitRange{Int64}}, true}}}
+wire {SizedVector over SVector} acts=0                       => REFUSED
+    ConformanceFailure field_type  path="a" declared=StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}
+root {SizedVector over SVector} acts=0                       => REFUSED
+    MissingProbeValue wrong_type  path="" declared=StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}
+root Pinned {SizedVector over SVector} acts=0                => REFUSED
+    MissingProbeValue wrong_type  path="" declared=StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}
+wire {SizedVector over SVector} acts=2                       => REFUSED
+    ConformanceFailure field_type  path="a" declared=StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}
+root {SizedVector over SVector} acts=2                       => REFUSED
+    MissingProbeValue wrong_type  path="" declared=StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}
+root Pinned {SizedVector over SVector} acts=2                => REFUSED
+    MissingProbeValue wrong_type  path="" declared=StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}
+wire Holder{SizedVector over SVector} acts=0                 => REFUSED
+    ConformanceFailure field_type  path="a" declared=Main.P03.Holder{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}}
+root Holder{SizedVector over SVector} acts=0                 => REFUSED
+    MissingProbeValue wrong_type  path="" declared=Main.P03.Holder{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}}
+root Pinned Holder{SizedVector over SVector} acts=0          => REFUSED
+    MissingProbeValue wrong_type  path="" declared=Main.P03.Holder{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}}
+wire Holder{SizedVector over SVector} acts=2                 => REFUSED
+    ConformanceFailure field_type  path="a" declared=Main.P03.Holder{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}}
+root Holder{SizedVector over SVector} acts=2                 => REFUSED
+    MissingProbeValue wrong_type  path="" declared=Main.P03.Holder{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}}
+root Pinned Holder{SizedVector over SVector} acts=2          => REFUSED
+    MissingProbeValue wrong_type  path="" declared=Main.P03.Holder{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}}
+wire Tuple{SizedVector over SVector} acts=0                  => REFUSED
+    ConformanceFailure field_type  path="a" declared=Tuple{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}, Float64}
+root Tuple{SizedVector over SVector} acts=0                  => REFUSED
+    MissingProbeValue wrong_type  path="" declared=Tuple{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}, Float64}
+root Pinned Tuple{SizedVector over SVector} acts=0           => REFUSED
+    MissingProbeValue wrong_type  path="" declared=Tuple{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}, Float64}
+wire Tuple{SizedVector over SVector} acts=2                  => REFUSED
+    ConformanceFailure field_type  path="a" declared=Tuple{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}, Float64}
+root Tuple{SizedVector over SVector} acts=2                  => REFUSED
+    MissingProbeValue wrong_type  path="" declared=Tuple{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}, Float64}
+root Pinned Tuple{SizedVector over SVector} acts=2           => REFUSED
+    MissingProbeValue wrong_type  path="" declared=Tuple{StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}, Float64}
+wire NT{SizedVector over SVector} acts=0                     => REFUSED
+    ConformanceFailure field_type  path="a" declared=@NamedTuple{a::StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}, k::Float64}
+root NT{SizedVector over SVector} acts=0                     => REFUSED
+    MissingProbeValue wrong_type  path="" declared=@NamedTuple{a::StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}, k::Float64}
+root Pinned NT{SizedVector over SVector} acts=0              => REFUSED
+    MissingProbeValue wrong_type  path="" declared=@NamedTuple{a::StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}, k::Float64}
+wire NT{SizedVector over SVector} acts=2                     => REFUSED
+    ConformanceFailure field_type  path="a" declared=@NamedTuple{a::StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}, k::Float64}
+root NT{SizedVector over SVector} acts=2                     => REFUSED
+    MissingProbeValue wrong_type  path="" declared=@NamedTuple{a::StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}, k::Float64}
+root Pinned NT{SizedVector over SVector} acts=2              => REFUSED
+    MissingProbeValue wrong_type  path="" declared=@NamedTuple{a::StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}, k::Float64}
+wire SVector{SizedVector over SVector} acts=0                => REFUSED
+    ConformanceFailure field_type  path="a" declared=StaticArraysCore.SVector{2, StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}}
+root SVector{SizedVector over SVector} acts=0                => REFUSED
+    MissingProbeValue wrong_type  path="" declared=StaticArraysCore.SVector{2, StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}}
+root Pinned SVector{SizedVector over SVector} acts=0         => REFUSED
+    MissingProbeValue wrong_type  path="" declared=StaticArraysCore.SVector{2, StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}}
+wire SVector{SizedVector over SVector} acts=2                => REFUSED
+    ConformanceFailure field_type  path="a" declared=StaticArraysCore.SVector{2, StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}}
+root SVector{SizedVector over SVector} acts=2                => REFUSED
+    MissingProbeValue wrong_type  path="" declared=StaticArraysCore.SVector{2, StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}}
+root Pinned SVector{SizedVector over SVector} acts=2         => REFUSED
+    MissingProbeValue wrong_type  path="" declared=StaticArraysCore.SVector{2, StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}}
+wire {immutable FieldVector} acts=0                          => OK built
+root {immutable FieldVector} acts=0                          => OK built
+root Pinned {immutable FieldVector} acts=0                   => OK built
+wire {immutable FieldVector} acts=2                          => OK built
+root {immutable FieldVector} acts=2                          => OK built
+root Pinned {immutable FieldVector} acts=2                   => OK built
+wire Holder{immutable FieldVector} acts=0                    => OK built
+root Holder{immutable FieldVector} acts=0                    => OK built
+root Pinned Holder{immutable FieldVector} acts=0             => OK built
+wire Holder{immutable FieldVector} acts=2                    => OK built
+root Holder{immutable FieldVector} acts=2                    => OK built
+root Pinned Holder{immutable FieldVector} acts=2             => OK built
+wire Tuple{immutable FieldVector} acts=0                     => OK built
+root Tuple{immutable FieldVector} acts=0                     => OK built
+root Pinned Tuple{immutable FieldVector} acts=0              => OK built
+wire Tuple{immutable FieldVector} acts=2                     => OK built
+root Tuple{immutable FieldVector} acts=2                     => OK built
+root Pinned Tuple{immutable FieldVector} acts=2              => OK built
+wire NT{immutable FieldVector} acts=0                        => OK built
+root NT{immutable FieldVector} acts=0                        => OK built
+root Pinned NT{immutable FieldVector} acts=0                 => OK built
+wire NT{immutable FieldVector} acts=2                        => OK built
+root NT{immutable FieldVector} acts=2                        => OK built
+root Pinned NT{immutable FieldVector} acts=2                 => OK built
+wire SVector{immutable FieldVector} acts=0                   => OK built
+root SVector{immutable FieldVector} acts=0                   => OK built
+root Pinned SVector{immutable FieldVector} acts=0            => OK built
+wire SVector{immutable FieldVector} acts=2                   => OK built
+root SVector{immutable FieldVector} acts=2                   => OK built
+root Pinned SVector{immutable FieldVector} acts=2            => OK built
