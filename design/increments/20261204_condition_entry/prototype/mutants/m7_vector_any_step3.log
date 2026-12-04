@@ -1,0 +1,12 @@
+569:    _accepts(P, V, T) ? nothing : _carries(V, ForwardDiff.Dual) ? P : P
+569:    _accepts(P, V, T) ? nothing : _carries(V, ForwardDiff.Dual) ? P : D
+2:a constant of another type converts at the declared type, and the write lifts it (§14.3): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:888
+106:a missing `convert` is `:unconvertible`, and a throw inside one is the owner's code (§14.3, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:943
+119:a missing `convert` is `:unconvertible`, and a throw inside one is the owner's code (§14.3, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:943
+132:a missing `convert` is `:unconvertible`, and a throw inside one is the owner's code (§14.3, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:953
+148:a missing `convert` is `:unconvertible`, and a throw inside one is the owner's code (§14.3, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:953
+164:a missing `convert` is `:unconvertible`, and a throw inside one is the owner's code (§14.3, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:953
+180:a missing `convert` is `:unconvertible`, and a throw inside one is the owner's code (§14.3, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:953
+196:a `Dual` its type does not declare reads as a constant, and its conversion is framed (§14.3): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:1021
+209:a `Dual` its type does not declare reads as a constant, and its conversion is framed (§14.3): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:1015
+248:the specialized `apply!` converts on the hot path without allocating (§14.4, §9.8): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:1035

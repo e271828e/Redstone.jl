@@ -1,0 +1,13 @@
+--- variant A: framing inside `Authored`, around the conversion
+steps 2+3 apply!                                  0 B      5.2 ns  invokes: ["_prefix_drift", "throw_boundserror", "throw_boundserror", "throw_boundserror", "throw_boundserror"]
+trim step-1 apply!                                0 B      2.5 ns  invokes: ["_prefix_drift", "throw_boundserror", "throw_boundserror", "throw_boundserror"]
+guarded steps 2+3 apply!                          0 B     15.0 ns  invokes: ["_prefix_drift", "throw_boundserror", "throw_boundserror", "DomainError", "_conversion_framing", "_conversion_framing", "_conversion_framing", "_conversion_framing", "throw_boundserror", "throw_boundserror"]
+  the `Authored` call alone, step 3:
+  Authored step 3                                 0 B      5.6 ns  invokes: String[]
+--- variant B: no try in `Authored`; one try around `apply!`, trim's boundary
+steps 2+3 apply! (unframed)                       0 B      5.0 ns  invokes: ["_prefix_drift", "throw_boundserror", "throw_boundserror", "throw_boundserror", "throw_boundserror"]
+steps 2+3 framed_apply!                           0 B     10.5 ns  invokes: ["_prefix_drift", "throw_boundserror", "throw_boundserror", "throw_boundserror", "throw_boundserror", "rethrow"]
+guarded apply! (unframed)                         0 B      5.3 ns  invokes: ["_prefix_drift", "throw_boundserror", "throw_boundserror", "DomainError", "throw_boundserror", "throw_boundserror"]
+guarded framed_apply!                             0 B     10.6 ns  invokes: ["_prefix_drift", "throw_boundserror", "throw_boundserror", "DomainError", "throw_boundserror", "throw_boundserror", "rethrow"]
+trim step-1 framed_apply!                         0 B      7.0 ns  invokes: ["_prefix_drift", "throw_boundserror", "throw_boundserror", "throw_boundserror", "rethrow"]
+  Authored step 3 (no try)                        0 B      5.4 ns  invokes: String[]

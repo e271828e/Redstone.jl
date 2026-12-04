@@ -1,0 +1,10 @@
+569:    _accepts(P, V, T) ? nothing : _carries(V, ForwardDiff.Dual) ? D : D
+569:    _accepts(P, V, T) ? nothing : _carries(V, ForwardDiff.Dual) ? P : D
+2:a value that carries the activation's `Dual` converts at the cell's type (§14.3, §9.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:907
+48:a later value a conversion refuses is framed in the specialized `apply!` (§14.3, §13.2): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:953
+86:a `Dual` of another tag is refused, naming the conversion that cannot cross tags (§14.3, §9.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:976
+102:a `Dual` of another tag is refused, naming the conversion that cannot cross tags (§14.3, §9.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:976
+118:a `Dual` of another tag is refused, naming the conversion that cannot cross tags (§14.3, §9.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:976
+134:a `Dual` of another tag is refused, naming the conversion that cannot cross tags (§14.3, §9.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:976
+150:the specialized `apply!` converts on the hot path without allocating (§14.4, §9.8): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:981
+230:a decision enters a struct root input through its owner's conversion at the `Dual` (§14.3, §14.7): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_trim.jl:1147

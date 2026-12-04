@@ -1,0 +1,18 @@
+636-            return (false, nothing)
+637-        err isa InexactError && return (false, nothing)  # M5
+638:        _passes_frame(err) && rethrow()
+--
+821-        convert(L, value)::L
+822-    catch err
+823:        _passes_frame(err) && rethrow()
+635-        err isa MethodError && err.f === convert && err.args === (L, entry.value) &&
+636-            return (false, nothing)
+637:        _passes_frame(err) && rethrow()
+--
+820-        convert(L, value)::L
+821-    catch err
+822:        _passes_frame(err) && rethrow()
+4:a throw inside Base's own conversion is framed too: `InexactError`, a missing constructor (§14.3, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:995
+17:a throw inside Base's own conversion is framed too: `InexactError`, a missing constructor (§14.3, §13.2): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:989
+56:a `Dual` its type does not declare reads as a constant, and its conversion is framed (§14.3): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:1024
+69:a `Dual` its type does not declare reads as a constant, and its conversion is framed (§14.3): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:1024

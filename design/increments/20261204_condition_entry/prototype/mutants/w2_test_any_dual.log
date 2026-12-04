@@ -1,0 +1,2 @@
+1324:          any(a -> a isa ForwardDiff.Dual, d.cause.args)
+1324:          any(a -> a isa ForwardDiff.Dual && !(typeof(a) in held), d.cause.args)

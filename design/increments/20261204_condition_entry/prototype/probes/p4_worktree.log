@@ -1,0 +1,4 @@
+tree: /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry
+LeafPose root input              statement: embed+scatter 2896 B, scatter 0 B | loop: embed 3536 B, plain 96 B | whole linearize 49904 B
+CountedPair root input           statement: embed+scatter 512 B, scatter 0 B | loop: embed 736 B, plain 64 B | whole linearize 48976 B
+Float64 root input (Pendulum)    statement: embed+scatter 144 B, scatter 0 B | loop: embed 192 B, plain 48 B | whole linearize 51840 B

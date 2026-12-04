@@ -1,0 +1,4 @@
+569:    false ? nothing : _carries(V, ForwardDiff.Dual) ? P : D
+569:    _accepts(P, V, T) ? nothing : _carries(V, ForwardDiff.Dual) ? P : D
+4:a shape-compiled plan lands what the dynamic walk lands (§14.4, D-066): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:524
+17:a value the store's write lifts enters as written, with no constructor (§14.3, D-238, D-507): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:851

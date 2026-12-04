@@ -49,8 +49,9 @@ item changes what the spec says, the spec edit is part of the item.
   Stage reached: the prototype returned on 2026-12-04 with a green gate,
   uncommitted in `../Redstone.jl-worktrees/condition_entry`, and the user
   ruled its readings the same day, in the record's section 13. The
-  prototyper runs the round's checks, and the record's shape, pins and
-  review charter are next. The record is
+  round's checks passed, and the record is written through its section
+  20 with the patch and the docs amendment's draft beside it. It awaits
+  the user's look, and nothing has landed. The record is
   `design/increments/20261204_condition_entry/notes_condition_entry.md`.
   It follows the no-constructors increment, pushed on 2026-12-04, whose
   record is

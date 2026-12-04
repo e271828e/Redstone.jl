@@ -1,0 +1,742 @@
+diff --git a/src/conditions.jl b/src/conditions.jl
+index 68ec2ff5..6b2ada3a 100644
+--- a/src/conditions.jl
++++ b/src/conditions.jl
+@@ -489,13 +489,13 @@ end
+ One entry that survived §14.3's checks, beside everything either one needs
+ to bake from it. The two differ in *what* they bake — the dynamic one
+ takes `converted`, the specialized one lifts `entry.position` to a lens and
+-keeps `leaf_type` as the converter — and in nothing else, which is why the
+-checks have one implementation.
++keeps `target` as the converter — and in nothing else, which is why the
++checks have one implementation and both paths take the one step.
+ """
+ struct Resolved
+     entry::CEntry
+     dest::Any   # :x → the `xbuf` offset; :s, :m → the component index; :input → the cell address
+-    leaf_type::Any # the destination leaf type at this activation — §14.3's converter
++    target::Any    # §14.3's converter, the step: `nothing` for the value as written, else the type `convert` meets
+     converted::Any # the authored value, through that converter
+ end
+ 
+@@ -508,6 +508,7 @@ end
+ function _resolve_entries(node::ConditionNode, build::Build, ::Type{T}) where {T}
+     structure = build.structure
+     act = activation(build, T)
++    nominal = activation(build, Float64)   # the declared types, which a constant converts to
+     decls, layout = act.decls, act.layout
+     diags = Diagnostic[]
+     entries = _flat(node, "", first(structure.levels).instance, "", (), structure, decls, diags)
+@@ -518,10 +519,12 @@ function _resolve_entries(node::ConditionNode, build::Build, ::Type{T}) where {T
+         if entry.store === :input
+             entry.face === nothing && continue     # the chain was reported at flattening
+             addr = layout.addr[("", entry.face)]
+-            port_type = _port_type(addr)
+-            (ok, v) = _convert(port_type, entry.value)
+-            ok || (push!(diags, _unconvertible(entry, entry.value, port_type, T)); continue)
+-            push!(out, Resolved(entry, addr, port_type, v))
++            target = _conversion_target(_port_type(addr),
++                                        _port_type(nominal.layout.addr[("", entry.face)]),
++                                        typeof(entry.value), T)
++            (ok, v) = _converted(target, entry, T)
++            ok || (push!(diags, _unconvertible(entry, entry.value, target, T)); continue)
++            push!(out, Resolved(entry, addr, target, v))
+             continue
+         end
+         ci = _component(structure, entry, diags)
+@@ -541,17 +544,38 @@ function _resolve_entries(node::ConditionNode, build::Build, ::Type{T}) where {T
+         fields = _keyed(declared, _store_letter(entry.store))
+         haskey(fields, entry.field) ||
+             (push!(diags, _undeclared(entry, comp, tier, fields, T)); continue)
++        # The `s` and `m` stores hold one type at every activation (§9.4).
+         leaf_type = typeof(fields[entry.field])
+-        (ok, v) = _convert(leaf_type, entry.value)
+-        ok || (push!(diags, _unconvertible(entry, entry.value, leaf_type, T)); continue)
++        declared_type = entry.store === :x ?
++            typeof(_keyed(nominal.decls[ci].x, _store_letter(:x))[entry.field]) : leaf_type
++        target = _conversion_target(leaf_type, declared_type, typeof(entry.value), T)
++        (ok, v) = _converted(target, entry, T)
++        ok || (push!(diags, _unconvertible(entry, entry.value, target, T)); continue)
+         push!(out, Resolved(entry,
+                             entry.store === :x ?
+                                 first(layout.xblocks[ci]) - 1 + _leaf_offset(decl.x, entry.field) : ci,
+-                            leaf_type, v))
++                            target, v))
+     end
+     (out, diags, act)
+ end
+ 
++# §14.3's converter, its step decided on the types alone: `nothing` where the
++# store's write lifts the value as written (D-238), else the type `convert`
++# meets. A value that carries no `Dual` is a constant and converts at the type
++# its owner declared, `D` at `Float64`; one that carries a `Dual`, of any tag,
++# converts at the cell's or field's type `P`, so `convert` meets a change of
++# type and never a change of scalar alone.
++_conversion_target(::Type{P}, ::Type{D}, ::Type{V}, ::Type{T}) where {P,D,V,T} =
++    _accepts(P, V, T) ? nothing : _carries(V, ForwardDiff.Dual) ? P : D
++
++# Whether a type says it holds an `S`: itself, a parameter at any depth, where a
++# `Vector`'s element type sits, or a leaf of a bits type. `leaf_types` alone
++# throws on a type whose fields are abstract and hides a `Vector`'s elements, so
++# it runs only where a bits type's finite fields make it safe.
++_carries(::Type{V}, ::Type{S}) where {V,S} =
++    V <: S || any(p -> p isa DataType && _carries(p, S), V.parameters) ||
++    isbitstype(V) && any(L -> L <: S, leaf_types(V))
++
+ # The field a bare payload names (D-437, D-438): the letter where the
+ # declaration it addresses at `path` is bare, by the declared shape, or
+ # `nothing` where it is named, absent, or the level an assembly.
+@@ -595,12 +619,32 @@ function _leaf_offset(x::NamedTuple, field::Symbol)
+     offset
+ end
+ 
+-_convert(::Type{P}, v) where {P} =
++# An entry's value through its step: as written, or `convert`'s result, asserted,
++# since Base does not hold `convert` to its type and the write reads fields by
++# position. `(false, nothing)` is `:unconvertible`: the activation's `Dual` bound
++# for a type that holds none, refused on the types before any conversion runs, or
++# no `convert` method for the entry's own arguments. A throw from inside a
++# method is its owner's code failing, framed fail-fast as the build frames a
++# `zero` that throws (§13.2, D-507).
++_converted(::Nothing, entry::CEntry, ::Type) = (true, entry.value)
++function _converted(::Type{L}, entry::CEntry, ::Type{T}) where {L,T}
++    _seeded_into_pinned(typeof(entry.value), L, T) && return (false, nothing)
+     try
+-        (true, convert(P, v))
+-    catch
+-        (false, nothing)
++        (true, convert(L, entry.value)::L)
++    catch err
++        err isa MethodError && err.f === convert && err.args === (L, entry.value) &&
++            return (false, nothing)
++        _passes_frame(err) && rethrow()
++        throw(_conversion_framing(err, L, entry.path, entry.store, entry.field, entry.face))
+     end
++end
++
++# The frame a throw inside a condition's conversion takes, at resolution and in
++# the specialized `apply!` alike: the leaf the value entered and the type.
++@noinline _conversion_framing(err, ::Type{L}, path::String, store::Symbol,
++                              field::Union{Nothing,Symbol}, face::Union{Nothing,Symbol}) where {L} =
++    DiagnosticError(UserCodeFraming(path = path, fn = "convert", store = store, field = field,
++                                    face = face, inner = L, cause = err))
+ 
+ # One `ConditionResolution` off an entry: the leaf coordinates and the
+ # origin are the entry's own, and each arm adds what it observed.
+@@ -675,7 +719,7 @@ function _unconvertible(entry::CEntry, v, ::Type{P}, ::Type{T}) where {P,T}
+ end
+ 
+ _seeded_into_pinned(::Type{V}, ::Type{P}, ::Type{T}) where {V,P,T} =
+-    T !== Float64 && T in leaf_types(V) && !(T in leaf_types(P))
++    T !== Float64 && _carries(V, T) && !(T in leaf_types(P))
+ 
+ # §13.1's collecting form: the full list, every violation, one throw.
+ function _report_violations(diags::Vector{Diagnostic})
+@@ -752,18 +796,34 @@ apply!(::Executor{S}, ::ConditionPlan{T}) where {S,T} =
+ One leaf's compiled read half. `P` is the lens (§14.3, glossary): the entry's
+ tree position lifted to a type parameter, which `walk_steps` unrolls into
+ static `getfield`/`getindex` steps on any tree of the compiled shape. `L` is
+-the destination leaf type at this activation — which *is* §14.3's converter,
+-selected once at resolution and never consulted again.
+-
+-Both of §14.3's cases are this one call. A leaf already at the activation's
+-scalar takes the type's own methods, partials flowing through untouched; a
+-plain `Float64` leaf against a seeded activation takes the zero-partial
+-embedding `convert` already performs, which is semantically exact for a value
+-held at the operating point and in no other case.
++§14.3's converter, the step resolution took for the leaf, baked once and never
++consulted again: `nothing` for a value the store's write lifts as written, or
++the type `convert` meets, the declared type at `Float64` for a constant and the
++cell's type for a value that carries a `Dual`. The fields name the leaf for the
++frame a throw inside the conversion takes.
+ """
+-struct Authored{P,L} end
++struct Authored{P,L}
++    path::String
++    store::Symbol
++    field::Union{Nothing,Symbol}
++    face::Union{Nothing,Symbol}
++end
+ 
+-@inline (::Authored{P,L})(tree) where {P,L} = convert(L, walk_steps(tree, Val(P)))
++Authored{P,L}(entry::CEntry) where {P,L} = Authored{P,L}(entry.path, entry.store, entry.field,
++                                                         entry.face)
++
++@inline (::Authored{P,nothing})(tree) where {P} = walk_steps(tree, Val(P))
++
++@inline function (authored::Authored{P,L})(tree) where {P,L}
++    value = walk_steps(tree, Val(P))
++    try
++        convert(L, value)::L
++    catch err
++        _passes_frame(err) && rethrow()
++        throw(_conversion_framing(err, L, authored.path, authored.store, authored.field,
++                                  authored.face))
++    end
++end
+ 
+ # The three destinations, one write each: the flat state buffer at a baked
+ # offset, a component's own store as one whole value, and a root input's cell.
+@@ -874,9 +934,9 @@ function compile_plan(node::ConditionNode, build::Build, ::Type{T} = Float64) wh
+     for survivor in resolved
+         entry = survivor.entry
+         if entry.store === :input
+-            push!(inputs, InputWrite(Authored{entry.position,survivor.leaf_type}(), survivor.dest))
++            push!(inputs, InputWrite(Authored{entry.position,survivor.target}(entry), survivor.dest))
+         elseif entry.store === :x
+-            push!(xs, XWrite(Authored{entry.position,survivor.leaf_type}(), survivor.dest))
++            push!(xs, XWrite(Authored{entry.position,survivor.target}(entry), survivor.dest))
+         else
+             push!(get!(() -> Resolved[], overlays, (entry.store, survivor.dest)), survivor)
+         end
+@@ -887,7 +947,7 @@ function compile_plan(node::ConditionNode, build::Build, ::Type{T} = Float64) wh
+         overlay = get(overlays, (store, ci), nothing)
+         overlay === nothing && continue
+         push!(stores, StoreWrite{store,typeof(defaults),Tuple(r.entry.field for r in overlay)}(
+-            ci, defaults, Tuple(Authored{r.entry.position,r.leaf_type}() for r in overlay)))
++            ci, defaults, Tuple(Authored{r.entry.position,r.target}(r.entry) for r in overlay)))
+     end
+ 
+     SpecializedPlan{T,typeof(node)}(Tuple(xs), Tuple(stores), Tuple(inputs),
+@@ -935,7 +995,8 @@ compiler decides it and deletes it, and drift is a structured error rather than
+ silent corruption.
+ 
+ The sweep runs before any write, so a refused application leaves the executor
+-exactly as it found it.
++exactly as it found it. A conversion that throws on a later tree's value runs
++inside the writes, framed as its owner's code, and the writes before it stand.
+ """
+ function apply!(exec::Executor{T}, plan::SpecializedPlan{T,NT}, tree::NT) where {T,NT}
+     _sweep_prefixes(plan.prefixes, tree)
+diff --git a/src/diagnostics.jl b/src/diagnostics.jl
+index 5956b93e..9a733459 100644
+--- a/src/diagnostics.jl
++++ b/src/diagnostics.jl
+@@ -1275,8 +1275,10 @@ Base.@kwdef struct UserCodeFraming <: Diagnostic
+     fn::String                               # the method's name
+     bundle::Vector{Symbol} = Symbol[]        # the bundle's field names; empty for a declaration
+     inputs::String = ""                      # the synthesized inputs as a spelling; empty without `u`
+-    face::Union{Nothing,Symbol} = nothing    # a probe value's: the root input, once `cell_layout` fills it
+-    inner::Any = nothing                     # a probe value's: the type the method was called for (§9.3)
++    face::Union{Nothing,Symbol} = nothing    # a probe value's: the root input, once `cell_layout` fills it; a condition's: the root input
++    inner::Any = nothing                     # a probe value's: the type the method was called for (§9.3); a condition's: the type converted to
++    store::Union{Nothing,Symbol} = nothing   # a condition's conversion (§14.3): :x | :s | :m | :input
++    field::Union{Nothing,Symbol} = nothing   # a condition's: the store's field or the authored face
+     cause::Exception
+ end
+ path(d::UserCodeFraming) = d.path
+@@ -1284,7 +1286,8 @@ path(d::UserCodeFraming) = d.path
+ # The frame first, the raw throw second: the didactic sentence says where the
+ # code ran, and `showerror` on the cause says what it said (§13.2).
+ function message(d::UserCodeFraming)
+-    head = d.inner !== nothing ? _probe_value_frame(d) :
++    head = d.store !== nothing ? _conversion_frame(d) :
++        d.inner !== nothing ? _probe_value_frame(d) :
+         isempty(d.bundle) ?
+         "$(_at_path(d.path)): `$(d.fn)` threw while the build read its declarations (§13.2)" :
+         "$(_at_path(d.path)): `$(d.fn)` threw during the build's probe — bundle " *
+@@ -1307,6 +1310,26 @@ function _probe_value_frame(d::UserCodeFraming)
+     "`probe_value(::Type{$(d.inner)})` can state its probe value instead (§9.3, §13.2)"
+ end
+ 
++# A condition's conversion names the leaf the value entered, as a condition's
++# refusal does, and the type, `convert`'s owner being the code that threw. A
++# missing method met on a `Dual` the type does not hold gets a clause: where the
++# type holds a `Dual`, the value's is of another tag or width; where it holds
++# none, the value's `Dual` has no place in it, and one its type hid was taken
++# for a constant.
++function _conversion_frame(d::UserCodeFraming)
++    leaf = d.face !== nothing ? "root input `$(d.face)`" :
++                                "`$(_named(d.store, d.field))` at $(_at_path(d.path))"
++    held = leaf_types(d.inner)
++    met = d.cause isa MethodError &&
++          any(a -> a isa ForwardDiff.Dual && !(typeof(a) in held), d.cause.args)
++    clause = !met ? "" :
++        any(L -> L <: ForwardDiff.Dual, held) ?
++        "; the value carries a `Dual` of another tag or width than this type holds" :
++        "; the value carries a `Dual`, and this type holds none. A value whose type does not " *
++        "declare its `Dual`s, such as a `Vector{Any}`, converts as a constant, at the declared type"
++    "$leaf: `convert` to `$(d.inner)` threw on the value a condition entered (§14.3, §13.2)" * clause
++end
++
+ # ==============================================================================
+ # Deployment, periphery and services (§9.1, §11, §12, §13.5, §14)
+ # ==============================================================================
+diff --git a/src/linearize.jl b/src/linearize.jl
+index ca73fb08..b0e748b0 100644
+--- a/src/linearize.jl
++++ b/src/linearize.jl
+@@ -355,13 +355,12 @@ function _linearize(model::Model{Float64}, tap_set::Taps, operating_point, about
+     if about === nothing
+         copyto!(seeded_exec.xbuf, operating_point.x)   # zero partials throughout
+         _restore_stores!(seeded_exec, operating_point)
+-        # each root input lifted to its seeded cell's type leaf by leaf, as the
+-        # layout lifts a probe value: the nominal cell holds the declared type,
+-        # so no constructor runs and nothing can refuse (§7.1, §14.10, D-507)
++        # each root input's value written as it stands: the nominal cell holds
++        # the declared type, so the seeded cell's write lifts it leaf by leaf,
++        # no constructor runs and nothing can refuse (§7.1, §14.10, D-507)
+         for face in build.structure.root_inputs
+-            addr = act.layout.addr[("", face)]
+             value = gather_cell(nominal_exec.store, nominal_exec.act.layout.addr[("", face)])
+-            scatter_cell!(seeded_exec.store, addr, _embed(_port_type(addr), value, T))
++            scatter_cell!(seeded_exec.store, act.layout.addr[("", face)], value)
+         end
+         _set_clock!(seeded_exec, operating_point.t, operating_point.t₀, model.deployment)
+     else
+diff --git a/test/test_conditions.jl b/test/test_conditions.jl
+index e68316d1..5cc442a0 100644
+--- a/test/test_conditions.jl
++++ b/test/test_conditions.jl
+@@ -518,9 +518,10 @@ function conditions_specialized_apply()
+         @test signal(specialized, "", :u) === 6.0 && signal(specialized, "", :e) === 5.5
+ 
+         # The tree type is the plan's own type parameter, and the positions the
+-        # flattening recorded are the step tuples down to the authored values.
++        # flattening recorded are the step tuples down to the authored values. A
++        # value of the cell's type is written as it is, its step `nothing`.
+         @test plan isa SpecializedPlan{Float64,typeof(later)}   # activation, then shape
+-        @test only(plan.xs).authored isa Authored{(:nodes, (1,), :node, :x, :q),SVector{2,Float64}}
++        @test only(plan.xs).authored isa Authored{(:nodes, (1,), :node, :x, :q),nothing}
+     end
+ 
+     @testset "the specialized `apply!` writes without allocating (§14.4, §9.8)" begin
+@@ -753,9 +754,298 @@ function conditions_bare_stores()
+     end
+ end
+ 
++# --- a condition's entry (§14.3, D-238, D-507) ----------------------------------
++# A value enters its cell as written where the store's write lifts it; a constant
++# of another type converts at the declared type, and a value that carries a
++# `Dual` at the cell's type. The fixtures stay at top level for `code_rules.md`'s
++# local-scope reason; `CountedPair`, `DUAL_CONSTRUCTIONS` and `Drifting` are
++# test_linearize.jl's, `LeafPose` test_readers.jl's.
++
++# A `FieldVector` whose one constructor is typed on its scalar: StaticArrays'
++# conversion builds it from an `SVector` at its own scalar and at no other.
++struct StrictPair{T} <: FieldVector{2,T}
++    a::T
++    b::T
++    StrictPair{T}(a::T, b::T) where {T} = new{T}(a, b)
++end
++probe_value(::Type{StrictPair{Float64}}) = StrictPair{Float64}(1.0, 0.0)
++
++# A `FieldVector` whose constructor validates, refusing a negative `a`.
++struct GuardedPair{T} <: FieldVector{2,T}
++    a::T
++    b::T
++    function GuardedPair{T}(a, b) where {T}
++        a < 0 && throw(DomainError(a, "a guarded pair holds no negative `a`"))
++        new{T}(a, b)
++    end
++end
++probe_value(::Type{GuardedPair{Float64}}) = GuardedPair{Float64}(1.0, 0.0)
++
++# A plain struct of two scalars, each its own parameter, with no `convert`.
++struct MixedPair{A,B}
++    a::A
++    b::B
++end
++probe_value(::Type{MixedPair{Float64,Float64}}) = MixedPair(0.0, 0.0)
++
++# The four homes a condition writes: the root input `in`, the mode field of `c`
++# and the discrete field of `d`, each holding the fixture's value `v`, and the
++# state field of `c`, holding `x`, since a state leaf holds no struct (§7.1).
++# Both take arguments, so the `Dual` sweep never sees them.
++struct HeldValue{V,X} <: AbstractComponent
++    v::V
++    x::X
++end
++x_init(c::HeldValue) = (p = c.x,)
++m_init(c::HeldValue) = (q = c.v,)
++u_types(::HeldValue{V}) where {V} = (k = V,)
++y_types(::HeldValue) = (y = Float64,)
++y_state(::HeldValue, _) = (y = 1.0,)
++x_deriv(::HeldValue, (; x)) = (p = x.p,)
++struct HeldStore{V} <: AbstractComponent
++    v::V
++end
++s_init(c::HeldStore) = (p = c.v,)
++y_types(::HeldStore) = (y = Float64,)
++y_state(::HeldStore, _) = (y = 1.0,)
++s_update(::HeldStore, (; s)) = (p = s.p,)
++held_world(v, x = SVector(0.0, 0.0)) =
++    Group((; c = HeldValue(v, x), d = HeldStore(v)); input_wires = ("in" => "c/k",))
++
++# One authored value into each home, one tree per home; `x` is the state's.
++held_homes(v, x = v) = (u = set(u = (in = v,)), x = at("c", set(x = (p = x,))),
++                        m = at("c", set(m = (q = v,))), s = at("d", set(s = (p = v,))))
++
++# One tree applied at activation `T` on a fresh model by each way of applying it,
++# the dynamic walk then the specialized `apply!`, the models returned.
++function both_ways(world, tree, ::Type{T}) where {T}
++    map((:dynamic, :specialized)) do way
++        model = Model(world, T; Δt_frame = 1//10, Δt_base = 1//10)
++        build = model.deployment.build
++        way === :dynamic ? apply!(model.exec, resolve_condition(tree, build, T)) :
++                           apply!(model.exec, compile_plan(tree, build, T), tree)
++        model
++    end
++end
++
++# What one home holds, on each way's model.
++held_landed(models, home::Symbol) = map(model -> held_home(model, home), models)
++held_home(model::Model{T}, home::Symbol) where {T} =
++    home === :u ? gather_reads(_compile_reads(reads(k = get_input_face(:in)), model.deployment.build, T),
++                               model.exec).k :
++    home === :x ? state(model, "c").p : home === :m ? modes(model, "c").q : state(model, "d").p
++
++# Each way's throw on one tree, resolution's and compilation's.
++both_failures(world, tree, ::Type{T}) where {T} =
++    (failure(() -> resolve_condition(tree, build(world; activations = (Float64, T)), T)),
++     failure(() -> compile_plan(tree, build(world; activations = (Float64, T)), T)))
++
++# A `Dual` of another tag than `D8`'s, at its width.
++struct ForeignTag end
++foreign_dual(v) = ForwardDiff.Dual{ForeignTag}(v, ntuple(i -> Float64(i == 1), 8)...)
++d8_seed(v, slot) = ForwardDiff.Dual{Nothing}(v, ntuple(i -> Float64(i == slot), 8)...)
++
++zero_partials(v) = all(l -> iszero(ForwardDiff.partials(l)), v)
++
++# A number whose one constructor takes a `Float64`: Base's `convert` forwards
++# any other number to it, `Meters(v)`, which has no method.
++struct Meters <: Real
++    v::Float64
++    Meters(v::Float64) = new(v)
++end
++probe_value(::Type{Meters}) = Meters(0.0)
++
++function conditions_entry()
++    @testset "a value the store's write lifts enters as written, with no constructor (§14.3, D-238, D-507)" begin
++        # A constant of the declared type, at the four homes: lifted at the walked
++        # ones, held at the frozen ones.
++        pose = LeafPose(SVector(0.1, 0.2, 0.3), SMatrix{2,2}(1.0, 2.0, 3.0, 4.0))
++        world = held_world(pose)
++        for (home, tree) in pairs(held_homes(pose, SVector(1.0, 2.0)))
++            landed = held_landed(both_ways(world, tree, D8), home)
++            @test landed[1] === landed[2]
++            home === :x && @test landed[1] isa SVector{2,D8} && landed[1] == SVector(1.0, 2.0)
++            home === :u && @test landed[1] isa LeafPose{D8} && landed[1].v == pose.v && landed[1].m == pose.m
++            home === :u && @test zero_partials(landed[1].v) && zero_partials(landed[1].m)
++            home in (:m, :s) && @test landed[1] === pose
++        end
++        # A `FieldVector` takes the same write, and its constructor never runs at
++        # the `Dual`.
++        pair = CountedPair(2.0, 0.5)
++        for (home, tree) in pairs(held_homes(pair, SVector(2.0, 0.5)))
++            DUAL_CONSTRUCTIONS[] = 0
++            landed = held_landed(both_ways(held_world(pair), tree, D8), home)
++            @test DUAL_CONSTRUCTIONS[] == 0
++            @test landed[1] === landed[2] && landed[1] == pair
++        end
++        # A value mixing a constant and the activation's `Dual` lifts its constant
++        # leaf in place, in a struct no `convert` serves.
++        mixed = MixedPair(1.0, d8_seed(0.5, 2))
++        landed = held_landed(both_ways(held_world(MixedPair(0.0, 0.0)), held_homes(mixed).u, D8), :u)
++        @test landed[1] === landed[2] === MixedPair(D8(1.0), d8_seed(0.5, 2))
++    end
++
++    @testset "a constant of another type converts at the declared type, and the write lifts it (§14.3)" begin
++        # `StrictPair{D8}` takes no `Float64`, and its `Float64` instance takes the
++        # `SVector`: the conversion runs at the type its owner declared. The state
++        # takes a `Vector` and a `Tuple` the same way.
++        for k in (SVector(1.0, 0.5), [1.0, 0.5]), x in ([1.0, 0.5], (1.0, 0.5))
++            for (home, tree) in pairs(held_homes(k, x))
++                landed = held_landed(both_ways(held_world(StrictPair{Float64}(0.0, 0.0)), tree, D8), home)
++                @test landed[1] === landed[2] && landed[1] == SVector(1.0, 0.5)
++                @test landed[1] isa (home === :u ? StrictPair{D8} : home === :x ? SVector{2,D8} :
++                                     StrictPair{Float64})
++            end
++        end
++        # A `Vector` reaches the same step for a `FieldVector`, the test for a
++        # `Dual` reading its type, and no constructor runs at the `Dual`.
++        DUAL_CONSTRUCTIONS[] = 0
++        for (home, tree) in pairs(held_homes([2.0, 0.5]))
++            landed = held_landed(both_ways(held_world(CountedPair(0.0, 0.0)), tree, D8), home)
++            @test landed[1] === landed[2] && landed[1] == SVector(2.0, 0.5)
++        end
++        @test DUAL_CONSTRUCTIONS[] == 0
++        # A literal `Int` converts at `Float64`, then lifts where the leaf is a `Dual`.
++        for T in (Float64, D8), (home, tree) in pairs(held_homes(1))
++            landed = held_landed(both_ways(held_world(0.0, 0.0), tree, T), home)
++            @test landed[1] === landed[2] === (home in (:u, :x) ? T(1.0) : 1.0)
++        end
++    end
++
++    @testset "a value that carries the activation's `Dual` converts at the cell's type (§14.3, §9.4)" begin
++        seed = d8_seed(2.0, 1)
++        for k in (SVector(seed, D8(0.5)), [seed, D8(0.5)]), x in ([seed, D8(0.5)], (seed, D8(0.5)))
++            homes = held_homes(k, x)
++            world = held_world(StrictPair{Float64}(0.0, 0.0))
++            landed = held_landed(both_ways(world, homes.u, D8), :u)
++            @test landed[1] === landed[2] === StrictPair{D8}(seed, D8(0.5))
++            landed = held_landed(both_ways(world, homes.x, D8), :x)
++            @test landed[1] === landed[2] === SVector(seed, D8(0.5))
++            # A frozen store holds no `Dual`: the refusal is decided on the types,
++            # its clause naming the seeded activation, and no conversion runs.
++            for home in (:m, :s), err in both_failures(world, homes[home], D8)
++                d = only(diagnostics(err))
++                @test d isa ConditionResolution && d.reason === :unconvertible
++                @test d.store === home && d.declared === StrictPair{Float64} && d.activation === D8
++            end
++        end
++    end
++
++    @testset "a missing `convert` is `:unconvertible`, and a throw inside one is the owner's code (§14.3, §13.2)" begin
++        # No method converts an `SVector` to `LeafPose`, or a `Symbol` to the
++        # state: each home refuses, collected.
++        world = held_world(LeafPose(zero(SVector{3,Float64}), zero(SMatrix{2,2,Float64,4})))
++        tree = combine(values(held_homes(SVector(1.0, 2.0), :nope))...)
++        for err in both_failures(world, tree, D8)
++            diags = diagnostics(err)
++            @test Set(d.store for d in diags) == Set([:input, :x, :m, :s])
++            @test all(d -> d.reason === :unconvertible && d.activation === nothing, diags)
++            @test Set(d.declared for d in diags) == Set([LeafPose{Float64}, SVector{2,Float64}])
++        end
++        # The validating constructor throws inside StaticArrays' conversion, and
++        # a `Vector` of the wrong length inside the state's: framed fail-fast,
++        # naming the leaf, the type and the cause.
++        guarded = held_world(GuardedPair{Float64}(1.0, 0.0))
++        for (home, tree) in pairs(held_homes(SVector(-1.0, 0.0), [1.0, 2.0, 3.0])),
++            err in both_failures(guarded, tree, D8)
++            @test err isa DiagnosticError{UserCodeFraming}
++            d = diagnostic(err)
++            @test d.fn == "convert" &&
++                  d.inner === (home === :x ? SVector{2,Float64} : GuardedPair{Float64})
++            @test d.cause isa (home === :x ? DimensionMismatch : DomainError)
++            @test (d.store, d.path, d.face) == (home === :u ? (:input, "", :in) :
++                                                (home, home === :s ? "d" : "c", nothing))
++        end
++    end
++
++    @testset "a later value a conversion refuses is framed in the specialized `apply!` (§14.3, §13.2)" begin
++        # The plan compiles from a tree each conversion takes; a later tree of the
++        # same shape carries a value one refuses.
++        guarded = held_world(GuardedPair{Float64}(1.0, 0.0))
++        for (T, a) in ((D8, D8(1.0)), (Float64, 1.0)), home in (:u, :x, :m, :s)
++            T === D8 && home in (:m, :s) && continue          # frozen: no `Dual` enters
++            model = Model(guarded, T; Δt_frame = 1//10, Δt_base = 1//10)
++            plan = compile_plan(held_homes(SVector(a, zero(a)), [a, zero(a)])[home],
++                                model.deployment.build, T)
++            later = held_homes(SVector(-a, zero(a)), [a, zero(a), a])[home]
++            err = failure(() -> apply!(model.exec, plan, later))
++            @test err isa DiagnosticError{UserCodeFraming}
++            d = diagnostic(err)
++            @test d.fn == "convert" && d.store === (home === :u ? :input : home)
++            @test d.cause isa (home === :x ? DimensionMismatch : DomainError)
++        end
++    end
++
++    @testset "a `Dual` of another tag is refused, naming the conversion that cannot cross tags (§14.3, §9.4)" begin
++        for (home, tree) in pairs(held_homes(foreign_dual(1.0))),
++            err in both_failures(held_world(0.0, 0.0), tree, D8)
++            @test err isa DiagnosticError{UserCodeFraming}
++            d = diagnostic(err)
++            @test d.fn == "convert" && d.cause isa MethodError &&
++                  d.inner === (home in (:u, :x) ? D8 : Float64)
++        end
++    end
++
++    @testset "a throw inside Base's own conversion is framed too: `InexactError`, a missing constructor (§14.3, §13.2)" begin
++        # `1.5` into an `Int` field: Base's `convert` throws `InexactError`, at
++        # resolution and on a later value in the specialized `apply!`.
++        counts = held_world(1)
++        for home in (:m, :s)
++            for err in both_failures(counts, held_homes(1.5)[home], Float64)
++                @test err isa DiagnosticError{UserCodeFraming}
++                d = diagnostic(err)
++                @test d.fn == "convert" && d.store === home && d.inner === Int && d.cause isa InexactError
++            end
++            model = Model(counts; Δt_frame = 1//10, Δt_base = 1//10)
++            plan = compile_plan(held_homes(2.0)[home], model.deployment.build)
++            err = failure(() -> apply!(model.exec, plan, held_homes(1.5)[home]))
++            @test err isa DiagnosticError{UserCodeFraming}
++            @test diagnostic(err).cause isa InexactError
++        end
++        # A number type with no constructor from an `Int`: Base's fallback calls
++        # `Meters(1)`, whose `MethodError` names `Meters`, not `convert`.
++        for home in (:u, :m, :s), err in both_failures(held_world(Meters(1.0)), held_homes(1)[home], D8)
++            @test err isa DiagnosticError{UserCodeFraming}
++            d = diagnostic(err)
++            @test d.fn == "convert" && d.inner === Meters
++            @test d.cause isa MethodError && d.cause.f === Meters && d.cause.args === (1,)
++        end
++    end
++
++    @testset "a `Dual` its type does not declare reads as a constant, and its conversion is framed (§14.3)" begin
++        # A `Vector{Any}` hides the activation's `Dual`s from the type: step 2
++        # converts at the declared `Float64` type, which cannot hold them.
++        seeds = Any[d8_seed(2.0, 1), D8(0.5)]
++        for home in (:u, :x), err in both_failures(held_world(StrictPair{Float64}(0.0, 0.0)),
++                                                    held_homes(seeds)[home], D8)
++            @test err isa DiagnosticError{UserCodeFraming}
++            d = diagnostic(err)
++            @test d.inner === (home === :u ? StrictPair{Float64} : SVector{2,Float64})
++            # StaticArrays names the missing constructor; `Float64` has no method.
++            @test home === :u ? d.cause isa ErrorException && occursin("is missing", d.cause.msg) :
++                                d.cause isa MethodError && d.cause.f === Float64
++        end
++    end
++
++    @testset "the specialized `apply!` converts on the hot path without allocating (§14.4, §9.8)" begin
++        # Step 3 at the root input, the `Dual` through the owner's constructor, and
++        # step 2 at the state, a constant `Tuple` through the declared type's.
++        model = Model(held_world(StrictPair{Float64}(0.0, 0.0)), D8; Δt_frame = 1//10, Δt_base = 1//10)
++        tree(a) = combine(set(u = (in = SVector(a, D8(0.5)),)), at("c", set(x = (p = (1.0, 0.5),))))
++        plan = compile_plan(tree(D8(1.0)), model.deployment.build, D8)
++        @test plan.inputs[1].authored isa Authored{<:Any,StrictPair{D8}}
++        @test plan.xs[1].authored isa Authored{<:Any,SVector{2,Float64}}
++        later = tree(D8(2.0))
++        apply!(model.exec, plan, later)
++        @test held_landed((model,), :u) === (StrictPair{D8}(D8(2.0), D8(0.5)),)
++        @test (@ballocated apply!($(model.exec), $plan, $later)) == 0
++    end
++end
++
+ function test_conditions()
+     conditions_algebra()
+     conditions_service_walk()
+     conditions_specialized_apply()
+     conditions_bare_stores()
++    conditions_entry()
+ end
+diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
+index 0a73b28a..d0f0bead 100644
+--- a/test/test_diagnostics.jl
++++ b/test/test_diagnostics.jl
+@@ -484,6 +484,8 @@ function diagnostics_kind_set()
+                             cause = ErrorException("boom")),
+             UserCodeFraming(path = "a/b", fn = "Some", inner = Some{Float64},
+                             cause = ErrorException("boom")),
++            UserCodeFraming(path = "a/b", fn = "convert", store = :x, field = :p,
++                            inner = Rational{Int}, cause = ErrorException("boom")),
+             # Deployment, periphery and services
+             MissingInit(op = :run!, status = :built),
+             ServiceLifecycle(op = :attach!, status = :running, legal = [:built, :initialized]),
+@@ -1355,6 +1357,44 @@ function diagnostics_kind_set()
+               "root input `pilot`: `zero(Rational{Int64})` threw while the build synthesized a " *
+               "probe value; a method `probe_value(::Type{Rational{Int64}})` can state its probe " *
+               "value instead (§9.3, §13.2)\n  cause: boom"
++        # A condition's conversion names the leaf it entered and the type, a
++        # root input by its face and a store's field at its path (§14.3).
++        @test message(UserCodeFraming(path = "", fn = "convert", store = :input, field = :in,
++                                      face = :in, inner = Rational{Int},
++                                      cause = ErrorException("boom"))) ==
++              "root input `in`: `convert` to `Rational{Int64}` threw on the value a condition " *
++              "entered (§14.3, §13.2)\n  cause: boom"
++        @test startswith(message(UserCodeFraming(path = "a/b", fn = "convert", store = :s, field = :p,
++                                                 inner = Rational{Int}, cause = ErrorException("boom"))),
++                         "`s.p` at `a/b`: `convert` to `Rational{Int64}` threw")
++        # A missing method met on a `Dual` the type does not hold: the clause says
++        # what that establishes, and nothing more (§14.3).
++        conversion_head(inner, culprit) =
++            first(split(message(UserCodeFraming(path = "a/b", fn = "convert", store = :x, field = :p,
++                                                inner = inner, cause = MethodError(Float64, (culprit,)))),
++                        "\n  cause:"))
++        frame = "`x.p` at `a/b`: `convert` to "
++        # Where the type holds a `Dual`, the value's is of another tag or width.
++        foreign = ForwardDiff.Dual{ForeignTag}(1.0, 1.0)
++        @test conversion_head(D8, foreign) ==
++              frame * "`$D8` threw on the value a condition entered (§14.3, §13.2); the value " *
++              "carries a `Dual` of another tag or width than this type holds"
++        # Where it holds none, the value's `Dual` has no place in it: a foreign
++        # one at a `Float64` leaf, or the activation's own hidden by a
++        # `Vector{Any}` and converted as a constant at the declared type.
++        no_place = "; the value carries a `Dual`, and this type holds none. A value whose type " *
++                   "does not declare its `Dual`s, such as a `Vector{Any}`, converts as a constant, " *
++                   "at the declared type"
++        @test conversion_head(Float64, foreign) ==
++              frame * "`Float64` threw on the value a condition entered (§14.3, §13.2)" * no_place
++        @test conversion_head(SVector{2,Float64}, D8(0.5)) ==
++              frame * "`$(SVector{2,Float64})` threw on the value a condition entered (§14.3, §13.2)" *
++              no_place
++        # No clause where the culprit is no `Dual`, or a `Dual` the type holds.
++        @test conversion_head(Float64, :a) == frame * "`Float64` threw on the value a condition " *
++                                                    "entered (§14.3, §13.2)"
++        @test conversion_head(D8, D8(0.5)) == frame * "`$D8` threw on the value a condition " *
++                                                    "entered (§14.3, §13.2)"
+         # A value whose `show` prints nothing spells as a placeholder.
+         @test _value_spelling(QuietValue()) == "<shows nothing>"
+         # Under a component, its code called the chain, at its path.
+diff --git a/test/test_linearize.jl b/test/test_linearize.jl
+index 1a71a04b..b7bb00f7 100644
+--- a/test/test_linearize.jl
++++ b/test/test_linearize.jl
+@@ -4,7 +4,7 @@
+ # returned value checked against the closed forms. The fixtures live at top
+ # level for `code_rules.md`'s local-scope reason; `PEND_G_L` and `PEND_C` are
+ # test_trim.jl's, `resume_condition` test_lifecycle.jl's, `LeafPose`
+-# test_readers.jl's, `ClockStamp` test_build.jl's.
++# test_readers.jl's, `ClockStamp` test_build.jl's, `StrictPair` test_conditions.jl's.
+ 
+ # The labeled form's testsets at the end of the file: once the suite loads
+ # ComponentArrays, its extension is loaded for every file, so the testsets
+@@ -493,10 +493,28 @@ function test_linearize()
+         linearization = linearize(sim, taps(x = (x = get_state("c", :x),)))
+         @test DUAL_CONSTRUCTIONS[] == 0
+         @test linearization.ẋ₀ ≈ [0.5 - 2.0] && linearization.A ≈ [-2.0;;]
+-        # the `about` form still converts at the activation, and refuses the type
+-        d = only(diagnostics(failure(() -> linearize(pose_sim, taps(x = state_taps);
+-                                                     about = set(u = (in = pose,))))))
+-        @test d isa ConditionResolution && d.reason === :unconvertible && d.face === :in
++    end
++
++    @testset "under `about` a constant enters the seeded cell through the store's lift, or its declared type's conversion (§14.10, §14.3, D-507)" begin
++        # The constant is the cell's declared type: written as it is and lifted.
++        pose_sim = Simulation(fed(PoseConsumer(), "pose"); Δt_frame = 1//10)
++        pose = LeafPose(SVector(0.75, 0.0, 0.0), SMatrix{2,2}(1.0, 0.0, 0.0, 1.0))
++        linearization = linearize(pose_sim, taps(x = (q = get_state("c", :q),)); about = set(u = (in = pose,)))
++        @test linearization.ẋ₀ ≈ [0.75] && linearization.A ≈ [-1.0;;]
++        sim = Simulation(fed(Drifting{CountedPair{Float64}}(), :k); Δt_frame = 1//10)
++        DUAL_CONSTRUCTIONS[] = 0
++        linearization = linearize(sim, taps(x = (x = get_state("c", :x),));
++                                  about = set(u = (in = CountedPair(2.0, 0.5),)))
++        @test DUAL_CONSTRUCTIONS[] == 0
++        @test linearization.ẋ₀ ≈ [0.5 - 2.0] && linearization.A ≈ [-2.0;;]
++        # A constant of another type, an `SVector` or a `Vector`, converts at the
++        # declared `Float64` type, which a constructor typed on its scalar takes.
++        for k in (SVector(2.0, 0.5), [2.0, 0.5])
++            strict_sim = Simulation(fed(Drifting{StrictPair{Float64}}(), :k); Δt_frame = 1//10)
++            linearization = linearize(strict_sim, taps(x = (x = get_state("c", :x),));
++                                      about = set(u = (in = k,)))
++            @test linearization.ẋ₀ ≈ [0.5 - 2.0] && linearization.A ≈ [-2.0;;]
++        end
+     end
+ 
+     @testset "the frozen discrete tier holds, and its cell is the established one (§14.10, D-213, D-197)" begin
+diff --git a/test/test_trim.jl b/test/test_trim.jl
+index 9d220a62..0cb145f8 100644
+--- a/test/test_trim.jl
++++ b/test/test_trim.jl
+@@ -1143,4 +1143,31 @@ function test_trim()
+         @test err isa DiagnosticError && d isa TrimProblemInvalid && d.reason === :not_a_read_set
+         @test d.field === :reads && d.observed === typeof((;))
+     end
++
++    @testset "a decision enters a struct root input through its owner's conversion at the `Dual` (§14.3, §14.7)" begin
++        # `ẋ = k.b − k.a·x` at the default `x = 1`, with `k.b = 1`: the decision
++        # `a` balances it at `a = 1`. It arrives in an `SVector` of `Dual`s, which
++        # StaticArrays converts to the pair at the cell's type.
++        problem(residuals) = TrimProblem(; guess = (a = 0.5,), lower = (a = -Inf,), upper = (a = Inf,),
++                                         condition = d -> set(u = (in = SVector(d.a, 1.0),)),
++                                         reads = reads(ẋ = get_deriv("c", :x)), residuals,
++                                         tolerances = (rate = 1e-9,))
++        for P in (CountedPair{Float64}, StrictPair{Float64})
++            sim = Simulation(fed(Drifting{P}(), :k); Δt_frame = 1//10)
++            report = trim!(sim, problem((r, d) -> (rate = r.ẋ,));
++                           baseline = set(u = (in = SVector(0.0, 0.0),)))
++            @test report.converged && report.solution.a ≈ 1.0
++            @test signal(sim, "", :in) == SVector(report.solution.a, 1.0)
++        end
++        # A constructor that validates takes the guess and refuses a later
++        # iterate: the root `a = −1` lies past it, and the search's step meets it.
++        sim = Simulation(fed(Drifting{GuardedPair{Float64}}(), :k); Δt_frame = 1//10)
++        err = failure(() -> trim!(sim, problem((r, d) -> (rate = r.ẋ - 2.0,));
++                                  baseline = set(u = (in = SVector(0.0, 0.0),))))
++        @test err isa DiagnosticError{UserCodeFraming}
++        d = diagnostic(err)
++        @test d.fn == "convert" && d.face === :in && d.cause isa DomainError
++        @test d.inner <: GuardedPair{<:ForwardDiff.Dual}
++        @test lifecycle(sim) === :built
++    end
+ end

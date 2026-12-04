@@ -1,0 +1,20 @@
+636-            return (false, nothing)
+637-        err isa MethodError && err.f === L && err.args === (entry.value,) && return (false, nothing)  # M6
+638:        _passes_frame(err) && rethrow()
+--
+821-        convert(L, value)::L
+822-    catch err
+823:        _passes_frame(err) && rethrow()
+635-        err isa MethodError && err.f === convert && err.args === (L, entry.value) &&
+636-            return (false, nothing)
+637:        _passes_frame(err) && rethrow()
+--
+820-        convert(L, value)::L
+821-    catch err
+822:        _passes_frame(err) && rethrow()
+4:a `Dual` of another tag is refused, naming the conversion that cannot cross tags (§14.3, §9.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:982
+17:a `Dual` of another tag is refused, naming the conversion that cannot cross tags (§14.3, §9.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:979
+56:a throw inside Base's own conversion is framed too: `InexactError`, a missing constructor (§14.3, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:1008
+69:a throw inside Base's own conversion is framed too: `InexactError`, a missing constructor (§14.3, §13.2): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:989
+108:a `Dual` its type does not declare reads as a constant, and its conversion is framed (§14.3): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:1024
+121:a `Dual` its type does not declare reads as a constant, and its conversion is framed (§14.3): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:1024

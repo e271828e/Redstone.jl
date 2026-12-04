@@ -1,0 +1,11 @@
+569:    _accepts(P, V, T) ? nothing : _carries(V, ForwardDiff.Dual) ? P : P
+569:    _accepts(P, V, T) ? nothing : _carries(V, ForwardDiff.Dual) ? P : D
+2:a constant of another type converts at the declared type, and the write lifts it (§14.3): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:880
+106:a missing `convert` is `:unconvertible`, and a throw inside one is the owner's code (§14.3, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:935
+119:a missing `convert` is `:unconvertible`, and a throw inside one is the owner's code (§14.3, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:935
+132:a missing `convert` is `:unconvertible`, and a throw inside one is the owner's code (§14.3, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:945
+148:a missing `convert` is `:unconvertible`, and a throw inside one is the owner's code (§14.3, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:945
+164:a missing `convert` is `:unconvertible`, and a throw inside one is the owner's code (§14.3, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:945
+180:a missing `convert` is `:unconvertible`, and a throw inside one is the owner's code (§14.3, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:945
+196:the specialized `apply!` converts on the hot path without allocating (§14.4, §9.8): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_conditions.jl:988
+249:under `about` a constant enters the seeded cell through the store's lift, or its declared type's conversion (§14.10, §14.3, D-507): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/condition_entry/test/test_linearize.jl:498

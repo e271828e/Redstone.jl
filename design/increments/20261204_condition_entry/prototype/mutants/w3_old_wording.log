@@ -1,0 +1,4 @@
+1316:# type holds a `Dual`, the value's is of another tag or width; where it holds
+1327:        "; the value carries a `Dual` of another tag or width than the activation's" :
+1316:# type holds a `Dual`, the value's is of another tag or width; where it holds
+1327:        "; the value carries a `Dual` of another tag or width than this type holds" :

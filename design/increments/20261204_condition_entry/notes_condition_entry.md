@@ -358,4 +358,275 @@ states them.
 
 The round's checks went to the prototyper in one message: the nested
 case of U10, the limit of U9, the pins of U12 with their mutants, and a
-second gate. They had not returned when this section was written.
+second gate. Section 14 has their return.
+
+## 14. The round's checks and the coordinator's ruling, 2026-12-04
+
+The prototyper answered the checks, and the shape did not change.
+
+- **U10's condition holds.** Redstone builds a `Model` at a nested
+  `Dual`. A value that carries only the inner tag's `Dual` takes step 3
+  at a root input and at an `SVector` state field. Both paths land `===`
+  values, each leaf keeps the inner `Dual` whole and its outer partials
+  are zero (`prototype/probes/p5_nested_dual.jl`).
+- **U9's limit is as expected.** A `Vector{Any}` of the activation's
+  `Dual`s takes step 2, and its conversion at the declared type throws
+  and is framed. At a `FieldVector` root input the cause is StaticArrays'
+  "constructor is missing" error, and at the state it is
+  `MethodError(Float64, …)`. The suite pins both.
+- **U12's pins are in.** `1.5` into an `Int` field of `m` and of `s` is
+  framed with an `InexactError` cause, at resolution, at `compile_plan`
+  and on a later value in the specialized `apply!`. A number type whose
+  constructor from the value is missing is framed with a `MethodError`
+  of that type.
+- **The report's "S5" was a slip.** No seam is missing from it.
+
+**C1, the coordinator's ruling: the frame's clause states only what its
+test establishes.** The second check found that the clause on a foreign
+`Dual` also fired for the activation's own `Dual` hidden in a
+`Vector{Any}`, and called it "of another tag or width than the
+activation's". The test behind the clause is a `MethodError` on a `Dual`
+the target type does not hold. The clause now branches on whether the
+target holds any `Dual`. Where it does, the value's `Dual` is "of
+another tag or width than this type holds". Where it holds none, the
+message says so and adds that a value whose type does not declare its
+`Dual`s, such as a `Vector{Any}`, converts as a constant at the declared
+type. The frame's payload and `src/conditions.jl` did not change. The
+user ruled the clause's existence in U10, and its wording is within the
+coordinator's remit. The user was told.
+
+## 15. The shape built
+
+By file, on the worktree at `138affff`. Names are given for a grep,
+since the patch is the reference.
+
+- **`src/conditions.jl`.** `_resolve_entries` reads the declared type `D`
+  off the nominal activation: the nominal port type for a root input,
+  the nominal declaration's field type for `x`, and `P` itself for `s`
+  and `m`. `_conversion_target(P, D, V, T)` is the rule: `nothing` where
+  `_accepts(P, V, T)`, else `P` where `_carries(V, ForwardDiff.Dual)`,
+  else `D`. `_carries(V, S)` is U9's test. `_converted(target, entry, T)`
+  replaces `_convert`. With `nothing` it returns the value as authored.
+  With a type it applies the pinned refusal on the types, then
+  `convert(L, v)::L`. A `MethodError` of `convert` on the entry's own
+  arguments is `(false, nothing)`, what `_passes_frame` passes is
+  rethrown, and any other throw is `_conversion_framing`'s
+  `UserCodeFraming`, `@noinline`, shared with the hot path.
+  `_seeded_into_pinned` asks `_carries(V, T)`. `Resolved.leaf_type`
+  becomes `Resolved.target`. `Authored{P,L}` carries the step as `L`,
+  `nothing` or the target type, with the fields `path`, `store`, `field`
+  and `face` that name the leaf. Its method at `L === nothing` converts
+  nothing and holds no `try`, and its other method holds the framed
+  `try`. `compile_plan` bakes `Authored{entry.position, survivor.target}`
+  for inputs, the state and the stores, so both paths take the step from
+  the one resolution. The `Authored` docstring is rewritten, and the
+  specialized `apply!`'s gains a sentence on S2.
+- **`src/diagnostics.jl`.** `UserCodeFraming` gains `store` and `field`,
+  `nothing` by default. `message` goes to `_conversion_frame` where
+  `store` is set. It names the leaf and the type, with C1's clause.
+- **`src/linearize.jl`.** The `_embed` before the default operating
+  point's `scatter_cell!` goes. `_embed` stays in `src/build.jl` for the
+  probe and `cell_layout`.
+- **`test/`.** `test_conditions.jl` gains a section, "a condition's
+  entry", with nine testsets and the fixtures `StrictPair`, `GuardedPair`,
+  `MixedPair`, `Meters`, `HeldValue`, `HeldStore`, `held_world`,
+  `held_homes`, `both_ways`, `both_failures`, `ForeignTag` and
+  `foreign_dual`. `both_ways` applies one tree to fresh models by the
+  dynamic walk and by `compile_plan` and the specialized `apply!`, and
+  the tests assert the two results `===`. `test_linearize.jl`'s `about`
+  pin flips into a testset, `test_trim.jl` gains one, and
+  `test_diagnostics.jl` gains the payload's two fields and five
+  rendering pins.
+
+No source of `ext/` or `examples/` changes.
+
+**Three facts of the build that took no ruling.**
+
+- **S2.** A framed throw in the specialized `apply!` leaves the earlier
+  writes standing. Trim discards its scratch, so nothing leaks there.
+- **S3.** A state leaf holds no struct (§7.1), so the struct cases cover
+  `u`, `s` and `m`. The state takes an `SVector`, a `Vector`, a `Tuple`,
+  scalars and `Dual`s.
+- **S4.** Step 1 differs in effect from step 2 only for a value that
+  mixes a constant and the activation's `Dual` in a struct with no
+  `convert`, as `MixedPair{Float64,D8}` into `MixedPair{D8,D8}`. For a
+  constant of exactly the declared type, step 2's `convert` is the
+  identity.
+
+## 16. Measurements
+
+On Julia 1.13.3, on the worktree, by `@ballocated` and `@belapsed`.
+
+- **The specialized `apply!` allocates nothing** with the framing in
+  place, at step 3 into a root input and step 2 into the state at `D8`.
+  The suite pins it, and the existing pins on `apply!` and on a whole
+  `eval!` of trim stay green.
+- **The framing's cost** (`prototype/probes/p3_framing.jl`, its log
+  beside it). Inside `Authored`, a conversion that cannot throw takes
+  5.2 ns for steps 2 and 3 together, since the compiler drops the
+  handler, and one behind a validating constructor 15.0 ns. Trim's
+  step-1 plan takes 2.5 ns. With one handler at trim's boundary instead,
+  the same three read 10.5, 10.6 and 7.0 ns. Every variant reads 0 B.
+- **The seeded write at the default operating point**
+  (`prototype/probes/p4_seeded_write.jl`), for a `LeafPose`, a
+  `CountedPair` and a `Float64` root input. The statement read 2896, 512
+  and 144 B with `_embed` and reads 0 B without. The loop as `_linearize`
+  runs it fell from 3536, 736 and 192 B to 96, 64 and 48 B. A whole
+  default `linearize` fell from 53344, 49648 and 51984 B to 49904, 48976
+  and 51840 B.
+- **Not taken:** the compile latency of `compile_plan` and the first
+  `apply!` in a fresh process. `Authored` gained four fields and a `try`.
+  The cold review measures it on the commit and on its parent.
+
+The gate reads 11947 of 11947 on the worktree
+(`prototype/probes/gate_worktree_4.log`), against 11704 on a copy of the
+tip (`gate_baseline.log`). The patch accounts for +243: `conditions`
++221, `diagnostics` +10, `trim` +8 and `linearize` +4. The fixtures'
+components are parametric, so the `Dual` sweep still skips 63.
+
+## 17. What the tests pin, by property
+
+Each mutant was applied to the worktree, seen red and reverted, with the
+diff's stat equal after (`prototype/mutants/`, each script with its
+log). Lines are the patched tree's.
+
+The mutants: M1 drops step 1. M2 converts a constant at the cell's type.
+M3 converts a `Dual`-carrying value at the declared type. M4 makes the
+specialized path bake step 1 whatever resolution chose. M5 adds an
+`InexactError` arm to `_converted`'s catch, and M6 the number fallback's
+arm. M7 is M2's substitution, seen on the `Vector{Any}` pin. W1 swaps
+the clause's branches, W2 drops "the type does not hold" from its test,
+and W3 restores the old sentence.
+
+- **`test_conditions.jl:859`, "a value the store's write lifts enters as
+  written, with no constructor"** (§14.3, D-238, D-507). A constant
+  `CountedPair` on each home at `D8` counts no construction at the
+  `Dual`, and a `MixedPair` that mixes a constant and the scalar lifts.
+  Red under M1, as is the `Authored{…,nothing}` pin at `:524`.
+- **`:888`, "a constant of another type converts at the declared type,
+  and the write lifts it"** (§14.3). `StrictPair` takes an `SVector`, a
+  `Vector` and a `Tuple`, and an `Int` literal enters a `Float64` leaf
+  and a `Dual` leaf, on each home. Red under M2 and M4.
+- **`:915`, "a value that carries the activation's `Dual` converts at the
+  cell's type"** (§14.3, §9.4). An `SVector` and a `Vector` of `Dual`s
+  enter a root input and the state, and the pinned refusal holds for `m`
+  and `s`. Red under M3 and M4.
+- **`:934`, "a missing `convert` is `:unconvertible`, and a throw inside
+  one is the owner's code"** (§14.3, §13.2). An `SVector` into `LeafPose`
+  and a `Symbol` into the state are collected. `GuardedPair`'s
+  validating constructor and a state `Vector` of the wrong length are
+  framed. Red under M2.
+- **`:961`, "a later value a conversion refuses is framed in the
+  specialized `apply!`"** (§14.3, §13.2), at `D8` and at `Float64`, for
+  `u`, `x`, `m` and `s`. Red under M3 and M4.
+- **`:979`, "a `Dual` of another tag is refused, naming the conversion
+  that cannot cross tags"** (§14.3, §9.4), on each home and both paths.
+  Red under M3 and M6.
+- **`:989`, "a throw inside Base's own conversion is framed too"**
+  (§14.3, §13.2). Red under M5 and M6.
+- **`:1015`, "a `Dual` its type does not declare reads as a constant, and
+  its conversion is framed"** (§14.3). Red under M7.
+- **`:1030`, "the specialized `apply!` converts on the hot path without
+  allocating"** (§14.4, §9.8), with the two `Authored` types asserted.
+  Red under M2, M3 and M4.
+- **`test_linearize.jl:498`, "under `about` a constant enters the seeded
+  cell through the store's lift, or its declared type's conversion"**
+  (§14.10, §14.3, D-507). A constant `LeafPose` linearizes, a constant
+  `CountedPair` counts no construction, and `StrictPair` takes an
+  `SVector` and a `Vector`. Red under M2.
+- **`test_trim.jl:1147`, "a decision enters a struct root input through
+  its owner's conversion at the `Dual`"** (§14.3, §14.7). `CountedPair`
+  and `StrictPair` root inputs converge, and `GuardedPair` frames a later
+  iterate. Red under M3 and M4.
+- **`test_diagnostics.jl`, the rendering**, `:1379` to `:1396`. The whole
+  head of the conversion's frame is compared for a foreign `Dual` into a
+  `Dual` type, a foreign `Dual` into `Float64`, the activation's `Dual`
+  into a `Float64` type, and the two cases with no clause. Red under W1,
+  W2 and W3.
+
+**Not pinned by a mutant.** The `_embed` restored at the default
+operating point changes no result, and section 16's figure is its
+evidence. No mutant was run on U2's assertion, on `_carries`' three
+arms one by one, on the order of the pinned refusal, or on the frame
+being thrown and not collected. Section 20 hands these to the review.
+
+## 18. Bookkeeping
+
+- **Docs.** `amendment_draft.md` in this folder holds the log entry, the
+  replacement text for §14.3 and §8.2, and the smaller edits, for the
+  user's reading. It lands as the docs commit before the code.
+- **This folder** holds a copy of what the record rests on.
+  `condition_entry.patch` is the worktree's diff against `138affff`, with
+  the SHA-1 `145e80e4…`. `prototype/` holds the launch prompt, the
+  prototyper's notes and its three reports, `prototype/probes/` the
+  probes with their logs and the two gate logs, and `prototype/mutants/`
+  the ten scripts with their logs. Sections 12 and 13 cite the first
+  report by its path in the scratch.
+- **The code map.** The entries of `src/conditions.jl`, `src/linearize.jl`,
+  `src/build.jl` and `src/diagnostics.jl` change, as the draft's last
+  section says. The code commit carries them.
+- **`pending.md`.** This increment's bullet retires when the arc closes.
+
+## 19. Out of scope, as the prototype met it
+
+Beside section 8:
+
+- **A struct in a state field**, which §7.1 refuses at build (S3).
+- **The nested `Dual` activation in the suite.** The probe of section 14
+  shows it, and no test holds it.
+- **A container that hides its `Dual`s** (U9). It reads as a constant by
+  the rule, and the frame's message names the case.
+- **Atomicity of the specialized `apply!`** under a framed throw (S2).
+  No caller reads a model after such a throw.
+
+## 20. The cold review
+
+One high-tier agent, independent of the prototyper, reviews the code
+commit against the new log entry, the spec's §8.2, §13.2, §14.3, §14.4,
+§14.10 and Appendix C, and sections 2, 3 and 13 to 19 above. Its stance
+is open, its probes sit outside the tree, and an empty review is
+acceptable.
+
+- **The gate** runs on the Julia floor `Project.toml` declares.
+- **The sweep.** The entry states a principle, that `convert` meets a
+  change of type and never a change of scalar alone. The reviewer greps
+  every `convert` in `src/` and `ext/` that sits on a write path, and
+  says of each that the rule covers it, or that section 8 records it, or
+  shows a scalar crossing it.
+- **The three steps.** It probes values the tests do not hold, on both
+  paths and each home: a `Tuple` and a `NamedTuple` that mix a decision
+  and a constant, a nested parametric struct, a struct with a
+  non-scalar type parameter, a `Pinned` root input, an `SMatrix`, an
+  enum, a `Bool` and an `Int` leaf, a bare store, and an entry under an
+  `at` prefix.
+- **The `Dual` test.** `_carries` must never throw. It probes a `Dual`
+  inside a `Tuple`, a `NamedTuple`, a `Matrix`, a `Dict`, a `Ref`, a
+  mutable struct and a `Union` parameter, and a type, a function and
+  `nothing` authored as values.
+- **The assertion.** A `convert` method that returns another type, at
+  resolution and in the specialized `apply!`.
+- **The framing.** The three exceptions `_passes_frame` passes stay
+  unwrapped on both paths. A frame at resolution is thrown alone. A
+  framed iterate inside `trim!` leaves the model and the report as a
+  failed trim leaves them.
+- **Both paths agree.** For every case it probes, the dynamic walk and
+  the specialized `apply!` land `===` values or the same diagnostic.
+- **The default operating point** with `_embed` gone: struct root inputs
+  of each kind, a pinned one and one with a discrete consumer among
+  them.
+- **The messages.** Every sentence of the conversion frame's branches is
+  checked at each raiser, resolution and `apply!`, for a root input and
+  for a field of `x`, `s` and `m`. `:unconvertible`'s message is checked
+  at its two causes.
+- **The docs against the code.** No sentence of §14.3, §14.10 or
+  Appendix C may still say that the entry converts every value, or name
+  two cases. The `Authored` docstring and the code map agree with the
+  patch.
+- **Mutants.** It reverts each change alone on a scratch copy and shows a
+  test goes red. The ten of section 17 are a start, and the four gaps
+  that section names come first.
+- **The latency.** It measures `compile_plan` and the first `apply!` in a
+  fresh process, on the commit and on its parent.
+- **Survivors it may accept**: a mutant of a message's wording outside
+  the asserted heads, the `_embed` restored at the operating point, and
+  the items of section 19, each named with its reason.
