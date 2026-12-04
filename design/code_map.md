@@ -138,8 +138,7 @@ Spec: §11.2, §11.4, §11.6, §14.4.
   constructor, so it has no frame (§7.1, D-507).
 - `ProbeTag`/`ProbeDual`, the canonical probe scalar (§9.4).
 - The probe's embedding of products and of root inputs' probe values, `_embed`,
-  which rebuilds a value as a gather does. linearize.jl's default operating
-  point lifts each root input through it (§14.10, D-507).
+  which rebuilds a value as a gather does.
 - The return checks `_check_derivative`, `_check_update`, `_check_state_write`
   and `_check_handler` hold a return to the declared shape, bare or named,
   a bare store's failure on its letter (§9.5, D-438).
@@ -263,12 +262,24 @@ D-452, D-461, D-462.
   refuses as `:store_shape` and flattening as `:port_shape`, the names in hand,
   the role `:assembly_face` at an assembly (§14.2, §14.3, D-437, D-438). The
   letter is `_store_letter`'s, the register's declaration's `default_name`.
+- The entry's converter, for a root input and a field of `x`, `s` or `m`
+  (§14.3, D-509). `_conversion_target` decides the step on the types: none
+  where leaves.jl's `_accepts` admits the value, the cell's or field's type
+  where `_carries` finds a `Dual` in the value's type, else the declared
+  type, read off the nominal activation. `_converted` runs the step at
+  resolution: the pinned refusal on the types, `convert` with its result
+  asserted, `:unconvertible` for a missing method on the entry's own
+  arguments, and for any other throw `_conversion_framing`'s
+  `UserCodeFraming`, fail-fast (§13.2). `Authored{P,L}` carries the step as
+  `L` into `compile_plan`'s plan, with the leaf's coordinates, and frames a
+  later value's throw on the hot path the same way.
 - Root-input totality `assert_total`.
 - `apply!` and `init!` on a model are model.jl's, and `apply!`'s forwarding
   method on the simulation is sim.jl's.
 
-Spec: §6.3, §9.5, §13.1, §13.3, §14.1–§14.6, §14.9, Appendix B, D-063–D-068,
-D-117, D-130, D-204, D-205, D-207, D-226, D-277, D-315, D-429, D-437, D-438.
+Spec: §6.3, §9.5, §13.1–§13.3, §14.1–§14.6, §14.9, Appendix B, D-063–D-068,
+D-117, D-130, D-148, D-204, D-205, D-207, D-226, D-238, D-277, D-315, D-429,
+D-437, D-438, D-509.
 
 ### `src/control.jl`
 
@@ -682,6 +693,10 @@ D-256, D-261, D-268, D-270, D-315.
 - `MissingProbeValue`, and `UserCodeFraming`'s probe-value frame
   `_probe_value_frame`, which names an author's `probe_value` or `zero` on a
   number (§9.3, §13.2, D-501, D-507).
+- `UserCodeFraming`'s conversion frame `_conversion_frame`, taken where the
+  payload's `store` is set. It names the leaf a condition's value entered and
+  the type converted to, with a clause where the cause is a `MethodError` on a
+  `Dual` the type does not hold (§14.3, D-509).
 - §13.4's runtime trio `CursorFrame`, `StepError` and `NonfiniteState`, whose
   leaf names a bare state's field `x` (D-438). `CursorFrame` carries the
   attempt, 0 outside integration, which its four-field form spells, and
@@ -722,13 +737,13 @@ D-256, D-261, D-268, D-270, D-315.
   nine parameters (D-460, D-462, D-463).
 
 Spec: §5.2, §6.3, §8.2, §8.7, §9.1, §9.2, §9.3, §10.4, §10.5, §10.6, §10.7, §11.4, §11.6, §11.8, §12.2, §12.4,
-§12.6, §12.7, §13.1, §13.2, §13.4, §13.5, §13.8, §14.4, §14.8, §14.9, §14.10,
+§12.6, §12.7, §13.1, §13.2, §13.4, §13.5, §13.8, §14.3, §14.4, §14.8, §14.9, §14.10,
 Appendix C, D-027, D-058, D-059, D-157, D-187, D-203, D-214, D-215, D-222,
 D-225, D-250, D-255, D-256,
 D-261, D-262, D-263, D-272, D-274, D-276, D-277, D-316, D-318, D-319, D-320,
 D-406, D-437, D-438, D-444, D-445, D-449, D-450, D-452, D-459, D-460, D-462,
 D-463, D-465, D-484, D-485, D-486, D-490, D-492, D-493, D-500, D-501, D-506,
-D-507.
+D-507, D-509.
 
 ### `src/executor.jl`
 
@@ -1023,9 +1038,9 @@ Spec: §2.3, §5.4, §5.5, §6.2, §6.3, §8.1, §8.2, §8.7, §10.4, §13.5, §
   the frozen cells are the checkpoint's held cells. The `about` form keeps
   the resolve, the `apply!` and D-213's round (D-274), and sets both halves'
   clocks at `t0` through store.jl's `_set_origin!` (D-458).
-- At the default point each root input's checkpoint value enters the seeded
-  half through build.jl's `_embed`, lifted leaf by leaf with no constructor,
-  and nothing is refused there (§14.10, D-507).
+- At the default point each root input's checkpoint value is written to the
+  seeded half as it stands, and store.jl's `scatter_cell!` lifts it leaf by
+  leaf with no constructor. Nothing is refused there (§14.10, D-507, D-509).
 - The collecting tap resolution, with the discrete store, the vector leaf,
   the member in the wrong list, the unseedable root input and a second seed
   at one site refused. The unseedable root input names its pinning consumers
@@ -1054,7 +1069,7 @@ Spec: §2.3, §5.4, §5.5, §6.2, §6.3, §8.1, §8.2, §8.7, §10.4, §13.5, §
 
 Spec: §8.2, §9.7, §14.4, §14.10, D-036, D-168, D-197, D-213, D-263, D-272, D-274,
 D-276, D-277, D-317, D-319, D-406, D-437, D-438, D-458, D-468, D-475,
-D-490, D-500, D-507.
+D-490, D-500, D-507, D-509.
 
 ### `src/model.jl`
 

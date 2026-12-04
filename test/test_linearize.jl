@@ -4,7 +4,7 @@
 # returned value checked against the closed forms. The fixtures live at top
 # level for `code_rules.md`'s local-scope reason; `PEND_G_L` and `PEND_C` are
 # test_trim.jl's, `resume_condition` test_lifecycle.jl's, `LeafPose`
-# test_readers.jl's, `ClockStamp` test_build.jl's.
+# test_readers.jl's, `ClockStamp` test_build.jl's, `StrictPair` test_conditions.jl's.
 
 # The labeled form's testsets at the end of the file: once the suite loads
 # ComponentArrays, its extension is loaded for every file, so the testsets
@@ -493,10 +493,28 @@ function test_linearize()
         linearization = linearize(sim, taps(x = (x = get_state("c", :x),)))
         @test DUAL_CONSTRUCTIONS[] == 0
         @test linearization.ẋ₀ ≈ [0.5 - 2.0] && linearization.A ≈ [-2.0;;]
-        # the `about` form still converts at the activation, and refuses the type
-        d = only(diagnostics(failure(() -> linearize(pose_sim, taps(x = state_taps);
-                                                     about = set(u = (in = pose,))))))
-        @test d isa ConditionResolution && d.reason === :unconvertible && d.face === :in
+    end
+
+    @testset "under `about` a constant enters the seeded cell through the store's lift, or its declared type's conversion (§14.10, §14.3, D-507)" begin
+        # The constant is the cell's declared type: written as it is and lifted.
+        pose_sim = Simulation(fed(PoseConsumer(), "pose"); Δt_frame = 1//10)
+        pose = LeafPose(SVector(0.75, 0.0, 0.0), SMatrix{2,2}(1.0, 0.0, 0.0, 1.0))
+        linearization = linearize(pose_sim, taps(x = (q = get_state("c", :q),)); about = set(u = (in = pose,)))
+        @test linearization.ẋ₀ ≈ [0.75] && linearization.A ≈ [-1.0;;]
+        sim = Simulation(fed(Drifting{CountedPair{Float64}}(), :k); Δt_frame = 1//10)
+        DUAL_CONSTRUCTIONS[] = 0
+        linearization = linearize(sim, taps(x = (x = get_state("c", :x),));
+                                  about = set(u = (in = CountedPair(2.0, 0.5),)))
+        @test DUAL_CONSTRUCTIONS[] == 0
+        @test linearization.ẋ₀ ≈ [0.5 - 2.0] && linearization.A ≈ [-2.0;;]
+        # A constant of another type, an `SVector` or a `Vector`, converts at the
+        # declared `Float64` type, which a constructor typed on its scalar takes.
+        for k in (SVector(2.0, 0.5), [2.0, 0.5])
+            strict_sim = Simulation(fed(Drifting{StrictPair{Float64}}(), :k); Δt_frame = 1//10)
+            linearization = linearize(strict_sim, taps(x = (x = get_state("c", :x),));
+                                      about = set(u = (in = k,)))
+            @test linearization.ẋ₀ ≈ [0.5 - 2.0] && linearization.A ≈ [-2.0;;]
+        end
     end
 
     @testset "the frozen discrete tier holds, and its cell is the established one (§14.10, D-213, D-197)" begin

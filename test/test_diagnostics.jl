@@ -484,6 +484,8 @@ function diagnostics_kind_set()
                             cause = ErrorException("boom")),
             UserCodeFraming(path = "a/b", fn = "Some", inner = Some{Float64},
                             cause = ErrorException("boom")),
+            UserCodeFraming(path = "a/b", fn = "convert", store = :x, field = :p,
+                            inner = Rational{Int}, cause = ErrorException("boom")),
             # Deployment, periphery and services
             MissingInit(op = :run!, status = :built),
             ServiceLifecycle(op = :attach!, status = :running, legal = [:built, :initialized]),
@@ -1355,6 +1357,44 @@ function diagnostics_kind_set()
               "root input `pilot`: `zero(Rational{Int64})` threw while the build synthesized a " *
               "probe value; a method `probe_value(::Type{Rational{Int64}})` can state its probe " *
               "value instead (§9.3, §13.2)\n  cause: boom"
+        # A condition's conversion names the leaf it entered and the type, a
+        # root input by its face and a store's field at its path (§14.3).
+        @test message(UserCodeFraming(path = "", fn = "convert", store = :input, field = :in,
+                                      face = :in, inner = Rational{Int},
+                                      cause = ErrorException("boom"))) ==
+              "root input `in`: `convert` to `Rational{Int64}` threw on the value a condition " *
+              "entered (§14.3, §13.2)\n  cause: boom"
+        @test startswith(message(UserCodeFraming(path = "a/b", fn = "convert", store = :s, field = :p,
+                                                 inner = Rational{Int}, cause = ErrorException("boom"))),
+                         "`s.p` at `a/b`: `convert` to `Rational{Int64}` threw")
+        # A missing method met on a `Dual` the type does not hold: the clause says
+        # what that establishes, and nothing more (§14.3).
+        conversion_head(inner, culprit) =
+            first(split(message(UserCodeFraming(path = "a/b", fn = "convert", store = :x, field = :p,
+                                                inner = inner, cause = MethodError(Float64, (culprit,)))),
+                        "\n  cause:"))
+        frame = "`x.p` at `a/b`: `convert` to "
+        # Where the type holds a `Dual`, the value's is of another tag or width.
+        foreign = ForwardDiff.Dual{ForeignTag}(1.0, 1.0)
+        @test conversion_head(D8, foreign) ==
+              frame * "`$D8` threw on the value a condition entered (§14.3, §13.2); the value " *
+              "carries a `Dual` of another tag or width than this type holds"
+        # Where it holds none, the value's `Dual` has no place in it: a foreign
+        # one at a `Float64` leaf, or the activation's own hidden by a
+        # `Vector{Any}` and converted as a constant at the declared type.
+        no_place = "; the value carries a `Dual`, and this type holds none. A value whose type " *
+                   "does not declare its `Dual`s, such as a `Vector{Any}`, converts as a constant, " *
+                   "at the declared type"
+        @test conversion_head(Float64, foreign) ==
+              frame * "`Float64` threw on the value a condition entered (§14.3, §13.2)" * no_place
+        @test conversion_head(SVector{2,Float64}, D8(0.5)) ==
+              frame * "`$(SVector{2,Float64})` threw on the value a condition entered (§14.3, §13.2)" *
+              no_place
+        # No clause where the culprit is no `Dual`, or a `Dual` the type holds.
+        @test conversion_head(Float64, :a) == frame * "`Float64` threw on the value a condition " *
+                                                    "entered (§14.3, §13.2)"
+        @test conversion_head(D8, D8(0.5)) == frame * "`$D8` threw on the value a condition " *
+                                                    "entered (§14.3, §13.2)"
         # A value whose `show` prints nothing spells as a placeholder.
         @test _value_spelling(QuietValue()) == "<shows nothing>"
         # Under a component, its code called the chain, at its path.

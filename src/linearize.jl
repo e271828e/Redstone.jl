@@ -355,13 +355,12 @@ function _linearize(model::Model{Float64}, tap_set::Taps, operating_point, about
     if about === nothing
         copyto!(seeded_exec.xbuf, operating_point.x)   # zero partials throughout
         _restore_stores!(seeded_exec, operating_point)
-        # each root input lifted to its seeded cell's type leaf by leaf, as the
-        # layout lifts a probe value: the nominal cell holds the declared type,
-        # so no constructor runs and nothing can refuse (§7.1, §14.10, D-507)
+        # each root input's value written as it stands: the nominal cell holds
+        # the declared type, so the seeded cell's write lifts it leaf by leaf,
+        # no constructor runs and nothing can refuse (§7.1, §14.10, D-507)
         for face in build.structure.root_inputs
-            addr = act.layout.addr[("", face)]
             value = gather_cell(nominal_exec.store, nominal_exec.act.layout.addr[("", face)])
-            scatter_cell!(seeded_exec.store, addr, _embed(_port_type(addr), value, T))
+            scatter_cell!(seeded_exec.store, act.layout.addr[("", face)], value)
         end
         _set_clock!(seeded_exec, operating_point.t, operating_point.t₀, model.deployment)
     else

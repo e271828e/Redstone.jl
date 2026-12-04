@@ -1143,4 +1143,31 @@ function test_trim()
         @test err isa DiagnosticError && d isa TrimProblemInvalid && d.reason === :not_a_read_set
         @test d.field === :reads && d.observed === typeof((;))
     end
+
+    @testset "a decision enters a struct root input through its owner's conversion at the `Dual` (§14.3, §14.7)" begin
+        # `ẋ = k.b − k.a·x` at the default `x = 1`, with `k.b = 1`: the decision
+        # `a` balances it at `a = 1`. It arrives in an `SVector` of `Dual`s, which
+        # StaticArrays converts to the pair at the cell's type.
+        problem(residuals) = TrimProblem(; guess = (a = 0.5,), lower = (a = -Inf,), upper = (a = Inf,),
+                                         condition = d -> set(u = (in = SVector(d.a, 1.0),)),
+                                         reads = reads(ẋ = get_deriv("c", :x)), residuals,
+                                         tolerances = (rate = 1e-9,))
+        for P in (CountedPair{Float64}, StrictPair{Float64})
+            sim = Simulation(fed(Drifting{P}(), :k); Δt_frame = 1//10)
+            report = trim!(sim, problem((r, d) -> (rate = r.ẋ,));
+                           baseline = set(u = (in = SVector(0.0, 0.0),)))
+            @test report.converged && report.solution.a ≈ 1.0
+            @test signal(sim, "", :in) == SVector(report.solution.a, 1.0)
+        end
+        # A constructor that validates takes the guess and refuses a later
+        # iterate: the root `a = −1` lies past it, and the search's step meets it.
+        sim = Simulation(fed(Drifting{GuardedPair{Float64}}(), :k); Δt_frame = 1//10)
+        err = failure(() -> trim!(sim, problem((r, d) -> (rate = r.ẋ - 2.0,));
+                                  baseline = set(u = (in = SVector(0.0, 0.0),))))
+        @test err isa DiagnosticError{UserCodeFraming}
+        d = diagnostic(err)
+        @test d.fn == "convert" && d.face === :in && d.cause isa DomainError
+        @test d.inner <: GuardedPair{<:ForwardDiff.Dual}
+        @test lifecycle(sim) === :built
+    end
 end

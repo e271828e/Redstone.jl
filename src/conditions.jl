@@ -489,13 +489,13 @@ end
 One entry that survived §14.3's checks, beside everything either one needs
 to bake from it. The two differ in *what* they bake — the dynamic one
 takes `converted`, the specialized one lifts `entry.position` to a lens and
-keeps `leaf_type` as the converter — and in nothing else, which is why the
-checks have one implementation.
+keeps `target` as the converter — and in nothing else, which is why the
+checks have one implementation and both paths take the one step.
 """
 struct Resolved
     entry::CEntry
     dest::Any   # :x → the `xbuf` offset; :s, :m → the component index; :input → the cell address
-    leaf_type::Any # the destination leaf type at this activation — §14.3's converter
+    target::Any    # §14.3's converter, the step: `nothing` for the value as written, else the type `convert` meets
     converted::Any # the authored value, through that converter
 end
 
@@ -508,6 +508,7 @@ end
 function _resolve_entries(node::ConditionNode, build::Build, ::Type{T}) where {T}
     structure = build.structure
     act = activation(build, T)
+    nominal = activation(build, Float64)   # the declared types, which a constant converts to
     decls, layout = act.decls, act.layout
     diags = Diagnostic[]
     entries = _flat(node, "", first(structure.levels).instance, "", (), structure, decls, diags)
@@ -518,10 +519,12 @@ function _resolve_entries(node::ConditionNode, build::Build, ::Type{T}) where {T
         if entry.store === :input
             entry.face === nothing && continue     # the chain was reported at flattening
             addr = layout.addr[("", entry.face)]
-            port_type = _port_type(addr)
-            (ok, v) = _convert(port_type, entry.value)
-            ok || (push!(diags, _unconvertible(entry, entry.value, port_type, T)); continue)
-            push!(out, Resolved(entry, addr, port_type, v))
+            target = _conversion_target(_port_type(addr),
+                                        _port_type(nominal.layout.addr[("", entry.face)]),
+                                        typeof(entry.value), T)
+            (ok, v) = _converted(target, entry, T)
+            ok || (push!(diags, _unconvertible(entry, entry.value, target, T)); continue)
+            push!(out, Resolved(entry, addr, target, v))
             continue
         end
         ci = _component(structure, entry, diags)
@@ -541,16 +544,37 @@ function _resolve_entries(node::ConditionNode, build::Build, ::Type{T}) where {T
         fields = _keyed(declared, _store_letter(entry.store))
         haskey(fields, entry.field) ||
             (push!(diags, _undeclared(entry, comp, tier, fields, T)); continue)
+        # The `s` and `m` stores hold one type at every activation (§9.4).
         leaf_type = typeof(fields[entry.field])
-        (ok, v) = _convert(leaf_type, entry.value)
-        ok || (push!(diags, _unconvertible(entry, entry.value, leaf_type, T)); continue)
+        declared_type = entry.store === :x ?
+            typeof(_keyed(nominal.decls[ci].x, _store_letter(:x))[entry.field]) : leaf_type
+        target = _conversion_target(leaf_type, declared_type, typeof(entry.value), T)
+        (ok, v) = _converted(target, entry, T)
+        ok || (push!(diags, _unconvertible(entry, entry.value, target, T)); continue)
         push!(out, Resolved(entry,
                             entry.store === :x ?
                                 first(layout.xblocks[ci]) - 1 + _leaf_offset(decl.x, entry.field) : ci,
-                            leaf_type, v))
+                            target, v))
     end
     (out, diags, act)
 end
+
+# §14.3's converter, its step decided on the types alone: `nothing` where the
+# store's write lifts the value as written (D-238), else the type `convert`
+# meets. A value that carries no `Dual` is a constant and converts at the type
+# its owner declared, `D` at `Float64`; one that carries a `Dual`, of any tag,
+# converts at the cell's or field's type `P`, so `convert` meets a change of
+# type and never a change of scalar alone.
+_conversion_target(::Type{P}, ::Type{D}, ::Type{V}, ::Type{T}) where {P,D,V,T} =
+    _accepts(P, V, T) ? nothing : _carries(V, ForwardDiff.Dual) ? P : D
+
+# Whether a type says it holds an `S`: itself, a parameter at any depth, where a
+# `Vector`'s element type sits, or a leaf of a bits type. `leaf_types` alone
+# throws on a type whose fields are abstract and hides a `Vector`'s elements, so
+# it runs only where a bits type's finite fields make it safe.
+_carries(::Type{V}, ::Type{S}) where {V,S} =
+    V <: S || any(p -> p isa DataType && _carries(p, S), V.parameters) ||
+    isbitstype(V) && any(L -> L <: S, leaf_types(V))
 
 # The field a bare payload names (D-437, D-438): the letter where the
 # declaration it addresses at `path` is bare, by the declared shape, or
@@ -595,12 +619,32 @@ function _leaf_offset(x::NamedTuple, field::Symbol)
     offset
 end
 
-_convert(::Type{P}, v) where {P} =
+# An entry's value through its step: as written, or `convert`'s result, asserted,
+# since Base does not hold `convert` to its type and the write reads fields by
+# position. `(false, nothing)` is `:unconvertible`: the activation's `Dual` bound
+# for a type that holds none, refused on the types before any conversion runs, or
+# no `convert` method for the entry's own arguments. A throw from inside a
+# method is its owner's code failing, framed fail-fast as the build frames a
+# `zero` that throws (§13.2, D-507).
+_converted(::Nothing, entry::CEntry, ::Type) = (true, entry.value)
+function _converted(::Type{L}, entry::CEntry, ::Type{T}) where {L,T}
+    _seeded_into_pinned(typeof(entry.value), L, T) && return (false, nothing)
     try
-        (true, convert(P, v))
-    catch
-        (false, nothing)
+        (true, convert(L, entry.value)::L)
+    catch err
+        err isa MethodError && err.f === convert && err.args === (L, entry.value) &&
+            return (false, nothing)
+        _passes_frame(err) && rethrow()
+        throw(_conversion_framing(err, L, entry.path, entry.store, entry.field, entry.face))
     end
+end
+
+# The frame a throw inside a condition's conversion takes, at resolution and in
+# the specialized `apply!` alike: the leaf the value entered and the type.
+@noinline _conversion_framing(err, ::Type{L}, path::String, store::Symbol,
+                              field::Union{Nothing,Symbol}, face::Union{Nothing,Symbol}) where {L} =
+    DiagnosticError(UserCodeFraming(path = path, fn = "convert", store = store, field = field,
+                                    face = face, inner = L, cause = err))
 
 # One `ConditionResolution` off an entry: the leaf coordinates and the
 # origin are the entry's own, and each arm adds what it observed.
@@ -675,7 +719,7 @@ function _unconvertible(entry::CEntry, v, ::Type{P}, ::Type{T}) where {P,T}
 end
 
 _seeded_into_pinned(::Type{V}, ::Type{P}, ::Type{T}) where {V,P,T} =
-    T !== Float64 && T in leaf_types(V) && !(T in leaf_types(P))
+    T !== Float64 && _carries(V, T) && !(T in leaf_types(P))
 
 # §13.1's collecting form: the full list, every violation, one throw.
 function _report_violations(diags::Vector{Diagnostic})
@@ -752,18 +796,34 @@ apply!(::Executor{S}, ::ConditionPlan{T}) where {S,T} =
 One leaf's compiled read half. `P` is the lens (§14.3, glossary): the entry's
 tree position lifted to a type parameter, which `walk_steps` unrolls into
 static `getfield`/`getindex` steps on any tree of the compiled shape. `L` is
-the destination leaf type at this activation — which *is* §14.3's converter,
-selected once at resolution and never consulted again.
-
-Both of §14.3's cases are this one call. A leaf already at the activation's
-scalar takes the type's own methods, partials flowing through untouched; a
-plain `Float64` leaf against a seeded activation takes the zero-partial
-embedding `convert` already performs, which is semantically exact for a value
-held at the operating point and in no other case.
+§14.3's converter, the step resolution took for the leaf, baked once and never
+consulted again: `nothing` for a value the store's write lifts as written, or
+the type `convert` meets, the declared type at `Float64` for a constant and the
+cell's type for a value that carries a `Dual`. The fields name the leaf for the
+frame a throw inside the conversion takes.
 """
-struct Authored{P,L} end
+struct Authored{P,L}
+    path::String
+    store::Symbol
+    field::Union{Nothing,Symbol}
+    face::Union{Nothing,Symbol}
+end
 
-@inline (::Authored{P,L})(tree) where {P,L} = convert(L, walk_steps(tree, Val(P)))
+Authored{P,L}(entry::CEntry) where {P,L} = Authored{P,L}(entry.path, entry.store, entry.field,
+                                                         entry.face)
+
+@inline (::Authored{P,nothing})(tree) where {P} = walk_steps(tree, Val(P))
+
+@inline function (authored::Authored{P,L})(tree) where {P,L}
+    value = walk_steps(tree, Val(P))
+    try
+        convert(L, value)::L
+    catch err
+        _passes_frame(err) && rethrow()
+        throw(_conversion_framing(err, L, authored.path, authored.store, authored.field,
+                                  authored.face))
+    end
+end
 
 # The three destinations, one write each: the flat state buffer at a baked
 # offset, a component's own store as one whole value, and a root input's cell.
@@ -874,9 +934,9 @@ function compile_plan(node::ConditionNode, build::Build, ::Type{T} = Float64) wh
     for survivor in resolved
         entry = survivor.entry
         if entry.store === :input
-            push!(inputs, InputWrite(Authored{entry.position,survivor.leaf_type}(), survivor.dest))
+            push!(inputs, InputWrite(Authored{entry.position,survivor.target}(entry), survivor.dest))
         elseif entry.store === :x
-            push!(xs, XWrite(Authored{entry.position,survivor.leaf_type}(), survivor.dest))
+            push!(xs, XWrite(Authored{entry.position,survivor.target}(entry), survivor.dest))
         else
             push!(get!(() -> Resolved[], overlays, (entry.store, survivor.dest)), survivor)
         end
@@ -887,7 +947,7 @@ function compile_plan(node::ConditionNode, build::Build, ::Type{T} = Float64) wh
         overlay = get(overlays, (store, ci), nothing)
         overlay === nothing && continue
         push!(stores, StoreWrite{store,typeof(defaults),Tuple(r.entry.field for r in overlay)}(
-            ci, defaults, Tuple(Authored{r.entry.position,r.leaf_type}() for r in overlay)))
+            ci, defaults, Tuple(Authored{r.entry.position,r.target}(r.entry) for r in overlay)))
     end
 
     SpecializedPlan{T,typeof(node)}(Tuple(xs), Tuple(stores), Tuple(inputs),
@@ -935,7 +995,8 @@ compiler decides it and deletes it, and drift is a structured error rather than
 silent corruption.
 
 The sweep runs before any write, so a refused application leaves the executor
-exactly as it found it.
+exactly as it found it. A conversion that throws on a later tree's value runs
+inside the writes, framed as its owner's code, and the writes before it stand.
 """
 function apply!(exec::Executor{T}, plan::SpecializedPlan{T,NT}, tree::NT) where {T,NT}
     _sweep_prefixes(plan.prefixes, tree)

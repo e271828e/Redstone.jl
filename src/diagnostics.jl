@@ -1275,8 +1275,10 @@ Base.@kwdef struct UserCodeFraming <: Diagnostic
     fn::String                               # the method's name
     bundle::Vector{Symbol} = Symbol[]        # the bundle's field names; empty for a declaration
     inputs::String = ""                      # the synthesized inputs as a spelling; empty without `u`
-    face::Union{Nothing,Symbol} = nothing    # a probe value's: the root input, once `cell_layout` fills it
-    inner::Any = nothing                     # a probe value's: the type the method was called for (§9.3)
+    face::Union{Nothing,Symbol} = nothing    # a probe value's: the root input, once `cell_layout` fills it; a condition's: the root input
+    inner::Any = nothing                     # a probe value's: the type the method was called for (§9.3); a condition's: the type converted to
+    store::Union{Nothing,Symbol} = nothing   # a condition's conversion (§14.3): :x | :s | :m | :input
+    field::Union{Nothing,Symbol} = nothing   # a condition's: the store's field or the authored face
     cause::Exception
 end
 path(d::UserCodeFraming) = d.path
@@ -1284,7 +1286,8 @@ path(d::UserCodeFraming) = d.path
 # The frame first, the raw throw second: the didactic sentence says where the
 # code ran, and `showerror` on the cause says what it said (§13.2).
 function message(d::UserCodeFraming)
-    head = d.inner !== nothing ? _probe_value_frame(d) :
+    head = d.store !== nothing ? _conversion_frame(d) :
+        d.inner !== nothing ? _probe_value_frame(d) :
         isempty(d.bundle) ?
         "$(_at_path(d.path)): `$(d.fn)` threw while the build read its declarations (§13.2)" :
         "$(_at_path(d.path)): `$(d.fn)` threw during the build's probe — bundle " *
@@ -1305,6 +1308,26 @@ function _probe_value_frame(d::UserCodeFraming)
                " (§9.3, §13.2)"
     where_ran * "`zero($(d.inner))` threw while " * during * "; a method " *
     "`probe_value(::Type{$(d.inner)})` can state its probe value instead (§9.3, §13.2)"
+end
+
+# A condition's conversion names the leaf the value entered, as a condition's
+# refusal does, and the type, `convert`'s owner being the code that threw. A
+# missing method met on a `Dual` the type does not hold gets a clause: where the
+# type holds a `Dual`, the value's is of another tag or width; where it holds
+# none, the value's `Dual` has no place in it, and one its type hid was taken
+# for a constant.
+function _conversion_frame(d::UserCodeFraming)
+    leaf = d.face !== nothing ? "root input `$(d.face)`" :
+                                "`$(_named(d.store, d.field))` at $(_at_path(d.path))"
+    held = leaf_types(d.inner)
+    met = d.cause isa MethodError &&
+          any(a -> a isa ForwardDiff.Dual && !(typeof(a) in held), d.cause.args)
+    clause = !met ? "" :
+        any(L -> L <: ForwardDiff.Dual, held) ?
+        "; the value carries a `Dual` of another tag or width than this type holds" :
+        "; the value carries a `Dual`, and this type holds none. A value whose type does not " *
+        "declare its `Dual`s, such as a `Vector{Any}`, converts as a constant, at the declared type"
+    "$leaf: `convert` to `$(d.inner)` threw on the value a condition entered (§14.3, §13.2)" * clause
 end
 
 # ==============================================================================

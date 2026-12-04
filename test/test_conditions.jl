@@ -518,9 +518,10 @@ function conditions_specialized_apply()
         @test signal(specialized, "", :u) === 6.0 && signal(specialized, "", :e) === 5.5
 
         # The tree type is the plan's own type parameter, and the positions the
-        # flattening recorded are the step tuples down to the authored values.
+        # flattening recorded are the step tuples down to the authored values. A
+        # value of the cell's type is written as it is, its step `nothing`.
         @test plan isa SpecializedPlan{Float64,typeof(later)}   # activation, then shape
-        @test only(plan.xs).authored isa Authored{(:nodes, (1,), :node, :x, :q),SVector{2,Float64}}
+        @test only(plan.xs).authored isa Authored{(:nodes, (1,), :node, :x, :q),nothing}
     end
 
     @testset "the specialized `apply!` writes without allocating (§14.4, §9.8)" begin
@@ -753,9 +754,298 @@ function conditions_bare_stores()
     end
 end
 
+# --- a condition's entry (§14.3, D-238, D-507) ----------------------------------
+# A value enters its cell as written where the store's write lifts it; a constant
+# of another type converts at the declared type, and a value that carries a
+# `Dual` at the cell's type. The fixtures stay at top level for `code_rules.md`'s
+# local-scope reason; `CountedPair`, `DUAL_CONSTRUCTIONS` and `Drifting` are
+# test_linearize.jl's, `LeafPose` test_readers.jl's.
+
+# A `FieldVector` whose one constructor is typed on its scalar: StaticArrays'
+# conversion builds it from an `SVector` at its own scalar and at no other.
+struct StrictPair{T} <: FieldVector{2,T}
+    a::T
+    b::T
+    StrictPair{T}(a::T, b::T) where {T} = new{T}(a, b)
+end
+probe_value(::Type{StrictPair{Float64}}) = StrictPair{Float64}(1.0, 0.0)
+
+# A `FieldVector` whose constructor validates, refusing a negative `a`.
+struct GuardedPair{T} <: FieldVector{2,T}
+    a::T
+    b::T
+    function GuardedPair{T}(a, b) where {T}
+        a < 0 && throw(DomainError(a, "a guarded pair holds no negative `a`"))
+        new{T}(a, b)
+    end
+end
+probe_value(::Type{GuardedPair{Float64}}) = GuardedPair{Float64}(1.0, 0.0)
+
+# A plain struct of two scalars, each its own parameter, with no `convert`.
+struct MixedPair{A,B}
+    a::A
+    b::B
+end
+probe_value(::Type{MixedPair{Float64,Float64}}) = MixedPair(0.0, 0.0)
+
+# The four homes a condition writes: the root input `in`, the mode field of `c`
+# and the discrete field of `d`, each holding the fixture's value `v`, and the
+# state field of `c`, holding `x`, since a state leaf holds no struct (§7.1).
+# Both take arguments, so the `Dual` sweep never sees them.
+struct HeldValue{V,X} <: AbstractComponent
+    v::V
+    x::X
+end
+x_init(c::HeldValue) = (p = c.x,)
+m_init(c::HeldValue) = (q = c.v,)
+u_types(::HeldValue{V}) where {V} = (k = V,)
+y_types(::HeldValue) = (y = Float64,)
+y_state(::HeldValue, _) = (y = 1.0,)
+x_deriv(::HeldValue, (; x)) = (p = x.p,)
+struct HeldStore{V} <: AbstractComponent
+    v::V
+end
+s_init(c::HeldStore) = (p = c.v,)
+y_types(::HeldStore) = (y = Float64,)
+y_state(::HeldStore, _) = (y = 1.0,)
+s_update(::HeldStore, (; s)) = (p = s.p,)
+held_world(v, x = SVector(0.0, 0.0)) =
+    Group((; c = HeldValue(v, x), d = HeldStore(v)); input_wires = ("in" => "c/k",))
+
+# One authored value into each home, one tree per home; `x` is the state's.
+held_homes(v, x = v) = (u = set(u = (in = v,)), x = at("c", set(x = (p = x,))),
+                        m = at("c", set(m = (q = v,))), s = at("d", set(s = (p = v,))))
+
+# One tree applied at activation `T` on a fresh model by each way of applying it,
+# the dynamic walk then the specialized `apply!`, the models returned.
+function both_ways(world, tree, ::Type{T}) where {T}
+    map((:dynamic, :specialized)) do way
+        model = Model(world, T; Δt_frame = 1//10, Δt_base = 1//10)
+        build = model.deployment.build
+        way === :dynamic ? apply!(model.exec, resolve_condition(tree, build, T)) :
+                           apply!(model.exec, compile_plan(tree, build, T), tree)
+        model
+    end
+end
+
+# What one home holds, on each way's model.
+held_landed(models, home::Symbol) = map(model -> held_home(model, home), models)
+held_home(model::Model{T}, home::Symbol) where {T} =
+    home === :u ? gather_reads(_compile_reads(reads(k = get_input_face(:in)), model.deployment.build, T),
+                               model.exec).k :
+    home === :x ? state(model, "c").p : home === :m ? modes(model, "c").q : state(model, "d").p
+
+# Each way's throw on one tree, resolution's and compilation's.
+both_failures(world, tree, ::Type{T}) where {T} =
+    (failure(() -> resolve_condition(tree, build(world; activations = (Float64, T)), T)),
+     failure(() -> compile_plan(tree, build(world; activations = (Float64, T)), T)))
+
+# A `Dual` of another tag than `D8`'s, at its width.
+struct ForeignTag end
+foreign_dual(v) = ForwardDiff.Dual{ForeignTag}(v, ntuple(i -> Float64(i == 1), 8)...)
+d8_seed(v, slot) = ForwardDiff.Dual{Nothing}(v, ntuple(i -> Float64(i == slot), 8)...)
+
+zero_partials(v) = all(l -> iszero(ForwardDiff.partials(l)), v)
+
+# A number whose one constructor takes a `Float64`: Base's `convert` forwards
+# any other number to it, `Meters(v)`, which has no method.
+struct Meters <: Real
+    v::Float64
+    Meters(v::Float64) = new(v)
+end
+probe_value(::Type{Meters}) = Meters(0.0)
+
+function conditions_entry()
+    @testset "a value the store's write lifts enters as written, with no constructor (§14.3, D-238, D-507)" begin
+        # A constant of the declared type, at the four homes: lifted at the walked
+        # ones, held at the frozen ones.
+        pose = LeafPose(SVector(0.1, 0.2, 0.3), SMatrix{2,2}(1.0, 2.0, 3.0, 4.0))
+        world = held_world(pose)
+        for (home, tree) in pairs(held_homes(pose, SVector(1.0, 2.0)))
+            landed = held_landed(both_ways(world, tree, D8), home)
+            @test landed[1] === landed[2]
+            home === :x && @test landed[1] isa SVector{2,D8} && landed[1] == SVector(1.0, 2.0)
+            home === :u && @test landed[1] isa LeafPose{D8} && landed[1].v == pose.v && landed[1].m == pose.m
+            home === :u && @test zero_partials(landed[1].v) && zero_partials(landed[1].m)
+            home in (:m, :s) && @test landed[1] === pose
+        end
+        # A `FieldVector` takes the same write, and its constructor never runs at
+        # the `Dual`.
+        pair = CountedPair(2.0, 0.5)
+        for (home, tree) in pairs(held_homes(pair, SVector(2.0, 0.5)))
+            DUAL_CONSTRUCTIONS[] = 0
+            landed = held_landed(both_ways(held_world(pair), tree, D8), home)
+            @test DUAL_CONSTRUCTIONS[] == 0
+            @test landed[1] === landed[2] && landed[1] == pair
+        end
+        # A value mixing a constant and the activation's `Dual` lifts its constant
+        # leaf in place, in a struct no `convert` serves.
+        mixed = MixedPair(1.0, d8_seed(0.5, 2))
+        landed = held_landed(both_ways(held_world(MixedPair(0.0, 0.0)), held_homes(mixed).u, D8), :u)
+        @test landed[1] === landed[2] === MixedPair(D8(1.0), d8_seed(0.5, 2))
+    end
+
+    @testset "a constant of another type converts at the declared type, and the write lifts it (§14.3)" begin
+        # `StrictPair{D8}` takes no `Float64`, and its `Float64` instance takes the
+        # `SVector`: the conversion runs at the type its owner declared. The state
+        # takes a `Vector` and a `Tuple` the same way.
+        for k in (SVector(1.0, 0.5), [1.0, 0.5]), x in ([1.0, 0.5], (1.0, 0.5))
+            for (home, tree) in pairs(held_homes(k, x))
+                landed = held_landed(both_ways(held_world(StrictPair{Float64}(0.0, 0.0)), tree, D8), home)
+                @test landed[1] === landed[2] && landed[1] == SVector(1.0, 0.5)
+                @test landed[1] isa (home === :u ? StrictPair{D8} : home === :x ? SVector{2,D8} :
+                                     StrictPair{Float64})
+            end
+        end
+        # A `Vector` reaches the same step for a `FieldVector`, the test for a
+        # `Dual` reading its type, and no constructor runs at the `Dual`.
+        DUAL_CONSTRUCTIONS[] = 0
+        for (home, tree) in pairs(held_homes([2.0, 0.5]))
+            landed = held_landed(both_ways(held_world(CountedPair(0.0, 0.0)), tree, D8), home)
+            @test landed[1] === landed[2] && landed[1] == SVector(2.0, 0.5)
+        end
+        @test DUAL_CONSTRUCTIONS[] == 0
+        # A literal `Int` converts at `Float64`, then lifts where the leaf is a `Dual`.
+        for T in (Float64, D8), (home, tree) in pairs(held_homes(1))
+            landed = held_landed(both_ways(held_world(0.0, 0.0), tree, T), home)
+            @test landed[1] === landed[2] === (home in (:u, :x) ? T(1.0) : 1.0)
+        end
+    end
+
+    @testset "a value that carries the activation's `Dual` converts at the cell's type (§14.3, §9.4)" begin
+        seed = d8_seed(2.0, 1)
+        for k in (SVector(seed, D8(0.5)), [seed, D8(0.5)]), x in ([seed, D8(0.5)], (seed, D8(0.5)))
+            homes = held_homes(k, x)
+            world = held_world(StrictPair{Float64}(0.0, 0.0))
+            landed = held_landed(both_ways(world, homes.u, D8), :u)
+            @test landed[1] === landed[2] === StrictPair{D8}(seed, D8(0.5))
+            landed = held_landed(both_ways(world, homes.x, D8), :x)
+            @test landed[1] === landed[2] === SVector(seed, D8(0.5))
+            # A frozen store holds no `Dual`: the refusal is decided on the types,
+            # its clause naming the seeded activation, and no conversion runs.
+            for home in (:m, :s), err in both_failures(world, homes[home], D8)
+                d = only(diagnostics(err))
+                @test d isa ConditionResolution && d.reason === :unconvertible
+                @test d.store === home && d.declared === StrictPair{Float64} && d.activation === D8
+            end
+        end
+    end
+
+    @testset "a missing `convert` is `:unconvertible`, and a throw inside one is the owner's code (§14.3, §13.2)" begin
+        # No method converts an `SVector` to `LeafPose`, or a `Symbol` to the
+        # state: each home refuses, collected.
+        world = held_world(LeafPose(zero(SVector{3,Float64}), zero(SMatrix{2,2,Float64,4})))
+        tree = combine(values(held_homes(SVector(1.0, 2.0), :nope))...)
+        for err in both_failures(world, tree, D8)
+            diags = diagnostics(err)
+            @test Set(d.store for d in diags) == Set([:input, :x, :m, :s])
+            @test all(d -> d.reason === :unconvertible && d.activation === nothing, diags)
+            @test Set(d.declared for d in diags) == Set([LeafPose{Float64}, SVector{2,Float64}])
+        end
+        # The validating constructor throws inside StaticArrays' conversion, and
+        # a `Vector` of the wrong length inside the state's: framed fail-fast,
+        # naming the leaf, the type and the cause.
+        guarded = held_world(GuardedPair{Float64}(1.0, 0.0))
+        for (home, tree) in pairs(held_homes(SVector(-1.0, 0.0), [1.0, 2.0, 3.0])),
+            err in both_failures(guarded, tree, D8)
+            @test err isa DiagnosticError{UserCodeFraming}
+            d = diagnostic(err)
+            @test d.fn == "convert" &&
+                  d.inner === (home === :x ? SVector{2,Float64} : GuardedPair{Float64})
+            @test d.cause isa (home === :x ? DimensionMismatch : DomainError)
+            @test (d.store, d.path, d.face) == (home === :u ? (:input, "", :in) :
+                                                (home, home === :s ? "d" : "c", nothing))
+        end
+    end
+
+    @testset "a later value a conversion refuses is framed in the specialized `apply!` (§14.3, §13.2)" begin
+        # The plan compiles from a tree each conversion takes; a later tree of the
+        # same shape carries a value one refuses.
+        guarded = held_world(GuardedPair{Float64}(1.0, 0.0))
+        for (T, a) in ((D8, D8(1.0)), (Float64, 1.0)), home in (:u, :x, :m, :s)
+            T === D8 && home in (:m, :s) && continue          # frozen: no `Dual` enters
+            model = Model(guarded, T; Δt_frame = 1//10, Δt_base = 1//10)
+            plan = compile_plan(held_homes(SVector(a, zero(a)), [a, zero(a)])[home],
+                                model.deployment.build, T)
+            later = held_homes(SVector(-a, zero(a)), [a, zero(a), a])[home]
+            err = failure(() -> apply!(model.exec, plan, later))
+            @test err isa DiagnosticError{UserCodeFraming}
+            d = diagnostic(err)
+            @test d.fn == "convert" && d.store === (home === :u ? :input : home)
+            @test d.cause isa (home === :x ? DimensionMismatch : DomainError)
+        end
+    end
+
+    @testset "a `Dual` of another tag is refused, naming the conversion that cannot cross tags (§14.3, §9.4)" begin
+        for (home, tree) in pairs(held_homes(foreign_dual(1.0))),
+            err in both_failures(held_world(0.0, 0.0), tree, D8)
+            @test err isa DiagnosticError{UserCodeFraming}
+            d = diagnostic(err)
+            @test d.fn == "convert" && d.cause isa MethodError &&
+                  d.inner === (home in (:u, :x) ? D8 : Float64)
+        end
+    end
+
+    @testset "a throw inside Base's own conversion is framed too: `InexactError`, a missing constructor (§14.3, §13.2)" begin
+        # `1.5` into an `Int` field: Base's `convert` throws `InexactError`, at
+        # resolution and on a later value in the specialized `apply!`.
+        counts = held_world(1)
+        for home in (:m, :s)
+            for err in both_failures(counts, held_homes(1.5)[home], Float64)
+                @test err isa DiagnosticError{UserCodeFraming}
+                d = diagnostic(err)
+                @test d.fn == "convert" && d.store === home && d.inner === Int && d.cause isa InexactError
+            end
+            model = Model(counts; Δt_frame = 1//10, Δt_base = 1//10)
+            plan = compile_plan(held_homes(2.0)[home], model.deployment.build)
+            err = failure(() -> apply!(model.exec, plan, held_homes(1.5)[home]))
+            @test err isa DiagnosticError{UserCodeFraming}
+            @test diagnostic(err).cause isa InexactError
+        end
+        # A number type with no constructor from an `Int`: Base's fallback calls
+        # `Meters(1)`, whose `MethodError` names `Meters`, not `convert`.
+        for home in (:u, :m, :s), err in both_failures(held_world(Meters(1.0)), held_homes(1)[home], D8)
+            @test err isa DiagnosticError{UserCodeFraming}
+            d = diagnostic(err)
+            @test d.fn == "convert" && d.inner === Meters
+            @test d.cause isa MethodError && d.cause.f === Meters && d.cause.args === (1,)
+        end
+    end
+
+    @testset "a `Dual` its type does not declare reads as a constant, and its conversion is framed (§14.3)" begin
+        # A `Vector{Any}` hides the activation's `Dual`s from the type: step 2
+        # converts at the declared `Float64` type, which cannot hold them.
+        seeds = Any[d8_seed(2.0, 1), D8(0.5)]
+        for home in (:u, :x), err in both_failures(held_world(StrictPair{Float64}(0.0, 0.0)),
+                                                    held_homes(seeds)[home], D8)
+            @test err isa DiagnosticError{UserCodeFraming}
+            d = diagnostic(err)
+            @test d.inner === (home === :u ? StrictPair{Float64} : SVector{2,Float64})
+            # StaticArrays names the missing constructor; `Float64` has no method.
+            @test home === :u ? d.cause isa ErrorException && occursin("is missing", d.cause.msg) :
+                                d.cause isa MethodError && d.cause.f === Float64
+        end
+    end
+
+    @testset "the specialized `apply!` converts on the hot path without allocating (§14.4, §9.8)" begin
+        # Step 3 at the root input, the `Dual` through the owner's constructor, and
+        # step 2 at the state, a constant `Tuple` through the declared type's.
+        model = Model(held_world(StrictPair{Float64}(0.0, 0.0)), D8; Δt_frame = 1//10, Δt_base = 1//10)
+        tree(a) = combine(set(u = (in = SVector(a, D8(0.5)),)), at("c", set(x = (p = (1.0, 0.5),))))
+        plan = compile_plan(tree(D8(1.0)), model.deployment.build, D8)
+        @test plan.inputs[1].authored isa Authored{<:Any,StrictPair{D8}}
+        @test plan.xs[1].authored isa Authored{<:Any,SVector{2,Float64}}
+        later = tree(D8(2.0))
+        apply!(model.exec, plan, later)
+        @test held_landed((model,), :u) === (StrictPair{D8}(D8(2.0), D8(0.5)),)
+        @test (@ballocated apply!($(model.exec), $plan, $later)) == 0
+    end
+end
+
 function test_conditions()
     conditions_algebra()
     conditions_service_walk()
     conditions_specialized_apply()
     conditions_bare_stores()
+    conditions_entry()
 end
