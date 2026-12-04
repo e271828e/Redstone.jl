@@ -11783,6 +11783,11 @@ type pins as a mutable type does. An entry whose parameters a bound keeps from
 following the scalar is refused on the continuous tier, unless `Pinned` keeps
 it as declared.
 
+Annotation (2026-12-04): amended by [D-507][d-507]. A static array is a struct to the
+walk, so its parameters follow the scalar as any struct's do. One over mutable
+storage that is itself immutable is an opaque leaf, and [D-506][d-506]'s
+`:scalar_bound` refuses its bound where its entry walks.
+
 **Rejected.**
 - *Superseded position — the mandated two-argument forms on the continuous
   tier ([D-166][d-166], [D-167][d-167]):* ceremony on every continuous leaf for a per-leaf
@@ -23838,8 +23843,8 @@ The bundled rulings:
 - At `linearize`'s default operating point the store lifts each root input's
   checkpoint value to the seeded cell, and nothing is refused there.
 
-Supersedes [D-428][d-428], [D-503][d-503] and [D-505][d-505]. Amends [D-051][d-051], [D-094][d-094], [D-237][d-237], [D-248][d-248], [D-433][d-433],
-[D-501][d-501] and [D-506][d-506].
+Supersedes [D-428][d-428], [D-503][d-503] and [D-505][d-505]. Amends [D-051][d-051], [D-094][d-094], [D-237][d-237], [D-248][d-248], [D-263][d-263],
+[D-433][d-433], [D-501][d-501] and [D-506][d-506].
 
 **Spec.** [§4.3][s4-3], [§7.1][s7-1], [§8.2][s8-2], [§9.3][s9-3], [§13.2][s13-2], [§13.9][s13-9], [§14.4][s14-4], [§14.10][s14-10], [Appendix C][sC], [Appendix D][sD]
 
