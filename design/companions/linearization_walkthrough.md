@@ -351,7 +351,9 @@ end
 
 The seeds enter *through the condition*: `_seeded` builds decision duals with
 unit partials, the problem's `condition(d)` places them in the tree, and the
-plan writes them as authored because they are already at `T`. Value parts give $r$, partials give $J = \partial r/\partial d$.
+plan writes a decision as authored where its leaf is at `T`, and converts it
+at the cell's type otherwise. Value parts give $r$, partials give
+$J = \partial r/\partial d$.
 
 `linearize` needs the same pass with two differences. The seeds go on state
 leaves and root inputs directly, not on a user's decision vector. And the
