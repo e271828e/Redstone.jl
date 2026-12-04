@@ -60,9 +60,10 @@ item changes what the spec says, the spec edit is part of the item.
   restated for the code that builds a value there. The user ruled the
   rule and its scope on 2026-12-04, out of their review of C1 and C7.
   Stage reached: the prototype returned on 2026-12-04 with a green gate,
-  uncommitted in `../Redstone.jl-worktrees/condition_entry`. Its readings
-  await the user's rulings, listed in the record's section 12. The
-  record is
+  uncommitted in `../Redstone.jl-worktrees/condition_entry`, and the user
+  ruled its readings the same day, in the record's section 13. The
+  prototyper runs the round's checks, and the record's shape, pins and
+  review charter are next. The record is
   `design/increments/20261204_condition_entry/notes_condition_entry.md`.
   It follows the no-constructors increment, pushed on 2026-12-04, whose
   record is

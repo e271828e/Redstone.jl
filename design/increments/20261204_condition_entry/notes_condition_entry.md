@@ -312,4 +312,50 @@ a ruling of section 3. Its patch is the worktree's uncommitted diff over
   mixes a constant and the activation's `Dual`, and its mutant dies on
   that fixture alone.
 
-No ruling on these is recorded yet. The readings round is next.
+Section 13 holds the rulings.
+
+## 13. The readings round, 2026-12-04
+
+The user ruled on the readings of section 12, taking the coordinator's
+recommendation on each. The shape built does not change.
+
+- **U8. The hot path's framing sits inside `Authored`'s call** (R1),
+  around the conversion of steps 2 and 3, with none in step 1's method.
+  Every variant measured 0 B, the frame names the leaf, and it serves
+  every caller of `compile_plan`. One `try` at trim's hosting boundary
+  taxes every iteration, a step-1 plan included, names no leaf and
+  frames trim alone.
+- **U9. The test for a `Dual` is `_carries(V, S)`** (R2): the type itself,
+  a parameter at any depth, or a leaf of a bits type. `leaf_types`
+  throws on a type authored as a value and reads a `Vector`'s elements
+  as `MemoryRef` and `Int`, so it cannot serve. `_seeded_into_pinned`
+  takes the same test, which removes a raw `ArgumentError` on master. A
+  non-bits type that hides a `Dual` outside its parameters, such as a
+  `Vector{Any}`, reads as a constant. The round's checks probe it.
+- **U10. `convert` runs on a `Dual` of a foreign tag** (R2b), and its
+  throw is framed with a clause in the message. ForwardDiff's `convert`
+  checks no tag, so section 5's premise fell. A refusal on types would
+  also refuse an inner tag's `Dual` at a nested-`Dual` activation. The
+  ruling holds on condition that the round's probe of that nested case
+  passes.
+- **U11. The diagnostics** (R3). `:unconvertible` keeps its message. The
+  pinned refusal of §14.3 runs on the types before any `convert`, since
+  the conversion would otherwise throw inside StaticArrays and lose the
+  hint. A conversion's frame is thrown fail-fast at resolution, as
+  `cell_layout` throws its own, since a throw in the owner's code is not
+  a violation of the condition. A condition with such a throw reports it
+  alone.
+- **U12. The rule's letter stands for a number** (S1). Only a
+  `MethodError` of `convert` on the entry's own arguments is
+  `:unconvertible`. An `InexactError`, as `1.5` into an `Int` field, and
+  a missing constructor behind Base's fallback `convert(L, v) = L(v)`
+  are framed, where master read both as `:unconvertible`. One rule
+  serves both paths, and the specialized path can only frame. The log
+  entry states the change. The round's checks add the pins.
+
+S2, S3 and S4 are facts of the build and took no ruling. The record
+states them.
+
+The round's checks went to the prototyper in one message: the nested
+case of U10, the limit of U9, the pins of U12 with their mutants, and a
+second gate. They had not returned when this section was written.
