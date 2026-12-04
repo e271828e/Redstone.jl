@@ -48,10 +48,10 @@ item changes what the spec says, the spec edit is part of the item.
   rule and its scope on 2026-12-04, out of their review of C1 and C7.
   Stage reached: the prototype returned on 2026-12-04 with a green gate,
   uncommitted in `../Redstone.jl-worktrees/condition_entry`, and the user
-  ruled its readings the same day, in the record's section 13. The
-  round's checks passed, and the record is written through its section
-  20 with the patch and the docs amendment's draft beside it. It awaits
-  the user's look, and nothing has landed. The record is
+  ruled its readings the same day, in the record's section 13. The docs
+  landed as `3baf7938` with D-509, and the code as `81f69487`, the suite
+  green, neither pushed. The cold review of the record's section 20 is
+  next, then its fixes, the delta check and the user's diff. The record is
   `design/increments/20261204_condition_entry/notes_condition_entry.md`.
   It follows the no-constructors increment, pushed on 2026-12-04, whose
   record is

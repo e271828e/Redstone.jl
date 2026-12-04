@@ -630,3 +630,33 @@ acceptable.
 - **Survivors it may accept**: a mutant of a message's wording outside
   the asserted heads, the `_embed` restored at the operating point, and
   the items of section 19, each named with its reason.
+
+## 21. The landing and the state at the tip, 2026-12-04
+
+The user read the record and the amendment's draft and said to go ahead.
+C1 stands. So does U8, with the figure the recommendation had left out:
+behind a validating constructor, the handler at trim's boundary reads
+10.6 ns against 15.0 ns inside `Authored`.
+
+- **The docs commit** is `3baf7938`. The entry took the number D-509. It
+  lands the draft as written: §14.3's three steps, §8.2's obligation,
+  the frame's sentences in §13.2 and Appendix C, the annotations on
+  D-079, D-148, D-238 and D-507, and the migration outline's line. The
+  battery passed.
+- **The code commit** is `81f69487`. The patch applied clean on
+  `3baf7938`, its diff's SHA-1 equal to the saved patch's. The commit
+  carries the code map's entries for `src/conditions.jl`,
+  `src/linearize.jl`, `src/build.jl` and `src/diagnostics.jl`.
+- **The runners.** `src/diagnostics.jl` changed beyond a new kind, so the
+  routing table sent the commit to the whole suite under the gate's
+  flags. It reads 11947 of 11947 on the real tree (`landing/gate.log`).
+- **Known and left for the review.** The patch predates the entry's
+  number, so its comments and testset names cite §14.3 and D-507 where
+  D-509 now rules.
+
+Nothing is pushed. `origin/master` is at `138affff`. The cold review of
+section 20 is next, in a scratch worktree of its own at
+`../Redstone.jl-worktrees/condition_entry_review`, with its probes in
+`../Redstone.jl-worktrees/condition_entry_review_probes/` and its notes
+in `../Redstone.jl-worktrees/condition_entry_review_notes.md`. The
+prototype's worktree and probes stay until the scratch is cleared.
