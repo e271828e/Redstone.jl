@@ -739,3 +739,60 @@ told.
 the fix lands. The fixer takes the tests, C2 and the comments, in a
 scratch worktree at `../Redstone.jl-worktrees/condition_entry_fix`.
 
+## 23. The fix commit, 2026-12-04
+
+One fresh high-tier fixer worked in
+`../Redstone.jl-worktrees/condition_entry_fix` at `79ac2a22`, from
+section 22 and the review's report. It reported every item done and no
+conflict with a ruling. Its report and prompt are in `fix/`, and its
+patch is `condition_entry_fix.patch`, SHA-1 `5b1ec3a7…`, six files with
+141 lines added and 13 removed.
+
+- **The docs fixes** are `9a933639` and `377f9fbf`: §14.3's reason for
+  the pinned refusal's order, its `Union` phrase and its two looser
+  sentences, §14.7's sentence on the conversion's frame, Appendix C's
+  row, the walkthrough's section 4.3, and three sentences in D-509's
+  Rationale.
+- **The code commit** is `bdcdfc1a`, "Fix the condition-entry
+  increment's review findings". The patch applied clean on `377f9fbf`.
+- **The new pins**, all in `test_conditions.jl`'s section, lines of the
+  patched tree, each with the mutant seen red (`fix/mutants/summary.txt`):
+  - `:971`, a `Dual` the type declares through a `Union`, an abstract
+    parameter or a bits field converts at the cell's type. Red under the
+    bits-leaf arm dropped, the `Union` arm returning false and the
+    `UnionAll` arm returning false.
+  - `:991`, the pinned refusal runs on the types before a conversion
+    that would drop the partials. Red under the refusal moved after the
+    conversion.
+  - `:1047`, a conversion that returns another type is framed, its cause
+    the assertion's `TypeError`, at resolution and on a later value in
+    the specialized `apply!`. Red under the assertion dropped on either
+    path.
+  - `:1068`, a `MethodError` met inside a conversion is framed. Red under
+    the check on the entry's own arguments dropped.
+  - `:1080`, an interrupt inside a conversion passes raw, at resolution
+    and in the specialized `apply!`. Red under either `rethrow` dropped.
+- **C2 as built.** `_carries` hands each type parameter to
+  `_parameter_carries`: a `DataType` recurses, a `Union` is read through
+  `Base.uniontypes`, a `UnionAll` holds where it is a subtype of the
+  type asked for, and anything else holds none. It threw on none of 58
+  kinds of type (`fix/p_c2.jl`). A `Vector{Union{Nothing,D8}}` of
+  `Dual`s takes step 3 and lands with its partials. With a `nothing`
+  among its elements it is framed on `u` and `x` and `:unconvertible` on
+  `m` and `s`.
+- **A limit the fixer raised, kept and recorded.** A vector of the
+  abstract `Dual` carries a `Dual` but not the activation's by its type,
+  so the pinned refusal does not meet it at a frozen field, as it does
+  not meet a `Vector{Any}`. A test by `typeintersect` would catch the
+  first and never the second. D-509's Rationale states the limit. The
+  user was told.
+- **Elsewhere.** `trim!`'s docstring states the conversion's frame among
+  its throws. Three test names and two comments cite D-509. Two comments
+  state F5's limit and name §14.3's table of steps.
+- **The gate** read 12023 of 12023 in the fixer's worktree
+  (`fix/gate.log`) and on the real tree with the patch applied
+  (`fix/landing_gate.log`), 76 more than before: `conditions` rose from
+  409 to 485.
+
+The reviewer is resumed for the delta check on `bdcdfc1a`.
+

@@ -1,0 +1,9 @@
+G3a_pinned_after: RED rc=1 207s stat-after=equal red-at=test/test_conditions.jl:991
+G1a_assert_resolution: RED rc=1 207s stat-after=equal red-at=test/test_conditions.jl:1047,test/test_conditions.jl:1052
+G1b_assert_hot: RED rc=1 208s stat-after=equal red-at=test/test_conditions.jl:1062,test/test_conditions.jl:1063
+R1_any_convert_methoderror: RED rc=1 208s stat-after=equal red-at=test/test_conditions.jl:1068,test/test_conditions.jl:1073
+R2_passes_resolution: RED rc=1 207s stat-after=equal red-at=test/test_conditions.jl:1083
+R3_passes_hot: RED rc=1 208s stat-after=equal red-at=test/test_conditions.jl:1089
+G2c_carries_bits: RED rc=1 207s stat-after=equal red-at=test/test_conditions.jl:971
+C2u_union_members: RED rc=1 207s stat-after=equal red-at=test/test_conditions.jl:971
+C2a_abstract_dual: RED rc=1 207s stat-after=equal red-at=test/test_conditions.jl:971

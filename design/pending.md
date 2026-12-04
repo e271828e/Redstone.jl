@@ -51,9 +51,10 @@ item changes what the spec says, the spec edit is part of the item.
   ruled its readings the same day, in the record's section 13. The docs
   landed as `3baf7938` with D-509, and the code as `81f69487`, the suite
   green, neither pushed. The cold review returned, and the record's
-  section 22 holds its findings and rulings. Its docs fixes landed, and a
-  fixer takes the tests and the code. The delta check and the user's diff
-  follow. The record is
+  section 22 holds its findings and rulings. Its fixes landed as
+  `9a933639`, `377f9fbf` and `bdcdfc1a`, the suite green at 12023,
+  nothing pushed. The reviewer's delta check runs, and the user's diff
+  follows. The record is
   `design/increments/20261204_condition_entry/notes_condition_entry.md`.
   It follows the no-constructors increment, pushed on 2026-12-04, whose
   record is
