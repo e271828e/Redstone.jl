@@ -495,7 +495,7 @@ function test_linearize()
         @test linearization.ẋ₀ ≈ [0.5 - 2.0] && linearization.A ≈ [-2.0;;]
     end
 
-    @testset "under `about` a constant enters the seeded cell through the store's lift, or its declared type's conversion (§14.10, §14.3, D-507)" begin
+    @testset "under `about` a constant enters the seeded cell through the store's lift, or its declared type's conversion (§14.10, §14.3, D-509, D-507)" begin
         # The constant is the cell's declared type: written as it is and lifted.
         pose_sim = Simulation(fed(PoseConsumer(), "pose"); Δt_frame = 1//10)
         pose = LeafPose(SVector(0.75, 0.0, 0.0), SMatrix{2,2}(1.0, 0.0, 0.0, 1.0))

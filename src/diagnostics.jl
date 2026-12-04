@@ -1315,7 +1315,9 @@ end
 # missing method met on a `Dual` the type does not hold gets a clause: where the
 # type holds a `Dual`, the value's is of another tag or width; where it holds
 # none, the value's `Dual` has no place in it, and one its type hid was taken
-# for a constant.
+# for a constant. The clause has a limit: a `Dual` of the activation's tag and
+# another width throws from inside ForwardDiff's `Partials` conversion, with no
+# `Dual` among the error's arguments, so the frame carries no clause there.
 function _conversion_frame(d::UserCodeFraming)
     leaf = d.face !== nothing ? "root input `$(d.face)`" :
                                 "`$(_named(d.store, d.field))` at $(_at_path(d.path))"

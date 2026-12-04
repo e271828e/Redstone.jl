@@ -357,7 +357,7 @@ function _linearize(model::Model{Float64}, tap_set::Taps, operating_point, about
         _restore_stores!(seeded_exec, operating_point)
         # each root input's value written as it stands: the nominal cell holds
         # the declared type, so the seeded cell's write lifts it leaf by leaf,
-        # no constructor runs and nothing can refuse (§7.1, §14.10, D-507)
+        # no constructor runs and nothing can refuse (§7.1, §14.10, D-507, D-509)
         for face in build.structure.root_inputs
             value = gather_cell(nominal_exec.store, nominal_exec.act.layout.addr[("", face)])
             scatter_cell!(seeded_exec.store, act.layout.addr[("", face)], value)

@@ -569,12 +569,20 @@ _conversion_target(::Type{P}, ::Type{D}, ::Type{V}, ::Type{T}) where {P,D,V,T} =
     _accepts(P, V, T) ? nothing : _carries(V, ForwardDiff.Dual) ? P : D
 
 # Whether a type says it holds an `S`: itself, a parameter at any depth, where a
-# `Vector`'s element type sits, or a leaf of a bits type. `leaf_types` alone
-# throws on a type whose fields are abstract and hides a `Vector`'s elements, so
-# it runs only where a bits type's finite fields make it safe.
+# `Vector`'s element type sits, or a leaf of a bits type. A `Union` parameter is
+# read through its members, and a `UnionAll` one, such as the abstract
+# `ForwardDiff.Dual`, holds where it is an `S` type; a parameter that is no type,
+# such as a width, holds none (D-509). `leaf_types` alone throws on a type whose
+# fields are abstract and hides a `Vector`'s elements, so it runs only where a
+# bits type's finite fields make it safe.
 _carries(::Type{V}, ::Type{S}) where {V,S} =
-    V <: S || any(p -> p isa DataType && _carries(p, S), V.parameters) ||
+    V <: S || any(p -> _parameter_carries(p, S), V.parameters) ||
     isbitstype(V) && any(L -> L <: S, leaf_types(V))
+_parameter_carries(p::DataType, ::Type{S}) where {S} = _carries(p, S)
+_parameter_carries(p::Union, ::Type{S}) where {S} =
+    any(member -> _parameter_carries(member, S), Base.uniontypes(p))
+_parameter_carries(p::UnionAll, ::Type{S}) where {S} = p <: S
+_parameter_carries(_, ::Type) = false
 
 # The field a bare payload names (D-437, D-438): the letter where the
 # declaration it addresses at `path` is bare, by the declared shape, or
@@ -625,7 +633,7 @@ end
 # for a type that holds none, refused on the types before any conversion runs, or
 # no `convert` method for the entry's own arguments. A throw from inside a
 # method is its owner's code failing, framed fail-fast as the build frames a
-# `zero` that throws (§13.2, D-507).
+# `zero` that throws (§13.2, D-507, D-509).
 _converted(::Nothing, entry::CEntry, ::Type) = (true, entry.value)
 function _converted(::Type{L}, entry::CEntry, ::Type{T}) where {L,T}
     _seeded_into_pinned(typeof(entry.value), L, T) && return (false, nothing)
@@ -708,7 +716,7 @@ end
 _declared_workspace(comp, tier::Tier, ::Type{T}) where {T} =
     ws_init(comp, tier === CONTINUOUS ? T : Float64)
 
-# The one refusal §14.3's converter table cannot bake around. Its second clause
+# The one refusal §14.3's table of steps cannot bake around. Its second clause
 # is the non-nominal case: at a seeded activation the leaves a decision descends
 # into are the ones the activation retyped, and a *frozen* discrete `s` (§9.4,
 # D-263) or a leaf a `Pinned` declaration holds at `Float64` is not one of them —

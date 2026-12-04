@@ -472,7 +472,7 @@ end
 
 # --- the service (§14.8) ---------------------------------------------------------
 
-# Design: §9.4, §14.5, §14.6, §14.7, §14.8, D-205, D-213, D-318, D-319.
+# Design: §9.4, §14.3, §14.5, §14.6, §14.7, §14.8, D-205, D-213, D-318, D-319, D-509.
 # The scratch world comes in two halves (D-213). Every invocation instantiates
 # its own executors from the build's cached layouts and discards them with the
 # call. Setup checks §14.6's root-input totality against the build's faces
@@ -567,7 +567,10 @@ and writes the model's status back to `:built`. One inside the evaluation of the
 committed state arrives as a `StepError` with host `:trim`, and leaves the commit
 in place and the model `:consistent`. No report is returned for any of the
 three. A throw from the problem's own functions propagates as it is, and at the
-committed state it leaves the commit in place.
+committed state it leaves the commit in place. A conversion that a condition's
+entry runs is not model code either. Where it refuses a later iterate's value,
+its `UserCodeFraming` propagates as it is. It names no evaluation and leaves the
+model as it was.
 
 # Keywords
 

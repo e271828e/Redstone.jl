@@ -754,7 +754,7 @@ function conditions_bare_stores()
     end
 end
 
-# --- a condition's entry (§14.3, D-238, D-507) ----------------------------------
+# --- a condition's entry (§14.3, D-509, D-238, D-507) ---------------------------
 # A value enters its cell as written where the store's write lifts it; a constant
 # of another type converts at the declared type, and a value that carries a
 # `Dual` at the cell's type. The fixtures stay at top level for `code_rules.md`'s
@@ -855,8 +855,45 @@ struct Meters <: Real
 end
 probe_value(::Type{Meters}) = Meters(0.0)
 
+# A plain pair whose `convert` from an `SVector` of `Dual`s keeps the values and
+# drops the partials.
+struct LossyPair
+    a::Float64
+    b::Float64
+end
+Base.convert(::Type{LossyPair}, v::SVector{2,<:ForwardDiff.Dual}) =
+    LossyPair(ForwardDiff.value(v[1]), ForwardDiff.value(v[2]))
+probe_value(::Type{LossyPair}) = LossyPair(0.0, 0.0)
+
+# A `FieldVector` whose `convert` from an `SVector` returns an `SVector` where
+# `a` is negative.
+struct LyingPair{T} <: FieldVector{2,T}
+    a::T
+    b::T
+end
+Base.convert(::Type{LyingPair{T}}, v::SVector{2}) where {T} =
+    v[1] < 0 ? SVector{2,T}(v[1], v[2]) : LyingPair{T}(v[1], v[2])
+probe_value(::Type{LyingPair{Float64}}) = LyingPair{Float64}(1.0, 0.0)
+
+# A `FieldVector` whose constructor is interrupted where `a` is negative.
+struct InterruptedPair{T} <: FieldVector{2,T}
+    a::T
+    b::T
+    function InterruptedPair{T}(a, b) where {T}
+        a < 0 && throw(InterruptException())
+        new{T}(a, b)
+    end
+end
+probe_value(::Type{InterruptedPair{Float64}}) = InterruptedPair{Float64}(1.0, 0.0)
+
+# A bits `FieldVector` that holds `D8` in fields no type parameter names.
+struct D8Pair <: FieldVector{2,D8}
+    a::D8
+    b::D8
+end
+
 function conditions_entry()
-    @testset "a value the store's write lifts enters as written, with no constructor (§14.3, D-238, D-507)" begin
+    @testset "a value the store's write lifts enters as written, with no constructor (§14.3, D-509, D-238, D-507)" begin
         # A constant of the declared type, at the four homes: lifted at the walked
         # ones, held at the frozen ones.
         pose = LeafPose(SVector(0.1, 0.2, 0.3), SMatrix{2,2}(1.0, 2.0, 3.0, 4.0))
@@ -931,6 +968,37 @@ function conditions_entry()
         end
     end
 
+    @testset "a `Dual` its type declares through a `Union`, an abstract parameter or a bits field converts at the cell's type (§14.3, D-509)" begin
+        seed = d8_seed(2.0, 1)
+        world = held_world(StrictPair{Float64}(0.0, 0.0))
+        for k in (Union{Nothing,D8}[seed, D8(0.5)], ForwardDiff.Dual[seed, D8(0.5)],
+                  D8Pair(seed, D8(0.5)))
+            homes = held_homes(k)
+            landed = held_landed(both_ways(world, homes.u, D8), :u)
+            @test landed[1] === landed[2] === StrictPair{D8}(seed, D8(0.5))
+            landed = held_landed(both_ways(world, homes.x, D8), :x)
+            @test landed[1] === landed[2] === SVector(seed, D8(0.5))
+            # The `Union` and the bits field name the activation's `Dual`, so a
+            # frozen store refuses them on the types.
+            k isa Vector{ForwardDiff.Dual} && continue
+            for home in (:m, :s), err in both_failures(world, homes[home], D8)
+                d = only(diagnostics(err))
+                @test d isa ConditionResolution && d.reason === :unconvertible && d.activation === D8
+            end
+        end
+    end
+
+    @testset "the pinned refusal runs on the types before a conversion that would drop the partials (§14.3, D-509)" begin
+        # `LossyPair`'s `convert` would land the decision's values as a constant.
+        for home in (:m, :s),
+            err in both_failures(held_world(LossyPair(0.0, 0.0)),
+                                 held_homes(SVector(d8_seed(1.0, 1), d8_seed(2.0, 2)))[home], D8)
+            d = only(diagnostics(err))
+            @test d isa ConditionResolution && d.reason === :unconvertible
+            @test d.store === home && d.declared === LossyPair && d.activation === D8
+        end
+    end
+
     @testset "a missing `convert` is `:unconvertible`, and a throw inside one is the owner's code (§14.3, §13.2)" begin
         # No method converts an `SVector` to `LeafPose`, or a `Symbol` to the
         # state: each home refuses, collected.
@@ -973,6 +1041,53 @@ function conditions_entry()
             d = diagnostic(err)
             @test d.fn == "convert" && d.store === (home === :u ? :input : home)
             @test d.cause isa (home === :x ? DimensionMismatch : DomainError)
+        end
+    end
+
+    @testset "a conversion that returns another type is framed, its cause the result's assertion (§14.3, §13.2, D-509)" begin
+        # `LyingPair`'s `convert` returns an `SVector` for a negative `a`: at
+        # resolution, then on a later value in the specialized `apply!`.
+        world = held_world(LyingPair{Float64}(1.0, 0.0))
+        for home in (:u, :m, :s), err in both_failures(world, held_homes(SVector(-1.0, 0.0))[home], D8)
+            @test err isa DiagnosticError{UserCodeFraming}
+            d = diagnostic(err)
+            @test d.fn == "convert" && d.store === (home === :u ? :input : home)
+            @test d.inner === LyingPair{Float64} && d.cause isa TypeError
+        end
+        for (T, a) in ((D8, D8(1.0)), (Float64, 1.0)), home in (:u, :m, :s)
+            T === D8 && home in (:m, :s) && continue          # frozen: no `Dual` enters
+            model = Model(world, T; Δt_frame = 1//10, Δt_base = 1//10)
+            plan = compile_plan(held_homes(SVector(a, zero(a)))[home], model.deployment.build, T)
+            err = failure(() -> apply!(model.exec, plan, held_homes(SVector(-a, zero(a)))[home]))
+            @test err isa DiagnosticError{UserCodeFraming}
+            @test diagnostic(err).inner === (home === :u ? LyingPair{T} : LyingPair{Float64}) &&
+                  diagnostic(err).cause isa TypeError
+        end
+    end
+
+    @testset "only a missing `convert` on the entry's own arguments is `:unconvertible`, one met inside a conversion is framed (§14.3, D-509)" begin
+        # Base converts a `NamedTuple` field by field, and its `Symbol` field
+        # meets no `convert` to `Float64`.
+        world = held_world((a = 0.0, b = 0.0))
+        for home in (:u, :m, :s), err in both_failures(world, held_homes((a = :x, b = 1.0))[home], D8)
+            @test err isa DiagnosticError{UserCodeFraming}
+            d = diagnostic(err)
+            @test d.fn == "convert" && d.inner === @NamedTuple{a::Float64, b::Float64}
+            @test d.cause isa MethodError && d.cause.f === convert && d.cause.args === (Float64, :x)
+        end
+    end
+
+    @testset "an interrupt inside a conversion passes the frame raw, at resolution and in the specialized `apply!` (§14.3, §13.2)" begin
+        world = held_world(InterruptedPair{Float64}(1.0, 0.0))
+        for home in (:u, :m, :s), err in both_failures(world, held_homes(SVector(-1.0, 0.0))[home], D8)
+            @test err isa InterruptException
+        end
+        for (T, a) in ((D8, D8(1.0)), (Float64, 1.0)), home in (:u, :m, :s)
+            T === D8 && home in (:m, :s) && continue          # frozen: no `Dual` enters
+            model = Model(world, T; Δt_frame = 1//10, Δt_base = 1//10)
+            plan = compile_plan(held_homes(SVector(a, zero(a)))[home], model.deployment.build, T)
+            @test failure(() -> apply!(model.exec, plan, held_homes(SVector(-a, zero(a)))[home])) isa
+                  InterruptException
         end
     end
 
