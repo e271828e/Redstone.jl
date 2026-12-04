@@ -998,10 +998,11 @@ bundle_read_reason(family::Symbol, tier::Tier, withheld::Vector{Symbol}, field::
 # --- probe values (§9.3, D-501, D-507) ----------------------------------------
 # Root inputs are the one terminal with no producer; the build synthesizes their
 # values here, at the declared type. The framework's methods value only what
-# holds no invariant of its own: a number, an enum, an `SArray`, a `Tuple` and a
-# `NamedTuple`, each part reached through `synthesize_probe_value`, so an
-# author's method on any type wins at any depth. A struct's probe value is its
-# owner's to state, and the chain calls none of its constructors. A miss throws
+# holds no invariant of its own: a number, an enum, a singleton type, an
+# `SArray`, a `Tuple` and a `NamedTuple`, each part reached through
+# `synthesize_probe_value`, so an author's method on any type wins at any depth.
+# A struct's probe value is its owner's to state, and the chain calls none of
+# its constructors. A miss throws
 # `ProbeValueMiss` naming the type it failed on; `cell_layout` turns it into
 # `MissingProbeValue` with the face.
 
@@ -1033,7 +1034,10 @@ probe_value(::Type{P}) where {P<:SArray} =
     P(ntuple(_ -> synthesize_probe_value(eltype(P)), Val(length(P))))
 probe_value(::Type{P}) where {P<:Tuple} = map(synthesize_probe_value, fieldtypes(P))
 probe_value(::Type{P}) where {P<:NamedTuple} = P(map(synthesize_probe_value, fieldtypes(P)))
-probe_value(::Type{P}) where {P} = throw(ProbeValueMiss(:no_method, P, nothing))
+# A singleton type's one instance is held by the type, read with no constructor
+# (D-508); any other type with no method is a miss.
+probe_value(::Type{P}) where {P} =
+    Base.issingletontype(P) ? P.instance : throw(ProbeValueMiss(:no_method, P, nothing))
 
 # The chain's one call of `probe_value`, at the root and at every part. A throw
 # out of it is an author's method failing, framed (§13.2): the chain's own arms

@@ -385,14 +385,14 @@ The declaration layer:
   withhold whole, `classify_bundle_field`'s class otherwise, shared by
   `invoke_probed` and `_species`.
 - `probe_value`, the synthesis chain, whose methods value a number by `zero`,
-  an enum by its first instance, and an `SArray`, a `Tuple` and a `NamedTuple`
-  from their parts. Any other type is a miss, a struct's value being its
-  owner's method. `synthesize_probe_value`, its one call at the root and at
+  an enum by its first instance, a singleton type by its one instance, and an
+  `SArray`, a `Tuple` and a `NamedTuple` from their parts. Any other type is a
+  miss, a struct's value being its owner's method. `synthesize_probe_value`, its one call at the root and at
   every part, frames an author's throw as `UserCodeFraming` and refuses a
   value of another type, and the number's method frames a throw of `zero` by
   name. The chain's miss is `ProbeValueMiss`, a private exception on the type
   it failed on, which `_passes_chain` lets through every catch in the chain.
-  The chain calls no constructor (§9.3, §13.2, D-501, D-507).
+  The chain calls no constructor (§9.3, §13.2, D-501, D-507, D-508).
 - The connection declarations `local_wires`, `input_wires` and
   `output_wires`, beside `transparent_container`.
 - The optional declaration `stop_reason` (D-316).

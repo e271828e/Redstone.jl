@@ -68,9 +68,8 @@ item changes what the spec says, the spec edit is part of the item.
   which the API audit takes; an unpinned `Ptr` producer wired into a
   `Pinned` entry raises an `InternalInvariant`, a loose fix; and a
   diagnostic spells a tuple's slot as `2`, which no selector takes, for
-  the increment in which an address resolves to a location. Left: F7's
-  code commit, by the session `c10-f7-fix`, the push and the clearing of
-  the scratch. The record is
+  the increment in which an address resolves to a location. Left: the
+  push and the clearing of the scratch. The record is
   `design/increments/20261203_no_constructors/notes_no_constructors.md`.
   It precedes the API audit for the reason the bullet above gives.
 - **A condition's entry converts only what the store cannot lift** (§8.2,

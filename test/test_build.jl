@@ -802,6 +802,9 @@ struct ZeroArgOnly
 end
 probe_value(::Type{ZeroArgOnly}) = ZeroArgOnly()
 
+# A singleton of the author's, with no method: the chain takes its one instance.
+struct Fieldless end
+
 # A normalizing quaternion, whose fields' zeros would make four `NaN`s, its
 # value stated as §9.3's example states it. `Attitude` takes it at a root input
 # and joins the `Dual` sweep.
@@ -1090,7 +1093,7 @@ function build_port_type_refusals()
         end
     end
 
-    @testset "a root input of each kind the framework values is valued from its parts, then lifted to the activation (§9.3, D-501, D-507)" begin
+    @testset "a root input of each kind the framework values is valued from its parts, then lifted to the activation (§9.3, D-501, D-507, D-508)" begin
         # The value at `Float64`, and the same value at `ProbeDual`, lifted leaf
         # by leaf where the walked type takes the scalar. `retype_value` is the
         # walk's own lift, the oracle; a type the walk pins is its own lift.
@@ -1110,6 +1113,11 @@ function build_port_type_refusals()
         # from its leaves; its `Float64` fields pin, so only the tuple's walks.
         @test probed_values(Tuple{ZeroArgOnly,Float64}) ===
               ((ZeroArgOnly(), 0.0), (ZeroArgOnly(), ProbeDual(0.0)))
+        # A singleton at depth, Base's or an author's with no method, takes its
+        # one instance (D-508).
+        @test probed_values(Tuple{Float64,Nothing}) === ((0.0, nothing), (ProbeDual(0.0), nothing))
+        @test probed_values(@NamedTuple{a::Float64, tag::Fieldless}) ===
+              ((a = 0.0, tag = Fieldless()), (a = ProbeDual(0.0), tag = Fieldless()))
         # The owner's method states a struct's value, and a method written at
         # `Float64` alone builds at the `Dual` activation.
         synth_build = build(Group((; c = Synthesized()); input_wires = ("in" => "c/q",)))
@@ -1124,7 +1132,7 @@ function build_port_type_refusals()
               (FloatOnly{Float64}(0.5), retype_value(ProbeDual, FloatOnly{Float64}(0.5)))
     end
 
-    @testset "a struct with no method is a miss at any depth, whatever constructors it has (§9.3, D-507)" begin
+    @testset "a struct with fields and no method is a miss at any depth, whatever constructors it has (§9.3, D-507)" begin
         # A constructor that would refuse the fields' values is never called:
         # the miss names the struct, not a refusal.
         err = failure(() -> build(Group((; c = Unsynthesized()); input_wires = ("in" => "c/q",))))
