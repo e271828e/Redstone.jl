@@ -995,19 +995,21 @@ bundle_read_reason(family::Symbol, tier::Tier, withheld::Vector{Symbol}, field::
     family === :y_feedthrough && field === :u && !isempty(withheld) ?
         :no_feedthrough : classify_bundle_field(family, tier, field)
 
-# --- probe values (§9.3, D-501, D-503, D-505) ---------------------------------
+# --- probe values (§9.3, D-501, D-507) ----------------------------------------
 # Root inputs are the one terminal with no producer; the build synthesizes their
-# values here, at the declared type. The chain has the leaf walk's four arms, and
-# each part is reached through `synthesize_probe_value`, so an author's method on
-# any type wins at any depth. A miss throws `ProbeValueMiss` naming the type it
-# failed on; `cell_layout` turns it into `MissingProbeValue` with the face.
+# values here, at the declared type. The framework's methods value only what
+# holds no invariant of its own: a number, an enum, an `SArray`, a `Tuple` and a
+# `NamedTuple`, each part reached through `synthesize_probe_value`, so an
+# author's method on any type wins at any depth. A struct's probe value is its
+# owner's to state, and the chain calls none of its constructors. A miss throws
+# `ProbeValueMiss` naming the type it failed on; `cell_layout` turns it into
+# `MissingProbeValue` with the face.
 
-# The chain's miss, private to the build: `:refused`, a throw out of `inner`'s
-# `zero` or constructor (`cause`); `:wrong_type`, a value of type `observed`.
+# The chain's miss, private to the build: `:no_method`, a struct no method
+# values; `:wrong_type`, a value of type `observed`.
 struct ProbeValueMiss <: Exception
     reason::Symbol
     inner::Any
-    cause::Union{Nothing,Exception}
     observed::Any
 end
 
@@ -1016,42 +1018,22 @@ end
 # declaration through `invoke_declaration` is still framed there.
 _passes_chain(err) = err isa ProbeValueMiss || _passes_frame(err)
 
-# A real is an atom: `zero`, never `P()`.
-probe_value(::Type{P}) where {P<:Real} = _refusing(() -> zero(P), P)
-probe_value(::Type{E}) where {E<:Enum} = first(instances(E))
-# Element-wise: a static array type has a `P()` that throws for every size but zero.
-probe_value(::Type{P}) where {P<:StaticArray} =
-    _construct(P, Any[synthesize_probe_value(eltype(P)) for _ in 1:length(P)])
-# A struct, a `Tuple` or a `NamedTuple`: the author's `P()` where one states a
-# default, else its unparameterized name's where that returns a `P` (D-503), else its
-# fields' probe values. The value's type decides, since Base's `NamedTuple()`
-# returns `(;)` at every `NamedTuple` type.
-function probe_value(::Type{P}) where {P}
-    _states_default(P) && return _call_default(P, P)
-    unparameterized = P.name.wrapper
-    if unparameterized !== P && _states_default(unparameterized)
-        value = _call_default(unparameterized, P)
-        value isa P && return value
-    end
-    _construct(P, Any[synthesize_probe_value(F) for F in fieldtypes(P)])
-end
-
-# A zero-argument call on `callee` reaches a method that states a default: one
-# that is no vararg method, which takes any count and may recurse at none, as
-# `V(xs::Real...) = V(promote(xs...)...)` does. A keyword or optional-argument
-# method counts, so `@kwdef` serves (D-505).
-_states_default(callee) = hasmethod(callee, Tuple{}) && !which(callee, Tuple{}).isva
-
-# An author's zero-argument method, `P`'s own or its unparameterized name's
-# (`callee`): a throw is framed at `P` (§13.2).
-function _call_default(callee, ::Type{P}) where {P}
+# A number takes `zero`, its owner's word. A throw out of it is the owner's code
+# failing, framed as such (§13.2, D-507).
+function probe_value(::Type{P}) where {P<:Number}
     try
-        callee()
+        zero(P)
     catch err
         _passes_chain(err) && rethrow()
-        throw(DiagnosticError(UserCodeFraming(fn = String(nameof(P)), inner = P, cause = err)))
+        throw(DiagnosticError(UserCodeFraming(fn = "zero", inner = P, cause = err)))
     end
 end
+probe_value(::Type{E}) where {E<:Enum} = first(instances(E))
+probe_value(::Type{P}) where {P<:SArray} =
+    P(ntuple(_ -> synthesize_probe_value(eltype(P)), Val(length(P))))
+probe_value(::Type{P}) where {P<:Tuple} = map(synthesize_probe_value, fieldtypes(P))
+probe_value(::Type{P}) where {P<:NamedTuple} = P(map(synthesize_probe_value, fieldtypes(P)))
+probe_value(::Type{P}) where {P} = throw(ProbeValueMiss(:no_method, P, nothing))
 
 # The chain's one call of `probe_value`, at the root and at every part. A throw
 # out of it is an author's method failing, framed (§13.2): the chain's own arms
@@ -1063,23 +1045,8 @@ function synthesize_probe_value(::Type{P}) where {P}
         _passes_chain(err) && rethrow()
         throw(DiagnosticError(UserCodeFraming(fn = "probe_value", inner = P, cause = err)))
     end
-    value isa P || throw(ProbeValueMiss(:wrong_type, P, nothing, typeof(value)))
+    value isa P || throw(ProbeValueMiss(:wrong_type, P, typeof(value)))
     value
-end
-
-# `P` from its parts' values, through the constructor expressions the walk's
-# `reconstruct` emits.
-_construct(::Type{P}, parts::Vector{Any}) where {P} =
-    _refusing(() -> reconstruct(P, Any[l for part in parts for l in _leaf_values(part)], 0), P)
-
-# A call into `P`'s own code, `zero` or a constructor: its throw is a miss on `P`.
-function _refusing(call, ::Type{P}) where {P}
-    try
-        call()
-    catch err
-        _passes_chain(err) && rethrow()
-        throw(ProbeValueMiss(:refused, P, err, nothing))
-    end
 end
 
 # --- the user-code frame (§13.2, D-248) ---------------------------------------

@@ -195,7 +195,7 @@ end
 # --- the service (§14.10) -------------------------------------------------------
 
 # Design: §9.7, §13.1, §14.6, §14.10, Appendix B, D-168, D-197, D-213, D-263,
-# D-272, D-274, D-319, D-406, D-428.
+# D-272, D-274, D-319, D-406, D-507.
 # A pure query on scratch buffers. On a simulation the default operating point
 # is `checkpoint(sim)`, through sim.jl's method. The nominal half is a
 # `Float64` scratch model: by default the checkpoint restored, whose held cells are the frozen
@@ -356,21 +356,14 @@ function _linearize(model::Model{Float64}, tap_set::Taps, operating_point, about
     if about === nothing
         copyto!(seeded_exec.xbuf, operating_point.x)   # zero partials throughout
         _restore_stores!(seeded_exec, operating_point)
-        # each root input converted to its seeded cell's type, as an authored
-        # value is at resolution (conditions.jl); a type that does not convert
-        # takes the condition path's refusal, every root input in one throw
-        # (D-428)
-        diags = Diagnostic[]
+        # each root input lifted to its seeded cell's type leaf by leaf, as the
+        # layout lifts a probe value: the nominal cell holds the declared type,
+        # so no constructor runs and nothing can refuse (§7.1, §14.10, D-507)
         for face in build.structure.root_inputs
             addr = act.layout.addr[("", face)]
             value = gather_cell(nominal_exec.store, nominal_exec.act.layout.addr[("", face)])
-            (ok, converted) = _convert(_port_type(addr), value)
-            ok || (push!(diags, ConditionResolution(; field = face, face = face,
-                       reason = :unconvertible, origin = CHECKPOINT_ORIGIN, declared = _port_type(addr),
-                       observed = typeof(value), value = value)); continue)
-            scatter_cell!(seeded_exec.store, addr, converted)
+            scatter_cell!(seeded_exec.store, addr, _embed(_port_type(addr), value, T))
         end
-        _report_violations(diags)
         _set_clock!(seeded_exec, operating_point.t, operating_point.t₀, model.deployment)
     else
         _set_origin!(seeded_exec.clock, origin, model.deployment.lattice.unit)

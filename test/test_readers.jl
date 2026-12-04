@@ -281,6 +281,19 @@ function test_readers()
         d = only(diagnostics(failure(() -> _compile_reads(reads(h = get_output("c", "terrain.h0")),
                                                           build(single(OffsetAtT()))))))
         @test d.reason === :opaque_leaf && d.step == ".h0" && d.declared === OffsetField{Float64}
+        # Every static array but an `SArray` is a struct: a `FieldVector` takes a
+        # `.name` step and no index step, and an `SArray` no `.name` step, its
+        # storage field included (§14.4, D-507).
+        fielded_model = Model(single(PoseOut()); Δt_frame = 1//10)
+        init!(fielded_model)
+        @test gather_reads(_compile_reads(reads(z = get_output("c", "pose.z")),
+                                          fielded_model.deployment.build), fielded_model.exec) === (z = 3.0,)
+        d = only(diagnostics(failure(() -> _compile_reads(reads(z = get_output("c", "pose[3]")),
+                                                          fielded_model.deployment.build))))
+        @test d.reason === :not_indexable && d.step == "[3]" && d.declared === Pose3
+        d = only(diagnostics(failure(() -> _compile_reads(reads(v = get_output("c", "pose.v.data")),
+                                                          build(pose_model())))))
+        @test d.reason === :no_such_field && d.step == ".data" && d.declared === SVector{3,Float64}
 
         # The read set is a type, not a NamedTuple: the bare spelling is refused
         # with a directive, not a `MethodError` (§14.2's rule, one case over).

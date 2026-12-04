@@ -68,6 +68,35 @@ mutable struct MutableReal <: Real
     value::Float64
 end
 
+# A primitive type with no leaf kind, at the top and in a field (§4.3, D-507).
+primitive type Bits16 16 end
+struct CharTagged
+    x::Float64
+    c::Char
+end
+
+# The record's constructors the store never calls (§7.1, D-507): none positional, one
+# on the name alone that refuses a negative, one that normalizes.
+struct ZeroArgPair
+    a::Float64
+    b::Float64
+    ZeroArgPair() = new(1.0, 0.0)
+end
+struct NonNegative{T}
+    v::T
+    NonNegative(v::T) where {T} = v ≥ 0 ? new{T}(v) : throw(ArgumentError("negative"))
+end
+struct Normalized{T}
+    q::SVector{4,T}
+    Normalized{T}(q) where {T} = new{T}(q / sqrt(sum(abs2, q)))
+end
+struct UnitFV <: FieldVector{3,Float64}
+    x::Float64
+    y::Float64
+    z::Float64
+    UnitFV() = new(1.0, 0.0, 0.0)
+end
+
 # One round trip at a nonzero offset into an oversized buffer: the value comes
 # back identical, and only the `nleaves` entries it owns were written. `E` is
 # the buffer's eltype: a cell carrying an opaque leaf needs one that holds it.
@@ -152,7 +181,7 @@ function leaves_shape()
         @test collect(_leaf_values((g = down, x = 1.0))) == Any[down, 1.0]
         @test retype(D8, Gear) === Gear
         @test _accepts(Gear, Gear, D8) && !_accepts(Gear, Int, D8)
-        @test mutable_position(Gear) === nothing
+        @test unstorable_position(Gear) === nothing
         @test probe_value(Gear) === up
 
         # `StopFlag` is an enum like any other to the walk: one leaf of its own
@@ -167,35 +196,51 @@ function leaves_shape()
         # outermost-type rule.
         @test nleaves(Symbol) == 1
         @test leaf_types(Symbol) == Type[Symbol]
-        @test mutable_position(Symbol) === nothing
+        @test unstorable_position(Symbol) === nothing
         @test leaf_types(@NamedTuple{s::Symbol, x::Float64}) == Type[@NamedTuple{s::Symbol, x::Float64}]
         @test _accepts(Symbol, Symbol, D8)
-        @test mutable_position(Vector{Symbol}) == ("", Vector{Symbol})
+        @test unstorable_position(Vector{Symbol}) == ("", Vector{Symbol})
 
         # The refusal's walker: the first mutable position the walk meets, the
         # port type itself spelled `""`. A handle is opaque, so its `Matrix`
         # field is not a position the walk visits.
-        @test mutable_position(Matrix{Float64}) == ("", Matrix{Float64})
-        @test mutable_position(SVector{2,Matrix{Float64}}) == ("[1]", Matrix{Float64})
-        @test mutable_position(SMatrix{2,2,Matrix{Float64},4}) == ("[1,1]", Matrix{Float64})
-        @test mutable_position(HeightField) === nothing
-        @test mutable_position(Float64) === nothing
+        @test unstorable_position(Matrix{Float64}) == ("", Matrix{Float64})
+        # A static array is a struct to the walk, so one holding a type that is
+        # not isbits is itself one opaque leaf, as `Framed` is (D-237, D-507).
+        @test unstorable_position(SVector{2,Matrix{Float64}}) === nothing
+        @test nleaves(SVector{2,Matrix{Float64}}) == 1
+        @test unstorable_position(HeightField) === nothing
+        @test unstorable_position(Float64) === nothing
 
         # A mutable `Real` is a mutable type like any other, whether Julia's or
         # a user's. An immutable `Real` is a leaf the walk never looks inside,
         # so the `BigInt`s of a `Rational{BigInt}` are not positions it visits.
-        @test mutable_position(BigInt) == ("", BigInt)
-        @test mutable_position(MutableReal) == ("", MutableReal)
-        @test mutable_position(SVector{2,BigInt}) == ("[1]", BigInt)
-        @test mutable_position(Rational{BigInt}) === nothing
+        @test unstorable_position(BigInt) == ("", BigInt)
+        @test unstorable_position(MutableReal) == ("", MutableReal)
+        @test unstorable_position(SVector{2,BigInt}) === nothing
+        @test unstorable_position(Rational{BigInt}) === nothing
 
-        # A static array is read for what it is stored in: one stored in a
-        # `Vector` is refused as an `MVector` is, the array itself spelled `""`,
-        # and one stored in an `SVector` is not (§4.4).
-        @test mutable_position(SizedVector{2,Float64,Vector{Float64}}) ==
-              ("", SizedVector{2,Float64,Vector{Float64}})
-        @test mutable_position(MVector{2,Float64}) == ("", MVector{2,Float64})
-        @test mutable_position(SizedVector{2,Float64,SVector{2,Float64}}) === nothing
+        # A static array is read as any struct is: an `MVector` is a mutable
+        # type, while a `SizedVector` over a `Vector` is immutable and holds
+        # one, so it is one opaque leaf, as a struct holding a `Vector` is (D-237, D-507).
+        @test unstorable_position(MVector{2,Float64}) == ("", MVector{2,Float64})
+        @test unstorable_position(SizedVector{2,Float64,Vector{Float64}}) === nothing
+        @test nleaves(SizedVector{2,Float64,Vector{Float64}}) == 1
+        @test unstorable_position(SizedVector{2,Float64,SVector{2,Float64}}) === nothing
+
+        # A primitive type that is neither a real nor an enum has no leaf kind,
+        # and the walk names where it sits, an `SArray` element by its index.
+        @test unstorable_position(Char) == ("", Char)
+        @test unstorable_position(CharTagged) == ("c", Char)
+        @test unstorable_position(SVector{2,CharTagged}) == ("[1].c", Char)
+        @test unstorable_position(@NamedTuple{p::Ptr{Float64}}) == ("p", Ptr{Float64})
+        @test unstorable_position(Bits16) == ("", Bits16)
+        @test unstorable_position(Bool) === nothing && unstorable_position(UInt8) === nothing
+
+        # A function type is one opaque leaf, whatever it captures (§13.9, D-433, D-507).
+        for fn in (let k = 2.0; x -> k * x end, x -> 2x)
+            @test nleaves(typeof(fn)) == 1 && leaf_types(typeof(fn)) == Type[typeof(fn)]
+        end
     end
 end
 
@@ -208,6 +253,10 @@ function leaves_names()
         @test leaf_names(Body) == ["pose.x", "pose.y", "v[1]", "v[2]", "v[3]",
                                    "m[1,1]", "m[2,1]", "m[1,2]", "m[2,2]"]
         @test leaf_names(StateNT) == ["q", "v[1]", "v[2]", "v[3]"]
+        # An `SArray` is spelled by index, any other struct by its fields, a
+        # `FieldVector` included.
+        @test leaf_names(SVector{2,Pose}) == ["[1].x", "[1].y", "[2].x", "[2].y"]
+        @test leaf_names(UnitFV) == ["x", "y", "z"]
         @test length(leaf_names(Body)) == nleaves(Body)
     end
 end
@@ -249,6 +298,26 @@ function leaves_roundtrip()
         roundtrip(down, 3; E = Any)
         roundtrip((g = down, x = 2.5), 1; E = Any)
         roundtrip(:armed, 2; E = Any)
+
+        # The store calls no constructor: a struct with none positional, one
+        # whose constructor refuses the stored value, one that would normalize
+        # it and a `FieldVector` with none positional come back as stored, at
+        # `Float64` and at the `Dual` (§7.1, D-507).
+        for (P, leaves) in ((ZeroArgPair, [3.0, 4.0]), (NonNegative{Float64}, [-1.0]),
+                            (Normalized{Float64}, [0.0, 0.0, 0.0, 2.0]), (UnitFV, [1.0, 2.0, 3.0]))
+            value = reconstruct(P, leaves, 0)
+            @test value isa P && collect(_leaf_values(value)) == leaves
+            roundtrip(value, 1)
+        end
+        dual = reconstruct(Normalized{D8}, D8.([0.0, 0.0, 0.0, 2.0]), 0)
+        @test dual isa Normalized{D8} && dual.q[4] == D8(2.0)
+        @test reconstruct(NonNegative{D8}, [D8(-1.0)], 0).v == D8(-1.0)
+        # A leaf of another type is no conversion: `new` refuses it.
+        @test_throws TypeError reconstruct(ZeroArgPair, Any[1, 2], 0)
+        # An `SHermitianCompact` is its six stored leaves, not its nine elements.
+        hermitian = SHermitianCompact(SMatrix{3,3}(1.0, 2.0, 3.0, 2.0, 4.0, 5.0, 3.0, 5.0, 6.0))
+        @test nleaves(typeof(hermitian)) == 6
+        roundtrip(hermitian, 2)
     end
 end
 
@@ -343,13 +412,11 @@ function leaves_retype()
         @test !_holds_marker(OffsetField{Float64})
         @test !_holds_marker(Float64)
 
-        # A static array stored in a mutable type pins as a mutable type does,
-        # so its walk never meets its storage's bound; one stored in an
-        # `SVector` walks, and an abstract one has no storage to read (§4.4).
-        @test retype(D8, SizedVector{2,Float64,Vector{Float64}}) ===
-              SizedVector{2,Float64,Vector{Float64}}
-        @test retype(Marker, SVector{2,SizedVector{2,Float64,Vector{Float64}}}) ===
-              SVector{2,SizedVector{2,Float64,Vector{Float64}}}
+        # A static array's parameters walk as any struct's do: a `SizedVector`
+        # over a `Vector` couples its scalar to its pinned storage, so no type
+        # walks to the scalar, and one stored in an `SVector` walks (§8.2, D-507).
+        @test_throws TypeError retype(D8, SizedVector{2,Float64,Vector{Float64}})
+        @test _walked_type(Marker, SizedVector{2,Float64,Vector{Float64}}) === nothing
         @test retype(D8, SizedVector{2,Float64,SVector{2,Float64}}) === SizedVector{2,D8,SVector{2,D8}}
         @test retype(D8, StaticVector{3,Float64}) === StaticVector{3,D8}
         # A bound that ties a walking parameter to a pinned one leaves no walked

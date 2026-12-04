@@ -595,7 +595,7 @@ function test_descriptor()
         @test marker("fn", "y") == (kind = "opaque",)         # a closure with a capture
         @test marker("tup", "out") == (kind = "struct", fields = ["1", "2"])
         @test face_of(node_at(body, "free"), :inputs, "v").kind == (kind = "opaque",)   # size left free
-        @test marker("pose", "pose") == (kind = "vector", shape = [3], element = (kind = "float",))   # a FieldVector
+        @test marker("pose", "pose") == (kind = "struct", fields = ["x", "y", "z"])   # a FieldVector
         @test face_of(node_at(body, "dut"), :inputs, "terrain").kind == (kind = "opaque",)
         # the pinned flag reads the declaration, and the type string is the unwrapped type's
         @test face_of(node_at(body, "i"), :outputs, "y").pinned

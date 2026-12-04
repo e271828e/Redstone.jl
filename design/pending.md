@@ -46,35 +46,6 @@ item changes what the spec says, the spec edit is part of the item.
   README keeps its quick start, shows three of the chapters condensed with
   the plot and the diagram, and links to the tutorial; the interactive part
   is the binding's few lines until the live inspector gives a recording.
-- **The root input's probe value: parked behind the strict chain** (§9.3,
-  D-501, D-503, D-505). The increment that makes `probe_value`'s chain
-  mirror the leaf walk is landed, reviewed cold, fixed and pushed, as
-  `0c21ac35` and `bcc71b70`. The user ratified the coordinator's decisions
-  A1 to A7 on 2026-12-03 and ruled the review's first open question as
-  D-503, with D-505 after it: the chain consults the unparameterized
-  name's zero-argument constructor, such as `RQuat()` for `RQuat{T}`, and
-  passes over a vararg method. The docs landed with both entries, and the
-  code as `8f757f2b`, with the full suite at 11602 of 11602 on the real
-  tree. The same day the user ruled a strict chain in another session,
-  which supersedes D-503 and D-505 and is in neither the spec nor the log
-  yet. As that session reports it, a struct's owner states its probe value
-  through a `probe_value` method, the `T()` arm and the fallback to the
-  fields go, and the store rebuilds a struct without calling its
-  constructor. The user parked this item on that ruling. `8f757f2b` stays
-  on master, not reverted, until the strict chain's increment deletes its
-  lines. Stage reached: the delta check of `8f757f2b` found no defect
-  against D-503 and D-505, and left two judgment calls, two missing tests
-  and two nits, recorded with no fixer. One of them makes master worse
-  than it was: a keyword splat on the unparameterized name now recurses,
-  and the build stops with a frame that names a method the author never
-  wrote. Their fixes and the user's diff-verification are deferred until
-  the strict chain's prototype passes the gate. If that prototype meets a
-  blocker, D-503 stays the standing design and both come due. The scratch
-  is cleared. The record, with the rulings in sections 12 and 13, the
-  parking in section 14 and the delta check in section 15, is
-  `design/increments/20261202_probe_value/notes_probe_value.md`, and the
-  strict chain's is
-  `design/increments/20261203_no_constructors/notes_no_constructors.md`.
 - **Placement refuses what the leaf walk cannot rebuild** (§7.1, §8.2,
   §9.3, D-237, D-263). The probe value review's other two open questions
   are one gap. A struct with no positional constructor on its concrete
@@ -107,10 +78,11 @@ item changes what the spec says, the spec edit is part of the item.
   supersedes D-503 and D-505, amends D-501, carries the `Char` field's
   refusal and stands in for the constructor check of the bullet above.
   Stage reached: the docs have landed as `5b09bd80`, with D-507, and
-  `2c4017ea`. The prototype is rebased on the walk refusals' review fix
-  in `../Redstone.jl-worktrees/no_constructors`, with the gate at 11661
-  of 11661 there, the examples at 344 of 344 and sixteen mutants red.
-  The record is committed with the patch. Beside the readings, the
+  `2c4017ea`, the record as `2ed877b0`, and the code, with the gate at
+  11661 of 11661 on the real tree and the examples at 344 of 344. The
+  code commit retired the parked bullet "The root input's probe value",
+  whose findings went with the zero-argument arm and the lift's frame.
+  Beside the readings, the
   rulings drop the static-array clause of D-506's storage check, make
   every static array but an `SArray` a struct to the selectors and the
   descriptor, and lift a root input to linearization's default operating
@@ -119,9 +91,8 @@ item changes what the spec says, the spec edit is part of the item.
   ruling C1. The user delegated the pipeline up to their
   diff-verification, and nothing is pushed before it. The session
   `signal-types-handover2` coordinates, and its rulings C2 to C8 wait
-  for the user's review with C1. Left: the patch as the code commit,
-  which also retires the parked bullet above, the cold review, its fixes
-  and the delta check. Section 12 of the record has the round's rulings,
+  for the user's review with C1. Left: the cold review, its fixes and
+  the delta check. Section 12 of the record has the round's rulings,
   section 15 the rebase, the amendment and the coordinator's rulings,
   sections 16 to 20 what lands, and section 21 the cold review's
   charter. The record is

@@ -150,7 +150,8 @@ probe's product types diverge from the ones the runtime gather produces. The
 layout lifts a root input's probe value, synthesized at the declared type, the
 same way (§9.3). The lift is leaf by leaf, exactly where `_accepts` admitted
 it: a `Float64` leaf at a position `P` declares `T`; every other leaf, a pinned
-`Float64`, a `Bool`, an enum, passes through.
+`Float64`, a `Bool`, an enum, passes through. It rebuilds the value as a gather
+does, calling no constructor, so it runs no user code (§7.1, D-507).
 """
 _embed(::Type{P}, v, ::Type{T}) where {P,T} =
     typeof(v) === P ? v :
@@ -385,15 +386,18 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
     root_inputs = Tuple{Symbol,Any}[]
     offsets = Dict{DataType,Int}()
     # Placement collects (§13.1): every leafless declaration in the model is
-    # named, every mutable one and every handle surfacing as a root input
-    # (D-237), and the barrier throws before the alias pass, which would
-    # otherwise look up an address placement never made.
+    # named, every one holding a type the walk cannot store, mutable or a
+    # primitive type with no leaf kind, and every handle surfacing as a root
+    # input (D-237, D-507), and the barrier throws before the alias pass, which
+    # would otherwise look up an address placement never made.
     diags = Diagnostic[]
     function place!(path, site::Symbol, name, ::Type{P}) where {P}
-        mutable_site = mutable_position(P)
-        if mutable_site !== nothing
+        refused_site = unstorable_position(P)
+        if refused_site !== nothing
+            position, refused_type = refused_site
             push!(diags, IllegalPortType(path = path, site = site, name = name, declared = P,
-                                         reason = :mutable, position = first(mutable_site)))
+                                         reason = ismutabletype(refused_type) ? :mutable : :primitive,
+                                         position = position))
             return false
         end
         leaves = leaf_types(P)
@@ -431,9 +435,10 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
     for (i, face) in enumerate(structure.root_inputs)
         cell_type = _root_input_cell(structure, root_consumers[face], i, T)
         # A request is the model's, never an operator's (§12.1, §13.5, D-316),
-        # so a root input carrying a `StopFlag` anywhere is refused. A mutable
-        # `cell_type` is left to `place!`'s own arm, as in the check below.
-        if mutable_position(cell_type) === nothing && StopFlag in leaf_types(cell_type)
+        # so a root input carrying a `StopFlag` anywhere is refused. A
+        # `cell_type` the walk cannot store is left to `place!`'s own arm, as in
+        # the check below.
+        if unstorable_position(cell_type) === nothing && StopFlag in leaf_types(cell_type)
             push!(diags, IllegalPortType(path = "", site = :root_input, name = face,
                                          declared = cell_type, reason = :stop_flag_at_root))
             continue
@@ -441,9 +446,9 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
         # An opaque leaf at a root input, a handle or a `Symbol`, has no
         # synthesis and no producer (D-237, D-243), so it is refused here, ahead
         # of `probe_value`. A real or an enum leaf has a synthesis (§9.3). A
-        # mutable `cell_type` is left to `place!`'s own arm on the next line,
-        # whatever its leaves.
-        if mutable_position(cell_type) === nothing &&
+        # `cell_type` the walk cannot store is left to `place!`'s own arm on the
+        # next line, whatever its leaves.
+        if unstorable_position(cell_type) === nothing &&
            any(L -> !(L <: Real || L <: Enum), leaf_types(cell_type))
             push!(diags, IllegalPortType(path = "", site = :root_input, name = face,
                                          declared = cell_type, reason = :handle_at_root))
@@ -462,7 +467,7 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
             if err isa ProbeValueMiss
                 push!(diags, MissingProbeValue(face = face, declared = declared,
                                                reason = err.reason, inner = err.inner,
-                                               cause = err.cause, observed = err.observed))
+                                               observed = err.observed))
                 continue
             elseif err isa DiagnosticError{UserCodeFraming} && err.carried.inner !== nothing
                 framing = err.carried
@@ -472,18 +477,9 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
             end
             rethrow()
         end
-        # The lift calls the type's own constructor at the activation's scalar,
-        # user code framed the same way; the probe value's spelling in `inputs`
-        # tells this frame from the chain's.
-        lifted = try
-            _embed(cell_type, value, T)
-        catch err
-            _passes_frame(err) && rethrow()
-            throw(DiagnosticError(UserCodeFraming(fn = String(nameof(cell_type)), face = face,
-                                                  inputs = _value_spelling(value),
-                                                  inner = cell_type, cause = err)))
-        end
-        push!(root_inputs, (face, lifted))
+        # The lift calls no constructor, so it runs no user code and has no frame
+        # (D-507).
+        push!(root_inputs, (face, _embed(cell_type, value, T)))
     end
     isempty(diags) || throw(DiagnosticError(diags))
     # Assembly output faces alone: a primitive's input face enters nothing, since

@@ -830,50 +830,36 @@ function message(d::RatesViolation)
 end
 
 """
-§9.3, D-501: a root input whose declared type the synthesis chain cannot value,
-built by `cell_layout` from the chain's miss on `inner`, the declared type or a
-part of it. `:refused` is a throw out of that type's `zero` or constructor;
-`:wrong_type` a value of another type, out of a `probe_value` method, a `zero`
-or a `T()`.
+§9.3, D-501, D-507: a root input whose declared type the synthesis chain cannot
+value, built by `cell_layout` from the chain's miss on `inner`, the declared type
+or a part of it. `:no_method` is a struct no `probe_value` method values;
+`:wrong_type` a value of another type, out of a `probe_value` method or a `zero`.
 """
 Base.@kwdef struct MissingProbeValue <: Diagnostic
     face::Symbol                               # the root input face
     declared::Any                              # the face's declared type
-    reason::Symbol                             # :refused | :wrong_type
+    reason::Symbol                             # :no_method | :wrong_type
     inner::Any                                 # the type the chain failed on
-    cause::Union{Nothing,Exception} = nothing  # :refused: the throw
     observed::Any = nothing                    # :wrong_type: the value's type
 end
 path(::MissingProbeValue) = ""                 # a root input's path is the root's
 # The remedy spells the type with its parameters, so the types are interpolated
-# directly, as `IllegalPortType` does; `_typename` would strip them. It names
-# what the inner type's arm consults: a real takes `zero` and a static array its
-# elements' values, so a `probe_value` method alone reaches either. A `Tuple` or a
-# `NamedTuple` refuses no values itself, so its miss is a part that cannot be
-# rebuilt from its leaves, and names no method on it.
+# directly, as `IllegalPortType` does; `_typename` would strip them. A struct the
+# reader does not own takes no lawful method at the face, so the message names
+# the wrapper beside the method.
 function message(d::MissingProbeValue)
     head = "root input `$(d.face)` declares `$(d.declared)`, and the build synthesizes " *
            "no probe value for it: "
     if d.reason === :wrong_type
-        source = d.inner <: Real ? "a `probe_value` method or `zero` returned it, and each" :
-                 d.inner <: StaticArray ? "a `probe_value` method returned it, and such a method" :
-                 "a `probe_value` method or the zero-argument constructor `$(d.inner)()` " *
-                 "returned it, and each"
+        source = d.inner <: Number ? "a `probe_value` method or `zero` returned it, and each" :
+                 "a `probe_value` method returned it, and such a method"
         return head * "the value synthesized for `$(d.inner)` is a `$(d.observed)` — " * source *
                " returns a value of the type it is called at (§9.3)"
     end
-    clause = d.inner <: Real ?
-        "`$(d.inner)` is a `Real`, which takes `zero`, and `zero` threw — define " *
-        "`probe_value(::Type{$(d.inner)})`" :
-        d.inner <: StaticArray ?
-        "the constructor of `$(d.inner)` refused its elements' probe values — define " *
-        "`probe_value(::Type{$(d.inner)})`" :
-        d.inner <: Union{Tuple,NamedTuple} ?
-        "`$(d.inner)` refuses no values of its own, so a part of it cannot be rebuilt " *
-        "from its leaves" :
-        "the constructor of `$(d.inner)` refused its fields' probe values — define " *
-        "`probe_value(::Type{$(d.inner)})` or a zero-argument constructor `$(d.inner)()`"
-    head * clause * " (§9.3)\n  cause: " * sprint(showerror, d.cause)
+    head * (d.inner === d.declared ? "" : "it holds the struct `$(d.inner)`, and ") *
+    "a struct's probe value is its owner's to state — define " *
+    "`probe_value(::Type{$(d.inner)})` if the type is yours, or wrap it in a struct of " *
+    "your own and define the method on that (§9.3)"
 end
 
 "§8.5, D-211, D-212: two children under one name — a bare container key against the sugar, a sibling field, or a plain duplicate."
@@ -946,16 +932,18 @@ message(d::StatelessWithoutOutputs) =
     "fields and the update law that drives them. Its leaf declarations are " *
     "$(_namelist(d.declarations)) (§8.2)"
 
-"§4.3, §7.1, §8.2, §13.5, D-215, D-237, D-243, D-265, D-316, D-506: a port type the leaf walk cannot lay out — no leaves, a mutable type on the walk, a walked entry whose parameters cannot follow the scalar, an opaque leaf at a root input, a `Pinned` or `NoFeedthrough` marker below the top of an entry, or `NoFeedthrough` on an output port; a `StopFlag` nested in another port type or at a root input; or an entry that is no type at all."
+"§4.3, §7.1, §8.2, §13.5, D-215, D-237, D-243, D-265, D-316, D-506, D-507: a port type the leaf walk cannot lay out — no leaves, a mutable type on the walk, a primitive type on the walk that is neither a real nor an enum, a walked entry whose parameters cannot follow the scalar, an opaque leaf at a root input, a `Pinned` or `NoFeedthrough` marker below the top of an entry, or `NoFeedthrough` on an output port; a `StopFlag` nested in another port type or at a root input; or an entry that is no type at all."
 Base.@kwdef struct IllegalPortType <: Diagnostic
     path::String
     site::Symbol                             # :port | :face | :root_input
     name::Symbol
     declared::Any                            # the offending type; the value itself under :not_a_type
-    reason::Symbol = :no_leaves              # :no_leaves | :mutable | :handle_at_root | :nested_marker |
-                                             # :stop_flag_nested | :stop_flag_at_root | :not_a_type |
-                                             # :mark_on_port | :marker_without_type | :scalar_bound
-    position::Any = nothing                  # :mutable — the dotted position of the mutable type, "" for the port itself
+    reason::Symbol = :no_leaves              # :no_leaves | :mutable | :primitive | :handle_at_root |
+                                             # :nested_marker | :stop_flag_nested | :stop_flag_at_root |
+                                             # :not_a_type | :mark_on_port | :marker_without_type |
+                                             # :scalar_bound
+    position::Any = nothing                  # :mutable, :primitive — the dotted position of the type
+                                             # refused, "" for the port itself
 end
 path(d::IllegalPortType) = d.path
 function message(d::IllegalPortType)
@@ -983,6 +971,12 @@ function message(d::IllegalPortType)
         return "$(_at_path(d.path)): $site declares $(d.declared), which is " *
                "mutable$(d.position == "" ? "" : " at `$(d.position)`") — a port value is " *
                "immutable, bulk data rides behind an immutable handle (§4.4)"
+    d.reason === :primitive &&
+        return "$(_at_path(d.path)): $site declares $(d.declared), which holds " *
+               "`$(last(unstorable_position(d.declared)))`" *
+               "$(d.position == "" ? "" : " at `$(d.position)`") — the leaf walk stores a " *
+               "primitive type as a real or an enum alone, so carry the value as one, a " *
+               "character as its code point `UInt32(c)` (§4.3)"
     d.reason === :scalar_bound &&
         return "$(_at_path(d.path)): $site declares $(d.declared), which the leaf walk cannot " *
                "retype: a bound among its type parameters refuses the scalar a `Float64` " *
@@ -1275,8 +1269,7 @@ Base.@kwdef struct UserCodeFraming <: Diagnostic
     path::String = ""                        # empty until the component frame fills it
     fn::String                               # the method's name
     bundle::Vector{Symbol} = Symbol[]        # the bundle's field names; empty for a declaration
-    inputs::String = ""                      # the synthesized inputs as a spelling; empty without `u`;
-                                             # at a probe value's lift, the value lifted
+    inputs::String = ""                      # the synthesized inputs as a spelling; empty without `u`
     face::Union{Nothing,Symbol} = nothing    # a probe value's: the root input, once `cell_layout` fills it
     inner::Any = nothing                     # a probe value's: the type the method was called for (§9.3)
     cause::Exception
@@ -1294,28 +1287,19 @@ function message(d::UserCodeFraming)
     head * "\n  cause: " * sprint(showerror, d.cause)
 end
 
-# A probe value's frame names the call: the lift's rebuild at the activation's
-# scalar where `inputs` spells the value lifted, else `probe_value` at its type,
-# else a zero-argument method, the type's `P()` or its unparameterized name's
-# (D-503), which the frame names by the name the two share. The lift's throw may
-# come from a part's constructor, so its sentence names the rebuild, not a
-# constructor. Without a face, a component's code called the chain, and the
-# component frame filled in its path.
+# A probe value's frame names the call: an author's `probe_value` at its type, or
+# `zero` on a number, which the framework's own method calls and which is the
+# owner's code (D-501, D-507). Without a face, a component's code called the
+# chain, and the component frame filled in its path.
 function _probe_value_frame(d::UserCodeFraming)
     where_ran = d.face === nothing ? "$(_at_path(d.path)): " : "root input `$(d.face)`: "
-    isempty(d.inputs) ||
-        return where_ran * "rebuilding `$(d.inner)` from the probe value `$(d.inputs)` at " *
-               "the activation's scalar threw — give the type and its parts constructors " *
-               "that take any scalar, or mark the consuming entry `Pinned` to keep the " *
-               "input at `Float64` (§8.2, §9.3, §13.2)"
     during = d.face === nothing ? "the component's code called the probe-value chain" :
                                   "the build synthesized a probe value"
     d.fn == "probe_value" &&
         return where_ran * "`probe_value(::Type{$(d.inner)})` threw while " * during *
                " (§9.3, §13.2)"
-    where_ran * "a zero-argument method of `$(d.fn)` threw while " * during * " for " *
-    "`$(d.inner)`; a method `probe_value(::Type{$(d.inner)})` can state its probe value " *
-    "instead (§9.3, §13.2)"
+    where_ran * "`zero($(d.inner))` threw while " * during * "; a method " *
+    "`probe_value(::Type{$(d.inner)})` can state its probe value instead (§9.3, §13.2)"
 end
 
 # ==============================================================================
@@ -2072,9 +2056,6 @@ function message(d::ReadResolution)
                 "$(_namelist(d.candidates))")
 end
 
-"The origin a root input's checkpoint value carries at `linearize`'s default operating point (§14.10, D-428)."
-const CHECKPOINT_ORIGIN = "checkpoint"
-
 "§14.2, §14.3: a condition leaf that does not resolve against this build."
 Base.@kwdef struct ConditionResolution <: Diagnostic
     path::String = ""
@@ -2156,8 +2137,7 @@ function message(d::ConditionResolution)
                 "specifies state, " *
                 "modes and root inputs — never outputs, never workspace (§14.1)") *
                _ctail(d)
-    "$(_cleaf(d)) takes $(d.declared), and the " *
-    (d.origin == CHECKPOINT_ORIGIN ? "checkpoint's value is " : "authored value is ") *
+    "$(_cleaf(d)) takes $(d.declared), and the authored value is " *
     "$(repr(d.value))::$(d.observed), which does not convert" *
     (d.activation === nothing ? "" :
      "; this is the seeded activation's own refusal — a value at $(d.activation) " *
@@ -2304,7 +2284,7 @@ end
 # `:vector_tap`'s remedy. An `SArray` leaf splits by index steps; a struct leaf
 # is read down to a scalar field on the `y` list, and a seed enters no struct.
 _vector_tap_remedy(d::TapResolution) =
-    d.declared <: StaticArray ?
+    d.declared <: SArray ?
         ", so write one tap per component, each with an index step" :
     d.tap === :y ?
         ", so step to a scalar field with `.name` and index steps, one tap per scalar" :

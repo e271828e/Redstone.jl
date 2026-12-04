@@ -1969,8 +1969,9 @@ y_state(::Interpolated, _) = (out = 0.0,)
     Pose3
 
 A `FieldVector` pose, the usual way a StaticArrays user writes one: a static
-array by supertype, with no parameter of its own, whose kind marker reads its
-shape off that supertype (D-433).
+array by supertype, with no parameter of its own, which the walk, the selectors
+and the kind marker read as a struct of its fields, as any static array but an
+`SArray` (§13.9, §14.4, D-507).
 """
 struct Pose3 <: FieldVector{3, Float64}
     x::Float64

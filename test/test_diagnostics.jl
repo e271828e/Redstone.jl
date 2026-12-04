@@ -1,3 +1,7 @@
+# A value whose `show` prints nothing (§13.2).
+struct QuietValue end
+Base.show(::IO, ::QuietValue) = nothing
+
 # --- the diagnostic channel and the framework status (§11.8; increments 13–14) --
 # report! from the author's loop body, the per-writer single-writer cells with
 # their ring-plus-counts bound, the frame-top fold beside the staging drain,
@@ -386,20 +390,14 @@ function diagnostics_kind_set()
             RatesViolation(path = "a", reason = :offset, key = :b, value = 3//1),
             RatesViolation(path = "a", reason = :unknown_child, key = :z, candidates = ["b"]),
             RatesViolation(path = "a", reason = :continuous_child, key = :b),
-            MissingProbeValue(face = :in, declared = @NamedTuple{p::Pair{Float64,Float64}}, reason = :refused,
-                              inner = Pair{Float64,Float64}, cause = ArgumentError("too low")),
-            MissingProbeValue(face = :in, declared = Rational{Int}, reason = :refused,
-                              inner = Rational{Int}, cause = ArgumentError("too low")),
-            MissingProbeValue(face = :in, declared = SVector{2,Float64}, reason = :refused,
-                              inner = SVector{2,Float64}, cause = ArgumentError("too low")),
-            MissingProbeValue(face = :in, declared = Tuple{Float64,Some{Float64}}, reason = :refused,
-                              inner = Tuple{Float64,Some{Float64}}, cause = ArgumentError("too low")),
+            MissingProbeValue(face = :in, declared = @NamedTuple{p::Pair{Float64,Float64}}, reason = :no_method,
+                              inner = Pair{Float64,Float64}),
+            MissingProbeValue(face = :in, declared = Pair{Float64,Float64}, reason = :no_method,
+                              inner = Pair{Float64,Float64}),
             MissingProbeValue(face = :in, declared = Tuple{Float64,Some{Float64}}, reason = :wrong_type,
                               inner = Some{Float64}, observed = Float64),
             MissingProbeValue(face = :in, declared = Rational{Int}, reason = :wrong_type,
                               inner = Rational{Int}, observed = Float64),
-            MissingProbeValue(face = :in, declared = SVector{2,Float64}, reason = :wrong_type,
-                              inner = SVector{2,Float64}, observed = Float64),
             ChildNameCollision(path = "a", name = "b", reason = :sample_times_sugar,
                                declarations = ["container field `kids`, element `b`"], field = :kids),
             ChildNameCollision(path = "a", name = "b", reason = :sibling_field,
@@ -417,6 +415,8 @@ function diagnostics_kind_set()
                             reason = :mutable, position = ""),
             IllegalPortType(path = "a/b", site = :port, name = :y, declared = Float64,
                             reason = :mutable, position = "p.z"),
+            IllegalPortType(path = "a/b", site = :port, name = :y, declared = Tuple{Float64,Char},
+                            reason = :primitive, position = "2"),
             IllegalPortType(path = "", site = :root_input, name = :terrain, declared = Nothing,
                             reason = :handle_at_root),
             IllegalPortType(path = "a/b", site = :face, name = :v, declared = SVector{2,Pinned{Float64}},
@@ -480,9 +480,7 @@ function diagnostics_kind_set()
                             inputs = "", cause = ErrorException("boom")),
             UserCodeFraming(fn = "probe_value", face = :in, inner = Some{Float64},
                             cause = ErrorException("boom")),
-            UserCodeFraming(fn = "Some", face = :in, inner = Some{Float64},
-                            cause = ErrorException("boom")),
-            UserCodeFraming(fn = "Some", face = :in, inputs = "Some(0.0)", inner = Some{Float64},
+            UserCodeFraming(fn = "zero", face = :in, inner = Rational{Int},
                             cause = ErrorException("boom")),
             UserCodeFraming(path = "a/b", fn = "Some", inner = Some{Float64},
                             cause = ErrorException("boom")),
@@ -550,7 +548,7 @@ function diagnostics_kind_set()
             ConditionResolution(path = "a/b", field = nothing, reason = :port_shape,
                                 candidates = [:a, :b], origin = "set(u)"),
             ConditionResolution(field = :p, face = :p, reason = :unconvertible, declared = Float64,
-                                observed = String, value = "x", origin = CHECKPOINT_ORIGIN),
+                                observed = String, value = "x", origin = "set(u).p"),
             DuplicateConditionLeaf(path = "a/b", store = :x, field = :p,
                                    origins = ["set", "at(\"a\") → set"]),
             ConditionNodeMisuse(observed = NamedTuple, in_hand = [:Fragment]),
@@ -1213,14 +1211,12 @@ function diagnostics_kind_set()
               "`set`'s `u` payload is `nothing`, which sets nothing — omit the keyword, or give " *
               "the value it sets (§14.2)"
 
-        # An unconvertible value names its author: the condition tree, or the
-        # checkpoint at `linearize`'s default operating point (D-428).
+        # An unconvertible value names its author, the condition tree.
         unconvertible(origin) = message(ConditionResolution(
             field = :p, face = :p, reason = :unconvertible, declared = Float64,
             observed = String, value = "x", origin = origin))
         @test occursin("the authored value is \"x\"::String", unconvertible("set(u).p"))
-        @test occursin("the checkpoint's value is \"x\"::String", unconvertible(CHECKPOINT_ORIGIN))
-        @test endswith(unconvertible(CHECKPOINT_ORIGIN), "(§14.3) [checkpoint]")
+        @test endswith(unconvertible("set(u).p"), "(§14.3) [set(u).p]")
 
         # A fail-fast site's single diagnostic renders on one line, no count.
         d = UnconnectedInput(path = "a", face = :v, declared = Float64)
@@ -1254,53 +1250,33 @@ function diagnostics_kind_set()
         @test occursin("names no `throtle`", rendered) &&
               occursin("throttle, brake", rendered)
 
-        # The synthesis chain's miss names the face, its declared type, the type
-        # it failed on with its parameters, the remedies that type's arm consults,
-        # and the cause (§9.3, D-501).
+        # The synthesis chain's miss names the face, its declared type, the
+        # struct it failed on with its parameters, and both remedies: the method
+        # for a type the reader owns, a wrapper for one they do not (§9.3, D-507).
+        rendered = message(MissingProbeValue(face = :pilot, declared = Pair{Float64,Float64},
+                                             reason = :no_method, inner = Pair{Float64,Float64}))
+        @test rendered == "root input `pilot` declares `Pair{Float64, Float64}`, and the build " *
+                          "synthesizes no probe value for it: a struct's probe value is its owner's " *
+                          "to state — define `probe_value(::Type{Pair{Float64, Float64}})` if the " *
+                          "type is yours, or wrap it in a struct of your own and define the method " *
+                          "on that (§9.3)"
+        # Nested, it names the struct the declared type holds.
         rendered = message(MissingProbeValue(face = :pilot, declared = @NamedTuple{p::Pair{Float64,Float64}},
-                                             reason = :refused, inner = Pair{Float64,Float64},
-                                             cause = ArgumentError("too low")))
-        @test startswith(rendered, "root input `pilot` declares `@NamedTuple{p::Pair{Float64, Float64}}`")
-        @test occursin("the constructor of `Pair{Float64, Float64}` refused its fields' probe values — " *
-                       "define `probe_value(::Type{Pair{Float64, Float64}})` or a zero-argument " *
-                       "constructor `Pair{Float64, Float64}()` (§9.3)", rendered)
-        @test endswith(rendered, "\n  cause: ArgumentError: too low")
-        # A real takes `zero` and a static array its elements', so a method is
-        # their one remedy.
-        rendered = message(MissingProbeValue(face = :pilot, declared = Rational{Int}, reason = :refused,
-                                             inner = Rational{Int}, cause = ArgumentError("too low")))
-        @test occursin("`Rational{Int64}` is a `Real`, which takes `zero`, and `zero` threw — define " *
-                       "`probe_value(::Type{Rational{Int64}})` (§9.3)", rendered)
-        rendered = message(MissingProbeValue(face = :pilot, declared = SVector{2,Float64}, reason = :refused,
-                                             inner = SVector{2,Float64}, cause = ArgumentError("too low")))
-        @test occursin("refused its elements' probe values — define " *
-                       "`probe_value(::Type{$(SVector{2,Float64})})` (§9.3)", rendered)
-        # A tuple refuses nothing itself, so its miss names no method on it and
-        # leaves the part's refusal to the cause.
-        rendered = message(MissingProbeValue(face = :pilot, declared = Tuple{Float64,Some{Float64}},
-                                             reason = :refused, inner = Tuple{Float64,Some{Float64}},
-                                             cause = ArgumentError("too low")))
-        @test occursin("`Tuple{Float64, Some{Float64}}` refuses no values of its own, so a part of " *
-                       "it cannot be rebuilt from its leaves (§9.3)", rendered)
-        @test !occursin("define", rendered)
-        @test endswith(rendered, "\n  cause: ArgumentError: too low")
+                                             reason = :no_method, inner = Pair{Float64,Float64}))
+        @test occursin("for it: it holds the struct `Pair{Float64, Float64}`, and a struct's probe " *
+                       "value is its owner's to state — define `probe_value(::Type{Pair{Float64, " *
+                       "Float64}})`", rendered)
         # A value of another type names both types and what the inner type's arm
-        # called, and has no cause.
+        # called.
         rendered = message(MissingProbeValue(face = :pilot, declared = Tuple{Float64,Some{Float64}},
                                              reason = :wrong_type, inner = Some{Float64}, observed = Float64))
         @test endswith(rendered, "the value synthesized for `Some{Float64}` is a `Float64` — a " *
-                                 "`probe_value` method or the zero-argument constructor " *
-                                 "`Some{Float64}()` returned it, and each returns a value of the " *
-                                 "type it is called at (§9.3)")
+                                 "`probe_value` method returned it, and such a method returns a " *
+                                 "value of the type it is called at (§9.3)")
         rendered = message(MissingProbeValue(face = :pilot, declared = Rational{Int},
                                              reason = :wrong_type, inner = Rational{Int}, observed = Float64))
         @test endswith(rendered, "is a `Float64` — a `probe_value` method or `zero` returned it, " *
                                  "and each returns a value of the type it is called at (§9.3)")
-        rendered = message(MissingProbeValue(face = :pilot, declared = SVector{2,Float64},
-                                             reason = :wrong_type, inner = SVector{2,Float64},
-                                             observed = Float64))
-        @test endswith(rendered, "is a `Float64` — a `probe_value` method returned it, and such a " *
-                                 "method returns a value of the type it is called at (§9.3)")
 
         # The empty selection states the fix with the list in hand: the selector
         # named, and the faces it kept nothing of (§8.8, D-251).
@@ -1367,38 +1343,29 @@ function diagnostics_kind_set()
         @test startswith(rendered, "root input `pilot`: `probe_value(::Type{Some{Float64}})` threw " *
                                    "while the build synthesized a probe value (§9.3, §13.2)")
         @test occursin("boom", split(rendered, "cause:")[2])
-        # A zero-argument method, the type's `P()` or its name's, is named by
-        # the name the two share, with the method that can replace it at the
-        # declared type (D-503).
-        @test startswith(message(UserCodeFraming(fn = "Some", face = :pilot, inner = Some{Float64},
-                                                 cause = ErrorException("boom"))),
-                         "root input `pilot`: a zero-argument method of `Some` threw while the " *
-                         "build synthesized a probe value for `Some{Float64}`; a method " *
-                         "`probe_value(::Type{Some{Float64}})` can state its probe value instead " *
-                         "(§9.3, §13.2)")
-        # The lift's rebuild, with the value it lifted: a part's constructor may
-        # be the one that threw, and two remedies reach any of them.
-        @test startswith(message(UserCodeFraming(fn = "Some", face = :pilot, inputs = "Some(0.0)",
-                                                 inner = Some{Float64}, cause = ErrorException("boom"))),
-                         "root input `pilot`: rebuilding `Some{Float64}` from the probe value " *
-                         "`Some(0.0)` at the activation's scalar threw — give the type and its " *
-                         "parts constructors that take any scalar, or mark the consuming entry " *
-                         "`Pinned` to keep the input at `Float64` (§8.2, §9.3, §13.2)")
-        # A value whose `show` prints nothing spells as a placeholder, never as
-        # the empty `inputs` of the chain's frames.
-        spelling = _value_spelling(QuietOnly{Float64}(0.0))
-        @test spelling == "<shows nothing>"
-        @test startswith(message(UserCodeFraming(fn = "Some", face = :pilot, inputs = spelling,
-                                                 inner = Some{Float64}, cause = ErrorException("boom"))),
-                         "root input `pilot`: rebuilding `Some{Float64}` from the probe value " *
-                         "`<shows nothing>` at the activation's scalar threw")
+        # A number's `zero`, which the framework's own method calls, is named
+        # as called, with the method that can replace it.
+        @test message(UserCodeFraming(fn = "zero", face = :pilot, inner = Rational{Int},
+                                      cause = ErrorException("boom"))) ==
+              "root input `pilot`: `zero(Rational{Int64})` threw while the build synthesized a " *
+              "probe value; a method `probe_value(::Type{Rational{Int64}})` can state its probe " *
+              "value instead (§9.3, §13.2)\n  cause: boom"
+        # A value whose `show` prints nothing spells as a placeholder.
+        @test _value_spelling(QuietValue()) == "<shows nothing>"
         # Under a component, its code called the chain, at its path.
-        @test startswith(message(UserCodeFraming(path = "a/b", fn = "Some", inner = Some{Float64},
+        @test startswith(message(UserCodeFraming(path = "a/b", fn = "zero", inner = Rational{Int},
                                                  cause = ErrorException("boom"))),
-                         "`a/b`: a zero-argument method of `Some` threw while the component's " *
-                         "code called the probe-value chain for `Some{Float64}`; a method " *
-                         "`probe_value(::Type{Some{Float64}})` can state its probe value instead " *
-                         "(§9.3, §13.2)")
+                         "`a/b`: `zero(Rational{Int64})` threw while the component's code called " *
+                         "the probe-value chain; a method `probe_value(::Type{Rational{Int64}})` " *
+                         "can state its probe value instead (§9.3, §13.2)")
+        # A primitive type with no leaf kind names the type, its position and
+        # the cure (§4.3, D-507).
+        @test message(IllegalPortType(path = "a/b", site = :port, name = :y,
+                                      declared = Tuple{Float64,Char}, reason = :primitive,
+                                      position = "2")) ==
+              "`a/b`: port `y` declares Tuple{Float64, Char}, which holds `Char` at `2` — the leaf " *
+              "walk stores a primitive type as a real or an enum alone, so carry the value as " *
+              "one, a character as its code point `UInt32(c)` (§4.3)"
         # A non-empty `u` prints the synthesized inputs beside the bundle.
         @test occursin("inputs (in = 0.0,)",
                        message(UserCodeFraming(path = "a/b", fn = "y_feedthrough",

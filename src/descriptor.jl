@@ -302,9 +302,10 @@ end
 
 # §13.9's table: the first row that matches, tested in order because `Bool` is
 # an `Integer`. The `struct` row is a value the leaf walk opens, an isbits value
-# with fields, a tuple's fields its positions; a handle the walk stores whole is
-# opaque, and so is a function type whatever its captures, and a static array
-# whose size is left free (D-237, D-433).
+# with fields, a tuple's fields its positions, any static array but an `SArray`
+# among them; a handle the walk stores whole is opaque, and so is a function type
+# whatever its captures, and an `SArray` whose size is left free (D-237, D-433,
+# D-507).
 function _kind_marker(@nospecialize(face_type::Type))
     face_type <: Bool && return (kind = "boolean",)
     face_type <: Enum && isconcretetype(face_type) &&
@@ -313,7 +314,7 @@ function _kind_marker(@nospecialize(face_type::Type))
     face_type <: Integer && return (kind = "integer",)
     face_type <: AbstractFloat && return (kind = "float",)
     face_type <: Real && return (kind = "number",)
-    if face_type <: StaticArray
+    if face_type <: SArray
         shape = _static_shape(face_type)
         shape === nothing && return (kind = "opaque",)
         return (kind = "vector", shape = shape, element = _kind_marker(eltype(face_type)))
@@ -323,9 +324,8 @@ function _kind_marker(@nospecialize(face_type::Type))
     fields === nothing ? (kind = "opaque",) : (kind = "struct", fields = fields)
 end
 
-# A static array's shape as integers, read off its `StaticArray` supertype so a
-# `FieldVector` subtype answers too, or `nothing` where a dimension is a free
-# parameter, as in a bare `StaticVector` declaration.
+# An `SArray`'s shape as integers, read off its `StaticArray` supertype, or
+# `nothing` where a dimension is a free parameter, as in `SArray{S, Float64}`.
 function _static_shape(@nospecialize(face_type::Type))
     array_type = Base.unwrap_unionall(face_type)
     while array_type.name !== Base.typename(StaticArray)

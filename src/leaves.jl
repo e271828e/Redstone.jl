@@ -1,10 +1,12 @@
-# Leaf walk over the closed value vocabulary (spec §7.1): real scalars, static
-# arrays, and isbits structs whose fields are drawn from the same vocabulary.
-# A port value admits two more leaf kinds. An enum (§4.1, §8.2) is a primitive
-# isbits type with no fields, one leaf of its own eltype, pinned. A concrete
-# immutable type that is not isbits is one *opaque* leaf (§4.3, §4.4, D-237),
-# stored whole with its references — the field handle. The walk never looks
-# inside either.
+# Leaf walk over the closed value vocabulary (spec §7.1): real scalars and
+# isbits structs whose fields are drawn from the same vocabulary. A static array
+# is such a struct to the walk, one tuple field, so its leaves are its elements'
+# in index order (D-507). A port value admits two more leaf kinds. An enum
+# (§4.1, §8.2) is a primitive isbits type with no fields, one leaf of its own
+# eltype, pinned. A concrete immutable type that is not isbits is one *opaque*
+# leaf (§4.3, §4.4, D-237), stored whole with its references — the field
+# handle. The walk never looks inside either. A struct is rebuilt with `new`,
+# so the walk calls no constructor of a type it does not own (§7.1, D-507).
 #
 # The continuous state buffer is flat by decision (§7.1), and the per-eltype
 # cell stores (D-162) reuse the same flatten/reconstruct machinery for cells.
@@ -12,13 +14,16 @@
 # D-237's opaque leaf: a concrete immutable type that is not isbits — a
 # handle, a struct holding a `Ref` — stored whole. A `Symbol` is one by ruling
 # (D-243): Julia classifies it mutable, but it is interned and never freed.
-# Abstract types are not leaves and fall through to the struct walk as before;
-# `String` is a mutable type to Julia and is refused as such.
+# A function type is one too, whatever it captures (§13.9, D-433, D-507): its
+# captures are no value the walk opens. Abstract types are not leaves and fall
+# through to the struct walk as before; `String` is a mutable type to Julia and
+# is refused as such.
 _opaque(::Type{P}) where {P} =
-    P === Symbol || (isconcretetype(P) && !isbitstype(P) && !ismutabletype(P))
+    P === Symbol ||
+    (isconcretetype(P) && !ismutabletype(P) && (P <: Function || !isbitstype(P)))
 
 # A type the walk stores whole, as one leaf of its own eltype: a real, an enum,
-# an opaque leaf. Everything else is a static array or a struct it descends.
+# an opaque leaf. Everything else is a struct it descends, a static array included.
 _atom(::Type{P}) where {P} = P <: Real || P <: Enum || _opaque(P)
 
 """
@@ -30,7 +35,6 @@ evaluation path.
 """
 nleaves(::Type{<:Real}) = 1  # COV_EXCL_LINE
 nleaves(::Type{<:Enum}) = 1  # COV_EXCL_LINE
-nleaves(::Type{P}) where {P<:StaticArray} = length(P) * nleaves(eltype(P))
 nleaves(::Type{P}) where {P} = _opaque(P) ? 1 : sum(nleaves, fieldtypes(P); init = 0)
 
 """
@@ -43,7 +47,6 @@ handle type itself, one entry (D-237).
 """
 leaf_types(::Type{P}) where {P<:Real} = Type[P]
 leaf_types(::Type{P}) where {P<:Enum} = Type[P]
-leaf_types(::Type{P}) where {P<:StaticArray} = repeat(leaf_types(eltype(P)), length(P))
 leaf_types(::Type{P}) where {P} =
     _opaque(P) ? Type[P] :
     reduce(vcat, (leaf_types(FT) for FT in fieldtypes(P)); init = Type[])
@@ -63,55 +66,54 @@ leaf_eltypes(::Type{P}) where {P} = unique(leaf_types(P))
 
 The dotted spelling of each leaf a value of type `P` occupies, in flat order:
 `"q"`, `"v[2]"`, `"m[1,2]"`, `"pose.x"`. The naming counterpart of
-`leaf_types`, walking the same fields and `SArray` lengths. Cold path only —
-§13.4's nonfinite sweep calls it once, at throw time, to name the offending
-state leaf.
+`leaf_types`, walking the same leaves; an `SArray`'s elements are spelled by
+index, as a selector's index step spells them (D-276, D-507). Cold path
+only — §13.4's nonfinite sweep calls it once, at throw time, to name the
+offending state leaf.
 """
 leaf_names(::Type{P}) where {P} = _leaf_names!(String[], P, "")
 
-_leaf_names!(out, ::Type{P}, prefix) where {P<:Real} = (push!(out, prefix); out)
-_leaf_names!(out, ::Type{P}, prefix) where {P<:Enum} = (push!(out, prefix); out)
-
-function _leaf_names!(out, ::Type{P}, prefix) where {P<:StaticArray}
-    for i in CartesianIndices(size(P))
-        _leaf_names!(out, eltype(P), string(prefix, "[", join(Tuple(i), ","), "]"))
-    end
-    out
-end
-
 function _leaf_names!(out, ::Type{P}, prefix) where {P}
-    _opaque(P) && return (push!(out, prefix); out)
-    for (name, field_type) in zip(fieldnames(P), fieldtypes(P))
-        _leaf_names!(out, field_type,
-                     isempty(prefix) ? string(name) : string(prefix, ".", name))
+    _atom(P) && return (push!(out, prefix); out)
+    for (step, field_type) in _named_parts(P)
+        _leaf_names!(out, field_type, _joined(prefix, step))
     end
     out
 end
 
-# A mutable type, or a static array stored in one, as a `SizedVector` over a
-# `Vector`: immutable itself, it rebuilds its storage at every gather (§4.4).
-_stored_mutable(::Type{P}) where {P} =
-    ismutabletype(P) || P <: StaticArray && isconcretetype(P) && any(ismutabletype, fieldtypes(P))
+# The parts the walk descends into, each with its step: an `SArray`'s elements by
+# index, any other struct's fields by name (D-507). The walk's leaves are the
+# same either way, since an `SArray` stores its elements as one tuple in index
+# order.
+_named_parts(::Type{P}) where {P} =
+    P <: SArray ?
+        ((string("[", join(Tuple(i), ","), "]"), eltype(P)) for i in CartesianIndices(size(P))) :
+        ((string(name), field_type) for (name, field_type) in zip(fieldnames(P), fieldtypes(P)))
+
+_joined(prefix, step) = isempty(prefix) || startswith(step, "[") ? string(prefix, step) :
+                        string(prefix, ".", step)
+
+# A primitive type the walk has no leaf kind for: neither a real nor an enum, as
+# `Char`, a `Ptr` or a user's `primitive type`. It has no fields, so the walk
+# would count no leaf for it and `new` would fill it with stray bits (§4.3, D-507).
+_unstored_primitive(::Type{P}) where {P} = isprimitivetype(P) && !(P <: Real) && !(P <: Enum)
 
 """
-    mutable_position(P)
+    unstorable_position(P)
 
-The dotted name and type of the first mutable type the leaf walk over `P`
-meets, a static array stored in one included, or `nothing`. Layout-time only —
-`place!`'s refusal (D-237).
+The dotted name and type of the first type the leaf walk over `P` meets and
+cannot store, or `nothing`: a mutable type, or a primitive type that is
+neither a real nor an enum. Layout-time only — `place!`'s refusal (D-237, D-507).
 """
-mutable_position(::Type{P}) where {P} = _mutable_position(P, "")
+unstorable_position(::Type{P}) where {P} = _unstorable_position(P, "")
 
-function _mutable_position(::Type{P}, prefix) where {P}
+function _unstorable_position(::Type{P}, prefix) where {P}
     P === Symbol && return nothing               # an opaque leaf by ruling (D-243)
-    _stored_mutable(P) && return (prefix, P)     # a mutable `Real` too, such as `BigInt`
-    P <: Real && return nothing                  # a leaf: the walk never looks inside one
-    P <: StaticArray &&
-        return _mutable_position(eltype(P), string(prefix, "[", join(ones(Int, ndims(P)), ","), "]"))
-    _opaque(P) && return nothing                 # the walk never looks inside a handle
-    for (name, field_type) in zip(fieldnames(P), fieldtypes(P))
-        position = _mutable_position(
-            field_type, isempty(prefix) ? string(name) : string(prefix, ".", name))
+    ismutabletype(P) && return (prefix, P)       # a mutable `Real` too, such as `BigInt`
+    _unstored_primitive(P) && return (prefix, P)
+    _atom(P) && return nothing                   # the walk never looks inside a leaf or a handle
+    for (step, field_type) in _named_parts(P)
+        position = _unstorable_position(field_type, _joined(prefix, step))
         position === nothing || return position
     end
     nothing
@@ -122,43 +124,30 @@ end
 # Returns (expr, next_base): `expr` reconstructs a `P` from `buffer` starting at
 # `offset + base + 1`, with all indices static relative to `offset`.
 function _reconstruct_expr(::Type{P}, base::Int) where {P}
-    if P <: StaticArray
-        args = Expr[]
-        next_base = base
-        for _ in 1:length(P)
-            child_expr, next_base = _reconstruct_expr(eltype(P), next_base)
-            push!(args, child_expr)
-        end
-        return Expr(:call, P, args...), next_base
-    elseif _atom(P)
-        return :(@inbounds buffer[offset + $(base + 1)]), base + 1
-    else
-        args = Expr[]
-        next_base = base
-        for field_type in fieldtypes(P)
-            child_expr, next_base = _reconstruct_expr(field_type, next_base)
-            push!(args, child_expr)
-        end
-        # A tuple is its own literal, a NamedTuple takes its fields as one
-        # tuple, and everything else takes them positionally.
-        P <: Tuple && return Expr(:tuple, args...), next_base
-        P <: NamedTuple && return Expr(:call, P, Expr(:tuple, args...)), next_base
-        return Expr(:call, P, args...), next_base
+    _atom(P) && return :(@inbounds buffer[offset + $(base + 1)]), base + 1
+    args = Expr[]
+    next_base = base
+    for field_type in fieldtypes(P)
+        child_expr, next_base = _reconstruct_expr(field_type, next_base)
+        push!(args, child_expr)
     end
+    _rebuild_expr(P, args), next_base
 end
+
+# A value of `P` from its parts' expressions: a tuple is its own literal and a
+# NamedTuple takes its fields as one tuple, Base's own forms; any other struct is
+# rebuilt with `new`, which calls none of its constructors, so a gather returns
+# the value its producer stored (§7.1, D-507).
+_rebuild_expr(::Type{P}, args) where {P} =
+    P <: Tuple ? Expr(:tuple, args...) :
+    P <: NamedTuple ? Expr(:call, P, Expr(:tuple, args...)) :
+    Expr(:new, P, args...)
 
 # Returns (block, next_base): statements storing the leaves of the value
 # denoted by expression `value_expr` into `buffer` starting at `offset + base + 1`.
 function _flatten_expr(::Type{P}, value_expr, base::Int) where {P}
     statements = Expr[]
-    if P <: StaticArray
-        next_base = base
-        for i in 1:length(P)
-            block, next_base = _flatten_expr(eltype(P), :(@inbounds $value_expr[$i]), next_base)
-            push!(statements, block)
-        end
-        return Expr(:block, statements...), next_base
-    elseif _atom(P)
+    if _atom(P)
         push!(statements, :(@inbounds buffer[offset + $(base + 1)] = $value_expr))
         return Expr(:block, statements...), base + 1
     else
@@ -180,30 +169,18 @@ end
 # these emit exactly the single-base expressions above.
 
 function _mreconstruct_expr(::Type{P}, eltypes::Vector, bases::Vector{Int}) where {P}
-    if P <: StaticArray
-        args = [_mreconstruct_expr(eltype(P), eltypes, bases) for _ in 1:length(P)]
-        return Expr(:call, P, args...)
-    elseif _atom(P)
+    if _atom(P)
         eltype_index = findfirst(==(P), eltypes)
         bases[eltype_index] += 1
         return :(@inbounds $(Symbol(:buffer, eltype_index))[offsets[$eltype_index] +
                                                             $(bases[eltype_index])])
-    else
-        args = [_mreconstruct_expr(field_type, eltypes, bases) for field_type in fieldtypes(P)]
-        P <: Tuple && return Expr(:tuple, args...)
-        P <: NamedTuple && return Expr(:call, P, Expr(:tuple, args...))
-        return Expr(:call, P, args...)
     end
+    _rebuild_expr(P, [_mreconstruct_expr(field_type, eltypes, bases) for field_type in fieldtypes(P)])
 end
 
 function _mflatten_expr(::Type{P}, value_expr, eltypes::Vector, bases::Vector{Int}) where {P}
     statements = Expr[]
-    if P <: StaticArray
-        for i in 1:length(P)
-            push!(statements,
-                  _mflatten_expr(eltype(P), :(@inbounds $value_expr[$i]), eltypes, bases))
-        end
-    elseif _atom(P)
+    if _atom(P)
         eltype_index = findfirst(==(P), eltypes)
         bases[eltype_index] += 1
         push!(statements, :(@inbounds $(Symbol(:buffer, eltype_index))[offsets[$eltype_index] +
@@ -296,8 +273,7 @@ An input port of this type is an ordinary input.
 
 `P` with every `Float64` position replaced by `T`; a position already at `T`
 stays, so the walk is idempotent. A mutable type's parameters pin by rule
-(D-263), and so do those of a static array stored in one, which placement
-refuses. A bound among `P`'s parameters that refuses `T` throws a `TypeError`,
+(D-263). A bound among `P`'s parameters that refuses `T` throws a `TypeError`,
 which `_walked_type` reads as no walked type. The marker is not this walk's
 business: `retype_entry` strips it at the top of an entry, and one below the
 top never reaches a walk (D-265). Build time only.
@@ -305,7 +281,7 @@ top never reaches a walk (D-265). Build time only.
 retype(::Type{T}, ::Type{Float64}) where {T} = T
 function retype(::Type{T}, ::Type{P}) where {T,P}
     P === T && return P
-    P isa DataType && !isempty(P.parameters) && !_stored_mutable(P) || return P
+    P isa DataType && !isempty(P.parameters) && !ismutabletype(P) || return P
     P.name.wrapper{(_retype_parameter(T, p) for p in P.parameters)...}
 end
 
@@ -356,7 +332,6 @@ end
 
 _leaf_values(value::Real) = (value,)
 _leaf_values(value::Enum) = (value,)
-_leaf_values(value::StaticArray) = Iterators.flatten(map(_leaf_values, Tuple(value)))
 # An opaque leaf is one value, not a field walk (D-237); the tuple arms agree.
 _leaf_values(value::NamedTuple) = isbits(value) ? Iterators.flatten(map(_leaf_values,
     values(value))) : (value,)

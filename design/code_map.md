@@ -134,11 +134,12 @@ Spec: §11.2, §11.4, §11.6, §14.4.
   probes. `cell_layout` synthesizes each root input's probe value at its
   declared type and lifts it to the cell with `_embed`. It turns the chain's
   `ProbeValueMiss` into `MissingProbeValue`, collected, and fills the face into
-  its `UserCodeFraming`, fail-fast. A throw of the type's constructor at the
-  lift is framed there too, with the face and the probe value's spelling in
-  `inputs` (§9.3, §13.2).
+  its `UserCodeFraming`, fail-fast (§9.3, §13.2). The lift calls no
+  constructor, so it has no frame (§7.1, D-507).
 - `ProbeTag`/`ProbeDual`, the canonical probe scalar (§9.4).
-- The probe's embedding of products and of root inputs' probe values, `_embed`.
+- The probe's embedding of products and of root inputs' probe values, `_embed`,
+  which rebuilds a value as a gather does. linearize.jl's default operating
+  point lifts each root input through it (§14.10, D-507).
 - The return checks `_check_derivative`, `_check_update`, `_check_state_write`
   and `_check_handler` hold a return to the declared shape, bare or named,
   a bare store's failure on its letter (§9.5, D-438).
@@ -169,7 +170,9 @@ Spec: §11.2, §11.4, §11.6, §14.4.
   its declared type in `_root_input_cell`, and an entry pins it when the entry
   refuses to walk itself, by `Pinned` or by its tier (D-506).
 - The layout, with the root-input meet (D-168, D-236), `IllegalPortType`'s
-  three layout arms (D-237) and its two stop-request arms (D-316), and the flat
+  four layout arms, `:mutable` and `:primitive` read off leaves.jl's
+  `unstorable_position` (D-237, D-507), and its two stop-request arms (D-316),
+  and the flat
   `x` ranges every offset is read from (D-261). `Requester` is one entry of the
   layout's `requesters`, the roster of the `StopFlag` buffer (D-316). The
   layout's `bare_outputs` are the primitives whose `y_types` is bare, which
@@ -202,7 +205,7 @@ Spec: §11.2, §11.4, §11.6, §14.4.
 Spec: §5.3, §5.5, §6.3, §13.8, §6.1, §7.1, §7.3, §8.2, §9.1–§9.4, §9.7, §10.4, §13.2,
 §13.5, D-012, D-051, D-179, D-208, D-210, D-229, D-235, D-236, D-237,
 D-248, D-250, D-252, D-253, D-256, D-261, D-263, D-289, D-315, D-316, D-437,
-D-438, D-465, D-468, D-500, D-501, D-506.
+D-438, D-465, D-468, D-500, D-501, D-506, D-507.
 
 ### `src/checkpoint.jl`
 
@@ -381,17 +384,15 @@ The declaration layer:
   `bundle_read_reason`, `:no_feedthrough` for a read of `u` the marks
   withhold whole, `classify_bundle_field`'s class otherwise, shared by
   `invoke_probed` and `_species`.
-- `probe_value`, the synthesis chain over the leaf walk's four arms, and
-  `synthesize_probe_value`, its one call at the root and at every part, which
-  frames an author's throw as `UserCodeFraming` and refuses a value of another
-  type. The chain's miss is `ProbeValueMiss`, a private exception on the type it
-  failed on, raised through `_refusing`, which `_passes_chain` lets through
-  every catch in the chain. `_construct` builds a value from its parts'
-  values: it flattens them to leaves and rebuilds the type with leaves.jl's
-  `reconstruct` (§9.3, §13.2, D-501). `_states_default` tells whether a
-  zero-argument call reaches a method that is no vararg method, and
-  `_call_default` calls that method, the type's own or its unparameterized
-  name's (D-503, D-505).
+- `probe_value`, the synthesis chain, whose methods value a number by `zero`,
+  an enum by its first instance, and an `SArray`, a `Tuple` and a `NamedTuple`
+  from their parts. Any other type is a miss, a struct's value being its
+  owner's method. `synthesize_probe_value`, its one call at the root and at
+  every part, frames an author's throw as `UserCodeFraming` and refuses a
+  value of another type, and the number's method frames a throw of `zero` by
+  name. The chain's miss is `ProbeValueMiss`, a private exception on the type
+  it failed on, which `_passes_chain` lets through every catch in the chain.
+  The chain calls no constructor (§9.3, §13.2, D-501, D-507).
 - The connection declarations `local_wires`, `input_wires` and
   `output_wires`, beside `transparent_container`.
 - The optional declaration `stop_reason` (D-316).
@@ -415,7 +416,7 @@ The declaration layer:
 
 Spec: §2.3, §5.2, §6.3, §8.1, §8.2, §8.5–§8.7, §9.3, §9.7, §13.5, Appendix B, D-051,
 D-179, D-185, D-195, D-211, D-246, D-248, D-263, D-289, D-316, D-437, D-438,
-D-459, D-478, D-500, D-501, D-503, D-505.
+D-459, D-478, D-500, D-501, D-507.
 
 ### `src/deployment.jl`
 
@@ -538,7 +539,9 @@ D-459, D-460, D-461, D-463, D-465, D-466, D-484, D-485, D-486.
   unwrapped first and flagged as `no_feedthrough`, which an output face
   omits, from format 3.0 (§8.2), a bare contract's face `u` or `y`, and the kind marker `_kind_marker`,
   §13.9's table in test order, its `struct` row the leaf walk's isbits cut
-  and its `vector` row over `_static_shape` (D-433).
+  and its `vector` row an `SArray` over `_static_shape`, any other static
+  array falling to the `struct` row, as readers.jl's `resolve_leaf` reads it
+  (D-433, D-507).
 - The instance context: `_qualified_name`, `_alias` over the parent module's
   constant bindings, `_type_string`, the parameter
   summary `_parameters` over `_summarize!`, each inert field cut at 80
@@ -550,7 +553,8 @@ D-459, D-460, D-461, D-463, D-465, D-466, D-484, D-485, D-486.
   JSON and JSONSchema as the suite's dependencies alone.
 
 Spec: §8.2, §8.5, §9.1, §9.2, §13.2, §13.8, §13.9, D-168, D-211, D-237, D-261, D-432,
-D-433, D-434, D-437, D-439, D-466, D-467, D-468, D-478, D-484, D-493, D-500.
+D-433, D-434, D-437, D-439, D-466, D-467, D-468, D-478, D-484, D-493, D-500,
+D-507.
 
 ### `src/devices.jl`
 
@@ -672,8 +676,11 @@ D-256, D-261, D-268, D-270, D-315.
   off the payload, with a branch for a root input, which takes its type from
   the consumers that pin it (D-506).
 - `InternalInvariant`.
+- `IllegalPortType`'s `:primitive`, whose message names the type at the
+  position it reads off leaves.jl's `unstorable_position` (§4.3, D-507).
 - `MissingProbeValue`, and `UserCodeFraming`'s probe-value frame
-  `_probe_value_frame` (§9.3, §13.2, D-501, D-503).
+  `_probe_value_frame`, which names an author's `probe_value` or `zero` on a
+  number (§9.3, §13.2, D-501, D-507).
 - §13.4's runtime trio `CursorFrame`, `StepError` and `NonfiniteState`, whose
   leaf names a bare state's field `x` (D-438). `CursorFrame` carries the
   attempt, 0 outside integration, which its four-field form spells, and
@@ -719,8 +726,8 @@ Appendix C, D-027, D-058, D-059, D-157, D-187, D-203, D-214, D-215, D-222,
 D-225, D-250, D-255, D-256,
 D-261, D-262, D-263, D-272, D-274, D-276, D-277, D-316, D-318, D-319, D-320,
 D-406, D-437, D-438, D-444, D-445, D-449, D-450, D-452, D-459, D-460, D-462,
-D-463, D-465, D-484, D-485, D-486, D-490, D-492, D-493, D-500, D-501, D-503,
-D-506.
+D-463, D-465, D-484, D-485, D-486, D-490, D-492, D-493, D-500, D-501, D-506,
+D-507.
 
 ### `src/executor.jl`
 
@@ -832,12 +839,16 @@ D-455, D-460, D-461.
 
 ### `src/leaves.jl`
 
-- The leaf walk includes the enum leaf, D-237's opaque leaf and
-  `mutable_position`. `Symbol` counts among the opaque leaves by D-243. The
-  walk covers flatten `flatten!` and `_mflatten_expr`, reconstruct
-  `reconstruct` and `_mreconstruct_expr`, and the activation retype.
-  `mutable_position` reads `_stored_mutable`, a mutable type or a static
-  array stored in one (D-506).
+- The leaf walk includes the enum leaf and D-237's opaque leaf, a function
+  type among them (D-433, D-507). `Symbol` counts among the opaque leaves by
+  D-243. A static array is a struct to the walk. The walk covers flatten
+  `flatten!` and `_mflatten_expr`, reconstruct `reconstruct` and
+  `_mreconstruct_expr`, both over `_rebuild_expr`, which rebuilds a struct
+  with `new` and calls no constructor (§7.1, D-507), and the activation
+  retype. `unstorable_position` finds the first type the walk cannot store, a
+  mutable type or one `_unstored_primitive` holds for (D-237, D-507), and
+  spells an `SArray` element by index through `_named_parts`, as `leaf_names`
+  does.
   - `Pinned` and `NoFeedthrough` are the contract markers. They are defined
     here because the walk dispatches on them. `_withholds` tests for
     `NoFeedthrough` at the top of an entry and `_unmarked` strips it there
@@ -845,8 +856,8 @@ D-455, D-460, D-461.
   - `retype_entry` strips a marker at the top of an entry alone, a
     `NoFeedthrough` over a `Pinned` both (D-265, §8.2). It
     sits over `retype`, which replaces each `Float64` position by the scalar
-    and pins a mutable type's parameters, a static array stored in one
-    included (D-263, D-506). An entry that is no type passes through it as
+    and pins a mutable type's parameters (D-263). A static array's walk as
+    any struct's do (D-507). An entry that is no type passes through it as
     written, for the walk's refusal in assembly.jl (§8.2). `_walked_type` is
     `retype`, or `nothing` where a bound among the parameters refuses the
     scalar. The structure walk's `:scalar_bound`, `_root_input_cell`,
@@ -869,8 +880,8 @@ D-455, D-460, D-461.
   at generation for a bare `XT`, its failure on the field `x` (D-438).
 
 Spec: §4.1, §4.3, §4.4, §6.1, §7.1, §7.2, §8.2, §9.5, §13.4, §13.5,
-D-235, D-236, D-237, D-238, D-243, D-263, D-264, D-265, D-276, D-316, D-438, D-500,
-D-506.
+D-235, D-236, D-237, D-238, D-243, D-263, D-264, D-265, D-276, D-316, D-433,
+D-438, D-500, D-506, D-507.
 
 ### `src/library.jl`
 
@@ -1012,9 +1023,8 @@ Spec: §2.3, §5.4, §5.5, §6.2, §6.3, §8.1, §8.2, §8.7, §10.4, §13.5, §
   the resolve, the `apply!` and D-213's round (D-274), and sets both halves'
   clocks at `t0` through store.jl's `_set_origin!` (D-458).
 - At the default point each root input's checkpoint value enters the seeded
-  half through conditions.jl's `_convert`, and a type that does not convert
-  is `ConditionResolution` `:unconvertible` with the checkpoint as its
-  origin, every root input in one throw (D-428).
+  half through build.jl's `_embed`, lifted leaf by leaf with no constructor,
+  and nothing is refused there (§14.10, D-507).
 - The collecting tap resolution, with the discrete store, the vector leaf,
   the member in the wrong list, the unseedable root input and a second seed
   at one site refused. The unseedable root input names its pinning consumers
@@ -1042,8 +1052,8 @@ Spec: §2.3, §5.4, §5.5, §6.2, §6.3, §8.1, §8.2, §8.7, §10.4, §13.5, §
   face `u` (D-437).
 
 Spec: §8.2, §9.7, §14.4, §14.10, D-036, D-168, D-197, D-213, D-263, D-272, D-274,
-D-276, D-277, D-317, D-319, D-406, D-428, D-437, D-438, D-458, D-468, D-475,
-D-490, D-500.
+D-276, D-277, D-317, D-319, D-406, D-437, D-438, D-458, D-468, D-475,
+D-490, D-500, D-507.
 
 ### `src/model.jl`
 
@@ -1233,8 +1243,10 @@ Spec: §9.7, D-289.
   face selector `match_leaf` matches the head against the face list instead,
   since a face name may hold a dot. `get_output_face` at a primitive level, the root
   included, reads its ports. `StoreRead`'s field is a bare store's letter, read
-  whole. `resolve_leaf` checks each step against the declared type and returns the
-  chain or a `LeafRefusal`, the six leaf reasons any kind wraps, and
+  whole. `resolve_leaf` checks each step against the declared type, an index
+  step on an `SArray` alone and a `.name` step on any other isbits struct, a
+  static array included, as descriptor.jl's kind marker reads it (§14.4,
+  D-507), and returns the chain or a `LeafRefusal`, the six leaf reasons any kind wraps, and
   `_resolved_type` reads the type a resolved chain lands on. `walk_steps`
   runs the chain as `getfield` and `getindex` calls unrolled at generation.
   A step is an `AccessStep`, and a condition's tree position is a tuple of
@@ -1268,7 +1280,7 @@ Spec: §9.7, D-289.
   check on plans sits in conditions.jl's `apply!`.
 
 Spec: §11.2, §13.1, §13.3, §14.1, §14.4, §14.7, §14.9, §14.10, D-125, D-130, D-253,
-D-276, D-277, D-315, D-406, D-407, D-437, D-438, D-488, D-490.
+D-276, D-277, D-315, D-406, D-407, D-437, D-438, D-488, D-490, D-507.
 
 ### `src/roster.jl`
 

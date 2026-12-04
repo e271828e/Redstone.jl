@@ -493,9 +493,10 @@ _supplied_head(declared, letter::Symbol) = is_bare(declared) ? letter : nothing
 """
     resolve_leaf(P, steps) → (chain, leaf_type) | LeafRefusal
 
-Walk the declared type `P` through the steps (§14.4, D-276). A `.name` step
-needs an isbits struct with that field and never enters an opaque leaf; an
-index step needs an `SArray`, one index or one per dimension, within its size.
+Walk the declared type `P` through the steps (§14.4, D-276, D-507). A `.name`
+step needs an isbits struct with that field, any static array but an `SArray`
+included, and never enters an opaque leaf; an index step needs an `SArray`, one
+index or one per dimension, within its size.
 The chain is the steps as a tuple, the baked read's type parameter; nothing is
 checked against a value.
 """
@@ -503,7 +504,7 @@ function resolve_leaf(::Type{P}, steps) where {P}
     in_hand = P
     for step in steps
         if step isa Symbol
-            if in_hand <: Union{Real,Enum,StaticArray} || !(in_hand isa DataType) ||
+            if in_hand <: Union{Real,Enum,SArray} || !(in_hand isa DataType) ||
                isabstracttype(in_hand)
                 return LeafRefusal(:no_such_field, _step_string(step), in_hand)
             end
@@ -513,7 +514,7 @@ function resolve_leaf(::Type{P}, steps) where {P}
                 return LeafRefusal(:no_such_field, _step_string(step), in_hand, field_names)
             in_hand = fieldtype(in_hand, step)
         else
-            in_hand <: StaticArray ||
+            in_hand <: SArray ||
                 return LeafRefusal(:not_indexable, _step_string(step), in_hand)
             length(step) == 1 || length(step) == ndims(in_hand) ||
                 return LeafRefusal(:index_arity, _step_string(step), in_hand)

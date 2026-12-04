@@ -63,19 +63,42 @@ lin_sampled_point() = combine(at("ctl", set(s = (acc = 4.0,))),
 # The pendulum's closed form at θ₀, the walkthrough's section 2.
 lin_closed_A(θ = 0.3) = [0 1; -PEND_G_L*cos(θ) -PEND_C]
 
-# A root input whose type has no walked type (§8.2): a static vector whose
-# bound refuses every scalar but a float, kept at `Float64` by its consumer's
-# `Pinned`. A `UnionAll`, so the `Dual` sweep never sees it.
+# A root input whose type has no walked type (§8.2): a `FieldVector`, a struct
+# to the selectors (D-507), whose bound refuses every scalar but a float, kept
+# at `Float64` by its consumer's `Pinned`. A `UnionAll`, so the `Dual` sweep
+# never sees it.
 struct BoundedPair{T<:AbstractFloat} <: FieldVector{2,T}
     v::T
     w::T
 end
+probe_value(::Type{BoundedPair{Float64}}) = BoundedPair(1.0, 1.0)
 struct Decaying{P} <: AbstractComponent end
 x_init(::Decaying) = (x = 1.0,)
 u_types(::Decaying{P}) where {P} = (k = Pinned{P},)
 y_types(::Decaying) = (y = Float64,)
 y_state(::Decaying, (; x)) = (y = x.x,)
 x_deriv(::Decaying, (; x, u)) = (x = -u.k[1] * x.x,)
+
+# A `FieldVector` whose constructor counts its calls at a `Dual`, and a consumer
+# whose entry walks: the store lifts the root input with no constructor. Both
+# `UnionAll`s, so the `Dual` sweep never sees them.
+const DUAL_CONSTRUCTIONS = Ref(0)
+struct CountedPair{T} <: FieldVector{2,T}
+    a::T
+    b::T
+    function CountedPair{T}(a, b) where {T}
+        T <: ForwardDiff.Dual && (DUAL_CONSTRUCTIONS[] += 1)
+        new{T}(a, b)
+    end
+end
+CountedPair(a::T, b::T) where {T} = CountedPair{T}(a, b)
+probe_value(::Type{CountedPair{Float64}}) = CountedPair(1.0, 0.0)
+struct Drifting{P} <: AbstractComponent end
+x_init(::Drifting) = (x = 1.0,)
+u_types(::Drifting{P}) where {P} = (k = P,)
+y_types(::Drifting) = (y = Float64,)
+y_state(::Drifting, (; x)) = (y = x.x,)
+x_deriv(::Drifting, (; x, u)) = (x = u.k.b - u.k.a * x.x,)
 
 # A continuous component whose derivative reads the clock, `q̇ = -t·q² + u`, so
 # a linearization at the wrong time reads another slope.
@@ -452,20 +475,26 @@ function test_linearize()
         @test d.step == ".v" && d.declared === LeafPose{Float64} && isempty(d.pinning)
     end
 
-    @testset "a root input whose type does not convert is refused at the default operating point (§14.10, D-428)" begin
-        # `LeafPose` has no `convert` between its scalar instantiations, so the
-        # checkpoint's value cannot enter the seeded cell. The refusal is the
-        # condition path's own, with the checkpoint as the origin.
-        sim = Simulation(fed(PoseConsumer(), "pose"); Δt_frame = 1//10)
-        pose = LeafPose(SVector(1.0, 0.0, 0.0), SMatrix{2,2}(1.0, 0.0, 0.0, 1.0))
-        init!(sim, set(u = (in = pose,)))
+    @testset "the default operating point lifts a root input to the seeded cell leaf by leaf, calling no constructor (§14.10, §7.1, D-507)" begin
+        # `LeafPose` has no `convert` between its scalar instantiations, and
+        # none is needed: the checkpoint's value enters the seeded cell as the
+        # layout's lift enters a probe value.
+        pose_sim = Simulation(fed(PoseConsumer(), "pose"); Δt_frame = 1//10)
+        pose = LeafPose(SVector(0.75, 0.0, 0.0), SMatrix{2,2}(1.0, 0.0, 0.0, 1.0))
+        init!(pose_sim, set(u = (in = pose,)))
         state_taps = (q = get_state("c", :q),)
-        d = only(diagnostics(failure(() -> linearize(sim, taps(x = state_taps)))))
-        @test d isa ConditionResolution && d.reason === :unconvertible && d.face === :in
-        @test d.declared === LeafPose{LinearizeDual} && d.observed === LeafPose{Float64}
-        @test d.value == pose && d.origin == "checkpoint" && d.activation === nothing
-        # the `about` form refuses the same type with the same kind
-        d = only(diagnostics(failure(() -> linearize(sim, taps(x = state_taps);
+        linearization = linearize(pose_sim, taps(x = state_taps))
+        @test linearization.ẋ₀ ≈ [0.75] && linearization.A ≈ [-1.0;;]
+        # A `FieldVector` root input is lifted with no call of its constructor
+        # at the `Dual`.
+        sim = Simulation(fed(Drifting{CountedPair{Float64}}(), :k); Δt_frame = 1//10)
+        init!(sim, set(u = (in = CountedPair(2.0, 0.5),)))
+        DUAL_CONSTRUCTIONS[] = 0
+        linearization = linearize(sim, taps(x = (x = get_state("c", :x),)))
+        @test DUAL_CONSTRUCTIONS[] == 0
+        @test linearization.ẋ₀ ≈ [0.5 - 2.0] && linearization.A ≈ [-2.0;;]
+        # the `about` form still converts at the activation, and refuses the type
+        d = only(diagnostics(failure(() -> linearize(pose_sim, taps(x = state_taps);
                                                      about = set(u = (in = pose,))))))
         @test d isa ConditionResolution && d.reason === :unconvertible && d.face === :in
     end
@@ -512,14 +541,17 @@ function test_linearize()
                                                      about = set(u = (free = 0.0, τ = 0.0))))))
         @test d isa TapResolution && d.reason === :unseedable && d.field === :τ &&
               d.pinning == [("g", :continuous, Pinned{Float64})]
-        # A root input no type walks from is pinned by its consumers, and the
-        # tap names them rather than throwing on the missing walked type.
+        # A `FieldVector` root input is a struct (§14.4, D-507): its component takes a
+        # `.name` step, below which no seed enters, and no index step.
         sim = Simulation(fed(Decaying{BoundedPair{Float64}}(), :k); Δt_frame = 1//10)
         init!(sim, set(u = (in = BoundedPair(1.0, 0.0),)))
         d = only(diagnostics(failure(() -> linearize(sim, taps(x = (x = get_state("c", :x),),
+                                                               u = (in = get_input_face("in.v"),))))))
+        @test d isa TapResolution && d.reason === :unseedable && d.step == ".v" &&
+              d.declared === BoundedPair{Float64} && isempty(d.pinning)
+        d = only(diagnostics(failure(() -> linearize(sim, taps(x = (x = get_state("c", :x),),
                                                                u = (in = get_input_face("in[1]"),))))))
-        @test d isa TapResolution && d.reason === :unseedable &&
-              d.pinning == [("c", :continuous, Pinned{BoundedPair{Float64}})]
+        @test d isa ReadResolution && d.reason === :not_indexable && d.declared === BoundedPair{Float64}
     end
 
     @testset "resolution collects every tap violation into one refusal (§14.10, §13.1)" begin
