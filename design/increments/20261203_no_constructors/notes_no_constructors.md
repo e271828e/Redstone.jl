@@ -1234,3 +1234,21 @@ The user reviewed the rulings section 25 lists, in the session
 
 **What is left**: F7's code commit, the push, and the clearing of the
 scratch, which section 25 lists.
+
+## 27. The push and the scratch, 2026-12-04
+
+Master was pushed at `6444fab5`, F7's code commit, with the arc and the
+records of this increment, the walk refusals and the condition-entry
+increment. Before the worktrees went, each diff was compared with what
+the record keeps: the prototype's worktree with `no_constructors.patch`,
+the fixer's with `no_constructors_fix.patch`, and the docs worktree with
+`5b09bd80`, each identical. The two review worktrees were clean. The
+five worktrees, the probes, notes, prompts, reports and patches of
+sections 22 and 25 are deleted, and `../Redstone.jl-worktrees/` is
+empty.
+
+The bullet retires. Its handed-on items have homes: `probe_value`'s
+documentation in `../roadmap_api_audit.md`, the `Ptr` producer's
+`InternalInvariant` in `pending.md`'s unordered list, and the tuple's
+slot on the bullet of the increment in which an address resolves to a
+location. The increment is closed.

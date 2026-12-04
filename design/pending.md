@@ -46,32 +46,6 @@ item changes what the spec says, the spec edit is part of the item.
   README keeps its quick start, shows three of the chapters condensed with
   the plot and the diagram, and links to the tutorial; the interactive part
   is the binding's few lines until the live inspector gives a recording.
-- **The framework calls no constructor of a type it does not own** (§4.3,
-  §7.1, §9.3, D-501, D-503, D-505). The store is to rebuild a struct from
-  its leaves without its constructor, and `probe_value`'s chain is to
-  value a struct through its owner's method alone, with no `P()` arm and
-  no fallback to the fields' probe values. The user ruled the strict chain
-  on 2026-12-03, and the record holds the rulings N1 to N9. The increment
-  supersedes D-503 and D-505, amends D-501, carries the `Char` field's
-  refusal and stands in for the constructor check of the walk refusals'
-  increment (D-506).
-  Stage reached: the arc is built, reviewed and diff-verified by the
-  user, and nothing is pushed. The docs landed as `5b09bd80`, with D-507,
-  the code as `6d9f7c47`, and the cold review's fixes as `d042debe`, with
-  the gate at 11697 of 11697 and the examples at 344 of 344. The
-  reviewer's delta check found the fixes sound. The code commit retired
-  the parked bullet "The root input's probe value". The user closed the
-  review of the coordinator's rulings on 2026-12-04, and section 26 of
-  the record gives where each went: C1 and C7 to the increment below.
-  Handed on, and kept here until each has a home: `probe_value` is in
-  neither Appendix A, Appendix B nor the API page and has no docstring,
-  which the API audit takes; an unpinned `Ptr` producer wired into a
-  `Pinned` entry raises an `InternalInvariant`, a loose fix; and a
-  diagnostic spells a tuple's slot as `2`, which no selector takes, for
-  the increment in which an address resolves to a location. Left: the
-  push and the clearing of the scratch. The record is
-  `design/increments/20261203_no_constructors/notes_no_constructors.md`.
-  It precedes the API audit for the reason the bullet above gives.
 - **A condition's entry converts only what the store cannot lift** (§8.2,
   §14.3, D-079, D-238, D-507). A root input's or a state field's
   authored value that `_accepts` admits is to be written as it is and
@@ -88,8 +62,12 @@ item changes what the spec says, the spec edit is part of the item.
   Stage reached: the proposal is recorded and ruled, and no prototype
   exists. The record is
   `design/increments/20261204_condition_entry/notes_condition_entry.md`.
-  It follows the push of the increment above and precedes the one below,
-  whose seed inside a struct under `about` goes through this entry.
+  It follows the no-constructors increment, pushed on 2026-12-04, whose
+  record is
+  `design/increments/20261203_no_constructors/notes_no_constructors.md`,
+  and precedes the one below, whose seed inside a struct under `about`
+  goes through this entry. It precedes the API audit, whose friction
+  review would meet a struct root input.
 - **An address resolves to a location** (§14.4, §14.10, D-276, D-424). A
   read selector and a seeded tap are to resolve their leaf address once
   to the leaf's place in the signal table, which the cell's address and
@@ -98,13 +76,15 @@ item changes what the spec says, the spec edit is part of the item.
   cell and steps into the value, and the seed of a component gathers the
   cell, replaces the element and scatters it back. A `Float64` leaf at
   any depth of a root input then takes a seed, a tuple's element takes an
-  index step, and every leaf has one address. The user ruled on
-  2026-12-04 that this is an increment of its own, after the one above.
+  index step, and every leaf has one address. It also takes a diagnostic
+  that spells a tuple's slot as `2`, which no selector takes, handed on by
+  the no-constructors increment. The user ruled on 2026-12-04 that this
+  is an increment of its own, after the one above.
   Stage reached: the analysis and the proposal are recorded, no point of
   the proposal is ruled by name, and no probe or prototype exists. The
   record is
   `design/increments/20261204_leaf_locations/notes_leaf_locations.md`. It
-  precedes the API audit for the reason the bullets above give.
+  precedes the API audit for the reason the bullet above gives.
 - **The API audit.** The API is reviewed as a whole before the release: the
   friction review first, then the exported-name audit. Until the second
   runs the module exports nothing (D-226). It decides the export list, the
@@ -241,6 +221,12 @@ breaking user code, and each may benefit from user feedback first.
   the entries carry beyond that. It follows the named ports' increment,
   whose record holds the finding as F7:
   `design/increments/20261203_named_ports/notes_named_ports.md`.
+- **An unpinned `Ptr` producer wired into a `Pinned` entry** (§8.2,
+  D-507). The build raises an `InternalInvariant` from `_walking_leaf`,
+  since the wire pass runs ahead of placement's `:primitive` refusal. A
+  loose fix, older than the no-constructors increment, whose cold review
+  found it: section 23 of
+  `design/increments/20261203_no_constructors/notes_no_constructors.md`.
 
 ## Deviations
 

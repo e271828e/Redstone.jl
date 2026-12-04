@@ -50,7 +50,10 @@ the list names it.
   `is_input`/`is_output`/`is_greedy`, `map_input`/`map_output` sitting
   outside the question as loop-idiom conventions the framework never
   calls; and the device contract `init!`/`loop`/`shutdown!`/`unblock!`,
-  extended by `import` or qualified name, `Base.show`-style.
+  extended by `import` or qualified name, `Base.show`-style. A fourth
+  joined it with D-507: `probe_value`, the method an author writes for a
+  struct root input, is in neither Appendix A, Appendix B nor the API
+  page and has no docstring.
 - **The operator side.** `condition`, `set`, `at` and `combine`
   (§14.2) are generic names that share a namespace with user domain code,
   and whether the condition algebra ships behind a submodule is the
