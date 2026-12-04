@@ -245,3 +245,37 @@ None ran for this increment. The measurements section 1 cites are the
 other increment's: `s01_read_effects` for the seed, `s09_names` for the
 names against the selectors, and `s10_constructor_sites` for the lift.
 That increment's record gives their paths.
+
+## 9. What the condition-entry increment changes, 2026-12-04
+
+The session `signal-types-review` took the user's review of C1 and C7
+and opened `../20261204_condition_entry/notes_condition_entry.md`. Its
+record holds the rule and its rulings U1 to U7. Nothing section 3 settles
+changes. Four passages above are now out of date, and this section
+stands in for them.
+
+- **The order.** This increment follows the condition-entry increment as
+  well as the no-constructors one (U7). Its seed at any depth of a root
+  input under `about` needs that entry to admit a constant struct.
+- **Section 4's bullet "A value enters at `Float64` and the store lifts
+  it"** held at the default operating point alone. D-507 lifts the
+  checkpoint's value there. At a condition's entry a trim decision is a
+  `Dual`, and C1 left the entry calling `convert` on every value. The
+  condition-entry rule writes a value `_accepts` admits as it is and
+  lets the store's write lift it, so a constant plain struct root input
+  under `about` is written and its leaves can take a seed. Section 1's
+  last paragraph holds in the same two parts.
+- **Section 5's last reading**, the lift at a condition's root-input
+  entry, is ruled in that increment and leaves this one's round. The two
+  readings of section 13 of the no-constructors record gave way to its
+  three-step rule.
+- **Trim's decisions.** Under that rule they enter as whole values
+  through the condition's entry, at step 1 or step 3, and not through
+  linearize's seed site. Section 5's reading on whether trim seeds
+  through the same site stays this increment's to rule, with that as its
+  starting point.
+
+The two increments use one mechanism. The condition-entry increment
+drops the `_embed` before the operating point's write (U5), so every
+write the store makes lifts a `Float64` leaf by storing it into a typed
+slot. The direct seed of section 2 is the one-leaf form of that write.
