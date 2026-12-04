@@ -1,9 +1,10 @@
 # Notes: the framework calls no constructor of a type it does not own
 
-The record of the analysis and the rulings that precede this increment's
-prototype. The session `signal-types` drafted it on 2026-12-03 and
-committed it on `5d2a9a00`. The prototype is in flight, as section 11
-records. The increment replaces change 1 of
+The record of this increment: the analysis, the rulings, the prototype
+and what was built. The session `signal-types` drafted it on 2026-12-03
+and committed it on `5d2a9a00`. Sections 1 to 14 are in the order the
+work went, and sections 15 to 21 are the record of what lands. The
+increment replaces change 1 of
 `../20261203_walk_refusals/notes_walk_refusals.md` and supersedes D-503
 and D-505, whose arc is `../20261202_probe_value/notes_probe_value.md`.
 
@@ -619,4 +620,342 @@ there are the other increment's.
 
 **The peers.** `walk-refusals` runs its delta check and sends its hashes
 to both sessions. It knows of this handover.
+
+## 15. The rebase, the amendment and the coordinator's rulings, 2026-12-04
+
+The session `signal-types-handover2` took the handover of section 14 and
+worked under the user's delegation quoted there. The user was away. Every
+ruling below is the coordinator's own, for the user's review.
+
+**The rebase.** A fresh high-tier agent moved the worktree to `ed4bb5ed`
+with the prototype carried as its diff, by a three-way apply of the saved
+patch. Its prompt is `prototype/rebase_prompt.md` and its reports are
+`prototype/report_4.md` and `prototype/report_5.md`. It met no blocker and
+no reading the record leaves open.
+
+- Three files conflicted, `src/leaves.jl` in `retype`'s docstring and the
+  two test files the fix touched. Each side kept its own hunks. The
+  `SizedPair` testset is the patch's, since section 12 replaces it whole.
+- Two overlaps the merge did not show. The patch had retired the fixture
+  `PinnedProbed` and the fix's new testset uses it, so it is restored. The
+  fix builds `FloatBoundPair{Float64}` as a root input, which is a struct
+  with no method under the strict chain, so it takes a `probe_value`
+  method as `FloatBound` did. No assertion of the fix changed.
+- One new seam. The fix's `pinning_consumers` walks a consumer's own entry
+  where no type walks from the root input. That walk is now this patch's,
+  and a `SizedVector` over a `Vector` no longer walks there. The agent
+  pinned the two cases in the `SizedPair` testset, a `Pinned` consumer and
+  a discrete one, each named as pinning, and added the mutant M16
+  (`prototype/probes/rb_seam_probe`).
+- No sentence that `9a0a4290` wrote into the spec or the log is made
+  false by the rebased code.
+
+**The amendment** landed as `5b09bd80`, with the entry D-507, after the
+rebased prototype passed the gate. `2c4017ea` added the annotation of
+D-263, which the rebase's report found missing. `amendment_draft.md` stays
+as the draft the user agreed to under N9. The landed text differs from it
+by the round's rulings and by the rulings below. After the entry existed
+the agent swept the patch's citations, since the prototype cited D-501
+where D-507 now rules (`prototype/report_5.md`).
+
+**The session `walk-refusals`** landed a further docs commit, `2409fe50`,
+and builds a small code fix to `WalkingFaceAtFrozenEntry`'s message. The
+two sessions agreed that the first code commit ready takes the main tree,
+that each gates on the tip it lands on, and that the second rebases. This
+patch does not touch that message or its tests.
+
+The rulings:
+
+- **C2. D-428 is superseded, and not amended.** Section 14 has "retires
+  D-428's checkpoint origin". D-428's Position has two sentences, the
+  conversion at the default operating point and the refusal with the
+  checkpoint as origin, and the round's ruling that the store lifts the
+  value there leaves neither standing. D-507 lists it as a superseded
+  position, and §14.10 cites D-507 in its place. The row baseline of
+  `tools/check_rows.jl` was regenerated, since the spec no longer cites
+  D-428.
+- **C3. D-094 is annotated, and §7.1's paragraph on the closed vocabulary
+  is rewritten.** The paragraph said a view is built "through ordinary
+  public construction" with "no constructor bypass", and D-094's Rationale
+  says the same. Under Cut A every stored value is rebuilt with `new`, a
+  view of the state included, so both sentences were false. The paragraph
+  now says that a view is rebuilt from the buffer's leaves with no
+  constructor called, and keeps "no `reinterpret`" and "no reliance on a
+  struct's memory layout", which still hold. D-094's Position stands: the
+  vocabulary stays closed. Its second rejected alternative turned on the
+  layout coincidence, which `new` does not use. Whether the closed
+  vocabulary should be reopened now that a rebuild is inert is a design
+  question nobody raised, and nothing here touches it.
+- **C4. §4.3 is the home of the rebuild's ruling.** The first report put
+  the bold sentence in §7.1. A state holds no struct, and a port does, so
+  §4.3's "What a port may hold" states that the framework rebuilds a
+  struct without its constructor, and §7.1 and §9.3 point to it.
+- **C5. Six more entries are annotated** beside D-501, D-506 and D-051,
+  which section 14 lists: D-094 (C3), D-237 (a function type and a static
+  array over mutable storage as opaque leaves), D-248 (the zero-argument
+  frame goes and `zero`'s arrives), D-263 (a static array's parameters
+  walk), D-433 (the `vector` row and the function type) and D-428 (C2).
+  Each states something D-507 changes.
+- **C6. The entry's Rejected list carries the round's alternatives**
+  beside the draft's eight: the two superseded positions of D-428 and
+  D-506, a `zero` that throws read as a miss, a static-array arm kept, a
+  `FieldVector` addressed by index, a function type walked by its
+  captures, one opaque with its parameters pinned, a ban on a function
+  type at a port, and the seed written leaf by leaf. Each is a reading
+  the reports rejected and the user ratified.
+- **C7. Two sentences are left as they are.** §8.2 says, under D-079,
+  that a type whose constructor cannot accept the activation's values
+  "fails at the probe with its own name in the message". That holds where
+  a stage builds the value. At a root input the lift now builds it with
+  no constructor, so a type whose constructor exists at `Float64` alone
+  is laid out at the `Dual` and fails nowhere, as the fixture `FloatOnly`
+  shows. The sentence does not say which case it means. And
+  `companions/migration_outline.md` asks for "constructor discipline that
+  admits the walked scalar", which the first report called moot. It still
+  holds where a stage builds the value. Both are for the user.
+- **C8. The rebase's three additions are accepted**: the restored
+  fixture, the method on `FloatBoundPair` and the seam's pin with M16.
+  Each follows N1, N4 or section 12, and none changes an assertion of the
+  walk refusals' fix.
+
+What is open for the user: the seam of C1, with its limits as D-507's
+Rationale states them; C3's question; and C7's two sentences.
+
+## 16. The shape built
+
+By file, on the rebased tree. Names are given for a grep, since the patch
+is the reference.
+
+- **`src/leaves.jl`.** Every arm for a static array goes: in `nleaves`,
+  `leaf_types`, the two rebuild builders, the two flatten builders,
+  `_leaf_values` and the position walk. `_rebuild_expr` serves
+  `reconstruct` and `_mreconstruct_expr`. Its struct arm emits
+  `Expr(:new, P, args...)`, and a `Tuple` and a `NamedTuple` keep Base's
+  forms. `_named_parts` spells an `SArray`'s elements by index and any
+  other struct's by field, for `leaf_names` and the position walk.
+  `unstorable_position` replaces `mutable_position`, and finds the first
+  mutable type or the first type `_unstored_primitive` holds for.
+  `_stored_mutable` is gone, and the walk and `retype` read
+  `ismutabletype`. `_opaque` holds for a concrete immutable function type.
+- **`src/build.jl`.** `place!` refuses `:mutable` or `:primitive` off
+  `unstorable_position`, and the two root-input checks read the same
+  walk. `cell_layout` lifts the probe value with `_embed` and no `try`,
+  and the miss carries no cause.
+- **`src/declare.jl`.** The chain is six methods: a `Number` by `zero`,
+  with a throw framed by name, an enum, an `SArray`, a `Tuple`, a
+  `NamedTuple`, and the fallback that throws `ProbeValueMiss(:no_method,
+  P, nothing)`. `_construct`, `_refusing`, `_states_default` and
+  `_call_default` go. `ProbeValueMiss` holds `reason`, `inner` and
+  `observed`.
+- **`src/diagnostics.jl`.** `MissingProbeValue` holds `face`, `declared`,
+  `reason`, `inner` and `observed`, and its message names the method and
+  the wrapper. `IllegalPortType` gains `:primitive`. `_probe_value_frame`
+  keeps two branches, `probe_value` and `zero`. `CHECKPOINT_ORIGIN` and
+  its message branch go. `_vector_tap_remedy` offers index steps on an
+  `SArray`.
+- **`src/readers.jl`.** In `resolve_leaf` an index step needs an
+  `SArray`, and a `.name` step resolves on any other isbits static array.
+- **`src/descriptor.jl`.** `_kind_marker`'s `vector` row tests `SArray`.
+- **`src/linearize.jl`.** At the default operating point each root input
+  is written as `_embed` of its checkpoint value. The conversion and its
+  refusal go.
+- **`test/`.** `test_leaves.jl` gains the round trips through `new`, the
+  `Dual` rebuild, the `TypeError` on a leaf of another type,
+  `SHermitianCompact`'s six leaves, the primitive positions, the function
+  type as one leaf and the names of an `SArray` of structs and of a
+  `FieldVector`. `test_build.jl` replaces the probe value testsets and the
+  `SizedPair` testset, and gains the primitive testset. `PartialDefault`,
+  `Banded`, `Vec3` and the fixtures of the D-503, D-505 and lift-frame
+  testsets retire. `RQuat`, `FloatBound`, `FloatBoundPair`, `FloatOnly`,
+  `Frame` and `BoundedPair` take a `probe_value` method.
+  `test_linearize.jl` gains `CountedPair` and `Drifting`, and
+  `test_readers.jl` and `test_descriptor.jl` the pins on a `FieldVector`.
+
+No source of `ext/` or `examples/` changes. No example or page declares
+a struct root input (`prototype/report_1.md`, its sweep).
+
+## 17. Measurements
+
+On Julia 1.13.3. The first three were taken on the prototype at
+`9681d307`, before the round's revision and the rebase, and not again.
+
+- **A gather calls no constructor.** With a counting constructor,
+  `init!`, ten frames of `step!` and `stage!` of the declared type call
+  none. At `9681d307` the same steps called one per gather and one at the
+  lift (`prototype/probes/s10_constructor_sites`).
+- **The drift at a normalizing struct is gone.** Over 200 frames the
+  consumer's read differed from the producer's value in 61 frames at
+  `9681d307`, by up to 2 ulps, and in none on the prototype
+  (`prototype/probes/s01_read_effects`).
+- **Allocations.** All four phase bodies, in both arities, and
+  `integrate!` read 0 B at `Float64` and at `LinearizeDual`, on a model
+  whose ports carry a normalizing struct holding an `SVector`, a
+  normalizing parametric `FieldVector` and a struct root input
+  (`prototype/probes/s11_alloc`).
+- **The first build of a fresh process** grew by 19 ms, from 1.080 s to
+  1.099 s as the mean of six runs each, or 1.8%, on a loaded machine
+  (`prototype/probes/s07_measure`). The cold review measures it again on
+  the commit.
+- **A `SizedVector` over a `Vector`**, with the clause dropped: section
+  12 has the figures (`prototype/probes/s13_sized`).
+
+The gate reads 11661 of 11661 on the rebased tree
+(`prototype/probes/rb_gate.log`), against 11682 on master. The patch
+accounts for -21: `leaves` +34, `build` -41, `readers` +3, `linearize` +1
+and `diagnostics` -18. The examples read 344 of 344. The `Dual` sweep
+reads 158 covered, 63 skipped and 118 refused, as on master.
+
+## 18. What the tests pin, by property
+
+Each mutant was applied to the rebased tree and seen red, with the diff's
+hash equal before and after (`prototype/probes/rb_mutants.py`,
+`rb_mutants.out`).
+
+- **`test_leaves.jl`, the flat round trip** (§7.1). A struct with no
+  positional constructor, one whose constructor refuses the stored value,
+  one that normalizes and a `FieldVector` with a zero-argument
+  constructor alone come back `===` at `Float64` and rebuild at the
+  `Dual`. A leaf of another type is a `TypeError`. Red under M1, the
+  struct arm calling the constructor.
+- **`test_leaves.jl`, the flat shape** (§7.1). A function type is one
+  leaf. A primitive type's position is found in a struct, a tuple and an
+  `SArray`. A `SizedVector` over a `Vector` has no unstorable position
+  and one leaf. Red under M2, a function type not opaque, M3, the walk
+  skipping a primitive type, M7, the names losing the index spelling, and
+  M10, the static-array clause restored.
+- **`test_build.jl`, "a primitive type that is neither a real nor an
+  enum is refused at placement with its position"** (§4.3). Red under M3
+  and under M4, every refusal read as `:mutable`.
+- **`test_build.jl`, "a root input of each kind the framework values is
+  valued from its parts, then lifted to the activation"** (§9.3). Red
+  under M1.
+- **`test_build.jl`, "a struct with no method is a miss at any depth,
+  whatever constructors it has"** (§9.3). `NoDefault`, `WithDefault` and
+  `Pose3` miss, with the three nested cases. Red under M6, the fields'
+  fallback restored, M8, the chain's array method widened to any static
+  array, and M15, the zero-argument arm restored.
+- **`test_build.jl`, "an author's method or a number's `zero` that throws
+  inside the chain is framed, naming the face"** (§9.3, §13.2). Red under
+  M5, `zero` not framed by name.
+- **`test_build.jl`, "a static array over mutable storage is one opaque
+  leaf whose parameters walk as a struct's do"** (§4.3, §8.2).
+  `:scalar_bound` at both ends of an unpinned wire, a build at both
+  activations under `Pinned`, `:handle_at_root` at a root input, and the
+  pinning consumer named for a `Pinned` and for a discrete one. Red under
+  M10 and under M16, the clause restored at `pinning_consumers`' walk
+  alone.
+- **`test_readers.jl` and `test_linearize.jl`, the steps on a static
+  array** (§14.4, §14.10). A `FieldVector` port reads `pose.z`, `pose[3]`
+  is `:not_indexable`, an `SVector`'s `.data` is `:no_such_field`, and
+  `in.v` on `BoundedPair` is `:unseedable`. Red under M11, the index step
+  widened to any static array, and M12, the `.name` step refused on every
+  static array.
+- **`test_descriptor.jl`, the kind marker** (§13.9). `Pose3` reads as a
+  struct with its fields. Red under M13.
+- **`test_linearize.jl`, "the default operating point lifts a root input
+  to the seeded cell leaf by leaf, calling no constructor"** (§14.10). A
+  plain parametric struct root input linearizes, and a `FieldVector`
+  whose constructor counts its calls is lifted with none at the `Dual`.
+  Red under M14, `convert` in `_embed`'s place.
+- **`test_diagnostics.jl`, the roster and the rendering.** The miss names
+  the method and the wrapper, in both branches. Red under M9, the wrapper
+  dropped, and under M3.
+
+## 19. Bookkeeping
+
+- **Docs.** `5b09bd80` and `2c4017ea`, as section 15 says.
+- **This folder** holds a copy of what the record rests on.
+  `no_constructors.patch` is the worktree's diff against `ed4bb5ed`, with
+  the SHA-1 `ad632406…`. `prototype/` holds the launch prompt, the
+  rebase's prompt, the agents' notes and their five reports, and
+  `prototype/probes/` their probes and logs. Sections 12 and 13 cite the
+  first three reports and the probes by their paths in the scratch, where
+  the reports are `no_constructors_report_1.md` to `_3.md` and the probes
+  sit in `no_constructors_probes/`.
+- **The code map.** The entries of `src/leaves.jl`, `src/build.jl`,
+  `src/declare.jl`, `src/diagnostics.jl`, `src/linearize.jl`,
+  `src/readers.jl` and `src/descriptor.jl` change, with their Spec lists.
+  `prototype/report_4.md` gives each as the text at `ed4bb5ed` and its
+  replacement. The code commit carries them.
+- **`pending.md`.** The parked bullet "The root input's probe value"
+  retires with the code commit, as section 13 says. This increment's
+  bullet retires when the arc closes.
+- **The walk refusals' question** on an opaque leaf's parameters is
+  settled by R2 and needs no bullet of its own.
+
+## 20. Out of scope, as the prototype met it
+
+Beside section 8:
+
+- **C1's seam**, a condition's root-input entry, and with it the `about`
+  form's pin in `test_linearize.jl`, which stays `:unconvertible`.
+- **The seed site.** `_seed_site!` keeps `Base.setindex`, which meets an
+  `SArray` alone. A `FieldVector` root input has no component taps until
+  the second increment.
+- **`retype_value`** (R4). It throws on a struct with fields fixed at
+  `Float64`, and no source caller reaches it.
+- **The `u` tap's `nothing` branch of `_walked_type`**, unreachable until
+  the second increment and left in place.
+- **A malformed `SArray` type**, whose length and stored tuple disagree.
+  The walk lays it out, and nothing can produce a value of it.
+- **The other sites that reach an author's constructor**, which the
+  second report lists under Q3: `stage!`'s `convert` at the boundary, the
+  conversion of a store-field entry of a condition, the library's keyword
+  constructors, and arithmetic on a port value in a stage. Each is the
+  author's own call or a conversion the author asked for.
+
+## 21. The cold review
+
+One high-tier agent, independent of the builders, reviews the code commit
+against D-507, the spec's §4.3, §7.1, §9.3, §13.2, §13.9, §14.4, §14.10
+and Appendices C and D, and sections 12, 13 and 15 to 20 above. Its
+stance is open, its probes sit outside the tree, and an empty review is
+acceptable.
+
+- **The gate** runs on the Julia floor `Project.toml` declares.
+- **The sweep.** D-507 states a principle, that the framework calls no
+  constructor of a struct it does not own. The reviewer greps every site
+  in `src/` and `ext/` that can call one, starting from the three greps
+  of the second report's Q3, and says of each why it cannot, or that
+  section 20 records it, or shows that it does.
+- **The rebuild.** It probes structs the tests do not hold, at `Float64`
+  and at a `Dual`, for the value, the allocation and the inferred type:
+  an inner constructor that takes fewer arguments than fields, a field of
+  `Nothing` or `Missing`, a `Union` field, a struct with no field, a
+  `Tuple` and a `NamedTuple` field, an `SMatrix`, an `SArray` of structs,
+  an `SDiagonal`, a `FieldMatrix`, and a nested parametric struct.
+- **The chain.** It probes each method at depth and at the root: a
+  `Complex`, a `Rational`, a number with no `zero`, a `zero` that returns
+  another type, an enum with no instance, an empty tuple, an empty
+  `NamedTuple`, an `SVector` of length zero, and a `probe_value` method
+  that returns another type or throws inside a container.
+- **The primitive refusal.** `Char`, a `Ptr` and a user's `primitive
+  type` at a port, a root input and each nesting, and that `Bool`,
+  `UInt8` and an enum pass.
+- **The function type.** A closure of each capture, a named callable
+  struct that subtypes `Function` and one that does not, a function at a
+  root input and inside a tuple, at both activations, and that the
+  descriptor's marker agrees with the walk.
+- **The static arrays.** A `SizedMatrix`, a `SizedVector` over an
+  `MVector` and over an `SVector`, an `MVector` inside a struct, and a
+  `FieldVector` in names, selectors, the descriptor and taps. Every leaf
+  name a diagnostic prints must resolve as a selector.
+- **The lift at the operating point.** Struct root inputs of each kind
+  under `linearize` with no `about`, a pinned one and one with a discrete
+  consumer among them.
+- **The messages.** Every sentence of `MissingProbeValue`'s two branches,
+  of the `zero` frame and of `:primitive` is checked at each raiser.
+- **The docs against the code.** No sentence of §9.3, §13.2 or Appendix
+  C may still say "constructor" of the lift, which is F6 of the probe
+  value's delta check. The docstring of each exported name the patch
+  touches follows `rules/docstring_rules.md`. No file cites D-428, D-503
+  or D-505 as standing.
+- **Mutants.** It reverts each change alone on a scratch copy and shows a
+  test goes red. The sixteen of section 18 are a start, not the list.
+- **The first build.** It measures the first build of a fresh process on
+  the commit and on its parent, since section 17's figure predates the
+  revision and the rebase.
+- **Survivors it may accept**: a mutant of a message's wording outside
+  the asserted fragments, and the items of section 20, each named with
+  its reason.
 

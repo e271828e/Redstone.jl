@@ -1,0 +1,50 @@
+tree: /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors
+
+--- Q1. Tuple{ZA,Float64} at a root input, (Float64, ProbeDual)
+  Float64: (Main.S09.ZA(1.0, 0.0), 0.0)
+  ProbeDual: (Main.S09.ZA(1.0, 0.0), Dual{Redstone.ProbeTag}(0.0,0.0))
+
+--- Q2a. leaf_names
+  SArray   ["[1]", "[2]", "[3]"]
+  FV       ["x", "y", "z"]
+  HoldsSV  ["pose[1]", "pose[2]", "pose[3]", "k"]
+  HoldsFV  ["pose.x", "pose.y", "pose.z", "k"]
+
+--- Q2b. resolve_leaf
+  SArray   ((1,),)        resolves to Float64
+  SArray   (:x,)          refused :no_such_field
+  FV       ((1,),)        resolves to Float64
+  FV       (:x,)          refused :no_such_field
+  HoldsSV  (:pose, (1,))  resolves to Float64
+  HoldsSV  (:pose, :x)    refused :no_such_field
+  HoldsFV  (:pose, (1,))  resolves to Float64
+  HoldsFV  (:pose, :x)    refused :no_such_field
+
+--- Q2c. the descriptor's kind marker
+  SArray   (kind = "vector", shape = [3], element = (kind = "float",))
+  FV       (kind = "vector", shape = [3], element = (kind = "float",))
+  HoldsSV  (kind = "struct", fields = ["pose", "k"])
+  HoldsFV  (kind = "struct", fields = ["pose", "k"])
+
+--- Q2d. the position a refusal spells, and its message
+  (unstorable_position)
+  HoldsCS  position ("c[1]", Char)
+    IllegalPortType: `c`: port `y` declares Main.S09.HoldsCS, which holds `Char` at `c[1]` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+  HoldsC   position ("c.a", Char)
+    IllegalPortType: `c`: port `y` declares Main.S09.HoldsC, which holds `Char` at `c.a` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+
+--- Q2e. the walk clause's leaf at a frozen entry, and its message
+  SArray   WalkingFaceAtFrozenEntry leaf "[1]"
+    `c/u` at leaf `[1]` is declared Float64, frozen, but `p/y` declares T there, which walks with the activation — remove the entry's `Pinned` if the consumer promotes; feed it from a non-walking source if the freeze is genuine (§6.1, §8.2)
+  FV       WalkingFaceAtFrozenEntry leaf "x"
+    `c/u` at leaf `x` is declared Float64, frozen, but `p/y` declares T there, which walks with the activation — remove the entry's `Pinned` if the consumer promotes; feed it from a non-walking source if the freeze is genuine (§6.1, §8.2)
+  HoldsSV  WalkingFaceAtFrozenEntry leaf "pose[1]"
+    `c/u` at leaf `pose[1]` is declared Float64, frozen, but `p/y` declares T there, which walks with the activation — remove the entry's `Pinned` if the consumer promotes; feed it from a non-walking source if the freeze is genuine (§6.1, §8.2)
+  HoldsFV  WalkingFaceAtFrozenEntry leaf "pose.x"
+    `c/u` at leaf `pose.x` is declared Float64, frozen, but `p/y` declares T there, which walks with the activation — remove the entry's `Pinned` if the consumer promotes; feed it from a non-walking source if the freeze is genuine (§6.1, §8.2)
+
+--- Q2f. linearization's taps and labels on a root input
+  SArray   in[1]  u_labels (:v1,)  D = [1.0;;]
+  SArray   in.x   ReadResolution :no_such_field
+  FV       in[1]  u_labels (:v1,)  D = [1.0;;]
+  FV       in.x   ReadResolution :no_such_field

@@ -106,24 +106,25 @@ item changes what the spec says, the spec edit is part of the item.
   on 2026-12-03, and the record holds the rulings N1 to N9. The increment
   supersedes D-503 and D-505, amends D-501, carries the `Char` field's
   refusal and stands in for the constructor check of the bullet above.
-  Stage reached: the prototype is revised to the user's rulings of
-  2026-12-04 in `../Redstone.jl-worktrees/no_constructors`, still cut at
-  `9681d307`, with the gate at 11621 of 11621 there, the examples at 344
-  of 344 and fifteen mutants red. Beside the readings, the rulings drop
-  the static-array clause of D-506's storage check, make every static
-  array but an `SArray` a struct to the selectors and the descriptor, and
-  lift a root input to linearization's default operating point through
-  the store. The same lift at a condition's root-input entry met a seam
-  in trim and stays as on master, on the coordinator's ruling C1, which
-  waits for the user's review. The user delegated the pipeline up to
-  their diff-verification, and nothing is pushed before it. Left: the
-  rebase on the walk refusals' review fix `85d99e5c`, the amendment as
-  the docs commit with a log entry after D-506, the record, the patch as
-  the code commit, which also retires the parked bullet above, the cold
-  review, its fixes and the delta check. The session
-  `signal-types-handover` handed over to `signal-types-handover2`.
-  Section 12 of the record has the round's rulings, section 13 the
-  revision and section 14 the handover. The record is
+  Stage reached: the docs have landed as `5b09bd80`, with D-507, and
+  `2c4017ea`. The prototype is rebased on the walk refusals' review fix
+  in `../Redstone.jl-worktrees/no_constructors`, with the gate at 11661
+  of 11661 there, the examples at 344 of 344 and sixteen mutants red.
+  The record is committed with the patch. Beside the readings, the
+  rulings drop the static-array clause of D-506's storage check, make
+  every static array but an `SArray` a struct to the selectors and the
+  descriptor, and lift a root input to linearization's default operating
+  point through the store. The same lift at a condition's root-input
+  entry met a seam in trim and stays as on master, on the coordinator's
+  ruling C1. The user delegated the pipeline up to their
+  diff-verification, and nothing is pushed before it. The session
+  `signal-types-handover2` coordinates, and its rulings C2 to C8 wait
+  for the user's review with C1. Left: the patch as the code commit,
+  which also retires the parked bullet above, the cold review, its fixes
+  and the delta check. Section 12 of the record has the round's rulings,
+  section 15 the rebase, the amendment and the coordinator's rulings,
+  sections 16 to 20 what lands, and section 21 the cold review's
+  charter. The record is
   `design/increments/20261203_no_constructors/notes_no_constructors.md`.
   It precedes the API audit for the reason the bullet above gives.
 - **An address resolves to a location** (§14.4, §14.10, D-276, D-424). A

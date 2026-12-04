@@ -1,0 +1,72 @@
+WARNING: Imported binding Redstone.mutable_position was undeclared at import time during import to S02.
+commit: 9681d307  dirty src: false
+
+--- rebuild through `new`, at Float64 and at ProbeDual
+  Q4 at Float64                               Main.S02.Q4(3.0, 4.0)
+  Q4 at ProbeDual (type)                      TypeError: TypeError: in new, expected Float64, got a value of type ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}
+  WR at Float64                               Main.S02.WR{Float64}(-1.0)
+  WR at ProbeDual (type)                      Main.S02.WR{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+  RQ at Float64                               Main.S02.RQ{Float64}([0.0, 0.0, 0.0, 2.0])
+  RQ at ProbeDual (type)                      Main.S02.RQ{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+  Unit3 at Float64                            [1.0, 2.0, 3.0]
+  Unit3 at ProbeDual (type)                   TypeError: TypeError: in new, expected Float64, got a value of type ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}
+
+--- static arrays: leaves, names, round trip
+  StaticArraysCore.SVector{3, Float64}                           nleaves=3 length=3 names=["[1]", "[2]", "[3]"] types agree=true
+  StaticArraysCore.SMatrix{2, 3, Float64, 6}                     nleaves=6 length=6 names=["[1,1]", "[2,1]", "[1,2]", "[2,2]", "[1,3]", "[2,3]"] types agree=true
+  StaticArraysCore.SVector{2, StaticArraysCore.SVector{2, Float64}} nleaves=4 length=2 names=["[1][1]", "[1][2]", "[2][1]", "[2][2]"] types agree=true
+  StaticArraysCore.SVector{3, ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}} nleaves=3 length=3 names=["[1]", "[2]", "[3]"] types agree=true
+  Main.S02.Unit3                                                 nleaves=3 length=3 names=["x", "y", "z"] types agree=true
+  StaticArrays.SHermitianCompact{3, Float64, 6}                  nleaves=6 length=9 names=["lowertriangle[1]", "lowertriangle[2]", "lowertriangle[3]", "lowertriangle[4]", "lowertriangle[5]", "lowertriangle[6]"] types agree=true
+  StaticArraysCore.SVector{2, Main.S02.Pose3}                    nleaves=6 length=2 names=["[1].x", "[1].y", "[1].z", "[2].x", "[2].y", "[2].z"] types agree=true
+  SHermitianCompact round trip === : true  leaves [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+
+--- a malformed SArray, its length and its stored tuple disagreeing
+  isconcrete=true length=3 nleaves=4 leaf_names=["[1]", "[2]", "[3]"] isbits=true
+  reconstruct                                 [1.0, 2.0, 3.0]
+  probe_value                                 ArgumentError: ArgumentError: Size mismatch in Static Array parameters. Got size Tuple{3}, dimension 1 and length 4.
+  synthesize_probe_value                      Redstone.DiagnosticError{Redstone.UserCodeFraming}: DiagnosticError: UserCodeFraming: the root component: `probe_value(::Type{StaticArraysCore.SArray{Tuple{3}, Float64, 1, 4}})` threw while the component's code called the probe-value chain (§9.3, §13.2
+
+--- a static array of non-isbits elements
+  StaticArraysCore.SVector{2, Matrix{Float64}}                     opaque=true nleaves=1 unstorable=nothing
+  StaticArraysCore.SVector{2, BigInt}                              opaque=true nleaves=1 unstorable=nothing
+  StaticArraysCore.SVector{2, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}} opaque=true nleaves=1 unstorable=nothing
+  StaticArraysCore.SVector{2, Main.S02.HeightField}                opaque=true nleaves=1 unstorable=nothing
+  StaticArraysCore.SVector{2, Symbol}                              opaque=true nleaves=1 unstorable=nothing
+  StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}        opaque=true nleaves=1 unstorable=("", StaticArraysCore.SizedVector{2, Float64, Vector{Float64}})
+  StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}} opaque=false nleaves=2 unstorable=nothing
+  StaticArraysCore.MVector{2, Float64}                             opaque=false nleaves=2 unstorable=("", StaticArraysCore.MVector{2, Float64})
+
+--- a primitive type that is neither a real nor an enum
+  Char                                     unstorable=("", Char)
+  Main.S02.Tagged2                         unstorable=("c", Char)
+  Main.S02.InVec                           unstorable=("v[1]", Char)
+  Main.S02.Holds                           unstorable=("p", Ptr{Float64})
+  Main.S02.Bits16                          unstorable=("", Main.S02.Bits16)
+  StaticArraysCore.SVector{2, Main.S02.Tagged2} unstorable=("[1].c", Char)
+  @NamedTuple{a::Float64, c::Char}         unstorable=("c", Char)
+  Tuple{Float64, Char}                     unstorable=("2", Char)
+  Bool                                     unstorable=nothing
+  Main.S02.Gear                            unstorable=nothing
+  UInt8                                    unstorable=nothing
+
+--- the chain
+  Float64                                     0.0
+  Bool                                        false
+  ComplexF64                                  0.0 + 0.0im
+  Main.S02.Metres{Float64}                    Main.S02.Metres{Float64}(0.0)
+  Main.S02.Gear                               Main.S02.up
+  StaticArraysCore.SVector{2, Float64}        [0.0, 0.0]
+  StaticArraysCore.SVector{2, Main.S02.Gear}  Main.S02.Gear[Main.S02.up, Main.S02.up]
+  Tuple{Float64, Main.S02.Gear}               (0.0, Main.S02.up)
+  @NamedTuple{a::Float64, z::ComplexF64}      (a = 0.0, z = 0.0 + 0.0im)
+  Tuple{}                                     ()
+  Main.S02.Q4                                 Redstone.ProbeValueMiss: Redstone.ProbeValueMiss(:no_method, Main.S02.Q4, nothing)
+  Main.S02.Unit3                              Redstone.ProbeValueMiss: Redstone.ProbeValueMiss(:no_method, Main.S02.Unit3, nothing)
+  Pair{Float64, Float64}                      Redstone.ProbeValueMiss: Redstone.ProbeValueMiss(:no_method, Pair{Float64, Float64}, nothing)
+  StaticArraysCore.SVector{2, Main.S02.Q4}    Redstone.ProbeValueMiss: Redstone.ProbeValueMiss(:no_method, Main.S02.Q4, nothing)
+  Tuple{Float64, Some{Float64}}               Redstone.ProbeValueMiss: Redstone.ProbeValueMiss(:no_method, Some{Float64}, nothing)
+  Main.S02.Above1                             Redstone.DiagnosticError{Redstone.UserCodeFraming}: DiagnosticError: UserCodeFraming: the root component: `zero(Main.S02.Above1)` threw while the component's code called the probe-value chain; a method `probe_value(::Type{Main.S02.Above1})` can state i
+  Rational{Int64}                             0//1
+
+--- allocation: reconstruct 0 B, flatten! 0 B; inferred Any[Main.S02.PoseS{Float64}]

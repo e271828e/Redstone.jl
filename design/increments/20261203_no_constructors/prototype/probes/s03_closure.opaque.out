@@ -1,0 +1,21 @@
+WARNING: Imported binding Redstone.mutable_position was undeclared at import time during import to S03.
+commit: 9681d307  diff src: none
+
+--- the owed probe: `retype` on each closure type at ProbeDual
+  captures a Float64   opaque=true nleaves=1 retype → Main.S03.var"#48#49"{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}  concrete=true isbits=true
+  captures nothing     opaque=true nleaves=1 retype → itself  concrete=true isbits=true
+  captures a String    opaque=true nleaves=1 retype → itself  concrete=true isbits=false
+
+--- each closure as a port, built and run
+  captures a Float64  Constant  entry Any builds at both; ran a frame, s = 2.0
+  captures a Float64  Constant  entry F   builds at both; ran a frame, s = 2.0
+  captures a Float64  unpinned  entry Any  DiagnosticError: ConformanceFailure field_type
+  captures a Float64  unpinned  entry F    DiagnosticError: ConformanceFailure field_type
+  captures nothing    Constant  entry Any builds at both; ran a frame, s = 2.0
+  captures nothing    Constant  entry F   builds at both; ran a frame, s = 2.0
+  captures nothing    unpinned  entry Any builds at both; ran a frame, s = 2.0
+  captures nothing    unpinned  entry F   builds at both; ran a frame, s = 2.0
+  captures a String   Constant  entry Any builds at both; ran a frame, s = 2.0
+  captures a String   Constant  entry F   builds at both; ran a frame, s = 2.0
+  captures a String   unpinned  entry Any builds at both; ran a frame, s = 2.0
+  captures a String   unpinned  entry F   builds at both; ran a frame, s = 2.0

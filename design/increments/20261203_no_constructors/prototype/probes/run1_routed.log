@@ -1,0 +1,1165 @@
+WARNING: Imported binding Redstone.mutable_position was undeclared at import time during import to RedstoneTests.
+
+the flat shape of a value type (§7.1): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:155
+  Test threw exception
+  Expression: mutable_position(Gear) === nothing
+  UndefVarError: `mutable_position` not defined in `Main.RedstoneTests`
+  Suggestion: this global was defined as `Redstone.mutable_position` but not assigned a value.
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:155 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] leaves_shape()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:106
+
+the flat shape of a value type (§7.1): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:170
+  Test threw exception
+  Expression: mutable_position(Symbol) === nothing
+  UndefVarError: `mutable_position` not defined in `Main.RedstoneTests`
+  Suggestion: this global was defined as `Redstone.mutable_position` but not assigned a value.
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:170 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] leaves_shape()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:106
+
+the flat shape of a value type (§7.1): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:173
+  Test threw exception
+  Expression: mutable_position(Vector{Symbol}) == ("", Vector{Symbol})
+  UndefVarError: `mutable_position` not defined in `Main.RedstoneTests`
+  Suggestion: this global was defined as `Redstone.mutable_position` but not assigned a value.
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:173 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] leaves_shape()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:106
+
+the flat shape of a value type (§7.1): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:178
+  Test threw exception
+  Expression: mutable_position(Matrix{Float64}) == ("", Matrix{Float64})
+  UndefVarError: `mutable_position` not defined in `Main.RedstoneTests`
+  Suggestion: this global was defined as `Redstone.mutable_position` but not assigned a value.
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:178 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] leaves_shape()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:106
+
+the flat shape of a value type (§7.1): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:179
+  Test threw exception
+  Expression: mutable_position(SVector{2, Matrix{Float64}}) == ("[1]", Matrix{Float64})
+  UndefVarError: `mutable_position` not defined in `Main.RedstoneTests`
+  Suggestion: this global was defined as `Redstone.mutable_position` but not assigned a value.
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:179 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] leaves_shape()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:106
+
+the flat shape of a value type (§7.1): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:180
+  Test threw exception
+  Expression: mutable_position(SMatrix{2, 2, Matrix{Float64}, 4}) == ("[1,1]", Matrix{Float64})
+  UndefVarError: `mutable_position` not defined in `Main.RedstoneTests`
+  Suggestion: this global was defined as `Redstone.mutable_position` but not assigned a value.
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:180 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] leaves_shape()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:106
+
+the flat shape of a value type (§7.1): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:181
+  Test threw exception
+  Expression: mutable_position(HeightField) === nothing
+  UndefVarError: `mutable_position` not defined in `Main.RedstoneTests`
+  Suggestion: this global was defined as `Redstone.mutable_position` but not assigned a value.
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:181 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] leaves_shape()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:106
+
+the flat shape of a value type (§7.1): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:182
+  Test threw exception
+  Expression: mutable_position(Float64) === nothing
+  UndefVarError: `mutable_position` not defined in `Main.RedstoneTests`
+  Suggestion: this global was defined as `Redstone.mutable_position` but not assigned a value.
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:182 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] leaves_shape()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:106
+
+the flat shape of a value type (§7.1): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:187
+  Test threw exception
+  Expression: mutable_position(BigInt) == ("", BigInt)
+  UndefVarError: `mutable_position` not defined in `Main.RedstoneTests`
+  Suggestion: this global was defined as `Redstone.mutable_position` but not assigned a value.
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:187 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] leaves_shape()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:106
+
+the flat shape of a value type (§7.1): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:188
+  Test threw exception
+  Expression: mutable_position(MutableReal) == ("", MutableReal)
+  UndefVarError: `mutable_position` not defined in `Main.RedstoneTests`
+  Suggestion: this global was defined as `Redstone.mutable_position` but not assigned a value.
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:188 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] leaves_shape()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:106
+
+the flat shape of a value type (§7.1): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:189
+  Test threw exception
+  Expression: mutable_position(SVector{2, BigInt}) == ("[1]", BigInt)
+  UndefVarError: `mutable_position` not defined in `Main.RedstoneTests`
+  Suggestion: this global was defined as `Redstone.mutable_position` but not assigned a value.
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:189 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] leaves_shape()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:106
+
+the flat shape of a value type (§7.1): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:190
+  Test threw exception
+  Expression: mutable_position(Rational{BigInt}) === nothing
+  UndefVarError: `mutable_position` not defined in `Main.RedstoneTests`
+  Suggestion: this global was defined as `Redstone.mutable_position` but not assigned a value.
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:190 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] leaves_shape()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:106
+
+the flat shape of a value type (§7.1): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:195
+  Test threw exception
+  Expression: mutable_position(SizedVector{2, Float64, Vector{Float64}}) == ("", SizedVector{2, Float64, Vector{Float64}})
+  UndefVarError: `mutable_position` not defined in `Main.RedstoneTests`
+  Suggestion: this global was defined as `Redstone.mutable_position` but not assigned a value.
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:195 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] leaves_shape()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:106
+
+the flat shape of a value type (§7.1): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:197
+  Test threw exception
+  Expression: mutable_position(MVector{2, Float64}) == ("", MVector{2, Float64})
+  UndefVarError: `mutable_position` not defined in `Main.RedstoneTests`
+  Suggestion: this global was defined as `Redstone.mutable_position` but not assigned a value.
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:197 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] leaves_shape()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:106
+
+the flat shape of a value type (§7.1): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:198
+  Test threw exception
+  Expression: mutable_position(SizedVector{2, Float64, SVector{2, Float64}}) === nothing
+  UndefVarError: `mutable_position` not defined in `Main.RedstoneTests`
+  Suggestion: this global was defined as `Redstone.mutable_position` but not assigned a value.
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:198 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] leaves_shape()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_leaves.jl:106
+Test Summary:                                                                  | Pass  Error  Total  Time
+leaves                                                                         |  162     15    177  1.5s
+  a bare state is one arrival at its type, decided at generation (§9.5, D-235) |    6             6  0.0s
+  a bare state's leaves are named by their index steps alone (§13.4)           |    3             3  0.0s
+  the flat shape of a value type (§7.1)                                        |   39     15     54  1.0s
+  the dotted spelling of a flat position (§7.1, §13.4)                         |    4             4  0.0s
+  the flat round trip (§7.1)                                                   |   32            32  0.1s
+  a value whose leaves span several eltypes (§8.2)                             |   11            11  0.1s
+  the activation walk (§7.2)                                                   |   33            33  0.1s
+  the wire relation with its abstract arm (§8.2, D-236)                        |   34            34  0.1s
+RNG of the outermost testset: Random.Xoshiro(0x960b2a3237032e83, 0xe31ab2aba25fe5b0, 0x9a64fb08869d0c32, 0xef0f00a2ae994f76, 0xccbd2dd2856548c7)
+
+a static array stored in a mutable type is refused as mutable, at every site and at nominal alone (§4.4, D-237, D-263): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1024
+  Got exception outside of a @test
+  MethodError: no method matching diagnostics(::Nothing)
+  The function `diagnostics` exists, but no method is defined for this combination of argument types.
+  Closest candidates are:
+    diagnostics(!Matched::Redstone.DiagnosticError{Vector{Redstone.Diagnostic}})
+     @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/diagnostics.jl:126
+  Stacktrace:
+    [1] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1033 [inlined]
+    [2] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [3] build_port_type_refusals()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1025
+    [4] test_build()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:2977
+    [5] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:53 [inlined]
+    [6] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [7] live(name::String, f::typeof(Main.RedstoneTests.test_build))
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:53
+    [8] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:113 [inlined]
+    [9] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [10] runonly(::String, ::Vararg{String})
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:112
+   [11] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/runtests.jl:2
+   [12] include(mod::Module, _path::String)
+      @ Base ./Base.jl:309
+   [13] exec_options(opts::Base.JLOptions)
+      @ Base ./client.jl:344
+   [14] _start()
+      @ Base ./client.jl:577
+
+a walked entry whose parameters cannot follow the scalar is refused at the walk, and `Pinned` keeps it (§8.2, D-263): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1037
+  Got exception outside of a @test
+  DiagnosticError: 1 diagnostics
+    MissingProbeValue: root input `in` declares `Main.RedstoneTests.FloatBound{Float64}`, and the build synthesizes no probe value for it: a struct's probe value is its owner's to state — define `probe_value(::Type{Main.RedstoneTests.FloatBound{Float64}})` if the type is yours, or wrap it in a struct of your own and define the method on that (§9.3)
+  Stacktrace:
+    [1] build(root::Redstone.AbstractComponent; activations::Tuple{DataType, DataType})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:816
+    [2] build
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:774 [inlined]
+    [3] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1055 [inlined]
+    [4] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [5] build_port_type_refusals()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1038
+    [6] test_build()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:2977
+    [7] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:53 [inlined]
+    [8] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [9] live(name::String, f::typeof(Main.RedstoneTests.test_build))
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:53
+   [10] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:113 [inlined]
+   [11] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [12] runonly(::String, ::Vararg{String})
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:112
+   [13] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/runtests.jl:2
+   [14] include(mod::Module, _path::String)
+      @ Base ./Base.jl:309
+   [15] exec_options(opts::Base.JLOptions)
+      @ Base ./client.jl:344
+   [16] _start()
+      @ Base ./client.jl:577
+  caused by: DiagnosticError: 1 diagnostics
+    MissingProbeValue: root input `in` declares `Main.RedstoneTests.FloatBound{Float64}`, and the build synthesizes no probe value for it: a struct's probe value is its owner's to state — define `probe_value(::Type{Main.RedstoneTests.FloatBound{Float64}})` if the type is yours, or wrap it in a struct of your own and define the method on that (§9.3)
+  Stacktrace:
+    [1] cell_layout(structure::Redstone.Structure, decls::Vector{Redstone.Decls}, ::Type{Float64})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:483
+    [2] _nominal(structure::Redstone.Structure)
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:1022
+    [3] (::Redstone.var"#353#354"{Tuple{DataType, DataType}, Vector{Redstone.Diagnostic}})()
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:802
+    [4] with(::Redstone.var"#353#354"{Tuple{DataType, DataType}, Vector{Redstone.Diagnostic}}, ::Pair{Base.ScopedValues.ScopedValue{Union{Nothing, Vector{Redstone.Diagnostic}}}, Vector{Redstone.Diagnostic}})
+      @ Base.ScopedValues ./scopedvalues.jl:324
+    [5] build(root::Redstone.AbstractComponent; activations::Tuple{DataType, DataType})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:786
+    [6] build
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:774 [inlined]
+    [7] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1055 [inlined]
+    [8] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [9] build_port_type_refusals()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1038
+   [10] test_build()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:2977
+   [11] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:53 [inlined]
+   [12] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [13] live(name::String, f::typeof(Main.RedstoneTests.test_build))
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:53
+   [14] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:113 [inlined]
+   [15] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [16] runonly(::String, ::Vararg{String})
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:112
+   [17] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/runtests.jl:2
+   [18] include(mod::Module, _path::String)
+      @ Base ./Base.jl:309
+   [19] exec_options(opts::Base.JLOptions)
+      @ Base ./client.jl:344
+   [20] _start()
+      @ Base ./client.jl:577
+
+a root input of each walked kind is valued from its parts, then lifted to the activation (§9.3, D-501): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1069
+  Got exception outside of a @test
+  DiagnosticError: 1 diagnostics
+    MissingProbeValue: root input `in` declares `StaticArraysCore.SVector{2, Main.RedstoneTests.WithDefault}`, and the build synthesizes no probe value for it: it holds the struct `Main.RedstoneTests.WithDefault`, and a struct's probe value is its owner's to state — define `probe_value(::Type{Main.RedstoneTests.WithDefault})` if the type is yours, or wrap it in a struct of your own and define the method on that (§9.3)
+  Stacktrace:
+    [1] build(root::Redstone.AbstractComponent; activations::Tuple{DataType, DataType})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:816
+    [2] build
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:774 [inlined]
+    [3] probed_values(P::Type)
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:948
+    [4] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1083 [inlined]
+    [5] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [6] build_port_type_refusals()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1073
+    [7] test_build()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:2977
+    [8] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:53 [inlined]
+    [9] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [10] live(name::String, f::typeof(Main.RedstoneTests.test_build))
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:53
+   [11] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:113 [inlined]
+   [12] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [13] runonly(::String, ::Vararg{String})
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:112
+   [14] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/runtests.jl:2
+   [15] include(mod::Module, _path::String)
+      @ Base ./Base.jl:309
+   [16] exec_options(opts::Base.JLOptions)
+      @ Base ./client.jl:344
+   [17] _start()
+      @ Base ./client.jl:577
+  caused by: DiagnosticError: 1 diagnostics
+    MissingProbeValue: root input `in` declares `StaticArraysCore.SVector{2, Main.RedstoneTests.WithDefault}`, and the build synthesizes no probe value for it: it holds the struct `Main.RedstoneTests.WithDefault`, and a struct's probe value is its owner's to state — define `probe_value(::Type{Main.RedstoneTests.WithDefault})` if the type is yours, or wrap it in a struct of your own and define the method on that (§9.3)
+  Stacktrace:
+    [1] cell_layout(structure::Redstone.Structure, decls::Vector{Redstone.Decls}, ::Type{Float64})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:483
+    [2] _nominal(structure::Redstone.Structure)
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:1022
+    [3] (::Redstone.var"#353#354"{Tuple{DataType, DataType}, Vector{Redstone.Diagnostic}})()
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:802
+    [4] with(::Redstone.var"#353#354"{Tuple{DataType, DataType}, Vector{Redstone.Diagnostic}}, ::Pair{Base.ScopedValues.ScopedValue{Union{Nothing, Vector{Redstone.Diagnostic}}}, Vector{Redstone.Diagnostic}})
+      @ Base.ScopedValues ./scopedvalues.jl:324
+    [5] build(root::Redstone.AbstractComponent; activations::Tuple{DataType, DataType})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:786
+    [6] build
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:774 [inlined]
+    [7] probed_values(P::Type)
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:948
+    [8] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1083 [inlined]
+    [9] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [10] build_port_type_refusals()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1073
+   [11] test_build()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:2977
+   [12] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:53 [inlined]
+   [13] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [14] live(name::String, f::typeof(Main.RedstoneTests.test_build))
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:53
+   [15] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:113 [inlined]
+   [16] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [17] runonly(::String, ::Vararg{String})
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:112
+   [18] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/runtests.jl:2
+   [19] include(mod::Module, _path::String)
+      @ Base ./Base.jl:309
+   [20] exec_options(opts::Base.JLOptions)
+      @ Base ./client.jl:344
+   [21] _start()
+      @ Base ./client.jl:577
+
+a parametric type with no `T()` of its own takes its unparameterized name's, where that is of the declared type (§9.3, D-503): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1101
+  Got exception outside of a @test
+  DiagnosticError: 1 diagnostics
+    MissingProbeValue: root input `in` declares `Main.RedstoneTests.RQuat{Float64}`, and the build synthesizes no probe value for it: a struct's probe value is its owner's to state — define `probe_value(::Type{Main.RedstoneTests.RQuat{Float64}})` if the type is yours, or wrap it in a struct of your own and define the method on that (§9.3)
+  Stacktrace:
+    [1] build(root::Redstone.AbstractComponent; activations::Tuple{DataType, DataType})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:816
+    [2] build
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:774 [inlined]
+    [3] probed_values(P::Type)
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:948
+    [4] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1113 [inlined]
+    [5] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [6] build_port_type_refusals()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1105
+    [7] test_build()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:2977
+    [8] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:53 [inlined]
+    [9] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [10] live(name::String, f::typeof(Main.RedstoneTests.test_build))
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:53
+   [11] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:113 [inlined]
+   [12] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [13] runonly(::String, ::Vararg{String})
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:112
+   [14] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/runtests.jl:2
+   [15] include(mod::Module, _path::String)
+      @ Base ./Base.jl:309
+   [16] exec_options(opts::Base.JLOptions)
+      @ Base ./client.jl:344
+   [17] _start()
+      @ Base ./client.jl:577
+  caused by: DiagnosticError: 1 diagnostics
+    MissingProbeValue: root input `in` declares `Main.RedstoneTests.RQuat{Float64}`, and the build synthesizes no probe value for it: a struct's probe value is its owner's to state — define `probe_value(::Type{Main.RedstoneTests.RQuat{Float64}})` if the type is yours, or wrap it in a struct of your own and define the method on that (§9.3)
+  Stacktrace:
+    [1] cell_layout(structure::Redstone.Structure, decls::Vector{Redstone.Decls}, ::Type{Float64})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:483
+    [2] _nominal(structure::Redstone.Structure)
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:1022
+    [3] (::Redstone.var"#353#354"{Tuple{DataType, DataType}, Vector{Redstone.Diagnostic}})()
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:802
+    [4] with(::Redstone.var"#353#354"{Tuple{DataType, DataType}, Vector{Redstone.Diagnostic}}, ::Pair{Base.ScopedValues.ScopedValue{Union{Nothing, Vector{Redstone.Diagnostic}}}, Vector{Redstone.Diagnostic}})
+      @ Base.ScopedValues ./scopedvalues.jl:324
+    [5] build(root::Redstone.AbstractComponent; activations::Tuple{DataType, DataType})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:786
+    [6] build
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:774 [inlined]
+    [7] probed_values(P::Type)
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:948
+    [8] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1113 [inlined]
+    [9] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [10] build_port_type_refusals()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1105
+   [11] test_build()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:2977
+   [12] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:53 [inlined]
+   [13] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [14] live(name::String, f::typeof(Main.RedstoneTests.test_build))
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:53
+   [15] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:113 [inlined]
+   [16] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [17] runonly(::String, ::Vararg{String})
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:112
+   [18] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/runtests.jl:2
+   [19] include(mod::Module, _path::String)
+      @ Base ./Base.jl:309
+   [20] exec_options(opts::Base.JLOptions)
+      @ Base ./client.jl:344
+   [21] _start()
+      @ Base ./client.jl:577
+
+a vararg method states no default, on the type's own branch and on its name's, and the chain goes on (§9.3, D-505): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1140
+  Test threw exception
+  Expression: probed_values(Vec3{Float64}) === (Vec3(0.0, 0.0, 0.0), Vec3(ProbeDual(0.0), ProbeDual(0.0), ProbeDual(0.0)))
+  DiagnosticError: 1 diagnostics
+    MissingProbeValue: root input `in` declares `Main.RedstoneTests.Vec3{Float64}`, and the build synthesizes no probe value for it: a struct's probe value is its owner's to state — define `probe_value(::Type{Main.RedstoneTests.Vec3{Float64}})` if the type is yours, or wrap it in a struct of your own and define the method on that (§9.3)
+  Stacktrace:
+   [1] build(root::Redstone.AbstractComponent; activations::Tuple{DataType, DataType})
+     @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:816
+   [2] build
+     @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:774 [inlined]
+   [3] probed_values(P::Type)
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:948
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1140 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [7] build_port_type_refusals()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1136
+  caused by: DiagnosticError: 1 diagnostics
+    MissingProbeValue: root input `in` declares `Main.RedstoneTests.Vec3{Float64}`, and the build synthesizes no probe value for it: a struct's probe value is its owner's to state — define `probe_value(::Type{Main.RedstoneTests.Vec3{Float64}})` if the type is yours, or wrap it in a struct of your own and define the method on that (§9.3)
+  Stacktrace:
+    [1] cell_layout(structure::Redstone.Structure, decls::Vector{Redstone.Decls}, ::Type{Float64})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:483
+    [2] _nominal(structure::Redstone.Structure)
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:1022
+    [3] (::Redstone.var"#353#354"{Tuple{DataType, DataType}, Vector{Redstone.Diagnostic}})()
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:802
+    [4] with(::Redstone.var"#353#354"{Tuple{DataType, DataType}, Vector{Redstone.Diagnostic}}, ::Pair{Base.ScopedValues.ScopedValue{Union{Nothing, Vector{Redstone.Diagnostic}}}, Vector{Redstone.Diagnostic}})
+      @ Base.ScopedValues ./scopedvalues.jl:324
+    [5] build(root::Redstone.AbstractComponent; activations::Tuple{DataType, DataType})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:786
+    [6] build
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:774 [inlined]
+    [7] probed_values(P::Type)
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:948
+    [8] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+    [9] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1140 [inlined]
+   [10] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [11] build_port_type_refusals()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1136
+
+a vararg method states no default, on the type's own branch and on its name's, and the chain goes on (§9.3, D-505): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1143
+  Test threw exception
+  Expression: probed_values(Flat3) === (Flat3(0.0, 0.0, 0.0), Flat3(0.0, 0.0, 0.0))
+  DiagnosticError: 1 diagnostics
+    MissingProbeValue: root input `in` declares `Main.RedstoneTests.Flat3`, and the build synthesizes no probe value for it: a struct's probe value is its owner's to state — define `probe_value(::Type{Main.RedstoneTests.Flat3})` if the type is yours, or wrap it in a struct of your own and define the method on that (§9.3)
+  Stacktrace:
+   [1] build(root::Redstone.AbstractComponent; activations::Tuple{DataType, DataType})
+     @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:816
+   [2] build
+     @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:774 [inlined]
+   [3] probed_values(P::Type)
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:948
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1143 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [7] build_port_type_refusals()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1136
+  caused by: DiagnosticError: 1 diagnostics
+    MissingProbeValue: root input `in` declares `Main.RedstoneTests.Flat3`, and the build synthesizes no probe value for it: a struct's probe value is its owner's to state — define `probe_value(::Type{Main.RedstoneTests.Flat3})` if the type is yours, or wrap it in a struct of your own and define the method on that (§9.3)
+  Stacktrace:
+    [1] cell_layout(structure::Redstone.Structure, decls::Vector{Redstone.Decls}, ::Type{Float64})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:483
+    [2] _nominal(structure::Redstone.Structure)
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:1022
+    [3] (::Redstone.var"#353#354"{Tuple{DataType, DataType}, Vector{Redstone.Diagnostic}})()
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:802
+    [4] with(::Redstone.var"#353#354"{Tuple{DataType, DataType}, Vector{Redstone.Diagnostic}}, ::Pair{Base.ScopedValues.ScopedValue{Union{Nothing, Vector{Redstone.Diagnostic}}}, Vector{Redstone.Diagnostic}})
+      @ Base.ScopedValues ./scopedvalues.jl:324
+    [5] build(root::Redstone.AbstractComponent; activations::Tuple{DataType, DataType})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:786
+    [6] build
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:774 [inlined]
+    [7] probed_values(P::Type)
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:948
+    [8] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+    [9] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1143 [inlined]
+   [10] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [11] build_port_type_refusals()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1136
+
+a vararg method states no default, on the type's own branch and on its name's, and the chain goes on (§9.3, D-505): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1145
+  Test threw exception
+  Expression: first(probed_values(Halved{Float64})) === Halved(0.25, 0.25)
+  DiagnosticError: 1 diagnostics
+    MissingProbeValue: root input `in` declares `Main.RedstoneTests.Halved{Float64}`, and the build synthesizes no probe value for it: a struct's probe value is its owner's to state — define `probe_value(::Type{Main.RedstoneTests.Halved{Float64}})` if the type is yours, or wrap it in a struct of your own and define the method on that (§9.3)
+  Stacktrace:
+   [1] build(root::Redstone.AbstractComponent; activations::Tuple{DataType, DataType})
+     @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:816
+   [2] build
+     @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:774 [inlined]
+   [3] probed_values(P::Type)
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:948
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1145 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [7] build_port_type_refusals()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1136
+  caused by: DiagnosticError: 1 diagnostics
+    MissingProbeValue: root input `in` declares `Main.RedstoneTests.Halved{Float64}`, and the build synthesizes no probe value for it: a struct's probe value is its owner's to state — define `probe_value(::Type{Main.RedstoneTests.Halved{Float64}})` if the type is yours, or wrap it in a struct of your own and define the method on that (§9.3)
+  Stacktrace:
+    [1] cell_layout(structure::Redstone.Structure, decls::Vector{Redstone.Decls}, ::Type{Float64})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:483
+    [2] _nominal(structure::Redstone.Structure)
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:1022
+    [3] (::Redstone.var"#353#354"{Tuple{DataType, DataType}, Vector{Redstone.Diagnostic}})()
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:802
+    [4] with(::Redstone.var"#353#354"{Tuple{DataType, DataType}, Vector{Redstone.Diagnostic}}, ::Pair{Base.ScopedValues.ScopedValue{Union{Nothing, Vector{Redstone.Diagnostic}}}, Vector{Redstone.Diagnostic}})
+      @ Base.ScopedValues ./scopedvalues.jl:324
+    [5] build(root::Redstone.AbstractComponent; activations::Tuple{DataType, DataType})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:786
+    [6] build
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:774 [inlined]
+    [7] probed_values(P::Type)
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:948
+    [8] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+    [9] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1145 [inlined]
+   [10] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [11] build_port_type_refusals()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1136
+
+a miss names the face, the declared type and the type it failed on, collected (§9.3, D-501): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1152
+  Expression: d isa MissingProbeValue && (d.reason === :refused && path(d) == "")
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1152 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] build_port_type_refusals()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1150
+
+a miss names the face, the declared type and the type it failed on, collected (§9.3, D-501): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1154
+  Test threw exception
+  Expression: d.cause isa ArgumentError
+  FieldError: type Redstone.MissingProbeValue has no field `cause`, available fields: `face`, `declared`, `reason`, `inner`, `observed`
+  Stacktrace:
+   [1] getproperty
+     @ ./Base_compiler.jl:57 [inlined]
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1154 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] build_port_type_refusals()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1150
+
+a miss names the face, the declared type and the type it failed on, collected (§9.3, D-501): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1159
+  Expression: d isa MissingProbeValue && d.reason === :refused
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1159 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] build_port_type_refusals()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1150
+
+a miss names the face, the declared type and the type it failed on, collected (§9.3, D-501): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1148
+  Got exception outside of a @test
+  MethodError: no method matching diagnostics(::Redstone.DiagnosticError{Redstone.UserCodeFraming})
+  The function `diagnostics` exists, but no method is defined for this combination of argument types.
+  Closest candidates are:
+    diagnostics(!Matched::Redstone.DiagnosticError{Vector{Redstone.Diagnostic}})
+     @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/diagnostics.jl:126
+  Stacktrace:
+    [1] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1164 [inlined]
+    [2] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [3] build_port_type_refusals()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1150
+    [4] test_build()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:2977
+    [5] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:53 [inlined]
+    [6] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [7] live(name::String, f::typeof(Main.RedstoneTests.test_build))
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:53
+    [8] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:113 [inlined]
+    [9] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [10] runonly(::String, ::Vararg{String})
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:112
+   [11] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/runtests.jl:2
+   [12] include(mod::Module, _path::String)
+      @ Base ./Base.jl:309
+   [13] exec_options(opts::Base.JLOptions)
+      @ Base ./client.jl:344
+   [14] _start()
+      @ Base ./client.jl:577
+
+an author's method that throws inside the chain is framed, naming the face and the method (§9.3, §13.2): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1209
+  Got exception outside of a @test
+  MethodError: no method matching diagnostic(::Redstone.DiagnosticError{Vector{Redstone.Diagnostic}})
+  The function `diagnostic` exists, but no method is defined for this combination of argument types.
+  Closest candidates are:
+    diagnostic(!Matched::Redstone.DiagnosticError{<:Redstone.Diagnostic})
+     @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/diagnostics.jl:123
+    diagnostic(!Matched::Redstone.StepError{<:Redstone.Diagnostic})
+     @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/diagnostics.jl:261
+  Stacktrace:
+    [1] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1218 [inlined]
+    [2] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [3] build_port_type_refusals()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1211
+    [4] test_build()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:2977
+    [5] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:53 [inlined]
+    [6] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [7] live(name::String, f::typeof(Main.RedstoneTests.test_build))
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:53
+    [8] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:113 [inlined]
+    [9] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [10] runonly(::String, ::Vararg{String})
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:112
+   [11] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/runtests.jl:2
+   [12] include(mod::Module, _path::String)
+      @ Base ./Base.jl:309
+   [13] exec_options(opts::Base.JLOptions)
+      @ Base ./client.jl:344
+   [14] _start()
+      @ Base ./client.jl:577
+
+the lift's constructor that refuses the activation's scalar is framed with the face (§9.3, §13.2): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1232
+  Test threw exception
+  Expression: build(fed(Probed{FloatOnly{Float64}}(), :q)) isa Build
+  DiagnosticError: 1 diagnostics
+    MissingProbeValue: root input `in` declares `Main.RedstoneTests.FloatOnly{Float64}`, and the build synthesizes no probe value for it: a struct's probe value is its owner's to state — define `probe_value(::Type{Main.RedstoneTests.FloatOnly{Float64}})` if the type is yours, or wrap it in a struct of your own and define the method on that (§9.3)
+  Stacktrace:
+   [1] build(root::Redstone.AbstractComponent; activations::Tuple{})
+     @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:816
+   [2] build
+     @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:774 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+   [4] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1232 [inlined]
+   [5] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [6] build_port_type_refusals()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1232
+  caused by: DiagnosticError: 1 diagnostics
+    MissingProbeValue: root input `in` declares `Main.RedstoneTests.FloatOnly{Float64}`, and the build synthesizes no probe value for it: a struct's probe value is its owner's to state — define `probe_value(::Type{Main.RedstoneTests.FloatOnly{Float64}})` if the type is yours, or wrap it in a struct of your own and define the method on that (§9.3)
+  Stacktrace:
+    [1] cell_layout(structure::Redstone.Structure, decls::Vector{Redstone.Decls}, ::Type{Float64})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:483
+    [2] _nominal(structure::Redstone.Structure)
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:1022
+    [3] (::Redstone.var"#353#354"{Tuple{}, Vector{Redstone.Diagnostic}})()
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:802
+    [4] with(::Redstone.var"#353#354"{Tuple{}, Vector{Redstone.Diagnostic}}, ::Pair{Base.ScopedValues.ScopedValue{Union{Nothing, Vector{Redstone.Diagnostic}}}, Vector{Redstone.Diagnostic}})
+      @ Base.ScopedValues ./scopedvalues.jl:324
+    [5] build(root::Redstone.AbstractComponent; activations::Tuple{})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:786
+    [6] build
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:774 [inlined]
+    [7] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+    [8] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1232 [inlined]
+    [9] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [10] build_port_type_refusals()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1232
+
+the lift's constructor that refuses the activation's scalar is framed with the face (§9.3, §13.2): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1229
+  Got exception outside of a @test
+  MethodError: no method matching diagnostic(::Redstone.DiagnosticError{Vector{Redstone.Diagnostic}})
+  The function `diagnostic` exists, but no method is defined for this combination of argument types.
+  Closest candidates are:
+    diagnostic(!Matched::Redstone.DiagnosticError{<:Redstone.Diagnostic})
+     @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/diagnostics.jl:123
+    diagnostic(!Matched::Redstone.StepError{<:Redstone.Diagnostic})
+     @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/diagnostics.jl:261
+  Stacktrace:
+    [1] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1233 [inlined]
+    [2] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [3] build_port_type_refusals()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1232
+    [4] test_build()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:2977
+    [5] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:53 [inlined]
+    [6] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [7] live(name::String, f::typeof(Main.RedstoneTests.test_build))
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:53
+    [8] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:113 [inlined]
+    [9] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [10] runonly(::String, ::Vararg{String})
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:112
+   [11] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/runtests.jl:2
+   [12] include(mod::Module, _path::String)
+      @ Base ./Base.jl:309
+   [13] exec_options(opts::Base.JLOptions)
+      @ Base ./client.jl:344
+   [14] _start()
+      @ Base ./client.jl:577
+
+a component's code that calls the chain is framed at its path, with no face (§9.3, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1253
+  Expression: d.fn == "PartialDefault" && (d.inner === PartialDefault && d.cause isa UndefKeywordError)
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1253 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] build_port_type_refusals()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1251
+  Dual sweep: 156 covered, 63 skipped, 120 refused at nominal, in 24.3 s
+Test Summary:                                                                                                                                                                       | Pass  Fail  Error  Total   Time
+build                                                                                                                                                                               |  509     3     12    524  59.4s
+  the probe rejects malformed components (§9.3)                                                                                                                                     |    7                   7   2.3s
+  a stage returning bare `(;)` is dead, whichever position (§5.2, §9.3)                                                                                                             |    4                   4   0.3s
+  a throw out of a probed function is framed with the method, the bundle and the inputs (§13.2, D-248)                                                                              |   10                  10   0.4s
+  a throw out of a declaration is framed with the walk's path (§13.2, D-248)                                                                                                        |    5                   5   0.0s
+  a bundle field the bundle lacks is `BundleFieldError`, classified (§13.2)                                                                                                         |   16                  16   0.2s
+  the match is by the bundle's own type (§13.2)                                                                                                                                     |    2                   2   0.0s
+  a carrier and an interrupt pass through the frame unwrapped (§13.2, D-248)                                                                                                        |    2                   2   0.0s
+  `classify_bundle_field`'s three classes (§5.2, Appendix B)                                                                                                                        |    5                   5   0.0s
+  the legal sets are Appendix B's eight rows (§5.2)                                                                                                                                 |    1                   1   0.0s
+  the schedule follows the feedthrough graph (§5.3)                                                                                                                                 |    3                   3   1.0s
+  the nominal evaluation's products are names and an order (§9.1, D-253, D-261)                                                                                                     |    9                   9   0.3s
+  an algebraic loop is a build error (§5.5)                                                                                                                                         |    4                   4   0.1s
+  each cluster is one diagnostic and the tail is in none (§13.8, D-012)                                                                                                             |    7                   7   0.1s
+  two clusters joined by a one-way wire are two diagnostics, the wire in neither (§13.8, D-012)                                                                                     |    6                   6   0.1s
+  a self-wire is a one-member cluster with its wire (§13.8)                                                                                                                         |    2                   2   0.1s
+  a tangle is one cluster with every wire among its members (§13.8, D-012)                                                                                                          |    2                   2   0.0s
+  a loop through a hop stage 2 does not route is refused all the same, and carries no verdict (§5.3, §13.8, D-493)                                                                  |    4                   4   0.0s
+  a cycle among discrete members is refused as any other (§5.5, §13.8)                                                                                                              |    3                   3   0.1s
+  a state or mode field is exposed by returning it from stage 1 (§5.3, D-252)                                                                                                       |    3                   3   0.6s
+  a loop closes through a stage-1 port carrying the state vector (§5.3, §5.5)                                                                                                       |    3                   3   0.4s
+  a declared port no stage returns is refused at every home (§8.3, D-252)                                                                                                           |    3                   3   0.3s
+  a port is produced by one stage (§8.3)                                                                                                                                            |    2                   2   0.2s
+  a pinned declaration of a walking field is refused at the stage-1 port check (§9.5, D-263)                                                                                        |    1                   1   0.1s
+  two consumers of one root input declare one concrete type (§8.2, D-168)                                                                                                           |   11                  11   0.8s
+  an abstract entry takes any concrete producer below it (§4.4, §8.2, D-236)                                                                                                        |   12                  12   4.5s
+  a root input with no concrete entry is refused (§8.2, D-236)                                                                                                                      |    6                   6   0.1s
+  an abstract co-consumer votes but does not type a root input (§8.2, D-236)                                                                                                        |    6                   6   0.2s
+  the walk clause fails at the first nominal build (§8.2, D-236)                                                                                                                    |   18                  18   0.6s
+  the wire pass collects to the structure step's barrier (§13.1, D-229, D-236)                                                                                                      |    7                   7   0.1s
+  a bundle's field names are part of the entry's type (§6.1, D-238)                                                                                                                 |    5                   5   0.1s
+  a mutable port, a handle at root and a misplaced stop request are refused (§4.4, §13.5, D-237, D-316)                                                                             |   21                  21   0.6s
+  a static array stored in a mutable type is refused as mutable, at every site and at nominal alone (§4.4, D-237, D-263)                                                            |   12            1     13   0.5s
+  a walked entry whose parameters cannot follow the scalar is refused at the walk, and `Pinned` keeps it (§8.2, D-263)                                                              |    4            1      5   0.7s
+  a root input of each walked kind is valued from its parts, then lifted to the activation (§9.3, D-501)                                                                            |   12            1     13   1.3s
+  a parametric type with no `T()` of its own takes its unparameterized name's, where that is of the declared type (§9.3, D-503)                                                     |    4            1      5   0.1s
+  a vararg method states no default, on the type's own branch and on its name's, and the chain goes on (§9.3, D-505)                                                                |    3            3      6   0.2s
+  a miss names the face, the declared type and the type it failed on, collected (§9.3, D-501)                                                                                       |    2     2      2      6   0.8s
+  an author's method that throws inside the chain is framed, naming the face and the method (§9.3, §13.2)                                                                           |    3            1      4   0.2s
+  the lift's constructor that refuses the activation's scalar is framed with the face (§9.3, §13.2)                                                                                 |                 2      2   0.1s
+  a component's code that calls the chain is framed at its path, with no face (§9.3, §13.2)                                                                                         |    1     1             2   0.0s
+  an opaque leaf is accepted by identity alone (D-237)                                                                                                                              |    5                   5   0.8s
+  the layout rosters every `StopFlag` port, aligned with its buffer, with its reason (§9.7, §13.5, D-316)                                                                           |    8                   8   0.5s
+  the layout aliases every assembly output face onto its producer's cell, and a primitive input face reads through its terminal producer (§9.2, D-210, D-261, D-315)                |    4                   4   0.2s
+  an enum port is one pinned leaf of its own eltype (§4.1, §8.2)                                                                                                                    |    6                   6   1.7s
+  an enum root input is synthesized as the first instance (§9.3, D-051)                                                                                                             |    3                   3   0.6s
+  an enum mode is returned from stage 1 (§11.2)                                                                                                                                     |    3                   3   0.5s
+  a Symbol port is one opaque leaf, with no synthesis at a root (§4.3, §8.2, D-243)                                                                                                 |    5                   5   1.4s
+  tier is read off the store (§8.2, D-263)                                                                                                                                          |   86                  86   0.6s
+  a store field is isbits or a Symbol, checked field by field (§7.3, D-231)                                                                                                         |    2                   2   0.1s
+  a bare store is one leaf, checked against its tier's vocabulary (§7.1, §7.3, §8.2)                                                                                                |    4                   4   0.2s
+  a bare declaration's return is held to its own type (§9.5)                                                                                                                        |    4                   4   0.3s
+  `(;)` is no store spelling, refused before the stores are read (§8.2, §9.1)                                                                                                       |    2                   2   0.1s
+  a bare contract is one port keyed by its default face in every pair (§8.2, §9.1, D-437)                                                                                           |   30                  30   2.3s
+  a bare port's return is its value, held to its type alone (§9.3, §9.5, D-437)                                                                                                     |    3                   3   0.1s
+  the shape, never the key, picks the law: a named `y` is the author's (D-437, D-438)                                                                                               |    4                   4   0.0s
+  a loop through bare ports is named on the default faces (§13.8, D-437)                                                                                                            |    1                   1   0.0s
+  an x_init field is a Float64 or an SArray of them, flat (§7.1, §8.2, D-094)                                                                                                       |    2                   2   0.0s
+  every structure-step pass that ran merges into one throw (§13.1, D-229)                                                                                                           |    1                   1   0.0s
+  a carrier leaving the door past the structure step holds the complete structure (§13.2, §13.9, D-434)                                                                             |   11                  11   0.2s
+  a mixed-leaf port embeds leaf by leaf (§4.1, §9.4, D-238)                                                                                                                         |    1                   1   0.2s
+  embed-accept keeps the constant branch legal (D-238)                                                                                                                              |    6                   6   0.7s
+  a non-nominal activation is derived from the nominal one; frozen products carry (§9.4)                                                                                            |   11                  11   0.4s
+  concurrent first requests share one activation (§9.4's torn-state guarantee)                                                                                                      |    3                   3   0.1s
+  a new component type compiles none of the declaration layer (§9.7, D-289)                                                                                                         |    1                   1   0.1s
+  nor does a new root type (§9.7, D-289)                                                                                                                                            |    1                   1   0.0s
+  nor does a root that fans an input (§9.7, D-289)                                                                                                                                  |    1                   1   0.1s
+  nor does a new activation scalar, for the functions that take none (§9.7, D-289, D-315)                                                                                           |    1                   1   0.8s
+  every component gets a `Dual` activation in CI (§9.4, D-099)                                                                                                                      |    5                   5  24.3s
+  a warning raised inside a declaration body lands on the Build and is logged once at return (§9.1, D-250)                                                                          |   12                  12   0.1s
+  a step that throws carries its warnings beside the collection (§9.1, D-250)                                                                                                       |    7                   7   0.0s
+  the empty selection lands on the Build (§8.8, D-251)                                                                                                                              |    7                   7   0.0s
+  warnings(sim) concatenates its artifacts' lists (§9.2, D-250)                                                                                                                     |    4                   4   0.2s
+  outside a build the helper logs directly (D-250)                                                                                                                                  |    1                   1   0.0s
+  the helper refuses an error-severity kind (D-250)                                                                                                                                 |    1                   1   0.0s
+  a `NoFeedthrough` face adds no feedthrough edge, so a loop through it builds and the unmarked one is refused (§5.3, §8.2, §13.8)                                                  |    3                   3   0.3s
+  `y_feedthrough` receives the unmarked faces and the update every face, this instant's (§5.2, §8.2)                                                                                |    5                   5   0.7s
+  a stage-2 read of a marked face is `BundleFieldError` `:no_feedthrough`, at the probe and at run time (§5.2, §8.2, §13.2)                                                         |   10                  10   3.4s
+  `:no_feedthrough` names only a marked face read off `y_feedthrough`'s `u`: a read of `u` where no input is declared, or of the author's own tuple, is not one (§5.2, §8.2, §13.2) |    3                   3   0.8s
+  the mark is refused on an output and below the top of an entry (§8.2, D-265)                                                                                                      |    3                   3   0.0s
+  a marker written without its type is refused as one, never read as an abstract entry (§8.2)                                                                                       |    8                   8   0.0s
+RNG of the outermost testset: Random.Xoshiro(0x960b2a3237032e83, 0xe31ab2aba25fe5b0, 0x9a64fb08869d0c32, 0xef0f00a2ae994f76, 0xccbd2dd2856548c7)
+
+diagnostic kinds (§13.2, Appendix C, D-214, D-215): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_diagnostics.jl:304
+  Got exception outside of a @test
+  MethodError: no method matching Redstone.MissingProbeValue(; face::Symbol, declared::DataType, reason::Symbol, inner::DataType, cause::ArgumentError)
+  This method does not support all of the given keyword arguments (and may not support any).
+  Closest candidates are:
+    Redstone.MissingProbeValue(!Matched::Symbol, !Matched::Any, !Matched::Symbol, !Matched::Any, !Matched::Any) got unsupported keyword arguments "face", "declared", "reason", "inner", "cause"
+     @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/diagnostics.jl:834
+    Redstone.MissingProbeValue(!Matched::Any, !Matched::Any, !Matched::Any, !Matched::Any, !Matched::Any) got unsupported keyword arguments "face", "declared", "reason", "inner", "cause"
+     @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/diagnostics.jl:834
+    Redstone.MissingProbeValue(; face, declared, reason, inner, observed) got unsupported keyword argument "cause"
+     @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/diagnostics.jl:833
+  Stacktrace:
+    [1] kwerr(kw::@NamedTuple{face::Symbol, declared::DataType, reason::Symbol, inner::DataType, cause::ArgumentError}, args::Type)
+      @ Base ./error.jl:175
+    [2] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_diagnostics.jl:314 [inlined]
+    [3] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [4] diagnostics_kind_set()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_diagnostics.jl:308
+    [5] test_diagnostics
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_diagnostics.jl:1724 [inlined]
+    [6] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:53 [inlined]
+    [7] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [8] live(name::String, f::typeof(Main.RedstoneTests.test_diagnostics))
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:53
+    [9] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:113 [inlined]
+   [10] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [11] runonly(::String, ::Vararg{String})
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:112
+   [12] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/runtests.jl:2
+   [13] include(mod::Module, _path::String)
+      @ Base ./Base.jl:309
+   [14] exec_options(opts::Base.JLOptions)
+      @ Base ./client.jl:344
+   [15] _start()
+      @ Base ./client.jl:577
+
+rendering: the carrier compiler-style, the didactic style (§13.1, §13.2): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_diagnostics.jl:843
+  Got exception outside of a @test
+  MethodError: no method matching Redstone.MissingProbeValue(; face::Symbol, declared::DataType, reason::Symbol, inner::DataType, cause::ArgumentError)
+  This method does not support all of the given keyword arguments (and may not support any).
+  Closest candidates are:
+    Redstone.MissingProbeValue(!Matched::Symbol, !Matched::Any, !Matched::Symbol, !Matched::Any, !Matched::Any) got unsupported keyword arguments "face", "declared", "reason", "inner", "cause"
+     @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/diagnostics.jl:834
+    Redstone.MissingProbeValue(!Matched::Any, !Matched::Any, !Matched::Any, !Matched::Any, !Matched::Any) got unsupported keyword arguments "face", "declared", "reason", "inner", "cause"
+     @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/diagnostics.jl:834
+    Redstone.MissingProbeValue(; face, declared, reason, inner, observed) got unsupported keyword argument "cause"
+     @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/diagnostics.jl:833
+  Stacktrace:
+    [1] kwerr(kw::@NamedTuple{face::Symbol, declared::DataType, reason::Symbol, inner::DataType, cause::ArgumentError}, args::Type)
+      @ Base ./error.jl:175
+    [2] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_diagnostics.jl:1260 [inlined]
+    [3] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [4] diagnostics_kind_set()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_diagnostics.jl:846
+    [5] test_diagnostics
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_diagnostics.jl:1724 [inlined]
+    [6] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:53 [inlined]
+    [7] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [8] live(name::String, f::typeof(Main.RedstoneTests.test_diagnostics))
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:53
+    [9] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:113 [inlined]
+   [10] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [11] runonly(::String, ::Vararg{String})
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:112
+   [12] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/runtests.jl:2
+   [13] include(mod::Module, _path::String)
+      @ Base ./Base.jl:309
+   [14] exec_options(opts::Base.JLOptions)
+      @ Base ./client.jl:344
+   [15] _start()
+      @ Base ./client.jl:577
+Test Summary:                                                                                  | Pass  Error  Total  Time
+diagnostics                                                                                    |  148      2    150  2.0s
+  a bad datum is tolerated: catch, stage nothing, report, continue (§11.6)                     |    4             4  1.3s
+  the ring's bound is the rate limit: 16 retained, excess to the counts (§11.8)                |    3             3  0.1s
+  a quiet publication allocates the capture, the status vector and the snapshot (§11.8, D-241) |    2             2  0.0s
+  the status: the delta rides one snapshot, totals ride every one (§11.8, §11.2)               |    8             8  0.0s
+  liveness: heartbeat and task_state ride the device's record (§11.8, §12.2, §12.4)            |    3             3  0.1s
+  the run's-end sweep: past the final frame top, loud rather than lost (§11.8, §12.4)          |    2             2  0.1s
+  totals count since the run began: `run!` after `step!` keeps the account (§11.8)             |    3             3  0.0s
+  the run's-end sweep presents what the ring refused as a count (§11.8, §12.4)                 |    4             4  0.1s
+  the cell is kind-generic: mixed rings, per-kind suppression (§11.8, §13.2)                   |   14            14  0.0s
+  the heartbeat rides in the cell, stored by the handle primitives (§11.8, §12.2)              |    3             3  0.0s
+  diagnostic kinds (§13.2, Appendix C, D-214, D-215)                                           |           1      1  0.1s
+  rendering: the carrier compiler-style, the didactic style (§13.1, §13.2)                     |  102      1    103  0.1s
+RNG of the outermost testset: Random.Xoshiro(0x960b2a3237032e83, 0xe31ab2aba25fe5b0, 0x9a64fb08869d0c32, 0xef0f00a2ae994f76, 0xccbd2dd2856548c7)
+Test Summary:                                                                                                                                                                         | Pass  Fail  Error  Total     Time
+selected                                                                                                                                                                              |  819     3     29    851  1m17.6s
+  leaves                                                                                                                                                                              |  162           15    177     1.5s
+    a bare state is one arrival at its type, decided at generation (§9.5, D-235)                                                                                                      |    6                   6     0.0s
+    a bare state's leaves are named by their index steps alone (§13.4)                                                                                                                |    3                   3     0.0s
+    the flat shape of a value type (§7.1)                                                                                                                                             |   39           15     54     1.0s
+    the dotted spelling of a flat position (§7.1, §13.4)                                                                                                                              |    4                   4     0.0s
+    the flat round trip (§7.1)                                                                                                                                                        |   32                  32     0.1s
+    a value whose leaves span several eltypes (§8.2)                                                                                                                                  |   11                  11     0.1s
+    the activation walk (§7.2)                                                                                                                                                        |   33                  33     0.1s
+    the wire relation with its abstract arm (§8.2, D-236)                                                                                                                             |   34                  34     0.1s
+  build                                                                                                                                                                               |  509     3     12    524    59.4s
+    the probe rejects malformed components (§9.3)                                                                                                                                     |    7                   7     2.3s
+    a stage returning bare `(;)` is dead, whichever position (§5.2, §9.3)                                                                                                             |    4                   4     0.3s
+    a throw out of a probed function is framed with the method, the bundle and the inputs (§13.2, D-248)                                                                              |   10                  10     0.4s
+    a throw out of a declaration is framed with the walk's path (§13.2, D-248)                                                                                                        |    5                   5     0.0s
+    a bundle field the bundle lacks is `BundleFieldError`, classified (§13.2)                                                                                                         |   16                  16     0.2s
+    the match is by the bundle's own type (§13.2)                                                                                                                                     |    2                   2     0.0s
+    a carrier and an interrupt pass through the frame unwrapped (§13.2, D-248)                                                                                                        |    2                   2     0.0s
+    `classify_bundle_field`'s three classes (§5.2, Appendix B)                                                                                                                        |    5                   5     0.0s
+    the legal sets are Appendix B's eight rows (§5.2)                                                                                                                                 |    1                   1     0.0s
+    the schedule follows the feedthrough graph (§5.3)                                                                                                                                 |    3                   3     1.0s
+    the nominal evaluation's products are names and an order (§9.1, D-253, D-261)                                                                                                     |    9                   9     0.3s
+    an algebraic loop is a build error (§5.5)                                                                                                                                         |    4                   4     0.1s
+    each cluster is one diagnostic and the tail is in none (§13.8, D-012)                                                                                                             |    7                   7     0.1s
+    two clusters joined by a one-way wire are two diagnostics, the wire in neither (§13.8, D-012)                                                                                     |    6                   6     0.1s
+    a self-wire is a one-member cluster with its wire (§13.8)                                                                                                                         |    2                   2     0.1s
+    a tangle is one cluster with every wire among its members (§13.8, D-012)                                                                                                          |    2                   2     0.0s
+    a loop through a hop stage 2 does not route is refused all the same, and carries no verdict (§5.3, §13.8, D-493)                                                                  |    4                   4     0.0s
+    a cycle among discrete members is refused as any other (§5.5, §13.8)                                                                                                              |    3                   3     0.1s
+    a state or mode field is exposed by returning it from stage 1 (§5.3, D-252)                                                                                                       |    3                   3     0.6s
+    a loop closes through a stage-1 port carrying the state vector (§5.3, §5.5)                                                                                                       |    3                   3     0.4s
+    a declared port no stage returns is refused at every home (§8.3, D-252)                                                                                                           |    3                   3     0.3s
+    a port is produced by one stage (§8.3)                                                                                                                                            |    2                   2     0.2s
+    a pinned declaration of a walking field is refused at the stage-1 port check (§9.5, D-263)                                                                                        |    1                   1     0.1s
+ERROR: LoadError: Some tests did not pass: 819 passed, 3 failed, 29 errored, 0 broken.
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/runtests.jl:2
+    two consumers of one root input declare one concrete type (§8.2, D-168)                                                                                                           |   11                  11     0.8s
+    an abstract entry takes any concrete producer below it (§4.4, §8.2, D-236)                                                                                                        |   12                  12     4.5s
+    a root input with no concrete entry is refused (§8.2, D-236)                                                                                                                      |    6                   6     0.1s
+    an abstract co-consumer votes but does not type a root input (§8.2, D-236)                                                                                                        |    6                   6     0.2s
+    the walk clause fails at the first nominal build (§8.2, D-236)                                                                                                                    |   18                  18     0.6s
+    the wire pass collects to the structure step's barrier (§13.1, D-229, D-236)                                                                                                      |    7                   7     0.1s
+    a bundle's field names are part of the entry's type (§6.1, D-238)                                                                                                                 |    5                   5     0.1s
+    a mutable port, a handle at root and a misplaced stop request are refused (§4.4, §13.5, D-237, D-316)                                                                             |   21                  21     0.6s
+    a static array stored in a mutable type is refused as mutable, at every site and at nominal alone (§4.4, D-237, D-263)                                                            |   12            1     13     0.5s
+    a walked entry whose parameters cannot follow the scalar is refused at the walk, and `Pinned` keeps it (§8.2, D-263)                                                              |    4            1      5     0.7s
+    a root input of each walked kind is valued from its parts, then lifted to the activation (§9.3, D-501)                                                                            |   12            1     13     1.3s
+    a parametric type with no `T()` of its own takes its unparameterized name's, where that is of the declared type (§9.3, D-503)                                                     |    4            1      5     0.1s
+    a vararg method states no default, on the type's own branch and on its name's, and the chain goes on (§9.3, D-505)                                                                |    3            3      6     0.2s
+    a miss names the face, the declared type and the type it failed on, collected (§9.3, D-501)                                                                                       |    2     2      2      6     0.8s
+    an author's method that throws inside the chain is framed, naming the face and the method (§9.3, §13.2)                                                                           |    3            1      4     0.2s
+    the lift's constructor that refuses the activation's scalar is framed with the face (§9.3, §13.2)                                                                                 |                 2      2     0.1s
+    a component's code that calls the chain is framed at its path, with no face (§9.3, §13.2)                                                                                         |    1     1             2     0.0s
+    an opaque leaf is accepted by identity alone (D-237)                                                                                                                              |    5                   5     0.8s
+    the layout rosters every `StopFlag` port, aligned with its buffer, with its reason (§9.7, §13.5, D-316)                                                                           |    8                   8     0.5s
+    the layout aliases every assembly output face onto its producer's cell, and a primitive input face reads through its terminal producer (§9.2, D-210, D-261, D-315)                |    4                   4     0.2s
+    an enum port is one pinned leaf of its own eltype (§4.1, §8.2)                                                                                                                    |    6                   6     1.7s
+    an enum root input is synthesized as the first instance (§9.3, D-051)                                                                                                             |    3                   3     0.6s
+    an enum mode is returned from stage 1 (§11.2)                                                                                                                                     |    3                   3     0.5s
+    a Symbol port is one opaque leaf, with no synthesis at a root (§4.3, §8.2, D-243)                                                                                                 |    5                   5     1.4s
+    tier is read off the store (§8.2, D-263)                                                                                                                                          |   86                  86     0.6s
+    a store field is isbits or a Symbol, checked field by field (§7.3, D-231)                                                                                                         |    2                   2     0.1s
+    a bare store is one leaf, checked against its tier's vocabulary (§7.1, §7.3, §8.2)                                                                                                |    4                   4     0.2s
+    a bare declaration's return is held to its own type (§9.5)                                                                                                                        |    4                   4     0.3s
+    `(;)` is no store spelling, refused before the stores are read (§8.2, §9.1)                                                                                                       |    2                   2     0.1s
+    a bare contract is one port keyed by its default face in every pair (§8.2, §9.1, D-437)                                                                                           |   30                  30     2.3s
+    a bare port's return is its value, held to its type alone (§9.3, §9.5, D-437)                                                                                                     |    3                   3     0.1s
+    the shape, never the key, picks the law: a named `y` is the author's (D-437, D-438)                                                                                               |    4                   4     0.0s
+    a loop through bare ports is named on the default faces (§13.8, D-437)                                                                                                            |    1                   1     0.0s
+    an x_init field is a Float64 or an SArray of them, flat (§7.1, §8.2, D-094)                                                                                                       |    2                   2     0.0s
+    every structure-step pass that ran merges into one throw (§13.1, D-229)                                                                                                           |    1                   1     0.0s
+    a carrier leaving the door past the structure step holds the complete structure (§13.2, §13.9, D-434)                                                                             |   11                  11     0.2s
+    a mixed-leaf port embeds leaf by leaf (§4.1, §9.4, D-238)                                                                                                                         |    1                   1     0.2s
+    embed-accept keeps the constant branch legal (D-238)                                                                                                                              |    6                   6     0.7s
+    a non-nominal activation is derived from the nominal one; frozen products carry (§9.4)                                                                                            |   11                  11     0.4s
+    concurrent first requests share one activation (§9.4's torn-state guarantee)                                                                                                      |    3                   3     0.1s
+    a new component type compiles none of the declaration layer (§9.7, D-289)                                                                                                         |    1                   1     0.1s
+    nor does a new root type (§9.7, D-289)                                                                                                                                            |    1                   1     0.0s
+    nor does a root that fans an input (§9.7, D-289)                                                                                                                                  |    1                   1     0.1s
+    nor does a new activation scalar, for the functions that take none (§9.7, D-289, D-315)                                                                                           |    1                   1     0.8s
+    every component gets a `Dual` activation in CI (§9.4, D-099)                                                                                                                      |    5                   5    24.3s
+    a warning raised inside a declaration body lands on the Build and is logged once at return (§9.1, D-250)                                                                          |   12                  12     0.1s
+    a step that throws carries its warnings beside the collection (§9.1, D-250)                                                                                                       |    7                   7     0.0s
+    the empty selection lands on the Build (§8.8, D-251)                                                                                                                              |    7                   7     0.0s
+    warnings(sim) concatenates its artifacts' lists (§9.2, D-250)                                                                                                                     |    4                   4     0.2s
+    outside a build the helper logs directly (D-250)                                                                                                                                  |    1                   1     0.0s
+    the helper refuses an error-severity kind (D-250)                                                                                                                                 |    1                   1     0.0s
+    a `NoFeedthrough` face adds no feedthrough edge, so a loop through it builds and the unmarked one is refused (§5.3, §8.2, §13.8)                                                  |    3                   3     0.3s
+    `y_feedthrough` receives the unmarked faces and the update every face, this instant's (§5.2, §8.2)                                                                                |    5                   5     0.7s
+    a stage-2 read of a marked face is `BundleFieldError` `:no_feedthrough`, at the probe and at run time (§5.2, §8.2, §13.2)                                                         |   10                  10     3.4s
+    `:no_feedthrough` names only a marked face read off `y_feedthrough`'s `u`: a read of `u` where no input is declared, or of the author's own tuple, is not one (§5.2, §8.2, §13.2) |    3                   3     0.8s
+    the mark is refused on an output and below the top of an entry (§8.2, D-265)                                                                                                      |    3                   3     0.0s
+    a marker written without its type is refused as one, never read as an abstract entry (§8.2)                                                                                       |    8                   8     0.0s
+  diagnostics                                                                                                                                                                         |  148            2    150     2.0s
+    a bad datum is tolerated: catch, stage nothing, report, continue (§11.6)                                                                                                          |    4                   4     1.3s
+    the ring's bound is the rate limit: 16 retained, excess to the counts (§11.8)                                                                                                     |    3                   3     0.1s
+    a quiet publication allocates the capture, the status vector and the snapshot (§11.8, D-241)                                                                                      |    2                   2     0.0s
+    the status: the delta rides one snapshot, totals ride every one (§11.8, §11.2)                                                                                                    |    8                   8     0.0s
+    liveness: heartbeat and task_state ride the device's record (§11.8, §12.2, §12.4)                                                                                                 |    3                   3     0.1s
+    the run's-end sweep: past the final frame top, loud rather than lost (§11.8, §12.4)                                                                                               |    2                   2     0.1s
+    totals count since the run began: `run!` after `step!` keeps the account (§11.8)                                                                                                  |    3                   3     0.0s
+    the run's-end sweep presents what the ring refused as a count (§11.8, §12.4)                                                                                                      |    4                   4     0.1s
+    the cell is kind-generic: mixed rings, per-kind suppression (§11.8, §13.2)                                                                                                        |   14                  14     0.0s
+    the heartbeat rides in the cell, stored by the handle primitives (§11.8, §12.2)                                                                                                   |    3                   3     0.0s
+    diagnostic kinds (§13.2, Appendix C, D-214, D-215)                                                                                                                                |                 1      1     0.1s
+    rendering: the carrier compiler-style, the didactic style (§13.1, §13.2)                                                                                                          |  102            1    103     0.1s
+RNG of the outermost testset: Random.Xoshiro(0x960b2a3237032e83, 0xe31ab2aba25fe5b0, 0x9a64fb08869d0c32, 0xef0f00a2ae994f76, 0xccbd2dd2856548c7)

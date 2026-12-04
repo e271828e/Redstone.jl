@@ -1,0 +1,11 @@
+ 1:40  up 51 days, 13:18, 7 users, load averages: 4.18 4.70 5.34
+--- /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors
+first build: 1.1 s
+first build: 1.092 s
+first build: 1.117 s
+--- /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors_probes/base
+first build: 1.08 s
+first build: 1.079 s
+first build: 1.064 s
+ 1:40  up 51 days, 13:18, 7 users, load averages: 4.46 4.73 5.33
+EXIT 0

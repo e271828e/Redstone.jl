@@ -1,0 +1,55 @@
+DOCS WORDINGS (as built; D-5xx is the entry's number, D-507 or later)
+
+§7.1, replacing the paragraph "The vocabulary is closed because views must materialize without running anyone's invariants. ... Invariant-carrying leaves are excluded from the vocabulary (D-094)." with:
+
+The vocabulary is closed so that `Ẋ` has `X`'s shape, below. **The store rebuilds a value from its leaves without calling its type's constructor** (D-5xx). A gather reads back a value its producer built, so `reconstruct(flatten(x)) === x` holds for every value the walk lays out, a struct whose constructor would refuse or project the stored value included. A `Tuple` and a `NamedTuple` keep their own forms. Invariant-carrying leaves are excluded from the state vocabulary all the same (D-094), since the stepper advances a state leaf by leaf and no constructor restores an invariant there.
+
+(and in the next paragraph, "Constructors run on the write paths, never on views." stays.)
+
+§4.3, after "A port value's leaves are what the leaf walk ... reaches through `Real`s, static arrays and isbits structs (D-237).":
+
+A static array is such a struct to the walk, one tuple of its elements, and an `SArray`'s leaves are its elements in index order. **A primitive type that is neither a `Real` nor an enum has no leaf kind, and placement refuses it with its position** (D-5xx). `Char` is one, and so are a `Ptr` and a user's `primitive type`. A character rides as its code point.
+
+§4.3, the opaque-leaf paragraph gains: **A function type is one opaque leaf, whatever it captures** (D-433, D-5xx).  [only if reading 2 is ratified]
+
+§4.3, D-506's paragraph: "A static array stored in a mutable type counts as a mutable type" stays; add: "A static array of elements that are not isbits is one opaque leaf, as any struct holding one is."  [only if reading 1 is ratified]
+
+§13.2, the framed-set sentence becomes:
+A root input's `probe_value` method is framed too, and so is the `zero` the framework's own method calls on a number; that frame carries the face and the type under the root's path. Where a component's own code calls `probe_value`, the frame carries that component's path and no face (§9.3, D-501).
+
+Appendix C, MissingProbeValue:
+- **`MissingProbeValue`** (§9.3). Error · build · collected. Face name, declared type, the type the chain stopped at, a `reason` and its evidence (D-501, D-5xx). The reason is `:no_method`, a struct no `probe_value` method values, or `:wrong_type`, with the type of the value that a `probe_value` method or a `zero` returned.
+
+Appendix C, IllegalPortType: in the reasons list, after `:mutable (...)`, insert
+`:primitive` (with the dotted position of a primitive type that is neither a `Real` nor an enum, such as `Char`, D-5xx),
+
+Appendix C, UserCodeFraming: "The frame of a root input's `probe_value` method, zero-argument constructor or constructor at the lift carries the face and the type, under the root's path, and the lift's carries the lifted value as a spelling." becomes "The frame of a root input's `probe_value` method, or of the `zero` the framework calls on a number, carries the face and the type, under the root's path."
+
+Appendix D, probe value: "Its methods mirror the leaf walk. A real takes `zero(T)`, an enum its first value, a static array its elements' values, and any other type `T()` or else its fields' values. An author's method overrides any of them (D-501)." becomes "The framework's methods value only what holds no invariant of its own: a number takes `zero(T)`, an enum its first value, a static array its elements' values, and a `Tuple` or a `NamedTuple` its fields' values. A struct's probe value is its owner's to state, through a method, and an author's method overrides any of them (D-501, D-5xx)."
+
+Diagnostic messages as built:
+MissingProbeValue :no_method, top: "root input `in` declares `Pair{Float64, Float64}`, and the build synthesizes no probe value for it: a struct's probe value is its owner's to state — define `probe_value(::Type{Pair{Float64, Float64}})` if the type is yours, or wrap it in a struct of your own and define the method on that (§9.3)"
+nested: "...for it: it holds the struct `Pair{Float64, Float64}`, and a struct's probe value is its owner's to state — define ..."
+:wrong_type: unchanged but for a struct the source reads "a `probe_value` method returned it, and such a method".
+UserCodeFraming zero: "root input `pilot`: `zero(Rational{Int64})` threw while the build synthesized a probe value; a method `probe_value(::Type{Rational{Int64}})` can state its probe value instead (§9.3, §13.2)"
+IllegalPortType :primitive: "`a/b`: port `y` declares Tuple{Float64, Char}, which holds `Char` at `2` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)"
+
+CODE MAP
+
+src/leaves.jl, first bullet becomes:
+- The leaf walk includes the enum leaf and D-237's opaque leaf, a function type among them (D-433, D-5xx). `Symbol` counts among the opaque leaves by D-243. A static array is a struct to the walk. The walk covers flatten `flatten!` and `_mflatten_expr`, reconstruct `reconstruct` and `_mreconstruct_expr`, both over `_rebuild_expr`, which rebuilds a struct with `new` and calls no constructor (§7.1, D-5xx), and the activation retype. `unstorable_position` finds the first type the walk cannot store: one `_stored_mutable` holds for, a mutable type or a static array stored in one (D-506), or one `_unstored_primitive` holds for, a primitive type neither a real nor an enum (D-5xx). It spells an `SArray` element by index through `_named_parts`, as `leaf_names` does.
+- (shape walk bullet unchanged; leaf_names bullet: "`leaf_names`' dotted spelling of a flat position, an `SArray` element by its indices.")
+Spec list adds D-433, D-5xx.
+
+src/build.jl, the probe bullet becomes:
+- The probe and the event probe. The dead-stage rule applies at both stage probes. `cell_layout` synthesizes each root input's probe value at its declared type and lifts it to the cell with `_embed`, which calls no constructor. It turns the chain's `ProbeValueMiss` into `MissingProbeValue`, collected, and fills the face into its `UserCodeFraming`, fail-fast (§9.3, §13.2).
+- the layout bullet: "`IllegalPortType`'s three layout arms (D-237)" → "its layout arms, `:mutable` and `:primitive` read off `unstorable_position` (D-237, D-5xx)".
+Spec list adds D-5xx.
+
+src/declare.jl, the probe bullet becomes:
+- `probe_value`, the synthesis chain, whose methods value a number by `zero`, an enum by its first instance, and an `SArray`, a `Tuple` and a `NamedTuple` from their parts; any other type is a miss, a struct's value its owner's method. `synthesize_probe_value` is its one call at the root and at every part, which frames an author's throw as `UserCodeFraming` and refuses a value of another type; the number's method frames a throw of `zero` by name. The chain's miss is `ProbeValueMiss`, a private exception on the type it failed on, which `_passes_chain` lets through every catch in the chain (§9.3, §13.2, D-501, D-5xx).
+Spec list: drop D-503, D-505, add D-5xx.
+
+src/diagnostics.jl: "- `MissingProbeValue`, and `UserCodeFraming`'s probe-value frame `_probe_value_frame` (§9.3, §13.2, D-501, D-503)." → "(§9.3, §13.2, D-501, D-5xx)"; add "- `IllegalPortType`'s `:primitive`, whose message names the type at the position it reads off `unstorable_position` (§4.3, D-5xx)." Spec list: D-503 → D-5xx.
+
+test/fixtures.jl unchanged. (If linearize reading is built later: src/linearize.jl entry.)

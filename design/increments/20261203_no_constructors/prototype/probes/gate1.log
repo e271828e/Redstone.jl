@@ -1,0 +1,357 @@
+Test Summary: | Pass  Total  Time
+leaves        |  210    210  0.9s
+Test Summary: | Pass  Total  Time
+declare       |   64     64  0.1s
+Test Summary: | Pass  Total   Time
+assembly      |  398    398  12.3s
+Test Summary: | Pass  Total   Time
+store         |  114    114  10.2s
+
+a walked entry whose parameters cannot follow the scalar is refused at the walk, and `Pinned` keeps it (§8.2, D-263): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:971
+  Got exception outside of a @test
+  DiagnosticError: 1 diagnostics
+    MissingProbeValue: root input `in` declares `Main.RedstoneTests.FloatBound{Float64}`, and the build synthesizes no probe value for it: a struct's probe value is its owner's to state — define `probe_value(::Type{Main.RedstoneTests.FloatBound{Float64}})` if the type is yours, or wrap it in a struct of your own and define the method on that (§9.3)
+  Stacktrace:
+    [1] build(root::Redstone.AbstractComponent; activations::Tuple{DataType, DataType})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:816
+    [2] build
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:774 [inlined]
+    [3] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:989 [inlined]
+    [4] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [5] build_port_type_refusals()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:972
+    [6] test_build()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:2831
+    [7] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:53 [inlined]
+    [8] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [9] live(name::String, f::typeof(Main.RedstoneTests.test_build))
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:53
+   [10] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:68 [inlined]
+   [11] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [12] runall()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:64
+   [13] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/runtests.jl:2
+   [14] include(mod::Module, _path::String)
+      @ Base ./Base.jl:309
+   [15] exec_options(opts::Base.JLOptions)
+      @ Base ./client.jl:344
+   [16] _start()
+      @ Base ./client.jl:577
+  caused by: DiagnosticError: 1 diagnostics
+    MissingProbeValue: root input `in` declares `Main.RedstoneTests.FloatBound{Float64}`, and the build synthesizes no probe value for it: a struct's probe value is its owner's to state — define `probe_value(::Type{Main.RedstoneTests.FloatBound{Float64}})` if the type is yours, or wrap it in a struct of your own and define the method on that (§9.3)
+  Stacktrace:
+    [1] cell_layout(structure::Redstone.Structure, decls::Vector{Redstone.Decls}, ::Type{Float64})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:483
+    [2] _nominal(structure::Redstone.Structure)
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:1022
+    [3] (::Redstone.var"#353#354"{Tuple{DataType, DataType}, Vector{Redstone.Diagnostic}})()
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:802
+    [4] with(::Redstone.var"#353#354"{Tuple{DataType, DataType}, Vector{Redstone.Diagnostic}}, ::Pair{Base.ScopedValues.ScopedValue{Union{Nothing, Vector{Redstone.Diagnostic}}}, Vector{Redstone.Diagnostic}})
+      @ Base.ScopedValues ./scopedvalues.jl:324
+    [5] build(root::Redstone.AbstractComponent; activations::Tuple{DataType, DataType})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:786
+    [6] build
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/build.jl:774 [inlined]
+    [7] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:989 [inlined]
+    [8] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [9] build_port_type_refusals()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:972
+   [10] test_build()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:2831
+   [11] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:53 [inlined]
+   [12] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [13] live(name::String, f::typeof(Main.RedstoneTests.test_build))
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:53
+   [14] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:68 [inlined]
+   [15] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [16] runall()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/RedstoneTests.jl:64
+   [17] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/runtests.jl:2
+   [18] include(mod::Module, _path::String)
+      @ Base ./Base.jl:309
+   [19] exec_options(opts::Base.JLOptions)
+      @ Base ./client.jl:344
+   [20] _start()
+      @ Base ./client.jl:577
+
+a root input of each kind the framework values is valued from its parts, then lifted to the activation (§9.3, D-501): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1018
+  Test threw exception
+  Expression: dual === if walked === P
+        expected
+    else
+        retype_value(ProbeDual, expected)
+    end
+  TypeError: in new, expected Float64, got a value of type ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/leaves.jl:215 [inlined]
+   [2] reconstruct
+     @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/leaves.jl:211 [inlined]
+   [3] retype_value(::Type{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}, value::Tuple{Main.RedstoneTests.ZeroArgOnly, Float64})
+     @ Redstone ~/.julia/dev/Redstone.jl-worktrees/no_constructors/src/leaves.jl:336
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1018 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [7] build_port_type_refusals()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/no_constructors/test/test_build.jl:1007
+  Dual sweep: 157 covered, 63 skipped, 119 refused at nominal, in 22.0 s
+Test Summary:                                                                                                                                                                       | Pass  Error  Total   Time
+build                                                                                                                                                                               |  540      2    542  52.8s
+  the probe rejects malformed components (§9.3)                                                                                                                                     |    7             7   1.1s
+  a stage returning bare `(;)` is dead, whichever position (§5.2, §9.3)                                                                                                             |    4             4   0.3s
+  a throw out of a probed function is framed with the method, the bundle and the inputs (§13.2, D-248)                                                                              |   10            10   0.2s
+  a throw out of a declaration is framed with the walk's path (§13.2, D-248)                                                                                                        |    5             5   0.0s
+  a bundle field the bundle lacks is `BundleFieldError`, classified (§13.2)                                                                                                         |   16            16   0.1s
+  the match is by the bundle's own type (§13.2)                                                                                                                                     |    2             2   0.0s
+  a carrier and an interrupt pass through the frame unwrapped (§13.2, D-248)                                                                                                        |    2             2   0.0s
+  `classify_bundle_field`'s three classes (§5.2, Appendix B)                                                                                                                        |    5             5   0.0s
+  the legal sets are Appendix B's eight rows (§5.2)                                                                                                                                 |    1             1   0.0s
+  the schedule follows the feedthrough graph (§5.3)                                                                                                                                 |    3             3   0.2s
+  the nominal evaluation's products are names and an order (§9.1, D-253, D-261)                                                                                                     |    9             9   0.3s
+  an algebraic loop is a build error (§5.5)                                                                                                                                         |    4             4   0.1s
+  each cluster is one diagnostic and the tail is in none (§13.8, D-012)                                                                                                             |    7             7   0.0s
+  two clusters joined by a one-way wire are two diagnostics, the wire in neither (§13.8, D-012)                                                                                     |    6             6   0.0s
+  a self-wire is a one-member cluster with its wire (§13.8)                                                                                                                         |    2             2   0.0s
+  a tangle is one cluster with every wire among its members (§13.8, D-012)                                                                                                          |    2             2   0.0s
+  a loop through a hop stage 2 does not route is refused all the same, and carries no verdict (§5.3, §13.8, D-493)                                                                  |    4             4   0.0s
+  a cycle among discrete members is refused as any other (§5.5, §13.8)                                                                                                              |    3             3   0.1s
+  a state or mode field is exposed by returning it from stage 1 (§5.3, D-252)                                                                                                       |    3             3   0.5s
+  a loop closes through a stage-1 port carrying the state vector (§5.3, §5.5)                                                                                                       |    3             3   0.3s
+  a declared port no stage returns is refused at every home (§8.3, D-252)                                                                                                           |    3             3   0.2s
+  a port is produced by one stage (§8.3)                                                                                                                                            |    2             2   0.2s
+  a pinned declaration of a walking field is refused at the stage-1 port check (§9.5, D-263)                                                                                        |    1             1   0.1s
+  two consumers of one root input declare one concrete type (§8.2, D-168)                                                                                                           |   11            11   0.2s
+  an abstract entry takes any concrete producer below it (§4.4, §8.2, D-236)                                                                                                        |   12            12   4.0s
+  a root input with no concrete entry is refused (§8.2, D-236)                                                                                                                      |    6             6   0.1s
+  an abstract co-consumer votes but does not type a root input (§8.2, D-236)                                                                                                        |    6             6   0.2s
+  the walk clause fails at the first nominal build (§8.2, D-236)                                                                                                                    |   18            18   0.4s
+  the wire pass collects to the structure step's barrier (§13.1, D-229, D-236)                                                                                                      |    7             7   0.1s
+  a bundle's field names are part of the entry's type (§6.1, D-238)                                                                                                                 |    5             5   0.1s
+  a mutable port, a handle at root and a misplaced stop request are refused (§4.4, §13.5, D-237, D-316)                                                                             |   21            21   0.6s
+  a static array stored in a mutable type is refused as mutable, at every site and at nominal alone (§4.4, D-237, D-263)                                                            |   13            13   1.0s
+  a walked entry whose parameters cannot follow the scalar is refused at the walk, and `Pinned` keeps it (§8.2, D-263)                                                              |    4      1      5   1.3s
+  a root input of each kind the framework values is valued from its parts, then lifted to the activation (§9.3, D-501)                                                              |   19      1     20   2.2s
+  a struct with no method is a miss at any depth, whatever constructors it has (§9.3, D-501)                                                                                        |   20            20   0.7s
+  an author's method or a number's `zero` that throws inside the chain is framed, naming the face (§9.3, §13.2)                                                                     |   10            10   0.3s
+  a primitive type that is neither a real nor an enum is refused at placement with its position (§4.3)                                                                              |    6             6   0.1s
+  an opaque leaf is accepted by identity alone (D-237)                                                                                                                              |    5             5   0.7s
+  the layout rosters every `StopFlag` port, aligned with its buffer, with its reason (§9.7, §13.5, D-316)                                                                           |    8             8   0.4s
+  the layout aliases every assembly output face onto its producer's cell, and a primitive input face reads through its terminal producer (§9.2, D-210, D-261, D-315)                |    4             4   0.0s
+  an enum port is one pinned leaf of its own eltype (§4.1, §8.2)                                                                                                                    |    6             6   1.5s
+  an enum root input is synthesized as the first instance (§9.3, D-051)                                                                                                             |    3             3   0.6s
+  an enum mode is returned from stage 1 (§11.2)                                                                                                                                     |    3             3   0.5s
+  a Symbol port is one opaque leaf, with no synthesis at a root (§4.3, §8.2, D-243)                                                                                                 |    5             5   1.5s
+  tier is read off the store (§8.2, D-263)                                                                                                                                          |   86            86   0.2s
+  a store field is isbits or a Symbol, checked field by field (§7.3, D-231)                                                                                                         |    2             2   0.1s
+  a bare store is one leaf, checked against its tier's vocabulary (§7.1, §7.3, §8.2)                                                                                                |    4             4   0.2s
+  a bare declaration's return is held to its own type (§9.5)                                                                                                                        |    4             4   0.3s
+  `(;)` is no store spelling, refused before the stores are read (§8.2, §9.1)                                                                                                       |    2             2   0.0s
+  a bare contract is one port keyed by its default face in every pair (§8.2, §9.1, D-437)                                                                                           |   30            30   1.9s
+  a bare port's return is its value, held to its type alone (§9.3, §9.5, D-437)                                                                                                     |    3             3   0.1s
+  the shape, never the key, picks the law: a named `y` is the author's (D-437, D-438)                                                                                               |    4             4   0.0s
+  a loop through bare ports is named on the default faces (§13.8, D-437)                                                                                                            |    1             1   0.0s
+  an x_init field is a Float64 or an SArray of them, flat (§7.1, §8.2, D-094)                                                                                                       |    2             2   0.0s
+  every structure-step pass that ran merges into one throw (§13.1, D-229)                                                                                                           |    1             1   0.0s
+  a carrier leaving the door past the structure step holds the complete structure (§13.2, §13.9, D-434)                                                                             |   11            11   0.1s
+  a mixed-leaf port embeds leaf by leaf (§4.1, §9.4, D-238)                                                                                                                         |    1             1   0.2s
+  embed-accept keeps the constant branch legal (D-238)                                                                                                                              |    6             6   0.6s
+  a non-nominal activation is derived from the nominal one; frozen products carry (§9.4)                                                                                            |   11            11   0.5s
+  concurrent first requests share one activation (§9.4's torn-state guarantee)                                                                                                      |    3             3   0.1s
+  a new component type compiles none of the declaration layer (§9.7, D-289)                                                                                                         |    1             1   0.1s
+  nor does a new root type (§9.7, D-289)                                                                                                                                            |    1             1   0.0s
+  nor does a root that fans an input (§9.7, D-289)                                                                                                                                  |    1             1   0.1s
+  nor does a new activation scalar, for the functions that take none (§9.7, D-289, D-315)                                                                                           |    1             1   1.0s
+  every component gets a `Dual` activation in CI (§9.4, D-099)                                                                                                                      |    5             5  22.1s
+  a warning raised inside a declaration body lands on the Build and is logged once at return (§9.1, D-250)                                                                          |   12            12   0.1s
+  a step that throws carries its warnings beside the collection (§9.1, D-250)                                                                                                       |    7             7   0.0s
+  the empty selection lands on the Build (§8.8, D-251)                                                                                                                              |    7             7   0.0s
+  warnings(sim) concatenates its artifacts' lists (§9.2, D-250)                                                                                                                     |    4             4   0.1s
+  outside a build the helper logs directly (D-250)                                                                                                                                  |    1             1   0.0s
+  the helper refuses an error-severity kind (D-250)                                                                                                                                 |    1             1   0.0s
+  a `NoFeedthrough` face adds no feedthrough edge, so a loop through it builds and the unmarked one is refused (§5.3, §8.2, §13.8)                                                  |    3             3   0.2s
+  `y_feedthrough` receives the unmarked faces and the update every face, this instant's (§5.2, §8.2)                                                                                |    5             5   0.7s
+  a stage-2 read of a marked face is `BundleFieldError` `:no_feedthrough`, at the probe and at run time (§5.2, §8.2, §13.2)                                                         |   10            10   3.3s
+  `:no_feedthrough` names only a marked face read off `y_feedthrough`'s `u`: a read of `u` where no input is declared, or of the author's own tuple, is not one (§5.2, §8.2, §13.2) |    3             3   0.8s
+  the mark is refused on an output and below the top of an entry (§8.2, D-265)                                                                                                      |    3             3   0.0s
+  a marker written without its type is refused as one, never read as an abstract entry (§8.2)                                                                                       |    8             8   0.0s
+RNG of the outermost testset: Random.Xoshiro(0x48cffd8490099275, 0xb99ea47d0ca33839, 0x0380fc2845051efb, 0x39ead708dbf01d5d, 0x1c9cb903129da392)
+Test Summary: | Pass  Total     Time
+library       | 3712   3712  4m57.1s
+Test Summary: | Pass  Total   Time
+executor      |  132    132  36.8s
+Test Summary: | Pass  Total  Time
+continuous    |   25     25  3.3s
+Test Summary: | Pass  Total   Time
+discrete      |  317    317  14.2s
+Test Summary: | Pass  Total   Time
+stepper       |  117    117  26.1s
+Test Summary: | Pass  Total   Time
+events        |  117    117  12.2s
+Test Summary: | Pass  Total   Time
+localization  |   91     91  23.6s
+Test Summary: | Pass  Total   Time
+lattices      |  228    228  10.9s
+Test Summary: | Pass  Total   Time
+adaptive      |  131    131  20.6s
+Test Summary: | Pass  Total  Time
+dataplane     |   51     51  6.3s
+Test Summary: | Pass  Total  Time
+roster        |   99     99  3.0s
+Test Summary: | Pass  Total  Time
+bindings      |   66     66  1.7s
+Test Summary: | Pass  Total   Time
+devices       |  334    334  10.4s
+Test Summary: | Pass  Total   Time
+log           |  106    106  14.5s
+Test Summary: | Pass  Total   Time
+trace         |  611    611  22.8s
+Test Summary: | Pass  Total   Time
+readers       |  317    317  12.7s
+Test Summary: | Pass  Total   Time
+conditions    |  188    188  10.1s
+Test Summary: | Pass  Total   Time
+trim          |  333    333  27.4s
+Test Summary: | Pass  Total   Time
+linearize     |  195    195  19.4s
+Test Summary: | Pass  Total  Time
+diagnostics   | 1153   1153  1.8s
+Test Summary: | Pass  Total   Time
+failures      |  331    331  26.4s
+Test Summary: | Pass  Total  Time
+lifecycle     |  465    465  6.6s
+Test Summary: | Pass  Total  Time
+show          |  244    244  2.1s
+Test Summary: | Pass  Total   Time
+descriptor    |  932    932  13.1s
+Test Summary: | Pass  Total  Time
+precompile    |    1      1  1.1s
+Test Summary:                                                                                                                                                                         |  Pass  Error  Total      Time
+Redstone                                                                                                                                                                              | 11622      2  11624  11m40.8s
+  leaves                                                                                                                                                                              |   210           210      0.9s
+  declare                                                                                                                                                                             |    64            64      0.1s
+  assembly                                                                                                                                                                            |   398           398     12.3s
+  store                                                                                                                                                                               |   114           114     10.2s
+  build                                                                                                                                                                               |   540      2    542     52.8s
+    the probe rejects malformed components (§9.3)                                                                                                                                     |     7             7      1.1s
+    a stage returning bare `(;)` is dead, whichever position (§5.2, §9.3)                                                                                                             |     4             4      0.3s
+    a throw out of a probed function is framed with the method, the bundle and the inputs (§13.2, D-248)                                                                              |    10            10      0.2s
+    a throw out of a declaration is framed with the walk's path (§13.2, D-248)                                                                                                        |     5             5      0.0s
+    a bundle field the bundle lacks is `BundleFieldError`, classified (§13.2)                                                                                                         |    16            16      0.1s
+    the match is by the bundle's own type (§13.2)                                                                                                                                     |     2             2      0.0s
+    a carrier and an interrupt pass through the frame unwrapped (§13.2, D-248)                                                                                                        |     2             2      0.0s
+    `classify_bundle_field`'s three classes (§5.2, Appendix B)                                                                                                                        |     5             5      0.0s
+    the legal sets are Appendix B's eight rows (§5.2)                                                                                                                                 |     1             1      0.0s
+    the schedule follows the feedthrough graph (§5.3)                                                                                                                                 |     3             3      0.2s
+    the nominal evaluation's products are names and an order (§9.1, D-253, D-261)                                                                                                     |     9             9      0.3s
+    an algebraic loop is a build error (§5.5)                                                                                                                                         |     4             4      0.1s
+    each cluster is one diagnostic and the tail is in none (§13.8, D-012)                                                                                                             |     7             7      0.0s
+    two clusters joined by a one-way wire are two diagnostics, the wire in neither (§13.8, D-012)                                                                                     |     6             6      0.0s
+    a self-wire is a one-member cluster with its wire (§13.8)                                                                                                                         |     2             2      0.0s
+    a tangle is one cluster with every wire among its members (§13.8, D-012)                                                                                                          |     2             2      0.0s
+    a loop through a hop stage 2 does not route is refused all the same, and carries no verdict (§5.3, §13.8, D-493)                                                                  |     4             4      0.0s
+    a cycle among discrete members is refused as any other (§5.5, §13.8)                                                                                                              |     3             3      0.1s
+    a state or mode field is exposed by returning it from stage 1 (§5.3, D-252)                                                                                                       |     3             3      0.5s
+    a loop closes through a stage-1 port carrying the state vector (§5.3, §5.5)                                                                                                       |     3             3      0.3s
+    a declared port no stage returns is refused at every home (§8.3, D-252)                                                                                                           |     3             3      0.2s
+    a port is produced by one stage (§8.3)                                                                                                                                            |     2             2      0.2s
+    a pinned declaration of a walking field is refused at the stage-1 port check (§9.5, D-263)                                                                                        |     1             1      0.1s
+ERROR: LoadError: Some tests did not pass: 11622 passed, 0 failed, 2 errored, 0 broken.
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors/test/runtests.jl:2
+    two consumers of one root input declare one concrete type (§8.2, D-168)                                                                                                           |    11            11      0.2s
+    an abstract entry takes any concrete producer below it (§4.4, §8.2, D-236)                                                                                                        |    12            12      4.0s
+    a root input with no concrete entry is refused (§8.2, D-236)                                                                                                                      |     6             6      0.1s
+    an abstract co-consumer votes but does not type a root input (§8.2, D-236)                                                                                                        |     6             6      0.2s
+    the walk clause fails at the first nominal build (§8.2, D-236)                                                                                                                    |    18            18      0.4s
+    the wire pass collects to the structure step's barrier (§13.1, D-229, D-236)                                                                                                      |     7             7      0.1s
+    a bundle's field names are part of the entry's type (§6.1, D-238)                                                                                                                 |     5             5      0.1s
+    a mutable port, a handle at root and a misplaced stop request are refused (§4.4, §13.5, D-237, D-316)                                                                             |    21            21      0.6s
+    a static array stored in a mutable type is refused as mutable, at every site and at nominal alone (§4.4, D-237, D-263)                                                            |    13            13      1.0s
+    a walked entry whose parameters cannot follow the scalar is refused at the walk, and `Pinned` keeps it (§8.2, D-263)                                                              |     4      1      5      1.3s
+    a root input of each kind the framework values is valued from its parts, then lifted to the activation (§9.3, D-501)                                                              |    19      1     20      2.2s
+    a struct with no method is a miss at any depth, whatever constructors it has (§9.3, D-501)                                                                                        |    20            20      0.7s
+    an author's method or a number's `zero` that throws inside the chain is framed, naming the face (§9.3, §13.2)                                                                     |    10            10      0.3s
+    a primitive type that is neither a real nor an enum is refused at placement with its position (§4.3)                                                                              |     6             6      0.1s
+    an opaque leaf is accepted by identity alone (D-237)                                                                                                                              |     5             5      0.7s
+    the layout rosters every `StopFlag` port, aligned with its buffer, with its reason (§9.7, §13.5, D-316)                                                                           |     8             8      0.4s
+    the layout aliases every assembly output face onto its producer's cell, and a primitive input face reads through its terminal producer (§9.2, D-210, D-261, D-315)                |     4             4      0.0s
+    an enum port is one pinned leaf of its own eltype (§4.1, §8.2)                                                                                                                    |     6             6      1.5s
+    an enum root input is synthesized as the first instance (§9.3, D-051)                                                                                                             |     3             3      0.6s
+    an enum mode is returned from stage 1 (§11.2)                                                                                                                                     |     3             3      0.5s
+    a Symbol port is one opaque leaf, with no synthesis at a root (§4.3, §8.2, D-243)                                                                                                 |     5             5      1.5s
+    tier is read off the store (§8.2, D-263)                                                                                                                                          |    86            86      0.2s
+    a store field is isbits or a Symbol, checked field by field (§7.3, D-231)                                                                                                         |     2             2      0.1s
+    a bare store is one leaf, checked against its tier's vocabulary (§7.1, §7.3, §8.2)                                                                                                |     4             4      0.2s
+    a bare declaration's return is held to its own type (§9.5)                                                                                                                        |     4             4      0.3s
+    `(;)` is no store spelling, refused before the stores are read (§8.2, §9.1)                                                                                                       |     2             2      0.0s
+    a bare contract is one port keyed by its default face in every pair (§8.2, §9.1, D-437)                                                                                           |    30            30      1.9s
+    a bare port's return is its value, held to its type alone (§9.3, §9.5, D-437)                                                                                                     |     3             3      0.1s
+    the shape, never the key, picks the law: a named `y` is the author's (D-437, D-438)                                                                                               |     4             4      0.0s
+    a loop through bare ports is named on the default faces (§13.8, D-437)                                                                                                            |     1             1      0.0s
+    an x_init field is a Float64 or an SArray of them, flat (§7.1, §8.2, D-094)                                                                                                       |     2             2      0.0s
+    every structure-step pass that ran merges into one throw (§13.1, D-229)                                                                                                           |     1             1      0.0s
+    a carrier leaving the door past the structure step holds the complete structure (§13.2, §13.9, D-434)                                                                             |    11            11      0.1s
+    a mixed-leaf port embeds leaf by leaf (§4.1, §9.4, D-238)                                                                                                                         |     1             1      0.2s
+    embed-accept keeps the constant branch legal (D-238)                                                                                                                              |     6             6      0.6s
+    a non-nominal activation is derived from the nominal one; frozen products carry (§9.4)                                                                                            |    11            11      0.5s
+    concurrent first requests share one activation (§9.4's torn-state guarantee)                                                                                                      |     3             3      0.1s
+    a new component type compiles none of the declaration layer (§9.7, D-289)                                                                                                         |     1             1      0.1s
+    nor does a new root type (§9.7, D-289)                                                                                                                                            |     1             1      0.0s
+    nor does a root that fans an input (§9.7, D-289)                                                                                                                                  |     1             1      0.1s
+    nor does a new activation scalar, for the functions that take none (§9.7, D-289, D-315)                                                                                           |     1             1      1.0s
+    every component gets a `Dual` activation in CI (§9.4, D-099)                                                                                                                      |     5             5     22.1s
+    a warning raised inside a declaration body lands on the Build and is logged once at return (§9.1, D-250)                                                                          |    12            12      0.1s
+    a step that throws carries its warnings beside the collection (§9.1, D-250)                                                                                                       |     7             7      0.0s
+    the empty selection lands on the Build (§8.8, D-251)                                                                                                                              |     7             7      0.0s
+    warnings(sim) concatenates its artifacts' lists (§9.2, D-250)                                                                                                                     |     4             4      0.1s
+    outside a build the helper logs directly (D-250)                                                                                                                                  |     1             1      0.0s
+    the helper refuses an error-severity kind (D-250)                                                                                                                                 |     1             1      0.0s
+    a `NoFeedthrough` face adds no feedthrough edge, so a loop through it builds and the unmarked one is refused (§5.3, §8.2, §13.8)                                                  |     3             3      0.2s
+    `y_feedthrough` receives the unmarked faces and the update every face, this instant's (§5.2, §8.2)                                                                                |     5             5      0.7s
+    a stage-2 read of a marked face is `BundleFieldError` `:no_feedthrough`, at the probe and at run time (§5.2, §8.2, §13.2)                                                         |    10            10      3.3s
+    `:no_feedthrough` names only a marked face read off `y_feedthrough`'s `u`: a read of `u` where no input is declared, or of the author's own tuple, is not one (§5.2, §8.2, §13.2) |     3             3      0.8s
+    the mark is refused on an output and below the top of an entry (§8.2, D-265)                                                                                                      |     3             3      0.0s
+    a marker written without its type is refused as one, never read as an abstract entry (§8.2)                                                                                       |     8             8      0.0s
+  library                                                                                                                                                                             |  3712          3712   4m57.1s
+  executor                                                                                                                                                                            |   132           132     36.8s
+  continuous                                                                                                                                                                          |    25            25      3.3s
+  discrete                                                                                                                                                                            |   317           317     14.2s
+  stepper                                                                                                                                                                             |   117           117     26.1s
+  events                                                                                                                                                                              |   117           117     12.2s
+  localization                                                                                                                                                                        |    91            91     23.6s
+  lattices                                                                                                                                                                            |   228           228     10.9s
+  adaptive                                                                                                                                                                            |   131           131     20.6s
+  dataplane                                                                                                                                                                           |    51            51      6.3s
+  roster                                                                                                                                                                              |    99            99      3.0s
+  bindings                                                                                                                                                                            |    66            66      1.7s
+  devices                                                                                                                                                                             |   334           334     10.4s
+  log                                                                                                                                                                                 |   106           106     14.5s
+  trace                                                                                                                                                                               |   611           611     22.8s
+  readers                                                                                                                                                                             |   317           317     12.7s
+  conditions                                                                                                                                                                          |   188           188     10.1s
+  trim                                                                                                                                                                                |   333           333     27.4s
+  linearize                                                                                                                                                                           |   195           195     19.4s
+  diagnostics                                                                                                                                                                         |  1153          1153      1.8s
+  failures                                                                                                                                                                            |   331           331     26.4s
+  lifecycle                                                                                                                                                                           |   465           465      6.6s
+  show                                                                                                                                                                                |   244           244      2.1s
+  descriptor                                                                                                                                                                          |   932           932     13.1s
+  precompile                                                                                                                                                                          |     1             1      1.1s
+RNG of the outermost testset: Random.Xoshiro(0x48cffd8490099275, 0xb99ea47d0ca33839, 0x0380fc2845051efb, 0x39ead708dbf01d5d, 0x1c9cb903129da392)
+exit 1

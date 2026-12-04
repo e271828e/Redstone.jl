@@ -1,0 +1,30 @@
+tree: /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors
+
+--- root input CV
+  build at (Float64, LinearizeDual)                          constructor calls   2   ran
+      sites: probe:47, probe:47
+  Simulation + init! with the declared type                  constructor calls   1   ran
+      sites: probe:47
+  step! 10 frames                                            constructor calls   0   ran
+  stage! the declared type, step! 1                          constructor calls   0   ran
+  stage! a SArray, step! 1                                   constructor calls   1   ran
+      sites: dataplane.jl:478 #_normalize#464
+  init! with a condition of a SArray                         constructor calls   1   ran
+      sites: conditions.jl:600 _convert
+  linearize about the current point                          constructor calls   3   ran
+      sites: probe:47, conditions.jl:600 _convert, linearize.jl:612 _seed_site!
+  linearize about a condition of the declared type           constructor calls   2   ran
+      sites: conditions.jl:600 _convert, linearize.jl:612 _seed_site!
+
+--- root input CP
+  build at (Float64, LinearizeDual)                          constructor calls   2   ran
+      sites: probe:48, probe:48
+  Simulation + init! with the declared type                  constructor calls   1   ran
+      sites: probe:48
+  step! 10 frames                                            constructor calls   0   ran
+  stage! the declared type, step! 1                          constructor calls   0   ran
+  stage! a NamedTuple, step! 1                               constructor calls   0   ArgumentInvalid :unconvertible
+  init! with a condition of a NamedTuple                     constructor calls   0   ConditionResolution :unconvertible
+  linearize about the current point                          constructor calls   1   ConditionResolution :unconvertible
+      sites: probe:48
+  linearize about a condition of the declared type           constructor calls   0   ConditionResolution :unconvertible

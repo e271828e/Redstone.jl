@@ -1,0 +1,35 @@
+tree: /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors_probes/base
+
+--- root input CV
+  build at (Float64, LinearizeDual)                          constructor calls   3   ran
+      sites: probe:47, probe:47, leaves.jl:233 macro expansion
+  Simulation + init! with the declared type                  constructor calls   2   ran
+      sites: probe:47, store.jl:55 macro expansion
+  step! 10 frames                                            constructor calls  10   ran
+      sites: store.jl:55 macro expansion, store.jl:55 macro expansion, store.jl:55 macro expansion, store.jl:55 macro expansion, store.jl:55 macro expansion, store.jl:55 macro expansion, store.jl:55 macro expansion, store.jl:55 macro expansion, store.jl:55 macro expansion, store.jl:55 macro expansion
+  stage! the declared type, step! 1                          constructor calls   1   ran
+      sites: store.jl:55 macro expansion
+  stage! a SArray, step! 1                                   constructor calls   2   ran
+      sites: dataplane.jl:478 #_normalize#465, store.jl:55 macro expansion
+  init! with a condition of a SArray                         constructor calls   2   ran
+      sites: conditions.jl:600 _convert, store.jl:55 macro expansion
+  linearize about the current point                          constructor calls   8   ran
+      sites: probe:47, leaves.jl:233 macro expansion, store.jl:55 macro expansion, conditions.jl:600 _convert, store.jl:55 macro expansion, store.jl:55 macro expansion, linearize.jl:612 _seed_site!, store.jl:55 macro expansion
+  linearize about a condition of the declared type           constructor calls   6   ran
+      sites: store.jl:55 macro expansion, conditions.jl:600 _convert, store.jl:55 macro expansion, store.jl:55 macro expansion, linearize.jl:612 _seed_site!, store.jl:55 macro expansion
+
+--- root input CP
+  build at (Float64, LinearizeDual)                          constructor calls   3   ran
+      sites: probe:48, probe:48, leaves.jl:233 macro expansion
+  Simulation + init! with the declared type                  constructor calls   2   ran
+      sites: probe:48, store.jl:55 macro expansion
+  step! 10 frames                                            constructor calls  10   ran
+      sites: store.jl:55 macro expansion, store.jl:55 macro expansion, store.jl:55 macro expansion, store.jl:55 macro expansion, store.jl:55 macro expansion, store.jl:55 macro expansion, store.jl:55 macro expansion, store.jl:55 macro expansion, store.jl:55 macro expansion, store.jl:55 macro expansion
+  stage! the declared type, step! 1                          constructor calls   1   ran
+      sites: store.jl:55 macro expansion
+  stage! a NamedTuple, step! 1                               constructor calls   0   ArgumentInvalid :unconvertible
+  init! with a condition of a NamedTuple                     constructor calls   0   ConditionResolution :unconvertible
+  linearize about the current point                          constructor calls   3   ConditionResolution :unconvertible
+      sites: probe:48, leaves.jl:233 macro expansion, store.jl:55 macro expansion
+  linearize about a condition of the declared type           constructor calls   1   ConditionResolution :unconvertible
+      sites: store.jl:55 macro expansion

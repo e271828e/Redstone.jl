@@ -1,0 +1,174 @@
+┌ Error: Error during loading of extension RedstoneComponentArraysExt of Redstone, use `Base.retry_load_extensions()` to retry.
+│   exception =
+│    1-element ExceptionStack:
+│    ArgumentError: Package RedstoneComponentArraysExt [d6b97c0c-0843-5e7a-b8f8-ff4d0a193149] is required but does not seem to be installed:
+│     - Run `Pkg.instantiate()` to install all recorded dependencies.
+│    
+│    Stacktrace:
+│      [1] __require_prelocked(pkg::Base.PkgId, env::Nothing)
+│        @ Base ./loading.jl:2761
+│      [2] _require_prelocked(uuidkey::Base.PkgId, env::Nothing)
+│        @ Base ./loading.jl:2641
+│      [3] _require_prelocked
+│        @ ./loading.jl:2635 [inlined]
+│      [4] run_extension_callbacks(extid::Base.ExtensionId)
+│        @ Base ./loading.jl:1670
+│      [5] run_extension_callbacks(pkgid::Base.PkgId)
+│        @ Base ./loading.jl:1707
+│      [6] run_package_callbacks(modkey::Base.PkgId)
+│        @ Base ./loading.jl:1517
+│      [7] _require_prelocked(uuidkey::Base.PkgId, env::String)
+│        @ Base ./loading.jl:2649
+│      [8] macro expansion
+│        @ ./loading.jl:2569 [inlined]
+│      [9] macro expansion
+│        @ ./lock.jl:376 [inlined]
+│     [10] __require(into::Module, mod::Symbol)
+│        @ Base ./loading.jl:2533
+│     [11] require
+│        @ ./loading.jl:2509 [inlined]
+│     [12] eval_import_path
+│        @ ./module.jl:36 [inlined]
+│     [13] eval_import_path_all(at::Module, path::Expr, keyword::String)
+│        @ Base ./module.jl:60
+│     [14] _eval_import(::Bool, ::Module, ::Expr, ::Expr, ::Vararg{Expr})
+│        @ Base ./module.jl:101
+│     [15] top-level scope
+│        @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors_probes/base/test/test_linearize.jl:12
+│     [16] include(mapexpr::Function, mod::Module, _path::String)
+│        @ Base ./Base.jl:310
+│     [17] top-level scope
+│        @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors_probes/base/test/RedstoneTests.jl:37
+│     [18] include(mapexpr::Function, mod::Module, _path::String)
+│        @ Base ./Base.jl:310
+│     [19] top-level scope
+│        @ ~/.julia/dev/Redstone.jl-worktrees/no_constructors_probes/s12_sweep_diff.jl:5
+│     [20] include(mod::Module, _path::String)
+│        @ Base ./Base.jl:309
+│     [21] exec_options(opts::Base.JLOptions)
+│        @ Base ./client.jl:344
+│     [22] _start()
+│        @ Base ./client.jl:577
+└ @ Base loading.jl:1680
+tree: /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors_probes/base
+counts: 158 covered, 63 skipped, 119 refused
+COVERED Actuator Aero Attitude BareAccumulator BareDiscrete BareFlow BareLatch BareModes BarePoseHold BareRamp BareScale BareSink BareSpin BareState BareSummer BareThrower BareTicker BehindCall BoolEntry BundleA BundleB Chatterer Cliff ClockStamp ClockedPendulum ConstantBranch Consumer CutLag DecayingBranch DerivativeFed DetonatedOnReset DirectRequester DiscreteCounter DiscreteMap DiscreteOffsetSource DiscreteScratch Diverger DottedFaces EmptyContractInputs Exploder FieldSourceA FieldSourceB FlipLag FloorLag Follower FrameReader FrameSource FrozenEntry FrozenReader Fuse GatedExploder GearMode GearReader GearSelector GearStateSource GreekGains HookedRamp Interpolated Interrupter JumpMarkedReader Kepler KeyedGains Kick KnobLag LastStage LateBareMarkedReader LateDiscreteMarkedReader LateDoc LateExtraPort LateInlinedThrow LateInteger LateIntegerProjection LateIntegerRate LateMarkedReader LateMissingPort LateMode LateModeScalar LateMutable LateOwnMiss LateOwnTupleReader LateRead LateSignal LateSuccessor Ledger MarkedPinnedSum MarkedSum MatrixConsumer MatrixDecay Mine MixedCell ModedSource MultiRate Negator NomSource OffsetAtLiteral OffsetAtT Overflowing Pendulum PermutedUpdate PhaseMode PhaseSelector PinnedEntry PinnedGain PinnedGetsDual PinnedInside PinnedLeaf PinnedOffsetSource PinnedSVecEntry PinnedState PinnedVecSource PinnedVectorEntry Plant PortlessSink PoseConsumer PoseModes PoseOut PoseSource PoseStore Preempted ProjectedReset RealEntry Recharger ReorderedPendulum RootLag Rotor SVecEntry SampledLoop Sapper ScrambledDerivative ScrambledPorts ScrambledRate ShyState Staller Sum SwappedPendulum SwappedPorts Synthesized Terrain TerrainRig TickAlarm TickCounter TickInterrupter TimedDecay TopInterrupter TupleOut TwoFlags TwoShot TypedBundleEvent TypedGain TypedNamedProjection UnmarkedSum VecSource VectorPlant VectorWires Vehicle Voiceless WideStore ZOH
+REFUSED AbstractTerrainQuery => AbstractAtRoot
+REFUSED BadDerivative => ConformanceFailure :field_type
+REFUSED BadGuardForm => GuardForm
+REFUSED BadHandlerKey => HandlerReturnKey
+REFUSED BadProjectShape => ConformanceFailure :field_set
+REFUSED BareLabel => IllegalStoreField
+REFUSED BareMarkedReader => BundleFieldError :no_feedthrough
+REFUSED BareModeLabel => IllegalStoreField; IllegalStateLeaf :mode_value
+REFUSED BareNamedDeriv => ConformanceFailure :field_type
+REFUSED BareNumberConsumer => IllegalPortType :not_a_type
+REFUSED BarePairWire => IllegalWireEntry :bare_pair
+REFUSED BareTupleSource => IllegalPortType :not_a_type
+REFUSED BareTwice => ProducedByTwoStages
+REFUSED BareUnproduced => DeclaredNotProduced
+REFUSED BareVector => IllegalStateLeaf :wrapper
+REFUSED BareWrongModes => ConformanceFailure :field_type; ConformanceFailure :field_type
+REFUSED BareWrongPort => ConformanceFailure :field_type
+REFUSED BareWrongUpdate => ConformanceFailure :field_type
+REFUSED BothStores => DeclarationOnWrongTier :tier_form
+REFUSED BothUpdates => DeclarationOnWrongTier :tier_form
+REFUSED CallsChain => UserCodeFraming
+REFUSED CarrierInside => ConditionNodeMisuse :set_payload
+REFUSED DeadFeedthroughStage => DeadStage
+REFUSED DeadStateStage => DeadStage
+REFUSED DerivativeReadsYx => BundleFieldError :illegal_for_family
+REFUSED DiscreteNestedPin => IllegalPortType :nested_marker
+REFUSED DiscreteNothingContract => IllegalPortType :not_a_type
+REFUSED DiscreteReadsX => BundleFieldError :wrong_tier
+REFUSED DiscreteTupleEntry => IllegalPortType :not_a_type
+REFUSED DoubleMark => IllegalPortType :nested_marker
+REFUSED DualUnionEntry => AbstractAtRoot
+REFUSED EmptyKeyed => FaceNameIllegal
+REFUSED EmptyNoOutputs => StatelessWithoutOutputs
+REFUSED EmptyStoreOnly => StatelessWithoutOutputs
+REFUSED EventsOnDiscrete => DeclarationOnWrongTier :tier_form
+REFUSED FieldReader => AbstractAtRoot
+REFUSED FlagReader => IllegalPortType :stop_flag_at_root
+REFUSED FloatEntry => AbstractAtRoot
+REFUSED FreeSizeIn => AbstractAtRoot
+REFUSED GuardReadsS => BundleFieldError :wrong_tier
+REFUSED HalfEvent => EventHalfMissing :handler
+REFUSED Inert => ClassUnreadable
+REFUSED InputlessReader => BundleFieldError :undeclared
+REFUSED IntegerRate => ConformanceFailure :field_type
+REFUSED InterruptInside => InterruptException
+REFUSED LabelInModes => IllegalStoreField
+REFUSED LabelInStore => IllegalStoreField
+REFUSED MalformedBoundary => IllegalWireEntry :not_a_pair; IllegalWireEntry :not_a_collection
+REFUSED MarkedPort => IllegalPortType :mark_on_port
+REFUSED MarkedReader => BundleFieldError :no_feedthrough
+REFUSED MatrixEntry => IllegalPortType :mutable
+REFUSED MisaddressedEvent => EventHalfMissing :guard; EventHalfMissing :handler
+REFUSED Misprobed => UserCodeFraming
+REFUSED MistypedGuard => UserCodeFraming
+REFUSED MistypedHandler => UserCodeFraming
+REFUSED MistypedProjection => UserCodeFraming
+REFUSED MixedPinSource => IllegalPortType :nested_marker
+REFUSED ModeInState => IllegalStateLeaf :mode_value; IllegalStateLeaf :mode_value
+REFUSED ModeNamedProduct => DeclaredNotProduced
+REFUSED ModesNoContract => TierUnreadable
+REFUSED ModesOnDiscrete => DeclarationOnWrongTier :tier_form
+REFUSED MutableSource => IllegalPortType :mutable
+REFUSED NarrowState => IllegalStateLeaf :eltype; IllegalStateLeaf :mode_value
+REFUSED NestedMark => IllegalPortType :nested_marker
+REFUSED NestedPinEntry => IllegalPortType :nested_marker
+REFUSED NestedPinSource => IllegalPortType :nested_marker
+REFUSED NestedReader => IllegalPortType :stop_flag_at_root
+REFUSED NestedRequest => IllegalPortType :stop_flag_nested
+REFUSED NoFlow => StoreWithoutUpdate
+REFUSED NotAnEvent => EventHalfMissing :not_an_event
+REFUSED NothingContractConsumer => IllegalPortType :not_a_type
+REFUSED NothingContractSource => IllegalPortType :not_a_type
+REFUSED NumberEntrySource => IllegalPortType :not_a_type
+REFUSED OffsetQuery => IllegalPortType :handle_at_root
+REFUSED OwnFieldMiss => UserCodeFraming
+REFUSED OwnTupleReader => UserCodeFraming
+REFUSED PartialX => ConformanceFailure :field_set
+REFUSED PhaseReader => IllegalPortType :handle_at_root
+REFUSED PinnedOffsetQuery => IllegalPortType :handle_at_root
+REFUSED PinnedOnDiscrete => DeclarationOnWrongTier :pinned_entry
+REFUSED ProjectNoState => DeclarationOnWrongTier :no_manifold
+REFUSED ProjectOnDiscrete => DeclarationOnWrongTier :tier_form
+REFUSED Query => IllegalPortType :handle_at_root
+REFUSED ReadsFoo => BundleFieldError :illegal_for_family
+REFUSED ReadsM => BundleFieldError :undeclared
+REFUSED ReadsS => BundleFieldError :wrong_tier
+REFUSED ReadsU => BundleFieldError :illegal_for_family
+REFUSED RealReader => AbstractAtRoot
+REFUSED RootCollision => FaceNameCollision
+REFUSED ShapedState => IllegalStateLeaf :nested; IllegalStateLeaf :wrapper
+REFUSED ShortUpdate => ConformanceFailure :field_set
+REFUSED SlashKeyed => FaceNameIllegal; FaceNameIllegal
+REFUSED TerrainGain => AbstractAtRoot
+REFUSED Thrower => UserCodeFraming
+REFUSED ThrowingChildren => UserCodeFraming
+REFUSED ThrowingDerivative => UserCodeFraming
+REFUSED ThrowingFeedthrough => UserCodeFraming
+REFUSED ThrowingGuard => UserCodeFraming
+REFUSED ThrowingHandler => UserCodeFraming
+REFUSED ThrowingInit => UserCodeFraming
+REFUSED ThrowingInputTypes => UserCodeFraming
+REFUSED ThrowingProjection => UserCodeFraming
+REFUSED ThrowingWorkspace => UserCodeFraming
+REFUSED TupleDiscrete => EmptyStore
+REFUSED TupleEntryConsumer => IllegalPortType :not_a_type
+REFUSED TupleEntrySource => IllegalPortType :not_a_type
+REFUSED TupleModes => EmptyStore
+REFUSED TupleState => EmptyStore
+REFUSED Twice => ProducedByTwoStages
+REFUSED TypedProjectNoState => DeclarationOnWrongTier :no_manifold
+REFUSED TypedProjectOnDiscrete => DeclarationOnWrongTier :tier_form
+REFUSED UNamedOut => FaceNameCollision
+REFUSED Undeclared => UndeclaredReturnField
+REFUSED Unproduced => DeclaredNotProduced
+REFUSED UnreturnedCounter => DeclaredNotProduced
+REFUSED Unsynthesized => MissingProbeValue :refused
+REFUSED VariadicReader => AbstractAtRoot
+REFUSED VecReader => AbstractAtRoot
+REFUSED WidenedUpdate => ConformanceFailure :field_type

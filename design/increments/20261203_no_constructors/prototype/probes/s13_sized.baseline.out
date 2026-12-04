@@ -1,0 +1,44 @@
+tree: /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors
+predicate: `_stored_mutable(SP)` = true, `_opaque(SP)` = true, unstorable_position(SP) = ("", StaticArraysCore.SizedVector{2, Float64, Vector{Float64}})
+isbits false, immutable true, concrete true
+
+--- retype
+  retype(Marker, SP) = StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}
+  _walked_type = StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}
+  retype(ProbeDual, SP) = StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}
+  _walked_type = StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}
+  retype(Marker, SVector{2,SP}) = StaticArraysCore.SVector{2, StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}}
+
+--- build at (Float64, ProbeDual), then 3 frames at Float64
+  continuous wire, literal producer, unpinned entry    build: IllegalPortType :mutable site port at `a` o
+  continuous wire, scalar producer, unpinned entry     build: IllegalPortType :mutable site port at `a` o
+  continuous wire, literal producer, Pinned entry      build: IllegalPortType :mutable site port at `a` o
+  continuous wire, scalar producer, Pinned entry       build: IllegalPortType :mutable site port at `a` o
+  root input, unpinned entry                           build: IllegalPortType :mutable site root_input at `` in
+  root input, Pinned entry                             build: IllegalPortType :mutable site root_input at `` in
+  continuous producer port declared Pinned, Pinned entry build: IllegalPortType :mutable site port at `a` o
+  discrete producer, continuous Pinned entry           build: IllegalPortType :mutable site port at `a` o
+  discrete producer, continuous unpinned entry         build: IllegalPortType :mutable site port at `a` o
+  discrete wire                                        build: IllegalPortType :mutable site port at `a` o
+
+--- aliasing and allocation, where a wire builds
+  discrete -> continuous Pinned IllegalPortType :mutable site port at `a` o
+  continuous, Pinned entry     IllegalPortType :mutable site port at `a` o
+  continuous, unpinned entry   IllegalPortType :mutable site port at `a` o
+  discrete                     IllegalPortType :mutable site port at `a` o
+
+--- SP at each site, (Float64, ProbeDual), and the phase bodies at Float64
+  continuous wire, unpinned                build: IllegalPortType :mutable site port at `a` o
+  continuous wire, Pinned entry            build: IllegalPortType :mutable site port at `a` o
+  root input, unpinned                     build: IllegalPortType :mutable site root_input at `` in
+  root input, Pinned                       build: IllegalPortType :mutable site root_input at `` in
+  discrete producer -> continuous Pinned   build: IllegalPortType :mutable site port at `a` o
+  discrete wire                            build: IllegalPortType :mutable site port at `a` o
+
+--- VecBox at each site, (Float64, ProbeDual), and the phase bodies at Float64
+  continuous wire, unpinned                runs; sweep_1 0/0, sweep_2 0/0, rhs 0/0, ticks 0/0 B
+  continuous wire, Pinned entry            runs; sweep_1 0/0, sweep_2 0/0, rhs 0/0, ticks 0/0 B
+  root input, unpinned                     build: IllegalPortType :handle_at_root site root_input at `` in
+  root input, Pinned                       build: IllegalPortType :handle_at_root site root_input at `` in
+  discrete producer -> continuous Pinned   runs; sweep_1 0/0, sweep_2 0/0, rhs 0/0, ticks 0/0 B
+  discrete wire                            runs; sweep_1 0/0, sweep_2 0/0, rhs 0/0, ticks 0/0 B

@@ -1,0 +1,5 @@
+  Dual sweep: 157 covered, 63 skipped, 119 refused at nominal, in 23.8 s
+Test Summary: | Pass  Total   Time
+build         |  548    548  59.8s
+Test Summary: | Pass  Total     Time
+selected      |  548    548  1m09.9s

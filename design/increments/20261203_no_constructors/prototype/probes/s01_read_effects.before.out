@@ -1,0 +1,17 @@
+commit: 9681d307  dirty: false
+
+--- 1. a struct or a FieldVector in `x_init`
+  StructState: IllegalStateLeaf :wrapper declared Main.S01.NQ{Float64}
+  FVState: IllegalStateLeaf :wrapper declared Main.S01.NV{Float64}
+
+--- 2. a port written whole by its producer, gathered by a consumer
+  frames 200: the consumer's read differs from the producer's value in 61, by at most 2 ulps
+  last: raw = [-0.5157106231293966, 0.4125684985035164, 0.7219948723811552, 0.20628424925176095]  read = [-0.5157106231293968, 0.41256849850351646, 0.7219948723811553, 0.20628424925176098]
+  VP port, written whole by its producer: ran, v = 5.4999999999999885
+
+--- 3. linearization seeds one component of a FieldVector root input
+  Main.S01.NV{Float64}   D = [0.4096 -0.4799999999999999; -0.30720000000000003 0.35999999999999993; 0.0 0.0]
+  Main.S01.VV{Float64}   D = [1.0 0.0; 0.0 1.0; 0.0 0.0]
+  StaticArraysCore.SVector{3, Float64} D = [1.0 0.0; 0.0 1.0; 0.0 0.0]
+  Base.setindex on NV: NV [(0.6, 0.64), (0.8, -0.48), (0.0, 0.0)]
+  Base.setindex on VV: VV [(0.5, 1.0), (0.25, 0.0), (0.0, 0.0)]

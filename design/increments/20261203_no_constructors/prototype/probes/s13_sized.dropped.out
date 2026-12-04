@@ -1,0 +1,46 @@
+tree: /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors
+predicate: `_stored_mutable(SP)` = false, `_opaque(SP)` = true, unstorable_position(SP) = nothing
+isbits false, immutable true, concrete true
+
+--- retype
+  retype(Marker, SP) = throws TypeError: TypeError: in SizedArray, in TData, expected TData<:AbstractVector{T}, got Type{Vector{Float64}}
+  _walked_type = nothing
+  retype(ProbeDual, SP) = throws TypeError: TypeError: in SizedArray, in TData, expected TData<:AbstractVector{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}, got Type{Vector{Float64}}
+  _walked_type = nothing
+  retype(Marker, SVector{2,SP}) = throws TypeError
+
+--- build at (Float64, ProbeDual), then 3 frames at Float64
+  continuous wire, literal producer, unpinned entry    build: IllegalPortType :scalar_bound site port at `a` o; IllegalPortType :scalar_bound site face at `b` v
+  continuous wire, scalar producer, unpinned entry     build: IllegalPortType :scalar_bound site port at `a` o; IllegalPortType :scalar_bound site face at `b` v
+  continuous wire, literal producer, Pinned entry      build: IllegalPortType :scalar_bound site port at `a` o
+  continuous wire, scalar producer, Pinned entry       build: IllegalPortType :scalar_bound site port at `a` o
+  root input, unpinned entry                           build: IllegalPortType :scalar_bound site face at `c` v
+  root input, Pinned entry                             build: IllegalPortType :handle_at_root site root_input at `` in
+  continuous producer port declared Pinned, Pinned entry builds and runs, y = 5.0
+  discrete producer, continuous Pinned entry           builds and runs, y = 5.0
+  discrete producer, continuous unpinned entry         build: IllegalPortType :scalar_bound site face at `b` v
+  discrete wire                                        builds and runs, y = 3.0
+
+--- aliasing and allocation, where a wire builds
+  discrete -> continuous Pinned consumer's u.v.data === producer's Vector: true; gathered cell's data === it: true; gather_cell 0 B
+    sweep_1 0/0 B    sweep_2 16/16 B    rhs 0/0 B    ticks 0/0 B
+  continuous, Pinned entry     IllegalPortType :scalar_bound site port at `a` o
+  continuous, unpinned entry   IllegalPortType :scalar_bound site port at `a` o; IllegalPortType :scalar_bound site face at `b` v
+  discrete                     consumer's u.v.data === producer's Vector: true; gathered cell's data === it: true; gather_cell 0 B
+    sweep_1 0/0 B    sweep_2 0/0 B    rhs 0/0 B    ticks 0/16 B
+
+--- SP at each site, (Float64, ProbeDual), and the phase bodies at Float64
+  continuous wire, unpinned                build: IllegalPortType :scalar_bound site port at `a` o; IllegalPortType :scalar_bound site face at `b` v
+  continuous wire, Pinned entry            build: IllegalPortType :scalar_bound site port at `a` o
+  root input, unpinned                     build: IllegalPortType :scalar_bound site face at `c` v
+  root input, Pinned                       build: IllegalPortType :handle_at_root site root_input at `` in
+  discrete producer -> continuous Pinned   runs; sweep_1 0/0, sweep_2 0/0, rhs 0/0, ticks 0/0 B
+  discrete wire                            runs; sweep_1 0/0, sweep_2 0/0, rhs 0/0, ticks 0/0 B
+
+--- VecBox at each site, (Float64, ProbeDual), and the phase bodies at Float64
+  continuous wire, unpinned                runs; sweep_1 0/0, sweep_2 0/0, rhs 0/0, ticks 0/0 B
+  continuous wire, Pinned entry            runs; sweep_1 0/0, sweep_2 0/0, rhs 0/0, ticks 0/0 B
+  root input, unpinned                     build: IllegalPortType :handle_at_root site root_input at `` in
+  root input, Pinned                       build: IllegalPortType :handle_at_root site root_input at `` in
+  discrete producer -> continuous Pinned   runs; sweep_1 0/0, sweep_2 0/0, rhs 0/0, ticks 0/0 B
+  discrete wire                            runs; sweep_1 0/0, sweep_2 0/0, rhs 0/0, ticks 0/0 B

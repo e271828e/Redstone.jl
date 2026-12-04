@@ -1,0 +1,9 @@
+M1 the store's struct arm calls the constructor: RED; exit 1; testsets: a root input of each kind the framework values is valued from its parts, then lifted to the activation (§9.3, D-501); the flat round trip (§7.1)
+M2 a function type is not opaque: RED; exit 1; testsets: the flat shape of a value type (§7.1)
+M3 the position walk skips a primitive type: RED; exit 1; testsets: a primitive type that is neither a real nor an enum is refused at placement with its position (§4.3); diagnostic kinds (§13.2, Appendix C, D-214, D-215); rendering; the flat shape of a value type (§7.1)
+M4 placement calls every refusal mutable: RED; exit 1; testsets: a primitive type that is neither a real nor an enum is refused at placement with its position (§4.3)
+M5 a number's zero is not framed by name: RED; exit 1; testsets: an author's method or a number's `zero` that throws inside the chain is framed, naming the face (§9.3, §13.2)
+M6 the fields' fallback restored: RED; exit 1; testsets: a struct with no method is a miss at any depth, whatever constructors it has (§9.3, D-501)
+M7 the names lose the SArray index spelling: RED; exit 1; testsets: a bare state's leaves are named by their index steps alone (§13.4); the dotted spelling of a flat position (§7.1, §13.4); the flat shape of a value type (§7.1); the walk clause fails at the first nominal build (§8.2, D-236)
+M8 the chain's array method widened to any static array: RED; exit 1; testsets: a struct with no method is a miss at any depth, whatever constructors it has (§9.3, D-501)
+M9 the miss message drops the wrapper: RED; exit 1; testsets: rendering

@@ -1,0 +1,9 @@
+Pinned continuous: Tuple{DataType, Symbol}[(Redstone.IllegalPortType, :handle_at_root)]
+  root_types = Type[StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}]  walked = nothing
+  pinning_consumers = Vector{@NamedTuple{path::String, port::Symbol, tier::Redstone.Tier}}[[(path = "c", port = :q, tier = Redstone.CONTINUOUS)]]
+discrete: Tuple{DataType, Symbol}[(Redstone.IllegalPortType, :handle_at_root)]
+  root_types = Type[StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}]  walked = nothing
+  pinning_consumers = Vector{@NamedTuple{path::String, port::Symbol, tier::Redstone.Tier}}[[(path = "c", port = :q, tier = Redstone.DISCRETE)]]
+PinnedProbed: Tuple{DataType, Symbol}[(Redstone.IllegalPortType, :handle_at_root)]
+  root_types = Type[StaticArraysCore.SizedVector{2, Float64, Vector{Float64}}]  walked = nothing
+  pinning_consumers = Vector{@NamedTuple{path::String, port::Symbol, tier::Redstone.Tier}}[[(path = "c", port = :q, tier = Redstone.CONTINUOUS)]]

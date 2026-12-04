@@ -1,0 +1,49 @@
+tree: /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors_probes/base
+
+--- Q1. Tuple{ZA,Float64} at a root input, (Float64, ProbeDual)
+  MissingProbeValue reason :refused  inner Tuple{Main.S09.ZA, Float64}  cause MethodError
+
+--- Q2a. leaf_names
+  SArray   ["[1]", "[2]", "[3]"]
+  FV       ["[1]", "[2]", "[3]"]
+  HoldsSV  ["pose[1]", "pose[2]", "pose[3]", "k"]
+  HoldsFV  ["pose[1]", "pose[2]", "pose[3]", "k"]
+
+--- Q2b. resolve_leaf
+  SArray   ((1,),)        resolves to Float64
+  SArray   (:x,)          refused :no_such_field
+  FV       ((1,),)        resolves to Float64
+  FV       (:x,)          refused :no_such_field
+  HoldsSV  (:pose, (1,))  resolves to Float64
+  HoldsSV  (:pose, :x)    refused :no_such_field
+  HoldsFV  (:pose, (1,))  resolves to Float64
+  HoldsFV  (:pose, :x)    refused :no_such_field
+
+--- Q2c. the descriptor's kind marker
+  SArray   (kind = "vector", shape = [3], element = (kind = "float",))
+  FV       (kind = "vector", shape = [3], element = (kind = "float",))
+  HoldsSV  (kind = "struct", fields = ["pose", "k"])
+  HoldsFV  (kind = "struct", fields = ["pose", "k"])
+
+--- Q2d. the position a refusal spells, and its message
+  (mutable_position)
+  HoldsCS  position nothing
+    builds
+  HoldsC   position nothing
+    builds
+
+--- Q2e. the walk clause's leaf at a frozen entry, and its message
+  SArray   WalkingFaceAtFrozenEntry leaf "[1]"
+    `c/u` at leaf `[1]` is declared Float64, frozen, but `p/y` declares T there, which walks with the activation — remove the entry's `Pinned` if the consumer promotes; feed it from a non-walking source if the freeze is genuine (§6.1, §8.2)
+  FV       WalkingFaceAtFrozenEntry leaf "[1]"
+    `c/u` at leaf `[1]` is declared Float64, frozen, but `p/y` declares T there, which walks with the activation — remove the entry's `Pinned` if the consumer promotes; feed it from a non-walking source if the freeze is genuine (§6.1, §8.2)
+  HoldsSV  WalkingFaceAtFrozenEntry leaf "pose[1]"
+    `c/u` at leaf `pose[1]` is declared Float64, frozen, but `p/y` declares T there, which walks with the activation — remove the entry's `Pinned` if the consumer promotes; feed it from a non-walking source if the freeze is genuine (§6.1, §8.2)
+  HoldsFV  WalkingFaceAtFrozenEntry leaf "pose[1]"
+    `c/u` at leaf `pose[1]` is declared Float64, frozen, but `p/y` declares T there, which walks with the activation — remove the entry's `Pinned` if the consumer promotes; feed it from a non-walking source if the freeze is genuine (§6.1, §8.2)
+
+--- Q2f. linearization's taps and labels on a root input
+  SArray   in[1]  u_labels (:v1,)  D = [1.0;;]
+  SArray   in.x   ReadResolution :no_such_field
+  FV       in[1]  u_labels (:v1,)  D = [1.0;;]
+  FV       in.x   ReadResolution :no_such_field

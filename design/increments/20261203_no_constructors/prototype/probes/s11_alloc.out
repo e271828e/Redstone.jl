@@ -1,0 +1,19 @@
+tree: /Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors
+
+--- build at (Float64, LinearizeDual)
+  Float64: root input (:cmd, Main.S11.Att{Float64}([1.0, 0.0, 0.0, 0.0], 0.0))
+  LinearizeDual: root input (:cmd, Main.S11.Att{ForwardDiff.Dual{Redstone.LinearizeTag, Float64, 8}}(ForwardDiff.Dual{Redstone.LinearizeTag, Float64, 8}[Dual{Redstone.LinearizeTag}(1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0), Dual{Redstone.LinearizeTag}(0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0), Dual{Redstone.LinearizeTag}(0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0), Dual{Redstone.LinearizeTag}(0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)], Dual{Redstone.LinearizeTag}(0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)))
+
+--- phase_bodies at Float64
+  sweep_1  body() 0 B, body(1) 0 B
+  sweep_2  body() 0 B, body(1) 0 B
+  rhs      body() 0 B, body(1) 0 B
+  ticks    body() 0 B, body(1) 0 B
+  integrate! 0 B
+
+--- phase_bodies at LinearizeDual
+  sweep_1  body() 0 B, body(1) 0 B
+  sweep_2  body() 0 B, body(1) 0 B
+  rhs      body() 0 B, body(1) 0 B
+  ticks    body() 0 B, body(1) 0 B
+  integrate! 0 B
