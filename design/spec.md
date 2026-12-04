@@ -1003,23 +1003,41 @@ cell, never a splat ([D-437][d-437]).
 
 A port value's leaves are what the [leaf walk](#g-leaf-walk) (the framework's derivation of
 per-activation types) reaches through `Real`s, static arrays and isbits structs
-([D-237][d-237]). An enum is one leaf, pinned ([§8.2][s8-2], [D-316][d-316]). `StopFlag` is the one enum
+([D-237][d-237]). **A static array is a struct to the walk** ([D-507][d-507]). An `SArray` is
+one tuple of its elements, so its leaves are its elements in index order. An
+enum is one leaf, pinned ([§8.2][s8-2], [D-316][d-316]). `StopFlag` is the one enum
 with a framework meaning. An output port of that type is a
 [stop request](#g-stop-request) (a port that can end the run, [§2.4][s2-4], [§13.5][s13-5],
 [D-316][d-316]).
+
+**A primitive type that is neither a `Real` nor an enum has no leaf kind, and
+placement refuses it** ([D-507][d-507]). `Char` is one, and so are a `Ptr` and a type
+its author declares with `primitive type`. The refusal names the position of
+that type inside the port value. A port carries a character as its code point.
+
+**The framework rebuilds a struct from its leaves without calling its
+constructor** ([D-507][d-507]). A read of a cell returns the value its producer built,
+leaf for leaf, whatever the struct's constructor would refuse or project. A
+`Tuple` and a `NamedTuple` are rebuilt in their own forms. A constructor
+therefore runs where an author calls it, in a stage, a handler or a `convert`,
+and never on a read ([§7.1][s7-1]).
 
 **The walk stops at an immutable type that is not isbits and treats it as one
 [opaque leaf](#g-opaque-leaf)** ([D-237][d-237]). The table stores an opaque leaf whole,
 references included. A [field handle](#g-field-handle) (an immutable query
 object a consumer evaluates at arguments of its own choosing, [§4.4][s4-4]) is
-such a leaf. **A `Symbol` is an opaque leaf too** ([§7.3][s7-3],
+such a leaf. **A function type is one opaque leaf too, whatever it captures**
+([D-507][d-507]). A closure that captures a number is isbits, and the walk still does
+not open it. **A `Symbol` is an opaque leaf too** ([§7.3][s7-3],
 [D-243][d-243]). So a `Symbol` mode publishes like any other. **A mutable type
 the walk meets in a port value is refused, and so is an opaque leaf surfacing
 as a root input** ([§4.4][s4-4], [D-237][d-237]). A
-[root input](#g-root-input) is a source cell the periphery feeds. **A static
-array stored in a mutable type counts as a mutable type** ([D-506][d-506]).
-StaticArrays' `SizedVector` over a `Vector` is one. Its type is immutable, but
-its elements sit in storage that every read of the port would allocate again.
+[root input](#g-root-input) is a source cell the periphery feeds. A static
+array takes these rules as any struct does. An `MVector` is a mutable type.
+StaticArrays' `SizedVector` over a `Vector` is immutable and holds one, so it
+is an opaque leaf, stored whole by reference. The bound on its storage keeps
+its scalar from walking, so a continuous entry of it is declared `Pinned`
+([§8.2][s8-2]).
 
 #### Granularity, read side
 
@@ -2329,12 +2347,12 @@ particular there are no state [cells](#g-cell) in the
 component returns from `y_state` ([§5.3][s5-3], [D-252][d-252]), which are
 interface, not transport.
 
-The vocabulary is closed because views must materialize without running
-anyone's invariants. Scalars and `SArray`s have invariant-free constructors.
-`SVector`'s stores its tuple, `NamedTuple` construction runs no user code, and
-nothing normalizes or clamps. Building a view through ordinary public
-construction is therefore bit-faithful automatically. `reconstruct(flatten(x))
-== x` holds identically, with no constructor bypass, no `reinterpret`, and no
+The vocabulary is closed so that a view carries no invariant the buffer does
+not hold. The stepper advances the buffer leaf by leaf, and a view is rebuilt
+from those leaves with no constructor called, as every stored value is
+([§4.3][s4-3], [D-507][d-507]). Scalars and `SArray`s hold no invariant beyond their shape, and
+a `NamedTuple` holds none, so nothing is there to normalize or clamp.
+`reconstruct(flatten(x)) == x` holds identically, with no `reinterpret` and no
 reliance on a custom struct's memory layout mirroring the buffer's.
 Invariant-carrying leaves are excluded from the vocabulary ([D-094][d-094]).
 
@@ -3381,9 +3399,7 @@ leaf and legible on the page. The leaf forms read as follows.
   build-time data is declared `Pinned` ([D-237][d-237], [D-263][d-263]).
 - A mutable type's parameters pin by rule ([D-263][d-263]). No stage can
   produce a `Vector{Dual}` inside a handle without copying the grid at every
-  evaluation, so there is no choice for a marker to record. A static array
-  stored in a mutable type pins the same way, and placement refuses it
-  ([§4.3][s4-3], [D-506][d-506]).
+  evaluation, so there is no choice for a marker to record.
 
 **A handle keeps its bulk at `Float64` and its activation-dependent part in
 the parameter** ([D-263][d-263]). The rule reads off the shape. References are
@@ -3420,7 +3436,8 @@ A bound among a type's parameters can keep the type from following the
 scalar. The illustrative handle `Table{T, A<:AbstractVector{T}}` is a lookup
 table whose storage type `A` is bounded by its scalar `T`. Declared
 `Table{Float64, Vector{Float64}}`, it would walk to a `Table` of the
-activation's scalar over a `Vector{Float64}`, which the bound forbids. A
+activation's scalar over a `Vector{Float64}`, which the bound forbids.
+StaticArrays' `SizedVector` over a `Vector` is bounded the same way ([§4.3][s4-3]). A
 struct whose scalar parameter is bounded by `AbstractFloat` cannot walk
 either, since the scalar of a `Dual` activation is a `Real` and no
 `AbstractFloat`. **A walked entry whose type parameters cannot follow the
@@ -5854,92 +5871,70 @@ computes nothing any consumer can read. The rule is the inert-component check
 Exactly one kind of terminal has no producer, the
 [root inputs](#g-root-input). **The build
 synthesizes their values via `probe_value(::Type)`** ([D-051][d-051]).
-**The framework's methods mirror the [leaf walk](#g-leaf-walk)** (the
-framework's derivation of per-activation types) ([D-501][d-501]). They cover the four
-kinds of type the walk meets:
+**The framework's methods value only what holds no invariant of its own**
+([D-507][d-507]). They cover four kinds of type:
 
-- `Real`, with `zero(T)`, which is `false` for a `Bool`;
-- enums, with their first instance;
-- `StaticArray`, built element by element from the element type's
+- a `Number`, with `zero(T)`, which is `false` for a `Bool`;
+- an enum, with its first instance;
+- an `SArray`, built element by element from the element type's
   `probe_value`;
-- every other walked type, with its zero-argument constructor `T()` where one
-  exists, and otherwise built from its fields' probe values.
+- a `Tuple` and a `NamedTuple`, built from their fields' probe values.
 
-The last kind takes in a struct, a `Tuple` and a `NamedTuple`. Where the type
-has no `T()`, the build applies the constructor the walk uses to rebuild a
-value from its leaves. A tuple, a `NamedTuple`, a complex number and a struct
-with no invariant therefore need no method of their own, whoever owns the
-type.
+A `Number` takes `zero`, its owner's word for the value, so a complex number
+needs no method. Every instance of an enum is valid. The three containers hold
+no invariant beyond their shape. Any other static array is a struct ([§4.3][s4-3]).
 
-`T()` is where well-behaved constrained types already put their valid default.
-For `RQuat`, an illustrative unit-quaternion type, `RQuat()` is the identity
-rotation. The `@kwdef` convention supplies such a default broadly. A real and
-a static array never consult `T()`. A real is one leaf, and `zero` values it.
-A static array type has a zero-argument method that throws for every size but
-zero.
+**A struct's probe value is its owner's to state** ([D-507][d-507]). The owner writes a
+`probe_value` method on the type. For `RQuat`, an illustrative unit-quaternion
+type, the method returns the identity rotation:
 
-**A parametric type with no `T()` of its own takes the one its unparameterized
-name has** ([D-503][d-503]). An author often writes the default once for the whole
-family, as `RQuat()` for every `RQuat{T}`, and that method is none of
-`RQuat{Float64}`'s. The build calls it where the declared type has no
-zero-argument method, and keeps the value where it is of the declared type. A
-value of another type states no default for the declared one, and the build
-goes on to the fields' probe values. A throw out of the method is framed as a
-`T()`'s throw is.
+```julia
+probe_value(::Type{RQuat{T}}) where {T} = RQuat{T}(1, 0, 0, 0)
+```
 
-**A vararg method is no `T()` to the chain** ([D-505][d-505]). A constructor such as
-`Vec3(xs...)`, for an illustrative three-vector `Vec3{T}`, matches a call with
-no arguments and states no default by it. Called so, a constructor that
-promotes its arguments and forwards them calls itself without end, and no
-frame catches the stack overflow. The chain reads a type's `T()`, and its
-unparameterized name's, as present only where the method that call reaches is
-not vararg. A method with keyword or optional arguments still counts, and the
-`@kwdef` convention is served.
-
-The chain trusts a constructor that returns. A constructor that projects its
-arguments onto its invariant where another would refuse them, as a normalizing
-one does, can turn the fields' probe values into a value outside that
-invariant, and no check finds it ([D-503][d-503]). Such a type states its default
-through `T()` or a `probe_value` method.
+The framework cannot tell a struct that holds an invariant from one that does
+not, so it values none. It calls no constructor of the struct, with arguments
+or without.
 
 `probe_value` is overridable, and **an author's method wins at any depth**
 ([D-501][d-501]). The chain values every part through `probe_value`, so a method on an
-element type also serves the arrays and structs that hold it. A type whose
-valid default the chain cannot reach declares its own method. That method is
-also the [seam](#g-seam) a [walked](#g-walked) type uses to state a
-constrained default.
+element type also serves the arrays and tuples that hold it. An owner's method
+builds the whole value, and the chain never asks about that struct's fields.
 
 **The build synthesizes at the root input's declared type and lifts the value
 to each [activation](#g-activation)** (the build's typed products at one
 scalar type) ([D-501][d-501]). The declared type is the root-input type the structure
 step fixed ([§8.2][s8-2]). The lift goes leaf by leaf, as a `Float64` product embeds
-into a cell ([§9.5][s9-5]). A method or a `T()` written at `Float64` therefore serves
-every activation, and neither ever meets a `Dual`.
+into a cell ([§9.5][s9-5]). It rebuilds the value without the type's constructor, as
+every read of a cell does ([§4.3][s4-3]). A method written at `Float64` therefore
+serves every activation, and no user code ever meets a `Dual`.
 
-**A type the chain cannot value is `MissingProbeValue`, a collected build
-error** ([D-501][d-501]). The chain fails where a constructor refuses its fields' probe
-values, where a real's `zero` throws, and where a static array refuses its
-elements' values. A `probe_value` method, a `zero` or a `T()` that returns a
-value of another type is the same error. The diagnostic is didactic. It names the
-[face](#g-face), the declared type and the type the chain failed on, which may
-sit inside the declared one. It names the remedies that reach that type, and
-it carries the refusal as its cause. Take the root input `engine.mixture`, the
+**A struct with no method is `MissingProbeValue`, a collected build error**
+([D-501][d-501], [D-507][d-507]). A `probe_value` method or a `zero` that returns a value of
+another type is the same error. The diagnostic is didactic. It names the
+[face](#g-face), the declared type and the type the chain stopped at, which
+may sit inside the declared one. Take the root input `engine.mixture`, the
 fuel-to-air ratio a cockpit lever sets, typed as the illustrative clamped
-scalar `Ranged{Float64, 0.06, 0.09}`, a struct of one field. Its constructor
-refuses `0.0`, and the build reports "root input `engine.mixture` declares
-`Ranged{Float64, 0.06, 0.09}`, and the build synthesizes no probe value for
-it: the constructor of `Ranged{Float64, 0.06, 0.09}` refused its fields' probe
-values — define `probe_value(::Type{Ranged{Float64, 0.06, 0.09}})` or a
-zero-argument constructor `Ranged{Float64, 0.06, 0.09}()`". For a real or a
-static array the message names the method alone.
+scalar `Ranged{Float64, 0.06, 0.09}`, a struct of one field. The build reports
+"root input `engine.mixture` declares `Ranged{Float64, 0.06, 0.09}`, and the
+build synthesizes no probe value for it: a struct's probe value is its owner's
+to state — define `probe_value(::Type{Ranged{Float64, 0.06, 0.09}})` if the
+type is yours, or wrap it in a struct of your own and define the method on
+that".
 
-**A `probe_value` method or a `T()` that throws is framed as
-`UserCodeFraming`** ([§13.2][s13-2], [D-501][d-501]). Either is user code, so its throw is the
-author's bug and not a missing value. The frame names the face and the method,
-and the build stops at it. A partial `@kwdef` reports here, since its `T()`
-exists and throws for want of a keyword. The lift rebuilds the value with the
-type's own constructor at the activation's scalar. A constructor that throws
-there is framed the same way.
+No remedy asks an author for a method on a type they do not own. The
+framework's methods value such a type in a tuple, a `NamedTuple` or an
+`SArray`, and as a number. Inside a struct the author owns, the author's
+method builds it with the rest. At the face itself it takes a wrapper struct
+of the author's.
+
+**A `probe_value` method that throws is framed as `UserCodeFraming`**
+([§13.2][s13-2], [D-501][d-501]). It is user code, so its throw is the author's bug and not a
+missing value. The frame names the face and the method, and the build stops at
+it. **A `zero` that throws is framed the same way** ([D-507][d-507]). That frame names
+`zero` and the type, and its message offers the `probe_value` method in its
+place. Where a number's owner defines no `zero`, Base's own method converts
+`0` to the type, and a throw there is the owner's code as well.
 
 Synthesis never meets an abstract type. Root inputs are concrete by the
 tight-bound rule, and the root-input type is the consuming entry evaluated at
@@ -11763,9 +11758,9 @@ framing therefore renders first and the raw throw second. **The framed set is
 every user-authored method the build invokes** ([D-248][d-248]). The declarations of [§8.2][s8-2]
 and the probed functions of [§9.3][s9-3] are framed alike, each reached through one
 framing accessor rather than a bare call. A declaration takes no bundle, so only
-the plain framing applies to it. A root input's `probe_value` method, its
-zero-argument constructor and its constructor at the lift are framed too, and
-that frame carries the face and the type under the root's path. Where a
+the plain framing applies to it. A root input's `probe_value` method is framed
+too, and so is the `zero` the framework's own method calls on a number. That
+frame carries the face and the type under the root's path. Where a
 component's own code calls `probe_value`, the frame carries that component's
 path and no face ([§9.3][s9-3], [D-501][d-501]). Three exceptions pass through the framing
 unwrapped, because none of them is user code failing. They are a `DiagnosticError`
@@ -13219,19 +13214,20 @@ matches, tested in this order because `Bool` is an `Integer`:
 | `T <: Integer` | `{"kind": "integer"}` |
 | `T <: AbstractFloat` | `{"kind": "float"}` |
 | `T <: Real` | `{"kind": "number"}` |
-| `T <: StaticArray` | `{"kind": "vector", "shape": […], "element": …}`, the element's marker recursing |
+| `T <: SArray` | `{"kind": "vector", "shape": […], "element": …}`, the element's marker recursing |
 | `T <: Function`, or a field handle, a concrete immutable type that is not isbits ([D-237][d-237]) | `{"kind": "opaque"}` |
 | an isbits `NamedTuple` or struct with fields | `{"kind": "struct", "fields": […]}`, the field names |
 | anything else | `{"kind": "opaque"}` |
 
 The `struct` row is a value the leaf walk opens ([§4.3][s4-3]), and `fields` is
 its first level; the function-valued signals and field handles of [§4.4][s4-4]
-are opaque by the row above it, the walk's own cut, a function type by
-exception even where the walk would open its captures ([D-433][d-433]). `String`,
+are opaque by the row above it, the walk's own cut ([D-433][d-433], [D-507][d-507]). A static
+array that is no `SArray`, such as a `FieldVector` subtype, takes the row the
+walk gives any struct ([D-507][d-507]). `String`,
 `Any` and an abstract declaration no row matches are opaque too, and an
 abstract declaration a row matches, `AbstractFloat`, takes that row. Three
 edges of the table ([D-433][d-433]): a tuple is a struct whose `fields` are its
-positions, `"1"`, `"2"`; a static array whose size is a free parameter and an
+positions, `"1"`, `"2"`; an `SArray` whose size is a free parameter and an
 abstract `Enum` are opaque, having no shape and no instances to carry; and a
 type's locations include a declaration method it inherits from an abstract
 supertype, the method that applies.
@@ -13858,8 +13854,11 @@ exist, `"a.b"` names the face `a.b`.
 **Each step is checked at resolution against the type resolved so far** ([D-276][d-276]). A
 `.name` step needs an isbits struct with that field. An index step needs an
 `SArray`, with one index or one per dimension, and a vector leaf thereby yields
-named scalars. A step never enters an [opaque leaf](#g-opaque-leaf) (a field handle or a
-`Symbol`), which is read whole. **`get_deriv`, and `get_state` on the continuous
+named scalars. **Any other static array is a struct to the selectors and to
+the descriptor** ([§13.9][s13-9], [D-507][d-507]). A `.name` step reaches a field of a
+`FieldVector` subtype, and an index step is refused there. A step never
+enters an [opaque leaf](#g-opaque-leaf) (a field handle or a `Symbol`), which
+is read whole. **`get_deriv`, and `get_state` on the continuous
 tier, take at most an index step**, since a continuous state field is flat ([§7.1][s7-1],
 [D-276][d-276]). A discrete `s` field is isbits or a `Symbol` ([§3.2][s3-2]), and `get_state` on
 it takes the full address. So does `get_mode`, since an
@@ -14266,7 +14265,7 @@ any write. Pre-write means all-or-nothing. A rejected init leaves the sim
 exactly as it was, the same posture as failed trim.
 
 **The [probe](#g-probe-value)-value barrier is structural** ([D-068][d-068]). The `probe_value` synthesis
-(zero, the first enum value, `T()` or the fields' values) exists so build-time probes can
+(a zero, the first enum value or an owner's own method) exists so build-time probes can
 exercise code with fabricated inputs ([§9.3][s9-3]). A fabricated zero is a fine probe
 input and a terrible flight condition. A silently zeroed `mixture`, the
 fuel-air mixture setting of an illustrative piston-engine component, kills the
@@ -15142,11 +15141,10 @@ checkpoint is the `Model`'s state at a frame top as one value. The default point
 is `checkpoint(sim)` on a simulation and `checkpoint(model)` on a `Model`, each
 restored into the scratch world with no boundary zero ([§12.6][s12-6], [D-274][d-274], [D-319][d-319]). The
 frozen tier's [cells](#g-cell) (the typed entries of the signal table) are the checkpoint's
-held cells. The seeded half takes each root input's checkpoint value through
-[§14.3][s14-3]'s converter, the type's ordinary `convert` at the seeded scalar.
-**A root input whose type does not convert is refused as `ConditionResolution`
-with reason `:unconvertible`** ([D-428][d-428]), every such root input in one throw
-before the first evaluation, with the checkpoint as the origin. After a
+held cells. The seeded half takes each root input's checkpoint value lifted
+to the seeded cell leaf by leaf, as the build lifts a probe value ([§9.3][s9-3]).
+**The lift calls no constructor of the root input's type and refuses
+nothing** ([D-507][d-507]). After a
 `trim!` commit, `linearize(sim, taps)` or `linearize(model, taps)`
 is about the trim point with nothing re-specified. **`about = <condition>`, with `t0`
 beside it, linearizes anywhere else without touching the sim**, the condition's
@@ -16444,10 +16442,10 @@ collection ([§9.2][s9-2], [D-250][d-250]).
   [D-459][d-459], [D-465][d-465], [§9.1][s9-1]), `:period`, `:offset`, `:unknown_child` (a deep key included) and
   `:continuous_child` (a `sample_times` key on a continuous child).
 - **`MissingProbeValue`** ([§9.3][s9-3]). Error · build · collected. Face
-  name, declared type, the type the chain failed on, a `reason` and its
-  evidence ([D-501][d-501]). The reason is `:refused`, with the throw of a constructor
-  or of `zero` as `cause`, or `:wrong_type`, with the type of the value that
-  a `probe_value` method, a `zero` or a `T()` returned.
+  name, declared type, the type the chain stopped at, a `reason` and its
+  evidence ([D-501][d-501], [D-507][d-507]). The reason is `:no_method`, a struct no
+  `probe_value` method values, or `:wrong_type`, with the type of the value
+  that a `probe_value` method or a `zero` returned.
 - **`ChildNameCollision`** ([§8.5][s8-5]). Error · build · collected as
   `ContainerMixed` is. Assembly path, the colliding child name, a `reason`,
   `:sample_times_sugar` (a bare container key against the `sample_times` sugar,
@@ -16472,8 +16470,9 @@ collection ([§9.2][s9-2], [D-250][d-250]).
   `:port` for `y_types`, or `:root_input`), port name (`u` or `y` on a bare
   contract, [D-437][d-437]), the offending type,
   and a `reason` against the leaf vocabulary ([§4.3][s4-3]). The reasons are
-  `:no_leaves`, `:mutable` (with the dotted position of the mutable type,
-  which may be a static array stored in one),
+  `:no_leaves`, `:mutable` (with the dotted position of the mutable type),
+  `:primitive` (with the dotted position of a primitive type that is neither
+  a `Real` nor an enum, such as `Char`, [D-507][d-507]),
   `:handle_at_root` (an [opaque leaf](#g-opaque-leaf) at a root input),
   `:nested_marker` (a
   `Pinned` or `NoFeedthrough` marker below the top of the entry,
@@ -16556,11 +16555,10 @@ activation):
   Component path, which function, the bundle's field names, the synthesized
   inputs as a spelling, the original exception as `cause`. Every
   user-authored method the build invokes is framed, declarations included
-  ([D-248][d-248]). The frame of a root input's `probe_value` method,
-  zero-argument constructor or constructor at the lift carries the face and
-  the type, under the root's path, and the lift's carries the lifted value as
-  a spelling. Where a component's code calls `probe_value`, the frame carries
-  that component's path and no face ([D-501][d-501]).
+  ([D-248][d-248]). The frame of a root input's `probe_value` method, or of
+  the `zero` the framework calls on a number, carries the face and the type,
+  under the root's path. Where a component's code calls `probe_value`, the
+  frame carries that component's path and no face ([D-501][d-501], [D-507][d-507]).
 
 **Deployment, periphery and services:**
 
@@ -16645,8 +16643,7 @@ activation):
   activation where the seeded activation refuses, the primitive's tier
   and role where the refusal is tier-bound, the producer where a face is
   fed, candidates where a list is in hand, the origin. The origin is the
-  condition tree's chain, or the checkpoint where `linearize`'s default
-  operating point supplies a root input's value ([§14.10][s14-10]). A
+  condition tree's chain. A
   `reason` names the sub-kind: `:assembly_path`, `:undeclared_field`,
   `:no_store`, `:store_shape` (a bare payload against a named store,
   [D-438][d-438]), `:port_shape` (a bare `u` payload against a named
@@ -17197,7 +17194,8 @@ mirrors another, and the table never holds transported data ([§5.2][s5-2], [§7
 <a id="g-opaque-leaf"></a>**opaque leaf** — an immutable type that is not
 isbits, where the [leaf walk](#g-leaf-walk) stops and treats it as one leaf. The
 table stores it whole, references included. A [field handle](#g-field-handle)
-and a `Symbol` are opaque leaves. An opaque leaf may not surface as a [root input](#g-root-input)
+and a `Symbol` are opaque leaves, and so is a function type, whatever it
+captures. An opaque leaf may not surface as a [root input](#g-root-input)
 ([§4.3][s4-3]).
 
 <a id="g-port"></a>**port** — the addressable unit of the model: one declared name, one [cell](#g-cell), one
@@ -17676,10 +17674,11 @@ consumer on its producers' returns. Other [activations](#g-activation) re-run it
 <a id="g-probe-value"></a>**probe value / input synthesis** — the fabricated values a build-time [probe](#g-probe)
 runs on. `probe_value(::Type)` synthesizes them at the one kind of terminal
 with no producer, [root inputs](#g-root-input), at the declared type. Its
-methods mirror the [leaf walk](#g-leaf-walk). A real takes `zero(T)`, an enum
-its first value, a static array its elements' values, and any other type
-`T()` or else its fields' values. An author's method overrides any of them
-([D-501][d-501]). From there they flow the probe chain as the probed stages' own
+methods value only what holds no invariant of its own. A number takes
+`zero(T)`, an enum its first value, an `SArray` its elements' values, and a
+`Tuple` or a `NamedTuple` its fields' values. A struct's probe value is its
+owner's to state, through a method, and an author's method overrides any of
+them ([D-501][d-501], [D-507][d-507]). From there they flow the probe chain as the probed stages' own
 returns ([§13.1][s13-1]). They are strictly probe-scoped, never an initial
 root-input value, and a structural barrier keeps the two apart ([§9.3][s9-3],
 [§14.6][s14-6]).
@@ -18666,7 +18665,6 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-425]: log.md#d-425--admit-init-trim-and-linearize-under-about-on-a-model-at-any-status
 [d-426]: log.md#d-426--record-the-tooling-over-declared-non-participation-unbuilt
 [d-427]: log.md#d-427--refuse-a-condition-entry-naming-an-internally-wired-input-at-resolution-with-its-producer
-[d-428]: log.md#d-428--refuse-a-root-input-whose-type-does-not-convert-at-linearizes-default-operating-point
 [d-429]: log.md#d-429--write-a-condition-onto-a-stopped-run-through-overlay
 [d-430]: log.md#d-430--default-linearizes-t0-beside-about-to-00
 [d-431]: log.md#d-431--collect-a-stopping-check-over-its-own-unit
@@ -18736,10 +18734,9 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-500]: log.md#d-500--mark-an-input-that-no-output-stage-reads-with-nofeedthroughp
 [d-501]: log.md#d-501--mirror-the-leaf-walk-in-probe_values-chain-and-synthesize-at-the-declared-type
 [d-502]: log.md#d-502--clear-the-execution-cursors-component-as-each-dispatch-returns
-[d-503]: log.md#d-503--consult-the-unparameterized-names-zero-argument-constructor-in-probe_values-chain
 [d-504]: log.md#d-504--name-a-junctions-inputs-and-an-unpacks-outputs-by-a-count-or-a-tuple-of-names
-[d-505]: log.md#d-505--pass-over-a-vararg-method-as-a-zero-argument-constructor-in-probe_values-chain
 [d-506]: log.md#d-506--refuse-a-port-type-the-leaf-walk-can-neither-retype-nor-store
+[d-507]: log.md#d-507--call-no-constructor-of-a-struct-the-framework-does-not-own-in-the-store-or-in-probe_values-chain
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

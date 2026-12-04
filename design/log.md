@@ -426,7 +426,7 @@ were derived.
 | [D-425][d-425] | Admit `init!`, `trim!` and `linearize` under `about` on a `Model` at any status | ratified |
 | [D-426][d-426] | Record the tooling over declared non-participation unbuilt | ratified |
 | [D-427][d-427] | Refuse a condition entry naming an internally wired input at resolution, with its producer | ratified |
-| [D-428][d-428] | Refuse a root input whose type does not convert at `linearize`'s default operating point | ratified |
+| [D-428][d-428] | Refuse a root input whose type does not convert at `linearize`'s default operating point | superseded → [D-507][d-507] |
 | [D-429][d-429] | Write a condition onto a stopped run through `overlay!` | ratified |
 | [D-430][d-430] | Default `linearize`'s `t0` beside `about` to `0.0` | ratified |
 | [D-431][d-431] | Collect a stopping check over its own unit | ratified |
@@ -501,10 +501,11 @@ were derived.
 | [D-500][d-500] | Mark an input that no output stage reads with `NoFeedthrough{P}` | ratified |
 | [D-501][d-501] | Mirror the leaf walk in `probe_value`'s chain and synthesize at the declared type | ratified |
 | [D-502][d-502] | Clear the execution cursor's component as each dispatch returns | ratified |
-| [D-503][d-503] | Consult the unparameterized name's zero-argument constructor in `probe_value`'s chain | ratified |
+| [D-503][d-503] | Consult the unparameterized name's zero-argument constructor in `probe_value`'s chain | superseded → [D-507][d-507] |
 | [D-504][d-504] | Name a junction's inputs and an unpack's outputs by a count or a tuple of names | ratified |
-| [D-505][d-505] | Pass over a vararg method as a zero-argument constructor in `probe_value`'s chain | ratified |
+| [D-505][d-505] | Pass over a vararg method as a zero-argument constructor in `probe_value`'s chain | superseded → [D-507][d-507] |
 | [D-506][d-506] | Refuse a port type the leaf walk can neither retype nor store | ratified |
+| [D-507][d-507] | Call no constructor of a struct the framework does not own, in the store or in `probe_value`'s chain | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -1843,6 +1844,11 @@ Annotation (2026-12-02): amended by [D-501][d-501]. The chain mirrors the leaf w
 and a type with no `T()` is built from its fields' probe values. The error is
 a refusal with its cause, no longer a missing method. The build synthesizes at
 the declared type. The probe-scoping stands.
+
+Annotation (2026-12-04): amended by [D-507][d-507]. The chain ends at no `T()`. The
+framework's methods value a `Number`, an enum, an `SArray`, a `Tuple` and a
+`NamedTuple`, and a struct's owner states its value through a method. The
+error is a missing method again. The probe-scoping stands.
 
 **Rejected.**
 - *Inputs declared by value à la `init_x`:* reads as an unwired-input default —
@@ -3331,6 +3337,12 @@ Annotation (2026-10-29): the flat declaration admits a bare leaf. A
 declaration that is not a `NamedTuple` is one leaf with no field name,
 checked against the same vocabulary and addressed by the component path
 alone ([D-435][d-435]).
+
+Annotation (2026-12-04): amended by [D-507][d-507]. The store rebuilds every value from
+its leaves without its constructor, a view of the state included, so "no
+constructor bypass" no longer describes the mechanism. The rebuild uses no
+`reinterpret` and no layout coincidence, which is what the second rejected
+alternative turned on. The Position stands on the rest of the Rationale.
 
 **Rejected.**
 - *Invariant-carrying leaves with constructors run on read:*
@@ -10031,6 +10043,11 @@ embedding lift ([D-238][d-238]) never enters it. A mutable type anywhere in a po
 refused (`IllegalPortType`), and so is a handle-typed face surfacing as a
 root input.
 
+Annotation (2026-12-04): amended by [D-507][d-507]. A static array is a struct to the
+walk, so one over mutable storage that is itself immutable, as a `SizedVector`
+over a `Vector`, is an opaque leaf. A function type is one opaque leaf
+whatever it captures, isbits or not.
+
 **Spec.** [§4.3][s4-3], [§4.4][s4-4], [§8.2][s8-2], [§9.5][s9-5], [§9.7][s9-7], [§13.7][s13-7], [Appendix C][sC]
 
 **Rationale.** [§4.4][s4-4] already fixes the boundary: a bulk-data model is an
@@ -10564,6 +10581,10 @@ payload and [D-216][d-216] licenses as spellings.
 Annotation (2026-12-02): amended by [D-501][d-501]. A root input's `probe_value`
 method and its zero-argument constructor are framed too, and that frame
 carries the face and the type under the root's path.
+
+Annotation (2026-12-04): amended by [D-507][d-507]. The chain calls no zero-argument
+constructor, so that frame is gone. The `zero` the framework's method calls
+on a number is framed in its place.
 
 **Rejected.**
 - *Framing [D-142][d-142]'s list alone:* leaves the declarations the one user-code
@@ -17847,7 +17868,7 @@ and decides nothing new.
 
 ### D-428 — Refuse a root input whose type does not convert at `linearize`'s default operating point
 
-**Status.** ratified
+**Status.** superseded → [D-507][d-507]
 
 **Position.** `linearize` with no `about` carries each root input's checkpoint
 value into the seeded half through [§14.3][s14-3]'s converter, the type's ordinary
@@ -18206,6 +18227,11 @@ they stop short, each reading settled with the increment that built it:
   binding a block was built from, an optional envelope `name` the inspector
   package writes and `descriptor` never does, and a type and kind on an
   assembly face if the visual grammar styles wires by kind.
+
+Annotation (2026-12-04): amended by [D-507][d-507]. The walk opens no function type,
+so the first bullet's exception is the walk's own cut. The `vector` row takes
+an `SArray` alone, and any other static array takes the row the walk gives
+it, `struct` for a `FieldVector` subtype.
 
 **Spec.** [§13.9][s13-9]
 
@@ -23368,6 +23394,14 @@ arguments, and not for one that projects them.
 Annotation (2026-12-03): amended by [D-505][d-505]. A vararg method is no `T()` to the
 chain.
 
+Annotation (2026-12-04): amended by [D-507][d-507], which supersedes [D-503][d-503] and [D-505][d-505].
+The chain no longer mirrors the leaf walk. Its last arm is gone: a struct
+takes no `T()` and is not built from its fields' probe values, and its owner
+states its value through a method. The `Real` arm is a `Number`'s and the
+array arm an `SArray`'s. A miss is `:no_method`, and the reason `:refused` and
+its cause are gone. The lift calls no constructor and has no frame, and a
+`zero` that throws is framed.
+
 **Rejected.**
 - *One arm per kind, for a `Number`, a `Tuple` and a `NamedTuple`, with a
   struct left at `T()`:* cannot close the class of structs the author of the
@@ -23495,7 +23529,7 @@ gives the cause of the loss on the one-multiply chain, left open above.
 
 ### D-503 — Consult the unparameterized name's zero-argument constructor in `probe_value`'s chain
 
-**Status.** ratified
+**Status.** superseded → [D-507][d-507]
 
 **Position.** Where a walked parametric type has no zero-argument method of
 its own, `probe_value`'s chain calls the one its unparameterized name has, as
@@ -23626,7 +23660,7 @@ either as `FaceNameCollision` ([§8.6][s8-6]). The probes and the measurements a
 
 ### D-505 — Pass over a vararg method as a zero-argument constructor in `probe_value`'s chain
 
-**Status.** ratified
+**Status.** superseded → [D-507][d-507]
 
 **Position.** `probe_value`'s chain calls a zero-argument constructor only
 where the method that call reaches is not a vararg method. The rule holds for
@@ -23684,6 +23718,11 @@ retype nor store, and no site that retypes throws.
   `WalkingFaceAtFrozenEntry`, with a message of its own for that direction.
 
 Amends [D-236][d-236] and [D-263][d-263].
+
+Annotation (2026-12-04): amended by [D-507][d-507], which supersedes the first bullet.
+A static array is a struct to the walk, so one over mutable storage is an
+opaque leaf, and its storage's bound is refused as `:scalar_bound` where its
+entry walks. The Rationale's second paragraph falls with the bullet.
 
 **Spec.** [§4.3][s4-3], [§8.2][s8-2], [Appendix C][sC]
 
@@ -23760,6 +23799,196 @@ probes are in `increments/20261203_walk_refusals/`.
   it:* the declared type would stand in for the walked one. A `Pinned`
   consumer's entry equals it, so that consumer would read as not pinning, and
   the root input as seedable while its cell stays at `Float64`.
+
+### D-507 — Call no constructor of a struct the framework does not own, in the store or in `probe_value`'s chain
+
+**Status.** ratified
+
+**Position.** The framework calls no constructor of a struct it does not own.
+The bundled rulings:
+
+- The store rebuilds a struct from its leaves without calling its
+  constructor, at every gather and at the lift. A `Tuple` and a `NamedTuple`
+  keep their own forms.
+- A static array is a struct to the walk, and an `SArray`'s leaves are its
+  elements in index order. Every static array but an `SArray` is a struct to
+  the selectors and the descriptor as well. A `SizedVector` over a `Vector` is
+  an opaque leaf.
+- A function type is one opaque leaf, whatever it captures.
+- `probe_value`'s framework methods value a `Number` by its `zero`, an enum by
+  its first instance, and an `SArray`, a `Tuple` and a `NamedTuple` from
+  their parts' probe values.
+- A struct's probe value is its owner's to state, through a `probe_value`
+  method. The chain consults no zero-argument constructor and builds no struct
+  from its fields' probe values.
+- A struct with no method is `MissingProbeValue`, at any depth. The message
+  names the method for a type the reader owns, and a wrapper struct for one
+  they do not.
+- A `zero` that throws is `UserCodeFraming`, and the frame names `zero`.
+- A primitive type that is neither a `Real` nor an enum, such as `Char`, is
+  refused at placement as `IllegalPortType` `:primitive`, with its position.
+- The lift runs no user code and has no frame.
+- At `linearize`'s default operating point the store lifts each root input's
+  checkpoint value to the seeded cell, and nothing is refused there.
+
+Supersedes [D-428][d-428], [D-503][d-503] and [D-505][d-505]. Amends [D-051][d-051], [D-094][d-094], [D-237][d-237], [D-248][d-248], [D-433][d-433],
+[D-501][d-501] and [D-506][d-506].
+
+**Spec.** [§4.3][s4-3], [§7.1][s7-1], [§8.2][s8-2], [§9.3][s9-3], [§13.2][s13-2], [§13.9][s13-9], [§14.4][s14-4], [§14.10][s14-10], [Appendix C][sC], [Appendix D][sD]
+
+**Rationale.** The framework ran the code of types it does not own at three
+sites, and at each it guessed what that code meant. The gather and the lift
+called a struct's constructor on its fields. The chain called a zero-argument
+constructor where it found one, then the unparameterized name's, then the
+constructor on the fields' probe values, and read a throw as an invariant
+refusing. Each guess failed on some type. A struct whose only constructor
+takes no argument built and then failed at `init!`. One with its constructor
+on the name alone threw a raw `MethodError`. A normalizing constructor turned
+the fields' zeros into `NaN`s ([D-503][d-503]). A partial `@kwdef` threw, and
+`NamedTuple()` returned another type. A promoting vararg constructor
+overflowed the stack past every frame ([D-505][d-505]). Each fix was one more rule
+about someone else's type.
+
+A gather constructs nothing. It reads back a value its producer built, so a
+rebuild that calls no constructor returns what was written. Measured on
+2026-12-03 on Julia 1.13.3, such a rebuild returns each of those structs, at
+`Float64` and at a `Dual`, with no allocation and an inferred type. A leaf of
+another type throws a `TypeError` and corrupts nothing. With the call gone,
+placement needs no check that the call has a method.
+
+A constructor called on a read also acted on values nobody had built whole.
+Measured on 2026-12-04, a normalizing struct re-normalized at every gather,
+and its reader saw a value up to 2 ulps off the one its producer wrote. At
+linearization's seed of one component of a `FieldVector` root input, the
+constructor projected the seed. No validating throw was observed, since no
+write path stores an invalid value. The stepper advances no struct, by [§7.1][s7-1]'s
+closed vocabulary.
+
+The framework cannot tell a struct that holds an invariant from one that does
+not. [D-501][d-501]'s test was the constructor, which catches one that refuses and
+passes one that projects, as [D-503][d-503] recorded. Only the owner knows a valid
+value, so the owner states it. One seam then replaces three, and a miss has
+one cause. The cost is one method for each struct that surfaces at a root
+input, where [D-501][d-501] valued a struct with no invariant for free. Root inputs are
+predominantly scalar ([§4.3][s4-3]), and the design takes the strict rule over that
+convenience.
+
+No remedy asks for type piracy. A foreign type in a tuple, a `NamedTuple` or
+an `SArray`, or a foreign number, is valued by the framework's own methods.
+One inside a struct the author owns is never asked about, since the author's
+method builds the whole value. One at the face itself has no lawful method,
+and a wrapper struct of the author's carries it.
+
+A `Number` takes `zero`, its owner's word for the value. A `Complex` is then
+valued by Base's word, and no list of adopted types is kept. Where the owner
+defines no `zero`, Base's fallback `convert(T, 0)` calls the type's
+constructor, and a throw there is framed as the owner's code. An enum takes
+its first instance, the one value the framework still picks. Every instance
+of an enum is valid.
+
+The walk had an arm of its own for a static array, which rebuilt it as
+`P(elements...)`. For a `FieldVector` subtype that call is the author's
+constructor, and one with no positional constructor failed there. The arm
+goes, and a static array is walked as the struct it is. An `SArray` is one
+tuple of its elements, so the walk finds the same leaves in the same order and
+the rebuild allocates nothing. A `FieldVector` subtype is named by its fields,
+and names, selectors and the descriptor then spell it one way. The index step
+needs an `SArray`, so the seed of one component no longer reaches a
+`FieldVector`. A static array of elements that are not isbits is one opaque
+leaf, as any struct holding one is ([D-237][d-237]).
+
+[D-506][d-506] refused a `SizedVector` over a `Vector` as a mutable type because the
+array arm rebuilt its storage at every gather, and because `retype` threw on
+it. With no array arm the first is gone, and [D-506][d-506]'s own `:scalar_bound`
+claims the second. The type is immutable and not isbits, so it is [D-237][d-237]'s
+opaque leaf, as a struct holding a `Vector` is. Measured with the clause
+dropped, an unpinned continuous entry of it is `:scalar_bound`, a `Pinned`
+entry on both ends of a wire builds and is stored by reference with no
+allocation, and a pinned root input is `:handle_at_root`.
+
+A closure's treatment followed its captures. One that captured a `Float64`
+was walked, built and failed at `init!`. One that captured a `String` was an
+opaque leaf and ran. One that captured nothing had no leaves and was refused.
+Rebuilt without a constructor, the first would be admitted as a walked value,
+while the descriptor marks every function type opaque ([D-433][d-433]). One rule now
+covers the three. A function type's parameters follow the scalar as a
+handle's do ([D-263][d-263]), so a closure an unpinned producer builds from literals
+is refused as a handle built from literals is.
+
+The default operating point converted each root input's checkpoint value to
+the seeded cell through `convert` ([D-428][d-428]). That call runs a `FieldVector`'s
+constructor at the `Dual`, and it has no method for a plain parametric
+struct. The store's lift does neither. The checkpoint's value was built by
+its writer at `Float64`, and the lift carries it to the seeded cell as the
+build lifts a probe value. A plain parametric struct root input then
+linearizes about the current point. A condition's root-input entry keeps
+[§14.3][s14-3]'s conversion. Trim resolves a decision there at the activation's
+scalar, where the value is the author's own and already carries that scalar.
+Under `about` and in trim, a constant plain parametric struct root input is
+therefore still `:unconvertible` at the seeded activation, and a constant
+`FieldVector` is still built through its constructor there.
+
+The probes are in `increments/20261203_no_constructors/`.
+
+**Rejected.**
+- *Superseded position — the chain consults a zero-argument constructor, the
+  unparameterized name's included ([D-501][d-501], [D-503][d-503], [D-505][d-505]):* a `T()` states a
+  default for some purpose, and the chain guessed that purpose was this one.
+  The partial `@kwdef`, `NamedTuple()`, a family's default of another type and
+  the vararg overflow each needed a rule.
+- *Superseded position — a struct with no `T()` is built from its fields'
+  probe values by its constructor ([D-501][d-501]):* the constructor as the test of
+  validity passes one that projects, and the chain calls the code of a type
+  for which nobody stated a value.
+- *Superseded position — the default operating point converts a root input's
+  checkpoint value and refuses one that does not convert ([D-428][d-428]):* the
+  conversion ran an author's constructor at a `Dual`, and it refused a struct
+  with no `convert` between its instantiations, whose leaves the store lifts
+  as it lifts a probe value's.
+- *Superseded position — a static array stored in a mutable type is a mutable
+  type to the walk ([D-506][d-506]):* it refused, as mutable, an immutable type the
+  walk stores whole by reference. The rebuild it guarded against went with the
+  array arm.
+- *The fields' fallback kept, built without the constructor:* no struct with
+  no invariant would need a method and no foreign struct a wrapper. Nothing
+  would refuse any more, so a clamped type takes a zero in silence, and a
+  stage that throws on it at the probe cannot be told from an author's bug,
+  which [D-142][d-142] says it is.
+- *The declared type's own `T()` kept as the one arm:* keeps the partial
+  `@kwdef` and the value of another type as cases, and two seams for one
+  statement.
+- *A context argument, `probe_value(::Type{P}, context)`:* gives the model
+  author a lawful method for a foreign struct at a face. With the root as
+  context it fails for a `Group` root, and with the consuming primitive it
+  fails for a generic library consumer. It adds a precedence rule and an
+  ambiguity hazard for a case a wrapper covers. It waits for a model that
+  needs it.
+- *Base types adopted by name, `Complex` first:* a list that grows by taste,
+  where `zero` is the owner's own word.
+- *A `zero` that throws read as a miss:* a miss would have two causes, and
+  the diagnostic would keep a `cause` field for this one.
+- *A check at placement that the walk's constructor call has a method:* it
+  refuses a type for lacking a positional constructor, which says nothing of
+  whether its value can be stored, and it refuses a validating constructor
+  written on the name alone.
+- *`Char` stored as a leaf of its own, as an enum is:* the framework would
+  give a storage rule to a type its vocabulary does not name, at the cost of
+  an arm in every walk.
+- *A static-array arm kept in the walk:* it calls `P(elements...)`, which is
+  the author's constructor for a `FieldVector` subtype.
+- *A `FieldVector` addressed by index:* names, selectors and the descriptor
+  would each spell one type two ways.
+- *A function type walked by its captures:* what calling no constructor alone
+  gives. The descriptor would call the type opaque while the walk opens it,
+  and a closure that captures nothing would stay refused.
+- *A function type opaque with its parameters pinned:* a closure of literals
+  would pass, but one that captures state at the activation would be refused,
+  and the rule would differ from a handle's.
+- *A ban on a function type at a port:* it would refuse a named callable
+  struct, which is a field handle ([§4.4][s4-4]).
+- *The seed of one component written leaf by leaf through the walk:* not
+  needed once the index step takes an `SArray` alone, whose `setindex` runs
+  no author's code.
 
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
@@ -24242,6 +24471,7 @@ probes are in `increments/20261203_walk_refusals/`.
 [d-504]: #d-504--name-a-junctions-inputs-and-an-unpacks-outputs-by-a-count-or-a-tuple-of-names
 [d-505]: #d-505--pass-over-a-vararg-method-as-a-zero-argument-constructor-in-probe_values-chain
 [d-506]: #d-506--refuse-a-port-type-the-leaf-walk-can-neither-retype-nor-store
+[d-507]: #d-507--call-no-constructor-of-a-struct-the-framework-does-not-own-in-the-store-or-in-probe_values-chain
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property
