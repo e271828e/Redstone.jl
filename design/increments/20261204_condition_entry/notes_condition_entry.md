@@ -272,4 +272,44 @@ readings.
   once and reports the suite's assertion total at the tip and with the
   patch.
 
-The prototype had not reported when this section was written.
+## 12. The prototype's return, 2026-12-04
+
+The prototype reported done, with nothing handed on and no conflict with
+a ruling of section 3. Its patch is the worktree's uncommitted diff over
+`138affff`: seven files, `src/conditions.jl`, `src/diagnostics.jl`,
+`src/linearize.jl` and four test files, 428 lines added and 44 removed.
+
+- **The gate** passed in the worktree at 11902 assertions, against 11704
+  on a copy of the untouched tip. The logs are `gate_worktree.log` and
+  `gate_baseline.log` in `../Redstone.jl-worktrees/condition_entry_probes/`.
+- **The four mutants** of section 9 each turned a test red. Their scripts
+  and logs are in that folder's `mutants/`.
+- **The report** is `../Redstone.jl-worktrees/condition_entry_report.md`,
+  saved whole by the coordinator. It carries the acceptance list item by
+  item, the shape built, the measurements and the bookkeeping.
+
+**The readings that await the user's rulings**, by the report's labels:
+
+- **R1.** The hot path's framing sits inside `Authored`'s call, around the
+  conversion, not at trim's hosting boundary.
+- **R2.** The test for a `Dual` leaf is a new `_carries(V, S)`, since
+  `leaf_types` throws on some authored types and misses a `Vector`'s
+  elements.
+- **R2b.** ForwardDiff's `convert` has no tag check, against section 5's
+  premise. A `Dual` of a foreign tag throws inside the conversion, so it
+  is framed, and the frame's message gains a clause. The nested-`Dual`
+  activation behind this reading was not probed.
+- **R3.** `:unconvertible` keeps its message. The pinned refusal runs on
+  the types before any `convert`. A conversion's frame is thrown
+  fail-fast at resolution, not collected.
+- **S1.** The rule's letter frames an `InexactError` and a number's
+  missing constructor, which master read as `:unconvertible`.
+- **S2.** A framed throw in the specialized `apply!` leaves the earlier
+  writes standing.
+- **S3.** A state leaf holds no struct (§7.1), so the struct cases cover
+  `u`, `s` and `m`, and the state takes arrays, tuples and scalars.
+- **S4.** Step 1 differs in effect from step 2 only for a value that
+  mixes a constant and the activation's `Dual`, and its mutant dies on
+  that fixture alone.
+
+No ruling on these is recorded yet. The readings round is next.
