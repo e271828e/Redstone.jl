@@ -13669,8 +13669,8 @@ bare payload against a named store is `ConditionResolution` with reason
 store is the ordinary `:undeclared_field`, its candidate the letter. A
 bare `u` payload against a named contract, or at an assembly, is
 `:port_shape` ([D-437][d-437]). A
-value that does not convert is `ConditionResolution` with reason
-`:unconvertible`. A face that reaches no root input takes one of the face
+value with no conversion to its leaf's type is `ConditionResolution` with
+reason `:unconvertible`, by the entry's rule below. A face that reaches no root input takes one of the face
 reasons [§14.2][s14-2] names. A leaf written twice is `DuplicateConditionLeaf`.
 
 The `Build` supplies two lookup families.
@@ -13687,7 +13687,7 @@ every activation ([§9.1][s9-1], [D-253][d-253]).
 A valid list of condition entries compiles two ways ([§14.4][s14-4]). The
 specialized `apply!`'s plan holds, per leaf, a [lens](#g-lens) (the compiled
 navigation step of a condition entry), a destination and a converter. The
-dynamic walk's plan holds the converted values themselves. The lens is the
+dynamic walk's plan holds the values themselves, as authored or converted. The lens is the
 position tuple lifted to a type parameter, so navigation of the fixed tree
 type is type-stable.
 
@@ -13736,8 +13736,8 @@ of `Dual`s becomes the `SVector{4}` state leaf at `Dual`, with the
 partials flowing through untouched. That untouched flow of partials is
 what makes the seeded decisions reach the [sweep](#g-sweep) at all. **A
 value carries a `Dual` when its type says so** ([D-509][d-509]). The type says so
-when it is a `Dual`, when a type parameter at any depth carries one, or
-when it is a bits type with a `Dual` leaf. The test asks for a `Dual` of
+when it is a `Dual`, when a type parameter at any depth carries one, a
+`Union`'s members included, or when it is a bits type with a `Dual` leaf. The test asks for a `Dual` of
 any tag.
 
 At the [nominal](#g-nominal) activation (the `Float64` one), `P` is `D`
@@ -13758,7 +13758,8 @@ reads fields by position.
 Two values are `:unconvertible`. One has no `convert` method for the
 entry's own arguments. The other carries the activation's `Dual` and is
 bound for a type that holds none, such as a field of `s`. It is refused on
-the types before any conversion runs. **A throw from inside a conversion
+the types before any conversion runs, since a conversion that drops the
+partials would land the decision as a constant. **A throw from inside a conversion
 is framed as `UserCodeFraming`** ([§13.2][s13-2], [D-509][d-509]), naming `convert`, the
 leaf and the type. A conversion is its owner's code, and Base's own
 conversions count. A `1.5` for an `Int` field throws an `InexactError` and
@@ -14926,7 +14927,10 @@ leaves the commit in place** ([D-482][d-482]). The simulation stays `initialized
 and its model `:consistent`, since boundary zero completed and the evaluation
 writes nothing of theirs. The problem's own functions are not model code. A
 throw from `condition`, `residuals` or `checks` propagates as it is, and at
-the committed state it also leaves the commit in place.
+the committed state it also leaves the commit in place. A conversion that a
+condition's entry runs is not model code either. Where it refuses a later
+iterate's value, its frame propagates as it is. It names no evaluation and
+leaves the simulation as it was ([§14.3][s14-3], [D-509][d-509]).
 
 An *empty* problem is none of them either. **`TrimProblem(guess = (;), …)` is legal**,
 not `TrimProblemInvalid` ([D-156][d-156]). With zero decision variables the solver is
@@ -16611,7 +16615,8 @@ activation):
   collected over the handler's return, with its `ConformanceFailure`s,
   thrown at once ([D-431][d-431]). Component path, event name, offending key, the legal set
   `{x, m}` narrowed to the stores that exist.
-- **`UserCodeFraming`** ([§13.2][s13-2]). Error · build · fail-fast.
+- **`UserCodeFraming`** ([§13.2][s13-2]). Error · build, or a service where a
+  condition's entry converts · fail-fast.
   Component path, which function, the bundle's field names, the synthesized
   inputs as a spelling, the original exception as `cause`. Every
   user-authored method the build invokes is framed, declarations included

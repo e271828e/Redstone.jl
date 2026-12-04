@@ -24093,7 +24093,8 @@ write cannot lift it. The bundled rulings:
 - The step is decided on the types alone, and both ways of applying a plan
   take it from one resolution.
 - A type carries a `Dual` when it is one, when a type parameter at any
-  depth carries one, or when it is a bits type with a `Dual` leaf.
+  depth carries one, a `Union`'s members included, or when it is a bits
+  type with a `Dual` leaf.
 - The result of a conversion is asserted to be of the type asked for.
 - A value with no `convert` method for the entry's own arguments is
   `:unconvertible`. So is the activation's `Dual` bound for a type that
@@ -24159,6 +24160,11 @@ as its memory reference, so it serves only for a bits type. A container
 that does not declare its elements' type, such as a `Vector{Any}`, hides
 its `Dual`s from the test. It reads as a constant, its conversion at the
 declared type throws, and the throw is framed.
+
+The activation's `Dual` bound for a type that holds none is refused on the
+types, before any conversion runs, because a conversion may succeed by
+dropping the partials. The decision would then land as a constant in a
+frozen field, with no error.
 
 ForwardDiff's `convert` checks no tag. A `Dual` of another tag bound for
 the activation's scalar throws a `MethodError` from inside ForwardDiff,

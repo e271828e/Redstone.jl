@@ -288,20 +288,25 @@ be written there. This is the input-side no-silent-zeros rule ([D-167][d-167]) a
 A condition ([§14.1][s14-1]) is the path-addressed overlay that sets a build's state:
 `at("c", set(x = (θ = 0.3, ω = 0.0)))` combined with `set(u =
 (τ = 2.899, d = 0.0))`. Resolving it against a build yields a plan of baked
-destinations, each with the destination leaf's type at that activation as its
-converter (`Authored{P,L}` in `src/conditions.jl`):
+destinations, each with the step its entry takes ([§14.3][s14-3], [D-509][d-509]). The step is
+decided on the types and carried by `Authored{P,L}` in `src/conditions.jl`,
+where `L` is `nothing` or the type to convert to:
 
 ```julia
-@inline (::Authored{P,L})(tree) where {P,L} = convert(L, walk_steps(tree, Val(P)))
+@inline (::Authored{P,nothing})(tree) where {P} = walk_steps(tree, Val(P))
 ```
 
-At `T = Float64` the convert is the identity. At a `Dual` activation, `L` is
-`Dual{...}` and `convert` embeds the authored `Float64` as a zero-partial dual
-(section 3.2's second point). Its docstring states the limit precisely: this
-is exact for a value *held fixed* at the operating point, and for nothing
-else. For linearization every authored value is held fixed, so applying the
-operating-point condition at the seeded activation is exactly right, and the
-seeds are written afterwards, on top.
+An authored `Float64` for a `Float64` leaf is a value the store accepts, so
+it takes the first step and `L` is `nothing`. The entry writes it as authored.
+At `T = Float64` the write stores it unchanged. At a `Dual` activation the
+write lifts it into the cell's `Dual` buffer as a zero-partial dual (section
+3.2's second point), and no `convert` runs. [§14.3][s14-3] states the limit precisely:
+the embedding is exact for a value *held fixed* at the operating point, and
+for nothing else. For linearization every authored value is held fixed, so
+applying the operating-point condition at the seeded activation is exactly
+right, and the seeds are written afterwards, on top. A constant of another
+type, such as a literal `0`, converts at the declared type first and is
+lifted the same way.
 
 ### 4.4 The frozen discrete tier
 
@@ -346,8 +351,7 @@ end
 
 The seeds enter *through the condition*: `_seeded` builds decision duals with
 unit partials, the problem's `condition(d)` places them in the tree, and the
-plan's converters pass them through untouched because they are already at
-`T`. Value parts give $r$, partials give $J = \partial r/\partial d$.
+plan writes them as authored because they are already at `T`. Value parts give $r$, partials give $J = \partial r/\partial d$.
 
 `linearize` needs the same pass with two differences. The seeds go on state
 leaves and root inputs directly, not on a user's decision vector. And the
@@ -675,10 +679,12 @@ width the build already holds an activation for adds none.
 [d-272]: ../log.md#d-272--fix-linearizes-surface-the-tap-set-the-chunk-width-the-operating-point-and-the-return
 [d-274]: ../log.md#d-274--checkpoints-the-executors-state-as-one-value-restored-without-boundary-zero
 [d-276]: ../log.md#d-276--address-a-leaf-inside-a-port-value-by-a-dotted-leaf-address
+[d-509]: ../log.md#d-509--convert-at-a-conditions-entry-only-what-the-stores-write-cannot-lift
 [s12-6]: ../spec.md#126-run-lifecycle-and-partial-advance
 [s13-1]: ../spec.md#131-reporting-policy-collect-the-checks-fail-the-evaluations-fast
 [s14-1]: ../spec.md#141-conditions-are-path-addressed-overlays-on-the-declared-defaults
 [s14-10]: ../spec.md#1410-linearization-tap-selectors-one-seeded-pass-a-pure-query
+[s14-3]: ../spec.md#143-resolution-flatten-validate-compile-once
 [s14-4]: ../spec.md#144-two-ways-to-apply-a-resolved-condition
 [s8-2]: ../spec.md#82-the-declaration-inventory
 [s9-4]: ../spec.md#94-activations-executable-sets-laziness-caching
