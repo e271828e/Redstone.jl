@@ -976,9 +976,10 @@ function message(d::IllegalPortType)
                "mutable$(d.position == "" ? "" : " at `$(d.position)`") — a port value is " *
                "immutable, bulk data rides behind an immutable handle (§4.4)"
     d.reason === :primitive &&
-        return "$(_at_path(d.path)): $site declares $(d.declared), which holds " *
-               "`$(last(unstorable_position(d.declared)))`" *
-               "$(d.position == "" ? "" : " at `$(d.position)`") — the leaf walk stores a " *
+        return "$(_at_path(d.path)): $site declares $(d.declared), which " *
+               (d.position == "" ? "is a primitive type" :
+                "holds `$(last(unstorable_position(d.declared)))` at `$(d.position)`") *
+               " — the leaf walk stores a " *
                "primitive type as a real or an enum alone, so carry the value as one, a " *
                "character as its code point `UInt32(c)` (§4.3)"
     d.reason === :scalar_bound &&

@@ -252,8 +252,7 @@ compiles each new tap set's shape once.
 
 The default form is legal only while the model's status is `:consistent`, and is
 refused as `ServiceLifecycle` otherwise. It is refused as `CheckpointMidFrame`
-with the clock off a frame top, as [`checkpoint`](@ref) is. A root input whose
-value does not convert to the seeded scalar is refused as `ConditionResolution`.
+with the clock off a frame top, as [`checkpoint`](@ref) is.
 
 The `about` form is legal at any status. Under it, a condition that does not
 resolve is refused as `ConditionResolution`, `PathResolution`,

@@ -75,6 +75,12 @@ struct CharTagged
     c::Char
 end
 
+# A mutable callable: a mutable type to the walk, never an opaque leaf, though
+# it subtypes `Function` (D-237, D-507).
+mutable struct MutableScaler <: Function
+    k::Float64
+end
+
 # The record's constructors the store never calls (§7.1, D-507): none positional, one
 # on the name alone that refuses a negative, one that normalizes.
 struct ZeroArgPair
@@ -240,7 +246,14 @@ function leaves_shape()
         # A function type is one opaque leaf, whatever it captures (§13.9, D-433, D-507).
         for fn in (let k = 2.0; x -> k * x end, x -> 2x)
             @test nleaves(typeof(fn)) == 1 && leaf_types(typeof(fn)) == Type[typeof(fn)]
+            # The value walk stops where the type walk does, so the closure is
+            # one value, whatever it captures, beside a tuple's walked leaf too.
+            @test collect(_leaf_values(fn)) == [fn]
+            @test collect(_leaf_values((fn, 1.0))) == Any[fn, 1.0]
         end
+        # A mutable callable is a mutable type, refused where it sits (D-237).
+        @test !_opaque(MutableScaler)
+        @test unstorable_position(MutableScaler) == ("", MutableScaler)
     end
 end
 

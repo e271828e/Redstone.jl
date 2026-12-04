@@ -333,10 +333,12 @@ end
 _leaf_values(value::Real) = (value,)
 _leaf_values(value::Enum) = (value,)
 # An opaque leaf is one value, not a field walk (D-237); the tuple arms agree.
+# The walk stops where `_opaque` holds, so an isbits function type is one value
+# too, as the type walks count it (D-507).
 _leaf_values(value::NamedTuple) = isbits(value) ? Iterators.flatten(map(_leaf_values,
     values(value))) : (value,)
 _leaf_values(value::Tuple) = isbits(value) ? Iterators.flatten(map(_leaf_values, value)) : (value,)
-_leaf_values(value) = isbits(value) ? Iterators.flatten(map(_leaf_values,
+_leaf_values(value) = isbits(value) && !_opaque(typeof(value)) ? Iterators.flatten(map(_leaf_values,
     ntuple(i -> getfield(value, i), fieldcount(typeof(value))))) : (value,)
 
 # --- embed-accept (D-238) ----------------------
@@ -373,9 +375,16 @@ function _accepts(::Type{P}, ::Type{V}, ::Type{T}, at_wire::Bool = false) where 
         for (declared, observed) in zip(P.parameters, V.parameters))
 end
 
-# The one honest cause of a `Dual` at a pinned leaf (§8.2, D-263).
+# The one honest cause of a `Dual` at a pinned leaf (§8.2, D-263). An arrival
+# the lift would admit were it to enter opaque leaves is an opaque leaf the entry
+# walks, built at `Float64`, and takes §8.2's two cures for a handle (D-237,
+# D-507). A state field is never opaque, so that arm meets a port alone.
 _pin_hint(::Type{P}, ::Type{V}, ::Type{T}) where {P,V,T} =
     T === Float64 || P === T ? "" :
+    _accepts(P, V, T, true) ?
+    " — an opaque leaf the entry walks is stored whole and never lifted from " *
+    "`Float64`, so build it at the activation's scalar, or declare the port `Pinned` " *
+    "if it holds build-time data alone" :
     " — if this leaf participates in differentiation, remove its `Pinned`"
 
 """

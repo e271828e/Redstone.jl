@@ -495,8 +495,8 @@ _supplied_head(declared, letter::Symbol) = is_bare(declared) ? letter : nothing
 
 Walk the declared type `P` through the steps (§14.4, D-276, D-507). A `.name`
 step needs an isbits struct with that field, any static array but an `SArray`
-included, and never enters an opaque leaf; an index step needs an `SArray`, one
-index or one per dimension, within its size.
+included, and never enters an opaque leaf; an index step needs an `SArray` the
+walk opens, one index or one per dimension, within its size.
 The chain is the steps as a tuple, the baked read's type parameter; nothing is
 checked against a value.
 """
@@ -516,6 +516,7 @@ function resolve_leaf(::Type{P}, steps) where {P}
         else
             in_hand <: SArray ||
                 return LeafRefusal(:not_indexable, _step_string(step), in_hand)
+            _opaque(in_hand) && return LeafRefusal(:opaque_leaf, _step_string(step), in_hand)
             length(step) == 1 || length(step) == ndims(in_hand) ||
                 return LeafRefusal(:index_arity, _step_string(step), in_hand)
             checkbounds(Bool, LinearIndices(size(in_hand)), step...) ||

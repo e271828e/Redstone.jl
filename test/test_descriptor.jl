@@ -27,10 +27,12 @@ face_of(node, side, name) = only(face for face in getfield(node, side) if face.n
 
 # One face of every kind in §13.9's table, with a `Pinned` one and a dotted root
 # face: the constants pin their outputs, the gear is an enum, the phase a
-# `Symbol`, `armed` a `Bool`, the terrain handle `stub` emits and the closure
-# `fn` emits are opaque, and so is `dut`'s abstract `terrain` entry (D-433).
+# `Symbol`, `armed` a `Bool`, the terrain handle `stub` emits, the closure `fn`
+# emits and the `SArray` of `Symbol`s `syms` emits are opaque, and so is `dut`'s
+# abstract `terrain` entry (D-433, D-507).
 kinds_model() =
     Group((; i = Constant(Int8(0)), r = Constant(1//2), v = Constant(SVector(1.0, 2.0)),
+             syms = Constant(SVector(:a, :b)),
              mat = Constant(SMatrix{2,2}(1.0, 2.0, 3.0, 4.0)), nt = Constant((a = 1.0, b = 2.0)),
              g = GearMode(), s = PhaseSelector(), p = PhaseReader(),
              stub = Constant(height_field(Terrain(h0 = 1.5))), dut = TerrainGain(),
@@ -593,6 +595,7 @@ function test_descriptor()
         @test marker("p", "armed") == (kind = "boolean",)
         @test marker("stub", "y") == (kind = "opaque",)       # a handle, not isbits
         @test marker("fn", "y") == (kind = "opaque",)         # a closure with a capture
+        @test marker("syms", "y") == (kind = "opaque",)       # an `SArray` the walk stores whole
         @test marker("tup", "out") == (kind = "struct", fields = ["1", "2"])
         @test face_of(node_at(body, "free"), :inputs, "v").kind == (kind = "opaque",)   # size left free
         @test marker("pose", "pose") == (kind = "struct", fields = ["x", "y", "z"])   # a FieldVector

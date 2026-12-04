@@ -830,6 +830,29 @@ struct CharTag
 end
 emitted(::Type{CharTag}) = CharTag(1.0, 'a')
 
+# A callable struct, a function type, beside a walked `Float64` in a tuple and
+# in a struct port: one opaque leaf at every activation (§4.3, D-507).
+# `ScalesInput` integrates what the callable returns, so linearization reads it.
+# A `UnionAll`, as `Probed`.
+struct Scaler <: Function
+    k::Float64
+end
+(scaler::Scaler)(x) = scaler.k * x
+struct ScalerHolder{F,T}
+    f::F
+    v::T
+end
+emitted(::Type{Tuple{Scaler,Float64}}) = (Scaler(2.0), 1.0)
+emitted(::Type{ScalerHolder{Scaler,Float64}}) = ScalerHolder(Scaler(2.0), 1.0)
+struct ScalesInput{P} <: AbstractComponent end
+x_init(::ScalesInput) = (x = 0.0,)
+u_types(::ScalesInput{P}) where {P} = (q = P,)
+y_types(::ScalesInput) = (s = Float64,)
+y_state(::ScalesInput, (; x)) = (s = x.x,)
+x_deriv(::ScalesInput, (; x, u)) = (x = scaled(u.q) - x.x,)
+scaled((scaler, v)::Tuple) = scaler(v)
+scaled(holder::ScalerHolder) = holder.f(holder.v)
+
 # Any type `P` as a `Pinned` entry, which keeps the input at its declared type.
 # A `UnionAll`, as `Probed`.
 struct PinnedProbed{P} <: AbstractComponent end
@@ -930,6 +953,10 @@ function build_port_type_refusals()
         d = only(diagnostics(err))
         @test d isa IllegalPortType && d.site === :root_input
         @test d.reason === :mutable && d.position == "" && d.declared === Matrix{Float64}
+        # So is a mutable callable, though a function type is an opaque leaf (D-507).
+        d = only(diagnostics(failure(() -> build(fed(Probed{MutableScaler}(), :q)))))
+        @test d isa IllegalPortType && d.site === :root_input
+        @test d.reason === :mutable && d.position == "" && d.declared === MutableScaler
 
         # Placement collects, so one model reports both and throws once.
         err = failure(() -> build(Group((; c = MutableSource(), q = Query());
@@ -1191,6 +1218,22 @@ function build_port_type_refusals()
         d = only(diagnostics(failure(() -> Model(model, D8; Δt_frame = 1//10))))
         @test d isa ConformanceFailure && d.reason === :field_type && d.field === :terrain
         @test d.observed === OffsetField{Float64} && d.declared === OffsetField{D8}
+    end
+
+    @testset "a function type beside a walked `Float64` is one opaque leaf at every activation and under linearization (§4.3, D-507)" begin
+        # The lift pairs each declared leaf with one of the value's, so a
+        # callable the value walk opened would hand its capture to the
+        # function's slot. The callable arrives whole and the `Float64` lifts.
+        for P in (Tuple{Scaler,Float64}, ScalerHolder{Scaler,Float64})
+            model = Group((; a = Emits{P}(), b = ScalesInput{P}()); local_wires = ("a/o" => "b/q",))
+            dual_build = build(model; activations = (Float64, ProbeDual))
+            @test _port_type(activation(dual_build, ProbeDual).layout.addr[("a", :o)]) ===
+                  retype(ProbeDual, P)
+            sim = Simulation(model; Δt_frame = 1//10)
+            init!(sim)
+            lin = linearize(sim, taps(x = (x = get_state("b", :x),), y = (s = get_output("b", :s),)))
+            @test lin.A ≈ [-1.0;;] && lin.C ≈ [1.0;;]
+        end
     end
 end
 

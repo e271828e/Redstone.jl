@@ -1277,6 +1277,11 @@ function diagnostics_kind_set()
                                              reason = :wrong_type, inner = Rational{Int}, observed = Float64))
         @test endswith(rendered, "is a `Float64` — a `probe_value` method or `zero` returned it, " *
                                  "and each returns a value of the type it is called at (§9.3)")
+        # A number that is no real takes `zero` too, so the source names it.
+        rendered = message(MissingProbeValue(face = :pilot, declared = ComplexF64,
+                                             reason = :wrong_type, inner = ComplexF64, observed = Float64))
+        @test endswith(rendered, "is a `Float64` — a `probe_value` method or `zero` returned it, " *
+                                 "and each returns a value of the type it is called at (§9.3)")
 
         # The empty selection states the fix with the list in hand: the selector
         # named, and the faces it kept nothing of (§8.8, D-251).
@@ -1366,6 +1371,35 @@ function diagnostics_kind_set()
               "`a/b`: port `y` declares Tuple{Float64, Char}, which holds `Char` at `2` — the leaf " *
               "walk stores a primitive type as a real or an enum alone, so carry the value as " *
               "one, a character as its code point `UInt32(c)` (§4.3)"
+        # At the top of the entry the type is itself the primitive one, named once.
+        @test message(IllegalPortType(path = "a/b", site = :port, name = :y, declared = Char,
+                                      reason = :primitive, position = "")) ==
+              "`a/b`: port `y` declares Char, which is a primitive type — the leaf walk stores a " *
+              "primitive type as a real or an enum alone, so carry the value as one, a " *
+              "character as its code point `UInt32(c)` (§4.3)"
+        # A `Dual` at a pinned leaf has one honest cause. An opaque leaf the
+        # entry walks, built at `Float64`, takes a handle's two cures instead
+        # (§8.2, D-263, D-507).
+        @test endswith(message(ConformanceFailure(path = "a/b", what = "y_state", reason = :field_type,
+                                                  shape = :ports, field = :q, observed = D8,
+                                                  declared = Float64, activation = D8)),
+                       "declared Float64 — if this leaf participates in differentiation, remove " *
+                       "its `Pinned`")
+        rendered = message(ConformanceFailure(path = "a/b", what = "y_state", reason = :field_type,
+                                              shape = :ports, field = :terrain,
+                                              observed = OffsetField{Float64},
+                                              declared = OffsetField{D8}, activation = D8))
+        @test endswith(rendered, " — an opaque leaf the entry walks is stored whole and never " *
+                                 "lifted from `Float64`, so build it at the activation's scalar, or " *
+                                 "declare the port `Pinned` if it holds build-time data alone")
+        @test !occursin("remove its `Pinned`", rendered)
+        # A whole static array that is no `SArray` is a struct to the tap, read
+        # down to a scalar field, never split by index steps (§14.10, D-507).
+        rendered = message(TapResolution(label = :r, selector = "get_output(\"a/b\", :pose)",
+                                         reason = :vector_tap, tap = :y, path = "a/b",
+                                         field = :pose, declared = Pose3))
+        @test endswith(rendered, "— a tap is one scalar, so step to a scalar field with `.name` " *
+                                 "and index steps, one tap per scalar (§14.10, D-276)")
         # A non-empty `u` prints the synthesized inputs beside the bundle.
         @test occursin("inputs (in = 0.0,)",
                        message(UserCodeFraming(path = "a/b", fn = "y_feedthrough",

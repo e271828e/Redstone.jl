@@ -539,9 +539,9 @@ D-459, D-460, D-461, D-463, D-465, D-466, D-484, D-485, D-486.
   unwrapped first and flagged as `no_feedthrough`, which an output face
   omits, from format 3.0 (§8.2), a bare contract's face `u` or `y`, and the kind marker `_kind_marker`,
   §13.9's table in test order, its `struct` row the leaf walk's isbits cut
-  and its `vector` row an `SArray` over `_static_shape`, any other static
-  array falling to the `struct` row, as readers.jl's `resolve_leaf` reads it
-  (D-433, D-507).
+  and its `vector` row an `SArray` the walk opens, over `_static_shape`, one it
+  stores whole opaque and any other static array falling to the `struct` row,
+  as readers.jl's `resolve_leaf` reads it (D-433, D-507).
 - The instance context: `_qualified_name`, `_alias` over the parent module's
   constant bindings, `_type_string`, the parameter
   summary `_parameters` over `_summarize!`, each inert field cut at 80
@@ -676,8 +676,9 @@ D-256, D-261, D-268, D-270, D-315.
   scalar, chosen off the payload by whether the entry walks, with a branch
   for a root input, which takes its type from its concrete consumers (D-506).
 - `InternalInvariant`.
-- `IllegalPortType`'s `:primitive`, whose message names the type at the
-  position it reads off leaves.jl's `unstorable_position` (§4.3, D-507).
+- `IllegalPortType`'s `:primitive`, whose message names the type below the
+  top at the position it reads off leaves.jl's `unstorable_position` (§4.3,
+  D-507).
 - `MissingProbeValue`, and `UserCodeFraming`'s probe-value frame
   `_probe_value_frame`, which names an author's `probe_value` or `zero` on a
   number (§9.3, §13.2, D-501, D-507).
@@ -856,8 +857,8 @@ D-455, D-460, D-461.
   - `retype_entry` strips a marker at the top of an entry alone, a
     `NoFeedthrough` over a `Pinned` both (D-265, §8.2). It
     sits over `retype`, which replaces each `Float64` position by the scalar
-    and pins a mutable type's parameters (D-263). A static array's walk as
-    any struct's do (D-507). An entry that is no type passes through it as
+    and pins a mutable type's parameters (D-263). A static array's parameters
+    walk as any struct's do (D-507). An entry that is no type passes through it as
     written, for the walk's refusal in assembly.jl (§8.2). `_walked_type` is
     `retype`, or `nothing` where a bound among the parameters refuses the
     scalar. The structure walk's `:scalar_bound`, `_root_input_cell`,
@@ -1244,7 +1245,7 @@ Spec: §9.7, D-289.
   since a face name may hold a dot. `get_output_face` at a primitive level, the root
   included, reads its ports. `StoreRead`'s field is a bare store's letter, read
   whole. `resolve_leaf` checks each step against the declared type, an index
-  step on an `SArray` alone and a `.name` step on any other isbits struct, a
+  step on an `SArray` the walk opens alone and a `.name` step on any other isbits struct, a
   static array included, as descriptor.jl's kind marker reads it (§14.4,
   D-507), and returns the chain or a `LeafRefusal`, the six leaf reasons any kind wraps, and
   `_resolved_type` reads the type a resolved chain lands on. `walk_steps`

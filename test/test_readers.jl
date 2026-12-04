@@ -291,6 +291,11 @@ function test_readers()
         d = only(diagnostics(failure(() -> _compile_reads(reads(z = get_output("c", "pose[3]")),
                                                           fielded_model.deployment.build))))
         @test d.reason === :not_indexable && d.step == "[3]" && d.declared === Pose3
+        # An `SArray` of elements that are not isbits is one opaque leaf, so an
+        # index step never enters it, as a tuple of them takes none (D-507).
+        d = only(diagnostics(failure(() -> _compile_reads(reads(s = get_output("c", "[1]")),
+                                                          build(single(Constant(SVector(:a, :b))))))))
+        @test d.reason === :opaque_leaf && d.step == "[1]" && d.declared === SVector{2,Symbol}
         d = only(diagnostics(failure(() -> _compile_reads(reads(v = get_output("c", "pose.v.data")),
                                                           build(pose_model())))))
         @test d.reason === :no_such_field && d.step == ".data" && d.declared === SVector{3,Float64}
