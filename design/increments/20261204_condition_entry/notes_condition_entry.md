@@ -67,8 +67,9 @@ converts from an `SVector` of `Dual`s.
 
 ## 2. The proposal
 
-**The rule.** At a condition's entry for a root input or a state field,
-with the cell's type `P` at activation `T`, the declared type `D` at
+**The rule.** At a condition's entry for a root input or a store's
+field, `x`, `s` or `m`, with the cell's or field's type `P` at activation
+`T`, the declared type `D` at
 `Float64`, and the authored value `v` of type `V`:
 
 1. If `_accepts(P, V, T)`, `v` is written as it is, and the write lifts
@@ -78,7 +79,8 @@ with the cell's type `P` at activation `T`, the declared type `D` at
 3. Otherwise, `convert(P, v)::P` is written.
 
 Every step ends in the same write: `scatter_cell!` for a root input,
-`flatten!` for a state field. `convert` meets only a change of type,
+`flatten!` for a state field, and the store's overlay for a field of
+`s` or `m`. `convert` meets only a change of type,
 never a change of scalar alone. A constant is converted at the type its
 owner declared, and a value that carries the scalar is converted at the
 cell's type.
@@ -121,10 +123,14 @@ The user's rulings, on 2026-12-04:
   enforce `convert`'s return type and the write reads fields by
   position.
 - **U3. A throw inside a conversion is framed** as the owner's code.
-- **U4. The `x` entries take the same rule**, so §14.3 keeps one
-  converter. The `s` and `m` stores have one type at every activation,
-  where steps 2 and 3 coincide, and their whole-store `convert`
-  (`src/conditions.jl:806`) is out of scope.
+- **U4. Every store's fields take the same rule**, so §14.3 keeps one
+  converter. One per-field conversion serves `x`, `s` and `m` entries
+  alike (`src/conditions.jl:545`), and `compile_plan` builds one
+  `Authored` per field for all three (`src/conditions.jl:874` to `:890`).
+  The `s` and `m` stores have one type at every activation, so step 1 is
+  identity there and steps 2 and 3 coincide, and they gain U3's framing.
+  Their whole-store `convert` (`src/conditions.jl:481` and `:806`) is out
+  of scope.
 - **U5. The `_embed` before the operating point's write goes.**
 - **U6. C7 is folded in.** §8.2's obligation is restated where it now
   binds (section 6).
@@ -202,7 +208,8 @@ script is `probes/sa_conv.jl`, run from the repository's root with
 
 ## 8. Out of scope
 
-- The `s` and `m` stores' whole-store `convert`.
+- The `s` and `m` stores' whole-store `convert`, at
+  `src/conditions.jl:481` and `:806`.
 - `stage!`'s `convert`, the author's own conversion at the boundary.
 - A seed inside a struct, which the leaf locations' increment takes.
 
@@ -210,7 +217,8 @@ script is `probes/sa_conv.jl`, run from the repository's root with
 
 Each case runs on both paths, the dynamic one through `init!` or `about`
 and the specialized one through `compile_plan` and `apply!`, with the
-same outcome, for a root input and for a state field.
+same outcome, for a root input, a state field and a field of a
+discrete store.
 
 - The `about` pin at `test/test_linearize.jl:497` to `:499` flips: a
   constant `LeafPose` under `about` linearizes.
@@ -233,3 +241,14 @@ same outcome, for a root input and for a state field.
   seeded write allocates no more than on master.
 - A mutant for each step goes red, and one that makes the specialized
   path take a different step than resolution does.
+
+## 10. The handover, 2026-12-04
+
+The session `signal-types-review` drafted this record and hands the
+increment to a fresh coordinating session, at the user's wish. Master is
+at `83dc6c1a`, the no-constructors increment is closed and pushed, and
+`../Redstone.jl-worktrees/` is empty. The successor reads this record,
+the bullet in `pending.md` and `rules/increment_rules.md`, writes the
+prototyper's prompt by that file's rules, with section 9 as its
+acceptance list and section 5 as its readings, and launches the
+prototype in `../Redstone.jl-worktrees/condition_entry`.

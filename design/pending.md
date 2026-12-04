@@ -47,7 +47,7 @@ item changes what the spec says, the spec edit is part of the item.
   the plot and the diagram, and links to the tutorial; the interactive part
   is the binding's few lines until the live inspector gives a recording.
 - **A condition's entry converts only what the store cannot lift** (§8.2,
-  §14.3, D-079, D-238, D-507). A root input's or a state field's
+  §14.3, D-079, D-238, D-507). A root input's or a store field's
   authored value that `_accepts` admits is to be written as it is and
   lifted by the store's write. Any other is to go through `convert`: at
   the declared type when it carries no `Dual`, at the cell's type when it
@@ -60,7 +60,8 @@ item changes what the spec says, the spec edit is part of the item.
   restated for the code that builds a value there. The user ruled the
   rule and its scope on 2026-12-04, out of their review of C1 and C7.
   Stage reached: the proposal is recorded and ruled, and no prototype
-  exists. The record is
+  exists. A fresh session coordinates from the record's section 10. The
+  record is
   `design/increments/20261204_condition_entry/notes_condition_entry.md`.
   It follows the no-constructors increment, pushed on 2026-12-04, whose
   record is
