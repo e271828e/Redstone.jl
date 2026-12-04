@@ -705,3 +705,47 @@ An `SVector{2, Real}` port builds and runs with boxed elements, about
 with untyped fields. That is an abstract element type, not a storage
 question. It joins the heap reals on the unordered bullet when this one
 retires.
+
+## 19. How a consumer pins a root input no type walks from, 2026-12-04
+
+The fixer built F1's refusal and its message branch, and stopped on F1's
+second half. "One test in both cases" cannot be met exactly. At a root
+input that walks, a consumer pins when its entry refuses the walked type,
+and at one that cannot walk there is no walked type. The fixer set three
+candidates against a reference over 17 entries: the same entries at a
+twin root input with the bound removed, where the walked type exists
+(`fix/f3b_one_test`).
+
+- The arm as landed, where the concrete entries pin, missed a `Pinned` or
+  discrete abstract co-consumer.
+- **R, a consumer pins when its own entry refuses to walk with the
+  scalar**, matched the reference on every entry but one: an abstract
+  entry whose bound excludes the scalar, such as
+  `AbstractVector{<:AbstractFloat}`. It pins a root input that walks, and
+  R does not name it here.
+- The nearest supertype of the root type that walks, standing in for the
+  walked type, matched that entry, but named the entries spelled with the
+  root type itself, which admit it at any scalar.
+
+The user ruled R on 2026-12-04, on the coordinator's recommendation, with
+the one entry recorded in D-506 as a limit. Only the consumers that
+`show`, the descriptor and linearization's refusal name differ, and the
+root input stays pinned either way. §8.2's sentence that said "the same
+test" is amended, and so is D-506's third bullet.
+
+The user took two of the coordinator's decisions with it, both recorded in
+D-506's Rationale.
+
+- **The new check tests neither the tier nor `Pinned`.** A discrete or
+  `Pinned` entry reads at the marker as at `Float64`, where the bound
+  clause has just admitted it, so the tests could never fire and their
+  mutants could never go red.
+- **One limit is recorded.** Fired at a root input whose type does follow
+  the scalar, the check would render the message in the wire's direction.
+  That takes D-236's mixed case, of which no instance is known.
+
+F2 closed on the other increment's ruling, reported by
+`signal-types-handover`: the static-array clause of `_stored_mutable` is
+dropped there, with the walk's array arm, and its log entry amends D-506
+and §4.3. The fix commit leaves `_stored_mutable` as `9681d307` has it.
+The nested static array of the review closes with that removal.

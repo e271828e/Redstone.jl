@@ -3285,9 +3285,12 @@ follow the scalar keeps its declared type at every activation** ([D-506][d-506])
 build refuses every unpinned entry of a continuous consumer that would walk
 it. A concrete entry is refused for its own type (below). **An abstract entry
 that walks is refused as on a wire, as `WalkingFaceAtFrozenEntry`** ([D-506][d-506]).
-The entries left either pin the root input, by `Pinned` or by their tier, or
-admit its declared type at any scalar. A consumer pins it by the same test as
-at a root input that follows the scalar.
+The entries left either pin the root input or admit its declared type at any
+scalar. An entry pins it when the entry itself refuses to walk with the
+scalar, by `Pinned` or by its tier. An abstract entry whose bound excludes the
+scalar, such as `AbstractVector{<:AbstractFloat}`, is therefore not named as
+pinning it, although it would pin a root input that follows the scalar
+([D-506][d-506]).
 
 Two consumers of one root input may agree at nominal and still differ in
 tolerance. `SVector{3, Float64}` and `Pinned{SVector{3, Float64}}` are one
