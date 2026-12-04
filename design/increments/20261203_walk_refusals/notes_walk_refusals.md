@@ -833,3 +833,33 @@ the tap test in `test_linearize.jl`. After it, the `nothing` branch of
 `_walked_type` in linearization's input tap is unreachable until a later
 increment makes a struct's leaf seedable
 (`../20261204_leaf_locations/`).
+
+## 22. The last delta, 2026-12-04
+
+The other increment's code landed as `6d9f7c47`, under D-507, and the
+fix of section 21 was rebased on it and landed as `8f16d269`. Its gate,
+on the same code as the tip, read 11675 of 11675 and the examples 344 of
+344. `Pose3` left the cures that build, since under D-507 it has no
+probe value. It stays among the refused shapes. The fixer's reports are
+`prototype/fix_report_4.md` and `_5.md`.
+
+The reviewer verified `8f16d269` (`prototype/review_report_3.md`,
+`review/p09_last`, `review/mutants5`). D1 to D3 are fixed, and
+`_entry_walks` misjudges no entry that reaches it. The gate read 11675 of
+11675 and the examples 344 of 344. The coordinator adjudicated the rest.
+
+- **L1, a limit recorded.** A type that walks while its supertype fixes
+  the scalar, `struct Q{T} <: AbstractVector{Float64}`, is refused rightly
+  and the message calls it a type that does not follow the scalar. It is
+  contrived, and D-506's Rationale records it.
+- **L2 and L3, two missing tests.** No test read `_entry_walks` on a
+  `Vararg` or on a marker two levels down, so its mutants E1 and E4
+  survived. Direct assertions pin both, in a last small fix.
+- **L4.** A comment above `pinning_consumers` is reflowed.
+- **E5 survives as equivalent.** It drops the test for an abstract entry,
+  and a concrete entry's payload holds a leaf type with no marker.
+- **Out of scope, before this increment.** An unpinned `Union` or
+  `UnionAll` entry fed by a walking producer takes the frozen direction,
+  whose cure is to remove the entry's `Pinned`, which it does not carry.
+  The direction is right and the cure's wording is not. It goes beside
+  the other items of section 15.

@@ -1,0 +1,95 @@
+D1 direction chosen by the producer again: RED (exit 1)
+    rendering: the carrier compiler-style, the didactic style (§13.1, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals_fix/test/test_diagnostics.jl:1527
+    rendering: the carrier compiler-style, the didactic style (§13.1, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals_fix/test/test_diagnostics.jl:1536
+    Test Summary:                                                                                  | Pass  Fail  Total  Time
+    Test Summary:                                                                                    | Pass  Fail  Total   Time
+    ERROR: LoadError: Some tests did not pass: 1171 passed, 2 failed, 0 errored, 0 broken.
+R22: RED (exit 1)
+      a bundle field the bundle lacks is `BundleFieldError`, classified (§13.2)                                                                                                                  |   16           16     0.1s
+      a stage-2 read of a marked face is `BundleFieldError` `:no_feedthrough`, at the probe and at run time (§5.2, §8.2, §13.2)                                                                  |   10           10     3.5s
+    Test Summary:                                                                                                                                                                                  | Pass  Fail  Total     Time
+        a bundle field the bundle lacks is `BundleFieldError`, classified (§13.2)                                                                                                                  |   16           16     0.1s
+        a stage-2 read of a marked face is `BundleFieldError` `:no_feedthrough`, at the probe and at run time (§5.2, §8.2, §13.2)                                                                  |   10           10     3.5s
+    ERROR: LoadError: Some tests did not pass: 629 passed, 1 failed, 0 errored, 0 broken.
+T1 'too' restored: RED (exit 1)
+    rendering: the carrier compiler-style, the didactic style (§13.1, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals_fix/test/test_diagnostics.jl:1536
+    rendering: the carrier compiler-style, the didactic style (§13.1, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals_fix/test/test_diagnostics.jl:1527
+    rendering: the carrier compiler-style, the didactic style (§13.1, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals_fix/test/test_diagnostics.jl:1536
+    Test Summary:                                                                                  | Pass  Fail  Total  Time
+    Test Summary:                                                                                    | Pass  Fail  Total   Time
+    ERROR: LoadError: Some tests did not pass: 1169 passed, 4 failed, 0 errored, 0 broken.
+T2 D-506 dropped: RED (exit 1)
+    rendering: the carrier compiler-style, the didactic style (§13.1, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals_fix/test/test_diagnostics.jl:1527
+    rendering: the carrier compiler-style, the didactic style (§13.1, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals_fix/test/test_diagnostics.jl:1527
+    Test Summary:                                                                                  | Pass  Fail  Total  Time
+    Test Summary:                                                                                    | Pass  Fail  Total   Time
+    ERROR: LoadError: Some tests did not pass: 1171 passed, 2 failed, 0 errored, 0 broken.
+C1 root-input check removed: RED (exit 1)
+      a bundle field the bundle lacks is `BundleFieldError`, classified (§13.2)                                                                                                                  |   16            16   0.1s
+      a stage-2 read of a marked face is `BundleFieldError` `:no_feedthrough`, at the probe and at run time (§5.2, §8.2, §13.2)                                                                  |   10            10   3.2s
+    Test Summary:                                                                                                                                                                                  | Pass  Error  Total     Time
+        a bundle field the bundle lacks is `BundleFieldError`, classified (§13.2)                                                                                                                  |   16            16     0.1s
+        a stage-2 read of a marked face is `BundleFieldError` `:no_feedthrough`, at the probe and at run time (§5.2, §8.2, §13.2)                                                                  |   10            10     3.2s
+    ERROR: LoadError: Some tests did not pass: 580 passed, 0 failed, 1 errored, 0 broken.
+C2 root branch of the message removed: RED (exit 1)
+    rendering: the carrier compiler-style, the didactic style (§13.1, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals_fix/test/test_diagnostics.jl:1536
+    rendering: the carrier compiler-style, the didactic style (§13.1, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals_fix/test/test_diagnostics.jl:1536
+    Test Summary:                                                                                  | Pass  Fail  Total  Time
+    Test Summary:                                                                                    | Pass  Fail  Total   Time
+    ERROR: LoadError: Some tests did not pass: 1171 passed, 2 failed, 0 errored, 0 broken.
+P1 (R19's successor) every consumer pins where no type walks: RED (exit 1)
+      a bundle field the bundle lacks is `BundleFieldError`, classified (§13.2)                                                                                                                  |   16           16   0.1s
+      a stage-2 read of a marked face is `BundleFieldError` `:no_feedthrough`, at the probe and at run time (§5.2, §8.2, §13.2)                                                                  |   10           10   3.3s
+    Test Summary:                                                                                                                                                                                  | Pass  Fail  Total     Time
+        a bundle field the bundle lacks is `BundleFieldError`, classified (§13.2)                                                                                                                  |   16           16     0.1s
+        a stage-2 read of a marked face is `BundleFieldError` `:no_feedthrough`, at the probe and at run time (§5.2, §8.2, §13.2)                                                                  |   10           10     3.3s
+    ERROR: LoadError: Some tests did not pass: 626 passed, 4 failed, 0 errored, 0 broken.
+P2 concrete-only arm restored: RED (exit 1)
+      a bundle field the bundle lacks is `BundleFieldError`, classified (§13.2)                                                                                                                  |   16           16   0.1s
+      a stage-2 read of a marked face is `BundleFieldError` `:no_feedthrough`, at the probe and at run time (§5.2, §8.2, §13.2)                                                                  |   10           10   3.3s
+    Test Summary:                                                                                                                                                                                  | Pass  Fail  Total     Time
+        a bundle field the bundle lacks is `BundleFieldError`, classified (§13.2)                                                                                                                  |   16           16     0.1s
+        a stage-2 read of a marked face is `BundleFieldError` `:no_feedthrough`, at the probe and at run time (§5.2, §8.2, §13.2)                                                                  |   10           10     3.3s
+    ERROR: LoadError: Some tests did not pass: 626 passed, 4 failed, 0 errored, 0 broken.
+N1: RED (exit 1)
+      a bundle field the bundle lacks is `BundleFieldError`, classified (§13.2)                                                                                                                  |   16           16     0.1s
+      a stage-2 read of a marked face is `BundleFieldError` `:no_feedthrough`, at the probe and at run time (§5.2, §8.2, §13.2)                                                                  |   10           10     3.7s
+    Test Summary:                                                                                                                                                                                  | Pass  Fail  Total     Time
+        a bundle field the bundle lacks is `BundleFieldError`, classified (§13.2)                                                                                                                  |   16           16     0.1s
+        a stage-2 read of a marked face is `BundleFieldError` `:no_feedthrough`, at the probe and at run time (§5.2, §8.2, §13.2)                                                                  |   10           10     3.7s
+    ERROR: LoadError: Some tests did not pass: 619 passed, 11 failed, 0 errored, 0 broken.
+N3: RED (exit 1)
+      a bundle field the bundle lacks is `BundleFieldError`, classified (§13.2)                                                                                                                  |   16            16   0.1s
+      a stage-2 read of a marked face is `BundleFieldError` `:no_feedthrough`, at the probe and at run time (§5.2, §8.2, §13.2)                                                                  |   10            10   3.2s
+    Test Summary:                                                                                                                                                                                  | Pass  Error  Total     Time
+        a bundle field the bundle lacks is `BundleFieldError`, classified (§13.2)                                                                                                                  |   16            16     0.1s
+        a stage-2 read of a marked face is `BundleFieldError` `:no_feedthrough`, at the probe and at run time (§5.2, §8.2, §13.2)                                                                  |   10            10     3.2s
+    ERROR: LoadError: Some tests did not pass: 580 passed, 0 failed, 1 errored, 0 broken.
+N4: RED (exit 1)
+      a bundle field the bundle lacks is `BundleFieldError`, classified (§13.2)                                                                                                                  |   16            16   0.1s
+      a stage-2 read of a marked face is `BundleFieldError` `:no_feedthrough`, at the probe and at run time (§5.2, §8.2, §13.2)                                                                  |   10            10   3.2s
+    Test Summary:                                                                                                                                                                                  | Pass  Error  Total     Time
+        a bundle field the bundle lacks is `BundleFieldError`, classified (§13.2)                                                                                                                  |   16            16     0.1s
+        a stage-2 read of a marked face is `BundleFieldError` `:no_feedthrough`, at the probe and at run time (§5.2, §8.2, §13.2)                                                                  |   10            10     3.2s
+    ERROR: LoadError: Some tests did not pass: 624 passed, 0 failed, 1 errored, 0 broken.
+N5: RED (exit 1)
+      a bundle field the bundle lacks is `BundleFieldError`, classified (§13.2)                                                                                                                  |   16           16   0.1s
+      a stage-2 read of a marked face is `BundleFieldError` `:no_feedthrough`, at the probe and at run time (§5.2, §8.2, §13.2)                                                                  |   10           10   3.2s
+    Test Summary:                                                                                                                                                                                  | Pass  Fail  Total     Time
+        a bundle field the bundle lacks is `BundleFieldError`, classified (§13.2)                                                                                                                  |   16           16     0.1s
+        a stage-2 read of a marked face is `BundleFieldError` `:no_feedthrough`, at the probe and at run time (§5.2, §8.2, §13.2)                                                                  |   10           10     3.2s
+    ERROR: LoadError: Some tests did not pass: 620 passed, 10 failed, 0 errored, 0 broken.
+N6: RED (exit 1)
+      a bundle field the bundle lacks is `BundleFieldError`, classified (§13.2)                                                                                                                  |   16           16   0.1s
+      a stage-2 read of a marked face is `BundleFieldError` `:no_feedthrough`, at the probe and at run time (§5.2, §8.2, §13.2)                                                                  |   10           10   3.2s
+    Test Summary:                                                                                                                                                                                  | Pass  Fail  Total     Time
+        a bundle field the bundle lacks is `BundleFieldError`, classified (§13.2)                                                                                                                  |   16           16     0.1s
+        a stage-2 read of a marked face is `BundleFieldError` `:no_feedthrough`, at the probe and at run time (§5.2, §8.2, §13.2)                                                                  |   10           10     3.2s
+    ERROR: LoadError: Some tests did not pass: 620 passed, 10 failed, 0 errored, 0 broken.
+N8: RED (exit 1)
+      a bundle field the bundle lacks is `BundleFieldError`, classified (§13.2)                                                                                                                  |   16            16   0.1s
+      a stage-2 read of a marked face is `BundleFieldError` `:no_feedthrough`, at the probe and at run time (§5.2, §8.2, §13.2)                                                                  |   10            10   3.3s
+    Test Summary:                                                                                                                                                                                  | Pass  Error  Total     Time
+        a bundle field the bundle lacks is `BundleFieldError`, classified (§13.2)                                                                                                                  |   16            16     0.1s
+        a stage-2 read of a marked face is `BundleFieldError` `:no_feedthrough`, at the probe and at run time (§5.2, §8.2, §13.2)                                                                  |   10            10     3.3s
+    ERROR: LoadError: Some tests did not pass: 580 passed, 0 failed, 1 errored, 0 broken.

@@ -1,0 +1,20 @@
+== pinned bounded type on a wire
+  Redstone.WalkingFaceAtFrozenEntry("b", :q, "a", :o, nothing, AbstractVector{T}, Main.D1.BP{Float64})
+  MESSAGE: `b/q` is declared AbstractVector{T}, which walks with the activation, but `a/o` declares Main.D1.BP{Float64} there, a type that does not follow the scalar — mark the entry `Pinned`, or declare it so that this type satisfies it at every activation (§6.1, §8.2, D-506)
+  cure Redstone.Pinned{AbstractVector{Float64}}: OK
+  cure AbstractVector{<:Real}: OK
+== Pose3 on a wire
+  Redstone.WalkingFaceAtFrozenEntry("b", :q, "a", :o, nothing, AbstractVector{T}, Main.D1.Pose3)
+  MESSAGE: `b/q` is declared AbstractVector{T}, which walks with the activation, but `a/o` declares Main.D1.Pose3 there, a type that does not follow the scalar — mark the entry `Pinned`, or declare it so that this type satisfies it at every activation (§6.1, §8.2, D-506)
+  cure Redstone.Pinned{AbstractVector{Float64}}: OK
+  cure AbstractVector{<:Real}: OK
+== bounded root input pinned by a consumer
+  Redstone.WalkingFaceAtFrozenEntry("d", :q, "", :in, nothing, AbstractVector{T}, Main.D1.BP{Float64})
+  MESSAGE: `d/q` is declared AbstractVector{T}, which walks with the activation, but root input `in` takes Main.D1.BP{Float64} from its concrete consumers, a type that does not follow the scalar — mark the entry `Pinned`, or declare it so that this type satisfies it at every activation (§6.1, §8.2, D-506)
+  cure Redstone.Pinned{AbstractVector{Float64}}: OK
+  cure AbstractVector{<:Real}: OK
+== Pose3 root input
+  Redstone.WalkingFaceAtFrozenEntry("d", :q, "", :in, nothing, AbstractVector{T}, Main.D1.Pose3)
+  MESSAGE: `d/q` is declared AbstractVector{T}, which walks with the activation, but root input `in` takes Main.D1.Pose3 from its concrete consumers, a type that does not follow the scalar — mark the entry `Pinned`, or declare it so that this type satisfies it at every activation (§6.1, §8.2, D-506)
+  cure Redstone.Pinned{AbstractVector{Float64}}: OK
+  cure AbstractVector{<:Real}: OK

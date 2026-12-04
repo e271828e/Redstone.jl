@@ -23794,7 +23794,11 @@ activation exists. Such a model built at nominal and threw in the stage
 probes at the `Dual`, and the wire of the same shape was already refused. The
 message chooses its direction by whether the entry walks, so it reads the
 same way for a type with no scalar parameter as for one that cannot follow
-the scalar.
+the scalar. One producer reads wrongly in that direction: a type
+that walks while its supertype fixes the scalar, such as
+`struct Q{T} <: AbstractVector{Float64}`. The refusal is right, since no `Q`
+is an `AbstractVector` of a `Dual`, but the message calls `Q{T}` a type that
+does not follow the scalar.
 
 Measured on the prototype on 2026-12-03, the walk's test costs about 0.05% of
 a warm build of 330 components, and the storage read adds nothing measurable.

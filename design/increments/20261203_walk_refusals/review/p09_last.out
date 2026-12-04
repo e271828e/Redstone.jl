@@ -1,0 +1,27 @@
+== _entry_walks on entries at the marker
+AbstractVector{T}                                         true
+AbstractVector{Float64}                                   false
+Union{AbstractVector{T},Nothing} (retype never makes it)  false
+Union{AbstractVector{Float64},Nothing}                    false
+AbstractVector{<:Real} (UnionAll)                         false
+Tuple{Vararg{T}}                                          true
+Tuple{Vararg{T,2}}                                        true
+Tuple{Vararg}                                             false
+Tuple{Int,Vararg{Float64}}                                false
+AbstractVector{SVector{2,T}}                              true
+Type{T}                                                   true
+Val{2}                                                    false
+T                                                         true
+== renderings at their raisers
+1 wire Pinned{BP} -> AbstractVector{Float64}             [WalkingFaceAtFrozenEntry] `b/q` is declared AbstractVector{T}, which walks with the activation, but `a/o` declares Main.P09.BP{Float64} there, a type that does not follow the scalar — mark the entry `Pinned`, or declare it so that this type satisfies it at every activation (§6.1, §8.2, D-506)
+2 root Pinned{BP} + AbstractVector{Float64}              [WalkingFaceAtFrozenEntry] `d/q` is declared AbstractVector{T}, which walks with the activation, but root input `in` takes Main.P09.BP{Float64} from its concrete consumers, a type that does not follow the scalar — mark the entry `Pinned`, or declare it so that this type satisfies it at every activation (§6.1, §8.2, D-506)
+3 root PC{Pt} + AbstractVector{Float64}                  [WalkingFaceAtFrozenEntry] `d/q` is declared AbstractVector{T}, which walks with the activation, but root input `in` takes Main.P09.Pt from its concrete consumers, a type that does not follow the scalar — mark the entry `Pinned`, or declare it so that this type satisfies it at every activation (§6.1, §8.2, D-506)
+4 wire PE{Pt} -> AbstractVector{Float64}                 [WalkingFaceAtFrozenEntry] `b/q` is declared AbstractVector{T}, which walks with the activation, but `a/o` declares Main.P09.Pt there, a type that does not follow the scalar — mark the entry `Pinned`, or declare it so that this type satisfies it at every activation (§6.1, §8.2, D-506)
+5 old arm: SVector -> Pinned{SVector}                    [WalkingFaceAtFrozenEntry] `b/q` at leaf `[1]` is declared Float64, frozen, but `a/o` declares T there, which walks with the activation — remove the entry's `Pinned` if the consumer promotes; feed it from a non-walking source if the freeze is genuine (§6.1, §8.2)
+6 old arm: SVector -> Pinned{AbstractVector{Float64}}    [WalkingFaceAtFrozenEntry] `b/q` is declared AbstractVector{Float64}, frozen, but `a/o` declares StaticArraysCore.SVector{2, T} there, which walks with the activation — remove the entry's `Pinned` if the consumer promotes; feed it from a non-walking source if the freeze is genuine (§6.1, §8.2)
+7 Union entry fed a walking SVector                      [WalkingFaceAtFrozenEntry] `b/q` is declared Union{Nothing, StaticArraysCore.SVector{2, Float64}}, frozen, but `a/o` declares StaticArraysCore.SVector{2, T} there, which walks with the activation — remove the entry's `Pinned` if the consumer promotes; feed it from a non-walking source if the freeze is genuine (§6.1, §8.2)
+8 UnionAll <:AbstractFloat fed a walking SVector         [WalkingFaceAtFrozenEntry] `b/q` is declared AbstractVector{<:AbstractFloat}, frozen, but `a/o` declares StaticArraysCore.SVector{2, T} there, which walks with the activation — remove the entry's `Pinned` if the consumer promotes; feed it from a non-walking source if the freeze is genuine (§6.1, §8.2)
+9 wire Q{Float64} (walks) -> AbstractVector{Float64}     [WalkingFaceAtFrozenEntry] `b/q` is declared AbstractVector{T}, which walks with the activation, but `a/o` declares Main.P09.Q{T} there, a type that does not follow the scalar — mark the entry `Pinned`, or declare it so that this type satisfies it at every activation (§6.1, §8.2, D-506)
+10 root PC{Q} + AbstractVector{Float64}                  [WalkingFaceAtFrozenEntry] `d/q` is declared AbstractVector{T}, which walks with the activation, but root input `in` takes Main.P09.Q{Float64} from its concrete consumers, a type that does not follow the scalar — mark the entry `Pinned`, or declare it so that this type satisfies it at every activation (§6.1, §8.2, D-506)
+11 root Pt + NoFeedthrough{AbstractVector{Float64}}      [WalkingFaceAtFrozenEntry] `d/q` is declared AbstractVector{T}, which walks with the activation, but root input `in` takes Main.P09.Pt from its concrete consumers, a type that does not follow the scalar — mark the entry `Pinned`, or declare it so that this type satisfies it at every activation (§6.1, §8.2, D-506)
+Q walks: Main.P09.Q{T}

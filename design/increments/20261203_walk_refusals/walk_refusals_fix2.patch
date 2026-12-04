@@ -1,0 +1,227 @@
+diff --git a/design/code_map.md b/design/code_map.md
+index b589813a..5617dc92 100644
+--- a/design/code_map.md
++++ b/design/code_map.md
+@@ -168,7 +168,7 @@ Spec: §11.2, §11.4, §11.6, §14.4.
+   linearize.jl's unseedable refusal, at its activation's scalar, share it
+   (§8.2, §13.7, §13.9, D-168, D-468). A root input no type walks from keeps
+   its declared type in `_root_input_cell`, and an entry pins it when the entry
+-  refuses to walk itself, by `Pinned` or by its tier (D-506).
++  refuses its own declaration retyped to the activation's scalar (D-506).
+ - The layout, with the root-input meet (D-168, D-236), `IllegalPortType`'s
+   four layout arms, `:mutable` and `:primitive` read off leaves.jl's
+   `unstorable_position` (D-237, D-507), and its two stop-request arms (D-316),
+@@ -671,10 +671,10 @@ D-256, D-261, D-268, D-270, D-315.
+   either marker, and `AlgebraicCycle`'s message naming the mark among its
+   exits.
+ - `IllegalPortType`'s `:scalar_bound`, whose message names two cures, a bound
+-  widened to `Real` and `Pinned`, and `WalkingFaceAtFrozenEntry`'s arm for a
+-  pinned producer no type walks from at an abstract entry that walks, read
+-  off the payload, with a branch for a root input, which takes its type from
+-  the consumers that pin it (D-506).
++  widened to `Real` and `Pinned`, and `WalkingFaceAtFrozenEntry`'s arm for
++  an abstract entry that walks fed by a producer that does not follow the
++  scalar, chosen off the payload by whether the entry walks, with a branch
++  for a root input, which takes its type from its concrete consumers (D-506).
+ - `InternalInvariant`.
+ - `IllegalPortType`'s `:primitive`, whose message names the type at the
+   position it reads off leaves.jl's `unstorable_position` (§4.3, D-507).
+@@ -861,8 +861,8 @@ D-455, D-460, D-461.
+     written, for the walk's refusal in assembly.jl (§8.2). `_walked_type` is
+     `retype`, or `nothing` where a bound among the parameters refuses the
+     scalar. The structure walk's `:scalar_bound`, `_root_input_cell`,
+-    `pinning_consumers`, linearize.jl's `u` tap, `_accepts_wire`'s abstract
+-    arm and `WalkingFaceAtFrozenEntry`'s message read it.
++    `pinning_consumers`, linearize.jl's `u` tap and `_accepts_wire`'s
++    abstract arm read it.
+   - `retype_value` is the value counterpart of `retype`, over `_leaf_values`.
+   - `_holds_marker` finds either marker below the top, and
+     `_marker_without_type` either marker with no one type under it (§8.2).
+diff --git a/src/build.jl b/src/build.jl
+index 4225d359..f391b4cf 100644
+--- a/src/build.jl
++++ b/src/build.jl
+@@ -536,8 +536,8 @@ end
+ # Design: §8.2, §13.7, §13.9, §14.10, D-168, D-468, D-506.
+ # Each root input's pinning consumers, in the order of `structure.root_inputs`:
+ # the consumer faces the root input feeds whose entry refuses its type walked to
+-# `T`, D-168's meet, or refuses to walk itself where no type walks from the root
+-# input, in walk order and declaration order. A discrete consumer pins by tier,
++# `T`, D-168's meet, or refuses its own declaration retyped to `T` where no type
++# walks from the root input, in walk order and declaration order. A discrete consumer pins by tier,
+ # its entry read as written, and a continuous one by declaration, a `Pinned`
+ # entry or an abstract one that admits no `T`. It reads the `Structure` alone,
+ # so `show`, the descriptor and a failure past the structure step share it.
+@@ -552,8 +552,9 @@ function pinning_consumers(structure::Structure, ::Type{T} = ProbeDual) where {T
+             isempty(producer_path) || continue
+             k = findfirst(==(root_face), structure.root_inputs)
+             # Where no type walks to `T`, the entry's own walk stands in: an entry
+-            # pins when it refuses to walk itself, by `Pinned` or by its tier. An
+-            # abstract entry whose bound excludes the scalar is not named, the
++            # pins when it refuses its own declaration retyped to `T`. An entry
++            # the walk leaves unchanged is never named, so neither an abstract
++            # entry whose bound excludes the scalar nor a `Union` is, the
+             # recorded limit (D-506).
+             candidate = walked_types[k] !== nothing ? walked_types[k] :
+                         _walked_type(T, declared_at(u_types, entry.instance, entry.tier)[face])
+diff --git a/src/diagnostics.jl b/src/diagnostics.jl
+index f6997abf..301f27ab 100644
+--- a/src/diagnostics.jl
++++ b/src/diagnostics.jl
+@@ -463,7 +463,7 @@ message(d::WireTypeMismatch) =
+      _at_port(d.producer_path, d.producer_port)) *
+     "::$(d.observed)"
+ 
+-"§6.1, §8.2, D-506: a walking producer leaf feeding a pinned entry leaf of a continuous consumer, or a pinned producer no type walks from feeding an abstract entry that walks."
++"§6.1, §8.2, D-506: a walking producer leaf feeding a pinned entry leaf of a continuous consumer, or a producer that does not follow the scalar feeding an abstract entry that walks."
+ Base.@kwdef struct WalkingFaceAtFrozenEntry <: Diagnostic
+     path::String                             # the consumer
+     face::Symbol                             # its entry
+@@ -474,20 +474,24 @@ Base.@kwdef struct WalkingFaceAtFrozenEntry <: Diagnostic
+     observed::Any                            # the producer's declaration there, at the marker
+ end
+ path(d::WalkingFaceAtFrozenEntry) = d.path
+-# The other direction, read off the payload: an abstract entry that walks, fed
+-# by a pinned producer whose bound leaves no type to walk to (D-236), or by a
+-# root input of such a type, which its concrete consumers pin (D-506).
++# Does an entry read at the marker walk? `retype` puts the marker scalar at each
++# position that follows the scalar, so the entry walks where one sits among its
++# parameters.
++_entry_walks(P) = P === Marker || P isa DataType && any(_entry_walks, P.parameters) ||
++                  P isa Core.TypeofVararg && isdefined(P, :T) && _entry_walks(P.T)
++# The other direction, chosen by the entry: an abstract entry that walks, fed by
++# a producer that does not follow the scalar, pinned with a type that cannot or
++# of a type with no scalar parameter, or by a root input of either kind (D-236,
++# D-506).
+ function message(d::WalkingFaceAtFrozenEntry)
+-    d.leaf === nothing && _walked_type(Marker, d.observed) === nothing &&
++    d.leaf === nothing && _entry_walks(d.declared) &&
+         return _at_port(d.path, d.face) * " is declared $(d.declared), which walks with the " *
+                "activation, but " *
+                (isempty(d.producer_path) ?
+-                "root input `$(d.producer_port)` takes $(d.observed) from its concrete " *
+-                "consumers, which pin it," :
+-                "$(_at_port(d.producer_path, d.producer_port)) declares $(d.observed) there, " *
+-                "pinned,") *
+-               " and no type walks from it — mark the entry `Pinned`, or declare it so that " *
+-               "the pinned type satisfies it at every activation (§6.1, §8.2, D-506)"
++                "root input `$(d.producer_port)` takes $(d.observed) from its concrete consumers," :
++                "$(_at_port(d.producer_path, d.producer_port)) declares $(d.observed) there,") *
++               " a type that does not follow the scalar — mark the entry `Pinned`, or declare " *
++               "it so that this type satisfies it at every activation (§6.1, §8.2, D-506)"
+     _at_port(d.path, d.face) *
+     (d.leaf === nothing || isempty(d.leaf) ? "" : " at leaf `$(d.leaf)`") *
+     " is declared $(d.declared), frozen, but $(_at_port(d.producer_path, d.producer_port)) " *
+diff --git a/test/test_build.jl b/test/test_build.jl
+index f6fc6216..2a9e3014 100644
+--- a/test/test_build.jl
++++ b/test/test_build.jl
+@@ -1013,37 +1013,48 @@ function build_port_type_refusals()
+         @test length(only(pinning_consumers(err.structure))) == 1
+     end
+ 
+-    @testset "an abstract co-consumer that walks a root input no type walks from is refused as on a wire, and a consumer pins it when its own entry refuses to walk (§8.2, §13.9, D-506)" begin
++    @testset "an abstract co-consumer that walks a root input no type walks from is refused as on a wire, and a consumer pins it when its entry refuses its own declaration retyped (§8.2, §13.9, D-506)" begin
+         both = (Float64, ProbeDual)
+         pair, table = FloatBoundPair{Float64}, BoundTable{Float64,Vector{Float64}}
+         # Pinned by declaration and by tier, at an abstract array entry and at
+-        # the handle's own supertype, at nominal and at both activations.
++        # the handle's own supertype, and a type with no scalar parameter, at
++        # nominal and at both activations.
+         for (pinning, co_consumer, declared, observed) in (
+                 (PinnedProbed{pair}(), Probed{AbstractVector{Float64}}(), AbstractVector{Marker}, pair),
+                 (DProbed{pair}(), Probed{AbstractVector{Float64}}(), AbstractVector{Marker}, pair),
+                 (PinnedProbed{table}(), Probed{AbstractBoundTable{Float64}}(), AbstractBoundTable{Marker}, table),
+-                (PinnedProbed{pair}(), Probed{StaticVector{2,Float64}}(), StaticVector{2,Marker}, pair)),
++                (PinnedProbed{pair}(), Probed{StaticVector{2,Float64}}(), StaticVector{2,Marker}, pair),
++                (Probed{Pose3}(), Probed{AbstractVector{Float64}}(), AbstractVector{Marker}, Pose3)),
+             activations in ((), both)
+             d = only(diagnostics(failure(() -> build(cofed(pinning, co_consumer); activations))))
+             @test d isa WalkingFaceAtFrozenEntry && path(d) == "d" && d.face === :q
+             @test d.producer_path == "" && d.producer_port === :in && d.leaf === nothing
+             @test d.declared === declared && d.observed === observed
+         end
++        # The wire of a type with no scalar parameter, which its entry walks.
++        for activations in ((), both)
++            model = Group((; a = PoseOut(), b = Probed{AbstractVector{Float64}}()); local_wires = ("a/pose" => "b/q",))
++            d = only(diagnostics(failure(() -> build(model; activations))))
++            @test d isa WalkingFaceAtFrozenEntry && path(d) == "b" && d.face === :q
++            @test d.producer_path == "a" && d.producer_port === :pose && d.leaf === nothing
++            @test d.declared === AbstractVector{Marker} && d.observed === Pose3
++        end
+         # `Pinned` on the entry, a discrete consumer, and an entry the declared
+         # type satisfies at any scalar build at both activations.
+         for co_consumer in (PinnedProbed{AbstractVector{Float64}}(), DProbed{AbstractVector{Float64}}(),
+                             Probed{AbstractVector{<:Real}}())
+             @test build(cofed(PinnedProbed{pair}(), co_consumer); activations = both) isa Build
+         end
+-        # A consumer pins it when its own entry refuses to walk, by `Pinned` or by
+-        # its tier, read directly and through the descriptor; an entry the
+-        # declared type satisfies at any scalar pins nothing.
++        # A consumer pins it when its entry refuses its own declaration retyped
++        # to the scalar, as a `Pinned` or discrete entry does, read directly and
++        # through the descriptor; an entry the declared type satisfies at any
++        # scalar pins nothing.
+         for (co_consumer, paths) in ((PinnedProbed{AbstractVector{Float64}}(), ["c", "d"]),
+                                      (DProbed{AbstractVector{Float64}}(), ["c", "d"]),
+                                      (Probed{AbstractVector{<:Real}}(), ["c"]),
+                                      # A bound that excludes the scalar pins a root
+                                      # input that walks, yet is not named here, as the
+-                                     # entry does not walk itself: the recorded limit (D-506).
++                                     # walk leaves the entry unchanged: the recorded limit (D-506).
+                                      (Probed{AbstractVector{<:AbstractFloat}}(), ["c"]))
+             cofed_build = build(cofed(PinnedProbed{pair}(), co_consumer))
+             @test [consumer.path for consumer in only(pinning_consumers(cofed_build.structure))] == paths
+diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
+index 1faa5b7c..a8edeeaf 100644
+--- a/test/test_diagnostics.jl
++++ b/test/test_diagnostics.jl
+@@ -1482,25 +1482,29 @@ function diagnostics_kind_set()
+               occursin("cannot retype: a bound among its type parameters refuses the scalar", rendered) &&
+               occursin("widen it to admit any `Real` and the entry walks", rendered) &&
+               occursin("otherwise mark the entry `Pinned`", rendered)
+-        # A pinned producer no type walks from, at an abstract entry that walks,
+-        # is the walk clause's other direction, named as such (§6.1, D-236).
+-        rendered = message(WalkingFaceAtFrozenEntry(path = "b", face = :q, producer_path = "a",
+-                                                     producer_port = :o, leaf = nothing,
+-                                                     declared = AbstractMatrix{Marker},
+-                                                     observed = Diagonal{Float64,Vector{Float64}}))
+-        @test occursin("which walks with the activation, but `a/o` declares", rendered) &&
+-              occursin("pinned, and no type walks from it — mark the entry `Pinned`, or " *
+-                       "declare it so that the pinned type satisfies it at every activation " *
+-                       "(§6.1, §8.2, D-506)", rendered)
+-        # At a root input the type comes from the consumers that pin it (D-506).
+-        rendered = message(WalkingFaceAtFrozenEntry(path = "d", face = :q, producer_path = "",
+-                                                     producer_port = :in, leaf = nothing,
+-                                                     declared = AbstractMatrix{Marker},
+-                                                     observed = Diagonal{Float64,Vector{Float64}}))
+-        @test startswith(rendered, "`d/q` is declared") &&
+-              occursin("which walks with the activation, but root input `in` takes ", rendered) &&
+-              occursin(" from its concrete consumers, which pin it, and no type walks from it — " *
+-                       "mark the entry `Pinned`, or declare it", rendered)
++        # A producer that does not follow the scalar, at an abstract entry that
++        # walks, is the walk clause's other direction, chosen by the entry: a
++        # pinned type that cannot follow it, or one with no scalar parameter, on
++        # a wire as at a root input (§6.1, D-236, D-506).
++        for observed in (Diagonal{Float64,Vector{Float64}}, Pose3)
++            rendered = message(WalkingFaceAtFrozenEntry(path = "b", face = :q, producer_path = "a",
++                                                         producer_port = :o, leaf = nothing,
++                                                         declared = AbstractMatrix{Marker},
++                                                         observed = observed))
++            @test occursin("which walks with the activation, but `a/o` declares ", rendered) &&
++                  occursin(" there, a type that does not follow the scalar — mark the entry " *
++                           "`Pinned`, or declare it so that this type satisfies it at every " *
++                           "activation (§6.1, §8.2, D-506)", rendered)
++            # At a root input the type comes from its concrete consumers.
++            rendered = message(WalkingFaceAtFrozenEntry(path = "d", face = :q, producer_path = "",
++                                                         producer_port = :in, leaf = nothing,
++                                                         declared = AbstractMatrix{Marker},
++                                                         observed = observed))
++            @test startswith(rendered, "`d/q` is declared") &&
++                  occursin("which walks with the activation, but root input `in` takes ", rendered) &&
++                  occursin(" from its concrete consumers, a type that does not follow the scalar — " *
++                           "mark the entry `Pinned`, or declare it", rendered)
++        end
+         # The abstract arm's walking producer keeps the frozen entry's text.
+         @test occursin("frozen, but", message(WalkingFaceAtFrozenEntry(
+             path = "b", face = :q, producer_path = "a", producer_port = :o, leaf = nothing,

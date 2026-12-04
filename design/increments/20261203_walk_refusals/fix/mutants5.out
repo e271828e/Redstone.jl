@@ -1,0 +1,6 @@
+D1 direction chosen by the producer again: RED (exit 1)
+    rendering: the carrier compiler-style, the didactic style (§13.1, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals_fix/test/test_diagnostics.jl:1494
+    rendering: the carrier compiler-style, the didactic style (§13.1, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals_fix/test/test_diagnostics.jl:1503
+    Test Summary:                                                                                  | Pass  Fail  Total  Time
+    Test Summary:                                                                                    | Pass  Fail  Total   Time
+    ERROR: LoadError: Some tests did not pass: 1153 passed, 2 failed, 0 errored, 0 broken.
