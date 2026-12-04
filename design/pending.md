@@ -55,25 +55,22 @@ item changes what the spec says, the spec edit is part of the item.
   supersedes D-503 and D-505, amends D-501, carries the `Char` field's
   refusal and stands in for the constructor check of the walk refusals'
   increment (D-506).
-  Stage reached: the arc is built and reviewed, and it waits for the
-  user's diff-verification. The docs landed as `5b09bd80`, with D-507,
+  Stage reached: the arc is built, reviewed and diff-verified by the
+  user, and nothing is pushed. The docs landed as `5b09bd80`, with D-507,
   the code as `6d9f7c47`, and the cold review's fixes as `d042debe`, with
   the gate at 11697 of 11697 and the examples at 344 of 344. The
   reviewer's delta check found the fixes sound. The code commit retired
-  the parked bullet "The root input's probe value". The user delegated
-  the pipeline up to their diff-verification, and nothing is pushed. The
-  session `signal-types-handover2` coordinated, and its rulings C1 to
-  C10 wait for the user's review: section 25 of the record lists them,
-  with C9, under which an `SArray` of elements that are not isbits takes
-  no index step, and the review's F7, a singleton at depth as a miss.
+  the parked bullet "The root input's probe value". The user closed the
+  review of the coordinator's rulings on 2026-12-04, and section 26 of
+  the record gives where each went: C1 and C7 to the increment below.
   Handed on, and kept here until each has a home: `probe_value` is in
   neither Appendix A, Appendix B nor the API page and has no docstring,
   which the API audit takes; an unpinned `Ptr` producer wired into a
   `Pinned` entry raises an `InternalInvariant`, a loose fix; and a
   diagnostic spells a tuple's slot as `2`, which no selector takes, for
-  the increment below. Left: the user's
-  diff-verification, the push and the clearing of the scratch. The
-  record is
+  the increment in which an address resolves to a location. Left: F7's
+  code commit, by the session `c10-f7-fix`, the push and the clearing of
+  the scratch. The record is
   `design/increments/20261203_no_constructors/notes_no_constructors.md`.
   It precedes the API audit for the reason the bullet above gives.
 - **An address resolves to a location** (§14.4, §14.10, D-276, D-424). A

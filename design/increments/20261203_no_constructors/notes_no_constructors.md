@@ -1205,3 +1205,32 @@ worktree `no_constructors_fix`, `no_constructors_fix_probes/`,
 the record rests on. No agent of this increment is running, and a
 successor needs none of them.
 
+## 26. The user's review, 2026-12-04
+
+The user reviewed the rulings section 25 lists, in the session
+`signal-types-review`, and closed the review the same day.
+
+- **C1 is replaced by an increment of its own.** The premise of section
+  12's ruling, that a value enters at `Float64`, holds at the default
+  operating point alone. At a condition's root-input entry a trim
+  decision is a `Dual`. The discussion found a rule for that entry: a
+  value `_accepts` admits is written as it is and lifted by the store's
+  write, any other goes through `convert`, at the declared type when it
+  carries no `Dual` and at the cell's type when it does, and the result
+  takes the same write. The user's reason for keeping `convert`: a
+  `convert` method states what a conversion means, and how its owner
+  implements it, a constructor included, is the owner's business. The
+  record is `../20261204_condition_entry/notes_condition_entry.md`.
+- **C7 moves to that increment.** The obligation to build at the
+  activation's scalar now binds the code that builds a value there, a
+  stage or a condition's conversion, and no longer every declared type.
+  §8.2's sentence and D-079's position are amended there, with the
+  migration companion's clause.
+- **C3 and C9 stand as built.** C2, C4 to C6 and C8 stand as ruled, the
+  user taking the review as done.
+- **C10 and F7 went to the session `c10-f7-fix`.** C10 landed as
+  `d3c8136b`. F7's docs landed as `d759575c`, with D-508, under which a
+  singleton type is valued by its one instance, and its code follows.
+
+**What is left**: F7's code commit, the push, and the clearing of the
+scratch, which section 25 lists.
