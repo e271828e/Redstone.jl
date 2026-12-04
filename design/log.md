@@ -23712,7 +23712,7 @@ retype nor store, and no site that retypes throws.
 - A root input whose type cannot follow the scalar keeps its declared type at
   every activation. An abstract co-consumer that walks refuses it as
   `WalkingFaceAtFrozenEntry`. Its other consumers pin it when their own entry
-  refuses to walk with the scalar, by `Pinned` or by its tier.
+  refuses its declaration retyped to the activation's scalar.
 - A pinned producer whose type cannot follow the scalar is decided on its
   declaration alone at an abstract entry. An entry that walks refuses it as
   `WalkingFaceAtFrozenEntry`, with a message of its own for that direction.
@@ -23767,12 +23767,14 @@ wire matches there.
 A consumer pins a root input that follows the scalar when its entry refuses
 the walked type. A root input whose type cannot follow the scalar has no
 walked type to test against, so a consumer pins it when its own entry refuses
-to walk. That names the `Pinned` and discrete consumers, and leaves out an
-entry that admits the declared type at any scalar, as at a root input that
-walks. The two tests part on one entry, an abstract one whose bound excludes
-the scalar, such as `AbstractVector{<:AbstractFloat}`. It refuses a walked
-type, so it pins a root input that walks, and it does not walk itself, so it
-is not named at one that cannot. Only the consumers named differ, in `show`,
+its declaration retyped to the scalar. That names the `Pinned` and discrete
+consumers with a `Float64` parameter, and leaves out an entry that admits the
+declared type at any scalar, as at a root input that walks. The two tests part
+on the entries the walk leaves unchanged that still refuse a walked type. One
+is an abstract entry whose bound excludes the scalar, such as
+`AbstractVector{<:AbstractFloat}`, and another is a `Union`, which `retype`
+does not enter. Each pins a root input that walks and is not named at one
+that cannot. Only the consumers named differ, in `show`,
 the descriptor and linearization's refusal. The root input stays pinned
 either way. A stand-in for the walked type, the nearest supertype of the root
 type that walks, names that entry but also names entries spelled with the root
@@ -23780,9 +23782,14 @@ type itself, which admit it at any scalar.
 
 The check on an abstract co-consumer tests neither the tier nor `Pinned`. A
 discrete or `Pinned` entry reads at the marker as at `Float64`, where the
-bound clause has just admitted it. If the check fired at a root input whose
-type does follow the scalar, which takes [D-236][d-236]'s mixed case, its message would
-read in the wire's direction. No instance of that case is known.
+bound clause has just admitted it. The check also fires at a root input whose
+type has no scalar parameter, such as a `FieldVector` of `Float64` fields,
+under an abstract entry that walks, since no form of the type at a `Dual`
+activation exists. Such a model built at nominal and threw in the stage
+probes at the `Dual`, and the wire of the same shape was already refused. The
+message chooses its direction by whether the entry walks, so it reads the
+same way for a type with no scalar parameter as for one that cannot follow
+the scalar.
 
 Measured on the prototype on 2026-12-03, the walk's test costs about 0.05% of
 a warm build of 330 components, and the storage read adds nothing measurable.

@@ -1,0 +1,10 @@
+M0 leaves build linearize diagnostics | RESULT M0 GREEN
+R22 build | RESULT R22 RED Some tests did not pass: 172 passed, 1 failed, 0 errored, 0 broken.
+N1 build | RESULT N1 RED Some tests did not pass: 162 passed, 11 failed, 0 errored, 0 broken.
+N2 buildall show descriptor linearize | RESULT N2 GREEN
+N3 build | RESULT N3 RED Some tests did not pass: 138 passed, 0 failed, 1 errored, 0 broken.
+N4 buildall | RESULT N4 RED Some tests did not pass: 609 passed, 0 failed, 1 errored, 0 broken.
+N5 build | RESULT N5 RED Some tests did not pass: 165 passed, 8 failed, 0 errored, 0 broken.
+N6 build | RESULT N6 RED Some tests did not pass: 165 passed, 8 failed, 0 errored, 0 broken.
+N8 build | RESULT N8 RED Some tests did not pass: 138 passed, 0 failed, 1 errored, 0 broken.
+worktree status after: ''

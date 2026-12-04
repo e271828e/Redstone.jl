@@ -3304,11 +3304,12 @@ build refuses every unpinned entry of a continuous consumer that would walk
 it. A concrete entry is refused for its own type (below). **An abstract entry
 that walks is refused as on a wire, as `WalkingFaceAtFrozenEntry`** ([D-506][d-506]).
 The entries left either pin the root input or admit its declared type at any
-scalar. An entry pins it when the entry itself refuses to walk with the
-scalar, by `Pinned` or by its tier. An abstract entry whose bound excludes the
-scalar, such as `AbstractVector{<:AbstractFloat}`, is therefore not named as
-pinning it, although it would pin a root input that follows the scalar
-([D-506][d-506]).
+scalar. An entry pins it when the entry refuses its own declaration retyped
+to the activation's scalar, as a `Pinned` or discrete entry with a `Float64`
+parameter does. An entry that the walk leaves unchanged is therefore never
+named as pinning it, although some such entries would pin a root input that
+follows the scalar ([D-506][d-506]). An abstract entry whose bound excludes the scalar,
+such as `AbstractVector{<:AbstractFloat}`, is one, and a `Union` is another.
 
 Two consumers of one root input may agree at nominal and still differ in
 tolerance. `SVector{3, Float64}` and `Pinned{SVector{3, Float64}}` are one
@@ -16335,13 +16336,15 @@ collection ([§9.2][s9-2], [D-250][d-250]).
   collected. Consumer path and entry name, producer path and face name, the
   offending leaf, both declared leaf types; both remedies in the message
   ("remove the entry's `Pinned` if the consumer promotes; feed it from a
-  non-walking source if the freeze is genuine"). A pinned producer whose type
-  cannot follow the scalar, feeding an abstract entry that walks, raises it
-  in the other direction ([D-506][d-506]). The message then says which side walks and
-  names its own remedies, `Pinned` on the entry or an entry the pinned type
-  satisfies at every activation. A root input whose type cannot follow the
-  scalar raises it at an abstract co-consumer that walks. The message then
-  says that the root input takes its type from the consumers that pin it.
+  non-walking source if the freeze is genuine"). A producer that does not
+  follow the scalar, feeding an abstract entry that walks, raises it in the
+  other direction ([D-506][d-506]). The producer is pinned with a type that cannot
+  follow the scalar, or its type has no scalar parameter, as a `FieldVector`
+  of `Float64` fields has none. A root input of either kind raises it at an
+  abstract co-consumer that walks. The message chooses its direction by
+  whether the entry walks. In the other direction it says which side walks
+  and names its own remedies, `Pinned` on the entry or an entry the
+  producer's type satisfies at every activation.
 - **`PathResolution`** ([§6.1][s6-1], [§13.3][s13-3], [§14.3][s14-3]). Error · build, a
   service resolving a service path, or a [value read](#g-value-read) (a
   read that returns what one home holds) on a path ([D-440][d-440]) ·

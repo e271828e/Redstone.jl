@@ -790,3 +790,46 @@ What is left: the reviewer's delta check, the user's diff-verification,
 the push, and the clearing of the scratch. The scratch adds the worktree
 `walk_refusals_fix` and the review's `walk_refusals_review_parent`, with
 the fixer's probes, notes and reports beside them.
+
+## 21. The delta check, 2026-12-04
+
+The reviewer verified `85d99e5c` and the two docs amendments at
+`466c2f4a`. Its report is `prototype/review_report_2.md`, with its
+probes and mutants in `review/`. F1 and F3 to F6 are fixed. The gate read
+11682 of 11682 and the examples 344 of 344. The fixer's seven mutants
+are red, and seven of the reviewer's eight. N2 survives as equivalent: it
+reads the entry at the activation's scalar before its own walk, where a
+`Pinned` or discrete entry reads the same and an unpinned abstract one
+retypes to itself.
+
+- **D1. The message chose its direction by the producer, and is wrong
+  for a type with no scalar parameter.** A root input of a `FieldVector`
+  with fixed `Float64` fields, under an abstract co-consumer that walks,
+  is now refused at nominal. It built there before and threw at the
+  `Dual`, and the wire of the same shape was already refused, so the
+  refusal stands, under F1's ruling. The type has a walked form, itself,
+  so the message took the wire's arm, every clause of which is false
+  there. That arm was false for the wire of the same shape before this
+  increment. D-506's Rationale called the case unknown. The coordinator
+  ruled the fix: the message chooses its direction by whether the entry
+  walks, and its wording holds for a producer that does not follow the
+  scalar for either reason.
+- **D2. Which consumer pins, as the code tests it.** The code names a
+  consumer when its entry refuses its own declaration retyped to the
+  scalar. The docs said "refuses to walk, by `Pinned` or by its tier",
+  which a `Pinned{Any}` or discrete `Union` entry does not bear out. A
+  `Union` entry, which `retype` does not enter, parts from the reference
+  as the bounded abstract entry does. The coordinator rewords the spec,
+  D-506 and the code map to the code's test, and adds the `Union` to the
+  limit the user ruled in section 19, on the same ground: only the names
+  differ, and the root input stays pinned.
+- **D3.** A test pins the check at a root input of a type with no scalar
+  parameter, with D1's fix.
+
+`signal-types-handover2` now coordinates the other increment. D-507
+landed as `5b09bd80`, superseding D-506's first bullet. Its code removes
+`_stored_mutable` and retires this increment's pins on it, and reshapes
+the tap test in `test_linearize.jl`. After it, the `nothing` branch of
+`_walked_type` in linearization's input tap is unreachable until a later
+increment makes a struct's leaf seedable
+(`../20261204_leaf_locations/`).

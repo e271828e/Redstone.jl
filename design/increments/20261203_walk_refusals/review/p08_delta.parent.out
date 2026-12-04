@@ -1,0 +1,42 @@
+== A. p02 shapes and messages
+Pinned{BP} + AbstractVector{Float64} [0]                               built
+DC{BP} + AbstractVector{Float64} [0]                                   built
+Pinned{FB2} + AF{Float64} [0]                                          built
+Pinned{BP} + StaticVector{2,Float64} [0]                               built
+Pinned{BP} + NoFeedthrough{AbstractVector{Float64}} [0]                built
+NoFeedthrough{Pinned{BP}} + AbstractVector{Float64} [0]                built
+Pinned{BP} + AbstractVector{Float64} [2]                               RAW TypeError: TypeError: in BP, in T, expected T<:AbstractFloat, got Type{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+DC{BP} + AbstractVector{Float64} [2]                                   RAW TypeError: TypeError: in BP, in T, expected T<:AbstractFloat, got Type{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+Pinned{FB2} + AF{Float64} [2]                                          RAW TypeError: TypeError: in FB2, in T, expected T<:AbstractFloat, got Type{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+Pinned{BP} + StaticVector{2,Float64} [2]                               RAW TypeError: TypeError: in BP, in T, expected T<:AbstractFloat, got Type{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+Pinned{BP} + NoFeedthrough{AbstractVector{Float64}} [2]                RAW TypeError: TypeError: in BP, in T, expected T<:AbstractFloat, got Type{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+NoFeedthrough{Pinned{BP}} + AbstractVector{Float64} [2]                RAW TypeError: TypeError: in BP, in T, expected T<:AbstractFloat, got Type{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+== B. a root input that walks to itself (no parameter), abstract co-consumer that walks
+root PC{Pt} + PC{StaticVector{2,Float64}} [0]                          built
+root PC{Pt} + PC{AbstractVector{Float64}} [0]                          built
+wire PE{Pt} -> PC{AbstractVector{Float64}} [0]                         [WalkingFaceAtFrozenEntry] `b/q` is declared AbstractVector{T}, frozen, but `a/o` declares Main.P08.Pt there, which walks with the activation — remove the entry's `Pinned` if the consumer promotes; feed it from a non-walking source if the freeze is genuine (§6.1, §8.2)
+root PC{Pt} + PC{StaticVector{2,Float64}} [2]                          RAW Redstone.InternalInvariant: InternalInvariant: internal invariant violated: probe input `d/q`: Main.P08.Pt at an entry declaring StaticArraysCore.StaticArray{Tuple{2}, ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}, 1}, which t
+root PC{Pt} + PC{AbstractVector{Float64}} [2]                          RAW Redstone.InternalInvariant: InternalInvariant: internal invariant violated: probe input `d/q`: Main.P08.Pt at an entry declaring AbstractVector{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}, which the structure step admitted
+wire PE{Pt} -> PC{AbstractVector{Float64}} [2]                         [WalkingFaceAtFrozenEntry] `b/q` is declared AbstractVector{T}, frozen, but `a/o` declares Main.P08.Pt there, which walks with the activation — remove the entry's `Pinned` if the consumer promotes; feed it from a non-walking source if the freeze is genuine (§6.1, §8.2)
+== C. pinning_consumers: no-walk root BP vs walking twin BPW, consumer c = Pinned{root}
+PC{Any}                                              no-walk="refused:  RAW TypeError"                walking=["c"]   <-- DIFFER
+Pinned{Any}                                          no-walk="refused:  RAW TypeError"                walking=["c"]   <-- DIFFER
+DC{Any}                                              no-walk="refused:  RAW TypeError"                walking=["c"]   <-- DIFFER
+Pinned{AbstractVector{Float64}}                      no-walk="refused:  RAW TypeError"                walking=["c", "d"]   <-- DIFFER
+DC{AbstractVector{Float64}}                          no-walk="refused:  RAW TypeError"                walking=["c", "d"]   <-- DIFFER
+NoFeedthrough{Pinned{AbstractVector{Float64}}}       no-walk="refused:  RAW TypeError"                walking=["c", "d"]   <-- DIFFER
+PC{AbstractVector{<:Real}}                           no-walk="refused:  RAW TypeError"                walking=["c"]   <-- DIFFER
+PC{NoFeedthrough{AbstractVector{<:Real}}}            no-walk="refused:  RAW TypeError"                walking=["c"]   <-- DIFFER
+PC{AbstractVector{<:AbstractFloat}} (recorded limit) no-walk="refused:  RAW TypeError"                walking=["c", "d"]   <-- DIFFER
+PC{Union{R,Nothing}}                                 no-walk="refused:  RAW TypeError"                walking=["c", "d"]   <-- DIFFER
+Pinned{Union{R,Nothing}}                             no-walk="refused:  RAW TypeError"                walking=["c", "d"]   <-- DIFFER
+DC{Union{R,Nothing}}                                 no-walk="refused:  RAW TypeError"                walking=["c", "d"]   <-- DIFFER
+PC{R.name.wrapper} (UnionAll)                        no-walk="refused:  RAW TypeError"                walking=["c"]   <-- DIFFER
+DC{R} (second concrete, discrete)                    no-walk="refused:  RAW TypeError"                walking=["c", "d"]   <-- DIFFER
+Pinned{R} (second concrete)                          no-walk="refused:  RAW TypeError"                walking=["c", "d"]   <-- DIFFER
+PC{StaticVector{2,Float64}}                          no-walk="refused:  RAW TypeError"                walking=["c"]   <-- DIFFER
+Pinned{StaticVector{2,Float64}}                      no-walk="refused:  RAW TypeError"                walking=["c", "d"]   <-- DIFFER
+PC{FieldVector{2,Float64}}                           no-walk="refused:  RAW TypeError"                walking=["c"]   <-- DIFFER
+== D. linearize u tap: no-walk root with a discrete consumer
+linearize u tap, DK + XC                                     => REFUSED
+    DeploymentInvalid unanchored  path=""
