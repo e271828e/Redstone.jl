@@ -1,0 +1,357 @@
+diff --git a/design/code_map.md b/design/code_map.md
+index 841bcba2..7b8a442c 100644
+--- a/design/code_map.md
++++ b/design/code_map.md
+@@ -127,7 +127,9 @@ Spec: §11.2, §11.4, §11.6, §14.4.
+ - The wire pass (D-236) checks both type clauses, at `Float64` and at the
+   marker scalar. It retypes the contracts at each. It also fixes the
+   root-input type, which has two refusals, `AbstractAtRoot` and
+-  `RootInputTypeConflict`.
++  `RootInputTypeConflict`. An unpinned continuous abstract co-consumer of a
++  root input takes the walk clause against its declared type, refused as
++  `WalkingFaceAtFrozenEntry` with an empty producer path (D-506).
+ - The probe and the event probe. The dead-stage rule applies at both stage
+   probes. `cell_layout` synthesizes each root input's probe value at its
+   declared type and lifts it to the cell with `_embed`. It turns the chain's
+@@ -164,8 +166,8 @@ Spec: §11.2, §11.4, §11.6, §14.4.
+   alone; show.jl's input-route marks, descriptor.jl's root inputs and
+   linearize.jl's unseedable refusal, at its activation's scalar, share it
+   (§8.2, §13.7, §13.9, D-168, D-468). A root input no type walks from keeps
+-  its declared type in `_root_input_cell`, and its concrete entries pin it
+-  (D-506).
++  its declared type in `_root_input_cell`, and an entry pins it when the entry
++  refuses to walk itself, by `Pinned` or by its tier (D-506).
+ - The layout, with the root-input meet (D-168, D-236), `IllegalPortType`'s
+   three layout arms (D-237) and its two stop-request arms (D-316), and the flat
+   `x` ranges every offset is read from (D-261). `Requester` is one entry of the
+@@ -667,7 +669,8 @@ D-256, D-261, D-268, D-270, D-315.
+ - `IllegalPortType`'s `:scalar_bound`, whose message names two cures, a bound
+   widened to `Real` and `Pinned`, and `WalkingFaceAtFrozenEntry`'s arm for a
+   pinned producer no type walks from at an abstract entry that walks, read
+-  off the payload (D-506).
++  off the payload, with a branch for a root input, which takes its type from
++  the consumers that pin it (D-506).
+ - `InternalInvariant`.
+ - `MissingProbeValue`, and `UserCodeFraming`'s probe-value frame
+   `_probe_value_frame` (§9.3, §13.2, D-501, D-503).
+@@ -860,8 +863,8 @@ D-455, D-460, D-461.
+ - Embed-accept's relation `_accepts`, decided on the type (D-238). At a store
+   it accepts an opaque leaf by identity (D-237). At a wire it admits an opaque
+   leaf as the producer's cell (D-264).
+-- The wire relation `_accepts_wire`, with its abstract arm, which refuses a
+-  producer with no walked type (D-236, D-506).
++- The wire relation `_accepts_wire`, with its abstract arm, which decides a
++  producer with no walked type on its declaration alone (D-236, D-506).
+ - The checked state write `flatten_state!` (D-235), with its bare arm decided
+   at generation for a bare `XT`, its failure on the field `x` (D-438).
+ 
+diff --git a/src/build.jl b/src/build.jl
+index 89cf8bf7..b744db4e 100644
+--- a/src/build.jl
++++ b/src/build.jl
+@@ -537,15 +537,16 @@ function _root_input_cell(structure::Structure, consumer_types::Vector{Any}, roo
+     all(input_type -> _accepts_wire(input_type, walked_type, T), consumer_types) ? walked_type : P_F
+ end
+ 
+-# Design: §8.2, §13.7, §13.9, §14.10, D-168, D-468.
++# Design: §8.2, §13.7, §13.9, §14.10, D-168, D-468, D-506.
+ # Each root input's pinning consumers, in the order of `structure.root_inputs`:
+ # the consumer faces the root input feeds whose entry refuses its type walked to
+-# `T`, D-168's meet, in walk order and declaration order. A discrete consumer
+-# pins by tier, its entry read as written, and a continuous one by declaration,
+-# a `Pinned` entry or an abstract one that admits no `T`. It reads the
+-# `Structure` alone, so `show`, the descriptor and a failure past the structure
+-# step share it. `ProbeDual` stands for "a `Dual`"; `linearize` passes its own
+-# scalar, the one its activation's cells follow.
++# `T`, D-168's meet, or refuses to walk itself where no type walks from the root
++# input, in walk order and declaration order. A discrete consumer pins by tier,
++# its entry read as written, and a continuous one by declaration, a `Pinned`
++# entry or an abstract one that admits no `T`. It reads the `Structure` alone,
++# so `show`, the descriptor and a failure past the structure step share it.
++# `ProbeDual` stands for "a `Dual`"; `linearize` passes its own scalar, the one
++# its activation's cells follow.
+ function pinning_consumers(structure::Structure, ::Type{T} = ProbeDual) where {T}
+     pinning = [@NamedTuple{path::String, port::Symbol, tier::Tier}[] for _ in structure.root_inputs]
+     walked_types = [_walked_type(T, root_type) for root_type in structure.root_types]
+@@ -554,11 +555,13 @@ function pinning_consumers(structure::Structure, ::Type{T} = ProbeDual) where {T
+             producer_path, root_face = terminal_producer(structure, (entry.path, face))
+             isempty(producer_path) || continue
+             k = findfirst(==(root_face), structure.root_inputs)
+-            # Where no type walks to `T`, a concrete entry pins, by declaration or
+-            # by tier, since the structure walk refused a walked one, and an
+-            # abstract co-consumer takes the declared type.
+-            pins = walked_types[k] === nothing ? isconcretetype(input_type) :
+-                   !_accepts_wire(input_type, walked_types[k], T)
++            # Where no type walks to `T`, the entry's own walk stands in: an entry
++            # pins when it refuses to walk itself, by `Pinned` or by its tier. An
++            # abstract entry whose bound excludes the scalar is not named, the
++            # recorded limit (D-506).
++            candidate = walked_types[k] !== nothing ? walked_types[k] :
++                        _walked_type(T, declared_at(u_types, entry.instance, entry.tier)[face])
++            pins = candidate === nothing || !_accepts_wire(input_type, candidate, T)
+             pins && push!(pinning[k], (path = entry.path, port = face, tier = entry.tier))
+         end
+     end
+@@ -873,13 +876,14 @@ struct Marker <: Real end
+ Base.show(io::IO, ::Type{Marker}) = print(io, "T")   # a declaration at the marker prints as written
+ 
+ # The two type clauses on every resolved wire, and the root-input type with its
+-# two refusals. Pure declaration reading — the contracts are retyped at
+-# `Float64` for the bound clause and at the marker for the walk clause; no stage
+-# runs. The pass collects (§13.1): every wire is checked, and the barrier throws
+-# once. Runs on the clean draft, ahead of the `Structure`, and returns the
+-# root-input types the artifact takes at construction (D-236, D-261). The list
+-# holds `nothing` only on the abstract-at-root arm below, which records a
+-# diagnostic, so the barrier throws before the `Structure` narrows it.
++# two refusals and both clauses on its abstract co-consumers. Pure declaration
++# reading — the contracts are retyped at `Float64` for the bound clause and at
++# the marker for the walk clause; no stage runs. The pass collects (§13.1):
++# every wire is checked, and the barrier throws once. Runs on the clean draft,
++# ahead of the `Structure`, and returns the root-input types the artifact takes
++# at construction (D-236, D-261). The list holds `nothing` only on the
++# abstract-at-root arm below, which records a diagnostic, so the barrier throws
++# before the `Structure` narrows it.
+ function _check_wires(draft::StructureDraft, diags::Vector{Diagnostic})
+     # Each primitive's input faces with their producers, off the claims of a walk
+     # that fed every input once (§6.1). The pass's own list: the artifact holds
+@@ -917,16 +921,18 @@ function _check_wires(draft::StructureDraft, diags::Vector{Diagnostic})
+                                               observed = observed))
+     end
+     root_types = Any[]
+-    # Each root input's consumers, grouped in one pass over the connections.
+-    consumers_by_face = Dict(face => (String[], Symbol[], Any[]) for face in draft.root_inputs)
++    # Each root input's consumers, grouped in one pass over the connections, with
++    # their entries at `Float64` and at the marker.
++    consumers_by_face = Dict(face => (String[], Symbol[], Any[], Any[]) for face in draft.root_inputs)
+     for (ci, consumer_conns) in enumerate(conns), (consumer_face, producer) in consumer_conns
+         isempty(first(producer)) || continue
+-        paths, faces, consumer_types = consumers_by_face[last(producer)]
++        paths, faces, consumer_types, marker_types = consumers_by_face[last(producer)]
+         push!(paths, draft.paths[ci]); push!(faces, consumer_face)
+         push!(consumer_types, ins_F[ci][consumer_face])
++        push!(marker_types, ins_M[ci][consumer_face])
+     end
+     for face in draft.root_inputs
+-        paths, faces, consumer_types = consumers_by_face[face]
++        paths, faces, consumer_types, marker_types = consumers_by_face[face]
+         isempty(paths) && throw(InternalInvariant("root input face `$face` routes to no input"))
+         concrete = findall(isconcretetype, consumer_types)
+         if isempty(concrete)
+@@ -938,12 +944,22 @@ function _check_wires(draft::StructureDraft, diags::Vector{Diagnostic})
+         any(k -> consumer_types[k] !== P_F, concrete) &&
+             push!(diags, RootInputTypeConflict(face = face, paths = paths[concrete],
+                                                declared = consumer_types[concrete]))
+-        for k in eachindex(consumer_types)           # abstract co-consumers: the bound clause
++        for k in eachindex(consumer_types)           # abstract co-consumers: both clauses
+             k in concrete && continue
+-            _accepts_wire(consumer_types[k], P_F, Float64) ||
++            if !_accepts_wire(consumer_types[k], P_F, Float64)
+                 push!(diags, WireTypeMismatch(path = paths[k], face = faces[k],
+                                               declared = consumer_types[k], producer_path = "",
+                                               producer_port = face, observed = P_F))
++            elseif !_accepts_wire(marker_types[k], P_F, Marker)
++                # The walk clause, against the declared type, which the cells keep
++                # where no type walks from it (D-506). A `Pinned` or discrete entry
++                # reads at the marker as declared, which the bound clause has just
++                # admitted, so only an unpinned continuous entry is refused here.
++                push!(diags, WalkingFaceAtFrozenEntry(path = paths[k], face = faces[k],
++                                                      producer_path = "", producer_port = face,
++                                                      leaf = nothing, declared = marker_types[k],
++                                                      observed = P_F))
++            end
+         end
+         push!(root_types, P_F)
+     end
+diff --git a/src/diagnostics.jl b/src/diagnostics.jl
+index 94f5c806..d83994f1 100644
+--- a/src/diagnostics.jl
++++ b/src/diagnostics.jl
+@@ -475,14 +475,19 @@ Base.@kwdef struct WalkingFaceAtFrozenEntry <: Diagnostic
+ end
+ path(d::WalkingFaceAtFrozenEntry) = d.path
+ # The other direction, read off the payload: an abstract entry that walks, fed
+-# by a pinned producer whose bound leaves no type to walk to (D-236).
++# by a pinned producer whose bound leaves no type to walk to (D-236), or by a
++# root input of such a type, which its concrete consumers pin (D-506).
+ function message(d::WalkingFaceAtFrozenEntry)
+     d.leaf === nothing && _walked_type(Marker, d.observed) === nothing &&
+         return _at_port(d.path, d.face) * " is declared $(d.declared), which walks with the " *
+-               "activation, but $(_at_port(d.producer_path, d.producer_port)) declares " *
+-               "$(d.observed) there, pinned, and no type walks from it — mark the entry " *
+-               "`Pinned` too, or declare it so that the pinned type satisfies it at every " *
+-               "activation (§6.1, §8.2)"
++               "activation, but " *
++               (isempty(d.producer_path) ?
++                "root input `$(d.producer_port)` takes $(d.observed) from its concrete " *
++                "consumers, which pin it," :
++                "$(_at_port(d.producer_path, d.producer_port)) declares $(d.observed) there, " *
++                "pinned,") *
++               " and no type walks from it — mark the entry `Pinned`, or declare it so that " *
++               "the pinned type satisfies it at every activation (§6.1, §8.2, D-506)"
+     _at_port(d.path, d.face) *
+     (d.leaf === nothing || isempty(d.leaf) ? "" : " at leaf `$(d.leaf)`") *
+     " is declared $(d.declared), frozen, but $(_at_port(d.producer_path, d.producer_port)) " *
+diff --git a/src/leaves.jl b/src/leaves.jl
+index b226aed9..52133065 100644
+--- a/src/leaves.jl
++++ b/src/leaves.jl
+@@ -298,9 +298,9 @@ An input port of this type is an ordinary input.
+ stays, so the walk is idempotent. A mutable type's parameters pin by rule
+ (D-263), and so do those of a static array stored in one, which placement
+ refuses. A bound among `P`'s parameters that refuses `T` throws a `TypeError`,
+-which `_walked_type` reads as no walked type. The marker is not this walk's business: `retype_entry` strips it at
+-the top of an entry, and one below the top never reaches a walk (D-265).
+-Build time only.
++which `_walked_type` reads as no walked type. The marker is not this walk's
++business: `retype_entry` strips it at the top of an entry, and one below the
++top never reaches a walk (D-265). Build time only.
+ """
+ retype(::Type{T}, ::Type{Float64}) where {T} = T
+ function retype(::Type{T}, ::Type{P}) where {T,P}
+diff --git a/test/test_build.jl b/test/test_build.jl
+index bf7850b8..5812250b 100644
+--- a/test/test_build.jl
++++ b/test/test_build.jl
+@@ -923,6 +923,11 @@ end
+ struct FloatBound{T<:AbstractFloat}
+     v::T
+ end
++# A static vector with the same bound.
++struct FloatBoundPair{T<:AbstractFloat} <: FieldVector{2,T}
++    v::T
++    w::T
++end
+ 
+ # A producer of any `P`, its value at `Float64` stated per type, and a discrete
+ # consumer. `UnionAll`s, as `Probed`.
+@@ -942,6 +947,8 @@ y_types(::DProbed) = (s = Float64,)
+ y_feedthrough(::DProbed, _) = (s = 1.0,)
+ # `P` produced by `a` and consumed as `C` by `b`.
+ emitted_to(P, C = P) = Group((; a = Emits{P}(), b = Probed{C}()); local_wires = ("a/o" => "b/q",))
++# One root input fed to `c` and `d`.
++cofed(c, d) = Group((; c = c, d = d); input_wires = ("in" => ("c/q", "d/q"),))
+ 
+ # The probe values the layout holds for `in`, at `Float64` and at `ProbeDual`.
+ function probed_values(P)
+@@ -1021,7 +1028,7 @@ function build_port_type_refusals()
+         @test d.declared === @NamedTuple{flag::StopFlag, x::Float64}
+     end
+ 
+-    @testset "a static array stored in a mutable type is refused as mutable, at every site and at nominal alone (§4.4, D-237, D-263)" begin
++    @testset "a static array stored in a mutable type is refused as mutable, at every site and at nominal alone (§4.3, D-237, D-263, D-506)" begin
+         for (model, site) in ((emitted_to(SizedPair), :port), (fed(Probed{SizedPair}(), :q), :root_input),
+                               (fed(Probed{Pinned{SizedPair}}(), :q), :root_input))
+             for activations in ((), (Float64, ProbeDual))
+@@ -1034,7 +1041,7 @@ function build_port_type_refusals()
+         @test d.reason === :mutable && d.position == "[1]"
+     end
+ 
+-    @testset "a walked entry whose parameters cannot follow the scalar is refused at the walk, and `Pinned` keeps it (§8.2, D-263)" begin
++    @testset "a walked entry whose parameters cannot follow the scalar is refused at the walk, and `Pinned` keeps it (§8.2, D-263, D-506)" begin
+         both = (Float64, ProbeDual)
+         table = BoundTable{Float64,Vector{Float64}}
+         # Both ends of the wire, at the structure step, a `Float64`-only build
+@@ -1045,6 +1052,9 @@ function build_port_type_refusals()
+         d = only(diagnostics(failure(() -> build(fed(Probed{FloatBound{Float64}}(), :q)))))
+         @test d isa IllegalPortType && d.reason === :scalar_bound
+         @test path(d) == "c" && d.site === :face && d.declared === FloatBound{Float64}
++        # The payload carries the entry as written, its marker included.
++        d = only(diagnostics(failure(() -> build(fed(Probed{NoFeedthrough{FloatBound{Float64}}}(), :q)))))
++        @test d.reason === :scalar_bound && d.declared === NoFeedthrough{FloatBound{Float64}}
+         # `Pinned` on both ends builds at both activations, the cell as declared.
+         pinned_build = build(emitted_to(Pinned{table}); activations = both)
+         @test _port_type(activation(pinned_build, ProbeDual).layout.addr[("a", :o)]) === table
+@@ -1066,6 +1076,45 @@ function build_port_type_refusals()
+         @test length(only(pinning_consumers(err.structure))) == 1
+     end
+ 
++    @testset "an abstract co-consumer that walks a root input no type walks from is refused as on a wire, and a consumer pins it when its own entry refuses to walk (§8.2, §13.9, D-506)" begin
++        both = (Float64, ProbeDual)
++        pair, table = FloatBoundPair{Float64}, BoundTable{Float64,Vector{Float64}}
++        # Pinned by declaration and by tier, at an abstract array entry and at
++        # the handle's own supertype, at nominal and at both activations.
++        for (pinning, co_consumer, declared, observed) in (
++                (PinnedProbed{pair}(), Probed{AbstractVector{Float64}}(), AbstractVector{Marker}, pair),
++                (DProbed{pair}(), Probed{AbstractVector{Float64}}(), AbstractVector{Marker}, pair),
++                (PinnedProbed{table}(), Probed{AbstractBoundTable{Float64}}(), AbstractBoundTable{Marker}, table),
++                (PinnedProbed{pair}(), Probed{StaticVector{2,Float64}}(), StaticVector{2,Marker}, pair)),
++            activations in ((), both)
++            d = only(diagnostics(failure(() -> build(cofed(pinning, co_consumer); activations))))
++            @test d isa WalkingFaceAtFrozenEntry && path(d) == "d" && d.face === :q
++            @test d.producer_path == "" && d.producer_port === :in && d.leaf === nothing
++            @test d.declared === declared && d.observed === observed
++        end
++        # `Pinned` on the entry, a discrete consumer, and an entry the declared
++        # type satisfies at any scalar build at both activations.
++        for co_consumer in (PinnedProbed{AbstractVector{Float64}}(), DProbed{AbstractVector{Float64}}(),
++                            Probed{AbstractVector{<:Real}}())
++            @test build(cofed(PinnedProbed{pair}(), co_consumer); activations = both) isa Build
++        end
++        # A consumer pins it when its own entry refuses to walk, by `Pinned` or by
++        # its tier, read directly and through the descriptor; an entry the
++        # declared type satisfies at any scalar pins nothing.
++        for (co_consumer, paths) in ((PinnedProbed{AbstractVector{Float64}}(), ["c", "d"]),
++                                     (DProbed{AbstractVector{Float64}}(), ["c", "d"]),
++                                     (Probed{AbstractVector{<:Real}}(), ["c"]),
++                                     # A bound that excludes the scalar pins a root
++                                     # input that walks, yet is not named here, as the
++                                     # entry does not walk itself: the recorded limit (D-506).
++                                     (Probed{AbstractVector{<:AbstractFloat}}(), ["c"]))
++            cofed_build = build(cofed(PinnedProbed{pair}(), co_consumer))
++            @test [consumer.path for consumer in only(pinning_consumers(cofed_build.structure))] == paths
++            @test [consumer.path for consumer in
++                   only(descriptor(cofed_build).build.structure.root_inputs).pinned_by] == paths
++        end
++    end
++
+     @testset "a root input of each walked kind is valued from its parts, then lifted to the activation (§9.3, D-501)" begin
+         # The value at `Float64`, and the same value at `ProbeDual`, lifted leaf
+         # by leaf where the walked type takes the scalar. `retype_value` is the
+diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
+index 4dedf003..a3d1cb78 100644
+--- a/test/test_diagnostics.jl
++++ b/test/test_diagnostics.jl
+@@ -1522,9 +1522,18 @@ function diagnostics_kind_set()
+                                                      declared = AbstractMatrix{Marker},
+                                                      observed = Diagonal{Float64,Vector{Float64}}))
+         @test occursin("which walks with the activation, but `a/o` declares", rendered) &&
+-              occursin("pinned, and no type walks from it — mark the entry `Pinned` too, or " *
+-                       "declare it so that the pinned type satisfies it at every activation",
+-                       rendered)
++              occursin("pinned, and no type walks from it — mark the entry `Pinned`, or " *
++                       "declare it so that the pinned type satisfies it at every activation " *
++                       "(§6.1, §8.2, D-506)", rendered)
++        # At a root input the type comes from the consumers that pin it (D-506).
++        rendered = message(WalkingFaceAtFrozenEntry(path = "d", face = :q, producer_path = "",
++                                                     producer_port = :in, leaf = nothing,
++                                                     declared = AbstractMatrix{Marker},
++                                                     observed = Diagonal{Float64,Vector{Float64}}))
++        @test startswith(rendered, "`d/q` is declared") &&
++              occursin("which walks with the activation, but root input `in` takes ", rendered) &&
++              occursin(" from its concrete consumers, which pin it, and no type walks from it — " *
++                       "mark the entry `Pinned`, or declare it", rendered)
+         # The abstract arm's walking producer keeps the frozen entry's text.
+         @test occursin("frozen, but", message(WalkingFaceAtFrozenEntry(
+             path = "b", face = :q, producer_path = "a", producer_port = :o, leaf = nothing,
+diff --git a/test/test_linearize.jl b/test/test_linearize.jl
+index 1fd1a370..9711be18 100644
+--- a/test/test_linearize.jl
++++ b/test/test_linearize.jl
+@@ -63,8 +63,6 @@ lin_sampled_point() = combine(at("ctl", set(s = (acc = 4.0,))),
+ # The pendulum's closed form at θ₀, the walkthrough's section 2.
+ lin_closed_A(θ = 0.3) = [0 1; -PEND_G_L*cos(θ) -PEND_C]
+ 
+-# A continuous component whose derivative reads the clock, `q̇ = -t·q² + u`, so
+-# a linearization at the wrong time reads another slope.
+ # A root input whose type has no walked type (§8.2): a static vector whose
+ # bound refuses every scalar but a float, kept at `Float64` by its consumer's
+ # `Pinned`. A `UnionAll`, so the `Dual` sweep never sees it.
+@@ -79,6 +77,8 @@ y_types(::Decaying) = (y = Float64,)
+ y_state(::Decaying, (; x)) = (y = x.x,)
+ x_deriv(::Decaying, (; x, u)) = (x = -u.k[1] * x.x,)
+ 
++# A continuous component whose derivative reads the clock, `q̇ = -t·q² + u`, so
++# a linearization at the wrong time reads another slope.
+ struct TimedDecay <: AbstractComponent end
+ x_init(::TimedDecay) = (q = 1.0,)
+ u_types(::TimedDecay) = (u = Float64,)

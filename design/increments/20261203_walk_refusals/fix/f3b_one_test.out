@@ -1,0 +1,20 @@
+entry                                       walking (twin)  present   R own walk  S supertype
+-- BP (FieldVector): root Main.F3B.BP{Float64}, twin Main.F3B.BPU{Float64}
+Pinned{X{Float64}}                          true            true      true        true
+discrete X{Float64}                         true            true      true        true
+Pinned{AbstractVector{Float64}}             true            false     true        true
+discrete AbstractVector{Float64}            true            false     true        true
+AbstractVector{<:Real}                      false           false     false       false
+Pinned{AbstractVector{<:Real}}              false           false     false       false
+discrete AbstractVector{<:Real}             false           false     false       false
+AbstractVector{<:AbstractFloat}             true            false     false       true
+Pinned{AbstractVector{<:AbstractFloat}}     true            false     false       true
+X (the UnionAll)                            false           false     false       true
+Pinned{X}                                   false           false     false       true
+discrete AbstractVector                     false           false     false       false
+-- FB (struct, supertype Any): root Main.F3B.FBd{Float64}, twin Main.F3B.FBU{Float64}
+Pinned{X{Float64}}                          true            true      true        true
+X (the UnionAll)                            false           false     false       true
+Pinned{X}                                   false           false     false       true
+discrete X                                  false           false     false       true
+Any                                         false           false     false       false

@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "/Users/miguel/.julia/dev/Redstone.jl-worktrees/walk_refusals_fix_probes/mutants2.py", line 26, in <module>
+    assert text.count(old) == 1, (name, old)
+AssertionError: ('C2 root branch of the message removed', '(isempty(d.producer_path) ?')

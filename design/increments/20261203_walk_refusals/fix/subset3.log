@@ -1,0 +1,26 @@
+Test Summary: | Pass  Total  Time
+declare       |   64     64  0.1s
+Test Summary: | Pass  Total   Time
+assembly      |  398    398  13.1s
+  Dual sweep: 158 covered, 63 skipped, 118 refused at nominal, in 22.7 s
+Test Summary: | Pass  Total   Time
+build         |  615    615  57.0s
+Test Summary: | Pass  Total  Time
+diagnostics   | 1171   1171  3.0s
+Test Summary: | Pass  Total  Time
+leaves        |  177    177  0.3s
+Test Summary: | Pass  Total   Time
+show          |  244    244  10.2s
+Test Summary: | Pass  Total   Time
+descriptor    |  932    932  12.1s
+Test Summary: | Pass  Total   Time
+readers       |  317    317  15.7s
+Test Summary: | Pass  Total   Time
+conditions    |  188    188  10.3s
+Test Summary: | Pass  Total   Time
+trim          |  333    333  30.0s
+Test Summary: | Pass  Total   Time
+linearize     |  195    195  22.9s
+Test Summary: | Pass  Total     Time
+selected      | 4634   4634  4m19.9s
+subset exit 0

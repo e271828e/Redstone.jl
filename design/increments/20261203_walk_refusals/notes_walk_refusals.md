@@ -749,3 +749,44 @@ F2 closed on the other increment's ruling, reported by
 dropped there, with the walk's array arm, and its log entry amends D-506
 and §4.3. The fix commit leaves `_stored_mutable` as `9681d307` has it.
 The nested static array of the review closes with that removal.
+
+## 20. The fix commit, 2026-12-04
+
+The fixer built the review's fixes in three legs in
+`../Redstone.jl-worktrees/walk_refusals_fix`, the docs amendments
+`da0b68cb` and `9a0a4290` landing between them. Its reports are
+`prototype/fix_report_1.md` to `_3.md`, its notes
+`prototype/fixer_notes.md`, its probes and mutants `fix/`, and its patch
+`walk_refusals_fix.patch`, 357 lines over seven files. The coordinator
+applied the patch on `9a0a4290`, ran the routed subset on the main tree,
+4634 of 4634, and committed it as the review's fix.
+
+- **`src/build.jl`.** `_check_wires`' root-input loop refuses an unpinned
+  continuous abstract co-consumer that the root input's declared type
+  fails at the marker, as `WalkingFaceAtFrozenEntry` with an empty
+  producer path. The loop carries each consumer's entry at the marker.
+  `pinning_consumers` tests a consumer against the root input's walked
+  type, or, where none exists, against its own entry's walk.
+- **`src/diagnostics.jl`.** The new arm of `WalkingFaceAtFrozenEntry`
+  drops "too", cites D-506, and branches for a root input.
+- **`src/leaves.jl`.** The `retype` docstring is reflowed.
+  `_stored_mutable` is as `9681d307` has it.
+- **`test/`.** The payload's written entry is pinned (F4). A testset pins
+  the four refused shapes at nominal and at both activations, the three
+  cures, and the consumers named as pinning, directly and through the
+  descriptor's `pinned_by` (F1, F3). The diagnostics render the root
+  branch. A fixture block in `test_linearize.jl` moves (F5), and the two
+  testsets of `9681d307` cite D-506 (F6).
+
+The gate read 11682 of 11682 in the fixer's worktree on the same tree,
+and the examples 344 of 344. The `Dual` sweep is unchanged, at 158
+covered, 63 skipped and 118 refused. Seven mutants are red: R22, the
+payload's entry stripped; T1 and T2, "too" restored and D-506 dropped;
+C1, the root-input check removed; C2, its message branch removed; P1,
+every consumer pinning where no type walks; and P2, the concrete-only arm
+restored. The check takes no test of tier or `Pinned`, by section 19.
+
+What is left: the reviewer's delta check, the user's diff-verification,
+the push, and the clearing of the scratch. The scratch adds the worktree
+`walk_refusals_fix` and the review's `walk_refusals_review_parent`, with
+the fixer's probes, notes and reports beside them.
