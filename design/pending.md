@@ -73,6 +73,24 @@ item changes what the spec says, the spec edit is part of the item.
   the scratch. The record is
   `design/increments/20261203_no_constructors/notes_no_constructors.md`.
   It precedes the API audit for the reason the bullet above gives.
+- **A condition's entry converts only what the store cannot lift** (§8.2,
+  §14.3, D-079, D-238, D-507). A root input's or a state field's
+  authored value that `_accepts` admits is to be written as it is and
+  lifted by the store's write. Any other is to go through `convert`: at
+  the declared type when it carries no `Dual`, at the cell's type when it
+  does. The result is asserted and takes the same write, and a throw
+  inside a conversion is framed as the owner's code. Today the entry
+  converts every value, so under `about` and in trim a constant plain
+  parametric struct root input is `:unconvertible` and a constant
+  `FieldVector` meets its constructor at the `Dual`. The operating
+  point's `_embed` goes, and §8.2's obligation to build at the scalar is
+  restated for the code that builds a value there. The user ruled the
+  rule and its scope on 2026-12-04, out of their review of C1 and C7.
+  Stage reached: the proposal is recorded and ruled, and no prototype
+  exists. The record is
+  `design/increments/20261204_condition_entry/notes_condition_entry.md`.
+  It follows the push of the increment above and precedes the one below,
+  whose seed inside a struct under `about` goes through this entry.
 - **An address resolves to a location** (§14.4, §14.10, D-276, D-424). A
   read selector and a seeded tap are to resolve their leaf address once
   to the leaf's place in the signal table, which the cell's address and
