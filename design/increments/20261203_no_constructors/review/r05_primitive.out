@@ -1,0 +1,78 @@
+Char                                        port   IllegalPortType (:port, :primitive, "\"\"")
+    msg: `a`: port `p` declares Char, which holds `Char` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+Char                                        pinned IllegalPortType (:port, :primitive, "\"\"")
+    msg: `a`: port `p` declares Char, which holds `Char` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+Char                                        root   IllegalPortType (:root_input, :primitive, "\"\"")
+    msg: the root component: root input `in` declares Char, which holds `Char` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+Main.R05.B24                                port   IllegalPortType (:port, :primitive, "\"\"")
+    msg: `a`: port `p` declares Main.R05.B24, which holds `Main.R05.B24` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+Main.R05.B24                                pinned IllegalPortType (:port, :primitive, "\"\"")
+    msg: `a`: port `p` declares Main.R05.B24, which holds `Main.R05.B24` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+Main.R05.B24                                root   IllegalPortType (:root_input, :primitive, "\"\"")
+    msg: the root component: root input `in` declares Main.R05.B24, which holds `Main.R05.B24` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+Ptr{Float64}                                port   IllegalPortType (:port, :primitive, "\"\"")
+    msg: `a`: port `p` declares Ptr{Float64}, which holds `Ptr{Float64}` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+Ptr{Float64}                                pinned IllegalPortType (:port, :primitive, "\"\"")
+    msg: `a`: port `p` declares Ptr{Float64}, which holds `Ptr{Float64}` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+Ptr{Float64}                                root   IllegalPortType (:root_input, :primitive, "\"\"")
+    msg: the root component: root input `in` declares Ptr{Float64}, which holds `Ptr{Float64}` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+Main.R05.WithChar                           port   IllegalPortType (:port, :primitive, "\"c\"")
+    msg: `a`: port `p` declares Main.R05.WithChar, which holds `Char` at `c` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+Main.R05.WithChar                           pinned IllegalPortType (:port, :primitive, "\"c\"")
+    msg: `a`: port `p` declares Main.R05.WithChar, which holds `Char` at `c` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+Main.R05.WithChar                           root   IllegalPortType (:root_input, :primitive, "\"c\"")
+    msg: the root component: root input `in` declares Main.R05.WithChar, which holds `Char` at `c` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+Tuple{Float64, Main.R05.B24}                port   IllegalPortType (:port, :primitive, "\"2\"")
+    msg: `a`: port `p` declares Tuple{Float64, Main.R05.B24}, which holds `Main.R05.B24` at `2` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+Tuple{Float64, Main.R05.B24}                pinned IllegalPortType (:port, :primitive, "\"2\"")
+    msg: `a`: port `p` declares Tuple{Float64, Main.R05.B24}, which holds `Main.R05.B24` at `2` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+Tuple{Float64, Main.R05.B24}                root   IllegalPortType (:root_input, :primitive, "\"2\"")
+    msg: the root component: root input `in` declares Tuple{Float64, Main.R05.B24}, which holds `Main.R05.B24` at `2` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+@NamedTuple{p::Ptr{Int64}, x::Float64}      port   IllegalPortType (:port, :primitive, "\"p\"")
+    msg: `a`: port `p` declares @NamedTuple{p::Ptr{Int64}, x::Float64}, which holds `Ptr{Int64}` at `p` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+@NamedTuple{p::Ptr{Int64}, x::Float64}      pinned IllegalPortType (:port, :primitive, "\"p\"")
+    msg: `a`: port `p` declares @NamedTuple{p::Ptr{Int64}, x::Float64}, which holds `Ptr{Int64}` at `p` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+@NamedTuple{p::Ptr{Int64}, x::Float64}      root   IllegalPortType (:root_input, :primitive, "\"p\"")
+    msg: the root component: root input `in` declares @NamedTuple{p::Ptr{Int64}, x::Float64}, which holds `Ptr{Int64}` at `p` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+StaticArraysCore.SVector{2, Char}           port   IllegalPortType (:port, :primitive, "\"[1]\"")
+    msg: `a`: port `p` declares StaticArraysCore.SVector{2, Char}, which holds `Char` at `[1]` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+StaticArraysCore.SVector{2, Char}           pinned IllegalPortType (:port, :primitive, "\"[1]\"")
+    msg: `a`: port `p` declares StaticArraysCore.SVector{2, Char}, which holds `Char` at `[1]` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+StaticArraysCore.SVector{2, Char}           root   IllegalPortType (:root_input, :primitive, "\"[1]\"")
+    msg: the root component: root input `in` declares StaticArraysCore.SVector{2, Char}, which holds `Char` at `[1]` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+StaticArraysCore.SVector{2, Main.R05.WithChar}port   IllegalPortType (:port, :primitive, "\"[1].c\"")
+    msg: `a`: port `p` declares StaticArraysCore.SVector{2, Main.R05.WithChar}, which holds `Char` at `[1].c` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+StaticArraysCore.SVector{2, Main.R05.WithChar}pinned IllegalPortType (:port, :primitive, "\"[1].c\"")
+    msg: `a`: port `p` declares StaticArraysCore.SVector{2, Main.R05.WithChar}, which holds `Char` at `[1].c` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+StaticArraysCore.SVector{2, Main.R05.WithChar}root   IllegalPortType (:root_input, :primitive, "\"[1].c\"")
+    msg: the root component: root input `in` declares StaticArraysCore.SVector{2, Main.R05.WithChar}, which holds `Char` at `[1].c` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+Tuple{Float64, Tuple{Int64, Char}}          port   IllegalPortType (:port, :primitive, "\"2.2\"")
+    msg: `a`: port `p` declares Tuple{Float64, Tuple{Int64, Char}}, which holds `Char` at `2.2` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+Tuple{Float64, Tuple{Int64, Char}}          pinned IllegalPortType (:port, :primitive, "\"2.2\"")
+    msg: `a`: port `p` declares Tuple{Float64, Tuple{Int64, Char}}, which holds `Char` at `2.2` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+Tuple{Float64, Tuple{Int64, Char}}          root   IllegalPortType (:root_input, :primitive, "\"2.2\"")
+    msg: the root component: root input `in` declares Tuple{Float64, Tuple{Int64, Char}}, which holds `Char` at `2.2` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+Redstone.Pinned{Main.R05.WithChar}          port   IllegalPortType (:port, :primitive, "\"c\"")
+    msg: `a`: port `p` declares Main.R05.WithChar, which holds `Char` at `c` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+Redstone.Pinned{Main.R05.WithChar}          pinned IllegalPortType (:port, :primitive, "\"c\"")
+    msg: `a`: port `p` declares Main.R05.WithChar, which holds `Char` at `c` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+Redstone.Pinned{Main.R05.WithChar}          root   IllegalPortType (:root_input, :primitive, "\"c\"")
+    msg: the root component: root input `in` declares Main.R05.WithChar, which holds `Char` at `c` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+Bool                                        port   built
+Bool                                        pinned built
+Bool                                        root   built
+UInt8                                       port   built
+UInt8                                       pinned built
+UInt8                                       root   built
+Main.R05.Lamp                               port   built
+Main.R05.Lamp                               pinned built
+Main.R05.Lamp                               root   built
+Tuple{Bool, UInt8, Main.R05.Lamp}           port   built
+Tuple{Bool, UInt8, Main.R05.Lamp}           pinned built
+Tuple{Bool, UInt8, Main.R05.Lamp}           root   built
+Main.R05.Hidden                             port   built
+Main.R05.Hidden                             pinned built
+Main.R05.Hidden                             root   IllegalPortType (:root_input, :handle_at_root, "nothing")
+    msg: the root component: root input `in` declares Main.R05.Hidden, an opaque leaf, which has no synthesis and no producer here — wire a component that emits it, or a stub child in a rig (§8.2, §13.7, D-237, D-364)
+CharStore: DeploymentInvalid 
+    msg: deployment needs the base tick: `c` is/are unanchored, with period `Dₐ·Δt_base`, and a domain rate is not a framework default. Pass it, `Simulation(…; Δt_base = …)`, or anchor the scope that holds them with `Absolute` (§9.2)

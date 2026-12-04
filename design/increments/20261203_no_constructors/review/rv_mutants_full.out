@@ -1,0 +1,3 @@
+M17 the tap remedy reads any static array as an SArray [linearize diagnostics]: SURVIVED; exit 0; testsets: 
+M20 the wrong-type source tests Real, not Number [leaves build diagnostics]: SURVIVED; exit 0; testsets: 
+M21 a mutable callable is an opaque leaf [leaves build diagnostics]: SURVIVED; exit 0; testsets: 

@@ -1,0 +1,22 @@
+
+--- port StaticArraysCore.SVector{2, Symbol}: opaque true, leaf_types Type[Symbol, Symbol], leaf_names ["[1]", "[2]"]
+  h -> [:a, :b]
+  h[1] -> :a
+  h[2] -> :b
+  h.data -> (:no_such_field, ".data")
+  h.1 -> (:leaf_syntax, ".1")
+  h[1][1] -> (:not_indexable, "[1]")
+  marker h: (kind = "vector", shape = [2], element = (kind = "symbol",))
+
+--- port StaticArraysCore.SVector{2, Matrix{Float64}}: opaque true, leaf_types Type[MemoryRef{Float64}, Int64, Int64, MemoryRef{Float64}, Int64, Int64], leaf_names ["[1].ref", "[1].size.1", "[1].size.2", "[2].ref", "[2].size.1", "[2].size.2"]
+  build: Redstone.DiagnosticError{Vector{Redstone.Diagnostic}}: DiagnosticError: 1 diagnostics
+  IllegalPortType: `c`: port `h` declares StaticArraysCore.SVector{2, Matrix{Float64}}, which is mutable at `[1]` — a port value is immutable, bulk data rides behind an immutable handle (§4.4)
+
+--- port Tuple{Symbol, Symbol}: opaque true, leaf_types Type[Tuple{Symbol, Symbol}], leaf_names [""]
+  h -> (:a, :b)
+  h[1] -> (:not_indexable, "[1]")
+  h[2] -> (:not_indexable, "[2]")
+  h.data -> (:opaque_leaf, ".data")
+  h.1 -> (:leaf_syntax, ".1")
+  h[1][1] -> (:not_indexable, "[1]")
+  marker h: (kind = "opaque",)

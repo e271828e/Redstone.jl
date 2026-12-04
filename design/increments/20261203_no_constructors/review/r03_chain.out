@@ -1,0 +1,47 @@
+ComplexF64                                           ok: 0.0 + 0.0im | Dual type Complex{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+Rational{Int64}                                      ok: 0//1 | Dual type Rational{Int64}
+StaticArraysCore.SVector{2, ComplexF64}              ok: ComplexF64[0.0 + 0.0im, 0.0 + 0.0im] | Dual type StaticArraysCore.SVector{2, Complex{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}}
+Main.R03.NoZero                                      UserCodeFraming ("zero", :in, Main.R03.NoZero, MethodError)
+    msg: root input `in`: `zero(Main.R03.NoZero)` threw while the build synthesized a probe value; a method `probe_value(::Type{Main.R03.NoZero})` can state its probe value instead (§9.3, §13.2) ⏎   cause: MethodError: no method matching Main.R03.NoZero(::Int64) ⏎ The type `Main.R03.NoZero` exists, but no method is defined for this combination of argument types when trying to construct it. ⏎  ⏎ Closest candidates are: ⏎   (::Type{T})(::T) where T<:Number ⏎    @ Core boot.jl:1018 ⏎   Main.R03.NoZero(!Matched::Float64) ⏎    @ Main.R03 ~/.julia/dev/Redstone.jl-worktrees/no_constructors_review_probes/r03_chain.jl:19 ⏎   (::Type{T})(!Matched::Complex) where T<:Real ⏎    @ Base complex.jl:44 ⏎   ... ⏎ 
+StaticArraysCore.SVector{2, Main.R03.NoZero}         UserCodeFraming ("zero", :in, Main.R03.NoZero, MethodError)
+    msg: root input `in`: `zero(Main.R03.NoZero)` threw while the build synthesized a probe value; a method `probe_value(::Type{Main.R03.NoZero})` can state its probe value instead (§9.3, §13.2) ⏎   cause: MethodError: no method matching Main.R03.NoZero(::Int64) ⏎ The type `Main.R03.NoZero` exists, but no method is defined for this combination of argument types when trying to construct it. ⏎  ⏎ Closest candidates are: ⏎   (::Type{T})(::T) where T<:Number ⏎    @ Core boot.jl:1018 ⏎   Main.R03.NoZero(!Matched::Float64) ⏎    @ Main.R03 ~/.julia/dev/Redstone.jl-worktrees/no_constructors_review_probes/r03_chain.jl:19 ⏎   (::Type{T})(!Matched::Complex) where T<:Real ⏎    @ Base complex.jl:44 ⏎   ... ⏎ 
+Tuple{Float64, Main.R03.NoZero}                      UserCodeFraming ("zero", :in, Main.R03.NoZero, MethodError)
+    msg: root input `in`: `zero(Main.R03.NoZero)` threw while the build synthesized a probe value; a method `probe_value(::Type{Main.R03.NoZero})` can state its probe value instead (§9.3, §13.2) ⏎   cause: MethodError: no method matching Main.R03.NoZero(::Int64) ⏎ The type `Main.R03.NoZero` exists, but no method is defined for this combination of argument types when trying to construct it. ⏎  ⏎ Closest candidates are: ⏎   (::Type{T})(::T) where T<:Number ⏎    @ Core boot.jl:1018 ⏎   Main.R03.NoZero(!Matched::Float64) ⏎    @ Main.R03 ~/.julia/dev/Redstone.jl-worktrees/no_constructors_review_probes/r03_chain.jl:19 ⏎   (::Type{T})(!Matched::Complex) where T<:Real ⏎    @ Base complex.jl:44 ⏎   ... ⏎ 
+Main.R03.ZeroElse                                    MissingProbeValue (:wrong_type, Main.R03.ZeroElse, Float64)
+    msg: root input `in` declares `Main.R03.ZeroElse`, and the build synthesizes no probe value for it: the value synthesized for `Main.R03.ZeroElse` is a `Float64` — a `probe_value` method or `zero` returned it, and each returns a value of the type it is called at (§9.3)
+@NamedTuple{a::Float64, z::Main.R03.ZeroElse}        MissingProbeValue (:wrong_type, Main.R03.ZeroElse, Float64)
+    msg: root input `in` declares `@NamedTuple{a::Float64, z::Main.R03.ZeroElse}`, and the build synthesizes no probe value for it: the value synthesized for `Main.R03.ZeroElse` is a `Float64` — a `probe_value` method or `zero` returned it, and each returns a value of the type it is called at (§9.3)
+Main.R03.Q2                                          ok: Main.R03.Q2(0.0, 0.0) | Dual type Main.R03.Q2
+Tuple{Main.R03.Q2, Float64}                          ok: (Main.R03.Q2(0.0, 0.0), 0.0) | Dual type Tuple{Main.R03.Q2, ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}
+Main.R03.Empty                                       UserCodeFraming ("probe_value", :in, Main.R03.Empty, ArgumentError)
+    msg: root input `in`: `probe_value(::Type{Main.R03.Empty})` threw while the build synthesized a probe value (§9.3, §13.2) ⏎   cause: ArgumentError: tuple must be non-empty
+Tuple{Float64, Main.R03.Empty}                       UserCodeFraming ("probe_value", :in, Main.R03.Empty, ArgumentError)
+    msg: root input `in`: `probe_value(::Type{Main.R03.Empty})` threw while the build synthesized a probe value (§9.3, §13.2) ⏎   cause: ArgumentError: tuple must be non-empty
+Tuple{}                                              IllegalPortType (:no_leaves, nothing)
+    msg: the root component: root input `in` declares Tuple{}, which has no leaves
+@NamedTuple{}                                        IllegalPortType (:no_leaves, nothing)
+    msg: the root component: root input `in` declares @NamedTuple{}, which has no leaves
+StaticArraysCore.SVector{0, Float64}                 IllegalPortType (:no_leaves, nothing)
+    msg: the root component: root input `in` declares StaticArraysCore.SVector{0, Float64}, which has no leaves
+Tuple{Float64, Tuple{}}                              ok: (0.0, ()) | Dual type Tuple{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}, Tuple{}}
+Main.R03.Elem                                        MissingProbeValue (:wrong_type, Main.R03.Elem, Float64)
+    msg: root input `in` declares `Main.R03.Elem`, and the build synthesizes no probe value for it: the value synthesized for `Main.R03.Elem` is a `Float64` — a `probe_value` method returned it, and such a method returns a value of the type it is called at (§9.3)
+StaticArraysCore.SVector{2, Main.R03.Elem}           MissingProbeValue (:wrong_type, Main.R03.Elem, Float64)
+    msg: root input `in` declares `StaticArraysCore.SVector{2, Main.R03.Elem}`, and the build synthesizes no probe value for it: the value synthesized for `Main.R03.Elem` is a `Float64` — a `probe_value` method returned it, and such a method returns a value of the type it is called at (§9.3)
+Tuple{Float64, Main.R03.Elem}                        MissingProbeValue (:wrong_type, Main.R03.Elem, Float64)
+    msg: root input `in` declares `Tuple{Float64, Main.R03.Elem}`, and the build synthesizes no probe value for it: the value synthesized for `Main.R03.Elem` is a `Float64` — a `probe_value` method returned it, and such a method returns a value of the type it is called at (§9.3)
+Main.R03.Boom                                        UserCodeFraming ("probe_value", :in, Main.R03.Boom, ErrorException)
+    msg: root input `in`: `probe_value(::Type{Main.R03.Boom})` threw while the build synthesized a probe value (§9.3, §13.2) ⏎   cause: boom
+@NamedTuple{a::Float64, b::Main.R03.Boom}            UserCodeFraming ("probe_value", :in, Main.R03.Boom, ErrorException)
+    msg: root input `in`: `probe_value(::Type{Main.R03.Boom})` threw while the build synthesized a probe value (§9.3, §13.2) ⏎   cause: boom
+Main.R03.Fine                                        ok: Main.R03.Fine(0.25) | Dual type Main.R03.Fine
+StaticArraysCore.SVector{2, Main.R03.Fine}           ok: Main.R03.Fine[Main.R03.Fine(0.25), Main.R03.Fine(0.25)] | Dual type StaticArraysCore.SVector{2, Main.R03.Fine}
+Tuple{Main.R03.Fine, @NamedTuple{f::Main.R03.Fine, x::Float64}} ok: (Main.R03.Fine(0.25), (f = Main.R03.Fine(0.25), x = 0.0)) | Dual type Tuple{Main.R03.Fine, @NamedTuple{f::Main.R03.Fine, x::ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}}}
+Nothing                                              IllegalPortType (:no_leaves, nothing)
+    msg: the root component: root input `in` declares Nothing, which has no leaves
+Tuple{Float64, Nothing}                              MissingProbeValue (:no_method, Nothing, nothing)
+    msg: root input `in` declares `Tuple{Float64, Nothing}`, and the build synthesizes no probe value for it: it holds the struct `Nothing`, and a struct's probe value is its owner's to state — define `probe_value(::Type{Nothing})` if the type is yours, or wrap it in a struct of your own and define the method on that (§9.3)
+Missing                                              IllegalPortType (:no_leaves, nothing)
+    msg: the root component: root input `in` declares Missing, which has no leaves
+Complex{Bool}                                        ok: Complex(false,false) | Dual type Complex{Bool}
+Bool                                                 ok: false | Dual type Bool

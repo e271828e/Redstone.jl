@@ -1,0 +1,2 @@
+Redstone.InternalInvariant: InternalInvariant: internal invariant violated: walk clause failed at `Ptr{Float64}` ← `Ptr{T}` with no differing leaf
+CharStore: s = (c = 'e', n = 4); checkpoint Redstone.Checkpoint

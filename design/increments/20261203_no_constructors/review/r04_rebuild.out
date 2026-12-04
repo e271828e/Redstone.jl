@@ -1,0 +1,50 @@
+
+--- Main.R04.FewerArgs{Float64}: nleaves 2, opaque false, walks to Main.R04.FewerArgs{ForwardDiff.Dual{Redstone.LinearizeTag, Float64, 8}}
+  built at three activations
+  Float64: read back the value, type true, alloc 0 B, inferred true
+  LinearizeDual: read back the value, type true, alloc 0 B, inferred true
+
+--- Main.R04.WithNothing{Float64}: nleaves 1, opaque false, walks to Main.R04.WithNothing{ForwardDiff.Dual{Redstone.LinearizeTag, Float64, 8}}
+  built at three activations
+  Float64: read back the value, type true, alloc 0 B, inferred true
+  LinearizeDual: read back the value, type true, alloc 0 B, inferred true
+
+--- Main.R04.WithUnion: nleaves 1, opaque true, walks to itself
+  built at three activations
+  Float64: read back the value, type true, alloc 0 B, inferred true
+  LinearizeDual: read back the value, type true, alloc 0 B, inferred true
+
+--- Main.R04.HasNoField{Float64}: nleaves 1, opaque false, walks to Main.R04.HasNoField{ForwardDiff.Dual{Redstone.LinearizeTag, Float64, 8}}
+  built at three activations
+  Float64: read back the value, type true, alloc 0 B, inferred true
+  LinearizeDual: read back the value, type true, alloc 0 B, inferred true
+
+--- Main.R04.TupleField{Float64}: nleaves 4, opaque false, walks to Main.R04.TupleField{ForwardDiff.Dual{Redstone.LinearizeTag, Float64, 8}}
+  built at three activations
+  Float64: read back the value, type true, alloc 0 B, inferred true
+  LinearizeDual: read back the value, type true, alloc 0 B, inferred true
+
+--- StaticArraysCore.SMatrix{2, 2, Float64, 4}: nleaves 4, opaque false, walks to StaticArraysCore.SMatrix{2, 2, ForwardDiff.Dual{Redstone.LinearizeTag, Float64, 8}, 4}
+  built at three activations
+  Float64: read back the value, type true, alloc 0 B, inferred true
+  LinearizeDual: read back the value, type true, alloc 0 B, inferred true
+
+--- StaticArraysCore.SVector{2, Main.R04.P2{Float64}}: nleaves 4, opaque false, walks to StaticArraysCore.SVector{2, Main.R04.P2{ForwardDiff.Dual{Redstone.LinearizeTag, Float64, 8}}}
+  built at three activations
+  Float64: read back the value, type true, alloc 0 B, inferred true
+  LinearizeDual: read back the value, type true, alloc 0 B, inferred true
+
+--- LinearAlgebra.Diagonal{Float64, StaticArraysCore.SVector{3, Float64}}: nleaves 3, opaque false, walks to LinearAlgebra.Diagonal{ForwardDiff.Dual{Redstone.LinearizeTag, Float64, 8}, StaticArraysCore.SVector{3, ForwardDiff.Dual{Redstone.LinearizeTag, Float64, 8}}}
+  built at three activations
+  Float64: read back the value, type true, alloc 0 B, inferred true
+  LinearizeDual: read back the value, type true, alloc 0 B, inferred true
+
+--- Main.R04.FM: nleaves 4, opaque false, walks to itself
+  built at three activations
+  Float64: read back the value, type true, alloc 0 B, inferred true
+  LinearizeDual: read back the value, type true, alloc 0 B, inferred true
+
+--- Main.R04.Outer{Float64}: nleaves 8, opaque false, walks to Main.R04.Outer{ForwardDiff.Dual{Redstone.LinearizeTag, Float64, 8}}
+  built at three activations
+  Float64: read back the value, type true, alloc 0 B, inferred true
+  LinearizeDual: read back the value, type true, alloc 0 B, inferred true

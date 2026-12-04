@@ -1,0 +1,27 @@
+
+--- port StaticArraysCore.SVector{2, Symbol}: opaque true, leaf_types Type[StaticArraysCore.SVector{2, Symbol}], leaf_names [""]
+  h -> [:a, :b]
+  h[1] -> :a
+  h[2] -> :b
+  h.data -> (:no_such_field, ".data")
+  h.1 -> (:leaf_syntax, ".1")
+  h[1][1] -> (:not_indexable, "[1]")
+  marker h: (kind = "vector", shape = [2], element = (kind = "symbol",))
+
+--- port StaticArraysCore.SVector{2, Matrix{Float64}}: opaque true, leaf_types Type[StaticArraysCore.SVector{2, Matrix{Float64}}], leaf_names [""]
+  h -> [[1.0 2.0], [3.0 4.0]]
+  h[1] -> [1.0 2.0]
+  h[2] -> [3.0 4.0]
+  h.data -> (:no_such_field, ".data")
+  h.1 -> (:leaf_syntax, ".1")
+  h[1][1] -> (:not_indexable, "[1]")
+  marker h: (kind = "vector", shape = [2], element = (kind = "opaque",))
+
+--- port Tuple{Symbol, Symbol}: opaque true, leaf_types Type[Tuple{Symbol, Symbol}], leaf_names [""]
+  h -> (:a, :b)
+  h[1] -> (:not_indexable, "[1]")
+  h[2] -> (:not_indexable, "[2]")
+  h.data -> (:opaque_leaf, ".data")
+  h.1 -> (:leaf_syntax, ".1")
+  h[1][1] -> (:not_indexable, "[1]")
+  marker h: (kind = "opaque",)

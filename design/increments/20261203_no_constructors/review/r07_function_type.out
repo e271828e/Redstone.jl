@@ -1,0 +1,60 @@
+
+--- Main.R07.var"#49#50": isbits true, opaque true, leaf_types Type[Main.R07.var"#49#50"]
+  unpinned Float64: built, marker (kind = "opaque",)
+  unpinned ProbeTag: built, marker (kind = "opaque",)
+  unpinned LinearizeTag: built, marker (kind = "opaque",)
+  pinned Float64: built, marker (kind = "opaque",)
+  pinned ProbeTag: built, marker (kind = "opaque",)
+  pinned LinearizeTag: built, marker (kind = "opaque",)
+  pinned run+linearize: s = 0.3625381971875, A = [-1.0;;]
+  root: IllegalPortType(:handle_at_root,): the root component: root input `in` declares Main.R07.var"#49#50", an opaque leaf, which has no synthesis and no producer here — wire a component that emits it,
+
+--- Main.R07.GainS: isbits true, opaque false, leaf_types Type[Float64]
+  unpinned Float64: built, marker (kind = "struct", fields = ["k"])
+  unpinned ProbeTag: built, marker (kind = "struct", fields = ["k"])
+  unpinned LinearizeTag: built, marker (kind = "struct", fields = ["k"])
+  pinned Float64: built, marker (kind = "struct", fields = ["k"])
+  pinned ProbeTag: built, marker (kind = "struct", fields = ["k"])
+  pinned LinearizeTag: built, marker (kind = "struct", fields = ["k"])
+  pinned run+linearize: s = 0.3625381971875, A = [-1.0;;]
+  root: MissingProbeValue: root input `in` declares `Main.R07.GainS`, and the build synthesizes no probe value for it: a struct's probe value is its owner's to state — define `probe_value
+
+--- typeof(sin): isbits true, opaque true, leaf_types Type[typeof(sin)]
+  unpinned Float64: built, marker (kind = "opaque",)
+  unpinned ProbeTag: built, marker (kind = "opaque",)
+  unpinned LinearizeTag: built, marker (kind = "opaque",)
+  pinned Float64: built, marker (kind = "opaque",)
+  pinned ProbeTag: built, marker (kind = "opaque",)
+  pinned LinearizeTag: built, marker (kind = "opaque",)
+  pinned run+linearize: s = 0.1525326869089225, A = [-1.0;;]
+  root: IllegalPortType(:handle_at_root,): the root component: root input `in` declares typeof(sin), an opaque leaf, which has no synthesis and no producer here — wire a component that emits it, or a stu
+
+--- Main.R07.GainF: isbits true, opaque true, leaf_types Type[Main.R07.GainF]
+  unpinned Float64: built, marker (kind = "opaque",)
+  unpinned ProbeTag: built, marker (kind = "opaque",)
+  unpinned LinearizeTag: built, marker (kind = "opaque",)
+  pinned Float64: built, marker (kind = "opaque",)
+  pinned ProbeTag: built, marker (kind = "opaque",)
+  pinned LinearizeTag: built, marker (kind = "opaque",)
+  pinned run+linearize: s = 0.3625381971875, A = [-1.0;;]
+  root: IllegalPortType(:handle_at_root,): the root component: root input `in` declares Main.R07.GainF, an opaque leaf, which has no synthesis and no producer here — wire a component that emits it, or a 
+
+--- Main.R07.var"#43#44"{Float64}: isbits true, opaque true, leaf_types Type[Main.R07.var"#43#44"{Float64}]
+  unpinned Float64: built, marker (kind = "opaque",)
+  unpinned ProbeTag: ConformanceFailure: `a`: y_state returns `f`::Main.R07.var"#43#44"{Float64}, declared Main.R07.var"#43#44"{ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}} — if this leaf participa
+  unpinned LinearizeTag: ConformanceFailure: `a`: y_state returns `f`::Main.R07.var"#43#44"{Float64}, declared Main.R07.var"#43#44"{ForwardDiff.Dual{Redstone.LinearizeTag, Float64, 8}} — if this leaf parti
+  pinned Float64: built, marker (kind = "opaque",)
+  pinned ProbeTag: built, marker (kind = "opaque",)
+  pinned LinearizeTag: built, marker (kind = "opaque",)
+  pinned run+linearize: s = 0.3625381971875, A = [-1.0;;]
+  root: IllegalPortType(:handle_at_root,): the root component: root input `in` declares Main.R07.var"#43#44"{Float64}, an opaque leaf, which has no synthesis and no producer here — wire a component that 
+
+--- Main.R07.var"#46#47"{String}: isbits false, opaque true, leaf_types Type[Main.R07.var"#46#47"{String}]
+  unpinned Float64: built, marker (kind = "opaque",)
+  unpinned ProbeTag: built, marker (kind = "opaque",)
+  unpinned LinearizeTag: built, marker (kind = "opaque",)
+  pinned Float64: built, marker (kind = "opaque",)
+  pinned ProbeTag: built, marker (kind = "opaque",)
+  pinned LinearizeTag: built, marker (kind = "opaque",)
+  pinned run+linearize: s = 0.3625381971875, A = [-1.0;;]
+  root: IllegalPortType(:handle_at_root,): the root component: root input `in` declares Main.R07.var"#46#47"{String}, an opaque leaf, which has no synthesis and no producer here — wire a component that e

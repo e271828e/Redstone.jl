@@ -1,0 +1,69 @@
+
+--- StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}: opaque true, leaves Type[StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}], names [""], unstorable nothing, walks to nothing (bound)
+  unpinned: IllegalPortType(:scalar_bound,): `a`: port `p` declares StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}, which the leaf walk cannot retype: a bound among its type parameters refuses the scalar a `Float64` parameter takes at another activation — where the type is your own and the bound only narrows that parameter, widen it to admit any `Real` and the entry walks, which keeps the derivative through the port; otherwise mark the entry `Pinned`, which keeps the type as declared at every activation (§8.2, D-263, D-506) | IllegalPortType(:scalar_bound,): `b`: input face `q` declares StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.MVector{2, Float64}}, which the leaf walk cannot retype: a bound among its type parameters refuses the scalar a `Float64` parameter takes at another activation — where the type is your own and the bound only narrows that parameter, widen it to admit any `Real` and the entry walks, which keeps the derivative through the port; otherwise mark the entry `Pinned`, which keeps the type as declared at every activation (§8.2, D-263, D-506)
+  pinned: built, marker (kind = "opaque",)
+
+--- StaticArraysCore.SizedVector{2, Float64, StaticArraysCore.SVector{2, Float64}}: opaque false, leaves Type[Float64, Float64], names ["data[1]", "data[2]"], unstorable nothing, walks to a Dual type
+  unpinned: built, marker (kind = "struct", fields = ["data"])
+    p.data[1] -> 1.0
+    p.data[2] -> 2.0
+  pinned: built, marker (kind = "struct", fields = ["data"])
+    p.data[1] -> 1.0
+    p.data[2] -> 2.0
+
+--- Main.R08.FV3{Float64}: opaque false, leaves Type[Float64, Float64, Float64], names ["a", "b", "c"], unstorable nothing, walks to a Dual type
+  unpinned: built, marker (kind = "struct", fields = ["a", "b", "c"])
+    p.a -> 1.0
+    p.b -> 2.0
+    p.c -> 3.0
+  pinned: built, marker (kind = "struct", fields = ["a", "b", "c"])
+    p.a -> 1.0
+    p.b -> 2.0
+    p.c -> 3.0
+
+--- StaticArraysCore.SVector{2, Main.R08.Pt{Float64}}: opaque false, leaves Type[Float64, Float64, Float64, Float64], names ["[1].x", "[1].y", "[2].x", "[2].y"], unstorable nothing, walks to a Dual type
+  unpinned: built, marker (kind = "vector", shape = [2], element = (kind = "struct", fields = ["x", "y"]))
+    p[1].x -> 1.0
+    p[1].y -> 2.0
+    p[2].x -> 3.0
+    p[2].y -> 4.0
+  pinned: built, marker (kind = "vector", shape = [2], element = (kind = "struct", fields = ["x", "y"]))
+    p[1].x -> 1.0
+    p[1].y -> 2.0
+    p[2].x -> 3.0
+    p[2].y -> 4.0
+
+--- StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}: opaque true, leaves Type[StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}], names [""], unstorable nothing, walks to nothing (bound)
+  unpinned: IllegalPortType(:scalar_bound,): `a`: port `p` declares StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}, which the leaf walk cannot retype: a bound among its type parameters refuses the scalar a `Float64` parameter takes at another activation — where the type is your own and the bound only narrows that parameter, widen it to admit any `Real` and the entry walks, which keeps the derivative through the port; otherwise mark the entry `Pinned`, which keeps the type as declared at every activation (§8.2, D-263, D-506) | IllegalPortType(:scalar_bound,): `b`: input face `q` declares StaticArraysCore.SizedMatrix{2, 2, Float64, 2, Matrix{Float64}}, which the leaf walk cannot retype: a bound among its type parameters refuses the scalar a `Float64` parameter takes at another activation — where the type is your own and the bound only narrows that parameter, widen it to admit any `Real` and the entry walks, which keeps the derivative through the port; otherwise mark the entry `Pinned`, which keeps the type as declared at every activation (§8.2, D-263, D-506)
+  pinned: built, marker (kind = "opaque",)
+
+--- Main.R08.HoldsMV: opaque true, leaves Type[Main.R08.HoldsMV], names [""], unstorable nothing, walks to itself
+  unpinned: built, marker (kind = "opaque",)
+    p -> Main.R08.HoldsMV([1.0, 2.0])
+  pinned: built, marker (kind = "opaque",)
+
+--- StaticArraysCore.SMatrix{2, 2, Main.R08.Pt{Float64}, 4}: opaque false, leaves Type[Float64, Float64, Float64, Float64, Float64, Float64, Float64, Float64], names ["[1,1].x", "[1,1].y", "[2,1].x", "[2,1].y", "[1,2].x", "[1,2].y", "[2,2].x", "[2,2].y"], unstorable nothing, walks to a Dual type
+  unpinned: built, marker (kind = "vector", shape = [2, 2], element = (kind = "struct", fields = ["x", "y"]))
+    p[1,1].x -> 1.0
+    p[1,1].y -> 2.0
+    p[2,1].x -> 3.0
+    p[2,1].y -> 4.0
+    p[1,2].x -> 5.0
+    p[1,2].y -> 6.0
+    p[2,2].x -> 7.0
+    p[2,2].y -> 8.0
+  pinned: built, marker (kind = "vector", shape = [2, 2], element = (kind = "struct", fields = ["x", "y"]))
+    p[1,1].x -> 1.0
+    p[1,1].y -> 2.0
+    p[2,1].x -> 3.0
+    p[2,1].y -> 4.0
+    p[1,2].x -> 5.0
+    p[1,2].y -> 6.0
+    p[2,2].x -> 7.0
+    p[2,2].y -> 8.0
+taps x + y=k.b: A = [-2.0;;] C = [2.0;;] B = Matrix{Float64}(undef, 1, 0)
+taps u = in.a: TapResolution(:unseedable,): the read labeled `a` is get_input_face("in.a") (tap `u`), and `.a` steps below `Main.R08.FV3{Float64}`, where no seed enters — a seed writes a whole cell or one `SArray` component, and there is no lens into a struct's slots, so a seeded tap reaches its scalar through one index step at most (§14.10, D-036, D-276)
+taps u = in (whole): TapResolution(:vector_tap,): the read labeled `k` is get_input_face("in") (tap `u`), and the leaf it names is declared Main.R08.FV3{Float64} — a tap is one scalar, and a seeded tap reaches its scalar through index steps alone, which a struct does not take, so that leaf has no tap (§14.10, D-276)
+taps y = k (whole): TapResolution(:vector_tap,): the read labeled `k` is get_output("c", :k) (tap `y`), and the leaf it names is declared Main.R08.FV3{Float64} — a tap is one scalar, so step to a scalar field with `.name` and index steps, one tap per scalar (§14.10, D-276)
+walk clause Main.R08.FV3{Float64}: WalkingFaceAtFrozenEntry: `b/q` at leaf `a` is declared Float64, frozen, but `a/p` declares T there, which walks with the activation — remove the entry's `Pinned` if the consumer promotes; feed it from a non-walking source if the freeze is genuine (§6.1, §8.2)
+walk clause StaticArraysCore.SVector{2, Main.R08.Pt{Float64}}: WalkingFaceAtFrozenEntry: `b/q` at leaf `[1].x` is declared Float64, frozen, but `a/p` declares T there, which walks with the activation — remove the entry's `Pinned` if the consumer promotes; feed it from a non-walking source if the freeze is genuine (§6.1, §8.2)

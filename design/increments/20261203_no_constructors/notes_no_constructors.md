@@ -1013,3 +1013,72 @@ What is open:
 - **For the user**: C1's seam, C3's question and C7's two sentences, in
   sections 13 and 15.
 
+## 23. The cold review and its rulings, 2026-12-04
+
+The reviewer's report is `prototype/review_report_1.md`, its notes
+`prototype/review_notes.md`, and its probes and logs are in `review/`. It
+ran the gate on Julia 1.13.3, the floor, at 11661 of 11661, the examples
+at 344 of 344, and measured the first build of a fresh process at
+1.074 s against 1.067 s on the parent, or 0.6%, inside the spread of the
+runs. The sixteen mutants of section 18 are red, and seven of its ten
+additions. Meanwhile the session `walk-refusals` landed `8f16d269` and
+`06c7b97d` on top of the code, so the fixer starts from the tip.
+
+The coordinator's rulings on the findings, under the user's delegation:
+
+- **F1 is fixed. A function type inside a container broke every build at
+  a `Dual` activation.** `_opaque` takes an isbits function type as one
+  leaf and `_leaf_values` still opened it, so the lift paired a captured
+  `Float64` with the function's slot. A `Tuple` or a struct holding a
+  callable beside a walked `Float64` built on the parent and threw on the
+  commit. `_leaf_values` stops where `_opaque` holds, and the fixer
+  sweeps every walk over a value or a type for the same agreement.
+- **F2 is fixed.** `linearize`'s docstring loses the sentence on D-428's
+  refusal.
+- **F3 is fixed in the code, as C9. An `SArray` the walk does not open
+  takes no index step and is `opaque` to the descriptor.** One of
+  elements that are not isbits, as `SVector{2,Symbol}`, is one opaque
+  leaf by R1, and the commit still let `h[1]` enter it and marked it
+  `vector`. §14.4 says a step never enters an opaque leaf, and the round
+  ruled that names, selectors and the descriptor agree. A `Tuple` of
+  `Symbol`s and a struct of them already refuse the step. The
+  alternative, an exception in the spec for an `SArray`, would be a
+  design change and is the user's. The loss is real and the user should
+  see it: on the parent each `Symbol` of such a vector was a leaf with a
+  name and a column of its own, and `h[1]` read it. R1 made the vector
+  one leaf, which the first report listed, and this ruling follows it to
+  the selector.
+- **F5 is fixed.** The conformance hint told the author of a closure
+  built from literals to "remove its `Pinned`" at an entry that has none.
+  The hint is older and was wrong for a handle too, and R2 now sends
+  isbits closures to it. Where the declared leaf is opaque and the entry
+  walks, the hint names the two cures §8.2 gives.
+- **F8 and F9 are fixed**, a sentence of the code map and the
+  `:primitive` message at the top of an entry.
+- **The three survivors take tests**: M17, the vector tap's remedy on a
+  `FieldVector`, M20, the `:wrong_type` source for a number that is no
+  `Real`, and M21, a mutable callable refused as `:mutable`.
+- **F4 goes to the API audit.** `probe_value` is in neither Appendix A,
+  Appendix B nor the API page, and it has no docstring. The gap is older.
+  D-507 makes the method the one an author must write for a struct root
+  input, so the audit's extension surface takes it. It is on this
+  increment's bullet until that roadmap carries it.
+- **F6 stays, as an accepted limit.** An enum with no instance is framed
+  as an author's method that threw. `@enum` always gives one instance.
+- **F7 stays as built, for the user.** A singleton at depth, as the
+  `Nothing` of `Tuple{Float64,Nothing}`, is a miss, and the message
+  offers a method on `Nothing` or a wrapper. The parent valued it. N1
+  rules it so. A singleton holds no invariant and `P.instance` values it
+  with no constructor, so an arm for it is a small addition, and it is
+  the user's to make.
+- **Two findings older than the commit are handed on.** An unpinned
+  `Ptr{Float64}` producer wired into a `Pinned` entry raises an
+  `InternalInvariant` from `_walking_leaf`, since the wire pass runs
+  ahead of placement's refusal. And a diagnostic spells a tuple's slot as
+  `2` or `2.2`, which no selector takes. The second belongs to the
+  increment in which an address resolves to a location, whose proposal
+  gives a tuple an index step. The first takes a loose fix.
+
+The fixer works in `../Redstone.jl-worktrees/no_constructors_fix`, with
+its prompt `no_constructors_fix_prompt.md` beside it.
+
