@@ -1,0 +1,322 @@
+diff --git a/src/descriptor.jl b/src/descriptor.jl
+index 22723efe..23a587ca 100644
+--- a/src/descriptor.jl
++++ b/src/descriptor.jl
+@@ -304,8 +304,8 @@ end
+ # an `Integer`. The `struct` row is a value the leaf walk opens, an isbits value
+ # with fields, a tuple's fields its positions, any static array but an `SArray`
+ # among them; a handle the walk stores whole is opaque, and so is a function type
+-# whatever its captures, and an `SArray` whose size is left free (D-237, D-433,
+-# D-507).
++# whatever its captures, an `SArray` whose size is left free, and one the walk
++# stores whole, its elements not isbits (D-237, D-433, D-507).
+ function _kind_marker(@nospecialize(face_type::Type))
+     face_type <: Bool && return (kind = "boolean",)
+     face_type <: Enum && isconcretetype(face_type) &&
+@@ -315,6 +315,7 @@ function _kind_marker(@nospecialize(face_type::Type))
+     face_type <: AbstractFloat && return (kind = "float",)
+     face_type <: Real && return (kind = "number",)
+     if face_type <: SArray
++        _opaque(face_type) && return (kind = "opaque",)
+         shape = _static_shape(face_type)
+         shape === nothing && return (kind = "opaque",)
+         return (kind = "vector", shape = shape, element = _kind_marker(eltype(face_type)))
+diff --git a/src/diagnostics.jl b/src/diagnostics.jl
+index 301f27ab..3baea8a5 100644
+--- a/src/diagnostics.jl
++++ b/src/diagnostics.jl
+@@ -976,9 +976,10 @@ function message(d::IllegalPortType)
+                "mutable$(d.position == "" ? "" : " at `$(d.position)`") — a port value is " *
+                "immutable, bulk data rides behind an immutable handle (§4.4)"
+     d.reason === :primitive &&
+-        return "$(_at_path(d.path)): $site declares $(d.declared), which holds " *
+-               "`$(last(unstorable_position(d.declared)))`" *
+-               "$(d.position == "" ? "" : " at `$(d.position)`") — the leaf walk stores a " *
++        return "$(_at_path(d.path)): $site declares $(d.declared), which " *
++               (d.position == "" ? "is a primitive type" :
++                "holds `$(last(unstorable_position(d.declared)))` at `$(d.position)`") *
++               " — the leaf walk stores a " *
+                "primitive type as a real or an enum alone, so carry the value as one, a " *
+                "character as its code point `UInt32(c)` (§4.3)"
+     d.reason === :scalar_bound &&
+diff --git a/src/leaves.jl b/src/leaves.jl
+index bba6db33..2647267f 100644
+--- a/src/leaves.jl
++++ b/src/leaves.jl
+@@ -333,10 +333,12 @@ end
+ _leaf_values(value::Real) = (value,)
+ _leaf_values(value::Enum) = (value,)
+ # An opaque leaf is one value, not a field walk (D-237); the tuple arms agree.
++# The walk stops where `_opaque` holds, so an isbits function type is one value
++# too, as the type walks count it (D-507).
+ _leaf_values(value::NamedTuple) = isbits(value) ? Iterators.flatten(map(_leaf_values,
+     values(value))) : (value,)
+ _leaf_values(value::Tuple) = isbits(value) ? Iterators.flatten(map(_leaf_values, value)) : (value,)
+-_leaf_values(value) = isbits(value) ? Iterators.flatten(map(_leaf_values,
++_leaf_values(value) = isbits(value) && !_opaque(typeof(value)) ? Iterators.flatten(map(_leaf_values,
+     ntuple(i -> getfield(value, i), fieldcount(typeof(value))))) : (value,)
+ 
+ # --- embed-accept (D-238) ----------------------
+@@ -373,9 +375,16 @@ function _accepts(::Type{P}, ::Type{V}, ::Type{T}, at_wire::Bool = false) where
+         for (declared, observed) in zip(P.parameters, V.parameters))
+ end
+ 
+-# The one honest cause of a `Dual` at a pinned leaf (§8.2, D-263).
++# The one honest cause of a `Dual` at a pinned leaf (§8.2, D-263). An arrival
++# the lift would admit were it to enter opaque leaves is an opaque leaf the entry
++# walks, built at `Float64`, and takes §8.2's two cures for a handle (D-237,
++# D-507). A state field is never opaque, so that arm meets a port alone.
+ _pin_hint(::Type{P}, ::Type{V}, ::Type{T}) where {P,V,T} =
+     T === Float64 || P === T ? "" :
++    _accepts(P, V, T, true) ?
++    " — an opaque leaf the entry walks is stored whole and never lifted from " *
++    "`Float64`, so build it at the activation's scalar, or declare the port `Pinned` " *
++    "if it holds build-time data alone" :
+     " — if this leaf participates in differentiation, remove its `Pinned`"
+ 
+ """
+diff --git a/src/linearize.jl b/src/linearize.jl
+index 73e5c08b..ca73fb08 100644
+--- a/src/linearize.jl
++++ b/src/linearize.jl
+@@ -252,8 +252,7 @@ compiles each new tap set's shape once.
+ 
+ The default form is legal only while the model's status is `:consistent`, and is
+ refused as `ServiceLifecycle` otherwise. It is refused as `CheckpointMidFrame`
+-with the clock off a frame top, as [`checkpoint`](@ref) is. A root input whose
+-value does not convert to the seeded scalar is refused as `ConditionResolution`.
++with the clock off a frame top, as [`checkpoint`](@ref) is.
+ 
+ The `about` form is legal at any status. Under it, a condition that does not
+ resolve is refused as `ConditionResolution`, `PathResolution`,
+diff --git a/src/readers.jl b/src/readers.jl
+index da19f773..38ca08a2 100644
+--- a/src/readers.jl
++++ b/src/readers.jl
+@@ -495,8 +495,8 @@ _supplied_head(declared, letter::Symbol) = is_bare(declared) ? letter : nothing
+ 
+ Walk the declared type `P` through the steps (§14.4, D-276, D-507). A `.name`
+ step needs an isbits struct with that field, any static array but an `SArray`
+-included, and never enters an opaque leaf; an index step needs an `SArray`, one
+-index or one per dimension, within its size.
++included, and never enters an opaque leaf; an index step needs an `SArray` the
++walk opens, one index or one per dimension, within its size.
+ The chain is the steps as a tuple, the baked read's type parameter; nothing is
+ checked against a value.
+ """
+@@ -516,6 +516,7 @@ function resolve_leaf(::Type{P}, steps) where {P}
+         else
+             in_hand <: SArray ||
+                 return LeafRefusal(:not_indexable, _step_string(step), in_hand)
++            _opaque(in_hand) && return LeafRefusal(:opaque_leaf, _step_string(step), in_hand)
+             length(step) == 1 || length(step) == ndims(in_hand) ||
+                 return LeafRefusal(:index_arity, _step_string(step), in_hand)
+             checkbounds(Bool, LinearIndices(size(in_hand)), step...) ||
+diff --git a/test/imports.jl b/test/imports.jl
+index 593f3843..5b8b62d4 100644
+--- a/test/imports.jl
++++ b/test/imports.jl
+@@ -48,7 +48,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
+     _accepts, _accepts_wire, _walked_type, _port_type, _bump, _check_handler, _check_root_faces, _check_transparent,
+     _check_wire_shape, _entry_walks,
+     _children, _container_fields, _contract, _element_keys, _elements, _is_container,
+-    _declares, _declares_workspace, _holds_marker, _kind, _leaf_values, _cell_key, _compile_feed, _compile_reads, _gates, _heartbeat,
++    _declares, _declares_workspace, _holds_marker, _kind, _leaf_values, _opaque, _cell_key, _compile_feed, _compile_reads, _gates, _heartbeat,
+     _fire!, _frame_at, _frames_fit, _frames_to, _grid_report, _last_frame, _nearest, _prime_powers, _rounded_quotient, _guards!, _mflatten_expr, _mreconstruct_expr, _ports, _projects!,
+     report_cell!, report_thread_budget!, _restore_state!, _saturated, _take!, _termination_line,
+     _total, _typename, _value_spelling, _walk!, _walk_at,
+diff --git a/test/test_build.jl b/test/test_build.jl
+index 2a9e3014..f3c31731 100644
+--- a/test/test_build.jl
++++ b/test/test_build.jl
+@@ -830,6 +830,29 @@ struct CharTag
+ end
+ emitted(::Type{CharTag}) = CharTag(1.0, 'a')
+ 
++# A callable struct, a function type, beside a walked `Float64` in a tuple and
++# in a struct port: one opaque leaf at every activation (§4.3, D-507).
++# `ScalesInput` integrates what the callable returns, so linearization reads it.
++# A `UnionAll`, as `Probed`.
++struct Scaler <: Function
++    k::Float64
++end
++(scaler::Scaler)(x) = scaler.k * x
++struct ScalerHolder{F,T}
++    f::F
++    v::T
++end
++emitted(::Type{Tuple{Scaler,Float64}}) = (Scaler(2.0), 1.0)
++emitted(::Type{ScalerHolder{Scaler,Float64}}) = ScalerHolder(Scaler(2.0), 1.0)
++struct ScalesInput{P} <: AbstractComponent end
++x_init(::ScalesInput) = (x = 0.0,)
++u_types(::ScalesInput{P}) where {P} = (q = P,)
++y_types(::ScalesInput) = (s = Float64,)
++y_state(::ScalesInput, (; x)) = (s = x.x,)
++x_deriv(::ScalesInput, (; x, u)) = (x = scaled(u.q) - x.x,)
++scaled((scaler, v)::Tuple) = scaler(v)
++scaled(holder::ScalerHolder) = holder.f(holder.v)
++
+ # Any type `P` as a `Pinned` entry, which keeps the input at its declared type.
+ # A `UnionAll`, as `Probed`.
+ struct PinnedProbed{P} <: AbstractComponent end
+@@ -930,6 +953,10 @@ function build_port_type_refusals()
+         d = only(diagnostics(err))
+         @test d isa IllegalPortType && d.site === :root_input
+         @test d.reason === :mutable && d.position == "" && d.declared === Matrix{Float64}
++        # So is a mutable callable, though a function type is an opaque leaf (D-507).
++        d = only(diagnostics(failure(() -> build(fed(Probed{MutableScaler}(), :q)))))
++        @test d isa IllegalPortType && d.site === :root_input
++        @test d.reason === :mutable && d.position == "" && d.declared === MutableScaler
+ 
+         # Placement collects, so one model reports both and throws once.
+         err = failure(() -> build(Group((; c = MutableSource(), q = Query());
+@@ -1192,6 +1219,22 @@ function build_port_type_refusals()
+         @test d isa ConformanceFailure && d.reason === :field_type && d.field === :terrain
+         @test d.observed === OffsetField{Float64} && d.declared === OffsetField{D8}
+     end
++
++    @testset "a function type beside a walked `Float64` is one opaque leaf at every activation and under linearization (§4.3, D-507)" begin
++        # The lift pairs each declared leaf with one of the value's, so a
++        # callable the value walk opened would hand its capture to the
++        # function's slot. The callable arrives whole and the `Float64` lifts.
++        for P in (Tuple{Scaler,Float64}, ScalerHolder{Scaler,Float64})
++            model = Group((; a = Emits{P}(), b = ScalesInput{P}()); local_wires = ("a/o" => "b/q",))
++            dual_build = build(model; activations = (Float64, ProbeDual))
++            @test _port_type(activation(dual_build, ProbeDual).layout.addr[("a", :o)]) ===
++                  retype(ProbeDual, P)
++            sim = Simulation(model; Δt_frame = 1//10)
++            init!(sim)
++            lin = linearize(sim, taps(x = (x = get_state("b", :x),), y = (s = get_output("b", :s),)))
++            @test lin.A ≈ [-1.0;;] && lin.C ≈ [1.0;;]
++        end
++    end
+ end
+ 
+ # --- the stop-request roster (§9.7, §13.5, D-316) -------------------------------
+diff --git a/test/test_descriptor.jl b/test/test_descriptor.jl
+index 3bc86eef..eb7a4af7 100644
+--- a/test/test_descriptor.jl
++++ b/test/test_descriptor.jl
+@@ -27,10 +27,12 @@ face_of(node, side, name) = only(face for face in getfield(node, side) if face.n
+ 
+ # One face of every kind in §13.9's table, with a `Pinned` one and a dotted root
+ # face: the constants pin their outputs, the gear is an enum, the phase a
+-# `Symbol`, `armed` a `Bool`, the terrain handle `stub` emits and the closure
+-# `fn` emits are opaque, and so is `dut`'s abstract `terrain` entry (D-433).
++# `Symbol`, `armed` a `Bool`, the terrain handle `stub` emits, the closure `fn`
++# emits and the `SArray` of `Symbol`s `syms` emits are opaque, and so is `dut`'s
++# abstract `terrain` entry (D-433, D-507).
+ kinds_model() =
+     Group((; i = Constant(Int8(0)), r = Constant(1//2), v = Constant(SVector(1.0, 2.0)),
++             syms = Constant(SVector(:a, :b)),
+              mat = Constant(SMatrix{2,2}(1.0, 2.0, 3.0, 4.0)), nt = Constant((a = 1.0, b = 2.0)),
+              g = GearMode(), s = PhaseSelector(), p = PhaseReader(),
+              stub = Constant(height_field(Terrain(h0 = 1.5))), dut = TerrainGain(),
+@@ -593,6 +595,7 @@ function test_descriptor()
+         @test marker("p", "armed") == (kind = "boolean",)
+         @test marker("stub", "y") == (kind = "opaque",)       # a handle, not isbits
+         @test marker("fn", "y") == (kind = "opaque",)         # a closure with a capture
++        @test marker("syms", "y") == (kind = "opaque",)       # an `SArray` the walk stores whole
+         @test marker("tup", "out") == (kind = "struct", fields = ["1", "2"])
+         @test face_of(node_at(body, "free"), :inputs, "v").kind == (kind = "opaque",)   # size left free
+         @test marker("pose", "pose") == (kind = "struct", fields = ["x", "y", "z"])   # a FieldVector
+diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
+index eb1468c1..13f5d85a 100644
+--- a/test/test_diagnostics.jl
++++ b/test/test_diagnostics.jl
+@@ -1277,6 +1277,11 @@ function diagnostics_kind_set()
+                                              reason = :wrong_type, inner = Rational{Int}, observed = Float64))
+         @test endswith(rendered, "is a `Float64` — a `probe_value` method or `zero` returned it, " *
+                                  "and each returns a value of the type it is called at (§9.3)")
++        # A number that is no real takes `zero` too, so the source names it.
++        rendered = message(MissingProbeValue(face = :pilot, declared = ComplexF64,
++                                             reason = :wrong_type, inner = ComplexF64, observed = Float64))
++        @test endswith(rendered, "is a `Float64` — a `probe_value` method or `zero` returned it, " *
++                                 "and each returns a value of the type it is called at (§9.3)")
+ 
+         # The empty selection states the fix with the list in hand: the selector
+         # named, and the faces it kept nothing of (§8.8, D-251).
+@@ -1366,6 +1371,35 @@ function diagnostics_kind_set()
+               "`a/b`: port `y` declares Tuple{Float64, Char}, which holds `Char` at `2` — the leaf " *
+               "walk stores a primitive type as a real or an enum alone, so carry the value as " *
+               "one, a character as its code point `UInt32(c)` (§4.3)"
++        # At the top of the entry the type is itself the primitive one, named once.
++        @test message(IllegalPortType(path = "a/b", site = :port, name = :y, declared = Char,
++                                      reason = :primitive, position = "")) ==
++              "`a/b`: port `y` declares Char, which is a primitive type — the leaf walk stores a " *
++              "primitive type as a real or an enum alone, so carry the value as one, a " *
++              "character as its code point `UInt32(c)` (§4.3)"
++        # A `Dual` at a pinned leaf has one honest cause. An opaque leaf the
++        # entry walks, built at `Float64`, takes a handle's two cures instead
++        # (§8.2, D-263, D-507).
++        @test endswith(message(ConformanceFailure(path = "a/b", what = "y_state", reason = :field_type,
++                                                  shape = :ports, field = :q, observed = D8,
++                                                  declared = Float64, activation = D8)),
++                       "declared Float64 — if this leaf participates in differentiation, remove " *
++                       "its `Pinned`")
++        rendered = message(ConformanceFailure(path = "a/b", what = "y_state", reason = :field_type,
++                                              shape = :ports, field = :terrain,
++                                              observed = OffsetField{Float64},
++                                              declared = OffsetField{D8}, activation = D8))
++        @test endswith(rendered, " — an opaque leaf the entry walks is stored whole and never " *
++                                 "lifted from `Float64`, so build it at the activation's scalar, or " *
++                                 "declare the port `Pinned` if it holds build-time data alone")
++        @test !occursin("remove its `Pinned`", rendered)
++        # A whole static array that is no `SArray` is a struct to the tap, read
++        # down to a scalar field, never split by index steps (§14.10, D-507).
++        rendered = message(TapResolution(label = :r, selector = "get_output(\"a/b\", :pose)",
++                                         reason = :vector_tap, tap = :y, path = "a/b",
++                                         field = :pose, declared = Pose3))
++        @test endswith(rendered, "— a tap is one scalar, so step to a scalar field with `.name` " *
++                                 "and index steps, one tap per scalar (§14.10, D-276)")
+         # A non-empty `u` prints the synthesized inputs beside the bundle.
+         @test occursin("inputs (in = 0.0,)",
+                        message(UserCodeFraming(path = "a/b", fn = "y_feedthrough",
+diff --git a/test/test_leaves.jl b/test/test_leaves.jl
+index 3a96dd8e..c1f4871b 100644
+--- a/test/test_leaves.jl
++++ b/test/test_leaves.jl
+@@ -75,6 +75,12 @@ struct CharTagged
+     c::Char
+ end
+ 
++# A mutable callable: a mutable type to the walk, never an opaque leaf, though
++# it subtypes `Function` (D-237, D-507).
++mutable struct MutableScaler <: Function
++    k::Float64
++end
++
+ # The record's constructors the store never calls (§7.1, D-507): none positional, one
+ # on the name alone that refuses a negative, one that normalizes.
+ struct ZeroArgPair
+@@ -240,7 +246,14 @@ function leaves_shape()
+         # A function type is one opaque leaf, whatever it captures (§13.9, D-433, D-507).
+         for fn in (let k = 2.0; x -> k * x end, x -> 2x)
+             @test nleaves(typeof(fn)) == 1 && leaf_types(typeof(fn)) == Type[typeof(fn)]
++            # The value walk stops where the type walk does, so the closure is
++            # one value, whatever it captures, beside a tuple's walked leaf too.
++            @test collect(_leaf_values(fn)) == [fn]
++            @test collect(_leaf_values((fn, 1.0))) == Any[fn, 1.0]
+         end
++        # A mutable callable is a mutable type, refused where it sits (D-237).
++        @test !_opaque(MutableScaler)
++        @test unstorable_position(MutableScaler) == ("", MutableScaler)
+     end
+ end
+ 
+diff --git a/test/test_readers.jl b/test/test_readers.jl
+index 6815f8ca..ea4b63d5 100644
+--- a/test/test_readers.jl
++++ b/test/test_readers.jl
+@@ -291,6 +291,11 @@ function test_readers()
+         d = only(diagnostics(failure(() -> _compile_reads(reads(z = get_output("c", "pose[3]")),
+                                                           fielded_model.deployment.build))))
+         @test d.reason === :not_indexable && d.step == "[3]" && d.declared === Pose3
++        # An `SArray` of elements that are not isbits is one opaque leaf, so an
++        # index step never enters it, as a tuple of them takes none (D-507).
++        d = only(diagnostics(failure(() -> _compile_reads(reads(s = get_output("c", "[1]")),
++                                                          build(single(Constant(SVector(:a, :b))))))))
++        @test d.reason === :opaque_leaf && d.step == "[1]" && d.declared === SVector{2,Symbol}
+         d = only(diagnostics(failure(() -> _compile_reads(reads(v = get_output("c", "pose.v.data")),
+                                                           build(pose_model())))))
+         @test d.reason === :no_such_field && d.step == ".data" && d.declared === SVector{3,Float64}

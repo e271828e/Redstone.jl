@@ -1,0 +1,15 @@
+Test Summary: | Pass  Total  Time
+leaves        |  217    217  0.7s
+  Dual sweep: 158 covered, 63 skipped, 118 refused at nominal, in 21.6 s
+Test Summary: | Pass  Total   Time
+build         |  592    592  56.7s
+Test Summary: | Pass  Total  Time
+diagnostics   | 1163   1163  2.7s
+Test Summary: | Pass  Total   Time
+readers       |  321    321  15.7s
+Test Summary: | Pass  Total   Time
+descriptor    |  933    933  11.5s
+Test Summary: | Pass  Total   Time
+linearize     |  196    196  23.7s
+Test Summary: | Pass  Total     Time
+selected      | 3422   3422  2m24.6s

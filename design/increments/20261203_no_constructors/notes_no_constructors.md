@@ -1082,3 +1082,54 @@ The coordinator's rulings on the findings, under the user's delegation:
 The fixer works in `../Redstone.jl-worktrees/no_constructors_fix`, with
 its prompt `no_constructors_fix_prompt.md` beside it.
 
+## 24. The fix commit, 2026-12-04
+
+A fresh high-tier agent fixed the findings of section 23 in the worktree
+`../Redstone.jl-worktrees/no_constructors_fix`, cut at `21f64677`. Its
+report is `prototype/fix_report_1.md`, its notes
+`prototype/fixer_notes.md`, its prompt `prototype/fix_prompt.md`, and its
+probes and logs are in `fix/`. Nothing stopped it. The coordinator landed
+the spec's wordings as `bec0aa3e` and the patch, `no_constructors_fix.patch`,
+with four sentences of the code map, as `d042debe`.
+
+- **F1.** `_leaf_values` stops where `_opaque` holds. The fixer's sweep
+  lists every walk over a value or a type and finds the rest in
+  agreement: the type walks stop at `_atom`, and `_embed`,
+  `_drop_partials`, `retype_value` and `establish_defaults!` read
+  `_leaf_values`. A new testset of `test_build.jl` builds a `Tuple` and a
+  struct that hold a callable beside a walked `Float64` at both
+  activations and linearizes them.
+- **F2.** The sentence is gone from `linearize`'s docstring.
+- **F3, C9.** `resolve_leaf` refuses an index step into an `SArray` the
+  walk stores whole as `:opaque_leaf`, and `_kind_marker` marks one
+  `opaque`. No library component, example or test stepped into such an
+  array. §13.9's row now reads "`T <: SArray` the leaf walk opens", and
+  §14.4 says the same of the index step.
+- **F5.** `_pin_hint` gains an arm, taken where the wire relation would
+  admit the arrival if the lift could enter opaque leaves. The hint then
+  names the two cures of a handle, the value built at the activation's
+  scalar or the port declared `Pinned`. The kind gained no field.
+  Appendix C's `ConformanceFailure` says so.
+- **F9.** At the top of an entry the `:primitive` message reads "which
+  is a primitive type".
+- **F8.** The code map's sentence reads "A static array's parameters walk
+  as any struct's do".
+- **The survivors.** M17, M20 and M21 are red under new assertions. M21
+  dies on `!_opaque` of a mutable callable alone, since placement tests
+  mutability first.
+
+Each fix was reverted alone and seen red, with the diff's hash equal
+before and after (`fix/fx_mutants.py`, `fx_mutants.out`). The gate reads
+11697 of 11697 on the fixer's worktree (`fix/gate.log`), whose `src/` and
+`test/` are the commit's: 11677 on master after the walk refusals' last
+two commits, and 20 assertions added. The examples read 344 of 344, and
+the `Dual` sweep 158 covered, 63 skipped and 118 refused.
+
+The fixer notes two sites outside the leaf walk and changes neither: the
+library's `Fields{V}` unbundles one level of a function type or a handle,
+and the store-field check admits an isbits closure into `s` or `m`, where
+the store holds it whole.
+
+The reviewer's delta check of `d042debe` is in flight, resumed with its
+context intact.
+

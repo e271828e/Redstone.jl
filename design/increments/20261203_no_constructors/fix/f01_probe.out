@@ -1,0 +1,16 @@
+closure leaf values: 1
+callable leaf values: Main.F01.Scaler[Main.F01.Scaler(2.0)]
+Tuple{Main.F01.Scaler, Float64}: built, A = [-1.0;;] C = [1.0;;]
+Main.F01.ScalerHolder{Main.F01.Scaler, Float64}: built, A = [-1.0;;] C = [1.0;;]
+resolve_leaf SVector{2,Symbol} [1]: Redstone.LeafRefusal(:opaque_leaf, "[1]", StaticArraysCore.SVector{2, Symbol}, Symbol[])
+resolve_leaf SVector{2,Scaler} [1]: (((1,),), Main.F01.Scaler)
+marker SVector{2,Symbol}: (kind = "opaque",)
+marker SVector{2,Matrix}: (kind = "opaque",)
+marker SVector{2,Float64}: (kind = "vector", shape = [2], element = (kind = "float",))
+Constant(SVector(:a,:b)) builds; descriptor marker (kind = "opaque",)
+hint handle:  — an opaque leaf the entry walks is stored whole and never lifted from `Float64`, so build it at the activation's scalar, or declare the port `Pinned` if it holds build-time data alone
+hint pinned:  — if this leaf participates in differentiation, remove its `Pinned`
+OffsetAtLiteral at D8: DiagnosticError: 1 diagnostics
+  ConformanceFailure: `src`: y_feedthrough returns `terrain`::Main.F01.OffsetField{Float64}, declared Main.F01.OffsetField{ForwardDiff.Dual{Nothing, Float64, 8}} — an opaque leaf the entry walks is stored whole and never lifted from `Float64`, so build it at the activation's scalar, or declare the port `Pinned` if it holds build-time data alone
+`a/b`: port `y` declares Char, which is a primitive type — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+MutCallable: opaque false nleaves 1 leaf_types Type[Float64] unstorable ("", Main.F01.MutCallable)

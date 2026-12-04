@@ -1,0 +1,5 @@
+the read labeled `r` is get_output("a/b", :pose) (tap `y`), and the leaf it names is declared Main.F02.Pose3 — a tap is one scalar, so step to a scalar field with `.name` and index steps, one tap per scalar (§14.10, D-276)
+root input `pilot` declares `ComplexF64`, and the build synthesizes no probe value for it: the value synthesized for `ComplexF64` is a `Float64` — a `probe_value` method or `zero` returned it, and each returns a value of the type it is called at (§9.3)
+`a/b`: y_state returns `terrain`::Main.F02.OffsetField{Float64}, declared Main.F02.OffsetField{ForwardDiff.Dual{Nothing, Float64, 8}} — an opaque leaf the entry walks is stored whole and never lifted from `Float64`, so build it at the activation's scalar, or declare the port `Pinned` if it holds build-time data alone
+`a/b`: y_state returns `q`::ForwardDiff.Dual{Nothing, Float64, 8}, declared Float64 — if this leaf participates in differentiation, remove its `Pinned`
+`a/b`: port `y` declares Char, which is a primitive type — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
