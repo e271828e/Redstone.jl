@@ -68,11 +68,10 @@ item changes what the spec says, the spec edit is part of the item.
   no index step, and the review's F7, a singleton at depth as a miss.
   Handed on, and kept here until each has a home: `probe_value` is in
   neither Appendix A, Appendix B nor the API page and has no docstring,
-  which the API audit takes; the vector tap's remedy offers index steps
-  on an `SArray` the walk stores whole (D1), and an unpinned `Ptr`
-  producer wired into a `Pinned` entry raises an `InternalInvariant`,
-  two loose fixes; and a diagnostic spells a tuple's slot as `2`, which
-  no selector takes, for the increment below. Left: the user's
+  which the API audit takes; an unpinned `Ptr` producer wired into a
+  `Pinned` entry raises an `InternalInvariant`, a loose fix; and a
+  diagnostic spells a tuple's slot as `2`, which no selector takes, for
+  the increment below. Left: the user's
   diff-verification, the push and the clearing of the scratch. The
   record is
   `design/increments/20261203_no_constructors/notes_no_constructors.md`.

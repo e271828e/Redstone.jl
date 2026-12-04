@@ -2286,10 +2286,14 @@ function message(d::TapResolution)
                 "would overwrite the first", "§14.10, D-272")
 end
 
-# `:vector_tap`'s remedy. An `SArray` leaf splits by index steps; a struct leaf
-# is read down to a scalar field on the `y` list, and a seed enters no struct.
+# `:vector_tap`'s remedy. A leaf that holds no `Real` a step reaches, an opaque
+# leaf or an enum, has no tap; an `SArray` of `Real`s splits by index steps; any
+# other leaf is read down to a scalar field on the `y` list, and a seed enters no
+# struct.
 _vector_tap_remedy(d::TapResolution) =
-    d.declared <: SArray ?
+    !any(leaf_type -> leaf_type <: Real, leaf_types(d.declared)) ?
+        ", and no step reaches a `Real` inside it, so it has no tap" :
+    d.declared <: SArray && eltype(d.declared) <: Real ?
         ", so write one tap per component, each with an index step" :
     d.tap === :y ?
         ", so step to a scalar field with `.name` and index steps, one tap per scalar" :

@@ -1400,6 +1400,22 @@ function diagnostics_kind_set()
                                          field = :pose, declared = Pose3))
         @test endswith(rendered, "— a tap is one scalar, so step to a scalar field with `.name` " *
                                  "and index steps, one tap per scalar (§14.10, D-276)")
+        # A leaf that holds no `Real` a step reaches has no tap: an `SArray` the
+        # walk stores whole, a struct the walk stores whole and an enum. An
+        # `SArray` of structs is read down to a field, not split by index alone.
+        no_tap = "— a tap is one scalar, and no step reaches a `Real` inside it, so it has " *
+                 "no tap (§14.10, D-276)"
+        for (tap, declared) in ((:y, SVector{2,Symbol}), (:u, SVector{2,Symbol}),
+                                (:y, OffsetField{Float64}), (:y, Gear))
+            @test endswith(message(TapResolution(label = :r, selector = "get_output(\"a/b\", :h)",
+                                                 reason = :vector_tap, tap = tap, path = "a/b",
+                                                 field = :h, declared = declared)), no_tap)
+        end
+        rendered = message(TapResolution(label = :r, selector = "get_output(\"a/b\", :ps)",
+                                         reason = :vector_tap, tap = :y, path = "a/b",
+                                         field = :ps, declared = SVector{2,GearState{Float64}}))
+        @test endswith(rendered, "— a tap is one scalar, so step to a scalar field with `.name` " *
+                                 "and index steps, one tap per scalar (§14.10, D-276)")
         # A non-empty `u` prints the synthesized inputs beside the bundle.
         @test occursin("inputs (in = 0.0,)",
                        message(UserCodeFraming(path = "a/b", fn = "y_feedthrough",
