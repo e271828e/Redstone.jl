@@ -959,3 +959,57 @@ acceptable.
   the asserted fragments, and the items of section 20, each named with
   its reason.
 
+## 22. The landing and the state at the tip, 2026-12-04
+
+The coordinator applied `no_constructors.patch` to the main tree on top
+of `2ed877b0`, with the code map's entries and the parked bullet's
+retirement, ran the gate and the examples there, and committed the
+seventeen files as `6d9f7c47`. The gate read 11661 of 11661
+(`landing/gate.log`) and the examples 344 of 344
+(`landing/examples.log`). The `Dual` sweep read 158 covered, 63 skipped
+and 118 refused. The diff of `src/` and `test/` in the commit has the
+patch's SHA-1. Nothing is pushed.
+
+The user had delegated the pipeline up to their diff-verification, so
+the record was committed and the code landed without a prior showing.
+
+| What | Commit |
+|---|---|
+| the analysis and the bullet | `5d2a9a00` |
+| the readings round | `f65d87ae` |
+| the revision and the handover | `ed4bb5ed` |
+| the docs, with D-507 | `5b09bd80` |
+| the annotation of D-263 | `2c4017ea` |
+| the record, the patch, the reports and the probes | `2ed877b0` |
+| the code | `6d9f7c47` |
+
+What is open:
+
+- **The cold review** of `6d9f7c47`, by section 21's charter. One
+  high-tier agent runs it in
+  `../Redstone.jl-worktrees/no_constructors_review`, with a second
+  worktree `no_constructors_review_parent` at `2ed877b0` for the first
+  build's figure, its probes in `no_constructors_review_probes/` and its
+  notes in `no_constructors_review_notes.md`, all in that folder. Its
+  prompt is `prototype/review_prompt.md`. An agent answers only the
+  session that launched it, so a successor coordinator launches a fresh
+  reviewer from this record and the commit.
+- **Then** the adjudication, the fix commit, the reviewer's delta check,
+  the user's diff-verification, the push, and the clearing of the
+  scratch.
+- **The walk refusals' second fix**, to `WalkingFaceAtFrozenEntry`'s
+  message, is being built by the session `walk-refusals` and lands on
+  top of `6d9f7c47`. This increment's fixer rebases on it.
+- **The scratch**, all under `../Redstone.jl-worktrees/`: the worktrees
+  `no_constructors`, at `ed4bb5ed` with the patch as its diff,
+  `no_constructors_docs`, at `ed4bb5ed` with the amendment as its diff,
+  and the review's two; `no_constructors_probes/`,
+  `no_constructors_notes.md`, the prompts `no_constructors_prompt.md`,
+  `no_constructors_rebase_prompt.md` and
+  `no_constructors_review_prompt.md`, the reports
+  `no_constructors_report_1.md` to `_3.md`, and
+  `no_constructors.patch`. This folder holds a copy of everything the
+  record rests on, so all of it can go when the arc closes.
+- **For the user**: C1's seam, C3's question and C7's two sentences, in
+  sections 13 and 15.
+
