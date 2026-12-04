@@ -62,3 +62,22 @@
 - Routed subset 4634/4634 (subset3.log), build 615; gate 11682/11682 in 11m56s (gate.log); examples 344/344 (examples.log). Dual sweep 158/63/118 on both.
 - mutants3.out: R22, T1, T2, C1, C2, P1, P2 all RED.
 - Patch: walk_refusals_fix.patch, 357 lines, seven files; checked to apply to a 9a0a4290 export and in reverse on the worktree. Worktree left at 9a0a4290 plus the patch, uncommitted.
+
+## Leg 4 (delta check D1-D3; worktree at 2409fe50, clean, then edited)
+
+- D1: `message(::WalkingFaceAtFrozenEntry)` chooses the new direction by `_entry_walks(d.declared)` (the marker scalar among the declared entry's parameters, Vararg entered), not by the producer's walked type. Wording: "... but `a/o` declares X there," / "... but root input `in` takes X from its concrete consumers," then " a type that does not follow the scalar — mark the entry `Pinned`, or declare it so that this type satisfies it at every activation (§6.1, §8.2, D-506)". Kind docstring reworded. d1_messages.jl/.out: four raisers render so; both cures build at both activations at each.
+- D2 wording: build.jl header and site comment ("refuses its own declaration retyped to `T`", the Union named in the limit); code map pinning sentence, diagnostics sentence, and the leaves.jl sentence no longer lists the message as a reader of `_walked_type`; test_build testset name and comments.
+- D3: test_build adds the Pose3 root shape to the refused loop, the PoseOut wire with payload, Pose3-root cures; test_diagnostics renders both branches for Diagonal and Pose3.
+- Running subset4, mutants4 (D1 + my seven + reviewer's N1 N3 N4 N5 N6 N8), gate4, examples4.
+- Leg 4 close: subset 4651/4651 (build 630, diagnostics 1173); gate 11699/11699 in 11m41s; examples 344/344; Dual sweep 158/63/118. mutants4.out: all 14 RED (D1 red at test_diagnostics.jl:1527 and :1536). Patch walk_refusals_fix2.patch, five files, applies to a 2409fe50 export.
+
+## Leg 5: rebase onto 6d9f7c47
+
+- `git apply -3` of walk_refusals_fix2.patch applied cleanly (staged; unstaged with `git reset -q`, index only).
+- Under the strict chain a Pose3 root input is MissingProbeValue (test_build pins that Pose3 has no probe_value), so the Pose3 root was dropped from the cures loop; it stays in the refused shapes, refused before any probe value.
+- d1_messages_rebased.jl/.out (probe_value for Pose3 and BP defined in the probe process): the four renderings are identical to leg 4, and both cures build at both activations at each raiser.
+- Code map: my three sentences fit 6d9f7c47's entries; every reader named still calls `_walked_type`. 6d9f7c47's own "A static array's walk as any struct's do (D-507)" reads oddly; not mine, left.
+- Running subset5, mutants5 (D1), gate5, examples5.
+- Leg 5 close: subset 4627/4627, gate 11675/11675 (11m25s), examples 344/344, Dual sweep 158/63/118; D1 mutant RED at test_diagnostics.jl:1494 and :1503. Patch walk_refusals_fix2_rebased.patch applies to a 6d9f7c47 export.
+
+## Leg 6 (8f16d269): _entry_walks asserted directly (imports.jl gains it), pinning_consumers comment reflowed; diagnostics+build 1743/1743; E1 and E4 RED at test_diagnostics.jl:1511; walk_refusals_fix3.patch 54 lines, 3 files, applies to 8f16d269.
