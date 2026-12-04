@@ -3466,11 +3466,14 @@ the stage.
 That is the CI invariant of [§7.2][s7-2], reached through the declaration layer with
 no extra machinery.
 
-The companion obligation is constructibility at `T`. **A declared type must
-be buildable at the activation scalar** ([D-079][d-079]). The `Dual` probe
-enforces it by construction. The probe builds real values, so a type whose
-constructor cannot accept them fails at the probe with its own name in the
-message.
+The companion obligation is constructibility at `T` where a value is built
+there. **A type that user code builds at the activation scalar must be
+buildable at it** ([D-079][d-079], [D-509][d-509]). A stage's return and a condition's
+conversion of a value that carries the scalar are such builds ([§14.3][s14-3]). The
+`Dual` probe runs every stage at the activation, so a constructor that
+cannot accept the scalar fails there, framed as the stage's code. The
+store lifts a value no code builds, such as a root input's, leaf by leaf
+with no constructor, and asks nothing of its type.
 
 During a generic sweep, gated-off discrete producers hold their `Float64`
 values. Consumers gather mixed tuples, and promotion does the rest. That is
@@ -11767,7 +11770,10 @@ the plain framing applies to it. A root input's `probe_value` method is framed
 too, and so is the `zero` the framework's own method calls on a number. That
 frame carries the face and the type under the root's path. Where a
 component's own code calls `probe_value`, the frame carries that component's
-path and no face ([§9.3][s9-3], [D-501][d-501]). Three exceptions pass through the framing
+path and no face ([§9.3][s9-3], [D-501][d-501]). A conversion that a condition's
+entry runs is framed as well, at resolution and in the specialized `apply!`.
+That frame carries the leaf the value entered and the type converted to
+([§14.3][s14-3], [D-509][d-509]). Three exceptions pass through the framing
 unwrapped, because none of them is user code failing. They are a `DiagnosticError`
 carrier a check inside the call threw, an `InternalInvariant` (the exception a
 framework self-check raises, outside the kind set) ([D-215][d-215]), and an
@@ -13635,7 +13641,7 @@ Resolution turns a composed [condition](#g-condition) (the path-addressed sparse
 sets a build's state) into plans the services can apply. It takes the root node
 plus a [`Build`](#g-build) (the artifact `build(world)` produces). This section covers, in
 order, flattening, the collecting checks, the two lookup families, the plan, the
-converter rule with its two cases, and overlay partiality.
+entry's rule with its three steps, and overlay partiality.
 
 **Flattening is the only place path strings are ever concatenated** ([D-065][d-065]). It is a
 trivial recursion with a path accumulator, and it also records each condition
@@ -13648,7 +13654,8 @@ The collecting pass then checks each flat condition entry:
 - the field is declared in the target's `x_init`/`s_init`/`m_init`, or the
   payload is one bare value and the store a [bare store](#g-bare-store), a
   store declared as one leaf, the field `x`, `s` or `m` ([§8.2][s8-2]);
-- the value type is convertible to the declared leaf type;
+- the value enters its leaf as authored or converted, by the entry's rule
+  below;
 - input [faces](#g-face) reach [root inputs](#g-root-input);
 - no leaf is written twice, where a `u` payload's leaf is the root input its
   face resolves to.
@@ -13684,40 +13691,83 @@ dynamic walk's plan holds the converted values themselves. The lens is the
 position tuple lifted to a type parameter, so navigation of the fixed tree
 type is type-stable.
 
-**The converter is baked now, selected per leaf from that leaf's type in the
-resolved shape** ([D-065][d-065], [D-148][d-148]). Leaf types are shape facts,
-carried by the tree type along with the full nesting and every field name
-([§14.4][s14-4]). Selection therefore consults no runtime fact and stays a
-resolution-time bake.
+**A condition's entry converts only a value the store's write cannot
+lift** ([D-509][d-509]). An entry is a value authored for a root input or for a
+field of `x`, `s` or `m`. Three types decide its treatment. `P` is the
+type of the cell or field at the activation's scalar `T`. `D` is the
+declared type, which is `P` at `Float64`. `V` is the type of the authored
+value. The entry takes the first step that applies.
 
-There are two cases.
+| step | applies when | what the entry writes |
+|---|---|---|
+| 1 | the store accepts `V` at `P` by the embed-accept relation ([§9.5][s9-5], [D-238][d-238]) | the value as authored |
+| 2 | `V` carries no `Dual` | `convert(D, value)` |
+| 3 | `V` carries a `Dual` | `convert(P, value)` |
 
-| leaf in the resolved shape | converter baked |
-|---|---|
-| already at the activation's scalar type, decision-descended | the type's ordinary `convert`/constructor methods *at that eltype* |
-| a plain `Float64` leaf against a non-nominal activation's scratch, a held constant | the `Float64 → Dual` zero-partial embedding |
+Every step ends in the same write. The write lifts each `Float64` leaf to
+the scalar where `P` holds the scalar, leaf by leaf, and calls no
+constructor ([§7.1][s7-1], [D-507][d-507]). `convert` therefore meets a change of type and
+never a change of scalar alone.
 
-A leaf already at the activation's scalar type is decision-descended. Under a
-`Dual`-seeded evaluation of a type-stable `trim_condition(d)`, every
-decision-descended leaf is `Dual`-typed in the shape ([§14.7][s14-7]). Such a leaf takes
-the type's ordinary `convert`/constructor methods *at that eltype*. An authored
-`RQuat` (an illustrative unit-quaternion type for rotations) of `Dual`s becomes the `SVector{4}`
-state leaf at `Dual`, with the partials flowing through untouched. That
-untouched flow of partials is what makes the seeded decisions reach the [sweep](#g-sweep) at
-all. At the [nominal](#g-nominal) activation (the `Float64` one), the same rule is the
-ordinary `Float64` conversion. An authored `RQuat` value becomes the
-`SVector{4}` state leaf it initializes.
+Step 1 takes a held constant of the declared type. Against a non-nominal
+activation's [scratch](#g-scratch) (mutable working storage whose contents
+are never authoritative), the write's lift is the `Float64 → Dual`
+zero-partial embedding. That embedding is semantically exact for a held
+constant, and for nothing else. "Held at the operating point" *is* zero
+partials. Zero partials are the whole of a linearization operating-point
+condition, which is authored decision-free ([§14.10][s14-10]). The default operating
+point of `linearize` writes each root input's checkpoint value the same
+way ([§14.10][s14-10]). Step 1 also takes a value that mixes constants with the
+activation's scalar, where `P` holds the scalar at those positions.
 
-A plain `Float64` leaf against a non-nominal activation's [scratch](#g-scratch) (mutable
-working storage whose contents are never authoritative) is a held constant, and
-it takes the `Float64 → Dual` zero-partial embedding. That embedding is
-semantically exact in that case, and in no other. "Held at the operating point"
-*is* zero partials. Zero partials are the whole of a linearization operating-point
-condition, which is authored decision-free ([§14.10][s14-10]). The same
-embedding carries a root input's checkpoint value into `linearize`'s seeded
-half when no condition is authored, through the type's `convert` at the
-seeded scalar ([§14.10][s14-10]). A struct-typed root input therefore needs
-a `convert` between its scalar instantiations wherever it is linearized.
+Step 2 takes a constant of another type and converts it at the type its
+owner declared. No `Dual` reaches the owner's code there. An authored
+`SVector(1.0, 0.0)` becomes a `Pose2{Float64}` root input, where `Pose2`
+is an illustrative planar pose, a `FieldVector` of two coordinates. The
+write then lifts the result. A literal `0` for a `Float64` leaf becomes
+`0.0` the same way.
+
+Step 3 takes a decision-descended value. Under a `Dual`-seeded evaluation
+of a type-stable `trim_condition(d)`, every decision-descended value
+carries the `Dual` in its type ([§14.7][s14-7]). Such a value converts at the
+cell's type, through the type's ordinary `convert` methods at that scalar.
+An authored `RQuat` (an illustrative unit-quaternion type for rotations)
+of `Dual`s becomes the `SVector{4}` state leaf at `Dual`, with the
+partials flowing through untouched. That untouched flow of partials is
+what makes the seeded decisions reach the [sweep](#g-sweep) at all. **A
+value carries a `Dual` when its type says so** ([D-509][d-509]). The type says so
+when it is a `Dual`, when a type parameter at any depth carries one, or
+when it is a bits type with a `Dual` leaf. The test asks for a `Dual` of
+any tag.
+
+At the [nominal](#g-nominal) activation (the `Float64` one), `P` is `D`
+and steps 2 and 3 are the same ordinary conversion. An authored `RQuat`
+value becomes the `SVector{4}` state leaf it initializes. The `s` and `m`
+stores hold one type at every activation, so the same holds of their
+fields everywhere.
+
+**The step is baked now, selected per leaf from the value's type in the
+resolved shape** ([D-065][d-065], [D-148][d-148]). Leaf types are shape facts, carried by
+the tree type along with the full nesting and every field name ([§14.4][s14-4]).
+Selection therefore consults no runtime fact and stays a resolution-time
+bake. Both ways of applying a plan take the step from the one resolution.
+**The result of a conversion is asserted to be of the type asked for**
+([D-509][d-509]), since Base does not hold `convert` to its target and the write
+reads fields by position.
+
+Two values are `:unconvertible`. One has no `convert` method for the
+entry's own arguments. The other carries the activation's `Dual` and is
+bound for a type that holds none, such as a field of `s`. It is refused on
+the types before any conversion runs. **A throw from inside a conversion
+is framed as `UserCodeFraming`** ([§13.2][s13-2], [D-509][d-509]), naming `convert`, the
+leaf and the type. A conversion is its owner's code, and Base's own
+conversions count. A `1.5` for an `Int` field throws an `InexactError` and
+is framed. The frame is thrown alone at resolution. The specialized
+`apply!` throws it too when a later value is refused, as when a validating
+constructor accepts a trim's first iterate and refuses a later one. A
+`Dual` of another differentiation, one whose tag is not the activation's,
+converts to no scalar of the activation. Its conversion throws inside
+ForwardDiff, and the frame's message says so.
 
 The selection is a one-time resolution decision, and it leaves the nominal
 exact-match doctrine for table [cells](#g-cell) ([§9.5][s9-5]) untouched.
@@ -16569,6 +16619,9 @@ activation):
   the `zero` the framework calls on a number, carries the face and the type,
   under the root's path. Where a component's code calls `probe_value`, the
   frame carries that component's path and no face ([D-501][d-501], [D-507][d-507]).
+  The frame of a conversion at a condition's entry carries the store, the
+  field or the face, and the type converted to. A service raises it, at
+  resolution or from the specialized `apply!` ([§14.3][s14-3], [D-509][d-509]).
 
 **Deployment, periphery and services:**
 
@@ -18748,6 +18801,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-506]: log.md#d-506--refuse-a-port-type-the-leaf-walk-can-neither-retype-nor-store
 [d-507]: log.md#d-507--call-no-constructor-of-a-struct-the-framework-does-not-own-in-the-store-or-in-probe_values-chain
 [d-508]: log.md#d-508--value-a-singleton-type-by-its-one-instance-in-probe_values-chain
+[d-509]: log.md#d-509--convert-at-a-conditions-entry-only-what-the-stores-write-cannot-lift
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

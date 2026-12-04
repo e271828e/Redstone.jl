@@ -507,6 +507,7 @@ were derived.
 | [D-506][d-506] | Refuse a port type the leaf walk can neither retype nor store | ratified |
 | [D-507][d-507] | Call no constructor of a struct the framework does not own, in the store or in `probe_value`'s chain | ratified |
 | [D-508][d-508] | Value a singleton type by its one instance in `probe_value`'s chain | ratified |
+| [D-509][d-509] | Convert at a condition's entry only what the store's write cannot lift | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -2869,6 +2870,11 @@ Annotation (2026-11-26): amended by [D-165][d-165], [D-194][d-194] and [D-263][d
 deleted, and `output_types` (`y_types` since [D-267][d-267]) is the one plain contract
 declaration on both tiers. The walk substitutes `Float64` in type-parameter
 positions, so a type parameter at any other `Real` type, `Int` included, pins.
+
+Annotation (2026-12-04): amended by [D-509][d-509]. The obligation binds a type that
+user code builds at the walked scalar, a stage's return or a condition's
+conversion of a value that carries the scalar. The store lifts a root input's
+value with no constructor ([D-507][d-507]) and asks nothing of its type.
 
 **Rejected.**
 - *Superseded position — the `T`-signature on the output side ([D-033][d-033]/[D-055][d-055],
@@ -6041,6 +6047,11 @@ intact: [§9.5][s9-5]'s nominal exact-match doctrine for table cells is untouche
 the nominal activation the activation scalar *is* `Float64`, so case (i) is the
 ordinary conversion), and converters still run only on the write paths, never
 on state views.
+
+Annotation (2026-12-04): amended by [D-509][d-509]. The selection reads the authored
+value's type, in three steps. A held constant the store accepts is written as
+authored and lifted by the write, a constant of another type converts at the
+declared type first, and a value that carries a `Dual` keeps case (i).
 
 **Rejected.**
 - *A uniform zero-partial embedding for every non-nominal condition write:* the
@@ -10131,6 +10142,10 @@ to the declaration rather than converted, the pinned-into-walking direction
 [D-236][d-236] already admits, while `Tag{D8}` at `Tag{Float64}` stays refused. A
 parameterless type compares by identity, so [D-237][d-237]'s opaque leaves need no arm
 of their own.
+
+Annotation (2026-12-04): amended by [D-509][d-509]. The relation also admits a
+condition's value. An entry it accepts is written as authored, and any other
+is converted first.
 
 **Rejected.**
 - *Superseded position — the leafwise walk:* exact on leaves, blind to the
@@ -23950,6 +23965,12 @@ The probes are in `increments/20261203_no_constructors/`.
 Annotation (2026-12-04): amended by [D-508][d-508]. The framework's methods also value
 a singleton type, by its one instance, which the type holds.
 
+Annotation (2026-12-04): amended by [D-509][d-509]. A condition's entry writes a value
+the store accepts as authored and converts a constant at its declared type.
+The Rationale's limit on a condition's root-input entry no longer holds. Under
+`about` and in trim a constant plain parametric struct root input enters by
+the lift, and a constant `FieldVector` meets no constructor at the `Dual`.
+
 **Rejected.**
 - *Superseded position — the chain consults a zero-argument constructor, the
   unparameterized name's included ([D-501][d-501], [D-503][d-503], [D-505][d-505]):* a `T()` states a
@@ -24052,6 +24073,154 @@ the singleton is more specific still.
 - *The zero-argument constructor, `P()`:* it is the owner's code, which [D-507][d-507]
   stopped calling, and a singleton need not have one. `Nothing()` has no
   method.
+
+### D-509 — Convert at a condition's entry only what the store's write cannot lift
+
+**Status.** ratified
+
+**Position.** A condition's entry converts a value only where the store's
+write cannot lift it. The bundled rulings:
+
+- A value the store accepts at the cell's or field's type, by [D-238][d-238]'s
+  relation, is written as authored, and the write lifts its `Float64`
+  leaves.
+- Any other value that carries no `Dual` is converted at the declared
+  type, which is the cell's type at `Float64`, and the write lifts the
+  result.
+- A value that carries a `Dual`, of any tag, is converted at the cell's or
+  field's type.
+- The rule serves a root input and every field of `x`, `s` and `m`.
+- The step is decided on the types alone, and both ways of applying a plan
+  take it from one resolution.
+- A type carries a `Dual` when it is one, when a type parameter at any
+  depth carries one, or when it is a bits type with a `Dual` leaf.
+- The result of a conversion is asserted to be of the type asked for.
+- A value with no `convert` method for the entry's own arguments is
+  `:unconvertible`. So is the activation's `Dual` bound for a type that
+  holds none, refused on the types before any conversion runs.
+- Any other throw from inside a conversion is `UserCodeFraming`, naming
+  `convert`, the leaf and the type. It is thrown fail-fast at resolution
+  and from the specialized `apply!`.
+- A type that user code builds at the activation scalar must be buildable
+  at it. A stage's return and a condition's conversion of a value that
+  carries the scalar are such builds. The store asks nothing of a type
+  whose value no code builds there.
+
+Amends [D-079][d-079], [D-148][d-148], [D-238][d-238] and [D-507][d-507].
+
+**Spec.** [§8.2][s8-2], [§13.2][s13-2], [§14.3][s14-3], [Appendix C][sC]
+
+**Rationale.** A value written at `Float64` reaches a cell at a `Dual` in
+one of two ways. `convert` dispatches to the methods a type's owner or a
+package defines. The store's write reads the value's fields by position
+and stores each leaf into a buffer of the cell's element type, so a
+`Float64` becomes a zero-partial `Dual` and no constructor runs. [D-507][d-507]
+took the second way for `linearize`'s default operating point and left a
+condition's entry on the first, for every value. Under `about` and in
+trim, a constant plain parametric struct root input was therefore
+`:unconvertible`, since such a struct has no `convert` between its
+instantiations, and a constant `FieldVector` was built through its
+author's constructor at the `Dual`.
+
+[D-507][d-507]'s ruling could not be applied to the entry by its letter. Trim seeds
+its decisions as `Dual`s, and a condition writes them into root inputs. A
+lift from the declared type refuses such a value. The principle under the
+ruling is narrower: the store, not an author's constructor, carries a
+value across the scalar boundary. A `Dual` into a `Dual` cell crosses no
+boundary, and a value of another type needs a conversion whatever its
+scalar.
+
+`convert` is not one of the calls [D-507][d-507] removed. Those were calls whose
+meaning the framework presumed, a zero-argument constructor as a default
+and a constructor on the fields as a rebuild. A `convert` method states
+its meaning, this value as that type, and its owner answers for it. How
+the owner implements it, a constructor included, is the owner's business.
+The rule therefore keeps `convert` for a change of type and never asks it
+for a change of scalar alone.
+
+A constant converts at the declared type because an owner's conversion may
+not accept the scalar. Measured on StaticArrays 1.9.25 and Julia 1.13.3,
+the conversion of an `SVector` of `Float64`s into a `FieldVector` at a
+`Dual` type hands the `Float64`s to the author's constructor at that
+type. A constructor typed on its scalar, taking `(a::T, b::T)`, throws
+there, and the same type converts from an `SVector` of `Dual`s. At the
+declared type no `Dual` reaches the owner's code, and the write lifts the
+result.
+
+The first step differs in effect from the second only for a value that
+mixes a constant with the activation's scalar in a struct with no
+`convert`. The store lifts it, and the entry refused it before. For a
+constant of exactly the declared type the second step's conversion is the
+identity.
+
+The test for a `Dual` reads the type and its parameters. The walk's leaf
+list throws on a type authored as a value and reads a `Vector`'s elements
+as its memory reference, so it serves only for a bits type. A container
+that does not declare its elements' type, such as a `Vector{Any}`, hides
+its `Dual`s from the test. It reads as a constant, its conversion at the
+declared type throws, and the throw is framed.
+
+ForwardDiff's `convert` checks no tag. A `Dual` of another tag bound for
+the activation's scalar throws a `MethodError` from inside ForwardDiff,
+and the frame's message names the case. An inner tag's `Dual` at a nested
+`Dual` activation is no such case. Measured, it takes the third step and
+lands as a constant of the outer differentiation, the inner `Dual` whole.
+
+The frame sits inside the baked write, around the conversion, and the
+first step's write has none. Measured, every variant allocates nothing. A
+conversion that cannot throw costs 5.2 ns, since the compiler drops the
+handler, and one behind a validating constructor 15.0 ns. The frame names
+the leaf and serves every caller of a compiled plan.
+
+Only a missing `convert` method for the entry's own arguments is
+`:unconvertible`. An `InexactError`, as `1.5` for an `Int` field, and a
+missing constructor behind Base's fallback `convert(L, v) = L(v)` are
+throws from inside a conversion and are framed, where the entry read both
+as `:unconvertible` before. One rule then serves both ways of applying a
+plan, of which the specialized one can only frame.
+
+[D-079][d-079] stated the obligation to be constructible at the walked type for
+every Tier-1 type. Since [D-507][d-507] the store lifts a root input's value with
+no constructor, so nothing builds a declared type at the scalar unless a
+stage returns it or a condition converts a value that carries the scalar
+into it. The obligation is restated for those builds.
+
+At the default operating point the write lifts the checkpoint's value by
+itself, so the lift that preceded it went. Measured on a plain struct, a
+`FieldVector` and a `Float64` root input, that statement allocated 2896,
+512 and 144 B before and nothing after.
+
+The probes are in `increments/20261204_condition_entry/`.
+
+**Rejected.**
+- *The store's lift before every entry's write:* [D-507][d-507]'s ruling applied to
+  the letter. A lift from the declared type refuses a decision's `Dual`,
+  and it refuses a value of another type.
+- *The entry held to [D-238][d-238]'s relation alone:* it refuses a value of
+  another type and a literal `0`, both of which a condition has always
+  taken.
+- *A lenient arm for numbers inside the accept relation:* the relation
+  serves every table write, where a number of another type is a fault
+  ([D-053][d-053]).
+- *`convert` at the cell's type for a constant:* it runs the owner's
+  conversion at a scalar the owner may not accept.
+- *The obligation enforced for every declared type, by calling its
+  constructor at the `Dual`:* the framework would call a constructor it
+  does not own, which [D-507][d-507] ended, to enforce what nothing depends on.
+- *One handler at trim's hosting boundary:* it costs every iteration, 2.5
+  to 7.0 ns on a plan that converts nothing, names no leaf, and frames
+  trim alone.
+- *The walk's leaf list as the test for a `Dual`:* it throws on a type
+  authored as a value and misses a `Vector`'s elements.
+- *A refusal on the types of a `Dual` whose tag is not the activation's:*
+  it would refuse an inner tag's `Dual` at a nested activation, which
+  converts.
+- *An `InexactError` and a number's missing constructor read as
+  `:unconvertible`:* two arms at resolution that the specialized path
+  cannot mirror. The second also catches a foreign `Dual` bound for a
+  `Float64` leaf and hides its cause.
+- *The conversion's frame collected with the condition's violations:* a
+  throw in the owner's code is not a violation of the condition.
 
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
@@ -24536,6 +24705,7 @@ the singleton is more specific still.
 [d-506]: #d-506--refuse-a-port-type-the-leaf-walk-can-neither-retype-nor-store
 [d-507]: #d-507--call-no-constructor-of-a-struct-the-framework-does-not-own-in-the-store-or-in-probe_values-chain
 [d-508]: #d-508--value-a-singleton-type-by-its-one-instance-in-probe_values-chain
+[d-509]: #d-509--convert-at-a-conditions-entry-only-what-the-stores-write-cannot-lift
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property

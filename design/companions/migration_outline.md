@@ -29,8 +29,9 @@ whose disposition exceeds a cell are expanded below the table.
 
 **The parametrization pass.** `Ranged` survives at ports and
 parameters, and there the rewrite targets the walk rule ([§8.2][s8-2]). The
-rewrite is constructor discipline that admits the walked scalar and leaves the
-value parameters alone, plus a `probe_value` method. State fields are not
+rewrite is constructor discipline that admits the walked scalar where a stage
+builds the value and leaves the value parameters alone, plus a `probe_value`
+method. State fields are not
 among those survival sites. The state-declaration conversion below turns each
 `Ranged` state field into a plain scalar.
 
