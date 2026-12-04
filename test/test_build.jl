@@ -923,6 +923,11 @@ end
 struct FloatBound{T<:AbstractFloat}
     v::T
 end
+# A static vector with the same bound.
+struct FloatBoundPair{T<:AbstractFloat} <: FieldVector{2,T}
+    v::T
+    w::T
+end
 
 # A producer of any `P`, its value at `Float64` stated per type, and a discrete
 # consumer. `UnionAll`s, as `Probed`.
@@ -942,6 +947,8 @@ y_types(::DProbed) = (s = Float64,)
 y_feedthrough(::DProbed, _) = (s = 1.0,)
 # `P` produced by `a` and consumed as `C` by `b`.
 emitted_to(P, C = P) = Group((; a = Emits{P}(), b = Probed{C}()); local_wires = ("a/o" => "b/q",))
+# One root input fed to `c` and `d`.
+cofed(c, d) = Group((; c = c, d = d); input_wires = ("in" => ("c/q", "d/q"),))
 
 # The probe values the layout holds for `in`, at `Float64` and at `ProbeDual`.
 function probed_values(P)
@@ -1021,7 +1028,7 @@ function build_port_type_refusals()
         @test d.declared === @NamedTuple{flag::StopFlag, x::Float64}
     end
 
-    @testset "a static array stored in a mutable type is refused as mutable, at every site and at nominal alone (§4.4, D-237, D-263)" begin
+    @testset "a static array stored in a mutable type is refused as mutable, at every site and at nominal alone (§4.3, D-237, D-263, D-506)" begin
         for (model, site) in ((emitted_to(SizedPair), :port), (fed(Probed{SizedPair}(), :q), :root_input),
                               (fed(Probed{Pinned{SizedPair}}(), :q), :root_input))
             for activations in ((), (Float64, ProbeDual))
@@ -1034,7 +1041,7 @@ function build_port_type_refusals()
         @test d.reason === :mutable && d.position == "[1]"
     end
 
-    @testset "a walked entry whose parameters cannot follow the scalar is refused at the walk, and `Pinned` keeps it (§8.2, D-263)" begin
+    @testset "a walked entry whose parameters cannot follow the scalar is refused at the walk, and `Pinned` keeps it (§8.2, D-263, D-506)" begin
         both = (Float64, ProbeDual)
         table = BoundTable{Float64,Vector{Float64}}
         # Both ends of the wire, at the structure step, a `Float64`-only build
@@ -1045,6 +1052,9 @@ function build_port_type_refusals()
         d = only(diagnostics(failure(() -> build(fed(Probed{FloatBound{Float64}}(), :q)))))
         @test d isa IllegalPortType && d.reason === :scalar_bound
         @test path(d) == "c" && d.site === :face && d.declared === FloatBound{Float64}
+        # The payload carries the entry as written, its marker included.
+        d = only(diagnostics(failure(() -> build(fed(Probed{NoFeedthrough{FloatBound{Float64}}}(), :q)))))
+        @test d.reason === :scalar_bound && d.declared === NoFeedthrough{FloatBound{Float64}}
         # `Pinned` on both ends builds at both activations, the cell as declared.
         pinned_build = build(emitted_to(Pinned{table}); activations = both)
         @test _port_type(activation(pinned_build, ProbeDual).layout.addr[("a", :o)]) === table
@@ -1064,6 +1074,45 @@ function build_port_type_refusals()
         err = failure(() -> build(fed(Probed{Pinned{table}}(), :q)))
         @test only(diagnostics(err)).reason === :handle_at_root
         @test length(only(pinning_consumers(err.structure))) == 1
+    end
+
+    @testset "an abstract co-consumer that walks a root input no type walks from is refused as on a wire, and a consumer pins it when its own entry refuses to walk (§8.2, §13.9, D-506)" begin
+        both = (Float64, ProbeDual)
+        pair, table = FloatBoundPair{Float64}, BoundTable{Float64,Vector{Float64}}
+        # Pinned by declaration and by tier, at an abstract array entry and at
+        # the handle's own supertype, at nominal and at both activations.
+        for (pinning, co_consumer, declared, observed) in (
+                (PinnedProbed{pair}(), Probed{AbstractVector{Float64}}(), AbstractVector{Marker}, pair),
+                (DProbed{pair}(), Probed{AbstractVector{Float64}}(), AbstractVector{Marker}, pair),
+                (PinnedProbed{table}(), Probed{AbstractBoundTable{Float64}}(), AbstractBoundTable{Marker}, table),
+                (PinnedProbed{pair}(), Probed{StaticVector{2,Float64}}(), StaticVector{2,Marker}, pair)),
+            activations in ((), both)
+            d = only(diagnostics(failure(() -> build(cofed(pinning, co_consumer); activations))))
+            @test d isa WalkingFaceAtFrozenEntry && path(d) == "d" && d.face === :q
+            @test d.producer_path == "" && d.producer_port === :in && d.leaf === nothing
+            @test d.declared === declared && d.observed === observed
+        end
+        # `Pinned` on the entry, a discrete consumer, and an entry the declared
+        # type satisfies at any scalar build at both activations.
+        for co_consumer in (PinnedProbed{AbstractVector{Float64}}(), DProbed{AbstractVector{Float64}}(),
+                            Probed{AbstractVector{<:Real}}())
+            @test build(cofed(PinnedProbed{pair}(), co_consumer); activations = both) isa Build
+        end
+        # A consumer pins it when its own entry refuses to walk, by `Pinned` or by
+        # its tier, read directly and through the descriptor; an entry the
+        # declared type satisfies at any scalar pins nothing.
+        for (co_consumer, paths) in ((PinnedProbed{AbstractVector{Float64}}(), ["c", "d"]),
+                                     (DProbed{AbstractVector{Float64}}(), ["c", "d"]),
+                                     (Probed{AbstractVector{<:Real}}(), ["c"]),
+                                     # A bound that excludes the scalar pins a root
+                                     # input that walks, yet is not named here, as the
+                                     # entry does not walk itself: the recorded limit (D-506).
+                                     (Probed{AbstractVector{<:AbstractFloat}}(), ["c"]))
+            cofed_build = build(cofed(PinnedProbed{pair}(), co_consumer))
+            @test [consumer.path for consumer in only(pinning_consumers(cofed_build.structure))] == paths
+            @test [consumer.path for consumer in
+                   only(descriptor(cofed_build).build.structure.root_inputs).pinned_by] == paths
+        end
     end
 
     @testset "a root input of each walked kind is valued from its parts, then lifted to the activation (§9.3, D-501)" begin

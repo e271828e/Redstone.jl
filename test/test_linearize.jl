@@ -63,8 +63,6 @@ lin_sampled_point() = combine(at("ctl", set(s = (acc = 4.0,))),
 # The pendulum's closed form at θ₀, the walkthrough's section 2.
 lin_closed_A(θ = 0.3) = [0 1; -PEND_G_L*cos(θ) -PEND_C]
 
-# A continuous component whose derivative reads the clock, `q̇ = -t·q² + u`, so
-# a linearization at the wrong time reads another slope.
 # A root input whose type has no walked type (§8.2): a static vector whose
 # bound refuses every scalar but a float, kept at `Float64` by its consumer's
 # `Pinned`. A `UnionAll`, so the `Dual` sweep never sees it.
@@ -79,6 +77,8 @@ y_types(::Decaying) = (y = Float64,)
 y_state(::Decaying, (; x)) = (y = x.x,)
 x_deriv(::Decaying, (; x, u)) = (x = -u.k[1] * x.x,)
 
+# A continuous component whose derivative reads the clock, `q̇ = -t·q² + u`, so
+# a linearization at the wrong time reads another slope.
 struct TimedDecay <: AbstractComponent end
 x_init(::TimedDecay) = (q = 1.0,)
 u_types(::TimedDecay) = (u = Float64,)

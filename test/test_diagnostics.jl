@@ -1522,9 +1522,18 @@ function diagnostics_kind_set()
                                                      declared = AbstractMatrix{Marker},
                                                      observed = Diagonal{Float64,Vector{Float64}}))
         @test occursin("which walks with the activation, but `a/o` declares", rendered) &&
-              occursin("pinned, and no type walks from it — mark the entry `Pinned` too, or " *
-                       "declare it so that the pinned type satisfies it at every activation",
-                       rendered)
+              occursin("pinned, and no type walks from it — mark the entry `Pinned`, or " *
+                       "declare it so that the pinned type satisfies it at every activation " *
+                       "(§6.1, §8.2, D-506)", rendered)
+        # At a root input the type comes from the consumers that pin it (D-506).
+        rendered = message(WalkingFaceAtFrozenEntry(path = "d", face = :q, producer_path = "",
+                                                     producer_port = :in, leaf = nothing,
+                                                     declared = AbstractMatrix{Marker},
+                                                     observed = Diagonal{Float64,Vector{Float64}}))
+        @test startswith(rendered, "`d/q` is declared") &&
+              occursin("which walks with the activation, but root input `in` takes ", rendered) &&
+              occursin(" from its concrete consumers, which pin it, and no type walks from it — " *
+                       "mark the entry `Pinned`, or declare it", rendered)
         # The abstract arm's walking producer keeps the frozen entry's text.
         @test occursin("frozen, but", message(WalkingFaceAtFrozenEntry(
             path = "b", face = :q, producer_path = "a", producer_port = :o, leaf = nothing,

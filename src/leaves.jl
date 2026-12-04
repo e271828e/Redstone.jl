@@ -298,9 +298,9 @@ An input port of this type is an ordinary input.
 stays, so the walk is idempotent. A mutable type's parameters pin by rule
 (D-263), and so do those of a static array stored in one, which placement
 refuses. A bound among `P`'s parameters that refuses `T` throws a `TypeError`,
-which `_walked_type` reads as no walked type. The marker is not this walk's business: `retype_entry` strips it at
-the top of an entry, and one below the top never reaches a walk (D-265).
-Build time only.
+which `_walked_type` reads as no walked type. The marker is not this walk's
+business: `retype_entry` strips it at the top of an entry, and one below the
+top never reaches a walk (D-265). Build time only.
 """
 retype(::Type{T}, ::Type{Float64}) where {T} = T
 function retype(::Type{T}, ::Type{P}) where {T,P}

@@ -537,15 +537,16 @@ function _root_input_cell(structure::Structure, consumer_types::Vector{Any}, roo
     all(input_type -> _accepts_wire(input_type, walked_type, T), consumer_types) ? walked_type : P_F
 end
 
-# Design: §8.2, §13.7, §13.9, §14.10, D-168, D-468.
+# Design: §8.2, §13.7, §13.9, §14.10, D-168, D-468, D-506.
 # Each root input's pinning consumers, in the order of `structure.root_inputs`:
 # the consumer faces the root input feeds whose entry refuses its type walked to
-# `T`, D-168's meet, in walk order and declaration order. A discrete consumer
-# pins by tier, its entry read as written, and a continuous one by declaration,
-# a `Pinned` entry or an abstract one that admits no `T`. It reads the
-# `Structure` alone, so `show`, the descriptor and a failure past the structure
-# step share it. `ProbeDual` stands for "a `Dual`"; `linearize` passes its own
-# scalar, the one its activation's cells follow.
+# `T`, D-168's meet, or refuses to walk itself where no type walks from the root
+# input, in walk order and declaration order. A discrete consumer pins by tier,
+# its entry read as written, and a continuous one by declaration, a `Pinned`
+# entry or an abstract one that admits no `T`. It reads the `Structure` alone,
+# so `show`, the descriptor and a failure past the structure step share it.
+# `ProbeDual` stands for "a `Dual`"; `linearize` passes its own scalar, the one
+# its activation's cells follow.
 function pinning_consumers(structure::Structure, ::Type{T} = ProbeDual) where {T}
     pinning = [@NamedTuple{path::String, port::Symbol, tier::Tier}[] for _ in structure.root_inputs]
     walked_types = [_walked_type(T, root_type) for root_type in structure.root_types]
@@ -554,11 +555,13 @@ function pinning_consumers(structure::Structure, ::Type{T} = ProbeDual) where {T
             producer_path, root_face = terminal_producer(structure, (entry.path, face))
             isempty(producer_path) || continue
             k = findfirst(==(root_face), structure.root_inputs)
-            # Where no type walks to `T`, a concrete entry pins, by declaration or
-            # by tier, since the structure walk refused a walked one, and an
-            # abstract co-consumer takes the declared type.
-            pins = walked_types[k] === nothing ? isconcretetype(input_type) :
-                   !_accepts_wire(input_type, walked_types[k], T)
+            # Where no type walks to `T`, the entry's own walk stands in: an entry
+            # pins when it refuses to walk itself, by `Pinned` or by its tier. An
+            # abstract entry whose bound excludes the scalar is not named, the
+            # recorded limit (D-506).
+            candidate = walked_types[k] !== nothing ? walked_types[k] :
+                        _walked_type(T, declared_at(u_types, entry.instance, entry.tier)[face])
+            pins = candidate === nothing || !_accepts_wire(input_type, candidate, T)
             pins && push!(pinning[k], (path = entry.path, port = face, tier = entry.tier))
         end
     end
@@ -873,13 +876,14 @@ struct Marker <: Real end
 Base.show(io::IO, ::Type{Marker}) = print(io, "T")   # a declaration at the marker prints as written
 
 # The two type clauses on every resolved wire, and the root-input type with its
-# two refusals. Pure declaration reading — the contracts are retyped at
-# `Float64` for the bound clause and at the marker for the walk clause; no stage
-# runs. The pass collects (§13.1): every wire is checked, and the barrier throws
-# once. Runs on the clean draft, ahead of the `Structure`, and returns the
-# root-input types the artifact takes at construction (D-236, D-261). The list
-# holds `nothing` only on the abstract-at-root arm below, which records a
-# diagnostic, so the barrier throws before the `Structure` narrows it.
+# two refusals and both clauses on its abstract co-consumers. Pure declaration
+# reading — the contracts are retyped at `Float64` for the bound clause and at
+# the marker for the walk clause; no stage runs. The pass collects (§13.1):
+# every wire is checked, and the barrier throws once. Runs on the clean draft,
+# ahead of the `Structure`, and returns the root-input types the artifact takes
+# at construction (D-236, D-261). The list holds `nothing` only on the
+# abstract-at-root arm below, which records a diagnostic, so the barrier throws
+# before the `Structure` narrows it.
 function _check_wires(draft::StructureDraft, diags::Vector{Diagnostic})
     # Each primitive's input faces with their producers, off the claims of a walk
     # that fed every input once (§6.1). The pass's own list: the artifact holds
@@ -917,16 +921,18 @@ function _check_wires(draft::StructureDraft, diags::Vector{Diagnostic})
                                               observed = observed))
     end
     root_types = Any[]
-    # Each root input's consumers, grouped in one pass over the connections.
-    consumers_by_face = Dict(face => (String[], Symbol[], Any[]) for face in draft.root_inputs)
+    # Each root input's consumers, grouped in one pass over the connections, with
+    # their entries at `Float64` and at the marker.
+    consumers_by_face = Dict(face => (String[], Symbol[], Any[], Any[]) for face in draft.root_inputs)
     for (ci, consumer_conns) in enumerate(conns), (consumer_face, producer) in consumer_conns
         isempty(first(producer)) || continue
-        paths, faces, consumer_types = consumers_by_face[last(producer)]
+        paths, faces, consumer_types, marker_types = consumers_by_face[last(producer)]
         push!(paths, draft.paths[ci]); push!(faces, consumer_face)
         push!(consumer_types, ins_F[ci][consumer_face])
+        push!(marker_types, ins_M[ci][consumer_face])
     end
     for face in draft.root_inputs
-        paths, faces, consumer_types = consumers_by_face[face]
+        paths, faces, consumer_types, marker_types = consumers_by_face[face]
         isempty(paths) && throw(InternalInvariant("root input face `$face` routes to no input"))
         concrete = findall(isconcretetype, consumer_types)
         if isempty(concrete)
@@ -938,12 +944,22 @@ function _check_wires(draft::StructureDraft, diags::Vector{Diagnostic})
         any(k -> consumer_types[k] !== P_F, concrete) &&
             push!(diags, RootInputTypeConflict(face = face, paths = paths[concrete],
                                                declared = consumer_types[concrete]))
-        for k in eachindex(consumer_types)           # abstract co-consumers: the bound clause
+        for k in eachindex(consumer_types)           # abstract co-consumers: both clauses
             k in concrete && continue
-            _accepts_wire(consumer_types[k], P_F, Float64) ||
+            if !_accepts_wire(consumer_types[k], P_F, Float64)
                 push!(diags, WireTypeMismatch(path = paths[k], face = faces[k],
                                               declared = consumer_types[k], producer_path = "",
                                               producer_port = face, observed = P_F))
+            elseif !_accepts_wire(marker_types[k], P_F, Marker)
+                # The walk clause, against the declared type, which the cells keep
+                # where no type walks from it (D-506). A `Pinned` or discrete entry
+                # reads at the marker as declared, which the bound clause has just
+                # admitted, so only an unpinned continuous entry is refused here.
+                push!(diags, WalkingFaceAtFrozenEntry(path = paths[k], face = faces[k],
+                                                      producer_path = "", producer_port = face,
+                                                      leaf = nothing, declared = marker_types[k],
+                                                      observed = P_F))
+            end
         end
         push!(root_types, P_F)
     end

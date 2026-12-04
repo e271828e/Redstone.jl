@@ -475,14 +475,19 @@ Base.@kwdef struct WalkingFaceAtFrozenEntry <: Diagnostic
 end
 path(d::WalkingFaceAtFrozenEntry) = d.path
 # The other direction, read off the payload: an abstract entry that walks, fed
-# by a pinned producer whose bound leaves no type to walk to (D-236).
+# by a pinned producer whose bound leaves no type to walk to (D-236), or by a
+# root input of such a type, which its concrete consumers pin (D-506).
 function message(d::WalkingFaceAtFrozenEntry)
     d.leaf === nothing && _walked_type(Marker, d.observed) === nothing &&
         return _at_port(d.path, d.face) * " is declared $(d.declared), which walks with the " *
-               "activation, but $(_at_port(d.producer_path, d.producer_port)) declares " *
-               "$(d.observed) there, pinned, and no type walks from it — mark the entry " *
-               "`Pinned` too, or declare it so that the pinned type satisfies it at every " *
-               "activation (§6.1, §8.2)"
+               "activation, but " *
+               (isempty(d.producer_path) ?
+                "root input `$(d.producer_port)` takes $(d.observed) from its concrete " *
+                "consumers, which pin it," :
+                "$(_at_port(d.producer_path, d.producer_port)) declares $(d.observed) there, " *
+                "pinned,") *
+               " and no type walks from it — mark the entry `Pinned`, or declare it so that " *
+               "the pinned type satisfies it at every activation (§6.1, §8.2, D-506)"
     _at_port(d.path, d.face) *
     (d.leaf === nothing || isempty(d.leaf) ? "" : " at leaf `$(d.leaf)`") *
     " is declared $(d.declared), frozen, but $(_at_port(d.producer_path, d.producer_port)) " *

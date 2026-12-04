@@ -127,7 +127,9 @@ Spec: §11.2, §11.4, §11.6, §14.4.
 - The wire pass (D-236) checks both type clauses, at `Float64` and at the
   marker scalar. It retypes the contracts at each. It also fixes the
   root-input type, which has two refusals, `AbstractAtRoot` and
-  `RootInputTypeConflict`.
+  `RootInputTypeConflict`. An unpinned continuous abstract co-consumer of a
+  root input takes the walk clause against its declared type, refused as
+  `WalkingFaceAtFrozenEntry` with an empty producer path (D-506).
 - The probe and the event probe. The dead-stage rule applies at both stage
   probes. `cell_layout` synthesizes each root input's probe value at its
   declared type and lifts it to the cell with `_embed`. It turns the chain's
@@ -164,8 +166,8 @@ Spec: §11.2, §11.4, §11.6, §14.4.
   alone; show.jl's input-route marks, descriptor.jl's root inputs and
   linearize.jl's unseedable refusal, at its activation's scalar, share it
   (§8.2, §13.7, §13.9, D-168, D-468). A root input no type walks from keeps
-  its declared type in `_root_input_cell`, and its concrete entries pin it
-  (D-506).
+  its declared type in `_root_input_cell`, and an entry pins it when the entry
+  refuses to walk itself, by `Pinned` or by its tier (D-506).
 - The layout, with the root-input meet (D-168, D-236), `IllegalPortType`'s
   three layout arms (D-237) and its two stop-request arms (D-316), and the flat
   `x` ranges every offset is read from (D-261). `Requester` is one entry of the
@@ -667,7 +669,8 @@ D-256, D-261, D-268, D-270, D-315.
 - `IllegalPortType`'s `:scalar_bound`, whose message names two cures, a bound
   widened to `Real` and `Pinned`, and `WalkingFaceAtFrozenEntry`'s arm for a
   pinned producer no type walks from at an abstract entry that walks, read
-  off the payload (D-506).
+  off the payload, with a branch for a root input, which takes its type from
+  the consumers that pin it (D-506).
 - `InternalInvariant`.
 - `MissingProbeValue`, and `UserCodeFraming`'s probe-value frame
   `_probe_value_frame` (§9.3, §13.2, D-501, D-503).
@@ -860,8 +863,8 @@ D-455, D-460, D-461.
 - Embed-accept's relation `_accepts`, decided on the type (D-238). At a store
   it accepts an opaque leaf by identity (D-237). At a wire it admits an opaque
   leaf as the producer's cell (D-264).
-- The wire relation `_accepts_wire`, with its abstract arm, which refuses a
-  producer with no walked type (D-236, D-506).
+- The wire relation `_accepts_wire`, with its abstract arm, which decides a
+  producer with no walked type on its declaration alone (D-236, D-506).
 - The checked state write `flatten_state!` (D-235), with its bare arm decided
   at generation for a bare `XT`, its failure on the field `x` (D-438).
 
