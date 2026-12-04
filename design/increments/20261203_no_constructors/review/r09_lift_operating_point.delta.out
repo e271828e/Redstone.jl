@@ -1,0 +1,7 @@
+plain               ẋ₀ = [-1.0054864066666667] (expect -1.0054864066666667), A = [-2.0;;], Dual constructions 0
+FieldVector         ẋ₀ = [-1.0054864066666667] (expect -1.0054864066666667), A = [-2.0;;], Dual constructions 0
+SArray of structs   ẋ₀ = [-1.0054864066666667] (expect -1.0054864066666667), A = [-2.0;;], Dual constructions 0
+tuple with struct   ẋ₀ = [-1.0054864066666667] (expect -1.0054864066666667), A = [-2.0;;], Dual constructions 0
+pinned plain        ẋ₀ = [-1.0054864066666667] (expect -1.0054864066666667), A = [-2.0;;], Dual constructions 0
+discrete+plain      ẋ₀ = [-1.0054864066666667] (expect -1.0054864066666667), A = [-2.0;;], y₀ = [1.0], Dual constructions 0
+discrete+FieldVectorẋ₀ = [-1.0054864066666667] (expect -1.0054864066666667), A = [-2.0;;], y₀ = [1.0], Dual constructions 0

@@ -43,3 +43,13 @@
 - Full suite (rv_mutants_full.out; label keeps the subset names, the run is the whole suite): M17, M20, M21 SURVIVE. Worktree diff empty after.
 
 ## M7: report sent. Findings F1 (code, _leaf_values vs opaque function type), F2 (linearize docstring), F3 (opaque SArray index step/marker), F4 (probe_value not in App A/B/api.md), F5 (_pin_hint on unpinned closure), F6 (empty enum framed as author method), F7 (singleton at depth), F8 (code map fragment), F9 (:primitive at "" wording). Handed on: Ptr InternalInvariant (pre-existing), tuple-slot positions not selectors (pre-existing).
+
+## M8: delta check of d042debe (docs bec0aa3e), worktree detached at d042debe
+- F1 sound: r01 delta builds at 3 activations, linearizes A=-1 (r01_function_in_container.delta.out). Sweep: the one value walk is `_leaf_values` (read by _embed, _drop_partials, retype_value; establish_defaults! state only); every type walk reads _atom/_opaque; _kind_marker's Function row precedes _struct_fields. Nothing missed. Fixer's X1 red.
+- F2 sound: sentence deleted; r09 delta unchanged (lift sound).
+- F3 sound: SVector{2,Symbol}, SVector{2,Matrix}, SMatrix{2,2,Symbol} -> :opaque_leaf on every index step, marker opaque; SVector{2,Pt} still indexes ([1], [2].y) and marker vector. X3a/X3b red.
+- D1 (message, low): `_vector_tap_remedy` (src/diagnostics.jl ~2287, `d.declared <: SArray ?`) still tells a whole tap on an opaque SArray "write one tap per component, each with an index step", which C9 now refuses as :opaque_leaf (r02 delta y tap lines). Fix: `d.declared <: SArray && !_opaque(d.declared)`, falling to the struct/opaque branch.
+- F5 sound: r11 delta: closure{Float64} and handle Field{Float64} at walking ports -> handle cures; Pinned{Float64} and Pinned NamedTuple receiving a Dual -> "remove its Pinned". X5 red.
+- F8, F9 sound: code map sentence; Char at top "which is a primitive type" (r11). X9 red.
+- M17/M20/M21 tests red under fixer's mutants.
+- Routed subset (leaves build diagnostics readers descriptor linearize) on d042debe: see delta_routed.out tail; worktree diff empty.

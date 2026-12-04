@@ -1,0 +1,55 @@
+
+--- port StaticArraysCore.SVector{2, Symbol}: opaque true, leaf_types Type[StaticArraysCore.SVector{2, Symbol}], leaf_names [""]
+  h -> [:a, :b]
+  h[1] -> (:opaque_leaf, "[1]")
+  h[2] -> (:opaque_leaf, "[2]")
+  h[1,2] -> (:opaque_leaf, "[1,2]")
+  h[2].y -> (:opaque_leaf, "[2]")
+  h.data -> (:no_such_field, ".data")
+  h[1][1] -> (:opaque_leaf, "[1]")
+  marker h: (kind = "opaque",)
+  y tap h: (:TapResolution, :vector_tap, "the read labeled `h` is get_output(\"c\", :h) (tap `y`), and the leaf it names is declared StaticArraysCore.SVector{2, Symbol} — a tap is one scalar, so write one tap per component, each with an index step (§14.10, D-276)")
+
+--- port StaticArraysCore.SVector{2, Matrix{Float64}}: opaque true, leaf_types Type[StaticArraysCore.SVector{2, Matrix{Float64}}], leaf_names [""]
+  h -> [[1.0 2.0], [3.0 4.0]]
+  h[1] -> (:opaque_leaf, "[1]")
+  h[2] -> (:opaque_leaf, "[2]")
+  h[1,2] -> (:opaque_leaf, "[1,2]")
+  h[2].y -> (:opaque_leaf, "[2]")
+  h.data -> (:no_such_field, ".data")
+  h[1][1] -> (:opaque_leaf, "[1]")
+  marker h: (kind = "opaque",)
+  y tap h: (:TapResolution, :vector_tap, "the read labeled `h` is get_output(\"c\", :h) (tap `y`), and the leaf it names is declared StaticArraysCore.SVector{2, Matrix{Float64}} — a tap is one scalar, so write one tap per component, each with an index step (§14.10, D-276)")
+
+--- port Tuple{Symbol, Symbol}: opaque true, leaf_types Type[Tuple{Symbol, Symbol}], leaf_names [""]
+  h -> (:a, :b)
+  h[1] -> (:not_indexable, "[1]")
+  h[2] -> (:not_indexable, "[2]")
+  h[1,2] -> (:not_indexable, "[1,2]")
+  h[2].y -> (:not_indexable, "[2]")
+  h.data -> (:opaque_leaf, ".data")
+  h[1][1] -> (:not_indexable, "[1]")
+  marker h: (kind = "opaque",)
+  y tap h: (:TapResolution, :vector_tap, "the read labeled `h` is get_output(\"c\", :h) (tap `y`), and the leaf it names is declared Tuple{Symbol, Symbol} — a tap is one scalar, so step to a scalar field with `.name` and index steps, one tap per scalar (§14.10, D-276)")
+
+--- port StaticArraysCore.SMatrix{2, 2, Symbol, 4}: opaque true, leaf_types Type[StaticArraysCore.SMatrix{2, 2, Symbol, 4}], leaf_names [""]
+  h -> [:a :c; :b :d]
+  h[1] -> (:opaque_leaf, "[1]")
+  h[2] -> (:opaque_leaf, "[2]")
+  h[1,2] -> (:opaque_leaf, "[1,2]")
+  h[2].y -> (:opaque_leaf, "[2]")
+  h.data -> (:no_such_field, ".data")
+  h[1][1] -> (:opaque_leaf, "[1]")
+  marker h: (kind = "opaque",)
+  y tap h: (:TapResolution, :vector_tap, "the read labeled `h` is get_output(\"c\", :h) (tap `y`), and the leaf it names is declared StaticArraysCore.SMatrix{2, 2, Symbol, 4} — a tap is one scalar, so write one tap per component, each with an index step (§14.10, D-276)")
+
+--- port StaticArraysCore.SVector{2, Main.R02.Pt}: opaque false, leaf_types Type[Float64, Float64, Float64, Float64], leaf_names ["[1].x", "[1].y", "[2].x", "[2].y"]
+  h -> Main.R02.Pt[Main.R02.Pt(1.0, 2.0), Main.R02.Pt(3.0, 4.0)]
+  h[1] -> Main.R02.Pt(1.0, 2.0)
+  h[2] -> Main.R02.Pt(3.0, 4.0)
+  h[1,2] -> (:index_arity, "[1,2]")
+  h[2].y -> 4.0
+  h.data -> (:no_such_field, ".data")
+  h[1][1] -> (:not_indexable, "[1]")
+  marker h: (kind = "vector", shape = [2], element = (kind = "struct", fields = ["x", "y"]))
+  y tap h: (:TapResolution, :vector_tap, "the read labeled `h` is get_output(\"c\", :h) (tap `y`), and the leaf it names is declared StaticArraysCore.SVector{2, Main.R02.Pt} — a tap is one scalar, so write one tap per component, each with an index step (§14.10, D-276)")

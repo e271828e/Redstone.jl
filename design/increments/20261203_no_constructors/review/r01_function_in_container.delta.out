@@ -1,0 +1,27 @@
+
+--- Tuple{Gain,Float64}: opaque(Gain) true, leaf_types Type[Main.R01.Gain, Float64]
+  _leaf_values: Any[Main.R01.Gain(2.0), 1.0]
+  _embed at Float64 -> Tuple{Main.R01.Gain, Float64} isa W: true
+  _embed at ProbeDual -> Tuple{Main.R01.Gain, ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}} isa W: true
+
+--- NamedTuple (g=Gain, v=Float64): opaque(Gain) true, leaf_types Type[Main.R01.Gain, Float64]
+  _leaf_values: Any[Main.R01.Gain(2.0), 1.0]
+  _embed at Float64 -> @NamedTuple{g::Main.R01.Gain, v::Float64} isa W: true
+  _embed at ProbeDual -> @NamedTuple{g::Main.R01.Gain, v::ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}} isa W: true
+
+--- Holder{Gain,Float64}: opaque(Gain) true, leaf_types Type[Main.R01.Gain, Float64]
+  _leaf_values: Any[Main.R01.Gain(2.0), 1.0]
+  _embed at Float64 -> Main.R01.Holder{Main.R01.Gain, Float64} isa W: true
+  _embed at ProbeDual -> Main.R01.Holder{Main.R01.Gain, ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}} isa W: true
+
+--- build Tuple{Main.R01.Gain, Float64}
+  activations (Float64,): built
+  activations (Float64, ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}): built
+  activations (Float64, ForwardDiff.Dual{Redstone.LinearizeTag, Float64, 8}): built
+  linearize A = [-1.0;;]
+
+--- build Main.R01.Holder{Main.R01.Gain, Float64}
+  activations (Float64,): built
+  activations (Float64, ForwardDiff.Dual{Redstone.ProbeTag, Float64, 1}): built
+  activations (Float64, ForwardDiff.Dual{Redstone.LinearizeTag, Float64, 8}): built
+  linearize A = [-1.0;;]

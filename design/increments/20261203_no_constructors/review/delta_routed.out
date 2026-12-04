@@ -1,0 +1,16 @@
+Test Summary: | Pass  Total  Time
+leaves        |  217    217  0.8s
+  Dual sweep: 158 covered, 63 skipped, 118 refused at nominal, in 21.7 s
+Test Summary: | Pass  Total   Time
+build         |  592    592  57.7s
+Test Summary: | Pass  Total  Time
+diagnostics   | 1163   1163  2.7s
+Test Summary: | Pass  Total   Time
+readers       |  321    321  15.6s
+Test Summary: | Pass  Total   Time
+descriptor    |  933    933  11.4s
+Test Summary: | Pass  Total   Time
+linearize     |  196    196  23.7s
+Test Summary: | Pass  Total     Time
+selected      | 3422   3422  2m25.7s
+JULIA_LOAD_PATH="@" julia +1.13 -t auto --startup-file=no --check-bounds=yes   246.76s user 2.00s system 114% cpu 3:38.19 total

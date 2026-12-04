@@ -1133,3 +1133,75 @@ the store holds it whole.
 The reviewer's delta check of `d042debe` is in flight, resumed with its
 context intact.
 
+## 25. The delta check and the state at the tip, 2026-12-04
+
+The reviewer, resumed with its context intact, checked `d042debe` and
+`bec0aa3e`. Its report is `prototype/review_report_2.md`, and its probes'
+outputs carry the suffix `.delta.out` in `review/`. It found every fix
+sound: F1 with the fixer's sweep, F2, F3 with an `SMatrix` of `Symbol`s
+refused and an `SVector` of an isbits struct still stepped into, F5 with
+two cases where the new hint must fire and two where it must not, F8, F9
+and the three survivors' tests. The routed subset read 3422 of 3422 on
+the commit. The fixer had run the gate on the same code, so it was not
+run again.
+
+- **D1, the one new finding, stays open, as C10.** `_vector_tap_remedy`
+  still tells a whole tap on an `SArray` the walk stores whole, as
+  `SVector{2,Symbol}`, to write one tap per component with an index step,
+  which C9 now refuses. The reviewer's smallest fix lets that array fall
+  to the next branch, which offers `.name` steps, and those are refused
+  on it too. The right remedy for a whole tap on an opaque leaf is a
+  wording nobody has ruled, the case is a tap on a value that carries no
+  derivative, and one more round would cost a fixer, a gate and a fresh
+  reviewer for one sentence. It takes a loose fix, and it is on the
+  bullet. The reviewer adds that the same remedy offers "an index step"
+  alone on an `SArray` of structs, where a scalar needs `[k].x`. That
+  wording is older.
+
+The pipeline stops here, before the user's diff-verification, as the
+user asked. Nothing is pushed.
+
+| What | Commit |
+|---|---|
+| the docs, with D-507 | `5b09bd80` |
+| the annotation of D-263 | `2c4017ea` |
+| the record, the patch, the reports and the probes | `2ed877b0` |
+| the code | `6d9f7c47` |
+| the landing's record | `d1383ca0` |
+| the review and its rulings | `21f64677` |
+| the fixes' spec sentences | `bec0aa3e` |
+| the fix commit | `d042debe` |
+| the fix's record | `d47d9d57` |
+
+The walk refusals' commits `8f16d269`, `079731e6`, `06c7b97d` and
+`b73c07c7` sit among these, so a push of master carries both arcs.
+
+**For the user's review**, each the coordinator's ruling under the
+delegation or a question it left alone:
+
+- C1, the condition's root-input entry left as on master (section 13).
+- C2 to C8 (section 15). C3 changes §7.1's paragraph and annotates
+  D-094, and C7 leaves two sentences that are now only partly true.
+- C9, an `SArray` the walk stores whole takes no index step (section
+  23). On the parent each `Symbol` of an `SVector` of them was a leaf
+  with its own name and column.
+- F7, a singleton at depth is a miss (section 23).
+- C10, D1 left for a loose fix.
+
+**Handed on**, each on the bullet until it has a home:
+
+- `probe_value` in Appendices A and B, the API page and a docstring, to
+  the API audit (F4).
+- D1, and the `InternalInvariant` of an unpinned `Ptr` producer wired
+  into a `Pinned` entry, as loose fixes.
+- A tuple's slot spelled `2` in a diagnostic, which no selector takes,
+  to the increment in which an address resolves to a location.
+
+**What is left**: the user's diff-verification, the push, and the
+clearing of the scratch. The scratch is section 22's list, with the
+worktree `no_constructors_fix`, `no_constructors_fix_probes/`,
+`no_constructors_fix_notes.md`, `no_constructors_fix_prompt.md` and
+`no_constructors_fix.patch` added. This folder holds a copy of everything
+the record rests on. No agent of this increment is running, and a
+successor needs none of them.
+

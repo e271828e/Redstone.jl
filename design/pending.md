@@ -70,25 +70,26 @@ item changes what the spec says, the spec edit is part of the item.
   on 2026-12-03, and the record holds the rulings N1 to N9. The increment
   supersedes D-503 and D-505, amends D-501, carries the `Char` field's
   refusal and stands in for the constructor check of the bullet above.
-  Stage reached: the docs have landed as `5b09bd80`, with D-507, and
-  `2c4017ea`, the record as `2ed877b0`, and the code, with the gate at
-  11661 of 11661 on the real tree and the examples at 344 of 344. The
-  code commit retired the parked bullet "The root input's probe value",
-  whose findings went with the zero-argument arm and the lift's frame.
-  Beside the readings, the
-  rulings drop the static-array clause of D-506's storage check, make
-  every static array but an `SArray` a struct to the selectors and the
-  descriptor, and lift a root input to linearization's default operating
-  point through the store. The same lift at a condition's root-input
-  entry met a seam in trim and stays as on master, on the coordinator's
-  ruling C1. The user delegated the pipeline up to their
-  diff-verification, and nothing is pushed before it. The session
-  `signal-types-handover2` coordinates, and its rulings C2 to C8 wait
-  for the user's review with C1. Left: the cold review, its fixes and
-  the delta check. Section 12 of the record has the round's rulings,
-  section 15 the rebase, the amendment and the coordinator's rulings,
-  sections 16 to 20 what lands, and section 21 the cold review's
-  charter. The record is
+  Stage reached: the arc is built and reviewed, and it waits for the
+  user's diff-verification. The docs landed as `5b09bd80`, with D-507,
+  the code as `6d9f7c47`, and the cold review's fixes as `d042debe`, with
+  the gate at 11697 of 11697 and the examples at 344 of 344. The
+  reviewer's delta check found the fixes sound. The code commit retired
+  the parked bullet "The root input's probe value". The user delegated
+  the pipeline up to their diff-verification, and nothing is pushed. The
+  session `signal-types-handover2` coordinated, and its rulings C1 to
+  C10 wait for the user's review: section 25 of the record lists them,
+  with C9, under which an `SArray` of elements that are not isbits takes
+  no index step, and the review's F7, a singleton at depth as a miss.
+  Handed on, and kept here until each has a home: `probe_value` is in
+  neither Appendix A, Appendix B nor the API page and has no docstring,
+  which the API audit takes; the vector tap's remedy offers index steps
+  on an `SArray` the walk stores whole (D1), and an unpinned `Ptr`
+  producer wired into a `Pinned` entry raises an `InternalInvariant`,
+  two loose fixes; and a diagnostic spells a tuple's slot as `2`, which
+  no selector takes, for the increment below. Left: the user's
+  diff-verification, the push and the clearing of the scratch. The
+  record is
   `design/increments/20261203_no_constructors/notes_no_constructors.md`.
   It precedes the API audit for the reason the bullet above gives.
 - **An address resolves to a location** (§14.4, §14.10, D-276, D-424). A
