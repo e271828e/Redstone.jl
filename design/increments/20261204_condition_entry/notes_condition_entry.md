@@ -660,3 +660,82 @@ section 20 is next, in a scratch worktree of its own at
 `../Redstone.jl-worktrees/condition_entry_review_probes/` and its notes
 in `../Redstone.jl-worktrees/condition_entry_review_notes.md`. The
 prototype's worktree and probes stay until the scratch is cleared.
+
+## 22. The cold review and its rulings, 2026-12-04
+
+The review ran on `da4bd812` in its own worktree. Its report is
+`review/report_1.md`, with its launch prompt beside it. Its probes and
+mutants are in `../Redstone.jl-worktrees/condition_entry_review_probes/`
+until the scratch is cleared.
+
+**What it found sound.** The gate reads 11947 of 11947. Over 284 cases
+on the four homes, two activations and both paths, the two ways of
+applying a plan land `===` values or the same diagnostic. `_carries`
+threw on none of 35 kinds of value. The default operating point lands
+what `_embed` landed, for ten kinds of root input. No other `convert`
+on a write path crosses a scalar. Of its 18 mutants, 9 went red.
+
+**The findings and the coordinator's rulings.**
+
+- **F1, accepted.** No test pins that the pinned refusal runs before the
+  conversion. With the check moved after it, a `convert` that drops the
+  partials lands a decision as a constant in a frozen field, with no
+  error. The fix adds the pin. U11's stated reason for the order did not
+  hold: the hint survives the move. The order guards the conversion
+  that succeeds by dropping partials, and D-509's Rationale and §14.3
+  now say so.
+- **F2, accepted.** No test pins U2's assertion on either path. Without
+  it the dynamic walk throws a raw `MethodError` from inside the store's
+  write. The fix pins a `convert` that returns another type, at
+  resolution and on a later value in the specialized `apply!`.
+- **F3, accepted.** No test pins that only a `MethodError` on the entry's
+  own arguments is `:unconvertible`. The fix pins a `NamedTuple` with a
+  `Symbol` field as framed.
+- **F4, accepted.** No test pins the three exceptions `_passes_frame`
+  passes, at resolution or on the hot path. The fix pins an
+  `InterruptException` arriving raw on both.
+- **F5, the wording kept and the limit recorded.** A `Dual` of the
+  activation's tag and another width throws from inside ForwardDiff's
+  `Partials` conversion with no `Dual` among the error's arguments, so
+  the frame carries no clause. Nothing false is said where the clause
+  fires. An arm for that case would rest on ForwardDiff's internals. A
+  comment at the clause states the limit.
+- **F6, ruled as C2: the `Dual` test reads a `Union` parameter through
+  its members.** A `Vector{Union{Nothing,D8}}` read as a constant, and
+  the frame told it that its type declares no `Dual`. D-509's "a type
+  parameter at any depth carries one" reads naturally as covering it,
+  so the code conforms: such a value takes step 3. A parameter that is
+  itself a `Dual` type, an abstract one included, carries one too. The
+  entry and §14.3 name the `Union`'s members. The user is told, since
+  the review called it a change of the rule.
+- **F7, accepted.** `companions/linearization_walkthrough.md` quoted the
+  removed `Authored` method and described one converter per leaf. Its
+  section 4.3 is rewritten around the first step.
+- **F8, accepted.** §14.7 and `trim!`'s docstring listed no throw of a
+  conversion. A refused later iterate arrives as the conversion's frame,
+  names no evaluation and leaves the simulation as it was. Both now say
+  so.
+- **F9, accepted as sized.** Three test names cite D-507 for the entry's
+  rule and take D-509. Two source comments gain D-509 beside D-507.
+- **F10, accepted.** A comment naming §14.3's "converter table", and
+  three spec sentences: the `:unconvertible` check, the dynamic plan's
+  "converted values" and Appendix C's "build" on the frame's row.
+- **The bits-leaf arm of `_carries`**, whose mutant survived. The fix
+  adds a pin on a bits struct that holds a `Dual` in a field no
+  parameter names.
+
+**Survivors accepted.** The `V <: S` arm of `_carries` dropped, which
+differs only for a `Dual` that is not a bits type. The `_embed` restored
+at the default operating point, which changes no result.
+
+**The latency**, which section 16 left to the review. In a fresh
+process, the first `compile_plan` of a seven-leaf tree takes 0.476 s
+against 0.398 s on the parent, a rise of 78 ms or 20%. The first
+specialized `apply!` takes 52.8 ms against 56.9 ms. The cost is paid
+once per condition shape. No ruling changes on it, and the user is
+told.
+
+**The docs fixes** landed as their own commit, named in section 23 when
+the fix lands. The fixer takes the tests, C2 and the comments, in a
+scratch worktree at `../Redstone.jl-worktrees/condition_entry_fix`.
+
