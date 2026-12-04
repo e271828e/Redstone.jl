@@ -24164,7 +24164,9 @@ declared type throws, and the throw is framed.
 The activation's `Dual` bound for a type that holds none is refused on the
 types, before any conversion runs, because a conversion may succeed by
 dropping the partials. The decision would then land as a constant in a
-frozen field, with no error.
+frozen field, with no error. The refusal reads the value's type, so it
+misses a container that does not name the activation's `Dual`, such as a
+`Vector{Any}` or a vector of the abstract `Dual`.
 
 ForwardDiff's `convert` checks no tag. A `Dual` of another tag bound for
 the activation's scalar throws a `MethodError` from inside ForwardDiff,
