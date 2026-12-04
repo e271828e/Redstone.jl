@@ -1013,21 +1013,31 @@ function build_port_type_refusals()
         @test length(only(pinning_consumers(err.structure))) == 1
     end
 
-    @testset "an abstract co-consumer that walks a root input no type walks from is refused as on a wire, and a consumer pins it when its own entry refuses to walk (§8.2, §13.9, D-506)" begin
+    @testset "an abstract co-consumer that walks a root input no type walks from is refused as on a wire, and a consumer pins it when its entry refuses its own declaration retyped (§8.2, §13.9, D-506)" begin
         both = (Float64, ProbeDual)
         pair, table = FloatBoundPair{Float64}, BoundTable{Float64,Vector{Float64}}
         # Pinned by declaration and by tier, at an abstract array entry and at
-        # the handle's own supertype, at nominal and at both activations.
+        # the handle's own supertype, and a type with no scalar parameter, at
+        # nominal and at both activations.
         for (pinning, co_consumer, declared, observed) in (
                 (PinnedProbed{pair}(), Probed{AbstractVector{Float64}}(), AbstractVector{Marker}, pair),
                 (DProbed{pair}(), Probed{AbstractVector{Float64}}(), AbstractVector{Marker}, pair),
                 (PinnedProbed{table}(), Probed{AbstractBoundTable{Float64}}(), AbstractBoundTable{Marker}, table),
-                (PinnedProbed{pair}(), Probed{StaticVector{2,Float64}}(), StaticVector{2,Marker}, pair)),
+                (PinnedProbed{pair}(), Probed{StaticVector{2,Float64}}(), StaticVector{2,Marker}, pair),
+                (Probed{Pose3}(), Probed{AbstractVector{Float64}}(), AbstractVector{Marker}, Pose3)),
             activations in ((), both)
             d = only(diagnostics(failure(() -> build(cofed(pinning, co_consumer); activations))))
             @test d isa WalkingFaceAtFrozenEntry && path(d) == "d" && d.face === :q
             @test d.producer_path == "" && d.producer_port === :in && d.leaf === nothing
             @test d.declared === declared && d.observed === observed
+        end
+        # The wire of a type with no scalar parameter, which its entry walks.
+        for activations in ((), both)
+            model = Group((; a = PoseOut(), b = Probed{AbstractVector{Float64}}()); local_wires = ("a/pose" => "b/q",))
+            d = only(diagnostics(failure(() -> build(model; activations))))
+            @test d isa WalkingFaceAtFrozenEntry && path(d) == "b" && d.face === :q
+            @test d.producer_path == "a" && d.producer_port === :pose && d.leaf === nothing
+            @test d.declared === AbstractVector{Marker} && d.observed === Pose3
         end
         # `Pinned` on the entry, a discrete consumer, and an entry the declared
         # type satisfies at any scalar build at both activations.
@@ -1035,15 +1045,16 @@ function build_port_type_refusals()
                             Probed{AbstractVector{<:Real}}())
             @test build(cofed(PinnedProbed{pair}(), co_consumer); activations = both) isa Build
         end
-        # A consumer pins it when its own entry refuses to walk, by `Pinned` or by
-        # its tier, read directly and through the descriptor; an entry the
-        # declared type satisfies at any scalar pins nothing.
+        # A consumer pins it when its entry refuses its own declaration retyped
+        # to the scalar, as a `Pinned` or discrete entry does, read directly and
+        # through the descriptor; an entry the declared type satisfies at any
+        # scalar pins nothing.
         for (co_consumer, paths) in ((PinnedProbed{AbstractVector{Float64}}(), ["c", "d"]),
                                      (DProbed{AbstractVector{Float64}}(), ["c", "d"]),
                                      (Probed{AbstractVector{<:Real}}(), ["c"]),
                                      # A bound that excludes the scalar pins a root
                                      # input that walks, yet is not named here, as the
-                                     # entry does not walk itself: the recorded limit (D-506).
+                                     # walk leaves the entry unchanged: the recorded limit (D-506).
                                      (Probed{AbstractVector{<:AbstractFloat}}(), ["c"]))
             cofed_build = build(cofed(PinnedProbed{pair}(), co_consumer))
             @test [consumer.path for consumer in only(pinning_consumers(cofed_build.structure))] == paths

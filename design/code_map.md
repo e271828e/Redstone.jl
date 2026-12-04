@@ -168,7 +168,7 @@ Spec: §11.2, §11.4, §11.6, §14.4.
   linearize.jl's unseedable refusal, at its activation's scalar, share it
   (§8.2, §13.7, §13.9, D-168, D-468). A root input no type walks from keeps
   its declared type in `_root_input_cell`, and an entry pins it when the entry
-  refuses to walk itself, by `Pinned` or by its tier (D-506).
+  refuses its own declaration retyped to the activation's scalar (D-506).
 - The layout, with the root-input meet (D-168, D-236), `IllegalPortType`'s
   four layout arms, `:mutable` and `:primitive` read off leaves.jl's
   `unstorable_position` (D-237, D-507), and its two stop-request arms (D-316),
@@ -671,10 +671,10 @@ D-256, D-261, D-268, D-270, D-315.
   either marker, and `AlgebraicCycle`'s message naming the mark among its
   exits.
 - `IllegalPortType`'s `:scalar_bound`, whose message names two cures, a bound
-  widened to `Real` and `Pinned`, and `WalkingFaceAtFrozenEntry`'s arm for a
-  pinned producer no type walks from at an abstract entry that walks, read
-  off the payload, with a branch for a root input, which takes its type from
-  the consumers that pin it (D-506).
+  widened to `Real` and `Pinned`, and `WalkingFaceAtFrozenEntry`'s arm for
+  an abstract entry that walks fed by a producer that does not follow the
+  scalar, chosen off the payload by whether the entry walks, with a branch
+  for a root input, which takes its type from its concrete consumers (D-506).
 - `InternalInvariant`.
 - `IllegalPortType`'s `:primitive`, whose message names the type at the
   position it reads off leaves.jl's `unstorable_position` (§4.3, D-507).
@@ -861,8 +861,8 @@ D-455, D-460, D-461.
     written, for the walk's refusal in assembly.jl (§8.2). `_walked_type` is
     `retype`, or `nothing` where a bound among the parameters refuses the
     scalar. The structure walk's `:scalar_bound`, `_root_input_cell`,
-    `pinning_consumers`, linearize.jl's `u` tap, `_accepts_wire`'s abstract
-    arm and `WalkingFaceAtFrozenEntry`'s message read it.
+    `pinning_consumers`, linearize.jl's `u` tap and `_accepts_wire`'s
+    abstract arm read it.
   - `retype_value` is the value counterpart of `retype`, over `_leaf_values`.
   - `_holds_marker` finds either marker below the top, and
     `_marker_without_type` either marker with no one type under it (§8.2).

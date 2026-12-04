@@ -536,8 +536,8 @@ end
 # Design: §8.2, §13.7, §13.9, §14.10, D-168, D-468, D-506.
 # Each root input's pinning consumers, in the order of `structure.root_inputs`:
 # the consumer faces the root input feeds whose entry refuses its type walked to
-# `T`, D-168's meet, or refuses to walk itself where no type walks from the root
-# input, in walk order and declaration order. A discrete consumer pins by tier,
+# `T`, D-168's meet, or refuses its own declaration retyped to `T` where no type
+# walks from the root input, in walk order and declaration order. A discrete consumer pins by tier,
 # its entry read as written, and a continuous one by declaration, a `Pinned`
 # entry or an abstract one that admits no `T`. It reads the `Structure` alone,
 # so `show`, the descriptor and a failure past the structure step share it.
@@ -552,8 +552,9 @@ function pinning_consumers(structure::Structure, ::Type{T} = ProbeDual) where {T
             isempty(producer_path) || continue
             k = findfirst(==(root_face), structure.root_inputs)
             # Where no type walks to `T`, the entry's own walk stands in: an entry
-            # pins when it refuses to walk itself, by `Pinned` or by its tier. An
-            # abstract entry whose bound excludes the scalar is not named, the
+            # pins when it refuses its own declaration retyped to `T`. An entry
+            # the walk leaves unchanged is never named, so neither an abstract
+            # entry whose bound excludes the scalar nor a `Union` is, the
             # recorded limit (D-506).
             candidate = walked_types[k] !== nothing ? walked_types[k] :
                         _walked_type(T, declared_at(u_types, entry.instance, entry.tier)[face])

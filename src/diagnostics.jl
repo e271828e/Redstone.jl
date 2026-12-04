@@ -463,7 +463,7 @@ message(d::WireTypeMismatch) =
      _at_port(d.producer_path, d.producer_port)) *
     "::$(d.observed)"
 
-"§6.1, §8.2, D-506: a walking producer leaf feeding a pinned entry leaf of a continuous consumer, or a pinned producer no type walks from feeding an abstract entry that walks."
+"§6.1, §8.2, D-506: a walking producer leaf feeding a pinned entry leaf of a continuous consumer, or a producer that does not follow the scalar feeding an abstract entry that walks."
 Base.@kwdef struct WalkingFaceAtFrozenEntry <: Diagnostic
     path::String                             # the consumer
     face::Symbol                             # its entry
@@ -474,20 +474,24 @@ Base.@kwdef struct WalkingFaceAtFrozenEntry <: Diagnostic
     observed::Any                            # the producer's declaration there, at the marker
 end
 path(d::WalkingFaceAtFrozenEntry) = d.path
-# The other direction, read off the payload: an abstract entry that walks, fed
-# by a pinned producer whose bound leaves no type to walk to (D-236), or by a
-# root input of such a type, which its concrete consumers pin (D-506).
+# Does an entry read at the marker walk? `retype` puts the marker scalar at each
+# position that follows the scalar, so the entry walks where one sits among its
+# parameters.
+_entry_walks(P) = P === Marker || P isa DataType && any(_entry_walks, P.parameters) ||
+                  P isa Core.TypeofVararg && isdefined(P, :T) && _entry_walks(P.T)
+# The other direction, chosen by the entry: an abstract entry that walks, fed by
+# a producer that does not follow the scalar, pinned with a type that cannot or
+# of a type with no scalar parameter, or by a root input of either kind (D-236,
+# D-506).
 function message(d::WalkingFaceAtFrozenEntry)
-    d.leaf === nothing && _walked_type(Marker, d.observed) === nothing &&
+    d.leaf === nothing && _entry_walks(d.declared) &&
         return _at_port(d.path, d.face) * " is declared $(d.declared), which walks with the " *
                "activation, but " *
                (isempty(d.producer_path) ?
-                "root input `$(d.producer_port)` takes $(d.observed) from its concrete " *
-                "consumers, which pin it," :
-                "$(_at_port(d.producer_path, d.producer_port)) declares $(d.observed) there, " *
-                "pinned,") *
-               " and no type walks from it — mark the entry `Pinned`, or declare it so that " *
-               "the pinned type satisfies it at every activation (§6.1, §8.2, D-506)"
+                "root input `$(d.producer_port)` takes $(d.observed) from its concrete consumers," :
+                "$(_at_port(d.producer_path, d.producer_port)) declares $(d.observed) there,") *
+               " a type that does not follow the scalar — mark the entry `Pinned`, or declare " *
+               "it so that this type satisfies it at every activation (§6.1, §8.2, D-506)"
     _at_port(d.path, d.face) *
     (d.leaf === nothing || isempty(d.leaf) ? "" : " at leaf `$(d.leaf)`") *
     " is declared $(d.declared), frozen, but $(_at_port(d.producer_path, d.producer_port)) " *

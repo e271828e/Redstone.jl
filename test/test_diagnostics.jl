@@ -1482,25 +1482,29 @@ function diagnostics_kind_set()
               occursin("cannot retype: a bound among its type parameters refuses the scalar", rendered) &&
               occursin("widen it to admit any `Real` and the entry walks", rendered) &&
               occursin("otherwise mark the entry `Pinned`", rendered)
-        # A pinned producer no type walks from, at an abstract entry that walks,
-        # is the walk clause's other direction, named as such (§6.1, D-236).
-        rendered = message(WalkingFaceAtFrozenEntry(path = "b", face = :q, producer_path = "a",
-                                                     producer_port = :o, leaf = nothing,
-                                                     declared = AbstractMatrix{Marker},
-                                                     observed = Diagonal{Float64,Vector{Float64}}))
-        @test occursin("which walks with the activation, but `a/o` declares", rendered) &&
-              occursin("pinned, and no type walks from it — mark the entry `Pinned`, or " *
-                       "declare it so that the pinned type satisfies it at every activation " *
-                       "(§6.1, §8.2, D-506)", rendered)
-        # At a root input the type comes from the consumers that pin it (D-506).
-        rendered = message(WalkingFaceAtFrozenEntry(path = "d", face = :q, producer_path = "",
-                                                     producer_port = :in, leaf = nothing,
-                                                     declared = AbstractMatrix{Marker},
-                                                     observed = Diagonal{Float64,Vector{Float64}}))
-        @test startswith(rendered, "`d/q` is declared") &&
-              occursin("which walks with the activation, but root input `in` takes ", rendered) &&
-              occursin(" from its concrete consumers, which pin it, and no type walks from it — " *
-                       "mark the entry `Pinned`, or declare it", rendered)
+        # A producer that does not follow the scalar, at an abstract entry that
+        # walks, is the walk clause's other direction, chosen by the entry: a
+        # pinned type that cannot follow it, or one with no scalar parameter, on
+        # a wire as at a root input (§6.1, D-236, D-506).
+        for observed in (Diagonal{Float64,Vector{Float64}}, Pose3)
+            rendered = message(WalkingFaceAtFrozenEntry(path = "b", face = :q, producer_path = "a",
+                                                         producer_port = :o, leaf = nothing,
+                                                         declared = AbstractMatrix{Marker},
+                                                         observed = observed))
+            @test occursin("which walks with the activation, but `a/o` declares ", rendered) &&
+                  occursin(" there, a type that does not follow the scalar — mark the entry " *
+                           "`Pinned`, or declare it so that this type satisfies it at every " *
+                           "activation (§6.1, §8.2, D-506)", rendered)
+            # At a root input the type comes from its concrete consumers.
+            rendered = message(WalkingFaceAtFrozenEntry(path = "d", face = :q, producer_path = "",
+                                                         producer_port = :in, leaf = nothing,
+                                                         declared = AbstractMatrix{Marker},
+                                                         observed = observed))
+            @test startswith(rendered, "`d/q` is declared") &&
+                  occursin("which walks with the activation, but root input `in` takes ", rendered) &&
+                  occursin(" from its concrete consumers, a type that does not follow the scalar — " *
+                           "mark the entry `Pinned`, or declare it", rendered)
+        end
         # The abstract arm's walking producer keeps the frozen entry's text.
         @test occursin("frozen, but", message(WalkingFaceAtFrozenEntry(
             path = "b", face = :q, producer_path = "a", producer_port = :o, leaf = nothing,
