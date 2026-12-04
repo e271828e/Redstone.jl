@@ -1505,6 +1505,13 @@ function diagnostics_kind_set()
                   occursin(" from its concrete consumers, a type that does not follow the scalar — " *
                            "mark the entry `Pinned`, or declare it", rendered)
         end
+        # The entry walks where the marker sits among its parameters, at any
+        # depth and in a variadic tail; `retype` enters no `Union`, `UnionAll`
+        # or bare `Vararg`.
+        @test _entry_walks(Tuple{Vararg{Marker}}) && _entry_walks(Tuple{Vararg{Marker,2}}) &&
+              _entry_walks(AbstractVector{SVector{2,Marker}})
+        @test !_entry_walks(Tuple{Vararg}) && !_entry_walks(Union{Marker,Nothing}) &&
+              !_entry_walks(AbstractVector{<:Real})
         # The abstract arm's walking producer keeps the frozen entry's text.
         @test occursin("frozen, but", message(WalkingFaceAtFrozenEntry(
             path = "b", face = :q, producer_path = "a", producer_port = :o, leaf = nothing,

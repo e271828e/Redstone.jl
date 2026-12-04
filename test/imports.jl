@@ -46,7 +46,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
     UninitializedInputs, UnknownFaceSelection, UnknownPort, UserCodeFraming,
     WALK_FACES, WalkingFaceAtFrozenEntry, WireTypeMismatch, WriterStatus,
     _accepts, _accepts_wire, _walked_type, _port_type, _bump, _check_handler, _check_root_faces, _check_transparent,
-    _check_wire_shape,
+    _check_wire_shape, _entry_walks,
     _children, _container_fields, _contract, _element_keys, _elements, _is_container,
     _declares, _declares_workspace, _holds_marker, _kind, _leaf_values, _cell_key, _compile_feed, _compile_reads, _gates, _heartbeat,
     _fire!, _frame_at, _frames_fit, _frames_to, _grid_report, _last_frame, _nearest, _prime_powers, _rounded_quotient, _guards!, _mflatten_expr, _mreconstruct_expr, _ports, _projects!,

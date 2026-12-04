@@ -537,12 +537,12 @@ end
 # Each root input's pinning consumers, in the order of `structure.root_inputs`:
 # the consumer faces the root input feeds whose entry refuses its type walked to
 # `T`, D-168's meet, or refuses its own declaration retyped to `T` where no type
-# walks from the root input, in walk order and declaration order. A discrete consumer pins by tier,
-# its entry read as written, and a continuous one by declaration, a `Pinned`
-# entry or an abstract one that admits no `T`. It reads the `Structure` alone,
-# so `show`, the descriptor and a failure past the structure step share it.
-# `ProbeDual` stands for "a `Dual`"; `linearize` passes its own scalar, the one
-# its activation's cells follow.
+# walks from the root input, in walk order and declaration order. A discrete
+# consumer pins by tier, its entry read as written, and a continuous one by
+# declaration, a `Pinned` entry or an abstract one that admits no `T`. It reads
+# the `Structure` alone, so `show`, the descriptor and a failure past the
+# structure step share it. `ProbeDual` stands for "a `Dual`"; `linearize`
+# passes its own scalar, the one its activation's cells follow.
 function pinning_consumers(structure::Structure, ::Type{T} = ProbeDual) where {T}
     pinning = [@NamedTuple{path::String, port::Symbol, tier::Tier}[] for _ in structure.root_inputs]
     walked_types = [_walked_type(T, root_type) for root_type in structure.root_types]
