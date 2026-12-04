@@ -26,15 +26,14 @@ and control, but the formalism is domain-neutral.
 - Checkpoint and restore of a stopped simulation, checked against its
   deployment.
 - Real-time pacing against the wall clock, with pause and resume.
+- Structured diagnostics from a closed set of kinds, reported where the
+  mistake was made.
 - A standard component library: integrators and limited integrators, lags,
   linear systems in `s` and `z`, relays, delays, noise, and PID and LQR tracking
   controllers with anti-windup, hold and bumpless engage.
-- Structured diagnostics from a closed set of kinds, reported where the
-  mistake was made.
 
-The browser inspector is in progress in a separate package,
+A browser-based model inspector is in development as a separate package,
 [RedstoneInspector.jl](https://github.com/e271828e/RedstoneInspector.jl).
-The live inspector and the cockpit come after the first release.
 
 ## Status
 
