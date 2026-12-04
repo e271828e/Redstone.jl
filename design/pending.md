@@ -106,16 +106,36 @@ item changes what the spec says, the spec edit is part of the item.
   on 2026-12-03, and the record holds the rulings N1 to N9. The increment
   supersedes D-503 and D-505, amends D-501, carries the `Char` field's
   refusal and stands in for the constructor check of the bullet above.
-  Stage reached: the analysis is recorded with its probes, the rulings,
-  the two readings the prototype tests and the amendment's agreed draft.
-  The prototype is in flight in `../Redstone.jl-worktrees/no_constructors`,
-  cut at the walk refusals' code commit `9681d307`, and the readings round
-  with the user comes next. The amendment lands after that round and
-  before the code commit, with a log entry after D-506. The session
-  `signal-types` handed over on 2026-12-03 before the launch. Section 10
-  of the record is the handover and section 11 the launch. The record is
+  Stage reached: the prototype is built in
+  `../Redstone.jl-worktrees/no_constructors`, cut at the walk refusals'
+  code commit `9681d307`, and it passed the gate with every mutant red.
+  The user ruled the readings round on 2026-12-04, and section 12 of the
+  record holds the rulings. Beside the readings, the static-array clause
+  of D-506's storage check goes, every static array but an `SArray` is a
+  struct to the selectors and the descriptor as it is to the store, and a
+  root input's value is lifted to an activation by the store and not by
+  `convert`. The prototyper is revising the worktree to the rulings. Left
+  after its report: the rebase on the walk refusals' review fix, the
+  amendment as the docs commit with a log entry after D-506, the record
+  for the user, the patch, and the cold review. Section 10 of the record
+  is the handover and section 11 the launch. The record is
   `design/increments/20261203_no_constructors/notes_no_constructors.md`.
   It precedes the API audit for the reason the bullet above gives.
+- **An address resolves to a location** (§14.4, §14.10, D-276, D-424). A
+  read selector and a seeded tap are to resolve their leaf address once
+  to the leaf's place in the signal table, which the cell's address and
+  type determine. A read then loads the leaf, or gathers the sub-value
+  alone, and a seed stores into one slot. Today a read gathers the whole
+  cell and steps into the value, and the seed of a component gathers the
+  cell, replaces the element and scatters it back. A `Float64` leaf at
+  any depth of a root input then takes a seed, a tuple's element takes an
+  index step, and every leaf has one address. The user ruled on
+  2026-12-04 that this is an increment of its own, after the one above.
+  Stage reached: the analysis and the proposal are recorded, no point of
+  the proposal is ruled by name, and no probe or prototype exists. The
+  record is
+  `design/increments/20261204_leaf_locations/notes_leaf_locations.md`. It
+  precedes the API audit for the reason the bullets above give.
 - **The API audit.** The API is reviewed as a whole before the release: the
   friction review first, then the exported-name audit. Until the second
   runs the module exports nothing (D-226). It decides the export list, the

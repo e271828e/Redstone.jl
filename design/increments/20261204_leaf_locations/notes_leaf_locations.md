@@ -1,0 +1,241 @@
+# Notes: an address resolves to a location
+
+The record of the analysis and the proposal that precede this increment's
+prototype. The session `signal-types-handover` drafted it on 2026-12-04,
+out of the readings round of
+`../20261203_no_constructors/notes_no_constructors.md`, whose section 12
+holds the rulings this record leans on. No prototype exists and no probe
+ran for this increment. The code was read at `da0b68cb`, and the line
+numbers below are that tip's. This increment follows that one and starts
+from its landed code.
+
+## 1. What the discussion found
+
+**Where a signal lives.** Each activation's `Layout` (`src/build.jl:354`)
+keeps one address per signal, a `CellAddr{P,K}` (`src/store.jl:11`). It
+holds the signal's type `P` and `K` base offsets, one per leaf type that
+`P` contains. The table holds leaves alone, one buffer per leaf type. The
+slot of a leaf is recorded nowhere. It follows from `P` by the walk: the
+builders `_mreconstruct_expr` and `_mflatten_expr` (`src/leaves.jl:182`,
+`:199`) keep one running count per leaf type and index each leaf as
+`buffer<k>[offsets[k] + n]`.
+
+**How a read works.** A selector resolves to a `CellRead{A,C}`, the
+cell's address with the step chain `C` in its type. Reading it gathers
+the whole cell and steps into the value (`src/readers.jl:667`):
+
+```julia
+_read(entry::CellRead{A,C}, store) = walk_steps(gather_cell(store, entry.addr), Val(C))
+```
+
+For a `Pose{T}` of an `SVector{3,T}` and an `SVector{4,T}`,
+`get_output("kin", "pose.q[2]")` reads seven slots, rebuilds three
+values, and keeps one leaf. On master the rebuild calls each type's
+constructor. The state reads have the same shape on the flat state
+buffer. A logged snapshot is read the same way (`src/sim.jl:3029`).
+
+**How a seed works.** Linearization seeds one scalar at a time
+(`src/linearize.jl:606` to `:614`). A state's site is an index, and the
+seed is `exec.xbuf[site] = seed`. A scalar root input is scattered whole.
+A component of a root input goes the long way:
+
+```julia
+cell = gather_cell(exec.store, site.addr)
+scatter_cell!(exec.store, site.addr, Base.setindex(cell, seed, k))
+```
+
+`Base.setindex` is StaticArrays' non-mutating form, whose body is
+`typeof(a)(tuple(...))`. For an `SArray` that is StaticArrays' own
+constructor. For a `FieldVector` it is the author's. The other
+increment's probe `s01_read_effects` measured the result on a normalizing
+`FieldVector` at `(0.6, 0.8, 0)` with `in[1]` and `in[2]` seeded:
+`D = [0.4096 −0.48; −0.3072 0.36; 0 0]`, where an `SVector` gives the
+identity. The first seed is projected, the second seed overwrites a
+partial the first produced, and the constructor projects again. The
+matrix is neither the identity nor `I − ppᵀ`, and it depends on the
+seeds' order.
+
+**Every other writer writes a whole value.** A stage's outputs, a staged
+root input, an authored condition, the build's probe values, the lift of
+the operating point and a scalar seed all scatter a complete value, one
+store per leaf. A port is atomic (D-036), so a stage never has a part to
+write. The component seed is the one writer of a part.
+
+**Three gaps in how a leaf is addressed.**
+
+- *The index step is wider than the spec.* §14.4 says "An index step
+  needs an `SArray`", and `resolve_leaf` (`src/readers.jl:502`) admits
+  any `StaticArray`. That is how a `FieldVector` came to be seeded. The
+  other increment conforms the code and makes every static array but an
+  `SArray` a struct.
+- *A tuple's element has no address.* An index step is refused on a
+  tuple as `:not_indexable`, and a `.name` step needs a field named by a
+  symbol, which a tuple has none of. The naming walk spells the element
+  `q.2`, which no selector accepts. A tuple can be read whole and no
+  further.
+- *A seeded tap takes one index step and no `.name` step* (D-424,
+  `_check_seedable`, `src/linearize.jl:517`). D-424 gives one reason: "A
+  seed is a `Float64` direction written into a whole cell or one `SArray`
+  component, and there is no lens into a struct's fields". The entry says
+  of itself that it records the limits as the code states them and
+  decides nothing new.
+
+**A struct root input could not be linearized at all.** The operating
+point was lifted through `convert`, which a plain parametric struct has
+no method for, so it failed as `:unconvertible`. The other increment's
+ruling on the lift cures it, and a seed inside a struct needs that.
+
+## 2. The proposal
+
+**The principle.** The build fixes each cell's address, and the cell's
+type fixes the slot of each of its leaves. So an address, a cell with a
+step chain, resolves once to a location in the table. A read and a seed
+both go through that location.
+
+**One location function.** From the cell's type and the chain it gives
+the leaf's place in walk order, then the buffer of the leaf's type and
+the leaf's rank among the leaves of that type. For `Pose{T}` and the
+chain `(:q, (2,))`: the step `:q` skips the three leaves of `r`, the step
+`(2,)` adds two, and the leaf is the fifth. A sketch, not built:
+
+```julia
+p = flat_position(P, chain)                  # the leaf's place in walk order
+L = leaf_types(P)[p]                         # its type
+n = count(==(L), leaf_types(P)[1:p])         # its rank among the leaves of that type
+buffer_of(L)[addr.offsets[j] + n]            # j: the index of L among the cell's leaf types
+```
+
+The generated gather keeps this same count as it emits each load.
+
+**A direct seed.** One store into one slot. The site is plain data, a
+buffer and a slot, as a state's site is an index. No value of the cell's
+type is built, so no constructor runs, StaticArrays' or an author's.
+
+**A direct read.** A chain that ends on a scalar is one load. A chain
+that ends on a sub-value gathers that sub-value alone: the gather's
+builder takes its running counts as an argument, so it is started at the
+leaves that come before the sub-value and given the sub-value's type. A
+state read takes the same form on the flat buffer. The seed's read of a
+site's value is the scalar case.
+
+**What takes a seed.** Any `Float64` leaf that follows the scalar, at any
+depth, in a root input that no consumer pins. The check reads the leaf's
+own type at the activation, so a field fixed at `Float64` inside a
+parametric struct is refused. D-424's limit goes with the reason it
+gave.
+
+**The step grammar.** An index step for an `SArray` and a tuple, a
+`.name` step for a struct and a `NamedTuple`, no step into an opaque
+leaf. A tuple takes one index, and the step resolves to the type at that
+position.
+
+**One tested property.** Every leaf the walk lays out has exactly one
+address, and every name the framework prints resolves as a selector. A
+test takes each name `leaf_names` prints for every fixture type, parses
+it and resolves it.
+
+**What it leaves alone.** Whole-value writes. A discrete store, which is
+a `NamedTuple` held by reference and not slots in a table, so its reads
+still step into a value, and `walk_steps` stays for them and for the
+authored conditions. The pinning rule, which stays per root input.
+
+**What the spec says of a seed.** It perturbs one stored component, and
+nothing restores an invariant. The matrix is the derivative with respect
+to that component.
+
+## 3. What is settled
+
+- **This is an increment of its own**, the user's ruling of 2026-12-04,
+  recorded in section 12 of the other increment's notes. That one leaves
+  the seed site alone, which is safe once only an `SArray` takes an index
+  step. This one moves reads and seeds to the location together.
+- **The reason for the direct read is symmetry with the write**, in the
+  user's words. A direct seed beside a gather-and-step read would be two
+  mechanisms for one question, where a leaf of a cell lives.
+
+The user raised each point of section 2 in the discussion, and none is
+ruled by name. The prototype's readings round rules them.
+
+## 4. How the other increment relates
+
+What it gives this one:
+
+- *The store rebuilds with `new`.* A rebuild is then inert, so a direct
+  read returns what the gather-and-step read returns. On master the
+  direct read would skip the constructors on the way and change results.
+- *The walk has no array arm.* One layout rule covers every type, so one
+  location function does.
+- *A function type is one opaque leaf*, which fixes where a chain stops.
+- *The `Char` refusal.* Every slot holds a real, an enum or an opaque
+  leaf.
+- *Every static array but an `SArray` is a struct*, in names, selectors
+  and the descriptor. That is one address per leaf for those types.
+- *A value enters at `Float64` and the store lifts it.* A struct root
+  input is then linearizable.
+
+What is independent of it: the strict chain, `MissingProbeValue`, the
+framed `zero`, and the removal of the static-array clause of
+`_stored_mutable`.
+
+What this one supersedes. Nothing built there is reverted, and three
+interim states end:
+
+- *The seed site.* It stays `Base.setindex` there and becomes a slot
+  write here.
+- *A `FieldVector` root input with no component taps.* They come back
+  here, by field.
+- *D-424's limit*, which stands there.
+
+The leaf-wise seed through the walk, R9 of that increment's first report,
+was never built, and the slot write replaces the idea. One test of D-506
+taps `in[1]` on a pinned `FieldVector` to show that the refusal names the
+consumer. It needs another form there and can return to a `FieldVector`
+here.
+
+## 5. What the prototype's readings will meet
+
+None of these is ruled or probed.
+
+- Whether trim seeds its decisions through the same site.
+- The `x` list and the state reads under the same rule. A state holds no
+  struct (§7.1), so no change of behavior is expected.
+- The first-call latency of a nested read on a wide bundle, direct
+  against rebuilt, and the first build of a fresh process.
+- The key of `:duplicate_site`. With one address per leaf the spelling
+  and the slot agree, and the slot is the simpler key.
+- The refusal of a leaf that does not follow the scalar, its reason and
+  its message.
+- Where the walk refusals' `_walked_type` call and the refusal that names
+  the pinning consumer sit once a tap resolves to a slot.
+- How the descriptor describes a tuple.
+- Whether a `FieldVector` keeps one spelling, by field, as the proposal
+  has it.
+- The allocation testsets on the reads a device's binding runs.
+
+## 6. What the docs owe
+
+- A log entry that supersedes D-424's limit. Its rejected alternatives:
+  the read left as gather-and-step beside a direct seed, the seed as a
+  rebuild through the walk, `Base.setindex` kept for a constructor that
+  is inert, an index spelling kept for a `FieldVector` beside its fields,
+  and a lens that rebuilds through constructors.
+- §14.4 for a tuple's index step, §14.10 for the seeded tap and for what
+  a seed means on a type with an invariant, and Appendix C's
+  `:unseedable`.
+- `code_map.md`'s entries for `readers.jl`, `linearize.jl`, `store.jl`
+  and `leaves.jl`, with the code.
+- The bullet of `../../pending.md`'s work order.
+
+## 7. Out of scope
+
+- Pinning leaf by leaf. One pinning consumer freezes the whole root
+  input, as now.
+- A discrete store laid out as slots.
+- A stage that writes a part of a port, and a `stage!` of one leaf.
+
+## 8. The probes
+
+None ran for this increment. The measurements section 1 cites are the
+other increment's: `s01_read_effects` for the seed, `s09_names` for the
+names against the selectors, and `s10_constructor_sites` for the lift.
+That increment's record gives their paths.

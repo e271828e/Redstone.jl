@@ -378,3 +378,108 @@ this increment takes it as a rebase of the patch.
 The peers' scratch has grown since section 10, none of it this
 increment's: `walk_refusals_rebased` and `walk_refusals_review` in the
 same folder, with the review's notes and probes beside them.
+
+## 12. The readings round, 2026-12-04
+
+The prototyper stopped at its context limit with the shape built, and a
+successor finished its checks. Their reports are
+`/Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors_report_1.md`
+and `_2.md`, beside the worktree until the record's commit copies what it
+rests on into this folder. The first report numbers its readings R1 to
+R9, and the rulings below cite those numbers. Each ruling is entered as
+the user makes it.
+
+- **The static-array clause of `_stored_mutable` goes.** The user ruled it
+  on the question of whether the walk refusals' review fix should deepen
+  the clause: "Tell it to drop it". A `SizedVector` over a `Vector` is
+  concrete, immutable and not isbits, so with no array arm it is D-237's
+  opaque leaf, as a struct holding a `Vector` is. D-506 refused it
+  because the array arm rebuilt its storage at every gather, which no
+  longer happens, and because `retype` threw on it, which D-506's own
+  `:scalar_bound` now refuses. The successor measured it with the clause
+  dropped (`s13_sized`, Q4 of the second report): an unpinned continuous
+  entry is `:scalar_bound`, `Pinned` on both ends of a wire builds by
+  reference at 0 B, a pinned root input is `:handle_at_root`. The
+  predicate is then `ismutabletype` alone. Four of D-506's pins retire,
+  and this increment's entry amends D-506 and §4.3's storage sentence.
+  The ruling rests on R1, which the user ratified later the same day.
+  The session `walk-refusals` was told the same hour: its fix
+  leaves the clause as `9681d307` has it, and this increment removes it
+  with the arm, since on master the removal alone would bring back the
+  rebuild.
+
+- **The strict chain's readings are ratified**, on the coordinator's
+  recommendation, as the user's "I agree with all the strict chain's
+  readings":
+  - **R3. The enum keeps its first instance.**
+  - **R6. A `zero` that throws is framed as `UserCodeFraming`** that
+    names `zero`, and the message offers the `probe_value` method. A miss
+    with a second cause was rejected. Where the owner defines no `zero`,
+    Base's fallback is `convert(T, 0)`, which calls the type's
+    constructor (`Above1`). N8 stands, and the amendment's sentence that
+    a `Number` takes `zero` "because its owner defined it" is corrected
+    to say so.
+  - **R7. `MissingProbeValue` holds `face`, `declared`, `reason`, `inner`
+    and `observed`.** `cause` goes, since nothing produces one.
+  - **The chain's array method is `SArray` alone**, the chain's half of
+    R1. A `FieldVector` root input is a struct with no method, and takes
+    its owner's.
+
+- **R8. Four of the fixtures that flip to a miss stay, and three
+  retire.** The user agreed to the coordinator's proposal. All nine now
+  take the chain's one fallback method. `NoDefault`, `Positive`, `Pose3`
+  and `WithDefault` stay, with the three nested cases, since each pins a
+  sentence of the amendment: no fallback to the fields, a constructor
+  never called, the array method as `SArray` alone, and no zero-argument
+  arm. `PartialDefault`, `Banded` and `Vec3` retire with D-501's last
+  arm, D-503 and D-505, whose arms they were written for: they differ
+  from `WithDefault` only in what a zero-argument call would do, and
+  nothing makes that call. One mutant is added, the zero-argument arm
+  restored, since the nine that ran include none and `WithDefault` is
+  not shown able to fail. The fixture `Frame` takes a `probe_value`
+  method, which puts `FrameReader` back in the `Dual` sweep's coverage
+  of a struct root input lifted with `new`. The stale comment above
+  `NoDefault` in `test/test_build.jl` is corrected.
+
+- **The rest of the round is ratified**, on the coordinator's
+  recommendations, as the user's "I'll take all your recommendations":
+  - **R1. The store takes no array arm.** A static array is a struct to
+    the walk, and an `SArray`'s leaves are its elements in index order. A
+    static array of elements that are not isbits is then one opaque leaf,
+    as any struct holding one is, so `SVector{2,Matrix{Float64}}` is a
+    legal handle where D-506 pinned `:mutable` at `[1]`.
+  - **R2. A function type is one opaque leaf, whatever it captures.** Its
+    type parameters follow the scalar as a handle's do, which also
+    settles the walk refusals' question on an opaque leaf's parameters.
+  - **R5. The `Char` refusal is `:primitive`**, with one walk,
+    `unstorable_position`, in place of `mutable_position`. A `Ptr` and a
+    user's `primitive type` take it too.
+  - **R4. `retype_value` is left.** It would throw on a struct with
+    fields fixed at `Float64`, and no source caller reaches it. Out of
+    scope.
+  - **Every static array but an `SArray` is a struct.** The index step
+    needs an `SArray`, as §14.4 says and `resolve_leaf` did not. A
+    `.name` step resolves on any other static array, and the descriptor
+    describes one as a struct. Names, selectors and descriptor then
+    agree (Q2 of the second report, its way (a)).
+  - **R9 falls.** The seed site keeps `Base.setindex`, which then meets
+    an `SArray` alone. A `FieldVector` root input has no component taps
+    until the second increment.
+  - **A value enters at `Float64`, and the store lifts it.** At the
+    operating point's lift in `src/linearize.jl` and at a condition's
+    root-input entry in `src/conditions.jl`, a value of the declared type
+    is lifted by `_embed`, and a value of another type is first converted
+    to the declared type at `Float64` and then lifted. No constructor of
+    an author's meets a `Dual`, and a plain parametric struct root input
+    becomes linearizable, where it failed as `:unconvertible` on master
+    and on the prototype (Q3 of the second report). `stage!`'s `convert`
+    stays: it is the author's own conversion at the boundary.
+  - **The amendment's Rationale is corrected** to the measured effects,
+    the drift of up to 2 ulps at every gather of a normalizing struct and
+    the seed's projection. N9 kept the paragraph on the prototype
+    observing a validating throw and a projection on an advanced state,
+    and neither exists: the stepper advances no struct.
+  - **Two increments.** This one closes as ruled here. The second, in
+    which an address resolves to a location in the table for reads and
+    seeds alike, takes its own record and prototype.
+
