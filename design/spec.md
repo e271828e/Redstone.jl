@@ -13215,7 +13215,7 @@ matches, tested in this order because `Bool` is an `Integer`:
 | `T <: Integer` | `{"kind": "integer"}` |
 | `T <: AbstractFloat` | `{"kind": "float"}` |
 | `T <: Real` | `{"kind": "number"}` |
-| `T <: SArray` | `{"kind": "vector", "shape": […], "element": …}`, the element's marker recursing |
+| `T <: SArray` the leaf walk opens | `{"kind": "vector", "shape": […], "element": …}`, the element's marker recursing |
 | `T <: Function`, or a field handle, a concrete immutable type that is not isbits ([D-237][d-237]) | `{"kind": "opaque"}` |
 | an isbits `NamedTuple` or struct with fields | `{"kind": "struct", "fields": […]}`, the field names |
 | anything else | `{"kind": "opaque"}` |
@@ -13229,8 +13229,9 @@ walk gives any struct ([D-507][d-507]). `String`,
 abstract declaration a row matches, `AbstractFloat`, takes that row. Three
 edges of the table ([D-433][d-433]): a tuple is a struct whose `fields` are its
 positions, `"1"`, `"2"`; an `SArray` whose size is a free parameter and an
-abstract `Enum` are opaque, having no shape and no instances to carry; and a
-type's locations include a declaration method it inherits from an abstract
+abstract `Enum` are opaque, having no shape and no instances to carry; an
+`SArray` of elements that are not isbits is opaque, since the walk stores it
+whole ([D-507][d-507]); and a type's locations include a declaration method it inherits from an abstract
 supertype, the method that applies.
 
 **A type is described once, by its qualified base name, and an instance by
@@ -13854,12 +13855,12 @@ exist, `"a.b"` names the face `a.b`.
 
 **Each step is checked at resolution against the type resolved so far** ([D-276][d-276]). A
 `.name` step needs an isbits struct with that field. An index step needs an
-`SArray`, with one index or one per dimension, and a vector leaf thereby yields
+`SArray` the leaf walk opens, with one index or one per dimension, and a vector leaf thereby yields
 named scalars. **Any other static array is a struct to the selectors and to
 the descriptor** ([§13.9][s13-9], [D-507][d-507]). A `.name` step reaches a field of a
 `FieldVector` subtype, and an index step is refused there. A step never
-enters an [opaque leaf](#g-opaque-leaf) (a field handle or a `Symbol`), which
-is read whole. **`get_deriv`, and `get_state` on the continuous
+enters an [opaque leaf](#g-opaque-leaf) (a field handle, a `Symbol` or an
+`SArray` of elements that are not isbits), which is read whole. **`get_deriv`, and `get_state` on the continuous
 tier, take at most an index step**, since a continuous state field is flat ([§7.1][s7-1],
 [D-276][d-276]). A discrete `s` field is isbits or a `Symbol` ([§3.2][s3-2]), and `get_state` on
 it takes the full address. So does `get_mode`, since an
@@ -16536,7 +16537,9 @@ activation):
   fields pairing by name). A `reason` names the failed clause, `:return_type`,
   `:field_set` or `:field_type`, and a `shape` the form it was held to:
   `:ports`, `:namedtuple`, `:state`, `:x_init`, `:s_init`, `:stores` or
-  `:mode`. The activation scalar rides for the pin hint. Simulation time rides the runtime carrier ([D-249][d-249]).
+  `:mode`. The activation scalar rides for the pin hint. Where an opaque leaf
+  the entry walks arrived built at `Float64`, the hint names a handle's two
+  cures instead ([§8.2][s8-2]). Simulation time rides the runtime carrier ([D-249][d-249]).
 - **`GuardForm`** ([§9.5][s9-5]). Error · build · fail-fast. Component path,
   event name, observed probe return type; the message names both admissible
   forms.
