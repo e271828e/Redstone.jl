@@ -46,22 +46,6 @@ item changes what the spec says, the spec edit is part of the item.
   README keeps its quick start, shows three of the chapters condensed with
   the plot and the diagram, and links to the tutorial; the interactive part
   is the binding's few lines until the live inspector gives a recording.
-- **Placement refuses what the leaf walk cannot rebuild** (§8.2, D-506).
-  A field handle whose parameters a bound couples, and a struct whose
-  scalar parameter a bound narrows, threw a raw `TypeError` from `retype`
-  at build. The build now refuses such an entry as `IllegalPortType`
-  `:scalar_bound`, with `Pinned` and a widened bound as cures. A root
-  input of such a type keeps its declared type, and an abstract
-  co-consumer that walks is refused as on a wire. The storage check of
-  the same increment was superseded by D-507 before the push. Stage
-  reached: the docs, the code, the cold review, its fixes and two delta
-  checks have landed, the last code commit being `06c7b97d` with the gate
-  at 11675 of 11675 and the examples at 344 of 344. The user's
-  diff-verification of the arc, the push and the clearing of the scratch
-  are left. The record is
-  `design/increments/20261203_walk_refusals/notes_walk_refusals.md`, whose
-  section 23 has the state at the tip, the arc's commits and the scratch's
-  paths. The bullet retires with the push.
 - **The framework calls no constructor of a type it does not own** (§4.3,
   §7.1, §9.3, D-501, D-503, D-505). The store is to rebuild a struct from
   its leaves without its constructor, and `probe_value`'s chain is to
@@ -69,7 +53,8 @@ item changes what the spec says, the spec edit is part of the item.
   no fallback to the fields' probe values. The user ruled the strict chain
   on 2026-12-03, and the record holds the rulings N1 to N9. The increment
   supersedes D-503 and D-505, amends D-501, carries the `Char` field's
-  refusal and stands in for the constructor check of the bullet above.
+  refusal and stands in for the constructor check of the walk refusals'
+  increment (D-506).
   Stage reached: the arc is built and reviewed, and it waits for the
   user's diff-verification. The docs landed as `5b09bd80`, with D-507,
   the code as `6d9f7c47`, and the cold review's fixes as `d042debe`, with
