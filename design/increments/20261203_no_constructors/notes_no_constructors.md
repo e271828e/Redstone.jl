@@ -483,3 +483,140 @@ the user makes it.
     which an address resolves to a location in the table for reads and
     seeds alike, takes its own record and prototype.
 
+## 13. The revision to the rulings, 2026-12-04
+
+The successor agent revised the worktree to section 12 and reported. Its
+report is
+`/Users/miguel/.julia/dev/Redstone.jl-worktrees/no_constructors_report_3.md`,
+and section 7 of the prototyper's notes beside it has the same in short.
+
+- **Built as ruled.** The static-array clause is gone and `SizedPair`'s
+  pins say what the type now meets. `resolve_leaf`, the descriptor's
+  marker and `_vector_tap_remedy` test `SArray`, so a `FieldVector` reads
+  by field, `pose[3]` is `:not_indexable` and an `SVector`'s `.data` is
+  `:no_such_field`. `PartialDefault`, `Banded` and `Vec3` are retired,
+  and `Frame` has its method. The report lists every other test of a
+  static array in `src/` and `ext/` with its verdict.
+- **The totals**, on the worktree at `9681d307`. The gate reads 11621 of
+  11621 (`gate3.log`), the examples 344 of 344 (`examples2.log`), and the
+  `Dual` sweep 158 covered, 63 skipped and 118 refused, the baseline's
+  counts. Fifteen mutants are red and none survives (`mutants2.out`), the
+  diff's hash equal before and after them. The diff is 15 files, 482
+  insertions and 649 deletions.
+- **The lift is built at one of its two sites.** At linearization's
+  default operating point each root input goes to the seeded cell through
+  `_embed`. A plain parametric struct root input linearizes there, and a
+  `FieldVector` whose constructor counts its calls is lifted with none at
+  the `Dual`. Nothing can refuse at that site any more, so
+  `CHECKPOINT_ORIGIN` and its message branch are gone, and D-428's
+  checkpoint origin retires with them.
+- **The seam at a condition's root-input entry**, `src/conditions.jl:522`.
+  The ruling's premise, that a value enters at `Float64`, is false there.
+  Trim resolves its seeded plan at the activation's scalar, and a
+  decision written into a root input is a `Dual`. The rule as stated
+  refused `disturbance = Dual(0.3, 1.0)` in the package's own precompile
+  workload (`seam_literal.log`). The agent stopped, reverted, and left
+  the site as `9681d307` has it. It gives two readings. Under the first,
+  a value already of the cell's type passes and any other is converted at
+  `Float64` and lifted. That refuses a decision of another type, such as
+  an `SVector` of decisions into a `FieldVector` root input, and trim's
+  own lift on every iteration, `Authored`'s `convert` at
+  `src/conditions.jl:766`, then needs a lift that allocates nothing,
+  which does not exist: `_embed` allocates, and `apply!` is pinned at
+  0 B. Under the second, the rule holds for a value with no `Dual` leaf
+  and `convert` stays for one that carries the scalar, so an author's
+  constructor still meets a `Dual` there.
+- **C1, the coordinator's ruling under the user's delegation, for the
+  user's review. The condition's site stays as on master in this
+  increment.** Either reading changes what trim accepts or what it
+  allocates on its hot path, and the first needs a mechanism nobody has
+  designed. Neither is needed for the store or the chain, and the user
+  ruled on a premise the coordinator gave them wrongly. What stays as it
+  was: under `about`, and in trim, a constant plain parametric struct
+  root input is `:unconvertible` at the activation, and a constant
+  `FieldVector` is built through its constructor at the `Dual`. The
+  amendment claims the lift at the default operating point alone. The
+  question goes to the second increment's readings, since a seed inside
+  a struct under `about` needs it.
+- **The `u` tap's `nothing` branch of `_walked_type` is unreachable** and
+  stays in place. A seedable chain lands on a `Float64` or on an `SArray`
+  of `Float64`, which always retypes. It is the walk refusals' code, and
+  the second increment makes it reachable again. The test of
+  `test/test_linearize.jl` on `BoundedPair` now pins that `in.v` is
+  `:unseedable` with its step and that `in[1]` is `:not_indexable`.
+- **The docs' wordings** for the amendment are in three places: section 8
+  of the first report, the last section of the third, and
+  `amendment_draft.md`. The third report gives the sentence that replaces
+  §4.3's storage sentence, D-506's annotation, §8.2's echo to delete,
+  §14.4's and §14.10's sentences, and the code map's entries.
+- **The parked bullet retires with this increment's code commit**, which
+  the user asked about and the coordinator confirmed. Section 15 of
+  `../20261202_probe_value/notes_probe_value.md` says its six findings go
+  with the zero-argument arm and the lift's frame. It stays until the
+  patch is applied, since `8f757f2b` runs on master until then. The
+  retiring commit cites this increment's entry. Its F6 is to be checked
+  against the amendment: no sentence of §9.3, §13.2 or Appendix C may
+  still say "constructor" of the lift.
+
+## 14. The handover, 2026-12-04
+
+The session `signal-types-handover` hands over to
+`signal-types-handover2`, which the user left on standby. Its context
+stood near 400k tokens, with the prototyper's revision reported.
+
+**The user's delegation**, in their words, before they left for the
+night. First: "please work autonomously. Record any further findings or
+decisions you consider relevant, I'll review them later." Then, asked
+where the work would stop: "I'd rather you continued working until my
+diff-verify, ruling on anything that comes up. When I say you, I mean
+your successor." So the pipeline runs through the delta check and stops
+before the user's diff-verification. Nothing is pushed. Each ruling the
+coordinator makes is entered here as its own, as C1 is.
+
+**The state at the tip.** Master is at `466c2f4a`, the walk refusals'
+record on top of their review fix `85d99e5c`. This increment has landed
+records alone, last as `f65d87ae` and this commit. No source of it is on
+master. The prototype is the worktree's uncommitted diff, cut at
+`9681d307`, green as section 13 says.
+
+**Where each ruling lives.** N1 to N9 are in section 3, the round's
+rulings in section 12, and C1 in section 13. The second increment's
+record is `../20261204_leaf_locations/notes_leaf_locations.md`.
+
+**What is open.** The seam of C1, for the user. Whether the walk
+refusals' delta check brings a further fix, which that session announces
+first.
+
+**What the successor does, in order.**
+
+1. A fresh high-tier agent rebases the prototype on master's tip. The
+   agent that revised it stands near 370k tokens and answers this session
+   alone. The walk refusals' fix touches `src/build.jl` in `_check_wires`
+   and `pinning_consumers`, `src/diagnostics.jl`, a docstring of
+   `src/leaves.jl` and three test files. It left `_stored_mutable` as in
+   `9681d307`, which this patch removes. The agent runs the gate, the
+   examples and the mutants of `mutants2.py` again and writes the patch.
+2. The amendment as the docs commit, under `../../rules/spec_rules.md`
+   and `../../rules/log_rules.md`, with the first free entry after
+   D-506. It amends D-501, D-506 and D-051, supersedes D-503 and D-505,
+   and retires D-428's checkpoint origin.
+3. The record, as `../../rules/increment_rules.md` step 3 lists it, with
+   the reports, the probes and the patch copied into this folder.
+4. The patch as the code commit, with the code map's entries and the
+   parked bullet retired. `src/leaves.jl` is in the routing table's last
+   row, so the gate and the examples run on the real tree. The peers are
+   told before the tree is used.
+5. The cold review, the adjudication, the fix commit and the delta
+   check. Then the stop for the user.
+
+**The scratch, by absolute path**, all under
+`/Users/miguel/.julia/dev/Redstone.jl-worktrees/`: the worktree
+`no_constructors`; the probes and logs in `no_constructors_probes/`; the
+prototyper's notes `no_constructors_notes.md`; the launch prompt
+`no_constructors_prompt.md`; and the three reports,
+`no_constructors_report_1.md` to `_3.md`. The folders `walk_refusals*`
+there are the other increment's.
+
+**The peers.** `walk-refusals` runs its delta check and sends its hashes
+to both sessions. It knows of this handover.
+

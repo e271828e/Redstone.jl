@@ -211,6 +211,12 @@ None of these is ruled or probed.
 - Whether a `FieldVector` keeps one spelling, by field, as the proposal
   has it.
 - The allocation testsets on the reads a device's binding runs.
+- The lift at a condition's root-input entry, which the other increment
+  left as on master by its ruling C1. Under `about` and in trim a
+  constant plain parametric struct root input is `:unconvertible` at the
+  activation, so no leaf of it can take a seed there. Trim resolves its
+  decisions at the activation's scalar, and its lift on every iteration
+  must allocate nothing. Section 13 of that record has the two readings.
 
 ## 6. What the docs owe
 

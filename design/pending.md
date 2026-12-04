@@ -106,19 +106,24 @@ item changes what the spec says, the spec edit is part of the item.
   on 2026-12-03, and the record holds the rulings N1 to N9. The increment
   supersedes D-503 and D-505, amends D-501, carries the `Char` field's
   refusal and stands in for the constructor check of the bullet above.
-  Stage reached: the prototype is built in
-  `../Redstone.jl-worktrees/no_constructors`, cut at the walk refusals'
-  code commit `9681d307`, and it passed the gate with every mutant red.
-  The user ruled the readings round on 2026-12-04, and section 12 of the
-  record holds the rulings. Beside the readings, the static-array clause
-  of D-506's storage check goes, every static array but an `SArray` is a
-  struct to the selectors and the descriptor as it is to the store, and a
-  root input's value is lifted to an activation by the store and not by
-  `convert`. The prototyper is revising the worktree to the rulings. Left
-  after its report: the rebase on the walk refusals' review fix, the
-  amendment as the docs commit with a log entry after D-506, the record
-  for the user, the patch, and the cold review. Section 10 of the record
-  is the handover and section 11 the launch. The record is
+  Stage reached: the prototype is revised to the user's rulings of
+  2026-12-04 in `../Redstone.jl-worktrees/no_constructors`, still cut at
+  `9681d307`, with the gate at 11621 of 11621 there, the examples at 344
+  of 344 and fifteen mutants red. Beside the readings, the rulings drop
+  the static-array clause of D-506's storage check, make every static
+  array but an `SArray` a struct to the selectors and the descriptor, and
+  lift a root input to linearization's default operating point through
+  the store. The same lift at a condition's root-input entry met a seam
+  in trim and stays as on master, on the coordinator's ruling C1, which
+  waits for the user's review. The user delegated the pipeline up to
+  their diff-verification, and nothing is pushed before it. Left: the
+  rebase on the walk refusals' review fix `85d99e5c`, the amendment as
+  the docs commit with a log entry after D-506, the record, the patch as
+  the code commit, which also retires the parked bullet above, the cold
+  review, its fixes and the delta check. The session
+  `signal-types-handover` handed over to `signal-types-handover2`.
+  Section 12 of the record has the round's rulings, section 13 the
+  revision and section 14 the handover. The record is
   `design/increments/20261203_no_constructors/notes_no_constructors.md`.
   It precedes the API audit for the reason the bullet above gives.
 - **An address resolves to a location** (§14.4, §14.10, D-276, D-424). A
