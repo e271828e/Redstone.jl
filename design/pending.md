@@ -59,8 +59,9 @@ item changes what the spec says, the spec edit is part of the item.
   point's `_embed` goes, and §8.2's obligation to build at the scalar is
   restated for the code that builds a value there. The user ruled the
   rule and its scope on 2026-12-04, out of their review of C1 and C7.
-  Stage reached: the proposal is recorded and ruled, and no prototype
-  exists. A fresh session coordinates from the record's section 10. The
+  Stage reached: the proposal is recorded and ruled, and the prototype
+  runs in `../Redstone.jl-worktrees/condition_entry`, launched on
+  2026-12-04 by the record's section 11. Its readings round is next. The
   record is
   `design/increments/20261204_condition_entry/notes_condition_entry.md`.
   It follows the no-constructors increment, pushed on 2026-12-04, whose

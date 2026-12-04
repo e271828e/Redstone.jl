@@ -252,3 +252,24 @@ the bullet in `pending.md` and `rules/increment_rules.md`, writes the
 prototyper's prompt by that file's rules, with section 9 as its
 acceptance list and section 5 as its readings, and launches the
 prototype in `../Redstone.jl-worktrees/condition_entry`.
+
+## 11. The prototype's launch, 2026-12-04
+
+The session `redstone-jl-22` coordinates. It launched one high-tier
+prototyper with section 9 as its acceptance list and section 5 as its
+readings.
+
+- **The worktree** is `../Redstone.jl-worktrees/condition_entry`, detached
+  at `138affff` with no branch, and the root `Manifest.toml` copied in.
+- **The prototyper's notes** are
+  `../Redstone.jl-worktrees/condition_entry_notes.md`. Its probes, mutant
+  patches and logs go in `../Redstone.jl-worktrees/condition_entry_probes/`.
+- **The launch's terms**, the coordinator's own. The prototype edits
+  `src/` and `test/` alone and commits nothing, so the worktree's
+  `git diff` is the patch. The coordinator lands section 6's docs after
+  the readings round. A conflict with a ruling of section 3 is reported
+  with its evidence, never worked around. The prototyper runs the gate
+  once and reports the suite's assertion total at the tip and with the
+  patch.
+
+The prototype had not reported when this section was written.
