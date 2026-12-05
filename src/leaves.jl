@@ -67,8 +67,8 @@ leaf_eltypes(::Type{P}) where {P} = unique(leaf_types(P))
 The dotted spelling of each leaf a value of type `P` occupies, in flat order:
 `"q"`, `"v[2]"`, `"m[1,2]"`, `"pose.x"`, `"t[2]"`. The naming counterpart of
 `leaf_types`, walking the same leaves; an `SArray`'s elements and a tuple's are
-spelled by index, as a selector's index step spells them, so every name resolves
-as a leaf address (§14.4, D-276, D-507). Cold path only — §13.4's nonfinite
+spelled by index, as a selector's index step spells them, so a name resolves as a
+leaf address where the leaf's field names are identifiers (§14.4, D-276, D-510). Cold path only — §13.4's nonfinite
 sweep calls it once, at throw time, to name the offending state leaf.
 """
 leaf_names(::Type{P}) where {P} = _leaf_names!(String[], P, "")

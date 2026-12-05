@@ -893,7 +893,7 @@ D-455, D-460, D-461.
 - `StopFlag`, the stop-request enum, beside `Pinned` (D-316).
 - `leaf_names`' dotted spelling of a flat position, a matrix leaf by its
   indices and a tuple's part as `[i]`, so every name it prints resolves as a
-  leaf address (D-510).
+  leaf address where the leaf's field names are identifiers (D-510).
 - Embed-accept's relation `_accepts`, decided on the type (D-238). At a store
   it accepts an opaque leaf by identity (D-237). At a wire it admits an opaque
   leaf as the producer's cell (D-264).
