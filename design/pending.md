@@ -33,36 +33,6 @@ item changes what the spec says, the spec edit is part of the item.
   README keeps its quick start, shows three of the chapters condensed with
   the plot and the diagram, and links to the tutorial; the interactive part
   is the binding's few lines until the live inspector gives a recording.
-- **A condition's entry converts only what the store cannot lift** (§8.2,
-  §14.3, D-079, D-238, D-507). A root input's or a store field's
-  authored value that `_accepts` admits is to be written as it is and
-  lifted by the store's write. Any other is to go through `convert`: at
-  the declared type when it carries no `Dual`, at the cell's type when it
-  does. The result is asserted and takes the same write, and a throw
-  inside a conversion is framed as the owner's code. Today the entry
-  converts every value, so under `about` and in trim a constant plain
-  parametric struct root input is `:unconvertible` and a constant
-  `FieldVector` meets its constructor at the `Dual`. The operating
-  point's `_embed` goes, and §8.2's obligation to build at the scalar is
-  restated for the code that builds a value there. The user ruled the
-  rule and its scope on 2026-12-04, out of their review of C1 and C7.
-  Stage reached: the prototype returned on 2026-12-04 with a green gate,
-  uncommitted in `../Redstone.jl-worktrees/condition_entry`, and the user
-  ruled its readings the same day, in the record's section 13. The docs
-  landed as `3baf7938` with D-509, and the code as `81f69487`, the suite
-  green, neither pushed. The cold review returned, and the record's
-  section 22 holds its findings and rulings. Its fixes landed as
-  `9a933639`, `377f9fbf` and `bdcdfc1a`, the suite green at 12023, and
-  the reviewer's delta check closed every finding. Nothing is pushed.
-  The user's diff of the arc is next, then the push and the scratch, by
-  the record's section 24. The record is
-  `design/increments/20261204_condition_entry/notes_condition_entry.md`.
-  It follows the no-constructors increment, pushed on 2026-12-04, whose
-  record is
-  `design/increments/20261203_no_constructors/notes_no_constructors.md`,
-  and precedes the one below, whose seed inside a struct under `about`
-  goes through this entry. It precedes the API audit, whose friction
-  review would meet a struct root input.
 - **An address resolves to a location** (§14.4, §14.10, D-276, D-424). A
   read selector and a seeded tap are to resolve their leaf address once
   to the leaf's place in the signal table, which the cell's address and
@@ -74,12 +44,16 @@ item changes what the spec says, the spec edit is part of the item.
   index step, and every leaf has one address. It also takes a diagnostic
   that spells a tuple's slot as `2`, which no selector takes, handed on by
   the no-constructors increment. The user ruled on 2026-12-04 that this
-  is an increment of its own, after the one above.
+  is an increment of its own, after the condition-entry increment, pushed
+  on 2026-12-05, whose entry takes its seed inside a struct under
+  `about`. That increment's record is
+  `design/increments/20261204_condition_entry/notes_condition_entry.md`.
   Stage reached: the analysis and the proposal are recorded, no point of
   the proposal is ruled by name, and no probe or prototype exists. The
   record is
   `design/increments/20261204_leaf_locations/notes_leaf_locations.md`. It
-  precedes the API audit for the reason the bullet above gives.
+  precedes the API audit, whose friction review would meet a struct root
+  input.
 - **The API audit.** The API is reviewed as a whole before the release: the
   friction review first, then the exported-name audit. Until the second
   runs the module exports nothing (D-226). It decides the export list, the

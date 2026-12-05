@@ -843,3 +843,35 @@ worktrees under `../Redstone.jl-worktrees/`, `condition_entry`,
 the record rests on from the prototype and the fix. The review's probes
 are copied in before the scratch is cleared.
 
+## 25. The push and the scratch, 2026-12-05
+
+The user diff-verified the arc and said to close it.
+
+- **A correction to sections 21 and 24.** They state that `origin/master`
+  sat at `138affff`. It did not. A push by another session had already
+  carried `956242b2`, this increment's launch record, and the user's
+  README edit `6080f75d` sat on it. A peer session's commit `ec100dbc`,
+  which retires the inspector's format 3.0 bullet, sat inside the arc on
+  the shared tree. The user approved pushing it with the arc.
+- **The push.** `6080f75d..037b47cf`, on 2026-12-05. It carried the
+  arc's fifteen commits and `ec100dbc`.
+- **What the record rests on** is in this folder: the prototype's patch,
+  probes, mutants, notes, prompt and three reports in `prototype/`; the
+  review's prompt, its two reports, its notes, probes and mutant scripts
+  in `review/`; the fixer's patch, prompt, report, probe, mutant runner
+  and summary in `fix/`. Sections 12 to 14 and 22 cite some of them by
+  their old paths in the scratch, under `condition_entry_probes/` and
+  `condition_entry_review_probes/`, where the same file names now sit
+  under `prototype/probes/` and `review/probes/`.
+- **The scratch.** The three worktrees went by `git worktree remove`. The
+  prototype's and the fixer's held uncommitted diffs, each byte-equal to
+  its saved patch, so they went with `--force` after that check. The
+  review's was clean. Their probe folders, the three agents' notes and
+  the saved report were deleted by path. No branch was made.
+  `../Redstone.jl-worktrees/` is empty on this machine.
+
+The increment is closed. Its `pending.md` bullet is retired. The
+abstract-`Dual` limit lives in D-509's Rationale, F5's in a comment at
+the frame's clause, and the latency in section 22. None of them took a
+bullet.
+
