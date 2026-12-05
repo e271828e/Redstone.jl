@@ -881,3 +881,39 @@ The docs landed as `fddbb265`. The fixer works in
 with its prompt kept as `fix/prompt.md` in this folder, its notes at
 `../Redstone.jl-worktrees/leaf_locations_fix_notes.md` and its probes in
 `../Redstone.jl-worktrees/leaf_locations_fix_probes/`.
+
+## 24. The fixer's return, 2026-12-05
+
+The fixer reported done, with nothing handed on. Its report is
+`fix/report_1.md` and its patch `fix/leaf_locations_fix.patch`, five files,
+107 lines added and 17 removed. The gate passed in its worktree at 12202
+of 12202, the tip's 12192 and ten new assertions. Its probes and logs are
+in `../Redstone.jl-worktrees/leaf_locations_fix_probes/`.
+
+- **F1.** The pin is a delta of `gather_cell`'s specializations across
+  the two leaf reads, after one warming gather of the leaf. The readers
+  file passes twice in one process, and m6 still turns it red.
+- **F2.** `_fixed_part` steps back from the fixed part's parent while it
+  is a tuple, a `NamedTuple` or an `SArray`, and joins the steps. Three
+  refusals and a rendering case pin it, and the rule before the fix turns
+  them red.
+- **F3.** A fixing part in the middle, `.p` on `FixedMiddle{Float64}`.
+  The rewritten g3a turns it red.
+- **F4.** `TupleSource` gains a port `Tuple{Float64,Symbol}`, refused at
+  `[1]` as `:opaque_leaf`. x7 turns it red.
+- **F6.** A `y` tap on `FixedMix{T}`, with `C`, `D` and `y₀` compared.
+  With g4d loaded into a session past the precompile workload, the new
+  testset goes red, and so do two older ones. Section 22's "only the
+  precompile workload caught g4d" held only because the workload failed
+  before the suite ran.
+
+**The coordinator's rulings on the fixer's three points.**
+
+- **An `SArray` is stepped past as a tuple is.** It takes its type from
+  its elements, and D-507 makes it no struct, so "the nearest struct"
+  already excludes it. D-510's bullet, its Rationale and Appendix C now
+  name it, a clarification of the user's F2 ruling.
+- **A root input whose own type is a tuple** is named whole, as the
+  ruling has it. The message then names a tuple, as F2's complaint did,
+  but no struct holds the leaf to name instead. It stays as built.
+- **F6's correction** is recorded here.

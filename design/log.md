@@ -24273,9 +24273,9 @@ seed both go through that location. The bundled rulings:
 - A leaf that does not follow the scalar is `:unseedable`. The refusal
   holds the type that fixes the leaf and the steps from it to the part
   that keeps its type, or the root input's type where the whole cell
-  keeps its type. A tuple or a `NamedTuple` fixes nothing, so the type
-  that fixes the leaf is the nearest struct that holds it, or the root
-  input's type.
+  keeps its type. A tuple, a `NamedTuple` or an `SArray` takes its type
+  from its elements and fixes nothing, so the type that fixes the leaf is
+  the nearest struct that holds it, or the root input's type.
 - The pinning meet is checked before the leaf, so a pinned root input is
   refused naming its consumer whatever the tap's address.
 - A seed perturbs one stored component, and nothing restores an
@@ -24348,7 +24348,9 @@ scalar even though its second element does not. The first part along
 the chain that keeps its type is then the leaf, and the tuple it sits in
 would be named with both elements at `Float64`. The struct that declares
 the tuple is the one that fixes the leaf, so the refusal names it and
-spells the steps from it, as `.t[2]`.
+spells the steps from it, as `.t[2]`. An `SArray` of such tuples takes
+its type from its elements too, and is no struct ([D-507][d-507]), so the refusal
+steps past it as well.
 
 A tuple's element had no address. An index step was refused on a tuple,
 a `.name` step needs a field named by a symbol, and the naming walk

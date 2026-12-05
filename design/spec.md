@@ -16798,9 +16798,9 @@ activation):
     activation scalar ([D-510][d-510]). A leaf of another real type is in hand. For a
     leaf that does not follow the scalar, the type that fixes it and the
     steps from that type to the part that keeps its type are in hand, or the
-    root input's type where the whole cell keeps it. A tuple or a
-    `NamedTuple` fixes nothing, so the type in hand is the nearest struct
-    that holds the leaf. A declaredly unseedable root input is the
+    root input's type where the whole cell keeps it. A tuple, a
+    `NamedTuple` or an `SArray` fixes nothing, so the type in hand is the
+    nearest struct that holds the leaf. A declaredly unseedable root input is the
     same reason, with each pinning consumer's path, tier and `u_types` entry.
 - **`TrimProblemInvalid`** ([§14.7][s14-7], [§14.8][s14-8]). Error · service
   · collected. The offending `TrimProblem` field, or the `residuals` or
