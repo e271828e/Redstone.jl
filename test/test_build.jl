@@ -1198,10 +1198,11 @@ function build_port_type_refusals()
         @test d.fn == "zero" && d.inner === Above1 && d.cause isa ArgumentError
     end
 
-    @testset "a primitive type that is neither a real nor an enum is refused at placement with its position (§4.3, D-507)" begin
+    @testset "a primitive type that is neither a real nor an enum is refused at placement with its position, spelled as a selector spells it (§4.3, §14.4, D-507)" begin
         for (model, site, position) in ((emitted_to(CharTag), :port, "c"),
                                         (fed(Probed{CharTag}(), :q), :root_input, "c"),
-                                        (fed(Probed{Tuple{Float64,Char}}(), :q), :root_input, "2"))
+                                        (fed(Probed{Tuple{Float64,Char}}(), :q), :root_input, "[2]"),
+                                        (fed(Probed{Tuple{Float64,Tuple{Int,Char}}}(), :q), :root_input, "[2][2]"))
             d = only(diagnostics(failure(() -> build(model))))
             @test d isa IllegalPortType && d.reason === :primitive && d.site === site
             @test d.position == position

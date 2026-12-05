@@ -3023,11 +3023,10 @@ end
 # named, through `_not_a_read_set`'s `Taps` method (linearize.jl, D-488).
 series(::Simulation, other) = _not_a_read_set(other)
 
-# One column, the function barrier: specialized on the entry's leaf type and
-# chain alone, the eltype read off the resolved chain so an empty log yields
-# a typed empty vector.
-function _column(snapshots::Vector, entry::CellRead{A,C}) where {A,C}
-    column = Vector{_resolved_type(_port_type(entry.addr), C)}(undef, length(snapshots))
+# One column, the function barrier: specialized on the entry's location alone,
+# the eltype read off it so an empty log yields a typed empty vector.
+function _column(snapshots::Vector, entry::CellRead)
+    column = Vector{_port_type(entry.addr)}(undef, length(snapshots))
     for (i, snapshot) in enumerate(snapshots)
         column[i] = _read(entry, snapshot.store)
     end

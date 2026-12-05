@@ -273,13 +273,15 @@ D-452, D-461, D-462.
   `UserCodeFraming`, fail-fast (§13.2). `Authored{P,L}` carries the step as
   `L` into `compile_plan`'s plan, with the leaf's coordinates, and frames a
   later value's throw on the hot path the same way.
+- A state entry's offset in `xbuf` is readers.jl's `_state_location`, so one
+  function counts leaves for reads, seeds and conditions (D-510).
 - Root-input totality `assert_total`.
 - `apply!` and `init!` on a model are model.jl's, and `apply!`'s forwarding
   method on the simulation is sim.jl's.
 
 Spec: §6.3, §9.5, §13.1–§13.3, §14.1–§14.6, §14.9, Appendix B, D-063–D-068,
 D-117, D-130, D-148, D-204, D-205, D-207, D-226, D-238, D-277, D-315, D-429,
-D-437, D-438, D-509.
+D-437, D-438, D-509, D-510.
 
 ### `src/control.jl`
 
@@ -670,8 +672,12 @@ D-256, D-261, D-268, D-270, D-315.
   `:tap_set`, a whole tap set given to `series` (D-488);
   `ArgumentInvalid`'s `:not_a_tap_set`, `:t0_without_about`,
   `:nonpositive_width` and `:non_nominal` (D-272, D-406).
+- `_unseedable_clause`, `:unseedable`'s message: a part that keeps its type
+  at the seeded scalar, a root input that keeps its own, a real of another
+  type, or a pinning consumer (D-510).
 - `ReadResolution`'s leaf reasons `LEAF_REASONS`, with the `leaf` and `step`
-  fields, and `_leaf_clause` (D-276).
+  fields, and `_leaf_clause` (D-276), whose index reasons take an `SArray` or
+  a tuple (D-510).
 - `ReadResolution`'s and `TapResolution`'s `mount` field, and
   `ReadResolution`'s `producer` field and reasons `:no_input_face`,
   `:internally_wired` and `:input_face_not_output` (D-277).
@@ -743,7 +749,7 @@ D-225, D-250, D-255, D-256,
 D-261, D-262, D-263, D-272, D-274, D-276, D-277, D-316, D-318, D-319, D-320,
 D-406, D-437, D-438, D-444, D-445, D-449, D-450, D-452, D-459, D-460, D-462,
 D-463, D-465, D-484, D-485, D-486, D-490, D-492, D-493, D-500, D-501, D-506,
-D-507, D-509.
+D-507, D-509, D-510.
 
 ### `src/executor.jl`
 
@@ -863,8 +869,8 @@ D-455, D-460, D-461.
   with `new` and calls no constructor (§7.1, D-507), and the activation
   retype. `unstorable_position` finds the first type the walk cannot store, a
   mutable type or one `_unstored_primitive` holds for (D-237, D-507), and
-  spells an `SArray` element by index through `_named_parts`, as `leaf_names`
-  does.
+  spells an `SArray` element and a tuple's part by index through
+  `_named_parts`, as `leaf_names` does (D-510).
   - `Pinned` and `NoFeedthrough` are the contract markers. They are defined
     here because the walk dispatches on them. `_withholds` tests for
     `NoFeedthrough` at the top of an entry and `_unmarked` strips it there
@@ -886,7 +892,8 @@ D-455, D-460, D-461.
   order of a cell's per-eltype offsets.
 - `StopFlag`, the stop-request enum, beside `Pinned` (D-316).
 - `leaf_names`' dotted spelling of a flat position, a matrix leaf by its
-  indices.
+  indices and a tuple's part as `[i]`, so every name it prints resolves as a
+  leaf address (D-510).
 - Embed-accept's relation `_accepts`, decided on the type (D-238). At a store
   it accepts an opaque leaf by identity (D-237). At a wire it admits an opaque
   leaf as the producer's cell (D-264).
@@ -897,7 +904,7 @@ D-455, D-460, D-461.
 
 Spec: §4.1, §4.3, §4.4, §6.1, §7.1, §7.2, §8.2, §9.5, §13.4, §13.5,
 D-235, D-236, D-237, D-238, D-243, D-263, D-264, D-265, D-276, D-316, D-433,
-D-438, D-500, D-506, D-507.
+D-438, D-500, D-506, D-507, D-510.
 
 ### `src/library.jl`
 
@@ -1058,10 +1065,17 @@ Spec: §2.3, §5.4, §5.5, §6.2, §6.3, §8.1, §8.2, §8.7, §10.4, §13.5, §
   across the three lists. The pinning meet sees the root input the chain
   landed on, and `:no_input_face` and `:internally_wired` join the refusals
   (D-277).
-- A seeded tap reaches its scalar through one index step at most, and a
-  `.name` step is unseedable (D-036). The seed site is the leaf's linear
-  place on the `x` and `u` lists alike, so `[k,l]` seeds the entry its
-  linear `[k]` names and the two spellings are one site (D-276).
+- A seeded tap takes any `Float64` leaf that follows the scalar, at any
+  depth of a root input (D-510). `_seeded_tap` of the `u` list checks the
+  nominal leaf, then the pinning meet with its witness, then resolves
+  readers.jl's `_location` at the seeded activation and checks that the
+  slot holds the scalar. `_fixed_part` gives the refusal the step into the
+  part that keeps its type, or none where the root input keeps its own.
+- `_seed_site!` writes one slot: the `x` list's `xbuf` slot, and the `u`
+  list's sub-address through store.jl's `scatter_cell!`, so no constructor
+  runs (D-510). A site is its location, so `[k,l]` and its linear `[k]` are
+  one site (D-276). The `y` list resolves its read again at the seeded
+  activation.
 - A headless tap on a bare store or port takes the letter as its head before
   the site is resolved, so `"[1]"` on a bare `x` seeds `x[1]` (D-438). The
   pinning meet reads the consumers' contracts keyed, a bare input under its
@@ -1069,7 +1083,7 @@ Spec: §2.3, §5.4, §5.5, §6.2, §6.3, §8.1, §8.2, §8.7, §10.4, §13.5, §
 
 Spec: §8.2, §9.7, §14.4, §14.10, D-036, D-168, D-197, D-213, D-263, D-272, D-274,
 D-276, D-277, D-317, D-319, D-406, D-437, D-438, D-458, D-468, D-475,
-D-490, D-500, D-507, D-509.
+D-490, D-500, D-507, D-509, D-510.
 
 ### `src/model.jl`
 
@@ -1260,17 +1274,27 @@ Spec: §9.7, D-289.
   since a face name may hold a dot. `get_output_face` at a primitive level, the root
   included, reads its ports. `StoreRead`'s field is a bare store's letter, read
   whole. `resolve_leaf` checks each step against the declared type, an index
-  step on an `SArray` the walk opens alone and a `.name` step on any other isbits struct, a
+  step on an `SArray` the walk opens or on a tuple, one index within its
+  length (D-510), and a `.name` step on any other isbits struct, a
   static array included, as descriptor.jl's kind marker reads it (§14.4,
-  D-507), and returns the chain or a `LeafRefusal`, the six leaf reasons any kind wraps, and
-  `_resolved_type` reads the type a resolved chain lands on. `walk_steps`
-  runs the chain as `getfield` and `getindex` calls unrolled at generation.
+  D-507), and returns the chain or a `LeafRefusal`, the six leaf reasons any kind wraps.
+- The location (§14.4, D-510). `_leaves_before` gives the type a chain lands
+  on and the leaf types the walk lays out before it. `_location` turns a
+  cell's address and a chain into the part's own `CellAddr`, each offset the
+  cell's plus the count of that leaf type before the part, or a flat offset
+  into the part's type and offset. `_state_location` locates a state leaf in
+  `xbuf`, and conditions.jl's state entries share it. Both take their
+  arguments unspecialized, since they run once per address.
+- `walk_steps` runs a chain as `getfield` and `getindex` calls unrolled at
+  generation, for a discrete store's read and a condition's tree position.
   A step is an `AccessStep`, and a condition's tree position is a tuple of
   the same steps, so the specialized `apply!` runs on the same walk.
 - `reads` and `Reads`.
-- The internal `_compile_reads`, which yields a `Reader{T}`. Each entry carries
-  its chain as a type parameter, and the `CellRead` core reads a store bundle,
-  so every gather over a table shares it. Its `source` argument is the source
+- The internal `_compile_reads`, which yields a `Reader{T}`. `StateRead`,
+  `DerivRead` and `CellRead` hold a location and gather there, so a read of
+  one scalar is one load. `StoreRead` keeps its chain as a type parameter,
+  since a discrete store is held whole (D-510). The `CellRead` core reads a
+  store bundle, so every gather over a table shares it. Its `source` argument is the source
   the reader runs over, and under `:table` the resolver refuses a store
   selector (§14.4, D-406). `_compile_reads`, `_resolve_reads` and `_mount`
   take the read set unspecialized, so a new label set compiles none of them
@@ -1287,8 +1311,8 @@ Spec: §9.7, D-289.
   that `_resolve_reads` and the evaluation by hand share, its sources
   `:executor`, `:table` and `:model`, the last refusing `get_deriv` (D-488).
 - The evaluation by hand (§14.4, D-488): `gather_labeled`, `gather_selector` and
-  `gather_read_set` over `_home_value` and `_walk_data`, an entry's chain read off
-  its type and walked as data, so no `Reader` is compiled; `signal_addr`,
+  `gather_read_set` over `_home_value`, the value at an entry's location or a
+  store's value walked as data by `_walk_data`, so no `Reader` is compiled; `signal_addr`,
   `signal`'s name looked up whole among the layout's names at a path, or a bare
   output's `y` where it is left out, its refusals `ReadResolution` with no
   label.
@@ -1296,7 +1320,7 @@ Spec: §9.7, D-289.
   check on plans sits in conditions.jl's `apply!`.
 
 Spec: §11.2, §13.1, §13.3, §14.1, §14.4, §14.7, §14.9, §14.10, D-125, D-130, D-253,
-D-276, D-277, D-315, D-406, D-407, D-437, D-438, D-488, D-490, D-507.
+D-276, D-277, D-315, D-406, D-407, D-437, D-438, D-488, D-490, D-507, D-510.
 
 ### `src/roster.jl`
 
@@ -1524,7 +1548,8 @@ D-449, D-454, D-460, D-466, D-468, D-471, D-476, D-478, D-484, D-496, D-497, D-5
   read resolver for a table source, with the `ReadSetMisuse` fallback for
   a bare NamedTuple or a whole tap set, through readers.jl's
   `_not_a_read_set`, and `_column`, the function barrier that gathers one
-  entry over the log (§11.2, D-407). A `Series` forwards its columns as
+  entry over the log, specialized on its location, so a new chain to a type
+  already read compiles none (§11.2, D-407, D-510). A `Series` forwards its columns as
   properties after its four fields, `_SERIES_FIELDS`, which `series`
   refuses as labels with `ReadSetMisuse` `:reserved_label` (D-474).
 - A one-line forwarding method on the simulation for each of the model's
@@ -1537,7 +1562,7 @@ Spec: §6.3, §10.2–§10.7, §11.1–§11.5, §11.8, §12.1–§12.7, §13.4�
 §14, §14.1, §14.5, §14.6, §14.8, §14.10, D-027, D-101, D-198, D-203, D-218,
 D-219, D-223, D-232, D-233, D-250, D-253, D-254, D-255, D-256, D-260, D-261,
 D-268, D-269, D-270, D-274, D-316, D-317, D-318, D-319, D-407, D-429, D-445,
-D-447, D-450, D-451, D-452, D-474, D-492, D-494, D-498.
+D-447, D-450, D-451, D-452, D-474, D-492, D-494, D-498, D-510.
 
 ### `src/stepper.jl`
 

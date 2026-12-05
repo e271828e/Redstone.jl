@@ -366,10 +366,11 @@ function test_log()
         @test length(series(sim, read_set).t) ≥ 2           # the gate lifts with the run
     end
 
-    @testset "labels reach no compiled body (D-407)" begin
+    @testset "labels and chains reach no compiled body (D-407, §14.4)" begin
         # `series` compiles once per simulation type, whatever its read set, and
-        # `_column` once per entry type. The counts are read around calls on one
-        # simulation, so the snapshot type is fixed; `q[1]` is read nowhere else.
+        # `_column` once per entry type, the type of the location an address
+        # resolves to. The counts are read around calls on one simulation, so
+        # the snapshot type is fixed.
         sim = Simulation(fed(VectorPlant(), "u"); Δt_frame = 1//10)
         init!(sim, set(u = (in = 1.0,)))
         run!(sim; t_end = 0.5)
@@ -377,9 +378,7 @@ function test_log()
         counts = specialization_counts((series, Redstone._column))
         series(sim, reads(b = get_output("c", :power), a = get_output("c", :q)))   # new labels, new order
         series(sim, reads(input = get_input_face(:in)))           # a new entry of a seen type
+        series(sim, reads(q1 = get_output("c", "q[1]")))          # a new chain to a leaf of a seen type
         @test specialization_counts((series, Redstone._column)) == counts
-        series(sim, reads(q1 = get_output("c", "q[1]")))    # a new chain
-        @test specialization_counts((series, Redstone._column)) ==
-              [:series => last(counts[1]), :_column => last(counts[2]) + 1]
     end
 end

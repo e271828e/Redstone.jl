@@ -134,6 +134,68 @@ y_types(::MatrixConsumer) = (q = Float64,)
 y_state(::MatrixConsumer, (; x)) = (q = x.q,)
 x_deriv(::MatrixConsumer, (; x, u)) = (q = 2.0 * u.w[1, 2] + 5.0 * u.w[2, 1] - x.q,)
 
+# A root input holding a struct inside a struct, a tuple, a `NamedTuple` and a
+# `FieldVector`, read by a consumer whose rate weighs one leaf of each by its own
+# coefficient, so a seed's `B` column shows which slot it entered (§14.10).
+struct DeepInput{T}
+    pose::LeafPose{T}
+    t::Tuple{T,T}
+    nt::NamedTuple{(:a, :b),Tuple{T,T}}
+    fv::CountedPair{T}
+end
+probe_value(::Type{DeepInput{Float64}}) =
+    DeepInput(probe_value(LeafPose{Float64}), (0.0, 0.0), (a = 0.0, b = 0.0), CountedPair(0.0, 0.0))
+deep_input() = DeepInput(LeafPose(SVector(1.0, 2.0, 3.0), SMatrix{2,2}(4.0, 5.0, 6.0, 7.0)),
+                         (8.0, 9.0), (a = 10.0, b = 11.0), CountedPair(12.0, 13.0))
+struct DeepConsumer <: AbstractComponent end
+x_init(::DeepConsumer) = (q = 0.0,)
+u_types(::DeepConsumer) = (deep = DeepInput{Float64},)
+y_types(::DeepConsumer) = (q = Float64,)
+y_state(::DeepConsumer, (; x)) = (q = x.q,)
+x_deriv(::DeepConsumer, (; x, u)) =
+    (q = 2 * u.deep.pose.v[2] + 3 * u.deep.pose.m[1, 2] + 5 * u.deep.t[2] + 7 * u.deep.nt.b +
+         11 * u.deep.fv.a - x.q,)
+
+# A normalizing `FieldVector`, s01_read_effects' case, and a pass-through of its
+# components: a seed that ran its constructor would project the direction, so
+# the `D` block would be no identity (§14.10, D-507).
+struct UnitTriple{T} <: FieldVector{3,T}
+    a::T
+    b::T
+    c::T
+    function UnitTriple{T}(a, b, c) where {T}
+        m = sqrt(a^2 + b^2 + c^2)
+        new{T}(a / m, b / m, c / m)
+    end
+end
+UnitTriple(a::T, b::T, c::T) where {T} = UnitTriple{T}(a, b, c)
+StaticArrays.similar_type(::Type{<:UnitTriple}, ::Type{T}, ::Size{(3,)}) where {T} = UnitTriple{T}
+probe_value(::Type{UnitTriple{Float64}}) = UnitTriple(1.0, 0.0, 0.0)
+struct TripleReader <: AbstractComponent end
+x_init(::TripleReader) = nothing
+u_types(::TripleReader) = (v = UnitTriple{Float64},)
+y_types(::TripleReader) = (a = Float64, b = Float64, c = Float64)
+y_feedthrough(::TripleReader, (; u)) = (a = u.v.a, b = u.v.b, c = u.v.c)
+
+# A parametric struct with a field fixed at `Float64` and one at `Float32`, and
+# `test_leaves.jl`'s `UnitFV`, whose `Float64` fields no type parameter carries:
+# leaves that do not follow the scalar, or are no `Float64` (§14.10).
+struct FixedField{T}
+    v::T
+    c::Float64
+    s::Float32
+end
+probe_value(::Type{FixedField{Float64}}) = FixedField(0.0, 0.0, 0.0f0)
+probe_value(::Type{UnitFV}) = UnitFV()
+struct HeldReader{P} <: AbstractComponent end
+x_init(::HeldReader) = (q = 0.0,)
+u_types(::HeldReader{P}) where {P} = (h = P,)
+y_types(::HeldReader) = (q = Float64,)
+y_state(::HeldReader, (; x)) = (q = x.q,)
+x_deriv(::HeldReader, (; x, u)) = (q = held_lead(u.h) - x.q,)
+held_lead(h::FixedField) = h.v + h.c
+held_lead(h::UnitFV) = h.x
+
 # A level filling at a unit rate from 0.8, and a comparator reporting whether it
 # is above 0.5: a `y` tap on a `Bool` leaf.
 lin_tank() = Group((; k = Constant(1.0), i = Integrator(x0 = 0.8), c = Comparator(threshold = 0.5));
@@ -463,16 +525,72 @@ function test_linearize()
         @test isapprox(linearization.B, [2.0 5.0]; atol = 1e-12)
     end
 
-    @testset "a seed follows index steps alone: a `.name` step is unseedable (§14.10, D-036, D-276)" begin
-        # A seed writes a whole cell or one `SArray` component, and there is no
-        # lens into a struct's slots, so the step is refused before any seed.
-        sim = Simulation(fed(PoseConsumer(), "pose"); Δt_frame = 1//10)
-        about = set(u = (in = LeafPose(SVector(1.0, 0.0, 0.0),
-                                       SMatrix{2,2}(1.0, 0.0, 0.0, 1.0)),))
-        d = only(diagnostics(failure(() -> linearize(sim, taps(u = (v1 = get_input_face("in.v[1]"),));
-                                                     about = about))))
-        @test d isa TapResolution && d.reason === :unseedable && d.tap === :u && d.field === :in
-        @test d.step == ".v" && d.declared === LeafPose{Float64} && isempty(d.pinning)
+    @testset "a seed enters a `Float64` leaf at any depth of a root input, by `.name` and index steps, at the default point and under `about` (§14.10, §14.4)" begin
+        # A struct in a struct, a tuple's element, a `NamedTuple`'s field and a
+        # `FieldVector`'s field, each seeded at its one slot: the column is the
+        # leaf's own coefficient, and no constructor runs.
+        deep_taps = taps(x = (q = get_state("c", :q),),
+                         u = (v2 = get_input_face("in.pose.v[2]"), m12 = get_input_face("in.pose.m[1,2]"),
+                              t2 = get_input_face("in.t[2]"), b = get_input_face("in.nt.b"),
+                              a = get_input_face("in.fv.a")))
+        sim = Simulation(fed(DeepConsumer(), "deep"); Δt_frame = 1//10)
+        init!(sim, set(u = (in = deep_input(),)))
+        DUAL_CONSTRUCTIONS[] = 0
+        for linearization in (linearize(sim, deep_taps),
+                              linearize(sim, deep_taps; about = set(u = (in = deep_input(),))))
+            @test isapprox(linearization.B, [2.0 3.0 5.0 7.0 11.0]; atol = 1e-12)
+            @test linearization.u₀ == [2.0, 6.0, 9.0, 11.0, 12.0]
+            @test isapprox(linearization.A, [-1.0;;]; atol = 1e-12)
+        end
+        @test DUAL_CONSTRUCTIONS[] == 0
+    end
+
+    @testset "a seed is one store into one slot and runs no constructor: a `FieldVector` by field, a normalizing one in either order (§14.10, D-507)" begin
+        # `ẋ = b - a·x` at `x = 1`: the columns are -1 and 1.
+        sim = Simulation(fed(Drifting{CountedPair{Float64}}(), :k); Δt_frame = 1//10)
+        init!(sim, set(u = (in = CountedPair(2.0, 0.5),)))
+        DUAL_CONSTRUCTIONS[] = 0
+        linearization = linearize(sim, taps(x = (x = get_state("c", :x),),
+                                            u = (a = get_input_face("in.a"), b = get_input_face("in.b"))))
+        @test DUAL_CONSTRUCTIONS[] == 0
+        @test isapprox(linearization.B, [-1.0 1.0]; atol = 1e-12) && linearization.u₀ == [2.0, 0.5]
+        # A seed perturbs one stored component and nothing restores the invariant,
+        # so a pass-through of a normalizing type reads the identity, whatever
+        # the order of the taps.
+        sim = Simulation(fed(TripleReader(), :v); Δt_frame = 1//10)
+        init!(sim, set(u = (in = UnitTriple(0.6, 0.8, 0.0),)))
+        y_taps = (a = get_output("c", :a), b = get_output("c", :b), c = get_output("c", :c))
+        forward = linearize(sim, taps(u = (a = get_input_face("in.a"), b = get_input_face("in.b")), y = y_taps))
+        backward = linearize(sim, taps(u = (b = get_input_face("in.b"), a = get_input_face("in.a")), y = y_taps))
+        @test forward.D == [1.0 0.0; 0.0 1.0; 0.0 0.0]
+        @test backward.D == [0.0 1.0; 1.0 0.0; 0.0 0.0]
+    end
+
+    @testset "a leaf that does not follow the scalar is refused, as are a real of another type and a sub-value that is no scalar (§14.10)" begin
+        # `FixedField{T}` fixes `c` at `Float64`, so the seeded cell's `c` stays
+        # `Float64` and the refusal names the step into it; `v` follows and seeds.
+        sim = Simulation(fed(HeldReader{FixedField{Float64}}(), :h); Δt_frame = 1//10)
+        init!(sim, set(u = (in = FixedField(1.0, 2.0, 3.0f0),)))
+        state_taps = (q = get_state("c", :q),)
+        linearization = linearize(sim, taps(x = state_taps, u = (v = get_input_face("in.v"),)))
+        @test isapprox(linearization.B, [1.0;;]; atol = 1e-12)
+        err = failure(() -> linearize(sim, taps(x = state_taps,
+                                                u = (c = get_input_face("in.c"), s = get_input_face("in.s"),
+                                                     whole = get_input_face(:in)))))
+        by_label = Dict(d.label => d for d in diagnostics(err))
+        @test length(by_label) == 3 && all(d -> d isa TapResolution && d.tap === :u, values(by_label))
+        @test by_label[:c].reason === :unseedable && by_label[:c].field === :in &&
+              by_label[:c].step == ".c" && by_label[:c].declared === FixedField{Float64} &&
+              isempty(by_label[:c].pinning)
+        @test by_label[:s].reason === :unseedable && by_label[:s].declared === Float32 &&
+              isempty(by_label[:s].step)
+        @test by_label[:whole].reason === :vector_tap && by_label[:whole].declared === FixedField{Float64}
+        # No type parameter carries `UnitFV`'s fields, so its whole cell keeps its type.
+        sim = Simulation(fed(HeldReader{UnitFV}(), :h); Δt_frame = 1//10)
+        init!(sim, set(u = (in = UnitFV(),)))
+        d = only(diagnostics(failure(() -> linearize(sim, taps(x = state_taps, u = (x = get_input_face("in.x"),))))))
+        @test d isa TapResolution && d.reason === :unseedable && d.field === :in &&
+              isempty(d.step) && d.declared === UnitFV && isempty(d.pinning)
     end
 
     @testset "the default operating point lifts a root input to the seeded cell leaf by leaf, calling no constructor (§14.10, §7.1, D-507)" begin
@@ -560,13 +678,15 @@ function test_linearize()
         @test d isa TapResolution && d.reason === :unseedable && d.field === :τ &&
               d.pinning == [("g", :continuous, Pinned{Float64})]
         # A `FieldVector` root input is a struct (§14.4, D-507): its component takes a
-        # `.name` step, below which no seed enters, and no index step.
+        # `.name` step and no index step, and a pinned one is refused by field
+        # naming its consumer (D-506).
         sim = Simulation(fed(Decaying{BoundedPair{Float64}}(), :k); Δt_frame = 1//10)
         init!(sim, set(u = (in = BoundedPair(1.0, 0.0),)))
         d = only(diagnostics(failure(() -> linearize(sim, taps(x = (x = get_state("c", :x),),
                                                                u = (in = get_input_face("in.v"),))))))
-        @test d isa TapResolution && d.reason === :unseedable && d.step == ".v" &&
-              d.declared === BoundedPair{Float64} && isempty(d.pinning)
+        @test d isa TapResolution && d.reason === :unseedable && d.field === :in && isempty(d.step) &&
+              d.declared === BoundedPair{Float64} &&
+              d.pinning == [("c", :continuous, Pinned{BoundedPair{Float64}})]
         d = only(diagnostics(failure(() -> linearize(sim, taps(x = (x = get_state("c", :x),),
                                                                u = (in = get_input_face("in[1]"),))))))
         @test d isa ReadResolution && d.reason === :not_indexable && d.declared === BoundedPair{Float64}
@@ -613,6 +733,16 @@ function test_linearize()
         d = only(diagnostics(failure(() -> linearize(vector_sim, taps(
             x = (q1 = get_state("p", "q[1]"), q2 = get_state("p", "q[2]"), again = get_state("p", "q[1]")))))))
         @test d.reason === :duplicate_site && d.label === :again && d.duplicate_of === :q1 && d.leaf == "q[1]"
+
+        # A root input's leaf has one slot, whatever spells it: the key is the
+        # location, never the spelling (§14.10, D-272).
+        deep_sim = Simulation(fed(DeepConsumer(), "deep"); Δt_frame = 1//10)
+        init!(deep_sim, set(u = (in = deep_input(),)))
+        d = only(diagnostics(failure(() -> linearize(deep_sim, taps(
+            x = (q = get_state("c", :q),),
+            u = (m12 = get_input_face("in.pose.m[1,2]"), m3 = get_input_face("in.pose.m[3]"),
+                 m21 = get_input_face("in.pose.m[2,1]")))))))
+        @test d.reason === :duplicate_site && d.label === :m3 && d.duplicate_of === :m12 && d.tap === :u
 
         # A `y` row is a read, not a seed.
         linearization = linearize(sim, taps(x = (θ = get_state("c", :θ),), y = (a = get_output_face(:θ), b = get_output_face(:θ))))

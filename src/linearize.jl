@@ -492,35 +492,25 @@ function _resolve_taps(tap_set::Taps, build::Build, ::Type{T}) where {T}
     entries
 end
 
-# A seed site's identity (D-272): an `x` entry's `xbuf` slot, a `u` entry's cell
-# and the linear place its index step names, 0 for the whole cell, so `[3]` and
-# `[1,2]` on one matrix are one site. A `y` entry is a read, not a seed, and has none.
+# A seed site's identity (D-272): an `x` entry's `xbuf` slot and a `u` entry's
+# location, the one slot its leaf has, so every spelling of a leaf names one
+# site, `[3]` and `[1,2]` on one matrix among them. A `y` entry is a read, not a
+# seed, and has none.
 _site_key(::Val{:x}, entry::Tuple{Int,DerivRead}) = first(entry)
-_site_key(::Val{:u}, entry::CellRead{A,C}) where {A,C} =
-    (entry.addr, isempty(C) ? 0 : _linear_index(_port_type(entry.addr), only(C)))
+_site_key(::Val{:u}, entry::CellRead) = entry.addr
 _site_key(::Val{:y}, ::CellRead) = nothing
 
-# A seed is a `Float64` direction written into a whole cell or one `SArray`
-# component, so a seeded tap reaches its scalar through one index step at most
-# and never a `.name` step: there is no lens into a struct's slots (D-036,
-# D-276). A non-`Real` leaf is the vector tap, checked before the leaf's type
-# so that an unindexed `SVector` reads as one.
-function _check_seedable(read::MountedRead, ::Type{P}, chain::Tuple, leaf_type::Type,
-                         diags::Vector{Diagnostic}) where {P}
-    offending = findfirst(k -> chain[k] isa Symbol || k > 1, eachindex(chain))
-    offending === nothing ||
-        return (push!(diags, _tap_violation(read, :unseedable; declared = P,
-                                            step = _step_string(chain[offending]))); false)
+# A seed is a `Float64` direction written into one slot, so a seeded tap lands on
+# a `Float64` leaf. A non-`Real` leaf is the vector tap, checked before the
+# leaf's type so that an unindexed `SVector` reads as one. Whether the leaf
+# follows the seeded scalar is read at the seeded activation, by the `u` list.
+function _check_seedable(read::MountedRead, leaf_type::Type, diags::Vector{Diagnostic})
     leaf_type <: Real ||
         return (push!(diags, _tap_violation(read, :vector_tap; declared = leaf_type)); false)
     leaf_type === Float64 ||
         return (push!(diags, _tap_violation(read, :unseedable; declared = leaf_type)); false)
     true
 end
-
-# The linear position of an index step in an `SArray` of type `P`: `[k]` is
-# itself, `[k,l]` its column-major place (§14.4).
-_linear_index(::Type{P}, index::Tuple{Vararg{Int}}) where {P} = LinearIndices(size(P))[index...]
 
 # The `x` list: a discrete store is refused with its tier in hand (D-197).
 _seeded_tap(::Val{:x}, ::StoreRead, ::GetState, read::MountedRead, ::Build, ::Activation,
@@ -529,12 +519,11 @@ _seeded_tap(::Val{:x}, ::StoreRead, ::GetState, read::MountedRead, ::Build, ::Ac
 
 # The `x` list's continuous leaf: the offset is `T`-independent (§9.2), so the
 # seeded entries are the nominal one retyped. The seed site is the leaf's slot
-# in `xbuf`, the field's offset plus the index step's linear position.
-function _seeded_tap(::Val{:x}, entry::StateRead{P,C}, ::GetState, read::MountedRead,
-                     ::Build, ::Activation{T}, diags::Vector{Diagnostic}) where {P,C,T}
-    _check_seedable(read, P, C, _resolved_type(P, C), diags) || return nothing
-    linear = isempty(C) ? 1 : _linear_index(P, only(C))
-    (entry.offset + linear, DerivRead{retype(T, P),C}(entry.offset))
+# in `xbuf`, its location's offset plus one.
+function _seeded_tap(::Val{:x}, entry::StateRead{P}, ::GetState, read::MountedRead,
+                     ::Build, ::Activation{T}, diags::Vector{Diagnostic}) where {P,T}
+    _check_seedable(read, P, diags) || return nothing
+    (entry.offset + 1, DerivRead{retype(T, P)}(entry.offset))
 end
 
 # The `u` list: the root input's cell follows the seeded scalar only when every
@@ -544,13 +533,13 @@ end
 # one pins by declaration (D-263), a discrete one by tier (§8.2). The entry is
 # named with its `NoFeedthrough` stripped, which has no part in the pinning
 # (§8.2). The face is the root input the mount step landed on, so the meet is
-# right at a mount (D-277).
-function _seeded_tap(::Val{:u}, entry::CellRead{A,C}, ::GetInputFace, read::MountedRead,
-                     build::Build, act::Activation{T}, diags::Vector{Diagnostic}) where {A,C,T}
+# right at a mount (D-277). An unpinned root input's leaf takes the seed where
+# it follows the scalar, its slot at the seeded activation holding `T`.
+function _seeded_tap(::Val{:u}, entry::CellRead, ::GetInputFace, read::MountedRead,
+                     build::Build, act::Activation{T}, diags::Vector{Diagnostic}) where {T}
     structure = build.structure
     face = read.head
-    P = _port_type(entry.addr)
-    _check_seedable(read, P, C, _resolved_type(P, C), diags) || return nothing
+    _check_seedable(read, _port_type(entry.addr), diags) || return nothing
     k = findfirst(==(face), structure.root_inputs)
     root_type = structure.root_types[k]
     walked_type = _walked_type(T, root_type)
@@ -570,19 +559,33 @@ function _seeded_tap(::Val{:u}, entry::CellRead{A,C}, ::GetInputFace, read::Moun
         return (push!(diags, _tap_violation(read, :unseedable; field = read.head,
                                             declared = root_type, pinning = pinning));
                 nothing)
-    CellRead{typeof(addr),C}(addr)
+    chain = Tuple(read.steps)
+    site = _location(addr, chain)
+    _port_type(site) === T && return CellRead(site)
+    push!(diags, _tap_violation(read, :unseedable; field = read.head,
+                                _fixed_part(root_type, _port_type(addr), chain)...))
+    nothing
+end
+
+# Where a leaf stops following the scalar, between the root input's declared type
+# `P` and its seeded cell's `S`: the first part along the chain the seeded
+# activation leaves as declared, as the step into it and the type that step
+# leaves, or `P` alone where the whole cell keeps its type (§14.10).
+function _fixed_part(::Type{P}, ::Type{S}, chain::Tuple) where {P,S}
+    landed(cell_type, k) = first(_leaves_before(cell_type, chain[1:k]))
+    k = findfirst(k -> landed(P, k) === landed(S, k), 0:length(chain)) - 1
+    k == 0 ? (declared = P,) : (declared = landed(P, k - 1), step = _step_string(chain[k]))
 end
 
 # The `y` list: any `Real` leaf is readable, `Float64` or not, since a row is a
 # read and not a seed. A `get_output_face` arrives rebased to its producer's port.
-function _seeded_tap(::Val{:y}, entry::CellRead{A,C}, selector::GetOutput, read::MountedRead,
-                     ::Build, act::Activation, diags::Vector{Diagnostic}) where {A,C}
-    leaf_type = _resolved_type(_port_type(entry.addr), C)
+function _seeded_tap(::Val{:y}, entry::CellRead, selector::GetOutput, read::MountedRead,
+                     ::Build, act::Activation, diags::Vector{Diagnostic})
+    leaf_type = _port_type(entry.addr)
     leaf_type <: Real ||
         return (push!(diags, _tap_violation(read, :vector_tap; declared = leaf_type));
                 nothing)
-    addr = act.layout.addr[(selector.path, read.head)]
-    CellRead{typeof(addr),C}(addr)
+    CellRead(_location(act.layout.addr[(selector.path, read.head)], Tuple(read.steps)))
 end
 
 # The value at a seed site before any seed is written.
@@ -595,14 +598,9 @@ _seed(::Type{ForwardDiff.Dual{TG,Float64,W}}, site_value::Float64, pos::Int) whe
     ForwardDiff.Dual{TG}(site_value, ForwardDiff.Partials(ntuple(j -> Float64(j == pos), Val(W))))
 
 _seed_site!(exec::Executor, site::Int, seed) = (exec.xbuf[site] = seed; nothing)
-_seed_site!(exec::Executor, site::CellRead{A,()}, seed) where {A} =
-    scatter_cell!(exec.store, site.addr, seed)
-# A one-step index chain, the only other a seeded tap resolves to: one component.
-function _seed_site!(exec::Executor, site::CellRead{A,C}, seed) where {A,C}
-    cell = gather_cell(exec.store, site.addr)
-    scatter_cell!(exec.store, site.addr,
-                  Base.setindex(cell, seed, _linear_index(typeof(cell), only(C))))
-end
+# A root input's leaf at its location: one store into one slot, the one-leaf form
+# of the whole-value write, so no value of the cell's type is built (§14.10).
+_seed_site!(exec::Executor, site::CellRead, seed) = scatter_cell!(exec.store, site.addr, seed)
 
 # One row of a matrix pair out of one read: the group's partials into the `x`
 # matrix's or the `u` matrix's column, the value returned. A frozen `Float64`

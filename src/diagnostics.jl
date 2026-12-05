@@ -2234,7 +2234,8 @@ Base.@kwdef struct TapResolution <: Diagnostic
     # Both describe the read as authored, at a mount too. `path` is the mount
     # path joined to the selector's own path, the mount itself for a face
     # selector. `field` is a face selector's matched face and a path selector's
-    # head; the pinning meet's `:unseedable` names the root input instead.
+    # head; the pinning meet's `:unseedable`, and one for a leaf that does not
+    # follow the scalar, name the root input instead.
     path::String = ""
     field::Union{Nothing,Symbol} = nothing
     leaf::String = ""                        # the leaf address as authored
@@ -2281,11 +2282,12 @@ function _leaf_clause(d)
                "— it is read whole"
     d.reason === :not_indexable &&
         return "`$(d.step)` indexes `$(d.declared)`, which has no components — an index " *
-               "step takes an `SArray`"
+               "step takes an `SArray` or a tuple"
     d.reason === :index_arity &&
         return "`$(d.step)` gives $(_count_word(count(==(','), d.step) + 1)) indices to " *
                "`$(d.declared)`, which takes " *
-               (ndims(d.declared) == 1 ? "one" : "one or $(_count_word(ndims(d.declared)))")
+               (d.declared <: Tuple || ndims(d.declared) == 1 ? "one" :
+                "one or $(_count_word(ndims(d.declared)))")
     "`$(d.step)` is outside `$(d.declared)`"
 end
 
@@ -2313,31 +2315,34 @@ end
 
 # `:vector_tap`'s remedy. A leaf that holds no `Real` a step reaches, an opaque
 # leaf or an enum, has no tap; an `SArray` of `Real`s splits by index steps; any
-# other leaf is read down to a scalar field on the `y` list, and a seed enters no
-# struct.
+# other leaf is read or seeded down to a scalar field.
 _vector_tap_remedy(d::TapResolution) =
     !any(leaf_type -> leaf_type <: Real, leaf_types(d.declared)) ?
         ", and no step reaches a `Real` inside it, so it has no tap" :
     d.declared <: SArray && eltype(d.declared) <: Real ?
         ", so write one tap per component, each with an index step" :
-    d.tap === :y ?
-        ", so step to a scalar field with `.name` and index steps, one tap per scalar" :
-        ", and a seeded tap reaches its scalar through index steps alone, which a struct " *
-        "does not take, so that leaf has no tap"
+        ", so step to a scalar field with `.name` and index steps, one tap per scalar"
 
-# `:unseedable`'s clause and citation. A pinning consumer on the continuous tier
-# pins by its declared entry, which the author can promote (D-168, D-263); one on
-# the discrete tier pins by tier, with nothing to promote (§8.2, D-272).
+# `:unseedable`'s clause and citation. A leaf of another real type is its type in
+# hand. A leaf that does not follow the scalar names the part that keeps its
+# type: the step into it beside the type that step leaves, or no step and the
+# root input's type. A pinning consumer on the continuous tier pins by its
+# declared entry, which the author can promote (D-168, D-263); one on the
+# discrete tier pins by tier, with nothing to promote (§8.2, D-272).
 function _unseedable_clause(d::TapResolution)
+    seed = "a seed is a `Float64` direction written into one slot, and only a " *
+           "`Float64` leaf that follows the scalar takes one"
+    carried = "a seed enters a `Float64` leaf a type parameter carries to the scalar"
     isempty(d.pinning) && !isempty(d.step) &&
-        return ("`$(d.step)` steps below `$(d.declared)`, where no seed enters — a seed " *
-                "writes a whole cell or one `SArray` component, and there is no lens into " *
-                "a struct's slots, so a seeded tap reaches its scalar through one index " *
-                "step at most", "§14.10, D-036, D-276")
+        return ("`$(d.declared)` fixes the type of `$(d.step)`, which stays as declared at " *
+                "the seeded scalar, so it takes no seed — $carried", "§14.10")
+    isempty(d.pinning) && !(d.declared <: Real) &&
+        return ("`$(d.declared)` fixes the type of root input `$(d.field)`, which stays as " *
+                "declared at the seeded scalar, so no leaf of it takes a seed — $carried",
+                "§14.10")
     isempty(d.pinning) &&
-        return ("the leaf it names is declared $(d.declared), which no seed enters — a " *
-                "seed is a `Float64` direction, and only a `Float64` leaf, or one component " *
-                "of an `SArray` of them, takes one", "§14.10")
+        return ("the leaf it names is declared $(d.declared), which no seed enters — $seed",
+                "§14.10")
     by_entry = [(consumer, entry) for (consumer, tier, entry) in d.pinning if tier === :continuous]
     by_tier = [consumer for (consumer, tier, _) in d.pinning if tier === :discrete]
     clauses, citation = String[], ["§14.10"]

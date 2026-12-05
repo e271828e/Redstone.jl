@@ -65,11 +65,11 @@ leaf_eltypes(::Type{P}) where {P} = unique(leaf_types(P))
     leaf_names(P)
 
 The dotted spelling of each leaf a value of type `P` occupies, in flat order:
-`"q"`, `"v[2]"`, `"m[1,2]"`, `"pose.x"`. The naming counterpart of
-`leaf_types`, walking the same leaves; an `SArray`'s elements are spelled by
-index, as a selector's index step spells them (D-276, D-507). Cold path
-only — §13.4's nonfinite sweep calls it once, at throw time, to name the
-offending state leaf.
+`"q"`, `"v[2]"`, `"m[1,2]"`, `"pose.x"`, `"t[2]"`. The naming counterpart of
+`leaf_types`, walking the same leaves; an `SArray`'s elements and a tuple's are
+spelled by index, as a selector's index step spells them, so every name resolves
+as a leaf address (§14.4, D-276, D-507). Cold path only — §13.4's nonfinite
+sweep calls it once, at throw time, to name the offending state leaf.
 """
 leaf_names(::Type{P}) where {P} = _leaf_names!(String[], P, "")
 
@@ -81,13 +81,15 @@ function _leaf_names!(out, ::Type{P}, prefix) where {P}
     out
 end
 
-# The parts the walk descends into, each with its step: an `SArray`'s elements by
-# index, any other struct's fields by name (D-507). The walk's leaves are the
-# same either way, since an `SArray` stores its elements as one tuple in index
-# order.
+# The parts the walk descends into, each with its step: an `SArray`'s elements
+# and a tuple's positions by index, any other struct's fields by name (§14.4,
+# D-507). The walk's leaves are the same either way, since an `SArray` stores its
+# elements as one tuple in index order.
 _named_parts(::Type{P}) where {P} =
     P <: SArray ?
         ((string("[", join(Tuple(i), ","), "]"), eltype(P)) for i in CartesianIndices(size(P))) :
+    P <: Tuple ?
+        ((string("[", i, "]"), field_type) for (i, field_type) in enumerate(fieldtypes(P))) :
         ((string(name), field_type) for (name, field_type) in zip(fieldnames(P), fieldtypes(P)))
 
 _joined(prefix, step) = isempty(prefix) || startswith(step, "[") ? string(prefix, step) :

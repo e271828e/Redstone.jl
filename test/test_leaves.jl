@@ -271,6 +271,10 @@ function leaves_names()
         @test leaf_names(SVector{2,Pose}) == ["[1].x", "[1].y", "[2].x", "[2].y"]
         @test leaf_names(UnitFV) == ["x", "y", "z"]
         @test length(leaf_names(Body)) == nleaves(Body)
+        # A tuple's elements are spelled by index, as its index step spells them
+        # (§14.4), and a `NamedTuple`'s by name.
+        @test leaf_names(Tuple{Float64,Tuple{Int,Float64}}) == ["[1]", "[2][1]", "[2][2]"]
+        @test leaf_names(@NamedTuple{a::Tuple{Float64,Bool}, b::Float64}) == ["a[1]", "a[2]", "b"]
     end
 end
 

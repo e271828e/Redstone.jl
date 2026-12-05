@@ -1456,6 +1456,37 @@ function diagnostics_kind_set()
                                          field = :ps, declared = SVector{2,GearState{Float64}}))
         @test endswith(rendered, "— a tap is one scalar, so step to a scalar field with `.name` " *
                                  "and index steps, one tap per scalar (§14.10, D-276)")
+        # A seeded tap steps into a struct as a `y` tap does, so its remedy is
+        # the same (§14.10).
+        rendered = message(TapResolution(label = :r, selector = "get_input_face(:pose)",
+                                         reason = :vector_tap, tap = :u, field = :pose, declared = Pose3))
+        @test endswith(rendered, "— a tap is one scalar, so step to a scalar field with `.name` " *
+                                 "and index steps, one tap per scalar (§14.10, D-276)")
+        # A leaf that does not follow the scalar names the part that keeps its
+        # type, or the root input's whole type, and a real of another type its own.
+        rendered = message(TapResolution(label = :r, selector = "get_input_face(\"in.c\")",
+                                         reason = :unseedable, tap = :u, field = :in, leaf = "in.c",
+                                         step = ".c", declared = FixedField{Float64}))
+        @test occursin("FixedField{Float64}` fixes the type of `.c`, which stays as declared at the " *
+                       "seeded scalar, so it takes no seed — a seed enters a `Float64` leaf a type " *
+                       "parameter carries to the scalar (§14.10)", rendered)
+        rendered = message(TapResolution(label = :r, selector = "get_input_face(\"in.x\")",
+                                         reason = :unseedable, tap = :u, field = :in, leaf = "in.x",
+                                         declared = UnitFV))
+        @test occursin("UnitFV` fixes the type of root input `in`, which stays as declared at the " *
+                       "seeded scalar, so no leaf of it takes a seed — a seed enters a `Float64` leaf " *
+                       "a type parameter carries to the scalar (§14.10)", rendered)
+        rendered = message(TapResolution(label = :r, selector = "get_input_face(\"in.s\")",
+                                         reason = :unseedable, tap = :u, field = :in, leaf = "in.s",
+                                         declared = Float32))
+        @test endswith(rendered, "the leaf it names is declared Float32, which no seed enters — a seed " *
+                                 "is a `Float64` direction written into one slot, and only a `Float64` " *
+                                 "leaf that follows the scalar takes one (§14.10)")
+        # A tuple takes an index step, one index (§14.4).
+        rendered = message(ReadResolution(label = :r, selector = "get_output_face(\"t[1,1]\")",
+                                          reason = :index_arity, field = :t, leaf = "t[1,1]",
+                                          step = "[1,1]", declared = Tuple{Float64,Float64}))
+        @test endswith(rendered, "`[1,1]` gives two indices to `Tuple{Float64, Float64}`, which takes one (§14.4, D-276)")
         # A non-empty `u` prints the synthesized inputs beside the bundle.
         @test occursin("inputs (in = 0.0,)",
                        message(UserCodeFraming(path = "a/b", fn = "y_feedthrough",

@@ -86,6 +86,14 @@ y_types(::PoseStore) = (v1 = Float64,)
 y_state(::PoseStore, (; s)) = (v1 = s.pose.v[1],)
 s_update(::PoseStore, (; s)) = s
 
+# A discrete store holding a tuple, read through the store's chain: a tuple's
+# index step on an `s` field (§14.4).
+struct TupleStore <: AbstractComponent end
+s_init(::TupleStore) = (t = (1, (2.5, true)),)
+y_types(::TupleStore) = (n = Int,)
+y_state(::TupleStore, (; s)) = (n = s.t[1],)
+s_update(::TupleStore, (; s)) = s
+
 # Faces whose names hold a dot (§8.6), and `pose` exported beside `pose.v`, a
 # struct face beside a face named like its field: a face selector matches its
 # head against the face list, the longest name first (§14.4, D-276).
@@ -125,6 +133,52 @@ wrapped_dotted() = Group((; inner = dotted_model());
 # `plant/y`, so no root input holds it.
 sibling_fed() = Group((; plant = Plant(), trig = Trigger(0.5));
                       local_wires = ("plant/y" => "trig/sig",), input_wires = ("u" => "plant/u",))
+
+# A tuple port, a `NamedTuple` port and a struct whose leaves mix eltypes, each
+# leaf distinct, for the tuple's index step and a leaf's location among leaves
+# of other eltypes: a place counted in walk order, where the rank within the
+# leaf's eltype is due, reads another slot (§14.4).
+@enum Detent DETENT_A DETENT_B
+struct MixedLeaves{T}
+    n::Int
+    a::T
+    on::Bool
+    t::Tuple{Int,T,NamedTuple{(:g, :z),Tuple{Detent,T}}}
+    b::SVector{2,T}
+end
+mixed_leaves(q) = MixedLeaves(7, q, true, (9, 2q, (g = DETENT_B, z = 3q)), SVector(4q, 5q))
+struct TupleSource <: AbstractComponent end
+x_init(::TupleSource) = (q = 0.5,)
+y_types(::TupleSource) = (t = Tuple{Int,Float64,Tuple{Bool,Float64}},
+                          nt = @NamedTuple{n::Int, v::SVector{2,Float64}}, mixed = MixedLeaves{Float64})
+y_state(::TupleSource, (; x)) = (t = (3, x.q, (true, 2 * x.q)), nt = (n = 4, v = SVector(x.q, -x.q)),
+                                 mixed = mixed_leaves(x.q))
+x_deriv(::TupleSource, (; x)) = (q = -x.q,)
+
+# A port type no other test reads, so the gathers compiled for it are this
+# file's alone (§14.4).
+struct LocatedOnly{T}
+    a::SVector{3,T}
+    b::T
+end
+struct LocatedSource <: AbstractComponent end
+x_init(::LocatedSource) = (q = 0.5,)
+y_types(::LocatedSource) = (l = LocatedOnly{Float64},)
+y_state(::LocatedSource, (; x)) = (l = LocatedOnly(SVector(x.q, 2 * x.q, 3 * x.q), 4 * x.q),)
+x_deriv(::LocatedSource, (; x)) = (q = -x.q,)
+
+# A value written into a fresh table at offsets past zero in every eltype's
+# buffer, and its whole cell's address there, for the location's agreement with
+# the generated gather (§14.4).
+function located_table(value)
+    P = typeof(value)
+    eltypes = leaf_eltypes(P)
+    stores = Tuple(CellStore(Vector{L}(undef, 3 + count(==(L), leaf_types(P)))) for L in eltypes)
+    table = StoreBundle(NamedTuple{Tuple(_cell_key(L) for L in eltypes)}(stores))
+    addr = CellAddr{P,length(eltypes)}(ntuple(Returns(3), length(eltypes)))
+    scatter_cell!(table, addr, value)
+    table, addr
+end
 
 # Every store, the root inputs and the clock, read straight out of an executor.
 world(model::Model) = (copy(model.exec.xbuf),
@@ -178,6 +232,14 @@ function test_readers()
                                                    w21 = get_state("c", "w[2][1]")),
                                              store_sim.model.deployment.build), store_sim.model.exec)
         @test stored.m12 === 7.0 && stored.w21 === 3.0
+        # A tuple's index step on an `s` field, compiled and by hand.
+        tuple_sim = Simulation(single(TupleStore()); Δt_frame = 1//10, Δt_base = 1//10)
+        init!(tuple_sim)
+        tuple_reads = reads(n = get_state("c", "t[1]"), x = get_state("c", "t[2][1]"),
+                            inner = get_state("c", "t[2]"))
+        @test gather_reads(_compile_reads(tuple_reads, tuple_sim.model.deployment.build),
+                           tuple_sim.model.exec) === (n = 1, x = 2.5, inner = (2.5, true))
+        @test gather(tuple_sim, tuple_reads) === (n = 1, x = 2.5, inner = (2.5, true))
     end
 
     @testset "the reader is the gather twin: allocation-free over an executor (§14.4, §9.8)" begin
@@ -208,6 +270,89 @@ function test_readers()
         gather_reads(bank_reader, bank_exec)
         @test @ballocated(gather_reads($bank_reader, $bank_exec)) == 0
         @test isconcretetype(only(Base.return_types(gather_reads, (typeof(bank_reader), typeof(bank_exec)))))
+    end
+
+    @testset "every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276)" begin
+        # Structs in structs, mixed eltypes, tuples, `NamedTuple`s, a static array
+        # that is a struct, an `SArray` of tuples, and every constructor kind.
+        for value in Any[LeafPose(SVector(1.0, 2.0, 3.0), SMatrix{2,2}(4.0, 5.0, 6.0, 7.0)),
+                         mixed_leaves(0.5), (1.0, (2, 3.0), SVector(4.0, 5.0)),
+                         (a = 1, b = (c = 2.0, d = true)), SVector((1.0, 2), (3.0, 4)),
+                         Pose3(1.0, 2.0, 3.0), CountedPair(1.0, 2.0), BoundedPair(1.0, 2.0),
+                         reconstruct(Normalized{Float64}, [1.0, 2.0, 3.0, 4.0], 0),
+                         reconstruct(UnitFV, [1.0, 2.0, 3.0], 0), deep_input()]
+            table, addr = located_table(value)
+            whole = gather_cell(table, addr)
+            @test whole === value
+            for name in leaf_names(typeof(value))
+                parsed = parse_leaf("h" * (isempty(name) || startswith(name, "[") ? name : "." * name))
+                resolved = resolve_leaf(typeof(value), last(parsed))
+                @test resolved isa Tuple
+                chain = first(resolved)
+                @test gather_cell(table, _location(addr, chain)) === _walk_data(whole, chain)
+            end
+        end
+        # A sub-value has an address of its own: per eltype, the cell's offset
+        # plus the leaves of that eltype before it; the empty one gathers nothing.
+        value = mixed_leaves(0.5)
+        table, addr = located_table(value)
+        for chain in ((:t,), (:t, (3,)), (:t, (3,), :z), (:b,), ())
+            @test gather_cell(table, _location(addr, chain)) === _walk_data(value, chain)
+        end
+        @test _location(addr, (:t, (3,))) === CellAddr{NamedTuple{(:g, :z),Tuple{Detent,Float64}},2}((3, 5))
+        @test _location(CellAddr{Tuple{Float64,Tuple{}},1}((4,)), ((2,),)) === CellAddr{Tuple{},0}(())
+    end
+
+    @testset "a tuple takes one index step within its length and a `NamedTuple` a `.name` step, on every reader (§14.4)" begin
+        model = Model(single(TupleSource()); Δt_frame = 1//10)
+        init!(model)
+        selectors = reads(t2 = get_output("c", "t[2]"), t32 = get_output("c", "t[3][2]"),
+                          t3 = get_output("c", "t[3]"), v2 = get_output("c", "nt.v[2]"),
+                          z = get_output("c", "mixed.t[3].z"), b2 = get_output("c", "mixed.b[2]"),
+                          g = get_output("c", "mixed.t[3].g"), on = get_output("c", "mixed.on"))
+        expected = (t2 = 0.5, t32 = 1.0, t3 = (true, 1.0), v2 = -0.5, z = 1.5, b2 = 2.5, g = DETENT_B,
+                    on = true)
+        @test gather_reads(_compile_reads(selectors, model.deployment.build), model.exec) === expected
+        @test gather(model, selectors) === expected
+        sim = Simulation(single(TupleSource()); Δt_frame = 1//10)
+        init!(sim)
+        run!(sim; t_end = 0.2)
+        column = series(sim, reads(t32 = get_output("c", "t[3][2]"))).t32
+        @test column isa Vector{Float64} && column[1] === 1.0
+        err = failure(() -> _compile_reads(reads(a = get_output("c", "t[4]"), b = get_output("c", "t[1,1]"),
+                                                 c = get_output("c", "t.x"), d = get_output("c", "t[1][1]")),
+                                           model.deployment.build))
+        by_label = Dict(d.label => d for d in diagnostics(err))
+        port_type = Tuple{Int,Float64,Tuple{Bool,Float64}}
+        @test by_label[:a].reason === :index_bounds && by_label[:a].step == "[4]" && by_label[:a].declared === port_type
+        @test by_label[:b].reason === :index_arity && by_label[:b].step == "[1,1]" && by_label[:b].declared === port_type
+        @test by_label[:c].reason === :no_such_field && by_label[:c].step == ".x" && isempty(by_label[:c].candidates)
+        @test by_label[:d].reason === :not_indexable && by_label[:d].step == "[1]" && by_label[:d].declared === Int
+    end
+
+    @testset "a read resolves to a location and gathers that sub-value's leaves alone (§14.4)" begin
+        # A table entry holds its sub-value's own address, a state entry its offset.
+        model = Model(single(TupleSource()); Δt_frame = 1//10)
+        cell = activation(model.deployment.build, Float64).layout.addr[("c", :t)]   # eltypes `Int`, `Float64`, `Bool`
+        entries = _compile_reads(reads(t2 = get_output("c", "t[2]"), t3 = get_output("c", "t[3]"),
+                                       q = get_state("c", :q)), model.deployment.build).entries
+        @test entries[1] === CellRead(CellAddr{Float64,1}((cell.offsets[2],)))
+        @test entries[2] === CellRead(CellAddr{Tuple{Bool,Float64},2}((cell.offsets[3], cell.offsets[2] + 1)))
+        plant_reads = _compile_reads(reads(q = get_state("plant", :q), q2 = get_state("plant", "q[2]")),
+                                     build(readable())).entries
+        @test plant_reads[1] isa StateRead{SVector{2,Float64}}
+        @test plant_reads[2] === StateRead{Float64}(plant_reads[1].offset + 1)
+        # Read by hand at a leaf, a cell no reader takes whole is never gathered
+        # whole: the gather compiled is the leaf's.
+        located = Model(single(LocatedSource()); Δt_frame = 1//10)
+        init!(located)
+        whole_addr = typeof(activation(located.deployment.build, Float64).layout.addr[("c", :l)])
+        gathered(addr_type) = any(mi -> Base.unwrap_unionall(mi.specTypes).parameters[end] === addr_type,
+                                  Base.specializations(only(methods(gather_cell))))
+        @test gather(located, get_output("c", "l.a[2]")) === 1.0 && gather(located, get_output("c", "l.b")) === 2.0
+        @test !gathered(whole_addr)
+        @test gather(located, get_output("c", "l")) === LocatedOnly(SVector(0.5, 1.0, 1.5), 2.0)
+        @test gathered(whole_addr)
     end
 
     @testset "resolution collects every violation into one refusal (§14.4, §13.1)" begin

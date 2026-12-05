@@ -494,11 +494,12 @@ _supplied_head(declared, letter::Symbol) = is_bare(declared) ? letter : nothing
     resolve_leaf(P, steps) → (chain, leaf_type) | LeafRefusal
 
 Walk the declared type `P` through the steps (§14.4, D-276, D-507). A `.name`
-step needs an isbits struct with that field, any static array but an `SArray`
-included, and never enters an opaque leaf; an index step needs an `SArray` the
-walk opens, one index or one per dimension, within its size.
-The chain is the steps as a tuple, the baked read's type parameter; nothing is
-checked against a value.
+step needs an isbits struct or a `NamedTuple` with that field, any static array
+but an `SArray` included, and never enters an opaque leaf; an index step needs
+an `SArray` the walk opens, one index or one per dimension, or a tuple, one
+index, within its size or length.
+The chain is the steps as a tuple, which `_location` turns into the place the
+sub-value lives; nothing is checked against a value.
 """
 function resolve_leaf(::Type{P}, steps) where {P}
     in_hand = P
@@ -513,6 +514,12 @@ function resolve_leaf(::Type{P}, steps) where {P}
             step in field_names ||
                 return LeafRefusal(:no_such_field, _step_string(step), in_hand, field_names)
             in_hand = fieldtype(in_hand, step)
+        elseif in_hand isa DataType && in_hand <: Tuple && isconcretetype(in_hand)
+            _opaque(in_hand) && return LeafRefusal(:opaque_leaf, _step_string(step), in_hand)
+            length(step) == 1 || return LeafRefusal(:index_arity, _step_string(step), in_hand)
+            only(step) ≤ fieldcount(in_hand) ||
+                return LeafRefusal(:index_bounds, _step_string(step), in_hand)
+            in_hand = fieldtype(in_hand, only(step))
         else
             in_hand <: SArray ||
                 return LeafRefusal(:not_indexable, _step_string(step), in_hand)
@@ -527,16 +534,65 @@ function resolve_leaf(::Type{P}, steps) where {P}
     (Tuple(steps), in_hand)
 end
 
-# The type a resolved chain lands on under `P`.
-_resolved_type(::Type{P}, chain::Tuple) where {P} = last(resolve_leaf(P, chain))
+"""
+    _location(addr::CellAddr, chain) → CellAddr
+    _location(offset, P, chain) → (Q, offset)
+
+Where the sub-value a resolved chain lands on lives (§14.4). The build fixes a
+cell's address and the cell's type fixes the slot of each of its leaves, so
+the sub-value of type `Q` has an address of its own in the table: for each leaf
+eltype of `Q`, the cell's offset for it plus the leaves of that eltype the walk
+lays out before the sub-value. In a flat buffer of one eltype, the state's, it
+sits at the offset plus every leaf before it. Resolution computes it once, and
+a read gathers there and a seed writes there, so no chain is left to walk.
+"""
+function _location(@nospecialize(addr::CellAddr), @nospecialize(chain::Tuple))
+    P = typeof(addr).parameters[1]
+    sub_type, before = _leaves_before(P, chain)
+    cell_eltypes = leaf_eltypes(P)
+    offsets = Tuple(addr.offsets[findfirst(==(L), cell_eltypes)] + count(==(L), before)
+                    for L in leaf_eltypes(sub_type))
+    CellAddr{sub_type,length(offsets)}(offsets)
+end
+
+function _location(offset::Int, @nospecialize(P::Type), @nospecialize(chain::Tuple))
+    sub_type, before = _leaves_before(P, chain)
+    (sub_type, offset + length(before))
+end
+
+# The type a resolved chain lands on under `P`, and the eltype of each leaf the
+# walk lays out before it, in walk order. Each step picks one part of the type
+# in hand: a `.name` step a field, a tuple's index step a position, and an
+# `SArray`'s index step an element of its one tuple field, in linear order.
+function _leaves_before(@nospecialize(P::Type), @nospecialize(chain::Tuple))
+    in_hand, before = P, Type[]
+    for step in chain
+        if in_hand <: SArray
+            k = LinearIndices(size(in_hand))[step...]
+            for _ in 1:k-1
+                append!(before, leaf_types(eltype(in_hand)))
+            end
+            in_hand = eltype(in_hand)
+        else
+            k = step isa Symbol ? Base.fieldindex(in_hand, step) : only(step)
+            for field_type in fieldtypes(in_hand)[1:k-1]
+                append!(before, leaf_types(field_type))
+            end
+            in_hand = fieldtype(in_hand, k)
+        end
+    end
+    (in_hand, before)
+end
 
 """
     walk_steps(value, Val(chain))
 
 Run a resolved chain on a value: a `Symbol` step is `getfield`, an index step
 `getindex`, unrolled at generation so the read carries no loop and no branch.
-The empty chain is the value itself. The specialized `apply!` runs a condition
-entry's tree position through it too (conditions.jl, §14.4).
+The empty chain is the value itself. A discrete store's read runs through it,
+since a store is a value held by reference and laid out as no slots, and the
+specialized `apply!` runs a condition entry's tree position through it too
+(conditions.jl, §14.4).
 """
 @generated function walk_steps(value, ::Val{C}) where {C}
     expr = :value
@@ -625,19 +681,21 @@ function _reads(selectors::NamedTuple)
 end
 
 # --- the compiled reader (§14.4) ------------------------------------------------
-# One entry per selector, its leaf type and its resolved chain in the entry's
-# *type*, so the gather is a tuple walk the compiler unrolls: no dictionary, no
-# address arithmetic and no branch survives resolution. The four entry kinds
-# are the four homes a read can come from — the flat state buffer, the
-# derivative buffer beside it, a component's own `s` or `m` store, and the
-# signal table. `C` is the chain `walk_steps` runs on the value read there; the
-# empty chain reads it whole.
+# One entry per selector, its leaf type in the entry's *type*, so the gather is
+# a tuple walk the compiler unrolls: no dictionary, no address arithmetic and no
+# branch survives resolution. The four entry kinds are the four homes a read can
+# come from — the flat state buffer, the derivative buffer beside it, a
+# component's own `s` or `m` store, and the signal table. A buffer or table
+# entry holds the location its address resolved to (`_location`): `P` and the
+# offset of the sub-value read there, or its own cell address, so the read
+# gathers that sub-value's leaves alone. A store entry keeps its chain `C`,
+# which `walk_steps` runs on the store's field, the empty chain reading it whole.
 
-struct StateRead{P,C}
+struct StateRead{P}
     offset::Int
 end
 
-struct DerivRead{P,C}
+struct DerivRead{P}
     offset::Int
 end
 
@@ -646,14 +704,12 @@ struct StoreRead{K,S,F,C}
     ci::Int
 end
 
-struct CellRead{A,C}
+struct CellRead{A}
     addr::A
 end
 
-@inline _read(entry::StateRead{P,C}, exec::Executor) where {P,C} =
-    walk_steps(reconstruct(P, exec.xbuf, entry.offset), Val(C))
-@inline _read(entry::DerivRead{P,C}, exec::Executor) where {P,C} =
-    walk_steps(reconstruct(P, exec.ẋbuf, entry.offset), Val(C))
+@inline _read(entry::StateRead{P}, exec::Executor) where {P} = reconstruct(P, exec.xbuf, entry.offset)
+@inline _read(entry::DerivRead{P}, exec::Executor) where {P} = reconstruct(P, exec.ẋbuf, entry.offset)
 # The `s` and `m` stores are held by component index in a `Vector{Any}` — one
 # store type per component type, not per model — so the baked store type is what
 # keeps the read inferable. The assertion goes on the *reference*: asserting
@@ -666,8 +722,7 @@ end
 # The executor's stores of the letter `K`, a constant once `K` is in the type.
 @inline _stores(exec::Executor, K::Symbol) = K === :s ? exec.sstores : exec.mstores
 # The signal table's read is store-level, so every gather over a table shares it.
-@inline _read(entry::CellRead{A,C}, store::StoreBundle) where {A,C} =
-    walk_steps(gather_cell(store, entry.addr), Val(C))
+@inline _read(entry::CellRead, store::StoreBundle) = gather_cell(store, entry.addr)
 @inline _read(entry::CellRead, exec::Executor) = _read(entry, exec.store)
 
 """
@@ -1121,11 +1176,17 @@ function _resolve_selector(selector::GetState, read::MountedRead, build::Build,
     # isbits value and takes the full chain (§14.4, D-276).
     resolved = _store_leaf(read, state_decls(decl, tier), letter, :state_field, diags)
     resolved === nothing && return nothing
-    field_type, chain = resolved
-    tier === CONTINUOUS ?
-        StateRead{field_type,chain}(first(act.layout.xblocks[ci]) - 1 + _leaf_offset(decl.x, read.head)) :
-        StoreRead{:s,typeof(decl.s),read.head,chain}(ci)
+    tier === CONTINUOUS || return StoreRead{:s,typeof(decl.s),read.head,last(resolved)}(ci)
+    sub_type, offset = _state_location(decl, act.layout, ci, (read.head, last(resolved)...))
+    StateRead{sub_type}(offset)
 end
+
+# A state leaf's location in the flat buffer: the component's block, then the
+# leaves its `x` lays out before the sub-value, a bare `x` keyed by its letter
+# (§7.1, D-438). `ẋ` has `x`'s shape (§7.1), so a derivative sits at the same
+# offset in the other buffer.
+_state_location(decl::Decls, layout::Layout, ci::Int, chain::Tuple) =
+    _location(first(layout.xblocks[ci]) - 1, typeof(_keyed(decl.x, default_name(x_init))), chain)
 
 # A mode is read as a discrete `s` field is, from its component's own store,
 # whose type is `m_init`'s on every activation (§7.3, D-490). A component with no
@@ -1151,10 +1212,8 @@ function _resolve_selector(selector::GetDeriv, read::MountedRead, build::Build,
     end
     resolved = _store_leaf(read, decl.x, default_name(x_init), :state_field, diags)
     resolved === nothing && return nothing
-    field_type, chain = resolved
-    # `ẋ` has `x`'s shape at the activation scalar (§7.1), so the derivative of
-    # a state field sits at the state field's own offset in the other buffer.
-    DerivRead{field_type,chain}(first(act.layout.xblocks[ci]) - 1 + _leaf_offset(decl.x, read.head))
+    sub_type, offset = _state_location(decl, act.layout, ci, (read.head, last(resolved)...))
+    DerivRead{sub_type}(offset)
 end
 
 function _resolve_selector(selector::GetOutput, read::MountedRead, build::Build,
@@ -1174,8 +1233,7 @@ function _resolve_selector(selector::GetOutput, read::MountedRead, build::Build,
     # The port's *type* is the activation's, a type being no name list (D-253).
     chain = _leaf_chain(read, keyed_outs(decl)[head], diags)
     chain === nothing && return nothing
-    addr = act.layout.addr[(selector.path, head)]
-    CellRead{typeof(addr),chain}(addr)
+    CellRead(_location(act.layout.addr[(selector.path, head)], chain))
 end
 
 # The mount step matched the face and followed its chain, so the head is a root
@@ -1185,25 +1243,24 @@ function _resolve_selector(::GetInputFace, read::MountedRead, build::Build,
     addr = act.layout.addr[("", read.head)]
     chain = _leaf_chain(read, _port_type(addr), diags)
     chain === nothing && return nothing
-    CellRead{typeof(addr),chain}(addr)
+    CellRead(_location(addr, chain))
 end
 
 # --- reads evaluated by hand (§14.4, D-488) -----------------------------------
 # `gather` on a source evaluates its reads now. It resolves them through the
-# loop above and builds no `Reader`: each entry's value is read at its home, and
-# its chain is walked as data, so a new address compiles nothing.
+# loop above and builds no `Reader`: each entry's value is read at its home, at
+# the location its address resolved to, and a store's chain is walked as data,
+# so a new address compiles no reader.
 
-# The chain an entry bakes, its type's last parameter, as a value.
-_entry_chain(@nospecialize(entry)) = last(typeof(entry).parameters)
-
-# The value at an entry's home, before its chain: the state buffer, an `s` or
-# `m` store or a cell. A snapshot's holder is its store, which serves cells alone.
+# The value an entry reads at its home: the sub-value at its location in the
+# state buffer or a cell, or an `s` or `m` store's field with its chain walked.
+# A snapshot's holder is its store, which serves cells alone.
 _home_value(@nospecialize(entry::StateRead), exec::Executor) =
     reconstruct(first(typeof(entry).parameters), exec.xbuf, entry.offset)
 function _home_value(@nospecialize(entry::StoreRead), exec::Executor)
-    K, S, F = typeof(entry).parameters
+    K, S, F, C = typeof(entry).parameters
     stored = _stores(exec, K)[entry.ci][]
-    S <: NamedTuple ? getfield(stored, F) : stored
+    _walk_data(S <: NamedTuple ? getfield(stored, F) : stored, C)
 end
 _home_value(@nospecialize(entry::CellRead), exec::Executor) = gather_cell(exec.store, entry.addr)
 _home_value(@nospecialize(entry::CellRead), store::StoreBundle) = gather_cell(store, entry.addr)
@@ -1227,7 +1284,7 @@ Base.@nospecializeinfer function gather_labeled(@nospecialize(labeled), prefixes
                                                 build::Build, ::Type{T}, source::Symbol, holder) where {T}
     entries, diags = _resolve_entries(labeled, prefixes, build, T, source)
     isempty(diags) || return (Any[], diags)
-    (Any[_walk_data(_home_value(entry, holder), _entry_chain(entry)) for entry in entries], diags)
+    (Any[_home_value(entry, holder) for entry in entries], diags)
 end
 
 # One selector, refused alone; a read set, its refusals collected and its values

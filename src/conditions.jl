@@ -553,7 +553,7 @@ function _resolve_entries(node::ConditionNode, build::Build, ::Type{T}) where {T
         ok || (push!(diags, _unconvertible(entry, entry.value, target, T)); continue)
         push!(out, Resolved(entry,
                             entry.store === :x ?
-                                first(layout.xblocks[ci]) - 1 + _leaf_offset(decl.x, entry.field) : ci,
+                                last(_state_location(decl, layout, ci, (entry.field,))) : ci,
                             target, v))
     end
     (out, diags, act)
@@ -615,17 +615,6 @@ resolve_condition(other, ::Build, ::Type = Float64; bases = nothing) = _node_mis
 # overlay's one value for a bare one (§14.1, §14.3).
 _store_overlay(defaults::NamedTuple, overlay::NamedTuple) = merge(defaults, overlay)
 _store_overlay(defaults, overlay::NamedTuple) = only(overlay)
-
-# A leaf's offset in its component's `x` block; a bare state is the block itself.
-_leaf_offset(x, ::Symbol) = 0  # COV_EXCL_LINE
-function _leaf_offset(x::NamedTuple, field::Symbol)
-    offset = 0
-    for (k, v) in pairs(x)
-        k === field && return offset
-        offset += nleaves(typeof(v))
-    end
-    offset
-end
 
 # An entry's value through its step: as written, or `convert`'s result, asserted,
 # since Base does not hold `convert` to its type and the write reads fields by
