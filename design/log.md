@@ -12973,7 +12973,8 @@ followed by `.name` and `[k]` or `[k,l]` steps in any order.
   spelling a selector takes.
 
   Annotation (2026-12-05): amended by [D-510][d-510]. A tuple's element is spelled
-  `[i]`, so every name printed for a leaf resolves as a leaf address.
+  `[i]`, so every name printed for a leaf whose field names are identifiers
+  resolves as a leaf address.
 - Wiring stays port-granular ([§4.3][s4-3]). A consumer wanting less than a bundle
   destructures it, in its own stage or through an unbundling component that
   takes the bundle and publishes its fields, a candidate for [§13.7][s13-7]'s library.
