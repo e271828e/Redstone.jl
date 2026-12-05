@@ -352,3 +352,40 @@ for a field fixed at `Float64`, a tuple's index step refused, and the
 duplicate's key taken from the spelling. A sixth, a read that gathers
 the whole cell and steps, changes no result once a rebuild is inert. The
 prototyper says what pins it, or names it a survivor with its reason.
+
+## 11. The prototype's launch, 2026-12-05
+
+The session `redstone-jl-e5` coordinates. It checked sections 1 and 2
+against the tip, found them to hold, and launched one high-tier
+prototyper with section 10 as its acceptance list.
+
+- **The worktree** is `../Redstone.jl-worktrees/leaf_locations`, detached
+  at `e612ce53` with no branch, and the root `Manifest.toml` copied in.
+- **The prototyper's prompt** is
+  `../Redstone.jl-worktrees/leaf_locations_prompt.md`. It gives the sites
+  of sections 1 and 2 by their lines at `e612ce53`. Its notes are
+  `../Redstone.jl-worktrees/leaf_locations_notes.md`, and its probes,
+  mutant patches and logs go in
+  `../Redstone.jl-worktrees/leaf_locations_probes/`.
+- **The launch's terms**, the coordinator's own. The prototype edits
+  `src/` and `test/` alone and commits nothing, so the worktree's
+  `git diff` is the patch. Section 2 is the working shape, and each of
+  its points comes back as a reading. The coordinator lands section 6's
+  docs after the readings round. A conflict with section 3 or with a
+  point of section 2 is reported with its evidence, never worked around.
+  The prototyper runs the gate once and reports the suite's assertion
+  total at the tip and with the patch.
+- **A candidate form of the location**, the coordinator's suggestion
+  and no ruling. The location of a sub-value is itself an address: a
+  `CellAddr` of the sub-value's type, whose offset for each leaf type is
+  the cell's offset plus the count of that type's leaves before the
+  sub-value. A read is then `gather_cell` on it and a seed is
+  `scatter_cell!` on it, with no chain left in the entry's type and no
+  new generated code. The prototyper tries it first and reports it as a
+  reading against section 2's sketch, a generated gather started at the
+  counts.
+- **The readings asked for** are those of section 5 as section 9 amends
+  them, and five more: the location's form, a tuple's index step on a
+  state field, the callers `walk_steps` and `_walk_data` keep, every site
+  that spells a position, and a tuple's index step on a discrete store's
+  read.

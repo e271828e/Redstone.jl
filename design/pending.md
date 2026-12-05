@@ -48,8 +48,9 @@ item changes what the spec says, the spec edit is part of the item.
   on 2026-12-05, whose entry takes its seed inside a struct under
   `about`. That increment's record is
   `design/increments/20261204_condition_entry/notes_condition_entry.md`.
-  Stage reached: the analysis and the proposal are recorded, no point of
-  the proposal is ruled by name, and no probe or prototype exists. The
+  Stage reached: the prototype is launched in
+  `../Redstone.jl-worktrees/leaf_locations`, on the acceptance list of the
+  record's section 10, and no point of the proposal is ruled by name. The
   record is
   `design/increments/20261204_leaf_locations/notes_leaf_locations.md`. It
   precedes the API audit, whose friction review would meet a struct root
