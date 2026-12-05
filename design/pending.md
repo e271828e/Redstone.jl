@@ -48,10 +48,11 @@ item changes what the spec says, the spec edit is part of the item.
   on 2026-12-05, whose entry takes its seed inside a struct under
   `about`. That increment's record is
   `design/increments/20261204_condition_entry/notes_condition_entry.md`.
-  Stage reached: the prototype returned green in
-  `../Redstone.jl-worktrees/leaf_locations` and the readings round is
-  ruled, with its checks at the prototyper. The docs commit, the record's
-  closing sections and the landing are left. The
+  Stage reached: the readings are ruled, the docs landed as `4a410a36`
+  with D-510, and the record is complete with the prototype's patch beside
+  it. The landing of the patch from
+  `../Redstone.jl-worktrees/leaf_locations`, the cold review and the push
+  are left. The
   record is
   `design/increments/20261204_leaf_locations/notes_leaf_locations.md`. It
   precedes the API audit, whose friction review would meet a struct root

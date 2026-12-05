@@ -1,0 +1,1062 @@
+diff --git a/src/conditions.jl b/src/conditions.jl
+index 3071768b..4600c7e4 100644
+--- a/src/conditions.jl
++++ b/src/conditions.jl
+@@ -553,7 +553,7 @@ function _resolve_entries(node::ConditionNode, build::Build, ::Type{T}) where {T
+         ok || (push!(diags, _unconvertible(entry, entry.value, target, T)); continue)
+         push!(out, Resolved(entry,
+                             entry.store === :x ?
+-                                first(layout.xblocks[ci]) - 1 + _leaf_offset(decl.x, entry.field) : ci,
++                                last(_state_location(decl, layout, ci, (entry.field,))) : ci,
+                             target, v))
+     end
+     (out, diags, act)
+@@ -616,17 +616,6 @@ resolve_condition(other, ::Build, ::Type = Float64; bases = nothing) = _node_mis
+ _store_overlay(defaults::NamedTuple, overlay::NamedTuple) = merge(defaults, overlay)
+ _store_overlay(defaults, overlay::NamedTuple) = only(overlay)
+ 
+-# A leaf's offset in its component's `x` block; a bare state is the block itself.
+-_leaf_offset(x, ::Symbol) = 0  # COV_EXCL_LINE
+-function _leaf_offset(x::NamedTuple, field::Symbol)
+-    offset = 0
+-    for (k, v) in pairs(x)
+-        k === field && return offset
+-        offset += nleaves(typeof(v))
+-    end
+-    offset
+-end
+-
+ # An entry's value through its step: as written, or `convert`'s result, asserted,
+ # since Base does not hold `convert` to its type and the write reads fields by
+ # position. `(false, nothing)` is `:unconvertible`: the activation's `Dual` bound
+diff --git a/src/diagnostics.jl b/src/diagnostics.jl
+index 6554e16e..d4ec07de 100644
+--- a/src/diagnostics.jl
++++ b/src/diagnostics.jl
+@@ -2234,7 +2234,8 @@ Base.@kwdef struct TapResolution <: Diagnostic
+     # Both describe the read as authored, at a mount too. `path` is the mount
+     # path joined to the selector's own path, the mount itself for a face
+     # selector. `field` is a face selector's matched face and a path selector's
+-    # head; the pinning meet's `:unseedable` names the root input instead.
++    # head; the pinning meet's `:unseedable`, and one for a leaf that does not
++    # follow the scalar, name the root input instead.
+     path::String = ""
+     field::Union{Nothing,Symbol} = nothing
+     leaf::String = ""                        # the leaf address as authored
+@@ -2281,11 +2282,12 @@ function _leaf_clause(d)
+                "— it is read whole"
+     d.reason === :not_indexable &&
+         return "`$(d.step)` indexes `$(d.declared)`, which has no components — an index " *
+-               "step takes an `SArray`"
++               "step takes an `SArray` or a tuple"
+     d.reason === :index_arity &&
+         return "`$(d.step)` gives $(_count_word(count(==(','), d.step) + 1)) indices to " *
+                "`$(d.declared)`, which takes " *
+-               (ndims(d.declared) == 1 ? "one" : "one or $(_count_word(ndims(d.declared)))")
++               (d.declared <: Tuple || ndims(d.declared) == 1 ? "one" :
++                "one or $(_count_word(ndims(d.declared)))")
+     "`$(d.step)` is outside `$(d.declared)`"
+ end
+ 
+@@ -2313,31 +2315,34 @@ end
+ 
+ # `:vector_tap`'s remedy. A leaf that holds no `Real` a step reaches, an opaque
+ # leaf or an enum, has no tap; an `SArray` of `Real`s splits by index steps; any
+-# other leaf is read down to a scalar field on the `y` list, and a seed enters no
+-# struct.
++# other leaf is read or seeded down to a scalar field.
+ _vector_tap_remedy(d::TapResolution) =
+     !any(leaf_type -> leaf_type <: Real, leaf_types(d.declared)) ?
+         ", and no step reaches a `Real` inside it, so it has no tap" :
+     d.declared <: SArray && eltype(d.declared) <: Real ?
+         ", so write one tap per component, each with an index step" :
+-    d.tap === :y ?
+-        ", so step to a scalar field with `.name` and index steps, one tap per scalar" :
+-        ", and a seeded tap reaches its scalar through index steps alone, which a struct " *
+-        "does not take, so that leaf has no tap"
+-
+-# `:unseedable`'s clause and citation. A pinning consumer on the continuous tier
+-# pins by its declared entry, which the author can promote (D-168, D-263); one on
+-# the discrete tier pins by tier, with nothing to promote (§8.2, D-272).
++        ", so step to a scalar field with `.name` and index steps, one tap per scalar"
++
++# `:unseedable`'s clause and citation. A leaf of another real type is its type in
++# hand. A leaf that does not follow the scalar names the part that keeps its
++# type: the step into it beside the type that step leaves, or no step and the
++# root input's type. A pinning consumer on the continuous tier pins by its
++# declared entry, which the author can promote (D-168, D-263); one on the
++# discrete tier pins by tier, with nothing to promote (§8.2, D-272).
+ function _unseedable_clause(d::TapResolution)
++    seed = "a seed is a `Float64` direction written into one slot, and only a " *
++           "`Float64` leaf that follows the scalar takes one"
++    carried = "a seed enters a `Float64` leaf a type parameter carries to the scalar"
+     isempty(d.pinning) && !isempty(d.step) &&
+-        return ("`$(d.step)` steps below `$(d.declared)`, where no seed enters — a seed " *
+-                "writes a whole cell or one `SArray` component, and there is no lens into " *
+-                "a struct's slots, so a seeded tap reaches its scalar through one index " *
+-                "step at most", "§14.10, D-036, D-276")
++        return ("`$(d.declared)` fixes the type of `$(d.step)`, which stays as declared at " *
++                "the seeded scalar, so it takes no seed — $carried", "§14.10")
++    isempty(d.pinning) && !(d.declared <: Real) &&
++        return ("`$(d.declared)` fixes the type of root input `$(d.field)`, which stays as " *
++                "declared at the seeded scalar, so no leaf of it takes a seed — $carried",
++                "§14.10")
+     isempty(d.pinning) &&
+-        return ("the leaf it names is declared $(d.declared), which no seed enters — a " *
+-                "seed is a `Float64` direction, and only a `Float64` leaf, or one component " *
+-                "of an `SArray` of them, takes one", "§14.10")
++        return ("the leaf it names is declared $(d.declared), which no seed enters — $seed",
++                "§14.10")
+     by_entry = [(consumer, entry) for (consumer, tier, entry) in d.pinning if tier === :continuous]
+     by_tier = [consumer for (consumer, tier, _) in d.pinning if tier === :discrete]
+     clauses, citation = String[], ["§14.10"]
+diff --git a/src/leaves.jl b/src/leaves.jl
+index 2647267f..32f5a4a6 100644
+--- a/src/leaves.jl
++++ b/src/leaves.jl
+@@ -65,11 +65,11 @@ leaf_eltypes(::Type{P}) where {P} = unique(leaf_types(P))
+     leaf_names(P)
+ 
+ The dotted spelling of each leaf a value of type `P` occupies, in flat order:
+-`"q"`, `"v[2]"`, `"m[1,2]"`, `"pose.x"`. The naming counterpart of
+-`leaf_types`, walking the same leaves; an `SArray`'s elements are spelled by
+-index, as a selector's index step spells them (D-276, D-507). Cold path
+-only — §13.4's nonfinite sweep calls it once, at throw time, to name the
+-offending state leaf.
++`"q"`, `"v[2]"`, `"m[1,2]"`, `"pose.x"`, `"t[2]"`. The naming counterpart of
++`leaf_types`, walking the same leaves; an `SArray`'s elements and a tuple's are
++spelled by index, as a selector's index step spells them, so every name resolves
++as a leaf address (§14.4, D-276, D-507). Cold path only — §13.4's nonfinite
++sweep calls it once, at throw time, to name the offending state leaf.
+ """
+ leaf_names(::Type{P}) where {P} = _leaf_names!(String[], P, "")
+ 
+@@ -81,13 +81,15 @@ function _leaf_names!(out, ::Type{P}, prefix) where {P}
+     out
+ end
+ 
+-# The parts the walk descends into, each with its step: an `SArray`'s elements by
+-# index, any other struct's fields by name (D-507). The walk's leaves are the
+-# same either way, since an `SArray` stores its elements as one tuple in index
+-# order.
++# The parts the walk descends into, each with its step: an `SArray`'s elements
++# and a tuple's positions by index, any other struct's fields by name (§14.4,
++# D-507). The walk's leaves are the same either way, since an `SArray` stores its
++# elements as one tuple in index order.
+ _named_parts(::Type{P}) where {P} =
+     P <: SArray ?
+         ((string("[", join(Tuple(i), ","), "]"), eltype(P)) for i in CartesianIndices(size(P))) :
++    P <: Tuple ?
++        ((string("[", i, "]"), field_type) for (i, field_type) in enumerate(fieldtypes(P))) :
+         ((string(name), field_type) for (name, field_type) in zip(fieldnames(P), fieldtypes(P)))
+ 
+ _joined(prefix, step) = isempty(prefix) || startswith(step, "[") ? string(prefix, step) :
+diff --git a/src/linearize.jl b/src/linearize.jl
+index 4911e44c..ebca5a3d 100644
+--- a/src/linearize.jl
++++ b/src/linearize.jl
+@@ -492,25 +492,19 @@ function _resolve_taps(tap_set::Taps, build::Build, ::Type{T}) where {T}
+     entries
+ end
+ 
+-# A seed site's identity (D-272): an `x` entry's `xbuf` slot, a `u` entry's cell
+-# and the linear place its index step names, 0 for the whole cell, so `[3]` and
+-# `[1,2]` on one matrix are one site. A `y` entry is a read, not a seed, and has none.
++# A seed site's identity (D-272): an `x` entry's `xbuf` slot and a `u` entry's
++# location, the one slot its leaf has, so every spelling of a leaf names one
++# site, `[3]` and `[1,2]` on one matrix among them. A `y` entry is a read, not a
++# seed, and has none.
+ _site_key(::Val{:x}, entry::Tuple{Int,DerivRead}) = first(entry)
+-_site_key(::Val{:u}, entry::CellRead{A,C}) where {A,C} =
+-    (entry.addr, isempty(C) ? 0 : _linear_index(_port_type(entry.addr), only(C)))
++_site_key(::Val{:u}, entry::CellRead) = entry.addr
+ _site_key(::Val{:y}, ::CellRead) = nothing
+ 
+-# A seed is a `Float64` direction written into a whole cell or one `SArray`
+-# component, so a seeded tap reaches its scalar through one index step at most
+-# and never a `.name` step: there is no lens into a struct's slots (D-036,
+-# D-276). A non-`Real` leaf is the vector tap, checked before the leaf's type
+-# so that an unindexed `SVector` reads as one.
+-function _check_seedable(read::MountedRead, ::Type{P}, chain::Tuple, leaf_type::Type,
+-                         diags::Vector{Diagnostic}) where {P}
+-    offending = findfirst(k -> chain[k] isa Symbol || k > 1, eachindex(chain))
+-    offending === nothing ||
+-        return (push!(diags, _tap_violation(read, :unseedable; declared = P,
+-                                            step = _step_string(chain[offending]))); false)
++# A seed is a `Float64` direction written into one slot, so a seeded tap lands on
++# a `Float64` leaf. A non-`Real` leaf is the vector tap, checked before the
++# leaf's type so that an unindexed `SVector` reads as one. Whether the leaf
++# follows the seeded scalar is read at the seeded activation, by the `u` list.
++function _check_seedable(read::MountedRead, leaf_type::Type, diags::Vector{Diagnostic})
+     leaf_type <: Real ||
+         return (push!(diags, _tap_violation(read, :vector_tap; declared = leaf_type)); false)
+     leaf_type === Float64 ||
+@@ -518,10 +512,6 @@ function _check_seedable(read::MountedRead, ::Type{P}, chain::Tuple, leaf_type::
+     true
+ end
+ 
+-# The linear position of an index step in an `SArray` of type `P`: `[k]` is
+-# itself, `[k,l]` its column-major place (§14.4).
+-_linear_index(::Type{P}, index::Tuple{Vararg{Int}}) where {P} = LinearIndices(size(P))[index...]
+-
+ # The `x` list: a discrete store is refused with its tier in hand (D-197).
+ _seeded_tap(::Val{:x}, ::StoreRead, ::GetState, read::MountedRead, ::Build, ::Activation,
+             diags::Vector{Diagnostic}) =
+@@ -529,12 +519,11 @@ _seeded_tap(::Val{:x}, ::StoreRead, ::GetState, read::MountedRead, ::Build, ::Ac
+ 
+ # The `x` list's continuous leaf: the offset is `T`-independent (§9.2), so the
+ # seeded entries are the nominal one retyped. The seed site is the leaf's slot
+-# in `xbuf`, the field's offset plus the index step's linear position.
+-function _seeded_tap(::Val{:x}, entry::StateRead{P,C}, ::GetState, read::MountedRead,
+-                     ::Build, ::Activation{T}, diags::Vector{Diagnostic}) where {P,C,T}
+-    _check_seedable(read, P, C, _resolved_type(P, C), diags) || return nothing
+-    linear = isempty(C) ? 1 : _linear_index(P, only(C))
+-    (entry.offset + linear, DerivRead{retype(T, P),C}(entry.offset))
++# in `xbuf`, its location's offset plus one.
++function _seeded_tap(::Val{:x}, entry::StateRead{P}, ::GetState, read::MountedRead,
++                     ::Build, ::Activation{T}, diags::Vector{Diagnostic}) where {P,T}
++    _check_seedable(read, P, diags) || return nothing
++    (entry.offset + 1, DerivRead{retype(T, P)}(entry.offset))
+ end
+ 
+ # The `u` list: the root input's cell follows the seeded scalar only when every
+@@ -544,13 +533,13 @@ end
+ # one pins by declaration (D-263), a discrete one by tier (§8.2). The entry is
+ # named with its `NoFeedthrough` stripped, which has no part in the pinning
+ # (§8.2). The face is the root input the mount step landed on, so the meet is
+-# right at a mount (D-277).
+-function _seeded_tap(::Val{:u}, entry::CellRead{A,C}, ::GetInputFace, read::MountedRead,
+-                     build::Build, act::Activation{T}, diags::Vector{Diagnostic}) where {A,C,T}
++# right at a mount (D-277). An unpinned root input's leaf takes the seed where
++# it follows the scalar, its slot at the seeded activation holding `T`.
++function _seeded_tap(::Val{:u}, entry::CellRead, ::GetInputFace, read::MountedRead,
++                     build::Build, act::Activation{T}, diags::Vector{Diagnostic}) where {T}
+     structure = build.structure
+     face = read.head
+-    P = _port_type(entry.addr)
+-    _check_seedable(read, P, C, _resolved_type(P, C), diags) || return nothing
++    _check_seedable(read, _port_type(entry.addr), diags) || return nothing
+     k = findfirst(==(face), structure.root_inputs)
+     root_type = structure.root_types[k]
+     walked_type = _walked_type(T, root_type)
+@@ -570,19 +559,33 @@ function _seeded_tap(::Val{:u}, entry::CellRead{A,C}, ::GetInputFace, read::Moun
+         return (push!(diags, _tap_violation(read, :unseedable; field = read.head,
+                                             declared = root_type, pinning = pinning));
+                 nothing)
+-    CellRead{typeof(addr),C}(addr)
++    chain = Tuple(read.steps)
++    site = _location(addr, chain)
++    _port_type(site) === T && return CellRead(site)
++    push!(diags, _tap_violation(read, :unseedable; field = read.head,
++                                _fixed_part(root_type, _port_type(addr), chain)...))
++    nothing
++end
++
++# Where a leaf stops following the scalar, between the root input's declared type
++# `P` and its seeded cell's `S`: the first part along the chain the seeded
++# activation leaves as declared, as the step into it and the type that step
++# leaves, or `P` alone where the whole cell keeps its type (§14.10).
++function _fixed_part(::Type{P}, ::Type{S}, chain::Tuple) where {P,S}
++    landed(cell_type, k) = first(_leaves_before(cell_type, chain[1:k]))
++    k = findfirst(k -> landed(P, k) === landed(S, k), 0:length(chain)) - 1
++    k == 0 ? (declared = P,) : (declared = landed(P, k - 1), step = _step_string(chain[k]))
+ end
+ 
+ # The `y` list: any `Real` leaf is readable, `Float64` or not, since a row is a
+ # read and not a seed. A `get_output_face` arrives rebased to its producer's port.
+-function _seeded_tap(::Val{:y}, entry::CellRead{A,C}, selector::GetOutput, read::MountedRead,
+-                     ::Build, act::Activation, diags::Vector{Diagnostic}) where {A,C}
+-    leaf_type = _resolved_type(_port_type(entry.addr), C)
++function _seeded_tap(::Val{:y}, entry::CellRead, selector::GetOutput, read::MountedRead,
++                     ::Build, act::Activation, diags::Vector{Diagnostic})
++    leaf_type = _port_type(entry.addr)
+     leaf_type <: Real ||
+         return (push!(diags, _tap_violation(read, :vector_tap; declared = leaf_type));
+                 nothing)
+-    addr = act.layout.addr[(selector.path, read.head)]
+-    CellRead{typeof(addr),C}(addr)
++    CellRead(_location(act.layout.addr[(selector.path, read.head)], Tuple(read.steps)))
+ end
+ 
+ # The value at a seed site before any seed is written.
+@@ -595,14 +598,9 @@ _seed(::Type{ForwardDiff.Dual{TG,Float64,W}}, site_value::Float64, pos::Int) whe
+     ForwardDiff.Dual{TG}(site_value, ForwardDiff.Partials(ntuple(j -> Float64(j == pos), Val(W))))
+ 
+ _seed_site!(exec::Executor, site::Int, seed) = (exec.xbuf[site] = seed; nothing)
+-_seed_site!(exec::Executor, site::CellRead{A,()}, seed) where {A} =
+-    scatter_cell!(exec.store, site.addr, seed)
+-# A one-step index chain, the only other a seeded tap resolves to: one component.
+-function _seed_site!(exec::Executor, site::CellRead{A,C}, seed) where {A,C}
+-    cell = gather_cell(exec.store, site.addr)
+-    scatter_cell!(exec.store, site.addr,
+-                  Base.setindex(cell, seed, _linear_index(typeof(cell), only(C))))
+-end
++# A root input's leaf at its location: one store into one slot, the one-leaf form
++# of the whole-value write, so no value of the cell's type is built (§14.10).
++_seed_site!(exec::Executor, site::CellRead, seed) = scatter_cell!(exec.store, site.addr, seed)
+ 
+ # One row of a matrix pair out of one read: the group's partials into the `x`
+ # matrix's or the `u` matrix's column, the value returned. A frozen `Float64`
+diff --git a/src/readers.jl b/src/readers.jl
+index 38ca08a2..6e839239 100644
+--- a/src/readers.jl
++++ b/src/readers.jl
+@@ -494,11 +494,12 @@ _supplied_head(declared, letter::Symbol) = is_bare(declared) ? letter : nothing
+     resolve_leaf(P, steps) → (chain, leaf_type) | LeafRefusal
+ 
+ Walk the declared type `P` through the steps (§14.4, D-276, D-507). A `.name`
+-step needs an isbits struct with that field, any static array but an `SArray`
+-included, and never enters an opaque leaf; an index step needs an `SArray` the
+-walk opens, one index or one per dimension, within its size.
+-The chain is the steps as a tuple, the baked read's type parameter; nothing is
+-checked against a value.
++step needs an isbits struct or a `NamedTuple` with that field, any static array
++but an `SArray` included, and never enters an opaque leaf; an index step needs
++an `SArray` the walk opens, one index or one per dimension, or a tuple, one
++index, within its size or length.
++The chain is the steps as a tuple, which `_location` turns into the place the
++sub-value lives; nothing is checked against a value.
+ """
+ function resolve_leaf(::Type{P}, steps) where {P}
+     in_hand = P
+@@ -513,6 +514,12 @@ function resolve_leaf(::Type{P}, steps) where {P}
+             step in field_names ||
+                 return LeafRefusal(:no_such_field, _step_string(step), in_hand, field_names)
+             in_hand = fieldtype(in_hand, step)
++        elseif in_hand isa DataType && in_hand <: Tuple && isconcretetype(in_hand)
++            _opaque(in_hand) && return LeafRefusal(:opaque_leaf, _step_string(step), in_hand)
++            length(step) == 1 || return LeafRefusal(:index_arity, _step_string(step), in_hand)
++            only(step) ≤ fieldcount(in_hand) ||
++                return LeafRefusal(:index_bounds, _step_string(step), in_hand)
++            in_hand = fieldtype(in_hand, only(step))
+         else
+             in_hand <: SArray ||
+                 return LeafRefusal(:not_indexable, _step_string(step), in_hand)
+@@ -527,16 +534,65 @@ function resolve_leaf(::Type{P}, steps) where {P}
+     (Tuple(steps), in_hand)
+ end
+ 
+-# The type a resolved chain lands on under `P`.
+-_resolved_type(::Type{P}, chain::Tuple) where {P} = last(resolve_leaf(P, chain))
++"""
++    _location(addr::CellAddr, chain) → CellAddr
++    _location(offset, P, chain) → (Q, offset)
++
++Where the sub-value a resolved chain lands on lives (§14.4). The build fixes a
++cell's address and the cell's type fixes the slot of each of its leaves, so
++the sub-value of type `Q` has an address of its own in the table: for each leaf
++eltype of `Q`, the cell's offset for it plus the leaves of that eltype the walk
++lays out before the sub-value. In a flat buffer of one eltype, the state's, it
++sits at the offset plus every leaf before it. Resolution computes it once, and
++a read gathers there and a seed writes there, so no chain is left to walk.
++"""
++function _location(@nospecialize(addr::CellAddr), @nospecialize(chain::Tuple))
++    P = typeof(addr).parameters[1]
++    sub_type, before = _leaves_before(P, chain)
++    cell_eltypes = leaf_eltypes(P)
++    offsets = Tuple(addr.offsets[findfirst(==(L), cell_eltypes)] + count(==(L), before)
++                    for L in leaf_eltypes(sub_type))
++    CellAddr{sub_type,length(offsets)}(offsets)
++end
++
++function _location(offset::Int, @nospecialize(P::Type), @nospecialize(chain::Tuple))
++    sub_type, before = _leaves_before(P, chain)
++    (sub_type, offset + length(before))
++end
++
++# The type a resolved chain lands on under `P`, and the eltype of each leaf the
++# walk lays out before it, in walk order. Each step picks one part of the type
++# in hand: a `.name` step a field, a tuple's index step a position, and an
++# `SArray`'s index step an element of its one tuple field, in linear order.
++function _leaves_before(@nospecialize(P::Type), @nospecialize(chain::Tuple))
++    in_hand, before = P, Type[]
++    for step in chain
++        if in_hand <: SArray
++            k = LinearIndices(size(in_hand))[step...]
++            for _ in 1:k-1
++                append!(before, leaf_types(eltype(in_hand)))
++            end
++            in_hand = eltype(in_hand)
++        else
++            k = step isa Symbol ? Base.fieldindex(in_hand, step) : only(step)
++            for field_type in fieldtypes(in_hand)[1:k-1]
++                append!(before, leaf_types(field_type))
++            end
++            in_hand = fieldtype(in_hand, k)
++        end
++    end
++    (in_hand, before)
++end
+ 
+ """
+     walk_steps(value, Val(chain))
+ 
+ Run a resolved chain on a value: a `Symbol` step is `getfield`, an index step
+ `getindex`, unrolled at generation so the read carries no loop and no branch.
+-The empty chain is the value itself. The specialized `apply!` runs a condition
+-entry's tree position through it too (conditions.jl, §14.4).
++The empty chain is the value itself. A discrete store's read runs through it,
++since a store is a value held by reference and laid out as no slots, and the
++specialized `apply!` runs a condition entry's tree position through it too
++(conditions.jl, §14.4).
+ """
+ @generated function walk_steps(value, ::Val{C}) where {C}
+     expr = :value
+@@ -625,19 +681,21 @@ function _reads(selectors::NamedTuple)
+ end
+ 
+ # --- the compiled reader (§14.4) ------------------------------------------------
+-# One entry per selector, its leaf type and its resolved chain in the entry's
+-# *type*, so the gather is a tuple walk the compiler unrolls: no dictionary, no
+-# address arithmetic and no branch survives resolution. The four entry kinds
+-# are the four homes a read can come from — the flat state buffer, the
+-# derivative buffer beside it, a component's own `s` or `m` store, and the
+-# signal table. `C` is the chain `walk_steps` runs on the value read there; the
+-# empty chain reads it whole.
+-
+-struct StateRead{P,C}
++# One entry per selector, its leaf type in the entry's *type*, so the gather is
++# a tuple walk the compiler unrolls: no dictionary, no address arithmetic and no
++# branch survives resolution. The four entry kinds are the four homes a read can
++# come from — the flat state buffer, the derivative buffer beside it, a
++# component's own `s` or `m` store, and the signal table. A buffer or table
++# entry holds the location its address resolved to (`_location`): `P` and the
++# offset of the sub-value read there, or its own cell address, so the read
++# gathers that sub-value's leaves alone. A store entry keeps its chain `C`,
++# which `walk_steps` runs on the store's field, the empty chain reading it whole.
++
++struct StateRead{P}
+     offset::Int
+ end
+ 
+-struct DerivRead{P,C}
++struct DerivRead{P}
+     offset::Int
+ end
+ 
+@@ -646,14 +704,12 @@ struct StoreRead{K,S,F,C}
+     ci::Int
+ end
+ 
+-struct CellRead{A,C}
++struct CellRead{A}
+     addr::A
+ end
+ 
+-@inline _read(entry::StateRead{P,C}, exec::Executor) where {P,C} =
+-    walk_steps(reconstruct(P, exec.xbuf, entry.offset), Val(C))
+-@inline _read(entry::DerivRead{P,C}, exec::Executor) where {P,C} =
+-    walk_steps(reconstruct(P, exec.ẋbuf, entry.offset), Val(C))
++@inline _read(entry::StateRead{P}, exec::Executor) where {P} = reconstruct(P, exec.xbuf, entry.offset)
++@inline _read(entry::DerivRead{P}, exec::Executor) where {P} = reconstruct(P, exec.ẋbuf, entry.offset)
+ # The `s` and `m` stores are held by component index in a `Vector{Any}` — one
+ # store type per component type, not per model — so the baked store type is what
+ # keeps the read inferable. The assertion goes on the *reference*: asserting
+@@ -666,8 +722,7 @@ end
+ # The executor's stores of the letter `K`, a constant once `K` is in the type.
+ @inline _stores(exec::Executor, K::Symbol) = K === :s ? exec.sstores : exec.mstores
+ # The signal table's read is store-level, so every gather over a table shares it.
+-@inline _read(entry::CellRead{A,C}, store::StoreBundle) where {A,C} =
+-    walk_steps(gather_cell(store, entry.addr), Val(C))
++@inline _read(entry::CellRead, store::StoreBundle) = gather_cell(store, entry.addr)
+ @inline _read(entry::CellRead, exec::Executor) = _read(entry, exec.store)
+ 
+ """
+@@ -1121,12 +1176,18 @@ function _resolve_selector(selector::GetState, read::MountedRead, build::Build,
+     # isbits value and takes the full chain (§14.4, D-276).
+     resolved = _store_leaf(read, state_decls(decl, tier), letter, :state_field, diags)
+     resolved === nothing && return nothing
+-    field_type, chain = resolved
+-    tier === CONTINUOUS ?
+-        StateRead{field_type,chain}(first(act.layout.xblocks[ci]) - 1 + _leaf_offset(decl.x, read.head)) :
+-        StoreRead{:s,typeof(decl.s),read.head,chain}(ci)
++    tier === CONTINUOUS || return StoreRead{:s,typeof(decl.s),read.head,last(resolved)}(ci)
++    sub_type, offset = _state_location(decl, act.layout, ci, (read.head, last(resolved)...))
++    StateRead{sub_type}(offset)
+ end
+ 
++# A state leaf's location in the flat buffer: the component's block, then the
++# leaves its `x` lays out before the sub-value, a bare `x` keyed by its letter
++# (§7.1, D-438). `ẋ` has `x`'s shape (§7.1), so a derivative sits at the same
++# offset in the other buffer.
++_state_location(decl::Decls, layout::Layout, ci::Int, chain::Tuple) =
++    _location(first(layout.xblocks[ci]) - 1, typeof(_keyed(decl.x, default_name(x_init))), chain)
++
+ # A mode is read as a discrete `s` field is, from its component's own store,
+ # whose type is `m_init`'s on every activation (§7.3, D-490). A component with no
+ # modes declares `nothing`, so any head is `:undeclared` with no candidates.
+@@ -1151,10 +1212,8 @@ function _resolve_selector(selector::GetDeriv, read::MountedRead, build::Build,
+     end
+     resolved = _store_leaf(read, decl.x, default_name(x_init), :state_field, diags)
+     resolved === nothing && return nothing
+-    field_type, chain = resolved
+-    # `ẋ` has `x`'s shape at the activation scalar (§7.1), so the derivative of
+-    # a state field sits at the state field's own offset in the other buffer.
+-    DerivRead{field_type,chain}(first(act.layout.xblocks[ci]) - 1 + _leaf_offset(decl.x, read.head))
++    sub_type, offset = _state_location(decl, act.layout, ci, (read.head, last(resolved)...))
++    DerivRead{sub_type}(offset)
+ end
+ 
+ function _resolve_selector(selector::GetOutput, read::MountedRead, build::Build,
+@@ -1174,8 +1233,7 @@ function _resolve_selector(selector::GetOutput, read::MountedRead, build::Build,
+     # The port's *type* is the activation's, a type being no name list (D-253).
+     chain = _leaf_chain(read, keyed_outs(decl)[head], diags)
+     chain === nothing && return nothing
+-    addr = act.layout.addr[(selector.path, head)]
+-    CellRead{typeof(addr),chain}(addr)
++    CellRead(_location(act.layout.addr[(selector.path, head)], chain))
+ end
+ 
+ # The mount step matched the face and followed its chain, so the head is a root
+@@ -1185,25 +1243,24 @@ function _resolve_selector(::GetInputFace, read::MountedRead, build::Build,
+     addr = act.layout.addr[("", read.head)]
+     chain = _leaf_chain(read, _port_type(addr), diags)
+     chain === nothing && return nothing
+-    CellRead{typeof(addr),chain}(addr)
++    CellRead(_location(addr, chain))
+ end
+ 
+ # --- reads evaluated by hand (§14.4, D-488) -----------------------------------
+ # `gather` on a source evaluates its reads now. It resolves them through the
+-# loop above and builds no `Reader`: each entry's value is read at its home, and
+-# its chain is walked as data, so a new address compiles nothing.
+-
+-# The chain an entry bakes, its type's last parameter, as a value.
+-_entry_chain(@nospecialize(entry)) = last(typeof(entry).parameters)
++# loop above and builds no `Reader`: each entry's value is read at its home, at
++# the location its address resolved to, and a store's chain is walked as data,
++# so a new address compiles no reader.
+ 
+-# The value at an entry's home, before its chain: the state buffer, an `s` or
+-# `m` store or a cell. A snapshot's holder is its store, which serves cells alone.
++# The value an entry reads at its home: the sub-value at its location in the
++# state buffer or a cell, or an `s` or `m` store's field with its chain walked.
++# A snapshot's holder is its store, which serves cells alone.
+ _home_value(@nospecialize(entry::StateRead), exec::Executor) =
+     reconstruct(first(typeof(entry).parameters), exec.xbuf, entry.offset)
+ function _home_value(@nospecialize(entry::StoreRead), exec::Executor)
+-    K, S, F = typeof(entry).parameters
++    K, S, F, C = typeof(entry).parameters
+     stored = _stores(exec, K)[entry.ci][]
+-    S <: NamedTuple ? getfield(stored, F) : stored
++    _walk_data(S <: NamedTuple ? getfield(stored, F) : stored, C)
+ end
+ _home_value(@nospecialize(entry::CellRead), exec::Executor) = gather_cell(exec.store, entry.addr)
+ _home_value(@nospecialize(entry::CellRead), store::StoreBundle) = gather_cell(store, entry.addr)
+@@ -1227,7 +1284,7 @@ Base.@nospecializeinfer function gather_labeled(@nospecialize(labeled), prefixes
+                                                 build::Build, ::Type{T}, source::Symbol, holder) where {T}
+     entries, diags = _resolve_entries(labeled, prefixes, build, T, source)
+     isempty(diags) || return (Any[], diags)
+-    (Any[_walk_data(_home_value(entry, holder), _entry_chain(entry)) for entry in entries], diags)
++    (Any[_home_value(entry, holder) for entry in entries], diags)
+ end
+ 
+ # One selector, refused alone; a read set, its refusals collected and its values
+diff --git a/src/sim.jl b/src/sim.jl
+index e3300322..0f3b6652 100644
+--- a/src/sim.jl
++++ b/src/sim.jl
+@@ -3023,11 +3023,10 @@ end
+ # named, through `_not_a_read_set`'s `Taps` method (linearize.jl, D-488).
+ series(::Simulation, other) = _not_a_read_set(other)
+ 
+-# One column, the function barrier: specialized on the entry's leaf type and
+-# chain alone, the eltype read off the resolved chain so an empty log yields
+-# a typed empty vector.
+-function _column(snapshots::Vector, entry::CellRead{A,C}) where {A,C}
+-    column = Vector{_resolved_type(_port_type(entry.addr), C)}(undef, length(snapshots))
++# One column, the function barrier: specialized on the entry's location alone,
++# the eltype read off it so an empty log yields a typed empty vector.
++function _column(snapshots::Vector, entry::CellRead)
++    column = Vector{_port_type(entry.addr)}(undef, length(snapshots))
+     for (i, snapshot) in enumerate(snapshots)
+         column[i] = _read(entry, snapshot.store)
+     end
+diff --git a/test/imports.jl b/test/imports.jl
+index 5b8b62d4..e6f7a276 100644
+--- a/test/imports.jl
++++ b/test/imports.jl
+@@ -46,7 +46,8 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
+     UninitializedInputs, UnknownFaceSelection, UnknownPort, UserCodeFraming,
+     WALK_FACES, WalkingFaceAtFrozenEntry, WireTypeMismatch, WriterStatus,
+     _accepts, _accepts_wire, _walked_type, _port_type, _bump, _check_handler, _check_root_faces, _check_transparent,
+-    _check_wire_shape, _entry_walks,
++    _check_wire_shape, _entry_walks, _location, _walk_data, CellAddr, CellRead, StateRead, parse_leaf,
++    resolve_leaf,
+     _children, _container_fields, _contract, _element_keys, _elements, _is_container,
+     _declares, _declares_workspace, _holds_marker, _kind, _leaf_values, _opaque, _cell_key, _compile_feed, _compile_reads, _gates, _heartbeat,
+     _fire!, _frame_at, _frames_fit, _frames_to, _grid_report, _last_frame, _nearest, _prime_powers, _rounded_quotient, _guards!, _mflatten_expr, _mreconstruct_expr, _ports, _projects!,
+diff --git a/test/test_build.jl b/test/test_build.jl
+index 426c5b87..5c3e2f26 100644
+--- a/test/test_build.jl
++++ b/test/test_build.jl
+@@ -1198,10 +1198,11 @@ function build_port_type_refusals()
+         @test d.fn == "zero" && d.inner === Above1 && d.cause isa ArgumentError
+     end
+ 
+-    @testset "a primitive type that is neither a real nor an enum is refused at placement with its position (§4.3, D-507)" begin
++    @testset "a primitive type that is neither a real nor an enum is refused at placement with its position, spelled as a selector spells it (§4.3, §14.4, D-507)" begin
+         for (model, site, position) in ((emitted_to(CharTag), :port, "c"),
+                                         (fed(Probed{CharTag}(), :q), :root_input, "c"),
+-                                        (fed(Probed{Tuple{Float64,Char}}(), :q), :root_input, "2"))
++                                        (fed(Probed{Tuple{Float64,Char}}(), :q), :root_input, "[2]"),
++                                        (fed(Probed{Tuple{Float64,Tuple{Int,Char}}}(), :q), :root_input, "[2][2]"))
+             d = only(diagnostics(failure(() -> build(model))))
+             @test d isa IllegalPortType && d.reason === :primitive && d.site === site
+             @test d.position == position
+diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
+index d0f0bead..9855f5ed 100644
+--- a/test/test_diagnostics.jl
++++ b/test/test_diagnostics.jl
+@@ -1456,6 +1456,37 @@ function diagnostics_kind_set()
+                                          field = :ps, declared = SVector{2,GearState{Float64}}))
+         @test endswith(rendered, "— a tap is one scalar, so step to a scalar field with `.name` " *
+                                  "and index steps, one tap per scalar (§14.10, D-276)")
++        # A seeded tap steps into a struct as a `y` tap does, so its remedy is
++        # the same (§14.10).
++        rendered = message(TapResolution(label = :r, selector = "get_input_face(:pose)",
++                                         reason = :vector_tap, tap = :u, field = :pose, declared = Pose3))
++        @test endswith(rendered, "— a tap is one scalar, so step to a scalar field with `.name` " *
++                                 "and index steps, one tap per scalar (§14.10, D-276)")
++        # A leaf that does not follow the scalar names the part that keeps its
++        # type, or the root input's whole type, and a real of another type its own.
++        rendered = message(TapResolution(label = :r, selector = "get_input_face(\"in.c\")",
++                                         reason = :unseedable, tap = :u, field = :in, leaf = "in.c",
++                                         step = ".c", declared = FixedField{Float64}))
++        @test occursin("FixedField{Float64}` fixes the type of `.c`, which stays as declared at the " *
++                       "seeded scalar, so it takes no seed — a seed enters a `Float64` leaf a type " *
++                       "parameter carries to the scalar (§14.10)", rendered)
++        rendered = message(TapResolution(label = :r, selector = "get_input_face(\"in.x\")",
++                                         reason = :unseedable, tap = :u, field = :in, leaf = "in.x",
++                                         declared = UnitFV))
++        @test occursin("UnitFV` fixes the type of root input `in`, which stays as declared at the " *
++                       "seeded scalar, so no leaf of it takes a seed — a seed enters a `Float64` leaf " *
++                       "a type parameter carries to the scalar (§14.10)", rendered)
++        rendered = message(TapResolution(label = :r, selector = "get_input_face(\"in.s\")",
++                                         reason = :unseedable, tap = :u, field = :in, leaf = "in.s",
++                                         declared = Float32))
++        @test endswith(rendered, "the leaf it names is declared Float32, which no seed enters — a seed " *
++                                 "is a `Float64` direction written into one slot, and only a `Float64` " *
++                                 "leaf that follows the scalar takes one (§14.10)")
++        # A tuple takes an index step, one index (§14.4).
++        rendered = message(ReadResolution(label = :r, selector = "get_output_face(\"t[1,1]\")",
++                                          reason = :index_arity, field = :t, leaf = "t[1,1]",
++                                          step = "[1,1]", declared = Tuple{Float64,Float64}))
++        @test endswith(rendered, "`[1,1]` gives two indices to `Tuple{Float64, Float64}`, which takes one (§14.4, D-276)")
+         # A non-empty `u` prints the synthesized inputs beside the bundle.
+         @test occursin("inputs (in = 0.0,)",
+                        message(UserCodeFraming(path = "a/b", fn = "y_feedthrough",
+diff --git a/test/test_leaves.jl b/test/test_leaves.jl
+index c1f4871b..07235b2f 100644
+--- a/test/test_leaves.jl
++++ b/test/test_leaves.jl
+@@ -271,6 +271,10 @@ function leaves_names()
+         @test leaf_names(SVector{2,Pose}) == ["[1].x", "[1].y", "[2].x", "[2].y"]
+         @test leaf_names(UnitFV) == ["x", "y", "z"]
+         @test length(leaf_names(Body)) == nleaves(Body)
++        # A tuple's elements are spelled by index, as its index step spells them
++        # (§14.4), and a `NamedTuple`'s by name.
++        @test leaf_names(Tuple{Float64,Tuple{Int,Float64}}) == ["[1]", "[2][1]", "[2][2]"]
++        @test leaf_names(@NamedTuple{a::Tuple{Float64,Bool}, b::Float64}) == ["a[1]", "a[2]", "b"]
+     end
+ end
+ 
+diff --git a/test/test_linearize.jl b/test/test_linearize.jl
+index 6e31807e..b99a1371 100644
+--- a/test/test_linearize.jl
++++ b/test/test_linearize.jl
+@@ -134,6 +134,68 @@ y_types(::MatrixConsumer) = (q = Float64,)
+ y_state(::MatrixConsumer, (; x)) = (q = x.q,)
+ x_deriv(::MatrixConsumer, (; x, u)) = (q = 2.0 * u.w[1, 2] + 5.0 * u.w[2, 1] - x.q,)
+ 
++# A root input holding a struct inside a struct, a tuple, a `NamedTuple` and a
++# `FieldVector`, read by a consumer whose rate weighs one leaf of each by its own
++# coefficient, so a seed's `B` column shows which slot it entered (§14.10).
++struct DeepInput{T}
++    pose::LeafPose{T}
++    t::Tuple{T,T}
++    nt::NamedTuple{(:a, :b),Tuple{T,T}}
++    fv::CountedPair{T}
++end
++probe_value(::Type{DeepInput{Float64}}) =
++    DeepInput(probe_value(LeafPose{Float64}), (0.0, 0.0), (a = 0.0, b = 0.0), CountedPair(0.0, 0.0))
++deep_input() = DeepInput(LeafPose(SVector(1.0, 2.0, 3.0), SMatrix{2,2}(4.0, 5.0, 6.0, 7.0)),
++                         (8.0, 9.0), (a = 10.0, b = 11.0), CountedPair(12.0, 13.0))
++struct DeepConsumer <: AbstractComponent end
++x_init(::DeepConsumer) = (q = 0.0,)
++u_types(::DeepConsumer) = (deep = DeepInput{Float64},)
++y_types(::DeepConsumer) = (q = Float64,)
++y_state(::DeepConsumer, (; x)) = (q = x.q,)
++x_deriv(::DeepConsumer, (; x, u)) =
++    (q = 2 * u.deep.pose.v[2] + 3 * u.deep.pose.m[1, 2] + 5 * u.deep.t[2] + 7 * u.deep.nt.b +
++         11 * u.deep.fv.a - x.q,)
++
++# A normalizing `FieldVector`, s01_read_effects' case, and a pass-through of its
++# components: a seed that ran its constructor would project the direction, so
++# the `D` block would be no identity (§14.10, D-507).
++struct UnitTriple{T} <: FieldVector{3,T}
++    a::T
++    b::T
++    c::T
++    function UnitTriple{T}(a, b, c) where {T}
++        m = sqrt(a^2 + b^2 + c^2)
++        new{T}(a / m, b / m, c / m)
++    end
++end
++UnitTriple(a::T, b::T, c::T) where {T} = UnitTriple{T}(a, b, c)
++StaticArrays.similar_type(::Type{<:UnitTriple}, ::Type{T}, ::Size{(3,)}) where {T} = UnitTriple{T}
++probe_value(::Type{UnitTriple{Float64}}) = UnitTriple(1.0, 0.0, 0.0)
++struct TripleReader <: AbstractComponent end
++x_init(::TripleReader) = nothing
++u_types(::TripleReader) = (v = UnitTriple{Float64},)
++y_types(::TripleReader) = (a = Float64, b = Float64, c = Float64)
++y_feedthrough(::TripleReader, (; u)) = (a = u.v.a, b = u.v.b, c = u.v.c)
++
++# A parametric struct with a field fixed at `Float64` and one at `Float32`, and
++# `test_leaves.jl`'s `UnitFV`, whose `Float64` fields no type parameter carries:
++# leaves that do not follow the scalar, or are no `Float64` (§14.10).
++struct FixedField{T}
++    v::T
++    c::Float64
++    s::Float32
++end
++probe_value(::Type{FixedField{Float64}}) = FixedField(0.0, 0.0, 0.0f0)
++probe_value(::Type{UnitFV}) = UnitFV()
++struct HeldReader{P} <: AbstractComponent end
++x_init(::HeldReader) = (q = 0.0,)
++u_types(::HeldReader{P}) where {P} = (h = P,)
++y_types(::HeldReader) = (q = Float64,)
++y_state(::HeldReader, (; x)) = (q = x.q,)
++x_deriv(::HeldReader, (; x, u)) = (q = held_lead(u.h) - x.q,)
++held_lead(h::FixedField) = h.v + h.c
++held_lead(h::UnitFV) = h.x
++
+ # A level filling at a unit rate from 0.8, and a comparator reporting whether it
+ # is above 0.5: a `y` tap on a `Bool` leaf.
+ lin_tank() = Group((; k = Constant(1.0), i = Integrator(x0 = 0.8), c = Comparator(threshold = 0.5));
+@@ -463,16 +525,72 @@ function test_linearize()
+         @test isapprox(linearization.B, [2.0 5.0]; atol = 1e-12)
+     end
+ 
+-    @testset "a seed follows index steps alone: a `.name` step is unseedable (§14.10, D-036, D-276)" begin
+-        # A seed writes a whole cell or one `SArray` component, and there is no
+-        # lens into a struct's slots, so the step is refused before any seed.
+-        sim = Simulation(fed(PoseConsumer(), "pose"); Δt_frame = 1//10)
+-        about = set(u = (in = LeafPose(SVector(1.0, 0.0, 0.0),
+-                                       SMatrix{2,2}(1.0, 0.0, 0.0, 1.0)),))
+-        d = only(diagnostics(failure(() -> linearize(sim, taps(u = (v1 = get_input_face("in.v[1]"),));
+-                                                     about = about))))
+-        @test d isa TapResolution && d.reason === :unseedable && d.tap === :u && d.field === :in
+-        @test d.step == ".v" && d.declared === LeafPose{Float64} && isempty(d.pinning)
++    @testset "a seed enters a `Float64` leaf at any depth of a root input, by `.name` and index steps, at the default point and under `about` (§14.10, §14.4)" begin
++        # A struct in a struct, a tuple's element, a `NamedTuple`'s field and a
++        # `FieldVector`'s field, each seeded at its one slot: the column is the
++        # leaf's own coefficient, and no constructor runs.
++        deep_taps = taps(x = (q = get_state("c", :q),),
++                         u = (v2 = get_input_face("in.pose.v[2]"), m12 = get_input_face("in.pose.m[1,2]"),
++                              t2 = get_input_face("in.t[2]"), b = get_input_face("in.nt.b"),
++                              a = get_input_face("in.fv.a")))
++        sim = Simulation(fed(DeepConsumer(), "deep"); Δt_frame = 1//10)
++        init!(sim, set(u = (in = deep_input(),)))
++        DUAL_CONSTRUCTIONS[] = 0
++        for linearization in (linearize(sim, deep_taps),
++                              linearize(sim, deep_taps; about = set(u = (in = deep_input(),))))
++            @test isapprox(linearization.B, [2.0 3.0 5.0 7.0 11.0]; atol = 1e-12)
++            @test linearization.u₀ == [2.0, 6.0, 9.0, 11.0, 12.0]
++            @test isapprox(linearization.A, [-1.0;;]; atol = 1e-12)
++        end
++        @test DUAL_CONSTRUCTIONS[] == 0
++    end
++
++    @testset "a seed is one store into one slot and runs no constructor: a `FieldVector` by field, a normalizing one in either order (§14.10, D-507)" begin
++        # `ẋ = b - a·x` at `x = 1`: the columns are -1 and 1.
++        sim = Simulation(fed(Drifting{CountedPair{Float64}}(), :k); Δt_frame = 1//10)
++        init!(sim, set(u = (in = CountedPair(2.0, 0.5),)))
++        DUAL_CONSTRUCTIONS[] = 0
++        linearization = linearize(sim, taps(x = (x = get_state("c", :x),),
++                                            u = (a = get_input_face("in.a"), b = get_input_face("in.b"))))
++        @test DUAL_CONSTRUCTIONS[] == 0
++        @test isapprox(linearization.B, [-1.0 1.0]; atol = 1e-12) && linearization.u₀ == [2.0, 0.5]
++        # A seed perturbs one stored component and nothing restores the invariant,
++        # so a pass-through of a normalizing type reads the identity, whatever
++        # the order of the taps.
++        sim = Simulation(fed(TripleReader(), :v); Δt_frame = 1//10)
++        init!(sim, set(u = (in = UnitTriple(0.6, 0.8, 0.0),)))
++        y_taps = (a = get_output("c", :a), b = get_output("c", :b), c = get_output("c", :c))
++        forward = linearize(sim, taps(u = (a = get_input_face("in.a"), b = get_input_face("in.b")), y = y_taps))
++        backward = linearize(sim, taps(u = (b = get_input_face("in.b"), a = get_input_face("in.a")), y = y_taps))
++        @test forward.D == [1.0 0.0; 0.0 1.0; 0.0 0.0]
++        @test backward.D == [0.0 1.0; 1.0 0.0; 0.0 0.0]
++    end
++
++    @testset "a leaf that does not follow the scalar is refused, as are a real of another type and a sub-value that is no scalar (§14.10)" begin
++        # `FixedField{T}` fixes `c` at `Float64`, so the seeded cell's `c` stays
++        # `Float64` and the refusal names the step into it; `v` follows and seeds.
++        sim = Simulation(fed(HeldReader{FixedField{Float64}}(), :h); Δt_frame = 1//10)
++        init!(sim, set(u = (in = FixedField(1.0, 2.0, 3.0f0),)))
++        state_taps = (q = get_state("c", :q),)
++        linearization = linearize(sim, taps(x = state_taps, u = (v = get_input_face("in.v"),)))
++        @test isapprox(linearization.B, [1.0;;]; atol = 1e-12)
++        err = failure(() -> linearize(sim, taps(x = state_taps,
++                                                u = (c = get_input_face("in.c"), s = get_input_face("in.s"),
++                                                     whole = get_input_face(:in)))))
++        by_label = Dict(d.label => d for d in diagnostics(err))
++        @test length(by_label) == 3 && all(d -> d isa TapResolution && d.tap === :u, values(by_label))
++        @test by_label[:c].reason === :unseedable && by_label[:c].field === :in &&
++              by_label[:c].step == ".c" && by_label[:c].declared === FixedField{Float64} &&
++              isempty(by_label[:c].pinning)
++        @test by_label[:s].reason === :unseedable && by_label[:s].declared === Float32 &&
++              isempty(by_label[:s].step)
++        @test by_label[:whole].reason === :vector_tap && by_label[:whole].declared === FixedField{Float64}
++        # No type parameter carries `UnitFV`'s fields, so its whole cell keeps its type.
++        sim = Simulation(fed(HeldReader{UnitFV}(), :h); Δt_frame = 1//10)
++        init!(sim, set(u = (in = UnitFV(),)))
++        d = only(diagnostics(failure(() -> linearize(sim, taps(x = state_taps, u = (x = get_input_face("in.x"),))))))
++        @test d isa TapResolution && d.reason === :unseedable && d.field === :in &&
++              isempty(d.step) && d.declared === UnitFV && isempty(d.pinning)
+     end
+ 
+     @testset "the default operating point lifts a root input to the seeded cell leaf by leaf, calling no constructor (§14.10, §7.1, D-507)" begin
+@@ -560,13 +678,15 @@ function test_linearize()
+         @test d isa TapResolution && d.reason === :unseedable && d.field === :τ &&
+               d.pinning == [("g", :continuous, Pinned{Float64})]
+         # A `FieldVector` root input is a struct (§14.4, D-507): its component takes a
+-        # `.name` step, below which no seed enters, and no index step.
++        # `.name` step and no index step, and a pinned one is refused by field
++        # naming its consumer (D-506).
+         sim = Simulation(fed(Decaying{BoundedPair{Float64}}(), :k); Δt_frame = 1//10)
+         init!(sim, set(u = (in = BoundedPair(1.0, 0.0),)))
+         d = only(diagnostics(failure(() -> linearize(sim, taps(x = (x = get_state("c", :x),),
+                                                                u = (in = get_input_face("in.v"),))))))
+-        @test d isa TapResolution && d.reason === :unseedable && d.step == ".v" &&
+-              d.declared === BoundedPair{Float64} && isempty(d.pinning)
++        @test d isa TapResolution && d.reason === :unseedable && d.field === :in && isempty(d.step) &&
++              d.declared === BoundedPair{Float64} &&
++              d.pinning == [("c", :continuous, Pinned{BoundedPair{Float64}})]
+         d = only(diagnostics(failure(() -> linearize(sim, taps(x = (x = get_state("c", :x),),
+                                                                u = (in = get_input_face("in[1]"),))))))
+         @test d isa ReadResolution && d.reason === :not_indexable && d.declared === BoundedPair{Float64}
+@@ -614,6 +734,16 @@ function test_linearize()
+             x = (q1 = get_state("p", "q[1]"), q2 = get_state("p", "q[2]"), again = get_state("p", "q[1]")))))))
+         @test d.reason === :duplicate_site && d.label === :again && d.duplicate_of === :q1 && d.leaf == "q[1]"
+ 
++        # A root input's leaf has one slot, whatever spells it: the key is the
++        # location, never the spelling (§14.10, D-272).
++        deep_sim = Simulation(fed(DeepConsumer(), "deep"); Δt_frame = 1//10)
++        init!(deep_sim, set(u = (in = deep_input(),)))
++        d = only(diagnostics(failure(() -> linearize(deep_sim, taps(
++            x = (q = get_state("c", :q),),
++            u = (m12 = get_input_face("in.pose.m[1,2]"), m3 = get_input_face("in.pose.m[3]"),
++                 m21 = get_input_face("in.pose.m[2,1]")))))))
++        @test d.reason === :duplicate_site && d.label === :m3 && d.duplicate_of === :m12 && d.tap === :u
++
+         # A `y` row is a read, not a seed.
+         linearization = linearize(sim, taps(x = (θ = get_state("c", :θ),), y = (a = get_output_face(:θ), b = get_output_face(:θ))))
+         @test linearization.C[1, :] == linearization.C[2, :] && isapprox(linearization.C, [1.0; 1.0;;]; atol = 1e-12)
+diff --git a/test/test_log.jl b/test/test_log.jl
+index 771a9175..dc8e5d72 100644
+--- a/test/test_log.jl
++++ b/test/test_log.jl
+@@ -366,10 +366,11 @@ function test_log()
+         @test length(series(sim, read_set).t) ≥ 2           # the gate lifts with the run
+     end
+ 
+-    @testset "labels reach no compiled body (D-407)" begin
++    @testset "labels and chains reach no compiled body (D-407, §14.4)" begin
+         # `series` compiles once per simulation type, whatever its read set, and
+-        # `_column` once per entry type. The counts are read around calls on one
+-        # simulation, so the snapshot type is fixed; `q[1]` is read nowhere else.
++        # `_column` once per entry type, the type of the location an address
++        # resolves to. The counts are read around calls on one simulation, so
++        # the snapshot type is fixed.
+         sim = Simulation(fed(VectorPlant(), "u"); Δt_frame = 1//10)
+         init!(sim, set(u = (in = 1.0,)))
+         run!(sim; t_end = 0.5)
+@@ -377,9 +378,7 @@ function test_log()
+         counts = specialization_counts((series, Redstone._column))
+         series(sim, reads(b = get_output("c", :power), a = get_output("c", :q)))   # new labels, new order
+         series(sim, reads(input = get_input_face(:in)))           # a new entry of a seen type
++        series(sim, reads(q1 = get_output("c", "q[1]")))          # a new chain to a leaf of a seen type
+         @test specialization_counts((series, Redstone._column)) == counts
+-        series(sim, reads(q1 = get_output("c", "q[1]")))    # a new chain
+-        @test specialization_counts((series, Redstone._column)) ==
+-              [:series => last(counts[1]), :_column => last(counts[2]) + 1]
+     end
+ end
+diff --git a/test/test_readers.jl b/test/test_readers.jl
+index ea4b63d5..4371a1ab 100644
+--- a/test/test_readers.jl
++++ b/test/test_readers.jl
+@@ -86,6 +86,14 @@ y_types(::PoseStore) = (v1 = Float64,)
+ y_state(::PoseStore, (; s)) = (v1 = s.pose.v[1],)
+ s_update(::PoseStore, (; s)) = s
+ 
++# A discrete store holding a tuple, read through the store's chain: a tuple's
++# index step on an `s` field (§14.4).
++struct TupleStore <: AbstractComponent end
++s_init(::TupleStore) = (t = (1, (2.5, true)),)
++y_types(::TupleStore) = (n = Int,)
++y_state(::TupleStore, (; s)) = (n = s.t[1],)
++s_update(::TupleStore, (; s)) = s
++
+ # Faces whose names hold a dot (§8.6), and `pose` exported beside `pose.v`, a
+ # struct face beside a face named like its field: a face selector matches its
+ # head against the face list, the longest name first (§14.4, D-276).
+@@ -126,6 +134,52 @@ wrapped_dotted() = Group((; inner = dotted_model());
+ sibling_fed() = Group((; plant = Plant(), trig = Trigger(0.5));
+                       local_wires = ("plant/y" => "trig/sig",), input_wires = ("u" => "plant/u",))
+ 
++# A tuple port, a `NamedTuple` port and a struct whose leaves mix eltypes, each
++# leaf distinct, for the tuple's index step and a leaf's location among leaves
++# of other eltypes: a place counted in walk order, where the rank within the
++# leaf's eltype is due, reads another slot (§14.4).
++@enum Detent DETENT_A DETENT_B
++struct MixedLeaves{T}
++    n::Int
++    a::T
++    on::Bool
++    t::Tuple{Int,T,NamedTuple{(:g, :z),Tuple{Detent,T}}}
++    b::SVector{2,T}
++end
++mixed_leaves(q) = MixedLeaves(7, q, true, (9, 2q, (g = DETENT_B, z = 3q)), SVector(4q, 5q))
++struct TupleSource <: AbstractComponent end
++x_init(::TupleSource) = (q = 0.5,)
++y_types(::TupleSource) = (t = Tuple{Int,Float64,Tuple{Bool,Float64}},
++                          nt = @NamedTuple{n::Int, v::SVector{2,Float64}}, mixed = MixedLeaves{Float64})
++y_state(::TupleSource, (; x)) = (t = (3, x.q, (true, 2 * x.q)), nt = (n = 4, v = SVector(x.q, -x.q)),
++                                 mixed = mixed_leaves(x.q))
++x_deriv(::TupleSource, (; x)) = (q = -x.q,)
++
++# A port type no other test reads, so the gathers compiled for it are this
++# file's alone (§14.4).
++struct LocatedOnly{T}
++    a::SVector{3,T}
++    b::T
++end
++struct LocatedSource <: AbstractComponent end
++x_init(::LocatedSource) = (q = 0.5,)
++y_types(::LocatedSource) = (l = LocatedOnly{Float64},)
++y_state(::LocatedSource, (; x)) = (l = LocatedOnly(SVector(x.q, 2 * x.q, 3 * x.q), 4 * x.q),)
++x_deriv(::LocatedSource, (; x)) = (q = -x.q,)
++
++# A value written into a fresh table at offsets past zero in every eltype's
++# buffer, and its whole cell's address there, for the location's agreement with
++# the generated gather (§14.4).
++function located_table(value)
++    P = typeof(value)
++    eltypes = leaf_eltypes(P)
++    stores = Tuple(CellStore(Vector{L}(undef, 3 + count(==(L), leaf_types(P)))) for L in eltypes)
++    table = StoreBundle(NamedTuple{Tuple(_cell_key(L) for L in eltypes)}(stores))
++    addr = CellAddr{P,length(eltypes)}(ntuple(Returns(3), length(eltypes)))
++    scatter_cell!(table, addr, value)
++    table, addr
++end
++
+ # Every store, the root inputs and the clock, read straight out of an executor.
+ world(model::Model) = (copy(model.exec.xbuf),
+                        [s === nothing ? nothing : s[] for s in model.exec.sstores],
+@@ -178,6 +232,14 @@ function test_readers()
+                                                    w21 = get_state("c", "w[2][1]")),
+                                              store_sim.model.deployment.build), store_sim.model.exec)
+         @test stored.m12 === 7.0 && stored.w21 === 3.0
++        # A tuple's index step on an `s` field, compiled and by hand.
++        tuple_sim = Simulation(single(TupleStore()); Δt_frame = 1//10, Δt_base = 1//10)
++        init!(tuple_sim)
++        tuple_reads = reads(n = get_state("c", "t[1]"), x = get_state("c", "t[2][1]"),
++                            inner = get_state("c", "t[2]"))
++        @test gather_reads(_compile_reads(tuple_reads, tuple_sim.model.deployment.build),
++                           tuple_sim.model.exec) === (n = 1, x = 2.5, inner = (2.5, true))
++        @test gather(tuple_sim, tuple_reads) === (n = 1, x = 2.5, inner = (2.5, true))
+     end
+ 
+     @testset "the reader is the gather twin: allocation-free over an executor (§14.4, §9.8)" begin
+@@ -210,6 +272,89 @@ function test_readers()
+         @test isconcretetype(only(Base.return_types(gather_reads, (typeof(bank_reader), typeof(bank_exec)))))
+     end
+ 
++    @testset "every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276)" begin
++        # Structs in structs, mixed eltypes, tuples, `NamedTuple`s, a static array
++        # that is a struct, an `SArray` of tuples, and every constructor kind.
++        for value in Any[LeafPose(SVector(1.0, 2.0, 3.0), SMatrix{2,2}(4.0, 5.0, 6.0, 7.0)),
++                         mixed_leaves(0.5), (1.0, (2, 3.0), SVector(4.0, 5.0)),
++                         (a = 1, b = (c = 2.0, d = true)), SVector((1.0, 2), (3.0, 4)),
++                         Pose3(1.0, 2.0, 3.0), CountedPair(1.0, 2.0), BoundedPair(1.0, 2.0),
++                         reconstruct(Normalized{Float64}, [1.0, 2.0, 3.0, 4.0], 0),
++                         reconstruct(UnitFV, [1.0, 2.0, 3.0], 0), deep_input()]
++            table, addr = located_table(value)
++            whole = gather_cell(table, addr)
++            @test whole === value
++            for name in leaf_names(typeof(value))
++                parsed = parse_leaf("h" * (isempty(name) || startswith(name, "[") ? name : "." * name))
++                resolved = resolve_leaf(typeof(value), last(parsed))
++                @test resolved isa Tuple
++                chain = first(resolved)
++                @test gather_cell(table, _location(addr, chain)) === _walk_data(whole, chain)
++            end
++        end
++        # A sub-value has an address of its own: per eltype, the cell's offset
++        # plus the leaves of that eltype before it; the empty one gathers nothing.
++        value = mixed_leaves(0.5)
++        table, addr = located_table(value)
++        for chain in ((:t,), (:t, (3,)), (:t, (3,), :z), (:b,), ())
++            @test gather_cell(table, _location(addr, chain)) === _walk_data(value, chain)
++        end
++        @test _location(addr, (:t, (3,))) === CellAddr{NamedTuple{(:g, :z),Tuple{Detent,Float64}},2}((3, 5))
++        @test _location(CellAddr{Tuple{Float64,Tuple{}},1}((4,)), ((2,),)) === CellAddr{Tuple{},0}(())
++    end
++
++    @testset "a tuple takes one index step within its length and a `NamedTuple` a `.name` step, on every reader (§14.4)" begin
++        model = Model(single(TupleSource()); Δt_frame = 1//10)
++        init!(model)
++        selectors = reads(t2 = get_output("c", "t[2]"), t32 = get_output("c", "t[3][2]"),
++                          t3 = get_output("c", "t[3]"), v2 = get_output("c", "nt.v[2]"),
++                          z = get_output("c", "mixed.t[3].z"), b2 = get_output("c", "mixed.b[2]"),
++                          g = get_output("c", "mixed.t[3].g"), on = get_output("c", "mixed.on"))
++        expected = (t2 = 0.5, t32 = 1.0, t3 = (true, 1.0), v2 = -0.5, z = 1.5, b2 = 2.5, g = DETENT_B,
++                    on = true)
++        @test gather_reads(_compile_reads(selectors, model.deployment.build), model.exec) === expected
++        @test gather(model, selectors) === expected
++        sim = Simulation(single(TupleSource()); Δt_frame = 1//10)
++        init!(sim)
++        run!(sim; t_end = 0.2)
++        column = series(sim, reads(t32 = get_output("c", "t[3][2]"))).t32
++        @test column isa Vector{Float64} && column[1] === 1.0
++        err = failure(() -> _compile_reads(reads(a = get_output("c", "t[4]"), b = get_output("c", "t[1,1]"),
++                                                 c = get_output("c", "t.x"), d = get_output("c", "t[1][1]")),
++                                           model.deployment.build))
++        by_label = Dict(d.label => d for d in diagnostics(err))
++        port_type = Tuple{Int,Float64,Tuple{Bool,Float64}}
++        @test by_label[:a].reason === :index_bounds && by_label[:a].step == "[4]" && by_label[:a].declared === port_type
++        @test by_label[:b].reason === :index_arity && by_label[:b].step == "[1,1]" && by_label[:b].declared === port_type
++        @test by_label[:c].reason === :no_such_field && by_label[:c].step == ".x" && isempty(by_label[:c].candidates)
++        @test by_label[:d].reason === :not_indexable && by_label[:d].step == "[1]" && by_label[:d].declared === Int
++    end
++
++    @testset "a read resolves to a location and gathers that sub-value's leaves alone (§14.4)" begin
++        # A table entry holds its sub-value's own address, a state entry its offset.
++        model = Model(single(TupleSource()); Δt_frame = 1//10)
++        cell = activation(model.deployment.build, Float64).layout.addr[("c", :t)]   # eltypes `Int`, `Float64`, `Bool`
++        entries = _compile_reads(reads(t2 = get_output("c", "t[2]"), t3 = get_output("c", "t[3]"),
++                                       q = get_state("c", :q)), model.deployment.build).entries
++        @test entries[1] === CellRead(CellAddr{Float64,1}((cell.offsets[2],)))
++        @test entries[2] === CellRead(CellAddr{Tuple{Bool,Float64},2}((cell.offsets[3], cell.offsets[2] + 1)))
++        plant_reads = _compile_reads(reads(q = get_state("plant", :q), q2 = get_state("plant", "q[2]")),
++                                     build(readable())).entries
++        @test plant_reads[1] isa StateRead{SVector{2,Float64}}
++        @test plant_reads[2] === StateRead{Float64}(plant_reads[1].offset + 1)
++        # Read by hand at a leaf, a cell no reader takes whole is never gathered
++        # whole: the gather compiled is the leaf's.
++        located = Model(single(LocatedSource()); Δt_frame = 1//10)
++        init!(located)
++        whole_addr = typeof(activation(located.deployment.build, Float64).layout.addr[("c", :l)])
++        gathered(addr_type) = any(mi -> Base.unwrap_unionall(mi.specTypes).parameters[end] === addr_type,
++                                  Base.specializations(only(methods(gather_cell))))
++        @test gather(located, get_output("c", "l.a[2]")) === 1.0 && gather(located, get_output("c", "l.b")) === 2.0
++        @test !gathered(whole_addr)
++        @test gather(located, get_output("c", "l")) === LocatedOnly(SVector(0.5, 1.0, 1.5), 2.0)
++        @test gathered(whole_addr)
++    end
++
+     @testset "resolution collects every violation into one refusal (§14.4, §13.1)" begin
+         readable_build = build(readable())
+         err = failure(() -> _compile_reads(reads(a = get_state("plnt", :q),

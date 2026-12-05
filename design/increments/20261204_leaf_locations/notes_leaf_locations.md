@@ -520,3 +520,251 @@ five checks of section 13, its context at 416k tokens.
 
 The worktree's diff now stands at 13 files, 520 lines added and 160
 removed. The ruling on `@nospecialize` awaits the user.
+
+## 15. The ruling on the location's compile, 2026-12-05
+
+**The user ruled that `_location` and `_leaves_before` take the cell's
+type and the chain unspecialized.** Both run once per resolved address,
+on the cold path, and return plain data, so a compiled copy per cell
+type buys nothing. `rules/code_rules.md` asks the same of code that runs
+once per build. The prototyper applied `p07_nospecialize.patch` and ran
+the gate again, 12192 of 12192 (`prototype/probes/gate_proto3.log`). Its
+context stood at 425k tokens at the end, and it is not resumed.
+
+`_state_location` still takes the chain as a typed tuple, only to pass
+it on. No test needs the change, and section 20 hands it to the review.
+
+## 16. The shape built
+
+By file, on the worktree at `e612ce53`. Names are given for a grep,
+since the patch is the reference: `leaf_locations.patch` in this folder,
+13 files, 521 lines added and 160 removed.
+
+- **`src/readers.jl`.** `resolve_leaf` admits a tuple's index step, one
+  index within the tuple's length, with the opaque check first.
+  `_leaves_before(P, chain)` returns the type the chain lands on and the
+  leaf types the walk lays out before it. `_location(addr, chain)` gives
+  the sub-address from it: a `CellAddr` of the part's type, each offset
+  the cell's offset for that leaf type plus the count of its leaves
+  before the part. `_location(offset, P, chain)` gives the part's type
+  and offset on a flat buffer. `_state_location` locates a state leaf in
+  `xbuf` and keys a bare `x` by its letter. `StateRead{P}`,
+  `DerivRead{P}` and `CellRead{A}` lose their chain parameter, and their
+  `_read` is `reconstruct` or `gather_cell` at the location.
+  `StoreRead{K,S,F,C}` keeps its chain and `walk_steps`. The resolvers
+  of `get_state`, `get_deriv`, `get_output` and `get_input_face` build
+  locations. By hand, `_home_value` returns the value at the location,
+  and its `StoreRead` method walks the chain with `_walk_data`.
+  `_entry_chain` and `_resolved_type` go.
+- **`src/linearize.jl`.** `_seed_site!` on a `CellRead` is one
+  `scatter_cell!`. `_site_key` of a `u` entry is its address.
+  `_check_seedable` keeps the vector tap and the real of another type
+  and loses the step limit. `_seeded_tap` of the `x` list takes its site
+  from the location's offset. That of the `u` list checks the nominal
+  leaf, then the pinning meet with its witness, then resolves the
+  location at the seeded activation and checks the slot's type against
+  the scalar, with `_fixed_part` giving the refusal's step and type.
+  That of the `y` list resolves the read's steps again at the seeded
+  activation. `_linear_index` goes.
+- **`src/leaves.jl`.** `_named_parts` spells a tuple's part `[i]`, so
+  `leaf_names` and `unstorable_position` do.
+- **`src/conditions.jl`.** An `x` entry's offset comes from
+  `_state_location`, and `_leaf_offset` goes.
+- **`src/sim.jl`.** `_column` takes its element type from the
+  location.
+- **`src/diagnostics.jl`.** `:not_indexable` names an `SArray` or a
+  tuple, and `:index_arity` reads a tuple's one index.
+  `_unseedable_clause` has three clauses beside the pinning one: a part
+  that keeps its type, a root input that keeps its type, and a real of
+  another type. `_vector_tap_remedy` loses the arm that said no seed
+  enters a struct.
+- **`test/`.** `test_readers.jl` gains three testsets and one test, with
+  the fixtures `Detent`, `MixedLeaves`, `mixed_leaves`, `TupleSource`,
+  `TupleStore`, `LocatedOnly`, `LocatedSource` and `located_table`.
+  `test_linearize.jl` gains three testsets, with `DeepInput`,
+  `deep_input`, `DeepConsumer`, `UnitTriple`, `TripleReader`,
+  `FixedField`, `HeldReader`, `held_lead` and four `probe_value`
+  methods. The tests of the `.v` step and of `in[1]` flip, and so does
+  `test_build.jl`'s position. `test_leaves.jl`, `test_log.jl` and
+  `test_diagnostics.jl` follow, and `imports.jl` names seven internals.
+
+No source of `ext/` or `examples/` changes.
+
+**Three facts of the build that took no ruling.**
+
+- A tuple of `Symbol`s is an opaque leaf, so an index step on it is
+  `:opaque_leaf`.
+- A sub-value with no leaf, as `Tuple{}`, sits at a `CellAddr` with no
+  offset.
+- A root input with no walked type has a pinning consumer, since an
+  unpinned walked entry is refused at build as `:scalar_bound`. So the
+  meet's witness stands unchanged.
+
+## 17. Measurements
+
+On Julia 1.13.3, on the worktree. The probes are in `prototype/probes/`.
+
+- **The seeded write** (`p06_seed_alloc.jl`), by `@ballocated` and
+  `@belapsed` at `LinearizeDual`, for one component of an `SMatrix` root
+  input and for a scalar: 0 B and 1.92 ns on the prototype and on
+  master.
+- **The reads a device's binding runs and `gather_reads`** stay at 0 B,
+  by the suite's existing pins.
+- **Latency** (`p05_latency.jl`), in fresh processes through
+  `Simulation`, `init!`, `gather` and `series`, three alternating runs a
+  tree, medians, on a bundle of 32 `SVector{4}`. These figures predate
+  section 15's ruling.
+
+  | | prototype | master |
+  |---|---|---|
+  | first build | 1.022 s | 1.033 s |
+  | first `gather` of `w.f20[3]` | 0.232 s | 0.179 s |
+  | a second new address | 0.0001 s | 0.001 s |
+  | a new sub-value | 0.026 s | 0.001 s |
+  | first `series` of `w.f20[3]` | 0.094 s | 0.142 s |
+
+- **With `@nospecialize`** (`p07_location_warm.jl`), three fresh
+  processes: the first `gather` read 0.178 s, 0.187 s and 0.208 s, and
+  a new sub-value 0.008 s to 0.010 s. The first build read 1.122 s to
+  1.252 s there, against 1.054 s to 1.147 s without it in the same
+  session. A peer session ran latency probes on the machine that day,
+  and the review measures the build again.
+- **The gate** reads 12192 of 12192 on the worktree, against 12023 on a
+  copy of the tip (`gate_baseline.log`). The examples runner reads 344
+  of 344 (`examples.log`).
+
+## 18. What the tests pin, by property
+
+Each mutant ran in a copy of the worktree, `prototype/mutants/` holding
+its patch and its log. Lines are the patched tree's. The mutants ran
+before section 14's round, and the review runs them again on the commit.
+The runner's own last check printed "TREE NOT RESTORED" in
+`results.log`. The copy was never the worktree, so the patch is as the
+gate ran it.
+
+The mutants: M1 counts a leaf's place in walk order for every leaf
+type. M2 writes a seed by rebuilding the cell through its constructor.
+M3 drops the check that the slot holds the scalar. M4 refuses a tuple's
+index step. M5 keys a seed site by its spelling. M6 reads by gathering
+the whole cell and stepping.
+
+- **`test_readers.jl:275`, "every name `leaf_names` prints resolves as a
+  leaf address, and the read at its location is the leaf the whole cell
+  holds under it"** (§14.4, §7.1, D-276). Eleven types, `MixedLeaves`
+  with four leaf types among them, with sub-values and a part of no
+  leaf. Red under M1 and M4.
+- **`:306`, "a tuple takes one index step within its length and a
+  `NamedTuple` a `.name` step, on every reader"** (§14.4). Compiled, by
+  hand and in `series`, with the four refusals. Red under M4.
+- **`:333`, "a read resolves to a location and gathers that sub-value's
+  leaves alone"** (§14.4). The entries' types, and no `gather_cell`
+  compiled for a cell type that is read by leaf alone. Red under M6.
+- **`:235`, a tuple's index step on a discrete `s` field**, compiled and
+  by hand, inside the testset of the six selectors. No mutant ran on it.
+- **`test_linearize.jl:528`, "a seed enters a `Float64` leaf at any
+  depth of a root input, by `.name` and index steps, at the default
+  point and under `about`"** (§14.10, §14.4). Five taps into
+  `DeepInput`, with `B` and `u₀` compared. Red under M2 and M4.
+- **`:548`, "a seed is one store into one slot and runs no constructor"**
+  (§14.10, D-507). `CountedPair` by field counts no construction, and
+  `UnitTriple` gives the identity in either order of the taps. Red
+  under M2, which gives section 1's matrix.
+- **`:569`, "a leaf that does not follow the scalar is refused, as are a
+  real of another type and a sub-value that is no scalar"** (§14.10).
+  Red under M3.
+- **`:516` and `:719`, one seed site under two spellings** (§14.10,
+  D-276). Red under M5.
+- **`:660`, the pinned root input names its consumer**, on
+  `BoundedPair` tapped by field, with `in[1]` still `:not_indexable`.
+  No mutant ran on the meet's order.
+- **`test_log.jl:369`, "labels and chains reach no compiled body"**
+  (D-407, §14.4). A new chain to a leaf of a type already read compiles
+  no `_column`. Red under M6.
+- **`test_leaves.jl:261` and `test_build.jl:1201`**, a tuple's slot
+  spelled `[i]` in `leaf_names` and in `IllegalPortType`'s position.
+- **`test_diagnostics.jl:843`, the rendering**, with the clauses of
+  `:unseedable` and the reworded `:not_indexable`.
+
+**Not pinned by a mutant.** The spelling of a tuple's part, the order of
+the meet and the slot check, each shape of `_fixed_part`'s payload, the
+`y` list's resolution at the seeded activation, and the messages'
+wording. `@nospecialize` removed changes no result, and section 17's
+figure is its evidence. Section 20 hands these to the review.
+
+## 19. Bookkeeping and what is out of scope
+
+- **Docs.** The amendment landed as `4a410a36`, D-510, ahead of the
+  code. `amendment_draft.md` is the text the user read.
+- **This folder** holds what the record rests on. `leaf_locations.patch`
+  is the worktree's diff against `e612ce53`, with the SHA-1
+  `5f1d1fa0…`. `prototype/` holds the launch prompt, the prototyper's
+  notes and its three reports, `prototype/probes/` the probes with
+  their outputs and the gate's logs, and `prototype/mutants/` the six
+  patches with their logs and the runner. Sections 11 to 14 cite these
+  by their paths in the scratch.
+- **The code map.** The entries of `readers.jl`, `linearize.jl`,
+  `leaves.jl`, `conditions.jl`, `sim.jl` and `diagnostics.jl` change,
+  and the code commit carries them.
+- **`pending.md`.** The descriptor's `tuple` kind is an item under
+  "Unordered". This increment's bullet retires when the arc closes.
+
+Out of scope, beside section 7:
+
+- **The descriptor's tuple** (R9), as D-433 has it.
+- **A child held in a tuple container**, whose path segment is `1`. It
+  is a path address and no leaf address.
+- **A trim decision into one leaf of a struct root input.** The
+  condition builds the value whole.
+
+## 20. The cold review
+
+One high-tier agent, independent of the prototyper, reviews the code
+commit against D-510, the spec's §7.1, §8.2, §14.4, §14.10 and
+Appendix C, and sections 2, 3 and 13 to 19 above. Its stance is open,
+its probes sit outside the tree, and an empty review is acceptable.
+
+- **The gate** runs on the Julia floor `Project.toml` declares.
+- **The sweep.** D-510 states a principle, that one function gives the
+  place of a leaf. The reviewer greps `src/` and `ext/` for every site
+  that counts leaves or offsets into a cell or a flat buffer, and says
+  of each that it is the walk's own builder, or the location, or a
+  second counter.
+- **The location against the gather.** It probes types the tests do not
+  hold, at both activations: an `SArray` of structs and of tuples, a
+  struct with an enum and an opaque leaf between reals, a `Symbol` and a
+  function-type leaf, a size-zero `SArray`, an empty struct, an abstract
+  element type, and a struct with one field at the scalar beside one
+  fixed at `Float64`, whose leaf types differ between activations.
+- **The seed.** It seeds at each such depth, at the default point, under
+  `about` and under an `at` prefix, on a root input with fan-out, and
+  compares each column with a finite difference. It seeds a type with an
+  invariant and reads §14.10's sentence against the result.
+- **The refusals.** Each shape of `_fixed_part`'s payload, with the
+  fixing part at the top, in the middle and at the leaf. A pinned root
+  input tapped at a fixed leaf still names its consumer. Every sentence
+  of `:unseedable`'s clauses is checked at each raiser.
+- **The `y` list** where the seeded activation changes the cell's leaf
+  types, and the `x` list on a matrix state and on a bare state.
+- **The reads.** By hand on a model, a simulation and a snapshot. In
+  `series` over a log, on a sub-value, an enum and an opaque leaf. On a
+  discrete store, unchanged.
+- **The names.** Every site that prints a position. It looks for a type
+  whose printed name does not resolve, such as a `NamedTuple` whose
+  field name is no identifier.
+- **The compile pins** of `test_readers.jl:333` and `test_log.jl:369`
+  rest on what the process compiled before. It runs each alone and in
+  the suite, and in another order if it can.
+- **The latency.** The first build, the first `gather` and the first
+  `series` in fresh processes, on the commit and on its parent. It says
+  whether `_state_location`'s typed chain costs a compile per chain.
+- **The docs against the code.** No sentence of §14.4, §14.10,
+  Appendix C or the code map may still state the one-step limit or a
+  chain in a table read's type. The docstrings of `resolve_leaf`,
+  `_location` and `leaf_names` agree with the patch.
+- **Mutants.** It runs the six of section 18 on the commit and reverts
+  each change alone on a scratch copy. The gaps that section names come
+  first.
+- **Survivors it may accept**: M6 beyond the compile pins,
+  `@nospecialize` removed, a mutant of a message's wording outside the
+  asserted text, and the items of section 19, each named with its
+  reason.

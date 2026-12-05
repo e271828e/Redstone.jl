@@ -1,0 +1,6 @@
+master     build 1.033  gather 0.179  gather2 0.001  gather_sub 0.001  series 0.143  gather_cell specs +1 +0 +0
+proto      build 1.02  gather 0.229  gather2 0.0001  gather_sub 0.0259  series 0.093  gather_cell specs +2 +0 +1
+master     build 1.031  gather 0.176  gather2 0.0011  gather_sub 0.001  series 0.139  gather_cell specs +1 +0 +0
+proto      build 1.023  gather 0.234  gather2 0.0001  gather_sub 0.026  series 0.094  gather_cell specs +2 +0 +1
+master     build 1.036  gather 0.18  gather2 0.001  gather_sub 0.001  series 0.142  gather_cell specs +1 +0 +0
+proto      build 1.022  gather 0.232  gather2 0.0001  gather_sub 0.0263  series 0.094  gather_cell specs +2 +0 +1

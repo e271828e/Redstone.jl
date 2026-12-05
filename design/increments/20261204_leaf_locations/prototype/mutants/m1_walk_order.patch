@@ -1,0 +1,11 @@
+--- src/readers.jl
++++ src/readers.jl
+@@ -549,7 +549,7 @@
+ function _location(addr::CellAddr{P}, chain::Tuple) where {P}
+     sub_type, before = _leaves_before(P, chain)
+     cell_eltypes = leaf_eltypes(P)
+-    offsets = Tuple(addr.offsets[findfirst(==(L), cell_eltypes)] + count(==(L), before)
++    offsets = Tuple(addr.offsets[findfirst(==(L), cell_eltypes)] + length(before)
+                     for L in leaf_eltypes(sub_type))
+     CellAddr{sub_type,length(offsets)}(offsets)
+ end

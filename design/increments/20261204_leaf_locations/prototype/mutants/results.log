@@ -1,0 +1,44 @@
+== m1_walk_order (readers)
+2:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_probes/mutant_tree/test/test_
+15:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_probes/mutant_tree/tes
+39:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_probes/mutant_tree/tes
+63:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_probes/mutant_tree/test/test
+76:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_probes/mutant_tree/tes
+100:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_probes/mutant_tree/te
+124:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_probes/mutant_tree/te
+148:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_probes/mutant_tree/te
+172:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_probes/mutant_tree/te
+196:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_probes/mutant_tree/test/tes
+209:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_probes/mutant_tree/test/tes
+222:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_probes/mutant_tree/te
+== m2_rebuild_seed (linearize)
+2:a seed enters a `Float64` leaf at any depth of a root input, by `.name` and index steps, at the default point and under `about` (§14.10, §14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_probes/mutant_tree/test/test_l
+58:a seed is one store into one slot and runs no constructor: a `FieldVector` by field, a normalizing one in either order (§14.10, D-507): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_probes/mutant_tree/test/test_linearize
+128:ERROR: LoadError: Some tests did not pass: 205 passed, 0 failed, 2 errored, 0 broken.
+== m3_no_scalar_check (linearize)
+1:ERROR: LoadError: Some tests did not pass: 213 passed, 1 failed, 2 errored, 0 broken.
+4:a leaf that does not follow the scalar is refused, as are a real of another type and a sub-value that is no scalar (§14.10): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_probes/mutant_tree/test/test_linearize.jl:581
+19:a leaf that does not follow the scalar is refused, as are a real of another type and a sub-value that is no scalar (§14.10): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_probes/mutant_tree/test/test_linearize.jl:582
+37:a leaf that does not follow the scalar is refused, as are a real of another type and a sub-value that is no scalar (§14.10): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_probes/mutant_tree/test/test_linearize.jl:569
+== m4_tuple_refused (readers linearize)
+2:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_probes/mutant_tree/test/test_
+15:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_probes/mutant_tree/tes
+57:a tuple takes one index step within its length and a `NamedTuple` a `.name` step, on every reader (§14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_probes/mutant_tree/test/test_readers.jl:299
+81:a tuple takes one index step within its length and a `NamedTuple` a `.name` step, on every reader (§14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_probes/mutant_tree/test/test_readers.jl:300
+104:a tuple takes one index step within its length and a `NamedTuple` a `.name` step, on every reader (§14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_probes/mutant_tree/test/test_readers.jl:290
+142:a read resolves to a location and gathers that sub-value's leaves alone (§14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_probes/mutant_tree/test/test_readers.jl:317
+205:a seed enters a `Float64` leaf at any depth of a root input, by `.name` and index steps, at the default point and under `about` (§14.10, §14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_probes/mutant_tree/test/test
+212:ERROR: LoadError: Some tests did not pass: 552 passed, 1 failed, 6 errored, 0 broken.
+== m5_key_spelling (linearize)
+1:ERROR: LoadError: Some tests did not pass: 211 passed, 0 failed, 2 errored, 0 broken.
+4:a matrix root input's `[k,l]` and linear `[k]` taps name one seed site (§14.10, D-276): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_probes/mutant_tree/test/test_linearize.jl:516
+39:two seeds at one site are refused naming the earlier label, and a y tap may repeat (§14.10): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_probes/mutant_tree/test/test_linearize.jl:719
+== m6_whole_gather (readers log)
+1:ERROR: LoadError: Some tests did not pass: 562 passed, 4 failed, 1 errored, 0 broken.
+4:a read resolves to a location and gathers that sub-value's leaves alone (§14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_probes/mutant_tree/test/test_readers.jl:323
+17:a read resolves to a location and gathers that sub-value's leaves alone (§14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_probes/mutant_tree/test/test_readers.jl:324
+30:a read resolves to a location and gathers that sub-value's leaves alone (§14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_probes/mutant_tree/test/test_readers.jl:337
+68:empty before the first init!, typed all the same (§11.2, D-407): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_probes/mutant_tree/test/test_log.jl:294
+111:labels and chains reach no compiled body (D-407, §14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_probes/mutant_tree/test/test_log.jl:382
+TREE NOT RESTORED
+ALL-DONE

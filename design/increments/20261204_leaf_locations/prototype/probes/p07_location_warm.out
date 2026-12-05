@@ -1,0 +1,11 @@
+proto cold     warm 0.0 build 1.073  gather 0.234  gather2 0.0001  gather_sub 0.027  series 0.101  gather_cell specs +2 +0 +1
+proto warm     warm 0.067 build 1.062  gather 0.235  gather2 0.0001  gather_sub 0.0272  series 0.105  gather_cell specs +2 +0 +1
+proto cold     warm 0.0 build 1.075  gather 0.24  gather2 0.0001  gather_sub 0.0281  series 0.106  gather_cell specs +2 +0 +1
+proto warm     warm 0.071 build 1.147  gather 0.256  gather2 0.0001  gather_sub 0.029  series 0.125  gather_cell specs +2 +0 +1
+proto cold     warm 0.0 build 1.147  gather 0.248  gather2 0.0001  gather_sub 0.0278  series 0.101  gather_cell specs +2 +0 +1
+proto warm     warm 0.067 build 1.054  gather 0.232  gather2 0.0001  gather_sub 0.0271  series 0.105  gather_cell specs +2 +0 +1
+proto loc      warm 0.069 build 1.103  gather 0.168  gather2 0.0001  gather_sub 0.0278  series 0.096  gather_cell specs +2 +0 +1
+proto loc      warm 0.068 build 1.079  gather 0.17  gather2 0.0001  gather_sub 0.0272  series 0.097  gather_cell specs +2 +0 +1
+nospec cold    warm 0.0 build 1.252  gather 0.208  gather2 0.0002  gather_sub 0.0099  series 0.118  gather_cell specs +2 +0 +1
+nospec cold    warm 0.0 build 1.136  gather 0.187  gather2 0.0001  gather_sub 0.008  series 0.1  gather_cell specs +2 +0 +1
+nospec cold    warm 0.0 build 1.122  gather 0.178  gather2 0.0001  gather_sub 0.0078  series 0.098  gather_cell specs +2 +0 +1

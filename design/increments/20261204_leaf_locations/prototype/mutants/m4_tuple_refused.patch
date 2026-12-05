@@ -1,0 +1,11 @@
+--- src/readers.jl
++++ src/readers.jl
+@@ -514,7 +514,7 @@
+             step in field_names ||
+                 return LeafRefusal(:no_such_field, _step_string(step), in_hand, field_names)
+             in_hand = fieldtype(in_hand, step)
+-        elseif in_hand isa DataType && in_hand <: Tuple && isconcretetype(in_hand)
++        elseif false
+             _opaque(in_hand) && return LeafRefusal(:opaque_leaf, _step_string(step), in_hand)
+             length(step) == 1 || return LeafRefusal(:index_arity, _step_string(step), in_hand)
+             only(step) ≤ fieldcount(in_hand) ||

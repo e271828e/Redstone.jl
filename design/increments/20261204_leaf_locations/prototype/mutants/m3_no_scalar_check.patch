@@ -1,0 +1,11 @@
+--- src/linearize.jl
++++ src/linearize.jl
+@@ -561,7 +561,7 @@
+                 nothing)
+     chain = Tuple(read.steps)
+     site = _location(addr, chain)
+-    _port_type(site) === T && return CellRead(site)
++    return CellRead(site)
+     push!(diags, _tap_violation(read, :unseedable; field = read.head,
+                                 _fixed_part(root_type, _port_type(addr), chain)...))
+     nothing
