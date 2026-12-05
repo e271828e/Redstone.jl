@@ -569,12 +569,19 @@ end
 
 # Where a leaf stops following the scalar, between the root input's declared type
 # `P` and its seeded cell's `S`: the first part along the chain the seeded
-# activation leaves as declared, as the step into it and the type that step
-# leaves, or `P` alone where the whole cell keeps its type (§14.10).
+# activation leaves as declared, as the nearest struct that holds it and the
+# steps from that struct to it, or `P` alone where the whole cell keeps its type
+# (§14.10, D-510). A tuple, a `NamedTuple` or an `SArray` takes its type from its
+# parts and fixes nothing, so the steps start at the struct above it, or at `P`.
 function _fixed_part(::Type{P}, ::Type{S}, chain::Tuple) where {P,S}
     landed(cell_type, k) = first(_leaves_before(cell_type, chain[1:k]))
     k = findfirst(k -> landed(P, k) === landed(S, k), 0:length(chain)) - 1
-    k == 0 ? (declared = P,) : (declared = landed(P, k - 1), step = _step_string(chain[k]))
+    k == 0 && return (declared = P,)
+    holder = k - 1
+    while holder > 0 && landed(P, holder) <: Union{Tuple,NamedTuple,SArray}
+        holder -= 1
+    end
+    (declared = landed(P, holder), step = join(_step_string(step) for step in chain[holder+1:k]))
 end
 
 # The `y` list: any `Real` leaf is readable, `Float64` or not, since a row is a

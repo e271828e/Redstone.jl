@@ -1069,8 +1069,10 @@ Spec: §2.3, §5.4, §5.5, §6.2, §6.3, §8.1, §8.2, §8.7, §10.4, §13.5, §
   depth of a root input (D-510). `_seeded_tap` of the `u` list checks the
   nominal leaf, then the pinning meet with its witness, then resolves
   readers.jl's `_location` at the seeded activation and checks that the
-  slot holds the scalar. `_fixed_part` gives the refusal the step into the
-  part that keeps its type, or none where the root input keeps its own.
+  slot holds the scalar. `_fixed_part` gives the refusal the nearest struct
+  that holds the part that keeps its type, stepping back past a tuple, a
+  `NamedTuple` or an `SArray`, and the steps from it, or no step where the
+  root input keeps its own type.
 - `_seed_site!` writes one slot: the `x` list's `xbuf` slot, and the `u`
   list's sub-address through store.jl's `scatter_cell!`, so no constructor
   runs (D-510). A site is its location, so `[k,l]` and its linear `[k]` are
@@ -1283,8 +1285,9 @@ Spec: §9.7, D-289.
   cell's address and a chain into the part's own `CellAddr`, each offset the
   cell's plus the count of that leaf type before the part, or a flat offset
   into the part's type and offset. `_state_location` locates a state leaf in
-  `xbuf`, and conditions.jl's state entries share it. Both take their
-  arguments unspecialized, since they run once per address.
+  `xbuf`, and conditions.jl's state entries share it. `_leaves_before` and
+  `_location` take their arguments unspecialized, since they run once per
+  address.
 - `walk_steps` runs a chain as `getfield` and `getindex` calls unrolled at
   generation, for a discrete store's read and a condition's tree position.
   A step is an `AccessStep`, and a condition's tree position is a tuple of

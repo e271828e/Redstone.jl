@@ -2239,7 +2239,7 @@ Base.@kwdef struct TapResolution <: Diagnostic
     path::String = ""
     field::Union{Nothing,Symbol} = nothing
     leaf::String = ""                        # the leaf address as authored
-    step::String = ""                        # the step at fault, as spelled
+    step::String = ""                        # the steps at fault, as spelled
     declared::Any = nothing
     list::Union{Nothing,Symbol} = nothing          # :tap_kind — the list the selector sat in
     pinning::Vector{Tuple{String,Symbol,Any}} = Tuple{String,Symbol,Any}[]  # :unseedable — (consumer path, its tier, its declared entry)
@@ -2325,8 +2325,8 @@ _vector_tap_remedy(d::TapResolution) =
 
 # `:unseedable`'s clause and citation. A leaf of another real type is its type in
 # hand. A leaf that does not follow the scalar names the part that keeps its
-# type: the step into it beside the type that step leaves, or no step and the
-# root input's type. A pinning consumer on the continuous tier pins by its
+# type: the type that fixes it beside the steps from that type to it, or no step
+# and the root input's type. A pinning consumer on the continuous tier pins by its
 # declared entry, which the author can promote (D-168, D-263); one on the
 # discrete tier pins by tier, with nothing to promote (§8.2, D-272).
 function _unseedable_clause(d::TapResolution)

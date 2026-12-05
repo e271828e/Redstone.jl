@@ -137,7 +137,8 @@ sibling_fed() = Group((; plant = Plant(), trig = Trigger(0.5));
 # A tuple port, a `NamedTuple` port and a struct whose leaves mix eltypes, each
 # leaf distinct, for the tuple's index step and a leaf's location among leaves
 # of other eltypes: a place counted in walk order, where the rank within the
-# leaf's eltype is due, reads another slot (§14.4).
+# leaf's eltype is due, reads another slot (§14.4). A tuple holding a `Symbol`
+# is an opaque leaf, which no index step enters.
 @enum Detent DETENT_A DETENT_B
 struct MixedLeaves{T}
     n::Int
@@ -150,9 +151,10 @@ mixed_leaves(q) = MixedLeaves(7, q, true, (9, 2q, (g = DETENT_B, z = 3q)), SVect
 struct TupleSource <: AbstractComponent end
 x_init(::TupleSource) = (q = 0.5,)
 y_types(::TupleSource) = (t = Tuple{Int,Float64,Tuple{Bool,Float64}},
-                          nt = @NamedTuple{n::Int, v::SVector{2,Float64}}, mixed = MixedLeaves{Float64})
+                          nt = @NamedTuple{n::Int, v::SVector{2,Float64}}, mixed = MixedLeaves{Float64},
+                          opaque = Tuple{Float64,Symbol})
 y_state(::TupleSource, (; x)) = (t = (3, x.q, (true, 2 * x.q)), nt = (n = 4, v = SVector(x.q, -x.q)),
-                                 mixed = mixed_leaves(x.q))
+                                 mixed = mixed_leaves(x.q), opaque = (3 * x.q, :up))
 x_deriv(::TupleSource, (; x)) = (q = -x.q,)
 
 # A port type no other test reads, so the gathers compiled for it are this
@@ -320,7 +322,8 @@ function test_readers()
         column = series(sim, reads(t32 = get_output("c", "t[3][2]"))).t32
         @test column isa Vector{Float64} && column[1] === 1.0
         err = failure(() -> _compile_reads(reads(a = get_output("c", "t[4]"), b = get_output("c", "t[1,1]"),
-                                                 c = get_output("c", "t.x"), d = get_output("c", "t[1][1]")),
+                                                 c = get_output("c", "t.x"), d = get_output("c", "t[1][1]"),
+                                                 e = get_output("c", "opaque[1]")),
                                            model.deployment.build))
         by_label = Dict(d.label => d for d in diagnostics(err))
         port_type = Tuple{Int,Float64,Tuple{Bool,Float64}}
@@ -328,6 +331,8 @@ function test_readers()
         @test by_label[:b].reason === :index_arity && by_label[:b].step == "[1,1]" && by_label[:b].declared === port_type
         @test by_label[:c].reason === :no_such_field && by_label[:c].step == ".x" && isempty(by_label[:c].candidates)
         @test by_label[:d].reason === :not_indexable && by_label[:d].step == "[1]" && by_label[:d].declared === Int
+        @test by_label[:e].reason === :opaque_leaf && by_label[:e].step == "[1]" &&
+              by_label[:e].declared === Tuple{Float64,Symbol}
     end
 
     @testset "a read resolves to a location and gathers that sub-value's leaves alone (§14.4)" begin
@@ -343,16 +348,16 @@ function test_readers()
         @test plant_reads[1] isa StateRead{SVector{2,Float64}}
         @test plant_reads[2] === StateRead{Float64}(plant_reads[1].offset + 1)
         # Read by hand at a leaf, a cell no reader takes whole is never gathered
-        # whole: the gather compiled is the leaf's.
+        # whole: the gather compiled is the leaf's. The leaf's gather is compiled
+        # ahead, so the leaf reads compile nothing, on a second run too.
         located = Model(single(LocatedSource()); Δt_frame = 1//10)
         init!(located)
-        whole_addr = typeof(activation(located.deployment.build, Float64).layout.addr[("c", :l)])
-        gathered(addr_type) = any(mi -> Base.unwrap_unionall(mi.specTypes).parameters[end] === addr_type,
-                                  Base.specializations(only(methods(gather_cell))))
+        cell = activation(located.deployment.build, Float64).layout.addr[("c", :l)]
+        gather_cell(located.exec.store, _location(cell, (:b,)))
+        counts = specialization_counts((gather_cell,))
         @test gather(located, get_output("c", "l.a[2]")) === 1.0 && gather(located, get_output("c", "l.b")) === 2.0
-        @test !gathered(whole_addr)
+        @test specialization_counts((gather_cell,)) == counts
         @test gather(located, get_output("c", "l")) === LocatedOnly(SVector(0.5, 1.0, 1.5), 2.0)
-        @test gathered(whole_addr)
     end
 
     @testset "resolution collects every violation into one refusal (§14.4, §13.1)" begin

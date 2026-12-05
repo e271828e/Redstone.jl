@@ -1470,6 +1470,14 @@ function diagnostics_kind_set()
         @test occursin("FixedField{Float64}` fixes the type of `.c`, which stays as declared at the " *
                        "seeded scalar, so it takes no seed — a seed enters a `Float64` leaf a type " *
                        "parameter carries to the scalar (§14.10)", rendered)
+        # A slot fixed inside a tuple names the struct that holds the tuple and
+        # every step from it.
+        rendered = message(TapResolution(label = :r, selector = "get_input_face(\"in.t[2]\")",
+                                         reason = :unseedable, tap = :u, field = :in, leaf = "in.t[2]",
+                                         step = ".t[2]", declared = FixedInside{Float64}))
+        @test occursin("FixedInside{Float64}` fixes the type of `.t[2]`, which stays as declared at the " *
+                       "seeded scalar, so it takes no seed — a seed enters a `Float64` leaf a type " *
+                       "parameter carries to the scalar (§14.10)", rendered)
         rendered = message(TapResolution(label = :r, selector = "get_input_face(\"in.x\")",
                                          reason = :unseedable, tap = :u, field = :in, leaf = "in.x",
                                          declared = UnitFV))

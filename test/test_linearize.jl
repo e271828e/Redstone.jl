@@ -196,6 +196,42 @@ x_deriv(::HeldReader, (; x, u)) = (q = held_lead(u.h) - x.q,)
 held_lead(h::FixedField) = h.v + h.c
 held_lead(h::UnitFV) = h.x
 
+# Leaves fixed at `Float64` inside a tuple, a `NamedTuple` and an `SArray` of
+# tuples, which take their types from their parts, so the struct that fixes
+# each is `FixedInside` itself; and a `FixedField{Float64}` in the middle of a
+# chain, which `FixedMiddle` fixes (§14.10, D-510).
+struct FixedMiddle{T}
+    p::FixedField{Float64}
+    q::T
+end
+struct FixedInside{T}
+    t::Tuple{T,Float64}
+    nt::NamedTuple{(:a, :b),Tuple{T,Float64}}
+    arr::SVector{2,Tuple{T,Float64}}
+    o::FixedMiddle{T}
+end
+probe_value(::Type{FixedInside{Float64}}) =
+    FixedInside((0.0, 0.0), (a = 0.0, b = 0.0), SVector((0.0, 0.0), (0.0, 0.0)),
+                FixedMiddle(FixedField(0.0, 0.0, 0.0f0), 0.0))
+held_lead(h::FixedInside) = h.t[1] + 2 * h.o.q
+
+# An output whose leaf eltypes change between activations: `Float64` fields
+# fixed between fields at the scalar, so at a `Dual` its leaves split between two
+# buffers and each leaf's slot moves. `v = 2q`, `w = (3u, 5q + 7u)`.
+struct FixedMix{T}
+    v::T
+    c::Float64
+    w::SVector{2,T}
+    d::Float64
+end
+struct MixEmitter <: AbstractComponent end
+x_init(::MixEmitter) = (q = 0.5,)
+u_types(::MixEmitter) = (u = Float64,)
+y_types(::MixEmitter) = (o = FixedMix{Float64},)
+y_feedthrough(::MixEmitter, (; x, u)) =
+    (o = FixedMix(2 * x.q, 0.25, SVector(3 * u.u, 5 * x.q + 7 * u.u), 1.5),)
+x_deriv(::MixEmitter, (; x, u)) = (q = u.u - x.q,)
+
 # A level filling at a unit rate from 0.8, and a comparator reporting whether it
 # is above 0.5: a `y` tap on a `Bool` leaf.
 lin_tank() = Group((; k = Constant(1.0), i = Integrator(x0 = 0.8), c = Comparator(threshold = 0.5));
@@ -566,7 +602,7 @@ function test_linearize()
         @test backward.D == [0.0 1.0; 1.0 0.0; 0.0 0.0]
     end
 
-    @testset "a leaf that does not follow the scalar is refused, as are a real of another type and a sub-value that is no scalar (§14.10)" begin
+    @testset "a leaf that does not follow the scalar is refused naming the type that fixes it, as are a real of another type and a sub-value that is no scalar (§14.10, D-510)" begin
         # `FixedField{T}` fixes `c` at `Float64`, so the seeded cell's `c` stays
         # `Float64` and the refusal names the step into it; `v` follows and seeds.
         sim = Simulation(fed(HeldReader{FixedField{Float64}}(), :h); Δt_frame = 1//10)
@@ -585,6 +621,27 @@ function test_linearize()
         @test by_label[:s].reason === :unseedable && by_label[:s].declared === Float32 &&
               isempty(by_label[:s].step)
         @test by_label[:whole].reason === :vector_tap && by_label[:whole].declared === FixedField{Float64}
+        # A tuple, a `NamedTuple` and an `SArray` fix nothing, so a slot fixed in
+        # one names the struct that holds it and the steps from that struct; a
+        # part fixed in the middle of a chain names its own holder and step.
+        sim = Simulation(fed(HeldReader{FixedInside{Float64}}(), :h); Δt_frame = 1//10)
+        inside = FixedInside((1.0, 2.0), (a = 3.0, b = 4.0), SVector((5.0, 6.0), (7.0, 8.0)),
+                             FixedMiddle(FixedField(9.0, 10.0, 11.0f0), 12.0))
+        init!(sim, set(u = (in = inside,)))
+        linearization = linearize(sim, taps(x = state_taps, u = (t1 = get_input_face("in.t[1]"),
+                                                                 q = get_input_face("in.o.q"))))
+        @test isapprox(linearization.B, [1.0 2.0]; atol = 1e-12) && linearization.u₀ == [1.0, 12.0]
+        err = failure(() -> linearize(sim, taps(x = state_taps,
+                                                u = (t2 = get_input_face("in.t[2]"), b = get_input_face("in.nt.b"),
+                                                     arr = get_input_face("in.arr[1][2]"),
+                                                     pv = get_input_face("in.o.p.v")))))
+        by_label = Dict(d.label => d for d in diagnostics(err))
+        @test length(by_label) == 4 && all(d -> d isa TapResolution && d.reason === :unseedable &&
+                                                d.field === :in && isempty(d.pinning), values(by_label))
+        @test by_label[:t2].declared === FixedInside{Float64} && by_label[:t2].step == ".t[2]"
+        @test by_label[:b].declared === FixedInside{Float64} && by_label[:b].step == ".nt.b"
+        @test by_label[:arr].declared === FixedInside{Float64} && by_label[:arr].step == ".arr[1][2]"
+        @test by_label[:pv].declared === FixedMiddle{Float64} && by_label[:pv].step == ".p"
         # No type parameter carries `UnitFV`'s fields, so its whole cell keeps its type.
         sim = Simulation(fed(HeldReader{UnitFV}(), :h); Δt_frame = 1//10)
         init!(sim, set(u = (in = UnitFV(),)))
@@ -759,6 +816,19 @@ function test_linearize()
         @test linearization.y₀ isa Vector{Float64}
         @test linearization.y₀[1] === 0.8 && linearization.y₀[2] === 1.0
         @test linearization.C == [1.0; 0.0;;]                    # the `Bool` row is zero
+    end
+
+    @testset "a `y` tap reads its leaf at the seeded activation's location, where the port's leaf eltypes differ from the nominal ones (§14.10, D-510)" begin
+        # At `q = 0.5`, `u = 2`: the fixed leaves read their values with zero rows.
+        sim = Simulation(fed(MixEmitter()); Δt_frame = 1//10)
+        init!(sim, set(u = (in = 2.0,)))
+        linearization = linearize(sim, taps(x = (q = get_state("c", :q),), u = (u = get_input_face(:in),),
+                                            y = (v = get_output("c", "o.v"), c = get_output("c", "o.c"),
+                                                 w1 = get_output("c", "o.w[1]"), w2 = get_output("c", "o.w[2]"),
+                                                 d = get_output("c", "o.d"))))
+        @test isapprox(linearization.C, [2.0; 0.0; 0.0; 5.0; 0.0;;]; atol = 1e-12)
+        @test isapprox(linearization.D, [0.0; 0.0; 3.0; 7.0; 0.0;;]; atol = 1e-12)
+        @test isapprox(linearization.y₀, [1.0, 0.25, 6.0, 16.5, 1.5]; atol = 1e-12)
     end
 
     @testset "a seed is free past 32 partials, in or out of its pass's group (§14.10, §9.8)" begin
