@@ -1,0 +1,13 @@
+diff --git a/src/conditions.jl b/src/conditions.jl
+index 4600c7e4..c1fe9306 100644
+--- a/src/conditions.jl
++++ b/src/conditions.jl
+@@ -553,7 +553,7 @@ function _resolve_entries(node::ConditionNode, build::Build, ::Type{T}) where {T
+         ok || (push!(diags, _unconvertible(entry, entry.value, target, T)); continue)
+         push!(out, Resolved(entry,
+                             entry.store === :x ?
+-                                last(_state_location(decl, layout, ci, (entry.field,))) : ci,
++                                first(layout.xblocks[ci]) - 1 : ci,
+                             target, v))
+     end
+     (out, diags, act)

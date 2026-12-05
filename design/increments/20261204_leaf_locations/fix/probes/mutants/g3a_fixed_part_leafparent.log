@@ -1,0 +1,128 @@
+ERROR: LoadError: Some tests did not pass: 1405 passed, 4 failed, 0 errored, 0 broken.
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_fix/test/runtests.jl:2
+
+a leaf that does not follow the scalar is refused naming the type that fixes it, as are a real of another type and a sub-value that is no scalar (§14.10, D-510): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_fix/test/test_linearize.jl:641
+  Expression: (by_label[:t2]).declared === FixedInside{Float64} && (by_label[:t2]).step == ".t[2]"
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_fix/test/test_linearize.jl:641 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] test_linearize()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_fix/test/test_linearize.jl:608
+
+a leaf that does not follow the scalar is refused naming the type that fixes it, as are a real of another type and a sub-value that is no scalar (§14.10, D-510): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_fix/test/test_linearize.jl:642
+  Expression: (by_label[:b]).declared === FixedInside{Float64} && (by_label[:b]).step == ".nt.b"
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_fix/test/test_linearize.jl:642 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] test_linearize()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_fix/test/test_linearize.jl:608
+
+a leaf that does not follow the scalar is refused naming the type that fixes it, as are a real of another type and a sub-value that is no scalar (§14.10, D-510): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_fix/test/test_linearize.jl:643
+  Expression: (by_label[:arr]).declared === FixedInside{Float64} && (by_label[:arr]).step == ".arr[1][2]"
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_fix/test/test_linearize.jl:643 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] test_linearize()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_fix/test/test_linearize.jl:608
+
+a leaf that does not follow the scalar is refused naming the type that fixes it, as are a real of another type and a sub-value that is no scalar (§14.10, D-510): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_fix/test/test_linearize.jl:644
+  Expression: (by_label[:pv]).declared === FixedMiddle{Float64} && (by_label[:pv]).step == ".p"
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_fix/test/test_linearize.jl:644 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] test_linearize()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_fix/test/test_linearize.jl:608
+Test Summary:                                                                                                                                                      | Pass  Fail  Total   Time
+linearize                                                                                                                                                          |  221     4    225  46.0s
+  a throw of model code in the round or a pass is a `StepError` under host `:linearize` (§13.4, §14.10)                                                            |   16           16   5.2s
+  the pendulum linearizes to its closed form, exact to round-off (§14.10)                                                                                          |   12           12   1.8s
+  every column of A, B, C and D matches a central difference taken through `about` (§14.10)                                                                        |    9            9   0.2s
+  the default operating point is the checkpoint, and the sim is untouched (§14.10, D-274)                                                                          |    5            5   0.7s
+  `linearize` on a standalone model reads its own checkpoint (§14.10, D-319)                                                                                       |   13           13   0.2s
+  the default form's frozen cells are the checkpoint's held cells (§14.10, D-213, D-274)                                                                           |    2            2   1.6s
+  the default form linearizes at the checkpoint's own time (§14.10, D-274)                                                                                         |    2            2   1.6s
+  `about` is legal in built and mid-frame, where the default form is refused (§14, D-274)                                                                          |   15           15   3.6s
+  an `about` time that is not exact is refused before any evaluation, as `init!` refuses it (§14.10, D-457)                                                        |    9            9   0.0s
+  the width groups the directions and never changes the answer (§14.10, D-272)                                                                                     |    4            4   1.9s
+  the default width's activation is pre-materializable, and a custom width keys its own (§9.7, D-272)                                                              |    3            3   0.1s
+  indexed taps on vector leaves, on both sides (§14.10, D-276)                                                                                                     |    7            7   1.9s
+  a matrix leaf's `[k,l]` tap seeds the entry its linear `[k]` names (§14.10, D-276)                                                                               |    5            5   1.7s
+  a matrix root input's `[k,l]` and linear `[k]` taps name one seed site (§14.10, D-276)                                                                           |    2            2   1.0s
+  a seed enters a `Float64` leaf at any depth of a root input, by `.name` and index steps, at the default point and under `about` (§14.10, §14.4)                  |    7            7   2.2s
+  a seed is one store into one slot and runs no constructor: a `FieldVector` by field, a normalizing one in either order (§14.10, D-507)                           |    4            4   3.0s
+  a leaf that does not follow the scalar is refused naming the type that fixes it, as are a real of another type and a sub-value that is no scalar (§14.10, D-510) |    8     4     12   6.1s
+  the default operating point lifts a root input to the seeded cell leaf by leaf, calling no constructor (§14.10, §7.1, D-507)                                     |    3            3   1.2s
+  under `about` a constant enters the seeded cell through the store's lift, or its declared type's conversion (§14.10, §14.3, D-509, D-507)                        |    5            5   1.4s
+  the frozen discrete tier holds, and its cell is the established one (§14.10, D-213, D-197)                                                                       |    6            6   0.6s
+  the pinned root input is refused naming its consumer and its pinned entry, a `NoFeedthrough` over it stripped (§8.2, §14.10, D-168, D-263)                       |    6            6   1.8s
+  resolution collects every tap violation into one refusal (§14.10, §13.1)                                                                                         |   10           10   0.4s
+  two seeds at one site are refused naming the earlier label, and a y tap may repeat (§14.10)                                                                      |    7            7   0.6s
+  a `y` tap on a leaf that is not a `Float64` reads as a float (§14.10, D-475)                                                                                     |    4            4   1.4s
+  a `y` tap reads its leaf at the seeded activation's location, where the port's leaf eltypes differ from the nominal ones (§14.10, D-510)                         |    3            3   1.1s
+  a seed is free past 32 partials, in or out of its pass's group (§14.10, §9.8)                                                                                    |    4            4   0.1s
+  the tap set is a type, and the misuses are directives (§14.2, D-272)                                                                                             |   11           11   1.0s
+  the two table selectors read a component through the leaf address (§14.4, D-276)                                                                                 |    2            2   0.0s
+  a mounted tap set linearizes what the flat world does (§14.10, D-277)                                                                                            |    1            1   0.3s
+  the tap refusals at a mount: the pinning meet, the wired face, the kind (§14.10, D-277)                                                                          |    6            6   0.5s
+  a bare discrete consumer pins a root input by the meet, read in its declared shape (§14.10, D-437)                                                               |    2            2   0.7s
+  the `about` form's clock is boundary zero's at `t0`, the float nearest it from any origin (§14.10, D-456, D-457, D-458)                                          |    3            3   0.6s
+  the labeled form holds the same arrays under the tap labels (§14.10, D-475)                                                                                      |   21           21   0.4s
+  without ComponentArrays, `labeled` names the package (§14.10, D-475)                                                                                             |    4            4   0.9s
+RNG of the outermost testset: Random.Xoshiro(0xfab8dc0ac97903e1, 0x14af4eccfc5bdc71, 0xf3d3ebc045d3be7b, 0x080b5ad1e4ff4b57, 0x3439def05eaa60fc)
+Test Summary: | Pass  Total  Time
+diagnostics   | 1184   1184  3.5s
+Test Summary:                                                                                                                                                        | Pass  Fail  Total     Time
+selected                                                                                                                                                             | 1405     4   1409  1m05.1s
+  linearize                                                                                                                                                          |  221     4    225    46.0s
+    a throw of model code in the round or a pass is a `StepError` under host `:linearize` (§13.4, §14.10)                                                            |   16           16     5.2s
+    the pendulum linearizes to its closed form, exact to round-off (§14.10)                                                                                          |   12           12     1.8s
+    every column of A, B, C and D matches a central difference taken through `about` (§14.10)                                                                        |    9            9     0.2s
+    the default operating point is the checkpoint, and the sim is untouched (§14.10, D-274)                                                                          |    5            5     0.7s
+    `linearize` on a standalone model reads its own checkpoint (§14.10, D-319)                                                                                       |   13           13     0.2s
+    the default form's frozen cells are the checkpoint's held cells (§14.10, D-213, D-274)                                                                           |    2            2     1.6s
+    the default form linearizes at the checkpoint's own time (§14.10, D-274)                                                                                         |    2            2     1.6s
+    `about` is legal in built and mid-frame, where the default form is refused (§14, D-274)                                                                          |   15           15     3.6s
+    an `about` time that is not exact is refused before any evaluation, as `init!` refuses it (§14.10, D-457)                                                        |    9            9     0.0s
+    the width groups the directions and never changes the answer (§14.10, D-272)                                                                                     |    4            4     1.9s
+    the default width's activation is pre-materializable, and a custom width keys its own (§9.7, D-272)                                                              |    3            3     0.1s
+    indexed taps on vector leaves, on both sides (§14.10, D-276)                                                                                                     |    7            7     1.9s
+    a matrix leaf's `[k,l]` tap seeds the entry its linear `[k]` names (§14.10, D-276)                                                                               |    5            5     1.7s
+    a matrix root input's `[k,l]` and linear `[k]` taps name one seed site (§14.10, D-276)                                                                           |    2            2     1.0s
+    a seed enters a `Float64` leaf at any depth of a root input, by `.name` and index steps, at the default point and under `about` (§14.10, §14.4)                  |    7            7     2.2s
+    a seed is one store into one slot and runs no constructor: a `FieldVector` by field, a normalizing one in either order (§14.10, D-507)                           |    4            4     3.0s
+    a leaf that does not follow the scalar is refused naming the type that fixes it, as are a real of another type and a sub-value that is no scalar (§14.10, D-510) |    8     4     12     6.1s
+    the default operating point lifts a root input to the seeded cell leaf by leaf, calling no constructor (§14.10, §7.1, D-507)                                     |    3            3     1.2s
+    under `about` a constant enters the seeded cell through the store's lift, or its declared type's conversion (§14.10, §14.3, D-509, D-507)                        |    5            5     1.4s
+    the frozen discrete tier holds, and its cell is the established one (§14.10, D-213, D-197)                                                                       |    6            6     0.6s
+    the pinned root input is refused naming its consumer and its pinned entry, a `NoFeedthrough` over it stripped (§8.2, §14.10, D-168, D-263)                       |    6            6     1.8s
+    resolution collects every tap violation into one refusal (§14.10, §13.1)                                                                                         |   10           10     0.4s
+    two seeds at one site are refused naming the earlier label, and a y tap may repeat (§14.10)                                                                      |    7            7     0.6s
+    a `y` tap on a leaf that is not a `Float64` reads as a float (§14.10, D-475)                                                                                     |    4            4     1.4s
+    a `y` tap reads its leaf at the seeded activation's location, where the port's leaf eltypes differ from the nominal ones (§14.10, D-510)                         |    3            3     1.1s
+    a seed is free past 32 partials, in or out of its pass's group (§14.10, §9.8)                                                                                    |    4            4     0.1s
+    the tap set is a type, and the misuses are directives (§14.2, D-272)                                                                                             |   11           11     1.0s
+    the two table selectors read a component through the leaf address (§14.4, D-276)                                                                                 |    2            2     0.0s
+    a mounted tap set linearizes what the flat world does (§14.10, D-277)                                                                                            |    1            1     0.3s
+    the tap refusals at a mount: the pinning meet, the wired face, the kind (§14.10, D-277)                                                                          |    6            6     0.5s
+    a bare discrete consumer pins a root input by the meet, read in its declared shape (§14.10, D-437)                                                               |    2            2     0.7s
+    the `about` form's clock is boundary zero's at `t0`, the float nearest it from any origin (§14.10, D-456, D-457, D-458)                                          |    3            3     0.6s
+    the labeled form holds the same arrays under the tap labels (§14.10, D-475)                                                                                      |   21           21     0.4s
+    without ComponentArrays, `labeled` names the package (§14.10, D-475)                                                                                             |    4            4     0.9s
+  diagnostics                                                                                                                                                        | 1184         1184     3.5s
+RNG of the outermost testset: Random.Xoshiro(0xfab8dc0ac97903e1, 0x14af4eccfc5bdc71, 0xf3d3ebc045d3be7b, 0x080b5ad1e4ff4b57, 0x3439def05eaa60fc)

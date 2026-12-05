@@ -1,0 +1,13 @@
+diff --git a/src/linearize.jl b/src/linearize.jl
+index ebca5a3d..cf4e1eb0 100644
+--- a/src/linearize.jl
++++ b/src/linearize.jl
+@@ -585,7 +585,7 @@ function _seeded_tap(::Val{:y}, entry::CellRead, selector::GetOutput, read::Moun
+     leaf_type <: Real ||
+         return (push!(diags, _tap_violation(read, :vector_tap; declared = leaf_type));
+                 nothing)
+-    CellRead(_location(act.layout.addr[(selector.path, read.head)], Tuple(read.steps)))
++    entry
+ end
+ 
+ # The value at a seed site before any seed is written.

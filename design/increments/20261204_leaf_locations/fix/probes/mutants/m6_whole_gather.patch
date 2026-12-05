@@ -1,0 +1,106 @@
+--- src/readers.jl
++++ src/readers.jl
+@@ -703,9 +703,10 @@
+     ci::Int
+ end
+ 
+-struct CellRead{A}
++struct CellRead{A,C}
+     addr::A
+ end
++CellRead(addr::A) where {A} = CellRead{A,()}(addr)
+ 
+ @inline _read(entry::StateRead{P}, exec::Executor) where {P} = reconstruct(P, exec.xbuf, entry.offset)
+ @inline _read(entry::DerivRead{P}, exec::Executor) where {P} = reconstruct(P, exec.ẋbuf, entry.offset)
+--- src/readers.jl
++++ src/readers.jl
+@@ -721,7 +721,7 @@
+ # The executor's stores of the letter `K`, a constant once `K` is in the type.
+ @inline _stores(exec::Executor, K::Symbol) = K === :s ? exec.sstores : exec.mstores
+ # The signal table's read is store-level, so every gather over a table shares it.
+-@inline _read(entry::CellRead, store::StoreBundle) = gather_cell(store, entry.addr)
++@inline _read(entry::CellRead{A,C}, store::StoreBundle) where {A,C} = walk_steps(gather_cell(store, entry.addr), Val(C))
+ @inline _read(entry::CellRead, exec::Executor) = _read(entry, exec.store)
+ 
+ """
+--- src/readers.jl
++++ src/readers.jl
+@@ -1232,7 +1232,8 @@
+     # The port's *type* is the activation's, a type being no name list (D-253).
+     chain = _leaf_chain(read, keyed_outs(decl)[head], diags)
+     chain === nothing && return nothing
+-    CellRead(_location(act.layout.addr[(selector.path, head)], chain))
++    addr = act.layout.addr[(selector.path, head)]
++    CellRead{typeof(addr),chain}(addr)
+ end
+ 
+ # The mount step matched the face and followed its chain, so the head is a root
+--- src/readers.jl
++++ src/readers.jl
+@@ -1242,7 +1242,7 @@
+     addr = act.layout.addr[("", read.head)]
+     chain = _leaf_chain(read, _port_type(addr), diags)
+     chain === nothing && return nothing
+-    CellRead(_location(addr, chain))
++    CellRead{typeof(addr),chain}(addr)
+ end
+ 
+ # --- reads evaluated by hand (§14.4, D-488) -----------------------------------
+--- src/readers.jl
++++ src/readers.jl
+@@ -1261,8 +1261,8 @@
+     stored = _stores(exec, K)[entry.ci][]
+     _walk_data(S <: NamedTuple ? getfield(stored, F) : stored, C)
+ end
+-_home_value(@nospecialize(entry::CellRead), exec::Executor) = gather_cell(exec.store, entry.addr)
+-_home_value(@nospecialize(entry::CellRead), store::StoreBundle) = gather_cell(store, entry.addr)
++_home_value(@nospecialize(entry::CellRead), exec::Executor) = _walk_data(gather_cell(exec.store, entry.addr), last(typeof(entry).parameters))
++_home_value(@nospecialize(entry::CellRead), store::StoreBundle) = _walk_data(gather_cell(store, entry.addr), last(typeof(entry).parameters))
+ 
+ # A resolved chain run on a value as data, the dynamic twin of `walk_steps`.
+ function _walk_data(@nospecialize(value), chain::Tuple)
+--- src/linearize.jl
++++ src/linearize.jl
+@@ -539,7 +539,7 @@
+                      build::Build, act::Activation{T}, diags::Vector{Diagnostic}) where {T}
+     structure = build.structure
+     face = read.head
+-    _check_seedable(read, _port_type(entry.addr), diags) || return nothing
++    _check_seedable(read, last(resolve_leaf(_port_type(entry.addr), Tuple(read.steps))), diags) || return nothing
+     k = findfirst(==(face), structure.root_inputs)
+     root_type = structure.root_types[k]
+     walked_type = _walked_type(T, root_type)
+--- src/linearize.jl
++++ src/linearize.jl
+@@ -581,7 +581,7 @@
+ # read and not a seed. A `get_output_face` arrives rebased to its producer's port.
+ function _seeded_tap(::Val{:y}, entry::CellRead, selector::GetOutput, read::MountedRead,
+                      ::Build, act::Activation, diags::Vector{Diagnostic})
+-    leaf_type = _port_type(entry.addr)
++    leaf_type = last(resolve_leaf(_port_type(entry.addr), Tuple(read.steps)))
+     leaf_type <: Real ||
+         return (push!(diags, _tap_violation(read, :vector_tap; declared = leaf_type));
+                 nothing)
+--- src/linearize.jl
++++ src/linearize.jl
+@@ -585,7 +585,8 @@
+     leaf_type <: Real ||
+         return (push!(diags, _tap_violation(read, :vector_tap; declared = leaf_type));
+                 nothing)
+-    CellRead(_location(act.layout.addr[(selector.path, read.head)], Tuple(read.steps)))
++    addr = act.layout.addr[(selector.path, read.head)]
++    CellRead{typeof(addr),Tuple(read.steps)}(addr)
+ end
+ 
+ # The value at a seed site before any seed is written.
+--- src/sim.jl
++++ src/sim.jl
+@@ -3026,7 +3026,7 @@
+ # One column, the function barrier: specialized on the entry's location alone,
+ # the eltype read off it so an empty log yields a typed empty vector.
+ function _column(snapshots::Vector, entry::CellRead)
+-    column = Vector{_port_type(entry.addr)}(undef, length(snapshots))
++    column = Vector{typeof(_read(entry, first(snapshots).store))}(undef, length(snapshots))
+     for (i, snapshot) in enumerate(snapshots)
+         column[i] = _read(entry, snapshot.store)
+     end

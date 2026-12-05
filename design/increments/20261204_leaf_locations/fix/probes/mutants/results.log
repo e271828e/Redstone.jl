@@ -1,0 +1,44 @@
+== m6_whole_gather (readers) exit 1
+1:ERROR: LoadError: Some tests did not pass: 463 passed, 3 failed, 0 errored, 0 broken.
+4:a read resolves to a location and gathers that sub-value's leaves alone (§14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_fix/test/test_readers.jl:344
+17:a read resolves to a location and gathers that sub-value's leaves alone (§14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_fix/test/test_readers.jl:345
+30:a read resolves to a location and gathers that sub-value's leaves alone (§14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_fix/test/test_readers.jl:359
+    a read by hand follows the model's status and is refused for none (§14.4, §9.3, D-488)                                                                 |   10           10   1.1s
+    `get_mode` reads a mode as `get_state` reads a discrete field, on the readers of live stores alone (§14.4, §14.7, §14.10, D-490)                       |   21           21   2.7s
+RNG of the outermost testset: Random.Xoshiro(0x9fc63eaded8d5a08, 0xd6d62a6d3fad43c0, 0x04972adc637db326, 0xae182dca6c25f2c3, 0xfde5d4cc9313485b)
+   fixes restored
+== g3a_fixed_part_leafparent (linearize diagnostics) exit 1
+1:ERROR: LoadError: Some tests did not pass: 1405 passed, 4 failed, 0 errored, 0 broken.
+4:a leaf that does not follow the scalar is refused naming the type that fixes it, as are a real of another type and a sub-value that is no scalar (§14.10, D-510): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations
+16:a leaf that does not follow the scalar is refused naming the type that fixes it, as are a real of another type and a sub-value that is no scalar (§14.10, D-510): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_location
+28:a leaf that does not follow the scalar is refused naming the type that fixes it, as are a real of another type and a sub-value that is no scalar (§14.10, D-510): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_location
+40:a leaf that does not follow the scalar is refused naming the type that fixes it, as are a real of another type and a sub-value that is no scalar (§14.10, D-510): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_location
+    without ComponentArrays, `labeled` names the package (§14.10, D-475)                                                                                             |    4            4     0.9s
+  diagnostics                                                                                                                                                        | 1184         1184     3.5s
+RNG of the outermost testset: Random.Xoshiro(0xfab8dc0ac97903e1, 0x14af4eccfc5bdc71, 0xf3d3ebc045d3be7b, 0x080b5ad1e4ff4b57, 0x3439def05eaa60fc)
+   fixes restored
+== f2_no_stepback (linearize diagnostics) exit 1
+1:ERROR: LoadError: Some tests did not pass: 1406 passed, 3 failed, 0 errored, 0 broken.
+4:a leaf that does not follow the scalar is refused naming the type that fixes it, as are a real of another type and a sub-value that is no scalar (§14.10, D-510): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations
+16:a leaf that does not follow the scalar is refused naming the type that fixes it, as are a real of another type and a sub-value that is no scalar (§14.10, D-510): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_location
+28:a leaf that does not follow the scalar is refused naming the type that fixes it, as are a real of another type and a sub-value that is no scalar (§14.10, D-510): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_location
+    without ComponentArrays, `labeled` names the package (§14.10, D-475)                                                                                             |    4            4     0.9s
+  diagnostics                                                                                                                                                        | 1184         1184     3.5s
+RNG of the outermost testset: Random.Xoshiro(0xbab6e89039febbe2, 0x5eec8dcd33a882fc, 0xc4b1cddf82f59715, 0x923ad8dcc72dbc45, 0xae91855ed6045e22)
+   fixes restored
+== x7_tuple_opaque (readers linearize) exit 1
+1:ERROR: LoadError: Some tests did not pass: 686 passed, 0 failed, 1 errored, 0 broken.
+4:a tuple takes one index step within its length and a `NamedTuple` a `.name` step, on every reader (§14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_fix/test/test_readers.jl:308
+    `get_mode` reads a mode as `get_state` reads a discrete field, on the readers of live stores alone (§14.4, §14.7, §14.10, D-490)                       |   21            21     2.6s
+  linearize                                                                                                                                                |  225           225    38.1s
+RNG of the outermost testset: Random.Xoshiro(0x94e75d8636367d2c, 0x718a2632840b28ba, 0xed358f4fca95a9df, 0x593484d4f0f38245, 0xfc013e7f4decd898)
+   fixes restored
+== g4d_y_nominal_offsets (linearize) exit 1
+1:ERROR: LoadError: BoundsError: attempt to access 5-element Vector{ForwardDiff.Dual{Redstone.LinearizeTag, Float64, 8}} at index [6]
+63:ERROR: LoadError: The following 1 package failed to precompile:
+65:Redstone 
+
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_fix/test/RedstoneTests.jl:1
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_fix/test/runtests.jl:1
+   fixes restored
+ALL-DONE

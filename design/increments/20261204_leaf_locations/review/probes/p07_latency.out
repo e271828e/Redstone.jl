@@ -1,0 +1,14 @@
+commit   build 1.2943 gather1 0.1769 gather2 0.0001 sub 0.0082 series 0.102 st1 0.0359 st2 0.0182 st3 0.0308 st4 0.0 used 8 _state_location specs 2→2→2→2→2
+parent   build 1.2807 gather1 0.1871 gather2 0.0011 sub 0.0011 series 0.1548 st1 0.0429 st2 0.0198 st3 0.0337 st4 0.0 used 8 _state_location specs -1→-1→-1→-1→-1
+commit   build 1.297 gather1 0.1921 gather2 0.0001 sub 0.0082 series 0.1057 st1 0.0361 st2 0.0187 st3 0.0309 st4 0.0 used 8 _state_location specs 2→2→2→2→2
+parent   build 1.2977 gather1 0.1953 gather2 0.0012 sub 0.0014 series 0.1675 st1 0.0505 st2 0.022 st3 0.0366 st4 0.0001 used 8 _state_location specs -1→-1→-1→-1→-1
+commit   build 1.3435 gather1 0.1795 gather2 0.0001 sub 0.0082 series 0.1011 st1 0.036 st2 0.0292 st3 0.0319 st4 0.0 used 8 _state_location specs 2→2→2→2→2
+parent   build 1.3165 gather1 0.187 gather2 0.0012 sub 0.0011 series 0.1585 st1 0.0412 st2 0.0195 st3 0.0341 st4 0.0 used 8 _state_location specs -1→-1→-1→-1→-1
+commit   build 1.318 gather1 0.1828 gather2 0.0001 sub 0.0085 series 0.1054 st1 0.0366 st2 0.0187 st3 0.0318 st4 0.0 used 8 _state_location specs 2→2→2→2→2
+parent   build 1.3078 gather1 0.1857 gather2 0.0011 sub 0.001 series 0.1499 st1 0.0418 st2 0.0196 st3 0.0336 st4 0.0 used 8 _state_location specs -1→-1→-1→-1→-1
+commit   build 1.301 gather1 0.1743 gather2 0.0001 sub 0.0083 series 0.1023 st1 0.035 st2 0.0182 st3 0.0293 st4 0.0 used 8 _state_location specs 2→2→2→2→2
+parent   build 1.2761 gather1 0.1856 gather2 0.0012 sub 0.0011 series 0.1538 st1 0.0418 st2 0.0198 st3 0.0339 st4 0.0 used 8 _state_location specs -1→-1→-1→-1→-1
+commit   build 1.2763 gather1 0.1786 gather2 0.0001 sub 0.008 series 0.0979 st1 0.0351 st2 0.0179 st3 0.0312 st4 0.0 used 8 _state_location specs 2→2→2→2→2
+parent   build 1.2632 gather1 0.186 gather2 0.0011 sub 0.0012 series 0.145 st1 0.0412 st2 0.0192 st3 0.0334 st4 0.0 used 8 _state_location specs -1→-1→-1→-1→-1
+21:23  up 53 days,  9:02, 10 users, load averages: 4.54 4.26 4.15
+DONE

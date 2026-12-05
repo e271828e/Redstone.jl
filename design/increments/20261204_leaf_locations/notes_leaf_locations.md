@@ -928,3 +928,31 @@ the real tree (`fix/gate.log`). The fix commit is `8c65300a`.
 
 The reviewer is resumed for the delta check over `fddbb265`, `712c4d80`
 and `8c65300a`, its worktree moved to `8c65300a`.
+
+## 26. The delta check and the state at the tip, 2026-12-05
+
+The reviewer checked `fddbb265`, `712c4d80` and `8c65300a`, its report
+saved as `review/report_2_delta.md`. F1 to F7 are closed. Each surviving
+mutant of the first round goes red in the suite, g3a rewritten for the
+new code and g4d loaded past the precompile workload. F2's refusals read
+right on its own fixtures, flat, at a mount and pinned. It read the root
+input whose own type is a tuple as no misleading case: the walk retypes a
+tuple's `Float64` elements, so such a root input fixes only an element
+that is a struct, which the printed type shows. The other session's
+`23216bc4` broke nothing it probed.
+
+**F9**, a nit: the name claim survived un-narrowed in D-510's
+annotation on D-276, in the code map's `leaf_names` line and in
+`leaf_names`' docstring. The coordinator narrowed all three, the log as
+`62f8d575` and the other two in the commit that follows it, a
+docstring-sized fix. That commit touches `src/leaves.jl`, so it ran the
+gate (`fix/gate_f9.log`).
+
+**What is left:** the user's diff check of the arc, the push, and the
+scratch: the worktrees `leaf_locations`, `leaf_locations_review` and
+`leaf_locations_fix` under `../Redstone.jl-worktrees/`, with their
+probes, notes and prompts beside them. The record rests on the copies in
+this folder: `prototype/` for the build, `review/` for the review's
+prompt, notes, two reports and probes with their mutants, and `fix/` for
+the fixer's prompt, notes, report, patch, probes and the two gate logs.
+None of the scratch needs keeping.

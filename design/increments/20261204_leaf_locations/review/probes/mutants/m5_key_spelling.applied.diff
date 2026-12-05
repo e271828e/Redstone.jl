@@ -1,0 +1,13 @@
+diff --git a/src/linearize.jl b/src/linearize.jl
+index ebca5a3d..0b89da12 100644
+--- a/src/linearize.jl
++++ b/src/linearize.jl
+@@ -477,7 +477,7 @@ function _resolve_taps(tap_set::Taps, build::Build, ::Type{T}) where {T}
+             nominal_entry === nothing && continue
+             entry = _seeded_tap(Val(list), nominal_entry, read.selector, read, build, act, diags)
+             entry === nothing && continue
+-            site = _site_key(Val(list), entry)
++            site = list === :u ? (read.head, Tuple(read.steps)) : _site_key(Val(list), entry)
+             if site !== nothing && haskey(seeded_by, site)
+                 push!(diags, _tap_violation(read, :duplicate_site;
+                                             duplicate_of = seeded_by[site]))

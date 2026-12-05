@@ -1,0 +1,15 @@
+26c26
+< index ebca5a3d..c2228df5 100644
+---
+> index ebca5a3d..2660d06f 100644
+51a52,61
+> @@ -585,7 +592,8 @@ function _seeded_tap(::Val{:y}, entry::CellRead, selector::GetOutput, read::Moun
+>      leaf_type <: Real ||
+>          return (push!(diags, _tap_violation(read, :vector_tap; declared = leaf_type));
+>                  nothing)
+> -    CellRead(_location(act.layout.addr[(selector.path, read.head)], Tuple(read.steps)))
+> +    seeded_type = _port_type(_location(act.layout.addr[(selector.path, read.head)], Tuple(read.steps)))
+> +    CellRead(CellAddr{seeded_type,length(entry.addr.offsets)}(entry.addr.offsets))
+>  end
+>  
+>  # The value at a seed site before any seed is written.

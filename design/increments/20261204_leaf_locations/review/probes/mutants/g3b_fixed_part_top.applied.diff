@@ -1,0 +1,13 @@
+diff --git a/src/linearize.jl b/src/linearize.jl
+index ebca5a3d..0464dab1 100644
+--- a/src/linearize.jl
++++ b/src/linearize.jl
+@@ -574,7 +574,7 @@ end
+ function _fixed_part(::Type{P}, ::Type{S}, chain::Tuple) where {P,S}
+     landed(cell_type, k) = first(_leaves_before(cell_type, chain[1:k]))
+     k = findfirst(k -> landed(P, k) === landed(S, k), 0:length(chain)) - 1
+-    k == 0 ? (declared = P,) : (declared = landed(P, k - 1), step = _step_string(chain[k]))
++    true ? (declared = P,) : (declared = landed(P, k - 1), step = _step_string(chain[k]))
+ end
+ 
+ # The `y` list: any `Real` leaf is readable, `Float64` or not, since a row is a

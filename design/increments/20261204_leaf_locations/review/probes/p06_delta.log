@@ -1,0 +1,6 @@
+Test Summary: | Pass  Total   Time
+readers first |  466    466  29.0s
+== readers first: pass=466 fail=0 error=0
+Test Summary:  | Pass  Total  Time
+readers second |  466    466  0.7s
+== readers second: pass=466 fail=0 error=0

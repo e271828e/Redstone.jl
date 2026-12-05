@@ -1,0 +1,48 @@
+Test Summary: | Pass  Total   Time
+readers first |  466    466  32.2s
+== readers first: pass=466 fail=0 error=0
+Test Summary: | Pass  Total   Time
+log first     |  105    105  15.7s
+== log first: pass=105 fail=0 error=0
+
+a read resolves to a location and gathers that sub-value's leaves alone (§14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:353
+  Expression: !(gathered(whole_addr))
+   Evaluated: !(gathered(Redstone.CellAddr{Main.RedstoneTests.LocatedOnly{Float64}, 1}))
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:353 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] test_readers()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:335
+Test Summary:                                                                                                                                            | Pass  Fail  Total  Time
+readers second                                                                                                                                           |  465     1    466  1.6s
+  the six selectors read what they name, at either activation (§14.4)                                                                                    |   37           37  0.0s
+  the reader is the gather twin: allocation-free over an executor (§14.4, §9.8)                                                                          |    7            7  0.3s
+  every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276) |  128          128  0.0s
+  a tuple takes one index step within its length and a `NamedTuple` a `.name` step, on every reader (§14.4)                                              |    7            7  0.0s
+  a read resolves to a location and gathers that sub-value's leaves alone (§14.4)                                                                        |    7     1      8  0.8s
+  resolution collects every violation into one refusal (§14.4, §13.1)                                                                                    |   32           32  0.0s
+  a read selector's path resolves wherever the structure has it (§13.3, §14.7, D-414)                                                                    |   11           11  0.0s
+  a mounted read set reads what its root-authored twin reads (§14.9, D-277)                                                                              |   17           17  0.0s
+  a refusal at a mount spells the read as authored and names the mount (§14.9, D-277)                                                                    |   11           11  0.0s
+  the source rule: a snapshot-bound reader may not name a store selector (§14.4)                                                                         |   13           13  0.4s
+  a face name may hold a dot: a face selector's head is matched (§14.4, D-276)                                                                           |   10           10  0.0s
+  a reader and a plan belong to one activation, by dispatch (§9.4, §14.4)                                                                                |    5            5  0.0s
+  the origin is exact, so a seeded model takes `t0` (§12.6, D-260, D-457)                                                                                |    2            2  0.0s
+  a bare state's field is its letter, which a headless address supplies (§14.4, D-276, D-438)                                                            |   16           16  0.0s
+  a bare port's face is `u` or `y`, which a headless address supplies (§14.4, §14.9, D-437)                                                              |   35           35  0.0s
+  `gather` on a source walks what the compiled reader reads, on every source (§14.4, D-488)                                                              |   18           18  0.0s
+  a value read takes no leaf address: `signal` looks its name up whole, `state` reads the whole state (§14.4, D-418, D-488)                              |   49           49  0.0s
+  an input port's name is refused with what feeds it, on every value read and `get_output` (§14.4, D-488)                                                |   14           14  0.0s
+  `gather` keeps a bare store's steps, a lone read's wording and the source rule; a value read takes the bare whole (§14.4, D-437, D-438, D-488)         |    8            8  0.0s
+  `gather` evaluates a whole tap set list by list, and `series` refuses one with its lists named (§14.4, §14.10, D-488)                                  |    7            7  0.0s
+  a read by hand follows the model's status and is refused for none (§14.4, §9.3, D-488)                                                                 |   10           10  0.0s
+  `get_mode` reads a mode as `get_state` reads a discrete field, on the readers of live stores alone (§14.4, §14.7, §14.10, D-490)                       |   21           21  0.0s
+RNG of the outermost testset: Random.Xoshiro(0x55909137ec4e9aad, 0xb6e04901f0ec1729, 0x841999c0cb59ba91, 0x9edb0892bdf8bf97, 0x66aea904e9a0c21e)
+== readers second threw TestSetException
+Test Summary: | Pass  Total  Time
+log second    |  105    105  8.7s
+== log second: pass=105 fail=0 error=0

@@ -1,0 +1,13 @@
+diff --git a/src/linearize.jl b/src/linearize.jl
+index c2228df5..d2534cf7 100644
+--- a/src/linearize.jl
++++ b/src/linearize.jl
+@@ -578,7 +578,7 @@ function _fixed_part(::Type{P}, ::Type{S}, chain::Tuple) where {P,S}
+     k = findfirst(k -> landed(P, k) === landed(S, k), 0:length(chain)) - 1
+     k == 0 && return (declared = P,)
+     holder = k - 1
+-    while holder > 0 && landed(P, holder) <: Union{Tuple,NamedTuple,SArray}
++    while false && holder > 0 && landed(P, holder) <: Union{Tuple,NamedTuple,SArray}
+         holder -= 1
+     end
+     (declared = landed(P, holder), step = join(_step_string(step) for step in chain[holder+1:k]))

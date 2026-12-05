@@ -1,0 +1,21 @@
+flat default point width=8                        OK
+flat default point width=1                        OK
+flat default point width=3                        OK
+flat about                                        OK
+at("g") default point                             OK
+at("g") about                                     OK
+Model default point                               OK
+invariant type: D = [1.0 0.0; 0.0 1.0; -0.6 0.6] y₀ = [0.6, -0.6, -0.36] u₀ = [0.6, -0.6]
+dup: duplicate_site b of a
+refusal c: TapResolution unseedable step=".c" declared=Main.P02.FixedMix{Float64} field=in
+   the read labeled `c` is get_input_face("in.f.c") (tap `u`), and `Main.P02.FixedMix{Float64}` fixes the type of `.c`, which stays as declared at the seeded scalar, so it takes no seed — a seed enters a `Float64` leaf a type parameter carries to the scalar (§14.10)
+refusal dd: TapResolution unseedable step=".d" declared=Main.P02.FixedMix{Float64} field=in
+   the read labeled `dd` is get_input_face("in.f.d") (tap `u`), and `Main.P02.FixedMix{Float64}` fixes the type of `.d`, which stays as declared at the seeded scalar, so it takes no seed — a seed enters a `Float64` leaf a type parameter carries to the scalar (§14.10)
+refusal e: TapResolution vector_tap step="" declared=Main.P02.Mode2 field=in
+   the read labeled `e` is get_input_face("in.e.e") (tap `u`), and the leaf it names is declared Main.P02.Mode2 — a tap is one scalar, and no step reaches a `Real` inside it, so it has no tap (§14.10, D-276)
+refusal f: ReadResolution no_such_field step=".x" declared=Main.P02.Mode2 field=in
+   the read labeled `f` is get_input_face("in.e.e.x"), and `.x` steps into `Main.P02.Mode2`, which has no fields (§14.4, D-276)
+refusal i: TapResolution unseedable step="" declared=Int64 field=in
+   the read labeled `i` is get_input_face("in.m[1,1][2]") (tap `u`), and the leaf it names is declared Int64, which no seed enters — a seed is a `Float64` direction written into one slot, and only a `Float64` leaf that follows the scalar takes one (§14.10)
+refusal n: TapResolution unseedable step="" declared=Int64 field=in
+   the read labeled `n` is get_input_face("in.s[1].n") (tap `u`), and the leaf it names is declared Int64, which no seed enters — a seed is a `Float64` direction written into one slot, and only a `Float64` leaf that follows the scalar takes one (§14.10)

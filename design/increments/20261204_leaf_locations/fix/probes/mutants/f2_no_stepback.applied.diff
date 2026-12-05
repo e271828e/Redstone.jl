@@ -1,0 +1,12 @@
+26c26
+< index ebca5a3d..c2228df5 100644
+---
+> index ebca5a3d..40c8d002 100644
+29c29
+< @@ -569,12 +569,19 @@ end
+---
+> @@ -569,12 +569,16 @@ end
+45,47d44
+< +    while holder > 0 && landed(P, holder) <: Union{Tuple,NamedTuple,SArray}
+< +        holder -= 1
+< +    end

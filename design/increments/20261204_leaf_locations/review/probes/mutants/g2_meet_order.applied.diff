@@ -1,0 +1,13 @@
+diff --git a/src/linearize.jl b/src/linearize.jl
+index ebca5a3d..54dc25f5 100644
+--- a/src/linearize.jl
++++ b/src/linearize.jl
+@@ -553,6 +553,8 @@ function _seeded_tap(::Val{:u}, entry::CellRead, ::GetInputFace, read::MountedRe
+     isempty(pinning) == (_port_type(addr) === walked_type) || throw(InternalInvariant(
+         "root input `$face`: the meet names $(length(pinning)) pinning consumer(s) and the " *
+         "seeded cell is $(_port_type(addr)), against the walked $walked_type"))
++    chain0 = Tuple(read.steps); site0 = _location(addr, chain0)
++    _port_type(site0) === T || return (push!(diags, _tap_violation(read, :unseedable; field = read.head, _fixed_part(root_type, _port_type(addr), chain0)...)); nothing)
+     # The refusal names the root input the pinning consumers read, not the face
+     # the read was authored against.
+     isempty(pinning) ||

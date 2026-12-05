@@ -1,0 +1,31 @@
+diff --git a/src/readers.jl b/src/readers.jl
+index 6e839239..3e160ba4 100644
+--- a/src/readers.jl
++++ b/src/readers.jl
+@@ -546,7 +546,7 @@ lays out before the sub-value. In a flat buffer of one eltype, the state's, it
+ sits at the offset plus every leaf before it. Resolution computes it once, and
+ a read gathers there and a seed writes there, so no chain is left to walk.
+ """
+-function _location(@nospecialize(addr::CellAddr), @nospecialize(chain::Tuple))
++function _location(addr::CellAddr, chain::Tuple)
+     P = typeof(addr).parameters[1]
+     sub_type, before = _leaves_before(P, chain)
+     cell_eltypes = leaf_eltypes(P)
+@@ -555,7 +555,7 @@ function _location(@nospecialize(addr::CellAddr), @nospecialize(chain::Tuple))
+     CellAddr{sub_type,length(offsets)}(offsets)
+ end
+ 
+-function _location(offset::Int, @nospecialize(P::Type), @nospecialize(chain::Tuple))
++function _location(offset::Int, P::Type, chain::Tuple)
+     sub_type, before = _leaves_before(P, chain)
+     (sub_type, offset + length(before))
+ end
+@@ -564,7 +564,7 @@ end
+ # walk lays out before it, in walk order. Each step picks one part of the type
+ # in hand: a `.name` step a field, a tuple's index step a position, and an
+ # `SArray`'s index step an element of its one tuple field, in linear order.
+-function _leaves_before(@nospecialize(P::Type), @nospecialize(chain::Tuple))
++function _leaves_before(P::Type, chain::Tuple)
+     in_hand, before = P, Type[]
+     for step in chain
+         if in_hand <: SArray

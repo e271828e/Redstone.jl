@@ -1,0 +1,13 @@
+diff --git a/src/sim.jl b/src/sim.jl
+index 0f3b6652..bc4ae48f 100644
+--- a/src/sim.jl
++++ b/src/sim.jl
+@@ -3026,7 +3026,7 @@ series(::Simulation, other) = _not_a_read_set(other)
+ # One column, the function barrier: specialized on the entry's location alone,
+ # the eltype read off it so an empty log yields a typed empty vector.
+ function _column(snapshots::Vector, entry::CellRead)
+-    column = Vector{_port_type(entry.addr)}(undef, length(snapshots))
++    column = Vector{Any}(undef, length(snapshots))
+     for (i, snapshot) in enumerate(snapshots)
+         column[i] = _read(entry, snapshot.store)
+     end

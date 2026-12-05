@@ -1,0 +1,41 @@
+diff --git a/src/linearize.jl b/src/linearize.jl
+index ebca5a3d..03eb1a35 100644
+--- a/src/linearize.jl
++++ b/src/linearize.jl
+@@ -498,6 +498,7 @@ end
+ # seed, and has none.
+ _site_key(::Val{:x}, entry::Tuple{Int,DerivRead}) = first(entry)
+ _site_key(::Val{:u}, entry::CellRead) = entry.addr
++_site_key(::Val{:u}, entry::Tuple) = first(entry).addr
+ _site_key(::Val{:y}, ::CellRead) = nothing
+ 
+ # A seed is a `Float64` direction written into one slot, so a seeded tap lands on
+@@ -561,7 +562,7 @@ function _seeded_tap(::Val{:u}, entry::CellRead, ::GetInputFace, read::MountedRe
+                 nothing)
+     chain = Tuple(read.steps)
+     site = _location(addr, chain)
+-    _port_type(site) === T && return CellRead(site)
++    _port_type(site) === T && return (CellRead(site), addr, chain)
+     push!(diags, _tap_violation(read, :unseedable; field = read.head,
+                                 _fixed_part(root_type, _port_type(addr), chain)...))
+     nothing
+@@ -591,6 +592,19 @@ end
+ # The value at a seed site before any seed is written.
+ _site_value(exec::Executor, site::Int) = ForwardDiff.value(exec.xbuf[site])
+ _site_value(exec::Executor, site::CellRead) = ForwardDiff.value(_read(site, exec))
++_site_value(exec::Executor, site::Tuple) = _site_value(exec, first(site))
++function _seed_site!(exec::Executor, site::Tuple, seed)
++    _, addr, chain = site
++    scatter_cell!(exec.store, addr, _mutant_rebuilt(gather_cell(exec.store, addr), chain, seed))
++end
++_mutant_rebuilt(x, ::Tuple{}, seed) = seed
++function _mutant_rebuilt(x, chain::Tuple, seed)
++    step = first(chain)
++    x isa StaticArray && step isa Tuple && return Base.setindex(x, _mutant_rebuilt(x[step...], Base.tail(chain), seed), step...)
++    k = step isa Symbol ? Base.fieldindex(typeof(x), step) : only(step)
++    parts = ntuple(i -> i == k ? _mutant_rebuilt(getfield(x, i), Base.tail(chain), seed) : getfield(x, i), fieldcount(typeof(x)))
++    x isa Tuple ? parts : x isa NamedTuple ? typeof(x)(parts) : typeof(x)(parts...)
++end
+ 
+ # One seed: the site's value with the unit partial in slot `pos`, or all-zero
+ # partials when `pos` is zero and the site is outside the pass's group.

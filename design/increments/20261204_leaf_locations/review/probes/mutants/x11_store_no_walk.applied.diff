@@ -1,0 +1,13 @@
+diff --git a/src/readers.jl b/src/readers.jl
+index 6e839239..f8cdc89b 100644
+--- a/src/readers.jl
++++ b/src/readers.jl
+@@ -1260,7 +1260,7 @@ _home_value(@nospecialize(entry::StateRead), exec::Executor) =
+ function _home_value(@nospecialize(entry::StoreRead), exec::Executor)
+     K, S, F, C = typeof(entry).parameters
+     stored = _stores(exec, K)[entry.ci][]
+-    _walk_data(S <: NamedTuple ? getfield(stored, F) : stored, C)
++    S <: NamedTuple ? getfield(stored, F) : stored
+ end
+ _home_value(@nospecialize(entry::CellRead), exec::Executor) = gather_cell(exec.store, entry.addr)
+ _home_value(@nospecialize(entry::CellRead), store::StoreBundle) = gather_cell(store, entry.addr)

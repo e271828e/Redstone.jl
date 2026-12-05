@@ -1,0 +1,392 @@
+== m1_walk_order (readers linearize)
+2:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/te
+15:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_re
+39:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_re
+63:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/t
+76:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_re
+100:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_r
+124:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_r
+148:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_r
+172:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_r
+196:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/
+209:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/
+222:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_r
+246:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_r
+270:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_r
+    `get_mode` reads a mode as `get_state` reads a discrete field, on the readers of live stores alone (§14.4, §14.7, §14.10, D-490)                       |   21                  21     2.6s
+  linearize                                                                                                                                                |  216                 216    33.9s
+RNG of the outermost testset: Random.Xoshiro(0x396cf8f14a75ae21, 0x324138e3882f3bdd, 0x89b1ac03dfb5e2c6, 0x0a6308883483fa49, 0xc95e3b68b12ca795)
+   tree restored
+== m2_rebuild_seed (linearize)
+1:ERROR: LoadError: Some tests did not pass: 212 passed, 4 failed, 0 errored, 0 broken.
+4:a seed enters a `Float64` leaf at any depth of a root input, by `.name` and index steps, at the default point and under `about` (§14.10, §14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test
+17:a seed is one store into one slot and runs no constructor: a `FieldVector` by field, a normalizing one in either order (§14.10, D-507): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_lineari
+30:a seed is one store into one slot and runs no constructor: a `FieldVector` by field, a normalizing one in either order (§14.10, D-507): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_lineari
+43:a seed is one store into one slot and runs no constructor: a `FieldVector` by field, a normalizing one in either order (§14.10, D-507): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_lineari
+55:Test Summary:                                                                                                                                     | Pass  Fail  Total   Time
+91:Test Summary:                                                                                                                                       | Pass  Fail  Total   Time
+92:selected                                                                                                                                            |  212     4    216  52.1s
+    the labeled form holds the same arrays under the tap labels (§14.10, D-475)                                                                     |   21           21   0.4s
+    without ComponentArrays, `labeled` names the package (§14.10, D-475)                                                                            |    4            4   0.9s
+RNG of the outermost testset: Random.Xoshiro(0xbb21383cf0f3c5ba, 0x55a9468c3c834105, 0x8c03590b8ebf8c29, 0xf36351534db948ff, 0x1fe50262904c448f)
+   tree restored
+== m3_no_scalar_check (linearize)
+1:ERROR: LoadError: Some tests did not pass: 213 passed, 1 failed, 2 errored, 0 broken.
+4:a leaf that does not follow the scalar is refused, as are a real of another type and a sub-value that is no scalar (§14.10): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_linearize.jl:581
+19:a leaf that does not follow the scalar is refused, as are a real of another type and a sub-value that is no scalar (§14.10): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_linearize.jl
+37:a leaf that does not follow the scalar is refused, as are a real of another type and a sub-value that is no scalar (§14.10): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_linearize.jl
+71:Test Summary:                                                                                                                                     | Pass  Fail  Error  Total   Time
+107:Test Summary:                                                                                                                                       | Pass  Fail  Error  Total   Time
+108:selected                                                                                                                                            |  213     1      2    216  52.1s
+    the labeled form holds the same arrays under the tap labels (§14.10, D-475)                                                                     |   21                  21   0.4s
+    without ComponentArrays, `labeled` names the package (§14.10, D-475)                                                                            |    4                   4   1.0s
+RNG of the outermost testset: Random.Xoshiro(0x299ae5a84d963f02, 0xd59e0b59fb3f787d, 0x1bb075a20cdf724c, 0xb6849a1edd92db54, 0x32878ab88eb5e341)
+   tree restored
+== m4_tuple_refused (readers linearize leaves)
+2:the six selectors read what they name, at either activation (§14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:240
+24:the six selectors read what they name, at either activation (§14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:242
+47:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/t
+60:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_re
+102:a tuple takes one index step within its length and a `NamedTuple` a `.name` step, on every reader (§14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:315
+126:a tuple takes one index step within its length and a `NamedTuple` a `.name` step, on every reader (§14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:316
+149:a tuple takes one index step within its length and a `NamedTuple` a `.name` step, on every reader (§14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:306
+187:a read resolves to a location and gathers that sub-value's leaves alone (§14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:333
+224:Test Summary:                                                                                                                                            | Pass  Fail  Error  Total   Time
+227:ERROR: LoadError: Some tests did not pass: 771 passed, 1 failed, 8 errored, 0 broken.
+252:a seed enters a `Float64` leaf at any depth of a root input, by `.name` and index steps, at the default point and under `about` (§14.10, §14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/t
+291:Test Summary:                                                                                                                                     | Pass  Error  Total   Time
+327:Test Summary: | Pass  Total  Time
+329:Test Summary:                                                                                                                                              | Pass  Fail  Error  Total     Time
+    without ComponentArrays, `labeled` names the package (§14.10, D-475)                                                                                   |    4                   4     0.9s
+  leaves                                                                                                                                                   |  219                 219     0.5s
+RNG of the outermost testset: Random.Xoshiro(0x66b9806679c9293e, 0x8d81c81135102c0d, 0x6fa74a1a0c6eb7d9, 0x877a71878704e070, 0xf1dc65d1084567b2)
+   tree restored
+== m5_key_spelling (linearize)
+1:ERROR: LoadError: Some tests did not pass: 211 passed, 0 failed, 2 errored, 0 broken.
+4:a matrix root input's `[k,l]` and linear `[k]` taps name one seed site (§14.10, D-276): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_linearize.jl:516
+39:two seeds at one site are refused naming the earlier label, and a y tap may repeat (§14.10): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_linearize.jl:719
+73:Test Summary:                                                                                                                                     | Pass  Error  Total   Time
+109:Test Summary:                                                                                                                                       | Pass  Error  Total   Time
+110:selected                                                                                                                                            |  211      2    213  51.0s
+    the labeled form holds the same arrays under the tap labels (§14.10, D-475)                                                                     |   21            21   0.4s
+    without ComponentArrays, `labeled` names the package (§14.10, D-475)                                                                            |    4             4   0.9s
+RNG of the outermost testset: Random.Xoshiro(0x81e18c62a9a3a3a9, 0x9aa9cbad1f26d838, 0x4967dc96b5cf6980, 0xe24c0d054e946a68, 0xf0fa9980ba3424a9)
+   tree restored
+== m6_whole_gather (readers log)
+1:ERROR: LoadError: Some tests did not pass: 564 passed, 4 failed, 1 errored, 0 broken.
+4:a read resolves to a location and gathers that sub-value's leaves alone (§14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:339
+17:a read resolves to a location and gathers that sub-value's leaves alone (§14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:340
+30:a read resolves to a location and gathers that sub-value's leaves alone (§14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:353
+42:Test Summary:                                                                                                                                            | Pass  Fail  Total   Time
+68:empty before the first init!, typed all the same (§11.2, D-407): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_log.jl:294
+111:labels and chains reach no compiled body (D-407, §14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_log.jl:382
+123:Test Summary:                                                                                       | Pass  Fail  Error  Total   Time
+149:Test Summary:                                                                                                                                              | Pass  Fail  Error  Total   Time
+150:selected                                                                                                                                                   |  564     4      1    569  56.6s
+    series is a stopped-sim read behind the §11.3 gate                                                                                                     |    5                   5   0.4s
+    labels and chains reach no compiled body (D-407, §14.4)                                                                                                |          1             1   0.1s
+RNG of the outermost testset: Random.Xoshiro(0x1c81afe88212af89, 0xdd052464562a5d31, 0x4ad2559cfa121ea5, 0xab216cf6331adcfb, 0xd796c3e1cca86b32)
+   tree restored
+== g1_tuple_spelling (leaves build readers)
+2:the dotted spelling of a flat position (§7.1, §13.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_leaves.jl:276
+15:the dotted spelling of a flat position (§7.1, §13.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_leaves.jl:277
+27:Test Summary:                                                                  | Pass  Fail  Total  Time
+39:a primitive type that is neither a real nor an enum is refused at placement with its position, spelled as a selector spells it (§4.3, §14.4, D-507): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test
+52:a primitive type that is neither a real nor an enum is refused at placement with its position, spelled as a selector spells it (§4.3, §14.4, D-507): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test
+65:Test Summary:                                                                                                                                                                                | Pass  Fail  Total     Time
+148:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_r
+189:Test Summary:                                                                                                                                            | Pass  Error  Total   Time
+214:Test Summary:                                                                                                                                                                                  | Pass  Fail  Error  Total     Time
+215:selected                                                                                                                                                                                       | 1171     4      1   1176  1m45.9s
+225:ERROR: LoadError: Some tests did not pass: 1171 passed, 4 failed, 1 errored, 0 broken.
+    a read by hand follows the model's status and is refused for none (§14.4, §9.3, D-488)                                                                                                     |   10   
+    `get_mode` reads a mode as `get_state` reads a discrete field, on the readers of live stores alone (§14.4, §14.7, §14.10, D-490)                                                           |   21   
+RNG of the outermost testset: Random.Xoshiro(0x3f50fdc00de54590, 0x3130d2d9abdd7d00, 0xf2bce9b734bac6e5, 0x953077cde72d5da0, 0xa4e74d826b612e69)
+   tree restored
+== g2_meet_order (linearize)
+1:ERROR: LoadError: Some tests did not pass: 209 passed, 7 failed, 0 errored, 0 broken.
+4:the frozen discrete tier holds, and its cell is the established one (§14.10, D-213, D-197): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_linearize.jl:657
+16:the pinned root input is refused naming its consumer and its pinned entry, a `NoFeedthrough` over it stripped (§8.2, §14.10, D-168, D-263): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_lin
+28:the pinned root input is refused naming its consumer and its pinned entry, a `NoFeedthrough` over it stripped (§8.2, §14.10, D-168, D-263): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_lin
+40:the pinned root input is refused naming its consumer and its pinned entry, a `NoFeedthrough` over it stripped (§8.2, §14.10, D-168, D-263): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_lin
+52:the pinned root input is refused naming its consumer and its pinned entry, a `NoFeedthrough` over it stripped (§8.2, §14.10, D-168, D-263): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_lin
+64:the tap refusals at a mount: the pinning meet, the wired face, the kind (§14.10, D-277): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_linearize.jl:814
+76:a bare discrete consumer pins a root input by the meet, read in its declared shape (§14.10, D-437): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_linearize.jl:834
+88:Test Summary:                                                                                                                                     | Pass  Fail  Total   Time
+124:Test Summary:                                                                                                                                       | Pass  Fail  Total   Time
+125:selected                                                                                                                                            |  209     7    216  51.2s
+    the labeled form holds the same arrays under the tap labels (§14.10, D-475)                                                                     |   21           21   0.4s
+    without ComponentArrays, `labeled` names the package (§14.10, D-475)                                                                            |    4            4   0.9s
+RNG of the outermost testset: Random.Xoshiro(0x5685c8e0f5ec7150, 0x295ca27917233dc3, 0x02a3327ca14eccbb, 0x7e4396b5baf5ede7, 0x53a4cbb37e99ab91)
+   tree restored
+== g3a_fixed_part_leafparent (linearize diagnostics)
+1:Test Summary: | Pass  Total   Time
+3:Test Summary: | Pass  Total  Time
+5:Test Summary: | Pass  Total   Time
+6:selected      | 1399   1399  59.2s
+diagnostics   | 1183   1183  3.5s
+Test Summary: | Pass  Total   Time
+selected      | 1399   1399  59.2s
+   tree restored
+== g3b_fixed_part_top (linearize)
+1:ERROR: LoadError: Some tests did not pass: 215 passed, 1 failed, 0 errored, 0 broken.
+4:a leaf that does not follow the scalar is refused, as are a real of another type and a sub-value that is no scalar (§14.10): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_linearize.jl:582
+15:Test Summary:                                                                                                                                     | Pass  Fail  Total   Time
+51:Test Summary:                                                                                                                                       | Pass  Fail  Total   Time
+52:selected                                                                                                                                            |  215     1    216  51.6s
+    the labeled form holds the same arrays under the tap labels (§14.10, D-475)                                                                     |   21           21   0.4s
+    without ComponentArrays, `labeled` names the package (§14.10, D-475)                                                                            |    4            4   0.9s
+RNG of the outermost testset: Random.Xoshiro(0x179f87b95d5d43a7, 0xab54d4bff73952d8, 0x90d9039b8156471e, 0x4b6d7a9c63021b45, 0xfdd972497ec75ea8)
+   tree restored
+== g4a_y_nominal (linearize)
+1:ERROR: LoadError: BoundsError: attempt to access 3-element Vector{Float64} at index [6]
+63:ERROR: LoadError: The following 1 package failed to precompile:
+
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/RedstoneTests.jl:1
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/runtests.jl:1
+   tree restored
+== g4c_y_nominal_counts (linearize)
+1:ERROR: LoadError: Some tests did not pass: 215 passed, 1 failed, 0 errored, 0 broken.
+4:indexed taps on vector leaves, on both sides (§14.10, D-276): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_linearize.jl:492
+16:Test Summary:                                                                                                                                     | Pass  Fail  Total   Time
+52:Test Summary:                                                                                                                                       | Pass  Fail  Total   Time
+53:selected                                                                                                                                            |  215     1    216  51.4s
+    the labeled form holds the same arrays under the tap labels (§14.10, D-475)                                                                     |   21           21   0.4s
+    without ComponentArrays, `labeled` names the package (§14.10, D-475)                                                                            |    4            4   0.9s
+RNG of the outermost testset: Random.Xoshiro(0x59aa51c44f654ba2, 0xa88602e19004b8c7, 0x6b4d8d1f2c5e2565, 0x645a8bbb0491db6e, 0x2a39ee21fd4730f2)
+   tree restored
+== g5_message_wording (diagnostics)
+1:ERROR: LoadError: Some tests did not pass: 1182 passed, 1 failed, 0 errored, 0 broken.
+4:rendering: the carrier compiler-style, the didactic style (§13.1, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_diagnostics.jl:1470
+16:Test Summary:                                                                                  | Pass  Fail  Total  Time
+31:Test Summary:                                                                                    | Pass  Fail  Total   Time
+32:selected                                                                                         | 1182     1   1183  12.7s
+    diagnostic kinds (§13.2, Appendix C, D-214, D-215)                                           |  899          899   1.4s
+    rendering: the carrier compiler-style, the didactic style (§13.1, §13.2)                     |  237     1    238   1.7s
+RNG of the outermost testset: Random.Xoshiro(0x6f8cddbdcb64ffff, 0xb16af09aa21cfe83, 0x86f3c6942ed164d1, 0x4387bf151933ab67, 0xff46ca064c3ca36e)
+   tree restored
+== g6_no_nospecialize (readers linearize)
+1:Test Summary: | Pass  Total   Time
+3:Test Summary: | Pass  Total   Time
+5:Test Summary: | Pass  Total     Time
+6:selected      |  682    682  1m20.8s
+linearize     |  216    216  34.1s
+Test Summary: | Pass  Total     Time
+selected      |  682    682  1m20.8s
+   tree restored
+== x1_sarray_first_index (readers linearize)
+2:the six selectors read what they name, at either activation (§14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:223
+15:the six selectors read what they name, at either activation (§14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:224
+28:the six selectors read what they name, at either activation (§14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:223
+41:the six selectors read what they name, at either activation (§14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:224
+54:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/t
+67:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/t
+80:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/t
+93:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/t
+106:a mounted read set reads what its root-authored twin reads (§14.9, D-277): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:564
+119:the source rule: a snapshot-bound reader may not name a store selector (§14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:658
+132:a face name may hold a dot: a face selector's head is matched (§14.4, D-276): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:701
+145:a bare port's face is `u` or `y`, which a headless address supplies (§14.4, §14.9, D-437): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:884
+156:Test Summary:                                                                                                                                            | Pass  Fail  Total   Time
+182:a matrix leaf's `[k,l]` tap seeds the entry its linear `[k]` names (§14.10, D-276): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_linearize.jl:499
+    the labeled form holds the same arrays under the tap labels (§14.10, D-475)                                                                            |   21                  21     0.4s
+    without ComponentArrays, `labeled` names the package (§14.10, D-475)                                                                                   |    4                   4     0.9s
+RNG of the outermost testset: Random.Xoshiro(0xb91b55933ccc9414, 0x75f1698bce432042, 0x7b731f03128baa8c, 0x2c67b6839316160f, 0xbb052adf09eae3ff)
+   tree restored
+== x2_struct_offbyone (readers linearize)
+1:ERROR: LoadError: BoundsError: attempt to access 4-element Vector{Float64} at index [5]
+67:ERROR: LoadError: The following 1 package failed to precompile:
+
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/RedstoneTests.jl:1
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/runtests.jl:1
+   tree restored
+== x3_sub_eltype_index (readers linearize)
+1:ERROR: LoadError: Some tests did not pass: 680 passed, 0 failed, 2 errored, 0 broken.
+4:a tuple takes one index step within its length and a `NamedTuple` a `.name` step, on every reader (§14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:315
+38:a tuple takes one index step within its length and a `NamedTuple` a `.name` step, on every reader (§14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:316
+69:Test Summary:                                                                                                                                            | Pass  Error  Total   Time
+94:Test Summary: | Pass  Total   Time
+96:Test Summary:                                                                                                                                              | Pass  Error  Total     Time
+97:selected                                                                                                                                                   |  680      2    682  1m20.9s
+    `get_mode` reads a mode as `get_state` reads a discrete field, on the readers of live stores alone (§14.4, §14.7, §14.10, D-490)                       |   21            21     2.7s
+  linearize                                                                                                                                                |  216           216    34.0s
+RNG of the outermost testset: Random.Xoshiro(0x329227d9da9ec210, 0x74d4441a6b815d82, 0x4dfcfe48fa85adb0, 0x18efc0fe7a6e4598, 0xc58e328b5ac3262e)
+   tree restored
+== x4_condition_block (conditions)
+1:Test Summary: | Pass  Total   Time
+3:Test Summary: | Pass  Total   Time
+4:selected      |  485    485  44.0s
+conditions    |  485    485  33.4s
+Test Summary: | Pass  Total   Time
+selected      |  485    485  44.0s
+   tree restored
+== x7_tuple_opaque (readers linearize)
+1:Test Summary: | Pass  Total   Time
+3:Test Summary: | Pass  Total   Time
+5:Test Summary: | Pass  Total     Time
+6:selected      |  682    682  1m19.7s
+linearize     |  216    216  34.0s
+Test Summary: | Pass  Total     Time
+selected      |  682    682  1m19.7s
+   tree restored
+== x8_tuple_bounds (readers)
+2:the six selectors read what they name, at either activation (§14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:240
+23:the six selectors read what they name, at either activation (§14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:242
+45:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/t
+58:every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_re
+100:a tuple takes one index step within its length and a `NamedTuple` a `.name` step, on every reader (§14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:315
+123:a tuple takes one index step within its length and a `NamedTuple` a `.name` step, on every reader (§14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:316
+145:a tuple takes one index step within its length and a `NamedTuple` a `.name` step, on every reader (§14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:306
+183:a read resolves to a location and gathers that sub-value's leaves alone (§14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:333
+219:Test Summary:                                                                                                                                            | Pass  Fail  Error  Total   Time
+233:ERROR: LoadError: Some tests did not pass: 347 passed, 1 failed, 7 errored, 0 broken.
+246:Test Summary:                                                                                                                                              | Pass  Fail  Error  Total   Time
+247:selected                                                                                                                                                   |  347     1      7    355  38.4s
+    a read by hand follows the model's status and is refused for none (§14.4, §9.3, D-488)                                                                 |   10                  10   1.2s
+    `get_mode` reads a mode as `get_state` reads a discrete field, on the readers of live stores alone (§14.4, §14.7, §14.10, D-490)                       |   21                  21   2.7s
+RNG of the outermost testset: Random.Xoshiro(0x251650589d750637, 0x0b63a5502975c7fb, 0xa72db9540b1c0b44, 0xf46f0eadee48e0f0, 0x3a2f45aed560bd0c)
+   tree restored
+== x9_tuple_arity (readers)
+1:ERROR: LoadError: Some tests did not pass: 462 passed, 0 failed, 1 errored, 0 broken.
+4:a tuple takes one index step within its length and a `NamedTuple` a `.name` step, on every reader (§14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:306
+38:Test Summary:                                                                                                                                            | Pass  Error  Total   Time
+63:Test Summary:                                                                                                                                              | Pass  Error  Total   Time
+64:selected                                                                                                                                                   |  462      1    463  38.5s
+    a read by hand follows the model's status and is refused for none (§14.4, §9.3, D-488)                                                                 |   10            10   1.1s
+    `get_mode` reads a mode as `get_state` reads a discrete field, on the readers of live stores alone (§14.4, §14.7, §14.10, D-490)                       |   21            21   2.7s
+RNG of the outermost testset: Random.Xoshiro(0xde6d1a20361d8e27, 0x300f077a376b175c, 0x44d4c2e76c794a95, 0x163a9454e1a67ac3, 0x625c0d66264aa479)
+   tree restored
+== x10_column_eltype (log readers)
+1:ERROR: LoadError: Some tests did not pass: 563 passed, 8 failed, 0 errored, 0 broken.
+4:columns are the comprehension's values, typed by the leaf (§11.2, D-407): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_log.jl:223
+17:columns are the comprehension's values, typed by the leaf (§11.2, D-407): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_log.jl:224
+30:columns are the comprehension's values, typed by the leaf (§11.2, D-407): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_log.jl:237
+43:a leaf step reads one component (§14.4, D-276, D-407): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_log.jl:247
+56:a leaf step reads one component (§14.4, D-276, D-407): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_log.jl:255
+69:a column reads as a property, after the four fields (§11.2, D-474): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_log.jl:281
+85:empty before the first init!, typed all the same (§11.2, D-407): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_log.jl:298
+97:Test Summary:                                                                                       | Pass  Fail  Total   Time
+124:a tuple takes one index step within its length and a `NamedTuple` a `.name` step, on every reader (§14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:321
+135:Test Summary:                                                                                                                                            | Pass  Fail  Total   Time
+160:Test Summary:                                                                                                                                              | Pass  Fail  Total   Time
+161:selected                                                                                                                                                   |  563     8    571  55.4s
+    a read by hand follows the model's status and is refused for none (§14.4, §9.3, D-488)                                                                 |   10           10   1.1s
+    `get_mode` reads a mode as `get_state` reads a discrete field, on the readers of live stores alone (§14.4, §14.7, §14.10, D-490)                       |   21           21   2.6s
+RNG of the outermost testset: Random.Xoshiro(0xeb727a6e9869e89a, 0xa435c618eebcb350, 0x639c497d4890b35a, 0x516252c9e10dedf7, 0x03d17fb0f6d5050d)
+   tree restored
+== x11_store_no_walk (readers)
+1:ERROR: LoadError: Some tests did not pass: 459 passed, 7 failed, 0 errored, 0 broken.
+4:the six selectors read what they name, at either activation (§14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:242
+17:`gather` keeps a bare store's steps, a lone read's wording and the source rule; a value read takes the bare whole (§14.4, D-437, D-438, D-488): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test
+30:`gather` keeps a bare store's steps, a lone read's wording and the source rule; a value read takes the bare whole (§14.4, D-437, D-438, D-488): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test
+43:`get_mode` reads a mode as `get_state` reads a discrete field, on the readers of live stores alone (§14.4, §14.7, §14.10, D-490): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:10
+56:`get_mode` reads a mode as `get_state` reads a discrete field, on the readers of live stores alone (§14.4, §14.7, §14.10, D-490): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:10
+69:`get_mode` reads a mode as `get_state` reads a discrete field, on the readers of live stores alone (§14.4, §14.7, §14.10, D-490): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:10
+82:`get_mode` reads a mode as `get_state` reads a discrete field, on the readers of live stores alone (§14.4, §14.7, §14.10, D-490): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:10
+94:Test Summary:                                                                                                                                            | Pass  Fail  Total   Time
+119:Test Summary:                                                                                                                                              | Pass  Fail  Total   Time
+120:selected                                                                                                                                                   |  459     7    466  38.9s
+    a read by hand follows the model's status and is refused for none (§14.4, §9.3, D-488)                                                                 |   10           10   1.1s
+    `get_mode` reads a mode as `get_state` reads a discrete field, on the readers of live stores alone (§14.4, §14.7, §14.10, D-490)                       |   17     4     21   2.7s
+RNG of the outermost testset: Random.Xoshiro(0x753ca99898543cec, 0x8b6841cb21a3d0d5, 0x35a25aa750477923, 0xf720c822663ebff2, 0xe586ad2f5a5c4cb8)
+   tree restored
+== x13_index_arity_msg (diagnostics)
+1:ERROR: LoadError: Some tests did not pass: 1091 passed, 0 failed, 1 errored, 0 broken.
+4:rendering: the carrier compiler-style, the didactic style (§13.1, §13.2): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_diagnostics.jl:843
+49:Test Summary:                                                                                  | Pass  Error  Total  Time
+64:Test Summary:                                                                                    | Pass  Error  Total   Time
+65:selected                                                                                         | 1091      1   1092  11.3s
+    diagnostic kinds (§13.2, Appendix C, D-214, D-215)                                           |  899           899   1.5s
+    rendering: the carrier compiler-style, the didactic style (§13.1, §13.2)                     |  146      1    147   1.6s
+RNG of the outermost testset: Random.Xoshiro(0x4d6240edccee88fb, 0x64d5c99c17c34610, 0xf4193a31757d2835, 0x5e91a5da90ff6d8f, 0xd65d49b356a6231d)
+   tree restored
+== x14_whole_clause (diagnostics)
+1:ERROR: LoadError: Some tests did not pass: 1182 passed, 1 failed, 0 errored, 0 broken.
+4:rendering: the carrier compiler-style, the didactic style (§13.1, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_diagnostics.jl:1476
+16:Test Summary:                                                                                  | Pass  Fail  Total  Time
+31:Test Summary:                                                                                    | Pass  Fail  Total   Time
+32:selected                                                                                         | 1182     1   1183  12.8s
+    diagnostic kinds (§13.2, Appendix C, D-214, D-215)                                           |  899          899   1.4s
+    rendering: the carrier compiler-style, the didactic style (§13.1, §13.2)                     |  237     1    238   1.7s
+RNG of the outermost testset: Random.Xoshiro(0xf41b0741a18478d0, 0xa09ae2a05e15fb8a, 0x8d9ad5ea7126fbda, 0xe196c209b4b57c0f, 0xc5112afae27fbb19)
+   tree restored
+ALL-DONE
+== x4_condition_block (readers conditions trim linearize)
+1:Test Summary: | Pass  Total   Time
+3:Test Summary: | Pass  Total   Time
+6:a one-step linear problem solves, commits and reads back (§14.7, §14.8): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_trim.jl:258
+19:a one-step linear problem solves, commits and reads back (§14.7, §14.8): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_trim.jl:269
+32:an iterative nonlinear problem converges, the box picking the branch (§14.7): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_trim.jl:301
+44:an iterative nonlinear problem converges, the box picking the branch (§14.7): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_trim.jl:302
+57:an iterative nonlinear problem converges, the box picking the branch (§14.7): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_trim.jl:308
+70:permuted bounds are a non-event: names pair, order never does (§14.7, §9.5): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_trim.jl:325
+82:permuted bounds are a non-event: names pair, order never does (§14.7, §9.5): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_trim.jl:328
+94:the iteration budget ends the descent as `:maxiter`, unless the last step met the box (§14.8): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_trim.jl:517
+106:the iteration budget ends the descent as `:maxiter`, unless the last step met the box (§14.8): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_trim.jl:518
+119:the iteration budget ends the descent as `:maxiter`, unless the last step met the box (§14.8): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_trim.jl:519
+132:a converged solve names the decisions sitting at a bound (§14.8, D-070): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_trim.jl:533
+145:a converged solve names the decisions sitting at a bound (§14.8, D-070): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_trim.jl:534
+    the labeled form holds the same arrays under the tap labels (§14.10, D-475)                                                                     |   20     1            21     0.4s
+    without ComponentArrays, `labeled` names the package (§14.10, D-475)                                                                            |    4                   4     1.0s
+RNG of the outermost testset: Random.Xoshiro(0x571e9a2c81c6eafb, 0x6e3022b4889dff4f, 0x3c483b3b23e60a20, 0x016e509052fa659b, 0xd91c5e6413f7e2c5)
+   tree restored
+== g4d_y_nominal_offsets (linearize)
+1:ERROR: LoadError: BoundsError: attempt to access 5-element Vector{ForwardDiff.Dual{Redstone.LinearizeTag, Float64, 8}} at index [6]
+63:ERROR: LoadError: The following 1 package failed to precompile:
+
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/RedstoneTests.jl:1
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/runtests.jl:1
+   tree restored
+ALL-DONE-2
+######## delta 8c65300a
+== m6_whole_gather (readers log)
+1:ERROR: LoadError: Some tests did not pass: 564 passed, 4 failed, 1 errored, 0 broken.
+4:a read resolves to a location and gathers that sub-value's leaves alone (§14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:344
+17:a read resolves to a location and gathers that sub-value's leaves alone (§14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:345
+30:a read resolves to a location and gathers that sub-value's leaves alone (§14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:359
+42:Test Summary:                                                                                                                                            | Pass  Fail  Total   Time
+68:empty before the first init!, typed all the same (§11.2, D-407): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_log.jl:294
+111:labels and chains reach no compiled body (D-407, §14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_log.jl:382
+123:Test Summary:                                                                                       | Pass  Fail  Error  Total   Time
+149:Test Summary:                                                                                                                                              | Pass  Fail  Error  Total   Time
+150:selected                                                                                                                                                   |  564     4      1    569  58.6s
+    series is a stopped-sim read behind the §11.3 gate                                                                                                     |    5                   5   0.5s
+    labels and chains reach no compiled body (D-407, §14.4)                                                                                                |          1             1   0.0s
+RNG of the outermost testset: Random.Xoshiro(0xa81c4fd7aa35746b, 0x5661430c86fc7f82, 0x0d2d8c555fd87da9, 0x3810e4bef394c6c8, 0x759a17e0c776d6b6)
+   tree restored
+== x7_tuple_opaque (readers linearize)
+1:ERROR: LoadError: Some tests did not pass: 686 passed, 0 failed, 1 errored, 0 broken.
+4:a tuple takes one index step within its length and a `NamedTuple` a `.name` step, on every reader (§14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:308
+38:Test Summary:                                                                                                                                            | Pass  Error  Total   Time
+63:Test Summary: | Pass  Total   Time
+65:Test Summary:                                                                                                                                              | Pass  Error  Total     Time
+66:selected                                                                                                                                                   |  686      1    687  1m27.2s
+    `get_mode` reads a mode as `get_state` reads a discrete field, on the readers of live stores alone (§14.4, §14.7, §14.10, D-490)                       |   21            21     2.8s
+  linearize                                                                                                                                                |  225           225    38.4s
+RNG of the outermost testset: Random.Xoshiro(0x92ed73eb552b3dfe, 0xdda0d54a7880eb4b, 0x1820becbba64cff4, 0x4bae7649a84cef28, 0xb638e9c8fcc099bb)
+   tree restored
+== g3a2_fixed_part_leafparent (linearize diagnostics)
+1:ERROR: LoadError: Some tests did not pass: 1408 passed, 1 failed, 0 errored, 0 broken.
+4:a leaf that does not follow the scalar is refused naming the type that fixes it, as are a real of another type and a sub-value that is no scalar (§14.10, D-510): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations
+15:Test Summary:                                                                                                                                                      | Pass  Fail  Total   Time
+52:Test Summary: | Pass  Total  Time
+54:Test Summary:                                                                                                                                                        | Pass  Fail  Total     Time
+55:selected                                                                                                                                                             | 1408     1   1409  1m06.0s
+    without ComponentArrays, `labeled` names the package (§14.10, D-475)                                                                                             |    4            4     0.9s
+  diagnostics                                                                                                                                                        | 1184         1184     3.6s
+RNG of the outermost testset: Random.Xoshiro(0x5a598f1f76f3714b, 0x49ea49fa64820a0c, 0x7b680b4ad34b8622, 0x928ccfc32c68ab4f, 0xa2fa53dafbcfdd42)
+   tree restored
+== f2_no_stepback (linearize diagnostics)
+1:ERROR: LoadError: Some tests did not pass: 1406 passed, 3 failed, 0 errored, 0 broken.
+4:a leaf that does not follow the scalar is refused naming the type that fixes it, as are a real of another type and a sub-value that is no scalar (§14.10, D-510): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations
+16:a leaf that does not follow the scalar is refused naming the type that fixes it, as are a real of another type and a sub-value that is no scalar (§14.10, D-510): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_location
+28:a leaf that does not follow the scalar is refused naming the type that fixes it, as are a real of another type and a sub-value that is no scalar (§14.10, D-510): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_location
+39:Test Summary:                                                                                                                                                      | Pass  Fail  Total   Time
+76:Test Summary: | Pass  Total  Time
+78:Test Summary:                                                                                                                                                        | Pass  Fail  Total     Time
+79:selected                                                                                                                                                             | 1406     3   1409  1m06.4s
+    without ComponentArrays, `labeled` names the package (§14.10, D-475)                                                                                             |    4            4     0.9s
+  diagnostics                                                                                                                                                        | 1184         1184     3.5s
+RNG of the outermost testset: Random.Xoshiro(0xd50b54cf739c9e8a, 0x63e5c28900169689, 0xf5e0c86d49015b61, 0x436a5a43d13fed69, 0xa608fe6799a6a8e9)
+   tree restored
+ALL-DONE-3

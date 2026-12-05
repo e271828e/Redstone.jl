@@ -1,0 +1,13 @@
+diff --git a/src/leaves.jl b/src/leaves.jl
+index 32f5a4a6..0d74f1bc 100644
+--- a/src/leaves.jl
++++ b/src/leaves.jl
+@@ -89,7 +89,7 @@ _named_parts(::Type{P}) where {P} =
+     P <: SArray ?
+         ((string("[", join(Tuple(i), ","), "]"), eltype(P)) for i in CartesianIndices(size(P))) :
+     P <: Tuple ?
+-        ((string("[", i, "]"), field_type) for (i, field_type) in enumerate(fieldtypes(P))) :
++        ((string(i), field_type) for (i, field_type) in enumerate(fieldtypes(P))) :
+         ((string(name), field_type) for (name, field_type) in zip(fieldnames(P), fieldtypes(P)))
+ 
+ _joined(prefix, step) = isempty(prefix) || startswith(step, "[") ? string(prefix, step) :

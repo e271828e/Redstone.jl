@@ -1,0 +1,52 @@
+tuple element fixed                         TapResolution unseedable field=in step=".t[2]" declared=Main.P09.WithTup{Float64} pinning=Tuple{String, Symbol, Any}[] mount=""
+     the read labeled `t` is get_input_face("in.t[2]") (tap `u`), and `Main.P09.WithTup{Float64}` fixes the type of `.t[2]`, which stays as declared at the seeded scalar, so it takes no seed — a seed enters a `Float64` leaf a type parameter carries to the scalar (§14.10)
+NamedTuple field fixed                      TapResolution unseedable field=in step=".nt.b" declared=Main.P09.WithNT{Float64} pinning=Tuple{String, Symbol, Any}[] mount=""
+     the read labeled `t` is get_input_face("in.nt.b") (tap `u`), and `Main.P09.WithNT{Float64}` fixes the type of `.nt.b`, which stays as declared at the seeded scalar, so it takes no seed — a seed enters a `Float64` leaf a type parameter carries to the scalar (§14.10)
+middle (depth 2)                            TapResolution unseedable field=in step=".p" declared=Main.P09.Outer2{Float64} pinning=Tuple{String, Symbol, Any}[] mount=""
+     the read labeled `t` is get_input_face("in.o.p.b") (tap `u`), and `Main.P09.Outer2{Float64}` fixes the type of `.p`, which stays as declared at the seeded scalar, so it takes no seed — a seed enters a `Float64` leaf a type parameter carries to the scalar (§14.10)
+SArray of tuples                            TapResolution unseedable field=in step=".v[1][2]" declared=Main.P09.WithArrTup{Float64} pinning=Tuple{String, Symbol, Any}[] mount=""
+     the read labeled `t` is get_input_face("in.v[1][2]") (tap `u`), and `Main.P09.WithArrTup{Float64}` fixes the type of `.v[1][2]`, which stays as declared at the seeded scalar, so it takes no seed — a seed enters a `Float64` leaf a type parameter carries to the scalar (§14.10)
+SArray of tuples, following (control)       ACCEPTED
+nested struct holding a tuple               TapResolution unseedable field=in step=".t[2]" declared=Main.P09.Bn{Float64} pinning=Tuple{String, Symbol, Any}[] mount=""
+     the read labeled `t` is get_input_face("in.b.t[2]") (tap `u`), and `Main.P09.Bn{Float64}` fixes the type of `.t[2]`, which stays as declared at the seeded scalar, so it takes no seed — a seed enters a `Float64` leaf a type parameter carries to the scalar (§14.10)
+NamedTuple in tuple in struct               TapResolution unseedable field=in step=".x[2].b" declared=Main.P09.Cx{Float64} pinning=Tuple{String, Symbol, Any}[] mount=""
+     the read labeled `t` is get_input_face("in.x[2].b") (tap `u`), and `Main.P09.Cx{Float64}` fixes the type of `.x[2].b`, which stays as declared at the seeded scalar, so it takes no seed — a seed enters a `Float64` leaf a type parameter carries to the scalar (§14.10)
+root input is a tuple                       TapResolution unseedable field=in step="[2]" declared=Tuple{Float64, Main.P09.Inner2} pinning=Tuple{String, Symbol, Any}[] mount=""
+     the read labeled `t` is get_input_face("in[2].a") (tap `u`), and `Tuple{Float64, Main.P09.Inner2}` fixes the type of `[2]`, which stays as declared at the seeded scalar, so it takes no seed — a seed enters a `Float64` leaf a type parameter carries to the scalar (§14.10)
+root input is a NamedTuple                  TapResolution unseedable field=in step=".p" declared=@NamedTuple{p::Main.P09.Inner2, q::Float64} pinning=Tuple{String, Symbol, Any}[] mount=""
+     the read labeled `t` is get_input_face("in.p.b") (tap `u`), and `@NamedTuple{p::Main.P09.Inner2, q::Float64}` fixes the type of `.p`, which stays as declared at the seeded scalar, so it takes no seed — a seed enters a `Float64` leaf a type parameter carries to the scalar (§14.10)
+root tuple of Float64 (control)             ACCEPTED
+middle (top-level field fixed)              TapResolution unseedable field=in step=".p" declared=Main.P09.Outer2{Float64} pinning=Tuple{String, Symbol, Any}[] mount=""
+     the read labeled `t` is get_input_face("in.p.a") (tap `u`), and `Main.P09.Outer2{Float64}` fixes the type of `.p`, which stays as declared at the seeded scalar, so it takes no seed — a seed enters a `Float64` leaf a type parameter carries to the scalar (§14.10)
+follows (control)                           ACCEPTED
+SArray of fixed structs                     TapResolution unseedable field=in step=".arr" declared=Main.P09.WithArr{Float64} pinning=Tuple{String, Symbol, Any}[] mount=""
+     the read labeled `t` is get_input_face("in.arr[2].a") (tap `u`), and `Main.P09.WithArr{Float64}` fixes the type of `.arr`, which stays as declared at the seeded scalar, so it takes no seed — a seed enters a `Float64` leaf a type parameter carries to the scalar (§14.10)
+fixed SVector field                         TapResolution unseedable field=in step=".v" declared=Main.P09.WithFixedVec{Float64} pinning=Tuple{String, Symbol, Any}[] mount=""
+     the read labeled `t` is get_input_face("in.v[1]") (tap `u`), and `Main.P09.WithFixedVec{Float64}` fixes the type of `.v`, which stays as declared at the seeded scalar, so it takes no seed — a seed enters a `Float64` leaf a type parameter carries to the scalar (§14.10)
+tuple element follows (control)             ACCEPTED
+whole root input keeps type                 TapResolution unseedable field=in step="" declared=Main.P09.Plain pinning=Tuple{String, Symbol, Any}[] mount=""
+     the read labeled `t` is get_input_face("in.a") (tap `u`), and `Main.P09.Plain` fixes the type of root input `in`, which stays as declared at the seeded scalar, so no leaf of it takes a seed — a seed enters a `Float64` leaf a type parameter carries to the scalar (§14.10)
+two parameters (control)                    ACCEPTED
+== pinned, tapped at a fixed leaf and at a following leaf
+pinned Outer2 in.p.a                        TapResolution unseedable field=in step="" declared=Main.P09.Outer2{Float64} pinning=Tuple{String, Symbol, Any}[("c", :continuous, Redstone.Pinned{Main.P09.Outer2{Float64}})] mount=""
+     the read labeled `t` is get_input_face("in.p.a") (tap `u`), and root input `in` is declaredly unseedable: consumer `c` declares `Redstone.Pinned{Main.P09.Outer2{Float64}}` — promote that entry to a tolerant one, or route the tap around it (§14.10, D-168, D-263)
+pinned Outer2 in.q                          TapResolution unseedable field=in step="" declared=Main.P09.Outer2{Float64} pinning=Tuple{String, Symbol, Any}[("c", :continuous, Redstone.Pinned{Main.P09.Outer2{Float64}})] mount=""
+     the read labeled `t` is get_input_face("in.q") (tap `u`), and root input `in` is declaredly unseedable: consumer `c` declares `Redstone.Pinned{Main.P09.Outer2{Float64}}` — promote that entry to a tolerant one, or route the tap around it (§14.10, D-168, D-263)
+pinned Plain in.a                           TapResolution unseedable field=in step="" declared=Main.P09.Plain pinning=Tuple{String, Symbol, Any}[] mount=""
+     the read labeled `t` is get_input_face("in.a") (tap `u`), and `Main.P09.Plain` fixes the type of root input `in`, which stays as declared at the seeded scalar, so no leaf of it takes a seed — a seed enters a `Float64` leaf a type parameter carries to the scalar (§14.10)
+pinned WithTup in.t[2]                      TapResolution unseedable field=in step="" declared=Main.P09.WithTup{Float64} pinning=Tuple{String, Symbol, Any}[("c", :continuous, Redstone.Pinned{Main.P09.WithTup{Float64}})] mount=""
+     the read labeled `t` is get_input_face("in.t[2]") (tap `u`), and root input `in` is declaredly unseedable: consumer `c` declares `Redstone.Pinned{Main.P09.WithTup{Float64}}` — promote that entry to a tolerant one, or route the tap around it (§14.10, D-168, D-263)
+== at a mount
+mounted Outer2 in.p.a                       TapResolution unseedable field=in step=".p" declared=Main.P09.Outer2{Float64} pinning=Tuple{String, Symbol, Any}[] mount="g"
+     the read labeled `t` is get_input_face("in.p.a"), mounted at `g` (tap `u`), and `Main.P09.Outer2{Float64}` fixes the type of `.p`, which stays as declared at the seeded scalar, so it takes no seed — a seed enters a `Float64` leaf a type parameter carries to the scalar (§14.10)
+mounted Plain in.b                          TapResolution unseedable field=in step="" declared=Main.P09.Plain pinning=Tuple{String, Symbol, Any}[] mount="g"
+     the read labeled `t` is get_input_face("in.b"), mounted at `g` (tap `u`), and `Main.P09.Plain` fixes the type of root input `in`, which stays as declared at the seeded scalar, so no leaf of it takes a seed — a seed enters a `Float64` leaf a type parameter carries to the scalar (§14.10)
+mounted WithTup in.t[2]                     TapResolution unseedable field=in step=".t[2]" declared=Main.P09.WithTup{Float64} pinning=Tuple{String, Symbol, Any}[] mount="g"
+     the read labeled `t` is get_input_face("in.t[2]"), mounted at `g` (tap `u`), and `Main.P09.WithTup{Float64}` fixes the type of `.t[2]`, which stays as declared at the seeded scalar, so it takes no seed — a seed enters a `Float64` leaf a type parameter carries to the scalar (§14.10)
+mounted WithArrTup in.v[1][2]               TapResolution unseedable field=in step=".v[1][2]" declared=Main.P09.WithArrTup{Float64} pinning=Tuple{String, Symbol, Any}[] mount="g"
+     the read labeled `t` is get_input_face("in.v[1][2]"), mounted at `g` (tap `u`), and `Main.P09.WithArrTup{Float64}` fixes the type of `.v[1][2]`, which stays as declared at the seeded scalar, so it takes no seed — a seed enters a `Float64` leaf a type parameter carries to the scalar (§14.10)
+mounted An in.b.t[2]                        TapResolution unseedable field=in step=".t[2]" declared=Main.P09.Bn{Float64} pinning=Tuple{String, Symbol, Any}[] mount="g"
+     the read labeled `t` is get_input_face("in.b.t[2]"), mounted at `g` (tap `u`), and `Main.P09.Bn{Float64}` fixes the type of `.t[2]`, which stays as declared at the seeded scalar, so it takes no seed — a seed enters a `Float64` leaf a type parameter carries to the scalar (§14.10)
+== Float32 leaf, x-list Float32-free
+Float32 leaf                                TapResolution unseedable field=in step="" declared=Float32 pinning=Tuple{String, Symbol, Any}[] mount=""
+     the read labeled `t` is get_input_face("in.s") (tap `u`), and the leaf it names is declared Float32, which no seed enters — a seed is a `Float64` direction written into one slot, and only a `Float64` leaf that follows the scalar takes one (§14.10)

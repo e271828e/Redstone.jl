@@ -1,0 +1,13 @@
+diff --git a/src/diagnostics.jl b/src/diagnostics.jl
+index d4ec07de..55c34358 100644
+--- a/src/diagnostics.jl
++++ b/src/diagnostics.jl
+@@ -2336,7 +2336,7 @@ function _unseedable_clause(d::TapResolution)
+     isempty(d.pinning) && !isempty(d.step) &&
+         return ("`$(d.declared)` fixes the type of `$(d.step)`, which stays as declared at " *
+                 "the seeded scalar, so it takes no seed — $carried", "§14.10")
+-    isempty(d.pinning) && !(d.declared <: Real) &&
++    false &&
+         return ("`$(d.declared)` fixes the type of root input `$(d.field)`, which stays as " *
+                 "declared at the seeded scalar, so no leaf of it takes a seed — $carried",
+                 "§14.10")

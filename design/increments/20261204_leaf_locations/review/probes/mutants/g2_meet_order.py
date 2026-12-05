@@ -1,0 +1,2 @@
+import sys; sys.path.insert(0, "/Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review_probes/mutants"); from mut import sub
+sub("src/linearize.jl", "    # The refusal names the root input the pinning consumers read, not the face\n", "    chain0 = Tuple(read.steps); site0 = _location(addr, chain0)\n    _port_type(site0) === T || return (push!(diags, _tap_violation(read, :unseedable; field = read.head, _fixed_part(root_type, _port_type(addr), chain0)...)); nothing)\n    # The refusal names the root input the pinning consumers read, not the face\n")

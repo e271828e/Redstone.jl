@@ -1,0 +1,255 @@
+diff --git a/src/diagnostics.jl b/src/diagnostics.jl
+index d4ec07de..ff9f2905 100644
+--- a/src/diagnostics.jl
++++ b/src/diagnostics.jl
+@@ -2239,7 +2239,7 @@ Base.@kwdef struct TapResolution <: Diagnostic
+     path::String = ""
+     field::Union{Nothing,Symbol} = nothing
+     leaf::String = ""                        # the leaf address as authored
+-    step::String = ""                        # the step at fault, as spelled
++    step::String = ""                        # the steps at fault, as spelled
+     declared::Any = nothing
+     list::Union{Nothing,Symbol} = nothing          # :tap_kind — the list the selector sat in
+     pinning::Vector{Tuple{String,Symbol,Any}} = Tuple{String,Symbol,Any}[]  # :unseedable — (consumer path, its tier, its declared entry)
+@@ -2325,8 +2325,8 @@ _vector_tap_remedy(d::TapResolution) =
+ 
+ # `:unseedable`'s clause and citation. A leaf of another real type is its type in
+ # hand. A leaf that does not follow the scalar names the part that keeps its
+-# type: the step into it beside the type that step leaves, or no step and the
+-# root input's type. A pinning consumer on the continuous tier pins by its
++# type: the type that fixes it beside the steps from that type to it, or no step
++# and the root input's type. A pinning consumer on the continuous tier pins by its
+ # declared entry, which the author can promote (D-168, D-263); one on the
+ # discrete tier pins by tier, with nothing to promote (§8.2, D-272).
+ function _unseedable_clause(d::TapResolution)
+diff --git a/src/linearize.jl b/src/linearize.jl
+index ebca5a3d..c2228df5 100644
+--- a/src/linearize.jl
++++ b/src/linearize.jl
+@@ -569,12 +569,19 @@ end
+ 
+ # Where a leaf stops following the scalar, between the root input's declared type
+ # `P` and its seeded cell's `S`: the first part along the chain the seeded
+-# activation leaves as declared, as the step into it and the type that step
+-# leaves, or `P` alone where the whole cell keeps its type (§14.10).
++# activation leaves as declared, as the nearest struct that holds it and the
++# steps from that struct to it, or `P` alone where the whole cell keeps its type
++# (§14.10, D-510). A tuple, a `NamedTuple` or an `SArray` takes its type from its
++# parts and fixes nothing, so the steps start at the struct above it, or at `P`.
+ function _fixed_part(::Type{P}, ::Type{S}, chain::Tuple) where {P,S}
+     landed(cell_type, k) = first(_leaves_before(cell_type, chain[1:k]))
+     k = findfirst(k -> landed(P, k) === landed(S, k), 0:length(chain)) - 1
+-    k == 0 ? (declared = P,) : (declared = landed(P, k - 1), step = _step_string(chain[k]))
++    k == 0 && return (declared = P,)
++    holder = k - 1
++    while holder > 0 && landed(P, holder) <: Union{Tuple,NamedTuple,SArray}
++        holder -= 1
++    end
++    (declared = landed(P, holder), step = join(_step_string(step) for step in chain[holder+1:k]))
+ end
+ 
+ # The `y` list: any `Real` leaf is readable, `Float64` or not, since a row is a
+diff --git a/src/readers.jl b/src/readers.jl
+index 6e839239..84022488 100644
+--- a/src/readers.jl
++++ b/src/readers.jl
+@@ -515,7 +515,6 @@ function resolve_leaf(::Type{P}, steps) where {P}
+                 return LeafRefusal(:no_such_field, _step_string(step), in_hand, field_names)
+             in_hand = fieldtype(in_hand, step)
+         elseif in_hand isa DataType && in_hand <: Tuple && isconcretetype(in_hand)
+-            _opaque(in_hand) && return LeafRefusal(:opaque_leaf, _step_string(step), in_hand)
+             length(step) == 1 || return LeafRefusal(:index_arity, _step_string(step), in_hand)
+             only(step) ≤ fieldcount(in_hand) ||
+                 return LeafRefusal(:index_bounds, _step_string(step), in_hand)
+diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
+index 9855f5ed..2797b1da 100644
+--- a/test/test_diagnostics.jl
++++ b/test/test_diagnostics.jl
+@@ -1470,6 +1470,14 @@ function diagnostics_kind_set()
+         @test occursin("FixedField{Float64}` fixes the type of `.c`, which stays as declared at the " *
+                        "seeded scalar, so it takes no seed — a seed enters a `Float64` leaf a type " *
+                        "parameter carries to the scalar (§14.10)", rendered)
++        # A slot fixed inside a tuple names the struct that holds the tuple and
++        # every step from it.
++        rendered = message(TapResolution(label = :r, selector = "get_input_face(\"in.t[2]\")",
++                                         reason = :unseedable, tap = :u, field = :in, leaf = "in.t[2]",
++                                         step = ".t[2]", declared = FixedInside{Float64}))
++        @test occursin("FixedInside{Float64}` fixes the type of `.t[2]`, which stays as declared at the " *
++                       "seeded scalar, so it takes no seed — a seed enters a `Float64` leaf a type " *
++                       "parameter carries to the scalar (§14.10)", rendered)
+         rendered = message(TapResolution(label = :r, selector = "get_input_face(\"in.x\")",
+                                          reason = :unseedable, tap = :u, field = :in, leaf = "in.x",
+                                          declared = UnitFV))
+diff --git a/test/test_linearize.jl b/test/test_linearize.jl
+index b99a1371..dcb4a390 100644
+--- a/test/test_linearize.jl
++++ b/test/test_linearize.jl
+@@ -196,6 +196,42 @@ x_deriv(::HeldReader, (; x, u)) = (q = held_lead(u.h) - x.q,)
+ held_lead(h::FixedField) = h.v + h.c
+ held_lead(h::UnitFV) = h.x
+ 
++# Leaves fixed at `Float64` inside a tuple, a `NamedTuple` and an `SArray` of
++# tuples, which take their types from their parts, so the struct that fixes
++# each is `FixedInside` itself; and a `FixedField{Float64}` in the middle of a
++# chain, which `FixedMiddle` fixes (§14.10, D-510).
++struct FixedMiddle{T}
++    p::FixedField{Float64}
++    q::T
++end
++struct FixedInside{T}
++    t::Tuple{T,Float64}
++    nt::NamedTuple{(:a, :b),Tuple{T,Float64}}
++    arr::SVector{2,Tuple{T,Float64}}
++    o::FixedMiddle{T}
++end
++probe_value(::Type{FixedInside{Float64}}) =
++    FixedInside((0.0, 0.0), (a = 0.0, b = 0.0), SVector((0.0, 0.0), (0.0, 0.0)),
++                FixedMiddle(FixedField(0.0, 0.0, 0.0f0), 0.0))
++held_lead(h::FixedInside) = h.t[1] + 2 * h.o.q
++
++# An output whose leaf eltypes change between activations: `Float64` fields
++# fixed between fields at the scalar, so at a `Dual` its leaves split between two
++# buffers and each leaf's slot moves. `v = 2q`, `w = (3u, 5q + 7u)`.
++struct FixedMix{T}
++    v::T
++    c::Float64
++    w::SVector{2,T}
++    d::Float64
++end
++struct MixEmitter <: AbstractComponent end
++x_init(::MixEmitter) = (q = 0.5,)
++u_types(::MixEmitter) = (u = Float64,)
++y_types(::MixEmitter) = (o = FixedMix{Float64},)
++y_feedthrough(::MixEmitter, (; x, u)) =
++    (o = FixedMix(2 * x.q, 0.25, SVector(3 * u.u, 5 * x.q + 7 * u.u), 1.5),)
++x_deriv(::MixEmitter, (; x, u)) = (q = u.u - x.q,)
++
+ # A level filling at a unit rate from 0.8, and a comparator reporting whether it
+ # is above 0.5: a `y` tap on a `Bool` leaf.
+ lin_tank() = Group((; k = Constant(1.0), i = Integrator(x0 = 0.8), c = Comparator(threshold = 0.5));
+@@ -566,7 +602,7 @@ function test_linearize()
+         @test backward.D == [0.0 1.0; 1.0 0.0; 0.0 0.0]
+     end
+ 
+-    @testset "a leaf that does not follow the scalar is refused, as are a real of another type and a sub-value that is no scalar (§14.10)" begin
++    @testset "a leaf that does not follow the scalar is refused naming the type that fixes it, as are a real of another type and a sub-value that is no scalar (§14.10, D-510)" begin
+         # `FixedField{T}` fixes `c` at `Float64`, so the seeded cell's `c` stays
+         # `Float64` and the refusal names the step into it; `v` follows and seeds.
+         sim = Simulation(fed(HeldReader{FixedField{Float64}}(), :h); Δt_frame = 1//10)
+@@ -585,6 +621,27 @@ function test_linearize()
+         @test by_label[:s].reason === :unseedable && by_label[:s].declared === Float32 &&
+               isempty(by_label[:s].step)
+         @test by_label[:whole].reason === :vector_tap && by_label[:whole].declared === FixedField{Float64}
++        # A tuple, a `NamedTuple` and an `SArray` fix nothing, so a slot fixed in
++        # one names the struct that holds it and the steps from that struct; a
++        # part fixed in the middle of a chain names its own holder and step.
++        sim = Simulation(fed(HeldReader{FixedInside{Float64}}(), :h); Δt_frame = 1//10)
++        inside = FixedInside((1.0, 2.0), (a = 3.0, b = 4.0), SVector((5.0, 6.0), (7.0, 8.0)),
++                             FixedMiddle(FixedField(9.0, 10.0, 11.0f0), 12.0))
++        init!(sim, set(u = (in = inside,)))
++        linearization = linearize(sim, taps(x = state_taps, u = (t1 = get_input_face("in.t[1]"),
++                                                                 q = get_input_face("in.o.q"))))
++        @test isapprox(linearization.B, [1.0 2.0]; atol = 1e-12) && linearization.u₀ == [1.0, 12.0]
++        err = failure(() -> linearize(sim, taps(x = state_taps,
++                                                u = (t2 = get_input_face("in.t[2]"), b = get_input_face("in.nt.b"),
++                                                     arr = get_input_face("in.arr[1][2]"),
++                                                     pv = get_input_face("in.o.p.v")))))
++        by_label = Dict(d.label => d for d in diagnostics(err))
++        @test length(by_label) == 4 && all(d -> d isa TapResolution && d.reason === :unseedable &&
++                                                d.field === :in && isempty(d.pinning), values(by_label))
++        @test by_label[:t2].declared === FixedInside{Float64} && by_label[:t2].step == ".t[2]"
++        @test by_label[:b].declared === FixedInside{Float64} && by_label[:b].step == ".nt.b"
++        @test by_label[:arr].declared === FixedInside{Float64} && by_label[:arr].step == ".arr[1][2]"
++        @test by_label[:pv].declared === FixedMiddle{Float64} && by_label[:pv].step == ".p"
+         # No type parameter carries `UnitFV`'s fields, so its whole cell keeps its type.
+         sim = Simulation(fed(HeldReader{UnitFV}(), :h); Δt_frame = 1//10)
+         init!(sim, set(u = (in = UnitFV(),)))
+@@ -761,6 +818,19 @@ function test_linearize()
+         @test linearization.C == [1.0; 0.0;;]                    # the `Bool` row is zero
+     end
+ 
++    @testset "a `y` tap reads its leaf at the seeded activation's location, where the port's leaf eltypes differ from the nominal ones (§14.10, D-510)" begin
++        # At `q = 0.5`, `u = 2`: the fixed leaves read their values with zero rows.
++        sim = Simulation(fed(MixEmitter()); Δt_frame = 1//10)
++        init!(sim, set(u = (in = 2.0,)))
++        linearization = linearize(sim, taps(x = (q = get_state("c", :q),), u = (u = get_input_face(:in),),
++                                            y = (v = get_output("c", "o.v"), c = get_output("c", "o.c"),
++                                                 w1 = get_output("c", "o.w[1]"), w2 = get_output("c", "o.w[2]"),
++                                                 d = get_output("c", "o.d"))))
++        @test isapprox(linearization.C, [2.0; 0.0; 0.0; 5.0; 0.0;;]; atol = 1e-12)
++        @test isapprox(linearization.D, [0.0; 0.0; 3.0; 7.0; 0.0;;]; atol = 1e-12)
++        @test isapprox(linearization.y₀, [1.0, 0.25, 6.0, 16.5, 1.5]; atol = 1e-12)
++    end
++
+     @testset "a seed is free past 32 partials, in or out of its pass's group (§14.10, §9.8)" begin
+         T = ForwardDiff.Dual{LinearizeTag, Float64, 33}
+         seed = _seed(T, 1.5, 3)
+diff --git a/test/test_readers.jl b/test/test_readers.jl
+index 4371a1ab..c2dcfc5f 100644
+--- a/test/test_readers.jl
++++ b/test/test_readers.jl
+@@ -137,7 +137,8 @@ sibling_fed() = Group((; plant = Plant(), trig = Trigger(0.5));
+ # A tuple port, a `NamedTuple` port and a struct whose leaves mix eltypes, each
+ # leaf distinct, for the tuple's index step and a leaf's location among leaves
+ # of other eltypes: a place counted in walk order, where the rank within the
+-# leaf's eltype is due, reads another slot (§14.4).
++# leaf's eltype is due, reads another slot (§14.4). A tuple holding a `Symbol`
++# is an opaque leaf, which no index step enters.
+ @enum Detent DETENT_A DETENT_B
+ struct MixedLeaves{T}
+     n::Int
+@@ -150,9 +151,10 @@ mixed_leaves(q) = MixedLeaves(7, q, true, (9, 2q, (g = DETENT_B, z = 3q)), SVect
+ struct TupleSource <: AbstractComponent end
+ x_init(::TupleSource) = (q = 0.5,)
+ y_types(::TupleSource) = (t = Tuple{Int,Float64,Tuple{Bool,Float64}},
+-                          nt = @NamedTuple{n::Int, v::SVector{2,Float64}}, mixed = MixedLeaves{Float64})
++                          nt = @NamedTuple{n::Int, v::SVector{2,Float64}}, mixed = MixedLeaves{Float64},
++                          opaque = Tuple{Float64,Symbol})
+ y_state(::TupleSource, (; x)) = (t = (3, x.q, (true, 2 * x.q)), nt = (n = 4, v = SVector(x.q, -x.q)),
+-                                 mixed = mixed_leaves(x.q))
++                                 mixed = mixed_leaves(x.q), opaque = (3 * x.q, :up))
+ x_deriv(::TupleSource, (; x)) = (q = -x.q,)
+ 
+ # A port type no other test reads, so the gathers compiled for it are this
+@@ -320,7 +322,8 @@ function test_readers()
+         column = series(sim, reads(t32 = get_output("c", "t[3][2]"))).t32
+         @test column isa Vector{Float64} && column[1] === 1.0
+         err = failure(() -> _compile_reads(reads(a = get_output("c", "t[4]"), b = get_output("c", "t[1,1]"),
+-                                                 c = get_output("c", "t.x"), d = get_output("c", "t[1][1]")),
++                                                 c = get_output("c", "t.x"), d = get_output("c", "t[1][1]"),
++                                                 e = get_output("c", "opaque[1]")),
+                                            model.deployment.build))
+         by_label = Dict(d.label => d for d in diagnostics(err))
+         port_type = Tuple{Int,Float64,Tuple{Bool,Float64}}
+@@ -328,6 +331,8 @@ function test_readers()
+         @test by_label[:b].reason === :index_arity && by_label[:b].step == "[1,1]" && by_label[:b].declared === port_type
+         @test by_label[:c].reason === :no_such_field && by_label[:c].step == ".x" && isempty(by_label[:c].candidates)
+         @test by_label[:d].reason === :not_indexable && by_label[:d].step == "[1]" && by_label[:d].declared === Int
++        @test by_label[:e].reason === :opaque_leaf && by_label[:e].step == "[1]" &&
++              by_label[:e].declared === Tuple{Float64,Symbol}
+     end
+ 
+     @testset "a read resolves to a location and gathers that sub-value's leaves alone (§14.4)" begin
+@@ -343,16 +348,16 @@ function test_readers()
+         @test plant_reads[1] isa StateRead{SVector{2,Float64}}
+         @test plant_reads[2] === StateRead{Float64}(plant_reads[1].offset + 1)
+         # Read by hand at a leaf, a cell no reader takes whole is never gathered
+-        # whole: the gather compiled is the leaf's.
++        # whole: the gather compiled is the leaf's. The leaf's gather is compiled
++        # ahead, so the leaf reads compile nothing, on a second run too.
+         located = Model(single(LocatedSource()); Δt_frame = 1//10)
+         init!(located)
+-        whole_addr = typeof(activation(located.deployment.build, Float64).layout.addr[("c", :l)])
+-        gathered(addr_type) = any(mi -> Base.unwrap_unionall(mi.specTypes).parameters[end] === addr_type,
+-                                  Base.specializations(only(methods(gather_cell))))
++        cell = activation(located.deployment.build, Float64).layout.addr[("c", :l)]
++        gather_cell(located.exec.store, _location(cell, (:b,)))
++        counts = specialization_counts((gather_cell,))
+         @test gather(located, get_output("c", "l.a[2]")) === 1.0 && gather(located, get_output("c", "l.b")) === 2.0
+-        @test !gathered(whole_addr)
++        @test specialization_counts((gather_cell,)) == counts
+         @test gather(located, get_output("c", "l")) === LocatedOnly(SVector(0.5, 1.0, 1.5), 2.0)
+-        @test gathered(whole_addr)
+     end
+ 
+     @testset "resolution collects every violation into one refusal (§14.4, §13.1)" begin

@@ -1,0 +1,13 @@
+diff --git a/src/linearize.jl b/src/linearize.jl
+index c2228df5..6d5027c5 100644
+--- a/src/linearize.jl
++++ b/src/linearize.jl
+@@ -577,7 +577,7 @@ function _fixed_part(::Type{P}, ::Type{S}, chain::Tuple) where {P,S}
+     landed(cell_type, k) = first(_leaves_before(cell_type, chain[1:k]))
+     k = findfirst(k -> landed(P, k) === landed(S, k), 0:length(chain)) - 1
+     k == 0 && return (declared = P,)
+-    holder = k - 1
++    holder = length(chain) - 1
+     while holder > 0 && landed(P, holder) <: Union{Tuple,NamedTuple,SArray}
+         holder -= 1
+     end

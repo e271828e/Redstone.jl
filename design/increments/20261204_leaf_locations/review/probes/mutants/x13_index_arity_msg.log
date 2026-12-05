@@ -1,0 +1,79 @@
+ERROR: LoadError: Some tests did not pass: 1091 passed, 0 failed, 1 errored, 0 broken.
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/runtests.jl:2
+
+rendering: the carrier compiler-style, the didactic style (§13.1, §13.2): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_diagnostics.jl:843
+  Got exception outside of a @test
+  MethodError: no method matching ndims(::Type{Tuple{Float64, Float64}})
+  The function `ndims` exists, but no method is defined for this combination of argument types.
+  Closest candidates are:
+    ndims(!Matched::Type{Union{}}, Any...)
+     @ Base abstractarray.jl:280
+    ndims(!Matched::Type{<:Ref})
+     @ Base refpointer.jl:104
+    ndims(!Matched::Type{<:Base.Broadcast.Broadcasted{<:Base.Broadcast.AbstractArrayStyle{N}, Nothing}}) where N
+     @ Base broadcast.jl:270
+    ...
+  Stacktrace:
+    [1] _leaf_clause(d::Redstone.ReadResolution)
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/src/diagnostics.jl:2286
+    [2] message(d::Redstone.ReadResolution)
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/src/diagnostics.jl:2011
+    [3] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_diagnostics.jl:1486 [inlined]
+    [4] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [5] diagnostics_kind_set()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_diagnostics.jl:846
+    [6] test_diagnostics
+      @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_diagnostics.jl:1832 [inlined]
+    [7] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/RedstoneTests.jl:53 [inlined]
+    [8] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [9] live(name::String, f::typeof(Main.RedstoneTests.test_diagnostics))
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/RedstoneTests.jl:53
+   [10] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/RedstoneTests.jl:113 [inlined]
+   [11] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [12] runonly(names::String)
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/RedstoneTests.jl:112
+   [13] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/runtests.jl:2
+   [14] include(mod::Module, _path::String)
+      @ Base ./Base.jl:309
+   [15] exec_options(opts::Base.JLOptions)
+      @ Base ./client.jl:344
+   [16] _start()
+      @ Base ./client.jl:577
+Test Summary:                                                                                  | Pass  Error  Total  Time
+diagnostics                                                                                    | 1091      1   1092  6.1s
+  a bad datum is tolerated: catch, stage nothing, report, continue (§11.6)                     |    4             4  2.6s
+  the ring's bound is the rate limit: 16 retained, excess to the counts (§11.8)                |    3             3  0.1s
+  a quiet publication allocates the capture, the status vector and the snapshot (§11.8, D-241) |    2             2  0.0s
+  the status: the delta rides one snapshot, totals ride every one (§11.8, §11.2)               |    8             8  0.0s
+  liveness: heartbeat and task_state ride the device's record (§11.8, §12.2, §12.4)            |    3             3  0.1s
+  the run's-end sweep: past the final frame top, loud rather than lost (§11.8, §12.4)          |    2             2  0.1s
+  totals count since the run began: `run!` after `step!` keeps the account (§11.8)             |    3             3  0.0s
+  the run's-end sweep presents what the ring refused as a count (§11.8, §12.4)                 |    4             4  0.1s
+  the cell is kind-generic: mixed rings, per-kind suppression (§11.8, §13.2)                   |   14            14  0.0s
+  the heartbeat rides in the cell, stored by the handle primitives (§11.8, §12.2)              |    3             3  0.0s
+  diagnostic kinds (§13.2, Appendix C, D-214, D-215)                                           |  899           899  1.5s
+  rendering: the carrier compiler-style, the didactic style (§13.1, §13.2)                     |  146      1    147  1.6s
+RNG of the outermost testset: Random.Xoshiro(0x4d6240edccee88fb, 0x64d5c99c17c34610, 0xf4193a31757d2835, 0x5e91a5da90ff6d8f, 0xd65d49b356a6231d)
+Test Summary:                                                                                    | Pass  Error  Total   Time
+selected                                                                                         | 1091      1   1092  11.3s
+  diagnostics                                                                                    | 1091      1   1092   6.1s
+    a bad datum is tolerated: catch, stage nothing, report, continue (§11.6)                     |    4             4   2.6s
+    the ring's bound is the rate limit: 16 retained, excess to the counts (§11.8)                |    3             3   0.1s
+    a quiet publication allocates the capture, the status vector and the snapshot (§11.8, D-241) |    2             2   0.0s
+    the status: the delta rides one snapshot, totals ride every one (§11.8, §11.2)               |    8             8   0.0s
+    liveness: heartbeat and task_state ride the device's record (§11.8, §12.2, §12.4)            |    3             3   0.1s
+    the run's-end sweep: past the final frame top, loud rather than lost (§11.8, §12.4)          |    2             2   0.1s
+    totals count since the run began: `run!` after `step!` keeps the account (§11.8)             |    3             3   0.0s
+    the run's-end sweep presents what the ring refused as a count (§11.8, §12.4)                 |    4             4   0.1s
+    the cell is kind-generic: mixed rings, per-kind suppression (§11.8, §13.2)                   |   14            14   0.0s
+    the heartbeat rides in the cell, stored by the handle primitives (§11.8, §12.2)              |    3             3   0.0s
+    diagnostic kinds (§13.2, Appendix C, D-214, D-215)                                           |  899           899   1.5s
+    rendering: the carrier compiler-style, the didactic style (§13.1, §13.2)                     |  146      1    147   1.6s
+RNG of the outermost testset: Random.Xoshiro(0x4d6240edccee88fb, 0x64d5c99c17c34610, 0xf4193a31757d2835, 0x5e91a5da90ff6d8f, 0xd65d49b356a6231d)

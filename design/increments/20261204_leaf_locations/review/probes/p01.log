@@ -1,0 +1,30 @@
+== activation Float64
+SVector of structs                                                     ok=12 bad=0
+SMatrix of tuples                                                      ok=24 bad=0
+struct enum/opaque/Symbol/function between reals                       ok=1 bad=0
+struct enum/function between reals                                     ok=8 bad=0
+opaque struct between reals                                            ok=1 bad=0
+tuple w/ Symbol+handle (opaque whole)                                  ok=1 bad=0
+NamedTuple with function leaves                                        ok=12 bad=0
+size-0 SArray, empty struct, empty tuple                               ok=4 bad=0
+fixed Float64 beside scalar fields                                     ok=12 bad=0
+NamedTuple mix                                                         ok=1 bad=0
+nested 1-tuples                                                        ok=17 bad=0
+== activation LinearizeDual
+SVector of structs                                                     ok=12 bad=0
+SMatrix of tuples                                                      ok=24 bad=0
+struct enum/opaque/Symbol/function between reals                       ok=1 bad=0
+struct enum/function between reals                                     ok=8 bad=0
+opaque struct between reals                                            ok=1 bad=0
+tuple w/ Symbol+handle (opaque whole)                                  ok=1 bad=0
+NamedTuple with function leaves                                        ok=12 bad=0
+size-0 SArray, empty struct, empty tuple                               ok=4 bad=0
+fixed Float64 beside scalar fields                                     ok=12 bad=0
+NamedTuple mix                                                         ok=1 bad=0
+nested 1-tuples                                                        ok=17 bad=0
+== names
+NamedTuple field "a b"                                                 ok=2 bad=0  UNRESOLVED: ["a b => parse leaf_syntax"]
+NamedTuple field "x.y"                                                 ok=0 bad=0  UNRESOLVED: ["x.y => no_such_field"]
+NamedTuple field "1"                                                   ok=0 bad=0  UNRESOLVED: ["1 => parse leaf_syntax"]
+NamedTuple field "a[1]"                                                ok=0 bad=0  UNRESOLVED: ["a[1] => no_such_field"]
+NamedTuple unicode fields                                              ok=4 bad=0

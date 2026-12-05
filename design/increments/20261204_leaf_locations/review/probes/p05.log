@@ -1,0 +1,64 @@
+ERROR: LoadError: MethodError: no method matching diagnostic(::Redstone.DiagnosticError{Vector{Redstone.Diagnostic}})
+The function `diagnostic` exists, but no method is defined for this combination of argument types.
+
+Closest candidates are:
+  diagnostic(!Matched::Redstone.DiagnosticError{<:Redstone.Diagnostic})
+   @ Redstone ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/src/diagnostics.jl:123
+  diagnostic(!Matched::Redstone.StepError{<:Redstone.Diagnostic})
+   @ Redstone ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/src/diagnostics.jl:261
+
+Stacktrace:
+ [1] top-level scope
+   @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review_probes/p05_names.jl:28
+ [2] include(mod::Module, _path::String)
+   @ Base ./Base.jl:309
+ [3] exec_options(opts::Base.JLOptions)
+   @ Base ./client.jl:344
+ [4] _start()
+   @ Base ./client.jl:577
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review_probes/p05_names.jl:3
+
+caused by: DiagnosticError: 1 diagnostics
+  IllegalPortType: the root component: root input `in` declares @NamedTuple{var"a.b"::Char}, which holds `Char` at `a.b` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+Stacktrace:
+ [1] build(root::Redstone.AbstractComponent; activations::Tuple{})
+   @ Redstone ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/src/build.jl:821
+ [2] build(root::Redstone.AbstractComponent)
+   @ Redstone ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/src/build.jl:779
+ [3] top-level scope
+   @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review_probes/p05_names.jl:28
+ [4] include(mod::Module, _path::String)
+   @ Base ./Base.jl:309
+ [5] exec_options(opts::Base.JLOptions)
+   @ Base ./client.jl:344
+ [6] _start()
+   @ Base ./client.jl:577
+
+caused by: DiagnosticError: 1 diagnostics
+  IllegalPortType: the root component: root input `in` declares @NamedTuple{var"a.b"::Char}, which holds `Char` at `a.b` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+Stacktrace:
+  [1] cell_layout(structure::Redstone.Structure, decls::Vector{Redstone.Decls}, ::Type{Float64})
+    @ Redstone ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/src/build.jl:484
+  [2] _nominal(structure::Redstone.Structure)
+    @ Redstone ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/src/build.jl:1040
+  [3] (::Redstone.var"#357#358"{Tuple{}, Vector{Redstone.Diagnostic}})()
+    @ Redstone ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/src/build.jl:807
+  [4] with(::Redstone.var"#357#358"{Tuple{}, Vector{Redstone.Diagnostic}}, ::Pair{Base.ScopedValues.ScopedValue{Union{Nothing, Vector{Redstone.Diagnostic}}}, Vector{Redstone.Diagnostic}})
+    @ Base.ScopedValues ./scopedvalues.jl:324
+  [5] build(root::Redstone.AbstractComponent; activations::Tuple{})
+    @ Redstone ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/src/build.jl:791
+  [6] build(root::Redstone.AbstractComponent)
+    @ Redstone ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/src/build.jl:779
+  [7] top-level scope
+    @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review_probes/p05_names.jl:28
+  [8] include(mod::Module, _path::String)
+    @ Base ./Base.jl:309
+  [9] exec_options(opts::Base.JLOptions)
+    @ Base ./client.jl:344
+ [10] _start()
+    @ Base ./client.jl:577
+built; leaf_names = ["x.y", "a b", "v[1]"]
+p.x.y => (:no_such_field, ".x")
+p.a b => (:leaf_syntax, ".a b")
+p.v[1] => (:no_such_field, ".v")
+whole => (var"x.y" = 0.5, var"a b" = 1.0, var"v[1]" = 1.5)

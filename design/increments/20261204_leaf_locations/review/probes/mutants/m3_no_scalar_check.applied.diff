@@ -1,0 +1,13 @@
+diff --git a/src/linearize.jl b/src/linearize.jl
+index ebca5a3d..4d569aae 100644
+--- a/src/linearize.jl
++++ b/src/linearize.jl
+@@ -561,7 +561,7 @@ function _seeded_tap(::Val{:u}, entry::CellRead, ::GetInputFace, read::MountedRe
+                 nothing)
+     chain = Tuple(read.steps)
+     site = _location(addr, chain)
+-    _port_type(site) === T && return CellRead(site)
++    return CellRead(site)
+     push!(diags, _tap_violation(read, :unseedable; field = read.head,
+                                 _fixed_part(root_type, _port_type(addr), chain)...))
+     nothing

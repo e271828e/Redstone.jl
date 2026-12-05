@@ -1,0 +1,13 @@
+diff --git a/src/readers.jl b/src/readers.jl
+index 6e839239..c83818b0 100644
+--- a/src/readers.jl
++++ b/src/readers.jl
+@@ -568,7 +568,7 @@ function _leaves_before(@nospecialize(P::Type), @nospecialize(chain::Tuple))
+     in_hand, before = P, Type[]
+     for step in chain
+         if in_hand <: SArray
+-            k = LinearIndices(size(in_hand))[step...]
++            k = first(step)
+             for _ in 1:k-1
+                 append!(before, leaf_types(eltype(in_hand)))
+             end

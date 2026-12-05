@@ -1,0 +1,13 @@
+diff --git a/src/readers.jl b/src/readers.jl
+index 6e839239..e0a23dc5 100644
+--- a/src/readers.jl
++++ b/src/readers.jl
+@@ -575,7 +575,7 @@ function _leaves_before(@nospecialize(P::Type), @nospecialize(chain::Tuple))
+             in_hand = eltype(in_hand)
+         else
+             k = step isa Symbol ? Base.fieldindex(in_hand, step) : only(step)
+-            for field_type in fieldtypes(in_hand)[1:k-1]
++            for field_type in fieldtypes(in_hand)[1:k]
+                 append!(before, leaf_types(field_type))
+             end
+             in_hand = fieldtype(in_hand, k)

@@ -1,0 +1,389 @@
+
+the six selectors read what they name, at either activation (§14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:240
+  Test threw exception
+  Expression: gather_reads(_compile_reads(tuple_reads, tuple_sim.model.deployment.build), tuple_sim.model.exec) === (n = 1, x = 2.5, inner = (2.5, true))
+  DiagnosticError: 3 diagnostics
+    ReadResolution: the read labeled `n` is get_state("c", "t[1]"), and `[1]` indexes `Tuple{Int64, Tuple{Float64, Bool}}`, which has no components — an index step takes an `SArray` or a tuple (§14.4, D-276)
+    ReadResolution: the read labeled `x` is get_state("c", "t[2][1]"), and `[2]` indexes `Tuple{Int64, Tuple{Float64, Bool}}`, which has no components — an index step takes an `SArray` or a tuple (§14.4, D-276)
+    ReadResolution: the read labeled `inner` is get_state("c", "t[2]"), and `[2]` indexes `Tuple{Int64, Tuple{Float64, Bool}}`, which has no components — an index step takes an `SArray` or a tuple (§14.4, D-276)
+  Stacktrace:
+    [1] #_compile_reads#433
+      @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/src/readers.jl:790 [inlined]
+   ┌[2] _compile_reads
+   │  @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/src/readers.jl:787 [inlined]
+   ╰─── repeated 2 times
+    [4] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+    [5] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:240 [inlined]
+    [6] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [7] test_readers()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:193
+
+the six selectors read what they name, at either activation (§14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:242
+  Test threw exception
+  Expression: gather(tuple_sim, tuple_reads) === (n = 1, x = 2.5, inner = (2.5, true))
+  DiagnosticError: 3 diagnostics
+    ReadResolution: the read labeled `n` is get_state("c", "t[1]"), and `[1]` indexes `Tuple{Int64, Tuple{Float64, Bool}}`, which has no components — an index step takes an `SArray` or a tuple (§14.4, D-276)
+    ReadResolution: the read labeled `x` is get_state("c", "t[2][1]"), and `[2]` indexes `Tuple{Int64, Tuple{Float64, Bool}}`, which has no components — an index step takes an `SArray` or a tuple (§14.4, D-276)
+    ReadResolution: the read labeled `inner` is get_state("c", "t[2]"), and `[2]` indexes `Tuple{Int64, Tuple{Float64, Bool}}`, which has no components — an index step takes an `SArray` or a tuple (§14.4, D-276)
+  Stacktrace:
+   [1] gather_read_set(read_set::Redstone.Reads, build::Redstone.Build, ::Type{Float64}, source::Symbol, holder::Redstone.Executor{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Int64"::Redstone.CellStore{Int64}}}, @NamedTuple{sweep_1::Redstone.PhaseBody{Tuple{}, Tuple{Redstone.Chunk{Tuple{Redstone.Gated{Redstone.StageEntry{typeof(Redstone.y_state), Main.RedstoneTests.TupleStore, Nothing, (:s, :t, :Δt), @NamedTuple{}, @NamedTuple{}, @NamedTuple{n::Redstone.CellAddr{Int64, 1}}, Redstone.Clock{Float64}, Base.RefValue{@NamedTuple{t::Tuple{Int64, Tuple{Float64, Bool}}}}, Nothing, Nothing}}}, Redstone.StoreBundle{@NamedTuple{var"Core.Int64"::Redstone.CellStore{Int64}}}, Vector{Float64}}}}, sweep_2::Redstone.PhaseBody{Tuple{}, Tuple{}}, rhs::Redstone.PhaseBody{Tuple{}, Tuple{}}, ticks::Redstone.PhaseBody{Tuple{}, Tuple{Redstone.Chunk{Tuple{Redstone.Gated{Redstone.UpdateEntry{Main.RedstoneTests.TupleStore, (:s, :y, :t, :Δt), @NamedTuple{}, @NamedTuple{n::Redstone.CellAddr{Int64, 1}}, Redstone.Clock{Float64}, Base.RefValue{@NamedTuple{t::Tuple{Int64, Tuple{Float64, Bool}}}}, Nothing}}}, Redstone.StoreBundle{@NamedTuple{var"Core.Int64"::Redstone.CellStore{Int64}}}, Vector{Float64}}}}, events::Dict{Tuple{String, Symbol}, NamedTuple}, projections::Dict{String, Function}}, Redstone.Clock{Float64}, Redstone.EventSet{Tuple{}, Tuple{}}, Redstone.RK4Stepper{Float64}})
+     @ Redstone ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/src/readers.jl:1300
+   [2] gather(model::Redstone.Model{Float64, Redstone.Executor{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Int64"::Redstone.CellStore{Int64}}}, @NamedTuple{sweep_1::Redstone.PhaseBody{Tuple{}, Tuple{Redstone.Chunk{Tuple{Redstone.Gated{Redstone.StageEntry{typeof(Redstone.y_state), Main.RedstoneTests.TupleStore, Nothing, (:s, :t, :Δt), @NamedTuple{}, @NamedTuple{}, @NamedTuple{n::Redstone.CellAddr{Int64, 1}}, Redstone.Clock{Float64}, Base.RefValue{@NamedTuple{t::Tuple{Int64, Tuple{Float64, Bool}}}}, Nothing, Nothing}}}, Redstone.StoreBundle{@NamedTuple{var"Core.Int64"::Redstone.CellStore{Int64}}}, Vector{Float64}}}}, sweep_2::Redstone.PhaseBody{Tuple{}, Tuple{}}, rhs::Redstone.PhaseBody{Tuple{}, Tuple{}}, ticks::Redstone.PhaseBody{Tuple{}, Tuple{Redstone.Chunk{Tuple{Redstone.Gated{Redstone.UpdateEntry{Main.RedstoneTests.TupleStore, (:s, :y, :t, :Δt), @NamedTuple{}, @NamedTuple{n::Redstone.CellAddr{Int64, 1}}, Redstone.Clock{Float64}, Base.RefValue{@NamedTuple{t::Tuple{Int64, Tuple{Float64, Bool}}}}, Nothing}}}, Redstone.StoreBundle{@NamedTuple{var"Core.Int64"::Redstone.CellStore{Int64}}}, Vector{Float64}}}}, events::Dict{Tuple{String, Symbol}, NamedTuple}, projections::Dict{String, Function}}, Redstone.Clock{Float64}, Redstone.EventSet{Tuple{}, Tuple{}}, Redstone.RK4Stepper{Float64}}}, read_set::Redstone.Reads)
+     @ Redstone ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/src/model.jl:1222
+   [3] gather(sim::Redstone.Simulation{Redstone.Executor{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Int64"::Redstone.CellStore{Int64}}}, @NamedTuple{sweep_1::Redstone.PhaseBody{Tuple{}, Tuple{Redstone.Chunk{Tuple{Redstone.Gated{Redstone.StageEntry{typeof(Redstone.y_state), Main.RedstoneTests.TupleStore, Nothing, (:s, :t, :Δt), @NamedTuple{}, @NamedTuple{}, @NamedTuple{n::Redstone.CellAddr{Int64, 1}}, Redstone.Clock{Float64}, Base.RefValue{@NamedTuple{t::Tuple{Int64, Tuple{Float64, Bool}}}}, Nothing, Nothing}}}, Redstone.StoreBundle{@NamedTuple{var"Core.Int64"::Redstone.CellStore{Int64}}}, Vector{Float64}}}}, sweep_2::Redstone.PhaseBody{Tuple{}, Tuple{}}, rhs::Redstone.PhaseBody{Tuple{}, Tuple{}}, ticks::Redstone.PhaseBody{Tuple{}, Tuple{Redstone.Chunk{Tuple{Redstone.Gated{Redstone.UpdateEntry{Main.RedstoneTests.TupleStore, (:s, :y, :t, :Δt), @NamedTuple{}, @NamedTuple{n::Redstone.CellAddr{Int64, 1}}, Redstone.Clock{Float64}, Base.RefValue{@NamedTuple{t::Tuple{Int64, Tuple{Float64, Bool}}}}, Nothing}}}, Redstone.StoreBundle{@NamedTuple{var"Core.Int64"::Redstone.CellStore{Int64}}}, Vector{Float64}}}}, events::Dict{Tuple{String, Symbol}, NamedTuple}, projections::Dict{String, Function}}, Redstone.Clock{Float64}, Redstone.EventSet{Tuple{}, Tuple{}}, Redstone.RK4Stepper{Float64}}}, read::Any)
+     @ Redstone ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/src/sim.jl:3088
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:242 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [7] test_readers()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:193
+
+every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:290
+  Expression: resolved isa Tuple
+   Evaluated: Redstone.LeafRefusal(:not_indexable, "[1]", Tuple{Int64, Float64, @NamedTuple{g::Main.RedstoneTests.Detent, z::Float64}}, Symbol[]) isa Tuple
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:290 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] test_readers()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:278
+
+every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:275
+  Got exception outside of a @test
+  MethodError: no method matching iterate(::Redstone.LeafRefusal)
+  The function `iterate` exists, but no method is defined for this combination of argument types.
+  Closest candidates are:
+    iterate(!Matched::Base.AsyncCollector, !Matched::Base.AsyncCollectorState)
+     @ Base asyncmap.jl:265
+    iterate(!Matched::Base.AsyncCollector)
+     @ Base asyncmap.jl:238
+    iterate(!Matched::Base.EnvDict)
+     @ Base env.jl:222
+    ...
+  Stacktrace:
+    [1] first(itr::Redstone.LeafRefusal)
+      @ Base ./abstractarray.jl:475
+    [2] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:291 [inlined]
+    [3] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [4] test_readers()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:278
+    [5] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/RedstoneTests.jl:53 [inlined]
+    [6] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [7] live(name::String, f::typeof(Main.RedstoneTests.test_readers))
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/RedstoneTests.jl:53
+    [8] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/RedstoneTests.jl:113 [inlined]
+    [9] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [10] runonly(::String, ::Vararg{String})
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/RedstoneTests.jl:112
+   [11] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/runtests.jl:2
+   [12] include(mod::Module, _path::String)
+      @ Base ./Base.jl:309
+   [13] exec_options(opts::Base.JLOptions)
+      @ Base ./client.jl:344
+   [14] _start()
+      @ Base ./client.jl:577
+
+a tuple takes one index step within its length and a `NamedTuple` a `.name` step, on every reader (§14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:315
+  Test threw exception
+  Expression: gather_reads(_compile_reads(selectors, model.deployment.build), model.exec) === expected
+  DiagnosticError: 5 diagnostics
+    ReadResolution: the read labeled `t2` is get_output("c", "t[2]"), and `[2]` indexes `Tuple{Int64, Float64, Tuple{Bool, Float64}}`, which has no components — an index step takes an `SArray` or a tuple (§14.4, D-276)
+    ReadResolution: the read labeled `t32` is get_output("c", "t[3][2]"), and `[3]` indexes `Tuple{Int64, Float64, Tuple{Bool, Float64}}`, which has no components — an index step takes an `SArray` or a tuple (§14.4, D-276)
+    ReadResolution: the read labeled `t3` is get_output("c", "t[3]"), and `[3]` indexes `Tuple{Int64, Float64, Tuple{Bool, Float64}}`, which has no components — an index step takes an `SArray` or a tuple (§14.4, D-276)
+    ReadResolution: the read labeled `z` is get_output("c", "mixed.t[3].z"), and `[3]` indexes `Tuple{Int64, Float64, @NamedTuple{g::Main.RedstoneTests.Detent, z::Float64}}`, which has no components — an index step takes an `SArray` or a tuple (§14.4, D-276)
+    ReadResolution: the read labeled `g` is get_output("c", "mixed.t[3].g"), and `[3]` indexes `Tuple{Int64, Float64, @NamedTuple{g::Main.RedstoneTests.Detent, z::Float64}}`, which has no components — an index step takes an `SArray` or a tuple (§14.4, D-276)
+  Stacktrace:
+    [1] #_compile_reads#433
+      @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/src/readers.jl:790 [inlined]
+   ┌[2] _compile_reads
+   │  @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/src/readers.jl:787 [inlined]
+   ╰─── repeated 2 times
+    [4] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+    [5] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:315 [inlined]
+    [6] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [7] test_readers()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:307
+
+a tuple takes one index step within its length and a `NamedTuple` a `.name` step, on every reader (§14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:316
+  Test threw exception
+  Expression: gather(model, selectors) === expected
+  DiagnosticError: 5 diagnostics
+    ReadResolution: the read labeled `t2` is get_output("c", "t[2]"), and `[2]` indexes `Tuple{Int64, Float64, Tuple{Bool, Float64}}`, which has no components — an index step takes an `SArray` or a tuple (§14.4, D-276)
+    ReadResolution: the read labeled `t32` is get_output("c", "t[3][2]"), and `[3]` indexes `Tuple{Int64, Float64, Tuple{Bool, Float64}}`, which has no components — an index step takes an `SArray` or a tuple (§14.4, D-276)
+    ReadResolution: the read labeled `t3` is get_output("c", "t[3]"), and `[3]` indexes `Tuple{Int64, Float64, Tuple{Bool, Float64}}`, which has no components — an index step takes an `SArray` or a tuple (§14.4, D-276)
+    ReadResolution: the read labeled `z` is get_output("c", "mixed.t[3].z"), and `[3]` indexes `Tuple{Int64, Float64, @NamedTuple{g::Main.RedstoneTests.Detent, z::Float64}}`, which has no components — an index step takes an `SArray` or a tuple (§14.4, D-276)
+    ReadResolution: the read labeled `g` is get_output("c", "mixed.t[3].g"), and `[3]` indexes `Tuple{Int64, Float64, @NamedTuple{g::Main.RedstoneTests.Detent, z::Float64}}`, which has no components — an index step takes an `SArray` or a tuple (§14.4, D-276)
+  Stacktrace:
+   [1] gather_read_set(read_set::Redstone.Reads, build::Redstone.Build, ::Type{Float64}, source::Symbol, holder::Redstone.Executor{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Redstone.CellStore{Float64}, var"Core.Int64"::Redstone.CellStore{Int64}, var"Main.RedstoneTests.Detent"::Redstone.CellStore{Main.RedstoneTests.Detent}}}, @NamedTuple{sweep_1::Redstone.PhaseBody{Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_state), Main.RedstoneTests.TupleSource, @NamedTuple{q::Float64}, (:x, :t), @NamedTuple{}, @NamedTuple{}, @NamedTuple{t::Redstone.CellAddr{Tuple{Int64, Float64, Tuple{Bool, Float64}}, 3}, nt::Redstone.CellAddr{@NamedTuple{n::Int64, v::StaticArraysCore.SVector{2, Float64}}, 2}, mixed::Redstone.CellAddr{Main.RedstoneTests.MixedLeaves{Float64}, 4}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Redstone.CellStore{Float64}, var"Core.Int64"::Redstone.CellStore{Int64}, var"Main.RedstoneTests.Detent"::Redstone.CellStore{Main.RedstoneTests.Detent}}}, Vector{Float64}}}, Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_state), Main.RedstoneTests.TupleSource, @NamedTuple{q::Float64}, (:x, :t), @NamedTuple{}, @NamedTuple{}, @NamedTuple{t::Redstone.CellAddr{Tuple{Int64, Float64, Tuple{Bool, Float64}}, 3}, nt::Redstone.CellAddr{@NamedTuple{n::Int64, v::StaticArraysCore.SVector{2, Float64}}, 2}, mixed::Redstone.CellAddr{Main.RedstoneTests.MixedLeaves{Float64}, 4}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Redstone.CellStore{Float64}, var"Core.Int64"::Redstone.CellStore{Int64}, var"Main.RedstoneTests.Detent"::Redstone.CellStore{Main.RedstoneTests.Detent}}}, Vector{Float64}}}}, sweep_2::Redstone.PhaseBody{Tuple{}, Tuple{}}, rhs::Redstone.PhaseBody{Tuple{Redstone.Chunk{Tuple{Redstone.RHSEntry{Main.RedstoneTests.TupleSource, @NamedTuple{q::Float64}, (:x, :y, :t), @NamedTuple{}, @NamedTuple{t::Redstone.CellAddr{Tuple{Int64, Float64, Tuple{Bool, Float64}}, 3}, nt::Redstone.CellAddr{@NamedTuple{n::Int64, v::StaticArraysCore.SVector{2, Float64}}, 2}, mixed::Redstone.CellAddr{Main.RedstoneTests.MixedLeaves{Float64}, 4}}, Redstone.Clock{Float64}, Nothing, Nothing}}, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Redstone.CellStore{Float64}, var"Core.Int64"::Redstone.CellStore{Int64}, var"Main.RedstoneTests.Detent"::Redstone.CellStore{Main.RedstoneTests.Detent}}}, Vector{Float64}}}, Tuple{Redstone.Chunk{Tuple{Redstone.RHSEntry{Main.RedstoneTests.TupleSource, @NamedTuple{q::Float64}, (:x, :y, :t), @NamedTuple{}, @NamedTuple{t::Redstone.CellAddr{Tuple{Int64, Float64, Tuple{Bool, Float64}}, 3}, nt::Redstone.CellAddr{@NamedTuple{n::Int64, v::StaticArraysCore.SVector{2, Float64}}, 2}, mixed::Redstone.CellAddr{Main.RedstoneTests.MixedLeaves{Float64}, 4}}, Redstone.Clock{Float64}, Nothing, Nothing}}, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Redstone.CellStore{Float64}, var"Core.Int64"::Redstone.CellStore{Int64}, var"Main.RedstoneTests.Detent"::Redstone.CellStore{Main.RedstoneTests.Detent}}}, Vector{Float64}}}}, ticks::Redstone.PhaseBody{Tuple{}, Tuple{}}, events::Dict{Tuple{String, Symbol}, NamedTuple}, projections::Dict{String, Function}}, Redstone.Clock{Float64}, Redstone.EventSet{Tuple{}, Tuple{}}, Redstone.RK4Stepper{Float64}})
+     @ Redstone ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/src/readers.jl:1300
+   [2] gather(model::Redstone.Model{Float64, Redstone.Executor{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Redstone.CellStore{Float64}, var"Core.Int64"::Redstone.CellStore{Int64}, var"Main.RedstoneTests.Detent"::Redstone.CellStore{Main.RedstoneTests.Detent}}}, @NamedTuple{sweep_1::Redstone.PhaseBody{Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_state), Main.RedstoneTests.TupleSource, @NamedTuple{q::Float64}, (:x, :t), @NamedTuple{}, @NamedTuple{}, @NamedTuple{t::Redstone.CellAddr{Tuple{Int64, Float64, Tuple{Bool, Float64}}, 3}, nt::Redstone.CellAddr{@NamedTuple{n::Int64, v::StaticArraysCore.SVector{2, Float64}}, 2}, mixed::Redstone.CellAddr{Main.RedstoneTests.MixedLeaves{Float64}, 4}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Redstone.CellStore{Float64}, var"Core.Int64"::Redstone.CellStore{Int64}, var"Main.RedstoneTests.Detent"::Redstone.CellStore{Main.RedstoneTests.Detent}}}, Vector{Float64}}}, Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_state), Main.RedstoneTests.TupleSource, @NamedTuple{q::Float64}, (:x, :t), @NamedTuple{}, @NamedTuple{}, @NamedTuple{t::Redstone.CellAddr{Tuple{Int64, Float64, Tuple{Bool, Float64}}, 3}, nt::Redstone.CellAddr{@NamedTuple{n::Int64, v::StaticArraysCore.SVector{2, Float64}}, 2}, mixed::Redstone.CellAddr{Main.RedstoneTests.MixedLeaves{Float64}, 4}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Redstone.CellStore{Float64}, var"Core.Int64"::Redstone.CellStore{Int64}, var"Main.RedstoneTests.Detent"::Redstone.CellStore{Main.RedstoneTests.Detent}}}, Vector{Float64}}}}, sweep_2::Redstone.PhaseBody{Tuple{}, Tuple{}}, rhs::Redstone.PhaseBody{Tuple{Redstone.Chunk{Tuple{Redstone.RHSEntry{Main.RedstoneTests.TupleSource, @NamedTuple{q::Float64}, (:x, :y, :t), @NamedTuple{}, @NamedTuple{t::Redstone.CellAddr{Tuple{Int64, Float64, Tuple{Bool, Float64}}, 3}, nt::Redstone.CellAddr{@NamedTuple{n::Int64, v::StaticArraysCore.SVector{2, Float64}}, 2}, mixed::Redstone.CellAddr{Main.RedstoneTests.MixedLeaves{Float64}, 4}}, Redstone.Clock{Float64}, Nothing, Nothing}}, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Redstone.CellStore{Float64}, var"Core.Int64"::Redstone.CellStore{Int64}, var"Main.RedstoneTests.Detent"::Redstone.CellStore{Main.RedstoneTests.Detent}}}, Vector{Float64}}}, Tuple{Redstone.Chunk{Tuple{Redstone.RHSEntry{Main.RedstoneTests.TupleSource, @NamedTuple{q::Float64}, (:x, :y, :t), @NamedTuple{}, @NamedTuple{t::Redstone.CellAddr{Tuple{Int64, Float64, Tuple{Bool, Float64}}, 3}, nt::Redstone.CellAddr{@NamedTuple{n::Int64, v::StaticArraysCore.SVector{2, Float64}}, 2}, mixed::Redstone.CellAddr{Main.RedstoneTests.MixedLeaves{Float64}, 4}}, Redstone.Clock{Float64}, Nothing, Nothing}}, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Redstone.CellStore{Float64}, var"Core.Int64"::Redstone.CellStore{Int64}, var"Main.RedstoneTests.Detent"::Redstone.CellStore{Main.RedstoneTests.Detent}}}, Vector{Float64}}}}, ticks::Redstone.PhaseBody{Tuple{}, Tuple{}}, events::Dict{Tuple{String, Symbol}, NamedTuple}, projections::Dict{String, Function}}, Redstone.Clock{Float64}, Redstone.EventSet{Tuple{}, Tuple{}}, Redstone.RK4Stepper{Float64}}}, read_set::Redstone.Reads)
+     @ Redstone ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/src/model.jl:1222
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+   [4] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:316 [inlined]
+   [5] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [6] test_readers()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:307
+
+a tuple takes one index step within its length and a `NamedTuple` a `.name` step, on every reader (§14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:306
+  Got exception outside of a @test
+  DiagnosticError: 1 diagnostics
+    ReadResolution: the read labeled `t32` is get_output("c", "t[3][2]"), and `[3]` indexes `Tuple{Int64, Float64, Tuple{Bool, Float64}}`, which has no components — an index step takes an `SArray` or a tuple (§14.4, D-276)
+  Stacktrace:
+    [1] #_compile_reads#433
+      @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/src/readers.jl:790 [inlined]
+    [2] _compile_reads
+      @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/src/readers.jl:787 [inlined]
+    [3] series(sim::Redstone.Simulation{Redstone.Executor{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Redstone.CellStore{Float64}, var"Core.Int64"::Redstone.CellStore{Int64}, var"Main.RedstoneTests.Detent"::Redstone.CellStore{Main.RedstoneTests.Detent}}}, @NamedTuple{sweep_1::Redstone.PhaseBody{Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_state), Main.RedstoneTests.TupleSource, @NamedTuple{q::Float64}, (:x, :t), @NamedTuple{}, @NamedTuple{}, @NamedTuple{t::Redstone.CellAddr{Tuple{Int64, Float64, Tuple{Bool, Float64}}, 3}, nt::Redstone.CellAddr{@NamedTuple{n::Int64, v::StaticArraysCore.SVector{2, Float64}}, 2}, mixed::Redstone.CellAddr{Main.RedstoneTests.MixedLeaves{Float64}, 4}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Redstone.CellStore{Float64}, var"Core.Int64"::Redstone.CellStore{Int64}, var"Main.RedstoneTests.Detent"::Redstone.CellStore{Main.RedstoneTests.Detent}}}, Vector{Float64}}}, Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_state), Main.RedstoneTests.TupleSource, @NamedTuple{q::Float64}, (:x, :t), @NamedTuple{}, @NamedTuple{}, @NamedTuple{t::Redstone.CellAddr{Tuple{Int64, Float64, Tuple{Bool, Float64}}, 3}, nt::Redstone.CellAddr{@NamedTuple{n::Int64, v::StaticArraysCore.SVector{2, Float64}}, 2}, mixed::Redstone.CellAddr{Main.RedstoneTests.MixedLeaves{Float64}, 4}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Redstone.CellStore{Float64}, var"Core.Int64"::Redstone.CellStore{Int64}, var"Main.RedstoneTests.Detent"::Redstone.CellStore{Main.RedstoneTests.Detent}}}, Vector{Float64}}}}, sweep_2::Redstone.PhaseBody{Tuple{}, Tuple{}}, rhs::Redstone.PhaseBody{Tuple{Redstone.Chunk{Tuple{Redstone.RHSEntry{Main.RedstoneTests.TupleSource, @NamedTuple{q::Float64}, (:x, :y, :t), @NamedTuple{}, @NamedTuple{t::Redstone.CellAddr{Tuple{Int64, Float64, Tuple{Bool, Float64}}, 3}, nt::Redstone.CellAddr{@NamedTuple{n::Int64, v::StaticArraysCore.SVector{2, Float64}}, 2}, mixed::Redstone.CellAddr{Main.RedstoneTests.MixedLeaves{Float64}, 4}}, Redstone.Clock{Float64}, Nothing, Nothing}}, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Redstone.CellStore{Float64}, var"Core.Int64"::Redstone.CellStore{Int64}, var"Main.RedstoneTests.Detent"::Redstone.CellStore{Main.RedstoneTests.Detent}}}, Vector{Float64}}}, Tuple{Redstone.Chunk{Tuple{Redstone.RHSEntry{Main.RedstoneTests.TupleSource, @NamedTuple{q::Float64}, (:x, :y, :t), @NamedTuple{}, @NamedTuple{t::Redstone.CellAddr{Tuple{Int64, Float64, Tuple{Bool, Float64}}, 3}, nt::Redstone.CellAddr{@NamedTuple{n::Int64, v::StaticArraysCore.SVector{2, Float64}}, 2}, mixed::Redstone.CellAddr{Main.RedstoneTests.MixedLeaves{Float64}, 4}}, Redstone.Clock{Float64}, Nothing, Nothing}}, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Redstone.CellStore{Float64}, var"Core.Int64"::Redstone.CellStore{Int64}, var"Main.RedstoneTests.Detent"::Redstone.CellStore{Main.RedstoneTests.Detent}}}, Vector{Float64}}}}, ticks::Redstone.PhaseBody{Tuple{}, Tuple{}}, events::Dict{Tuple{String, Symbol}, NamedTuple}, projections::Dict{String, Function}}, Redstone.Clock{Float64}, Redstone.EventSet{Tuple{}, Tuple{}}, Redstone.RK4Stepper{Float64}}}, read_set::Redstone.Reads)
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/src/sim.jl:3013
+    [4] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:320 [inlined]
+    [5] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [6] test_readers()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:307
+    [7] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/RedstoneTests.jl:53 [inlined]
+    [8] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [9] live(name::String, f::typeof(Main.RedstoneTests.test_readers))
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/RedstoneTests.jl:53
+   [10] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/RedstoneTests.jl:113 [inlined]
+   [11] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [12] runonly(::String, ::Vararg{String})
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/RedstoneTests.jl:112
+   [13] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/runtests.jl:2
+   [14] include(mod::Module, _path::String)
+      @ Base ./Base.jl:309
+   [15] exec_options(opts::Base.JLOptions)
+      @ Base ./client.jl:344
+   [16] _start()
+      @ Base ./client.jl:577
+
+a read resolves to a location and gathers that sub-value's leaves alone (§14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:333
+  Got exception outside of a @test
+  DiagnosticError: 2 diagnostics
+    ReadResolution: the read labeled `t2` is get_output("c", "t[2]"), and `[2]` indexes `Tuple{Int64, Float64, Tuple{Bool, Float64}}`, which has no components — an index step takes an `SArray` or a tuple (§14.4, D-276)
+    ReadResolution: the read labeled `t3` is get_output("c", "t[3]"), and `[3]` indexes `Tuple{Int64, Float64, Tuple{Bool, Float64}}`, which has no components — an index step takes an `SArray` or a tuple (§14.4, D-276)
+  Stacktrace:
+     [1] #_compile_reads#433
+       @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/src/readers.jl:790 [inlined]
+   ┌ [2] _compile_reads
+   │   @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/src/readers.jl:787 [inlined]
+   ╰──── repeated 2 times
+     [4] macro expansion
+       @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:337 [inlined]
+     [5] macro expansion
+       @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+     [6] test_readers()
+       @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_readers.jl:335
+     [7] macro expansion
+       @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/RedstoneTests.jl:53 [inlined]
+     [8] macro expansion
+       @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+     [9] live(name::String, f::typeof(Main.RedstoneTests.test_readers))
+       @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/RedstoneTests.jl:53
+    [10] macro expansion
+       @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/RedstoneTests.jl:113 [inlined]
+    [11] macro expansion
+       @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [12] runonly(::String, ::Vararg{String})
+       @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/RedstoneTests.jl:112
+    [13] top-level scope
+       @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/runtests.jl:2
+    [14] include(mod::Module, _path::String)
+       @ Base ./Base.jl:309
+    [15] exec_options(opts::Base.JLOptions)
+       @ Base ./client.jl:344
+    [16] _start()
+       @ Base ./client.jl:577
+Test Summary:                                                                                                                                            | Pass  Fail  Error  Total   Time
+readers                                                                                                                                                  |  343     1      7    351  29.7s
+  the six selectors read what they name, at either activation (§14.4)                                                                                    |   35            2     37   8.6s
+ERROR: LoadError: Some tests did not pass: 771 passed, 1 failed, 8 errored, 0 broken.
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/runtests.jl:2
+  the reader is the gather twin: allocation-free over an executor (§14.4, §9.8)                                                                          |    7                   7   2.0s
+  every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276) |   22     1      1     24   1.0s
+  a tuple takes one index step within its length and a `NamedTuple` a `.name` step, on every reader (§14.4)                                              |                 3      3   1.7s
+  a read resolves to a location and gathers that sub-value's leaves alone (§14.4)                                                                        |                 1      1   0.0s
+  resolution collects every violation into one refusal (§14.4, §13.1)                                                                                    |   32                  32   1.3s
+  a read selector's path resolves wherever the structure has it (§13.3, §14.7, D-414)                                                                    |   11                  11   1.4s
+  a mounted read set reads what its root-authored twin reads (§14.9, D-277)                                                                              |   17                  17   1.5s
+  a refusal at a mount spells the read as authored and names the mount (§14.9, D-277)                                                                    |   11                  11   0.5s
+  the source rule: a snapshot-bound reader may not name a store selector (§14.4)                                                                         |   13                  13   1.8s
+  a face name may hold a dot: a face selector's head is matched (§14.4, D-276)                                                                           |   10                  10   0.2s
+  a reader and a plan belong to one activation, by dispatch (§9.4, §14.4)                                                                                |    5                   5   0.4s
+  the origin is exact, so a seeded model takes `t0` (§12.6, D-260, D-457)                                                                                |    2                   2   0.0s
+  a bare state's field is its letter, which a headless address supplies (§14.4, D-276, D-438)                                                            |   16                  16   1.7s
+  a bare port's face is `u` or `y`, which a headless address supplies (§14.4, §14.9, D-437)                                                              |   35                  35   2.0s
+  `gather` on a source walks what the compiled reader reads, on every source (§14.4, D-488)                                                              |   18                  18   0.4s
+  a value read takes no leaf address: `signal` looks its name up whole, `state` reads the whole state (§14.4, D-418, D-488)                              |   49                  49   0.1s
+  an input port's name is refused with what feeds it, on every value read and `get_output` (§14.4, D-488)                                                |   14                  14   0.7s
+  `gather` keeps a bare store's steps, a lone read's wording and the source rule; a value read takes the bare whole (§14.4, D-437, D-438, D-488)         |    8                   8   0.5s
+  `gather` evaluates a whole tap set list by list, and `series` refuses one with its lists named (§14.4, §14.10, D-488)                                  |    7                   7   0.1s
+  a read by hand follows the model's status and is refused for none (§14.4, §9.3, D-488)                                                                 |   10                  10   1.1s
+  `get_mode` reads a mode as `get_state` reads a discrete field, on the readers of live stores alone (§14.4, §14.7, §14.10, D-490)                       |   21                  21   2.7s
+RNG of the outermost testset: Random.Xoshiro(0x66b9806679c9293e, 0x8d81c81135102c0d, 0x6fa74a1a0c6eb7d9, 0x877a71878704e070, 0xf1dc65d1084567b2)
+
+a seed enters a `Float64` leaf at any depth of a root input, by `.name` and index steps, at the default point and under `about` (§14.10, §14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_linearize.jl:528
+  Got exception outside of a @test
+  DiagnosticError: 1 diagnostics
+    ReadResolution: the read labeled `t2` is get_input_face("in.t[2]"), and `[2]` indexes `Tuple{Float64, Float64}`, which has no components — an index step takes an `SArray` or a tuple (§14.4, D-276)
+  Stacktrace:
+    [1] _resolve_taps(tap_set::Redstone.Taps{Redstone.Reads{@NamedTuple{q::Redstone.GetState}}, Redstone.Reads{@NamedTuple{v2::Redstone.GetInputFace, m12::Redstone.GetInputFace, t2::Redstone.GetInputFace, b::Redstone.GetInputFace, a::Redstone.GetInputFace}}, Redstone.Reads{@NamedTuple{}}}, build::Redstone.Build, ::Type{ForwardDiff.Dual{Redstone.LinearizeTag, Float64, 8}})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/src/linearize.jl:491
+    [2] _linearize(model::Redstone.Model{Float64, Redstone.Executor{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Float64"::Redstone.CellStore{Float64}}}, @NamedTuple{sweep_1::Redstone.PhaseBody{Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_state), Main.RedstoneTests.DeepConsumer, @NamedTuple{q::Float64}, (:x, :t), @NamedTuple{}, @NamedTuple{}, @NamedTuple{q::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.StoreBundle{@NamedTuple{var"Core.Float64"::Redstone.CellStore{Float64}}}, Vector{Float64}}}, Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_state), Main.RedstoneTests.DeepConsumer, @NamedTuple{q::Float64}, (:x, :t), @NamedTuple{}, @NamedTuple{}, @NamedTuple{q::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.StoreBundle{@NamedTuple{var"Core.Float64"::Redstone.CellStore{Float64}}}, Vector{Float64}}}}, sweep_2::Redstone.PhaseBody{Tuple{}, Tuple{}}, rhs::Redstone.PhaseBody{Tuple{Redstone.Chunk{Tuple{Redstone.RHSEntry{Main.RedstoneTests.DeepConsumer, @NamedTuple{q::Float64}, (:x, :u, :y, :t), @NamedTuple{deep::Redstone.CellAddr{Main.RedstoneTests.DeepInput{Float64}, 1}}, @NamedTuple{q::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing}}, Redstone.StoreBundle{@NamedTuple{var"Core.Float64"::Redstone.CellStore{Float64}}}, Vector{Float64}}}, Tuple{Redstone.Chunk{Tuple{Redstone.RHSEntry{Main.RedstoneTests.DeepConsumer, @NamedTuple{q::Float64}, (:x, :u, :y, :t), @NamedTuple{deep::Redstone.CellAddr{Main.RedstoneTests.DeepInput{Float64}, 1}}, @NamedTuple{q::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing}}, Redstone.StoreBundle{@NamedTuple{var"Core.Float64"::Redstone.CellStore{Float64}}}, Vector{Float64}}}}, ticks::Redstone.PhaseBody{Tuple{}, Tuple{}}, events::Dict{Tuple{String, Symbol}, NamedTuple}, projections::Dict{String, Function}}, Redstone.Clock{Float64}, Redstone.EventSet{Tuple{}, Tuple{}}, Redstone.RK4Stepper{Float64}}}, tap_set::Redstone.Taps{Redstone.Reads{@NamedTuple{q::Redstone.GetState}}, Redstone.Reads{@NamedTuple{v2::Redstone.GetInputFace, m12::Redstone.GetInputFace, t2::Redstone.GetInputFace, b::Redstone.GetInputFace, a::Redstone.GetInputFace}}, Redstone.Reads{@NamedTuple{}}}, operating_point::Redstone.ModelState{Float64}, about::Nothing, t0::Nothing, width::Int64)
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/src/linearize.jl:329
+    [3] linearize(sim::Redstone.Simulation{Redstone.Executor{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Float64"::Redstone.CellStore{Float64}}}, @NamedTuple{sweep_1::Redstone.PhaseBody{Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_state), Main.RedstoneTests.DeepConsumer, @NamedTuple{q::Float64}, (:x, :t), @NamedTuple{}, @NamedTuple{}, @NamedTuple{q::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.StoreBundle{@NamedTuple{var"Core.Float64"::Redstone.CellStore{Float64}}}, Vector{Float64}}}, Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_state), Main.RedstoneTests.DeepConsumer, @NamedTuple{q::Float64}, (:x, :t), @NamedTuple{}, @NamedTuple{}, @NamedTuple{q::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.StoreBundle{@NamedTuple{var"Core.Float64"::Redstone.CellStore{Float64}}}, Vector{Float64}}}}, sweep_2::Redstone.PhaseBody{Tuple{}, Tuple{}}, rhs::Redstone.PhaseBody{Tuple{Redstone.Chunk{Tuple{Redstone.RHSEntry{Main.RedstoneTests.DeepConsumer, @NamedTuple{q::Float64}, (:x, :u, :y, :t), @NamedTuple{deep::Redstone.CellAddr{Main.RedstoneTests.DeepInput{Float64}, 1}}, @NamedTuple{q::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing}}, Redstone.StoreBundle{@NamedTuple{var"Core.Float64"::Redstone.CellStore{Float64}}}, Vector{Float64}}}, Tuple{Redstone.Chunk{Tuple{Redstone.RHSEntry{Main.RedstoneTests.DeepConsumer, @NamedTuple{q::Float64}, (:x, :u, :y, :t), @NamedTuple{deep::Redstone.CellAddr{Main.RedstoneTests.DeepInput{Float64}, 1}}, @NamedTuple{q::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing}}, Redstone.StoreBundle{@NamedTuple{var"Core.Float64"::Redstone.CellStore{Float64}}}, Vector{Float64}}}}, ticks::Redstone.PhaseBody{Tuple{}, Tuple{}}, events::Dict{Tuple{String, Symbol}, NamedTuple}, projections::Dict{String, Function}}, Redstone.Clock{Float64}, Redstone.EventSet{Tuple{}, Tuple{}}, Redstone.RK4Stepper{Float64}}}, tap_set::Redstone.Taps{Redstone.Reads{@NamedTuple{q::Redstone.GetState}}, Redstone.Reads{@NamedTuple{v2::Redstone.GetInputFace, m12::Redstone.GetInputFace, t2::Redstone.GetInputFace, b::Redstone.GetInputFace, a::Redstone.GetInputFace}}, Redstone.Reads{@NamedTuple{}}}; about::Nothing, t0::Nothing, width::Int64)
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/src/sim.jl:1182
+    [4] linearize(sim::Redstone.Simulation{Redstone.Executor{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Float64"::Redstone.CellStore{Float64}}}, @NamedTuple{sweep_1::Redstone.PhaseBody{Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_state), Main.RedstoneTests.DeepConsumer, @NamedTuple{q::Float64}, (:x, :t), @NamedTuple{}, @NamedTuple{}, @NamedTuple{q::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.StoreBundle{@NamedTuple{var"Core.Float64"::Redstone.CellStore{Float64}}}, Vector{Float64}}}, Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_state), Main.RedstoneTests.DeepConsumer, @NamedTuple{q::Float64}, (:x, :t), @NamedTuple{}, @NamedTuple{}, @NamedTuple{q::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.StoreBundle{@NamedTuple{var"Core.Float64"::Redstone.CellStore{Float64}}}, Vector{Float64}}}}, sweep_2::Redstone.PhaseBody{Tuple{}, Tuple{}}, rhs::Redstone.PhaseBody{Tuple{Redstone.Chunk{Tuple{Redstone.RHSEntry{Main.RedstoneTests.DeepConsumer, @NamedTuple{q::Float64}, (:x, :u, :y, :t), @NamedTuple{deep::Redstone.CellAddr{Main.RedstoneTests.DeepInput{Float64}, 1}}, @NamedTuple{q::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing}}, Redstone.StoreBundle{@NamedTuple{var"Core.Float64"::Redstone.CellStore{Float64}}}, Vector{Float64}}}, Tuple{Redstone.Chunk{Tuple{Redstone.RHSEntry{Main.RedstoneTests.DeepConsumer, @NamedTuple{q::Float64}, (:x, :u, :y, :t), @NamedTuple{deep::Redstone.CellAddr{Main.RedstoneTests.DeepInput{Float64}, 1}}, @NamedTuple{q::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing}}, Redstone.StoreBundle{@NamedTuple{var"Core.Float64"::Redstone.CellStore{Float64}}}, Vector{Float64}}}}, ticks::Redstone.PhaseBody{Tuple{}, Tuple{}}, events::Dict{Tuple{String, Symbol}, NamedTuple}, projections::Dict{String, Function}}, Redstone.Clock{Float64}, Redstone.EventSet{Tuple{}, Tuple{}}, Redstone.RK4Stepper{Float64}}}, tap_set::Redstone.Taps{Redstone.Reads{@NamedTuple{q::Redstone.GetState}}, Redstone.Reads{@NamedTuple{v2::Redstone.GetInputFace, m12::Redstone.GetInputFace, t2::Redstone.GetInputFace, b::Redstone.GetInputFace, a::Redstone.GetInputFace}}, Redstone.Reads{@NamedTuple{}}})
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/src/sim.jl:1170
+    [5] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_linearize.jl:539 [inlined]
+    [6] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [7] test_linearize()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/test_linearize.jl:532
+    [8] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/RedstoneTests.jl:53 [inlined]
+    [9] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [10] live(name::String, f::typeof(Main.RedstoneTests.test_linearize))
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/RedstoneTests.jl:53
+   [11] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/RedstoneTests.jl:113 [inlined]
+   [12] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [13] runonly(::String, ::Vararg{String})
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/RedstoneTests.jl:112
+   [14] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_review/test/runtests.jl:2
+   [15] include(mod::Module, _path::String)
+      @ Base ./Base.jl:309
+   [16] exec_options(opts::Base.JLOptions)
+      @ Base ./client.jl:344
+   [17] _start()
+      @ Base ./client.jl:577
+Test Summary:                                                                                                                                     | Pass  Error  Total   Time
+linearize                                                                                                                                         |  209      1    210  33.7s
+  a throw of model code in the round or a pass is a `StepError` under host `:linearize` (§13.4, §14.10)                                           |   16            16   3.4s
+  the pendulum linearizes to its closed form, exact to round-off (§14.10)                                                                         |   12            12   1.3s
+  every column of A, B, C and D matches a central difference taken through `about` (§14.10)                                                       |    9             9   0.2s
+  the default operating point is the checkpoint, and the sim is untouched (§14.10, D-274)                                                         |    5             5   0.6s
+  `linearize` on a standalone model reads its own checkpoint (§14.10, D-319)                                                                      |   13            13   0.1s
+  the default form's frozen cells are the checkpoint's held cells (§14.10, D-213, D-274)                                                          |    2             2   1.3s
+  the default form linearizes at the checkpoint's own time (§14.10, D-274)                                                                        |    2             2   1.3s
+  `about` is legal in built and mid-frame, where the default form is refused (§14, D-274)                                                         |   15            15   3.1s
+  an `about` time that is not exact is refused before any evaluation, as `init!` refuses it (§14.10, D-457)                                       |    9             9   0.0s
+  the width groups the directions and never changes the answer (§14.10, D-272)                                                                    |    4             4   2.0s
+  the default width's activation is pre-materializable, and a custom width keys its own (§9.7, D-272)                                             |    3             3   0.1s
+  indexed taps on vector leaves, on both sides (§14.10, D-276)                                                                                    |    7             7   0.7s
+  a matrix leaf's `[k,l]` tap seeds the entry its linear `[k]` names (§14.10, D-276)                                                              |    5             5   1.5s
+  a matrix root input's `[k,l]` and linear `[k]` taps name one seed site (§14.10, D-276)                                                          |    2             2   0.9s
+  a seed enters a `Float64` leaf at any depth of a root input, by `.name` and index steps, at the default point and under `about` (§14.10, §14.4) |           1      1   1.6s
+  a seed is one store into one slot and runs no constructor: a `FieldVector` by field, a normalizing one in either order (§14.10, D-507)          |    4             4   2.6s
+  a leaf that does not follow the scalar is refused, as are a real of another type and a sub-value that is no scalar (§14.10)                     |    6             6   2.5s
+  the default operating point lifts a root input to the seeded cell leaf by leaf, calling no constructor (§14.10, §7.1, D-507)                    |    3             3   1.0s
+  under `about` a constant enters the seeded cell through the store's lift, or its declared type's conversion (§14.10, §14.3, D-509, D-507)       |    5             5   1.4s
+  the frozen discrete tier holds, and its cell is the established one (§14.10, D-213, D-197)                                                      |    6             6   0.6s
+  the pinned root input is refused naming its consumer and its pinned entry, a `NoFeedthrough` over it stripped (§8.2, §14.10, D-168, D-263)      |    6             6   1.8s
+  resolution collects every tap violation into one refusal (§14.10, §13.1)                                                                        |   10            10   0.4s
+  two seeds at one site are refused naming the earlier label, and a y tap may repeat (§14.10)                                                     |    7             7   0.6s
+  a `y` tap on a leaf that is not a `Float64` reads as a float (§14.10, D-475)                                                                    |    4             4   1.3s
+  a seed is free past 32 partials, in or out of its pass's group (§14.10, §9.8)                                                                   |    4             4   0.1s
+  the tap set is a type, and the misuses are directives (§14.2, D-272)                                                                            |   11            11   0.2s
+  the two table selectors read a component through the leaf address (§14.4, D-276)                                                                |    2             2   0.0s
+  a mounted tap set linearizes what the flat world does (§14.10, D-277)                                                                           |    1             1   0.3s
+  the tap refusals at a mount: the pinning meet, the wired face, the kind (§14.10, D-277)                                                         |    6             6   0.5s
+  a bare discrete consumer pins a root input by the meet, read in its declared shape (§14.10, D-437)                                              |    2             2   0.6s
+  the `about` form's clock is boundary zero's at `t0`, the float nearest it from any origin (§14.10, D-456, D-457, D-458)                         |    3             3   0.6s
+  the labeled form holds the same arrays under the tap labels (§14.10, D-475)                                                                     |   21            21   0.4s
+  without ComponentArrays, `labeled` names the package (§14.10, D-475)                                                                            |    4             4   0.9s
+RNG of the outermost testset: Random.Xoshiro(0x66b9806679c9293e, 0x8d81c81135102c0d, 0x6fa74a1a0c6eb7d9, 0x877a71878704e070, 0xf1dc65d1084567b2)
+Test Summary: | Pass  Total  Time
+leaves        |  219    219  0.5s
+Test Summary:                                                                                                                                              | Pass  Fail  Error  Total     Time
+selected                                                                                                                                                   |  771     1      8    780  1m21.9s
+  readers                                                                                                                                                  |  343     1      7    351    29.7s
+    the six selectors read what they name, at either activation (§14.4)                                                                                    |   35            2     37     8.6s
+    the reader is the gather twin: allocation-free over an executor (§14.4, §9.8)                                                                          |    7                   7     2.0s
+    every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276) |   22     1      1     24     1.0s
+    a tuple takes one index step within its length and a `NamedTuple` a `.name` step, on every reader (§14.4)                                              |                 3      3     1.7s
+    a read resolves to a location and gathers that sub-value's leaves alone (§14.4)                                                                        |                 1      1     0.0s
+    resolution collects every violation into one refusal (§14.4, §13.1)                                                                                    |   32                  32     1.3s
+    a read selector's path resolves wherever the structure has it (§13.3, §14.7, D-414)                                                                    |   11                  11     1.4s
+    a mounted read set reads what its root-authored twin reads (§14.9, D-277)                                                                              |   17                  17     1.5s
+    a refusal at a mount spells the read as authored and names the mount (§14.9, D-277)                                                                    |   11                  11     0.5s
+    the source rule: a snapshot-bound reader may not name a store selector (§14.4)                                                                         |   13                  13     1.8s
+    a face name may hold a dot: a face selector's head is matched (§14.4, D-276)                                                                           |   10                  10     0.2s
+    a reader and a plan belong to one activation, by dispatch (§9.4, §14.4)                                                                                |    5                   5     0.4s
+    the origin is exact, so a seeded model takes `t0` (§12.6, D-260, D-457)                                                                                |    2                   2     0.0s
+    a bare state's field is its letter, which a headless address supplies (§14.4, D-276, D-438)                                                            |   16                  16     1.7s
+    a bare port's face is `u` or `y`, which a headless address supplies (§14.4, §14.9, D-437)                                                              |   35                  35     2.0s
+    `gather` on a source walks what the compiled reader reads, on every source (§14.4, D-488)                                                              |   18                  18     0.4s
+    a value read takes no leaf address: `signal` looks its name up whole, `state` reads the whole state (§14.4, D-418, D-488)                              |   49                  49     0.1s
+    an input port's name is refused with what feeds it, on every value read and `get_output` (§14.4, D-488)                                                |   14                  14     0.7s
+    `gather` keeps a bare store's steps, a lone read's wording and the source rule; a value read takes the bare whole (§14.4, D-437, D-438, D-488)         |    8                   8     0.5s
+    `gather` evaluates a whole tap set list by list, and `series` refuses one with its lists named (§14.4, §14.10, D-488)                                  |    7                   7     0.1s
+    a read by hand follows the model's status and is refused for none (§14.4, §9.3, D-488)                                                                 |   10                  10     1.1s
+    `get_mode` reads a mode as `get_state` reads a discrete field, on the readers of live stores alone (§14.4, §14.7, §14.10, D-490)                       |   21                  21     2.7s
+  linearize                                                                                                                                                |  209            1    210    33.7s
+    a throw of model code in the round or a pass is a `StepError` under host `:linearize` (§13.4, §14.10)                                                  |   16                  16     3.4s
+    the pendulum linearizes to its closed form, exact to round-off (§14.10)                                                                                |   12                  12     1.3s
+    every column of A, B, C and D matches a central difference taken through `about` (§14.10)                                                              |    9                   9     0.2s
+    the default operating point is the checkpoint, and the sim is untouched (§14.10, D-274)                                                                |    5                   5     0.6s
+    `linearize` on a standalone model reads its own checkpoint (§14.10, D-319)                                                                             |   13                  13     0.1s
+    the default form's frozen cells are the checkpoint's held cells (§14.10, D-213, D-274)                                                                 |    2                   2     1.3s
+    the default form linearizes at the checkpoint's own time (§14.10, D-274)                                                                               |    2                   2     1.3s
+    `about` is legal in built and mid-frame, where the default form is refused (§14, D-274)                                                                |   15                  15     3.1s
+    an `about` time that is not exact is refused before any evaluation, as `init!` refuses it (§14.10, D-457)                                              |    9                   9     0.0s
+    the width groups the directions and never changes the answer (§14.10, D-272)                                                                           |    4                   4     2.0s
+    the default width's activation is pre-materializable, and a custom width keys its own (§9.7, D-272)                                                    |    3                   3     0.1s
+    indexed taps on vector leaves, on both sides (§14.10, D-276)                                                                                           |    7                   7     0.7s
+    a matrix leaf's `[k,l]` tap seeds the entry its linear `[k]` names (§14.10, D-276)                                                                     |    5                   5     1.5s
+    a matrix root input's `[k,l]` and linear `[k]` taps name one seed site (§14.10, D-276)                                                                 |    2                   2     0.9s
+    a seed enters a `Float64` leaf at any depth of a root input, by `.name` and index steps, at the default point and under `about` (§14.10, §14.4)        |                 1      1     1.6s
+    a seed is one store into one slot and runs no constructor: a `FieldVector` by field, a normalizing one in either order (§14.10, D-507)                 |    4                   4     2.6s
+    a leaf that does not follow the scalar is refused, as are a real of another type and a sub-value that is no scalar (§14.10)                            |    6                   6     2.5s
+    the default operating point lifts a root input to the seeded cell leaf by leaf, calling no constructor (§14.10, §7.1, D-507)                           |    3                   3     1.0s
+    under `about` a constant enters the seeded cell through the store's lift, or its declared type's conversion (§14.10, §14.3, D-509, D-507)              |    5                   5     1.4s
+    the frozen discrete tier holds, and its cell is the established one (§14.10, D-213, D-197)                                                             |    6                   6     0.6s
+    the pinned root input is refused naming its consumer and its pinned entry, a `NoFeedthrough` over it stripped (§8.2, §14.10, D-168, D-263)             |    6                   6     1.8s
+    resolution collects every tap violation into one refusal (§14.10, §13.1)                                                                               |   10                  10     0.4s
+    two seeds at one site are refused naming the earlier label, and a y tap may repeat (§14.10)                                                            |    7                   7     0.6s
+    a `y` tap on a leaf that is not a `Float64` reads as a float (§14.10, D-475)                                                                           |    4                   4     1.3s
+    a seed is free past 32 partials, in or out of its pass's group (§14.10, §9.8)                                                                          |    4                   4     0.1s
+    the tap set is a type, and the misuses are directives (§14.2, D-272)                                                                                   |   11                  11     0.2s
+    the two table selectors read a component through the leaf address (§14.4, D-276)                                                                       |    2                   2     0.0s
+    a mounted tap set linearizes what the flat world does (§14.10, D-277)                                                                                  |    1                   1     0.3s
+    the tap refusals at a mount: the pinning meet, the wired face, the kind (§14.10, D-277)                                                                |    6                   6     0.5s
+    a bare discrete consumer pins a root input by the meet, read in its declared shape (§14.10, D-437)                                                     |    2                   2     0.6s
+    the `about` form's clock is boundary zero's at `t0`, the float nearest it from any origin (§14.10, D-456, D-457, D-458)                                |    3                   3     0.6s
+    the labeled form holds the same arrays under the tap labels (§14.10, D-475)                                                                            |   21                  21     0.4s
+    without ComponentArrays, `labeled` names the package (§14.10, D-475)                                                                                   |    4                   4     0.9s
+  leaves                                                                                                                                                   |  219                 219     0.5s
+RNG of the outermost testset: Random.Xoshiro(0x66b9806679c9293e, 0x8d81c81135102c0d, 0x6fa74a1a0c6eb7d9, 0x877a71878704e070, 0xf1dc65d1084567b2)

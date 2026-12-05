@@ -1,0 +1,13 @@
+diff --git a/src/readers.jl b/src/readers.jl
+index 6e839239..658720ba 100644
+--- a/src/readers.jl
++++ b/src/readers.jl
+@@ -550,7 +550,7 @@ function _location(@nospecialize(addr::CellAddr), @nospecialize(chain::Tuple))
+     P = typeof(addr).parameters[1]
+     sub_type, before = _leaves_before(P, chain)
+     cell_eltypes = leaf_eltypes(P)
+-    offsets = Tuple(addr.offsets[findfirst(==(L), cell_eltypes)] + count(==(L), before)
++    offsets = Tuple(addr.offsets[findfirst(==(L), leaf_eltypes(sub_type))] + count(==(L), before)
+                     for L in leaf_eltypes(sub_type))
+     CellAddr{sub_type,length(offsets)}(offsets)
+ end

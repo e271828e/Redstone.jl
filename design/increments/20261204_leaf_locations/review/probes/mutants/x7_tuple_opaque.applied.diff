@@ -1,0 +1,12 @@
+diff --git a/src/readers.jl b/src/readers.jl
+index 6e839239..84022488 100644
+--- a/src/readers.jl
++++ b/src/readers.jl
+@@ -515,7 +515,6 @@ function resolve_leaf(::Type{P}, steps) where {P}
+                 return LeafRefusal(:no_such_field, _step_string(step), in_hand, field_names)
+             in_hand = fieldtype(in_hand, step)
+         elseif in_hand isa DataType && in_hand <: Tuple && isconcretetype(in_hand)
+-            _opaque(in_hand) && return LeafRefusal(:opaque_leaf, _step_string(step), in_hand)
+             length(step) == 1 || return LeafRefusal(:index_arity, _step_string(step), in_hand)
+             only(step) ≤ fieldcount(in_hand) ||
+                 return LeafRefusal(:index_bounds, _step_string(step), in_hand)

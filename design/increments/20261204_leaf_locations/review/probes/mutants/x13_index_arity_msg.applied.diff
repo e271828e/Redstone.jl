@@ -1,0 +1,13 @@
+diff --git a/src/diagnostics.jl b/src/diagnostics.jl
+index d4ec07de..5874ca97 100644
+--- a/src/diagnostics.jl
++++ b/src/diagnostics.jl
+@@ -2286,7 +2286,7 @@ function _leaf_clause(d)
+     d.reason === :index_arity &&
+         return "`$(d.step)` gives $(_count_word(count(==(','), d.step) + 1)) indices to " *
+                "`$(d.declared)`, which takes " *
+-               (d.declared <: Tuple || ndims(d.declared) == 1 ? "one" :
++               (ndims(d.declared) == 1 ? "one" :
+                 "one or $(_count_word(ndims(d.declared)))")
+     "`$(d.step)` is outside `$(d.declared)`"
+ end

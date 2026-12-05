@@ -1,0 +1,91 @@
+ERROR: LoadError: Some tests did not pass: 686 passed, 0 failed, 1 errored, 0 broken.
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_fix/test/runtests.jl:2
+
+a tuple takes one index step within its length and a `NamedTuple` a `.name` step, on every reader (§14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/leaf_locations_fix/test/test_readers.jl:308
+  Got exception outside of a @test
+  MethodError: no method matching diagnostics(::MethodError)
+  The function `diagnostics` exists, but no method is defined for this combination of argument types.
+  Closest candidates are:
+    diagnostics(!Matched::Redstone.DiagnosticError{Vector{Redstone.Diagnostic}})
+     @ Redstone ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_fix/src/diagnostics.jl:126
+  Stacktrace:
+    [1] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_fix/test/test_readers.jl:328 [inlined]
+    [2] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [3] test_readers()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_fix/test/test_readers.jl:309
+    [4] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_fix/test/RedstoneTests.jl:53 [inlined]
+    [5] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [6] live(name::String, f::typeof(Main.RedstoneTests.test_readers))
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_fix/test/RedstoneTests.jl:53
+    [7] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_fix/test/RedstoneTests.jl:113 [inlined]
+    [8] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [9] runonly(::String, ::Vararg{String})
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_fix/test/RedstoneTests.jl:112
+   [10] top-level scope
+      @ ~/.julia/dev/Redstone.jl-worktrees/leaf_locations_fix/test/runtests.jl:2
+   [11] include(mod::Module, _path::String)
+      @ Base ./Base.jl:309
+   [12] exec_options(opts::Base.JLOptions)
+      @ Base ./client.jl:344
+   [13] _start()
+      @ Base ./client.jl:577
+Test Summary:                                                                                                                                            | Pass  Error  Total   Time
+readers                                                                                                                                                  |  461      1    462  30.6s
+  the six selectors read what they name, at either activation (§14.4)                                                                                    |   37            37   7.6s
+  the reader is the gather twin: allocation-free over an executor (§14.4, §9.8)                                                                          |    7             7   2.0s
+  every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276) |  128           128   1.5s
+  a tuple takes one index step within its length and a `NamedTuple` a `.name` step, on every reader (§14.4)                                              |    3      1      4   2.7s
+  a read resolves to a location and gathers that sub-value's leaves alone (§14.4)                                                                        |    7             7   0.6s
+  resolution collects every violation into one refusal (§14.4, §13.1)                                                                                    |   32            32   1.3s
+  a read selector's path resolves wherever the structure has it (§13.3, §14.7, D-414)                                                                    |   11            11   1.4s
+  a mounted read set reads what its root-authored twin reads (§14.9, D-277)                                                                              |   17            17   1.5s
+  a refusal at a mount spells the read as authored and names the mount (§14.9, D-277)                                                                    |   11            11   0.5s
+  the source rule: a snapshot-bound reader may not name a store selector (§14.4)                                                                         |   13            13   1.9s
+  a face name may hold a dot: a face selector's head is matched (§14.4, D-276)                                                                           |   10            10   0.2s
+  a reader and a plan belong to one activation, by dispatch (§9.4, §14.4)                                                                                |    5             5   0.4s
+  the origin is exact, so a seeded model takes `t0` (§12.6, D-260, D-457)                                                                                |    2             2   0.0s
+  a bare state's field is its letter, which a headless address supplies (§14.4, D-276, D-438)                                                            |   16            16   1.7s
+  a bare port's face is `u` or `y`, which a headless address supplies (§14.4, §14.9, D-437)                                                              |   35            35   2.0s
+  `gather` on a source walks what the compiled reader reads, on every source (§14.4, D-488)                                                              |   18            18   0.4s
+  a value read takes no leaf address: `signal` looks its name up whole, `state` reads the whole state (§14.4, D-418, D-488)                              |   49            49   0.1s
+  an input port's name is refused with what feeds it, on every value read and `get_output` (§14.4, D-488)                                                |   14            14   0.7s
+  `gather` keeps a bare store's steps, a lone read's wording and the source rule; a value read takes the bare whole (§14.4, D-437, D-438, D-488)         |    8             8   0.5s
+  `gather` evaluates a whole tap set list by list, and `series` refuses one with its lists named (§14.4, §14.10, D-488)                                  |    7             7   0.1s
+  a read by hand follows the model's status and is refused for none (§14.4, §9.3, D-488)                                                                 |   10            10   1.0s
+  `get_mode` reads a mode as `get_state` reads a discrete field, on the readers of live stores alone (§14.4, §14.7, §14.10, D-490)                       |   21            21   2.6s
+RNG of the outermost testset: Random.Xoshiro(0x94e75d8636367d2c, 0x718a2632840b28ba, 0xed358f4fca95a9df, 0x593484d4f0f38245, 0xfc013e7f4decd898)
+Test Summary: | Pass  Total   Time
+linearize     |  225    225  38.1s
+Test Summary:                                                                                                                                              | Pass  Error  Total     Time
+selected                                                                                                                                                   |  686      1    687  1m25.0s
+  readers                                                                                                                                                  |  461      1    462    30.6s
+    the six selectors read what they name, at either activation (§14.4)                                                                                    |   37            37     7.6s
+    the reader is the gather twin: allocation-free over an executor (§14.4, §9.8)                                                                          |    7             7     2.0s
+    every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276) |  128           128     1.5s
+    a tuple takes one index step within its length and a `NamedTuple` a `.name` step, on every reader (§14.4)                                              |    3      1      4     2.7s
+    a read resolves to a location and gathers that sub-value's leaves alone (§14.4)                                                                        |    7             7     0.6s
+    resolution collects every violation into one refusal (§14.4, §13.1)                                                                                    |   32            32     1.3s
+    a read selector's path resolves wherever the structure has it (§13.3, §14.7, D-414)                                                                    |   11            11     1.4s
+    a mounted read set reads what its root-authored twin reads (§14.9, D-277)                                                                              |   17            17     1.5s
+    a refusal at a mount spells the read as authored and names the mount (§14.9, D-277)                                                                    |   11            11     0.5s
+    the source rule: a snapshot-bound reader may not name a store selector (§14.4)                                                                         |   13            13     1.9s
+    a face name may hold a dot: a face selector's head is matched (§14.4, D-276)                                                                           |   10            10     0.2s
+    a reader and a plan belong to one activation, by dispatch (§9.4, §14.4)                                                                                |    5             5     0.4s
+    the origin is exact, so a seeded model takes `t0` (§12.6, D-260, D-457)                                                                                |    2             2     0.0s
+    a bare state's field is its letter, which a headless address supplies (§14.4, D-276, D-438)                                                            |   16            16     1.7s
+    a bare port's face is `u` or `y`, which a headless address supplies (§14.4, §14.9, D-437)                                                              |   35            35     2.0s
+    `gather` on a source walks what the compiled reader reads, on every source (§14.4, D-488)                                                              |   18            18     0.4s
+    a value read takes no leaf address: `signal` looks its name up whole, `state` reads the whole state (§14.4, D-418, D-488)                              |   49            49     0.1s
+    an input port's name is refused with what feeds it, on every value read and `get_output` (§14.4, D-488)                                                |   14            14     0.7s
+    `gather` keeps a bare store's steps, a lone read's wording and the source rule; a value read takes the bare whole (§14.4, D-437, D-438, D-488)         |    8             8     0.5s
+    `gather` evaluates a whole tap set list by list, and `series` refuses one with its lists named (§14.4, §14.10, D-488)                                  |    7             7     0.1s
+    a read by hand follows the model's status and is refused for none (§14.4, §9.3, D-488)                                                                 |   10            10     1.0s
+    `get_mode` reads a mode as `get_state` reads a discrete field, on the readers of live stores alone (§14.4, §14.7, §14.10, D-490)                       |   21            21     2.6s
+  linearize                                                                                                                                                |  225           225    38.1s
+RNG of the outermost testset: Random.Xoshiro(0x94e75d8636367d2c, 0x718a2632840b28ba, 0xed358f4fca95a9df, 0x593484d4f0f38245, 0xfc013e7f4decd898)

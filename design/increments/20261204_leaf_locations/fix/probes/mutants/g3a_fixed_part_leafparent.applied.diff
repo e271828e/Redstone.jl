@@ -1,0 +1,8 @@
+26c26
+< index ebca5a3d..c2228df5 100644
+---
+> index ebca5a3d..bfbb6a65 100644
+48c48
+< +    (declared = landed(P, holder), step = join(_step_string(step) for step in chain[holder+1:k]))
+---
+> +    (declared = landed(P, length(chain) - 1), step = _step_string(chain[end]))

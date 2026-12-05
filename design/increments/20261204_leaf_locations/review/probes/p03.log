@@ -1,0 +1,25 @@
+port reads by hand/compiled: bad=0
+zz.z => Float64[] Float64[]
+zz.e => Main.P03.Empty() Main.P03.Empty()
+zz.t0 => () ()
+refusal h.r => opaque_leaf
+refusal ef.f.x => opaque_leaf
+refusal ef.e.x => no_such_field
+refusal zz.z[1] => index_bounds
+refusal zz.t0[1] => index_bounds
+series sub :: Vector{Tuple{Int64, Float64}} first=(2, 2.0) n=4
+series en :: Vector{Main.P03.Mode2} first=Main.P03.MC n=4
+series op :: Vector{Main.P03.Hnd} first=Main.P03.Hnd(Base.RefValue{Int64}(7)) n=4
+series fn :: Vector{typeof(sin)} first=sin n=4
+series tb :: Vector{Float64} first=2.0 n=4
+series fm :: Vector{StaticArraysCore.SVector{2, Float64}} first=[0.5, -0.5] n=4
+series zz :: Vector{StaticArraysCore.SVector{0, Float64}} first=Float64[] n=4
+series whole :: Vector{@NamedTuple{a::Tuple{Float64, Main.P03.Mode2}, b::StaticArraysCore.SVector{2, Tuple{Int64, Float64}}}} first=(a = (1.0, Main.P03.MB), b = [(1, 0.5), (2, 2.0)]) n=4
+series consistency: true
+store compiled: true by hand model: true sim: true
+state by hand: (m12 = 3.0, m3 = 3.0, r = 0.5, m = [1.0 3.0; 2.0 4.0], b2 = 0.2, bx2 = 0.2, b = [0.1, 0.2, 0.3])
+state compiled: (m12 = 3.0, m3 = 3.0, r = 0.5, m = [1.0 3.0; 2.0 4.0], b2 = 0.2, bx2 = 0.2, b = [0.1, 0.2, 0.3])
+after condition: (r = 0.9, m = [1.0 3.0; 2.0 4.0], b = [7.0, 8.0, 9.0])
+after m condition: (r = 0.5, m = [5.0 7.0; 6.0 8.0])
+A matches FD: true  C matches FD: true  x₀: true
+[(:b, :duplicate_site, :a), (:e, :duplicate_site, :c)]

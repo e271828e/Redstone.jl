@@ -1,0 +1,25 @@
+diff --git a/src/linearize.jl b/src/linearize.jl
+index ebca5a3d..2f9481b7 100644
+--- a/src/linearize.jl
++++ b/src/linearize.jl
+@@ -580,12 +580,18 @@ end
+ # The `y` list: any `Real` leaf is readable, `Float64` or not, since a row is a
+ # read and not a seed. A `get_output_face` arrives rebased to its producer's port.
+ function _seeded_tap(::Val{:y}, entry::CellRead, selector::GetOutput, read::MountedRead,
+-                     ::Build, act::Activation, diags::Vector{Diagnostic})
++                     build::Build, act::Activation, diags::Vector{Diagnostic})
+     leaf_type = _port_type(entry.addr)
+     leaf_type <: Real ||
+         return (push!(diags, _tap_violation(read, :vector_tap; declared = leaf_type));
+                 nothing)
+-    CellRead(_location(act.layout.addr[(selector.path, read.head)], Tuple(read.steps)))
++    seeded_addr = act.layout.addr[(selector.path, read.head)]
++    nominal_type = _port_type(activation(build, Float64).layout.addr[(selector.path, read.head)])
++    _, before = _leaves_before(nominal_type, Tuple(read.steps))
++    Q = first(_leaves_before(_port_type(seeded_addr), Tuple(read.steps)))
++    cell_eltypes = leaf_eltypes(_port_type(seeded_addr))
++    offsets = Tuple(seeded_addr.offsets[findfirst(==(L), cell_eltypes)] + count(==(L), before) for L in leaf_eltypes(Q))
++    CellRead(CellAddr{Q,length(offsets)}(offsets))
+ end
+ 
+ # The value at a seed site before any seed is written.

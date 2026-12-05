@@ -1,0 +1,13 @@
+diff --git a/src/diagnostics.jl b/src/diagnostics.jl
+index d4ec07de..50eb8894 100644
+--- a/src/diagnostics.jl
++++ b/src/diagnostics.jl
+@@ -2335,7 +2335,7 @@ function _unseedable_clause(d::TapResolution)
+     carried = "a seed enters a `Float64` leaf a type parameter carries to the scalar"
+     isempty(d.pinning) && !isempty(d.step) &&
+         return ("`$(d.declared)` fixes the type of `$(d.step)`, which stays as declared at " *
+-                "the seeded scalar, so it takes no seed — $carried", "§14.10")
++                "the seeded scalar, so it takes none — $carried", "§14.10")
+     isempty(d.pinning) && !(d.declared <: Real) &&
+         return ("`$(d.declared)` fixes the type of root input `$(d.field)`, which stays as " *
+                 "declared at the seeded scalar, so no leaf of it takes a seed — $carried",
