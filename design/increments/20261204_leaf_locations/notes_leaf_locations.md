@@ -793,3 +793,64 @@ files, which now cite D-510.
 The prototyper is not resumed. Its worktree,
 `../Redstone.jl-worktrees/leaf_locations`, and its probes stay until the
 push.
+
+## 22. The cold review, 2026-12-05
+
+The reviewer reported once, its report saved whole as `review/report_1.md`
+and its probes, mutants and gate log in
+`../Redstone.jl-worktrees/leaf_locations_review_probes/`. Its context
+stood at 286k tokens at the end.
+
+**The verdict.** No wrong result. The location agreed with the generated
+gather on every type probed, at both activations, and every seed matched
+a finite difference: flat, at a mount, under `about`, with fan-out, at
+three widths and on a type with an invariant. The gate passed at 12192 of
+12192 on Julia 1.13.3, the floor. All six mutants of section 18 went red
+on the commit, so the runner's "TREE NOT RESTORED" no longer matters. Of
+nineteen more, three survived: g3a (F3), x7 (F4) and g6, `@nospecialize`
+removed, which the charter accepts.
+
+**The latency**, six alternating fresh processes against the parent on
+a machine under light load: the first build 1.299 s against 1.289 s, the
+first by-hand `gather` 0.179 s against 0.187 s, the first `series`
+0.102 s against 0.154 s. `_state_location` compiles nothing per chain.
+Section 17's slower first `gather` and slower first build do not hold on
+the commit.
+
+**The findings**, with the coordinator's proposals, which await the
+user's rulings:
+
+- **F1. The compile pin at `test_readers.jl:353` is absolute**, so the
+  file fails a second run in one process, against `code_rules.md`'s rule
+  that a specialization pin is a delta. Proposed: pin the delta.
+- **F2. A part fixed inside a tuple or a `NamedTuple` names the tuple as
+  the type that fixes it.** A tuple type is structural, so
+  `Tuple{T,Float64}` changes between activations and the first part that
+  keeps its type is the leaf. The refusal then prints
+  "`Tuple{Float64, Float64}` fixes the type of `[2]`". Proposed: step
+  back past a tuple or `NamedTuple` to the enclosing struct, or to the
+  root input, and report the steps from it, `.t[2]`. D-510's bullet and
+  Appendix C then say "the steps from the type that fixes it".
+- **F3. No test holds a fixing part in the middle of a chain.** Proposed:
+  the reviewer's `Outer3` case.
+- **F4. No test holds a tuple's opaque check**, and without it a tuple
+  holding a `Symbol` throws a `MethodError`. Proposed: the
+  `Tuple{Float64,Symbol}` case.
+- **F5. A field name that is no identifier prints a name no selector
+  takes**, as a `NamedTuple` field `Symbol("x.y")` or a struct field
+  declared `var"a b"`. D-510 and §14.4 claim every printed name resolves.
+  Proposed: narrow the claim to names spelled in identifiers, and record
+  whether the build refuses such a name as an item of `pending.md`.
+- **F6. No test holds the `y` list's resolution where the leaf types
+  change between activations.** Only the precompile workload caught g4d.
+  Proposed: a `y` tap on a port mixing fixed and walked leaves.
+- **F7. The code map says "both" after the sentence on
+  `_state_location`.** Proposed: name `_leaves_before` and `_location`.
+- **F8. `state(model, path)` in `src/model.jl` sums `nleaves` over
+  earlier components**, beside the layout's `xblocks`. It counts blocks,
+  not leaves in a cell, and predates the increment. Proposed: left as it
+  is, recorded here.
+- **An aside**, older than the increment: a root input holding a
+  function-typed field at depth is refused as `IllegalPortType`, its
+  message calling the whole type "an opaque leaf" with no position.
+  Proposed: a loose fix, recorded in `pending.md`.
