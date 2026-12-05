@@ -13910,10 +13910,13 @@ exist, `"a.b"` names the face `a.b`.
 
 **Each step is checked at resolution against the type resolved so far** ([D-276][d-276]). A
 `.name` step needs an isbits struct with that field. An index step needs an
-`SArray` the leaf walk opens, with one index or one per dimension, and a vector leaf thereby yields
+`SArray` the leaf walk opens, with one index or one per dimension, or a tuple,
+with one index within its length ([D-510][d-510]). A vector leaf thereby yields
 named scalars. **Any other static array is a struct to the selectors and to
 the descriptor** ([§13.9][s13-9], [D-507][d-507]). A `.name` step reaches a field of a
-`FieldVector` subtype, and an index step is refused there. A step never
+`FieldVector` subtype, and an index step is refused there. **Every leaf has
+exactly one address**, and every name the framework prints for a leaf resolves
+as a leaf address ([D-510][d-510]). A step never
 enters an [opaque leaf](#g-opaque-leaf) (a field handle, a `Symbol` or an
 `SArray` of elements that are not isbits), which is read whole. **`get_deriv`, and `get_state` on the continuous
 tier, take at most an index step**, since a continuous state field is flat ([§7.1][s7-1],
@@ -13921,8 +13924,13 @@ tier, take at most an index step**, since a continuous state field is flat ([§7
 it takes the full address. So does `get_mode`, since an
 `m` field is isbits or a `Symbol` too ([§7.3][s7-3]). Only a continuous
 component declares modes, so on a discrete one `get_mode` meets a component
-with no modes. The address is checked once and baked, and **the read
-runs as field loads and indexing unrolled at compile time** ([D-276][d-276]).
+with no modes. **The address resolves once to a location** ([D-510][d-510]). The
+location is the place in the signal table or the state buffer of the value the
+address names, which the cell's address and type determine. A read of a port, a
+root input, a continuous state or its derivative gathers the leaves at that
+location alone, so a read of one scalar is one load. A discrete store is held
+whole, and its read runs as field loads and indexing unrolled at compile time
+([D-276][d-276]).
 
 **The names carry a deliberate `get_` prefix** ([D-095][d-095]). A selector is
 a *deferred read*, a value describing the read the compiled gather will
@@ -15139,16 +15147,23 @@ key is the label control design slices by.
 
 **A tap names one scalar** ([D-272][d-272]). Its [leaf address](#g-leaf-address) (the field name with dotted and
 bracketed steps below it) resolves to one scalar leaf ([§14.4][s14-4], [D-276][d-276]). So a
-vector leaf yields *named scalars*, one tap per element. A seeded tap, in the `x` or
-`u` list, reaches its scalar through one index step at most and never a `.name`
-step, because a seed is written into a whole state field or [root input](#g-root-input) (the
-root's own input face), or into one array element of it. A seeded tap's leaf is
-exactly `Float64`. Any other seeded address is rejected at resolution as a
-`TapResolution` ([D-424][d-424]). A `y` tap is a read and takes any leaf address. A tap
+vector leaf yields *named scalars*, one tap per element. **A seeded tap, in the `x` or
+`u` list, takes any leaf address whose leaf is a `Float64` that follows the
+activation scalar** ([D-510][d-510]). Such a leaf holds the seeded `Dual` at the seeded
+activation ([§7.2][s7-2]). A field fixed at `Float64` inside a parametric struct keeps
+its type there and takes no seed, and neither does a leaf of another real type.
+Either is rejected at resolution as a `TapResolution`. A seed is one store into
+the leaf's slot, at the location the address resolves to ([§14.4][s14-4]), in a state
+field or in a [root input](#g-root-input) (the root's own input face). No value
+of the field's or the root input's type is built, so no constructor runs. **A
+seed perturbs one stored component, and nothing restores an invariant of the
+value's type** ([D-510][d-510]). The column is the derivative with respect to that
+component. A `y` tap is a read and takes any leaf address. A tap
 resolving to a vector or a struct is rejected at resolution as a `TapResolution`,
 and so is a member in the wrong list. A second tap resolving to a site already
 seeded is rejected naming the earlier label, since one site is one column and a
-second seed there would overwrite the first ([D-272][d-272], [D-419][d-419]).
+second seed there would overwrite the first ([D-272][d-272], [D-419][d-419]). A site is a
+slot, so `m[1,2]` and `m[3]` on a 2-by-2 matrix are one site ([D-510][d-510]).
 
 The sketch below declares taps on an illustrative aircraft. Its `x` list
 seeds the roll rate `p`, the first component of the body-axes angular velocity
@@ -15255,6 +15270,8 @@ nominal value routes it through `Freeze` ([§13.7][s13-7], [D-266][d-266]).
 yielding a zero column ([D-295][d-295], [D-296][d-296]). Under fan-out the rejection names the
 pinning consumer, not the face alone. A root input is unseedable whenever any
 one of its consumers demands frozen, which is the fan-out meet ([§8.2][s8-2], [D-168][d-168]).
+The meet is checked before the tap's leaf, so the rejection names the consumer
+whatever the address ([D-510][d-510]).
 The author's next move is to promote that leaf to a tolerant input entry, or to
 route the tap around it. Either move depends on knowing which leaf froze the
 root input. A discrete consumer pins its input entry by tier, not by declaration
@@ -16776,11 +16793,12 @@ activation):
   - `:discrete_state`, a discrete store;
   - `:vector_tap`, a leaf that is not a real scalar;
   - `:duplicate_site`, with the earlier tap's label;
-  - `:unseedable`. A seeded tap reaches its scalar through one index step at
-    most, never a `.name` step, and its leaf is exactly `Float64`
-    ([D-424][d-424]). The step or the leaf type is in hand. A declaredly
-    unseedable root input is the same reason, with each pinning consumer's
-    path, tier and `u_types` entry.
+  - `:unseedable`. A seeded tap's leaf is a `Float64` that follows the
+    activation scalar ([D-510][d-510]). A leaf of another real type is in hand. For a
+    leaf that does not follow the scalar, the step into the part that keeps
+    its type and the type that fixes it are in hand, or the root input's type
+    where the whole cell keeps it. A declaredly unseedable root input is the
+    same reason, with each pinning consumer's path, tier and `u_types` entry.
 - **`TrimProblemInvalid`** ([§14.7][s14-7], [§14.8][s14-8]). Error · service
   · collected. The offending `TrimProblem` field, or the `residuals` or
   `checks` return, and a `reason`. `:not_a_namedtuple` and `:not_a_read_set`
@@ -18729,7 +18747,6 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-421]: log.md#d-421--translate-the-tolerances-into-each-backend-familys-stopping-language
 [d-422]: log.md#d-422--refuse-an-inverted-box-and-a-non-positive-tolerance-as-trimprobleminvalid
 [d-423]: log.md#d-423--raise-a-drifted-condition-shape-as-conditionshapedrift
-[d-424]: log.md#d-424--limit-a-seeded-tap-to-one-index-step-and-a-float64-leaf
 [d-425]: log.md#d-425--admit-init-trim-and-linearize-under-about-on-a-model-at-any-status
 [d-426]: log.md#d-426--record-the-tooling-over-declared-non-participation-unbuilt
 [d-427]: log.md#d-427--refuse-a-condition-entry-naming-an-internally-wired-input-at-resolution-with-its-producer
@@ -18807,6 +18824,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-507]: log.md#d-507--call-no-constructor-of-a-struct-the-framework-does-not-own-in-the-store-or-in-probe_values-chain
 [d-508]: log.md#d-508--value-a-singleton-type-by-its-one-instance-in-probe_values-chain
 [d-509]: log.md#d-509--convert-at-a-conditions-entry-only-what-the-stores-write-cannot-lift
+[d-510]: log.md#d-510--resolve-a-leaf-address-to-a-location-for-a-read-and-a-seed-alike
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

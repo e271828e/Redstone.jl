@@ -422,7 +422,7 @@ were derived.
 | [D-421][d-421] | Translate the tolerances into each backend family's stopping language | ratified |
 | [D-422][d-422] | Refuse an inverted box and a non-positive tolerance as `TrimProblemInvalid` | ratified |
 | [D-423][d-423] | Raise a drifted condition shape as `ConditionShapeDrift` | ratified |
-| [D-424][d-424] | Limit a seeded tap to one index step and a `Float64` leaf | ratified |
+| [D-424][d-424] | Limit a seeded tap to one index step and a `Float64` leaf | superseded → [D-510][d-510] |
 | [D-425][d-425] | Admit `init!`, `trim!` and `linearize` under `about` on a `Model` at any status | ratified |
 | [D-426][d-426] | Record the tooling over declared non-participation unbuilt | ratified |
 | [D-427][d-427] | Refuse a condition entry naming an internally wired input at resolution, with its producer | ratified |
@@ -508,6 +508,7 @@ were derived.
 | [D-507][d-507] | Call no constructor of a struct the framework does not own, in the store or in `probe_value`'s chain | ratified |
 | [D-508][d-508] | Value a singleton type by its one instance in `probe_value`'s chain | ratified |
 | [D-509][d-509] | Convert at a condition's entry only what the store's write cannot lift | ratified |
+| [D-510][d-510] | Resolve a leaf address to a location, for a read and a seed alike | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -12587,6 +12588,10 @@ exactly as it is for `get_state`, and the read is the compiled gather's
   offset or the root input's cell, after the operating-point condition is
   applied at the seeded activation.
 
+  Annotation (2026-12-05): amended by [D-510][d-510]. A root input's site is the slot
+  of the leaf the tap names, at any depth of the cell, and a seed is one store
+  into it. Two taps are one site where they resolve to one slot.
+
 **Spec.** [§14.4][s14-4], [§14.10][s14-10], [Appendix B][sB]
 
 **Rationale.** The section fixed the semantics, one seeded evaluation over
@@ -12942,9 +12947,17 @@ followed by `.name` and `[k]` or `[k,l]` steps in any order.
   `SArray`, with one index (linear) or one per dimension. A step never enters
   an opaque leaf (a field handle, a `Symbol`), which is read whole or not at
   all.
+
+  Annotation (2026-12-05): amended by [D-510][d-510]. A tuple takes one index step,
+  within its length.
 - The address is a field of the selector value, never a type parameter. The
   baked read carries the resolved step chain as a type parameter and executes
   it as `getfield` and `getindex` calls unrolled at compile time.
+
+  Annotation (2026-12-05): amended by [D-510][d-510]. The address resolves to a
+  location, and a read of the signal table or of the state buffer gathers the
+  leaves there and carries no chain. A discrete store's read keeps the chain
+  as this bullet has it.
 - A store selector takes a field name with at most an index step, since the
   state is flat ([§7.1][s7-1]).
 
@@ -12958,6 +12971,9 @@ followed by `.name` and `[k]` or `[k,l]` steps in any order.
   refusal on binding reads goes.
 - Diagnostics spell a matrix leaf `m[i,j]`, so an error names a leaf in the
   spelling a selector takes.
+
+  Annotation (2026-12-05): amended by [D-510][d-510]. A tuple's element is spelled
+  `[i]`, so every name printed for a leaf resolves as a leaf address.
 - Wiring stays port-granular ([§4.3][s4-3]). A consumer wanting less than a bundle
   destructures it, in its own stage or through an unbundling component that
   takes the bundle and publishes its fields, a candidate for [§13.7][s13-7]'s library.
@@ -17783,7 +17799,7 @@ kind as [§14.4][s14-4] and the code state it, and decides nothing new.
 
 ### D-424 — Limit a seeded tap to one index step and a `Float64` leaf
 
-**Status.** ratified
+**Status.** superseded → [D-510][d-510]
 
 **Position.** A seeded tap, in the `x` or `u` list, reaches its scalar through
 one index step at most and never through a `.name` step, and its leaf is
@@ -24031,6 +24047,10 @@ the lift, and a constant `FieldVector` meets no constructor at the `Dual`.
   needed once the index step takes an `SArray` alone, whose `setindex` runs
   no author's code.
 
+  Annotation (2026-12-05): amended by [D-510][d-510]. A seed is one store into the
+  leaf's slot, for an `SArray`'s element and a struct's field alike, and a
+  `FieldVector` root input takes component taps by field.
+
 ### D-508 — Value a singleton type by its one instance in `probe_value`'s chain
 
 **Status.** ratified
@@ -24229,6 +24249,132 @@ The probes are in `increments/20261204_condition_entry/`.
   `Float64` leaf and hides its cause.
 - *The conversion's frame collected with the condition's violations:* a
   throw in the owner's code is not a violation of the condition.
+
+### D-510 — Resolve a leaf address to a location, for a read and a seed alike
+
+**Status.** ratified
+
+**Position.** A leaf address resolves once to a location, the place in
+the signal table or the state buffer of the value it names. A read and a
+seed both go through that location. The bundled rulings:
+
+- The cell's address and type determine the location of every part of
+  the cell. The location of a part is itself an address, of the part's
+  type.
+- A read of a port, a root input, a continuous state or its derivative
+  gathers the leaves at the location alone. A discrete store is held
+  whole and is no table, so its read steps into the stored value as
+  [D-276][d-276] has it.
+- A seed is one store into one slot. No value of the cell's type is
+  built, so no constructor runs.
+- A seeded tap takes any leaf address whose leaf is a `Float64` that
+  follows the activation scalar, at any depth, in a root input no
+  consumer pins.
+- A leaf that does not follow the scalar is `:unseedable`. The refusal
+  holds the step into the part that keeps its type and the type that
+  fixes it, or the root input's type where the whole cell keeps its
+  type.
+- The pinning meet is checked before the leaf, so a pinned root input is
+  refused naming its consumer whatever the tap's address.
+- A seed perturbs one stored component, and nothing restores an
+  invariant of the value's type. The column is the derivative with
+  respect to that component.
+- A tuple takes one index step, within its length.
+- Every leaf the walk lays out has exactly one address, and every name
+  the framework prints for a leaf resolves as a leaf address. A tuple's
+  element is spelled `[i]`.
+- A seed site's identity is its location, so two spellings of one slot
+  are one site.
+
+Supersedes [D-424][d-424]. Amends [D-272][d-272], [D-276][d-276] and [D-507][d-507].
+
+**Spec.** [§14.4][s14-4], [§14.10][s14-10], [Appendix C][sC]
+
+**Rationale.** The build fixes each cell's address, and the cell's type
+fixes the slot of each of its leaves, since the walk lays the leaves out
+in one order per leaf type ([D-162][d-162]). The slot of a leaf was recorded
+nowhere and used by nobody but the generated gather and scatter. A read
+of `pose.q[2]` on a pose of a 3-vector and a 4-vector loaded seven
+slots, rebuilt three values and kept one leaf. A seed of one component
+of a root input gathered the cell, replaced the element with
+StaticArrays' non-mutating `setindex` and scattered the cell back.
+
+That seed ran a constructor. For an `SArray` it was StaticArrays' own,
+which is inert. For a `FieldVector` it was the author's. On a
+normalizing `FieldVector` at `(0.6, 0.8, 0)` with its first two
+components seeded, the matrix read
+`[0.4096 −0.48; −0.3072 0.36; 0 0]` where an `SVector` gives the
+identity. The first seed was projected, the second overwrote a partial
+the first produced, and the constructor projected again. The result
+depended on the order of the taps. [D-507][d-507] closed that case by making
+every static array but an `SArray` a struct, which no index step enters,
+and left a `FieldVector` root input with no component taps.
+
+Every other writer of the table writes a whole value: a stage's outputs,
+a staged root input, an authored condition, the probe values and the
+lift of the operating point. A port is atomic ([D-036][d-036]), so a stage has no
+part to write. The component seed was the one writer of a part, and it
+borrowed the whole-value write. [D-424][d-424] recorded its limit, one index step
+and no `.name` step, with the reason that "there is no lens into a
+struct's fields". The location is that lens. It needs no rebuild, since
+it names the slot.
+
+The location of a part is an address of the part's type. Its offset for
+each leaf type is the cell's offset plus the count of that type's leaves
+the walk lays out before the part. One plain function computes it at
+resolution. The store's gather then reads the part and its scatter
+writes it, so a read of one scalar is one load and a seed is the
+one-leaf form of the write every other writer uses ([D-509][d-509]). A second
+address into a type already read compiles nothing.
+
+The read moves with the seed for symmetry with the write. A direct seed
+beside a read that gathers the cell and steps into the value would be
+two mechanisms for one question, where a leaf of a cell lives. The read
+returns what it returned before, since the store rebuilds with no
+constructor ([D-507][d-507]).
+
+A leaf takes a seed where its slot holds the activation scalar. The
+check reads the leaf's type in the cell at the seeded activation. A
+field fixed at `Float64` inside a parametric struct keeps its type
+there, and so does every leaf of a struct with no type parameter. The
+pinning meet runs first, because a pinned cell keeps its declared type
+too and the later check would refuse it without naming the consumer.
+
+A tuple's element had no address. An index step was refused on a tuple,
+a `.name` step needs a field named by a symbol, and the naming walk
+spelled the element `q.2`, which no selector took. One index step gives
+it the address the names now print.
+
+Trim is unchanged. Its decisions enter as whole values through the
+condition's entry ([D-509][d-509]) and never reach a seed site.
+
+**Rejected.**
+- *The read left as a gather of the cell beside a direct seed:* two
+  mechanisms for where a leaf lives, and the read would keep loading and
+  rebuilding leaves it discards.
+- *The chain kept in the read's type, with a generated gather started at
+  the counts before the part and a generated one-slot store:* a second
+  pair of generated builders beside the store's, and one compiled body
+  for each pair of a cell type and a chain where the location compiles
+  one for each type read.
+- *The seed as a rebuild of the cell through the walk:* it builds a value
+  of the cell's type to change one leaf, where the slot is known.
+- *`Base.setindex` kept where the constructor is inert:* it serves an
+  `SArray` alone, so a struct's field and a tuple's element would need
+  the slot write beside it.
+- *An index spelling kept for a `FieldVector` beside its fields:* two
+  addresses for one leaf, against the one spelling [D-507][d-507] gave it.
+- *A lens that rebuilds through constructors:* it runs an author's
+  constructor on a value with one seeded component, which is the defect.
+- *A new reason for a leaf that does not follow the scalar:* the remedy
+  is the one `:unseedable` already groups, and the payload tells the
+  cases apart.
+- *The seed site keyed by the cell and a linear index, or by the
+  spelling:* the first covers one index step of an `SArray` alone, and
+  the second takes `m[1,2]` and `m[3]` for two sites.
+- *Superseded position — a seeded tap reaches its scalar through one
+  index step at most and never a `.name` step ([D-424][d-424]):* the limit
+  recorded what the code did, and its reason falls with the location.
 
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
@@ -24714,6 +24860,7 @@ The probes are in `increments/20261204_condition_entry/`.
 [d-507]: #d-507--call-no-constructor-of-a-struct-the-framework-does-not-own-in-the-store-or-in-probe_values-chain
 [d-508]: #d-508--value-a-singleton-type-by-its-one-instance-in-probe_values-chain
 [d-509]: #d-509--convert-at-a-conditions-entry-only-what-the-stores-write-cannot-lift
+[d-510]: #d-510--resolve-a-leaf-address-to-a-location-for-a-read-and-a-seed-alike
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property
