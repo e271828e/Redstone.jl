@@ -574,15 +574,16 @@ _conversion_target(::Type{P}, ::Type{D}, ::Type{V}, ::Type{T}) where {P,D,V,T} =
 # `ForwardDiff.Dual`, holds where it is an `S` type; a parameter that is no type,
 # such as a width, holds none (D-509). `leaf_types` alone throws on a type whose
 # fields are abstract and hides a `Vector`'s elements, so it runs only where a
-# bits type's finite fields make it safe.
-_carries(::Type{V}, ::Type{S}) where {V,S} =
+# bits type's finite fields make it safe. It reads only the type's structure, so
+# it compiles once for every type rather than once per type met.
+Base.@nospecializeinfer _carries(@nospecialize(V::Type), @nospecialize(S::Type)) =
     V <: S || any(p -> _parameter_carries(p, S), V.parameters) ||
     isbitstype(V) && any(L -> L <: S, leaf_types(V))
-_parameter_carries(p::DataType, ::Type{S}) where {S} = _carries(p, S)
-_parameter_carries(p::Union, ::Type{S}) where {S} =
+Base.@nospecializeinfer _parameter_carries(p::DataType, @nospecialize(S::Type)) = _carries(p, S)
+Base.@nospecializeinfer _parameter_carries(p::Union, @nospecialize(S::Type)) =
     any(member -> _parameter_carries(member, S), Base.uniontypes(p))
-_parameter_carries(p::UnionAll, ::Type{S}) where {S} = p <: S
-_parameter_carries(_, ::Type) = false
+Base.@nospecializeinfer _parameter_carries(p::UnionAll, @nospecialize(S::Type)) = p <: S
+Base.@nospecializeinfer _parameter_carries(@nospecialize(p), @nospecialize(S::Type)) = false
 
 # The field a bare payload names (D-437, D-438): the letter where the
 # declaration it addresses at `path` is bare, by the declared shape, or
