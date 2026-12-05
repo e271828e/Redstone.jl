@@ -48,9 +48,10 @@ item changes what the spec says, the spec edit is part of the item.
   on 2026-12-05, whose entry takes its seed inside a struct under
   `about`. That increment's record is
   `design/increments/20261204_condition_entry/notes_condition_entry.md`.
-  Stage reached: the prototype is launched in
-  `../Redstone.jl-worktrees/leaf_locations`, on the acceptance list of the
-  record's section 10, and no point of the proposal is ruled by name. The
+  Stage reached: the prototype returned green in
+  `../Redstone.jl-worktrees/leaf_locations` and the readings round is
+  ruled, with its checks at the prototyper. The docs commit, the record's
+  closing sections and the landing are left. The
   record is
   `design/increments/20261204_leaf_locations/notes_leaf_locations.md`. It
   precedes the API audit, whose friction review would meet a struct root
@@ -191,6 +192,15 @@ breaking user code, and each may benefit from user feedback first.
   the entries carry beyond that. It follows the named ports' increment,
   whose record holds the finding as F7:
   `design/increments/20261203_named_ports/notes_named_ports.md`.
+- **A `tuple` kind in the descriptor** (§13.9, D-433). The descriptor
+  describes a tuple as a `struct` whose fields are `"1"` and `"2"`. Once
+  a tuple's element takes an index step, a leaf address spells it `[2]`,
+  and a client that composes an address from the descriptor's fields
+  writes `t.1`, which no selector takes. The user ruled on 2026-12-05 for
+  a new `tuple` kind over fields spelled `"[1]"`. It changes the format
+  the inspector reads, so it takes a ruling beside D-433 and the
+  inspector's reader with it. The ruling is R9 of
+  `design/increments/20261204_leaf_locations/notes_leaf_locations.md`.
 - **An unpinned `Ptr` producer wired into a `Pinned` entry** (§8.2,
   D-507). The build raises an `InternalInvariant` from `_walking_leaf`,
   since the wire pass runs ahead of placement's `:primitive` refusal. A

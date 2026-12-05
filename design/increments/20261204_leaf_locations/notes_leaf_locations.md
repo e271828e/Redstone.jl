@@ -457,3 +457,35 @@ Three more points the report raises:
   builds a struct root input whole.
 
 Section 13 holds the rulings.
+
+## 13. The readings round, 2026-12-05
+
+The user's rulings on the readings of section 12:
+
+- **R1 to R4, R6, R8 and R10 to R13 are ratified as built.** The
+  location of a sub-value is an address, and section 2's points stand as
+  the prototype built them.
+- **R7. `:unseedable` serves, and its message is reworded.** The
+  remedy is the one the reason already groups, so no new reason is due.
+  The message names the type that fixes the part and the step into it,
+  in this form: "`FixedField{Float64}` fixes the type of `.c`, which
+  stays as declared at the seeded scalar, so it takes no seed". A
+  message is presentation (D-058) and takes no entry.
+- **R9. The descriptor gets a `tuple` kind, outside this increment.**
+  The user prefers a new kind to fields spelled `"[1]"`. It changes the
+  format the inspector reads, so it is an item of `../../pending.md`
+  and this increment leaves the descriptor as D-433 has it.
+- **R5. The cause of the slower first by-hand `gather` is probed
+  first.** Whether the precompile workload gains a line is ruled on the
+  figure.
+- **R14. The test on an `s` field is added.**
+- **The sixth mutant's pin stays**, and the cold review's charter names
+  it as a pin on compile state to try to break.
+- **`_leaf_offset`'s removal and what the prototype left alone are
+  accepted.**
+
+**The round's checks**, sent to the prototyper in one message: the
+reworded message with its rendering test, the cause of the 50 ms with a
+figure and a candidate workload line kept outside the patch, the test of
+a tuple's index step on an `s` field, the examples runner, and the gate
+once more.
