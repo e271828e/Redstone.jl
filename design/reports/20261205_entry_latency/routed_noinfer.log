@@ -1,0 +1,11 @@
+Test Summary: | Pass  Total   Time
+readers       |  321    321  26.6s
+Test Summary: | Pass  Total   Time
+conditions    |  485    485  26.8s
+Test Summary: | Pass  Total   Time
+trim          |  341    341  42.7s
+Test Summary: | Pass  Total   Time
+linearize     |  200    200  32.1s
+Test Summary: | Pass  Total     Time
+selected      | 1347   1347  2m46.6s
+routed exit 0

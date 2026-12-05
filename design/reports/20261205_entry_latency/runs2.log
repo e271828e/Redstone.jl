@@ -1,0 +1,37 @@
+head static load=442.8 shape1=538.9 apply1=55.7 shape2=299.6 shape3=257.3
+head dynamic load=300.7 shape1=419.9 shape2=251.2 shape3=170.5 shape1_again=0.1
+head attr carries=44.5 accepts=7.8 target_after=10.9 shape1_after=535.6 | specializations: _carries=12 _parameter_carries=5 _accepts=108 _conversion_target=16 _converted=13 _seeded_into_pinned=10
+noinfer static load=346.1 shape1=543.2 apply1=68.9 shape2=339.0 shape3=308.5
+noinfer dynamic load=341.4 shape1=401.9 shape2=232.9 shape3=175.9 shape1_again=0.1
+noinfer attr carries=22.9 accepts=8.8 target_after=11.6 shape1_after=519.4 | specializations: _carries=1 _parameter_carries=2 _accepts=108 _conversion_target=16 _converted=13 _seeded_into_pinned=10
+head static load=375.8 shape1=650.5 apply1=66.5 shape2=299.1 shape3=264.0
+head dynamic load=307.4 shape1=571.7 shape2=331.1 shape3=169.5 shape1_again=0.1
+head attr carries=44.3 accepts=7.8 target_after=10.7 shape1_after=571.9 | specializations: _carries=12 _parameter_carries=5 _accepts=108 _conversion_target=16 _converted=13 _seeded_into_pinned=10
+noinfer static load=428.7 shape1=517.5 apply1=59.5 shape2=311.0 shape3=258.6
+noinfer dynamic load=320.2 shape1=442.8 shape2=270.1 shape3=190.9 shape1_again=0.1
+noinfer attr carries=22.2 accepts=7.7 target_after=10.0 shape1_after=507.8 | specializations: _carries=1 _parameter_carries=2 _accepts=108 _conversion_target=16 _converted=13 _seeded_into_pinned=10
+head static load=379.1 shape1=556.8 apply1=69.3 shape2=305.3 shape3=265.9
+head dynamic load=304.1 shape1=426.7 shape2=249.9 shape3=176.2 shape1_again=0.1
+head attr carries=46.8 accepts=8.6 target_after=12.9 shape1_after=557.7 | specializations: _carries=12 _parameter_carries=5 _accepts=108 _conversion_target=16 _converted=13 _seeded_into_pinned=10
+noinfer static load=356.9 shape1=542.1 apply1=59.5 shape2=305.8 shape3=264.9
+noinfer dynamic load=302.1 shape1=419.0 shape2=241.0 shape3=185.5 shape1_again=0.2
+noinfer attr carries=40.3 accepts=12.7 target_after=17.9 shape1_after=787.1 | specializations: _carries=1 _parameter_carries=2 _accepts=108 _conversion_target=16 _converted=13 _seeded_into_pinned=10
+head static load=501.8 shape1=561.6 apply1=59.8 shape2=304.0 shape3=300.9
+head dynamic load=309.4 shape1=820.1 shape2=369.1 shape3=191.7 shape1_again=0.1
+head attr carries=47.4 accepts=11.0 target_after=11.9 shape1_after=546.4 | specializations: _carries=12 _parameter_carries=5 _accepts=108 _conversion_target=16 _converted=13 _seeded_into_pinned=10
+noinfer static load=351.4 shape1=524.9 apply1=59.6 shape2=286.2 shape3=266.6
+noinfer dynamic load=310.7 shape1=376.4 shape2=218.3 shape3=170.4 shape1_again=0.1
+noinfer attr carries=27.6 accepts=8.4 target_after=11.2 shape1_after=494.6 | specializations: _carries=1 _parameter_carries=2 _accepts=108 _conversion_target=16 _converted=13 _seeded_into_pinned=10
+head static load=290.1 shape1=545.7 apply1=56.3 shape2=288.3 shape3=260.1
+head dynamic load=288.9 shape1=405.3 shape2=238.7 shape3=165.0 shape1_again=0.1
+head attr carries=50.3 accepts=8.5 target_after=11.5 shape1_after=540.4 | specializations: _carries=12 _parameter_carries=5 _accepts=108 _conversion_target=16 _converted=13 _seeded_into_pinned=10
+noinfer static load=295.5 shape1=505.9 apply1=58.6 shape2=276.3 shape3=258.7
+noinfer dynamic load=288.0 shape1=375.3 shape2=223.5 shape3=168.0 shape1_again=0.1
+noinfer attr carries=21.5 accepts=7.9 target_after=10.4 shape1_after=497.0 | specializations: _carries=1 _parameter_carries=2 _accepts=108 _conversion_target=16 _converted=13 _seeded_into_pinned=10
+head static load=329.9 shape1=541.8 apply1=57.0 shape2=289.3 shape3=253.8
+head dynamic load=302.3 shape1=405.3 shape2=237.7 shape3=164.7 shape1_again=0.1
+head attr carries=44.6 accepts=8.2 target_after=11.0 shape1_after=513.4 | specializations: _carries=12 _parameter_carries=5 _accepts=108 _conversion_target=16 _converted=13 _seeded_into_pinned=10
+noinfer static load=314.4 shape1=508.5 apply1=58.2 shape2=276.4 shape3=259.1
+noinfer dynamic load=292.2 shape1=373.4 shape2=222.6 shape3=165.0 shape1_again=0.1
+noinfer attr carries=21.1 accepts=8.0 target_after=10.3 shape1_after=497.8 | specializations: _carries=1 _parameter_carries=2 _accepts=108 _conversion_target=16 _converted=13 _seeded_into_pinned=10
+done
