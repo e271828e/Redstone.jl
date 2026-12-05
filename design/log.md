@@ -24271,18 +24271,20 @@ seed both go through that location. The bundled rulings:
   follows the activation scalar, at any depth, in a root input no
   consumer pins.
 - A leaf that does not follow the scalar is `:unseedable`. The refusal
-  holds the step into the part that keeps its type and the type that
-  fixes it, or the root input's type where the whole cell keeps its
-  type.
+  holds the type that fixes the leaf and the steps from it to the part
+  that keeps its type, or the root input's type where the whole cell
+  keeps its type. A tuple or a `NamedTuple` fixes nothing, so the type
+  that fixes the leaf is the nearest struct that holds it, or the root
+  input's type.
 - The pinning meet is checked before the leaf, so a pinned root input is
   refused naming its consumer whatever the tap's address.
 - A seed perturbs one stored component, and nothing restores an
   invariant of the value's type. The column is the derivative with
   respect to that component.
 - A tuple takes one index step, within its length.
-- Every leaf the walk lays out has exactly one address, and every name
-  the framework prints for a leaf resolves as a leaf address. A tuple's
-  element is spelled `[i]`.
+- Every leaf the walk lays out has exactly one address. Every name the
+  framework prints for a leaf whose field names are identifiers resolves
+  as a leaf address. A tuple's element is spelled `[i]`.
 - A seed site's identity is its location, so two spellings of one slot
   are one site.
 
@@ -24340,10 +24342,21 @@ there, and so does every leaf of a struct with no type parameter. The
 pinning meet runs first, because a pinned cell keeps its declared type
 too and the later check would refuse it without naming the consumer.
 
+The refusal names the type a user can change. A tuple or a `NamedTuple`
+takes its type from its elements, so `Tuple{T,Float64}` changes with the
+scalar even though its second element does not. The first part along
+the chain that keeps its type is then the leaf, and the tuple it sits in
+would be named with both elements at `Float64`. The struct that declares
+the tuple is the one that fixes the leaf, so the refusal names it and
+spells the steps from it, as `.t[2]`.
+
 A tuple's element had no address. An index step was refused on a tuple,
 a `.name` step needs a field named by a symbol, and the naming walk
 spelled the element `q.2`, which no selector took. One index step gives
-it the address the names now print.
+it the address the names now print. A field name that is no identifier,
+as a `NamedTuple`'s `Symbol("x.y")` or a struct field declared
+`var"a b"`, prints a name no selector parses. The walk stores such a
+field, and whether the build refuses it is open.
 
 Trim is unchanged. Its decisions enter as whole values through the
 condition's entry ([D-509][d-509]) and never reach a seed site.

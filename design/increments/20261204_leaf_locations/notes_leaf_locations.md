@@ -854,3 +854,24 @@ user's rulings:
   function-typed field at depth is refused as `IllegalPortType`, its
   message calling the whole type "an opaque leaf" with no position.
   Proposed: a loose fix, recorded in `pending.md`.
+
+## 23. The rulings on the review, 2026-12-05
+
+The user ratified section 22's proposals for F2 and F5, and with them the
+rest.
+
+- **F2.** The refusal names the type that fixes the leaf and the steps
+  from it. A tuple or a `NamedTuple` fixes nothing, so the type named is
+  the nearest struct that holds the leaf, or the root input's type. D-510
+  is edited in place, since it is unpushed and this increment's own, as
+  the condition-entry increment edited D-509. Its bullet, its Rationale,
+  and Appendix C's `:unseedable` say so.
+- **F5.** D-510 and §14.4 claim a resolving name only where the leaf's
+  field names are identifiers. Whether the build refuses another name is
+  an item of `../../pending.md`.
+- **F1, F3, F4, F6 and F7** are fixed as proposed. F8 stays as it is. The
+  aside is a loose fix in `../../pending.md`.
+
+The docs land first. A fresh fixer then fixes F1 to F4 and F6 in a
+scratch worktree, and the coordinator lands its patch with F7 as one
+commit.

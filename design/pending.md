@@ -201,6 +201,20 @@ breaking user code, and each may benefit from user feedback first.
   the inspector reads, so it takes a ruling beside D-433 and the
   inspector's reader with it. The ruling is R9 of
   `design/increments/20261204_leaf_locations/notes_leaf_locations.md`.
+- **A field name that is no identifier** (§14.4, D-510). A `NamedTuple`
+  port whose field name is `Symbol("x.y")`, or a struct field declared
+  `var"a b"`, builds and reads whole, and `leaf_names` prints a name no
+  selector parses. D-510 claims a resolving name only where the field
+  names are identifiers. The question is whether the build refuses such a
+  field, or the address grammar quotes it. Finding F5 of section 22 of
+  `design/increments/20261204_leaf_locations/notes_leaf_locations.md`.
+- **A function-typed field at depth of a root input** (§4.3, D-237,
+  D-507). The leaf locations' cold reviewer saw such a root input refused
+  as `IllegalPortType` with a message that calls the whole type an opaque
+  leaf and names no position. The coordinator has not reproduced it. A
+  loose fix: probe the message, then name the position as
+  `unstorable_position` does. The aside of section 22 of
+  `design/increments/20261204_leaf_locations/notes_leaf_locations.md`.
 - **An unpinned `Ptr` producer wired into a `Pinned` entry** (§8.2,
   D-507). The build raises an `InternalInvariant` from `_walking_leaf`,
   since the wire pass runs ahead of placement's `:primitive` refusal. A

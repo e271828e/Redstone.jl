@@ -13915,8 +13915,9 @@ with one index within its length ([D-510][d-510]). A vector leaf thereby yields
 named scalars. **Any other static array is a struct to the selectors and to
 the descriptor** ([§13.9][s13-9], [D-507][d-507]). A `.name` step reaches a field of a
 `FieldVector` subtype, and an index step is refused there. **Every leaf has
-exactly one address**, and every name the framework prints for a leaf resolves
-as a leaf address ([D-510][d-510]). A step never
+exactly one address** ([D-510][d-510]). Every name the framework prints for a leaf
+resolves as a leaf address where the leaf's field names are identifiers. A
+step never
 enters an [opaque leaf](#g-opaque-leaf) (a field handle, a `Symbol` or an
 `SArray` of elements that are not isbits), which is read whole. **`get_deriv`, and `get_state` on the continuous
 tier, take at most an index step**, since a continuous state field is flat ([§7.1][s7-1],
@@ -16795,9 +16796,11 @@ activation):
   - `:duplicate_site`, with the earlier tap's label;
   - `:unseedable`. A seeded tap's leaf is a `Float64` that follows the
     activation scalar ([D-510][d-510]). A leaf of another real type is in hand. For a
-    leaf that does not follow the scalar, the step into the part that keeps
-    its type and the type that fixes it are in hand, or the root input's type
-    where the whole cell keeps it. A declaredly unseedable root input is the
+    leaf that does not follow the scalar, the type that fixes it and the
+    steps from that type to the part that keeps its type are in hand, or the
+    root input's type where the whole cell keeps it. A tuple or a
+    `NamedTuple` fixes nothing, so the type in hand is the nearest struct
+    that holds the leaf. A declaredly unseedable root input is the
     same reason, with each pinning consumer's path, tier and `u_types` entry.
 - **`TrimProblemInvalid`** ([§14.7][s14-7], [§14.8][s14-8]). Error · service
   · collected. The offending `TrimProblem` field, or the `residuals` or
