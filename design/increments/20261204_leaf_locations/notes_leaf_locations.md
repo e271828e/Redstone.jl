@@ -489,3 +489,34 @@ reworded message with its rendering test, the cause of the 50 ms with a
 figure and a candidate workload line kept outside the patch, the test of
 a tuple's index step on an `s` field, the examples runner, and the gate
 once more.
+
+## 14. The round's checks, 2026-12-05
+
+The docs amendment the user read as `amendment_draft.md` landed as
+`4a410a36`, with the entry numbered D-510. The prototyper returned the
+five checks of section 13, its context at 416k tokens.
+
+- **R7.** The clause reads "`FixedField{Float64}` fixes the type of
+  `.c`, which stays as declared at the seeded scalar, so it takes no
+  seed", and the clause with no step takes the same voice. The payload
+  is unchanged.
+- **R5.** The cause is found, and no precompile line cures it.
+  `_location` and `_leaves_before` specialize on the cell's type, so the
+  first location of each new cell type compiles its own copy, about
+  68 ms on the wide bundle. Warming `_location` on an unrelated type
+  leaves the first by-hand `gather` at 0.235 s. Warming it on the wide
+  cell brings it to 0.169 s, against master's 0.179 s. The candidate
+  fix is `@nospecialize` on both functions' type and chain arguments,
+  kept as `p07_nospecialize.patch` and not applied. In a scratch copy
+  with it the first `gather` took 0.178 s to 0.208 s over three fresh
+  processes, the first read of a new sub-value 0.008 s against 0.027 s,
+  and the `precompile`, `readers` and `linearize` runners passed. The
+  probe is `p07_location_warm.jl` with its output beside it.
+- **R14.** A test reads `t[1]`, `t[2][1]` and `t[2]` on an `s` field,
+  compiled and by hand, on the fixture `TupleStore`.
+- **The examples runner** passed, 344 of 344.
+- **The gate** passed again at 12192 assertions, against 12023 at the
+  tip. Its log is `gate_proto2.log`.
+
+The worktree's diff now stands at 13 files, 520 lines added and 160
+removed. The ruling on `@nospecialize` awaits the user.
