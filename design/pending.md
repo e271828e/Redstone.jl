@@ -49,9 +49,10 @@ item changes what the spec says, the spec edit is part of the item.
   `about`. That increment's record is
   `design/increments/20261204_condition_entry/notes_condition_entry.md`.
   Stage reached: the docs landed as `4a410a36` with D-510 and the code as
-  `d5b1904b`, the review's findings are ruled, and their docs landed as
-  `fddbb265`. A fixer works in `../Redstone.jl-worktrees/leaf_locations_fix`.
-  The fix commit, the delta check and the push are left. The
+  `d5b1904b`, and the review's fixes as `fddbb265`, `712c4d80` and
+  `8c65300a`. The reviewer checks the delta in
+  `../Redstone.jl-worktrees/leaf_locations_review`. The user's diff check,
+  the push and the scratch are left. The
   record is
   `design/increments/20261204_leaf_locations/notes_leaf_locations.md`. It
   precedes the API audit, whose friction review would meet a struct root

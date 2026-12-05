@@ -917,3 +917,14 @@ in `../Redstone.jl-worktrees/leaf_locations_fix_probes/`.
   ruling has it. The message then names a tuple, as F2's complaint did,
   but no struct holds the leaf to name instead. It stays as built.
 - **F6's correction** is recorded here.
+
+## 25. The fix commit, 2026-12-05
+
+The coordinator applied `fix/leaf_locations_fix.patch` to the real tree
+on top of `02b72f3a`, which holds another session's loose fix to
+`_carries` in `src/conditions.jl` (`23216bc4`). It fixed the code map's
+sentence on `_fixed_part` and F7's. The gate passed at 12202 of 12202 on
+the real tree (`fix/gate.log`). The fix commit is `8c65300a`.
+
+The reviewer is resumed for the delta check over `fddbb265`, `712c4d80`
+and `8c65300a`, its worktree moved to `8c65300a`.
