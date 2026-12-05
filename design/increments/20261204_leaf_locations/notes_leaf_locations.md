@@ -279,3 +279,76 @@ The two increments use one mechanism. The condition-entry increment
 drops the `_embed` before the operating point's write (U5), so every
 write the store makes lifts a `Float64` leaf by storing it into a typed
 slot. The direct seed of section 2 is the one-leaf form of that write.
+
+## 10. What the prototype must show
+
+The coordinator's own list, drawn from sections 2 and 5 on 2026-12-05 by
+the session `redstone-jl-e5`. No ruling stands behind it, and the
+readings round may change it. Section 2's proposal is the working shape,
+and each of its points comes back as a reading.
+
+**The location.**
+
+- One function gives a sub-value's place from the cell's type and a
+  resolved chain. Reads and seeds both use it, and nothing else counts
+  leaves for them.
+- It agrees with the generated gather. For every fixture type and every
+  name `leaf_names` prints, the direct read returns the leaf a gather of
+  the whole cell holds under that name. One fixture mixes leaf types, so
+  a place counted in walk order, where the rank within the leaf's type
+  is due, reads the wrong slot.
+
+**The read.**
+
+- A signal read whose chain ends on a scalar is one load. One that ends
+  on a sub-value gathers that sub-value's leaves alone.
+- The state and derivative reads take the same form on their buffers.
+- A logged snapshot's column and the by-hand `gather` read through the
+  same location.
+- A discrete store's read stays as on master.
+
+**The seed.**
+
+- A seed is one store into one slot, and no constructor runs.
+  `CountedPair` seeded by field gives `DUAL_CONSTRUCTIONS[] == 0`.
+- A root input of a normalizing type that feeds a pass-through, seeded
+  at two of its fields, gives the identity block, in either order of the
+  taps. The other increment's probe `s01_read_effects` is the case.
+- A `Float64` leaf that follows the scalar takes a seed at any depth of
+  a root input: `LeafPose`'s `v[2]` and `m[1,2]`, a struct inside a
+  struct, a tuple's element, a `NamedTuple`'s field and a
+  `FieldVector`'s field.
+- The same holds under `about` with a constant struct root input,
+  through the condition's entry.
+- A leaf that does not follow the scalar is refused: a field fixed at
+  `Float64` inside a parametric struct, a real of another type, and a
+  sub-value that is no scalar.
+- A pinned root input is refused naming its consumer, on a `FieldVector`
+  tapped by field.
+- Two taps of one slot are `:duplicate_site`, whatever their spelling.
+
+**The grammar and the names.**
+
+- A tuple takes one index step, within its length. A `NamedTuple` takes
+  a `.name` step.
+- `leaf_names` spells a tuple's element as a selector does. So does
+  every diagnostic that names a position, the one the no-constructors
+  increment handed on among them.
+- Every name `leaf_names` prints for every fixture type parses and
+  resolves to that leaf.
+
+**Measurements.**
+
+- The reads a device's binding runs and `gather_reads` stay at 0 B.
+- The seeded write allocates no more than on master.
+- The first call of a nested read on a wide bundle, direct against
+  rebuilt, and the first build, each in a fresh process through the real
+  entry point.
+- The precompile workload is green.
+
+**Mutants.** Each turns a named test red: the place counted in walk
+order, a seed written by rebuilding the cell, the scalar check dropped
+for a field fixed at `Float64`, a tuple's index step refused, and the
+duplicate's key taken from the spelling. A sixth, a read that gathers
+the whole cell and steps, changes no result once a rebuild is inert. The
+prototyper says what pins it, or names it a survivor with its reason.
