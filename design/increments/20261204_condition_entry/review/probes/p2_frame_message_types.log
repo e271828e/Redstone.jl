@@ -1,0 +1,40 @@
+m Vector{Int} <- [1.5] [m]                         DeclarationOnWrongTier; IllegalStoreField; IllegalStoreField
+    msg: DiagnosticError: 3 diagnostics
+  DeclarationOnWrongTier: `c`: `m_init` is declared in the continuous-tier form, but this component's other declarations announce the discrete tier (§8.2)
+  IllegalStoreField: `c`: `s_init` field `p::Vector{Int64}` is not a store value — store values are isbits or `Symbol`s; text and bulk data belong on the component instance (§7.3)
+  IllegalStoreField: `c`: `m_init`
+m Vector{Int} <- [1.5] [s]                         DeclarationOnWrongTier; IllegalStoreField; IllegalStoreField
+    msg: DiagnosticError: 3 diagnostics
+  DeclarationOnWrongTier: `c`: `m_init` is declared in the continuous-tier form, but this component's other declarations announce the discrete tier (§8.2)
+  IllegalStoreField: `c`: `s_init` field `p::Vector{Int64}` is not a store value — store values are isbits or `Symbol`s; text and bulk data belong on the component instance (§7.3)
+  IllegalStoreField: `c`: `m_init`
+m Opt <- ("a", 1.5) [m]                            DeclarationOnWrongTier; IllegalStoreField; IllegalStoreField
+    msg: DiagnosticError: 3 diagnostics
+  DeclarationOnWrongTier: `c`: `m_init` is declared in the continuous-tier form, but this component's other declarations announce the discrete tier (§8.2)
+  IllegalStoreField: `c`: `s_init` field `p::Main.P2.Opt` is not a store value — store values are isbits or `Symbol`s; text and bulk data belong on the component instance (§7.3)
+  IllegalStoreField: `c`: `m_init` f
+m Opt <- ("a", 1.5) [s]                            DeclarationOnWrongTier; IllegalStoreField; IllegalStoreField
+    msg: DiagnosticError: 3 diagnostics
+  DeclarationOnWrongTier: `c`: `m_init` is declared in the continuous-tier form, but this component's other declarations announce the discrete tier (§8.2)
+  IllegalStoreField: `c`: `s_init` field `p::Main.P2.Opt` is not a store value — store values are isbits or `Symbol`s; text and bulk data belong on the component instance (§7.3)
+  IllegalStoreField: `c`: `m_init` f
+m Some{Any} <- Some(1)  [m]                        DeclarationOnWrongTier; IllegalStoreField; IllegalStoreField
+    msg: DiagnosticError: 3 diagnostics
+  DeclarationOnWrongTier: `c`: `m_init` is declared in the continuous-tier form, but this component's other declarations announce the discrete tier (§8.2)
+  IllegalStoreField: `c`: `s_init` field `p::Some{Any}` is not a store value — store values are isbits or `Symbol`s; text and bulk data belong on the component instance (§7.3)
+  IllegalStoreField: `c`: `m_init` fie
+m Some{Any} <- Some(1)  [s]                        DeclarationOnWrongTier; IllegalStoreField; IllegalStoreField
+    msg: DiagnosticError: 3 diagnostics
+  DeclarationOnWrongTier: `c`: `m_init` is declared in the continuous-tier form, but this component's other declarations announce the discrete tier (§8.2)
+  IllegalStoreField: `c`: `s_init` field `p::Some{Any}` is not a store value — store values are isbits or `Symbol`s; text and bulk data belong on the component instance (§7.3)
+  IllegalStoreField: `c`: `m_init` fie
+m Vector{Union{Nothing,Float64}} <- Union[Dual] [m] DeclarationOnWrongTier; IllegalStoreField; IllegalStoreField
+    msg: DiagnosticError: 3 diagnostics
+  DeclarationOnWrongTier: `c`: `m_init` is declared in the continuous-tier form, but this component's other declarations announce the discrete tier (§8.2)
+  IllegalStoreField: `c`: `s_init` field `p::Vector{Union{Nothing, Float64}}` is not a store value — store values are isbits or `Symbol`s; text and bulk data belong on the component instance (§7.3)
+  IllegalStoreFi
+m Vector{Union{Nothing,Float64}} <- Union[Dual] [s] DeclarationOnWrongTier; IllegalStoreField; IllegalStoreField
+    msg: DiagnosticError: 3 diagnostics
+  DeclarationOnWrongTier: `c`: `m_init` is declared in the continuous-tier form, but this component's other declarations announce the discrete tier (§8.2)
+  IllegalStoreField: `c`: `s_init` field `p::Vector{Union{Nothing, Float64}}` is not a store value — store values are isbits or `Symbol`s; text and bulk data belong on the component instance (§7.3)
+  IllegalStoreFi

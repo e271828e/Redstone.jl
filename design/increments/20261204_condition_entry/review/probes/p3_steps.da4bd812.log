@@ -1,0 +1,284 @@
+Tuple (d,1.0) into (0.0,0.0) [u @ F64]                       AGREE UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Tuple{Float64, Float64}, cause=MethodError)
+Tuple (d,1.0) into (0.0,0.0) [x @ F64]                       AGREE UserCodeFraming(fn=convert, store=x, field=p, face=nothing, inner=StaticArraysCore.SVector{2, Float64}, cause=MethodError)
+Tuple (d,1.0) into (0.0,0.0) [m @ F64]                       AGREE UserCodeFraming(fn=convert, store=m, field=q, face=nothing, inner=Tuple{Float64, Float64}, cause=MethodError)
+Tuple (d,1.0) into (0.0,0.0) [s @ F64]                       AGREE UserCodeFraming(fn=convert, store=s, field=p, face=nothing, inner=Tuple{Float64, Float64}, cause=MethodError)
+Tuple (d,1.0) into (0.0,0.0) [u @ D8]                        AGREE Tuple{D8, D8} (Dual{Nothing}(2.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0), Dual{Nothing}(1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0))
+Tuple (d,1.0) into (0.0,0.0) [x @ D8]                        AGREE SVector{2, D8} D8[Dual{Nothing}(2.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0), Dual{Nothing}(1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)]
+Tuple (d,1.0) into (0.0,0.0) [m @ D8]                        AGREE ConditionResolution(:unconvertible, declared=Tuple{Float64, Float64})
+Tuple (d,1.0) into (0.0,0.0) [s @ D8]                        AGREE ConditionResolution(:unconvertible, declared=Tuple{Float64, Float64})
+Tuple (1, 2.0) const into (0.0,0.0) [u @ F64]                AGREE Tuple{Float64, Float64} (1.0, 2.0)
+Tuple (1, 2.0) const into (0.0,0.0) [x @ F64]                AGREE SVector{2, Float64} [1.0, 2.0]
+Tuple (1, 2.0) const into (0.0,0.0) [m @ F64]                AGREE Tuple{Float64, Float64} (1.0, 2.0)
+Tuple (1, 2.0) const into (0.0,0.0) [s @ F64]                AGREE Tuple{Float64, Float64} (1.0, 2.0)
+Tuple (1, 2.0) const into (0.0,0.0) [u @ D8]                 AGREE Tuple{D8, D8} (Dual{Nothing}(1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0), Dual{Nothing}(2.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0))
+Tuple (1, 2.0) const into (0.0,0.0) [x @ D8]                 AGREE SVector{2, D8} D8[Dual{Nothing}(1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0), Dual{Nothing}(2.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)]
+Tuple (1, 2.0) const into (0.0,0.0) [m @ D8]                 AGREE Tuple{Float64, Float64} (1.0, 2.0)
+Tuple (1, 2.0) const into (0.0,0.0) [s @ D8]                 AGREE Tuple{Float64, Float64} (1.0, 2.0)
+NT (a=d,b=1.0) [u @ F64]                                     AGREE UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=@NamedTuple{a::Float64, b::Float64}, cause=MethodError)
+NT (a=d,b=1.0) [x @ F64]                                     AGREE UserCodeFraming(fn=convert, store=x, field=p, face=nothing, inner=StaticArraysCore.SVector{2, Float64}, cause=MethodError)
+NT (a=d,b=1.0) [m @ F64]                                     AGREE UserCodeFraming(fn=convert, store=m, field=q, face=nothing, inner=@NamedTuple{a::Float64, b::Float64}, cause=MethodError)
+NT (a=d,b=1.0) [s @ F64]                                     AGREE UserCodeFraming(fn=convert, store=s, field=p, face=nothing, inner=@NamedTuple{a::Float64, b::Float64}, cause=MethodError)
+NT (a=d,b=1.0) [u @ D8]                                      AGREE @NamedTuple{a::D8, b::D8} (a = Dual{Nothing}(2.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0), b = Dual{Nothing}(1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0))
+NT (a=d,b=1.0) [x @ D8]                                      AGREE SVector{2, D8} D8[Dual{Nothing}(2.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0), Dual{Nothing}(1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)]
+NT (a=d,b=1.0) [m @ D8]                                      AGREE ConditionResolution(:unconvertible, declared=@NamedTuple{a::Float64, b::Float64})
+NT (a=d,b=1.0) [s @ D8]                                      AGREE ConditionResolution(:unconvertible, declared=@NamedTuple{a::Float64, b::Float64})
+NT reordered (b=1.0,a=2.0) [u @ F64]                         AGREE ConditionResolution(:unconvertible, declared=@NamedTuple{a::Float64, b::Float64})
+NT reordered (b=1.0,a=2.0) [x @ F64]                         AGREE SVector{2, Float64} [1.0, 2.0]
+NT reordered (b=1.0,a=2.0) [m @ F64]                         AGREE ConditionResolution(:unconvertible, declared=@NamedTuple{a::Float64, b::Float64})
+NT reordered (b=1.0,a=2.0) [s @ F64]                         AGREE ConditionResolution(:unconvertible, declared=@NamedTuple{a::Float64, b::Float64})
+NT reordered (b=1.0,a=2.0) [u @ D8]                          AGREE ConditionResolution(:unconvertible, declared=@NamedTuple{a::Float64, b::Float64})
+NT reordered (b=1.0,a=2.0) [x @ D8]                          AGREE SVector{2, D8} D8[Dual{Nothing}(1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0), Dual{Nothing}(2.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)]
+NT reordered (b=1.0,a=2.0) [m @ D8]                          AGREE ConditionResolution(:unconvertible, declared=@NamedTuple{a::Float64, b::Float64})
+NT reordered (b=1.0,a=2.0) [s @ D8]                          AGREE ConditionResolution(:unconvertible, declared=@NamedTuple{a::Float64, b::Float64})
+NT reordered (b=1.0,a=d) [u @ F64]                           AGREE ConditionResolution(:unconvertible, declared=@NamedTuple{a::Float64, b::Float64})
+NT reordered (b=1.0,a=d) [x @ F64]                           AGREE UserCodeFraming(fn=convert, store=x, field=p, face=nothing, inner=StaticArraysCore.SVector{2, Float64}, cause=MethodError)
+NT reordered (b=1.0,a=d) [m @ F64]                           AGREE ConditionResolution(:unconvertible, declared=@NamedTuple{a::Float64, b::Float64})
+NT reordered (b=1.0,a=d) [s @ F64]                           AGREE ConditionResolution(:unconvertible, declared=@NamedTuple{a::Float64, b::Float64})
+NT reordered (b=1.0,a=d) [u @ D8]                            AGREE ConditionResolution(:unconvertible, declared=@NamedTuple{a::ForwardDiff.Dual{Nothing, Float64, 8}, b::ForwardDiff.Dual{Nothing, Float64, 8}})
+NT reordered (b=1.0,a=d) [x @ D8]                            AGREE SVector{2, D8} D8[Dual{Nothing}(1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0), Dual{Nothing}(2.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)]
+NT reordered (b=1.0,a=d) [m @ D8]                            AGREE ConditionResolution(:unconvertible, declared=@NamedTuple{a::Float64, b::Float64})
+NT reordered (b=1.0,a=d) [s @ D8]                            AGREE ConditionResolution(:unconvertible, declared=@NamedTuple{a::Float64, b::Float64})
+NT int (a=1,b=2.0) [u @ F64]                                 AGREE @NamedTuple{a::Float64, b::Float64} (a = 1.0, b = 2.0)
+NT int (a=1,b=2.0) [x @ F64]                                 AGREE SVector{2, Float64} [1.0, 2.0]
+NT int (a=1,b=2.0) [m @ F64]                                 AGREE @NamedTuple{a::Float64, b::Float64} (a = 1.0, b = 2.0)
+NT int (a=1,b=2.0) [s @ F64]                                 AGREE @NamedTuple{a::Float64, b::Float64} (a = 1.0, b = 2.0)
+NT int (a=1,b=2.0) [u @ D8]                                  AGREE @NamedTuple{a::D8, b::D8} (a = Dual{Nothing}(1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0), b = Dual{Nothing}(2.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0))
+NT int (a=1,b=2.0) [x @ D8]                                  AGREE SVector{2, D8} D8[Dual{Nothing}(1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0), Dual{Nothing}(2.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)]
+NT int (a=1,b=2.0) [m @ D8]                                  AGREE @NamedTuple{a::Float64, b::Float64} (a = 1.0, b = 2.0)
+NT int (a=1,b=2.0) [s @ D8]                                  AGREE @NamedTuple{a::Float64, b::Float64} (a = 1.0, b = 2.0)
+Outer{Float64} const [u @ F64]                               AGREE Outer{Float64} Outer{Float64}(RPose{Float64}([0.1, 0.2, 0.3], [1.0 3.0; 2.0 4.0]), 0.5)
+Outer{Float64} const [x @ F64]                               AGREE SVector{2, Float64} [1.0, 2.0]
+Outer{Float64} const [m @ F64]                               AGREE Outer{Float64} Outer{Float64}(RPose{Float64}([0.1, 0.2, 0.3], [1.0 3.0; 2.0 4.0]), 0.5)
+Outer{Float64} const [s @ F64]                               AGREE Outer{Float64} Outer{Float64}(RPose{Float64}([0.1, 0.2, 0.3], [1.0 3.0; 2.0 4.0]), 0.5)
+Outer{Float64} const [u @ D8]                                AGREE Outer{D8} Outer{D8}(RPose{D8}(D8[Dual{Nothing}(0.1,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0), Dual{Nothing}(0.2,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0), Dual{Nothing}(0.3,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)], D8[Dual{Nothing}(1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0) Dual{Nothing}(3.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0); Dual{Nothing}(2.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0) Dual{Nothing}(4.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)]), Dual{Nothing}(0.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0))
+Outer{Float64} const [x @ D8]                                AGREE SVector{2, D8} D8[Dual{Nothing}(1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0), Dual{Nothing}(2.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)]
+Outer{Float64} const [m @ D8]                                AGREE Outer{Float64} Outer{Float64}(RPose{Float64}([0.1, 0.2, 0.3], [1.0 3.0; 2.0 4.0]), 0.5)
+Outer{Float64} const [s @ D8]                                AGREE Outer{Float64} Outer{Float64}(RPose{Float64}([0.1, 0.2, 0.3], [1.0 3.0; 2.0 4.0]), 0.5)
+Outer mixed {Pose{Float64}, w=d} (no such type) [u @ F64]    AGREE ConditionResolution(:unconvertible, declared=Main.P3.Outer{Float64})
+Outer mixed {Pose{Float64}, w=d} (no such type) [u @ D8]     AGREE ConditionResolution(:unconvertible, declared=Main.P3.Outer{ForwardDiff.Dual{Nothing, Float64, 8}})
+Tagged{2,Float64} [u @ F64]                                  AGREE Tagged{2, Float64} Tagged{2, Float64}([3.0, 4.0])
+Tagged{2,Float64} [x @ F64]                                  AGREE SVector{2, Float64} [1.0, 2.0]
+Tagged{2,Float64} [m @ F64]                                  AGREE Tagged{2, Float64} Tagged{2, Float64}([3.0, 4.0])
+Tagged{2,Float64} [s @ F64]                                  AGREE Tagged{2, Float64} Tagged{2, Float64}([3.0, 4.0])
+Tagged{2,Float64} [u @ D8]                                   AGREE Tagged{2, D8} Tagged{2, D8}(D8[Dual{Nothing}(3.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0), Dual{Nothing}(4.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)])
+Tagged{2,Float64} [x @ D8]                                   AGREE SVector{2, D8} D8[Dual{Nothing}(1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0), Dual{Nothing}(2.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)]
+Tagged{2,Float64} [m @ D8]                                   AGREE Tagged{2, Float64} Tagged{2, Float64}([3.0, 4.0])
+Tagged{2,Float64} [s @ D8]                                   AGREE Tagged{2, Float64} Tagged{2, Float64}([3.0, 4.0])
+Tagged{2,Float64} <- Tagged{2,Int} [u @ F64]                 AGREE ConditionResolution(:unconvertible, declared=Main.P3.Tagged{2, Float64})
+Tagged{2,Float64} <- Tagged{2,Int} [x @ F64]                 AGREE SVector{2, Float64} [1.0, 2.0]
+Tagged{2,Float64} <- Tagged{2,Int} [m @ F64]                 AGREE ConditionResolution(:unconvertible, declared=Main.P3.Tagged{2, Float64})
+Tagged{2,Float64} <- Tagged{2,Int} [s @ F64]                 AGREE ConditionResolution(:unconvertible, declared=Main.P3.Tagged{2, Float64})
+Tagged{2,Float64} <- Tagged{2,Int} [u @ D8]                  AGREE ConditionResolution(:unconvertible, declared=Main.P3.Tagged{2, Float64})
+Tagged{2,Float64} <- Tagged{2,Int} [x @ D8]                  AGREE SVector{2, D8} D8[Dual{Nothing}(1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0), Dual{Nothing}(2.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)]
+Tagged{2,Float64} <- Tagged{2,Int} [m @ D8]                  AGREE ConditionResolution(:unconvertible, declared=Main.P3.Tagged{2, Float64})
+Tagged{2,Float64} <- Tagged{2,Int} [s @ D8]                  AGREE ConditionResolution(:unconvertible, declared=Main.P3.Tagged{2, Float64})
+Boxed{SVector{2,F64}} const [u @ F64]                        AGREE Boxed{SVector{2, Float64}} Boxed{SVector{2, Float64}}([3.0, 4.0])
+Boxed{SVector{2,F64}} const [x @ F64]                        AGREE ConditionResolution(:unconvertible, declared=StaticArraysCore.SVector{2, Float64})
+Boxed{SVector{2,F64}} const [m @ F64]                        AGREE Boxed{SVector{2, Float64}} Boxed{SVector{2, Float64}}([3.0, 4.0])
+Boxed{SVector{2,F64}} const [s @ F64]                        AGREE Boxed{SVector{2, Float64}} Boxed{SVector{2, Float64}}([3.0, 4.0])
+Boxed{SVector{2,F64}} const [u @ D8]                         AGREE Boxed{SVector{2, D8}} Boxed{SVector{2, D8}}(D8[Dual{Nothing}(3.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0), Dual{Nothing}(4.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)])
+Boxed{SVector{2,F64}} const [x @ D8]                         AGREE ConditionResolution(:unconvertible, declared=StaticArraysCore.SVector{2, Float64})
+Boxed{SVector{2,F64}} const [m @ D8]                         AGREE Boxed{SVector{2, Float64}} Boxed{SVector{2, Float64}}([3.0, 4.0])
+Boxed{SVector{2,F64}} const [s @ D8]                         AGREE Boxed{SVector{2, Float64}} Boxed{SVector{2, Float64}}([3.0, 4.0])
+Boxed{SVector{2,F64}} <- Boxed{SVector{2,D8}} [u @ F64]      AGREE ConditionResolution(:unconvertible, declared=Main.P3.Boxed{StaticArraysCore.SVector{2, Float64}})
+Boxed{SVector{2,F64}} <- Boxed{SVector{2,D8}} [x @ F64]      AGREE UserCodeFraming(fn=convert, store=x, field=p, face=nothing, inner=StaticArraysCore.SVector{2, Float64}, cause=MethodError)
+Boxed{SVector{2,F64}} <- Boxed{SVector{2,D8}} [m @ F64]      AGREE ConditionResolution(:unconvertible, declared=Main.P3.Boxed{StaticArraysCore.SVector{2, Float64}})
+Boxed{SVector{2,F64}} <- Boxed{SVector{2,D8}} [s @ F64]      AGREE ConditionResolution(:unconvertible, declared=Main.P3.Boxed{StaticArraysCore.SVector{2, Float64}})
+Boxed{SVector{2,F64}} <- Boxed{SVector{2,D8}} [u @ D8]       AGREE Boxed{SVector{2, D8}} Boxed{SVector{2, D8}}(D8[Dual{Nothing}(2.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0), Dual{Nothing}(4.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)])
+Boxed{SVector{2,F64}} <- Boxed{SVector{2,D8}} [x @ D8]       AGREE SVector{2, D8} D8[Dual{Nothing}(2.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0), Dual{Nothing}(4.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)]
+Boxed{SVector{2,F64}} <- Boxed{SVector{2,D8}} [m @ D8]       AGREE ConditionResolution(:unconvertible, declared=Main.P3.Boxed{StaticArraysCore.SVector{2, Float64}})
+Boxed{SVector{2,F64}} <- Boxed{SVector{2,D8}} [s @ D8]       AGREE ConditionResolution(:unconvertible, declared=Main.P3.Boxed{StaticArraysCore.SVector{2, Float64}})
+Sym{:a,F64} const [u @ F64]                                  AGREE Sym{:a, Float64} Sym{:a, Float64}(2.0)
+Sym{:a,F64} const [x @ F64]                                  AGREE SVector{2, Float64} [1.0, 2.0]
+Sym{:a,F64} const [m @ F64]                                  AGREE Sym{:a, Float64} Sym{:a, Float64}(2.0)
+Sym{:a,F64} const [s @ F64]                                  AGREE Sym{:a, Float64} Sym{:a, Float64}(2.0)
+Sym{:a,F64} const [u @ D8]                                   AGREE Sym{:a, D8} Sym{:a, D8}(Dual{Nothing}(2.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0))
+Sym{:a,F64} const [x @ D8]                                   AGREE SVector{2, D8} D8[Dual{Nothing}(1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0), Dual{Nothing}(2.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)]
+Sym{:a,F64} const [m @ D8]                                   AGREE Sym{:a, Float64} Sym{:a, Float64}(2.0)
+Sym{:a,F64} const [s @ D8]                                   AGREE Sym{:a, Float64} Sym{:a, Float64}(2.0)
+Sym{:a,F64} <- Sym{:b,F64} [u @ F64]                         AGREE ConditionResolution(:unconvertible, declared=Main.P3.Sym{:a, Float64})
+Sym{:a,F64} <- Sym{:b,F64} [x @ F64]                         AGREE SVector{2, Float64} [1.0, 2.0]
+Sym{:a,F64} <- Sym{:b,F64} [m @ F64]                         AGREE ConditionResolution(:unconvertible, declared=Main.P3.Sym{:a, Float64})
+Sym{:a,F64} <- Sym{:b,F64} [s @ F64]                         AGREE ConditionResolution(:unconvertible, declared=Main.P3.Sym{:a, Float64})
+Sym{:a,F64} <- Sym{:b,F64} [u @ D8]                          AGREE ConditionResolution(:unconvertible, declared=Main.P3.Sym{:a, Float64})
+Sym{:a,F64} <- Sym{:b,F64} [x @ D8]                          AGREE SVector{2, D8} D8[Dual{Nothing}(1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0), Dual{Nothing}(2.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)]
+Sym{:a,F64} <- Sym{:b,F64} [m @ D8]                          AGREE ConditionResolution(:unconvertible, declared=Main.P3.Sym{:a, Float64})
+Sym{:a,F64} <- Sym{:b,F64} [s @ D8]                          AGREE ConditionResolution(:unconvertible, declared=Main.P3.Sym{:a, Float64})
+Pinned F64 <- 1.0 [u @ F64]                                  AGREE Float64 1.0
+Pinned F64 <- 1.0 [u @ D8]                                   AGREE Float64 1.0
+Pinned F64 <- 1 [u @ F64]                                    AGREE Float64 1.0
+Pinned F64 <- 1 [u @ D8]                                     AGREE Float64 1.0
+Pinned F64 <- d [u @ F64]                                    AGREE UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Float64, cause=MethodError)
+Pinned F64 <- d [u @ D8]                                     AGREE ConditionResolution(:unconvertible, declared=Float64)
+Pinned SV <- SV [u @ F64]                                    AGREE SVector{2, Float64} [1.0, 2.0]
+Pinned SV <- SV [u @ D8]                                     AGREE SVector{2, Float64} [1.0, 2.0]
+Pinned SV <- [1,2] [u @ F64]                                 AGREE SVector{2, Float64} [1.0, 2.0]
+Pinned SV <- [1,2] [u @ D8]                                  AGREE SVector{2, Float64} [1.0, 2.0]
+Pinned SV <- SV(d) [u @ F64]                                 AGREE UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=StaticArraysCore.SVector{2, Float64}, cause=MethodError)
+Pinned SV <- SV(d) [u @ D8]                                  AGREE ConditionResolution(:unconvertible, declared=StaticArraysCore.SVector{2, Float64})
+SMatrix <- SMatrix [u @ F64]                                 AGREE SMatrix{2, 2, Float64, 4} [5.0 7.0; 6.0 8.0]
+SMatrix <- SMatrix [x @ F64]                                 AGREE SMatrix{2, 2, Float64, 4} [5.0 7.0; 6.0 8.0]
+SMatrix <- SMatrix [m @ F64]                                 AGREE SMatrix{2, 2, Float64, 4} [5.0 7.0; 6.0 8.0]
+SMatrix <- SMatrix [s @ F64]                                 AGREE SMatrix{2, 2, Float64, 4} [5.0 7.0; 6.0 8.0]
+SMatrix <- SMatrix [u @ D8]                                  AGREE SMatrix{2, 2, D8, 4} D8[Dual{Nothing}(5.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0) Dual{Nothing}(7.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0); Dual{Nothing}(6.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0) Dual{Nothing}(8.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)]
+SMatrix <- SMatrix [x @ D8]                                  AGREE SMatrix{2, 2, D8, 4} D8[Dual{Nothing}(5.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0) Dual{Nothing}(7.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0); Dual{Nothing}(6.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0) Dual{Nothing}(8.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)]
+SMatrix <- SMatrix [m @ D8]                                  AGREE SMatrix{2, 2, Float64, 4} [5.0 7.0; 6.0 8.0]
+SMatrix <- SMatrix [s @ D8]                                  AGREE SMatrix{2, 2, Float64, 4} [5.0 7.0; 6.0 8.0]
+SMatrix <- Matrix{Int} [u @ F64]                             AGREE SMatrix{2, 2, Float64, 4} [1.0 2.0; 3.0 4.0]
+SMatrix <- Matrix{Int} [x @ F64]                             AGREE SMatrix{2, 2, Float64, 4} [1.0 2.0; 3.0 4.0]
+SMatrix <- Matrix{Int} [m @ F64]                             AGREE SMatrix{2, 2, Float64, 4} [1.0 2.0; 3.0 4.0]
+SMatrix <- Matrix{Int} [s @ F64]                             AGREE SMatrix{2, 2, Float64, 4} [1.0 2.0; 3.0 4.0]
+SMatrix <- Matrix{Int} [u @ D8]                              AGREE SMatrix{2, 2, D8, 4} D8[Dual{Nothing}(1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0) Dual{Nothing}(2.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0); Dual{Nothing}(3.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0) Dual{Nothing}(4.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)]
+SMatrix <- Matrix{Int} [x @ D8]                              AGREE SMatrix{2, 2, D8, 4} D8[Dual{Nothing}(1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0) Dual{Nothing}(2.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0); Dual{Nothing}(3.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0) Dual{Nothing}(4.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)]
+SMatrix <- Matrix{Int} [m @ D8]                              AGREE SMatrix{2, 2, Float64, 4} [1.0 2.0; 3.0 4.0]
+SMatrix <- Matrix{Int} [s @ D8]                              AGREE SMatrix{2, 2, Float64, 4} [1.0 2.0; 3.0 4.0]
+SMatrix <- Matrix{Dual} [u @ F64]                            AGREE UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=StaticArraysCore.SMatrix{2, 2, Float64, 4}, cause=MethodError)
+SMatrix <- Matrix{Dual} [x @ F64]                            AGREE UserCodeFraming(fn=convert, store=x, field=p, face=nothing, inner=StaticArraysCore.SMatrix{2, 2, Float64, 4}, cause=MethodError)
+SMatrix <- Matrix{Dual} [m @ F64]                            AGREE UserCodeFraming(fn=convert, store=m, field=q, face=nothing, inner=StaticArraysCore.SMatrix{2, 2, Float64, 4}, cause=MethodError)
+SMatrix <- Matrix{Dual} [s @ F64]                            AGREE UserCodeFraming(fn=convert, store=s, field=p, face=nothing, inner=StaticArraysCore.SMatrix{2, 2, Float64, 4}, cause=MethodError)
+SMatrix <- Matrix{Dual} [u @ D8]                             AGREE SMatrix{2, 2, D8, 4} D8[Dual{Nothing}(2.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0) Dual{Nothing}(2.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0); Dual{Nothing}(3.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0) Dual{Nothing}(4.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)]
+SMatrix <- Matrix{Dual} [x @ D8]                             AGREE SMatrix{2, 2, D8, 4} D8[Dual{Nothing}(2.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0) Dual{Nothing}(2.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0); Dual{Nothing}(3.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0) Dual{Nothing}(4.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)]
+SMatrix <- Matrix{Dual} [m @ D8]                             AGREE ConditionResolution(:unconvertible, declared=StaticArraysCore.SMatrix{2, 2, Float64, 4})
+SMatrix <- Matrix{Dual} [s @ D8]                             AGREE ConditionResolution(:unconvertible, declared=StaticArraysCore.SMatrix{2, 2, Float64, 4})
+SMatrix <- SMatrix{Dual} mixed [u @ F64]                     AGREE UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=StaticArraysCore.SMatrix{2, 2, Float64, 4}, cause=MethodError)
+SMatrix <- SMatrix{Dual} mixed [x @ F64]                     AGREE UserCodeFraming(fn=convert, store=x, field=p, face=nothing, inner=StaticArraysCore.SMatrix{2, 2, Float64, 4}, cause=MethodError)
+SMatrix <- SMatrix{Dual} mixed [m @ F64]                     AGREE UserCodeFraming(fn=convert, store=m, field=q, face=nothing, inner=StaticArraysCore.SMatrix{2, 2, Float64, 4}, cause=MethodError)
+SMatrix <- SMatrix{Dual} mixed [s @ F64]                     AGREE UserCodeFraming(fn=convert, store=s, field=p, face=nothing, inner=StaticArraysCore.SMatrix{2, 2, Float64, 4}, cause=MethodError)
+SMatrix <- SMatrix{Dual} mixed [u @ D8]                      AGREE SMatrix{2, 2, D8, 4} D8[Dual{Nothing}(2.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0) Dual{Nothing}(3.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0); Dual{Nothing}(2.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0) Dual{Nothing}(4.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)]
+SMatrix <- SMatrix{Dual} mixed [x @ D8]                      AGREE SMatrix{2, 2, D8, 4} D8[Dual{Nothing}(2.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0) Dual{Nothing}(3.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0); Dual{Nothing}(2.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0) Dual{Nothing}(4.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)]
+SMatrix <- SMatrix{Dual} mixed [m @ D8]                      AGREE ConditionResolution(:unconvertible, declared=StaticArraysCore.SMatrix{2, 2, Float64, 4})
+SMatrix <- SMatrix{Dual} mixed [s @ D8]                      AGREE ConditionResolution(:unconvertible, declared=StaticArraysCore.SMatrix{2, 2, Float64, 4})
+enum <- enum [u @ F64]                                       AGREE RGear rdown
+enum <- enum [x @ F64]                                       AGREE Float64 1.0
+enum <- enum [m @ F64]                                       AGREE RGear rdown
+enum <- enum [s @ F64]                                       AGREE RGear rdown
+enum <- enum [u @ D8]                                        AGREE RGear rdown
+enum <- enum [x @ D8]                                        AGREE D8 Dual{Nothing}(1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)
+enum <- enum [m @ D8]                                        AGREE RGear rdown
+enum <- enum [s @ D8]                                        AGREE RGear rdown
+enum <- 2 [u @ F64]                                          AGREE ConditionResolution(:unconvertible, declared=Main.P3.RGear)
+enum <- 2 [x @ F64]                                          AGREE Float64 1.0
+enum <- 2 [m @ F64]                                          AGREE ConditionResolution(:unconvertible, declared=Main.P3.RGear)
+enum <- 2 [s @ F64]                                          AGREE ConditionResolution(:unconvertible, declared=Main.P3.RGear)
+enum <- 2 [u @ D8]                                           AGREE ConditionResolution(:unconvertible, declared=Main.P3.RGear)
+enum <- 2 [x @ D8]                                           AGREE D8 Dual{Nothing}(1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)
+enum <- 2 [m @ D8]                                           AGREE ConditionResolution(:unconvertible, declared=Main.P3.RGear)
+enum <- 2 [s @ D8]                                           AGREE ConditionResolution(:unconvertible, declared=Main.P3.RGear)
+Bool <- true [u @ F64]                                       AGREE Bool true
+Bool <- true [x @ F64]                                       AGREE Float64 1.0
+Bool <- true [m @ F64]                                       AGREE Bool true
+Bool <- true [s @ F64]                                       AGREE Bool true
+Bool <- true [u @ D8]                                        AGREE Bool true
+Bool <- true [x @ D8]                                        AGREE D8 Dual{Nothing}(1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)
+Bool <- true [m @ D8]                                        AGREE Bool true
+Bool <- true [s @ D8]                                        AGREE Bool true
+Bool <- 1 [u @ F64]                                          AGREE Bool true
+Bool <- 1 [x @ F64]                                          AGREE Float64 1.0
+Bool <- 1 [m @ F64]                                          AGREE Bool true
+Bool <- 1 [s @ F64]                                          AGREE Bool true
+Bool <- 1 [u @ D8]                                           AGREE Bool true
+Bool <- 1 [x @ D8]                                           AGREE D8 Dual{Nothing}(1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)
+Bool <- 1 [m @ D8]                                           AGREE Bool true
+Bool <- 1 [s @ D8]                                           AGREE Bool true
+Bool <- 2 [u @ F64]                                          AGREE UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Bool, cause=InexactError)
+Bool <- 2 [x @ F64]                                          AGREE Float64 2.0
+Bool <- 2 [m @ F64]                                          AGREE UserCodeFraming(fn=convert, store=m, field=q, face=nothing, inner=Bool, cause=InexactError)
+Bool <- 2 [s @ F64]                                          AGREE UserCodeFraming(fn=convert, store=s, field=p, face=nothing, inner=Bool, cause=InexactError)
+Bool <- 2 [u @ D8]                                           AGREE UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Bool, cause=InexactError)
+Bool <- 2 [x @ D8]                                           AGREE D8 Dual{Nothing}(2.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)
+Bool <- 2 [m @ D8]                                           AGREE UserCodeFraming(fn=convert, store=m, field=q, face=nothing, inner=Bool, cause=InexactError)
+Bool <- 2 [s @ D8]                                           AGREE UserCodeFraming(fn=convert, store=s, field=p, face=nothing, inner=Bool, cause=InexactError)
+Bool <- d [u @ F64]                                          AGREE UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Bool, cause=InexactError)
+Bool <- d [x @ F64]                                          AGREE UserCodeFraming(fn=convert, store=x, field=p, face=nothing, inner=Float64, cause=MethodError)
+Bool <- d [m @ F64]                                          AGREE UserCodeFraming(fn=convert, store=m, field=q, face=nothing, inner=Bool, cause=InexactError)
+Bool <- d [s @ F64]                                          AGREE UserCodeFraming(fn=convert, store=s, field=p, face=nothing, inner=Bool, cause=InexactError)
+Bool <- d [u @ D8]                                           AGREE ConditionResolution(:unconvertible, declared=Bool)
+Bool <- d [x @ D8]                                           AGREE D8 Dual{Nothing}(2.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)
+Bool <- d [m @ D8]                                           AGREE ConditionResolution(:unconvertible, declared=Bool)
+Bool <- d [s @ D8]                                           AGREE ConditionResolution(:unconvertible, declared=Bool)
+Int <- 3 [u @ F64]                                           AGREE Int64 3
+Int <- 3 [x @ F64]                                           AGREE Float64 3.0
+Int <- 3 [m @ F64]                                           AGREE Int64 3
+Int <- 3 [s @ F64]                                           AGREE Int64 3
+Int <- 3 [u @ D8]                                            AGREE Int64 3
+Int <- 3 [x @ D8]                                            AGREE D8 Dual{Nothing}(3.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)
+Int <- 3 [m @ D8]                                            AGREE Int64 3
+Int <- 3 [s @ D8]                                            AGREE Int64 3
+Int <- 3.0 [u @ F64]                                         AGREE Int64 3
+Int <- 3.0 [x @ F64]                                         AGREE Float64 3.0
+Int <- 3.0 [m @ F64]                                         AGREE Int64 3
+Int <- 3.0 [s @ F64]                                         AGREE Int64 3
+Int <- 3.0 [u @ D8]                                          AGREE Int64 3
+Int <- 3.0 [x @ D8]                                          AGREE D8 Dual{Nothing}(3.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)
+Int <- 3.0 [m @ D8]                                          AGREE Int64 3
+Int <- 3.0 [s @ D8]                                          AGREE Int64 3
+Int <- 1.5 [u @ F64]                                         AGREE UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Int64, cause=InexactError)
+Int <- 1.5 [x @ F64]                                         AGREE Float64 1.5
+Int <- 1.5 [m @ F64]                                         AGREE UserCodeFraming(fn=convert, store=m, field=q, face=nothing, inner=Int64, cause=InexactError)
+Int <- 1.5 [s @ F64]                                         AGREE UserCodeFraming(fn=convert, store=s, field=p, face=nothing, inner=Int64, cause=InexactError)
+Int <- 1.5 [u @ D8]                                          AGREE UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Int64, cause=InexactError)
+Int <- 1.5 [x @ D8]                                          AGREE D8 Dual{Nothing}(1.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)
+Int <- 1.5 [m @ D8]                                          AGREE UserCodeFraming(fn=convert, store=m, field=q, face=nothing, inner=Int64, cause=InexactError)
+Int <- 1.5 [s @ D8]                                          AGREE UserCodeFraming(fn=convert, store=s, field=p, face=nothing, inner=Int64, cause=InexactError)
+Int <- d [u @ F64]                                           AGREE UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Int64, cause=InexactError)
+Int <- d [x @ F64]                                           AGREE UserCodeFraming(fn=convert, store=x, field=p, face=nothing, inner=Float64, cause=MethodError)
+Int <- d [m @ F64]                                           AGREE UserCodeFraming(fn=convert, store=m, field=q, face=nothing, inner=Int64, cause=InexactError)
+Int <- d [s @ F64]                                           AGREE UserCodeFraming(fn=convert, store=s, field=p, face=nothing, inner=Int64, cause=InexactError)
+Int <- d [u @ D8]                                            AGREE ConditionResolution(:unconvertible, declared=Int64)
+Int <- d [x @ D8]                                            AGREE D8 Dual{Nothing}(2.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)
+Int <- d [m @ D8]                                            AGREE ConditionResolution(:unconvertible, declared=Int64)
+Int <- d [s @ D8]                                            AGREE ConditionResolution(:unconvertible, declared=Int64)
+F64 <- 1//2 [u @ F64]                                        AGREE Float64 0.5
+F64 <- 1//2 [x @ F64]                                        AGREE Float64 0.5
+F64 <- 1//2 [m @ F64]                                        AGREE Float64 0.5
+F64 <- 1//2 [s @ F64]                                        AGREE Float64 0.5
+F64 <- 1//2 [u @ D8]                                         AGREE D8 Dual{Nothing}(0.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)
+F64 <- 1//2 [x @ D8]                                         AGREE D8 Dual{Nothing}(0.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)
+F64 <- 1//2 [m @ D8]                                         AGREE Float64 0.5
+F64 <- 1//2 [s @ D8]                                         AGREE Float64 0.5
+F64 <- Float32 [u @ F64]                                     AGREE Float64 1.5
+F64 <- Float32 [x @ F64]                                     AGREE Float64 1.5
+F64 <- Float32 [m @ F64]                                     AGREE Float64 1.5
+F64 <- Float32 [s @ F64]                                     AGREE Float64 1.5
+F64 <- Float32 [u @ D8]                                      AGREE D8 Dual{Nothing}(1.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)
+F64 <- Float32 [x @ D8]                                      AGREE D8 Dual{Nothing}(1.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)
+F64 <- Float32 [m @ D8]                                      AGREE Float64 1.5
+F64 <- Float32 [s @ D8]                                      AGREE Float64 1.5
+F64 <- big [u @ F64]                                         AGREE Float64 1.5
+F64 <- big [x @ F64]                                         AGREE Float64 1.5
+F64 <- big [m @ F64]                                         AGREE Float64 1.5
+F64 <- big [s @ F64]                                         AGREE Float64 1.5
+F64 <- big [u @ D8]                                          AGREE D8 Dual{Nothing}(1.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)
+F64 <- big [x @ D8]                                          AGREE D8 Dual{Nothing}(1.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)
+F64 <- big [m @ D8]                                          AGREE Float64 1.5
+F64 <- big [s @ D8]                                          AGREE Float64 1.5
+F64 <- true [u @ F64]                                        AGREE Float64 1.0
+F64 <- true [x @ F64]                                        AGREE Float64 1.0
+F64 <- true [m @ F64]                                        AGREE Float64 1.0
+F64 <- true [s @ F64]                                        AGREE Float64 1.0
+F64 <- true [u @ D8]                                         AGREE D8 Dual{Nothing}(1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)
+F64 <- true [x @ D8]                                         AGREE D8 Dual{Nothing}(1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)
+F64 <- true [m @ D8]                                         AGREE Float64 1.0
+F64 <- true [s @ D8]                                         AGREE Float64 1.0
+bare x <- SV [x @ F64]                                       AGREE SVector{2, Float64} [3.0, 4.0]
+bare x <- SV [x @ D8]                                        AGREE SVector{2, D8} D8[Dual{Nothing}(3.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0), Dual{Nothing}(4.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)]
+bare x <- [1,2] [x @ F64]                                    AGREE SVector{2, Float64} [1.0, 2.0]
+bare x <- [1,2] [x @ D8]                                     AGREE SVector{2, D8} D8[Dual{Nothing}(1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0), Dual{Nothing}(2.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)]
+bare x <- (d,1.0) [x @ F64]                                  AGREE UserCodeFraming(fn=convert, store=x, field=x, face=nothing, inner=StaticArraysCore.SVector{2, Float64}, cause=MethodError)
+bare x <- (d,1.0) [x @ D8]                                   AGREE SVector{2, D8} D8[Dual{Nothing}(2.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0), Dual{Nothing}(1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)]
+bare s Int <- 3 [s @ F64]                                    AGREE Int64 3
+bare s Int <- 3 [s @ D8]                                     AGREE Int64 3
+bare s Int <- 1.5 [s @ F64]                                  AGREE UserCodeFraming(fn=convert, store=s, field=s, face=nothing, inner=Int64, cause=InexactError)
+bare s Int <- 1.5 [s @ D8]                                   AGREE UserCodeFraming(fn=convert, store=s, field=s, face=nothing, inner=Int64, cause=InexactError)
+bare s F64 <- 1 [s @ F64]                                    AGREE Float64 1.0
+bare s F64 <- 1 [s @ D8]                                     AGREE Float64 1.0
+bare s RPose <- RPose [s @ F64]                              AGREE RPose{Float64} RPose{Float64}([0.1, 0.2, 0.3], [1.0 3.0; 2.0 4.0])
+bare s RPose <- RPose [s @ D8]                               AGREE RPose{Float64} RPose{Float64}([0.1, 0.2, 0.3], [1.0 3.0; 2.0 4.0])
+bare s F64 <- d [s @ F64]                                    AGREE UserCodeFraming(fn=convert, store=s, field=s, face=nothing, inner=Float64, cause=MethodError)
+bare s F64 <- d [s @ D8]                                     AGREE ConditionResolution(:unconvertible, declared=Float64)
+nested at x <- [1,2] @ F64                                   AGREE SVector{2, Float64} [1.0, 2.0]
+nested at x <- [1,2] @ D8                                    AGREE SVector{2, D8} D8[Dual{Nothing}(1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0), Dual{Nothing}(2.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)]
+nested at m <- 1 @ F64                                       AGREE Float64 1.0
+nested at m <- 1 @ D8                                        AGREE Float64 1.0
+nested at s <- 1.5 @ F64                                     AGREE Float64 1.5
+nested at s <- 1.5 @ D8                                      AGREE Float64 1.5

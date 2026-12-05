@@ -1,0 +1,80 @@
+foreign [x scalar @ D8]
+    DiagnosticError: UserCodeFraming: `x.p` at `c`: `convert` to `D8` threw on the value a condition entered (§14.3, §13.2); the value carries a `Dual` of another tag or width than this type holds
+  cause: MethodError: no method matching Float64(::ForwardDiff.Dual{Main.P6b.FTag, Float64, 8})
+The type `Float64` exists, but no method is defined for this combination of argument types when trying to construct it.
+
+Closest candidates are:
+  (::Type{T})(::Real, !Matched::RoundingMode) where T<:AbstractFloat
+   @ Base rounding.jl:265
+  (::Type{T})(::T) where T<:Number
+   @ Core boot.jl:1018
+  Float64(!Matched::UInt8)
+   @ Base float.jl:251
+  ...
+
+activation Dual [x scalar @ F64]
+    DiagnosticError: UserCodeFraming: `x.p` at `c`: `convert` to `Float64` threw on the value a condition entered (§14.3, §13.2); the value carries a `Dual`, and this type holds none. A value whose type does not declare its `Dual`s, such as a `Vector{Any}`, converts as a constant, at the declared type
+  cause: MethodError: no method matching Float64(::D8)
+The type `Float64` exists, but no method is defined for this combination of argument types when trying to construct it.
+
+Closest candidates are:
+  (::Type{T})(::Real, !Matched::RoundingMode) where T<:AbstractFloat
+   @ Base rounding.jl:265
+  (::Type{T})(::T) where T<:Number
+   @ Core boot.jl:1018
+  Float64(!Ma
+width-4 [u @ D8]
+    DiagnosticError: UserCodeFraming: root input `in`: `convert` to `D8` threw on the value a condition entered (§14.3, §13.2)
+  cause: MethodError: Cannot `convert` an object of type 
+  Tuple{Float64,Float64,Float64,Float64} to an object of type 
+  Tuple{Float64,Float64,Float64,Float64,Float64,Float64,Float64,Float64}
+This error has been manually thrown, explicitly, so the method may exist but be intentionally marked as unimplemented.
+
+Closest candidates are:
+  convert(::Type{T}, ::NTuple{N, Any}) where {N, T<:Tuple}
+   @ Base essentials.jl:651
+  (::Type{T})(::Tuple) where T<:Tuple
+   @ Base tuple.jl:445
+  (::Type{T})(::Any) where T<:Tuple
+   @ Base tuple.jl:4
+width-4 [x @ D8]
+    DiagnosticError: UserCodeFraming: `x.p` at `c`: `convert` to `D8` threw on the value a condition entered (§14.3, §13.2)
+  cause: MethodError: Cannot `convert` an object of type 
+  Tuple{Float64,Float64,Float64,Float64} to an object of type 
+  Tuple{Float64,Float64,Float64,Float64,Float64,Float64,Float64,Float64}
+This error has been manually thrown, explicitly, so the method may exist but be intentionally marked as unimplemented.
+
+Closest candidates are:
+  convert(::Type{T}, ::NTuple{N, Any}) where {N, T<:Tuple}
+   @ Base essentials.jl:651
+  (::Type{T})(::Tuple) where T<:Tuple
+   @ Base tuple.jl:445
+  (::Type{T})(::Any) where T<:Tuple
+   @ Base tuple.jl:450
+
+Vector{Any} into scalar [u]: DiagnosticError: 1 diagnostics
+  ConditionResolution: root input `in` takes Float64, and the authored value is Any[1.0]::Vector{Any}, which does not convert (§14.3) [set(u).in]
+Vector{Any} into scalar [x]: DiagnosticError: 1 diagnostics
+  ConditionResolution: `x.p` at `c` takes Float64, and the authored value is Any[1.0]::Vector{Any}, which does not convert (§14.3) [at("c") → set(x).p]
+Authored: Redstone.Authored{(:u, :in), StaticArraysCore.SVector{2, Float64}}
+Vector{Any} later Duals [u @ D8] apply!:
+    DiagnosticError: UserCodeFraming: root input `in`: `convert` to `StaticArraysCore.SVector{2, Float64}` threw on the value a condition entered (§14.3, §13.2); the value carries a `Dual`, and this type holds none. A value whose type does not declare its `Dual`s, such as a `Vector{Any}`, converts as a constant, at the declared type
+  cause: MethodError: no method matching Float64(::D8)
+The type `Float64` exists, but no method is defined for this combination of argument types when trying to construct it.
+
+Closest candidates are:
+  (::Type{T})(::Real, !Matched::RoundingMode) where T<:AbstractFloat
+   @ Base rounding.jl:265
+  (::Type{T})(::T) where T<:Number
+   @
+Authored: Redstone.Authored{(:node, :x, :p), StaticArraysCore.SVector{2, Float64}}
+Vector{Any} later Duals [x @ D8] apply!:
+    DiagnosticError: UserCodeFraming: `x.p` at `c`: `convert` to `StaticArraysCore.SVector{2, Float64}` threw on the value a condition entered (§14.3, §13.2); the value carries a `Dual`, and this type holds none. A value whose type does not declare its `Dual`s, such as a `Vector{Any}`, converts as a constant, at the declared type
+  cause: MethodError: no method matching Float64(::D8)
+The type `Float64` exists, but no method is defined for this combination of argument types when trying to construct it.
+
+Closest candidates are:
+  (::Type{T})(::Real, !Matched::RoundingMode) where T<:AbstractFloat
+   @ Base rounding.jl:265
+  (::Type{T})(::T) where T<:Number
+   @ Co

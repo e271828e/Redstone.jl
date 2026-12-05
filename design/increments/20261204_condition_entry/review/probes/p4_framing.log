@@ -1,0 +1,54 @@
+== the assertion
+Liar <- SVector [u @ Float64]                                AGREE UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P4.Liar{Float64}, cause=TypeError)
+Liar <- SVector [m @ Float64]                                AGREE UserCodeFraming(fn=convert, store=m, field=q, face=nothing, inner=Main.P4.Liar{Float64}, cause=TypeError)
+Liar <- SVector [s @ Float64]                                AGREE UserCodeFraming(fn=convert, store=s, field=p, face=nothing, inner=Main.P4.Liar{Float64}, cause=TypeError)
+Liar <- SVector [u @ ForwardDiff.Dual{Nothing, Float64, 8}]  AGREE UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P4.Liar{Float64}, cause=TypeError)
+Liar <- SVector [m @ ForwardDiff.Dual{Nothing, Float64, 8}]  AGREE UserCodeFraming(fn=convert, store=m, field=q, face=nothing, inner=Main.P4.Liar{Float64}, cause=TypeError)
+Liar <- SVector [s @ ForwardDiff.Dual{Nothing, Float64, 8}]  AGREE UserCodeFraming(fn=convert, store=s, field=p, face=nothing, inner=Main.P4.Liar{Float64}, cause=TypeError)
+Liar <- Tuple [u @ Float64]                                  AGREE UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P4.Liar{Float64}, cause=TypeError)
+Liar <- Tuple [m @ Float64]                                  AGREE UserCodeFraming(fn=convert, store=m, field=q, face=nothing, inner=Main.P4.Liar{Float64}, cause=TypeError)
+Liar <- Tuple [s @ Float64]                                  AGREE UserCodeFraming(fn=convert, store=s, field=p, face=nothing, inner=Main.P4.Liar{Float64}, cause=TypeError)
+Liar <- Tuple [u @ ForwardDiff.Dual{Nothing, Float64, 8}]    AGREE UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P4.Liar{Float64}, cause=TypeError)
+Liar <- Tuple [m @ ForwardDiff.Dual{Nothing, Float64, 8}]    AGREE UserCodeFraming(fn=convert, store=m, field=q, face=nothing, inner=Main.P4.Liar{Float64}, cause=TypeError)
+Liar <- Tuple [s @ ForwardDiff.Dual{Nothing, Float64, 8}]    AGREE UserCodeFraming(fn=convert, store=s, field=p, face=nothing, inner=Main.P4.Liar{Float64}, cause=TypeError)
+Liar <- SVector(d) [u @ Float64]                             AGREE UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P4.Liar{Float64}, cause=MethodError)
+Liar <- SVector(d) [m @ Float64]                             AGREE UserCodeFraming(fn=convert, store=m, field=q, face=nothing, inner=Main.P4.Liar{Float64}, cause=MethodError)
+Liar <- SVector(d) [s @ Float64]                             AGREE UserCodeFraming(fn=convert, store=s, field=p, face=nothing, inner=Main.P4.Liar{Float64}, cause=MethodError)
+Liar <- SVector(d) [u @ ForwardDiff.Dual{Nothing, Float64, 8}] AGREE UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P4.Liar{ForwardDiff.Dual{Nothing, Float64, 8}}, cause=TypeError)
+Liar2 later apply! [u @ Float64]                             UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P4.Liar2{Float64}, cause=TypeError)
+Liar2 later apply! [m @ Float64]                             UserCodeFraming(fn=convert, store=m, field=q, face=nothing, inner=Main.P4.Liar2{Float64}, cause=TypeError)
+Liar2 later apply! [s @ Float64]                             UserCodeFraming(fn=convert, store=s, field=p, face=nothing, inner=Main.P4.Liar2{Float64}, cause=TypeError)
+Liar2 later apply! [u @ ForwardDiff.Dual{Nothing, Float64, 8}] UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P4.Liar2{ForwardDiff.Dual{Nothing, Float64, 8}}, cause=TypeError)
+== three exceptions pass through
+InterruptException at resolution [u @ Float64]               AGREE RAW InterruptException: InterruptException:
+InterruptException later apply! [u @ Float64]                RAW InterruptException: InterruptException:
+InterruptException at resolution [m @ Float64]               AGREE RAW InterruptException: InterruptException:
+InterruptException later apply! [m @ Float64]                RAW InterruptException: InterruptException:
+InterruptException at resolution [s @ Float64]               AGREE RAW InterruptException: InterruptException:
+InterruptException later apply! [s @ Float64]                RAW InterruptException: InterruptException:
+InterruptException at resolution [u @ ForwardDiff.Dual{Nothing, Float64, 8}] AGREE RAW InterruptException: InterruptException:
+InterruptException later apply! [u @ ForwardDiff.Dual{Nothing, Float64, 8}] RAW InterruptException: InterruptException:
+InternalInvariant at resolution [u @ Float64]                AGREE RAW Redstone.InternalInvariant: InternalInvariant: internal invariant violated: probe
+InternalInvariant later apply! [u @ Float64]                 RAW Redstone.InternalInvariant: InternalInvariant: internal invariant violated: probe
+InternalInvariant at resolution [m @ Float64]                AGREE RAW Redstone.InternalInvariant: InternalInvariant: internal invariant violated: probe
+InternalInvariant later apply! [m @ Float64]                 RAW Redstone.InternalInvariant: InternalInvariant: internal invariant violated: probe
+InternalInvariant at resolution [s @ Float64]                AGREE RAW Redstone.InternalInvariant: InternalInvariant: internal invariant violated: probe
+InternalInvariant later apply! [s @ Float64]                 RAW Redstone.InternalInvariant: InternalInvariant: internal invariant violated: probe
+InternalInvariant at resolution [u @ ForwardDiff.Dual{Nothing, Float64, 8}] AGREE RAW Redstone.InternalInvariant: InternalInvariant: internal invariant violated: probe
+InternalInvariant later apply! [u @ ForwardDiff.Dual{Nothing, Float64, 8}] RAW Redstone.InternalInvariant: InternalInvariant: internal invariant violated: probe
+DiagnosticError at resolution [u @ Float64]                  AGREE ArgumentInvalid
+DiagnosticError later apply! [u @ Float64]                   ArgumentInvalid
+DiagnosticError at resolution [m @ Float64]                  AGREE ArgumentInvalid
+DiagnosticError later apply! [m @ Float64]                   ArgumentInvalid
+DiagnosticError at resolution [s @ Float64]                  AGREE ArgumentInvalid
+DiagnosticError later apply! [s @ Float64]                   ArgumentInvalid
+DiagnosticError at resolution [u @ ForwardDiff.Dual{Nothing, Float64, 8}] AGREE ArgumentInvalid
+DiagnosticError later apply! [u @ ForwardDiff.Dual{Nothing, Float64, 8}] ArgumentInvalid
+DomainError (framed) at resolution [u @ Float64]             AGREE UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P4.Thrower{Float64}, cause=DomainError)
+DomainError (framed) later apply! [u @ Float64]              UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P4.Thrower{Float64}, cause=DomainError)
+DomainError (framed) at resolution [m @ Float64]             AGREE UserCodeFraming(fn=convert, store=m, field=q, face=nothing, inner=Main.P4.Thrower{Float64}, cause=DomainError)
+DomainError (framed) later apply! [m @ Float64]              UserCodeFraming(fn=convert, store=m, field=q, face=nothing, inner=Main.P4.Thrower{Float64}, cause=DomainError)
+DomainError (framed) at resolution [s @ Float64]             AGREE UserCodeFraming(fn=convert, store=s, field=p, face=nothing, inner=Main.P4.Thrower{Float64}, cause=DomainError)
+DomainError (framed) later apply! [s @ Float64]              UserCodeFraming(fn=convert, store=s, field=p, face=nothing, inner=Main.P4.Thrower{Float64}, cause=DomainError)
+DomainError (framed) at resolution [u @ ForwardDiff.Dual{Nothing, Float64, 8}] AGREE UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P4.Thrower{Float64}, cause=DomainError)
+DomainError (framed) later apply! [u @ ForwardDiff.Dual{Nothing, Float64, 8}] UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P4.Thrower{ForwardDiff.Dual{Nothing, Float64, 8}}, cause=DomainError)

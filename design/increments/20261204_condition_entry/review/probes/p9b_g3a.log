@@ -1,0 +1,4 @@
+== clean
+G3a Lossy <- SVector{D8} [m @ D8] dynamic            ConditionResolution(:unconvertible, declared=Main.P9.Lossy)
+== G3a_pinned_after
+G3a Lossy <- SVector{D8} [m @ D8] dynamic            Main.P9.Lossy Main.P9.Lossy(1.0, 2.0)

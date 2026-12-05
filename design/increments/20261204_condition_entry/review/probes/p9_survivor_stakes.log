@@ -1,0 +1,60 @@
+== G1a_assert_resolution
+G1 Liar <- (1,2) [u @ Float64] dynamic               RAW MethodError: MethodError: Cannot `convert` an object of type Tuple{Float64, Float64, Float64} to an object of type Float64
+G1 Liar <- (1,2) [u @ Float64] specialized           UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P9.Liar{Float64}, cause=TypeError)
+G1 Liar <- (1,2) [u @ ForwardDiff.Dual{Nothing, Float64, 8}] dynamic RAW MethodError: MethodError: no method matching Float64(::Tuple{Float64, Float64, Float64})
+G1 Liar <- (1,2) [u @ ForwardDiff.Dual{Nothing, Float64, 8}] specialized UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P9.Liar{Float64}, cause=TypeError)
+G3a Lossy <- SVector{D8} [m @ D8] dynamic            MissingProbeValue
+R2 Interrupting [u] dynamic                          RAW InterruptException: InterruptException:
+R3 Interrupting [u] later apply!                     RAW InterruptException: InterruptException:
+R1 3-tuple into a 2-tuple port [u]                   ConditionResolution(:unconvertible, declared=Tuple{Float64, Float64})
+R1 NT with a Symbol field [u]                        UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=@NamedTuple{a::Float64, b::Float64}, cause=MethodError)
+== G1b_assert_hot
+G1 Liar <- (1,2) [u @ Float64] dynamic               UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P9.Liar{Float64}, cause=TypeError)
+G1 Liar <- (1,2) [u @ Float64] specialized           UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P9.Liar{Float64}, cause=TypeError)
+G1 Liar <- (1,2) [u @ ForwardDiff.Dual{Nothing, Float64, 8}] dynamic UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P9.Liar{Float64}, cause=TypeError)
+G1 Liar <- (1,2) [u @ ForwardDiff.Dual{Nothing, Float64, 8}] specialized UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P9.Liar{Float64}, cause=TypeError)
+G3a Lossy <- SVector{D8} [m @ D8] dynamic            MissingProbeValue
+R2 Interrupting [u] dynamic                          RAW InterruptException: InterruptException:
+R3 Interrupting [u] later apply!                     RAW InterruptException: InterruptException:
+R1 3-tuple into a 2-tuple port [u]                   ConditionResolution(:unconvertible, declared=Tuple{Float64, Float64})
+R1 NT with a Symbol field [u]                        UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=@NamedTuple{a::Float64, b::Float64}, cause=MethodError)
+== G3a_pinned_after
+G1 Liar <- (1,2) [u @ Float64] dynamic               UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P9.Liar{Float64}, cause=TypeError)
+G1 Liar <- (1,2) [u @ Float64] specialized           UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P9.Liar{Float64}, cause=TypeError)
+G1 Liar <- (1,2) [u @ ForwardDiff.Dual{Nothing, Float64, 8}] dynamic UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P9.Liar{Float64}, cause=TypeError)
+G1 Liar <- (1,2) [u @ ForwardDiff.Dual{Nothing, Float64, 8}] specialized UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P9.Liar{Float64}, cause=TypeError)
+G3a Lossy <- SVector{D8} [m @ D8] dynamic            MissingProbeValue
+R2 Interrupting [u] dynamic                          RAW InterruptException: InterruptException:
+R3 Interrupting [u] later apply!                     RAW InterruptException: InterruptException:
+R1 3-tuple into a 2-tuple port [u]                   ConditionResolution(:unconvertible, declared=Tuple{Float64, Float64})
+R1 NT with a Symbol field [u]                        UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=@NamedTuple{a::Float64, b::Float64}, cause=MethodError)
+== R1_any_convert_methoderror
+G1 Liar <- (1,2) [u @ Float64] dynamic               UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P9.Liar{Float64}, cause=TypeError)
+G1 Liar <- (1,2) [u @ Float64] specialized           UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P9.Liar{Float64}, cause=TypeError)
+G1 Liar <- (1,2) [u @ ForwardDiff.Dual{Nothing, Float64, 8}] dynamic UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P9.Liar{Float64}, cause=TypeError)
+G1 Liar <- (1,2) [u @ ForwardDiff.Dual{Nothing, Float64, 8}] specialized UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P9.Liar{Float64}, cause=TypeError)
+G3a Lossy <- SVector{D8} [m @ D8] dynamic            MissingProbeValue
+R2 Interrupting [u] dynamic                          RAW InterruptException: InterruptException:
+R3 Interrupting [u] later apply!                     RAW InterruptException: InterruptException:
+R1 3-tuple into a 2-tuple port [u]                   ConditionResolution(:unconvertible, declared=Tuple{Float64, Float64})
+R1 NT with a Symbol field [u]                        ConditionResolution(:unconvertible, declared=@NamedTuple{a::Float64, b::Float64})
+== R2_passes_resolution
+G1 Liar <- (1,2) [u @ Float64] dynamic               UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P9.Liar{Float64}, cause=TypeError)
+G1 Liar <- (1,2) [u @ Float64] specialized           UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P9.Liar{Float64}, cause=TypeError)
+G1 Liar <- (1,2) [u @ ForwardDiff.Dual{Nothing, Float64, 8}] dynamic UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P9.Liar{Float64}, cause=TypeError)
+G1 Liar <- (1,2) [u @ ForwardDiff.Dual{Nothing, Float64, 8}] specialized UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P9.Liar{Float64}, cause=TypeError)
+G3a Lossy <- SVector{D8} [m @ D8] dynamic            MissingProbeValue
+R2 Interrupting [u] dynamic                          UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P9.Interrupting{Float64}, cause=InterruptException)
+R3 Interrupting [u] later apply!                     RAW InterruptException: InterruptException:
+R1 3-tuple into a 2-tuple port [u]                   ConditionResolution(:unconvertible, declared=Tuple{Float64, Float64})
+R1 NT with a Symbol field [u]                        UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=@NamedTuple{a::Float64, b::Float64}, cause=MethodError)
+== R3_passes_hot
+G1 Liar <- (1,2) [u @ Float64] dynamic               UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P9.Liar{Float64}, cause=TypeError)
+G1 Liar <- (1,2) [u @ Float64] specialized           UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P9.Liar{Float64}, cause=TypeError)
+G1 Liar <- (1,2) [u @ ForwardDiff.Dual{Nothing, Float64, 8}] dynamic UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P9.Liar{Float64}, cause=TypeError)
+G1 Liar <- (1,2) [u @ ForwardDiff.Dual{Nothing, Float64, 8}] specialized UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P9.Liar{Float64}, cause=TypeError)
+G3a Lossy <- SVector{D8} [m @ D8] dynamic            MissingProbeValue
+R2 Interrupting [u] dynamic                          RAW InterruptException: InterruptException:
+R3 Interrupting [u] later apply!                     UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P9.Interrupting{Float64}, cause=InterruptException)
+R1 3-tuple into a 2-tuple port [u]                   ConditionResolution(:unconvertible, declared=Tuple{Float64, Float64})
+R1 NT with a Symbol field [u]                        UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=@NamedTuple{a::Float64, b::Float64}, cause=MethodError)

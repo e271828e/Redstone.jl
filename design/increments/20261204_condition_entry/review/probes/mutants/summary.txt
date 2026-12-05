@@ -1,0 +1,9 @@
+G1a_assert_resolution: RED rc=1 206s diff-after-revert=empty
+G1b_assert_hot: RED rc=1 206s diff-after-revert=empty
+G2c_carries_bits: RED rc=1 206s diff-after-revert=empty
+G3a_pinned_after: RED rc=1 206s diff-after-revert=empty
+R1_any_convert_methoderror: RED rc=1 206s diff-after-revert=empty
+R2_passes_resolution: RED rc=1 206s diff-after-revert=empty
+R3_passes_hot: RED rc=1 206s diff-after-revert=empty
+C2a_union_arm: RED rc=1 218s diff-after-revert=empty
+C2b_unionall_arm: RED rc=1 217s diff-after-revert=empty

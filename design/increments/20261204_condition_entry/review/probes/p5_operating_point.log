@@ -1,0 +1,36 @@
+Float64 [cont]                     cell=true scatter===embed: true  ẋ₀=[-0.75] A=[-1.0;;]
+Float64 [pinned]                   cell=true scatter===embed: true  ẋ₀=[-0.75] A=[-1.0;;]
+Float64 [cont+disc]                cell=true scatter===embed: true  ẋ₀=[-0.75] A=[-1.0;;]
+SVector [cont]                     cell=true scatter===embed: true  ẋ₀=[-0.25] A=[-1.0;;]
+SVector [pinned]                   cell=true scatter===embed: true  ẋ₀=[-0.25] A=[-1.0;;]
+SVector [cont+disc]                cell=true scatter===embed: true  ẋ₀=[-0.25] A=[-1.0;;]
+FieldVector strict [cont]          cell=true scatter===embed: true  ẋ₀=[-0.25] A=[-1.0;;]
+FieldVector strict [pinned]        cell=true scatter===embed: true  ẋ₀=[-0.25] A=[-1.0;;]
+FieldVector strict [cont+disc]     cell=true scatter===embed: true  ẋ₀=[-0.25] A=[-1.0;;]
+plain struct RPose [cont]          cell=true scatter===embed: true  ẋ₀=[9.6] A=[-1.0;;]
+plain struct RPose [pinned]        cell=true scatter===embed: true  ẋ₀=[9.6] A=[-1.0;;]
+plain struct RPose [cont+disc]     cell=true scatter===embed: true  ẋ₀=[9.6] A=[-1.0;;]
+Tuple [cont]                       cell=true scatter===embed: true  ẋ₀=[-0.25] A=[-1.0;;]
+Tuple [pinned]                     cell=true scatter===embed: true  ẋ₀=[-0.25] A=[-1.0;;]
+Tuple [cont+disc]                  cell=true scatter===embed: true  ẋ₀=[-0.25] A=[-1.0;;]
+NamedTuple [cont]                  cell=true scatter===embed: true  ẋ₀=[-0.25] A=[-1.0;;]
+NamedTuple [pinned]                cell=true scatter===embed: true  ẋ₀=[-0.25] A=[-1.0;;]
+NamedTuple [cont+disc]             cell=true scatter===embed: true  ẋ₀=[-0.25] A=[-1.0;;]
+SMatrix [cont]                     cell=true scatter===embed: true  ẋ₀=[9.0] A=[-1.0;;]
+SMatrix [pinned]                   cell=true scatter===embed: true  ẋ₀=[9.0] A=[-1.0;;]
+SMatrix [cont+disc]                cell=true scatter===embed: true  ẋ₀=[9.0] A=[-1.0;;]
+mixed Bool/enum/Int [cont]         cell=true scatter===embed: true  ẋ₀=[3.5] A=[-1.0;;]
+mixed Bool/enum/Int [pinned]       cell=true scatter===embed: true  ẋ₀=[3.5] A=[-1.0;;]
+mixed Bool/enum/Int [cont+disc]    cell=true scatter===embed: true  ẋ₀=[3.5] A=[-1.0;;]
+Bool [cont]                        cell=true scatter===embed: true  ẋ₀=[0.0] A=[-1.0;;]
+Bool [pinned]                      cell=true scatter===embed: true  ẋ₀=[0.0] A=[-1.0;;]
+Bool [cont+disc]                   cell=true scatter===embed: true  ẋ₀=[0.0] A=[-1.0;;]
+Int [cont]                         cell=true scatter===embed: true  ẋ₀=[2.0] A=[-1.0;;]
+Int [pinned]                       cell=true scatter===embed: true  ẋ₀=[2.0] A=[-1.0;;]
+Int [cont+disc]                    cell=true scatter===embed: true  ẋ₀=[2.0] A=[-1.0;;]
+opaque handle [cont]               THROWS DiagnosticError: 1 diagnostics
+  IllegalPortType: the root component: root input `in` declares Main.P5.OHandle, an opaque leaf, which has no synthesis and no producer here — wire a component that emits it, or a stub child in a rig (§8.2, §13.7, D-237, D-364)
+opaque handle [pinned]             THROWS DiagnosticError: 1 diagnostics
+  IllegalPortType: the root component: root input `in` declares Main.P5.OHandle, an opaque leaf, which has no synthesis and no producer here — wire a component that emits it, or a stub child in a rig (§8.2, §13.7, D-237, D-364)
+opaque handle [cont+disc]          THROWS DiagnosticError: 1 diagnostics
+  IllegalPortType: the root component: root input `in` declares Main.P5.OHandle, an opaque leaf, which has no synthesis and no producer here — wire a component that emits it, or a stub child in a rig (§8.2, §13.7, D-237, D-364)

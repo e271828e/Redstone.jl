@@ -1,0 +1,8 @@
+conversion frame init=false      err=UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P8.TGuard{ForwardDiff.Dual{Redstone.TrimTag, Float64, 1}}, cause=DomainError) | lifecycle built→built | state same: missing
+conversion frame init=true       err=UserCodeFraming(fn=convert, store=input, field=in, face=in, inner=Main.P8.TGuard{ForwardDiff.Dual{Redstone.TrimTag, Float64, 1}}, cause=DomainError) | lifecycle initialized→initialized | state same: true
+stage throw init=false           err=RAW Redstone.StepError{DomainError}: StepError: in `c` x_deriv, evaluation 2 of trim! at boundary 0 (t = 0.0):
+  trim!(sim2, problem; baseline, t0) with the same arguments reproduces it
+  cause: DomainError with Dual{Redstone.TrimTag}(-0 | lifecycle built→built | state same: missing
+stage throw init=true            err=RAW Redstone.StepError{DomainError}: StepError: in `c` x_deriv, evaluation 2 of trim! at boundary 0 (t = 0.0):
+  trim!(sim2, problem; baseline, t0) with the same arguments reproduces it
+  cause: DomainError with Dual{Redstone.TrimTag}(-0 | lifecycle initialized→initialized | state same: true

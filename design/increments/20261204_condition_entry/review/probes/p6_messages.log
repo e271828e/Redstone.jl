@@ -1,0 +1,81 @@
+== no clause (validating constructor), each home
+guarded [u @ F64]
+    resolution: DiagnosticError: UserCodeFraming: root input `in`: `convert` to `Main.P6.GPair{Float64}` threw on the value a condition entered (§14.3, §13.2)
+guarded later [u @ F64]
+    resolution: no throw
+    apply!: DiagnosticError: UserCodeFraming: root input `in`: `convert` to `Main.P6.GPair{Float64}` threw on the value a condition entered (§14.3, §13.2)
+guarded [x @ F64]
+    resolution: DiagnosticError: UserCodeFraming: `x.p` at `c`: `convert` to `StaticArraysCore.SVector{2, Float64}` threw on the value a condition entered (§14.3, §13.2)
+guarded later [x @ F64]
+    resolution: no throw
+    apply!: DiagnosticError: UserCodeFraming: `x.p` at `c`: `convert` to `StaticArraysCore.SVector{2, Float64}` threw on the value a condition entered (§14.3, §13.2)
+guarded [m @ F64]
+    resolution: DiagnosticError: UserCodeFraming: `m.q` at `c`: `convert` to `Main.P6.GPair{Float64}` threw on the value a condition entered (§14.3, §13.2)
+guarded later [m @ F64]
+    resolution: no throw
+    apply!: DiagnosticError: UserCodeFraming: `m.q` at `c`: `convert` to `Main.P6.GPair{Float64}` threw on the value a condition entered (§14.3, §13.2)
+guarded [s @ F64]
+    resolution: DiagnosticError: UserCodeFraming: `s.p` at `d`: `convert` to `Main.P6.GPair{Float64}` threw on the value a condition entered (§14.3, §13.2)
+guarded later [s @ F64]
+    resolution: no throw
+    apply!: DiagnosticError: UserCodeFraming: `s.p` at `d`: `convert` to `Main.P6.GPair{Float64}` threw on the value a condition entered (§14.3, §13.2)
+guarded bare s
+    resolution: DiagnosticError: UserCodeFraming: `s.s` at `d`: `convert` to `Main.P6.GPair{Float64}` threw on the value a condition entered (§14.3, §13.2)
+== clause A: a foreign Dual into a type holding a Dual
+foreign [u @ D8]
+    resolution: DiagnosticError: UserCodeFraming: root input `in`: `convert` to `ForwardDiff.Dual{Nothing, Float64, 8}` threw on the value a condition entered (§14.3, §13.2); the value carries a `Dual` of another tag or width than this type holds
+foreign later [u @ D8]
+    resolution: no throw
+    apply!: no throw
+foreign [x @ D8]
+    resolution: DiagnosticError: 1 diagnostics
+  ConditionResolution: `x.p` at `c` takes StaticArraysCore.SVector{2, ForwardDiff.Dual{Nothing, Float64, 8}}, and the authored value is Dual{Main.P6.FTag}(1.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)::ForwardDiff.Dual{Main.P6.FTag, Float64, 8}, which does not convert (§14.3) [at("c") → set(x).p]
+foreign later [x @ D8]
+    resolution: DiagnosticError: 1 diagnostics
+  ConditionResolution: `x.p` at `c` takes StaticArraysCore.SVector{2, ForwardDiff.Dual{Nothing, Float64, 8}}, and the authored value is Dual{Nothing}(1.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)::ForwardDiff.Dual{Nothing, Float64, 8}, which does not convert (§14.3) [at("c") → set(x).p]
+    apply!: DiagnosticError: 1 diagnostics
+  ConditionResolution: `x.p` at `c` takes StaticArraysCore.SVector{2, ForwardDiff.Dual{Nothing, Float64, 8}}, and the authored value is Dual{Nothing}(1.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)::ForwardDiff.Dual{Nothing, Float64, 8}, which does not convert (§14.3) [at("c") → set(x).p]
+width-4 Dual, same tag [u @ D8]
+    resolution: DiagnosticError: UserCodeFraming: root input `in`: `convert` to `ForwardDiff.Dual{Nothing, Float64, 8}` threw on the value a condition entered (§14.3, §13.2)
+foreign SVector into GPair{D8} [u @ D8]
+    resolution: DiagnosticError: UserCodeFraming: root input `in`: `convert` to `Main.P6.GPair{ForwardDiff.Dual{Nothing, Float64, 8}}` threw on the value a condition entered (§14.3, §13.2); the value carries a `Dual` of another tag or width than this type holds
+== clause B: a Dual into a type holding none
+foreign [m @ D8]
+    resolution: DiagnosticError: UserCodeFraming: `m.q` at `c`: `convert` to `Float64` threw on the value a condition entered (§14.3, §13.2); the value carries a `Dual`, and this type holds none. A value whose type does not declare its `Dual`s, such as a `Vector{Any}`, converts as a constant, at the declared type
+foreign [s @ D8]
+    resolution: DiagnosticError: UserCodeFraming: `s.p` at `d`: `convert` to `Float64` threw on the value a condition entered (§14.3, §13.2); the value carries a `Dual`, and this type holds none. A value whose type does not declare its `Dual`s, such as a `Vector{Any}`, converts as a constant, at the declared type
+activation's Dual at Float64 [u @ F64]
+    resolution: DiagnosticError: UserCodeFraming: root input `in`: `convert` to `Float64` threw on the value a condition entered (§14.3, §13.2); the value carries a `Dual`, and this type holds none. A value whose type does not declare its `Dual`s, such as a `Vector{Any}`, converts as a constant, at the declared type
+activation's Dual at Float64 [x @ F64]
+    resolution: DiagnosticError: 1 diagnostics
+  ConditionResolution: `x.p` at `c` takes StaticArraysCore.SVector{2, Float64}, and the authored value is Dual{Nothing}(1.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)::ForwardDiff.Dual{Nothing, Float64, 8}, which does not convert (§14.3) [at("c") → set(x).p]
+activation's Dual at Float64 [m @ F64]
+    resolution: DiagnosticError: UserCodeFraming: `m.q` at `c`: `convert` to `Float64` threw on the value a condition entered (§14.3, §13.2); the value carries a `Dual`, and this type holds none. A value whose type does not declare its `Dual`s, such as a `Vector{Any}`, converts as a constant, at the declared type
+activation's Dual at Float64 [s @ F64]
+    resolution: DiagnosticError: UserCodeFraming: `s.p` at `d`: `convert` to `Float64` threw on the value a condition entered (§14.3, §13.2); the value carries a `Dual`, and this type holds none. A value whose type does not declare its `Dual`s, such as a `Vector{Any}`, converts as a constant, at the declared type
+Tuple (d,1.0) at Float64 [u @ F64]
+    resolution: DiagnosticError: UserCodeFraming: root input `in`: `convert` to `Tuple{Float64, Float64}` threw on the value a condition entered (§14.3, §13.2); the value carries a `Dual`, and this type holds none. A value whose type does not declare its `Dual`s, such as a `Vector{Any}`, converts as a constant, at the declared type
+Vector{Any} of D8 [u @ D8]
+    resolution: DiagnosticError: UserCodeFraming: root input `in`: `convert` to `Main.P6.GPair{Float64}` threw on the value a condition entered (§14.3, §13.2); the value carries a `Dual`, and this type holds none. A value whose type does not declare its `Dual`s, such as a `Vector{Any}`, converts as a constant, at the declared type
+Vector{Union{Nothing,D8}} [u @ D8]
+    resolution: DiagnosticError: UserCodeFraming: root input `in`: `convert` to `Main.P6.GPair{Float64}` threw on the value a condition entered (§14.3, §13.2); the value carries a `Dual`, and this type holds none. A value whose type does not declare its `Dual`s, such as a `Vector{Any}`, converts as a constant, at the declared type
+Vector{Any} of D8 [x @ D8]
+    resolution: DiagnosticError: UserCodeFraming: `x.p` at `c`: `convert` to `StaticArraysCore.SVector{2, Float64}` threw on the value a condition entered (§14.3, §13.2); the value carries a `Dual`, and this type holds none. A value whose type does not declare its `Dual`s, such as a `Vector{Any}`, converts as a constant, at the declared type
+Vector{Union{Nothing,D8}} [x @ D8]
+    resolution: DiagnosticError: UserCodeFraming: `x.p` at `c`: `convert` to `StaticArraysCore.SVector{2, Float64}` threw on the value a condition entered (§14.3, §13.2); the value carries a `Dual`, and this type holds none. A value whose type does not declare its `Dual`s, such as a `Vector{Any}`, converts as a constant, at the declared type
+== :unconvertible, its two causes
+missing convert SVector -> RPose [u @ D8]
+    resolution: DiagnosticError: 1 diagnostics
+  ConditionResolution: root input `in` takes Main.P6.RPose{Float64}, and the authored value is [1.0, 2.0]::StaticArraysCore.SVector{2, Float64}, which does not convert (§14.3) [set(u).in]
+missing convert :nope -> state [x @ D8]
+    resolution: DiagnosticError: 1 diagnostics
+  ConditionResolution: `x.p` at `c` takes StaticArraysCore.SVector{2, Float64}, and the authored value is :nope::Symbol, which does not convert (§14.3) [at("c") → set(x).p]
+pinned refusal D8 -> m [m @ D8]
+    resolution: DiagnosticError: 1 diagnostics
+  ConditionResolution: `m.q` at `c` takes Float64, and the authored value is Dual{Nothing}(1.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)::ForwardDiff.Dual{Nothing, Float64, 8}, which does not convert; this is the seeded activation's own refusal — a value at ForwardDiff.Dual{Nothing, Float64, 8} is a decision variable and this leaf is pinned, and a decision variable descends into neither a frozen discrete `s` nor a pinned leaf (§14.3, §9.4) (§14.3) [at("c") → set(m).q]
+pinned refusal D8 -> Bool root [u @ D8]
+    resolution: DiagnosticError: 1 diagnostics
+  ConditionResolution: root input `in` takes Bool, and the authored value is Dual{Nothing}(1.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)::ForwardDiff.Dual{Nothing, Float64, 8}, which does not convert; this is the seeded activation's own refusal — a value at ForwardDiff.Dual{Nothing, Float64, 8} is a decision variable and this leaf is pinned, and a decision variable descends into neither a frozen discrete `s` nor a pinned leaf (§14.3, §9.4) (§14.3) [set(u).in]
+== a frame thrown alone at resolution
+undeclared + framed + unconvertible
+    resolution: DiagnosticError: UserCodeFraming: root input `in`: `convert` to `Main.P6.GPair{Float64}` threw on the value a condition entered (§14.3, §13.2)

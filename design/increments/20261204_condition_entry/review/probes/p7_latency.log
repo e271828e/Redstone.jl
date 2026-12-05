@@ -1,0 +1,12 @@
+condition_entry_review load=0.257 compile_plan=0.4761 first_apply=0.0529 second_apply=4.88us
+condition_entry_review_parent load=0.253 compile_plan=0.3966 first_apply=0.0563 second_apply=4.67us
+condition_entry_review load=0.266 compile_plan=0.4771 first_apply=0.0526 second_apply=5.29us
+condition_entry_review_parent load=0.244 compile_plan=0.3953 first_apply=0.0564 second_apply=5.04us
+condition_entry_review load=0.26 compile_plan=0.4745 first_apply=0.0537 second_apply=5.58us
+condition_entry_review_parent load=0.257 compile_plan=0.394 first_apply=0.0571 second_apply=5.83us
+condition_entry_review load=0.273 compile_plan=0.4773 first_apply=0.0523 second_apply=5.21us
+condition_entry_review_parent load=0.27 compile_plan=0.4034 first_apply=0.0568 second_apply=5.58us
+condition_entry_review load=0.259 compile_plan=0.4795 first_apply=0.0533 second_apply=6.04us
+condition_entry_review_parent load=0.263 compile_plan=0.4005 first_apply=0.0607 second_apply=9.25us
+condition_entry_review load=0.259 compile_plan=0.4711 first_apply=0.0523 second_apply=4.67us
+condition_entry_review_parent load=0.262 compile_plan=0.4009 first_apply=0.0576 second_apply=5.58us
