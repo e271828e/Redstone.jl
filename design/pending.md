@@ -33,30 +33,6 @@ item changes what the spec says, the spec edit is part of the item.
   README keeps its quick start, shows three of the chapters condensed with
   the plot and the diagram, and links to the tutorial; the interactive part
   is the binding's few lines until the live inspector gives a recording.
-- **An address resolves to a location** (§14.4, §14.10, D-276, D-424). A
-  read selector and a seeded tap are to resolve their leaf address once
-  to the leaf's place in the signal table, which the cell's address and
-  type determine. A read then loads the leaf, or gathers the sub-value
-  alone, and a seed stores into one slot. Today a read gathers the whole
-  cell and steps into the value, and the seed of a component gathers the
-  cell, replaces the element and scatters it back. A `Float64` leaf at
-  any depth of a root input then takes a seed, a tuple's element takes an
-  index step, and every leaf has one address. It also takes a diagnostic
-  that spells a tuple's slot as `2`, which no selector takes, handed on by
-  the no-constructors increment. The user ruled on 2026-12-04 that this
-  is an increment of its own, after the condition-entry increment, pushed
-  on 2026-12-05, whose entry takes its seed inside a struct under
-  `about`. That increment's record is
-  `design/increments/20261204_condition_entry/notes_condition_entry.md`.
-  Stage reached: the docs landed as `4a410a36` with D-510 and the code as
-  `d5b1904b`, and the review's fixes as `fddbb265`, `712c4d80` and
-  `8c65300a`. The reviewer checks the delta in
-  `../Redstone.jl-worktrees/leaf_locations_review`. The user's diff check,
-  the push and the scratch are left. The
-  record is
-  `design/increments/20261204_leaf_locations/notes_leaf_locations.md`. It
-  precedes the API audit, whose friction review would meet a struct root
-  input.
 - **The API audit.** The API is reviewed as a whole before the release: the
   friction review first, then the exported-name audit. Until the second
   runs the module exports nothing (D-226). It decides the export list, the

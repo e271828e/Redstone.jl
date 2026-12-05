@@ -956,3 +956,14 @@ this folder: `prototype/` for the build, `review/` for the review's
 prompt, notes, two reports and probes with their mutants, and `fix/` for
 the fixer's prompt, notes, report, patch, probes and the two gate logs.
 None of the scratch needs keeping.
+
+## 27. The push and the scratch, 2026-12-06
+
+The user diff-checked the arc and the coordinator pushed master at
+`7815f4be`, with the other session's `23216bc4` and `02b72f3a` among the
+commits. The worktrees `leaf_locations`, `leaf_locations_review` and
+`leaf_locations_fix` were removed after their uncommitted diffs were
+checked equal to `leaf_locations.patch` and `fix/leaf_locations_fix.patch`.
+Their probes, notes, prompts and the prototype's report were deleted by
+explicit path. None of this unit's scratch is left, and the bullet of
+`../../pending.md` retires with this section.
