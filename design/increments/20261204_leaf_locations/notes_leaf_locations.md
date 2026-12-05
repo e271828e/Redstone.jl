@@ -768,3 +768,28 @@ its probes sit outside the tree, and an empty review is acceptable.
   `@nospecialize` removed, a mutant of a message's wording outside the
   asserted text, and the items of section 19, each named with its
   reason.
+
+## 21. The landing and the state at the tip, 2026-12-05
+
+The session `address-resolves`, formerly `redstone-jl-e5`, applied
+`leaf_locations.patch` to the real tree with `git apply`, and the tree's
+diff matched the patch byte for byte. The gate passed at 12192 of 12192
+and the examples runner at 344 of 344, their logs in `landing/`. The code
+commit is `d5b1904b`, with the code map's entries for the six source
+files, which now cite D-510.
+
+**The cold review** is launched, with section 20 as its charter.
+
+- **The worktree** is `../Redstone.jl-worktrees/leaf_locations_review`,
+  detached at `d5b1904b`, with the root `Manifest.toml` copied in.
+- **The prompt** is `review/prompt.md` in this folder. Its notes are
+  `../Redstone.jl-worktrees/leaf_locations_review_notes.md`, and its
+  probes and logs go in
+  `../Redstone.jl-worktrees/leaf_locations_review_probes/`.
+- **Two known items** go to it to size: the mutants' runner log, which
+  ends with "TREE NOT RESTORED" and predates sections 14 and 15, and
+  the first build's figure with `@nospecialize`.
+
+The prototyper is not resumed. Its worktree,
+`../Redstone.jl-worktrees/leaf_locations`, and its probes stay until the
+push.
