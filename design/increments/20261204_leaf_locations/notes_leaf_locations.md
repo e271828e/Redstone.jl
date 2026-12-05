@@ -389,3 +389,71 @@ prototyper with section 10 as its acceptance list.
   state field, the callers `walk_steps` and `_walk_data` keep, every site
   that spells a position, and a tuple's index step on a discrete store's
   read.
+
+## 12. The prototype's return, 2026-12-05
+
+The prototype reported done, with nothing of section 10 handed on and no
+conflict with section 3 or with a point of section 2. Its patch is the
+worktree's uncommitted diff over `e612ce53`: 13 files, six under `src/`
+and seven under `test/`, 505 lines added and 160 removed.
+
+- **The gate** passed in the worktree at 12190 assertions, against 12023
+  on a copy of the untouched tip. The logs are `gate_proto.log` and
+  `gate_baseline.log` in `../Redstone.jl-worktrees/leaf_locations_probes/`.
+  The examples runner did not run.
+- **The six mutants** of section 10 each turned a test red. Their patches
+  and logs are in that folder's `mutants/`.
+- **The report** is `../Redstone.jl-worktrees/leaf_locations_report.md`,
+  saved whole by the coordinator. It carries the acceptance list item by
+  item, the shape built, the measurements and the bookkeeping.
+- **The prototyper's context** stood at 396k tokens at its return, so
+  the round's checks go to it only if they are small.
+- **Another unit's worktrees**, `latency_*`, stood beside this one's
+  during the run. They are a peer session's and stay.
+
+**The readings that await the user's rulings**, by the report's labels:
+
+- **R1.** The location of a sub-value is itself an address, the
+  candidate of section 11. A zero-leaf sub-value, an opaque leaf and the
+  seeded activation's re-resolution all hold under it. The chain leaves
+  `StateRead`, `DerivRead` and `CellRead`, and stays on `StoreRead`.
+- **R2.** Section 2's points as built: the direct read, the direct seed,
+  what takes a seed, the step grammar, the tested property and what is
+  left alone.
+- **R3.** Trim is unchanged. Its decisions enter as whole values through
+  the condition's entry, as section 9 has it.
+- **R4.** The `x` list keeps its behavior. A state field is a `Float64`
+  or an `SArray` of them, by `check_state_leaves`, so no tuple meets a
+  state. Section 11's premise for that reading was wrong.
+- **R5.** The first build is equal to master's. A second new address
+  compiles nothing. The first by-hand `gather` of a process is about
+  50 ms slower, 0.232 s against 0.179 s, and its cause is not probed.
+- **R6.** `:duplicate_site`'s key is the sub-address.
+- **R7.** A leaf that does not follow the scalar is `:unseedable`, with
+  no new reason. Its payload names the step into the part that keeps its
+  type and the type that step leaves, or no step and the root input's
+  type.
+- **R8.** The pinning meet stays ahead of the location, so a pinned root
+  input still names its consumer.
+- **R9.** The descriptor still describes a tuple as a struct with fields
+  `"1"` and `"2"`, as D-433 rules. The prototype left it for the user.
+- **R10.** A `FieldVector` keeps one spelling, by field.
+- **R11.** The allocation testsets on the binding's reads stay at 0 B.
+- **R12.** `walk_steps` serves the discrete store's read and the
+  conditions. `_walk_data` serves the by-hand store read alone.
+- **R13.** Every position a diagnostic spells goes through
+  `_named_parts`, which spells a tuple's slot `[i]`.
+- **R14.** A tuple's index step works on a discrete store's read with no
+  change of code, and no test covers it on an `s` field.
+
+Three more points the report raises:
+
+- conditions.jl's `_leaf_offset` goes, and an `x` entry's offset comes
+  from the location, so one function counts leaves.
+- The pin on the sixth mutant is a test that a by-hand read of a leaf
+  compiles no `gather_cell` for the whole cell's type.
+- Left alone: a child held in a tuple container keeps its path segment
+  `1`, a path address and no leaf address, and a trim decision still
+  builds a struct root input whole.
+
+Section 13 holds the rulings.
