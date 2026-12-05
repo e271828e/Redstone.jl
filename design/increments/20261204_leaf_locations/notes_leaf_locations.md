@@ -875,3 +875,9 @@ rest.
 The docs land first. A fresh fixer then fixes F1 to F4 and F6 in a
 scratch worktree, and the coordinator lands its patch with F7 as one
 commit.
+
+The docs landed as `fddbb265`. The fixer works in
+`../Redstone.jl-worktrees/leaf_locations_fix`, detached at `fddbb265`,
+with its prompt kept as `fix/prompt.md` in this folder, its notes at
+`../Redstone.jl-worktrees/leaf_locations_fix_notes.md` and its probes in
+`../Redstone.jl-worktrees/leaf_locations_fix_probes/`.
