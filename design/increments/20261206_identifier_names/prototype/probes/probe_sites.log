@@ -1,0 +1,89 @@
+== Group key "a b"
+  IllegalName (:child, "a b", :children, nothing, nothing)
+    the root component: container field `children` names a child `a b`, a path segment, and `a b` is no Julia identifier, and every name a path or a leaf address can mention is one — rename the key (§8.5)
+== Group key "a/b"
+  IllegalName (:child, "a/b", :children, nothing, nothing)
+    the root component: container field `children` names a child `a/b`, a path segment, and `a/b` is no Julia identifier, and every name a path or a leaf address can mention is one — rename the key (§8.5)
+== Group key "a.b"
+  IllegalName (:child, "a.b", :children, nothing, nothing)
+    the root component: container field `children` names a child `a.b`, a path segment, and `a.b` is no Julia identifier, and every name a path or a leaf address can mention is one — rename the key (§8.5)
+== Group key "1"
+  IllegalName (:child, "1", :children, nothing, nothing)
+    the root component: container field `children` names a child `1`, a path segment, and `1` is no Julia identifier, and every name a path or a leaf address can mention is one — rename the key (§8.5)
+== Group key "true"
+  IllegalName (:child, "true", :children, nothing, nothing)
+    the root component: container field `children` names a child `true`, a path segment, and `true` is no Julia identifier, and every name a path or a leaf address can mention is one — rename the key (§8.5)
+== Group key "θ"
+  built / no error
+== Group key "x′"
+  built / no error
+== component field var"my gain"
+  IllegalName (:child, "my gain", Symbol("my gain"), nothing, nothing)
+    the root component: the field `my gain` holds a child, so its name is a path segment, and `my gain` is no Julia identifier, and every name a path or a leaf address can mention is one — rename the field (§8.5)
+== container field var"my units"
+  IllegalName (:child, "my units", Symbol("my units"), nothing, nothing)
+    the root component: the field `my units` holds a child, so its name is a path segment, and `my units` is no Julia identifier, and every name a path or a leaf address can mention is one — rename the field (§8.5)
+== named container key a.b
+  IllegalName (:child, "a.b", :units, nothing, nothing)
+    the root component: container field `units` names a child `a.b`, a path segment, and `a.b` is no Julia identifier, and every name a path or a leaf address can mention is one — rename the key (§8.5)
+== named tuple container units/1 builds
+  built / no error
+== tuple container units/1 + passthrough
+  built / no error
+  root inputs: [:units_1_e, :units_2_e]
+== transparent tuple
+  TransparentContainerUnknown 
+    the root component: `transparent_container` returns `:units`, which names a `Tuple` container of `TransparentTuple` — an index is no name, so a tuple's elements keep their field segment, `units/1`; its `NamedTuple` container fields are none; a name-transparent declaration names one `NamedTuple` field whose elements are all components, the empty one included (§8.5, D-211)
+== transparent empty tuple
+  TransparentContainerUnknown 
+    the root component: `transparent_container` returns `:units`, which names a `Tuple` container of `TransparentTuple` — an index is no name, so a tuple's elements keep their field segment, `units/1`; its `NamedTuple` container fields are none; a name-transparent declaration names one `NamedTuple` field whose elements are all components, the empty one included (§8.5, D-211)
+== transparent empty named tuple
+  built / no error
+== face a.b / empty / a b
+  IllegalName (:face, "a.b", :input_wires, nothing, nothing)
+    the root component: `input_wires` declares the face `a.b`, which is no Julia identifier, and every name a path or a leaf address can mention is one — join words with `_`, as the passthrough helpers' default separator does (§8.6, §8.8)
+  IllegalName (:face, "", :output_wires, nothing, nothing)
+    the root component: `output_wires` declares an empty name — a name is never empty, and a bare port is spelled by omitting the name, one type as the whole `u_types` or `y_types`, its face then `u` or `y` (§8.6, D-437)
+== contract keys (primitive root)
+  IllegalName (:contract, "a.b", :u_types, nothing, nothing)
+    the root component: `u_types` declares the port `a.b`, which is no Julia identifier, and every name a path or a leaf address can mention is one (§7.3, §8.6, §14.4)
+  IllegalName (:contract, "", :u_types, nothing, nothing)
+    the root component: `u_types` declares an empty name — a name is never empty, and a bare port is spelled by omitting the name, one type as the whole `u_types` or `y_types`, its face then `u` or `y` (§8.6, D-437)
+  IllegalName (:contract, "true", :y_types, nothing, nothing)
+    the root component: `y_types` declares the port `true`, which is no Julia identifier, and every name a path or a leaf address can mention is one (§7.3, §8.6, §14.4)
+== s_init key
+  IllegalName (:store, "q r", :s_init, nothing, nothing)
+    the root component: `s_init` declares the store field `q r`, which is no Julia identifier, and every name a path or a leaf address can mention is one (§7.3, §8.6, §14.4)
+== x_init and m_init keys
+  IllegalName (:store, "1", :x_init, nothing, nothing)
+    the root component: `x_init` declares the store field `1`, which is no Julia identifier, and every name a path or a leaf address can mention is one (§7.3, §8.6, §14.4)
+  IllegalName (:store, "a b", :m_init, nothing, nothing)
+    the root component: `m_init` declares the store field `a b`, which is no Julia identifier, and every name a path or a leaf address can mention is one (§7.3, §8.6, §14.4)
+== port fields at depth, SArray, tuple, NamedTuple
+  IllegalName (:field, "x.y", :y_types, :p, "inner.x.y")
+    the root component: port `p` holds Deep{Float64}, whose field `x.y` at `inner.x.y` is no Julia identifier, and every name a path or a leaf address can mention is one — rename the field (§14.4)
+  IllegalName (:field, "x.y", :y_types, :a, "[1].x.y")
+    the root component: port `a` holds SVector{2, Odd{Float64}}, whose field `x.y` at `[1].x.y` is no Julia identifier, and every name a path or a leaf address can mention is one — rename the field (§14.4)
+  IllegalName (:field, "x.y", :y_types, :t, "[2].x.y")
+    the root component: port `t` holds Tuple{Float64, Odd{Float64}}, whose field `x.y` at `[2].x.y` is no Julia identifier, and every name a path or a leaf address can mention is one — rename the field (§14.4)
+  IllegalName (:field, "k k", :y_types, :nt, "k k")
+    the root component: port `nt` holds @NamedTuple{var"k k"::Float64}, whose field `k k` at `k k` is no Julia identifier, and every name a path or a leaf address can mention is one — rename the field (§14.4)
+== s value field
+  IllegalName (:field, "x.y", :s_init, :st, "inner.x.y")
+    the root component: `s_init` field `st` holds Deep{Int64}, whose field `x.y` at `inner.x.y` is no Julia identifier, and every name a path or a leaf address can mention is one — rename the field (§14.4)
+== bare m value field
+  IllegalName (:field, "x.y", :m_init, :m, "x.y")
+    the root component: `m_init` field `m` holds Odd{Int64}, whose field `x.y` at `x.y` is no Julia identifier, and every name a path or a leaf address can mention is one — rename the field (§14.4)
+== root input field (primitive root)
+  IllegalName (:field, "x.y", :root_input, :w, "x.y")
+    the root component: root input `w` holds Odd{Float64}, whose field `x.y` at `x.y` is no Julia identifier, and every name a path or a leaf address can mention is one — rename the field (§14.4)
+== root input field (assembly root)
+  IllegalName (:field, "x.y", :root_input, :w, "x.y")
+    the root component: root input `w` holds Odd{Float64}, whose field `x.y` at `x.y` is no Julia identifier, and every name a path or a leaf address can mention is one — rename the field (§14.4)
+== opaque handle with an odd field builds
+  built / no error
+== unstorable and misnamed
+  IllegalPortType 
+    the root component: port `b` declares Both{Float64}, which holds `Char` at `c` — the leaf walk stores a primitive type as a real or an enum alone, so carry the value as one, a character as its code point `UInt32(c)` (§4.3)
+== unicode names build
+  built / no error

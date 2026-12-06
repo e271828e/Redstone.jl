@@ -1,0 +1,7 @@
+file: src/structure.jl
+--- old
+        is_identifier(n) ||
+            push!(diags, IllegalName(path = path, site = :face
++++ new
+        true ||
+            push!(diags, IllegalName(path = path, site = :face

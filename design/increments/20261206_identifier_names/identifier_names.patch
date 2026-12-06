@@ -1,0 +1,1843 @@
+diff --git a/src/assembly.jl b/src/assembly.jl
+index eafe50b3..4de6e6f5 100644
+--- a/src/assembly.jl
++++ b/src/assembly.jl
+@@ -147,6 +147,7 @@ function _children(path::String, @nospecialize(comp))
+     for name in fieldnames(typeof(comp))
+         value = getfield(comp, name)
+         if value isa AbstractComponent
++            _named_child!(diags, path, name, name) || continue
+             push!(kids, Pair{String,Any}(string(name), value))
+             push!(fields, name)
+             push!(contributors, "field `$name`")
+@@ -172,7 +173,12 @@ function _children(path::String, @nospecialize(comp))
+                 continue
+             end
+             bare = name === transparent_field
++            # A keyed container's field name is a segment of each child's path, and
++            # a bare key is the child's whole name. An index is the one segment that
++            # is no name, and appears only behind its field (§8.5, §6.1).
++            bare || _named_child!(diags, path, name, name) || continue
+             for (key, element) in zip(element_keys, elements)
++                key isa Symbol && !_named_child!(diags, path, name, key) && continue
+                 contributor = "$(bare ? "name-transparent " : "")container field `$name`, element `$key`"
+                 # The collision family's other two arms, both reachable only by a
+                 # bare key and neither of them a duplicate *child* name, so
+@@ -203,6 +209,15 @@ function _children(path::String, @nospecialize(comp))
+     kids, fields
+ end
+ 
++# A child name, or the field name a container's children are named under, is a
++# path segment, and a path segment is an identifier (§8.5). Returns whether
++# `name` is one; a name that is not names no child.
++function _named_child!(diags::Vector{Diagnostic}, path::String, field::Symbol, name::Symbol)
++    is_identifier(name) && return true
++    push!(diags, IllegalName(path = path, site = :child, name = String(name), declaration = field))
++    false
++end
++
+ # The container form, the empty one included — it contributes zero children, and
+ # parametric code then needs no special case (§8.5).
+ _is_container(@nospecialize(v)) =
+@@ -228,12 +243,14 @@ function _element_keys(@nospecialize(v))
+     element_keys
+ end
+ 
+-# The container fields of `comp`'s type: what a name-transparent declaration may name.
++# The `NamedTuple` container fields of `comp`'s type: what a name-transparent
++# declaration may name, since a tuple's index is no name (D-211).
+ # A loop, because a comprehension's closure would capture `comp` (see `_walk!`).
+ function _container_fields(@nospecialize(comp))
+     container_fields = Symbol[]
+     for name in fieldnames(typeof(comp))
+-        _is_container(getfield(comp, name)) && push!(container_fields, name)
++        value = getfield(comp, name)
++        value isa NamedTuple && _is_container(value) && push!(container_fields, name)
+     end
+     container_fields
+ end
+@@ -243,14 +260,18 @@ _bears_component(@nospecialize(v)) = (v isa NamedTuple || v isa Tuple) &&
+                       any(e -> e isa AbstractComponent || _bears_component(e), _elements(v))
+ 
+ # The declaration is checked after the walk, so a mixed container it names reports
+-# `ContainerMixed` first, then `TransparentContainerUnknown`.
++# `ContainerMixed` first, then `TransparentContainerUnknown`. A `Tuple` container,
++# the empty one included, is refused by its type: its elements would go by their
++# indices, which are no names (§8.5, D-211).
+ function _check_transparent(path::String, @nospecialize(comp), transparent_field, diags::Vector{Diagnostic})
+     transparent_field === nothing && return nothing
+-    ok = transparent_field in fieldnames(typeof(comp)) &&
+-        _is_container(getfield(comp, transparent_field))
+-    ok || push!(diags, TransparentContainerUnknown(path = path, field = transparent_field,
+-                                                  component = _typename(comp),
+-                                                  candidates = _container_fields(comp)))
++    container = transparent_field in fieldnames(typeof(comp)) &&
++                _is_container(getfield(comp, transparent_field))
++    container && getfield(comp, transparent_field) isa NamedTuple && return nothing
++    push!(diags, TransparentContainerUnknown(path = path, field = transparent_field,
++                                            component = _typename(comp),
++                                            candidates = _container_fields(comp),
++                                            reason = container ? :tuple : :no_container))
+     nothing
+ end
+ 
+@@ -492,7 +513,7 @@ end
+ 
+ # Design: §8.8, §9.1, D-251.
+ """
+-    input_passthrough(assembly, child_path::AbstractString; sep::AbstractString = ".",
++    input_passthrough(assembly, child_path::AbstractString; sep::AbstractString = "_",
+                       prefix::AbstractString = replace(child_path, "/" => sep),
+                       except::Tuple = (), only::Tuple = (), select = nothing) -> Tuple
+ 
+@@ -507,7 +528,7 @@ they mix freely with hand-written ones, as in
+ Each face of the child, as [`input_faces`](@ref) lists it, becomes the pair
+ `prefix * sep * face => child_path * "/" * face`. A [bare](@ref g-bare-contract)
+ input is the face `u`, so the default labels an `integrator` child's bare input
+-`"integrator.u"`.
++`"integrator_u"`.
+ 
+ A [`Group`](@ref) has no declaration body, so its wire keyword takes a
+ function of the group that calls the helper, as in
+@@ -515,8 +536,10 @@ function of the group that calls the helper, as in
+ 
+ The default `prefix` folds the path's `/` into `sep`, so a
+ [container](@ref g-container-children) element `"units/1"` labels its faces
+-`"units.1.…"`, a legal face name. The helper uses an explicit `prefix` verbatim.
+-`prefix = ""` drops the prefixing entirely, labelling a bare input `u`.
++`"units_1_…"`, an identifier as every face name is. The helper uses an explicit
++`prefix` and `sep` verbatim, and the build refuses a label that is no identifier
++as `IllegalName`. `prefix = ""` drops the prefixing entirely, labelling a bare
++input `u`.
+ 
+ `child_path` names an immediate child, a bare key where the container is
+ name-transparent. A deeper path is refused as `PathResolution`, as
+@@ -541,7 +564,7 @@ child without faces is silent.
+ See also [`output_passthrough`](@ref).
+ """
+ function input_passthrough(@nospecialize(assembly), child_path::AbstractString;
+-                           sep::AbstractString = ".",
++                           sep::AbstractString = "_",
+                            prefix::AbstractString = replace(child_path, "/" => sep),
+                            except::Tuple = (), only::Tuple = (), select = nothing)
+     names = input_faces(resolve(assembly, child_path))
+@@ -556,7 +579,7 @@ end
+ # Each level re-exports the outputs it surfaces, so an output deep in the tree
+ # reaches the root only through one entry per level, which this helper computes.
+ """
+-    output_passthrough(assembly, child_path::AbstractString; sep::AbstractString = ".",
++    output_passthrough(assembly, child_path::AbstractString; sep::AbstractString = "_",
+                        prefix::AbstractString = replace(child_path, "/" => sep),
+                        except::Tuple = (), only::Tuple = (), select = nothing) -> Tuple
+ 
+@@ -573,7 +596,7 @@ call, `select` receiving face names.
+ 
+ Its pairs read along the flow, `child_path * "/" * face => prefix * sep * face`,
+ internal source to face name, as every pair in that declaration does. A
+-[bare](@ref g-bare-contract) output is the face `y`, labelled `"integrator.y"`
++[bare](@ref g-bare-contract) output is the face `y`, labelled `"integrator_y"`
+ by default.
+ 
+ Its refusals are `input_passthrough`'s. More than one selection keyword, or an
+@@ -592,7 +615,7 @@ keeps nothing warns `EmptyFaceSelection` on the build.
+ See also [`input_passthrough`](@ref).
+ """
+ function output_passthrough(@nospecialize(assembly), child_path::AbstractString;
+-                            sep::AbstractString = ".",
++                            sep::AbstractString = "_",
+                             prefix::AbstractString = replace(child_path, "/" => sep),
+                             except::Tuple = (), only::Tuple = (), select = nothing)
+     names = output_faces(resolve(assembly, child_path))
+@@ -695,17 +718,39 @@ function check_store_form(path::String, @nospecialize(comp), diags::Vector{Diagn
+     readable
+ end
+ 
+-# §8.6, D-046, D-437: a contract entry's name is a face name, never empty and with
+-# no `/`. A bare port omits the name, and an empty one is refused.
++# §8.2, §8.6, D-046, D-437: a contract entry's name is a face name, an identifier. A bare
++# port omits the name, and an empty one is refused.
+ function check_contract_names(path::String, @nospecialize(comp), diags::Vector{Diagnostic})
+     for fn in (u_types, y_types)
+         decl = invoke_declaration(fn, comp)
+         decl isa NamedTuple || continue
+-        for name in map(String, keys(decl))
+-            isempty(name) &&
+-                push!(diags, FaceNameIllegal(path = path, face = name, invariant = :empty))
+-            occursin('/', name) &&
+-                push!(diags, FaceNameIllegal(path = path, face = name, invariant = :contains_slash))
++        for name in keys(decl)
++            is_identifier(name) ||
++                push!(diags, IllegalName(path = path, site = :contract, name = String(name),
++                                         declaration = nameof(fn)))
++        end
++    end
++end
++
++# §8.2, §14.4: a leaf address reads a store field by its name and steps into its
++# value by the names the leaf walk opens, so every one is an identifier. A
++# continuous state is flat and opens no field; a value `check_stores` refuses is
++# not walked.
++function check_store_names(path::String, @nospecialize(comp), diags::Vector{Diagnostic})
++    for (store, fn) in ((:x_init, x_init), (:s_init, s_init), (:m_init, m_init))
++        for (name, value) in store_fields(invoke_declaration(fn, comp), default_name(fn))
++            if !is_identifier(name)
++                push!(diags, IllegalName(path = path, site = :store, name = String(name),
++                                         declaration = store))
++                continue
++            end
++            (store === :x_init || !isbits(value)) && continue
++            misnamed = misnamed_position(typeof(value))
++            misnamed === nothing && continue
++            position, field_name = misnamed
++            push!(diags, IllegalName(path = path, site = :field, name = field_name,
++                                     declaration = store, entry = name, position = position,
++                                     declared = typeof(value)))
+         end
+     end
+ end
+@@ -926,6 +971,9 @@ declaration by the keyword of its name. The second form takes every field from
+ `g` except those a keyword replaces, so `Group(g; local_wires = rewired)` keeps
+ the children, the boundary and the rates of `g`.
+ 
++Each key of `children` is a child's name and a path segment. The build refuses a
++key that is no Julia identifier as `IllegalName`.
++
+ A wire keyword takes its [entries](@ref g-entry) written out or computed.
+ Written out, they are a tuple of pairs, or a bare `Pair` for one entry.
+ Computed, they are a `Function` that receives the `Group` and returns the
+diff --git a/src/build.jl b/src/build.jl
+index f74e0045..ce8a7414 100644
+--- a/src/build.jl
++++ b/src/build.jl
+@@ -387,8 +387,9 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
+     offsets = Dict{DataType,Int}()
+     # Placement collects (§13.1): every leafless declaration in the model is
+     # named, every one holding a type the walk cannot store, mutable or a
+-    # primitive type with no leaf kind, and every handle surfacing as a root
+-    # input (D-237, D-507), and the barrier throws before the alias pass, which
++    # primitive type with no leaf kind, every one opening a field no leaf address
++    # can name, and every handle surfacing as a root input (D-237, D-507), one
++    # refusal per entry, and the barrier throws before the alias pass, which
+     # would otherwise look up an address placement never made.
+     diags = Diagnostic[]
+     function place!(path, site::Symbol, name, ::Type{P}) where {P}
+@@ -400,6 +401,15 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
+                                          position = position))
+             return false
+         end
++        # A leaf address names every field the walk opens (§8.2, §14.4).
++        misnamed = misnamed_position(P)
++        if misnamed !== nothing
++            position, field_name = misnamed
++            push!(diags, IllegalName(path = path, site = :field, name = field_name,
++                                     declaration = site === :port ? :y_types : site, entry = name,
++                                     position = position, declared = P))
++            return false
++        end
+         leaves = leaf_types(P)
+         if isempty(leaves)
+             push!(diags, IllegalPortType(path = path, site = site, name = name, declared = P))
+diff --git a/src/dataplane.jl b/src/dataplane.jl
+index 69d5bc08..507b3203 100644
+--- a/src/dataplane.jl
++++ b/src/dataplane.jl
+@@ -601,7 +601,7 @@ struct Snapshot{T,S<:StoreBundle}
+     status::FrameworkStatus
+ end
+ 
+-# Design: §11.2, §14.4, D-418, D-437, D-440, D-488, D-489.
++# Design: §11.2, §14.4, D-437, D-440, D-488, D-489, D-511.
+ # The snapshot holds the build it was published from, so its reads resolve
+ # exactly as on the live table, an input's feeder named included (D-489).
+ """
+diff --git a/src/declare.jl b/src/declare.jl
+index 656d2e3f..16a7afff 100644
+--- a/src/declare.jl
++++ b/src/declare.jl
+@@ -65,8 +65,9 @@ defines makes it continuous or discrete. A stateless continuous primitive
+ declares `x_init(::C) = nothing`. A non-empty state needs an [`x_deriv`](@ref)
+ method.
+ 
+-The build refuses `(;)` as `EmptyStore`, and a field or bare value of any other
+-type as `IllegalStateLeaf`. A non-empty state with neither `x_deriv` nor
++The build refuses `(;)` as `EmptyStore`, a field name that is no Julia
++identifier as `IllegalName`, and a field or bare value of any other type as
++`IllegalStateLeaf`. A non-empty state with neither `x_deriv` nor
+ `s_update` is refused first as `StoreWithoutUpdate`. A primitive that defines
+ neither `x_init` nor `s_init` is refused as `TierUnreadable`, and one that
+ defines both, or an update law of the other [tier](@ref g-tier), as
+@@ -96,7 +97,9 @@ defines makes it continuous or discrete. A stateless discrete primitive declares
+ A non-empty state needs an [`s_update`](@ref) method.
+ 
+ The build refuses `(;)` as `EmptyStore`, and a field or bare value that is
+-neither isbits nor a `Symbol` as `IllegalStoreField`. A non-empty state with
++neither isbits nor a `Symbol` as `IllegalStoreField`. It refuses as
++`IllegalName` a field name that is no Julia identifier, and a value that opens
++a field whose name is none. A non-empty state with
+ neither update law is refused as `StoreWithoutUpdate`. Past that, a primitive
+ that also defines `x_init` or `x_deriv` is refused as `DeclarationOnWrongTier`.
+ """
+@@ -122,7 +125,8 @@ without modes defines no method.
+ Modes are continuous-only, because the event system is continuous-side only.
+ The build refuses modes declared on a discrete primitive as
+ `DeclarationOnWrongTier`, `(;)` as `EmptyStore`, and a field or bare value that
+-is neither isbits nor a `Symbol` as `IllegalStoreField`.
++is neither isbits nor a `Symbol` as `IllegalStoreField`. It refuses names as
++`s_init`'s are refused, as `IllegalName`.
+ """
+ m_init(::Any) = nothing
+ 
+@@ -183,8 +187,8 @@ The build refuses a wire whose producer type does not fit the entry as
+ as `WalkingFaceAtFrozenEntry`. A `Pinned` marker below the top of an entry is
+ refused as `IllegalPortType`, and a `Pinned` entry on a discrete primitive as
+ `DeclarationOnWrongTier`. An entry that is no type, a tuple of types, a number
+-or `nothing`, is refused as `IllegalPortType` too. An entry name that is empty
+-or holds `/` is refused as `FaceNameIllegal`.
++or `nothing`, is refused as `IllegalPortType` too. An entry name that is no
++Julia identifier, the empty name among them, is refused as `IllegalName`.
+ """
+ u_types(::Any) = NamedTuple()
+ 
+@@ -222,8 +226,9 @@ A primitive with an empty state and no `y_types` is refused as
+ `DeclaredNotProduced`, a returned name the declaration lacks as
+ `UndeclaredReturnField`, and a port both stages return as `ProducedByTwoStages`.
+ An entry that is no type, a tuple of types, a number or `nothing`, is refused as
+-`IllegalPortType`. An entry name that is empty or holds `/` is refused as
+-`FaceNameIllegal`.
++`IllegalPortType`. An entry name that is no Julia identifier, the empty name
++among them, is refused as `IllegalName`, and so is a port whose value opens a
++field whose name is no identifier.
+ """
+ y_types(::Any) = NamedTuple()
+ 
+@@ -333,9 +338,9 @@ several children takes a tuple of paths,
+ boundary. The default declares no input face. At the root of a build these
+ faces are the [root inputs](@ref g-root-input).
+ 
+-Face names contain no `/`, and are unique across `input_wires` and
+-[`output_wires`](@ref) together. The build refuses a face name holding `/` as
+-`FaceNameIllegal`, a name declared twice as `FaceNameCollision`, an endpoint
++Face names are Julia identifiers, unique across `input_wires` and
++[`output_wires`](@ref) together. The build refuses a face name that is no
++identifier as `IllegalName`, a name declared twice as `FaceNameCollision`, an endpoint
+ that resolves to an output as `FaceDirectionConflict`, an empty tuple of
+ paths as `UnknownPort`, and a value that is no collection of pairs as
+ `IllegalWireEntry`.
+@@ -355,8 +360,8 @@ so the pairs read along the signal flow, like every pair of
+ [`local_wires`](@ref) and [`input_wires`](@ref). The default declares no output
+ face.
+ 
+-The build refuses a face name holding `/` as `FaceNameIllegal`, a name declared
+-twice across the two boundary declarations as `FaceNameCollision`, a source
++The build refuses a face name that is no Julia identifier as `IllegalName`, a
++name declared twice across the two boundary declarations as `FaceNameCollision`, a source
+ that resolves to an input as `FaceDirectionConflict`, and a value that is no
+ collection of pairs as `IllegalWireEntry`.
+ """
+@@ -371,18 +376,20 @@ output_wires(::Any) = ()
+ Return the name of the one [container field](@ref g-container-children) whose
+ children go by bare key, or `nothing`.
+ 
+-Its elements are children of the [component](@ref g-component), named
+-`"field/key"` or `"field/1"`. Returning that field's `Symbol` names them `"key"`
+-and `"1"` instead, everywhere a child name appears, in wiring endpoints,
+-[`sample_times`](@ref) keys, read paths, [`at`](@ref) prefixes and diagnostics.
+-Naming is the only thing it changes. The container still has no wires,
+-[faces](@ref g-face) or rate of its own.
++The field holds a `NamedTuple`, and its elements are children of the
++[component](@ref g-component), named `"field/key"`. Returning that field's
++`Symbol` names them `"key"` instead, everywhere a child name appears, in wiring
++endpoints, [`sample_times`](@ref) keys, read paths, [`at`](@ref) prefixes and
++diagnostics. Naming is the only thing it changes. The container still has no
++wires, [faces](@ref g-face) or rate of its own. A `Tuple` container's elements
++go by index, `"field/1"`, and an index is no name, so a tuple keeps its field.
+ 
+ The declaration is optional, and a component may name at most one field. The
+ default, `nothing`, keeps every container's key segment.
+ 
+ On an [assembly](@ref g-assembly), the build refuses a return that is neither
+-`nothing` nor the name of a container field as `TransparentContainerUnknown`. It
++`nothing` nor the name of a `NamedTuple` container field as
++`TransparentContainerUnknown`, a `Tuple` container field among them. It
+ refuses a bare key as `ChildNameCollision` when the key collides with a sibling
+ child's name, equals its own field's name, or equals the name of a sibling
+ container field that holds children. A [primitive](@ref g-primitive)'s is never
+diff --git a/src/diagnostics.jl b/src/diagnostics.jl
+index ff9f2905..8a2c573a 100644
+--- a/src/diagnostics.jl
++++ b/src/diagnostics.jl
+@@ -686,22 +686,44 @@ message(d::DeclarationOnWrongTier) =
+     "$(_at_path(d.path)): `$(d.declaration)` is declared in the $(d.found)-tier form, but this " *
+     "component's other declarations announce the $(d.announced) tier (§8.2)"
+ 
+-"§8.6: a face name holding `/`, the separator reserved for structural paths."
+-Base.@kwdef struct FaceNameIllegal <: Diagnostic
++"§8.2, §8.5, §8.6, §14.4, D-046, D-437: a declared name that is no Julia identifier — a child name, a face, a contract or store key, or a field of a value the leaf walk opens."
++Base.@kwdef struct IllegalName <: Diagnostic
+     path::String
+-    face::String
+-    invariant::Symbol                        # the invariant broken: :contains_slash | :empty, §8.6's
+-end
+-path(d::FaceNameIllegal) = d.path
+-function message(d::FaceNameIllegal)
+-    d.invariant === :contains_slash &&
+-        return "$(_at_path(d.path)): face name `$(d.face)` contains `/`, which is reserved " *
+-               "for structural paths (§8.6)"
+-    d.invariant === :empty &&
+-        return "$(_at_path(d.path)): a face name is empty — a face name is never empty, and a " *
++    site::Symbol                             # :child | :face | :contract | :store | :field
++    name::String                             # the name refused
++    declaration::Symbol                      # where it is written: the component field (:child),
++                                             # :input_wires | :output_wires, :u_types | :y_types,
++                                             # :x_init | :s_init | :m_init; for :field the entry's,
++                                             # :y_types | :root_input | :s_init | :m_init
++    entry::Union{Nothing,Symbol} = nothing   # :field — the port, root input or store field holding it
++    position::Union{Nothing,String} = nothing  # :field — its dotted position in the entry's value
++    declared::Any = nothing                  # :field — the entry's type
++end
++path(d::IllegalName) = d.path
++function message(d::IllegalName)
++    head = _at_path(d.path) * ": "
++    isempty(d.name) &&
++        return head * "`$(d.declaration)` declares an empty name — a name is never empty, and a " *
+                "bare port is spelled by omitting the name, one type as the whole `u_types` " *
+                "or `y_types`, its face then `u` or `y` (§8.6, D-437)"
+-    "$(_at_path(d.path)): face name `$(d.face)` breaks the `$(d.invariant)` invariant (§8.6)"
++    tail = " is no Julia identifier, and every name a path or a leaf address can mention is one"
++    d.site === :child && d.name == String(d.declaration) &&
++        return head * "the field `$(d.name)` holds a child, so its name is a path segment, " *
++               "and `$(d.name)`$tail — rename the field (§8.5)"
++    d.site === :child &&
++        return head * "container field `$(d.declaration)` names a child `$(d.name)`, a path " *
++               "segment, and `$(d.name)`$tail — rename the key (§8.5)"
++    d.site === :face &&
++        return head * "`$(d.declaration)` declares the face `$(d.name)`, which$tail — join " *
++               "words with `_`, as the passthrough helpers' default separator does (§8.6, §8.8)"
++    d.site === :field &&
++        return head * (d.declaration === :root_input ? "root input `$(d.entry)`" :
++                       d.declaration === :y_types ? "port `$(d.entry)`" :
++                       "`$(d.declaration)` field `$(d.entry)`") *
++               " holds $(d.declared), whose field `$(d.name)` at `$(d.position)`$tail — rename " *
++               "the field (§8.2, §14.4)"
++    head * "`$(d.declaration)` declares the $(d.site === :store ? "store field" : "port") " *
++    "`$(d.name)`, which$tail (§8.2, §8.6, §14.4)"
+ end
+ 
+ "§8.6: one face name declared twice — across an assembly's two methods, or at a primitive root."
+@@ -896,20 +918,24 @@ message(d::ChildNameCollision) =
+     "$(_declaration(d, 2)); a child name is a path segment, and a path segment " *
+     "addresses one component (§8.5, D-211)"
+ 
+-"§8.5, D-211: `transparent_container` returning anything but `nothing` or the name of a container field."
++"§8.5, D-211: `transparent_container` returning anything but `nothing` or the name of a `NamedTuple` container field."
+ Base.@kwdef struct TransparentContainerUnknown <: Diagnostic
+     path::String
+     field::Any                               # what the declaration returns, a `Symbol` or not
+     component::String                        # the declaring type, as a string
+-    candidates::Vector{Symbol}               # the type's container fields, the list-in-hand
++    candidates::Vector{Symbol}               # the type's `NamedTuple` container fields, the list-in-hand
++    reason::Symbol = :no_container           # :no_container | :tuple, a `Tuple` container named
+ end
+ path(d::TransparentContainerUnknown) = d.path
+ message(d::TransparentContainerUnknown) =
+-    "$(_at_path(d.path)): `transparent_container` returns `$(repr(d.field))`, which names no " *
+-    "container field of `$(d.component)` — its container fields are " *
+-    "$(_namelist(d.candidates)); a name-transparent declaration names one `Tuple` " *
+-    "or `NamedTuple` field whose elements are all components, the empty one included " *
+-    "(§8.5, D-211)"
++    "$(_at_path(d.path)): `transparent_container` returns `$(repr(d.field))`, which names " *
++    (d.reason === :tuple ?
++     "a `Tuple` container of `$(d.component)` — an index is no name, so a tuple's elements " *
++     "keep their field segment, `$(d.field)/1`; " :
++     "no container field of `$(d.component)` — ") *
++    "its `NamedTuple` container fields are $(_namelist(d.candidates)); a name-transparent " *
++    "declaration names one `NamedTuple` field whose elements are all components, the empty " *
++    "one included (§8.5, D-211)"
+ 
+ "§8.2, D-263: a primitive declaring neither `x_init` nor `s_init`, the store every leaf declares its tier by."
+ Base.@kwdef struct TierUnreadable <: Diagnostic
+@@ -1945,7 +1971,7 @@ Base.@kwdef struct ReadResolution <: Diagnostic
+                      # serves both levels.
+     # Both describe the read as authored, at a mount too. `path` is the mount
+     # path joined to the selector's own path, the mount itself for a face
+-    # selector. `field` is a face selector's matched face and a path selector's
++    # selector. `field` is a face selector's face and a path selector's
+     # head.
+     path::String = ""
+     field::Union{Nothing,Symbol} = nothing
+@@ -2233,7 +2259,7 @@ Base.@kwdef struct TapResolution <: Diagnostic
+     tap::Union{Nothing,Symbol} = nothing     # :x | :u | :y
+     # Both describe the read as authored, at a mount too. `path` is the mount
+     # path joined to the selector's own path, the mount itself for a face
+-    # selector. `field` is a face selector's matched face and a path selector's
++    # selector. `field` is a face selector's face and a path selector's
+     # head; the pinning meet's `:unseedable`, and one for a leaf that does not
+     # follow the scalar, name the root input instead.
+     path::String = ""
+diff --git a/src/leaves.jl b/src/leaves.jl
+index 3c2f3085..8e5a2d53 100644
+--- a/src/leaves.jl
++++ b/src/leaves.jl
+@@ -67,8 +67,9 @@ leaf_eltypes(::Type{P}) where {P} = unique(leaf_types(P))
+ The dotted spelling of each leaf a value of type `P` occupies, in flat order:
+ `"q"`, `"v[2]"`, `"m[1,2]"`, `"pose.x"`, `"t[2]"`. The naming counterpart of
+ `leaf_types`, walking the same leaves; an `SArray`'s elements and a tuple's are
+-spelled by index, as a selector's index step spells them, so a name resolves as a
+-leaf address where the leaf's field names are identifiers (§14.4, D-276, D-510). Cold path only — §13.4's nonfinite
++spelled by index, as a selector's index step spells them, so every name resolves
++as a leaf address, the build having refused a field name that is no identifier
++(§14.4, D-276, D-510, D-511). Cold path only — §13.4's nonfinite
+ sweep calls it once, at throw time, to name the offending state leaf.
+ """
+ leaf_names(::Type{P}) where {P} = _leaf_names!(String[], P, "")
+@@ -121,6 +122,35 @@ function _unstorable_position(::Type{P}, prefix) where {P}
+     nothing
+ end
+ 
++# The one test of a declared name, a child, a face, a contract or store key, a
++# field the walk opens, and of each name a leaf address spells: a Julia
++# identifier, `Base.isidentifier` as it stands, so every name the build admits
++# parses (§14.4, D-511).
++is_identifier(name) = Base.isidentifier(name)
++
++"""
++    misnamed_position(P)
++
++The dotted position and the name of the first field the leaf walk over `P` opens
++whose name is no identifier, or `nothing`. A leaf address could not spell it.
++The walk never looks inside a leaf or a handle, and an `SArray`'s elements and a
++tuple's are steps by index, which name nothing. Layout-time only — `place!`'s
++refusal, and the store check's for an `s` or `m` value.
++"""
++misnamed_position(::Type{P}) where {P} = _misnamed_position(P, "")
++
++function _misnamed_position(::Type{P}, prefix) where {P}
++    _atom(P) && return nothing
++    by_name = !(P <: SArray || P <: Tuple)
++    for (step, field_type) in _named_parts(P)
++        position = _joined(prefix, step)
++        by_name && !is_identifier(step) && return (position, step)
++        found = _misnamed_position(field_type, position)
++        found === nothing || return found
++    end
++    nothing
++end
++
+ # --- expression builders (compile time) --------------------------------------
+ 
+ # Returns (expr, next_base): `expr` reconstructs a `P` from `buffer` starting at
+diff --git a/src/model.jl b/src/model.jl
+index 3a983e3a..b4167ce1 100644
+--- a/src/model.jl
++++ b/src/model.jl
+@@ -1024,10 +1024,10 @@ warnings(model::Model) = vcat(warnings(model.deployment.build), warnings(model.d
+ # §8.6's canonical strings, and an assembly's own path addresses its faces —
+ # which resolve to the cells they derive from.
+ 
+-# Design: §7.3, §11.2, §14.4, Appendix B, D-317, D-418, D-437, D-440, D-488.
++# Design: §7.3, §11.2, §14.4, Appendix B, D-317, D-437, D-440, D-488, D-511.
+ # A value read takes no leaf address (D-488). The name is looked up whole among
+-# the names the table holds at the path, so a face name holding a dot is one
+-# name (D-418); `signal_addr` in readers.jl resolves it. The simulation's method
++# the names the table holds at the path, never parsed (D-511); `signal_addr` in
++# readers.jl resolves it. The simulation's method
+ # is behind the readers' gate, as `series` is (§11.3).
+ """
+     signal(model::Model, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) -> Any
+@@ -1043,9 +1043,8 @@ holds there, a `Symbol` or a string, matched whole. At a
+ output faces, which resolve to the [cells](@ref g-cell) they derive from. The
+ empty path addresses the [root inputs](@ref g-root-input) and the outputs the
+ root exports, or a primitive root's own ports. A string is the name itself,
+-never an address. So `signal(sim, "", "pose.v")` reads the face named
+-`pose.v`, and `signal(sim, "", "pose.q[2]")` is refused as a name the table
+-does not hold. Leave the name out to read a [bare](@ref g-bare-contract) port,
++never an address. So `signal(sim, "", "pose")` reads the face `pose`, and
++`signal(sim, "", "pose.q[2]")` is refused as a name the table does not hold. Leave the name out to read a [bare](@ref g-bare-contract) port,
+ the port `y`, as in
+ `signal(sim, "integrator")`. An input [face](@ref g-face) below the root holds
+ no signal of its own.
+diff --git a/src/readers.jl b/src/readers.jl
+index 6e839239..d3a8583f 100644
+--- a/src/readers.jl
++++ b/src/readers.jl
+@@ -416,7 +416,7 @@ parse_leaf(leaf::Symbol) = parse_leaf(String(leaf))
+ function parse_leaf(leaf::String)
+     stop = _name_end(leaf, 1)
+     head = leaf[1:prevind(leaf, stop)]
+-    isempty(head) || Base.isidentifier(head) || return LeafRefusal(:leaf_syntax, head)
++    isempty(head) || is_identifier(head) || return LeafRefusal(:leaf_syntax, head)
+     steps = parse_steps(leaf, stop)
+     steps isa LeafRefusal ? steps : (isempty(head) ? nothing : Symbol(head), steps)
+ end
+@@ -429,7 +429,7 @@ function parse_steps(leaf::String, start::Int)
+         if leaf[start] == '.'
+             stop = _name_end(leaf, start + 1)
+             name = leaf[start+1:prevind(leaf, stop)]
+-            Base.isidentifier(name) ||
++            is_identifier(name) ||
+                 return LeafRefusal(:leaf_syntax, leaf[start:prevind(leaf, stop)])
+             push!(steps, Symbol(name))
+         elseif leaf[start] == '['
+@@ -450,41 +450,6 @@ function parse_steps(leaf::String, start::Int)
+     steps
+ end
+ 
+-"""
+-    match_leaf(leaf, faces) → (head, steps) | LeafRefusal | nothing
+-
+-Match a face selector's address against the faces it may name (§14.4, D-276). A
+-face name is an arbitrary string and may hold a dot (§8.6), so the head is not
+-parsed: it is the longest name in `faces` the address starts with, followed by
+-the end, a `.` or a `[`, and the steps after it parse as `parse_leaf`'s. A
+-`Symbol` names a face whole, with no steps. `nothing` where no face matches.
+-"""
+-function match_leaf(leaf::Union{Symbol,String}, faces)
+-    head = match_face(leaf, faces)
+-    head === nothing && return nothing
+-    leaf isa Symbol && return (head, AccessStep[])
+-    steps = parse_steps(leaf, ncodeunits(String(head)) + 1)
+-    steps isa LeafRefusal ? steps : (head, steps)
+-end
+-
+-# The face `match_leaf` takes for the head, or `nothing`.
+-match_face(leaf::Symbol, faces) = leaf in faces ? leaf : nothing
+-function match_face(leaf::String, faces)
+-    matched = ""
+-    for face in faces
+-        name = String(face)
+-        stop = ncodeunits(name) + 1
+-        ncodeunits(name) > ncodeunits(matched) && startswith(leaf, name) &&
+-            (stop > ncodeunits(leaf) || leaf[stop] in ('.', '[')) && (matched = name)
+-    end
+-    isempty(matched) ? nothing : Symbol(matched)
+-end
+-
+-# Does the address start at its first step, naming no field, face or port
+-# (D-437, D-438)?
+-_headless(leaf::Symbol) = _headless(String(leaf))
+-_headless(leaf::String) = isempty(leaf) || first(leaf) in ('.', '[')
+-
+ # The head a headless address takes where the declaration it addresses is bare,
+ # by the declared shape and never by the count of its names (D-437, D-438): the
+ # declaration's letter, or `nothing` where the declaration is named.
+@@ -860,7 +825,7 @@ end
+ 
+ """
+ One read after §14.3's flattening on the read side: the selector rebased to
+-the root with its leaf parsed or matched, beside the selector as authored
++the root with its leaf parsed, beside the selector as authored
+ and the mount it was authored at, which is what a refusal spells (D-277).
+ """
+ struct MountedRead
+@@ -868,7 +833,7 @@ struct MountedRead
+     authored::ReadSelector   # as written
+     mount::String            # the joined mount path; "" at the root
+     selector::ReadSelector   # root-authored: the path joined, the face resolved
+-    face::Union{Nothing,Symbol}  # the face a face selector matched; `nothing` for a path selector
++    face::Union{Nothing,Symbol}  # the face a face selector names; `nothing` for a path selector
+     head::Union{Nothing,Symbol}  # the field, port or root input the read names; `nothing` headless
+     steps::Vector{AccessStep}  # the leaf's steps after the head
+ end
+@@ -880,7 +845,7 @@ Walk a read set's mount chain from the root, each prefix from the level the
+ previous one reached (§13.3): the joined mount path and the component at it,
+ or `nothing` when the chain fails, the chain being the one offender, reported
+ once. `_rebase` then rebases each selector there, the one place a leaf address
+-is parsed or matched. Its callers run it read by read, each read resolved
++is parsed. Its callers run it read by read, each read resolved
+ before the next is rebased, so the collected list keeps the authored order
+ (§13.1); a selector that fails is skipped and the others go on.
+ """
+@@ -964,7 +929,7 @@ function _read_shape(selector::GetOutput, build::Build)
+ end
+ 
+ # `get_input_face` names an input face of the mount level and follows the export
+-# chain to the root input it lands on, the matched steps after that input's
++# chain to the root input it lands on, the address's steps after that input's
+ # name (§14.9, D-277). A face fed by a component is refused with the producer,
+ # as a condition's `u` entry is (§14.2).
+ function _rebase(authored::GetInputFace, label::Union{Nothing,Symbol}, mount::String, level,
+@@ -972,21 +937,14 @@ function _rebase(authored::GetInputFace, label::Union{Nothing,Symbol}, mount::St
+     structure, decls = build.structure, activation(build, Float64).decls
+     faces = _input_faces_at(structure, decls, mount)
+     ci = findfirst(component -> component.path == mount, structure.components)
+-    leaf = _face_leaf(authored, label, mount, ci === nothing ? nothing : decls[ci].ins,
+-                      default_name(u_types), :input_face, faces, diags)
+-    leaf === nothing && return nothing
+-    matched = match_leaf(leaf, faces)
+-    if matched isa LeafRefusal
+-        push!(diags, _leaf_violation(label, authored, mount, matched;
+-                                     field = _field(authored, faces)))
+-        return nothing
+-    elseif matched === nothing
+-        push!(diags, _reader_violation(label, authored, mount,
+-                                       isempty(mount) ? :unknown_root_input : :no_input_face;
+-                                       field = _field(authored, faces), candidates = faces))
+-        return nothing
+-    end
+-    face, steps = matched
++    parsed = _parsed_face(authored, label, mount, ci === nothing ? nothing : decls[ci].ins,
++                          default_name(u_types), :input_face, faces, diags)
++    parsed === nothing && return nothing
++    face, steps = parsed
++    face in faces ||
++        return (push!(diags, _reader_violation(label, authored, mount,
++                                               isempty(mount) ? :unknown_root_input : :no_input_face;
++                                               field = face, candidates = faces)); nothing)
+     producer = _face_producer(structure, decls, mount, face)
+     isempty(first(producer)) ||
+         return (push!(diags, _reader_violation(label, authored, mount, :internally_wired;
+@@ -1005,39 +963,40 @@ function _rebase(authored::GetOutputFace, label::Union{Nothing,Symbol}, mount::S
+     ci = findfirst(component -> component.path == mount, structure.components)
+     faces = ci === nothing ? _exported_faces(structure, mount) :
+                              _ports(build.outputs.components[ci])
+-    leaf = _face_leaf(authored, label, mount,
+-                      ci === nothing ? nothing : activation(build, Float64).decls[ci].outs,
+-                      default_name(y_types), :output_port, faces, diags)
+-    leaf === nothing && return nothing
+-    matched = match_leaf(leaf, faces)
+-    if matched isa LeafRefusal
+-        push!(diags, _leaf_violation(label, authored, mount, matched;
+-                                     field = _field(authored, faces)))
+-        return nothing
+-    elseif matched === nothing
++    parsed = _parsed_face(authored, label, mount,
++                          ci === nothing ? nothing : activation(build, Float64).decls[ci].outs,
++                          default_name(y_types), :output_port, faces, diags)
++    parsed === nothing && return nothing
++    face, steps = parsed
++    if !(face in faces)
+         inputs = _input_faces_at(structure, activation(build, Float64).decls, mount)
+-        push!(diags, match_face(authored.leaf, inputs) === nothing ?
++        push!(diags, face in inputs ?
++                     _reader_violation(label, authored, mount, :input_face_not_output; field = face) :
+                      _reader_violation(label, authored, mount, :unknown_output_face;
+-                                       field = _field(authored, faces), candidates = faces) :
+-                     _reader_violation(label, authored, mount, :input_face_not_output;
+-                                       field = _field(authored, inputs)))
++                                       field = face, candidates = faces))
+         return nothing
+     end
+-    face, steps = matched
+     producer = ci === nothing ? terminal_producer(structure, (mount, face)) : (mount, face)
+     MountedRead(label, authored, mount, GetOutput(first(producer), last(producer)), face,
+                 last(producer), steps)
+ end
+ 
+-# A face selector's address with its head: as authored where it has one, and
+-# where it is headless the default face `letter` of the primitive level's bare
+-# `contract` (D-437). A headless address at a named contract, or at an assembly,
+-# whose `contract` is `nothing`, is the shape's refusal, the faces in hand.
+-function _face_leaf(authored::Union{GetInputFace,GetOutputFace}, label::Union{Nothing,Symbol}, mount::String, contract,
+-                    letter::Symbol, declares::Symbol, faces, diags::Vector{Diagnostic})
+-    _headless(authored.leaf) || return authored.leaf
++# A face selector's address parsed as a path selector's is (§14.4, D-276, D-511): its
++# head a face name, every face being an identifier, and its steps. A headless
++# address takes the default face `letter` of the primitive level's bare
++# `contract` (D-437). At a named contract, or at an assembly, whose `contract`
++# is `nothing`, it is the shape's refusal, the faces in hand. `nothing` with the
++# refusal collected.
++function _parsed_face(authored::Union{GetInputFace,GetOutputFace}, label::Union{Nothing,Symbol},
++                      mount::String, contract, letter::Symbol, declares::Symbol, faces,
++                      diags::Vector{Diagnostic})
++    parsed = parse_leaf(authored.leaf)
++    parsed isa LeafRefusal &&
++        return (push!(diags, _leaf_violation(label, authored, mount, parsed)); nothing)
++    head, steps = parsed
++    head === nothing || return parsed
+     head = contract === nothing ? nothing : _supplied_head(contract, letter)
+-    head === nothing || return string(head, authored.leaf)
++    head === nothing || return (head, steps)
+     push!(diags, _reader_violation(label, authored, mount, :port_shape;
+                                    declares = contract === nothing ? :assembly_face : declares,
+                                    candidates = faces))
+@@ -1090,7 +1049,7 @@ end
+ # One `ReadResolution` off a read, describing the read as authored (D-277): the
+ # label, the selector and its mount make a collected list readable, and the path
+ # below the mount and the leaf address are the authored selector's. `field` is a
+-# face selector's matched face and a path selector's head; each arm adds what it
++# face selector's face and a path selector's head; each arm adds what it
+ # observed.
+ _reader_violation(read::MountedRead, reason::Symbol; kw...) =
+     _reader_violation(read.label, read.authored, read.mount, reason;
+@@ -1104,10 +1063,10 @@ _reader_violation(label::Union{Nothing,Symbol}, authored, mount::String, reason:
+                    leaf = _leaf_string(authored), kw...)
+ 
+ # A step the leaf address cannot take, with what `resolve_leaf` or `parse_leaf`
+-# had in hand (§14.4, D-276). A face selector passes its matched face.
+-_leaf_violation(label::Union{Nothing,Symbol}, authored, mount::String, refusal::LeafRefusal; kw...) =
++# had in hand (§14.4, D-276).
++_leaf_violation(label::Union{Nothing,Symbol}, authored, mount::String, refusal::LeafRefusal) =
+     _reader_violation(label, authored, mount, refusal.reason; step = refusal.step,
+-                      declared = refusal.declared, candidates = refusal.candidates, kw...)
++                      declared = refusal.declared, candidates = refusal.candidates)
+ 
+ _leaf_violation(read::MountedRead, refusal::LeafRefusal) =
+     _reader_violation(read, refusal.reason; step = refusal.step,
+@@ -1120,11 +1079,6 @@ _store_family(::Union{GetState,GetDeriv}) = :state_field
+ _store_family(::GetMode) = :mode_field
+ _selpath(::Union{GetInputFace,GetOutputFace}) = ""  # COV_EXCL_LINE
+ 
+-# A face selector's head is matched against the faces it may name (§14.4,
+-# D-276): the face its address names, or the whole address where none matches.
+-_field(selector::Union{GetInputFace,GetOutputFace}, faces) =
+-    something(match_face(selector.leaf, faces), Symbol(selector.leaf))
+-
+ # The chain the read's steps resolve to under the declared type `P`, or
+ # `nothing` with the refusal collected. The schema's types decide everything (§14.4).
+ function _leaf_chain(read::MountedRead, ::Type{P}, diags::Vector{Diagnostic}) where {P}
+@@ -1236,7 +1190,7 @@ function _resolve_selector(selector::GetOutput, read::MountedRead, build::Build,
+     CellRead(_location(act.layout.addr[(selector.path, head)], chain))
+ end
+ 
+-# The mount step matched the face and followed its chain, so the head is a root
++# The mount step found the face and followed its chain, so the head is a root
+ # input and what is left is the address's steps against its cell.
+ function _resolve_selector(::GetInputFace, read::MountedRead, build::Build,
+                            act::Activation, diags::Vector{Diagnostic})
+@@ -1309,8 +1263,8 @@ _not_a_read_set(@nospecialize(other)) = throw(DiagnosticError(
+ # The value read `signal` (§11.2, D-488): the cell the table holds at `path`
+ # under `name`, looked up exactly among the layout's names there, or a bare
+ # output's face `y` where the name is left out (D-437). A value read takes no
+-# leaf address, so a name holding a dot is one name, and a string is that name,
+-# never parsed; the refusal spells the call with the name as given. A path
++# leaf address, so a string is the name itself, never parsed; the refusal spells
++# the call with the name as given. A path
+ # naming no component is `PathResolution`; every other miss is a
+ # `ReadResolution` with no label, an input's name refused with what feeds it.
+ function signal_addr(build::Build, layout::Layout, path::String, name::Union{Nothing,Symbol,AbstractString})
+diff --git a/src/structure.jl b/src/structure.jl
+index 3bb7509b..09bb0aaf 100644
+--- a/src/structure.jl
++++ b/src/structure.jl
+@@ -553,6 +553,7 @@ Base.@nospecializeinfer function _walk!(draft::StructureDraft, path::String,
+                 tier = classify_tier(path, comp, diags)
+                 check_stores(path, comp, diags)
+                 check_state_leaves(path, comp, diags)
++                check_store_names(path, comp, diags)
+                 check_contract_names(path, comp, diags)
+             else
+                 tier = nothing                      # read no further
+@@ -753,15 +754,17 @@ function _spelled(@nospecialize(value))
+ end
+ 
+ # §8.6's two face-name invariants, over the boundary entries the walk already
+-# evaluated. Every other naming choice is author convention.
++# evaluated: a face name is an identifier, and unique across the two
++# declarations.
+ function _check_face_names(path::String, input_entries, output_entries, diags::Vector{Diagnostic})
+-    names = vcat(String[String(face) for (face, _) in input_entries],
+-                 String[String(face) for (_, face) in output_entries])
+-    for n in names
+-        occursin('/', n) &&
+-            push!(diags, FaceNameIllegal(path = path, face = n, invariant = :contains_slash))
+-        isempty(n) && push!(diags, FaceNameIllegal(path = path, face = n, invariant = :empty))
++    input_names = String[String(face) for (face, _) in input_entries]
++    output_names = String[String(face) for (_, face) in output_entries]
++    for (declaration, declared_names) in ((:input_wires, input_names), (:output_wires, output_names)),
++        n in declared_names
++        is_identifier(n) ||
++            push!(diags, IllegalName(path = path, site = :face, name = n, declaration = declaration))
+     end
++    names = vcat(input_names, output_names)
+     allunique(names) ||
+         push!(diags, FaceNameCollision(path = path, site = :assembly,
+                                       faces = unique(n for n in names
+diff --git a/test/imports.jl b/test/imports.jl
+index e6f7a276..6bd66038 100644
+--- a/test/imports.jl
++++ b/test/imports.jl
+@@ -20,7 +20,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
+     DebtReanchor, DeviceJoinTimeout, DiagCell, Diagnostic, DiagnosticError,
+     DuplicateConditionLeaf, EMPTY_DIAG, EmptyFaceSelection, EmptyGreedyClaim, EmptyStore,
+     EndTimeReached, EntryTypeMismatch, EventHalfMissing, Events,
+-    Executor, FaceDirectionConflict, FaceNameCollision, FaceNameIllegal,
++    Executor, FaceDirectionConflict, FaceNameCollision, IllegalName,
+     FiringBudget, FN_NONE, Fragment, FrameHooks, FrameworkStatus, Gated, GetDeriv, GetMode, GetOutput, GridEntry, GridReport, Group,
+     GuardForm,
+     HandlerReturnKey, Heun, HeunStepper, IllegalPortType, IllegalStateLeaf, IllegalStoreField, IllegalWireEntry, InternalInvariant,
+diff --git a/test/test_assembly.jl b/test/test_assembly.jl
+index 936b7c93..43efc42e 100644
+--- a/test/test_assembly.jl
++++ b/test/test_assembly.jl
+@@ -293,8 +293,9 @@ function assembly_transparent_containers()
+ 
+         # Two children may not share a name, whatever produced them. The check is
+         # general — bare keys only make the case reachable — and it names both
+-        # parties: here a bare key against a sibling field, and against another
+-        # container's composite name.
++        # parties: here a bare key against a sibling field. A bare key cannot
++        # spell another container's composite name, which holds `/`, since a key
++        # is an identifier: it is refused as a name, and nothing collides.
+         err = failure(() -> build(Colliding((c1 = TickCounter(),), TickCounter())))
+         @test err isa DiagnosticError
+         d = only(diagnostics(err))
+@@ -305,7 +306,7 @@ function assembly_transparent_containers()
+                                                (TickCounter(),))))
+         @test err isa DiagnosticError
+         d = only(diagnostics(err))
+-        @test d isa ChildNameCollision && d.reason === :two_children && d.name == "units/1"
++        @test d isa IllegalName && d.site === :child && d.name == "units/1" && d.declaration === :kids
+ 
+         # The family's other two arms, both reachable only by a bare key and neither
+         # of them a duplicate *child* name, so the check above can see neither. An
+@@ -572,11 +573,12 @@ function assembly_wires()
+         @test startswith(d.entry, "output_wires")
+     end
+ 
+-    @testset "face names carry two invariants (§8.6)" begin
++    @testset "face names carry two invariants, an identifier and unique (§8.6)" begin
+         err = failure(() -> build(SlashedFace(ModedSource())))
+         @test err isa DiagnosticError
+         d = only(diagnostics(err))
+-        @test d isa FaceNameIllegal && d.face == "sensors/out" && d.invariant === :contains_slash
++        @test d isa IllegalName && d.site === :face && d.name == "sensors/out" &&
++              d.declaration === :output_wires
+ 
+         # The structure step's barrier reports the whole list, with no cascade suppression
+         # (§13.1): the duplicate face `y` names an input route onto `b/e`, which the
+@@ -1043,8 +1045,8 @@ struct HandWired{C <: AbstractComponent} <: AbstractComponent
+     trim::Gain
+ end
+ local_wires(::HandWired) = ("trim/out" => "inner/a",)
+-input_wires(::HandWired) = ("inner.b" => "inner/b", "e" => "trim/e")
+-output_wires(::HandWired) = ("inner/scaled" => "inner.scaled",)
++input_wires(::HandWired) = ("inner_b" => "inner/b", "e" => "trim/e")
++output_wires(::HandWired) = ("inner/scaled" => "inner_scaled",)
+ 
+ # `prefix = ""` drops the prefixing, and the bare `b` then collides with the
+ # hand-written face beside it — the build's own uniqueness check, not the
+@@ -1149,22 +1151,22 @@ u_types(::Aero) = (e = Float64, a = Float64, r = Float64, alpha = Float64)
+ y_types(::Aero) = (wrench = Float64,)
+ y_feedthrough(::Aero, (; u)) = (wrench = u.e + u.a + u.r + u.alpha,)
+ 
+-# The landing gear, an assembly and not a leaf, so its faces carry the dotted
+-# names the sketch's destinations use (`"ldg/left.brake"`): a face name with a
+-# dot is a legal final path segment, slash being the one structural separator.
++# The landing gear, an assembly and not a leaf, so its faces carry the grouped
++# names the sketch's destinations use (`"ldg/left_brake"`), slash being the one
++# structural separator.
+ ldg() = Group((; left = Gain(1.0), right = Gain(1.0));
+-              input_wires = ("left.brake" => "left/e", "right.brake" => "right/e"),
+-              output_wires = ("left/out" => "left.force", "right/out" => "right.force"))
++              input_wires = ("left_brake" => "left/e", "right_brake" => "right/e"),
++              output_wires = ("left/out" => "left_force", "right/out" => "right_force"))
+ 
+ # The one authored artifact: actuator output face => destination child input
+ # face. The second list adds a pair, the one edit that creates the wire and
+ # removes the face from the input surface at once. The third mistypes a
+ # destination.
+ const ACT_FEEDS = ("e" => "aero/e", "a" => "aero/a", "r" => "aero/r",
+-                   "brake_left" => "ldg/left.brake")
+-const ACT_FEEDS2 = (ACT_FEEDS..., "brake_right" => "ldg/right.brake")
++                   "brake_left" => "ldg/left_brake")
++const ACT_FEEDS2 = (ACT_FEEDS..., "brake_right" => "ldg/right_brake")
+ const ACT_FEEDS3 = ("e" => "aero/ee", "a" => "aero/a", "r" => "aero/r",
+-                    "brake_left" => "ldg/left.brake")
++                    "brake_left" => "ldg/left_brake")
+ 
+ # The face names of `child` the feed list targets — the sketch's own projection.
+ fed_faces(feeds, child) = Tuple(chopprefix(dst, child * "/")
+@@ -1223,24 +1225,24 @@ function assembly_primitives()
+         # The computed entries are the authored ones, pair for pair.
+         @test input_wires(passed) == input_wires(wired)
+         @test output_wires(passed) == output_wires(wired)
+-        @test input_wires(passed) == ("inner.b" => "inner/b", "e" => "trim/e")
+-        @test output_wires(passed) == ("inner/scaled" => "inner.scaled",)
++        @test input_wires(passed) == ("inner_b" => "inner/b", "e" => "trim/e")
++        @test output_wires(passed) == ("inner/scaled" => "inner_scaled",)
+ 
+         # And the two builds are the same model: same root inputs, same exported
+         # faces, same schedule, same trajectory.
+         passed_build, wired_build = build(passed), build(wired)
+         @test passed_build.structure.root_inputs == wired_build.structure.root_inputs ==
+-              [:var"inner.b", :e]
++              [:inner_b, :e]
+         exported(structure) = [face => terminal_producer(structure, face)
+                                for (_, face) in first(structure.levels).wires if isempty(first(face))]
+         @test exported(passed_build.structure) == exported(wired_build.structure)
+         @test paths(passed_build.structure) == paths(wired_build.structure)
+         passed_sim, wired_sim = Simulation(passed; Δt_frame = 1//10), Simulation(wired; Δt_frame = 1//10)
+-        authored = set(u = (var"inner.b" = 1.0, e = 2.0))
++        authored = set(u = (inner_b = 1.0, e = 2.0))
+         init!(passed_sim, authored); init!(wired_sim, authored)
+-        @test signal(passed_sim, "", :var"inner.scaled") ===
+-              signal(wired_sim, "", :var"inner.scaled")
+-        @test signal(passed_sim, "", :var"inner.scaled") === 2.0 * (3.0 * 2.0 - 1.0)
++        @test signal(passed_sim, "", :inner_scaled) ===
++              signal(wired_sim, "", :inner_scaled)
++        @test signal(passed_sim, "", :inner_scaled) === 2.0 * (3.0 * 2.0 - 1.0)
+     end
+ 
+     @testset "a primitive hands out a copy of the walk's face list (§13.3)" begin
+@@ -1250,8 +1252,8 @@ function assembly_primitives()
+         # standalone call and the build.
+         component = MutatedFaces(unsorted_faces())
+         @test input_wires(component) ==
+-              ("k.c" => "k/c", "k.a" => "k/a", "k.b" => "k/b")
+-        @test build(component).structure.root_inputs == [:var"k.c", :var"k.a", :var"k.b"]
++              ("k_c" => "k/c", "k_a" => "k/a", "k_b" => "k/b")
++        @test build(component).structure.root_inputs == [:k_c, :k_a, :k_b]
+     end
+ 
+     @testset "a `Group`'s wire keyword takes a function of the group, called at each read (§8.5, §8.8, D-473)" begin
+@@ -1283,13 +1285,13 @@ function assembly_primitives()
+         # The two builds are the same model.
+         computed_build, wired_build = build(computed), build(wired)
+         @test computed_build.structure.root_inputs == wired_build.structure.root_inputs ==
+-              [:var"inner.b", :e]
++              [:inner_b, :e]
+         @test paths(computed_build.structure) == paths(wired_build.structure)
+         computed_sim = Simulation(computed; Δt_frame = 1//10)
+         wired_sim = Simulation(wired; Δt_frame = 1//10)
+-        authored = set(u = (var"inner.b" = 1.0, e = 2.0))
++        authored = set(u = (inner_b = 1.0, e = 2.0))
+         init!(computed_sim, authored); init!(wired_sim, authored)
+-        @test signal(computed_sim, "", :var"inner.scaled") === signal(wired_sim, "", :var"inner.scaled")
++        @test signal(computed_sim, "", :inner_scaled) === signal(wired_sim, "", :inner_scaled)
+ 
+         # The function runs inside the build. A selector that keeps nothing
+         # warns on the build's list, the child named under its owner's path.
+@@ -1304,7 +1306,7 @@ function assembly_primitives()
+         other = Group((; s = Sum()); input_wires = ("a" => "s/a", "c" => "s/b"),
+                       output_wires = "s/e" => "scaled")
+         swapped = Group(computed; children = merge(computed.children, (; inner = other)))
+-        @test input_wires(swapped) == ("inner.c" => "inner/c", "e" => "trim/e")
++        @test input_wires(swapped) == ("inner_c" => "inner/c", "e" => "trim/e")
+         @test input_wires(computed) == input_wires(wired)
+ 
+         # `sample_times` takes no function.
+@@ -1321,35 +1323,39 @@ function assembly_primitives()
+ 
+         # `except` drops, `only` keeps — in the author's order — and the labelling
+         # keywords are independent of both.
+-        @test input_passthrough(component, "s") == ("s.a" => "s/a", "s.b" => "s/b")
+-        @test input_passthrough(component, "s"; except = ("a",)) == ("s.b" => "s/b",)
+-        @test input_passthrough(component, "s"; only = ("b", "a")) == ("s.b" => "s/b", "s.a" => "s/a")
+-        @test input_passthrough(component, "s"; prefix = "env", sep = "_") ==
+-              ("env_a" => "s/a", "env_b" => "s/b")
++        @test input_passthrough(component, "s") == ("s_a" => "s/a", "s_b" => "s/b")
++        @test input_passthrough(component, "s"; except = ("a",)) == ("s_b" => "s/b",)
++        @test input_passthrough(component, "s"; only = ("b", "a")) == ("s_b" => "s/b", "s_a" => "s/a")
++        @test input_passthrough(component, "s"; prefix = "env", sep = "__") ==
++              ("env__a" => "s/a", "env__b" => "s/b")
+         @test input_passthrough(component, "s"; prefix = "") == ("a" => "s/a", "b" => "s/b")
+ 
+         # `select` is the third selector (D-251): a predicate over face names,
+         # receiving each name as a `String` and keeping the ones it accepts, in
+         # declaration order.
+-        @test input_passthrough(component, "s"; select = n -> n == "b") == ("s.b" => "s/b",)
++        @test input_passthrough(component, "s"; select = n -> n == "b") == ("s_b" => "s/b",)
+         @test input_passthrough(component, "s"; select = startswith("a")) ==
+-              ("s.a" => "s/a",)
++              ("s_a" => "s/a",)
+         @test output_passthrough(component, "s"; select = n -> n == "e", prefix = "") ==
+               ("s/e" => "e",)
+ 
+         # The output side is the mirror, its pairs reading along the flow.
+-        @test output_passthrough(component, "g") == ("g/out" => "g.out",)
++        @test output_passthrough(component, "g") == ("g/out" => "g_out",)
+         @test output_passthrough(component, "s"; only = ("e",), prefix = "") ==
+               ("s/e" => "e",)
+ 
+         # The default `prefix` folds a container element's slash into `sep`, so the
+-        # blessed `"units/1"` child path labels legally by default — with the sep
+-        # actually given — while an explicit `prefix` is used verbatim.
++        # blessed `"units/1"` child path labels an identifier by default, and an
++        # explicit `sep` and `prefix` are used verbatim.
+         roster = TupleRoster((Gain(2.0), Gain(3.0)))
+-        @test input_passthrough(roster, "units/1") == ("units.1.e" => "units/1/e",)
+-        @test output_passthrough(roster, "units/2"; sep = "_") == ("units/2/out" => "units_2_out",)
++        @test input_passthrough(roster, "units/1") == ("units_1_e" => "units/1/e",)
++        @test output_passthrough(roster, "units/2"; sep = "__") == ("units/2/out" => "units__2__out",)
+         @test input_passthrough(roster, "units/1"; prefix = "u1") ==
+-              ("u1.e" => "units/1/e",)
++              ("u1_e" => "units/1/e",)
++        # The default joins with `_`, so a label stays an identifier, a face's own
++        # letters included.
++        world = Group((; aircraft = Group((; g = Gain(1.0)); input_wires = ("δe" => "g/e",))))
++        @test input_passthrough(world, "aircraft") == ("aircraft_δe" => "aircraft/δe",)
+ 
+         # Exclusivity is enforced, not documented: one selector per call, and the
+         # payload names the ones given (D-251).
+@@ -1416,53 +1422,53 @@ function assembly_primitives()
+         @test d isa TwoProducers && startswith(d.incumbent, "local_wires") &&
+               startswith(d.entry, "input_wires")
+         # The root's own face is the second producer, and spells as one.
+-        @test d.incumbent_producer == "`trim/out`" && d.producer == "root input `inner.a`"
++        @test d.incumbent_producer == "`trim/out`" && d.producer == "root input `inner_a`"
+     end
+ 
+     @testset "the helpers address a transparent container's child by bare key (D-211)" begin
+         group = PassedGroup((inner = faced(), trim = Gain(3.0)))
+-        @test input_wires(group) == ("inner.b" => "inner/b", "e" => "trim/e")
+-        @test output_wires(group) == ("inner/scaled" => "inner.scaled",)
++        @test input_wires(group) == ("inner_b" => "inner/b", "e" => "trim/e")
++        @test output_wires(group) == ("inner/scaled" => "inner_scaled",)
+ 
+         sim = Simulation(group; Δt_frame = 1//10)
+         @test paths(sim.model.deployment.build.structure) == ["inner/s", "inner/g", "trim"]
+-        init!(sim, set(u = (var"inner.b" = 1.0, e = 2.0)))
+-        @test signal(sim, "", :var"inner.scaled") === 2.0 * (3.0 * 2.0 - 1.0)
++        init!(sim, set(u = (inner_b = 1.0, e = 2.0)))
++        @test signal(sim, "", :inner_scaled) === 2.0 * (3.0 * 2.0 - 1.0)
+     end
+ 
+     @testset "the feed-list idiom: one authored list, two declarations (§8.8, D-251)" begin
+         # The two declarations are projections of the authored list, and neither
+         # holds the shared names.
+         @test fed_faces(ACT_FEEDS, "aero") == ("e", "a", "r")
+-        @test fed_faces(ACT_FEEDS, "ldg") == ("left.brake",)
++        @test fed_faces(ACT_FEEDS, "ldg") == ("left_brake",)
+ 
+         systems = Systems{:one}(ldg())
+         @test local_wires(systems) == ("act/e" => "aero/e", "act/a" => "aero/a",
+                                              "act/r" => "aero/r",
+-                                             "act/brake_left" => "ldg/left.brake")
++                                             "act/brake_left" => "ldg/left_brake")
+         # What the list does not feed is what the boundary exposes: `alpha`, the
+         # right brake, and the actuator's own hand-written `cmd`.
+-        @test input_wires(systems) == ("aero.alpha" => "aero/alpha",
+-                                         "ldg.right.brake" => "ldg/right.brake",
++        @test input_wires(systems) == ("aero_alpha" => "aero/alpha",
++                                         "ldg_right_brake" => "ldg/right_brake",
+                                          "cmd" => "act/cmd")
+ 
+         one_build = build(systems)
+         @test isempty(warnings(one_build))
+         @test one_build.structure.root_inputs ==
+-              [:var"aero.alpha", :var"ldg.right.brake", :cmd]
++              [:aero_alpha, :ldg_right_brake, :cmd]
+         # The four wires resolved: three actuator channels into `aero`, the fourth
+         # into the gear's left brake, and the two unfed faces from the root.
+         producers(structure, path, faces) =
+             [face => terminal_producer(structure, (path, face)) for face in faces]
+         @test producers(one_build.structure, "aero", (:e, :a, :r, :alpha)) ==
+               [:e => ("act", :e), :a => ("act", :a), :r => ("act", :r),
+-               :alpha => ("", :var"aero.alpha")]
++               :alpha => ("", :aero_alpha)]
+         @test producers(one_build.structure, "ldg/left", (:e,)) == [:e => ("act", :brake_left)]
+         @test producers(one_build.structure, "ldg/right", (:e,)) ==
+-              [:e => ("", :var"ldg.right.brake")]
++              [:e => ("", :ldg_right_brake)]
+ 
+         sim = Simulation(systems; Δt_frame = 1//10)
+-        init!(sim, set(u = (var"aero.alpha" = 0.5, var"ldg.right.brake" = 1.0,
++        init!(sim, set(u = (aero_alpha = 0.5, ldg_right_brake = 1.0,
+                             cmd = 2.0)))
+         @test signal(sim, "", :wrench) === 6 * 2.0 + 0.5
+         @test signal(sim, "ldg/left", :out) === 4 * 2.0
+@@ -1477,10 +1483,10 @@ function assembly_primitives()
+         # keeps nothing — a legitimate empty selection, the warning D-251 makes it
+         # rather than an error for exactly this case.
+         two_build = @test_logs (:warn, r"^EmptyFaceSelection") build(Systems{:two}(ldg()))
+-        @test two_build.structure.root_inputs == [:var"aero.alpha", :cmd]
++        @test two_build.structure.root_inputs == [:aero_alpha, :cmd]
+         d = only(warnings(two_build))
+         @test d isa EmptyFaceSelection && d.path == "ldg" && d.selector === :except &&
+-              d.names == ["left.brake", "right.brake"]
++              d.names == ["left_brake", "right_brake"]
+         @test producers(two_build.structure, "ldg/right", (:e,)) == [:e => ("act", :brake_right)]
+ 
+         # A mistyped destination stays loud. The walk evaluates the boundary before
+@@ -1645,32 +1651,32 @@ function assembly_bare_contracts()
+     @testset "a face name is never empty, an empty contract key included (§8.6, D-437)" begin
+         diags = diagnostics(failure(() -> build(Group((; r = BareRamp(), e = EmptyKeyed());
+                                                       local_wires = ("r/y" => "e/",)))))
+-        @test any(d -> d isa FaceNameIllegal && d.path == "e" && d.face == "" && d.invariant === :empty,
++        @test any(d -> d isa IllegalName && d.path == "e" && d.name == "" && d.site === :contract,
+                   diags)
+         d = only(diagnostics(failure(() -> build(Group((; s = BareScale()); input_wires = ("" => "s/u",),
+                                                        output_wires = ("s/y" => "y",))))))
+-        @test d isa FaceNameIllegal && d.path == "" && d.invariant === :empty
++        @test d isa IllegalName && d.path == "" && d.name == "" && d.site === :face
+     end
+     @testset "a contract key holds no `/`, at the root and below it (§8.6, D-046)" begin
+         for (model, at_path) in ((SlashKeyed(), ""), (single(SlashKeyed()), "c"))
+-            illegal = filter(d -> d isa FaceNameIllegal, diagnostics(failure(() -> build(model))))
+-            @test [(d.path, d.face, d.invariant) for d in illegal] ==
+-                  [(at_path, "p/q", :contains_slash), (at_path, "r/s", :contains_slash)]
++            illegal = filter(d -> d isa IllegalName, diagnostics(failure(() -> build(model))))
++            @test [(d.path, d.name, d.site) for d in illegal] ==
++                  [(at_path, "p/q", :contract), (at_path, "r/s", :contract)]
+         end
+     end
+     @testset "the passthrough labels a bare face as any other (§8.8, D-437)" begin
+         world = Group((; gain = BareScale(), loop = Group((; flow = BareFlow());
+                                                           input_wires = ("u" => "flow/u",))))
+-        @test input_passthrough(world, "gain") == ("gain.u" => "gain/u",)
+-        @test output_passthrough(world, "gain") == ("gain/y" => "gain.y",)
+-        @test output_passthrough(world, "gain"; prefix = "k") == ("gain/y" => "k.y",)
++        @test input_passthrough(world, "gain") == ("gain_u" => "gain/u",)
++        @test output_passthrough(world, "gain") == ("gain/y" => "gain_y",)
++        @test output_passthrough(world, "gain"; prefix = "k") == ("gain/y" => "k_y",)
+         @test input_passthrough(world, "gain"; prefix = "") == ("u" => "gain/u",)
+         @test output_passthrough(world, "gain"; prefix = "") == ("gain/y" => "y",)
+-        @test input_passthrough(world, "loop") == ("loop.u" => "loop/u",)
++        @test input_passthrough(world, "loop") == ("loop_u" => "loop/u",)
+         # Both helpers over one child bare on both sides collide on nothing.
+         rig = Group((; gain = BareScale()); input_wires = input_passthrough(Group((; gain = BareScale())), "gain"),
+                     output_wires = output_passthrough(Group((; gain = BareScale())), "gain"))
+-        @test build(rig).structure.root_inputs == [Symbol("gain.u")]
++        @test build(rig).structure.root_inputs == [Symbol("gain_u")]
+         rig = Group((; gain = BareScale());
+                     input_wires = input_passthrough(Group((; gain = BareScale())), "gain"; prefix = ""),
+                     output_wires = output_passthrough(Group((; gain = BareScale())), "gain"; prefix = ""))
+@@ -1695,10 +1701,127 @@ function assembly_bare_contracts()
+     end
+ end
+ 
++# --- every declared name is an identifier (§8.2, §8.5, §8.6) -------------------
++# A child name, a face, a contract key and a store key are each a name a path or
++# a leaf address mentions, so each is a Julia identifier, `Base.isidentifier` as
++# it stands, and the build refuses any other as `IllegalName`, collected with
++# the rest of its pass.
++
++struct NameKeyed{K <: NamedTuple} <: AbstractComponent   # a keyed container's keys are child segments
++    units::K
++end
++local_wires(::NameKeyed) = ()
++
++struct VarChild <: AbstractComponent                     # a component field named by `var"..."`
++    var"my counter"::TickCounter
++end
++VarChild() = VarChild(TickCounter())
++local_wires(::VarChild) = ()
++
++struct VarRoster <: AbstractComponent                    # ...and a container field
++    var"my units"::Tuple{TickCounter,TickCounter}
++end
++VarRoster() = VarRoster((TickCounter(), TickCounter()))
++local_wires(::VarRoster) = ()
++
++struct TransparentTuple{U <: Tuple} <: AbstractComponent  # a tuple declared name-transparent
++    units::U
++end
++local_wires(::TransparentTuple) = ()
++transparent_container(::TransparentTuple) = :units
++
++struct OddContract <: AbstractComponent end
++x_init(::OddContract) = nothing
++u_types(::OddContract) = (var"a.b" = Float64, var"1" = Float64)
++y_types(::OddContract) = (var"true" = Float64, var"a b" = Float64)
++y_feedthrough(::OddContract, (; u)) = (var"true" = 1.0, var"a b" = 1.0)
++
++struct OddStores <: AbstractComponent end
++s_init(::OddStores) = (var"q r" = 1, var"true" = 2)
++y_types(::OddStores) = (n = Int,)
++y_state(::OddStores, (; s)) = (n = 1,)
++s_update(::OddStores, (; s)) = s
++
++struct OddModes <: AbstractComponent end
++x_init(::OddModes) = (var"1" = 0.0,)
++m_init(::OddModes) = (var"a/b" = false,)
++y_types(::OddModes) = (y = Float64,)
++y_state(::OddModes, _) = (y = 0.0,)
++x_deriv(::OddModes, _) = (var"1" = 0.0,)
++
++struct WellNamed <: AbstractComponent end                # names `Base.isidentifier` admits
++x_init(::WellNamed) = (θ = 0.0, ω_eb_b = 0.0)
++m_init(::WellNamed) = (var"x!" = false,)
++u_types(::WellNamed) = (var"x′" = Float64,)
++y_types(::WellNamed) = (a₊b = Float64,)
++y_feedthrough(::WellNamed, (; u)) = (a₊b = u.var"x′",)
++x_deriv(::WellNamed, _) = (θ = 0.0, ω_eb_b = 0.0)
++
++function assembly_identifier_names()
++    @testset "every declared name is an identifier, refused at build as `IllegalName` (§8.2, §8.5, §8.6)" begin
++        # A child name, here a `Group` key, in the cases a path or an address misreads.
++        for key in ("a b", "a/b", "a.b", "1", "true")
++            d = only(diagnostics(failure(() -> build(Group(NamedTuple{(Symbol(key),)}((TickCounter(),)))))))
++            @test d isa IllegalName && (d.path, d.site, d.name, d.declaration) == ("", :child, key, :children)
++        end
++        # A key of a keyed container, and a component field and a container field
++        # named by `var"..."`, each a path segment.
++        d = only(diagnostics(failure(() -> build(NameKeyed((var"a.b" = TickCounter(),))))))
++        @test d isa IllegalName && (d.site, d.name, d.declaration) == (:child, "a.b", :units)
++        for (model, name) in ((VarChild(), "my counter"), (VarRoster(), "my units"))
++            d = only(diagnostics(failure(() -> build(model))))
++            @test d isa IllegalName && (d.site, d.name, d.declaration) == (:child, name, Symbol(name))
++        end
++        # A tuple container's index is the one segment that is no name, behind its field.
++        @test paths(build(TupleRoster((Gain(2.0), Gain(3.0)))).structure) == ["units/1", "units/2"]
++        # A transparent tuple would name its children by index alone, so the
++        # declaration is refused, the empty tuple too, by its type.
++        for units in ((TickCounter(), TickCounter()), ())
++            d = only(diagnostics(failure(() -> build(TransparentTuple(units)))))
++            @test d isa TransparentContainerUnknown && d.reason === :tuple && d.field === :units &&
++                  d.candidates == Symbol[]
++        end
++
++        # A face on either side, a root face among them, and one below the root.
++        illegal = filter(d -> d isa IllegalName,
++                         diagnostics(failure(() -> build(Group((; g = Gain(1.0)); input_wires = ("1st" => "g/e",),
++                                                               output_wires = ("g/out" => "g.out",))))))
++        @test [(d.path, d.site, d.name, d.declaration) for d in illegal] ==
++              [("", :face, "1st", :input_wires), ("", :face, "g.out", :output_wires)]
++        nested = Group((; inner = Group((; g = Gain(1.0)); input_wires = ("e" => "g/e",),
++                                        output_wires = ("g/out" => "true",)));
++                       input_wires = ("e" => "inner/e",))
++        d = only(filter(d -> d isa IllegalName, diagnostics(failure(() -> build(nested)))))
++        @test (d.path, d.site, d.name, d.declaration) == ("inner", :face, "true", :output_wires)
++
++        # A contract key of `u_types` and of `y_types`, at a primitive root, where
++        # the input keys are the root faces, and below it.
++        for (model, at_path) in ((OddContract(), ""), (single(OddContract()), "c"))
++            illegal = filter(d -> d isa IllegalName, diagnostics(failure(() -> build(model))))
++            @test [(d.path, d.site, d.name, d.declaration) for d in illegal] ==
++                  [(at_path, :contract, "a.b", :u_types), (at_path, :contract, "1", :u_types),
++                   (at_path, :contract, "true", :y_types), (at_path, :contract, "a b", :y_types)]
++        end
++
++        # A store key of `x_init`, `s_init` and `m_init`.
++        for (model, expected) in ((OddStores(), [("q r", :s_init), ("true", :s_init)]),
++                                  (OddModes(), [("1", :x_init), ("a/b", :m_init)]))
++            illegal = filter(d -> d isa IllegalName, diagnostics(failure(() -> build(model))))
++            @test [(d.site, d.name, d.declaration) for d in illegal] == [(:store, n, s) for (n, s) in expected]
++        end
++
++        # What `Base.isidentifier` admits builds at every site.
++        well_named = build(Group((; θ = WellNamed()); input_wires = ("x′" => "θ/x′",),
++                                 output_wires = ("θ/a₊b" => "end",)))
++        @test well_named.structure.root_inputs == [Symbol("x′")] && paths(well_named.structure) == ["θ"]
++    end
++end
++
+ function test_assembly()
+     assembly_class()
+     assembly_container_children()
+     assembly_transparent_containers()
++    assembly_identifier_names()
+     assembly_paths()
+     assembly_wires()
+     assembly_two_level()
+diff --git a/test/test_build.jl b/test/test_build.jl
+index 5c3e2f26..9862bef5 100644
+--- a/test/test_build.jl
++++ b/test/test_build.jl
+@@ -2938,6 +2938,84 @@ function build_input_mark()
+     end
+ end
+ 
++# --- a walked value's field names (§8.2, §14.4) ---------------------------------
++# Every field the leaf walk opens is named in a leaf address, so its name is an
++# identifier: in a port, a root input, an `s` value and an `m` value, at any
++# depth, behind an `SArray` or a tuple index. The walk never opens a handle.
++
++struct OddField{T}
++    var"x.y"::T
++    ok::T
++end
++struct OddDeep{T}
++    inner::OddField{T}
++end
++struct OddHandle                                         # an opaque leaf: never opened
++    var"x y"::Vector{Float64}
++end
++struct OddChar{T}                                        # unstorable and misnamed at once
++    c::Char
++    var"z z"::T
++end
++
++struct OddPorts <: AbstractComponent end
++x_init(::OddPorts) = nothing
++y_types(::OddPorts) = (p = OddDeep{Float64}, a = SVector{2,OddField{Float64}},
++                       t = Tuple{Float64,OddField{Float64}}, nt = NamedTuple{(Symbol("k k"),),Tuple{Float64}},
++                       c = OddChar{Float64})
++y_feedthrough(::OddPorts, _) =
++    (p = OddDeep(OddField(1.0, 2.0)), a = SVector(OddField(1.0, 2.0), OddField(1.0, 2.0)),
++     t = (1.0, OddField(1.0, 2.0)), nt = NamedTuple{(Symbol("k k"),)}((1.0,)), c = OddChar('a', 1.0))
++
++struct HandleOut <: AbstractComponent end
++x_init(::HandleOut) = nothing
++y_types(::HandleOut) = (h = OddHandle,)
++y_feedthrough(::HandleOut, _) = (h = OddHandle([1.0]),)
++
++struct OddRootInput <: AbstractComponent end
++x_init(::OddRootInput) = nothing
++u_types(::OddRootInput) = (w = OddField{Float64},)
++y_types(::OddRootInput) = (y = Float64,)
++y_feedthrough(::OddRootInput, (; u)) = (y = u.w.ok,)
++
++struct OddStoreValue <: AbstractComponent end
++s_init(::OddStoreValue) = (st = OddDeep(OddField(1, 2)),)
++y_types(::OddStoreValue) = (n = Int,)
++y_state(::OddStoreValue, _) = (n = 1,)
++s_update(::OddStoreValue, (; s)) = s
++
++struct OddModeValue <: AbstractComponent end
++x_init(::OddModeValue) = (q = 0.0,)
++m_init(::OddModeValue) = OddField(1, 2)
++y_types(::OddModeValue) = (y = Float64,)
++y_state(::OddModeValue, _) = (y = 0.0,)
++x_deriv(::OddModeValue, _) = (q = 0.0,)
++
++function build_field_names()
++    @testset "every field a walked value opens is an identifier, refused with its position (§8.2, §14.4)" begin
++        named(d) = (d.path, d.site, d.name, d.declaration, d.entry, d.position)
++        diags = diagnostics(failure(() -> build(OddPorts())))
++        @test [named(d) for d in diags if d isa IllegalName] ==
++              [("", :field, "x.y", :y_types, :p, "inner.x.y"), ("", :field, "x.y", :y_types, :a, "[1].x.y"),
++               ("", :field, "x.y", :y_types, :t, "[2].x.y"), ("", :field, "k k", :y_types, :nt, "k k")]
++        @test only(d for d in diags if d isa IllegalName && d.entry === :p).declared === OddDeep{Float64}
++        # A type the walk cannot store is refused for that alone, one refusal per entry.
++        @test only(d for d in diags if !(d isa IllegalName)) isa IllegalPortType
++        # A handle is one leaf, so a field inside it is never looked at.
++        @test build(HandleOut()) isa Build
++        # A root input, at a primitive root and at an assembly root.
++        for model in (OddRootInput(), Group((; r = OddRootInput()); input_wires = ("w" => "r/w",)))
++            d = only(diagnostics(failure(() -> build(model))))
++            @test d isa IllegalName && named(d) == ("", :field, "x.y", :root_input, :w, "x.y")
++        end
++        # An `s` value and a bare `m` value, which no placement sees.
++        d = only(diagnostics(failure(() -> build(OddStoreValue()))))
++        @test d isa IllegalName && named(d) == ("", :field, "x.y", :s_init, :st, "inner.x.y")
++        d = only(diagnostics(failure(() -> build(OddModeValue()))))
++        @test d isa IllegalName && named(d) == ("", :field, "x.y", :m_init, :m, "x.y")
++    end
++end
++
+ function test_build()
+     build_probe_refusals()
+     build_user_code_framing()
+@@ -2947,6 +3025,7 @@ function test_build()
+     build_root_input_type()
+     build_wire_clauses()
+     build_port_type_refusals()
++    build_field_names()
+     build_stop_roster()
+     build_layout_aliases()
+     build_label_ports()
+diff --git a/test/test_descriptor.jl b/test/test_descriptor.jl
+index eb7a4af7..19ba2929 100644
+--- a/test/test_descriptor.jl
++++ b/test/test_descriptor.jl
+@@ -25,7 +25,7 @@ _structure_of(err) = Redstone._structure_section(err.structure)
+ node_at(body, path) = only(node for node in body.structure.nodes if node.path == path)
+ face_of(node, side, name) = only(face for face in getfield(node, side) if face.name == name)
+ 
+-# One face of every kind in §13.9's table, with a `Pinned` one and a dotted root
++# One face of every kind in §13.9's table, with a `Pinned` one and a grouped root
+ # face: the constants pin their outputs, the gear is an enum, the phase a
+ # `Symbol`, `armed` a `Bool`, the terrain handle `stub` emits, the closure `fn`
+ # emits and the `SArray` of `Symbol`s `syms` emits are opaque, and so is `dut`'s
+@@ -38,7 +38,7 @@ kinds_model() =
+              stub = Constant(height_field(Terrain(h0 = 1.5))), dut = TerrainGain(),
+              fn = Constant(let k = 2.0; x -> k * x end), tup = TupleOut(), free = FreeSizeIn(), pose = PoseOut());
+           local_wires = ("s/phase" => "p/phase", "stub/y" => "dut/terrain", "v/y" => "free/v"),
+-          input_wires = ("dut.k" => "dut/k",))
++          input_wires = ("dut_k" => "dut/k",))
+ 
+ # The junction aliases beside a junction over a user function, all fed by one
+ # constant: the first three carry their `const` as `alias`, the last none.
+@@ -606,10 +606,10 @@ function test_descriptor()
+         @test !face_of(node_at(body, "p"), :inputs, "phase").pinned
+         pinned_gain = node_at(descriptor(build(fed(PinnedGain(), "e"))).build, "c")
+         @test face_of(pinned_gain, :inputs, "e") == (name = "e", type = "Float64", kind = (kind = "float",), pinned = true, no_feedthrough = false)
+-        # a root face may carry a dot (D-418): the endpoint carries it whole
++        # a root face is carried by name, and its wire's endpoint carries the same name
+         @test body.structure.root_inputs ==
+-              [(name = "dut.k", type = "Float64", kind = (kind = "float",), pinned = false, pinned_by = [])]
+-        @test node_at(body, "").wires[end] == (from = (path = "", port = "dut.k"), to = (path = "dut", port = "k"))
++              [(name = "dut_k", type = "Float64", kind = (kind = "float",), pinned = false, pinned_by = [])]
++        @test node_at(body, "").wires[end] == (from = (path = "", port = "dut_k"), to = (path = "dut", port = "k"))
+     end
+ 
+     @testset "an input face carries `no_feedthrough`, true where a `NoFeedthrough` mark wraps its entry, and an output face omits it, as the schema requires (§8.2, §13.9)" begin
+diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
+index 2797b1da..b3c5fc34 100644
+--- a/test/test_diagnostics.jl
++++ b/test/test_diagnostics.jl
+@@ -362,7 +362,19 @@ function diagnostics_kind_set()
+             DeclarationOnWrongTier(path = "a/b", declaration = :x_projection, reason = :no_manifold),
+             DeclarationOnWrongTier(path = "a/b", declaration = :y_types, reason = :pinned_entry,
+                                    entry = :a, announced = :discrete),
+-            FaceNameIllegal(path = "a", face = "u/v", invariant = :contains_slash),
++            IllegalName(path = "a", site = :face, name = "u/v", declaration = :input_wires),
++            IllegalName(path = "a", site = :child, name = "a b", declaration = :children),
++            IllegalName(path = "a", site = :child, name = "a b", declaration = Symbol("a b")),
++            IllegalName(path = "a", site = :contract, name = "", declaration = :u_types),
++            IllegalName(path = "a", site = :store, name = "q r", declaration = :s_init),
++            IllegalName(path = "a", site = :field, name = "x.y", declaration = :y_types, entry = :p,
++                        position = "inner.x.y", declared = Float64),
++            IllegalName(path = "", site = :field, name = "x.y", declaration = :root_input, entry = :w,
++                        position = "x.y", declared = Float64),
++            IllegalName(path = "a", site = :field, name = "x.y", declaration = :s_init, entry = :k,
++                        position = "x.y", declared = Float64),
++            TransparentContainerUnknown(path = "a", field = :units, component = "Duo",
++                                        candidates = Symbol[], reason = :tuple),
+             FaceNameCollision(path = "a", faces = ["u"], site = :assembly),
+             FaceNameCollision(path = "", faces = ["u"], site = :root),
+             IllegalWireEntry(path = "a", declaration = :local_wires, reason = :bare_pair,
+@@ -844,17 +856,18 @@ function diagnostics_kind_set()
+         # Two kinds × two paths: groups in first-appearance order, paths sorted
+         # within a group, the kind name leading each line, the count line above.
+         carrier = DiagnosticError(Diagnostic[UnconnectedInput(path = "b", face = :u, declared = Float64),
+-                                        FaceNameIllegal(path = "b", face = "p/q", invariant = :contains_slash),
++                                        IllegalName(path = "b", site = :face, name = "p/q",
++                                                    declaration = :input_wires),
+                                         UnconnectedInput(path = "a", face = :v, declared = Float64),
+-                                        FaceNameIllegal(path = "a", face = "r/s",
+-                                                        invariant = :contains_slash)])
+-        @test kinds(carrier) == [UnconnectedInput, FaceNameIllegal]
++                                        IllegalName(path = "a", site = :face, name = "r/s",
++                                                    declaration = :input_wires)])
++        @test kinds(carrier) == [UnconnectedInput, IllegalName]
+         lines = split(sprint(showerror, carrier), '\n')
+         @test lines[1] == "DiagnosticError: 4 diagnostics"
+         @test startswith(lines[2], "  UnconnectedInput: `a/v`")
+         @test startswith(lines[3], "  UnconnectedInput: `b/u`")
+-        @test startswith(lines[4], "  FaceNameIllegal: ") && occursin("`r/s`", lines[4])
+-        @test startswith(lines[5], "  FaceNameIllegal: ") && occursin("`p/q`", lines[5])
++        @test startswith(lines[4], "  IllegalName: ") && occursin("`r/s`", lines[4])
++        @test startswith(lines[5], "  IllegalName: ") && occursin("`p/q`", lines[5])
+ 
+         # The build's warnings so far ride the throw (§9.1, D-250): the count line
+         # names them beside the diagnostics, singular at one, and each renders as
+@@ -1062,10 +1075,39 @@ function diagnostics_kind_set()
+         @test startswith(message(TransparentContainerUnknown(path = "a", field = (:b, :c), component = "Duo",
+                                                              candidates = [:b, :c])),
+                          "`a`: `transparent_container` returns `(:b, :c)`, which names no container field of `Duo`")
+-        @test message(FaceNameIllegal(path = "e", face = "", invariant = :empty)) ==
+-              "`e`: a face name is empty — a face name is never empty, and a bare port is spelled " *
+-              "by omitting the name, one type as the whole `u_types` or `y_types`, its face then " *
+-              "`u` or `y` (§8.6, D-437)"
++        @test startswith(message(TransparentContainerUnknown(path = "a", field = :units, component = "Duo",
++                                                             candidates = Symbol[], reason = :tuple)),
++                         "`a`: `transparent_container` returns `:units`, which names a `Tuple` container " *
++                         "of `Duo` — an index is no name, so a tuple's elements keep their field segment, " *
++                         "`units/1`")
++        # One kind for every name, its message naming the site; the empty name
++        # keeps the bare-port hint (§8.6, D-437).
++        @test message(IllegalName(path = "e", site = :contract, name = "", declaration = :u_types)) ==
++              "`e`: `u_types` declares an empty name — a name is never empty, and a bare port is " *
++              "spelled by omitting the name, one type as the whole `u_types` or `y_types`, its face " *
++              "then `u` or `y` (§8.6, D-437)"
++        no_identifier = " is no Julia identifier, and every name a path or a leaf address can mention is one"
++        @test message(IllegalName(path = "", site = :child, name = "a b", declaration = :children)) ==
++              "the root component: container field `children` names a child `a b`, a path segment, " *
++              "and `a b`$no_identifier — rename the key (§8.5)"
++        @test message(IllegalName(path = "a", site = :child, name = "my gain",
++                                  declaration = Symbol("my gain"))) ==
++              "`a`: the field `my gain` holds a child, so its name is a path segment, and " *
++              "`my gain`$no_identifier — rename the field (§8.5)"
++        @test message(IllegalName(path = "a", site = :face, name = "l.b", declaration = :input_wires)) ==
++              "`a`: `input_wires` declares the face `l.b`, which$no_identifier — join words with " *
++              "`_`, as the passthrough helpers' default separator does (§8.6, §8.8)"
++        @test message(IllegalName(path = "c", site = :contract, name = "true", declaration = :y_types)) ==
++              "`c`: `y_types` declares the port `true`, which$no_identifier (§8.2, §8.6, §14.4)"
++        @test message(IllegalName(path = "c", site = :store, name = "q r", declaration = :s_init)) ==
++              "`c`: `s_init` declares the store field `q r`, which$no_identifier (§8.2, §8.6, §14.4)"
++        for (declaration, entry, holder) in ((:y_types, :p, "port `p`"), (:root_input, :w, "root input `w`"),
++                                              (:m_init, :m, "`m_init` field `m`"))
++            @test message(IllegalName(path = "c", site = :field, name = "x.y", declaration = declaration,
++                                      entry = entry, position = "inner.x.y", declared = Float64)) ==
++                  "`c`: $holder holds Float64, whose field `x.y` at `inner.x.y`$no_identifier — " *
++                  "rename the field (§8.2, §14.4)"
++        end
+         @test startswith(message(FaceNameCollision(path = "", faces = ["u"], site = :root)),
+                          "the root component: face name(s) u appear twice — ")
+         # A bare `Pair` is written back as the one-entry tuple, and every other
+diff --git a/test/test_library.jl b/test/test_library.jl
+index b65a311b..c2fb22f8 100644
+--- a/test/test_library.jl
++++ b/test/test_library.jl
+@@ -3978,9 +3978,9 @@ function test_library()
+         d = only(diagnostics(failure(() -> build(TerrainGain()))))
+         @test d isa AbstractAtRoot && d.face === :terrain
+         rig = TerrainRig()
+-        @test build(rig).structure.root_inputs == [:var"dut.k"]
++        @test build(rig).structure.root_inputs == [:dut_k]
+         sim = Simulation(rig; Δt_frame = 1//100)
+-        init!(sim, set(u = (var"dut.k" = 2.0,)))
++        init!(sim, set(u = (dut_k = 2.0,)))
+         @test signal(sim, "dut", :h) == rig.stub.value.h0 * 2
+     end
+ end
+diff --git a/test/test_readers.jl b/test/test_readers.jl
+index c2dcfc5f..c6676d92 100644
+--- a/test/test_readers.jl
++++ b/test/test_readers.jl
+@@ -94,21 +94,21 @@ y_types(::TupleStore) = (n = Int,)
+ y_state(::TupleStore, (; s)) = (n = s.t[1],)
+ s_update(::TupleStore, (; s)) = s
+ 
+-# Faces whose names hold a dot (§8.6), and `pose` exported beside `pose.v`, a
+-# struct face beside a face named like its field: a face selector matches its
+-# head against the face list, the longest name first (§14.4, D-276).
+-struct DottedFaces <: AbstractComponent end
+-x_init(::DottedFaces) = (q = SVector(0.5, -0.25),)
+-u_types(::DottedFaces) = (u = SVector{2,Float64},)
+-y_types(::DottedFaces) = (θ = Float64, pose = LeafPose{Float64}, v = SVector{3,Float64})
+-y_state(::DottedFaces, (; x)) =
++# Faces grouped by `_`, and `pose` exported beside `v`, a struct face beside a
++# face named like its field: a face selector parses its head, so `"pose.v"` is
++# `pose`'s field and `"v"` the other face (§14.4, D-276).
++struct ParsedFaces <: AbstractComponent end
++x_init(::ParsedFaces) = (q = SVector(0.5, -0.25),)
++u_types(::ParsedFaces) = (u = SVector{2,Float64},)
++y_types(::ParsedFaces) = (θ = Float64, pose = LeafPose{Float64}, v = SVector{3,Float64})
++y_state(::ParsedFaces, (; x)) =
+     (θ = x.q[1], pose = LeafPose(SVector(x.q[1], x.q[2], 3.0), SMatrix{2,2}(1.0, 2.0, x.q[1] + 2.5, 4.0)),
+      v = SVector(7.0, 8.0, 9.0))   # the matrix follows `T` too, so the build's Dual sweep admits it
+-x_deriv(::DottedFaces, (; x, u)) = (q = u.u - x.q,)
++x_deriv(::ParsedFaces, (; x, u)) = (q = u.u - x.q,)
+ 
+-dotted_model() = Group((; c = DottedFaces()); input_wires = ("left.brake" => "c/u",),
+-                       output_wires = ("c/θ" => "att.theta", "c/pose" => "pose", "c/v" => "pose.v"))
+-dotted_condition() = set(u = (var"left.brake" = SVector(1.5, 2.5),))
++parsed_model() = Group((; c = ParsedFaces()); input_wires = ("left_brake" => "c/u",),
++                       output_wires = ("c/θ" => "att_theta", "c/pose" => "pose", "c/v" => "v"))
++parsed_condition() = set(u = (left_brake = SVector(1.5, 2.5),))
+ 
+ # `readable()` one level down, its two root inputs and its face re-exported under
+ # the holder's own names, so a mounted read crosses a renaming export chain
+@@ -123,11 +123,11 @@ output_wires(::ReadableHold) = ("inner/y" => "lift",)
+ 
+ wrapped_readable() = ReadableHold(readable())
+ 
+-# `dotted_model()` one level down: its root input re-exported under a longer
+-# dotted name, and its faces `pose` and `pose.v` under their own.
+-wrapped_dotted() = Group((; inner = dotted_model());
+-                         input_wires = ("outer.left.brake" => "inner/left.brake",),
+-                         output_wires = ("inner/pose" => "pose", "inner/pose.v" => "pose.v"))
++# `parsed_model()` one level down: its root input re-exported under a longer
++# name, and its faces `pose` and `v` under their own.
++wrapped_parsed() = Group((; inner = parsed_model());
++                         input_wires = ("outer_left_brake" => "inner/left_brake",),
++                         output_wires = ("inner/pose" => "pose", "inner/v" => "v"))
+ 
+ # `tri()`'s shape (test_conditions.jl): `trig/sig` is fed by its sibling's
+ # `plant/y`, so no root input holds it.
+@@ -557,18 +557,19 @@ function test_readers()
+             @test at_plant === (q = twin.q, y = twin.y, u = twin.u)
+         end
+ 
+-        # Dotted faces behind a mount: the longest face wins at the mount level as
+-        # at the root, and the steps ride through the rebase to a dotted root input.
+-        dotted_sim = Simulation(wrapped_dotted(); Δt_frame = 1//10)
+-        init!(dotted_sim, at("inner", dotted_condition()))
+-        dotted_build = dotted_sim.model.deployment.build
+-        dotted = gather_reads(_compile_reads(at("inner", reads(b = get_input_face("left.brake[2]"),
+-                                                               v = get_output_face("pose.v[2]"),
++        # Parsed faces behind a mount: the head is a face of the mount level, as at
++        # the root, and the steps ride through the rebase to a renamed root input.
++        parsed_sim = Simulation(wrapped_parsed(); Δt_frame = 1//10)
++        init!(parsed_sim, at("inner", parsed_condition()))
++        parsed_build = parsed_sim.model.deployment.build
++        parsed = gather_reads(_compile_reads(at("inner", reads(b = get_input_face("left_brake[2]"),
++                                                               v = get_output_face("v[2]"),
++                                                               pv = get_output_face("pose.v[2]"),
+                                                                m = get_output_face("pose.m[1,2]"))),
+-                                             dotted_build), dotted_sim.model.exec)
+-        @test dotted === (b = 2.5, v = 8.0, m = 3.0)
+-        @test gather_reads(_compile_reads(reads(b = get_input_face("outer.left.brake[2]")), dotted_build),
+-                           dotted_sim.model.exec).b === dotted.b
++                                             parsed_build), parsed_sim.model.exec)
++        @test parsed === (b = 2.5, v = 8.0, pv = -0.25, m = 3.0)
++        @test gather_reads(_compile_reads(reads(b = get_input_face("outer_left_brake[2]")), parsed_build),
++                           parsed_sim.model.exec).b === parsed.b
+     end
+ 
+     @testset "a refusal at a mount spells the read as authored and names the mount (§14.9, D-277)" begin
+@@ -600,17 +601,17 @@ function test_readers()
+               d.field === :u
+ 
+         # A refusal raised after the rebase still describes the read as authored:
+-        # the path is the mount, the field the matched face, never the producer's
+-        # path and port (`inner/c`, `θ`) or the root input (`outer.left.brake`).
+-        dotted_build = build(wrapped_dotted())
++        # the path is the mount, the field the face, never the producer's
++        # path and port (`inner/c`, `θ`) or the root input (`outer_left_brake`).
++        parsed_build = build(wrapped_parsed())
+         d = only(diagnostics(failure(() ->
+-                _compile_reads(at("inner", reads(a = get_output_face("att.theta[1]"))), dotted_build))))
++                _compile_reads(at("inner", reads(a = get_output_face("att_theta[1]"))), parsed_build))))
+         @test d isa ReadResolution && d.reason === :not_indexable && d.mount == "inner" &&
+-              d.path == "inner" && d.field === Symbol("att.theta")
++              d.path == "inner" && d.field === :att_theta
+         d = only(diagnostics(failure(() ->
+-                _compile_reads(at("inner", reads(b = get_input_face("left.brake[3]"))), dotted_build))))
++                _compile_reads(at("inner", reads(b = get_input_face("left_brake[3]"))), parsed_build))))
+         @test d isa ReadResolution && d.reason === :index_bounds && d.mount == "inner" &&
+-              d.path == "inner" && d.field === Symbol("left.brake")
++              d.path == "inner" && d.field === :left_brake
+ 
+         # Collecting: a bad path, a wired input and an unknown face in one mounted
+         # set are one refusal with three diagnostics, each naming the mount.
+@@ -687,50 +688,105 @@ function test_readers()
+         @test length(pose_sim.plane.roster) == 1     # the two rejections left the roster as it was
+     end
+ 
+-    @testset "a face name may hold a dot: a face selector's head is matched (§14.4, D-276)" begin
+-        sim = Simulation(dotted_model(); Δt_frame = 1//10)
+-        init!(sim, dotted_condition())
+-        v = gather_reads(_compile_reads(reads(brake = get_input_face("left.brake"),
+-                                              short = get_input_face(:var"left.brake"),
+-                                              brake2 = get_input_face("left.brake[2]"),
+-                                              theta = get_output_face("att.theta"),
++    @testset "a face selector parses its head, as a path selector does (§14.4, D-276, D-511)" begin
++        sim = Simulation(parsed_model(); Δt_frame = 1//10)
++        init!(sim, parsed_condition())
++        v = gather_reads(_compile_reads(reads(brake = get_input_face("left_brake"),
++                                              short = get_input_face(:left_brake),
++                                              brake2 = get_input_face("left_brake[2]"),
++                                              theta = get_output_face("att_theta"),
++                                              face_v = get_output_face("v"),
+                                               pose_v = get_output_face("pose.v"),
+                                               pose_v2 = get_output_face("pose.v[2]"),
++                                              symbol_v2 = get_output_face(Symbol("pose.v[2]")),
+                                               m12 = get_output_face("pose.m[1,2]")),
+                                         sim.model.deployment.build), sim.model.exec)
+-        @test v.brake === v.short === SVector(1.5, 2.5)   # a `Symbol` names the face whole
++        @test v.brake === v.short === SVector(1.5, 2.5)
+         @test v.brake2 === 2.5
+         @test v.theta === 0.5
+-        # The longest face wins: `pose.v` is the face, not `pose`'s field `v`.
+-        @test v.pose_v === SVector(7.0, 8.0, 9.0) && v.pose_v2 === 8.0
++        # `pose.v` is `pose`'s field: no face can shadow a leaf, and `v` is the other face.
++        @test v.face_v === SVector(7.0, 8.0, 9.0)
++        @test v.pose_v === SVector(0.5, -0.25, 3.0) && v.pose_v2 === -0.25
++        @test v.symbol_v2 === v.pose_v2                     # a `Symbol` leaf is its string
+         @test v.m12 === 3.0                                # `pose`, then `.m[1,2]`
+ 
+-        # A binding read matches the same way (§11.2).
+-        bound_sim = Simulation(dotted_model(); Δt_frame = 1//10)
+-        handle = attach!(bound_sim, Pad("t"), Readout(brake = get_input_face("left.brake"),
+-                                                      theta = get_output_face("att.theta"),
++        # A binding read parses the same way (§11.2).
++        bound_sim = Simulation(parsed_model(); Δt_frame = 1//10)
++        handle = attach!(bound_sim, Pad("t"), Readout(brake = get_input_face("left_brake"),
++                                                      theta = get_output_face("att_theta"),
+                                                       pose_v = get_output_face("pose.v")))
+-        init!(bound_sim, dotted_condition())
++        init!(bound_sim, parsed_condition())
+         snapshot = latest(bound_sim)
+         @test gather(handle, snapshot) === (brake = SVector(1.5, 2.5), theta = 0.5,
+-                                            pose_v = SVector(7.0, 8.0, 9.0))
+-
+-        # Where no face matches, `field` is the whole address, the candidates the list.
+-        err = failure(() -> _compile_reads(reads(a = get_input_face("left.brakes"),
+-                                                 b = get_output_face("att")), sim.model.deployment.build))
+-        (a, b_) = diagnostics(err)
+-        @test a.reason === :unknown_root_input && a.field === Symbol("left.brakes") &&
+-              a.candidates == [Symbol("left.brake")]
++                                            pose_v = SVector(0.5, -0.25, 3.0))
++
++        # An unknown face is reported by its head, the candidates the list.
++        err = failure(() -> _compile_reads(reads(a = get_input_face("left.brake"),
++                                                 b = get_output_face("att"),
++                                                 c = get_input_face(Symbol("left.brake[2]"))),
++                                           sim.model.deployment.build))
++        (a, b_, c) = diagnostics(err)
++        @test a.reason === :unknown_root_input && a.field === :left && a.candidates == [:left_brake]
+         @test b_.reason === :unknown_output_face && b_.field === :att &&
+-              b_.candidates == [Symbol("att.theta"), :pose, Symbol("pose.v")]
++              b_.candidates == [:att_theta, :pose, :v]
++        @test c.reason === :unknown_root_input && c.field === :left
+         d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(v = get_output_face("att.th"))))))
+-        @test d isa ReadResolution && d.reason === :unknown_output_face &&
+-              d.field === Symbol("att.th") &&
+-              d.candidates == [Symbol("att.theta"), :pose, Symbol("pose.v")]
+-        # A matched face refuses its steps under the face's own name.
+-        d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(v = get_output_face("att.theta.x"))))))
+-        @test d isa ReadResolution && d.reason === :no_such_field &&
+-              d.field === Symbol("att.theta") && d.step == ".x"
++        @test d isa ReadResolution && d.reason === :unknown_output_face && d.field === :att &&
++              d.candidates == [:att_theta, :pose, :v]
++        # A face refuses its steps under its own name, and a head that is no
++        # identifier is the address's syntax, as on a path selector.
++        d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(v = get_output_face("att_theta.x"))))))
++        @test d isa ReadResolution && d.reason === :no_such_field && d.field === :att_theta && d.step == ".x"
++        d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(v = get_output_face("1st.x"))))))
++        @test d isa ReadResolution && d.reason === :leaf_syntax && d.step == "1st" && d.field === nothing
++        # No face is matched by prefix: the matcher is gone with its longest-wins rule.
++        @test !isdefined(Redstone, :match_leaf) && !isdefined(Redstone, :match_face)
++    end
++
++    @testset "every printed leaf name, joined to its head, resolves to that leaf (§14.4, D-510, D-511)" begin
++        # With every field the walk opens an identifier, `leaf_names` and the parse
++        # meet on every leaf: a port's, a root input's and a store's, read through
++        # the selector of each, return the leaf the walk lays out at that place.
++        address(head, name) = isempty(name) || startswith(name, "[") ? string(head, name) :
++                                                                         string(head, ".", name)
++        function check_every_leaf(sim)
++            build_ = sim.model.deployment.build
++            decls = activation(build_, Float64).decls
++            selectors, expected = Pair{Symbol,Any}[], Any[]
++            add!(selector, leaf) = (push!(selectors, Symbol(:r, length(selectors) + 1) => selector);
++                                    push!(expected, leaf))
++            for (ci, entry) in enumerate(build_.structure.components)
++                for (port, P) in pairs(keyed_outs(decls[ci]))
++                    value = signal(sim, entry.path, port)
++                    for (name, leaf) in zip(leaf_names(P), _leaf_values(value))
++                        add!(get_output(entry.path, address(port, name)), leaf)
++                    end
++                end
++                state_value = state(sim, entry.path)
++                state_value === nothing && continue
++                # A bare store is read headless, its letter supplied (D-438).
++                for (field, value) in (state_value isa NamedTuple ? pairs(state_value) : (Symbol("") => state_value,)),
++                    (name, leaf) in zip(leaf_names(typeof(value)), _leaf_values(value))
++                    add!(get_state(entry.path, address(field, name)), leaf)
++                end
++            end
++            for face in build_.structure.root_inputs
++                value = signal(sim, "", face)
++                for (name, leaf) in zip(leaf_names(typeof(value)), _leaf_values(value))
++                    add!(get_input_face(address(face, name)), leaf)
++                end
++            end
++            got = gather_reads(_compile_reads(reads(; selectors...), build_), sim.model.exec)
++            @test collect(values(got)) == expected
++            length(expected)
++        end
++        parsed_sim = Simulation(parsed_model(); Δt_frame = 1//10)
++        init!(parsed_sim, parsed_condition())
++        readable_sim = Simulation(readable(); Δt_frame = 1//10, Δt_base = 1//10)
++        init!(readable_sim, readable_condition())
++        pose_sim = Simulation(pose_model(); Δt_frame = 1//10)
++        init!(pose_sim)
++        @test sum(check_every_leaf, (parsed_sim, readable_sim, pose_sim)) > 20
+     end
+ 
+     @testset "a reader and a plan belong to one activation, by dispatch (§9.4, §14.4)" begin
+@@ -967,28 +1023,28 @@ function test_gather_by_hand()
+         @test diagnostic(failure(() -> gather(sim, (a = get_output("plant", :y),)))) isa ReadSetMisuse
+         @test diagnostic(failure(() -> gather(latest(sim), (a = get_output("plant", :y),)))) isa ReadSetMisuse
+     end
+-    @testset "a value read takes no leaf address: `signal` looks its name up whole, `state` reads the whole state (§14.4, D-418, D-488)" begin
+-        sim = Simulation(dotted_model(); Δt_frame = 1//10, Δt_base = 1//10)
+-        init!(sim, dotted_condition())
++    @testset "a value read takes no leaf address: `signal` looks its name up whole, `state` reads the whole state (§14.4, D-488, D-511)" begin
++        sim = Simulation(parsed_model(); Δt_frame = 1//10, Δt_base = 1//10)
++        init!(sim, parsed_condition())
+         for source in (sim, sim.model, latest(sim))
+-            @test signal(source, "", Symbol("pose.v")) === SVector(7.0, 8.0, 9.0)   # a dot is part of the name
++            @test signal(source, "", :v) === SVector(7.0, 8.0, 9.0)
+             @test signal(source, "", :pose).v === SVector(0.5, -0.25, 3.0)
+-            @test signal(source, "", Symbol("att.theta")) === 0.5 === signal(source, "c", :θ)
++            @test signal(source, "", :att_theta) === 0.5 === signal(source, "c", :θ)
+             @test signal(source, "c", :pose).m[1, 2] === 3.0
+-            @test signal(source, "", Symbol("left.brake"))[2] === 2.5
+-            # A name with steps is no name the table holds: nothing matches a head.
+-            for name in (Symbol("pose.v[2]"), Symbol("pose.m"))
++            @test signal(source, "", :left_brake)[2] === 2.5
++            # A name with steps is no name the table holds: no head is parsed.
++            for name in (Symbol("pose.v[2]"), Symbol("pose.m"), Symbol("pose.v"))
+                 d = diagnostic(failure(() -> signal(source, "", name)))
+                 @test (d.reason, d.declares, d.field, d.label) == (:undeclared, :signal, name, nothing)
+-                @test d.candidates == [Symbol("att.theta"), Symbol("left.brake"), :pose, Symbol("pose.v")]
++                @test d.candidates == [:att_theta, :left_brake, :pose, :v]
+             end
+             # A string is the name itself, never an address, and the refusal spells it as given.
+-            @test signal(source, "", "pose.v") === SVector(7.0, 8.0, 9.0)
++            @test signal(source, "", "v") === SVector(7.0, 8.0, 9.0)
+             @test signal(source, "c", "θ") === 0.5 === signal(source, "c", SubString("xθ", 2))
+             d = diagnostic(failure(() -> signal(source, "", "pose.v[2]")))
+             @test d isa ReadResolution
+             @test (d.reason, d.declares, d.field, d.label) == (:undeclared, :signal, Symbol("pose.v[2]"), nothing)
+-            @test d.candidates == [Symbol("att.theta"), Symbol("left.brake"), :pose, Symbol("pose.v")]
++            @test d.candidates == [:att_theta, :left_brake, :pose, :v]
+             @test d.selector == "signal(\"\", \"pose.v[2]\")"
+         end
+         model = Model(readable(); Δt_frame = 1//10, Δt_base = 1//10)

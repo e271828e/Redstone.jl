@@ -1,0 +1,7 @@
+file: src/assembly.jl
+--- old
+            is_identifier(name) ||
+                push!(diags, IllegalName(path = path, site = :contract
++++ new
+            true ||
+                push!(diags, IllegalName(path = path, site = :contract

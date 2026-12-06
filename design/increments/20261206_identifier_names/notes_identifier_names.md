@@ -451,3 +451,163 @@ The readings are numbered as in the report.
   commit ahead of the code, as `../../rules/increment_rules.md` orders.
   The user has not seen it. Nothing is pushed, and the user verifies the
   arc's diff before the push.
+
+## 14. The round's checks and the docs commit, 2026-12-06
+
+**The docs draft.** A high-tier drafter wrote D-511, the spec's edits and
+the code map's entries in `../Redstone.jl-worktrees/identifier_names_docs`.
+Its prompt, its two reports and its notes are in `docs/`. It flagged five
+questions, which the coordinator ruled:
+
+- **C7. D-437 joins D-511's Amends line.** D-437 stated the dotted
+  default label and the match as live rules, so it takes two annotations.
+- **C8. D-432 and D-488 each take an annotation**, by rule 10 of
+  `../../rules/log_rules.md`. Each argued from a face name that may hold
+  a dot. Each position stands, and D-511 does not reopen it.
+- **C9. The store rule sits in §8.2, and §7.3 takes no sentence.** §7.3
+  is in the spec's Part I, which states no rule about how a name is
+  spelled. The code's citations follow.
+- **C10. "A bare `Symbol` is the short form of a plain name" stays**, in
+  §14.4, the glossary and D-276. It is still true, and a path selector
+  already parsed a `Symbol` with steps as its string.
+- **C11. §9.1's list of the structure step's checks stays as it is.** It
+  does not name the name checks, and it is not false without them.
+
+The drafter found six false sentences the prototyper's list missed: the
+root input `engine.mixture` in §9.3, `resolve_terminal`'s reason in
+§13.3, the `signal` example and "matched as any face" in §14.4, the bare
+key `"1"` in Appendix D, and D-437's dotted labels.
+
+**The docs commit** is `01d91bf2`: the spec, the log and the rebaselined
+`tools/row_baseline.txt`, which drops 418 and takes 511. The battery is
+green. `audit_fragments.jl` reports two lost spans in D-276, both
+stretches of prose between mis-paired backticks that HEAD already had.
+The code map's hunks are `code_map.patch` in this folder, and land with
+the code.
+
+**The prototyper's two resumed rounds**, citations alone:
+
+- D-511 replaces D-418 at four sites and joins five that the patch
+  changed. The readers' file passes at 481 of 481.
+- §8.2 replaces §7.3 at the three sites of the store rule and joins five
+  more, with the expected message strings. `diagnostics`, `assembly` and
+  `build` pass at 1217, 417 and 604.
+
+The patch is `identifier_names.patch` in this folder: 16 files, 713
+lines added and 336 removed. The prototyper's context stood at 362k at
+the end.
+
+## 15. The shape built
+
+- **`src/leaves.jl`.** `is_identifier`, the one name test, which the
+  build's sites and the parse share. `misnamed_position`, beside
+  `unstorable_position`: the first field name the walk would print that
+  is no identifier, with its dotted position. It stops at every leaf and
+  handle, and checks no index step.
+- **`src/diagnostics.jl`.** `IllegalName` replaces `FaceNameIllegal`.
+  `TransparentContainerUnknown` gains `reason`.
+- **`src/assembly.jl`.** `_named_child!`, called in `_children` for a
+  component field, a keyed container's field and every `Symbol` key.
+  `_check_transparent` refuses a tuple, and `_container_fields` lists
+  `NamedTuple` containers alone. `check_contract_names` raises
+  `IllegalName`. `check_store_names` checks the store keys and the walked
+  fields of an `s` and an `m` value. The passthrough helpers default to
+  `sep = "_"`.
+- **`src/structure.jl`.** `_check_face_names` raises `IllegalName` per
+  side, and the walk calls `check_store_names`.
+- **`src/build.jl`.** `place!` gains the misnamed-field arm after the
+  unstorable one, one refusal per entry.
+- **`src/readers.jl`.** `_parsed_face` replaces `match_leaf`,
+  `match_face`, `_field`, `_face_leaf` and `_headless`. Both face
+  `_rebase` methods parse. `_leaf_violation` loses its keywords.
+- **Docstrings and comments** in `src/declare.jl`, `src/model.jl` and
+  `src/dataplane.jl`.
+
+## 16. Measurements
+
+- The first build of a fresh process, through `build`, five timed runs
+  per tree after one untimed: a median of 0.462 s at the tip (0.457 to
+  0.480) and 0.462 s with the patch (0.458 to 0.470). The probe is
+  `prototype/probes/probe_first_build.jl`, its log `first_build.log`.
+- The gate: 12,277 of 12,277 with the patch, 12,202 at the tip
+  (`prototype/probes/gate_patch.log`, `gate_tip.log`). The citation
+  rounds ran their routed files after it, and the landing runs it again.
+- The examples' tests: 344 of 344 with the patch.
+- The `Dual` sweep of `test_build.jl`: 166 covered and 127 refused,
+  against 164 and 118 at the tip. The skipped count stays at 63.
+
+## 17. What the tests pin, by property
+
+The mutant that turns each red is in `prototype/mutants/`, its text as
+`mutant_<name>.txt` and the sweep's summary as `mutants.log`. The script
+is `prototype/probes/scripts/mutants.py`.
+
+- **A name that is no identifier is refused at every site that declares
+  one** (`assembly_identifier_names`, `test/test_assembly.jl:1761`): the
+  child names, the faces on either side, the contract keys and the store
+  keys. Mutants `child_names`, `faces`, `contract_keys`, `store_keys`,
+  and `predicate_loosened` for the test itself.
+- **Every field a walked value opens is an identifier, refused with its
+  position** (`build_field_names`, `test/test_build.jl:2995`): a port, a
+  root input, an `s` value and an `m` value, at depth, inside an `SArray`
+  and a tuple. Mutants `port_fields`, `root_input_fields`, `s_fields`,
+  `m_fields` and `walker_first_level`.
+- **A field inside an opaque leaf is not looked at**, the same testset's
+  `HandleOut`. Mutant `walker_opens_opaque`.
+- **A tuple container is never name-transparent**, in
+  `test_assembly.jl:1761`. Mutant `transparent_tuple`.
+- **The passthrough helpers join with `_` by default**
+  (`test_assembly.jl:1226` to `:1358`). Mutant `sep_dot`, 23 failures.
+- **A face selector parses its head** (`test/test_readers.jl:691`): an
+  unknown face is named by its head, and a `Symbol` leaf is its string.
+  Mutant `symbol_whole`. The same testset pins that `match_leaf` is
+  gone, which is what holds the accepted survivor of C2.
+- **Every printed leaf name resolves to its leaf through its selector**
+  (`test_readers.jl:746`), over three fixture models.
+- **The messages**, in `test/test_diagnostics.jl`'s rendering testset.
+
+Tests that flipped: `test_assembly.jl:576`, `:1651` and `:1660` to
+`IllegalName`, and `Pathological` at `:304` from `ChildNameCollision`
+to `IllegalName`. The dotted-face testset of `test_readers.jl` became
+the parse testset, and its fixtures were renamed. The report's section 6
+has the count per file.
+
+## 18. Bookkeeping and what is out of scope
+
+- **The code map**: the entries of `src/assembly.jl`, `src/build.jl`,
+  `src/diagnostics.jl`, `src/leaves.jl`, `src/readers.jl` and
+  `src/structure.jl`, as `code_map.patch` has them.
+- **`../../pending.md`**: the bullet retires at the push.
+- **Out of scope**, beside section 7: the rename of
+  `TransparentContainerUnknown` (C3), and `src/descriptor.jl:461`'s own
+  use of `Base.isidentifier`, which resolves docstring links.
+- **For the user's review**: C1 to C11, and §9.1's list (C11).
+
+## 19. The cold review's charter
+
+One independent high-tier reviewer, over the docs commit `01d91bf2` and
+the code commit together, with an open mind. An empty review is
+acceptable.
+
+- **The gate** on the Julia floor of `Project.toml`, and the examples'
+  tests.
+- **The doctests**, through the Documenter build, which the prototype
+  never ran (C5).
+- **The policy's reach.** Every site where a user declares a name that an
+  address or a path can mention: is each checked, and is any name checked
+  that the policy does not cover? Probes outside the tree.
+- **D-510's promise with no qualifier**, on types the fixtures do not
+  hold.
+- **The refusals' payloads and messages**, read against Appendix C and
+  §8.2, §8.5, §8.6.
+- **The readers**: every reader that takes a face selector, a binding's
+  and a mounted one included, and each refusal's payload after the parse.
+- **The docs against the code**: D-511, each annotation, and every spec
+  sentence the amendment changed. Any sentence it left that the policy
+  makes false.
+- **The mutants**: each of section 17 reverted alone on a scratch copy.
+  A surviving mutant is a missing test, or an accepted survivor named
+  with its reason. The longest-face match is accepted already (C2).
+- **The sweep**: the tree for any dotted face, any name-transparent
+  tuple, and any "arbitrary string" or "matched" that the patch left, in
+  `src/`, `test/`, `docs/`, `examples/` and `README.md`.

@@ -1,0 +1,7 @@
+file: src/assembly.jl
+--- old
+    is_identifier(name) && return true
+    push!(diags, IllegalName(path = path, site = :child
++++ new
+    true && return true
+    push!(diags, IllegalName(path = path, site = :child

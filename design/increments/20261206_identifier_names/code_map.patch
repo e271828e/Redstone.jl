@@ -1,0 +1,222 @@
+diff --git a/design/code_map.md b/design/code_map.md
+index 989a0bff..9e52911a 100644
+--- a/design/code_map.md
++++ b/design/code_map.md
+@@ -39,7 +39,12 @@ in the `src/model.jl` entry.
+ 
+ - Class by declaration shape `classify`, and `_contract`, which reads a
+   contract at nominal with its pins stripped (D-263).
+-- Children and containers, with their collision family.
++- Children and containers, with their collision family. `_children` calls
++  `_named_child!` on each child name, a keyed container's field name and each
++  key, which refuses a name that is no identifier as `IllegalName` (§8.5,
++  D-511). `_check_transparent` refuses a tuple container as
++  `TransparentContainerUnknown` `:tuple`, and `_container_fields` lists the
++  `NamedTuple` containers alone (§8.5, D-211, D-511).
+ - Paths and §6.1's one-level rule.
+ - The store-shape read ahead of the classifier in the walk, `check_store_form`,
+   which refuses `(;)` as `EmptyStore` and reads that primitive no further
+@@ -58,13 +63,15 @@ in the `src/model.jl` entry.
+ - Beside it the shape helper `store_fields`, a store's pairs in the keyed form,
+   a bare store's one pair under its letter `x`, `s` or `m` and none for
+   `nothing`, which build.jl reuses (D-438). The store isbits check
+-  `check_stores` (§7.3, D-231) and the state-leaf vocabulary check
+-  `check_state_leaves` (§7.1, D-094) iterate it, all taking the component
++  `check_stores` (§7.3, D-231), the state-leaf vocabulary check
++  `check_state_leaves` (§7.1, D-094) and the name check `check_store_names`,
++  over a store's keys and the fields leaves.jl's `misnamed_position` finds in
++  an `s` or `m` value (§8.2, D-511), iterate it, all taking the component
+   unspecialized (D-289).
+ - `_contract`, a contract at nominal in the keyed form, a bare contract's one
+   port under its default face `u` or `y`, read by `pairs` and `haskey` as any
+   contract (§8.6, D-437). `check_contract_names` refuses a contract key that is
+-  empty or holds `/` as `FaceNameIllegal` (D-046).
++  no identifier as `IllegalName` (D-511).
+ - §13.3's `resolve`/`resolve_terminal`/face-list primitives `input_faces` and
+   `output_faces`. `resolve_terminal` reads the child segment alone, a
+   container element's included, as a child with no port, its name `nothing`,
+@@ -80,7 +87,8 @@ in the `src/model.jl` entry.
+   here and bound by the walk in `structure.jl`.
+ - §8.8's `input_passthrough`/`output_passthrough`, with the three exclusive
+   selectors `except`, `only` and `select`, and `EmptyFaceSelection` through the
+-  channel (D-251). A bare face is labelled as any face (D-437).
++  channel (D-251). A bare face is labelled as any face (D-437). The default
++  `sep` is `_`, and neither `sep` nor `prefix` is checked (D-511).
+ - The anonymous assembly `Group`, with `_entries`, its copy constructor and
+   `_declared`, which calls a wire field that holds a function (D-473),
+   written through the
+@@ -96,7 +104,7 @@ in the `src/model.jl` entry.
+ Spec: §6.1, §7.1, §7.3, §8.1, §8.2, §8.5–§8.8, §9.1, §9.7, §13.1, §13.3,
+ §14.2, Appendix C, D-061, D-094, D-130, D-171, D-184, D-207, D-209, D-211,
+ D-212, D-231, D-251, D-263, D-265, D-289, D-437, D-438, D-472, D-473, D-500,
+-D-506.
++D-506, D-511.
+ 
+ ### `src/bindings.jl`
+ 
+@@ -171,7 +179,8 @@ Spec: §11.2, §11.4, §11.6, §14.4.
+ - The layout, with the root-input meet (D-168, D-236), `IllegalPortType`'s
+   four layout arms, `:mutable` and `:primitive` read off leaves.jl's
+   `unstorable_position` (D-237, D-507), and its two stop-request arms (D-316),
+-  and the flat
++  `IllegalName`'s field arm after the unstorable one, read off
++  `misnamed_position`, one refusal per entry (D-511), and the flat
+   `x` ranges every offset is read from (D-261). `Requester` is one entry of the
+   layout's `requesters`, the roster of the `StopFlag` buffer (D-316). The
+   layout's `bare_outputs` are the primitives whose `y_types` is bare, which
+@@ -204,7 +213,7 @@ Spec: §11.2, §11.4, §11.6, §14.4.
+ Spec: §5.3, §5.5, §6.3, §13.8, §6.1, §7.1, §7.3, §8.2, §9.1–§9.4, §9.7, §10.4, §13.2,
+ §13.5, D-012, D-051, D-179, D-208, D-210, D-229, D-235, D-236, D-237,
+ D-248, D-250, D-252, D-253, D-256, D-261, D-263, D-289, D-315, D-316, D-437,
+-D-438, D-465, D-468, D-500, D-501, D-506, D-507.
++D-438, D-465, D-468, D-500, D-501, D-506, D-507, D-511.
+ 
+ ### `src/checkpoint.jl`
+ 
+@@ -627,7 +636,7 @@ D-256, D-261, D-268, D-270, D-315.
+ - `_named`, the one renderer of a `(path, name)` pair; `_at_port`, a port in a
+   message in slash form over it; `EmptyStore`, the refusal of `(;)` (§8.2).
+ - The shape arms of the five letters: `UnknownPort`'s one-segment endpoint,
+-  which names no port, `FaceNameIllegal`'s `:empty`, `ReadResolution`'s
++  which names no port, `IllegalName`'s empty name, `ReadResolution`'s
+   `:store_shape` and `:port_shape` for a headless address against a named
+   store, a named contract or an assembly, and `ConditionResolution`'s
+   `:store_shape` and `:port_shape` for a bare payload against a named store,
+@@ -693,6 +702,10 @@ D-256, D-261, D-268, D-270, D-315.
+   scalar, chosen off the payload by whether the entry walks, with a branch
+   for a root input, which takes its type from its concrete consumers (D-506).
+ - `InternalInvariant`.
++- `IllegalName`, the one refusal of a declared name that is no identifier,
++  its `site` `:child`, `:face`, `:contract`, `:store` or `:field`, and
++  `TransparentContainerUnknown`'s `reason`, `:tuple` for a tuple container
++  (§8.5, §8.6, D-511).
+ - `IllegalPortType`'s `:primitive`, whose message names the type below the
+   top at the position it reads off leaves.jl's `unstorable_position` (§4.3,
+   D-507).
+@@ -742,14 +755,14 @@ D-256, D-261, D-268, D-270, D-315.
+   and `attempt_budget`'s `:range`; `CheckpointMismatch`'s message counts
+   nine parameters (D-460, D-462, D-463).
+ 
+-Spec: §5.2, §6.3, §8.2, §8.7, §9.1, §9.2, §9.3, §10.4, §10.5, §10.6, §10.7, §11.4, §11.6, §11.8, §12.2, §12.4,
++Spec: §5.2, §6.3, §8.2, §8.5, §8.6, §8.7, §9.1, §9.2, §9.3, §10.4, §10.5, §10.6, §10.7, §11.4, §11.6, §11.8, §12.2, §12.4,
+ §12.6, §12.7, §13.1, §13.2, §13.4, §13.5, §13.8, §14.3, §14.4, §14.8, §14.9, §14.10,
+ Appendix C, D-027, D-058, D-059, D-157, D-187, D-203, D-214, D-215, D-222,
+ D-225, D-250, D-255, D-256,
+ D-261, D-262, D-263, D-272, D-274, D-276, D-277, D-316, D-318, D-319, D-320,
+ D-406, D-437, D-438, D-444, D-445, D-449, D-450, D-452, D-459, D-460, D-462,
+ D-463, D-465, D-484, D-485, D-486, D-490, D-492, D-493, D-500, D-501, D-506,
+-D-507, D-509, D-510.
++D-507, D-509, D-510, D-511.
+ 
+ ### `src/executor.jl`
+ 
+@@ -870,7 +883,12 @@ D-455, D-460, D-461.
+   retype. `unstorable_position` finds the first type the walk cannot store, a
+   mutable type or one `_unstored_primitive` holds for (D-237, D-507), and
+   spells an `SArray` element and a tuple's part by index through
+-  `_named_parts`, as `leaf_names` does (D-510).
++  `_named_parts`, as `leaf_names` does (D-510). `misnamed_position` beside it
++  finds the first field the walk opens whose name is no identifier, over the
++  same parts, an index naming nothing (D-511).
++- `is_identifier`, the one test of a declared name, `Base.isidentifier` as it
++  stands, which the build's name checks and readers.jl's `parse_leaf` and
++  `parse_steps` share (§14.4, D-511).
+   - `Pinned` and `NoFeedthrough` are the contract markers. They are defined
+     here because the walk dispatches on them. `_withholds` tests for
+     `NoFeedthrough` at the top of an entry and `_unmarked` strips it there
+@@ -893,7 +911,7 @@ D-455, D-460, D-461.
+ - `StopFlag`, the stop-request enum, beside `Pinned` (D-316).
+ - `leaf_names`' dotted spelling of a flat position, a matrix leaf by its
+   indices and a tuple's part as `[i]`, so every name it prints resolves as a
+-  leaf address where the leaf's field names are identifiers (D-510).
++  leaf address (D-510, D-511).
+ - Embed-accept's relation `_accepts`, decided on the type (D-238). At a store
+   it accepts an opaque leaf by identity (D-237). At a wire it admits an opaque
+   leaf as the producer's cell (D-264).
+@@ -902,9 +920,9 @@ D-455, D-460, D-461.
+ - The checked state write `flatten_state!` (D-235), with its bare arm decided
+   at generation for a bare `XT`, its failure on the field `x` (D-438).
+ 
+-Spec: §4.1, §4.3, §4.4, §6.1, §7.1, §7.2, §8.2, §9.5, §13.4, §13.5,
++Spec: §4.1, §4.3, §4.4, §6.1, §7.1, §7.2, §8.2, §9.5, §13.4, §13.5, §14.4,
+ D-235, D-236, D-237, D-238, D-243, D-263, D-264, D-265, D-276, D-316, D-433,
+-D-438, D-500, D-506, D-507, D-510.
++D-438, D-500, D-506, D-507, D-510, D-511.
+ 
+ ### `src/library.jl`
+ 
+@@ -1238,7 +1256,7 @@ Spec: §9.7, D-289.
+ 
+ - The closed read-selector family `get_state`, `get_deriv`, `get_mode`,
+   `get_output`, `get_input_face` and `get_output_face`, each taking a leaf
+-  address as its `leaf`, a `Symbol` the short form of a plain name (D-276).
++  address as its `leaf`, a `Symbol` read as its string (D-276, D-511).
+   The store selectors are `get_state`, `get_deriv` and `get_mode`.
+ - `get_mode` reads a mode through `get_state`'s store path (D-490).
+   `_store_leaf` looks a store read's head up and resolves its steps for the
+@@ -1256,9 +1274,10 @@ Spec: §9.7, D-289.
+   into a `MountedRead`: the selector as authored, the mount, the
+   root-authored selector and the head and steps of its leaf. A path
+   selector's path is walked from the mount level and joined to the mount.
+-  `get_input_face` matches an input face of the mount level and follows the
+-  export chain to its root input. `get_output_face` matches an output face of the
+-  mount level and becomes `get_output` of the port behind it. The callers
++  `get_input_face` looks its head up among the input faces of the mount level
++  and follows the export chain to its root input. `get_output_face` looks its
++  head up among the output faces of the mount level and becomes `get_output`
++  of the port behind it. The callers
+   rebase and resolve one selector at a time, so the collected list keeps the
+   authored order, and the resolvers read the rebased selector.
+ - The export chain's lookup, `_input_faces_at` and `_face_producer`, shared
+@@ -1269,11 +1288,11 @@ Spec: §9.7, D-289.
+   `leaf` defaults to the empty address. `_supplied_head` gives a headless
+   address the letter of a bare declaration, by its declared shape: a path
+   selector's at the rebase step, through `_read_shape`, and a face
+-  selector's through `_face_leaf`, so every later step reads a name. A
++  selector's through `_parsed_face`, so every later step reads a name. A
+   headless address against a named store is `:store_shape`, against a named
+-  contract or an assembly `:port_shape`, the names in hand (D-437, D-438). On a
+-  face selector `match_leaf` matches the head against the face list instead,
+-  since a face name may hold a dot. `get_output_face` at a primitive level, the root
++  contract or an assembly `:port_shape`, the names in hand (D-437, D-438). A
++  face selector parses its address as a path selector does, every face being
++  an identifier (D-511). `get_output_face` at a primitive level, the root
+   included, reads its ports. `StoreRead`'s field is a bare store's letter, read
+   whole. `resolve_leaf` checks each step against the declared type, an index
+   step on an `SArray` the walk opens or on a tuple, one index within its
+@@ -1323,7 +1342,8 @@ Spec: §9.7, D-289.
+   check on plans sits in conditions.jl's `apply!`.
+ 
+ Spec: §11.2, §13.1, §13.3, §14.1, §14.4, §14.7, §14.9, §14.10, D-125, D-130, D-253,
+-D-276, D-277, D-315, D-406, D-407, D-437, D-438, D-488, D-490, D-507, D-510.
++D-276, D-277, D-315, D-406, D-407, D-437, D-438, D-488, D-490, D-507, D-510,
++D-511.
+ 
+ ### `src/roster.jl`
+ 
+@@ -1689,12 +1709,13 @@ D-456, D-457, D-458.
+   declarations together, ahead of every other read of them, and throws at
+   once. A tuple is read through `nfields` and `getfield`, so a new model
+   compiles nothing there (§8.6, §13.1, D-477).
+-- `_check_face_names` refuses an assembly face containing `/` or empty as
+-  `FaceNameIllegal` `:contains_slash` or `:empty`, and a face name repeated
++- `_check_face_names` refuses an assembly face that is no identifier as
++  `IllegalName` on the side that declares it (D-511), and a face name repeated
+   among its input and output faces as `FaceNameCollision` `:assembly`; the
+   root check `_check_root_faces` collides the keyed names, so
+   two bare contracts collide on nothing, and the root claims a bare `u_types`
+-  as the root input `u` (D-210, D-437).
++  as the root input `u` (D-210, D-437). The walk runs assembly.jl's
++  `check_store_names` beside `check_stores` (D-511).
+ - The service walk `resolve_authored` runs from the root's level row and
+   follows the structure's children, refusing no traversal past a generically
+   held child (D-414). It searches
+@@ -1712,7 +1733,7 @@ D-456, D-457, D-458.
+ Spec: §6.1, §6.3, §8.1, §8.2, §8.5–§8.7, §9.1, §9.2, §9.7, §10.5, §13.1, §13.3,
+ §13.7, Appendix C, D-130, D-187, D-208, D-210, D-211, D-229, D-236, D-246,
+ D-248, D-253, D-261, D-289, D-315, D-414, D-437, D-445, D-459, D-465, D-466,
+-D-478.
++D-478, D-511.
+ 
+ ### `src/trace.jl`
+ 
