@@ -29,10 +29,12 @@ face_of(node, side, name) = only(face for face in getfield(node, side) if face.n
 # face: the constants pin their outputs, the gear is an enum, the phase a
 # `Symbol`, `armed` a `Bool`, the terrain handle `stub` emits, the closure `fn`
 # emits and the `SArray` of `Symbol`s `syms` emits are opaque, and so is `dut`'s
-# abstract `terrain` entry (D-433, D-507).
+# abstract `terrain` entry (D-433, D-507). `tup` emits a tuple, `tups` an
+# `SArray` of tuples, and `mixed` a tuple the walk stores whole (D-512).
 kinds_model() =
     Group((; i = Constant(Int8(0)), r = Constant(1//2), v = Constant(SVector(1.0, 2.0)),
              syms = Constant(SVector(:a, :b)),
+             tups = Constant(SVector((1.0, 2.0), (3.0, 4.0))), mixed = Constant((1.0, :a)),
              mat = Constant(SMatrix{2,2}(1.0, 2.0, 3.0, 4.0)), nt = Constant((a = 1.0, b = 2.0)),
              g = GearMode(), s = PhaseSelector(), p = PhaseReader(),
              stub = Constant(height_field(Terrain(h0 = 1.5))), dut = TerrainGain(),
@@ -354,7 +356,7 @@ function test_descriptor()
             value = descriptor(built)
             round_trip(value)
             @test keys(value) == (:format_version, :redstone_version, :kind, :build)
-            @test value.format_version == (major = 3, minor = 0)
+            @test value.format_version == (major = 4, minor = 0)
             @test value.redstone_version == string(pkgversion(Redstone))
             @test value.kind == "build"
             @test value == descriptor(built)
@@ -596,7 +598,9 @@ function test_descriptor()
         @test marker("stub", "y") == (kind = "opaque",)       # a handle, not isbits
         @test marker("fn", "y") == (kind = "opaque",)         # a closure with a capture
         @test marker("syms", "y") == (kind = "opaque",)       # an `SArray` the walk stores whole
-        @test marker("tup", "out") == (kind = "struct", fields = ["1", "2"])
+        @test marker("tup", "out") == (kind = "tuple", length = 2)
+        @test marker("tups", "y") == (kind = "vector", shape = [2], element = (kind = "tuple", length = 2))
+        @test marker("mixed", "y") == (kind = "opaque",)      # a tuple the walk stores whole
         @test face_of(node_at(body, "free"), :inputs, "v").kind == (kind = "opaque",)   # size left free
         @test marker("pose", "pose") == (kind = "struct", fields = ["x", "y", "z"])   # a FieldVector
         @test face_of(node_at(body, "dut"), :inputs, "terrain").kind == (kind = "opaque",)
@@ -711,7 +715,7 @@ function test_descriptor()
     @testset "a bare face's name and a bare endpoint's port are `u` or `y`, from version two (§13.9, D-437)" begin
         value = descriptor(build(bare_ports_world()))
         round_trip(value)
-        @test value.format_version == (major = 3, minor = 0)
+        @test value.format_version == (major = 4, minor = 0)
         body = value.build
         flow = node_at(body, "plant/loop/flow")
         @test [face.name for face in flow.inputs] == ["u"] && [face.name for face in flow.outputs] == ["y"]

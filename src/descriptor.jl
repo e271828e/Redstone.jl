@@ -7,7 +7,7 @@
 # does, and the suite validates the round trip (`test_descriptor.jl`).
 
 "The format's own version, independent of the package's (§13.9)."
-const DESCRIPTOR_FORMAT = (major = 3, minor = 0)
+const DESCRIPTOR_FORMAT = (major = 4, minor = 0)
 
 # The declarations whose method locations a type's row carries, in this order.
 const LOCATED_DECLARATIONS = (u_types, y_types, x_init, s_init, m_init, sample_times,
@@ -302,10 +302,11 @@ end
 
 # §13.9's table: the first row that matches, tested in order because `Bool` is
 # an `Integer`. The `struct` row is a value the leaf walk opens, an isbits value
-# with fields, a tuple's fields its positions, any static array but an `SArray`
-# among them; a handle the walk stores whole is opaque, and so is a function type
-# whatever its captures, an `SArray` whose size is left free, and one the walk
-# stores whole, its elements not isbits (D-237, D-433, D-507).
+# with fields, any static array but an `SArray` among them; a tuple the walk
+# opens takes the `tuple` row with its element count (D-512); a handle the walk
+# stores whole is opaque, and so is a function type whatever its captures, an
+# `SArray` whose size is left free, and one the walk stores whole, its elements
+# not isbits (D-237, D-433, D-507).
 function _kind_marker(@nospecialize(face_type::Type))
     face_type <: Bool && return (kind = "boolean",)
     face_type <: Enum && isconcretetype(face_type) &&
@@ -322,7 +323,9 @@ function _kind_marker(@nospecialize(face_type::Type))
     end
     face_type <: Function && return (kind = "opaque",)
     fields = _struct_fields(face_type)
-    fields === nothing ? (kind = "opaque",) : (kind = "struct", fields = fields)
+    fields === nothing && return (kind = "opaque",)
+    face_type <: Tuple ? (kind = "tuple", length = fieldcount(face_type)) :
+                         (kind = "struct", fields = fields)
 end
 
 # An `SArray`'s shape as integers, read off its `StaticArray` supertype, or

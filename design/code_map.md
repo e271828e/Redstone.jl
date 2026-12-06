@@ -561,10 +561,12 @@ D-459, D-460, D-461, D-463, D-465, D-466, D-484, D-485, D-486.
   `Pinned` entry unwrapped and flagged, an input face's `NoFeedthrough`
   unwrapped first and flagged as `no_feedthrough`, which an output face
   omits, from format 3.0 (§8.2), a bare contract's face `u` or `y`, and the kind marker `_kind_marker`,
-  §13.9's table in test order, its `struct` row the leaf walk's isbits cut
-  and its `vector` row an `SArray` the walk opens, over `_static_shape`, one it
-  stores whole opaque and any other static array falling to the `struct` row,
-  as readers.jl's `resolve_leaf` reads it (D-433, D-507).
+  §13.9's table in test order, its `struct` row the leaf walk's isbits cut,
+  its `tuple` row a tuple inside that cut with its `length`, from format 4.0
+  (D-512), and its `vector` row an `SArray` the walk opens, over
+  `_static_shape`, one it stores whole opaque and any other static array
+  falling to the `struct` row, as readers.jl's `resolve_leaf` reads it (D-433,
+  D-507).
 - The instance context: `_qualified_name`, `_alias` over the parent module's
   constant bindings, `_type_string`, the parameter
   summary `_parameters` over `_summarize!`, each inert field cut at 80
@@ -577,7 +579,7 @@ D-459, D-460, D-461, D-463, D-465, D-466, D-484, D-485, D-486.
 
 Spec: §8.2, §8.5, §9.1, §9.2, §13.2, §13.8, §13.9, D-168, D-211, D-237, D-261, D-432,
 D-433, D-434, D-437, D-439, D-466, D-467, D-468, D-478, D-484, D-493, D-500,
-D-507.
+D-507, D-512.
 
 ### `src/devices.jl`
 
