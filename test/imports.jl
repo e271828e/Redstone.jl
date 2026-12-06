@@ -20,7 +20,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
     DebtReanchor, DeviceJoinTimeout, DiagCell, Diagnostic, DiagnosticError,
     DuplicateConditionLeaf, EMPTY_DIAG, EmptyFaceSelection, EmptyGreedyClaim, EmptyStore,
     EndTimeReached, EntryTypeMismatch, EventHalfMissing, Events,
-    Executor, FaceDirectionConflict, FaceNameCollision, FaceNameIllegal,
+    Executor, FaceDirectionConflict, FaceNameCollision, IllegalName,
     FiringBudget, FN_NONE, Fragment, FrameHooks, FrameworkStatus, Gated, GetDeriv, GetMode, GetOutput, GridEntry, GridReport, Group,
     GuardForm,
     HandlerReturnKey, Heun, HeunStepper, IllegalPortType, IllegalStateLeaf, IllegalStoreField, IllegalWireEntry, InternalInvariant,

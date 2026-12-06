@@ -25,7 +25,7 @@ _structure_of(err) = Redstone._structure_section(err.structure)
 node_at(body, path) = only(node for node in body.structure.nodes if node.path == path)
 face_of(node, side, name) = only(face for face in getfield(node, side) if face.name == name)
 
-# One face of every kind in §13.9's table, with a `Pinned` one and a dotted root
+# One face of every kind in §13.9's table, with a `Pinned` one and a grouped root
 # face: the constants pin their outputs, the gear is an enum, the phase a
 # `Symbol`, `armed` a `Bool`, the terrain handle `stub` emits, the closure `fn`
 # emits and the `SArray` of `Symbol`s `syms` emits are opaque, and so is `dut`'s
@@ -38,7 +38,7 @@ kinds_model() =
              stub = Constant(height_field(Terrain(h0 = 1.5))), dut = TerrainGain(),
              fn = Constant(let k = 2.0; x -> k * x end), tup = TupleOut(), free = FreeSizeIn(), pose = PoseOut());
           local_wires = ("s/phase" => "p/phase", "stub/y" => "dut/terrain", "v/y" => "free/v"),
-          input_wires = ("dut.k" => "dut/k",))
+          input_wires = ("dut_k" => "dut/k",))
 
 # The junction aliases beside a junction over a user function, all fed by one
 # constant: the first three carry their `const` as `alias`, the last none.
@@ -606,10 +606,10 @@ function test_descriptor()
         @test !face_of(node_at(body, "p"), :inputs, "phase").pinned
         pinned_gain = node_at(descriptor(build(fed(PinnedGain(), "e"))).build, "c")
         @test face_of(pinned_gain, :inputs, "e") == (name = "e", type = "Float64", kind = (kind = "float",), pinned = true, no_feedthrough = false)
-        # a root face may carry a dot (D-418): the endpoint carries it whole
+        # a root face is carried by name, and its wire's endpoint carries the same name
         @test body.structure.root_inputs ==
-              [(name = "dut.k", type = "Float64", kind = (kind = "float",), pinned = false, pinned_by = [])]
-        @test node_at(body, "").wires[end] == (from = (path = "", port = "dut.k"), to = (path = "dut", port = "k"))
+              [(name = "dut_k", type = "Float64", kind = (kind = "float",), pinned = false, pinned_by = [])]
+        @test node_at(body, "").wires[end] == (from = (path = "", port = "dut_k"), to = (path = "dut", port = "k"))
     end
 
     @testset "an input face carries `no_feedthrough`, true where a `NoFeedthrough` mark wraps its entry, and an output face omits it, as the schema requires (§8.2, §13.9)" begin

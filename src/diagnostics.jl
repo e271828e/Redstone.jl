@@ -686,22 +686,44 @@ message(d::DeclarationOnWrongTier) =
     "$(_at_path(d.path)): `$(d.declaration)` is declared in the $(d.found)-tier form, but this " *
     "component's other declarations announce the $(d.announced) tier (§8.2)"
 
-"§8.6: a face name holding `/`, the separator reserved for structural paths."
-Base.@kwdef struct FaceNameIllegal <: Diagnostic
+"§8.2, §8.5, §8.6, §14.4, D-046, D-437: a declared name that is no Julia identifier — a child name, a face, a contract or store key, or a field of a value the leaf walk opens."
+Base.@kwdef struct IllegalName <: Diagnostic
     path::String
-    face::String
-    invariant::Symbol                        # the invariant broken: :contains_slash | :empty, §8.6's
+    site::Symbol                             # :child | :face | :contract | :store | :field
+    name::String                             # the name refused
+    declaration::Symbol                      # where it is written: the component field (:child),
+                                             # :input_wires | :output_wires, :u_types | :y_types,
+                                             # :x_init | :s_init | :m_init; for :field the entry's,
+                                             # :y_types | :root_input | :s_init | :m_init
+    entry::Union{Nothing,Symbol} = nothing   # :field — the port, root input or store field holding it
+    position::Union{Nothing,String} = nothing  # :field — its dotted position in the entry's value
+    declared::Any = nothing                  # :field — the entry's type
 end
-path(d::FaceNameIllegal) = d.path
-function message(d::FaceNameIllegal)
-    d.invariant === :contains_slash &&
-        return "$(_at_path(d.path)): face name `$(d.face)` contains `/`, which is reserved " *
-               "for structural paths (§8.6)"
-    d.invariant === :empty &&
-        return "$(_at_path(d.path)): a face name is empty — a face name is never empty, and a " *
+path(d::IllegalName) = d.path
+function message(d::IllegalName)
+    head = _at_path(d.path) * ": "
+    isempty(d.name) &&
+        return head * "`$(d.declaration)` declares an empty name — a name is never empty, and a " *
                "bare port is spelled by omitting the name, one type as the whole `u_types` " *
                "or `y_types`, its face then `u` or `y` (§8.6, D-437)"
-    "$(_at_path(d.path)): face name `$(d.face)` breaks the `$(d.invariant)` invariant (§8.6)"
+    tail = " is no Julia identifier, and every name a path or a leaf address can mention is one"
+    d.site === :child && d.name == String(d.declaration) &&
+        return head * "the field `$(d.name)` holds a child, so its name is a path segment, " *
+               "and `$(d.name)`$tail — rename the field (§8.5)"
+    d.site === :child &&
+        return head * "container field `$(d.declaration)` names a child `$(d.name)`, a path " *
+               "segment, and `$(d.name)`$tail — rename the key (§8.5)"
+    d.site === :face &&
+        return head * "`$(d.declaration)` declares the face `$(d.name)`, which$tail — join " *
+               "words with `_`, as the passthrough helpers' default separator does (§8.6, §8.8)"
+    d.site === :field &&
+        return head * (d.declaration === :root_input ? "root input `$(d.entry)`" :
+                       d.declaration === :y_types ? "port `$(d.entry)`" :
+                       "`$(d.declaration)` field `$(d.entry)`") *
+               " holds $(d.declared), whose field `$(d.name)` at `$(d.position)`$tail — rename " *
+               "the field (§8.2, §14.4)"
+    head * "`$(d.declaration)` declares the $(d.site === :store ? "store field" : "port") " *
+    "`$(d.name)`, which$tail (§8.2, §8.6, §14.4)"
 end
 
 "§8.6: one face name declared twice — across an assembly's two methods, or at a primitive root."
@@ -896,20 +918,24 @@ message(d::ChildNameCollision) =
     "$(_declaration(d, 2)); a child name is a path segment, and a path segment " *
     "addresses one component (§8.5, D-211)"
 
-"§8.5, D-211: `transparent_container` returning anything but `nothing` or the name of a container field."
+"§8.5, D-211: `transparent_container` returning anything but `nothing` or the name of a `NamedTuple` container field."
 Base.@kwdef struct TransparentContainerUnknown <: Diagnostic
     path::String
     field::Any                               # what the declaration returns, a `Symbol` or not
     component::String                        # the declaring type, as a string
-    candidates::Vector{Symbol}               # the type's container fields, the list-in-hand
+    candidates::Vector{Symbol}               # the type's `NamedTuple` container fields, the list-in-hand
+    reason::Symbol = :no_container           # :no_container | :tuple, a `Tuple` container named
 end
 path(d::TransparentContainerUnknown) = d.path
 message(d::TransparentContainerUnknown) =
-    "$(_at_path(d.path)): `transparent_container` returns `$(repr(d.field))`, which names no " *
-    "container field of `$(d.component)` — its container fields are " *
-    "$(_namelist(d.candidates)); a name-transparent declaration names one `Tuple` " *
-    "or `NamedTuple` field whose elements are all components, the empty one included " *
-    "(§8.5, D-211)"
+    "$(_at_path(d.path)): `transparent_container` returns `$(repr(d.field))`, which names " *
+    (d.reason === :tuple ?
+     "a `Tuple` container of `$(d.component)` — an index is no name, so a tuple's elements " *
+     "keep their field segment, `$(d.field)/1`; " :
+     "no container field of `$(d.component)` — ") *
+    "its `NamedTuple` container fields are $(_namelist(d.candidates)); a name-transparent " *
+    "declaration names one `NamedTuple` field whose elements are all components, the empty " *
+    "one included (§8.5, D-211)"
 
 "§8.2, D-263: a primitive declaring neither `x_init` nor `s_init`, the store every leaf declares its tier by."
 Base.@kwdef struct TierUnreadable <: Diagnostic
@@ -1945,7 +1971,7 @@ Base.@kwdef struct ReadResolution <: Diagnostic
                      # serves both levels.
     # Both describe the read as authored, at a mount too. `path` is the mount
     # path joined to the selector's own path, the mount itself for a face
-    # selector. `field` is a face selector's matched face and a path selector's
+    # selector. `field` is a face selector's face and a path selector's
     # head.
     path::String = ""
     field::Union{Nothing,Symbol} = nothing
@@ -2233,7 +2259,7 @@ Base.@kwdef struct TapResolution <: Diagnostic
     tap::Union{Nothing,Symbol} = nothing     # :x | :u | :y
     # Both describe the read as authored, at a mount too. `path` is the mount
     # path joined to the selector's own path, the mount itself for a face
-    # selector. `field` is a face selector's matched face and a path selector's
+    # selector. `field` is a face selector's face and a path selector's
     # head; the pinning meet's `:unseedable`, and one for a leaf that does not
     # follow the scalar, name the root input instead.
     path::String = ""

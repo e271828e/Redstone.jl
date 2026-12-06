@@ -416,7 +416,7 @@ parse_leaf(leaf::Symbol) = parse_leaf(String(leaf))
 function parse_leaf(leaf::String)
     stop = _name_end(leaf, 1)
     head = leaf[1:prevind(leaf, stop)]
-    isempty(head) || Base.isidentifier(head) || return LeafRefusal(:leaf_syntax, head)
+    isempty(head) || is_identifier(head) || return LeafRefusal(:leaf_syntax, head)
     steps = parse_steps(leaf, stop)
     steps isa LeafRefusal ? steps : (isempty(head) ? nothing : Symbol(head), steps)
 end
@@ -429,7 +429,7 @@ function parse_steps(leaf::String, start::Int)
         if leaf[start] == '.'
             stop = _name_end(leaf, start + 1)
             name = leaf[start+1:prevind(leaf, stop)]
-            Base.isidentifier(name) ||
+            is_identifier(name) ||
                 return LeafRefusal(:leaf_syntax, leaf[start:prevind(leaf, stop)])
             push!(steps, Symbol(name))
         elseif leaf[start] == '['
@@ -449,41 +449,6 @@ function parse_steps(leaf::String, start::Int)
     end
     steps
 end
-
-"""
-    match_leaf(leaf, faces) → (head, steps) | LeafRefusal | nothing
-
-Match a face selector's address against the faces it may name (§14.4, D-276). A
-face name is an arbitrary string and may hold a dot (§8.6), so the head is not
-parsed: it is the longest name in `faces` the address starts with, followed by
-the end, a `.` or a `[`, and the steps after it parse as `parse_leaf`'s. A
-`Symbol` names a face whole, with no steps. `nothing` where no face matches.
-"""
-function match_leaf(leaf::Union{Symbol,String}, faces)
-    head = match_face(leaf, faces)
-    head === nothing && return nothing
-    leaf isa Symbol && return (head, AccessStep[])
-    steps = parse_steps(leaf, ncodeunits(String(head)) + 1)
-    steps isa LeafRefusal ? steps : (head, steps)
-end
-
-# The face `match_leaf` takes for the head, or `nothing`.
-match_face(leaf::Symbol, faces) = leaf in faces ? leaf : nothing
-function match_face(leaf::String, faces)
-    matched = ""
-    for face in faces
-        name = String(face)
-        stop = ncodeunits(name) + 1
-        ncodeunits(name) > ncodeunits(matched) && startswith(leaf, name) &&
-            (stop > ncodeunits(leaf) || leaf[stop] in ('.', '[')) && (matched = name)
-    end
-    isempty(matched) ? nothing : Symbol(matched)
-end
-
-# Does the address start at its first step, naming no field, face or port
-# (D-437, D-438)?
-_headless(leaf::Symbol) = _headless(String(leaf))
-_headless(leaf::String) = isempty(leaf) || first(leaf) in ('.', '[')
 
 # The head a headless address takes where the declaration it addresses is bare,
 # by the declared shape and never by the count of its names (D-437, D-438): the
@@ -860,7 +825,7 @@ end
 
 """
 One read after §14.3's flattening on the read side: the selector rebased to
-the root with its leaf parsed or matched, beside the selector as authored
+the root with its leaf parsed, beside the selector as authored
 and the mount it was authored at, which is what a refusal spells (D-277).
 """
 struct MountedRead
@@ -868,7 +833,7 @@ struct MountedRead
     authored::ReadSelector   # as written
     mount::String            # the joined mount path; "" at the root
     selector::ReadSelector   # root-authored: the path joined, the face resolved
-    face::Union{Nothing,Symbol}  # the face a face selector matched; `nothing` for a path selector
+    face::Union{Nothing,Symbol}  # the face a face selector names; `nothing` for a path selector
     head::Union{Nothing,Symbol}  # the field, port or root input the read names; `nothing` headless
     steps::Vector{AccessStep}  # the leaf's steps after the head
 end
@@ -880,7 +845,7 @@ Walk a read set's mount chain from the root, each prefix from the level the
 previous one reached (§13.3): the joined mount path and the component at it,
 or `nothing` when the chain fails, the chain being the one offender, reported
 once. `_rebase` then rebases each selector there, the one place a leaf address
-is parsed or matched. Its callers run it read by read, each read resolved
+is parsed. Its callers run it read by read, each read resolved
 before the next is rebased, so the collected list keeps the authored order
 (§13.1); a selector that fails is skipped and the others go on.
 """
@@ -964,7 +929,7 @@ function _read_shape(selector::GetOutput, build::Build)
 end
 
 # `get_input_face` names an input face of the mount level and follows the export
-# chain to the root input it lands on, the matched steps after that input's
+# chain to the root input it lands on, the address's steps after that input's
 # name (§14.9, D-277). A face fed by a component is refused with the producer,
 # as a condition's `u` entry is (§14.2).
 function _rebase(authored::GetInputFace, label::Union{Nothing,Symbol}, mount::String, level,
@@ -972,21 +937,14 @@ function _rebase(authored::GetInputFace, label::Union{Nothing,Symbol}, mount::St
     structure, decls = build.structure, activation(build, Float64).decls
     faces = _input_faces_at(structure, decls, mount)
     ci = findfirst(component -> component.path == mount, structure.components)
-    leaf = _face_leaf(authored, label, mount, ci === nothing ? nothing : decls[ci].ins,
-                      default_name(u_types), :input_face, faces, diags)
-    leaf === nothing && return nothing
-    matched = match_leaf(leaf, faces)
-    if matched isa LeafRefusal
-        push!(diags, _leaf_violation(label, authored, mount, matched;
-                                     field = _field(authored, faces)))
-        return nothing
-    elseif matched === nothing
-        push!(diags, _reader_violation(label, authored, mount,
-                                       isempty(mount) ? :unknown_root_input : :no_input_face;
-                                       field = _field(authored, faces), candidates = faces))
-        return nothing
-    end
-    face, steps = matched
+    parsed = _parsed_face(authored, label, mount, ci === nothing ? nothing : decls[ci].ins,
+                          default_name(u_types), :input_face, faces, diags)
+    parsed === nothing && return nothing
+    face, steps = parsed
+    face in faces ||
+        return (push!(diags, _reader_violation(label, authored, mount,
+                                               isempty(mount) ? :unknown_root_input : :no_input_face;
+                                               field = face, candidates = faces)); nothing)
     producer = _face_producer(structure, decls, mount, face)
     isempty(first(producer)) ||
         return (push!(diags, _reader_violation(label, authored, mount, :internally_wired;
@@ -1005,39 +963,40 @@ function _rebase(authored::GetOutputFace, label::Union{Nothing,Symbol}, mount::S
     ci = findfirst(component -> component.path == mount, structure.components)
     faces = ci === nothing ? _exported_faces(structure, mount) :
                              _ports(build.outputs.components[ci])
-    leaf = _face_leaf(authored, label, mount,
-                      ci === nothing ? nothing : activation(build, Float64).decls[ci].outs,
-                      default_name(y_types), :output_port, faces, diags)
-    leaf === nothing && return nothing
-    matched = match_leaf(leaf, faces)
-    if matched isa LeafRefusal
-        push!(diags, _leaf_violation(label, authored, mount, matched;
-                                     field = _field(authored, faces)))
-        return nothing
-    elseif matched === nothing
+    parsed = _parsed_face(authored, label, mount,
+                          ci === nothing ? nothing : activation(build, Float64).decls[ci].outs,
+                          default_name(y_types), :output_port, faces, diags)
+    parsed === nothing && return nothing
+    face, steps = parsed
+    if !(face in faces)
         inputs = _input_faces_at(structure, activation(build, Float64).decls, mount)
-        push!(diags, match_face(authored.leaf, inputs) === nothing ?
+        push!(diags, face in inputs ?
+                     _reader_violation(label, authored, mount, :input_face_not_output; field = face) :
                      _reader_violation(label, authored, mount, :unknown_output_face;
-                                       field = _field(authored, faces), candidates = faces) :
-                     _reader_violation(label, authored, mount, :input_face_not_output;
-                                       field = _field(authored, inputs)))
+                                       field = face, candidates = faces))
         return nothing
     end
-    face, steps = matched
     producer = ci === nothing ? terminal_producer(structure, (mount, face)) : (mount, face)
     MountedRead(label, authored, mount, GetOutput(first(producer), last(producer)), face,
                 last(producer), steps)
 end
 
-# A face selector's address with its head: as authored where it has one, and
-# where it is headless the default face `letter` of the primitive level's bare
-# `contract` (D-437). A headless address at a named contract, or at an assembly,
-# whose `contract` is `nothing`, is the shape's refusal, the faces in hand.
-function _face_leaf(authored::Union{GetInputFace,GetOutputFace}, label::Union{Nothing,Symbol}, mount::String, contract,
-                    letter::Symbol, declares::Symbol, faces, diags::Vector{Diagnostic})
-    _headless(authored.leaf) || return authored.leaf
+# A face selector's address parsed as a path selector's is (§14.4, D-276, D-511): its
+# head a face name, every face being an identifier, and its steps. A headless
+# address takes the default face `letter` of the primitive level's bare
+# `contract` (D-437). At a named contract, or at an assembly, whose `contract`
+# is `nothing`, it is the shape's refusal, the faces in hand. `nothing` with the
+# refusal collected.
+function _parsed_face(authored::Union{GetInputFace,GetOutputFace}, label::Union{Nothing,Symbol},
+                      mount::String, contract, letter::Symbol, declares::Symbol, faces,
+                      diags::Vector{Diagnostic})
+    parsed = parse_leaf(authored.leaf)
+    parsed isa LeafRefusal &&
+        return (push!(diags, _leaf_violation(label, authored, mount, parsed)); nothing)
+    head, steps = parsed
+    head === nothing || return parsed
     head = contract === nothing ? nothing : _supplied_head(contract, letter)
-    head === nothing || return string(head, authored.leaf)
+    head === nothing || return (head, steps)
     push!(diags, _reader_violation(label, authored, mount, :port_shape;
                                    declares = contract === nothing ? :assembly_face : declares,
                                    candidates = faces))
@@ -1090,7 +1049,7 @@ end
 # One `ReadResolution` off a read, describing the read as authored (D-277): the
 # label, the selector and its mount make a collected list readable, and the path
 # below the mount and the leaf address are the authored selector's. `field` is a
-# face selector's matched face and a path selector's head; each arm adds what it
+# face selector's face and a path selector's head; each arm adds what it
 # observed.
 _reader_violation(read::MountedRead, reason::Symbol; kw...) =
     _reader_violation(read.label, read.authored, read.mount, reason;
@@ -1104,10 +1063,10 @@ _reader_violation(label::Union{Nothing,Symbol}, authored, mount::String, reason:
                    leaf = _leaf_string(authored), kw...)
 
 # A step the leaf address cannot take, with what `resolve_leaf` or `parse_leaf`
-# had in hand (§14.4, D-276). A face selector passes its matched face.
-_leaf_violation(label::Union{Nothing,Symbol}, authored, mount::String, refusal::LeafRefusal; kw...) =
+# had in hand (§14.4, D-276).
+_leaf_violation(label::Union{Nothing,Symbol}, authored, mount::String, refusal::LeafRefusal) =
     _reader_violation(label, authored, mount, refusal.reason; step = refusal.step,
-                      declared = refusal.declared, candidates = refusal.candidates, kw...)
+                      declared = refusal.declared, candidates = refusal.candidates)
 
 _leaf_violation(read::MountedRead, refusal::LeafRefusal) =
     _reader_violation(read, refusal.reason; step = refusal.step,
@@ -1119,11 +1078,6 @@ _selpath(selector::Union{GetState,GetDeriv,GetMode,GetOutput}) = selector.path
 _store_family(::Union{GetState,GetDeriv}) = :state_field
 _store_family(::GetMode) = :mode_field
 _selpath(::Union{GetInputFace,GetOutputFace}) = ""  # COV_EXCL_LINE
-
-# A face selector's head is matched against the faces it may name (§14.4,
-# D-276): the face its address names, or the whole address where none matches.
-_field(selector::Union{GetInputFace,GetOutputFace}, faces) =
-    something(match_face(selector.leaf, faces), Symbol(selector.leaf))
 
 # The chain the read's steps resolve to under the declared type `P`, or
 # `nothing` with the refusal collected. The schema's types decide everything (§14.4).
@@ -1236,7 +1190,7 @@ function _resolve_selector(selector::GetOutput, read::MountedRead, build::Build,
     CellRead(_location(act.layout.addr[(selector.path, head)], chain))
 end
 
-# The mount step matched the face and followed its chain, so the head is a root
+# The mount step found the face and followed its chain, so the head is a root
 # input and what is left is the address's steps against its cell.
 function _resolve_selector(::GetInputFace, read::MountedRead, build::Build,
                            act::Activation, diags::Vector{Diagnostic})
@@ -1309,8 +1263,8 @@ _not_a_read_set(@nospecialize(other)) = throw(DiagnosticError(
 # The value read `signal` (§11.2, D-488): the cell the table holds at `path`
 # under `name`, looked up exactly among the layout's names there, or a bare
 # output's face `y` where the name is left out (D-437). A value read takes no
-# leaf address, so a name holding a dot is one name, and a string is that name,
-# never parsed; the refusal spells the call with the name as given. A path
+# leaf address, so a string is the name itself, never parsed; the refusal spells
+# the call with the name as given. A path
 # naming no component is `PathResolution`; every other miss is a
 # `ReadResolution` with no label, an input's name refused with what feeds it.
 function signal_addr(build::Build, layout::Layout, path::String, name::Union{Nothing,Symbol,AbstractString})

@@ -601,7 +601,7 @@ struct Snapshot{T,S<:StoreBundle}
     status::FrameworkStatus
 end
 
-# Design: §11.2, §14.4, D-418, D-437, D-440, D-488, D-489.
+# Design: §11.2, §14.4, D-437, D-440, D-488, D-489, D-511.
 # The snapshot holds the build it was published from, so its reads resolve
 # exactly as on the live table, an input's feeder named included (D-489).
 """

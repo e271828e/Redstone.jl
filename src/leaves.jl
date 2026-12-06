@@ -67,8 +67,9 @@ leaf_eltypes(::Type{P}) where {P} = unique(leaf_types(P))
 The dotted spelling of each leaf a value of type `P` occupies, in flat order:
 `"q"`, `"v[2]"`, `"m[1,2]"`, `"pose.x"`, `"t[2]"`. The naming counterpart of
 `leaf_types`, walking the same leaves; an `SArray`'s elements and a tuple's are
-spelled by index, as a selector's index step spells them, so a name resolves as a
-leaf address where the leaf's field names are identifiers (§14.4, D-276, D-510). Cold path only — §13.4's nonfinite
+spelled by index, as a selector's index step spells them, so every name resolves
+as a leaf address, the build having refused a field name that is no identifier
+(§14.4, D-276, D-510, D-511). Cold path only — §13.4's nonfinite
 sweep calls it once, at throw time, to name the offending state leaf.
 """
 leaf_names(::Type{P}) where {P} = _leaf_names!(String[], P, "")
@@ -117,6 +118,35 @@ function _unstorable_position(::Type{P}, prefix) where {P}
     for (step, field_type) in _named_parts(P)
         position = _unstorable_position(field_type, _joined(prefix, step))
         position === nothing || return position
+    end
+    nothing
+end
+
+# The one test of a declared name, a child, a face, a contract or store key, a
+# field the walk opens, and of each name a leaf address spells: a Julia
+# identifier, `Base.isidentifier` as it stands, so every name the build admits
+# parses (§14.4, D-511).
+is_identifier(name) = Base.isidentifier(name)
+
+"""
+    misnamed_position(P)
+
+The dotted position and the name of the first field the leaf walk over `P` opens
+whose name is no identifier, or `nothing`. A leaf address could not spell it.
+The walk never looks inside a leaf or a handle, and an `SArray`'s elements and a
+tuple's are steps by index, which name nothing. Layout-time only — `place!`'s
+refusal, and the store check's for an `s` or `m` value.
+"""
+misnamed_position(::Type{P}) where {P} = _misnamed_position(P, "")
+
+function _misnamed_position(::Type{P}, prefix) where {P}
+    _atom(P) && return nothing
+    by_name = !(P <: SArray || P <: Tuple)
+    for (step, field_type) in _named_parts(P)
+        position = _joined(prefix, step)
+        by_name && !is_identifier(step) && return (position, step)
+        found = _misnamed_position(field_type, position)
+        found === nothing || return found
     end
     nothing
 end

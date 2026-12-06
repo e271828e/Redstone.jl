@@ -65,8 +65,9 @@ defines makes it continuous or discrete. A stateless continuous primitive
 declares `x_init(::C) = nothing`. A non-empty state needs an [`x_deriv`](@ref)
 method.
 
-The build refuses `(;)` as `EmptyStore`, and a field or bare value of any other
-type as `IllegalStateLeaf`. A non-empty state with neither `x_deriv` nor
+The build refuses `(;)` as `EmptyStore`, a field name that is no Julia
+identifier as `IllegalName`, and a field or bare value of any other type as
+`IllegalStateLeaf`. A non-empty state with neither `x_deriv` nor
 `s_update` is refused first as `StoreWithoutUpdate`. A primitive that defines
 neither `x_init` nor `s_init` is refused as `TierUnreadable`, and one that
 defines both, or an update law of the other [tier](@ref g-tier), as
@@ -96,7 +97,9 @@ defines makes it continuous or discrete. A stateless discrete primitive declares
 A non-empty state needs an [`s_update`](@ref) method.
 
 The build refuses `(;)` as `EmptyStore`, and a field or bare value that is
-neither isbits nor a `Symbol` as `IllegalStoreField`. A non-empty state with
+neither isbits nor a `Symbol` as `IllegalStoreField`. It refuses as
+`IllegalName` a field name that is no Julia identifier, and a value that opens
+a field whose name is none. A non-empty state with
 neither update law is refused as `StoreWithoutUpdate`. Past that, a primitive
 that also defines `x_init` or `x_deriv` is refused as `DeclarationOnWrongTier`.
 """
@@ -122,7 +125,8 @@ without modes defines no method.
 Modes are continuous-only, because the event system is continuous-side only.
 The build refuses modes declared on a discrete primitive as
 `DeclarationOnWrongTier`, `(;)` as `EmptyStore`, and a field or bare value that
-is neither isbits nor a `Symbol` as `IllegalStoreField`.
+is neither isbits nor a `Symbol` as `IllegalStoreField`. It refuses names as
+`s_init`'s are refused, as `IllegalName`.
 """
 m_init(::Any) = nothing
 
@@ -183,8 +187,8 @@ The build refuses a wire whose producer type does not fit the entry as
 as `WalkingFaceAtFrozenEntry`. A `Pinned` marker below the top of an entry is
 refused as `IllegalPortType`, and a `Pinned` entry on a discrete primitive as
 `DeclarationOnWrongTier`. An entry that is no type, a tuple of types, a number
-or `nothing`, is refused as `IllegalPortType` too. An entry name that is empty
-or holds `/` is refused as `FaceNameIllegal`.
+or `nothing`, is refused as `IllegalPortType` too. An entry name that is no
+Julia identifier, the empty name among them, is refused as `IllegalName`.
 """
 u_types(::Any) = NamedTuple()
 
@@ -222,8 +226,9 @@ A primitive with an empty state and no `y_types` is refused as
 `DeclaredNotProduced`, a returned name the declaration lacks as
 `UndeclaredReturnField`, and a port both stages return as `ProducedByTwoStages`.
 An entry that is no type, a tuple of types, a number or `nothing`, is refused as
-`IllegalPortType`. An entry name that is empty or holds `/` is refused as
-`FaceNameIllegal`.
+`IllegalPortType`. An entry name that is no Julia identifier, the empty name
+among them, is refused as `IllegalName`, and so is a port whose value opens a
+field whose name is no identifier.
 """
 y_types(::Any) = NamedTuple()
 
@@ -333,9 +338,9 @@ several children takes a tuple of paths,
 boundary. The default declares no input face. At the root of a build these
 faces are the [root inputs](@ref g-root-input).
 
-Face names contain no `/`, and are unique across `input_wires` and
-[`output_wires`](@ref) together. The build refuses a face name holding `/` as
-`FaceNameIllegal`, a name declared twice as `FaceNameCollision`, an endpoint
+Face names are Julia identifiers, unique across `input_wires` and
+[`output_wires`](@ref) together. The build refuses a face name that is no
+identifier as `IllegalName`, a name declared twice as `FaceNameCollision`, an endpoint
 that resolves to an output as `FaceDirectionConflict`, an empty tuple of
 paths as `UnknownPort`, and a value that is no collection of pairs as
 `IllegalWireEntry`.
@@ -355,8 +360,8 @@ so the pairs read along the signal flow, like every pair of
 [`local_wires`](@ref) and [`input_wires`](@ref). The default declares no output
 face.
 
-The build refuses a face name holding `/` as `FaceNameIllegal`, a name declared
-twice across the two boundary declarations as `FaceNameCollision`, a source
+The build refuses a face name that is no Julia identifier as `IllegalName`, a
+name declared twice across the two boundary declarations as `FaceNameCollision`, a source
 that resolves to an input as `FaceDirectionConflict`, and a value that is no
 collection of pairs as `IllegalWireEntry`.
 """
@@ -371,18 +376,20 @@ output_wires(::Any) = ()
 Return the name of the one [container field](@ref g-container-children) whose
 children go by bare key, or `nothing`.
 
-Its elements are children of the [component](@ref g-component), named
-`"field/key"` or `"field/1"`. Returning that field's `Symbol` names them `"key"`
-and `"1"` instead, everywhere a child name appears, in wiring endpoints,
-[`sample_times`](@ref) keys, read paths, [`at`](@ref) prefixes and diagnostics.
-Naming is the only thing it changes. The container still has no wires,
-[faces](@ref g-face) or rate of its own.
+The field holds a `NamedTuple`, and its elements are children of the
+[component](@ref g-component), named `"field/key"`. Returning that field's
+`Symbol` names them `"key"` instead, everywhere a child name appears, in wiring
+endpoints, [`sample_times`](@ref) keys, read paths, [`at`](@ref) prefixes and
+diagnostics. Naming is the only thing it changes. The container still has no
+wires, [faces](@ref g-face) or rate of its own. A `Tuple` container's elements
+go by index, `"field/1"`, and an index is no name, so a tuple keeps its field.
 
 The declaration is optional, and a component may name at most one field. The
 default, `nothing`, keeps every container's key segment.
 
 On an [assembly](@ref g-assembly), the build refuses a return that is neither
-`nothing` nor the name of a container field as `TransparentContainerUnknown`. It
+`nothing` nor the name of a `NamedTuple` container field as
+`TransparentContainerUnknown`, a `Tuple` container field among them. It
 refuses a bare key as `ChildNameCollision` when the key collides with a sibling
 child's name, equals its own field's name, or equals the name of a sibling
 container field that holds children. A [primitive](@ref g-primitive)'s is never

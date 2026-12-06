@@ -147,6 +147,7 @@ function _children(path::String, @nospecialize(comp))
     for name in fieldnames(typeof(comp))
         value = getfield(comp, name)
         if value isa AbstractComponent
+            _named_child!(diags, path, name, name) || continue
             push!(kids, Pair{String,Any}(string(name), value))
             push!(fields, name)
             push!(contributors, "field `$name`")
@@ -172,7 +173,12 @@ function _children(path::String, @nospecialize(comp))
                 continue
             end
             bare = name === transparent_field
+            # A keyed container's field name is a segment of each child's path, and
+            # a bare key is the child's whole name. An index is the one segment that
+            # is no name, and appears only behind its field (§8.5, §6.1).
+            bare || _named_child!(diags, path, name, name) || continue
             for (key, element) in zip(element_keys, elements)
+                key isa Symbol && !_named_child!(diags, path, name, key) && continue
                 contributor = "$(bare ? "name-transparent " : "")container field `$name`, element `$key`"
                 # The collision family's other two arms, both reachable only by a
                 # bare key and neither of them a duplicate *child* name, so
@@ -203,6 +209,15 @@ function _children(path::String, @nospecialize(comp))
     kids, fields
 end
 
+# A child name, or the field name a container's children are named under, is a
+# path segment, and a path segment is an identifier (§8.5). Returns whether
+# `name` is one; a name that is not names no child.
+function _named_child!(diags::Vector{Diagnostic}, path::String, field::Symbol, name::Symbol)
+    is_identifier(name) && return true
+    push!(diags, IllegalName(path = path, site = :child, name = String(name), declaration = field))
+    false
+end
+
 # The container form, the empty one included — it contributes zero children, and
 # parametric code then needs no special case (§8.5).
 _is_container(@nospecialize(v)) =
@@ -228,12 +243,14 @@ function _element_keys(@nospecialize(v))
     element_keys
 end
 
-# The container fields of `comp`'s type: what a name-transparent declaration may name.
+# The `NamedTuple` container fields of `comp`'s type: what a name-transparent
+# declaration may name, since a tuple's index is no name (D-211).
 # A loop, because a comprehension's closure would capture `comp` (see `_walk!`).
 function _container_fields(@nospecialize(comp))
     container_fields = Symbol[]
     for name in fieldnames(typeof(comp))
-        _is_container(getfield(comp, name)) && push!(container_fields, name)
+        value = getfield(comp, name)
+        value isa NamedTuple && _is_container(value) && push!(container_fields, name)
     end
     container_fields
 end
@@ -243,14 +260,18 @@ _bears_component(@nospecialize(v)) = (v isa NamedTuple || v isa Tuple) &&
                       any(e -> e isa AbstractComponent || _bears_component(e), _elements(v))
 
 # The declaration is checked after the walk, so a mixed container it names reports
-# `ContainerMixed` first, then `TransparentContainerUnknown`.
+# `ContainerMixed` first, then `TransparentContainerUnknown`. A `Tuple` container,
+# the empty one included, is refused by its type: its elements would go by their
+# indices, which are no names (§8.5, D-211).
 function _check_transparent(path::String, @nospecialize(comp), transparent_field, diags::Vector{Diagnostic})
     transparent_field === nothing && return nothing
-    ok = transparent_field in fieldnames(typeof(comp)) &&
-        _is_container(getfield(comp, transparent_field))
-    ok || push!(diags, TransparentContainerUnknown(path = path, field = transparent_field,
-                                                  component = _typename(comp),
-                                                  candidates = _container_fields(comp)))
+    container = transparent_field in fieldnames(typeof(comp)) &&
+                _is_container(getfield(comp, transparent_field))
+    container && getfield(comp, transparent_field) isa NamedTuple && return nothing
+    push!(diags, TransparentContainerUnknown(path = path, field = transparent_field,
+                                            component = _typename(comp),
+                                            candidates = _container_fields(comp),
+                                            reason = container ? :tuple : :no_container))
     nothing
 end
 
@@ -492,7 +513,7 @@ end
 
 # Design: §8.8, §9.1, D-251.
 """
-    input_passthrough(assembly, child_path::AbstractString; sep::AbstractString = ".",
+    input_passthrough(assembly, child_path::AbstractString; sep::AbstractString = "_",
                       prefix::AbstractString = replace(child_path, "/" => sep),
                       except::Tuple = (), only::Tuple = (), select = nothing) -> Tuple
 
@@ -507,7 +528,7 @@ they mix freely with hand-written ones, as in
 Each face of the child, as [`input_faces`](@ref) lists it, becomes the pair
 `prefix * sep * face => child_path * "/" * face`. A [bare](@ref g-bare-contract)
 input is the face `u`, so the default labels an `integrator` child's bare input
-`"integrator.u"`.
+`"integrator_u"`.
 
 A [`Group`](@ref) has no declaration body, so its wire keyword takes a
 function of the group that calls the helper, as in
@@ -515,8 +536,10 @@ function of the group that calls the helper, as in
 
 The default `prefix` folds the path's `/` into `sep`, so a
 [container](@ref g-container-children) element `"units/1"` labels its faces
-`"units.1.…"`, a legal face name. The helper uses an explicit `prefix` verbatim.
-`prefix = ""` drops the prefixing entirely, labelling a bare input `u`.
+`"units_1_…"`, an identifier as every face name is. The helper uses an explicit
+`prefix` and `sep` verbatim, and the build refuses a label that is no identifier
+as `IllegalName`. `prefix = ""` drops the prefixing entirely, labelling a bare
+input `u`.
 
 `child_path` names an immediate child, a bare key where the container is
 name-transparent. A deeper path is refused as `PathResolution`, as
@@ -541,7 +564,7 @@ child without faces is silent.
 See also [`output_passthrough`](@ref).
 """
 function input_passthrough(@nospecialize(assembly), child_path::AbstractString;
-                           sep::AbstractString = ".",
+                           sep::AbstractString = "_",
                            prefix::AbstractString = replace(child_path, "/" => sep),
                            except::Tuple = (), only::Tuple = (), select = nothing)
     names = input_faces(resolve(assembly, child_path))
@@ -556,7 +579,7 @@ end
 # Each level re-exports the outputs it surfaces, so an output deep in the tree
 # reaches the root only through one entry per level, which this helper computes.
 """
-    output_passthrough(assembly, child_path::AbstractString; sep::AbstractString = ".",
+    output_passthrough(assembly, child_path::AbstractString; sep::AbstractString = "_",
                        prefix::AbstractString = replace(child_path, "/" => sep),
                        except::Tuple = (), only::Tuple = (), select = nothing) -> Tuple
 
@@ -573,7 +596,7 @@ call, `select` receiving face names.
 
 Its pairs read along the flow, `child_path * "/" * face => prefix * sep * face`,
 internal source to face name, as every pair in that declaration does. A
-[bare](@ref g-bare-contract) output is the face `y`, labelled `"integrator.y"`
+[bare](@ref g-bare-contract) output is the face `y`, labelled `"integrator_y"`
 by default.
 
 Its refusals are `input_passthrough`'s. More than one selection keyword, or an
@@ -592,7 +615,7 @@ keeps nothing warns `EmptyFaceSelection` on the build.
 See also [`input_passthrough`](@ref).
 """
 function output_passthrough(@nospecialize(assembly), child_path::AbstractString;
-                            sep::AbstractString = ".",
+                            sep::AbstractString = "_",
                             prefix::AbstractString = replace(child_path, "/" => sep),
                             except::Tuple = (), only::Tuple = (), select = nothing)
     names = output_faces(resolve(assembly, child_path))
@@ -695,17 +718,39 @@ function check_store_form(path::String, @nospecialize(comp), diags::Vector{Diagn
     readable
 end
 
-# §8.6, D-046, D-437: a contract entry's name is a face name, never empty and with
-# no `/`. A bare port omits the name, and an empty one is refused.
+# §8.2, §8.6, D-046, D-437: a contract entry's name is a face name, an identifier. A bare
+# port omits the name, and an empty one is refused.
 function check_contract_names(path::String, @nospecialize(comp), diags::Vector{Diagnostic})
     for fn in (u_types, y_types)
         decl = invoke_declaration(fn, comp)
         decl isa NamedTuple || continue
-        for name in map(String, keys(decl))
-            isempty(name) &&
-                push!(diags, FaceNameIllegal(path = path, face = name, invariant = :empty))
-            occursin('/', name) &&
-                push!(diags, FaceNameIllegal(path = path, face = name, invariant = :contains_slash))
+        for name in keys(decl)
+            is_identifier(name) ||
+                push!(diags, IllegalName(path = path, site = :contract, name = String(name),
+                                         declaration = nameof(fn)))
+        end
+    end
+end
+
+# §8.2, §14.4: a leaf address reads a store field by its name and steps into its
+# value by the names the leaf walk opens, so every one is an identifier. A
+# continuous state is flat and opens no field; a value `check_stores` refuses is
+# not walked.
+function check_store_names(path::String, @nospecialize(comp), diags::Vector{Diagnostic})
+    for (store, fn) in ((:x_init, x_init), (:s_init, s_init), (:m_init, m_init))
+        for (name, value) in store_fields(invoke_declaration(fn, comp), default_name(fn))
+            if !is_identifier(name)
+                push!(diags, IllegalName(path = path, site = :store, name = String(name),
+                                         declaration = store))
+                continue
+            end
+            (store === :x_init || !isbits(value)) && continue
+            misnamed = misnamed_position(typeof(value))
+            misnamed === nothing && continue
+            position, field_name = misnamed
+            push!(diags, IllegalName(path = path, site = :field, name = field_name,
+                                     declaration = store, entry = name, position = position,
+                                     declared = typeof(value)))
         end
     end
 end
@@ -925,6 +970,9 @@ The first form takes `children`, a `NamedTuple` of
 declaration by the keyword of its name. The second form takes every field from
 `g` except those a keyword replaces, so `Group(g; local_wires = rewired)` keeps
 the children, the boundary and the rates of `g`.
+
+Each key of `children` is a child's name and a path segment. The build refuses a
+key that is no Julia identifier as `IllegalName`.
 
 A wire keyword takes its [entries](@ref g-entry) written out or computed.
 Written out, they are a tuple of pairs, or a bare `Pair` for one entry.

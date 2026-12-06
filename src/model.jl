@@ -1024,10 +1024,10 @@ warnings(model::Model) = vcat(warnings(model.deployment.build), warnings(model.d
 # §8.6's canonical strings, and an assembly's own path addresses its faces —
 # which resolve to the cells they derive from.
 
-# Design: §7.3, §11.2, §14.4, Appendix B, D-317, D-418, D-437, D-440, D-488.
+# Design: §7.3, §11.2, §14.4, Appendix B, D-317, D-437, D-440, D-488, D-511.
 # A value read takes no leaf address (D-488). The name is looked up whole among
-# the names the table holds at the path, so a face name holding a dot is one
-# name (D-418); `signal_addr` in readers.jl resolves it. The simulation's method
+# the names the table holds at the path, never parsed (D-511); `signal_addr` in
+# readers.jl resolves it. The simulation's method
 # is behind the readers' gate, as `series` is (§11.3).
 """
     signal(model::Model, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) -> Any
@@ -1043,9 +1043,8 @@ holds there, a `Symbol` or a string, matched whole. At a
 output faces, which resolve to the [cells](@ref g-cell) they derive from. The
 empty path addresses the [root inputs](@ref g-root-input) and the outputs the
 root exports, or a primitive root's own ports. A string is the name itself,
-never an address. So `signal(sim, "", "pose.v")` reads the face named
-`pose.v`, and `signal(sim, "", "pose.q[2]")` is refused as a name the table
-does not hold. Leave the name out to read a [bare](@ref g-bare-contract) port,
+never an address. So `signal(sim, "", "pose")` reads the face `pose`, and
+`signal(sim, "", "pose.q[2]")` is refused as a name the table does not hold. Leave the name out to read a [bare](@ref g-bare-contract) port,
 the port `y`, as in
 `signal(sim, "integrator")`. An input [face](@ref g-face) below the root holds
 no signal of its own.

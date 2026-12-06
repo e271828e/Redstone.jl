@@ -293,8 +293,9 @@ function assembly_transparent_containers()
 
         # Two children may not share a name, whatever produced them. The check is
         # general — bare keys only make the case reachable — and it names both
-        # parties: here a bare key against a sibling field, and against another
-        # container's composite name.
+        # parties: here a bare key against a sibling field. A bare key cannot
+        # spell another container's composite name, which holds `/`, since a key
+        # is an identifier: it is refused as a name, and nothing collides.
         err = failure(() -> build(Colliding((c1 = TickCounter(),), TickCounter())))
         @test err isa DiagnosticError
         d = only(diagnostics(err))
@@ -305,7 +306,7 @@ function assembly_transparent_containers()
                                                (TickCounter(),))))
         @test err isa DiagnosticError
         d = only(diagnostics(err))
-        @test d isa ChildNameCollision && d.reason === :two_children && d.name == "units/1"
+        @test d isa IllegalName && d.site === :child && d.name == "units/1" && d.declaration === :kids
 
         # The family's other two arms, both reachable only by a bare key and neither
         # of them a duplicate *child* name, so the check above can see neither. An
@@ -572,11 +573,12 @@ function assembly_wires()
         @test startswith(d.entry, "output_wires")
     end
 
-    @testset "face names carry two invariants (§8.6)" begin
+    @testset "face names carry two invariants, an identifier and unique (§8.6)" begin
         err = failure(() -> build(SlashedFace(ModedSource())))
         @test err isa DiagnosticError
         d = only(diagnostics(err))
-        @test d isa FaceNameIllegal && d.face == "sensors/out" && d.invariant === :contains_slash
+        @test d isa IllegalName && d.site === :face && d.name == "sensors/out" &&
+              d.declaration === :output_wires
 
         # The structure step's barrier reports the whole list, with no cascade suppression
         # (§13.1): the duplicate face `y` names an input route onto `b/e`, which the
@@ -1043,8 +1045,8 @@ struct HandWired{C <: AbstractComponent} <: AbstractComponent
     trim::Gain
 end
 local_wires(::HandWired) = ("trim/out" => "inner/a",)
-input_wires(::HandWired) = ("inner.b" => "inner/b", "e" => "trim/e")
-output_wires(::HandWired) = ("inner/scaled" => "inner.scaled",)
+input_wires(::HandWired) = ("inner_b" => "inner/b", "e" => "trim/e")
+output_wires(::HandWired) = ("inner/scaled" => "inner_scaled",)
 
 # `prefix = ""` drops the prefixing, and the bare `b` then collides with the
 # hand-written face beside it — the build's own uniqueness check, not the
@@ -1149,22 +1151,22 @@ u_types(::Aero) = (e = Float64, a = Float64, r = Float64, alpha = Float64)
 y_types(::Aero) = (wrench = Float64,)
 y_feedthrough(::Aero, (; u)) = (wrench = u.e + u.a + u.r + u.alpha,)
 
-# The landing gear, an assembly and not a leaf, so its faces carry the dotted
-# names the sketch's destinations use (`"ldg/left.brake"`): a face name with a
-# dot is a legal final path segment, slash being the one structural separator.
+# The landing gear, an assembly and not a leaf, so its faces carry the grouped
+# names the sketch's destinations use (`"ldg/left_brake"`), slash being the one
+# structural separator.
 ldg() = Group((; left = Gain(1.0), right = Gain(1.0));
-              input_wires = ("left.brake" => "left/e", "right.brake" => "right/e"),
-              output_wires = ("left/out" => "left.force", "right/out" => "right.force"))
+              input_wires = ("left_brake" => "left/e", "right_brake" => "right/e"),
+              output_wires = ("left/out" => "left_force", "right/out" => "right_force"))
 
 # The one authored artifact: actuator output face => destination child input
 # face. The second list adds a pair, the one edit that creates the wire and
 # removes the face from the input surface at once. The third mistypes a
 # destination.
 const ACT_FEEDS = ("e" => "aero/e", "a" => "aero/a", "r" => "aero/r",
-                   "brake_left" => "ldg/left.brake")
-const ACT_FEEDS2 = (ACT_FEEDS..., "brake_right" => "ldg/right.brake")
+                   "brake_left" => "ldg/left_brake")
+const ACT_FEEDS2 = (ACT_FEEDS..., "brake_right" => "ldg/right_brake")
 const ACT_FEEDS3 = ("e" => "aero/ee", "a" => "aero/a", "r" => "aero/r",
-                    "brake_left" => "ldg/left.brake")
+                    "brake_left" => "ldg/left_brake")
 
 # The face names of `child` the feed list targets — the sketch's own projection.
 fed_faces(feeds, child) = Tuple(chopprefix(dst, child * "/")
@@ -1223,24 +1225,24 @@ function assembly_primitives()
         # The computed entries are the authored ones, pair for pair.
         @test input_wires(passed) == input_wires(wired)
         @test output_wires(passed) == output_wires(wired)
-        @test input_wires(passed) == ("inner.b" => "inner/b", "e" => "trim/e")
-        @test output_wires(passed) == ("inner/scaled" => "inner.scaled",)
+        @test input_wires(passed) == ("inner_b" => "inner/b", "e" => "trim/e")
+        @test output_wires(passed) == ("inner/scaled" => "inner_scaled",)
 
         # And the two builds are the same model: same root inputs, same exported
         # faces, same schedule, same trajectory.
         passed_build, wired_build = build(passed), build(wired)
         @test passed_build.structure.root_inputs == wired_build.structure.root_inputs ==
-              [:var"inner.b", :e]
+              [:inner_b, :e]
         exported(structure) = [face => terminal_producer(structure, face)
                                for (_, face) in first(structure.levels).wires if isempty(first(face))]
         @test exported(passed_build.structure) == exported(wired_build.structure)
         @test paths(passed_build.structure) == paths(wired_build.structure)
         passed_sim, wired_sim = Simulation(passed; Δt_frame = 1//10), Simulation(wired; Δt_frame = 1//10)
-        authored = set(u = (var"inner.b" = 1.0, e = 2.0))
+        authored = set(u = (inner_b = 1.0, e = 2.0))
         init!(passed_sim, authored); init!(wired_sim, authored)
-        @test signal(passed_sim, "", :var"inner.scaled") ===
-              signal(wired_sim, "", :var"inner.scaled")
-        @test signal(passed_sim, "", :var"inner.scaled") === 2.0 * (3.0 * 2.0 - 1.0)
+        @test signal(passed_sim, "", :inner_scaled) ===
+              signal(wired_sim, "", :inner_scaled)
+        @test signal(passed_sim, "", :inner_scaled) === 2.0 * (3.0 * 2.0 - 1.0)
     end
 
     @testset "a primitive hands out a copy of the walk's face list (§13.3)" begin
@@ -1250,8 +1252,8 @@ function assembly_primitives()
         # standalone call and the build.
         component = MutatedFaces(unsorted_faces())
         @test input_wires(component) ==
-              ("k.c" => "k/c", "k.a" => "k/a", "k.b" => "k/b")
-        @test build(component).structure.root_inputs == [:var"k.c", :var"k.a", :var"k.b"]
+              ("k_c" => "k/c", "k_a" => "k/a", "k_b" => "k/b")
+        @test build(component).structure.root_inputs == [:k_c, :k_a, :k_b]
     end
 
     @testset "a `Group`'s wire keyword takes a function of the group, called at each read (§8.5, §8.8, D-473)" begin
@@ -1283,13 +1285,13 @@ function assembly_primitives()
         # The two builds are the same model.
         computed_build, wired_build = build(computed), build(wired)
         @test computed_build.structure.root_inputs == wired_build.structure.root_inputs ==
-              [:var"inner.b", :e]
+              [:inner_b, :e]
         @test paths(computed_build.structure) == paths(wired_build.structure)
         computed_sim = Simulation(computed; Δt_frame = 1//10)
         wired_sim = Simulation(wired; Δt_frame = 1//10)
-        authored = set(u = (var"inner.b" = 1.0, e = 2.0))
+        authored = set(u = (inner_b = 1.0, e = 2.0))
         init!(computed_sim, authored); init!(wired_sim, authored)
-        @test signal(computed_sim, "", :var"inner.scaled") === signal(wired_sim, "", :var"inner.scaled")
+        @test signal(computed_sim, "", :inner_scaled) === signal(wired_sim, "", :inner_scaled)
 
         # The function runs inside the build. A selector that keeps nothing
         # warns on the build's list, the child named under its owner's path.
@@ -1304,7 +1306,7 @@ function assembly_primitives()
         other = Group((; s = Sum()); input_wires = ("a" => "s/a", "c" => "s/b"),
                       output_wires = "s/e" => "scaled")
         swapped = Group(computed; children = merge(computed.children, (; inner = other)))
-        @test input_wires(swapped) == ("inner.c" => "inner/c", "e" => "trim/e")
+        @test input_wires(swapped) == ("inner_c" => "inner/c", "e" => "trim/e")
         @test input_wires(computed) == input_wires(wired)
 
         # `sample_times` takes no function.
@@ -1321,35 +1323,39 @@ function assembly_primitives()
 
         # `except` drops, `only` keeps — in the author's order — and the labelling
         # keywords are independent of both.
-        @test input_passthrough(component, "s") == ("s.a" => "s/a", "s.b" => "s/b")
-        @test input_passthrough(component, "s"; except = ("a",)) == ("s.b" => "s/b",)
-        @test input_passthrough(component, "s"; only = ("b", "a")) == ("s.b" => "s/b", "s.a" => "s/a")
-        @test input_passthrough(component, "s"; prefix = "env", sep = "_") ==
-              ("env_a" => "s/a", "env_b" => "s/b")
+        @test input_passthrough(component, "s") == ("s_a" => "s/a", "s_b" => "s/b")
+        @test input_passthrough(component, "s"; except = ("a",)) == ("s_b" => "s/b",)
+        @test input_passthrough(component, "s"; only = ("b", "a")) == ("s_b" => "s/b", "s_a" => "s/a")
+        @test input_passthrough(component, "s"; prefix = "env", sep = "__") ==
+              ("env__a" => "s/a", "env__b" => "s/b")
         @test input_passthrough(component, "s"; prefix = "") == ("a" => "s/a", "b" => "s/b")
 
         # `select` is the third selector (D-251): a predicate over face names,
         # receiving each name as a `String` and keeping the ones it accepts, in
         # declaration order.
-        @test input_passthrough(component, "s"; select = n -> n == "b") == ("s.b" => "s/b",)
+        @test input_passthrough(component, "s"; select = n -> n == "b") == ("s_b" => "s/b",)
         @test input_passthrough(component, "s"; select = startswith("a")) ==
-              ("s.a" => "s/a",)
+              ("s_a" => "s/a",)
         @test output_passthrough(component, "s"; select = n -> n == "e", prefix = "") ==
               ("s/e" => "e",)
 
         # The output side is the mirror, its pairs reading along the flow.
-        @test output_passthrough(component, "g") == ("g/out" => "g.out",)
+        @test output_passthrough(component, "g") == ("g/out" => "g_out",)
         @test output_passthrough(component, "s"; only = ("e",), prefix = "") ==
               ("s/e" => "e",)
 
         # The default `prefix` folds a container element's slash into `sep`, so the
-        # blessed `"units/1"` child path labels legally by default — with the sep
-        # actually given — while an explicit `prefix` is used verbatim.
+        # blessed `"units/1"` child path labels an identifier by default, and an
+        # explicit `sep` and `prefix` are used verbatim.
         roster = TupleRoster((Gain(2.0), Gain(3.0)))
-        @test input_passthrough(roster, "units/1") == ("units.1.e" => "units/1/e",)
-        @test output_passthrough(roster, "units/2"; sep = "_") == ("units/2/out" => "units_2_out",)
+        @test input_passthrough(roster, "units/1") == ("units_1_e" => "units/1/e",)
+        @test output_passthrough(roster, "units/2"; sep = "__") == ("units/2/out" => "units__2__out",)
         @test input_passthrough(roster, "units/1"; prefix = "u1") ==
-              ("u1.e" => "units/1/e",)
+              ("u1_e" => "units/1/e",)
+        # The default joins with `_`, so a label stays an identifier, a face's own
+        # letters included.
+        world = Group((; aircraft = Group((; g = Gain(1.0)); input_wires = ("δe" => "g/e",))))
+        @test input_passthrough(world, "aircraft") == ("aircraft_δe" => "aircraft/δe",)
 
         # Exclusivity is enforced, not documented: one selector per call, and the
         # payload names the ones given (D-251).
@@ -1416,53 +1422,53 @@ function assembly_primitives()
         @test d isa TwoProducers && startswith(d.incumbent, "local_wires") &&
               startswith(d.entry, "input_wires")
         # The root's own face is the second producer, and spells as one.
-        @test d.incumbent_producer == "`trim/out`" && d.producer == "root input `inner.a`"
+        @test d.incumbent_producer == "`trim/out`" && d.producer == "root input `inner_a`"
     end
 
     @testset "the helpers address a transparent container's child by bare key (D-211)" begin
         group = PassedGroup((inner = faced(), trim = Gain(3.0)))
-        @test input_wires(group) == ("inner.b" => "inner/b", "e" => "trim/e")
-        @test output_wires(group) == ("inner/scaled" => "inner.scaled",)
+        @test input_wires(group) == ("inner_b" => "inner/b", "e" => "trim/e")
+        @test output_wires(group) == ("inner/scaled" => "inner_scaled",)
 
         sim = Simulation(group; Δt_frame = 1//10)
         @test paths(sim.model.deployment.build.structure) == ["inner/s", "inner/g", "trim"]
-        init!(sim, set(u = (var"inner.b" = 1.0, e = 2.0)))
-        @test signal(sim, "", :var"inner.scaled") === 2.0 * (3.0 * 2.0 - 1.0)
+        init!(sim, set(u = (inner_b = 1.0, e = 2.0)))
+        @test signal(sim, "", :inner_scaled) === 2.0 * (3.0 * 2.0 - 1.0)
     end
 
     @testset "the feed-list idiom: one authored list, two declarations (§8.8, D-251)" begin
         # The two declarations are projections of the authored list, and neither
         # holds the shared names.
         @test fed_faces(ACT_FEEDS, "aero") == ("e", "a", "r")
-        @test fed_faces(ACT_FEEDS, "ldg") == ("left.brake",)
+        @test fed_faces(ACT_FEEDS, "ldg") == ("left_brake",)
 
         systems = Systems{:one}(ldg())
         @test local_wires(systems) == ("act/e" => "aero/e", "act/a" => "aero/a",
                                              "act/r" => "aero/r",
-                                             "act/brake_left" => "ldg/left.brake")
+                                             "act/brake_left" => "ldg/left_brake")
         # What the list does not feed is what the boundary exposes: `alpha`, the
         # right brake, and the actuator's own hand-written `cmd`.
-        @test input_wires(systems) == ("aero.alpha" => "aero/alpha",
-                                         "ldg.right.brake" => "ldg/right.brake",
+        @test input_wires(systems) == ("aero_alpha" => "aero/alpha",
+                                         "ldg_right_brake" => "ldg/right_brake",
                                          "cmd" => "act/cmd")
 
         one_build = build(systems)
         @test isempty(warnings(one_build))
         @test one_build.structure.root_inputs ==
-              [:var"aero.alpha", :var"ldg.right.brake", :cmd]
+              [:aero_alpha, :ldg_right_brake, :cmd]
         # The four wires resolved: three actuator channels into `aero`, the fourth
         # into the gear's left brake, and the two unfed faces from the root.
         producers(structure, path, faces) =
             [face => terminal_producer(structure, (path, face)) for face in faces]
         @test producers(one_build.structure, "aero", (:e, :a, :r, :alpha)) ==
               [:e => ("act", :e), :a => ("act", :a), :r => ("act", :r),
-               :alpha => ("", :var"aero.alpha")]
+               :alpha => ("", :aero_alpha)]
         @test producers(one_build.structure, "ldg/left", (:e,)) == [:e => ("act", :brake_left)]
         @test producers(one_build.structure, "ldg/right", (:e,)) ==
-              [:e => ("", :var"ldg.right.brake")]
+              [:e => ("", :ldg_right_brake)]
 
         sim = Simulation(systems; Δt_frame = 1//10)
-        init!(sim, set(u = (var"aero.alpha" = 0.5, var"ldg.right.brake" = 1.0,
+        init!(sim, set(u = (aero_alpha = 0.5, ldg_right_brake = 1.0,
                             cmd = 2.0)))
         @test signal(sim, "", :wrench) === 6 * 2.0 + 0.5
         @test signal(sim, "ldg/left", :out) === 4 * 2.0
@@ -1477,10 +1483,10 @@ function assembly_primitives()
         # keeps nothing — a legitimate empty selection, the warning D-251 makes it
         # rather than an error for exactly this case.
         two_build = @test_logs (:warn, r"^EmptyFaceSelection") build(Systems{:two}(ldg()))
-        @test two_build.structure.root_inputs == [:var"aero.alpha", :cmd]
+        @test two_build.structure.root_inputs == [:aero_alpha, :cmd]
         d = only(warnings(two_build))
         @test d isa EmptyFaceSelection && d.path == "ldg" && d.selector === :except &&
-              d.names == ["left.brake", "right.brake"]
+              d.names == ["left_brake", "right_brake"]
         @test producers(two_build.structure, "ldg/right", (:e,)) == [:e => ("act", :brake_right)]
 
         # A mistyped destination stays loud. The walk evaluates the boundary before
@@ -1645,32 +1651,32 @@ function assembly_bare_contracts()
     @testset "a face name is never empty, an empty contract key included (§8.6, D-437)" begin
         diags = diagnostics(failure(() -> build(Group((; r = BareRamp(), e = EmptyKeyed());
                                                       local_wires = ("r/y" => "e/",)))))
-        @test any(d -> d isa FaceNameIllegal && d.path == "e" && d.face == "" && d.invariant === :empty,
+        @test any(d -> d isa IllegalName && d.path == "e" && d.name == "" && d.site === :contract,
                   diags)
         d = only(diagnostics(failure(() -> build(Group((; s = BareScale()); input_wires = ("" => "s/u",),
                                                        output_wires = ("s/y" => "y",))))))
-        @test d isa FaceNameIllegal && d.path == "" && d.invariant === :empty
+        @test d isa IllegalName && d.path == "" && d.name == "" && d.site === :face
     end
     @testset "a contract key holds no `/`, at the root and below it (§8.6, D-046)" begin
         for (model, at_path) in ((SlashKeyed(), ""), (single(SlashKeyed()), "c"))
-            illegal = filter(d -> d isa FaceNameIllegal, diagnostics(failure(() -> build(model))))
-            @test [(d.path, d.face, d.invariant) for d in illegal] ==
-                  [(at_path, "p/q", :contains_slash), (at_path, "r/s", :contains_slash)]
+            illegal = filter(d -> d isa IllegalName, diagnostics(failure(() -> build(model))))
+            @test [(d.path, d.name, d.site) for d in illegal] ==
+                  [(at_path, "p/q", :contract), (at_path, "r/s", :contract)]
         end
     end
     @testset "the passthrough labels a bare face as any other (§8.8, D-437)" begin
         world = Group((; gain = BareScale(), loop = Group((; flow = BareFlow());
                                                           input_wires = ("u" => "flow/u",))))
-        @test input_passthrough(world, "gain") == ("gain.u" => "gain/u",)
-        @test output_passthrough(world, "gain") == ("gain/y" => "gain.y",)
-        @test output_passthrough(world, "gain"; prefix = "k") == ("gain/y" => "k.y",)
+        @test input_passthrough(world, "gain") == ("gain_u" => "gain/u",)
+        @test output_passthrough(world, "gain") == ("gain/y" => "gain_y",)
+        @test output_passthrough(world, "gain"; prefix = "k") == ("gain/y" => "k_y",)
         @test input_passthrough(world, "gain"; prefix = "") == ("u" => "gain/u",)
         @test output_passthrough(world, "gain"; prefix = "") == ("gain/y" => "y",)
-        @test input_passthrough(world, "loop") == ("loop.u" => "loop/u",)
+        @test input_passthrough(world, "loop") == ("loop_u" => "loop/u",)
         # Both helpers over one child bare on both sides collide on nothing.
         rig = Group((; gain = BareScale()); input_wires = input_passthrough(Group((; gain = BareScale())), "gain"),
                     output_wires = output_passthrough(Group((; gain = BareScale())), "gain"))
-        @test build(rig).structure.root_inputs == [Symbol("gain.u")]
+        @test build(rig).structure.root_inputs == [Symbol("gain_u")]
         rig = Group((; gain = BareScale());
                     input_wires = input_passthrough(Group((; gain = BareScale())), "gain"; prefix = ""),
                     output_wires = output_passthrough(Group((; gain = BareScale())), "gain"; prefix = ""))
@@ -1695,10 +1701,127 @@ function assembly_bare_contracts()
     end
 end
 
+# --- every declared name is an identifier (§8.2, §8.5, §8.6) -------------------
+# A child name, a face, a contract key and a store key are each a name a path or
+# a leaf address mentions, so each is a Julia identifier, `Base.isidentifier` as
+# it stands, and the build refuses any other as `IllegalName`, collected with
+# the rest of its pass.
+
+struct NameKeyed{K <: NamedTuple} <: AbstractComponent   # a keyed container's keys are child segments
+    units::K
+end
+local_wires(::NameKeyed) = ()
+
+struct VarChild <: AbstractComponent                     # a component field named by `var"..."`
+    var"my counter"::TickCounter
+end
+VarChild() = VarChild(TickCounter())
+local_wires(::VarChild) = ()
+
+struct VarRoster <: AbstractComponent                    # ...and a container field
+    var"my units"::Tuple{TickCounter,TickCounter}
+end
+VarRoster() = VarRoster((TickCounter(), TickCounter()))
+local_wires(::VarRoster) = ()
+
+struct TransparentTuple{U <: Tuple} <: AbstractComponent  # a tuple declared name-transparent
+    units::U
+end
+local_wires(::TransparentTuple) = ()
+transparent_container(::TransparentTuple) = :units
+
+struct OddContract <: AbstractComponent end
+x_init(::OddContract) = nothing
+u_types(::OddContract) = (var"a.b" = Float64, var"1" = Float64)
+y_types(::OddContract) = (var"true" = Float64, var"a b" = Float64)
+y_feedthrough(::OddContract, (; u)) = (var"true" = 1.0, var"a b" = 1.0)
+
+struct OddStores <: AbstractComponent end
+s_init(::OddStores) = (var"q r" = 1, var"true" = 2)
+y_types(::OddStores) = (n = Int,)
+y_state(::OddStores, (; s)) = (n = 1,)
+s_update(::OddStores, (; s)) = s
+
+struct OddModes <: AbstractComponent end
+x_init(::OddModes) = (var"1" = 0.0,)
+m_init(::OddModes) = (var"a/b" = false,)
+y_types(::OddModes) = (y = Float64,)
+y_state(::OddModes, _) = (y = 0.0,)
+x_deriv(::OddModes, _) = (var"1" = 0.0,)
+
+struct WellNamed <: AbstractComponent end                # names `Base.isidentifier` admits
+x_init(::WellNamed) = (θ = 0.0, ω_eb_b = 0.0)
+m_init(::WellNamed) = (var"x!" = false,)
+u_types(::WellNamed) = (var"x′" = Float64,)
+y_types(::WellNamed) = (a₊b = Float64,)
+y_feedthrough(::WellNamed, (; u)) = (a₊b = u.var"x′",)
+x_deriv(::WellNamed, _) = (θ = 0.0, ω_eb_b = 0.0)
+
+function assembly_identifier_names()
+    @testset "every declared name is an identifier, refused at build as `IllegalName` (§8.2, §8.5, §8.6)" begin
+        # A child name, here a `Group` key, in the cases a path or an address misreads.
+        for key in ("a b", "a/b", "a.b", "1", "true")
+            d = only(diagnostics(failure(() -> build(Group(NamedTuple{(Symbol(key),)}((TickCounter(),)))))))
+            @test d isa IllegalName && (d.path, d.site, d.name, d.declaration) == ("", :child, key, :children)
+        end
+        # A key of a keyed container, and a component field and a container field
+        # named by `var"..."`, each a path segment.
+        d = only(diagnostics(failure(() -> build(NameKeyed((var"a.b" = TickCounter(),))))))
+        @test d isa IllegalName && (d.site, d.name, d.declaration) == (:child, "a.b", :units)
+        for (model, name) in ((VarChild(), "my counter"), (VarRoster(), "my units"))
+            d = only(diagnostics(failure(() -> build(model))))
+            @test d isa IllegalName && (d.site, d.name, d.declaration) == (:child, name, Symbol(name))
+        end
+        # A tuple container's index is the one segment that is no name, behind its field.
+        @test paths(build(TupleRoster((Gain(2.0), Gain(3.0)))).structure) == ["units/1", "units/2"]
+        # A transparent tuple would name its children by index alone, so the
+        # declaration is refused, the empty tuple too, by its type.
+        for units in ((TickCounter(), TickCounter()), ())
+            d = only(diagnostics(failure(() -> build(TransparentTuple(units)))))
+            @test d isa TransparentContainerUnknown && d.reason === :tuple && d.field === :units &&
+                  d.candidates == Symbol[]
+        end
+
+        # A face on either side, a root face among them, and one below the root.
+        illegal = filter(d -> d isa IllegalName,
+                         diagnostics(failure(() -> build(Group((; g = Gain(1.0)); input_wires = ("1st" => "g/e",),
+                                                               output_wires = ("g/out" => "g.out",))))))
+        @test [(d.path, d.site, d.name, d.declaration) for d in illegal] ==
+              [("", :face, "1st", :input_wires), ("", :face, "g.out", :output_wires)]
+        nested = Group((; inner = Group((; g = Gain(1.0)); input_wires = ("e" => "g/e",),
+                                        output_wires = ("g/out" => "true",)));
+                       input_wires = ("e" => "inner/e",))
+        d = only(filter(d -> d isa IllegalName, diagnostics(failure(() -> build(nested)))))
+        @test (d.path, d.site, d.name, d.declaration) == ("inner", :face, "true", :output_wires)
+
+        # A contract key of `u_types` and of `y_types`, at a primitive root, where
+        # the input keys are the root faces, and below it.
+        for (model, at_path) in ((OddContract(), ""), (single(OddContract()), "c"))
+            illegal = filter(d -> d isa IllegalName, diagnostics(failure(() -> build(model))))
+            @test [(d.path, d.site, d.name, d.declaration) for d in illegal] ==
+                  [(at_path, :contract, "a.b", :u_types), (at_path, :contract, "1", :u_types),
+                   (at_path, :contract, "true", :y_types), (at_path, :contract, "a b", :y_types)]
+        end
+
+        # A store key of `x_init`, `s_init` and `m_init`.
+        for (model, expected) in ((OddStores(), [("q r", :s_init), ("true", :s_init)]),
+                                  (OddModes(), [("1", :x_init), ("a/b", :m_init)]))
+            illegal = filter(d -> d isa IllegalName, diagnostics(failure(() -> build(model))))
+            @test [(d.site, d.name, d.declaration) for d in illegal] == [(:store, n, s) for (n, s) in expected]
+        end
+
+        # What `Base.isidentifier` admits builds at every site.
+        well_named = build(Group((; θ = WellNamed()); input_wires = ("x′" => "θ/x′",),
+                                 output_wires = ("θ/a₊b" => "end",)))
+        @test well_named.structure.root_inputs == [Symbol("x′")] && paths(well_named.structure) == ["θ"]
+    end
+end
+
 function test_assembly()
     assembly_class()
     assembly_container_children()
     assembly_transparent_containers()
+    assembly_identifier_names()
     assembly_paths()
     assembly_wires()
     assembly_two_level()

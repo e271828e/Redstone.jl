@@ -94,21 +94,21 @@ y_types(::TupleStore) = (n = Int,)
 y_state(::TupleStore, (; s)) = (n = s.t[1],)
 s_update(::TupleStore, (; s)) = s
 
-# Faces whose names hold a dot (§8.6), and `pose` exported beside `pose.v`, a
-# struct face beside a face named like its field: a face selector matches its
-# head against the face list, the longest name first (§14.4, D-276).
-struct DottedFaces <: AbstractComponent end
-x_init(::DottedFaces) = (q = SVector(0.5, -0.25),)
-u_types(::DottedFaces) = (u = SVector{2,Float64},)
-y_types(::DottedFaces) = (θ = Float64, pose = LeafPose{Float64}, v = SVector{3,Float64})
-y_state(::DottedFaces, (; x)) =
+# Faces grouped by `_`, and `pose` exported beside `v`, a struct face beside a
+# face named like its field: a face selector parses its head, so `"pose.v"` is
+# `pose`'s field and `"v"` the other face (§14.4, D-276).
+struct ParsedFaces <: AbstractComponent end
+x_init(::ParsedFaces) = (q = SVector(0.5, -0.25),)
+u_types(::ParsedFaces) = (u = SVector{2,Float64},)
+y_types(::ParsedFaces) = (θ = Float64, pose = LeafPose{Float64}, v = SVector{3,Float64})
+y_state(::ParsedFaces, (; x)) =
     (θ = x.q[1], pose = LeafPose(SVector(x.q[1], x.q[2], 3.0), SMatrix{2,2}(1.0, 2.0, x.q[1] + 2.5, 4.0)),
      v = SVector(7.0, 8.0, 9.0))   # the matrix follows `T` too, so the build's Dual sweep admits it
-x_deriv(::DottedFaces, (; x, u)) = (q = u.u - x.q,)
+x_deriv(::ParsedFaces, (; x, u)) = (q = u.u - x.q,)
 
-dotted_model() = Group((; c = DottedFaces()); input_wires = ("left.brake" => "c/u",),
-                       output_wires = ("c/θ" => "att.theta", "c/pose" => "pose", "c/v" => "pose.v"))
-dotted_condition() = set(u = (var"left.brake" = SVector(1.5, 2.5),))
+parsed_model() = Group((; c = ParsedFaces()); input_wires = ("left_brake" => "c/u",),
+                       output_wires = ("c/θ" => "att_theta", "c/pose" => "pose", "c/v" => "v"))
+parsed_condition() = set(u = (left_brake = SVector(1.5, 2.5),))
 
 # `readable()` one level down, its two root inputs and its face re-exported under
 # the holder's own names, so a mounted read crosses a renaming export chain
@@ -123,11 +123,11 @@ output_wires(::ReadableHold) = ("inner/y" => "lift",)
 
 wrapped_readable() = ReadableHold(readable())
 
-# `dotted_model()` one level down: its root input re-exported under a longer
-# dotted name, and its faces `pose` and `pose.v` under their own.
-wrapped_dotted() = Group((; inner = dotted_model());
-                         input_wires = ("outer.left.brake" => "inner/left.brake",),
-                         output_wires = ("inner/pose" => "pose", "inner/pose.v" => "pose.v"))
+# `parsed_model()` one level down: its root input re-exported under a longer
+# name, and its faces `pose` and `v` under their own.
+wrapped_parsed() = Group((; inner = parsed_model());
+                         input_wires = ("outer_left_brake" => "inner/left_brake",),
+                         output_wires = ("inner/pose" => "pose", "inner/v" => "v"))
 
 # `tri()`'s shape (test_conditions.jl): `trig/sig` is fed by its sibling's
 # `plant/y`, so no root input holds it.
@@ -557,18 +557,19 @@ function test_readers()
             @test at_plant === (q = twin.q, y = twin.y, u = twin.u)
         end
 
-        # Dotted faces behind a mount: the longest face wins at the mount level as
-        # at the root, and the steps ride through the rebase to a dotted root input.
-        dotted_sim = Simulation(wrapped_dotted(); Δt_frame = 1//10)
-        init!(dotted_sim, at("inner", dotted_condition()))
-        dotted_build = dotted_sim.model.deployment.build
-        dotted = gather_reads(_compile_reads(at("inner", reads(b = get_input_face("left.brake[2]"),
-                                                               v = get_output_face("pose.v[2]"),
+        # Parsed faces behind a mount: the head is a face of the mount level, as at
+        # the root, and the steps ride through the rebase to a renamed root input.
+        parsed_sim = Simulation(wrapped_parsed(); Δt_frame = 1//10)
+        init!(parsed_sim, at("inner", parsed_condition()))
+        parsed_build = parsed_sim.model.deployment.build
+        parsed = gather_reads(_compile_reads(at("inner", reads(b = get_input_face("left_brake[2]"),
+                                                               v = get_output_face("v[2]"),
+                                                               pv = get_output_face("pose.v[2]"),
                                                                m = get_output_face("pose.m[1,2]"))),
-                                             dotted_build), dotted_sim.model.exec)
-        @test dotted === (b = 2.5, v = 8.0, m = 3.0)
-        @test gather_reads(_compile_reads(reads(b = get_input_face("outer.left.brake[2]")), dotted_build),
-                           dotted_sim.model.exec).b === dotted.b
+                                             parsed_build), parsed_sim.model.exec)
+        @test parsed === (b = 2.5, v = 8.0, pv = -0.25, m = 3.0)
+        @test gather_reads(_compile_reads(reads(b = get_input_face("outer_left_brake[2]")), parsed_build),
+                           parsed_sim.model.exec).b === parsed.b
     end
 
     @testset "a refusal at a mount spells the read as authored and names the mount (§14.9, D-277)" begin
@@ -600,17 +601,17 @@ function test_readers()
               d.field === :u
 
         # A refusal raised after the rebase still describes the read as authored:
-        # the path is the mount, the field the matched face, never the producer's
-        # path and port (`inner/c`, `θ`) or the root input (`outer.left.brake`).
-        dotted_build = build(wrapped_dotted())
+        # the path is the mount, the field the face, never the producer's
+        # path and port (`inner/c`, `θ`) or the root input (`outer_left_brake`).
+        parsed_build = build(wrapped_parsed())
         d = only(diagnostics(failure(() ->
-                _compile_reads(at("inner", reads(a = get_output_face("att.theta[1]"))), dotted_build))))
+                _compile_reads(at("inner", reads(a = get_output_face("att_theta[1]"))), parsed_build))))
         @test d isa ReadResolution && d.reason === :not_indexable && d.mount == "inner" &&
-              d.path == "inner" && d.field === Symbol("att.theta")
+              d.path == "inner" && d.field === :att_theta
         d = only(diagnostics(failure(() ->
-                _compile_reads(at("inner", reads(b = get_input_face("left.brake[3]"))), dotted_build))))
+                _compile_reads(at("inner", reads(b = get_input_face("left_brake[3]"))), parsed_build))))
         @test d isa ReadResolution && d.reason === :index_bounds && d.mount == "inner" &&
-              d.path == "inner" && d.field === Symbol("left.brake")
+              d.path == "inner" && d.field === :left_brake
 
         # Collecting: a bad path, a wired input and an unknown face in one mounted
         # set are one refusal with three diagnostics, each naming the mount.
@@ -687,50 +688,105 @@ function test_readers()
         @test length(pose_sim.plane.roster) == 1     # the two rejections left the roster as it was
     end
 
-    @testset "a face name may hold a dot: a face selector's head is matched (§14.4, D-276)" begin
-        sim = Simulation(dotted_model(); Δt_frame = 1//10)
-        init!(sim, dotted_condition())
-        v = gather_reads(_compile_reads(reads(brake = get_input_face("left.brake"),
-                                              short = get_input_face(:var"left.brake"),
-                                              brake2 = get_input_face("left.brake[2]"),
-                                              theta = get_output_face("att.theta"),
+    @testset "a face selector parses its head, as a path selector does (§14.4, D-276, D-511)" begin
+        sim = Simulation(parsed_model(); Δt_frame = 1//10)
+        init!(sim, parsed_condition())
+        v = gather_reads(_compile_reads(reads(brake = get_input_face("left_brake"),
+                                              short = get_input_face(:left_brake),
+                                              brake2 = get_input_face("left_brake[2]"),
+                                              theta = get_output_face("att_theta"),
+                                              face_v = get_output_face("v"),
                                               pose_v = get_output_face("pose.v"),
                                               pose_v2 = get_output_face("pose.v[2]"),
+                                              symbol_v2 = get_output_face(Symbol("pose.v[2]")),
                                               m12 = get_output_face("pose.m[1,2]")),
                                         sim.model.deployment.build), sim.model.exec)
-        @test v.brake === v.short === SVector(1.5, 2.5)   # a `Symbol` names the face whole
+        @test v.brake === v.short === SVector(1.5, 2.5)
         @test v.brake2 === 2.5
         @test v.theta === 0.5
-        # The longest face wins: `pose.v` is the face, not `pose`'s field `v`.
-        @test v.pose_v === SVector(7.0, 8.0, 9.0) && v.pose_v2 === 8.0
+        # `pose.v` is `pose`'s field: no face can shadow a leaf, and `v` is the other face.
+        @test v.face_v === SVector(7.0, 8.0, 9.0)
+        @test v.pose_v === SVector(0.5, -0.25, 3.0) && v.pose_v2 === -0.25
+        @test v.symbol_v2 === v.pose_v2                     # a `Symbol` leaf is its string
         @test v.m12 === 3.0                                # `pose`, then `.m[1,2]`
 
-        # A binding read matches the same way (§11.2).
-        bound_sim = Simulation(dotted_model(); Δt_frame = 1//10)
-        handle = attach!(bound_sim, Pad("t"), Readout(brake = get_input_face("left.brake"),
-                                                      theta = get_output_face("att.theta"),
+        # A binding read parses the same way (§11.2).
+        bound_sim = Simulation(parsed_model(); Δt_frame = 1//10)
+        handle = attach!(bound_sim, Pad("t"), Readout(brake = get_input_face("left_brake"),
+                                                      theta = get_output_face("att_theta"),
                                                       pose_v = get_output_face("pose.v")))
-        init!(bound_sim, dotted_condition())
+        init!(bound_sim, parsed_condition())
         snapshot = latest(bound_sim)
         @test gather(handle, snapshot) === (brake = SVector(1.5, 2.5), theta = 0.5,
-                                            pose_v = SVector(7.0, 8.0, 9.0))
+                                            pose_v = SVector(0.5, -0.25, 3.0))
 
-        # Where no face matches, `field` is the whole address, the candidates the list.
-        err = failure(() -> _compile_reads(reads(a = get_input_face("left.brakes"),
-                                                 b = get_output_face("att")), sim.model.deployment.build))
-        (a, b_) = diagnostics(err)
-        @test a.reason === :unknown_root_input && a.field === Symbol("left.brakes") &&
-              a.candidates == [Symbol("left.brake")]
+        # An unknown face is reported by its head, the candidates the list.
+        err = failure(() -> _compile_reads(reads(a = get_input_face("left.brake"),
+                                                 b = get_output_face("att"),
+                                                 c = get_input_face(Symbol("left.brake[2]"))),
+                                           sim.model.deployment.build))
+        (a, b_, c) = diagnostics(err)
+        @test a.reason === :unknown_root_input && a.field === :left && a.candidates == [:left_brake]
         @test b_.reason === :unknown_output_face && b_.field === :att &&
-              b_.candidates == [Symbol("att.theta"), :pose, Symbol("pose.v")]
+              b_.candidates == [:att_theta, :pose, :v]
+        @test c.reason === :unknown_root_input && c.field === :left
         d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(v = get_output_face("att.th"))))))
-        @test d isa ReadResolution && d.reason === :unknown_output_face &&
-              d.field === Symbol("att.th") &&
-              d.candidates == [Symbol("att.theta"), :pose, Symbol("pose.v")]
-        # A matched face refuses its steps under the face's own name.
-        d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(v = get_output_face("att.theta.x"))))))
-        @test d isa ReadResolution && d.reason === :no_such_field &&
-              d.field === Symbol("att.theta") && d.step == ".x"
+        @test d isa ReadResolution && d.reason === :unknown_output_face && d.field === :att &&
+              d.candidates == [:att_theta, :pose, :v]
+        # A face refuses its steps under its own name, and a head that is no
+        # identifier is the address's syntax, as on a path selector.
+        d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(v = get_output_face("att_theta.x"))))))
+        @test d isa ReadResolution && d.reason === :no_such_field && d.field === :att_theta && d.step == ".x"
+        d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(v = get_output_face("1st.x"))))))
+        @test d isa ReadResolution && d.reason === :leaf_syntax && d.step == "1st" && d.field === nothing
+        # No face is matched by prefix: the matcher is gone with its longest-wins rule.
+        @test !isdefined(Redstone, :match_leaf) && !isdefined(Redstone, :match_face)
+    end
+
+    @testset "every printed leaf name, joined to its head, resolves to that leaf (§14.4, D-510, D-511)" begin
+        # With every field the walk opens an identifier, `leaf_names` and the parse
+        # meet on every leaf: a port's, a root input's and a store's, read through
+        # the selector of each, return the leaf the walk lays out at that place.
+        address(head, name) = isempty(name) || startswith(name, "[") ? string(head, name) :
+                                                                         string(head, ".", name)
+        function check_every_leaf(sim)
+            build_ = sim.model.deployment.build
+            decls = activation(build_, Float64).decls
+            selectors, expected = Pair{Symbol,Any}[], Any[]
+            add!(selector, leaf) = (push!(selectors, Symbol(:r, length(selectors) + 1) => selector);
+                                    push!(expected, leaf))
+            for (ci, entry) in enumerate(build_.structure.components)
+                for (port, P) in pairs(keyed_outs(decls[ci]))
+                    value = signal(sim, entry.path, port)
+                    for (name, leaf) in zip(leaf_names(P), _leaf_values(value))
+                        add!(get_output(entry.path, address(port, name)), leaf)
+                    end
+                end
+                state_value = state(sim, entry.path)
+                state_value === nothing && continue
+                # A bare store is read headless, its letter supplied (D-438).
+                for (field, value) in (state_value isa NamedTuple ? pairs(state_value) : (Symbol("") => state_value,)),
+                    (name, leaf) in zip(leaf_names(typeof(value)), _leaf_values(value))
+                    add!(get_state(entry.path, address(field, name)), leaf)
+                end
+            end
+            for face in build_.structure.root_inputs
+                value = signal(sim, "", face)
+                for (name, leaf) in zip(leaf_names(typeof(value)), _leaf_values(value))
+                    add!(get_input_face(address(face, name)), leaf)
+                end
+            end
+            got = gather_reads(_compile_reads(reads(; selectors...), build_), sim.model.exec)
+            @test collect(values(got)) == expected
+            length(expected)
+        end
+        parsed_sim = Simulation(parsed_model(); Δt_frame = 1//10)
+        init!(parsed_sim, parsed_condition())
+        readable_sim = Simulation(readable(); Δt_frame = 1//10, Δt_base = 1//10)
+        init!(readable_sim, readable_condition())
+        pose_sim = Simulation(pose_model(); Δt_frame = 1//10)
+        init!(pose_sim)
+        @test sum(check_every_leaf, (parsed_sim, readable_sim, pose_sim)) > 20
     end
 
     @testset "a reader and a plan belong to one activation, by dispatch (§9.4, §14.4)" begin
@@ -967,28 +1023,28 @@ function test_gather_by_hand()
         @test diagnostic(failure(() -> gather(sim, (a = get_output("plant", :y),)))) isa ReadSetMisuse
         @test diagnostic(failure(() -> gather(latest(sim), (a = get_output("plant", :y),)))) isa ReadSetMisuse
     end
-    @testset "a value read takes no leaf address: `signal` looks its name up whole, `state` reads the whole state (§14.4, D-418, D-488)" begin
-        sim = Simulation(dotted_model(); Δt_frame = 1//10, Δt_base = 1//10)
-        init!(sim, dotted_condition())
+    @testset "a value read takes no leaf address: `signal` looks its name up whole, `state` reads the whole state (§14.4, D-488, D-511)" begin
+        sim = Simulation(parsed_model(); Δt_frame = 1//10, Δt_base = 1//10)
+        init!(sim, parsed_condition())
         for source in (sim, sim.model, latest(sim))
-            @test signal(source, "", Symbol("pose.v")) === SVector(7.0, 8.0, 9.0)   # a dot is part of the name
+            @test signal(source, "", :v) === SVector(7.0, 8.0, 9.0)
             @test signal(source, "", :pose).v === SVector(0.5, -0.25, 3.0)
-            @test signal(source, "", Symbol("att.theta")) === 0.5 === signal(source, "c", :θ)
+            @test signal(source, "", :att_theta) === 0.5 === signal(source, "c", :θ)
             @test signal(source, "c", :pose).m[1, 2] === 3.0
-            @test signal(source, "", Symbol("left.brake"))[2] === 2.5
-            # A name with steps is no name the table holds: nothing matches a head.
-            for name in (Symbol("pose.v[2]"), Symbol("pose.m"))
+            @test signal(source, "", :left_brake)[2] === 2.5
+            # A name with steps is no name the table holds: no head is parsed.
+            for name in (Symbol("pose.v[2]"), Symbol("pose.m"), Symbol("pose.v"))
                 d = diagnostic(failure(() -> signal(source, "", name)))
                 @test (d.reason, d.declares, d.field, d.label) == (:undeclared, :signal, name, nothing)
-                @test d.candidates == [Symbol("att.theta"), Symbol("left.brake"), :pose, Symbol("pose.v")]
+                @test d.candidates == [:att_theta, :left_brake, :pose, :v]
             end
             # A string is the name itself, never an address, and the refusal spells it as given.
-            @test signal(source, "", "pose.v") === SVector(7.0, 8.0, 9.0)
+            @test signal(source, "", "v") === SVector(7.0, 8.0, 9.0)
             @test signal(source, "c", "θ") === 0.5 === signal(source, "c", SubString("xθ", 2))
             d = diagnostic(failure(() -> signal(source, "", "pose.v[2]")))
             @test d isa ReadResolution
             @test (d.reason, d.declares, d.field, d.label) == (:undeclared, :signal, Symbol("pose.v[2]"), nothing)
-            @test d.candidates == [Symbol("att.theta"), Symbol("left.brake"), :pose, Symbol("pose.v")]
+            @test d.candidates == [:att_theta, :left_brake, :pose, :v]
             @test d.selector == "signal(\"\", \"pose.v[2]\")"
         end
         model = Model(readable(); Δt_frame = 1//10, Δt_base = 1//10)

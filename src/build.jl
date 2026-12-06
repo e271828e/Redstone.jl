@@ -387,8 +387,9 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
     offsets = Dict{DataType,Int}()
     # Placement collects (§13.1): every leafless declaration in the model is
     # named, every one holding a type the walk cannot store, mutable or a
-    # primitive type with no leaf kind, and every handle surfacing as a root
-    # input (D-237, D-507), and the barrier throws before the alias pass, which
+    # primitive type with no leaf kind, every one opening a field no leaf address
+    # can name, and every handle surfacing as a root input (D-237, D-507), one
+    # refusal per entry, and the barrier throws before the alias pass, which
     # would otherwise look up an address placement never made.
     diags = Diagnostic[]
     function place!(path, site::Symbol, name, ::Type{P}) where {P}
@@ -398,6 +399,15 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
             push!(diags, IllegalPortType(path = path, site = site, name = name, declared = P,
                                          reason = ismutabletype(refused_type) ? :mutable : :primitive,
                                          position = position))
+            return false
+        end
+        # A leaf address names every field the walk opens (§8.2, §14.4).
+        misnamed = misnamed_position(P)
+        if misnamed !== nothing
+            position, field_name = misnamed
+            push!(diags, IllegalName(path = path, site = :field, name = field_name,
+                                     declaration = site === :port ? :y_types : site, entry = name,
+                                     position = position, declared = P))
             return false
         end
         leaves = leaf_types(P)

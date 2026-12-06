@@ -553,6 +553,7 @@ Base.@nospecializeinfer function _walk!(draft::StructureDraft, path::String,
                 tier = classify_tier(path, comp, diags)
                 check_stores(path, comp, diags)
                 check_state_leaves(path, comp, diags)
+                check_store_names(path, comp, diags)
                 check_contract_names(path, comp, diags)
             else
                 tier = nothing                      # read no further
@@ -753,15 +754,17 @@ function _spelled(@nospecialize(value))
 end
 
 # §8.6's two face-name invariants, over the boundary entries the walk already
-# evaluated. Every other naming choice is author convention.
+# evaluated: a face name is an identifier, and unique across the two
+# declarations.
 function _check_face_names(path::String, input_entries, output_entries, diags::Vector{Diagnostic})
-    names = vcat(String[String(face) for (face, _) in input_entries],
-                 String[String(face) for (_, face) in output_entries])
-    for n in names
-        occursin('/', n) &&
-            push!(diags, FaceNameIllegal(path = path, face = n, invariant = :contains_slash))
-        isempty(n) && push!(diags, FaceNameIllegal(path = path, face = n, invariant = :empty))
+    input_names = String[String(face) for (face, _) in input_entries]
+    output_names = String[String(face) for (_, face) in output_entries]
+    for (declaration, declared_names) in ((:input_wires, input_names), (:output_wires, output_names)),
+        n in declared_names
+        is_identifier(n) ||
+            push!(diags, IllegalName(path = path, site = :face, name = n, declaration = declaration))
     end
+    names = vcat(input_names, output_names)
     allunique(names) ||
         push!(diags, FaceNameCollision(path = path, site = :assembly,
                                       faces = unique(n for n in names
