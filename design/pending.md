@@ -22,9 +22,11 @@ item changes what the spec says, the spec edit is part of the item.
   helpers' default separator becomes `_`, and only a `NamedTuple`
   container may be name-transparent. It supersedes D-418, amends D-046,
   D-211 and D-276, and drops D-510's qualifier. It breaks user code, so it
-  lands ahead of the first release. Stage reached: the rulings are
-  recorded, the user delegated the night of 2026-12-06, and the prototype
-  is launched. The record is
+  lands ahead of the first release. Stage reached: the user delegated
+  the night of 2026-12-06. D-511 is ruled as `01d91bf2`, the code is
+  committed as `36ec1dba` with the gate green, and the cold review is
+  launched. Nothing is pushed. The record, with the coordinator's rulings
+  C1 to C11 for the user's review, is
   `design/increments/20261206_identifier_names/notes_identifier_names.md`.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.

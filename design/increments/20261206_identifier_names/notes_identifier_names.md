@@ -611,3 +611,31 @@ acceptable.
 - **The sweep**: the tree for any dotted face, any name-transparent
   tuple, and any "arbitrary string" or "matched" that the patch left, in
   `src/`, `test/`, `docs/`, `examples/` and `README.md`.
+
+## 20. The landing and the cold review's launch, 2026-12-06
+
+**The landing.** The coordinator applied `identifier_names.patch` and
+`code_map.patch` to the real tree at `b4ddc42f`, ran the gate and the
+examples' tests there, and committed the code as `36ec1dba`.
+
+- The gate passes at 12,277 of 12,277 on Julia 1.13.3, the floor
+  (`landing/gate.log`).
+- The examples' tests pass at 344 of 344 (`landing/examples.log`).
+
+**The state at the tip.** Three commits carry the increment, none pushed:
+the docs as `01d91bf2`, the record as `b4ddc42f` and the code as
+`36ec1dba`. The prototype's and the docs drafter's worktrees are still
+in place, `../Redstone.jl-worktrees/identifier_names` and
+`identifier_names_docs`.
+
+**The cold review.** One independent high-tier reviewer, launched by the
+session `identifiers` with section 19 as its charter.
+
+- Its worktree is `../Redstone.jl-worktrees/identifier_names_review`,
+  detached at `36ec1dba`, with the root `Manifest.toml` copied in.
+- Its prompt is `review/prompt.md` in this folder. Its notes are
+  `../Redstone.jl-worktrees/identifier_names_review_notes.md`, and its
+  probes, mutants and logs go in
+  `../Redstone.jl-worktrees/identifier_names_review_probes/`.
+- It reads the diff before the record's account of it, and the builder's
+  report last.
