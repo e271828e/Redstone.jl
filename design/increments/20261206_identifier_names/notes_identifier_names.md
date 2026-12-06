@@ -715,3 +715,60 @@ fixer then fixes F1, F2, F3, F4's test, F7 and F8 in a scratch worktree,
 `../Redstone.jl-worktrees/identifier_names_fix`, and the coordinator
 lands its patch as one commit. Its prompt is `fix/prompt.md` in this
 folder.
+
+## 23. The fixer's return and the fix commit, 2026-12-06
+
+The fixer reported once, its report saved as `fix/report_1.md`, with its
+notes, its patch, its gate and examples logs and its mutant runner beside
+it in `fix/`. Its context stood at 148k tokens at the end.
+
+**What it fixed.**
+
+- **F1.** Two cases in the parse testset of `test/test_readers.jl`: a
+  headless face address with a syntax error is `:leaf_syntax` with no
+  `field`, at a named contract and at a bare one.
+- **F2.** `_children` checks a transparent container's field name too.
+  The refusal is `IllegalName` with site `:child`, the field's name, and
+  the field as its declaration, the payload a keyed container's misnamed
+  field already drew. Two fixtures hold it, `SlashTransparent` and
+  `SpacedTransparent`.
+- **F3.** The bare `"1"` is gone from `resolve`'s docstring and from the
+  comment over `_children`.
+- **F4.** A fixture `OddStoreKey` in `build_field_names`: a store entry
+  misnamed at its key, whose value opens a misnamed field, draws one
+  `IllegalName`.
+- **F7.** Three wordings, within what the payload can tell.
+- **F8.** The `isdefined` assertion is removed.
+
+**The mutants.** The three survivors of section 21 each turn a test red
+on the fix: `r_headless_syntax_old_order` at `test_readers.jl:749`, the
+exemption restored at `test_assembly.jl:1775`, and
+`r_store_key_no_continue` at `test_build.jl:3001`.
+
+**The runs.** The gate passes at 12,283 of 12,283, six more than before
+(`fix/gate.log`). The examples' tests pass at 344 of 344
+(`fix/examples.log`).
+
+**The coordinator's rulings on the return.**
+
+- **C17. Appendix C says a `:child` refusal's declaration is the field
+  that names or holds the child**, a transparent container's included.
+  The fixer found the row's old wording stretched by F2. It landed as
+  `93842047`, ahead of the fix.
+- **C18. The message's two wordings stay within the payload.** It cannot
+  tell a `Group` from a user's own field named `children`, nor one child
+  from a container of several. So a `Group`'s key is named "the key",
+  and a field "holds a child or a container of children". A payload
+  field for either was not ordered and is not worth one.
+- **C19. C13's second case takes no test.** A misnamed key that holds an
+  illegal value draws both refusals by two independent checks, each
+  tested alone.
+
+**The fix commit** is `c33b7534`, "Fix the identifier names' review
+findings": seven files, 73 lines added and 21 removed. The coordinator
+applied the fixer's patch to the real tree and ran nothing more, since
+the fixer's gate ran on the same tree.
+
+**The delta check.** The reviewer is resumed with its context intact, on
+`75d1d603`, `93842047` and `c33b7534`. It re-runs its three survivors,
+probes F2's fix, and runs no gate.
