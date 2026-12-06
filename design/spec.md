@@ -2923,6 +2923,12 @@ store's shape before its value, and every return the component makes is held
 to the shape it declared ([§9.1][s9-1], [§9.5][s9-5]). The shape is decided
 per declaration, so a bare `x` may sit beside a named `m`.
 
+A store's keys are the names a condition and a reader spell, so each is an
+identifier ([§8.6][s8-6], [D-511][d-511]). So is every field name the leaf walk opens in
+an `s` or `m` value, at any depth. A continuous state is flat and opens none.
+The build refuses a key or a field that is no identifier as `IllegalName`, a
+field with its dotted position in the value.
+
 **Every primitive declares exactly one of `x_init` and `s_init`**, and a stateless
 primitive declares it `nothing` ([D-263][d-263], [D-438][d-438]):
 
@@ -3068,6 +3074,12 @@ a number among them, named or bare ([Appendix C][sC]). A `u_types` or
 `y_types` declared `nothing` is refused the same way, since `nothing` has a
 meaning only on a store's declaration. A contract with no entries is left
 undeclared or written `(;)`.
+
+A contract's keys are its faces, so each is an identifier ([§8.6][s8-6],
+[D-511][d-511]). So is every field name the leaf walk opens in a value the table
+places, an output port's or a root input's. The build refuses a key or a
+field that is no identifier as `IllegalName`, a field with its dotted
+position in the value.
 
 On a continuous consumer the declaration is [walked](#g-walked), which means
 that every `Float64` position follows the scalar and a `Pinned` leaf stays
@@ -3874,7 +3886,9 @@ gives its definition.
 `<: AbstractComponent` are its children, and all its other fields are inert
 parameters.
 
-Field names are path segments. Substitutability and variants use ordinary
+Field names are path segments. A child's name is therefore an identifier, as
+every declared name is ([§8.6][s8-6], [D-511][d-511]), and the build refuses any other as
+`IllegalName`. Substitutability and variants use ordinary
 parametric fields. An illustrative aircraft root `Aircraft{K, V}` shows the
 shape. Two of its children have the types `K` and `V`, so one struct serves
 every choice of those two children. Alongside the struct come the well-known
@@ -3937,7 +3951,9 @@ declaration on the wrong tier is `DeclarationOnWrongTier` ([Appendix C][sC]).
 **A field whose type is a `Tuple` or `NamedTuple` with *every* element
 `<: AbstractComponent` contributes its elements as [container children](#g-container-children)** ([D-085][d-085]).
 They are path-named `"field/1"…"field/N"` for a tuple and `"field/key"` for a
-NamedTuple, and declaration order governs layout.
+NamedTuple, and declaration order governs layout. **A tuple's index is the
+one path segment that is no name, and it appears only behind its container's
+field**, as in `"aircraft/2"` ([D-511][d-511]). A NamedTuple's keys are child names.
 
 **Containers are transparent grouping, not assemblies** ([D-085][d-085]). They
 have no contract, no `local_wires`, no [rate scope](#g-rate-scope) (an
@@ -3962,10 +3978,13 @@ name-transparent** ([D-211][d-211]). The declaration is
 transparent_container(::MyType) = :field
 ```
 
-That field's elements are then contributed under their bare keys, `"key"` and
-`"1"` in place of `"field/key"` and `"field/1"`. The bare keys apply everywhere a
+That field's elements are then contributed under their bare keys, `"key"` in
+place of `"field/key"`. The bare keys apply everywhere a
 child name appears, namely in wiring endpoints, `sample_times` keys, read paths,
 `at` prefixes and diagnostics ([D-211][d-211]).
+
+**Only a `NamedTuple` container may be declared name-transparent** ([D-511][d-511]). A
+tuple's elements would go by bare index, and an index is no name.
 
 Naming is the only thing the declaration changes. The elements are the
 parent's children exactly as before, laid out in declaration order. The
@@ -4002,8 +4021,10 @@ The edges of the container form are fixed by rule.
   ([D-212][d-212]), because it reaches no children and its value cannot be
   told from empty inert parameter data. The judgment is therefore
   per-instantiation, like every wiring judgment.
-- `transparent_container` must name a container field of the type, and a name
-  that matches none is `TransparentContainerUnknown` ([D-211][d-211]). A type
+- `transparent_container` must name a `NamedTuple` container field of the
+  type, and a name that matches none is `TransparentContainerUnknown`
+  ([D-211][d-211]). A tuple container is refused the same way, with reason
+  `:tuple`, the empty tuple included ([D-511][d-511]). A type
   names at most one, since `transparent_container` returns one field name or
   `nothing` ([D-211][d-211]). Any other return, such as a tuple of two names, is
   refused the same way.
@@ -4203,17 +4224,22 @@ framework's derivation of per-activation types) on the continuous tier, and
 [pinned](#g-walked) on the discrete. Three alternative spellings are rejected ([D-041][d-041]).
 Publicity is never implicit ([§8.3][s8-3], [D-297][d-297]).
 
-**Face names are arbitrary strings with three build-checked invariants**
-([D-046][d-046], [D-437][d-437]). The first is that a face name contains no `/`, which is
-reserved for structural paths. The second is uniqueness across the union of
-the two boundary declarations' face names ([D-170][d-170]). The third is that
-a face name is never empty. A contract key that is empty or contains `/` is
-refused like such a face, `FaceNameIllegal`. A bare port is spelled by
-omitting the name, never by an empty one. A bare port's face is `u` or `y`
-([§8.2][s8-2]). Every other naming choice is author convention, not framework
-law. Separators and grouping prefixes like `"pilot.throttle_axis"` are such
-choices. The `input_passthrough` helper's defaults ([§8.8][s8-8]) document the house style
-without legislating it.
+**Every name the user declares, and an address or a path can mention, is a
+Julia identifier** ([D-511][d-511]). The rule covers a child name ([§8.5][s8-5]), a face,
+a contract key, a store key and a field of a value the leaf walk opens
+([§8.2][s8-2]). The test is `Base.isidentifier` as it stands, and the framework
+adds no rule of its own. It admits `θ`, `x′`, `x!`, `a₊b` and keywords such as
+`end`. It refuses `a.b`, `a b`, `1`, `true` and the empty name. A face name
+therefore holds no `/`, which is reserved for structural paths. Nor does it
+hold a `.` or a `[`, which a [leaf address](#g-leaf-address) (a selector's
+string naming one leaf of a value) reads as a step ([§14.4][s14-4]). **The
+build refuses a name that is no identifier as `IllegalName`, wherever it is
+declared** ([D-511][d-511]). Face names are also unique across the union of the two
+boundary declarations' face names ([D-170][d-170]). A bare port is spelled by
+omitting the name, never by an empty one ([D-437][d-437]). A bare port's face is
+`u` or `y` ([§8.2][s8-2]). Within the identifiers, every naming choice is author
+convention, not framework law. The passthrough helpers' default joins a
+child's path and its face with `_` ([§8.8][s8-8]).
 
 The two-notation rule this rests on is directional. **It separates structure
 from derived contract, not read from write** ([D-129][d-129], [D-298][d-298]). Slash is
@@ -4807,7 +4833,7 @@ a `World` [assembly](#g-assembly), a [component](#g-component) that holds and wi
 [faces](#g-face) (the names [ports](#g-port) wear on component boundaries) of its `aircraft` and
 `atmosphere` children. The `except` leaves out `atm` and `trn`, which `World`
 wires itself. Each comment shows one face its call produces.
-`pilot.throttle_axis` is the aircraft's throttle input from the pilot, and
+`pilot_throttle_axis` is the aircraft's throttle input from the pilot, and
 `wind_N` is the atmosphere's north wind component.
 
 ```julia
@@ -4816,7 +4842,7 @@ declaration_error(path::AbstractString, why::Symbol)      # e.g. :multiple_selec
 declaration_error(path::AbstractString, unknown, legal)   # did-you-mean against the legal set
 
 function input_passthrough(assembly, child_path::AbstractString;
-                     sep::AbstractString = ".",
+                     sep::AbstractString = "_",
                      prefix::AbstractString =               # "" → no prefixing
                          replace(child_path, "/" => sep),
                      except::Tuple = (), only::Tuple = (),  # one selector per call
@@ -4840,8 +4866,8 @@ function input_passthrough(assembly, child_path::AbstractString;
 end
 
 input_wires(w::World) = (
-    input_passthrough(w, "aircraft"; except = ("atm", "trn"))...,   # "aircraft.pilot.throttle_axis"
-    input_passthrough(w, "atmosphere"; prefix = "env", sep = "_")..., # "env_wind_N"
+    input_passthrough(w, "aircraft"; except = ("atm", "trn"))...,   # "aircraft_pilot_throttle_axis"
+    input_passthrough(w, "atmosphere"; prefix = "env")...,          # "env_wind_N"
 )
 
 output_wires(w::World) = (
@@ -4850,17 +4876,16 @@ output_wires(w::World) = (
 ```
 
 The child is named by path and never passed as an instance, because the `===`
-problem ([§8.6][s8-6]) makes a path unrecoverable from an instance. A face
-name containing dots is a legal final path segment on the internal-endpoint
-side ([D-046][d-046]). That holds precisely because slash is the only structural
-separator.
+problem ([§8.6][s8-6]) makes a path unrecoverable from an instance. **The
+helpers' default separator is `_`** ([D-511][d-511]), so a default label is an
+identifier, as every face name is ([§8.6][s8-6]).
 
 A child may declare the contract on the helper's side as a
 [bare contract](#g-bare-contract) (one type, one port with the default face
 `u` or `y`, [§8.2][s8-2]), which `input_faces` lists by that name
 ([§13.3][s13-3]). **The helper treats the default face as any other** ([D-437][d-437]),
-so the default labels an `integrator` child's input `"integrator.u"` and its
-output `"integrator.y"`, and the two helpers over a child bare on both sides
+so the default labels an `integrator` child's input `"integrator_u"` and its
+output `"integrator_y"`, and the two helpers over a child bare on both sides
 collide on nothing. An explicit `prefix = ""` over such a child labels the
 face `u` or `y`.
 
@@ -4927,7 +4952,7 @@ torque, `wrench`.
 
 ```julia
 output_wires(sys::Systems) = (
-    output_passthrough(sys, "ldg"; only = ("damaged",))...,   # "ldg.damaged"
+    output_passthrough(sys, "ldg"; only = ("damaged",))...,   # "ldg_damaged"
     "aero/wrench" => "wrench",
 )
 ```
@@ -4938,8 +4963,10 @@ computed spelling the input side already has.
 
 Both helpers take `child_path` naming an immediate child, container key segments
 included ([D-207][d-207]). The default `prefix` folds the path's slash into `sep`, so
-`"gear/1"` labels its faces `"gear.1.…"` and the default stays a legal face name for
-every blessed `child_path`. An explicit `prefix` is used verbatim ([D-046][d-046]). A deeper
+`"gear/1"` labels its faces `"gear_1_…"` and the default stays a legal face name for
+every blessed `child_path`. An explicit `prefix` and `sep` are used verbatim
+([D-046][d-046]), and the helpers check neither ([D-511][d-511]). A label that is no
+identifier meets the face check at build as `IllegalName` ([§8.6][s8-6]). A deeper
 path meets `resolve`'s one-level rejection like any other wiring endpoint ([§13.3][s13-3],
 [D-207][d-207]).
 
@@ -4964,7 +4991,7 @@ bodies are ordinary code ([§8.5][s8-5]), so the author writes the feed list
 *once* and both declarations compute their share of it. In the block below,
 the actuators `act` feed `aero` and `ldg`. Their faces `e`, `a` and `r`
 command the elevator, aileron and rudder. `brake_left` drives the left wheel
-brake, the landing gear's face `left.brake`. `wr_sum` is a summing junction
+brake, the landing gear's face `left_brake`. `wr_sum` is a summing junction
 that adds the force-and-torque outputs.
 
 ```julia
@@ -4973,7 +5000,7 @@ const ACT_FEEDS = (
     "e"          => "aero/e",
     "a"          => "aero/a",
     "r"          => "aero/r",
-    "brake_left" => "ldg/left.brake",
+    "brake_left" => "ldg/left_brake",
     …                                            # ~10 entries in all
 )
 
@@ -5921,10 +5948,10 @@ serves every activation, and no user code ever meets a `Dual`.
 ([D-501][d-501], [D-507][d-507]). A `probe_value` method or a `zero` that returns a value of
 another type is the same error. The diagnostic is didactic. It names the
 [face](#g-face), the declared type and the type the chain stopped at, which
-may sit inside the declared one. Take the root input `engine.mixture`, the
+may sit inside the declared one. Take the root input `engine_mixture`, the
 fuel-to-air ratio a cockpit lever sets, typed as the illustrative clamped
 scalar `Ranged{Float64, 0.06, 0.09}`, a struct of one field. The build reports
-"root input `engine.mixture` declares `Ranged{Float64, 0.06, 0.09}`, and the
+"root input `engine_mixture` declares `Ranged{Float64, 0.06, 0.09}`, and the
 build synthesizes no probe value for it: a struct's probe value is its owner's
 to state — define `probe_value(::Type{Ranged{Float64, 0.06, 0.09}})` if the
 type is yours, or wrap it in a struct of your own and define the method on
@@ -11925,7 +11952,8 @@ enforces, which client each duty binds and why, and the standing of
   lists as `u` or `y`** ([D-437][d-437]).
 - `resolve_terminal(assembly, path) → (component, name)` splits off a terminal
   path's final segment and resolves the prefix through `resolve`. The split is
-  unambiguous because face names may contain dots but never slashes ([§8.6][s8-6]).
+  unambiguous because a face name is an identifier and never holds a slash
+  ([§8.6][s8-6]).
   A one-segment path names a child and no port ([§8.6][s8-6]).
 
 Resolution enforces two duties, and they belong to different clients. The first
@@ -13887,7 +13915,7 @@ store of the kind it is `:undeclared` with no candidates. A
 type, one port with the default face `u` or `y`) may be read the same way.
 **Where the addressed component's contract on the reader's side is bare, a
 headless address takes the default face as its head** ([D-437][d-437]), and is then
-matched as any face. `get_output("integrator")` reads the one output and
+resolved as any face. `get_output("integrator")` reads the one output and
 `get_output("integrator", "[2]")` one component of it, `leaf` defaulting to
 the empty address. `get_input_face` and `get_output_face` take the same
 default, so at a primitive mount level or root with a bare contract
@@ -13897,16 +13925,16 @@ default, so at a primitive mount level or root with a bare contract
 port. A headless address at a level whose contract on that side is named, or
 at an assembly, is `ReadResolution` with reason `:port_shape`, the face list
 in hand. A named head against a bare port is the ordinary face miss, with
-`u` or `y` as the candidate. A face name is an arbitrary string and may
-contain a dot ([§8.6][s8-6]), so on `get_input_face` and `get_output_face`
-the head is matched rather than parsed ([D-418][d-418]). The head is the
-longest declared face name that is a prefix of the address and is followed
-by the end, a `.` or a `[`. A `Symbol` leaf names the face whole, with no
-steps. Suppose a wingman aircraft mounted at `wing` surfaces its throttle as
-the root input face `wing.throttle` ([§14.9][s14-9]), and the root input face
-`wind` holds a wind-velocity vector. Then `get_input_face("wing.throttle")` and
-`get_input_face("wind[1]")` both resolve, and where faces `a` and `a.b` both
-exist, `"a.b"` names the face `a.b`.
+`u` or `y` as the candidate. **The face selectors parse their head, as the
+path selectors do** ([D-511][d-511]). A face name is an identifier ([§8.6][s8-6]), so
+the head ends at the first `.` or `[`, and the selector looks it up among
+the level's faces. A `Symbol` leaf is read as its string. An unknown face is
+refused by its head, with the level's faces in hand. Suppose a wingman
+aircraft mounted at `wing` surfaces its throttle as the root input face
+`wing_throttle` ([§14.9][s14-9]), and the root input face `wind` holds a
+wind-velocity vector. Then `get_input_face("wing_throttle")` and
+`get_input_face("wind[1]")` both resolve, and `get_input_face("wing.throttle")`
+is refused as an unknown face, by its head `wing`.
 
 **Each step is checked at resolution against the type resolved so far** ([D-276][d-276]). A
 `.name` step needs an isbits struct with that field. An index step needs an
@@ -13915,9 +13943,9 @@ with one index within its length ([D-510][d-510]). A vector leaf thereby yields
 named scalars. **Any other static array is a struct to the selectors and to
 the descriptor** ([§13.9][s13-9], [D-507][d-507]). A `.name` step reaches a field of a
 `FieldVector` subtype, and an index step is refused there. **Every leaf has
-exactly one address** ([D-510][d-510]). Every name the framework prints for a leaf
-resolves as a leaf address where the leaf's field names are identifiers. A
-step never
+exactly one address** ([D-510][d-510]). **Every name the framework prints for a
+leaf resolves as a leaf address** ([D-511][d-511]), since the build refuses a field
+name that is no identifier ([§8.2][s8-2]). A step never
 enters an [opaque leaf](#g-opaque-leaf) (a field handle, a `Symbol` or an
 `SArray` of elements that are not isbits), which is read whole. **`get_deriv`, and `get_state` on the continuous
 tier, take at most an index step**, since a continuous state field is flat ([§7.1][s7-1],
@@ -14123,7 +14151,7 @@ kind ([D-440][d-440]). Only `signal` reads a snapshot, which holds no store
 **`signal` reads whatever signal the table holds at a path, and it mirrors
 no selector** ([D-488][d-488]). Its name is a `Symbol` or a string, looked
 up exactly. A string is a name and never an address, so
-`signal(sim, "", "pose.v")` reads the face named `pose.v`, and a string
+`signal(sim, "", "pose")` reads the face `pose`, and a string
 with steps such as `"pose.q[2]"` is refused as an unknown name.
 At a primitive's path the names are its output ports. At an assembly's path
 they are its output faces, each standing for its producer's cell. At the
@@ -15059,7 +15087,7 @@ and a tap set's lift reach that refusal through `at` on their read sets
 **Input entries authored in the aircraft's face vocabulary resolve through the
 export chain from the mount point** ([D-071][d-071]). For a wingman aircraft
 mounted at `"wing"`, the input entry `throttle` resolves to root input
-`"wing.throttle"`. An unexported face fails resolution by name, and correctly so
+`"wing_throttle"`. An unexported face fails resolution by name, and correctly so
 ([§14.2][s14-2]). An internally wired input (a [scenario
 component](#g-scenario-component) driving the wingman's throttle) is untrimmable
 from outside. Resolution refuses it by name, with the producer that drives it in
@@ -15918,7 +15946,7 @@ Authoring list above carries it.
   container element's key segment included ([§13.3][s13-3]).
 - `input_faces(c)` / `output_faces(c) → Vector{String}`. Declaration-ordered
   [face](#g-face) names, a bare contract listing as `u` or `y` ([§13.3][s13-3]).
-- `input_passthrough(assembly, child_path; sep = ".", prefix =
+- `input_passthrough(assembly, child_path; sep = "_", prefix =
   replace(child_path, "/" => sep), except = (), only = (), select = nothing)`
   and `output_passthrough` with the same arguments. The declaration-site
   helpers for computed interface connections ([§8.8][s8-8]). More than one
@@ -16482,10 +16510,21 @@ collection ([§9.2][s9-2], [D-250][d-250]).
   entry on a discrete primitive is reason `:pinned_entry`, the entry named with
   its contract ([D-263][d-263]). `x_projection` on a primitive with an empty `x_init`
   is reason `:no_manifold`.
-- **`FaceNameIllegal`** ([§8.6][s8-6]). Error · build · collected. Component
-  path, face name, and the violated `invariant`, `:contains_slash` (the name
-  contains `/`) or `:empty` (the name is empty), a primitive's contract key
-  included under both ([D-046][d-046], [D-437][d-437]).
+- **`IllegalName`** ([§8.2][s8-2], [§8.5][s8-5], [§8.6][s8-6]). Error · build ·
+  collected. A child's name is collected over the component's child-naming
+  pass and thrown at once, as `ContainerMixed` is. A port's or a root input's
+  field is collected at placement, and every other name in the structure
+  walk. Component path, the `site`, the refused `name` and the `declaration`
+  that writes it ([D-511][d-511]). The site is `:child` (the declaration is the field
+  that names the child, `:children` for a `Group`), `:face` (`:input_wires`
+  or `:output_wires`), `:contract` (`:u_types` or `:y_types`), `:store`
+  (`:x_init`, `:s_init` or `:m_init`) or `:field`, a field the leaf walk
+  opens. A `:field` refusal also carries the `entry` that holds the field,
+  its dotted `position` in the entry's value and the `declared` type, and its
+  declaration is `:y_types`, `:root_input`, `:s_init` or `:m_init`. A value
+  refused as `IllegalPortType` or `IllegalStoreField` is not checked for
+  names. The message for an empty name keeps the hint that a bare port is
+  spelled by omitting the name ([D-437][d-437]).
 - **`FaceNameCollision`** ([§8.6][s8-6]). Error · build · collected. Assembly
   path, the colliding face names, the site. The site is `:assembly` for a
   name repeated among an assembly's input and output faces, and `:root` for
@@ -16536,8 +16575,10 @@ collection ([§9.2][s9-2], [D-250][d-250]).
   with the container field on the `sample_times` arm.
 - **`TransparentContainerUnknown`** ([§8.5][s8-5], [D-211][d-211]). Error ·
   build · collected as `ContainerMixed` is. Assembly path, its type, what
-  `transparent_container` returns, the type's container fields (the
-  list-in-hand).
+  `transparent_container` returns, the type's `NamedTuple` container fields
+  (the list-in-hand), and a `reason`, `:no_container` (the return names no
+  such field) or `:tuple` (it names a tuple container, the empty one
+  included, [D-511][d-511]).
 - **`TierUnreadable`** ([§8.2][s8-2]). Error · build ·
   collected. Component path, type, the primitive declarations found. A primitive
   declaring neither `x_init` nor `s_init`; the message spells the `nothing` a
@@ -17069,7 +17110,7 @@ diagnostic [kind](#g-kind).
 
 <a id="g-container-children"></a>**container children** — a `Tuple`/`NamedTuple` field whose elements are all
 [components](#g-component). It contributes them as children path-named `"field/1"` or
-`"field/key"`, or by bare key (`"1"` or `"key"`) where the field is declared
+`"field/key"`, or by bare key (`"key"`) where a `NamedTuple` field is declared
 name-transparent via `transparent_container`. It is transparent grouping, not
 an [assembly](#g-assembly): no [contract](#g-contract), no `local_wires`, no [rate scope](#g-rate-scope)
 ([§8.5][s8-5]).
@@ -17256,7 +17297,8 @@ entry ([§11.3][s11-3]); and [condition](#g-condition) entry ([§14.3][s14-3]).
 For a [primitive](#g-primitive) it is the port's own name, and a
 [bare contract's](#g-bare-contract) port wears the default face, `u` or `y`. For an [assembly](#g-assembly) it is a name declared in
 `input_wires` or `output_wires`, aliasing an interior port. Face names are
-opaque tokens, and the [periphery's](#g-periphery) write side speaks only face names
+opaque tokens, each a Julia identifier, and the [periphery's](#g-periphery)
+write side speaks only face names
 ([§8.6][s8-6], [§11.2][s11-2], [§14.4][s14-4]).
 
 <a id="g-feedthrough"></a>**feedthrough** — an instantaneous input→output dependence. **Structural
@@ -18744,7 +18786,6 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-415]: log.md#d-415--carry-the-operation-the-current-status-and-the-legal-statuses-in-servicelifecycle
 [d-416]: log.md#d-416--extend-the-caller-computable-escape-to-environment-queries
 [d-417]: log.md#d-417--never-let-a-trim-problem-author-the-environment
-[d-418]: log.md#d-418--match-a-face-selectors-head-against-the-levels-face-list
 [d-419]: log.md#d-419--refuse-two-taps-at-one-site-and-name-the-tier-of-a-tier-pinned-root-input
 [d-420]: log.md#d-420--admit-t0-only-beside-about
 [d-421]: log.md#d-421--translate-the-tolerances-into-each-backend-familys-stopping-language
@@ -18828,6 +18869,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-508]: log.md#d-508--value-a-singleton-type-by-its-one-instance-in-probe_values-chain
 [d-509]: log.md#d-509--convert-at-a-conditions-entry-only-what-the-stores-write-cannot-lift
 [d-510]: log.md#d-510--resolve-a-leaf-address-to-a-location-for-a-read-and-a-seed-alike
+[d-511]: log.md#d-511--make-every-declared-name-a-julia-identifier
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

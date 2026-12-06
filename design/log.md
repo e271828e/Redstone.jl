@@ -416,7 +416,7 @@ were derived.
 | [D-415][d-415] | Carry the operation, the current status and the legal statuses in `ServiceLifecycle` | ratified |
 | [D-416][d-416] | Extend the caller-computable escape to environment queries | ratified |
 | [D-417][d-417] | Never let a trim problem author the environment | ratified |
-| [D-418][d-418] | Match a face selector's head against the level's face list | ratified |
+| [D-418][d-418] | Match a face selector's head against the level's face list | superseded → [D-511][d-511] |
 | [D-419][d-419] | Refuse two taps at one site, and name the tier of a tier-pinned root input | ratified |
 | [D-420][d-420] | Admit `t0` only beside `about` | ratified |
 | [D-421][d-421] | Translate the tolerances into each backend family's stopping language | ratified |
@@ -509,6 +509,7 @@ were derived.
 | [D-508][d-508] | Value a singleton type by its one instance in `probe_value`'s chain | ratified |
 | [D-509][d-509] | Convert at a condition's entry only what the store's write cannot lift | ratified |
 | [D-510][d-510] | Resolve a leaf address to a location, for a read and a seed alike | ratified |
+| [D-511][d-511] | Make every declared name a Julia identifier | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -1741,6 +1742,11 @@ with dot-prefix *defaults* (convention, not law).
 Annotation (2026-10-29): a third invariant, a face name is never empty, an
 assembly face or a contract key alike; a bare contract's port has no face and
 is spelled by omitting the name ([D-436][d-436]).
+
+Annotation (2026-12-06): amended by [D-511][d-511]. A face name is a Julia identifier,
+an assembly face or a contract key alike, which folds the no-`/` and non-empty
+invariants into one test, refused as `IllegalName`. Uniqueness stands. The
+passthrough helpers' default separator is `_`, not the dot.
 
 ### D-047 — Stage widgets on interaction events, not every pass
 
@@ -8784,6 +8790,10 @@ evident, and nothing wants two.
   strictly more power than the defect calls for — naming is the flaw;
   discovery stays structural.
 
+Annotation (2026-12-06): amended by [D-511][d-511]. Only a `NamedTuple` container may
+be name-transparent, so the bare `"1"` goes and a tuple's elements keep their
+field segment, as `"field/1"`. Every child name is a Julia identifier.
+
 ### D-212 — Refuse the transparent bare key that shadows a sibling container field
 
 **Status.** ratified
@@ -12942,6 +12952,11 @@ followed by `.name` and `[k]` or `[k,l]` steps in any order.
   bare discrete struct, and the store selectors' leaf argument defaults to it
   ([D-435][d-435]).
 
+  Annotation (2026-12-06): amended by [D-511][d-511]. Every face name is a Julia
+  identifier, so on the face selectors the head is parsed as on the path
+  selectors, and a `Symbol` leaf is its string. The match of the annotation
+  of 2026-09-30 retires, and the decline of 2026-10-01 is reversed.
+
 - Each step is checked at resolution against the type resolved so far. A
   `.name` step needs an isbits struct with that field. An index step needs an
   `SArray`, with one index (linear) or one per dimension. A step never enters
@@ -12975,6 +12990,9 @@ followed by `.name` and `[k]` or `[k,l]` steps in any order.
   Annotation (2026-12-05): amended by [D-510][d-510]. A tuple's element is spelled
   `[i]`, so every name printed for a leaf whose field names are identifiers
   resolves as a leaf address.
+
+  Annotation (2026-12-06): amended by [D-511][d-511]. Every field name the walk opens is
+  an identifier, so every name printed for a leaf resolves.
 - Wiring stays port-granular ([§4.3][s4-3]). A consumer wanting less than a bundle
   destructures it, in its own stage or through an unbundling component that
   takes the bundle and publishes its fields, a candidate for [§13.7][s13-7]'s library.
@@ -17639,7 +17657,7 @@ new.
 
 ### D-418 — Match a face selector's head against the level's face list
 
-**Status.** ratified
+**Status.** superseded → [D-511][d-511]
 
 **Position.** On `get_input` and `get_face`, a binding's reads included, the
 head of a leaf address is matched against the level's face list rather than
@@ -18204,6 +18222,11 @@ and `failure`, and the failure kind is live. Faces come from each instance's own
 declarations, read as written, with a `Pinned` entry unwrapped and flagged, and
 the reader takes no tier and no scalar ([§13.9][s13-9]).
 
+Annotation (2026-12-06): amended by [D-511][d-511]. A face name is an identifier since
+[D-511][d-511], so the rejection of level-relative endpoints loses its reason that a
+face name may hold a dot. Its other reason stands, and so does the position,
+which [D-511][d-511] does not reopen.
+
 **Rejected.**
 - *Reading the descriptor as [D-257][d-257]'s rejected accessor:* an accessor binds
   the artifact's fields; the descriptor binds a format.
@@ -18690,6 +18713,9 @@ name sees an ordinary face. The bundled rulings:
   is `integrator.u` or `integrator.y`, so both helpers over a child bare on
   both sides collide on nothing, and `prefix = ""` labels the face `u` or
   `y` ([§8.8][s8-8]).
+
+  Annotation (2026-12-06): amended by [D-511][d-511]. The default separator is `_`, so
+  the default label is `integrator_u` or `integrator_y`.
 - A bare `u_types` at a primitive root is legal, the root input `u`,
   claimed, staged and traced by that name. `IllegalPortType`'s reason
   `:bare_at_root` retires. Both contracts bare at a primitive root are the
@@ -18710,6 +18736,11 @@ name sees an ordinary face. The bundled rulings:
   miss, its candidate list `u` or `y`. `port` with the name left out at a
   component whose output contract is named throws `ArgumentError`, the
   snapshot forms included, which read the shape off the layout.
+
+  Annotation (2026-12-06): amended by [D-511][d-511], which supersedes [D-418][d-418]. A face
+  selector parses its address, and a headless one takes the default face as
+  its head, which is then looked up as any face. A headless address with a
+  syntax error is `:leaf_syntax`, before the shape is read.
 - A bare `u` payload names the bare input. At an authoring level whose
   `u_types` is bare, `set(; u = 1.0)` names the face `u` and follows its
   export chain; `set` admits a bare `u` payload and refuses `nothing` alone,
@@ -22471,6 +22502,10 @@ A throw inside `init!` writes `:built`, the status of a fresh model ([D-441][d-4
 The reads after it explain the throw, through the state the plan applied and
 the cells the sweep wrote before it, so a read is refused at no status.
 
+Annotation (2026-12-06): amended by [D-511][d-511]. A face name is an identifier since
+[D-511][d-511], so the reason that a face name may hold a dot no longer holds. The
+position stands, and [D-511][d-511] does not reopen it.
+
 **Rejected.**
 - *`state` merged with `get_state`, and `signal` with a selector, by
   dispatch on the first argument:* a call that forgot its simulation would
@@ -24286,6 +24321,10 @@ seed both go through that location. The bundled rulings:
 - Every leaf the walk lays out has exactly one address. Every name the
   framework prints for a leaf whose field names are identifiers resolves
   as a leaf address. A tuple's element is spelled `[i]`.
+
+  Annotation (2026-12-06): amended by [D-511][d-511]. The build refuses a field name
+  that is no identifier, so every name the framework prints for a leaf
+  resolves, with no qualifier.
 - A seed site's identity is its location, so two spellings of one slot
   are one site.
 
@@ -24391,6 +24430,168 @@ condition's entry ([D-509][d-509]) and never reach a seed site.
 - *Superseded position — a seeded tap reaches its scalar through one
   index step at most and never a `.name` step ([D-424][d-424]):* the limit
   recorded what the code did, and its reason falls with the location.
+
+### D-511 — Make every declared name a Julia identifier
+
+**Status.** ratified
+
+**Position.** Every name the user declares, and an address or a path can
+mention, is a Julia identifier. The bundled rulings:
+
+- The rule covers a child name, a face, a contract key, a store key, and a
+  field of a value the leaf walk opens. The test is `Base.isidentifier` as
+  it stands, and the framework adds no rule of its own.
+- A tuple container's index is the one path segment that is no name. It
+  appears only behind its container's field, as `units/1`.
+- Only a `NamedTuple` container may be name-transparent. A tuple container
+  declared so is refused as `TransparentContainerUnknown` with reason
+  `:tuple`, an empty tuple included.
+- The face selectors parse their head, as the path selectors do, on every
+  reader that takes them, a binding's reads and a mounted read included.
+  The head is then looked up among the level's faces. A `Symbol` leaf is
+  its string. An unknown face is reported by its head, the level's faces in
+  hand. The headless form at a bare contract stays ([D-437][d-437]).
+- One diagnostic kind, `IllegalName`, refuses a name that is no identifier
+  at every site, and replaces `FaceNameIllegal`. It carries the component
+  path, a `site` of `:child`, `:face`, `:contract`, `:store` or `:field`,
+  the refused `name` and the `declaration` that writes it. A field of a
+  walked value also carries its `entry`, its dotted `position` and the
+  `declared` type. The message for an empty name keeps the hint that a bare
+  port is spelled by omitting the name.
+- The passthrough helpers' default separator is `_`. They check neither
+  `sep` nor `prefix`, and a label that is no identifier meets the face
+  check at build.
+- Every leaf has exactly one address, and every name the framework prints
+  for a leaf resolves as a leaf address.
+
+Supersedes [D-418][d-418]. Amends [D-046][d-046], [D-211][d-211], [D-276][d-276], [D-437][d-437] and [D-510][d-510].
+
+**Spec.** [§8.2][s8-2], [§8.5][s8-5], [§8.6][s8-6], [§8.8][s8-8], [§14.4][s14-4], [Appendix B][sB], [Appendix C][sC]
+
+**Rationale.** `leaf_names` prints a leaf's name by joining each field's
+name with `.` and each index as `[i]`, and it writes a field name verbatim.
+The parser splits an address at every `.` and `[` and requires each name to
+pass `Base.isidentifier`. [D-510][d-510] promised that every leaf has exactly one
+address and that every printed name resolves, and narrowed the second
+promise to leaves whose field names are identifiers. The tie broke on any
+other field name. A `NamedTuple`'s `Symbol("x.y")` inside `pose` printed
+`pose.x.y`, which the parser refused at `.x`, and `var"a b"` printed a name
+no selector parses. In `@NamedTuple{var"x.y"::Float64, x::@NamedTuple{y::Float64}}`
+both leaves printed `x.y`, the address resolved to the second, and nothing
+reported it.
+
+A name was read in three ways, and the build refused none. A face selector
+matched its head against the level's face list, the longest first ([D-418][d-418]),
+and a face name was an arbitrary string with no `/` ([D-046][d-046]). A path
+selector parsed its head as an identifier, and that head is a store key or
+a primitive's output port. A step parsed as an identifier. So a primitive's
+port was checked as a face and read as an identifier. An output port `a.b`
+built, and `get_output("c", "a.b")` was refused as an undeclared port `a`.
+A root face that starts with `.` or `[` could not be read at all. Where faces `pose` and `pose.v` both existed, the leaf `v[2]` of the
+face `pose` had no address through `get_output_face`. A `Group` child keyed
+`a b`, `a.b`, `1` or `a/b` built, the last with a path that reads as two
+segments.
+
+The user prefers coherence over permissiveness, and expects the limit not
+to bite in practice. The dot gets one meaning, a step into a value. An
+identifier cannot start with `.` or `[` and cannot be another name followed
+by steps, so the headless misreading and the shadowed leaf both go. A
+primitive's ports stay faces, under one rule. An address parses without a
+build in hand. Loosening after the release breaks nobody, and tightening
+does.
+
+`Base.isidentifier` is public on the Julia floor, 1.13. It admits `θ`,
+`x′`, `x!`, `a₊b` and keywords such as `end`, and refuses `true` and
+`false`. It refuses the empty name and a name holding `/`, so the no-`/` and
+non-empty invariants of [D-046][d-046] fold into the one test. Uniqueness across an
+assembly's two boundary declarations stands ([D-170][d-170]).
+
+The dotted faces lived in the tests, about sixty passthrough calls and
+twenty-five `var"..."` keys. The only passthrough calls in the examples and
+the tutorial pass `prefix = ""`, and every face they declare is an
+identifier. A dotted face cost `var"left.brake"` wherever faces key a
+`NamedTuple`, a condition's `u` first.
+
+A child name is a path segment, so it falls under the rule. A refused child
+name gives no child. The field name of a transparent container is no path
+segment and is not checked. A tuple's index names nothing, so it is the one
+segment that is no name, and it stands behind its field. A transparent
+tuple would put a bare index where a name goes, and its default face under
+the `_` separator would be `1_e`. The user would not have the framework
+refuse a combination of defaults, so the refusal meets the author's own
+declaration of transparency. [D-211][d-211] itself says the field segment earns its
+keep where the roster name informs, as in `"aircraft/2"`. An empty tuple
+declared transparent is refused too, since a parametric roster would
+otherwise pass at size zero and fail at size one.
+
+With every face an identifier, a face that is a prefix of the address and
+is followed by the end, a `.` or a `[` is exactly the parsed head. The match
+and the parse return the same head for every address the build admits, so
+the match retires with nothing lost. A headless face address with a syntax
+error is now `:leaf_syntax`, where it was `:port_shape`, since the path
+selectors parse first too. A parse failure names no face, as on a path
+selector. A value read is untouched. `signal` takes a name and no address,
+and looks it up whole ([D-488][d-488]).
+
+`IllegalName` sits in the family of `IllegalPortType` and
+`IllegalStoreField`. A type that is both unstorable and misnamed is refused
+as `IllegalPortType` alone, since placement keeps one refusal per entry. The
+refusal of a transparent tuple is a new reason on
+`TransparentContainerUnknown`, so that kind now refuses a container that is
+known and its name says less than it does. Its rename is left to the
+exported-name audit, which reviews the diagnostics' names together.
+
+The helpers' default labels are identifiers, since every child segment is
+an identifier or an index. A check of `sep` and `prefix` in the helper would
+be a second test of one name.
+
+The probes and the prototype are in `increments/20261206_identifier_names/`.
+
+**Rejected.**
+- *The least restrictive rule, identifiers for walked fields, store keys and
+  a primitive's output ports, and for a face any string that does not start
+  with `.` or `[` and is not another face followed by steps that resolve in
+  that face's type:* two rules for one concept, since a primitive's output
+  port would be an identifier and an assembly's face a free string, and a
+  type-aware check for the shadowing.
+- *A quoting form in the address grammar:* the user took the refusal, and
+  the discussion did not develop it.
+- *Loosening the parser to any name without `.` or `[`:* it would admit
+  `a b`, `1` and `true` to no one's use.
+- *Naming a transparent tuple's children `c1`, `c2`:* one element would be
+  spelled `units/1` in a named container and `c1` in a transparent one, the
+  framework would invent a name the author never wrote, and the letter
+  could collide with a real field.
+- *Keeping the dot as the passthrough default:* the policy forbids it.
+  [D-276][d-276]'s annotation of 2026-10-01 held that no other separator marks
+  grouping as the dot does beside an identifier's underscores. The loss is
+  taken as cosmetic. A face name is an opaque token, nothing parses the
+  prefix back out, and uniqueness is checked.
+- *Accepting an empty tuple declared transparent:* a parametric roster
+  would pass at size zero and fail at size one.
+- *A check of `sep` and `prefix` in the passthrough helpers:* a second test
+  of one name.
+- *One walk for the storable test and the name test:* it would change
+  `unstorable_position`'s three callers for no gain, and the two walks
+  already share their parts.
+- *Renaming `TransparentContainerUnknown` here:* the exported-name audit
+  reviews the diagnostics' names together.
+- *Superseded position — a face name is an arbitrary string, checked only
+  for `/`, emptiness and uniqueness ([D-046][d-046]):* the free string let a face
+  shadow a leaf, left a face that starts with `.` or `[` unreadable, and gave
+  a primitive's port two readings.
+- *Superseded position — a face selector's head matched against the level's
+  face list, the longest name first, and a `Symbol` naming the face whole
+  ([D-418][d-418]):* the match existed because a face name could hold a dot. It
+  equals the parse once every face is an identifier.
+- *Superseded position — the decline to reserve `.` in face names ([D-276][d-276]'s
+  annotation of 2026-10-01, [D-418][d-418]'s Rejected list):* it kept a build warning
+  addable after a release, which a reservation was not. The user ruled the
+  other way round, that loosening after the release breaks nobody and
+  tightening does.
+- *Superseded position — every printed name resolves only where the leaf's
+  field names are identifiers ([D-510][d-510]):* the build now refuses any other
+  field name.
 
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
@@ -24877,6 +25078,7 @@ condition's entry ([D-509][d-509]) and never reach a seed site.
 [d-508]: #d-508--value-a-singleton-type-by-its-one-instance-in-probe_values-chain
 [d-509]: #d-509--convert-at-a-conditions-entry-only-what-the-stores-write-cannot-lift
 [d-510]: #d-510--resolve-a-leaf-address-to-a-location-for-a-read-and-a-seed-alike
+[d-511]: #d-511--make-every-declared-name-a-julia-identifier
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property
