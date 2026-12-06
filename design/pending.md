@@ -169,18 +169,6 @@ breaking user code, and each may benefit from user feedback first.
   the entries carry beyond that. It follows the named ports' increment,
   whose record holds the finding as F7:
   `design/increments/20261203_named_ports/notes_named_ports.md`.
-- **A `tuple` kind in the descriptor** (§13.9, D-433). The descriptor
-  describes a tuple as a `struct` whose fields are `"1"` and `"2"`. Once
-  a tuple's element takes an index step, a leaf address spells it `[2]`,
-  and a client that composes an address from the descriptor's fields
-  writes `t.1`, which no selector takes. The user ruled on 2026-12-05 for
-  a new `tuple` kind over fields spelled `"[1]"`, R9 of
-  `design/increments/20261204_leaf_locations/notes_leaf_locations.md`.
-  Stage reached: the ruling is D-512, the marker
-  `{"kind": "tuple", "length": N}` and the format at version 4.0, and the
-  spec, the log, the writer, the schema and the test carry it. Left: the
-  inspector's reader at its next pin bump, which waits for this repo's
-  push.
 - **A function-typed field at depth of a root input** (§4.3, D-237,
   D-507). The leaf locations' cold reviewer saw such a root input refused
   as `IllegalPortType` with a message that calls the whole type an opaque
