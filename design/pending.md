@@ -12,6 +12,12 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
+- **The test suite's time and weight.** The audit is
+  `design/reports/20261206_test_suite_audit/`, and its section 7 holds the
+  order of work and the bar for pruning. Stage reached: the report is
+  committed as `77ce6e6b`. Next is the parallel runner, then the split of
+  `src/library.jl`, the allocation checks' rework, and pruning file by
+  file.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
