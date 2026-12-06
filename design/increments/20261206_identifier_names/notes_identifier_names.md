@@ -826,3 +826,17 @@ The commits between them hold this record alone.
   watch files there. What the record rests on is already in this folder.
 - No agent is running. A successor needs this file, the bullet and the
   tip's hash, and no transcript.
+
+## 25. The ratification, the push and the scratch, 2026-12-06
+
+The user approved the coordinator's rulings C1 to C19 as recorded, and
+the coordinator pushed master at `b12132b8`, sixteen commits from
+`b568b76e`. The worktrees `identifier_names`, `identifier_names_docs`,
+`identifier_names_fix` and `identifier_names_review` were removed after
+their uncommitted diffs were checked equal to `identifier_names.patch`,
+`code_map.patch`, `fix/identifier_names_fix.patch` and the docs commit
+`01d91bf2`. The review's worktree held none. Their prompts, notes, probes,
+mutants and watch files were deleted by explicit path, each kept file
+first checked equal to its copy in this folder. None of this unit's
+scratch is left, and the bullet of `../../pending.md` retires with this
+section.

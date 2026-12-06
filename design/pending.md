@@ -12,23 +12,6 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **Every declared name an identifier** (§8.5, §8.6, §14.4, D-046, D-211,
-  D-418, D-510). A `NamedTuple` port whose field name is `Symbol("x.y")`,
-  or a struct field declared `var"a b"`, builds and reads whole, and
-  `leaf_names` prints a name no selector parses. The user ruled on
-  2026-12-06 for one policy. A child name, a face, a contract key, a store
-  key and a field of a walked value are each a Julia identifier. The face
-  selectors parse their head as the path selectors do, the passthrough
-  helpers' default separator becomes `_`, and only a `NamedTuple`
-  container may be name-transparent. It supersedes D-418, amends D-046,
-  D-211 and D-276, and drops D-510's qualifier. It breaks user code, so it
-  lands ahead of the first release. Stage reached: the user delegated
-  the night of 2026-12-06. D-511 is ruled as `01d91bf2`, the code is
-  committed as `36ec1dba`, reviewed cold and fixed as `c33b7534`, and the
-  delta is verified, the gate green at 12283. Nothing is pushed. What is
-  left is the user's: the review of the coordinator's rulings C1 to C19,
-  the check of the arc's diff, and the push. The record is
-  `design/increments/20261206_identifier_names/notes_identifier_names.md`.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
