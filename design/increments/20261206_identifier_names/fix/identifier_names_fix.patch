@@ -1,0 +1,229 @@
+diff --git a/design/code_map.md b/design/code_map.md
+index 9e52911a..bf8b38b6 100644
+--- a/design/code_map.md
++++ b/design/code_map.md
+@@ -40,8 +40,8 @@ in the `src/model.jl` entry.
+ - Class by declaration shape `classify`, and `_contract`, which reads a
+   contract at nominal with its pins stripped (D-263).
+ - Children and containers, with their collision family. `_children` calls
+-  `_named_child!` on each child name, a keyed container's field name and each
+-  key, which refuses a name that is no identifier as `IllegalName` (§8.5,
++  `_named_child!` on each child name, each container's field name, a
++  transparent one's included, and each key, which refuses a name that is no identifier as `IllegalName` (§8.5,
+   D-511). `_check_transparent` refuses a tuple container as
+   `TransparentContainerUnknown` `:tuple`, and `_container_fields` lists the
+   `NamedTuple` containers alone (§8.5, D-211, D-511).
+diff --git a/src/assembly.jl b/src/assembly.jl
+index 4de6e6f5..f2fcab84 100644
+--- a/src/assembly.jl
++++ b/src/assembly.jl
+@@ -96,12 +96,12 @@ end
+ # data.
+ #
+ # One container field per type may be declared **name-transparent** (D-211), and
+-# its elements are then contributed under their bare keys — `"key"`, `"1"` —
++# its elements are then contributed under their bare keys — `"key"` —
+ # everywhere a child name appears. Naming is the only thing the declaration
+ # changes: the elements are the parent's children exactly as before, in the same
+ # declaration order, and the container keeps its transparency of contract. What
+ # pays for it is one declaration check — the declared symbol must name a
+-# container field — and a collision family in three arms: no two children may
++# `NamedTuple` container field — and a collision family in three arms: no two children may
+ # end up sharing a name, and the two collisions a bare key reaches that no child
+ # name can, its own field's name (which the rate declaration's sugar already
+ # spells) and a sibling container field's name, where that field contributes
+@@ -174,9 +174,11 @@ function _children(path::String, @nospecialize(comp))
+             end
+             bare = name === transparent_field
+             # A keyed container's field name is a segment of each child's path, and
+-            # a bare key is the child's whole name. An index is the one segment that
+-            # is no name, and appears only behind its field (§8.5, §6.1).
+-            bare || _named_child!(diags, path, name, name) || continue
++            # a bare key is the child's whole name. A transparent field's name is
++            # checked too, since the rate declaration's sugar keys on it (§8.7). An
++            # index is the one segment that is no name, and appears only behind its
++            # field (§8.5, §6.1).
++            _named_child!(diags, path, name, name) || continue
+             for (key, element) in zip(element_keys, elements)
+                 key isa Symbol && !_named_child!(diags, path, name, key) && continue
+                 contributor = "$(bare ? "name-transparent " : "")container field `$name`, element `$key`"
+@@ -209,9 +211,10 @@ function _children(path::String, @nospecialize(comp))
+     kids, fields
+ end
+ 
+-# A child name, or the field name a container's children are named under, is a
+-# path segment, and a path segment is an identifier (§8.5). Returns whether
+-# `name` is one; a name that is not names no child.
++# A child name, or the field name a keyed container's children are named under,
++# is a path segment, and a path segment is an identifier (§8.5). So is a
++# transparent container's field name, a sugar key (§8.7). Returns whether `name`
++# is one; a name that is not names no child.
+ function _named_child!(diags::Vector{Diagnostic}, path::String, field::Symbol, name::Symbol)
+     is_identifier(name) && return true
+     push!(diags, IllegalName(path = path, site = :child, name = String(name), declaration = field))
+@@ -382,8 +385,8 @@ Return the immediate child of an [assembly](@ref g-assembly) that `path` names.
+ `path`. The path names one child, by its field's name, plus a key segment where
+ the child is an element of a [container field](@ref g-container-children), as in
+ `"units/1"` or `"units/left"`. The elements of a container declared
+-name-transparent with [`transparent_container`](@ref) go by their bare keys,
+-`"1"` or `"left"`.
++name-transparent with [`transparent_container`](@ref) go by their bare keys, as
++`"left"`.
+ 
+ Declaration bodies such as [`input_wires`](@ref) call it to compute
+ [entries](@ref g-entry) from a child's [contract](@ref g-contract).
+diff --git a/src/diagnostics.jl b/src/diagnostics.jl
+index 8a2c573a..e7251e3f 100644
+--- a/src/diagnostics.jl
++++ b/src/diagnostics.jl
+@@ -708,11 +708,14 @@ function message(d::IllegalName)
+                "or `y_types`, its face then `u` or `y` (§8.6, D-437)"
+     tail = " is no Julia identifier, and every name a path or a leaf address can mention is one"
+     d.site === :child && d.name == String(d.declaration) &&
+-        return head * "the field `$(d.name)` holds a child, so its name is a path segment, " *
+-               "and `$(d.name)`$tail — rename the field (§8.5)"
++        return head * "the field `$(d.name)` holds a child or a container of children, and " *
++               "`$(d.name)`$tail — rename the field (§8.5)"
++    # A `Group`'s field `children` is one the author never wrote, so its key goes
++    # unqualified.
+     d.site === :child &&
+-        return head * "container field `$(d.declaration)` names a child `$(d.name)`, a path " *
+-               "segment, and `$(d.name)`$tail — rename the key (§8.5)"
++        return head * "the key `$(d.name)`" *
++               (d.declaration === :children ? "" : " of container field `$(d.declaration)`") *
++               " names a child, a path segment, and `$(d.name)`$tail — rename the key (§8.5)"
+     d.site === :face &&
+         return head * "`$(d.declaration)` declares the face `$(d.name)`, which$tail — join " *
+                "words with `_`, as the passthrough helpers' default separator does (§8.6, §8.8)"
+@@ -720,7 +723,8 @@ function message(d::IllegalName)
+         return head * (d.declaration === :root_input ? "root input `$(d.entry)`" :
+                        d.declaration === :y_types ? "port `$(d.entry)`" :
+                        "`$(d.declaration)` field `$(d.entry)`") *
+-               " holds $(d.declared), whose field `$(d.name)` at `$(d.position)`$tail — rename " *
++               " holds $(d.declared), whose field `$(d.name)`" *
++               (d.position == d.name ? "" : " at `$(d.position)`") * "$tail — rename " *
+                "the field (§8.2, §14.4)"
+     head * "`$(d.declaration)` declares the $(d.site === :store ? "store field" : "port") " *
+     "`$(d.name)`, which$tail (§8.2, §8.6, §14.4)"
+diff --git a/test/test_assembly.jl b/test/test_assembly.jl
+index 43efc42e..2ff3f7da 100644
+--- a/test/test_assembly.jl
++++ b/test/test_assembly.jl
+@@ -1730,6 +1730,20 @@ end
+ local_wires(::TransparentTuple) = ()
+ transparent_container(::TransparentTuple) = :units
+ 
++# A transparent field's own name, which the rate declaration's sugar keys on
++# (§8.7): one that reads as a path, and one with a space.
++struct SlashTransparent{U <: NamedTuple} <: AbstractComponent
++    var"a/b"::U
++end
++local_wires(::SlashTransparent) = ()
++transparent_container(::SlashTransparent) = Symbol("a/b")
++
++struct SpacedTransparent{U <: NamedTuple} <: AbstractComponent
++    var"my units"::U
++end
++local_wires(::SpacedTransparent) = ()
++transparent_container(::SpacedTransparent) = Symbol("my units")
++
+ struct OddContract <: AbstractComponent end
+ x_init(::OddContract) = nothing
+ u_types(::OddContract) = (var"a.b" = Float64, var"1" = Float64)
+@@ -1772,6 +1786,13 @@ function assembly_identifier_names()
+             d = only(diagnostics(failure(() -> build(model))))
+             @test d isa IllegalName && (d.site, d.name, d.declaration) == (:child, name, Symbol(name))
+         end
++        # A transparent field's name is no path segment, but the rate
++        # declaration's sugar keys on it (§8.7), so it is checked as a child's is.
++        named_units = (left = TickCounter(), right = TickCounter())
++        for (model, name) in ((SlashTransparent(named_units), "a/b"), (SpacedTransparent(named_units), "my units"))
++            d = only(diagnostics(failure(() -> build(model))))
++            @test d isa IllegalName && (d.path, d.site, d.name, d.declaration) == ("", :child, name, Symbol(name))
++        end
+         # A tuple container's index is the one segment that is no name, behind its field.
+         @test paths(build(TupleRoster((Gain(2.0), Gain(3.0)))).structure) == ["units/1", "units/2"]
+         # A transparent tuple would name its children by index alone, so the
+diff --git a/test/test_build.jl b/test/test_build.jl
+index 9862bef5..a095be08 100644
+--- a/test/test_build.jl
++++ b/test/test_build.jl
+@@ -2991,6 +2991,12 @@ y_types(::OddModeValue) = (y = Float64,)
+ y_state(::OddModeValue, _) = (y = 0.0,)
+ x_deriv(::OddModeValue, _) = (q = 0.0,)
+ 
++struct OddStoreKey <: AbstractComponent end              # a misnamed key over a misnamed field
++s_init(::OddStoreKey) = (var"q r" = OddField(1, 2),)
++y_types(::OddStoreKey) = (n = Int,)
++y_state(::OddStoreKey, _) = (n = 1,)
++s_update(::OddStoreKey, (; s)) = s
++
+ function build_field_names()
+     @testset "every field a walked value opens is an identifier, refused with its position (§8.2, §14.4)" begin
+         named(d) = (d.path, d.site, d.name, d.declaration, d.entry, d.position)
+@@ -3013,6 +3019,9 @@ function build_field_names()
+         @test d isa IllegalName && named(d) == ("", :field, "x.y", :s_init, :st, "inner.x.y")
+         d = only(diagnostics(failure(() -> build(OddModeValue()))))
+         @test d isa IllegalName && named(d) == ("", :field, "x.y", :m_init, :m, "x.y")
++        # A store entry refused for its key is not walked for its fields.
++        d = only(diagnostics(failure(() -> build(OddStoreKey()))))
++        @test d isa IllegalName && named(d) == ("", :store, "q r", :s_init, nothing, nothing)
+     end
+ end
+ 
+diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
+index b3c5fc34..efe8c647 100644
+--- a/test/test_diagnostics.jl
++++ b/test/test_diagnostics.jl
+@@ -1087,12 +1087,16 @@ function diagnostics_kind_set()
+               "spelled by omitting the name, one type as the whole `u_types` or `y_types`, its face " *
+               "then `u` or `y` (§8.6, D-437)"
+         no_identifier = " is no Julia identifier, and every name a path or a leaf address can mention is one"
++        # A `Group` key goes unqualified, and a keyed container's key names its field.
+         @test message(IllegalName(path = "", site = :child, name = "a b", declaration = :children)) ==
+-              "the root component: container field `children` names a child `a b`, a path segment, " *
++              "the root component: the key `a b` names a child, a path segment, " *
+               "and `a b`$no_identifier — rename the key (§8.5)"
++        @test message(IllegalName(path = "a", site = :child, name = "a.b", declaration = :units)) ==
++              "`a`: the key `a.b` of container field `units` names a child, a path segment, " *
++              "and `a.b`$no_identifier — rename the key (§8.5)"
+         @test message(IllegalName(path = "a", site = :child, name = "my gain",
+                                   declaration = Symbol("my gain"))) ==
+-              "`a`: the field `my gain` holds a child, so its name is a path segment, and " *
++              "`a`: the field `my gain` holds a child or a container of children, and " *
+               "`my gain`$no_identifier — rename the field (§8.5)"
+         @test message(IllegalName(path = "a", site = :face, name = "l.b", declaration = :input_wires)) ==
+               "`a`: `input_wires` declares the face `l.b`, which$no_identifier — join words with " *
+@@ -1108,6 +1112,10 @@ function diagnostics_kind_set()
+                   "`c`: $holder holds Float64, whose field `x.y` at `inner.x.y`$no_identifier — " *
+                   "rename the field (§8.2, §14.4)"
+         end
++        # A field at the top of its entry's value is not given its position twice.
++        @test message(IllegalName(path = "c", site = :field, name = "x.y", declaration = :y_types,
++                                  entry = :p, position = "x.y", declared = Float64)) ==
++              "`c`: port `p` holds Float64, whose field `x.y`$no_identifier — rename the field (§8.2, §14.4)"
+         @test startswith(message(FaceNameCollision(path = "", faces = ["u"], site = :root)),
+                          "the root component: face name(s) u appear twice — ")
+         # A bare `Pair` is written back as the one-entry tuple, and every other
+diff --git a/test/test_readers.jl b/test/test_readers.jl
+index c6676d92..c05256b3 100644
+--- a/test/test_readers.jl
++++ b/test/test_readers.jl
+@@ -739,8 +739,15 @@ function test_readers()
+         @test d isa ReadResolution && d.reason === :no_such_field && d.field === :att_theta && d.step == ".x"
+         d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(v = get_output_face("1st.x"))))))
+         @test d isa ReadResolution && d.reason === :leaf_syntax && d.step == "1st" && d.field === nothing
+-        # No face is matched by prefix: the matcher is gone with its longest-wins rule.
+-        @test !isdefined(Redstone, :match_leaf) && !isdefined(Redstone, :match_face)
++        # A headless address is parsed first too, so its syntax error is the
++        # syntax's at a named contract, never the shape's, and at a bare one it
++        # never reads the whole port.
++        bare_root = Model(BareScale(); Δt_frame = 1//10)
++        for (read_set, model_build) in ((at("c", reads(a = get_output_face(".1"))), sim.model.deployment.build),
++                                        (reads(a = get_output_face(".1")), bare_root.deployment.build))
++            d = only(diagnostics(failure(() -> _compile_reads(read_set, model_build))))
++            @test d isa ReadResolution && d.reason === :leaf_syntax && d.field === nothing
++        end
+     end
+ 
+     @testset "every printed leaf name, joined to its head, resolves to that leaf (§14.4, D-510, D-511)" begin

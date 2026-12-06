@@ -739,8 +739,15 @@ function test_readers()
         @test d isa ReadResolution && d.reason === :no_such_field && d.field === :att_theta && d.step == ".x"
         d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(v = get_output_face("1st.x"))))))
         @test d isa ReadResolution && d.reason === :leaf_syntax && d.step == "1st" && d.field === nothing
-        # No face is matched by prefix: the matcher is gone with its longest-wins rule.
-        @test !isdefined(Redstone, :match_leaf) && !isdefined(Redstone, :match_face)
+        # A headless address is parsed first too, so its syntax error is the
+        # syntax's at a named contract, never the shape's, and at a bare one it
+        # never reads the whole port.
+        bare_root = Model(BareScale(); Δt_frame = 1//10)
+        for (read_set, model_build) in ((at("c", reads(a = get_output_face(".1"))), sim.model.deployment.build),
+                                        (reads(a = get_output_face(".1")), bare_root.deployment.build))
+            d = only(diagnostics(failure(() -> _compile_reads(read_set, model_build))))
+            @test d isa ReadResolution && d.reason === :leaf_syntax && d.field === nothing
+        end
     end
 
     @testset "every printed leaf name, joined to its head, resolves to that leaf (§14.4, D-510, D-511)" begin

@@ -2991,6 +2991,12 @@ y_types(::OddModeValue) = (y = Float64,)
 y_state(::OddModeValue, _) = (y = 0.0,)
 x_deriv(::OddModeValue, _) = (q = 0.0,)
 
+struct OddStoreKey <: AbstractComponent end              # a misnamed key over a misnamed field
+s_init(::OddStoreKey) = (var"q r" = OddField(1, 2),)
+y_types(::OddStoreKey) = (n = Int,)
+y_state(::OddStoreKey, _) = (n = 1,)
+s_update(::OddStoreKey, (; s)) = s
+
 function build_field_names()
     @testset "every field a walked value opens is an identifier, refused with its position (§8.2, §14.4)" begin
         named(d) = (d.path, d.site, d.name, d.declaration, d.entry, d.position)
@@ -3013,6 +3019,9 @@ function build_field_names()
         @test d isa IllegalName && named(d) == ("", :field, "x.y", :s_init, :st, "inner.x.y")
         d = only(diagnostics(failure(() -> build(OddModeValue()))))
         @test d isa IllegalName && named(d) == ("", :field, "x.y", :m_init, :m, "x.y")
+        # A store entry refused for its key is not walked for its fields.
+        d = only(diagnostics(failure(() -> build(OddStoreKey()))))
+        @test d isa IllegalName && named(d) == ("", :store, "q r", :s_init, nothing, nothing)
     end
 end
 

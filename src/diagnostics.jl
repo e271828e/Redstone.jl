@@ -708,11 +708,14 @@ function message(d::IllegalName)
                "or `y_types`, its face then `u` or `y` (§8.6, D-437)"
     tail = " is no Julia identifier, and every name a path or a leaf address can mention is one"
     d.site === :child && d.name == String(d.declaration) &&
-        return head * "the field `$(d.name)` holds a child, so its name is a path segment, " *
-               "and `$(d.name)`$tail — rename the field (§8.5)"
+        return head * "the field `$(d.name)` holds a child or a container of children, and " *
+               "`$(d.name)`$tail — rename the field (§8.5)"
+    # A `Group`'s field `children` is one the author never wrote, so its key goes
+    # unqualified.
     d.site === :child &&
-        return head * "container field `$(d.declaration)` names a child `$(d.name)`, a path " *
-               "segment, and `$(d.name)`$tail — rename the key (§8.5)"
+        return head * "the key `$(d.name)`" *
+               (d.declaration === :children ? "" : " of container field `$(d.declaration)`") *
+               " names a child, a path segment, and `$(d.name)`$tail — rename the key (§8.5)"
     d.site === :face &&
         return head * "`$(d.declaration)` declares the face `$(d.name)`, which$tail — join " *
                "words with `_`, as the passthrough helpers' default separator does (§8.6, §8.8)"
@@ -720,7 +723,8 @@ function message(d::IllegalName)
         return head * (d.declaration === :root_input ? "root input `$(d.entry)`" :
                        d.declaration === :y_types ? "port `$(d.entry)`" :
                        "`$(d.declaration)` field `$(d.entry)`") *
-               " holds $(d.declared), whose field `$(d.name)` at `$(d.position)`$tail — rename " *
+               " holds $(d.declared), whose field `$(d.name)`" *
+               (d.position == d.name ? "" : " at `$(d.position)`") * "$tail — rename " *
                "the field (§8.2, §14.4)"
     head * "`$(d.declaration)` declares the $(d.site === :store ? "store field" : "port") " *
     "`$(d.name)`, which$tail (§8.2, §8.6, §14.4)"

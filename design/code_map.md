@@ -40,8 +40,8 @@ in the `src/model.jl` entry.
 - Class by declaration shape `classify`, and `_contract`, which reads a
   contract at nominal with its pins stripped (D-263).
 - Children and containers, with their collision family. `_children` calls
-  `_named_child!` on each child name, a keyed container's field name and each
-  key, which refuses a name that is no identifier as `IllegalName` (§8.5,
+  `_named_child!` on each child name, each container's field name, a
+  transparent one's included, and each key, which refuses a name that is no identifier as `IllegalName` (§8.5,
   D-511). `_check_transparent` refuses a tuple container as
   `TransparentContainerUnknown` `:tuple`, and `_container_fields` lists the
   `NamedTuple` containers alone (§8.5, D-211, D-511).

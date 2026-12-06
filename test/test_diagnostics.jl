@@ -1087,12 +1087,16 @@ function diagnostics_kind_set()
               "spelled by omitting the name, one type as the whole `u_types` or `y_types`, its face " *
               "then `u` or `y` (§8.6, D-437)"
         no_identifier = " is no Julia identifier, and every name a path or a leaf address can mention is one"
+        # A `Group` key goes unqualified, and a keyed container's key names its field.
         @test message(IllegalName(path = "", site = :child, name = "a b", declaration = :children)) ==
-              "the root component: container field `children` names a child `a b`, a path segment, " *
+              "the root component: the key `a b` names a child, a path segment, " *
               "and `a b`$no_identifier — rename the key (§8.5)"
+        @test message(IllegalName(path = "a", site = :child, name = "a.b", declaration = :units)) ==
+              "`a`: the key `a.b` of container field `units` names a child, a path segment, " *
+              "and `a.b`$no_identifier — rename the key (§8.5)"
         @test message(IllegalName(path = "a", site = :child, name = "my gain",
                                   declaration = Symbol("my gain"))) ==
-              "`a`: the field `my gain` holds a child, so its name is a path segment, and " *
+              "`a`: the field `my gain` holds a child or a container of children, and " *
               "`my gain`$no_identifier — rename the field (§8.5)"
         @test message(IllegalName(path = "a", site = :face, name = "l.b", declaration = :input_wires)) ==
               "`a`: `input_wires` declares the face `l.b`, which$no_identifier — join words with " *
@@ -1108,6 +1112,10 @@ function diagnostics_kind_set()
                   "`c`: $holder holds Float64, whose field `x.y` at `inner.x.y`$no_identifier — " *
                   "rename the field (§8.2, §14.4)"
         end
+        # A field at the top of its entry's value is not given its position twice.
+        @test message(IllegalName(path = "c", site = :field, name = "x.y", declaration = :y_types,
+                                  entry = :p, position = "x.y", declared = Float64)) ==
+              "`c`: port `p` holds Float64, whose field `x.y`$no_identifier — rename the field (§8.2, §14.4)"
         @test startswith(message(FaceNameCollision(path = "", faces = ["u"], site = :root)),
                          "the root component: face name(s) u appear twice — ")
         # A bare `Pair` is written back as the one-entry tuple, and every other

@@ -1730,6 +1730,20 @@ end
 local_wires(::TransparentTuple) = ()
 transparent_container(::TransparentTuple) = :units
 
+# A transparent field's own name, which the rate declaration's sugar keys on
+# (§8.7): one that reads as a path, and one with a space.
+struct SlashTransparent{U <: NamedTuple} <: AbstractComponent
+    var"a/b"::U
+end
+local_wires(::SlashTransparent) = ()
+transparent_container(::SlashTransparent) = Symbol("a/b")
+
+struct SpacedTransparent{U <: NamedTuple} <: AbstractComponent
+    var"my units"::U
+end
+local_wires(::SpacedTransparent) = ()
+transparent_container(::SpacedTransparent) = Symbol("my units")
+
 struct OddContract <: AbstractComponent end
 x_init(::OddContract) = nothing
 u_types(::OddContract) = (var"a.b" = Float64, var"1" = Float64)
@@ -1771,6 +1785,13 @@ function assembly_identifier_names()
         for (model, name) in ((VarChild(), "my counter"), (VarRoster(), "my units"))
             d = only(diagnostics(failure(() -> build(model))))
             @test d isa IllegalName && (d.site, d.name, d.declaration) == (:child, name, Symbol(name))
+        end
+        # A transparent field's name is no path segment, but the rate
+        # declaration's sugar keys on it (§8.7), so it is checked as a child's is.
+        named_units = (left = TickCounter(), right = TickCounter())
+        for (model, name) in ((SlashTransparent(named_units), "a/b"), (SpacedTransparent(named_units), "my units"))
+            d = only(diagnostics(failure(() -> build(model))))
+            @test d isa IllegalName && (d.path, d.site, d.name, d.declaration) == ("", :child, name, Symbol(name))
         end
         # A tuple container's index is the one segment that is no name, behind its field.
         @test paths(build(TupleRoster((Gain(2.0), Gain(3.0)))).structure) == ["units/1", "units/2"]

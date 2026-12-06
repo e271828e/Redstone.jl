@@ -1,0 +1,7 @@
+== r_headless_syntax_old_order (readers) exit 1 RED
+  a face selector parses its head, as a path selector does (§14.4, D-276, D-511): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_fix/test/test_readers.jl:749
+  a face selector parses its head, as a path selector does (§14.4, D-276, D-511): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_fix/test/test_readers.jl:691
+== transparent_field_exempt (assembly) exit 1 RED
+  every declared name is an identifier, refused at build as `IllegalName` (§8.2, §8.5, §8.6): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_fix/test/test_assembly.
+== r_store_key_no_continue (build) exit 1 RED
+  every field a walked value opens is an identifier, refused with its position (§8.2, §14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_fix/test/test_build.jl:

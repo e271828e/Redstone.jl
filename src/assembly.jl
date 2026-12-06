@@ -96,12 +96,12 @@ end
 # data.
 #
 # One container field per type may be declared **name-transparent** (D-211), and
-# its elements are then contributed under their bare keys — `"key"`, `"1"` —
+# its elements are then contributed under their bare keys — `"key"` —
 # everywhere a child name appears. Naming is the only thing the declaration
 # changes: the elements are the parent's children exactly as before, in the same
 # declaration order, and the container keeps its transparency of contract. What
 # pays for it is one declaration check — the declared symbol must name a
-# container field — and a collision family in three arms: no two children may
+# `NamedTuple` container field — and a collision family in three arms: no two children may
 # end up sharing a name, and the two collisions a bare key reaches that no child
 # name can, its own field's name (which the rate declaration's sugar already
 # spells) and a sibling container field's name, where that field contributes
@@ -174,9 +174,11 @@ function _children(path::String, @nospecialize(comp))
             end
             bare = name === transparent_field
             # A keyed container's field name is a segment of each child's path, and
-            # a bare key is the child's whole name. An index is the one segment that
-            # is no name, and appears only behind its field (§8.5, §6.1).
-            bare || _named_child!(diags, path, name, name) || continue
+            # a bare key is the child's whole name. A transparent field's name is
+            # checked too, since the rate declaration's sugar keys on it (§8.7). An
+            # index is the one segment that is no name, and appears only behind its
+            # field (§8.5, §6.1).
+            _named_child!(diags, path, name, name) || continue
             for (key, element) in zip(element_keys, elements)
                 key isa Symbol && !_named_child!(diags, path, name, key) && continue
                 contributor = "$(bare ? "name-transparent " : "")container field `$name`, element `$key`"
@@ -209,9 +211,10 @@ function _children(path::String, @nospecialize(comp))
     kids, fields
 end
 
-# A child name, or the field name a container's children are named under, is a
-# path segment, and a path segment is an identifier (§8.5). Returns whether
-# `name` is one; a name that is not names no child.
+# A child name, or the field name a keyed container's children are named under,
+# is a path segment, and a path segment is an identifier (§8.5). So is a
+# transparent container's field name, a sugar key (§8.7). Returns whether `name`
+# is one; a name that is not names no child.
 function _named_child!(diags::Vector{Diagnostic}, path::String, field::Symbol, name::Symbol)
     is_identifier(name) && return true
     push!(diags, IllegalName(path = path, site = :child, name = String(name), declaration = field))
@@ -382,8 +385,8 @@ Return the immediate child of an [assembly](@ref g-assembly) that `path` names.
 `path`. The path names one child, by its field's name, plus a key segment where
 the child is an element of a [container field](@ref g-container-children), as in
 `"units/1"` or `"units/left"`. The elements of a container declared
-name-transparent with [`transparent_container`](@ref) go by their bare keys,
-`"1"` or `"left"`.
+name-transparent with [`transparent_container`](@ref) go by their bare keys, as
+`"left"`.
 
 Declaration bodies such as [`input_wires`](@ref) call it to compute
 [entries](@ref g-entry) from a child's [contract](@ref g-contract).
