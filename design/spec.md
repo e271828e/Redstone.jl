@@ -13090,7 +13090,7 @@ as the projection still conforms. The writer lives in the core, beside the
 artifacts, so the core's own suite catches a refactor that would break it.
 
 **Every descriptor is one object with a header and one body** ([D-432][d-432]). The
-header holds `format_version`, an object `{"major": 3, "minor": 0}`
+header holds `format_version`, an object `{"major": 4, "minor": 0}`
 independent of Redstone's version; `redstone_version`, a string for
 information only; `kind`, `"build"`, `"deployment"` or `"failure"`
 ([D-434][d-434]); and optionally `name`, a label for the model that a writer outside
@@ -13106,11 +13106,14 @@ as of that release, and the two bump rules bind from then. The released page
 is the first reader that a commit to the core cannot keep in step. Until
 then the schema requires each section the format gains, and a reader keeps
 no path for an older file. That release has been made, and the rules bind.
-**The format stands at version 3.0, which adds `no_feedthrough` to a
-primitive's input face** ([D-500][d-500]). A reader of version 2.0 derives
-the feedthrough edges from the stage lists alone. It would accept the file
-and draw edges into marked faces, so the bump is major. Version 2.0 dropped
-the cycle's verdict, its dead hops and its tracing modes ([D-493][d-493]).
+**The format stands at version 4.0, which gives a tuple a kind marker of
+its own** ([D-512][d-512]). A reader of version 3.0 knows no `tuple` kind. It would
+accept the file and read a tuple as an opaque value, so the bump is major.
+Version 3.0 added `no_feedthrough` to a primitive's input face
+([D-500][d-500]). A reader of version 2.0 derives the feedthrough edges from
+the stage lists alone, and would draw edges into marked faces. Version 2.0
+dropped the cycle's verdict, its dead hops and its tracing modes
+([D-493][d-493]).
 
 **The descriptor carries every fact `show` prints of a `Build` or a
 `Deployment`, or the facts from which a client derives it exactly, and no
@@ -13257,18 +13260,26 @@ matches, tested in this order because `Bool` is an `Integer`:
 | `T <: Real` | `{"kind": "number"}` |
 | `T <: SArray` the leaf walk opens | `{"kind": "vector", "shape": […], "element": …}`, the element's marker recursing |
 | `T <: Function`, or a field handle, a concrete immutable type that is not isbits ([D-237][d-237]) | `{"kind": "opaque"}` |
+| an isbits tuple with elements | `{"kind": "tuple", "length": …}`, the element count |
 | an isbits `NamedTuple` or struct with fields | `{"kind": "struct", "fields": […]}`, the field names |
 | anything else | `{"kind": "opaque"}` |
 
 The `struct` row is a value the leaf walk opens ([§4.3][s4-3]), and `fields` is
 its first level; the function-valued signals and field handles of [§4.4][s4-4]
-are opaque by the row above it, the walk's own cut ([D-433][d-433], [D-507][d-507]). A static
+are opaque by the row above it, the walk's own cut ([D-433][d-433], [D-507][d-507]).
+**A tuple the leaf walk opens takes the `tuple` row, and `length` is its
+element count** ([D-512][d-512]). A [leaf address](#g-leaf-address) (the string that
+names one leaf of a port) reaches a tuple's element by an index step, `[2]`
+for the second, and no selector takes a position spelled as a field name
+([§14.4][s14-4]). A client composes the steps from 1 to `length`. The marker describes
+no element, as `fields` describes no field. An empty tuple is opaque, as a
+struct with no fields is. A tuple that holds an element that is not isbits
+is opaque by the row above the `tuple` row. A static
 array that is no `SArray`, such as a `FieldVector` subtype, takes the row the
 walk gives any struct ([D-507][d-507]). `String`,
 `Any` and an abstract declaration no row matches are opaque too, and an
 abstract declaration a row matches, `AbstractFloat`, takes that row. Three
-edges of the table ([D-433][d-433]): a tuple is a struct whose `fields` are its
-positions, `"1"`, `"2"`; an `SArray` whose size is a free parameter and an
+edges of the table ([D-433][d-433]): an `SArray` whose size is a free parameter and an
 abstract `Enum` are opaque, having no shape and no instances to carry; an
 `SArray` of elements that are not isbits is opaque, since the walk stores it
 whole ([D-507][d-507]); and a type's locations include a declaration method it inherits from an abstract
@@ -18336,8 +18347,8 @@ payload, never on message text ([§13.2][s13-2]). Not a [component](#g-component
 
 <a id="g-kind-marker"></a>**kind marker** — the small object beside a [primitive](#g-primitive)
 [face's](#g-face) printed type in a [descriptor](#g-descriptor), telling a client with no Julia what the
-type is: boolean, enum, symbol, integer, float, number, vector, struct or
-opaque, each with the fields it needs ([§13.9][s13-9]). Not a diagnostic's
+type is: boolean, enum, symbol, integer, float, number, vector, tuple, struct
+or opaque, each with the fields it needs ([§13.9][s13-9]). Not a diagnostic's
 [kind](#g-kind).
 
 <a id="g-payload"></a>**payload** — the structured data a diagnostic carries beside its [kind](#g-kind):
@@ -18875,6 +18886,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-509]: log.md#d-509--convert-at-a-conditions-entry-only-what-the-stores-write-cannot-lift
 [d-510]: log.md#d-510--resolve-a-leaf-address-to-a-location-for-a-read-and-a-seed-alike
 [d-511]: log.md#d-511--make-every-declared-name-a-julia-identifier
+[d-512]: log.md#d-512--give-a-tuple-a-kind-marker-of-its-own-carrying-its-length
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

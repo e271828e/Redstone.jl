@@ -174,10 +174,13 @@ breaking user code, and each may benefit from user feedback first.
   a tuple's element takes an index step, a leaf address spells it `[2]`,
   and a client that composes an address from the descriptor's fields
   writes `t.1`, which no selector takes. The user ruled on 2026-12-05 for
-  a new `tuple` kind over fields spelled `"[1]"`. It changes the format
-  the inspector reads, so it takes a ruling beside D-433 and the
-  inspector's reader with it. The ruling is R9 of
+  a new `tuple` kind over fields spelled `"[1]"`, R9 of
   `design/increments/20261204_leaf_locations/notes_leaf_locations.md`.
+  Stage reached: the ruling is D-512, the marker
+  `{"kind": "tuple", "length": N}` and the format at version 4.0, and the
+  spec and the log carry it. Left: the writer, the schema and the test,
+  which still give the `struct` marker at version 3.0, then the
+  inspector's reader at its next pin bump.
 - **A function-typed field at depth of a root input** (§4.3, D-237,
   D-507). The leaf locations' cold reviewer saw such a root input refused
   as `IllegalPortType` with a message that calls the whole type an opaque
