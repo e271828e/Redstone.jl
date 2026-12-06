@@ -12,6 +12,20 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
+- **Every declared name an identifier** (§8.5, §8.6, §14.4, D-046, D-211,
+  D-418, D-510). A `NamedTuple` port whose field name is `Symbol("x.y")`,
+  or a struct field declared `var"a b"`, builds and reads whole, and
+  `leaf_names` prints a name no selector parses. The user ruled on
+  2026-12-06 for one policy. A child name, a face, a contract key, a store
+  key and a field of a walked value are each a Julia identifier. The face
+  selectors parse their head as the path selectors do, the passthrough
+  helpers' default separator becomes `_`, and only a `NamedTuple`
+  container may be name-transparent. It supersedes D-418, amends D-046,
+  D-211 and D-276, and drops D-510's qualifier. It breaks user code, so it
+  lands ahead of the first release. Stage reached: the rulings are
+  recorded, the user delegated the night of 2026-12-06, and the prototype
+  is launched. The record is
+  `design/increments/20261206_identifier_names/notes_identifier_names.md`.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
@@ -178,20 +192,6 @@ breaking user code, and each may benefit from user feedback first.
   the inspector reads, so it takes a ruling beside D-433 and the
   inspector's reader with it. The ruling is R9 of
   `design/increments/20261204_leaf_locations/notes_leaf_locations.md`.
-- **Every declared name an identifier** (§8.5, §8.6, §14.4, D-046, D-211,
-  D-418, D-510). A `NamedTuple` port whose field name is `Symbol("x.y")`,
-  or a struct field declared `var"a b"`, builds and reads whole, and
-  `leaf_names` prints a name no selector parses. The user ruled on
-  2026-12-06 for one policy. A child name, a face, a contract key, a store
-  key and a field of a walked value are each a Julia identifier. The face
-  selectors parse their head as the path selectors do, the passthrough
-  helpers' default separator becomes `_`, and only a `NamedTuple`
-  container may be name-transparent. It supersedes D-418, amends D-046,
-  D-211 and D-276, and drops D-510's qualifier. Stage reached: the rulings
-  are recorded and no prototype is launched. The record is
-  `design/increments/20261206_identifier_names/notes_identifier_names.md`.
-  It breaks user code, so it belongs in the work order ahead of the first
-  release, and the user has not placed it there yet.
 - **A function-typed field at depth of a root input** (§4.3, D-237,
   D-507). The leaf locations' cold reviewer saw such a root input refused
   as `IllegalPortType` with a message that calls the whole type an opaque

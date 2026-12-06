@@ -237,3 +237,104 @@ Each ran from the repository root as `julia --project=. <probe>`, on Julia
 - `probes/probe_children.jl`: a transparent and a named tuple container,
   and `Group` children keyed `a b`, `a/b`, `1`, `a.b` and the empty
   name, each with the passthrough default.
+
+## 9. What the prototype must show
+
+The coordinator's own list, drawn from sections 2 and 3 on 2026-12-06 by
+the session `identifiers`. No ruling stands behind it beyond R1 to R8, and
+the readings round may change it. Section 3 is the working shape.
+
+**The test.**
+
+- One predicate decides every name, `Base.isidentifier`. No site carries
+  a test of its own.
+
+**The refusals.** Each is raised at build, collected with the others of
+its pass (§13.1), under the one kind of R4.
+
+- A child name that is no identifier: a `Group` key, a key of a
+  `NamedTuple` container, and a field declared `var"..."` that holds a
+  component or a container. The cases `a b`, `a/b`, `a.b`, `1` and
+  `true`.
+- A face of an assembly, on either side, and a root face.
+- A contract key of `u_types` and of `y_types`.
+- A store key of `x_init`, of `s_init` and of `m_init`.
+- A field of a walked value, with its dotted position: in an output port,
+  in a root input, in an `s` value and in an `m` value; at depth; inside
+  an `SArray` of structs and inside a tuple.
+- A field inside an opaque leaf is not looked at, so a handle with such a
+  field builds.
+- The `/` and the empty name are refused under the same kind, and the
+  empty name's message keeps the bare-port hint.
+- A name-transparent tuple container is refused at its declaration.
+- An index segment behind a container's field, `units/1`, builds as on
+  master.
+
+**The readers.**
+
+- `get_input_face` and `get_output_face` parse their head. An unknown
+  face is reported by its head, with the faces in hand. A `Symbol` leaf
+  is its string.
+- The headless form at a bare contract reads as on master.
+- A mounted read, a binding's read and a tap go through the same parse.
+- Nothing in `src/` matches a face by prefix. `match_leaf` and
+  `match_face` are gone.
+- D-510's promise holds with no qualifier. Over the fixture models, the
+  printed name of every leaf of every port, root input and store, joined
+  to its head, resolves through its selector to that leaf.
+
+**The passthrough helpers.**
+
+- The default labels `"aircraft"`'s face `δe` as `aircraft_δe`, a bare
+  input as `integrator_u`, and `"units/1"`'s face `e` as `units_1_e`.
+- An explicit `prefix` and `sep` are used verbatim, and `prefix = ""`
+  reads as on master.
+
+**What still builds.**
+
+- Names such as `θ`, `x′`, `ω_eb_b`, `x!` and `a₊b`, at every site.
+- The library, the examples package with its tests, the README's quick
+  start and the docstrings' doctests, with no edit beyond the docstrings
+  section 3 names.
+- The precompile workload.
+
+**Measurements.**
+
+- The first build of a fresh process, through the real entry point,
+  against the tip.
+- The allocation testsets stay as they are. No evaluation path changes.
+
+**Mutants.** Each turns a named test red.
+
+- The test dropped at one site, once per site: the child names, the
+  faces, the contract keys, the store keys, and the walked fields of a
+  port, a root input, an `s` value and an `m` value.
+- The walker stops at the first level.
+- The walker opens an opaque leaf.
+- The predicate loosened to any name without `.`, `[` or `/`.
+- The transparency check dropped for a tuple.
+- The default separator put back to the dot.
+- A `Symbol` leaf taken as a whole face name.
+
+A face selector that still matches the longest face changes no result
+once every face is an identifier. The prototyper says what pins it, or
+names it a survivor with its reason.
+
+## 10. Delegated overnight on 2026-12-06
+
+The user asked for the prototype to be launched right away and delegated
+the night (`../../rules/increment_rules.md`). Every ruling the coordinator
+makes from here is recorded below with its reason, for the user's review.
+Nothing is pushed, and the coordinator reverses none of R1 to R8. A
+finding that contradicts one stops the run at that stage.
+
+The user left a fresh session, `identifiers-handover`, as the successor
+should the coordinator near its context limit.
+
+**The coordinator's rulings.**
+
+- **C1. The bullet moves to the head of the work order.** The user's
+  "right away" puts it in flight ahead of the tutorial's increment 5. It
+  could not stay in the unordered list, whose items land without breaking
+  user code. The coordinator had suggested second place, after the
+  tutorial's closing, and the user may move it back there.
