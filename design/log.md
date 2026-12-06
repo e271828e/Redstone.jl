@@ -24454,7 +24454,8 @@ mention, is a Julia identifier. The bundled rulings:
 - One diagnostic kind, `IllegalName`, refuses a name that is no identifier
   at every site, and replaces `FaceNameIllegal`. It carries the component
   path, a `site` of `:child`, `:face`, `:contract`, `:store` or `:field`,
-  the refused `name` and the `declaration` that writes it. A field of a
+  the refused `name` and the `declaration` that writes it, `:root_input` for
+  a field of a root input. A field of a
   walked value also carries its `entry`, its dotted `position` and the
   `declared` type. The message for an empty name keeps the hint that a bare
   port is spelled by omitting the name.
@@ -24514,7 +24515,9 @@ identifier. A dotted face cost `var"left.brake"` wherever faces key a
 
 A child name is a path segment, so it falls under the rule. A refused child
 name gives no child. The field name of a transparent container is no path
-segment and is not checked. A tuple's index names nothing, so it is the one
+segment, but the rate declaration's sugar keys on it ([§8.7][s8-7]), where a name
+holding `/` would read as a path. So it is checked as a child's name is. A
+tuple's index names nothing, so it is the one
 segment that is no name, and it stands behind its field. A transparent
 tuple would put a bare index where a name goes, and its default face under
 the `_` separator would be `1_e`. The user would not have the framework
@@ -24535,7 +24538,9 @@ and looks it up whole ([D-488][d-488]).
 
 `IllegalName` sits in the family of `IllegalPortType` and
 `IllegalStoreField`. A type that is both unstorable and misnamed is refused
-as `IllegalPortType` alone, since placement keeps one refusal per entry. The
+as `IllegalPortType` alone, since placement keeps one refusal per entry. A store
+entry refused for its key is not walked for its fields, as a port refused
+for its key never reaches placement. The
 refusal of a transparent tuple is a new reason on
 `TransparentContainerUnknown`, so that kind now refuses a container that is
 known and its name says less than it does. Its rename is left to the

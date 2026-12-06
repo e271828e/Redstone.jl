@@ -3984,7 +3984,9 @@ child name appears, namely in wiring endpoints, `sample_times` keys, read paths,
 `at` prefixes and diagnostics ([D-211][d-211]).
 
 **Only a `NamedTuple` container may be declared name-transparent** ([D-511][d-511]). A
-tuple's elements would go by bare index, and an index is no name.
+tuple's elements would go by bare index, and an index is no name. The
+field's own name is an identifier too, since the rate declaration's sugar
+keys on it ([§8.7][s8-7]).
 
 Naming is the only thing the declaration changes. The elements are the
 parent's children exactly as before, laid out in declaration order. The
@@ -16521,9 +16523,11 @@ collection ([§9.2][s9-2], [D-250][d-250]).
   (`:x_init`, `:s_init` or `:m_init`) or `:field`, a field the leaf walk
   opens. A `:field` refusal also carries the `entry` that holds the field,
   its dotted `position` in the entry's value and the `declared` type, and its
-  declaration is `:y_types`, `:root_input`, `:s_init` or `:m_init`. A value
-  refused as `IllegalPortType` or `IllegalStoreField` is not checked for
-  names. The message for an empty name keeps the hint that a bare port is
+  declaration is `:y_types`, `:root_input`, `:s_init` or `:m_init`. At
+  placement the name check runs after the storable test and before the
+  leaf tests, so a value refused as unstorable is not walked for names, and
+  neither is a store value refused as `IllegalStoreField`. An entry refused
+  for its key is not walked for its fields. The message for an empty name keeps the hint that a bare port is
   spelled by omitting the name ([D-437][d-437]).
 - **`FaceNameCollision`** ([§8.6][s8-6]). Error · build · collected. Assembly
   path, the colliding face names, the site. The site is `:assembly` for a
