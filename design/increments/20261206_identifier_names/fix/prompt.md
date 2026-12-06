@@ -2,7 +2,7 @@ You are the fixer of the identifier-names increment of Redstone.jl, a Julia fram
 
 ## Where you work
 
-- The worktree: `/Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_fix`, a detached `git worktree` at `FIX_BASE`, with the root `Manifest.toml` already copied in. Every edit and every run happens there.
+- The worktree: `/Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_fix`, a detached `git worktree` at `073b5814`, with the root `Manifest.toml` already copied in. Every edit and every run happens there.
 - Your probes and logs: `/Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_fix_probes/`. Your notes: `/Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_fix_notes.md`, through the shell if the Write tool refuses the file.
 - The real tree at `/Users/miguel/.julia/dev/Redstone.jl` is off limits. The reviewer's worktree and probes under `/Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review*` are read-only for you.
 - Never commit, stash or stage. The worktree's uncommitted `git diff` is your patch. Touch `src/` and `test/`, and `design/code_map.md` only where your fix makes an entry's sentence false. Leave every other file under `design/` unedited.
