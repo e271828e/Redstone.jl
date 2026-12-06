@@ -1,0 +1,8 @@
+file: src/assembly.jl
+files run: assembly build diagnostics
+--- old
+            is_identifier(name) ||
+                push!(diags, IllegalName(path = path, site = :contract
++++ new
+            true ||
+                push!(diags, IllegalName(path = path, site = :contract

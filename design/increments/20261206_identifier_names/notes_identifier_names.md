@@ -772,3 +772,57 @@ the fixer's gate ran on the same tree.
 **The delta check.** The reviewer is resumed with its context intact, on
 `75d1d603`, `93842047` and `c33b7534`. It re-runs its three survivors,
 probes F2's fix, and runs no gate.
+
+## 24. The delta check and the state at the tip, 2026-12-06
+
+**The delta check.** The reviewer verified `75d1d603`, `93842047` and
+`c33b7534`, its report saved as `review/report_2.md`. Its context stood
+at 298k tokens at the end.
+
+- All nine findings are verified, each fix against its finding and its
+  ruling, and each amended sentence of D-511, §8.5 and Appendix C
+  against the code as fixed.
+- Its three survivors each turn a test red on the fix commit, at
+  `test_readers.jl:749`, `test_assembly.jl:1775` and
+  `test_build.jl:3001`.
+- Its probe of F2's fix: a transparent field declared `var"a/b"` is
+  refused, a transparent field named `units` builds with its rate sugar,
+  and a misspelled sugar key is refused as `RatesViolation`.
+- It found nothing new, bar one over-long line in the code map, which
+  the coordinator rewrapped in the commit of this section.
+- It ran no gate, since the fixer's ran on the same tree. It did not
+  re-run the other mutants, the doctests or the docs battery.
+
+The reviewer's probes, its mutants with their summary, its logs and its
+notes are kept in `review/`.
+
+**The state at the tip.** The increment is whole and nothing is pushed.
+
+| Commit | What |
+|---|---|
+| `01d91bf2` | D-511 and the spec's conforming edits |
+| `b4ddc42f` | the record, with the patch and the prototype's artifacts |
+| `36ec1dba` | the code, the gate at 12,277 |
+| `75d1d603` | D-511, §8.5 and Appendix C amended for the review |
+| `93842047` | Appendix C's wording for a child refusal's declaration |
+| `c33b7534` | the review's fixes, the gate at 12,283 |
+
+The commits between them hold this record alone.
+
+**What is left**, each the user's or after the user's word:
+
+- The user reviews the coordinator's rulings C1 to C19, none ratified.
+  The ones that carry a design choice are C1 (the bullet's place in the
+  work order), C3 (`TransparentContainerUnknown` keeps its name), C12
+  (a transparent container's field name is checked) and C13 (one
+  refusal for a store entry misnamed at its key).
+- The user verifies the arc's diff, `b568b76e..HEAD` for `src/` and
+  `test/`, then the push.
+- After the push, the bullet of `../../pending.md` retires, and the
+  scratch is cleared by `../../rules/increment_rules.md`'s step 8: the
+  worktrees `identifier_names`, `identifier_names_docs`,
+  `identifier_names_review` and `identifier_names_fix` under
+  `../Redstone.jl-worktrees/`, with their probes, prompts, notes and
+  watch files there. What the record rests on is already in this folder.
+- No agent is running. A successor needs this file, the bullet and the
+  tip's hash, and no transcript.

@@ -1,0 +1,6 @@
+file: src/leaves.jl
+files run: assembly build diagnostics
+--- old
+is_identifier(name) = Base.isidentifier(name)
++++ new
+is_identifier(name) = !any(c -> c in ('.', '[', '/'), String(name))

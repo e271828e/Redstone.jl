@@ -1,0 +1,97 @@
+== bare primitive root
+  get_input_face("") OK (a = [1.0, 2.0],)
+  get_input_face("[2]") OK (a = 2.0,)
+  get_input_face("u[2]") OK (a = 2.0,)
+  get_input_face("[x]") ReadResolution reason=leaf_syntax field=nothing step="[x]" candidates=Symbol[]
+     the read labeled `a` is get_input_face("[x]"), and its leaf address `[x]` cannot be read at `[x]` — an address is a name, or none on a bare store or port, followed by `.name` and `[k]` or `[k,l]` steps (§14.4, D-276)
+  get_input_face(".1") ReadResolution reason=leaf_syntax field=nothing step=".1" candidates=Symbol[]
+     the read labeled `a` is get_input_face(".1"), and its leaf address `.1` cannot be read at `.1` — an address is a name, or none on a bare store or port, followed by `.name` and `[k]` or `[k,l]` steps (§14.4, D-276)
+  get_input_face("[1") ReadResolution reason=leaf_syntax field=nothing step="[1" candidates=Symbol[]
+     the read labeled `a` is get_input_face("[1"), and its leaf address `[1` cannot be read at `[1` — an address is a name, or none on a bare store or port, followed by `.name` and `[k]` or `[k,l]` steps (§14.4, D-276)
+  get_input_face("u..x") ReadResolution reason=leaf_syntax field=nothing step="." candidates=Symbol[]
+     the read labeled `a` is get_input_face("u..x"), and its leaf address `u..x` cannot be read at `.` — an address is a name, or none on a bare store or port, followed by `.name` and `[k]` or `[k,l]` steps (§14.4, D-276)
+  get_input_face(Symbol("[2]")) OK (a = 2.0,)
+  get_input_face("1st") ReadResolution reason=leaf_syntax field=nothing step="1st" candidates=Symbol[]
+     the read labeled `a` is get_input_face("1st"), and its leaf address `1st` cannot be read at `1st` — an address is a name, or none on a bare store or port, followed by `.name` and `[k]` or `[k,l]` steps (§14.4, D-276)
+  get_input_face("u.x") ReadResolution reason=no_such_field field=:u step=".x" candidates=Symbol[]
+     the read labeled `a` is get_input_face("u.x"), and `.x` steps into `StaticArraysCore.SVector{2, Float64}`, which has no fields (§14.4, D-276)
+  get_output_face("") OK (a = [2.0, 4.0],)
+  get_output_face("[2]") OK (a = 4.0,)
+  get_output_face("y[2]") OK (a = 4.0,)
+  get_output_face("[x]") ReadResolution reason=leaf_syntax field=nothing step="[x]" candidates=Symbol[]
+     the read labeled `a` is get_output_face("[x]"), and its leaf address `[x]` cannot be read at `[x]` — an address is a name, or none on a bare store or port, followed by `.name` and `[k]` or `[k,l]` steps (§14.4, D-276)
+  get_output_face("]") ReadResolution reason=leaf_syntax field=nothing step="]" candidates=Symbol[]
+     the read labeled `a` is get_output_face("]"), and its leaf address `]` cannot be read at `]` — an address is a name, or none on a bare store or port, followed by `.name` and `[k]` or `[k,l]` steps (§14.4, D-276)
+  get_output_face("y[") ReadResolution reason=leaf_syntax field=nothing step="[" candidates=Symbol[]
+     the read labeled `a` is get_output_face("y["), and its leaf address `y[` cannot be read at `[` — an address is a name, or none on a bare store or port, followed by `.name` and `[k]` or `[k,l]` steps (§14.4, D-276)
+  get_output_face("u") ReadResolution reason=input_face_not_output field=:u step="" candidates=Symbol[]
+     the read labeled `a` is get_output_face("u"), and `u` is an *input* face of the root component — `get_output_face` reads the output faces a level exports, and an input face is read back with `get_input_face` (§14.4)
+  get_output_face("u[1]") ReadResolution reason=input_face_not_output field=:u step="" candidates=Symbol[]
+     the read labeled `a` is get_output_face("u[1]"), and `u` is an *input* face of the root component — `get_output_face` reads the output faces a level exports, and an input face is read back with `get_input_face` (§14.4)
+== named primitive root
+  get_input_face("") ReadResolution reason=port_shape field=nothing step="" candidates=[:w]
+     the read labeled `a` is get_input_face(), and the address names no input face, which only a bare contract leaves out, and the root component's are named, `w`; name the face at the head of the address (§14.4, D-437)
+  get_input_face("[2]") ReadResolution reason=port_shape field=nothing step="" candidates=[:w]
+     the read labeled `a` is get_input_face("[2]"), and the address names no input face, which only a bare contract leaves out, and the root component's are named, `w`; name the face at the head of the address (§14.4, D-437)
+  get_input_face(".ok") ReadResolution reason=port_shape field=nothing step="" candidates=[:w]
+     the read labeled `a` is get_input_face(".ok"), and the address names no input face, which only a bare contract leaves out, and the root component's are named, `w`; name the face at the head of the address (§14.4, D-437)
+  get_input_face("[x]") ReadResolution reason=leaf_syntax field=nothing step="[x]" candidates=Symbol[]
+     the read labeled `a` is get_input_face("[x]"), and its leaf address `[x]` cannot be read at `[x]` — an address is a name, or none on a bare store or port, followed by `.name` and `[k]` or `[k,l]` steps (§14.4, D-276)
+  get_input_face(".1") ReadResolution reason=leaf_syntax field=nothing step=".1" candidates=Symbol[]
+     the read labeled `a` is get_input_face(".1"), and its leaf address `.1` cannot be read at `.1` — an address is a name, or none on a bare store or port, followed by `.name` and `[k]` or `[k,l]` steps (§14.4, D-276)
+  get_input_face("w.ok") OK (a = 1.0,)
+  get_input_face(Symbol("w.v[2]")) OK (a = 3.0,)
+  get_input_face("w.v[3]") ReadResolution reason=index_bounds field=:w step="[3]" candidates=Symbol[]
+     the read labeled `a` is get_input_face("w.v[3]"), and `[3]` is outside `StaticArraysCore.SVector{2, Float64}` (§14.4, D-276)
+  get_input_face("w.nope") ReadResolution reason=no_such_field field=:w step=".nope" candidates=[:ok, :v]
+     the read labeled `a` is get_input_face("w.nope"), and `.nope` steps into `Main.PReaders.Pose2{Float64}`, which has no field `nope` — its fields are `ok`, `v` (§14.4, D-276)
+  get_input_face("W.ok") ReadResolution reason=unknown_root_input field=:W step="" candidates=[:w]
+     the read labeled `a` is get_input_face("W.ok"), and `W` is no root input face — the root's inputs are `w` (§14.4)
+  get_input_face("w[1]") ReadResolution reason=not_indexable field=:w step="[1]" candidates=Symbol[]
+     the read labeled `a` is get_input_face("w[1]"), and `[1]` indexes `Main.PReaders.Pose2{Float64}`, which has no components — an index step takes an `SArray` or a tuple (§14.4, D-276)
+  get_input_face("y") ReadResolution reason=unknown_root_input field=:y step="" candidates=[:w]
+     the read labeled `a` is get_input_face("y"), and `y` is no root input face — the root's inputs are `w` (§14.4)
+  get_input_face("y[1]") ReadResolution reason=unknown_root_input field=:y step="" candidates=[:w]
+     the read labeled `a` is get_input_face("y[1]"), and `y` is no root input face — the root's inputs are `w` (§14.4)
+  get_output_face("") ReadResolution reason=port_shape field=nothing step="" candidates=[:y]
+     the read labeled `a` is get_output_face(), and the address names no output port, which only a bare contract leaves out, and the root component's are named, `y`; name the port at the head of the address (§14.4, D-437)
+  get_output_face("[1]") ReadResolution reason=port_shape field=nothing step="" candidates=[:y]
+     the read labeled `a` is get_output_face("[1]"), and the address names no output port, which only a bare contract leaves out, and the root component's are named, `y`; name the port at the head of the address (§14.4, D-437)
+  get_output_face(".x") ReadResolution reason=port_shape field=nothing step="" candidates=[:y]
+     the read labeled `a` is get_output_face(".x"), and the address names no output port, which only a bare contract leaves out, and the root component's are named, `y`; name the port at the head of the address (§14.4, D-437)
+  get_output_face("y[1]") OK (a = 2.0,)
+  get_output_face("w") ReadResolution reason=input_face_not_output field=:w step="" candidates=Symbol[]
+     the read labeled `a` is get_output_face("w"), and `w` is an *input* face of the root component — `get_output_face` reads the output faces a level exports, and an input face is read back with `get_input_face` (§14.4)
+  get_output_face("w.ok") ReadResolution reason=input_face_not_output field=:w step="" candidates=Symbol[]
+     the read labeled `a` is get_output_face("w.ok"), and `w` is an *input* face of the root component — `get_output_face` reads the output faces a level exports, and an input face is read back with `get_input_face` (§14.4)
+  get_output_face("z.ok") ReadResolution reason=unknown_output_face field=:z step="" candidates=[:y]
+     the read labeled `a` is get_output_face("z.ok"), and `z` is no root-exported output face — the root exports `y` (§14.4)
+== assembly root, mounted
+  at inner: get_input_face("w.v[1]") OK (a = 2.0,)
+  at inner: get_input_face("w2.v[1]") ReadResolution reason=no_input_face field=:w2 path="inner" mount="inner"
+     the read labeled `a` is get_input_face("w2.v[1]"), mounted at `inner`, and `w2` is no input face of `inner` — its input faces are `w` (§14.9, D-277)
+  at inner: get_input_face("") ReadResolution reason=port_shape field=nothing path="inner" mount="inner"
+     the read labeled `a` is get_input_face(), mounted at `inner`, and the address names no face, which only a primitive's bare contract leaves out, and `inner` is an assembly, whose faces are named — they are `w`; name the face at the head of the address (§14.9, D-437)
+  at inner: get_input_face("[1]") ReadResolution reason=port_shape field=nothing path="inner" mount="inner"
+     the read labeled `a` is get_input_face("[1]"), mounted at `inner`, and the address names no face, which only a primitive's bare contract leaves out, and `inner` is an assembly, whose faces are named — they are `w`; name the face at the head of the address (§14.9, D-437)
+  at inner: get_input_face(".x y") ReadResolution reason=leaf_syntax field=nothing path="inner" mount="inner"
+     the read labeled `a` is get_input_face(".x y"), mounted at `inner`, and its leaf address `.x y` cannot be read at `.x y` — an address is a name, or none on a bare store or port, followed by `.name` and `[k]` or `[k,l]` steps (§14.4, D-276)
+  at inner: get_output_face("yy[2]") OK (a = 3.0,)
+  at inner: get_output_face("w.ok") ReadResolution reason=input_face_not_output field=:w path="inner" mount="inner"
+     the read labeled `a` is get_output_face("w.ok"), mounted at `inner`, and `w` is an *input* face of `inner` — `get_output_face` reads the output faces a level exports, and an input face is read back with `get_input_face` (§14.4)
+== binding (attach!)
+  attach Redstone.GetInputFace("w.nope") ReadResolution reason=no_such_field field=:w
+  attach Redstone.GetOutputFace("y.x") ReadResolution reason=no_such_field field=:y
+  attach Redstone.GetInputFace("1.x") ReadResolution reason=leaf_syntax field=nothing
+== tap (linearize)
+  tap Redstone.GetInputFace("w.v[1]") / Redstone.GetOutputFace("y[2]") OK D=[0.0;;]
+  tap Redstone.GetInputFace("w.v.x") / Redstone.GetOutputFace("y[2]") ReadResolution reason=no_such_field field=:w
+     the read labeled `a` is get_input_face("w.v.x"), and `.x` steps into `StaticArraysCore.SVector{2, Float64}`, which has no fields (§14.4, D-276)
+  tap Redstone.GetInputFace("w x") / Redstone.GetOutputFace("y[2]") ReadResolution reason=leaf_syntax field=nothing
+     the read labeled `a` is get_input_face("w x"), and its leaf address `w x` cannot be read at `w x` — an address is a name, or none on a bare store or port, followed by `.name` and `[k]` or `[k,l]` steps (§14.4, D-276)
+  tap Redstone.GetInputFace("[1]") / Redstone.GetOutputFace("y") ReadResolution reason=port_shape field=nothing
+     the read labeled `a` is get_input_face("[1]"), and the address names no input face, which only a bare contract leaves out, and the root component's are named, `w`; name the face at the head of the address (§14.4, D-437)
+  tap Redstone.GetInputFace("[1]") / Redstone.GetOutputFace("y") TapResolution reason=vector_tap field=:y
+     the read labeled `b` is get_output_face("y") (tap `y`), and the leaf it names is declared StaticArraysCore.SVector{2, Float64} — a tap is one scalar, so write one tap per component, each with an index step (§14.10, D-276)
+  tap Redstone.GetInputFace("w.ok") / Redstone.GetOutputFace("yy") ReadResolution reason=unknown_output_face field=:yy
+     the read labeled `b` is get_output_face("yy"), and `yy` is no root-exported output face — the root exports `y` (§14.4)

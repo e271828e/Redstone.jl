@@ -1,0 +1,7 @@
+file: src/structure.jl
+files run: assembly build diagnostics
+--- old
+                check_store_names(path, comp, diags)
+
++++ new
+

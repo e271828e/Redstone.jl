@@ -1,0 +1,8 @@
+file: src/diagnostics.jl
+files run: assembly build diagnostics
+--- old
+    isempty(d.name) &&
+        return head *
++++ new
+    false &&
+        return head *

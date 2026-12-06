@@ -1,0 +1,6 @@
+file: src/assembly.jl
+files run: assembly build diagnostics
+--- old
+                                         declaration = nameof(fn)))
++++ new
+                                         declaration = :u_types))

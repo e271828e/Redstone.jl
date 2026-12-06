@@ -24,9 +24,10 @@ item changes what the spec says, the spec edit is part of the item.
   D-211 and D-276, and drops D-510's qualifier. It breaks user code, so it
   lands ahead of the first release. Stage reached: the user delegated
   the night of 2026-12-06. D-511 is ruled as `01d91bf2`, the code is
-  committed as `36ec1dba` with the gate green, and the cold review is
-  launched. Nothing is pushed. The record, with the coordinator's rulings
-  C1 to C11 for the user's review, is
+  committed as `36ec1dba`, reviewed cold and fixed as `c33b7534`, and the
+  delta is verified, the gate green at 12283. Nothing is pushed. What is
+  left is the user's: the review of the coordinator's rulings C1 to C19,
+  the check of the arc's diff, and the push. The record is
   `design/increments/20261206_identifier_names/notes_identifier_names.md`.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.

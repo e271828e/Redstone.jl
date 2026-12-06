@@ -1,0 +1,8 @@
+file: src/assembly.jl
+files run: assembly build diagnostics
+--- old
+    push!(diags, IllegalName(path = path, site = :child, name = String(name), declaration = field))
+    false
++++ new
+    push!(diags, IllegalName(path = path, site = :child, name = String(name), declaration = field))
+    true

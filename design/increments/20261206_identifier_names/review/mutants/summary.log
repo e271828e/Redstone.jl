@@ -1,0 +1,228 @@
+== child_names (files: assembly build diagnostics) exit 1 RED
+  a name-transparent container contributes bare keys (§8.5, D-211): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:309
+  every declared name is an identifier, refused at build as `IllegalName` (§8.2, §8.5, §8.6): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:1761
+  assembly | 398 1 1 400 14.5s
+  build | 604 604 1m02.5s
+  diagnostics | 1217 1217 3.0s
+== faces (files: assembly build diagnostics) exit 1 RED
+  every declared name is an identifier, refused at build as `IllegalName` (§8.2, §8.5, §8.6): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:1761
+  face names carry two invariants, an identifier and unique (§8.6): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:578
+  face names carry two invariants, an identifier and unique (§8.6): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:576
+  a face name is never empty, an empty contract key included (§8.6, D-437): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:1651
+  assembly | 396 1 3 400 13.5s
+  build | 604 604 1m02.1s
+  diagnostics | 1217 1217 3.1s
+== contract_keys (files: assembly build diagnostics) exit 1 RED
+  every declared name is an identifier, refused at build as `IllegalName` (§8.2, §8.5, §8.6): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:1761
+  a face name is never empty, an empty contract key included (§8.6, D-437): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:1654
+  a contract key holds no `/`, at the root and below it (§8.6, D-046): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:1660
+  assembly | 409 1 2 412 14.5s
+  build | 604 604 1m02.5s
+  diagnostics | 1217 1217 3.1s
+== store_keys (files: assembly build diagnostics) exit 1 RED
+  every declared name is an identifier, refused at build as `IllegalName` (§8.2, §8.5, §8.6): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:1761
+  assembly | 414 1 415 14.2s
+  build | 604 604 1m02.5s
+  diagnostics | 1217 1217 3.2s
+== port_fields (files: assembly build diagnostics) exit 1 RED
+  every field a walked value opens is an identifier, refused with its position (§8.2, §14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_build.jl:2998
+  every field a walked value opens is an identifier, refused with its position (§8.2, §14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_build.jl:3001
+  assembly | 417 417 13.6s
+  build | 602 1 1 604 1m03.5s
+  diagnostics | 1217 1217 3.2s
+== root_input_fields (files: assembly build diagnostics) exit 1 RED
+  every field a walked value opens is an identifier, refused with its position (§8.2, §14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_build.jl:3009
+  every field a walked value opens is an identifier, refused with its position (§8.2, §14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_build.jl:3009
+  assembly | 417 417 13.5s
+  build | 602 2 604 1m02.9s
+  diagnostics | 1217 1217 3.2s
+== s_fields (files: assembly build diagnostics) exit 1 RED
+  every field a walked value opens is an identifier, refused with its position (§8.2, §14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_build.jl:2995
+  assembly | 417 417 13.7s
+  build | 602 1 603 1m03.1s
+  diagnostics | 1217 1217 3.1s
+== m_fields (files: assembly build diagnostics) exit 1 RED
+  every field a walked value opens is an identifier, refused with its position (§8.2, §14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_build.jl:2995
+  assembly | 417 417 13.6s
+  build | 603 1 604 1m02.7s
+  diagnostics | 1217 1217 3.2s
+== walker_first_level (files: assembly build diagnostics) exit 1 RED
+  every field a walked value opens is an identifier, refused with its position (§8.2, §14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_build.jl:2998
+  every field a walked value opens is an identifier, refused with its position (§8.2, §14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_build.jl:3001
+  every field a walked value opens is an identifier, refused with its position (§8.2, §14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_build.jl:2995
+  assembly | 417 417 13.4s
+  build | 600 1 2 603 1m02.8s
+  diagnostics | 1217 1217 3.1s
+== walker_opens_opaque (files: assembly build diagnostics) exit 1 RED
+  every field a walked value opens is an identifier, refused with its position (§8.2, §14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_build.jl:3005
+  assembly | 417 417 13.4s
+  build | 603 1 604 1m02.7s
+  diagnostics | 1217 1217 3.1s
+== predicate_loosened (files: assembly build diagnostics) exit 1 RED
+  every declared name is an identifier, refused at build as `IllegalName` (§8.2, §8.5, §8.6): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:1761
+  a face name is never empty, an empty contract key included (§8.6, D-437): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:1654
+  a face name is never empty, an empty contract key included (§8.6, D-437): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:1651
+  every field a walked value opens is an identifier, refused with its position (§8.2, §14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_build.jl:2998
+  assembly | 397 1 2 400 14.5s
+  build | 603 1 604 1m02.5s
+  diagnostics | 1217 1217 3.1s
+== transparent_tuple (files: assembly build diagnostics) exit 1 RED
+  every declared name is an identifier, refused at build as `IllegalName` (§8.2, §8.5, §8.6): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:1761
+  assembly | 408 1 409 13.8s
+  build | 604 604 1m02.4s
+  diagnostics | 1217 1217 3.2s
+== sep_dot (files: assembly build diagnostics) exit 1 RED
+  the §8.8 passthrough pair computes what a hand-wired twin declares: Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:1226
+  the §8.8 passthrough pair computes what a hand-wired twin declares: Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:1227
+  the §8.8 passthrough pair computes what a hand-wired twin declares: Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:1228
+  the §8.8 passthrough pair computes what a hand-wired twin declares: Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:1229
+  assembly | 357 23 7 387 13.2s
+  build | 596 8 604 1m02.8s
+  diagnostics | 1217 1217 3.0s
+== symbol_whole (files: readers) exit 1 RED
+  a face selector parses its head, as a path selector does (§14.4, D-276, D-511): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_readers.jl:691
+  readers | 466 1 467 31.5s
+== r_child_component_field (files: assembly build diagnostics) exit 1 RED
+  every declared name is an identifier, refused at build as `IllegalName` (§8.2, §8.5, §8.6): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:1761
+  assembly | 405 1 406 13.7s
+  build | 604 604 1m02.6s
+  diagnostics | 1217 1217 3.1s
+== r_child_container_field (files: assembly build diagnostics) exit 1 RED
+  every declared name is an identifier, refused at build as `IllegalName` (§8.2, §8.5, §8.6): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:1761
+  assembly | 406 1 407 14.0s
+  build | 604 604 1m02.7s
+  diagnostics | 1217 1217 3.1s
+== r_child_key (files: assembly build diagnostics) exit 1 RED
+  a name-transparent container contributes bare keys (§8.5, D-211): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:309
+  every declared name is an identifier, refused at build as `IllegalName` (§8.2, §8.5, §8.6): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:1761
+  assembly | 398 1 1 400 14.3s
+  build | 604 604 1m02.5s
+  diagnostics | 1217 1217 3.1s
+== r_refused_child_kept (files: assembly build diagnostics) exit 1 RED
+  a name-transparent container contributes bare keys (§8.5, D-211): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:278
+  assembly | 398 1 399 14.2s
+  build | 604 604 1m02.4s
+  diagnostics | 1217 1217 3.2s
+== r_transparent_field_checked (files: assembly build diagnostics) exit 0 SURVIVED
+== r_index_checked (files: assembly build diagnostics) exit 1 RED
+  container children are path-named `field/key` and `field/1` (§8.5): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:163
+  a name-transparent container contributes bare keys (§8.5, D-211): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:290
+  a name-transparent container contributes bare keys (§8.5, D-211): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:278
+  every declared name is an identifier, refused at build as `IllegalName` (§8.2, §8.5, §8.6): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:1776
+  assembly | 368 10 378 14.3s
+  build | 604 604 1m02.4s
+  diagnostics | 1217 1217 3.1s
+== r_candidates_tuples (files: assembly build diagnostics) exit 1 RED
+  every declared name is an identifier, refused at build as `IllegalName` (§8.2, §8.5, §8.6): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:1781
+  every declared name is an identifier, refused at build as `IllegalName` (§8.2, §8.5, §8.6): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:1781
+  assembly | 415 2 417 14.1s
+  build | 604 604 1m02.3s
+  diagnostics | 1217 1217 3.2s
+== r_reason_no_container (files: assembly build diagnostics) exit 1 RED
+  every declared name is an identifier, refused at build as `IllegalName` (§8.2, §8.5, §8.6): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:1781
+  every declared name is an identifier, refused at build as `IllegalName` (§8.2, §8.5, §8.6): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:1781
+  assembly | 415 2 417 14.4s
+  build | 604 604 1m02.3s
+  diagnostics | 1217 1217 3.2s
+== r_empty_tuple_ok (files: assembly build diagnostics) exit 1 RED
+  every declared name is an identifier, refused at build as `IllegalName` (§8.2, §8.5, §8.6): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:1761
+  assembly | 409 1 410 14.2s
+  build | 604 604 1m02.6s
+  diagnostics | 1217 1217 3.1s
+== r_walker_index_named (files: assembly build diagnostics) exit 1 RED
+  a loop closes through a stage-1 port carrying the state vector (§5.3, §5.5): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_build.jl:269
+  an abstract entry takes any concrete producer below it (§4.4, §8.2, D-236): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_build.jl:502
+  an abstract co-consumer votes but does not type a root input (§8.2, D-236): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_build.jl:560
+  a root input of each kind the framework values is valued from its parts, then lifted to the activation (§9.3, D-501, D-507, D-508): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_rev
+  assembly | 417 417 13.5s
+  build | 513 4 10 527 49.7s
+  diagnostics | 1217 1217 3.1s
+== r_walker_tuple_named (files: assembly build diagnostics readers) exit 1 RED
+  an abstract entry takes any concrete producer below it (§4.4, §8.2, D-236): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_build.jl:502
+  a root input of each kind the framework values is valued from its parts, then lifted to the activation (§9.3, D-501, D-507, D-508): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_rev
+  a struct with fields and no method is a miss at any depth, whatever constructors it has (§9.3, D-507): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_build.jl:1148
+  a struct with fields and no method is a miss at any depth, whatever constructors it has (§9.3, D-507): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_build.jl:1149
+  assembly | 417 417 13.6s
+  build | 573 2 5 580 56.9s
+  diagnostics | 1217 1217 3.1s
+  readers | 464 3 467 18.2s
+== r_place_declaration (files: assembly build diagnostics) exit 1 RED
+  every field a walked value opens is an identifier, refused with its position (§8.2, §14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_build.jl:2998
+  assembly | 417 417 13.5s
+  build | 603 1 604 1m02.8s
+  diagnostics | 1217 1217 3.1s
+== r_place_order (files: assembly build diagnostics) exit 1 RED
+  every field a walked value opens is an identifier, refused with its position (§8.2, §14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_build.jl:2998
+  every field a walked value opens is an identifier, refused with its position (§8.2, §14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_build.jl:3003
+  assembly | 417 417 13.4s
+  build | 602 1 1 604 1m03.6s
+  diagnostics | 1217 1217 3.3s
+== r_face_side (files: assembly build diagnostics) exit 1 RED
+  every declared name is an identifier, refused at build as `IllegalName` (§8.2, §8.5, §8.6): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:1789
+  every declared name is an identifier, refused at build as `IllegalName` (§8.2, §8.5, §8.6): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:1795
+  face names carry two invariants, an identifier and unique (§8.6): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:580
+  assembly | 414 3 417 14.5s
+  build | 604 604 1m02.4s
+  diagnostics | 1217 1217 3.2s
+== r_contract_declaration (files: assembly build diagnostics) exit 1 RED
+  every declared name is an identifier, refused at build as `IllegalName` (§8.2, §8.5, §8.6): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:1801
+  every declared name is an identifier, refused at build as `IllegalName` (§8.2, §8.5, §8.6): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:1801
+  assembly | 415 2 417 14.4s
+  build | 604 604 1m02.3s
+  diagnostics | 1217 1217 3.1s
+== r_store_key_no_continue (files: assembly build diagnostics) exit 0 SURVIVED
+== r_store_check_dropped (files: assembly build diagnostics) exit 1 RED
+  every declared name is an identifier, refused at build as `IllegalName` (§8.2, §8.5, §8.6): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:1761
+  every field a walked value opens is an identifier, refused with its position (§8.2, §14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_build.jl:2995
+  assembly | 414 1 415 14.3s
+  build | 602 1 603 1m02.5s
+  diagnostics | 1217 1217 3.1s
+== r_headless_syntax_old_order (files: readers) exit 0 SURVIVED
+== r_headless_drops_steps (files: readers) exit 1 RED
+  a bare port's face is `u` or `y`, which a headless address supplies (§14.4, §14.9, D-437): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_readers.jl:944
+  a bare port's face is `u` or `y`, which a headless address supplies (§14.4, §14.9, D-437): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_readers.jl:945
+  readers | 479 2 481 31.6s
+== r_output_input_face (files: readers) exit 1 RED
+  resolution collects every violation into one refusal (§14.4, §13.1): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_readers.jl:392
+  a refusal at a mount spells the read as authored and names the mount (§14.9, D-277): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_readers.jl:600
+  readers | 479 2 481 31.4s
+== r_input_unknown_field (files: readers) exit 1 RED
+  a refusal at a mount spells the read as authored and names the mount (§14.9, D-277): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_readers.jl:585
+  a refusal at a mount spells the read as authored and names the mount (§14.9, D-277): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_readers.jl:588
+  a face selector parses its head, as a path selector does (§14.4, D-276, D-511): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_readers.jl:729
+  a face selector parses its head, as a path selector does (§14.4, D-276, D-511): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_readers.jl:732
+  readers | 477 4 481 31.6s
+== r_output_unknown_candidates (files: readers) exit 1 RED
+  resolution collects every violation into one refusal (§14.4, §13.1): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_readers.jl:380
+  a refusal at a mount spells the read as authored and names the mount (§14.9, D-277): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_readers.jl:596
+  a refusal at a mount spells the read as authored and names the mount (§14.9, D-277): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_readers.jl:627
+  a face selector parses its head, as a path selector does (§14.4, D-276, D-511): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_readers.jl:730
+  readers | 476 5 481 31.7s
+== r_parse_failure_field (files: readers) exit 1 RED
+  a face selector parses its head, as a path selector does (§14.4, D-276, D-511): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_readers.jl:741
+  readers | 480 1 481 31.6s
+== r_empty_message (files: assembly build diagnostics) exit 1 RED
+  rendering: the carrier compiler-style, the didactic style (§13.1, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_diagnostics.jl:1085
+  assembly | 417 417 13.5s
+  build | 604 604 1m01.7s
+  diagnostics | 1216 1 1217 3.9s
+DONE all
+== w_transparent_field_checked (files: declare assembly build diagnostics leaves show descriptor library readers) exit 0 SURVIVED
+== w_store_key_no_continue (files: declare assembly build diagnostics leaves show descriptor library readers) exit 0 SURVIVED
+== w_headless_syntax_old_order (files: readers conditions trim linearize bindings devices dataplane roster) exit 0 SURVIVED
+DONE w_transparent_field_checked w_store_key_no_continue w_headless_syntax_old_order
+== v_transparent_exempt (files: assembly build diagnostics) exit 1 RED
+  every declared name is an identifier, refused at build as `IllegalName` (§8.2, §8.5, §8.6): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_assembly.jl:1775
+  assembly | 407 1 408 14.0s
+  build | 605 605 1m02.2s
+  diagnostics | 1219 1219 3.2s
+== v_headless_syntax_old_order (files: readers) exit 1 RED
+  a face selector parses its head, as a path selector does (§14.4, D-276, D-511): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_readers.jl:749
+  a face selector parses its head, as a path selector does (§14.4, D-276, D-511): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_readers.jl:691
+  readers | 480 1 1 482 31.8s
+== v_store_key_no_continue (files: assembly build diagnostics) exit 1 RED
+  every field a walked value opens is an identifier, refused with its position (§8.2, §14.4): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/identifier_names_review/test/test_build.jl:3001
+  assembly | 419 419 13.7s
+  build | 604 1 605 1m02.6s
+  diagnostics | 1219 1219 3.1s
+DONE v_transparent_exempt v_headless_syntax_old_order v_store_key_no_continue

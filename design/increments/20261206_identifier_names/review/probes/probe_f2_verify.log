@@ -1,0 +1,4 @@
+var"a/b": IllegalName ("", :child, "a/b", Symbol("a/b"))
+  the root component: the field `a/b` holds a child or a container of children, and `a/b` is no Julia identifier, and every name a path or a leaf address can mention is one — rename the field (§8.5)
+identifier-named transparent field: built, paths ["x", "y"]
+misspelled sugar key: [(:RatesViolation, :unknown_child)]

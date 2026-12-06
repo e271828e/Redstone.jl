@@ -1,0 +1,6 @@
+file: src/assembly.jl
+files run: declare assembly build diagnostics leaves show descriptor library readers
+--- old
+            bare || _named_child!(diags, path, name, name) || continue
++++ new
+            _named_child!(diags, path, name, name) || continue

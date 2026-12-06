@@ -1,0 +1,88 @@
+== root input via alias
+  IllegalName ("", :field, "x.y", :root_input, :w, "x.y")
+    the root component: root input `w` holds Main.PReach.Odd{Float64}, whose field `x.y` at `x.y` is no Julia identifier, and every name a path or a leaf address can mention is one — rename the field (§8.2, §14.4)
+== port: tuple > SArray > struct > struct
+  IllegalName ("", :field, "x.y", :y_types, :p, "[2][1].inner.x.y")
+    the root component: port `p` holds Tuple{Float64, StaticArraysCore.SVector{2, Main.PReach.Wrap{Main.PReach.Odd{Float64}}}}, whose field `x.y` at `[2][1].inner.x.y` is no Julia identifier, and every name a path or a leaf address can mention is one — rename the field (§8.2, §14.4)
+== s store nested NamedTuple
+  IllegalName ("", :field, "c d", :s_init, :a, "b.c d")
+    the root component: `s_init` field `a` holds @NamedTuple{b::@NamedTuple{var"c d"::Int64}}, whose field `c d` at `b.c d` is no Julia identifier, and every name a path or a leaf address can mention is one — rename the field (§8.2, §14.4)
+== container of containers
+  ContainerNested 
+    the root component: container field `units` holds containers at `a` (NamedTuple{(Symbol("b c"),), Tuple{Src}}) — containers of containers are rejected in the first cut; deeper grouping is an assembly (§8.5)
+== Group(g; children) with a bad key
+  IllegalName ("", :child, "a b", :children, nothing, nothing)
+    the root component: container field `children` names a child `a b`, a path segment, and `a b` is no Julia identifier, and every name a path or a leaf address can mention is one — rename the key (§8.5)
+== face 'a b' twice
+  IllegalName ("", :face, "a b", :input_wires, nothing, nothing)
+    the root component: `input_wires` declares the face `a b`, which is no Julia identifier, and every name a path or a leaf address can mention is one — join words with `_`, as the passthrough helpers' default separator does (§8.6, §8.8)
+  IllegalName ("", :face, "a b", :input_wires, nothing, nothing)
+    the root component: `input_wires` declares the face `a b`, which is no Julia identifier, and every name a path or a leaf address can mention is one — join words with `_`, as the passthrough helpers' default separator does (§8.6, §8.8)
+  FaceNameCollision 
+    the root component: face name(s) a b appear twice — face names are unique across `input_wires` and `output_wires` together; to route one input face to several children, write `name => (path, path, …)` (§8.6)
+== s key misnamed + IllegalStoreField value
+  IllegalStoreField 
+    the root component: `s_init` field `q r::Vector{Float64}` is not a store value — store values are isbits or `Symbol`s; text and bulk data belong on the component instance (§7.3)
+  IllegalName ("", :store, "q r", :s_init, nothing, nothing)
+    the root component: `s_init` declares the store field `q r`, which is no Julia identifier, and every name a path or a leaf address can mention is one (§8.2, §8.6, §14.4)
+== x key misnamed + IllegalStateLeaf value
+  IllegalStateLeaf 
+    the root component: `x_init` field `q r::Int64` is not a continuous state — integers, `Bool`s and enums belong in `m_init` (§7.1, §8.2)
+  IllegalName ("", :store, "q r", :x_init, nothing, nothing)
+    the root component: `x_init` declares the store field `q r`, which is no Julia identifier, and every name a path or a leaf address can mention is one (§8.2, §8.6, §14.4)
+== port key misnamed + misnamed field
+  IllegalName ("", :contract, "p q", :y_types, nothing, nothing)
+    the root component: `y_types` declares the port `p q`, which is no Julia identifier, and every name a path or a leaf address can mention is one (§8.2, §8.6, §14.4)
+== empty key on both contracts at a primitive root
+  IllegalName ("", :contract, "", :u_types, nothing, nothing)
+    the root component: `u_types` declares an empty name — a name is never empty, and a bare port is spelled by omitting the name, one type as the whole `u_types` or `y_types`, its face then `u` or `y` (§8.6, D-437)
+  IllegalName ("", :contract, "", :y_types, nothing, nothing)
+    the root component: `y_types` declares an empty name — a name is never empty, and a bare port is spelled by omitting the name, one type as the whole `u_types` or `y_types`, its face then `u` or `y` (§8.6, D-437)
+  FaceNameCollision 
+    the root component: face name(s)  appear twice — at the root a primitive's faces are its `u_types` and `y_types` keys together, and a key declared in both is the same build error a duplicate assembly face name is (§8.6)
+== inner input fed by a producer of a misnamed type
+  IllegalName ("p", :field, "x.y", :y_types, :w, "x.y")
+    `p`: port `w` holds Main.PReach.Odd{Float64}, whose field `x.y` at `x.y` is no Julia identifier, and every name a path or a leaf address can mention is one — rename the field (§8.2, §14.4)
+== transparent NamedTuple field named var"my units" (expected BUILT)
+  BUILT
+== transparent tuple field named var"my units"
+  TransparentContainerUnknown 
+    the root component: `transparent_container` returns `Symbol("my units")`, which names a `Tuple` container of `TransOdd` — an index is no name, so a tuple's elements keep their field segment, `my units/1`; its `NamedTuple` container fields are none; a name-transparent declaration names one `NamedTuple` field whose elements are all components, the empty one included (§8.5, D-211)
+== transparent tuple, mixed
+  ContainerMixed 
+    the root component: container field `my units` mixes components with Float64 at `2` — a container holds components only (§8.5)
+  TransparentContainerUnknown 
+    the root component: `transparent_container` returns `Symbol("my units")`, which names no container field of `TransOdd` — its `NamedTuple` container fields are none; a name-transparent declaration names one `NamedTuple` field whose elements are all components, the empty one included (§8.5, D-211)
+== transparent tuple + misnamed field child in one pass
+  IllegalName ("", :child, "b c", Symbol("b c"), nothing, nothing)
+    the root component: the field `b c` holds a child, so its name is a path segment, and `b c` is no Julia identifier, and every name a path or a leaf address can mention is one — rename the field (§8.5)
+  TransparentContainerUnknown 
+    the root component: `transparent_container` returns `:units`, which names a `Tuple` container of `TwoWrong` — an index is no name, so a tuple's elements keep their field segment, `units/1`; its `NamedTuple` container fields are none; a name-transparent declaration names one `NamedTuple` field whose elements are all components, the empty one included (§8.5, D-211)
+== sample_times key 'a b'
+  RatesViolation 
+    `sample_times` at the root component, key `a b`: 0.1 — the wrappers are the whole value vocabulary; a bare integer or a bare rational is a declaration error (§8.7)
+== passthrough sep='.'
+  IllegalName ("", :face, "g.e", :input_wires, nothing, nothing)
+    the root component: `input_wires` declares the face `g.e`, which is no Julia identifier, and every name a path or a leaf address can mention is one — join words with `_`, as the passthrough helpers' default separator does (§8.6, §8.8)
+== passthrough default over 'units/1' of a tuple
+  PathResolution 
+    input_wires at the root component, entry `"e" => "r/units/1/e"`: `r/units/1/e` reaches past `r` — a connection endpoint names an immediate child and one of its faces, so an endpoint path is one child segment (plus the key segment where the child is a container element) and one face name; route through `r`'s own face instead, declared level by level (§6.1)
+  UnconnectedInput 
+    `r/units/1/e` declared Float64 is fed by nothing — every input is fed exactly once, by a local wire or by an `input_wires` chain ending at a root input face (§6.1)
+== empty face at assembly
+  IllegalName ("", :face, "", :input_wires, nothing, nothing)
+    the root component: `input_wires` declares an empty name — a name is never empty, and a bare port is spelled by omitting the name, one type as the whole `u_types` or `y_types`, its face then `u` or `y` (§8.6, D-437)
+== face 'a/b' on output and input
+  IllegalName ("", :face, "a/b", :input_wires, nothing, nothing)
+    the root component: `input_wires` declares the face `a/b`, which is no Julia identifier, and every name a path or a leaf address can mention is one — join words with `_`, as the passthrough helpers' default separator does (§8.6, §8.8)
+  IllegalName ("", :face, "a/b", :output_wires, nothing, nothing)
+    the root component: `output_wires` declares the face `a/b`, which is no Julia identifier, and every name a path or a leaf address can mention is one — join words with `_`, as the passthrough helpers' default separator does (§8.6, §8.8)
+  FaceNameCollision 
+    the root component: face name(s) a/b appear twice — face names are unique across `input_wires` and `output_wires` together; to route one input face to several children, write `name => (path, path, …)` (§8.6)
+== store key and port key and face, one model
+  IllegalName ("b", :store, "q r", :s_init, nothing, nothing)
+    `b`: `s_init` declares the store field `q r`, which is no Julia identifier, and every name a path or a leaf address can mention is one (§8.2, §8.6, §14.4)
+  IllegalName ("b", :contract, "n n", :y_types, nothing, nothing)
+    `b`: `y_types` declares the port `n n`, which is no Julia identifier, and every name a path or a leaf address can mention is one (§8.2, §8.6, §14.4)
+  IllegalName ("", :face, "e e", :input_wires, nothing, nothing)
+    the root component: `input_wires` declares the face `e e`, which is no Julia identifier, and every name a path or a leaf address can mention is one — join words with `_`, as the passthrough helpers' default separator does (§8.6, §8.8)

@@ -1,0 +1,9 @@
+file: src/assembly.jl
+files run: declare assembly build diagnostics leaves show descriptor library readers
+--- old
+                                         declaration = store))
+                continue
+
++++ new
+                                         declaration = store))
+

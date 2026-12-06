@@ -1,0 +1,8 @@
+file: src/leaves.jl
+files run: assembly build diagnostics
+--- old
+function _misnamed_position(::Type{P}, prefix) where {P}
+    _atom(P) && return nothing
++++ new
+function _misnamed_position(::Type{P}, prefix) where {P}
+    (P <: Real || P <: Enum || P === Symbol) && return nothing

@@ -1,0 +1,8 @@
+file: src/build.jl
+files run: assembly build diagnostics
+--- old
+        misnamed = misnamed_position(P)
+
++++ new
+        misnamed = site === :root_input ? nothing : misnamed_position(P)
+

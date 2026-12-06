@@ -1,0 +1,6 @@
+file: src/assembly.jl
+files run: assembly build diagnostics
+--- old
+    container && getfield(comp, transparent_field) isa NamedTuple && return nothing
++++ new
+    container && (getfield(comp, transparent_field) isa NamedTuple || isempty(getfield(comp, transparent_field))) && return nothing

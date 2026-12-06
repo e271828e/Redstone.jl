@@ -1,0 +1,14 @@
+┌ Warning: Unable to determine HTML(edit_link = ...) from remote HEAD branch, defaulting to "master".
+│ Calling `git remote` failed with an exception. Set JULIA_DEBUG=Documenter to see the error.
+│ Unless this is due to a configuration error, the relevant variable should be set explicitly.
+└ @ Documenter ~/.julia/packages/Documenter/eCrmY/src/utilities/utilities.jl:1032
+[ Info: SetupBuildDirectory: setting up build directory.
+[ Info: Doctest: running doctests.
+[ Info: Skipped ExpandTemplates step (doctest only).
+[ Info: Skipped CrossReferences step (doctest only).
+[ Info: Skipped CheckDocument step (doctest only).
+[ Info: Skipped Populate step (doctest only).
+[ Info: Skipped RenderDocument step (doctest only).
+Test Summary:      | Pass  Total  Time
+Doctests: Redstone |    1      1  4.0s
+exit 0

@@ -1,0 +1,6 @@
+file: src/assembly.jl
+files run: assembly build diagnostics
+--- old
+            (store === :x_init || !isbits(value)) && continue
++++ new
+            (store === :x_init || store === :s_init || !isbits(value)) && continue

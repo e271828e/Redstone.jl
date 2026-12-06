@@ -1,0 +1,6 @@
+file: src/assembly.jl
+files run: assembly build diagnostics
+--- old
+        value isa NamedTuple && _is_container(value) && push!(container_fields, name)
++++ new
+        _is_container(value) && push!(container_fields, name)

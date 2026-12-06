@@ -1,0 +1,6 @@
+file: src/structure.jl
+files run: assembly build diagnostics
+--- old
+    for (declaration, declared_names) in ((:input_wires, input_names), (:output_wires, output_names)),
++++ new
+    for (declaration, declared_names) in ((:input_wires, input_names), (:input_wires, output_names)),

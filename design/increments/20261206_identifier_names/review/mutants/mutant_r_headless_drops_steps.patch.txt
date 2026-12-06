@@ -1,0 +1,8 @@
+file: src/readers.jl
+files run: readers
+--- old
+    head === nothing || return (head, steps)
+    push!(diags, _reader_violation(label, authored, mount, :port_shape;
++++ new
+    head === nothing || return (head, AccessStep[])
+    push!(diags, _reader_violation(label, authored, mount, :port_shape;

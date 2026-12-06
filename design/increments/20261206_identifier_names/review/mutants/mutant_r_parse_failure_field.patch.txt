@@ -1,0 +1,12 @@
+file: src/readers.jl
+files run: readers
+--- old
+    parsed isa LeafRefusal &&
+        return (push!(diags, _leaf_violation(label, authored, mount, parsed)); nothing)
+    head, steps = parsed
+    head === nothing || return parsed
++++ new
+    parsed isa LeafRefusal &&
+        return (push!(diags, _reader_violation(label, authored, mount, parsed.reason; step = parsed.step, declared = parsed.declared, candidates = parsed.candidates, field = Symbol(authored.leaf))); nothing)
+    head, steps = parsed
+    head === nothing || return parsed

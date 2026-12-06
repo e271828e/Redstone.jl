@@ -1,0 +1,13 @@
+file: src/build.jl
+files run: assembly build diagnostics
+--- old
+        refused_site = unstorable_position(P)
+
++++ new
+        misnamed_first = misnamed_position(P)
+        if misnamed_first !== nothing
+            push!(diags, IllegalName(path = path, site = :field, name = last(misnamed_first), declaration = site === :port ? :y_types : site, entry = name, position = first(misnamed_first), declared = P))
+            return false
+        end
+        refused_site = unstorable_position(P)
+

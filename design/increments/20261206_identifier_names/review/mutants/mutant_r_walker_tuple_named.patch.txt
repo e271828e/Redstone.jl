@@ -1,0 +1,6 @@
+file: src/leaves.jl
+files run: assembly build diagnostics readers
+--- old
+    by_name = !(P <: SArray || P <: Tuple)
++++ new
+    by_name = !(P <: SArray)

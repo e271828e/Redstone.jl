@@ -1,0 +1,6 @@
+file: src/readers.jl
+files run: readers
+--- old
+        push!(diags, face in inputs ?
++++ new
+        push!(diags, false ?

@@ -1,0 +1,62 @@
+checked 51 leaves; all equal: true
+out e t[1]
+out e t[2][1]
+out e t[2][2]
+out e st[1][1]
+out e st[1][2]
+out e st[2][1]
+out e st[2][2]
+out e m[1,1]
+out e m[2,1]
+out e m[1,2]
+out e m[2,2]
+out e sn[1].θ
+out e sn[1].end
+out e sn[1].x′
+out e sn[2].θ
+out e sn[2].end
+out e sn[2].x′
+out e fv.px
+out e fv.py
+out e g
+out e flag
+out e n
+out e deep.a[1]
+out e deep.a[2]
+out e deep.b[1][1]
+out e deep.b[1][2]
+out e deep.b[2][1]
+out e deep.b[2][2]
+state e q[1]
+state e q[2]
+out s n
+state s k[1]
+state s k[2].a
+state s k[2].b[1]
+state s k[2].b[2]
+state s e
+state s sym
+state s v[1][1]
+state s v[1][2]
+state s v[2][1]
+state s v[2][2]
+out b y
+state b [1]
+state b [2]
+root w[1]
+root w[2].a
+root w[2].b[1]
+root w[2].b[2]
+root nt.θ
+root nt.end
+root nt.x′
+m leaf names: ["a", "b[1]", "b[2]"]
+nonfinite x names for a bare x: ["x[1]", "x[2]"]
+  get_state("b", "x[1]") -> 1.0
+  get_state("b", "x[2]") -> 2.0
+  get_mode("b", "a") -> DiagnosticError: 1 diagnostics
+  ReadResolution: the read labeled `a` is get_mode("b", "a"), and `b` declares no mode `a` — its mode names are `m` (§14.4)
+  get_mode("b", "b[1]") -> DiagnosticError: 1 diagnostics
+  ReadResolution: the read labeled `a` is get_mode("b", "b[1]"), and `b` declares no mode `b` — its mode names are `m` (§14.4)
+  get_mode("b", "b[2]") -> DiagnosticError: 1 diagnostics
+  ReadResolution: the read labeled `a` is get_mode("b", "b[2]"), and `b` declares no mode `b` — its mode names are `m` (§14.4)

@@ -1,0 +1,8 @@
+file: src/assembly.jl
+files run: assembly build diagnostics
+--- old
+            _named_child!(diags, path, name, name) || continue
+            for (key
++++ new
+            bare || _named_child!(diags, path, name, name) || continue
+            for (key

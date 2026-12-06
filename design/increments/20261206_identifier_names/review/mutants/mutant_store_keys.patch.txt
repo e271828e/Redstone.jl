@@ -1,0 +1,8 @@
+file: src/assembly.jl
+files run: assembly build diagnostics
+--- old
+            if !is_identifier(name)
+                push!(diags, IllegalName(path = path, site = :store
++++ new
+            if false
+                push!(diags, IllegalName(path = path, site = :store

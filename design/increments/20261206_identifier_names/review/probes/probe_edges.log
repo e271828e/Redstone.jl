@@ -1,0 +1,18 @@
+== transparent field var"a/b" + sample_times sugar on it
+  BUILT
+  paths: ["x"]
+== transparent field var"my units" + sample_times sugar on it
+  BUILT
+== port: leafless and misnamed
+  IllegalName ("", :field, "a b", :y_types, :p, "a b")
+    the root component: port `p` holds Main.PEdges.Leafless, whose field `a b` at `a b` is no Julia identifier, and every name a path or a leaf address can mention is one — rename the field (§8.2, §14.4)
+== port: StopFlag nested and misnamed
+  IllegalName ("", :field, "a b", :y_types, :p, "a b")
+    the root component: port `p` holds Main.PEdges.FlagOdd, whose field `a b` at `a b` is no Julia identifier, and every name a path or a leaf address can mention is one — rename the field (§8.2, §14.4)
+== descriptor(err) kinds: [:IllegalName]
+  (kind = "IllegalName", severity = "error", path = "", message = "the root component: `input_wires` declares the face `a b`, which is no Julia identifier, and every name a path or a leaf address can mention is one — join words with `_`, as the passthrough helpers' default separator does (§8.6, §8.8)")
+  (kind = "IllegalName", severity = "error", path = "", message = "the root component: port `p` holds Main.PEdges.OddF{Float64}, whose field `x.y` at `x.y` is no Julia identifier, and every name a path or a leaf address can mention is one — rename the field (§8.2, §14.4)")
+  schema: valid
+  schema: valid
+  (kind = "TransparentContainerUnknown", severity = "error", path = "", message = "the root component: `transparent_container` returns `:units`, which names a `Tuple` container of `TT` — an index is no name, so a tuple's elements keep their field segment, `units/1`; its `NamedTuple` container fields are none; a name-transparent declaration names one `NamedTuple` field whose elements are all components, the empty one included (§8.5, D-211)")
+  schema: valid

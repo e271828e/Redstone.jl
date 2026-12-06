@@ -1,0 +1,15 @@
+file: src/readers.jl
+files run: readers
+--- old
+    parsed = parse_leaf(authored.leaf)
+    parsed isa LeafRefusal &&
+        return (push!(diags, _leaf_violation(label, authored, mount, parsed)); nothing)
+    head, steps = parsed
+    head === nothing || return parsed
++++ new
+    authored.leaf isa Symbol && !isempty(String(authored.leaf)) && return (authored.leaf, AccessStep[])
+    parsed = parse_leaf(authored.leaf)
+    parsed isa LeafRefusal &&
+        return (push!(diags, _leaf_violation(label, authored, mount, parsed)); nothing)
+    head, steps = parsed
+    head === nothing || return parsed

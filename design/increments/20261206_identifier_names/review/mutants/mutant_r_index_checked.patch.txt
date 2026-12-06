@@ -1,0 +1,6 @@
+file: src/assembly.jl
+files run: assembly build diagnostics
+--- old
+                key isa Symbol && !_named_child!(diags, path, name, key) && continue
++++ new
+                !_named_child!(diags, path, name, Symbol(key)) && continue
