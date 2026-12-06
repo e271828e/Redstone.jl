@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://e271828e.github.io/Redstone.jl/stable/descriptor.json",
   "title": "Redstone descriptor",
-  "description": "The projection of a Build, a Deployment or a carrier exception, a failed build's or a service's, to data (spec §13.9, D-432, D-434, D-467, D-468, D-483). Version 3.0. The writer is `descriptor` in src/descriptor.jl; this file is the shape of record, strict about the writer's output: every object closes with additionalProperties false, and a field that does not apply is omitted, never null. The design record is RedstoneInspector.jl/design/descriptor_design.md. The format stayed at version 1.0 and changed freely until RedstoneInspector.jl's first release, the schema requiring each section it gained, and the bump rules bind from that release (D-467, D-483). Version 2.0 drops the cycle's verdict, its dead hops and its tracing modes (D-493). Version 3.0 adds an input face's `no_feedthrough`, a major bump since a 2.0 reader would draw feedthrough edges into the faces it marks (§8.2, D-483). `name` is optional, a label for the model that a writer outside the core supplies; `descriptor` never writes it.",
+  "description": "The projection of a Build, a Deployment or a carrier exception, a failed build's or a service's, to data (spec §13.9, D-432, D-434, D-467, D-468, D-483, D-512). Version 4.0. The writer is `descriptor` in src/descriptor.jl; this file is the shape of record, strict about the writer's output: every object closes with additionalProperties false, and a field that does not apply is omitted, never null. The design record is RedstoneInspector.jl/design/descriptor_design.md. The format stayed at version 1.0 and changed freely until RedstoneInspector.jl's first release, the schema requiring each section it gained, and the bump rules bind from that release (D-467, D-483). Version 2.0 drops the cycle's verdict, its dead hops and its tracing modes (D-493). Version 3.0 adds an input face's `no_feedthrough`, a major bump since a 2.0 reader would draw feedthrough edges into the faces it marks (§8.2, D-483). Version 4.0 gives a tuple a kind marker of its own, a major bump since a 3.0 reader would read a tuple as opaque (D-512). `name` is optional, a label for the model that a writer outside the core supplies; `descriptor` never writes it.",
   "type": "object",
   "properties": {
     "format_version": { "$ref": "#/definitions/FormatVersion" },
@@ -37,7 +37,7 @@
       "description": "The format's own version, independent of Redstone's. A minor bump only adds fields; a major bump may break readers.",
       "type": "object",
       "properties": {
-        "major": { "type": "integer", "const": 3 },
+        "major": { "type": "integer", "const": 4 },
         "minor": { "type": "integer", "minimum": 0 }
       },
       "required": ["major", "minor"],
@@ -306,7 +306,7 @@
       "additionalProperties": false
     },
     "KindMarker": {
-      "description": "What a face's type is, for a client with no Julia: the first row of §13.9's table that matches the declared type. `struct` is a value the leaf walk opens, an isbits struct, NamedTuple or tuple, with its field names (a tuple's are its positions); a handle, a function, a string, a static array of free size, an abstract or Any declaration is opaque.",
+      "description": "What a face's type is, for a client with no Julia: the first row of §13.9's table that matches the declared type. `struct` is a value the leaf walk opens, an isbits struct or NamedTuple, with its field names; `tuple` is an isbits tuple the walk opens, with its element count, its elements addressed by index from 1 (D-512); a handle, a function, a string, a static array of free size, an abstract or Any declaration is opaque.",
       "oneOf": [
         {
           "type": "object",
@@ -333,6 +333,15 @@
             "element": { "$ref": "#/definitions/KindMarker" }
           },
           "required": ["kind", "shape", "element"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": { "const": "tuple" },
+            "length": { "type": "integer", "minimum": 1 }
+          },
+          "required": ["kind", "length"],
           "additionalProperties": false
         },
         {
