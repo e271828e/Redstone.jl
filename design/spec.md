@@ -16518,7 +16518,8 @@ collection ([§9.2][s9-2], [D-250][d-250]).
   field is collected at placement, and every other name in the structure
   walk. Component path, the `site`, the refused `name` and the `declaration`
   that writes it ([D-511][d-511]). The site is `:child` (the declaration is the field
-  that names the child, `:children` for a `Group`), `:face` (`:input_wires`
+  that names or holds the child, a name-transparent container's field
+  included, `:children` for a `Group`), `:face` (`:input_wires`
   or `:output_wires`), `:contract` (`:u_types` or `:y_types`), `:store`
   (`:x_init`, `:s_init` or `:m_init`) or `:field`, a field the leaf walk
   opens. A `:field` refusal also carries the `entry` that holds the field,
