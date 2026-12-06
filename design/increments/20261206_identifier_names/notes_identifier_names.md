@@ -210,8 +210,6 @@ refusal of a transparent tuple.
   placed it against the tutorial's increment 5 or the API audit.
 - **The new kind's name and the walker's**, left to the prototype's
   readings.
-- **Rate keys under a transparent tuple.** D-211 says rate keys are
-  `NamedTuple` keys, so a bare `1` would need `var"1"` today. Not probed.
 - **The transparent fixtures.** `TransparentRoster` and `PassedGroup` in
   `test/test_assembly.jl` hold `NamedTuple`s. The other five there were
   not read.
