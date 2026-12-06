@@ -1,0 +1,35 @@
+leaves           219  3.7 s
+declare           64  0.9 s
+assembly         419  27.4 s
+store            114  16.0 s
+build            605  96.5 s
+library         3712  883.6 s
+executor         132  77.3 s
+continuous        25  12.8 s
+discrete         317  59.8 s
+stepper          117  52.1 s
+events           117  42.4 s
+localization      91  44.2 s
+lattices         228  50.0 s
+adaptive         131  52.0 s
+dataplane         51  24.3 s
+roster            99  28.6 s
+bindings          66  22.8 s
+devices          334  101.6 s
+log              105  60.1 s
+trace            611  117.3 s
+readers          482  77.6 s
+conditions       485  141.1 s
+trim             341  156.5 s
+linearize        225  135.0 s
+diagnostics     1219  42.9 s
+failures         331  163.7 s
+lifecycle        465  138.5 s
+show             244  113.7 s
+descriptor       933  109.9 s
+precompile         1  5.0 s
+  Dual sweep: 166 covered, 63 skipped, 128 refused at nominal, in 28.8 s
+Test Summary: |  Pass  Total      Time
+Redstone      | 12283  12283  48m29.3s
+JULIA_LOAD_PATH="@" julia $FLAGS --code-coverage=@.  $S/probe.jl $S/cover  3595.16s user 90.00s system 124% cpu 49:25.46 total
+cover exit 0

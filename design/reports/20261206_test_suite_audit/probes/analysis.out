@@ -1,0 +1,74 @@
+instrumented lines 6649, run 6611 (99.4%)
+lines run at load, before any test: 5
+top-level testsets 840, wall 745s, assertions 12282
+with no line of their own: 753 (90%), wall 685s, assertions 9672
+with 1..5 own lines: 72, wall 41s
+with 6..20 own lines: 12, wall 16s
+with 21.. own lines: 3, wall 2s
+lines run by exactly one testset: 423; by exactly two: 459
+greedy cover, most lines first: 144 testsets, wall 222s
+greedy cover, most lines per second first: 217 testsets, wall 94s
+
+per test file: testsets, with no own line, their wall, the file's wall, lines only this file runs
+library         121  115   298.0   303.1   466
+build            80   76    55.8    60.3    51
+executor          8    7    32.0    36.0     8
+trim             42   38    29.1    31.5    25
+linearize        34   27    21.4    30.4    37
+failures         41   41    27.1    27.1     1
+stepper          19   19    26.4    26.4    16
+trace            42   34    14.9    24.1    53
+conditions       44   38    21.3    23.5    28
+adaptive         17   15    18.4    21.0    57
+localization     16   16    19.5    19.5     0
+readers          23   14    12.1    18.2    68
+discrete         35   29    10.4    13.8    25
+log              23   22    13.6    13.7     1
+assembly         38   31    10.1    13.4    52
+events           21   20    11.8    12.6     1
+descriptor       23   20    11.3    12.1    74
+lattices         24   23    10.6    10.7     2
+devices          48   43     8.7    10.7    95
+store            11   11    10.5    10.5     0
+lifecycle        36   33     6.6     6.8    10
+dataplane        12   12     4.8     4.8     0
+continuous        6    6     3.3     3.3     1
+roster           15   13     2.7     3.1    10
+show             24   19     0.4     2.3   108
+diagnostics      12   10     0.5     2.0   315
+bindings         11    9     1.4     1.5    36
+precompile        1    1     1.4     1.4     0
+leaves            8    8     0.9     0.9     0
+declare           5    3     0.1     0.1     5
+
+costliest testsets with no line of their own: wall, assertions, name
+  79.4   462  library / the discrete tier's phase bodies allocate nothing (§9.8)
+  27.9   220  library / the loops' phase bodies and their quiet boundaries allocate nothing (§9.8)
+  25.2     5  build / every component gets a `Dual` activation in CI (§9.4, D-099)
+  22.9   120  library / the reset model's phase bodies and its quiet boundary allocate nothing (§9.8)
+  21.3    42  executor / the chunk walk is allocation-free at any width (§9.7)
+  14.6   230  library / the stateless components' phase bodies and their quiet boundaries allocate nothing (§9.8)
+   9.9     1  log / the log allocates nothing beyond publication (§9.8, §11.2)
+   8.1    10  adaptive / the attempt loop allocates nothing, rejections included, at Float64 and at LinearizeDual (§9.8, D-461)
+   8.0     4  localization / gate 3: localized frames do not allocate (§9.8)
+   7.8     3  stepper / gate 4: the second backend holds the §9.8 invariant
+   7.0    88  library / the limited integrator's hit guards read `u` on the limit, so a return after a leave stops it (§2.3, §10.4, §1
+   6.9    62  library / the limited integrator's reset lands `x0` with its code: inside free, on or beyond a limit saturated (§3.1, §5
+   6.1     6  executor / the update and handler bundles gather behind a barrier (§9.7)
+   5.8    88  library / the linear systems' phase bodies and their quiet boundaries allocate nothing (§9.8)
+   5.2    29  trace / the fingerprint covers the guards: the priors are copied by position (§12.6, D-274)
+   5.0   598  descriptor / every fixture's descriptor validates after the round trip and mirrors the artifacts (§13.9)
+   4.1    12  build / an abstract entry takes any concrete producer below it (§4.4, §8.2, D-236)
+   4.0    40  library / the comparator models' phase bodies and their quiet boundaries allocate nothing (§9.8)
+   3.9    48  library / the limited double integrator's hit guards read `v` and `u` on the limit, so a return inside the leave's step 
+   3.8    24  library / the PID's four spellings linearize by the law and walk under `Dual` (§13.7, §7.2, D-313)
+   3.6     8  stepper / a localized event that never fires leaves the trajectory bit-identical to the same model without it, under a b
+   3.5     8  trim / a decision enters a struct root input through its owner's conversion at the `Dual` (§14.3, §14.7)
+   3.5    21  library / the vector comparator switches each component on its own thresholds (§10.4, §10.6, D-179)
+   3.4    26  library / the limited double integrator stops exactly, at rest, frees on its input's sign, and linearizes by its mode (§
+   3.4    10  stepper / a rejected attempt leaves no trace: the retry starts from the step's start, and the run publishes the unreject
+   3.4    40  library / the sequence model's phase bodies and its quiet boundary allocate nothing (§9.8)
+   3.3     4  build / a function type beside a walked `Float64` is one opaque leaf at every activation and under linearization (§4.3, 
+   3.2    40  library / the step model's phase bodies and its quiet boundary allocate nothing (§9.8)
+   3.2    36  trim / a throw of model code in each evaluation of the search is a `StepError` under host `:trim` (§13.4, §14.8)
+   3.2     9  library / a scheduled parameter is a port: it carries partials, freezes through `Freeze`, and closes a cycle from the ow
