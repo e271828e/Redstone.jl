@@ -639,3 +639,79 @@ session `identifiers` with section 19 as its charter.
   `../Redstone.jl-worktrees/identifier_names_review_probes/`.
 - It reads the diff before the record's account of it, and the builder's
   report last.
+
+## 21. The cold review, 2026-12-06
+
+The reviewer reported once, its report saved whole as
+`review/report_1.md`. Its probes, mutants and logs are in
+`../Redstone.jl-worktrees/identifier_names_review_probes/`. Its context
+stood at 280k tokens at the end.
+
+**The verdict.** No wrong result, and nothing in the record contradicted.
+
+- The gate passes at 12,277 of 12,277 on Julia 1.13.3, the floor. The
+  examples' tests pass at 344 of 344.
+- The doctests pass, 1 of 1, through `Documenter.doctest` under the
+  `docs` environment. The tree holds one `jldoctest`, in `Group`'s
+  docstring.
+- D-510's promise held on 51 leaves of types the fixtures do not hold,
+  every name unique and resolving.
+- The builder's fourteen mutants all go red on the commit. Of the
+  reviewer's twenty-four, three survive: `r_headless_syntax_old_order`
+  (F1), `r_transparent_field_checked` (F2) and `r_store_key_no_continue`
+  (F4).
+- The reach table found no name the policy covers and no check reaches,
+  bar F2, and no name checked that the policy does not cover.
+
+**The findings.**
+
+- **F1.** No test holds the new order of a headless face address with a
+  syntax error, `:leaf_syntax` ahead of `:port_shape`.
+- **F2.** The field name of a transparent container is unchecked, and the
+  rate declaration's sugar keys on it (§8.7). A transparent field
+  declared `var"a/b"` builds, and its sugar key reads as the path `a/b`.
+  No test holds the exemption either.
+- **F3.** The docstring of `resolve` and two comments in
+  `src/assembly.jl` still give `"1"` as a transparent tuple's bare key.
+- **F4.** One entry can draw two refusals: a store key that is misnamed
+  and holds an illegal value, and a face misnamed and declared twice. No
+  test holds the `continue` after a store key's refusal.
+- **F5.** `place!` checks names after the storable test and before the
+  leaf tests, and the docs gave the first half alone.
+- **F6.** The bullet of `../../pending.md` lagged at the reviewed commit.
+- **F7.** Four wordings in `IllegalName`'s message.
+- **F8.** The test that `match_leaf` is undefined pins a name and no
+  behaviour.
+- **F9.** D-511 calls `:root_input` a declaration, which it is not.
+
+## 22. The rulings on the review, 2026-12-06
+
+The coordinator's, under section 10, none ratified by the user.
+
+- **C12. A transparent container's field name is checked** (F2), as a
+  child's name is. The user writes it as a key beside child paths, so R1
+  reaches it, and one rule with no exemption is the more coherent. This
+  reverses the part of C2 that left it unchecked.
+- **C13. A store entry misnamed at its key is reported at its key
+  alone** (F4), as a port is by the order of its passes. The code stays,
+  and a test pins it. A key that is misnamed and holds an illegal value
+  draws both refusals, since they are two defects. A face misnamed and
+  declared twice keeps its two entries, as `FaceNameIllegal` had them.
+- **C14. Three of the four wordings change** (F7): a `Group` key is
+  named as a key, a field that holds several children says so, and the
+  position is dropped where it equals the name. The `_` hint stays as it
+  is. The pass over the diagnostics' messages reviews wording.
+- **C15. The test that `match_leaf` is undefined goes** (F8). The
+  accepted survivor of C2 stands on its own reason, that the match
+  changes no result once every face is an identifier.
+- **C16. D-511 says `:root_input` for a field of a root input** (F9),
+  and the code stays.
+- **F1 and F3 are fixed as proposed.** F5 is a sentence in Appendix C.
+  F6 was already done in `ea726513`.
+
+The docs landed first, as `75d1d603`: D-511 edited in place, since it is
+unpushed and this increment's own, with §8.5 and Appendix C. A fresh
+fixer then fixes F1, F2, F3, F4's test, F7 and F8 in a scratch worktree,
+`../Redstone.jl-worktrees/identifier_names_fix`, and the coordinator
+lands its patch as one commit. Its prompt is `fix/prompt.md` in this
+folder.
