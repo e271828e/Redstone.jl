@@ -338,3 +338,38 @@ should the coordinator near its context limit.
   could not stay in the unordered list, whose items land without breaking
   user code. The coordinator had suggested second place, after the
   tutorial's closing, and the user may move it back there.
+
+## 11. The prototype's launch, 2026-12-06
+
+The session `identifiers` coordinates. It launched one high-tier
+prototyper with section 9 as its acceptance list.
+
+- **The worktree** is `../Redstone.jl-worktrees/identifier_names`,
+  detached at `b568b76e` with no branch, and the root `Manifest.toml`
+  copied in. `src/` and `test/` are unchanged since `018ca7a5`, so the
+  line numbers of sections 1 and 3 hold there.
+- **The prototyper's prompt** is `prototype/prompt.md` in this folder, a
+  copy of `../Redstone.jl-worktrees/identifier_names_prompt.md`. Its
+  notes are `../Redstone.jl-worktrees/identifier_names_notes.md`, and its
+  probes, mutant patches and logs go in
+  `../Redstone.jl-worktrees/identifier_names_probes/`.
+- **The launch's terms**, the coordinator's own. The prototype edits
+  `src/` and `test/` alone and commits nothing, so the worktree's
+  `git diff` is the patch. R1 to R8 are not the prototyper's to revisit.
+  Section 3 is the working shape, and each of its points comes back as a
+  reading. An edit that `docs/`, `examples/` or `README.md` would need is
+  reported and not made. A conflict with a ruling or with a point of
+  section 3 is reported with its evidence, never worked around. The
+  prototyper runs the gate and the examples' tests once and reports the
+  suite's assertion total at the tip and with the patch.
+- **The readings asked for** are fourteen: the diagnostic of R4, the
+  walker, the child-name check, the refusal of a transparent tuple, the
+  face readers after the parse, every other site that reads or composes
+  a face or a child name, the passthrough helpers' own checks, the root
+  faces, the places keyed by a child path, the `NamedTuple` keys no
+  address mentions, the seven transparent fixtures, the library with the
+  examples and the doctests, the mutant that keeps the longest-face
+  match, and the first build's latency.
+- **The peers at launch.** Two interactive sessions were idle on the
+  tree: `redstone-jl-34` and `identifiers-handover`, the successor the
+  user left.
