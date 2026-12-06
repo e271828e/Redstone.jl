@@ -373,3 +373,81 @@ prototyper with section 9 as its acceptance list.
 - **The peers at launch.** Two interactive sessions were idle on the
   tree: `redstone-jl-34` and `identifiers-handover`, the successor the
   user left.
+
+## 12. The prototype's return, 2026-12-06
+
+The prototyper reported once, its report saved whole as
+`prototype/report_1.md`. Its context stood at 352k tokens at the end. The
+patch is the uncommitted diff of `../Redstone.jl-worktrees/identifier_names`,
+15 files under `src/` and `test/`, 710 lines added and 333 removed.
+
+**The verdict.** Every item of section 9 is shown, and no reading
+conflicts with R1 to R8.
+
+- The gate passes at 12,277 of 12,277, against 12,202 at the tip.
+- The examples' tests pass at 344 of 344.
+- Fourteen mutants each turn a test red. The fifteenth, a face selector
+  that still matches the longest face, was not run: it is equivalent once
+  every face is an identifier.
+- The first build of a fresh process is unchanged, a median of 0.462 s
+  on both trees over five runs.
+
+**What it did not show.** The doctests were read and not run, since the
+prototype has no Documenter build. The examples' tests were not run at
+the tip.
+
+**Where it left section 3.**
+
+- The store keys and the walked fields of an `s` and an `m` value are one
+  function, `check_store_names`.
+- The refusal of a transparent tuple is a new `reason` on
+  `TransparentContainerUnknown`, and no new kind.
+- `_face_leaf` and `_headless` went with `match_leaf`, `match_face` and
+  `_field`. One function, `_parsed_face`, replaces them.
+
+## 13. The readings round, 2026-12-06
+
+The coordinator's rulings under section 10, none ratified by the user.
+The readings are numbered as in the report.
+
+- **C2. Readings 1 to 14 stand as built.** The points that carry a
+  choice:
+  - *The kind is `IllegalName`* (reading 1), in the family of
+    `IllegalPortType` and `IllegalStoreField`. Its `site` is `:child`,
+    `:face`, `:contract`, `:store` or `:field`, and a walked field
+    carries its entry, its dotted position and the declared type.
+  - *The walker is `misnamed_position`*, beside `unstorable_position`
+    (reading 2). A type that is both unstorable and misnamed is refused
+    as `IllegalPortType` alone, since `place!` keeps one refusal per
+    entry. One walk for both was rejected: it would change
+    `unstorable_position`'s three callers for no gain, and the two walks
+    already share their parts.
+  - *A refused child name gives no child* (reading 3). The field name of
+    a transparent container is not checked, since it is no path segment.
+  - *An empty tuple declared transparent is refused* (reading 4).
+    Otherwise a parametric roster would pass at size zero and fail at
+    size one.
+  - *A headless face address with a syntax error is `:leaf_syntax`*,
+    where it was `:port_shape` (reading 5). The path selectors parse
+    first too, and no test pinned the old order. A parse failure carries
+    no `field`, as on a path selector.
+  - *The passthrough helpers check neither `sep` nor `prefix`* (reading
+    7). A bad label meets the face check at build. A check in the helper
+    would be a second test of one name.
+  - *The longest-face mutant is an accepted survivor* (reading 13). It
+    restores code the patch removes, and the test pins that
+    `match_leaf` and `match_face` are gone.
+- **C3. The kind `TransparentContainerUnknown` keeps its name.** With
+  the reason `:tuple` it refuses a container that is known, so the name
+  now says less than the kind does. A rename is the exported-name
+  audit's, which reviews the diagnostics' names together.
+- **C4. The new log entry is D-511.** The prototyper replaces each
+  citation of D-418 that the parse outdates, in one resumed round.
+- **C5. The doctests go to the cold review**, which runs the Documenter
+  build's doctests on the patched tree.
+- **C6. The docs amendment is drafted by a high-tier agent** in a scratch
+  worktree, `../Redstone.jl-worktrees/identifier_names_docs`, and the
+  coordinator reviews its diff before it lands. It lands as a local
+  commit ahead of the code, as `../../rules/increment_rules.md` orders.
+  The user has not seen it. Nothing is pushed, and the user verifies the
+  arc's diff before the push.
