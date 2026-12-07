@@ -269,18 +269,63 @@ four workers, against 476 to 488 s before the split, and 346 s at six.
 
 Nothing is ruled. The facts are in the report's section 4. The 24
 allocation testsets take 218 s, and 174 s of that is `@ballocated`
-sampling at its default budget. A trial keeps the least memory over up to
-10000 samples, which for a deterministic body equals one sample taken after
-a warm-up call.
+sampling at its default budget. The library's testsets in the report's
+table take 161 s of the 218.
 
-The candidate forms are `@ballocated` at one sample and one evaluation
-after a warm-up call, and plain `@allocated` behind a function barrier,
-which would drop BenchmarkTools from those sites. `rules/increment_rules.md`
-names a trap for the second: `@allocated` can read 0 on a dynamic call
-whose result goes unused.
+**The sites.** `test/` has 121 `@ballocated` sites, and `examples/test` has
+four more with a BenchmarkTools dependency of its own. Fifteen pass a
+`setup` and `evals = 1`, where the report counts three: five in
+`test_dataplane.jl`, three in `test_stepper.jl`, two each in
+`test_localization.jl`, `test_log.jl` and `test_roster.jl`, and one in
+`test_adaptive.jl`. They skip the tuning pass and still sample to the
+budget. Some sites compare with a measured count and not with zero, as
+`== 2 * publish_bytes` does. Two sites use `@allocated` already and one
+`@allocations`. Three comments in `src/` name the form
+`@ballocated(body()) == 0`, two in `executor.jl` and one in `model.jl`.
 
-Without the minimum, an allocation that occurs only in some calls fails the
-check. That is stricter, and it may also be flaky. A trial run decides.
+**What `@ballocated` reports.** A sample reads the byte counter, runs its
+evaluations back to back, reads the counter again and divides by the
+evaluations, rounding down. A trial keeps the least memory over up to 10000
+samples. For a deterministic body that equals one sample of one evaluation
+taken after a warm-up call.
+
+**The candidate forms** are `@ballocated` at one sample and one evaluation
+after a warm-up call, and plain `@allocated`, which would drop
+BenchmarkTools from those sites. On Julia 1.13, the package's floor,
+`@allocated` gives the function barrier itself. A call whose callee and
+arguments are names or literals expands to `Base.allocated(f, args...)`,
+which specializes on both and calls `f` without inlining between two reads
+of the counter. Any other call is wrapped in a closure first, as one with
+keywords is, or one with a field read for an argument.
+`rules/increment_rules.md` names a trap, that `@allocated` can read 0 on a
+dynamic call whose result goes unused. Whether it holds of either expansion
+is untested.
+
+**What the two readings say.** The minimum says that one sample was clean.
+One sample says that one call was clean, at the state the test set up.
+Neither says that every call is. Case by case:
+
+- For a deterministic body the two agree.
+- An allocation in some calls only never shows in the minimum. One sample
+  shows it when the measured call is one of those, and then on every run.
+- An allocation from some call on, as a counter boxes past 511, shows in the
+  minimum only if the tuning pass ran past that call before the first
+  sample. One sample shows it only if the test drives the state there, which
+  `rules/code_rules.md` already asks of a long run.
+- With the evaluations tuned to 1000, 16 B once in a sample rounds down to
+  zero.
+- Both counters are process-wide: `Base.gc_num()` under `@ballocated` and
+  `jl_gc_get_total_bytes` under `@allocated`. A worker runs with the
+  driver's threads, so one sample also reads what a task on another thread
+  allocates meanwhile. That is a false red, which the minimum hides. Which
+  tasks are live in a worker while a library file runs is unchecked.
+
+So one sample is cheaper and exact, a failure of it repeats, and it leaves
+the coverage of states to the test's own setup, where the many samples walk
+the state by accident. A trial run decides the form. It has to show that
+each form goes red on a body that allocates, how often a foreign allocation
+reaches one sample, and whether any site passes or fails today by the walk
+alone.
 
 `pending.md`'s unordered bullet on `Dual` allocation coverage for the
 library (§9.8, §13.7) extends the same testsets.
@@ -315,8 +360,24 @@ it, in about 65 minutes.
 - **The file bodies**, 216 s of compilation outside any testset. The probe
   cannot say whether a body's time is the function's own compilation or
   its callees'. The split reshapes the largest body, so a look after it
-  costs least.
+  costs least. Smaller functions help in the first case alone. In the
+  second the time is work the testsets share.
 - **The `Dual` activation sweep** in `test_build.jl`, one testset of 25 s.
+  `build_dual_sweep` builds each fixture that has a zero-argument
+  constructor twice, at nominal and then at `(Float64, ProbeDual)`. That is
+  over 90 fixtures for five assertions. No remedy is designed. The nominal
+  build sorts out the fixtures that refuse there, so it cannot simply go.
+
+**What a saving is worth.** The gate's wall time is the larger of two
+bounds: its costliest file with the worker's load before it, and the whole
+work shared among the workers. Before the split the first bound held:
+`library` took 412 to 428 s in a worker, and the gate 476 to 488 s. On item
+2's figures the second holds at four workers, where `library` takes 242 to
+270 s and the gate 392 to 405 s. At six the two meet, at 290 s and 346 s.
+Under the second bound a saving in any file is worth about its share among
+the workers, so at four the 174 s of sampling come to about 45 s, the
+bodies' 216 s to 54 s at most, and the sweep's 25 s to 6 s at most. Item 3
+also lowers the first bound, which is what lets more workers pay.
 
 ## Open decisions
 
