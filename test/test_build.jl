@@ -832,6 +832,9 @@ struct CharTag
     c::Char
 end
 emitted(::Type{CharTag}) = CharTag(1.0, 'a')
+# A leafless type whose parameter the marker retypes, so its declarations at
+# the marker differ while no leaf does (§8.2).
+struct LeaflessTag{T} end
 
 # A callable struct, a function type, beside a walked `Float64` in a tuple and
 # in a struct port: one opaque leaf at every activation (§4.3, D-507).
@@ -1206,6 +1209,19 @@ function build_port_type_refusals()
             d = only(diagnostics(failure(() -> build(model))))
             @test d isa IllegalPortType && d.reason === :primitive && d.site === site
             @test d.position == position
+        end
+    end
+
+    @testset "a walking producer into a pinned entry where no leaf walks is placement's refusal, not the walk clause's (§8.2, D-507)" begin
+        # The marker retypes `Ptr{Float64}` and `LeaflessTag{Float64}` though
+        # neither holds a leaf, so the two declarations differ while nothing
+        # walks. Placement refuses the producer's port.
+        for (P, reason, position) in ((Ptr{Float64}, :primitive, ""),
+                                      (@NamedTuple{n::Int, p::Ptr{Float64}}, :primitive, "p"),
+                                      (LeaflessTag{Float64}, :no_leaves, nothing))
+            d = only(diagnostics(failure(() -> build(emitted_to(P, Pinned{P})))))
+            @test d isa IllegalPortType && d.reason === reason
+            @test path(d) == "a" && d.site === :port && d.position == position
         end
     end
 

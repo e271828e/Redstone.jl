@@ -920,7 +920,9 @@ function _check_wires(draft::StructureDraft, diags::Vector{Diagnostic})
         draft.tiers[ci] === CONTINUOUS || continue    # D-263's tier scope
         P_M, V_M = ins_M[ci][face], outs_M[producer_ci][producer_port]
         _accepts_wire(P_M, V_M, Marker) && continue
-        leaf, declared, observed = _walking_leaf(P_M, V_M)
+        walking = _walking_leaf(P_M, V_M)
+        walking === nothing && continue               # nothing walks: placement refuses the port
+        leaf, declared, observed = walking
         push!(diags, WalkingFaceAtFrozenEntry(path = draft.paths[ci], face = face,
                                               producer_path = producer_path,
                                               producer_port = producer_port,
@@ -978,8 +980,11 @@ end
 # lists align position for position. A walk failure at the marker is a `Marker`
 # in `V_M` where `P_M` has `Float64`, or an opaque leaf the producer walks and
 # the entry pins (`OffsetField{Marker}` against `OffsetField{Float64}`), which is
-# one leaf with no scalar pair, so the first differing leaf names it. Throwing
-# path only.
+# one leaf with no scalar pair, so the first differing leaf names it. Where no
+# leaf differs, the declarations part only where no leaf sits, as in a `Ptr` or
+# a leafless struct whose parameter the marker retyped. Nothing walks there, and
+# the result is `nothing`: placement refuses the port as unstorable or leafless
+# (§8.2, D-507). Failing path only.
 function _walking_leaf(::Type{P}, ::Type{V}) where {P,V}
     isconcretetype(P) || return nothing, P, V     # decided on the whole declaration
     entry_leaves, producer_leaves = leaf_types(P), leaf_types(V)
@@ -988,8 +993,7 @@ function _walking_leaf(::Type{P}, ::Type{V}) where {P,V}
     offending === nothing &&
         (offending = findfirst(k -> entry_leaves[k] !== producer_leaves[k],
                                eachindex(entry_leaves)))
-    offending === nothing &&
-        throw(InternalInvariant("walk clause failed at `$P` ← `$V` with no differing leaf"))
+    offending === nothing && return nothing
     leaf_names(P)[offending], entry_leaves[offending], producer_leaves[offending]
 end
 

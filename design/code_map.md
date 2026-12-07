@@ -138,7 +138,10 @@ Spec: §11.2, §11.4, §11.6, §14.4.
   root-input type, which has two refusals, `AbstractAtRoot` and
   `RootInputTypeConflict`. An unpinned continuous abstract co-consumer of a
   root input takes the walk clause against its declared type, refused as
-  `WalkingFaceAtFrozenEntry` with an empty producer path (D-506).
+  `WalkingFaceAtFrozenEntry` with an empty producer path (D-506). A wire
+  whose two declarations differ at the marker where no leaf does, as a
+  `Ptr{Float64}` into a pinned entry, walks nothing: the pass admits it and
+  placement refuses the port.
 - The probe and the event probe. The dead-stage rule applies at both stage
   probes. `cell_layout` synthesizes each root input's probe value at its
   declared type and lifts it to the cell with `_embed`. It turns the chain's

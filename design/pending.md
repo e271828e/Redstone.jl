@@ -186,12 +186,6 @@ breaking user code, and each may benefit from user feedback first.
   loose fix: probe the message, then name the position as
   `unstorable_position` does. The aside of section 22 of
   `design/increments/20261204_leaf_locations/notes_leaf_locations.md`.
-- **An unpinned `Ptr` producer wired into a `Pinned` entry** (§8.2,
-  D-507). The build raises an `InternalInvariant` from `_walking_leaf`,
-  since the wire pass runs ahead of placement's `:primitive` refusal. A
-  loose fix, older than the no-constructors increment, whose cold review
-  found it: section 23 of
-  `design/increments/20261203_no_constructors/notes_no_constructors.md`.
 
 ## Deviations
 
