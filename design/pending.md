@@ -87,15 +87,19 @@ Items with no order among them. Nothing prevents any of them before the
 first release, but each is low priority, additive, and lands without
 breaking user code, and each may benefit from user feedback first.
 
-- **A real leaf that is not isbits** (§4.3, §7.2, D-237). A port leaf
-  whose type is a heap real, `BigFloat` or `Rational{BigInt}`, passes the
-  walk as one real leaf. So does an abstract element type, as in
-  `SVector{2, Real}`, or a `FieldVector` with untyped fields. Each builds
-  and runs, and allocates at every gather, about 128 B a frame for the
-  `SVector{2, Real}` against its `Float64` form. The question is whether
-  a real leaf must be isbits, over every port. It was left out of the
-  walk refusals' increment as its ruling S4:
-  `design/increments/20261203_walk_refusals/notes_walk_refusals.md`.
+- **A heap real at the sites that still read it as a real leaf** (§4.3,
+  §14.10, D-475, D-513). An immutable `Real` that is not isbits, as
+  `BigFloat`, is an opaque leaf since D-513. It is refused at a root input
+  and opaque in the descriptor. Two sites still test `L <: Real` and take it
+  for a real leaf. The store's fill in `compile` (`src/build.jl`) calls
+  `zeros(L, n)`. A user's heap real with no `zero` builds and then raises a
+  raw `MethodError` at `Model`, where an opaque leaf's store is left
+  unfilled. `linearize`'s `y` tap reads a `BigFloat` output into `y₀` as a
+  `Float64` with a zero row of `C`, by D-475's sentence on a `Real` leaf
+  that is not a `Float64`, where `SVector{2, BigFloat}` is refused as
+  `:vector_tap`. The question is whether the tap is refused or kept as a
+  read. `_vector_tap_remedy` in `src/diagnostics.jl` follows the answer.
+  Both were probed on 2026-12-07.
 - **Publication's garbage** (§9.8, §10.7, §11.2, D-269). A paced
   hardware-in-the-loop run needs that no collection pause breaks a frame
   deadline, and publication allocates at every boundary. An analysis on a

@@ -15,9 +15,10 @@
 # handle, a struct holding a `Ref` — stored whole. A `Symbol` is one by ruling
 # (D-243): Julia classifies it mutable, but it is interned and never freed.
 # A function type is one too, whatever it captures (§13.9, D-433, D-507): its
-# captures are no value the walk opens. Abstract types are not leaves and fall
-# through to the struct walk as before; `String` is a mutable type to Julia and
-# is refused as such.
+# captures are no value the walk opens. An immutable `Real` that is not isbits,
+# as `BigFloat` or `Rational{BigInt}`, is one as well, and no real leaf (D-513).
+# Abstract types are not leaves and fall through to the struct walk as before;
+# `String` is a mutable type to Julia and is refused as such.
 _opaque(::Type{P}) where {P} =
     P === Symbol ||
     (isconcretetype(P) && !ismutabletype(P) && (P <: Function || !isbitstype(P)))

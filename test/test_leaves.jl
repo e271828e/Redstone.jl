@@ -225,6 +225,11 @@ function leaves_shape()
         @test unstorable_position(MutableReal) == ("", MutableReal)
         @test unstorable_position(SVector{2,BigInt}) === nothing
         @test unstorable_position(Rational{BigInt}) === nothing
+        # An immutable `Real` that is not isbits is an opaque leaf, one leaf of
+        # its own type, and an isbits `Real` or a mutable one is none (D-513).
+        @test _opaque(BigFloat) && _opaque(Rational{BigInt})
+        @test !_opaque(Float64) && !_opaque(Rational{Int}) && !_opaque(BigInt)
+        @test leaf_types(Rational{BigInt}) == Type[Rational{BigInt}]
 
         # A static array is read as any struct is: an `MVector` is a mutable
         # type, while a `SizedVector` over a `Vector` is immutable and holds

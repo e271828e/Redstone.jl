@@ -455,11 +455,12 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
         end
         # An opaque leaf at a root input, a handle or a `Symbol`, has no
         # synthesis and no producer (D-237, D-243), so it is refused here, ahead
-        # of `probe_value`. A real or an enum leaf has a synthesis (§9.3). A
+        # of `probe_value`. A `Real` that is not isbits is an opaque leaf too,
+        # refused though its `zero` would value it (D-513). Every other leaf is
+        # an isbits real or an enum, which has a synthesis (§9.3). A
         # `cell_type` the walk cannot store is left to `place!`'s own arm on the
         # next line, whatever its leaves.
-        if unstorable_position(cell_type) === nothing &&
-           any(L -> !(L <: Real || L <: Enum), leaf_types(cell_type))
+        if unstorable_position(cell_type) === nothing && any(_opaque, leaf_types(cell_type))
             push!(diags, IllegalPortType(path = "", site = :root_input, name = face,
                                          declared = cell_type, reason = :handle_at_root))
             continue

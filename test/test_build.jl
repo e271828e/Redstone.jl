@@ -894,6 +894,8 @@ probe_value(::Type{FloatBoundPair{Float64}}) = FloatBoundPair(0.0, 0.0)
 emitted(::Type{SizedPair}) = SizedPair([1.0, 2.0])
 emitted(::Type{BoundTable{Float64,Vector{Float64}}}) = BoundTable{Float64,Vector{Float64}}([1.0, 2.0])
 emitted(::Type{FloatBound{Float64}}) = FloatBound(0.5)
+emitted(::Type{BigFloat}) = big"1.5"
+emitted(::Type{Rational{BigInt}}) = big(1) // 3
 emitted(::Type{Pinned{P}}) where {P} = emitted(P)
 struct Emits{P} <: AbstractComponent end
 x_init(::Emits) = nothing
@@ -936,7 +938,7 @@ y_types(::NestedReader) = (stopped = Bool,)
 y_feedthrough(::NestedReader, (; u)) = (stopped = u.status.flag === STOP_REQUESTED,)
 
 function build_port_type_refusals()
-    @testset "a mutable port, a handle at root and a misplaced stop request are refused (§4.4, §13.5, D-237, D-316)" begin
+    @testset "a mutable port, a handle at root and a misplaced stop request are refused (§4.4, §13.5, D-237, D-316, D-513)" begin
         d = only(diagnostics(failure(() -> build(Group((; c = MutableSource()))))))
         @test d isa IllegalPortType
         @test d.site === :port && d.reason === :mutable && d.name === :c
@@ -952,6 +954,17 @@ function build_port_type_refusals()
         @test d.site === :root_input && d.reason === :handle_at_root
         @test d.name === :terrain && d.declared === HeightField
         @test path(d) == ""                                 # the face's own path is the root's
+
+        # An immutable `Real` that is not isbits is an opaque leaf: refused at a
+        # root input, though `zero` would value it, and carried by a wire (D-513).
+        for heap_real in (BigFloat, Rational{BigInt})
+            d = only(diagnostics(failure(() -> build(fed(Probed{heap_real}(), :q)))))
+            @test d isa IllegalPortType && d.site === :root_input
+            @test d.reason === :handle_at_root && d.declared === heap_real
+            @test build(emitted_to(heap_real)) isa Build
+        end
+        # An isbits `Real` that is no `Float64` stays a real leaf at a root input.
+        @test build(fed(Probed{Rational{Int}}(), :q)) isa Build
 
         # A mutable root type is a mutable type first, not a handle: its leaves
         # are not all `Real`, and the reason must still be `:mutable`.

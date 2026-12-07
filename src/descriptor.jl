@@ -306,12 +306,14 @@ end
 # opens takes the `tuple` row with its element count (D-512); a handle the walk
 # stores whole is opaque, and so is a function type whatever its captures, an
 # `SArray` whose size is left free, and one the walk stores whole, its elements
-# not isbits (D-237, D-433, D-507).
+# not isbits (D-237, D-433, D-507). A `Real` the walk stores whole, as
+# `BigFloat`, is opaque by the row ahead of the `integer` row (D-513).
 function _kind_marker(@nospecialize(face_type::Type))
     face_type <: Bool && return (kind = "boolean",)
     face_type <: Enum && isconcretetype(face_type) &&
         return (kind = "enum", values = [string(v) for v in instances(face_type)])
     face_type <: Symbol && return (kind = "symbol",)
+    face_type <: Real && _opaque(face_type) && return (kind = "opaque",)
     face_type <: Integer && return (kind = "integer",)
     face_type <: AbstractFloat && return (kind = "float",)
     face_type <: Real && return (kind = "number",)

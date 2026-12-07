@@ -30,9 +30,11 @@ face_of(node, side, name) = only(face for face in getfield(node, side) if face.n
 # `Symbol`, `armed` a `Bool`, the terrain handle `stub` emits, the closure `fn`
 # emits and the `SArray` of `Symbol`s `syms` emits are opaque, and so is `dut`'s
 # abstract `terrain` entry (D-433, D-507). `tup` emits a tuple, `tups` an
-# `SArray` of tuples, and `mixed` a tuple the walk stores whole (D-512).
+# `SArray` of tuples, and `mixed` a tuple the walk stores whole (D-512). `big`
+# emits a `BigFloat`, a `Real` the walk stores whole (D-513).
 kinds_model() =
     Group((; i = Constant(Int8(0)), r = Constant(1//2), v = Constant(SVector(1.0, 2.0)),
+             big = Constant(big"1.5"),
              syms = Constant(SVector(:a, :b)),
              tups = Constant(SVector((1.0, 2.0), (3.0, 4.0))), mixed = Constant((1.0, :a)),
              mat = Constant(SMatrix{2,2}(1.0, 2.0, 3.0, 4.0)), nt = Constant((a = 1.0, b = 2.0)),
@@ -588,6 +590,7 @@ function test_descriptor()
         marker(path, name) = face_of(node_at(body, path), :outputs, name).kind
         @test marker("i", "y") == (kind = "integer",)
         @test marker("r", "y") == (kind = "number",)
+        @test marker("big", "y") == (kind = "opaque",)        # a `Real` that is not isbits (D-513)
         @test marker("v", "y") == (kind = "vector", shape = [2], element = (kind = "float",))
         @test marker("mat", "y") == (kind = "vector", shape = [2, 2], element = (kind = "float",))
         @test marker("nt", "y") == (kind = "struct", fields = ["a", "b"])

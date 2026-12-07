@@ -182,7 +182,9 @@ Spec: §11.2, §11.4, §11.6, §14.4.
   refuses its own declaration retyped to the activation's scalar (D-506).
 - The layout, with the root-input meet (D-168, D-236), `IllegalPortType`'s
   four layout arms, `:mutable` and `:primitive` read off leaves.jl's
-  `unstorable_position` (D-237, D-507), and its two stop-request arms (D-316),
+  `unstorable_position` (D-237, D-507), `:handle_at_root` for a root input
+  with any opaque leaf, a `Real` that is not isbits among them (D-513), and
+  its two stop-request arms (D-316),
   `IllegalName`'s field arm after the unstorable one, read off
   `misnamed_position`, one refusal per entry (D-511), and the flat
   `x` ranges every offset is read from (D-261). `Requester` is one entry of the
@@ -217,7 +219,7 @@ Spec: §11.2, §11.4, §11.6, §14.4.
 Spec: §5.3, §5.5, §6.3, §13.8, §6.1, §7.1, §7.3, §8.2, §9.1–§9.4, §9.7, §10.4, §13.2,
 §13.5, D-012, D-051, D-179, D-208, D-210, D-229, D-235, D-236, D-237,
 D-248, D-250, D-252, D-253, D-256, D-261, D-263, D-289, D-315, D-316, D-437,
-D-438, D-465, D-468, D-500, D-501, D-506, D-507, D-511.
+D-438, D-465, D-468, D-500, D-501, D-506, D-507, D-511, D-513.
 
 ### `src/checkpoint.jl`
 
@@ -569,7 +571,8 @@ D-459, D-460, D-461, D-463, D-465, D-466, D-484, D-485, D-486.
   (D-512), and its `vector` row an `SArray` the walk opens, over
   `_static_shape`, one it stores whole opaque and any other static array
   falling to the `struct` row, as readers.jl's `resolve_leaf` reads it (D-433,
-  D-507).
+  D-507). A `Real` the walk stores whole is opaque, tested ahead of the
+  `integer` row (D-513).
 - The instance context: `_qualified_name`, `_alias` over the parent module's
   constant bindings, `_type_string`, the parameter
   summary `_parameters` over `_summarize!`, each inert field cut at 80
@@ -582,7 +585,7 @@ D-459, D-460, D-461, D-463, D-465, D-466, D-484, D-485, D-486.
 
 Spec: §8.2, §8.5, §9.1, §9.2, §13.2, §13.8, §13.9, D-168, D-211, D-237, D-261, D-432,
 D-433, D-434, D-437, D-439, D-466, D-467, D-468, D-478, D-484, D-493, D-500,
-D-507, D-512.
+D-507, D-512, D-513.
 
 ### `src/devices.jl`
 
@@ -882,7 +885,8 @@ D-455, D-460, D-461.
 
 - The leaf walk includes the enum leaf and D-237's opaque leaf, a function
   type among them (D-433, D-507). `Symbol` counts among the opaque leaves by
-  D-243. A static array is a struct to the walk. The walk covers flatten
+  D-243, and an immutable `Real` that is not isbits by D-513, which `_opaque`
+  holds for. A static array is a struct to the walk. The walk covers flatten
   `flatten!` and `_mflatten_expr`, reconstruct `reconstruct` and
   `_mreconstruct_expr`, both over `_rebuild_expr`, which rebuilds a struct
   with `new` and calls no constructor (§7.1, D-507), and the activation
@@ -928,7 +932,7 @@ D-455, D-460, D-461.
 
 Spec: §4.1, §4.3, §4.4, §6.1, §7.1, §7.2, §8.2, §9.5, §13.4, §13.5, §14.4,
 D-235, D-236, D-237, D-238, D-243, D-263, D-264, D-265, D-276, D-316, D-433,
-D-438, D-500, D-506, D-507, D-510, D-511.
+D-438, D-500, D-506, D-507, D-510, D-511, D-513.
 
 ### `src/library.jl`
 
