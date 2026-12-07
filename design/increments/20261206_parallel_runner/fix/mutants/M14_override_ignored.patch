@@ -1,0 +1,11 @@
+--- a/test/runtests.jl
++++ b/test/runtests.jl
+@@ -17,7 +17,7 @@
+ 
+ # A worker's resident memory peaked at 4.1 GiB in the prototype's runs.
+ function worker_count(n_files)
+-    n = get(ENV, "REDSTONE_TEST_WORKERS", nothing)
++    n = nothing
+     n = n === nothing ? min(Sys.CPU_THREADS, Int(Sys.total_memory() ÷ 2^32)) : parse(Int, n)
+     clamp(n, 1, n_files)
+ end

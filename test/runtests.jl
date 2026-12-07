@@ -1,13 +1,18 @@
 # The suite's driver: runs the named files, or all of `FILES`, in worker
 # processes and sums their counts into the suite's total. It never loads
 # Redstone. Each worker loads `RedstoneTests` once and takes the next name from
-# the queue as it frees up, so the costliest files start first. A worker runs
-# under the driver's flags, threads and load path, so each file sees the
-# layout it would see in one process. A file whose worker dies fails by name,
-# and a fresh worker takes the rest of the queue.
+# the queue as it frees up: all of `FILES`, the costliest first, or the named
+# files in the order given. A worker runs under the driver's flags, threads and
+# load path, so each file sees the layout it would see in one process. A file
+# whose worker dies fails by name, and a fresh worker takes the rest of the queue.
 using Distributed
 
 include("files.jl")
+
+# `addprocs` detaches the workers, so Ctrl-C reaches the driver alone; its exit
+# kills a worker busy in a file, which would otherwise run on to the file's end.
+const BUSY = Dict{Int,Base.Process}()
+atexit(() -> foreach(proc -> kill(proc, Base.SIGKILL), values(BUSY)))
 
 # `Base.julia_cmd()` carries the other gate flags; these two it drops.
 function worker_flags()
@@ -31,18 +36,20 @@ end
 
 # A worker that died or threw outside the tests fails its file by name.
 function crashed(name, err, seconds)
-    println("\n", name, ": the worker died or failed outside the tests, after the output above")
+    println("\n", name, ": the worker died or failed outside the tests")
     showerror(stdout, err)
     println()
     (; name, pass = 0, fail = 0, error = 1, broken = 0, seconds)
 end
 
+counted(n, noun) = n == 1 ? "1 $noun" : "$n $(noun)s"
+
 function main(names)
     unknown = filter(∉(FILES), names)
-    isempty(unknown) || error("no tests named $(join(unknown, ", ")) (`test/files.jl` names them)")
+    isempty(unknown) || error("no tests named $(join(repr.(unknown), ", ")) (`test/files.jl` names them)")
     started = time()
     pids = start_workers(worker_count(length(names)))
-    println("Running $(length(names)) files on $(length(pids)) workers, ",
+    println("Running $(counted(length(names), "file")) on $(counted(length(pids), "worker")), ",
             "$(worker_flags()) each, after $(round(time() - started; digits = 1)) s of startup")
     queue = collect(names)
     results = []
@@ -51,11 +58,13 @@ function main(names)
             name = popfirst!(queue)
             file_started = time()
             path = tempname()
+            BUSY[pid] = Distributed.worker_from_id(pid).config.process
             result = try
                 remotecall_eval(Main, pid, :(RedstoneTests.run_file($name, $path)))
             catch err
                 err
             end
+            delete!(BUSY, pid)
             isfile(path) && (print(read(path, String)); rm(path))
             result isa Exception && (result = crashed(name, result, time() - file_started))
             push!(results, result)
@@ -70,7 +79,8 @@ function total(results, seconds)
     sum_of(field) = sum(r -> getfield(r, field), results; init = 0)
     pass, fail, error, broken = sum_of(:pass), sum_of(:fail), sum_of(:error), sum_of(:broken)
     println("\nRedstone: $(pass + fail + error + broken) assertions, $pass passed, $fail failed, ",
-            "$error errored, $broken broken, in $(length(results)) files and $(round(seconds; digits = 1)) s")
+            "$error errored, $broken broken, in $(counted(length(results), "file")) and ",
+            "$(round(seconds; digits = 1)) s")
     slowest = first(sort(results; by = r -> -r.seconds), 5)
     println("Slowest, from its call to its result: ",
             join(("$(r.name) $(round(Int, r.seconds)) s" for r in slowest), ", "))

@@ -272,7 +272,8 @@ From the repository root:
 
 `runtests.jl` is a driver on `Distributed` and never loads Redstone. It
 starts worker processes, one per 4 GiB of memory and at most one per core,
-never more than the files named; `REDSTONE_TEST_WORKERS` sets the count.
+never more than the files named and never fewer than one;
+`REDSTONE_TEST_WORKERS` replaces the first two bounds.
 Each worker loads the suite once and takes the next file off the queue as it
 frees up: the named files in the order given, or all of `FILES`
 (`test/files.jl`), the costliest first. Each file's summary prints whole as
@@ -293,10 +294,11 @@ one root `Manifest.toml`, never committed, resolves both.
 
 The full run takes minutes, so run it only where the rules below call for
 it. Each worker pays about a minute loading the suite, once, and a named set
-takes that minute and its costliest file, so name a generous set rather than
-a minimal one. `library` takes about seven minutes in a worker and sets the
-floor of the full run. The package's precompile runs the workload in
-`src/precompile.jl`, which costs about 12 s more.
+no larger than the worker count takes that minute and its costliest file, so
+name a generous set rather than a minimal one. `library` takes about seven
+minutes in a worker and sets the floor of the full run. The package's
+precompile runs the workload in `src/precompile.jl`, which costs about 12 s
+more.
 Which files a change reaches is read off this table, the last row being the
 override:
 

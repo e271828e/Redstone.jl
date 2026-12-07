@@ -1951,6 +1951,8 @@ summary printed by `live`. `run_file(name, path)` is a worker's call from
 
 The driver, on `Distributed`, which never loads Redstone:
 
+- `BUSY`, the process of each worker busy in a file, killed by an `atexit`
+  hook, so that a driver ended by Ctrl-C leaves no worker running.
 - `worker_flags`, the two gate flags `Base.julia_cmd()` drops, the thread
   layout and `--warn-overwrite`; `Distributed` forwards the rest, the load
   path and the project.

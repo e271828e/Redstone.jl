@@ -1,0 +1,11 @@
+--- a/test/runtests.jl
++++ b/test/runtests.jl
+@@ -74,7 +74,7 @@
+     slowest = first(sort(results; by = r -> -r.seconds), 5)
+     println("Slowest, from its call to its result: ",
+             join(("$(r.name) $(round(Int, r.seconds)) s" for r in slowest), ", "))
+-    failed = [r.name for r in results if r.fail + r.error > 0]
++    failed = [r.name for r in results if r.fail > 0]
+     isempty(failed) || println("Failed: ", join(failed, ", "))
+     isempty(failed)
+ end

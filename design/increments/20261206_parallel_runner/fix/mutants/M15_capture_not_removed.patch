@@ -1,0 +1,11 @@
+--- a/test/runtests.jl
++++ b/test/runtests.jl
+@@ -65,7 +65,7 @@
+                 err
+             end
+             delete!(BUSY, pid)
+-            isfile(path) && (print(read(path, String)); rm(path))
++            isfile(path) && print(read(path, String))
+             result isa Exception && (result = crashed(name, result, time() - file_started))
+             push!(results, result)
+             # `Distributed` drops a dead worker from `workers()` before its call throws.

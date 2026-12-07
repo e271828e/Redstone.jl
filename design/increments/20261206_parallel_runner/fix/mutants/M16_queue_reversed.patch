@@ -1,0 +1,11 @@
+--- a/test/runtests.jl
++++ b/test/runtests.jl
+@@ -51,7 +51,7 @@
+     pids = start_workers(worker_count(length(names)))
+     println("Running $(counted(length(names), "file")) on $(counted(length(pids), "worker")), ",
+             "$(worker_flags()) each, after $(round(time() - started; digits = 1)) s of startup")
+-    queue = collect(names)
++    queue = reverse(collect(names))
+     results = []
+     @sync for pid in pids
+         @async while !isempty(queue)

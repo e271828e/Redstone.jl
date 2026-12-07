@@ -1,0 +1,9 @@
+# sigterm_probe.sh on the fixed driver, 2026-12-07, before the gate. The driver's own log was lost to a later cleanup; the probe's output keeps its Running, signal and warning lines.
+workers before: [74331 74332 ]
+/Users/miguel/.julia/dev/Redstone.jl/design/increments/20261206_parallel_runner/fix/sigterm_probe.sh: line 20: 74327 Terminated: 15          ( cd "$S" && JULIA_LOAD_PATH="@" exec julia $FLAGS test/runtests.jl library declare ) > "$LOG" 2>&1
+driver status 143
++5 s alive: []
++30 s alive: []
+[74327] signal 15: Terminated: 15
+┌ Warning: Forcibly interrupting busy workers
+Running 2 files on 2 workers, `--threads=10,1 --warn-overwrite=yes` each, after 56.4 s of startup

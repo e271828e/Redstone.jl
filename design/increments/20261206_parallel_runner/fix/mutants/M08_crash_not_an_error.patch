@@ -1,0 +1,11 @@
+--- a/test/runtests.jl
++++ b/test/runtests.jl
+@@ -39,7 +39,7 @@
+     println("\n", name, ": the worker died or failed outside the tests")
+     showerror(stdout, err)
+     println()
+-    (; name, pass = 0, fail = 0, error = 1, broken = 0, seconds)
++    (; name, pass = 0, fail = 0, error = 0, broken = 0, seconds)
+ end
+ 
+ counted(n, noun) = n == 1 ? "1 $noun" : "$n $(noun)s"

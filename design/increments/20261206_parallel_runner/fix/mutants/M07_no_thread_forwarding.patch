@@ -1,0 +1,11 @@
+--- a/test/runtests.jl
++++ b/test/runtests.jl
+@@ -12,7 +12,7 @@
+ # `Base.julia_cmd()` carries the other gate flags; these two it drops.
+ function worker_flags()
+     threads = "--threads=$(Threads.nthreads(:default)),$(Threads.nthreads(:interactive))"
+-    Base.JLOptions().warn_overwrite == 1 ? `$threads --warn-overwrite=yes` : `$threads`
++    Base.JLOptions().warn_overwrite == 1 ? `--warn-overwrite=yes` : ``
+ end
+ 
+ # A worker's resident memory peaked at 4.1 GiB in the prototype's runs.
