@@ -305,3 +305,19 @@ mind. An empty review is acceptable.
   `code_map.md` entries, read against the driver.
 - **The sweep**: any other place in `src/`, `test/`, `docs/`,
   `examples/`, `.github/` or `README.md` that describes how the suite runs.
+
+## 12. The landing and the cold review's launch, 2026-12-07
+
+**The landing.** The coordinator applied `parallel_runner.patch` to the
+real tree at `d52e60db`, dropped the blank line the patch left at the end
+of `code_map.md`, and committed the code as `fcc6aa37`. `Pkg.resolve()`
+under `--project=test` changed nothing in the root `Manifest.toml`, which
+already held `Distributed`.
+
+- The gate passes through the driver at 12285 of 12285 on Julia 1.13.3,
+  four workers, in 480 s (`landing/gate.log`).
+- The design battery is green.
+
+**The review's launch.** One fresh high-tier reviewer, its prompt
+`review/prompt.md`, with section 11 as its charter. Its probes and notes
+go in `../Redstone.jl-worktrees/parallel_runner_review/`.
