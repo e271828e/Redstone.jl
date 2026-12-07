@@ -161,6 +161,34 @@ other groups' components, as `limiter_model` in the discrete group feeds a
 group's tests reach which file, and that table goes stale with no test to
 show it.
 
+The user's rulings on item 3's open decisions, the same day. Item 3 holds
+the facts they rest on.
+
+**R14. A check reads one call.** It measures one call after a warm-up, at
+a state the test sets up. A flake is diagnosed to its cause. A minimum over
+a few samples is accepted only where that cause is an allocation on another
+thread. The form, `@ballocated` at one sample or `@allocated`, waits for
+the trial. Rejected: the minimum over the default budget, which costs 174 s
+and never shows an allocation that some calls make.
+
+**R15. The rework covers every site**, the 121 in `test/` and the four in
+`examples/test`. The library comes first, then the other files, one commit
+each. BenchmarkTools leaves both test environments if the form is
+`@allocated`. Rejected: the library's 34 sites alone, which leaves two
+forms for one kind of check.
+
+**R16. Item 3 does not run the pipeline.** A trial in a worktree comes
+first, and its figures go to the user. The change is then mechanical. Its
+checks are a mutant per form, a body that allocates and turns the check
+red, and repeated gates. Rejected: a brief and a cold review, which add
+little once the form is ruled. They return if the trial finds seams.
+
+**R17. The `Dual` loop is no part of the form's change.** The form's
+commits hold the assertion total, which shows that no check was lost, as it
+did for the split. The loop of `pending.md`'s unordered bullet is its own
+commit with a stated rise. Whether it lands within item 3 waits for the
+trial's price.
+
 ## Item 1: the parallel runner
 
 Built, reviewed and pushed on 2026-12-07 as `fcc6aa37` and `27d236b1`. The
@@ -267,7 +295,8 @@ four workers, against 476 to 488 s before the split, and 346 s at six.
 
 ## Item 3: the allocation checks
 
-Nothing is ruled. The facts are in the report's section 4. The 24
+R14 to R17 rule the reading, the scope and the method. The form waits for
+the trial. The facts are in the report's section 4. The 24
 allocation testsets take 218 s, and 174 s of that is `@ballocated`
 sampling at its default budget. The library's testsets in the report's
 table take 161 s of the 218.
@@ -385,19 +414,24 @@ Each names the item that needs it ruled.
 
 - **A target for the gate's time.** The arc as a whole.
 - **Which items run the pipeline** of `rules/increment_rules.md`. The
-  runner ran it, and the split does not, by R8. The allocation rework
-  changes what the gate proves and reads as an increment. Pruning is many
-  small commits. Each item, before it starts.
+  runner ran it. The split and the allocation rework do not, by R8 and
+  R16. Pruning is many small commits. Item 4, before it starts.
 - **Where the two unplaced levers go** in the order. Due now, item 2
   having landed.
 - **The default worker count.** Six workers ran the gate in 346 s against
   392 s at four, on one run each and with no memory sample. The default is
   bound by memory at 4 GiB a worker, which gives four here and on CI. After
   item 3, which changes the floor again.
-- **The allocation check's form**, and whether the stricter reading stays.
-  Item 3.
-- **The rework's scope**, the library's 34 sites or all 121. Item 3.
-- **Whether the `Dual` allocation bullet folds in.** Item 3.
+- **The allocation check's form**, `@ballocated` at one sample or
+  `@allocated`. Item 3, after its trial.
+- **One helper for the allocation testsets' repeated block**, the lines
+  that each of `test_library.jl`'s nine testsets repeats and four other
+  files hold too. The user leans to adding it, and the trial shows its
+  shape. Item 3.
+- **How the nine testsets divide** among the group files, which R7
+  promises. Item 3, after the trial's figures.
+- **Whether the `Dual` loop lands within item 3**, as its own commit by
+  R17. After the trial's price.
 - **The churn measure.** Item 4.
 - **Who rules on a removal**, one at a time or by file. Item 4.
 - **A cheap subsumed test.** Whether it goes, or only a costly one does.
