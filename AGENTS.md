@@ -31,7 +31,11 @@ records, roadmap, increments and rendering spike moved to
 `design/inspector/`, `design/increments/roadmap_inspector.md` and
 `design/prototypes/render_spike/`. `src/assembly.jl` was split on
 2026-11-20 into `assembly.jl` and `structure.jl`, and older records cite
-the first for both. The stage `y_direct`, which older records name,
+the first for both. `src/library.jl` was split on 2026-12-07 into a shell
+and the files under `src/library/`, and `test/test_library.jl` into itself
+and a `test_library_<group>.jl` for each, and older records cite the
+unsplit files for all. The library's Structure group became Junctions the
+same day. The stage `y_direct`, which older records name,
 became `y_feedthrough` on 2026-12-02 (D-495). A bare path is this repo's; a path in
 the inspector repo carries its name as prefix, and the inspector cites this
 repo as `Redstone.jl/design/spec.md`.

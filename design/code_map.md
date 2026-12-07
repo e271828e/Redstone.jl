@@ -939,7 +939,116 @@ D-438, D-500, D-506, D-507, D-510, D-511, D-513.
 
 ### `src/library.jl`
 
-The standard component library, the submodule `Redstone.Library`:
+The standard component library, the submodule `Redstone.Library`, as its
+shell: the import list, the helpers that more than one file calls, and the
+includes of the files under `src/library/`, one per group of the inventory,
+whose entries follow.
+
+- The reset form's helpers `reset_ports` and `data_input`, shared by the
+  integrators of both tiers, and `reset_guard`, the continuous ones' guard
+  (D-141).
+- The keyword-shape helpers `as_static`, `shape_zero` and `broadcast_keywords`,
+  which every component whose keywords share `V` reads them through,
+  `GaussianWhiteNoise` and the PID's `shape_type` included (§13.7). `as_static`
+  makes the `SArray` of its size of an array keyword of any kind, and warns once
+  past `STATIC_WARN_LENGTH` elements.
+- `channel_type`, read by `Comparator` and the controllers, and over it
+  `saturation_type`, which types the output `saturation` of the limited
+  integrators of both tiers and of the PID.
+- `saturation_code`, read by `DiscreteLimitedIntegrator`, `LimitedIntegrator`'s
+  reset and the discrete controllers; `check_limits`, the limited integrators'
+  check on both tiers; and `check_time_constant`, shared by `FirstOrderLag`,
+  the PID and the trackers.
+- Every component with one state field or one mode declares it bare, and every
+  stateless component declares `nothing` (§8.2, D-438). Every component with one
+  input or one output declares that contract bare, its face `u` or `y`, the
+  `Junction`'s output, both sides of `Fn` and the inputs of `Fields`, `Unpack`, `LimitedIntegrator`,
+  `LimitedDoubleIntegrator` and `DiscreteLimitedIntegrator` included; a side
+  with two or more ports stays named, as do `Fields`'s outputs at any count,
+  since the fields name them, and the inputs of a `Junction` and the outputs
+  of `Unpack` at any count, `in1` and `out1` at one (§13.5, §13.7, D-437).
+
+It reaches the parent through its import list alone, as a user's component
+file does (D-313), and no file under `src/library/` imports anything. Nothing
+in the package depends on it but the precompile workload, so `src/Redstone.jl`
+includes it just before `precompile.jl`, the last file.
+
+Spec: §8.1, §8.2, §13.5, §13.7, D-141, D-313, D-437, D-438.
+
+### `src/library/continuous.jl`
+
+The library's continuous dynamics:
+
+- `Integrator{V, R}` and `LimitedIntegrator{V, L, R}`, their reset form
+  `R = true` adding the `Bool` input `reset` and one non-localized event
+  (D-141), over the shell's `reset_ports`, `data_input` and `reset_guard`;
+  `LimitedDoubleIntegrator{V, L}`, the stop on the double integral over the
+  named state `(q, v)`, its four events under `limit_events` as
+  `LimitedIntegrator`'s; and `FirstOrderLag` (D-313).
+- `LimitedIntegrator` and `LimitedDoubleIntegrator` each ship two detection
+  policies, localized and non-localized, selected by the type parameter `L`
+  (D-179). Both are over `Float64` and static vectors, with `Int8` modes and,
+  over a vector, events generated per component. Both publish their mode as
+  the output `saturation`, check their limits through the shell's
+  `check_limits`, and write their hit guards over `first_nonzero`.
+
+Spec: §2.3, §10.4, §13.7, D-141, D-179, D-313, D-437, D-438.
+
+### `src/library/controllers.jl`
+
+The library's controllers:
+
+- `AbstractAntiWindupController{Hold, Track}`, carrying `axis_ports`,
+  `gated_error` and `correction_reference`, over
+  `AbstractPID{V, Hold, Track, Fixed}` over `Float64` and static vectors,
+  carrying `data_ports`, `u_types`, `y_types`, `parameters` and
+  `direct_parameters`, the roster `y_feedthrough` fetches, over `PID` and
+  `DiscretePID`, with the marker `AsPort`, the rosters `PID_PARAMETERS`,
+  `PID_INTEGRAL_PARAMETERS` and `PID_DIRECT_PARAMETERS`, the
+  helper `shape_type`, and the helpers `fixed_parameters`, `check_tracking`
+  and `check_output_limits`, shared with the trackers (D-313, D-383, D-384,
+  D-385).
+- `AbstractLQRTracker{NX, NU, NZ, Hold, Track, Fixed}`, an
+  `AbstractAntiWindupController`, carrying `data_ports`, `u_types`, `y_types`,
+  `parameters` and `direct_parameters`, over `LQRTracker` and
+  `DiscreteLQRTracker`, with the rosters `LQR_PARAMETERS`,
+  `LQR_INTEGRAL_PARAMETERS` and `LQR_DIRECT_PARAMETERS`, the helpers
+  `parameter_types`, `tracker_sizes` and
+  `check_shapes`, and `fixed_parameters`, `check_tracking` and
+  `check_output_limits` shared with the PID (D-383, D-384, D-385).
+- The controllers mark `NoFeedthrough` every input only their integral law
+  reads: `axis_ports`' three, the PID's scheduled `Ki` and `Tt`, the
+  trackers' `z` and scheduled `K_int` and `Tt` (§8.2).
+
+Spec: §5.4, §6.3, §8.2, §8.7, §13.7, D-313, D-383, D-384, D-385, D-438, D-500.
+
+### `src/library/discontinuities.jl`
+
+The library's discontinuities: `Relay` and `Comparator` (D-313), over
+`Float64` and static vectors, with `Int8` modes and, over a vector, events
+generated per component. The fall of both is strict. `Comparator` ships two
+detection policies, localized and non-localized, selected by the type
+parameter `L` (D-179).
+
+Spec: §2.3, §10.4, §13.7, D-179, D-312, D-313, D-437, D-438.
+
+### `src/library/discrete.jl`
+
+The library's discrete tier, less the discrete linear systems, which are in
+`linear.jl`:
+
+- `UnitDelay` (D-312).
+- `Delay{V, K, Taps}`, its taps form `Taps = true` naming the output side
+  `(y, taps)` and reading the ring backwards from the cursor,
+  `DiscreteIntegrator{V, R}`, `DiscreteLimitedIntegrator{V, R}`,
+  `RateLimiter` and `Backlash` (D-313, D-437). The reset form `R = true` of
+  both integrators is the level reset in `s_update` (§5.3).
+
+Spec: §5.5, §6.3, §13.7, D-231, D-312, D-313, D-437, D-438.
+
+### `src/library/junctions.jl`
+
+The library's junctions group:
 
 - `Junction`, with the aliases `SumJunction`, `Or`, `And` and, at the fold
   `pack`, `Pack` (D-311, D-313). Its third parameter is the inputs' count or
@@ -954,66 +1063,15 @@ The standard component library, the submodule `Redstone.Library`:
 - `Fields`, its outputs the field names and types of `V`, and `Select`, its
   dispatch the generated chain `selected_input` over `instances(K)` passed
   as a `Val` (D-276, D-308, D-313).
-- `Source`, pinned, its `f` fed the time with one `Dual` layer dropped (D-312,
-  D-313).
-- `Constant`, `UnitDelay` and `Freeze` (D-312).
+- `Freeze` (D-312).
 - `StopRequest` (D-316).
-- The keyword-shape helpers `as_static`, `shape_zero` and `broadcast_keywords`,
-  which every component whose keywords share `V` reads them through,
-  `GaussianWhiteNoise` and the PID's `shape_type` included (§13.7). `as_static`
-  makes the `SArray` of its size of an array keyword of any kind, and warns once
-  past `STATIC_WARN_LENGTH` elements.
-- `Delay{V, K, Taps}`, its taps form `Taps = true` naming the output side
-  `(y, taps)` and reading the ring backwards from the cursor,
-  `DiscreteIntegrator{V, R}`, `DiscreteLimitedIntegrator{V, R}` with the
-  helper `saturation_code`, `RateLimiter` and `Backlash` (D-313, D-437). The
-  reset form `R = true` of both integrators is the level reset in `s_update`
-  (§5.3).
-- `GaussianWhiteNoise`, with the helpers `splitmix` and `gaussian` (D-231,
-  D-313).
-- `Integrator{V, R}` and `LimitedIntegrator{V, L, R}`, their reset form
-  `R = true` adding the `Bool` input `reset` and one non-localized event
-  (D-141), over the helpers `reset_ports` and `data_input`, shared with the
-  discrete pair, and `reset_guard`; `LimitedDoubleIntegrator{V, L}`, the
-  stop on the double integral over the named state `(q, v)`, its four events
-  under `limit_events` as `LimitedIntegrator`'s; `FirstOrderLag`, `Step`,
-  `Sequence`, `Relay` and `Comparator` (D-313).
-  `Step`, `Sequence`, `LimitedIntegrator`, `LimitedDoubleIntegrator` and
-  `Comparator` each ship two detection policies, localized and
-  non-localized, selected by the type parameter `L` (D-179).
-  `LimitedIntegrator`, `LimitedDoubleIntegrator`, `Relay` and `Comparator`
-  are over `Float64` and static vectors, with `Int8` modes and, over a vector,
-  events generated per component; the fall of `Relay` and `Comparator` is
-  strict.
-  `LimitedIntegrator` and `LimitedDoubleIntegrator` publish their mode as the
-  output `saturation`, typed by the helper `saturation_type`, shared with
-  `DiscreteLimitedIntegrator` and the PID.
-  Both check their limits through `check_limits`, as
-  `DiscreteLimitedIntegrator` does, and write their hit guards over
-  `first_nonzero`.
-- `AbstractAntiWindupController{Hold, Track}`, carrying `axis_ports`,
-  `gated_error` and `correction_reference`, over
-  `AbstractPID{V, Hold, Track, Fixed}` over `Float64` and static vectors,
-  carrying `data_ports`, `u_types`, `y_types`, `parameters` and
-  `direct_parameters`, the roster `y_feedthrough` fetches, over `PID` and
-  `DiscretePID`, with the marker `AsPort`, the rosters `PID_PARAMETERS`,
-  `PID_INTEGRAL_PARAMETERS` and `PID_DIRECT_PARAMETERS`, the
-  helper `shape_type`, the helpers `fixed_parameters`, `check_tracking`,
-  `check_output_limits` and `check_time_constant`, shared with the trackers,
-  the last also with `FirstOrderLag`, and `channel_type`, shared with
-  `Comparator` (D-313, D-383, D-384, D-385).
-- `AbstractLQRTracker{NX, NU, NZ, Hold, Track, Fixed}`, an
-  `AbstractAntiWindupController`, carrying `data_ports`, `u_types`, `y_types`,
-  `parameters` and `direct_parameters`, over `LQRTracker` and
-  `DiscreteLQRTracker`, with the rosters `LQR_PARAMETERS`,
-  `LQR_INTEGRAL_PARAMETERS` and `LQR_DIRECT_PARAMETERS`, the helpers
-  `parameter_types`, `tracker_sizes` and
-  `check_shapes`, and `fixed_parameters`, `check_tracking`,
-  `check_output_limits` and `check_time_constant` shared with the PID (D-383,
-  D-384, D-385).
-- The controllers mark `NoFeedthrough` every input only their integral law
-  reads: `axis_ports`' three, the PID's scheduled `Ki` and `Tt`, the
-  trackers' `z` and scheduled `K_int` and `Tt` (§8.2).
+
+Spec: §2.3, §6.2, §8.2, §13.5, §13.7, D-311, D-312, D-313, D-316, D-437, D-504.
+
+### `src/library/linear.jl`
+
+The library's linear systems, continuous and discrete:
+
 - `AbstractLinearSystem{FT}`, which carries the continuous linear systems'
   stages over their `realization` (D-313, D-437), over `StateSpace` with the
   helper `static_system`, over scalar or `SVector` ports by its matrix shapes,
@@ -1026,21 +1084,22 @@ The standard component library, the submodule `Redstone.Library`:
   `realization(c, Δt)` and `initial_state`, the held system's `s0` or `x0`,
   over `DiscreteStateSpace`, `DiscreteTransferFunction`, `DiscretizedStateSpace`
   and `DiscretizedTransferFunction` (D-313).
-- Every component with one state field or one mode declares it bare, and every
-  stateless component declares `nothing` (§8.2, D-438). Every component with one
-  input or one output declares that contract bare, its face `u` or `y`, the
-  `Junction`'s output, both sides of `Fn` and the inputs of `Fields`, `Unpack`, `LimitedIntegrator`,
-  `LimitedDoubleIntegrator` and `DiscreteLimitedIntegrator` included; a side
-  with two or more ports stays named, as do `Fields`'s outputs at any count,
-  since the fields name them, and the inputs of a `Junction` and the outputs
-  of `Unpack` at any count, `in1` and `out1` at one (§13.5, §13.7, D-437).
 
-It reaches the parent through its import list alone, as a user's component
-file does (D-313). Nothing in the package depends on it but the precompile
-workload, so `src/Redstone.jl` includes it just before `precompile.jl`, the
-last file.
+Spec: §5.5, §6.3, §8.7, §13.7, D-313, D-437, D-438.
 
-Spec: §2.3, §5.4, §5.5, §6.2, §6.3, §8.1, §8.2, §8.7, §10.4, §13.5, §13.7, D-141, D-179, D-231, D-311, D-312, D-313, D-316, D-383, D-384, D-385, D-437, D-438, D-500, D-504.
+### `src/library/sources.jl`
+
+The library's sources:
+
+- `Constant` (D-312).
+- `Source`, pinned, its `f` fed the time with one `Dual` layer dropped (D-312,
+  D-313).
+- `Step` and `Sequence`, each shipping two detection policies, localized and
+  non-localized, selected by the type parameter `L` (D-179, D-313).
+- `GaussianWhiteNoise`, with the helpers `splitmix` and `gaussian` (D-231,
+  D-313).
+
+Spec: §2.3, §6.3, §10.4, §13.7, D-179, D-231, D-312, D-313, D-437, D-438.
 
 ### `src/linearize.jl`
 

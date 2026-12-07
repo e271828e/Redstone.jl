@@ -184,14 +184,18 @@ off `src/library.jl` at `707c60f3`.
 | `as_static`, `shape_zero`, `broadcast_keywords`, `STATIC_WARN_LENGTH` | every component whose keywords share `V` | the shell |
 | `reset_ports`, `data_input`, `reset_guard` | both discrete integrators, `Integrator`, `LimitedIntegrator` | the shell |
 | `saturation_code`, `saturation_type`, `check_limits` | the limited integrators of both tiers, the PID, the tracker | the shell |
+| `channel_type` | `saturation_type`, `Comparator`, the controllers | the shell |
+| `check_time_constant` | `FirstOrderLag`, the PID, the tracker | the shell |
 | `check_ports`, `resolve_names` | `Junction`, `Unpack` | `junctions.jl` |
 | `first_nonzero`, `limit_events` | the two continuous limited integrators | `continuous.jl` |
-| `realization`, `as_vector`, `as_port`, `port_type`, `static_system` | the six linear systems; `static_system` also the tracker | `linear.jl` |
+| `realization`, `as_vector`, `as_port`, `port_type`, `static_system` | the six linear systems | `linear.jl` |
 | `AsPort`, `shape_type`, `axis_ports`, `gated_error`, `correction_reference` | the PID and the tracker | `controllers.jl` |
 | `splitmix`, `gaussian` | `GaussianWhiteNoise`, and `test_library.jl` by qualified name | `sources.jl` |
 
-`linear.jl` is included before `controllers.jl`, since the tracker calls
-`static_system`. The shell's helpers come before every file.
+The shell's helpers come before every file. No file needs another loaded
+first: the tracker names `static_system` in a comment and does not call it,
+as this table once had it. `check_time_constant` tests for `AsPort()`,
+which stays in `controllers.jl`, and the name resolves at the call.
 
 **Members that leave their banner.** `UnitDelay` sits under the leaf
 components' banner and goes to `discrete.jl`. `Constant` goes to

@@ -17,11 +17,12 @@ is `code_map.md`; what the code still owes the spec is `pending.md`.
   "finished": `src/` is cut by layering, `test/` by property. `sim.jl` gets
   no `test_sim.jl`; `log`, `lifecycle`, `failures`, `localization` and the
   loop halves of `discrete` and `events` assert emergent properties of the
-  layers cooperating, which no source file owns. `test_leaves.jl` and
-  `test_library.jl` are the two files kept for a source file rather than a
+  layers cooperating, which no source file owns. `test_leaves.jl` and the
+  library's files are the ones kept for a source file rather than a
   property: the leaf walk has no single consumer to own it, and the library
   is user material inside the package, with no property of its own to own
-  it.
+  it. Each file under `src/library/` has its `test_library_<group>.jl`, and
+  `test_library.jl` keeps the allocation checks and the library-wide sweeps.
 - **Correctness is checked against analytically integrated references with
   a tolerance, never `==` (D-163)**, except the frame-top stamps, asserted
   bitwise against the indexed grid time because that is the claim.
@@ -311,7 +312,7 @@ override:
 | `readers`, `conditions`, `trim`, `linearize` | `readers conditions trim linearize` |
 | the extension under `ext/` | `linearize show`, since `test_linearize.jl` loads ComponentArrays at its head and `test_show.jl`'s `Linearization` testset calls `labeled` |
 | a new `AbstractComponent` fixture in any test file | add `build`, since `test_build.jl`'s Dual-activation sweep pins the skipped count |
-| `library` | `library build` |
+| `library`, or a file under `library/` | every library file and `build`: `library library_junctions library_sources library_continuous library_linear library_discontinuities library_discrete library_controllers build`, since one group's tests build models from the others' components |
 | `show` | `show` |
 | `descriptor`, or `src/descriptor.json` | `descriptor` |
 | `precompile` | `precompile` |
