@@ -213,6 +213,9 @@ Spec: §11.2, §11.4, §11.6, §14.4.
     was compiled at and the localized-event key (D-256). `compile` builds the
     stepper from the `algorithm` keyword.
   - The event set takes the phase bodies' chunk size (D-289).
+  - A real leaf's cell store starts at zero. An opaque leaf's starts
+    unfilled, a `Real` that is not isbits among them, so its type needs no
+    `zero` (D-513).
   - An entry's side is `entry_addrs`' one `CellAddr` where the side is bare,
     by the declared shape, a `NamedTuple` group otherwise (D-437).
 
@@ -1105,7 +1108,8 @@ Spec: §2.3, §5.4, §5.5, §6.2, §6.3, §8.1, §8.2, §8.7, §10.4, §13.5, §
   list's sub-address through store.jl's `scatter_cell!`, so no constructor
   runs (D-510). A site is its location, so `[k,l]` and its linear `[k]` are
   one site (D-276). The `y` list resolves its read again at the seeded
-  activation.
+  activation. It reads any `Real` leaf, a `Real` the walk stores whole
+  included, the one opaque leaf with a tap (D-475, D-514).
 - A headless tap on a bare store or port takes the letter as its head before
   the site is resolved, so `"[1]"` on a bare `x` seeds `x[1]` (D-438). The
   pinning meet reads the consumers' contracts keyed, a bare input under its
@@ -1113,7 +1117,7 @@ Spec: §2.3, §5.4, §5.5, §6.2, §6.3, §8.1, §8.2, §8.7, §10.4, §13.5, §
 
 Spec: §8.2, §9.7, §14.4, §14.10, D-036, D-168, D-197, D-213, D-263, D-272, D-274,
 D-276, D-277, D-317, D-319, D-406, D-437, D-438, D-458, D-468, D-475,
-D-490, D-500, D-507, D-509, D-510.
+D-490, D-500, D-507, D-509, D-510, D-514.
 
 ### `src/model.jl`
 

@@ -818,6 +818,23 @@ function test_linearize()
         @test linearization.C == [1.0; 0.0;;]                    # the `Bool` row is zero
     end
 
+    @testset "a `y` tap reads a `Real` the walk stores whole as a float, the one opaque leaf with a tap (§14.10, D-514)" begin
+        sim = Simulation(Group((; k = Constant(1.0), i = Integrator(x0 = 0.8), b = Constant(big"1.5"),
+                                  r = Constant(big(1) // 3), v = Constant(SVector(big"1.5", big"2.5")));
+                               local_wires = ("k/y" => "i/u",)); Δt_frame = 1//100)
+        init!(sim, set())
+        linearization = linearize(sim, taps(x = (level = get_state("i"),),
+                                            y = (level = get_output("i", :y), b = get_output("b", :y),
+                                                 r = get_output("r", :y))))
+        @test linearization.y₀ isa Vector{Float64}
+        @test linearization.y₀ == [0.8, 1.5, Float64(big(1) // 3)]
+        @test linearization.C == [1.0; 0.0; 0.0;;]               # a pinned leaf's rows are zero
+        # An `SArray` of them is an opaque leaf no step enters, so it has no tap.
+        d = only(diagnostics(failure(() -> linearize(sim, taps(x = (level = get_state("i"),),
+                                                                 y = (v = get_output("v", :y),))))))
+        @test d isa TapResolution && d.reason === :vector_tap && d.declared === SVector{2,BigFloat}
+    end
+
     @testset "a `y` tap reads its leaf at the seeded activation's location, where the port's leaf eltypes differ from the nominal ones (§14.10, D-510)" begin
         # At `q = 0.5`, `u = 2`: the fixed leaves read their values with zero rows.
         sim = Simulation(fed(MixEmitter()); Δt_frame = 1//10)

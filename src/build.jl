@@ -1494,8 +1494,10 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
     mstores = _mstores(structure)
     workspaces = _workspaces(structure, T)
 
+    # A real leaf's store starts at zero. An opaque leaf's starts unfilled, a
+    # `Real` that is not isbits among them, so its type needs no `zero` (D-513).
     store = StoreBundle(NamedTuple{tuple((_cell_key(L) for (L, _) in layout.sizes)...)}(
-        tuple((CellStore(L <: Real ? zeros(L, n) : Vector{L}(undef, n))
+        tuple((CellStore(L <: Real && !_opaque(L) ? zeros(L, n) : Vector{L}(undef, n))
                for (L, n) in layout.sizes)...)))
 
     x_offs = [first(r) - 1 for r in layout.xblocks]

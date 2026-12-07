@@ -585,7 +585,9 @@ function _fixed_part(::Type{P}, ::Type{S}, chain::Tuple) where {P,S}
 end
 
 # The `y` list: any `Real` leaf is readable, `Float64` or not, since a row is a
-# read and not a seed. A `get_output_face` arrives rebased to its producer's port.
+# read and not a seed. A `Real` the walk stores whole, as `BigFloat`, reads so
+# too, the one opaque leaf with a tap (D-514). A `get_output_face` arrives
+# rebased to its producer's port.
 function _seeded_tap(::Val{:y}, entry::CellRead, selector::GetOutput, read::MountedRead,
                      ::Build, act::Activation, diags::Vector{Diagnostic})
     leaf_type = _port_type(entry.addr)

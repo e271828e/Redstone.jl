@@ -308,6 +308,11 @@ end
 # D-237's opaque leaf in the table: a handle type is its own leaf eltype, so it
 # gets one homogeneous `CellStore` beside the numeric ones, and the gather and
 # the scatter are one load and one store of the whole struct.
+# An immutable `Real` over heap data with no `zero` method, an opaque leaf (D-513).
+struct HeapReal <: Real
+    digits::Vector{Float64}
+end
+
 function store_opaque_leaf()
     @testset "a handle type is its own cell store (§9.7, D-237)" begin
         sim = Simulation(handle_model(); Δt_frame = 1//10, Δt_base = 1//10)
@@ -321,6 +326,17 @@ function store_opaque_leaf()
         # The cell hands out the one reference: the bulk data is shared, never
         # rebuilt, which is what makes the handle a handle.
         @test signal(sim, "src", :terrain).z === signal(sim, "src", :terrain).z
+
+        # A `Real` that is not isbits is an opaque leaf, so its store starts
+        # unfilled and its type needs no `zero` (D-513).
+        @test failure(() -> zero(HeapReal)) isa MethodError
+        for value in (HeapReal([1.5]), big"1.5", big(1) // 3)
+            heap_sim = Simulation(Group((; k = Constant(value))); Δt_frame = 1//10)
+            @test _cell_key(typeof(value)) in keys(heap_sim.model.exec.store.stores)
+            init!(heap_sim)
+            run!(heap_sim; t_end = 0.2)
+            @test signal(heap_sim, "k", :y) === value
+        end
 
         # The handle's declaration carries no `T`, so its cell is the same type
         # at every activation while the numeric ports follow the scalar.
