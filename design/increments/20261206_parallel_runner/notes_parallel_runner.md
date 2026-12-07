@@ -391,3 +391,37 @@ The coordinator's, under section 5.
   over 5 s to write its `.cov` files at exit is interrupted by
   `Distributed`. A "Forcibly interrupting busy workers" line in the
   coverage job's log would show it.
+
+## 15. The fixer's return and the fix commit, 2026-12-07
+
+One fresh high-tier fixer, its prompt `fix/prompt.md` and its report
+`fix/report_1.md`, committed the fixes as `27d236b1`. Its context stood at
+142k tokens.
+
+- **C4.** The driver keeps each busy worker's process in `BUSY` and kills
+  it from an `atexit` hook. The hook covers SIGTERM as well: Julia runs
+  the hooks on it, and both workers were gone 5 s after the driver
+  (`fix/sigterm_probe.sh`, `fix/sigterm.log`). `Distributed`'s own warning
+  at exit still prints.
+- **C6, C7.** `fix/driver_checks.sh` is the kept script, superseding
+  `prototype/probes/driver_checks.sh`. Its eight checks are the five of
+  section 9, the review's check 6 on the override, the named order, the
+  captured stderr and the interactive threads, check 7 on the floor of one
+  worker, and check 8 on SIGINT, sent 90 s in. Its paths come from
+  `CHECKS_TREE`, `CHECKS_PROBES` and `CHECKS_SCRATCH`. The mutants in
+  `fix/mutants/` supersede the prototype's: M01 to M12, M14 to M18, M20,
+  M23, M24, and M25, which reverts C4. Seven were regenerated against the
+  fixed driver.
+- **C8.** The nits are fixed. A helper `counted` gives "1 file" and "1
+  worker", in the total line too.
+
+**The checks.** All eight pass on the fixed driver (`fix/checks.log`).
+Every mutant turns one red but M15, the accepted survivor: M20 turns
+check 7 red and M25 check 8 (`fix/mutants/summary.log`).
+
+**The gate** passes at 12285 of 12285 in 488 s, four workers
+(`fix/gate.log`). The battery is green.
+
+**The delta check's launch.** The reviewer is resumed with its context
+intact, over `27d236b1` alone. The fixer ran the gate, so the reviewer
+does not run it again.
