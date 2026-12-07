@@ -1,0 +1,11 @@
+--- a/test/RedstoneTests.jl
++++ b/test/RedstoneTests.jl
+@@ -116,7 +116,7 @@
+                  error = tc.errors + tc.cumulative_errors, broken = tc.broken + tc.cumulative_broken)
+             catch err                                  # a root that did not pass throws its counts
+                 err isa TestSetException || rethrow()
+-                (pass = err.pass, fail = err.fail, error = err.error, broken = err.broken)
++                (pass = err.pass, fail = 0, error = err.error, broken = err.broken)
+             end
+         end
+     end

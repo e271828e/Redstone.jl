@@ -1,0 +1,11 @@
+--- a/test/runtests.jl
++++ b/test/runtests.jl
+@@ -34,7 +34,7 @@
+     println("\n", name, ": the worker died or failed outside the tests, after the output above")
+     showerror(stdout, err)
+     println()
+-    (; name, pass = 0, fail = 0, error = 1, broken = 0, seconds)
++    (; name, pass = 0, fail = 0, error = 0, broken = 0, seconds)
+ end
+ 
+ function main(names)

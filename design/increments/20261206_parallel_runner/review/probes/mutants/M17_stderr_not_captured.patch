@@ -1,0 +1,11 @@
+--- a/test/RedstoneTests.jl
++++ b/test/RedstoneTests.jl
+@@ -108,7 +108,7 @@
+     f = test_function(name)
+     started = time()
+     counts = open(path, "w") do io
+-        redirect_stdio(stdout = io, stderr = io) do
++        redirect_stdio(stdout = io) do
+             try
+                 ts = @testset "$name" begin f() end    # a root prints its own summary
+                 tc = Test.get_test_counts(ts)

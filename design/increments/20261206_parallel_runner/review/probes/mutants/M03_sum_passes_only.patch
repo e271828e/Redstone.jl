@@ -1,0 +1,11 @@
+--- a/test/runtests.jl
++++ b/test/runtests.jl
+@@ -68,7 +68,7 @@
+ 
+ function total(results, seconds)
+     sum_of(field) = sum(r -> getfield(r, field), results; init = 0)
+-    pass, fail, error, broken = sum_of(:pass), sum_of(:fail), sum_of(:error), sum_of(:broken)
++    pass, fail, error, broken = sum_of(:pass), 0, 0, 0
+     println("\nRedstone: $(pass + fail + error + broken) assertions, $pass passed, $fail failed, ",
+             "$error errored, $broken broken, in $(length(results)) files and $(round(seconds; digits = 1)) s")
+     slowest = first(sort(results; by = r -> -r.seconds), 5)

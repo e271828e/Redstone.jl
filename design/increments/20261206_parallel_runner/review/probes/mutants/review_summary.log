@@ -1,0 +1,149 @@
+== sweep 2026-12-07 03:59:33
+-- none (fcc6aa37)
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+PASS crash: one error naming declare, leaves still runs, exit 1, no hang
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+PASS order: override to 1 worker, given order, flags at 2,0, stderr captured, no capture left
+-- M01_no_exit
+FAIL failure: exit 1, 'Failed: declare', 1 failed in the total (status 0; Redstone: 65 assertions, 64 passed, 1 failed, 0 errored, 0 broken, in 1 files and 59.7 s)
+FAIL crash: one error naming declare, leaves still runs, exit 1, no hang (status 0; Redstone: 220 assertions, 219 passed, 0 failed, 1 errored, 0 broken, in 2 files and 119.2 s)
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+PASS order: override to 1 worker, given order, flags at 2,0, stderr captured, no capture left
+-- M02_no_replacement
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+FAIL crash: one error naming declare, leaves still runs, exit 1, no hang (status 1; Redstone: 2 assertions, 0 passed, 0 failed, 2 errored, 0 broken, in 2 files and 58.7 s)
+PASS misspelled name: refused before any worker starts, exit nonzero (2 s)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+PASS order: override to 1 worker, given order, flags at 2,0, stderr captured, no capture left
+-- M03_sum_passes_only
+FAIL failure: exit 1, 'Failed: declare', 1 failed in the total (status 1; Redstone: 64 assertions, 64 passed, 0 failed, 0 errored, 0 broken, in 1 files and 59.5 s)
+FAIL crash: one error naming declare, leaves still runs, exit 1, no hang (status 1; Redstone: 219 assertions, 219 passed, 0 failed, 0 errored, 0 broken, in 2 files and 118.8 s)
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+PASS order: override to 1 worker, given order, flags at 2,0, stderr captured, no capture left
+-- M04_no_name_check
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+PASS crash: one error naming declare, leaves still runs, exit 1, no hang
+FAIL misspelled name: refused before any worker starts, exit nonzero (59 s) (status 1)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+PASS order: override to 1 worker, given order, flags at 2,0, stderr captured, no capture left
+-- M05_no_warn_overwrite
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+PASS crash: one error naming declare, leaves still runs, exit 1, no hang
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+FAIL flags: worker's flags, threads, BLAS, load path, project match the driver's (driver [WORKER_FLAGS 1 1 1 2 10 1 4 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probes/scratch_tree/test/Project.toml] worker [WORKER_FLAGS 1 1 0 2 10 1 4 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probes/scratch_tree/test/Project.toml])
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+FAIL order: override to 1 worker, given order, flags at 2,0, stderr captured, no capture left (status 0; first declare; driver [WORKER_FLAGS 1 1 1 2 2 0 4 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probes/scratch_tree/test/Project.toml] worker [WORKER_FLAGS 1 1 0 2 2 0 4 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probes/scratch_tree/test/Project.toml]; captures 3 -> 3)
+-- M06_no_threaded_blas
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+PASS crash: one error naming declare, leaves still runs, exit 1, no hang
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+FAIL flags: worker's flags, threads, BLAS, load path, project match the driver's (driver [WORKER_FLAGS 1 1 1 2 10 1 4 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probes/scratch_tree/test/Project.toml] worker [WORKER_FLAGS 1 1 1 2 10 1 1 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probes/scratch_tree/test/Project.toml])
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+FAIL order: override to 1 worker, given order, flags at 2,0, stderr captured, no capture left (status 0; first declare; driver [WORKER_FLAGS 1 1 1 2 2 0 4 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probes/scratch_tree/test/Project.toml] worker [WORKER_FLAGS 1 1 1 2 2 0 1 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probes/scratch_tree/test/Project.toml]; captures 3 -> 3)
+-- M07_no_thread_forwarding
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+PASS crash: one error naming declare, leaves still runs, exit 1, no hang
+PASS misspelled name: refused before any worker starts, exit nonzero (2 s)
+FAIL flags: worker's flags, threads, BLAS, load path, project match the driver's (driver [WORKER_FLAGS 1 1 1 2 10 1 4 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probes/scratch_tree/test/Project.toml] worker [WORKER_FLAGS 1 1 1 2 1 1 4 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probes/scratch_tree/test/Project.toml])
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+FAIL order: override to 1 worker, given order, flags at 2,0, stderr captured, no capture left (status 0; first declare; driver [WORKER_FLAGS 1 1 1 2 2 0 4 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probes/scratch_tree/test/Project.toml] worker [WORKER_FLAGS 1 1 1 2 1 1 4 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probes/scratch_tree/test/Project.toml]; captures 3 -> 3)
+-- M08_crash_not_an_error
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+FAIL crash: one error naming declare, leaves still runs, exit 1, no hang (status 0; Redstone: 219 assertions, 219 passed, 0 failed, 0 errored, 0 broken, in 2 files and 118.8 s)
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+PASS order: override to 1 worker, given order, flags at 2,0, stderr captured, no capture left
+-- M09_failed_list_ignores_errors
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+FAIL crash: one error naming declare, leaves still runs, exit 1, no hang (status 0; Redstone: 220 assertions, 219 passed, 0 failed, 1 errored, 0 broken, in 2 files and 118.7 s)
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+PASS order: override to 1 worker, given order, flags at 2,0, stderr captured, no capture left
+-- M10_run_file_drops_failures
+FAIL failure: exit 1, 'Failed: declare', 1 failed in the total (status 0; Redstone: 64 assertions, 64 passed, 0 failed, 0 errored, 0 broken, in 1 files and 60.0 s)
+PASS crash: one error naming declare, leaves still runs, exit 1, no hang
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+PASS order: override to 1 worker, given order, flags at 2,0, stderr captured, no capture left
+-- M11_no_output_printed
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+FAIL crash: one error naming declare, leaves still runs, exit 1, no hang (status 1; Redstone: 220 assertions, 219 passed, 0 failed, 1 errored, 0 broken, in 2 files and 119.3 s)
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+FAIL flags: worker's flags, threads, BLAS, load path, project match the driver's (driver [WORKER_FLAGS 1 1 1 2 10 1 4 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probes/scratch_tree/test/Project.toml] worker [])
+FAIL clean: exit 0, 2 workers for 2 files, total equal to the files' sum (0) (status 0; 0 summaries; Redstone: 283 assertions, 283 passed, 0 failed, 0 errored, 0 broken, in 2 files and 59.9 s)
+FAIL order: override to 1 worker, given order, flags at 2,0, stderr captured, no capture left (status 0; first ; driver [WORKER_FLAGS 1 1 1 2 2 0 4 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probes/scratch_tree/test/Project.toml] worker []; captures 3 -> 3)
+-- M12_no_clamp_to_files
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+PASS crash: one error naming declare, leaves still runs, exit 1, no hang
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+FAIL clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283) (status 0; 2 summaries; Redstone: 283 assertions, 283 passed, 0 failed, 0 errored, 0 broken, in 2 files and 65.0 s)
+PASS order: override to 1 worker, given order, flags at 2,0, stderr captured, no capture left
+-- M14_override_ignored
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+PASS crash: one error naming declare, leaves still runs, exit 1, no hang
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+FAIL order: override to 1 worker, given order, flags at 2,0, stderr captured, no capture left (status 0; first declare; driver [WORKER_FLAGS 1 1 1 2 2 0 4 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probes/scratch_tree/test/Project.toml] worker [WORKER_FLAGS 1 1 1 2 2 0 4 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probes/scratch_tree/test/Project.toml]; captures 3 -> 3)
+-- M15_capture_not_removed
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+PASS crash: one error naming declare, leaves still runs, exit 1, no hang
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+PASS order: override to 1 worker, given order, flags at 2,0, stderr captured, no capture left
+-- M16_queue_reversed
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+PASS crash: one error naming declare, leaves still runs, exit 1, no hang
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+FAIL order: override to 1 worker, given order, flags at 2,0, stderr captured, no capture left (status 0; first leaves; driver [WORKER_FLAGS 1 1 1 2 2 0 4 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probes/scratch_tree/test/Project.toml] worker [WORKER_FLAGS 1 1 1 2 2 0 4 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probes/scratch_tree/test/Project.toml]; captures 3 -> 3)
+-- M17_stderr_not_captured
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+PASS crash: one error naming declare, leaves still runs, exit 1, no hang
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+FAIL order: override to 1 worker, given order, flags at 2,0, stderr captured, no capture left (status 0; first declare; driver [WORKER_FLAGS 1 1 1 2 2 0 4 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probes/scratch_tree/test/Project.toml] worker [WORKER_FLAGS 1 1 1 2 2 0 4 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probes/scratch_tree/test/Project.toml]; captures 3 -> 3)
+-- M18_interactive_not_forwarded
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+PASS crash: one error naming declare, leaves still runs, exit 1, no hang
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+FAIL order: override to 1 worker, given order, flags at 2,0, stderr captured, no capture left (status 0; first declare; driver [WORKER_FLAGS 1 1 1 2 2 0 4 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probes/scratch_tree/test/Project.toml] worker [WORKER_FLAGS 1 1 1 2 2 1 4 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probes/scratch_tree/test/Project.toml]; captures 3 -> 3)
+-- M20_no_floor
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+PASS crash: one error naming declare, leaves still runs, exit 1, no hang
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+PASS order: override to 1 worker, given order, flags at 2,0, stderr captured, no capture left
+-- M23_cumulative_dropped
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+PASS crash: one error naming declare, leaves still runs, exit 1, no hang
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+FAIL clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283) (status 0; 2 summaries; Redstone: 0 assertions, 0 passed, 0 failed, 0 errored, 0 broken, in 2 files and 60.0 s)
+PASS order: override to 1 worker, given order, flags at 2,0, stderr captured, no capture left
+-- M24_queue_sorted_by_files
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+PASS crash: one error naming declare, leaves still runs, exit 1, no hang
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+FAIL order: override to 1 worker, given order, flags at 2,0, stderr captured, no capture left (status 0; first leaves; driver [WORKER_FLAGS 1 1 1 2 2 0 4 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probes/scratch_tree/test/Project.toml] worker [WORKER_FLAGS 1 1 1 2 2 0 4 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probes/scratch_tree/test/Project.toml]; captures 3 -> 3)
+== done 2026-12-07 05:44:24

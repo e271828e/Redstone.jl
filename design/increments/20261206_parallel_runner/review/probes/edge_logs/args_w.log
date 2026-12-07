@@ -1,0 +1,21 @@
+ERROR: LoadError: ArgumentError: invalid base 10 digit 'a' in "abc"
+Stacktrace:
+ [1] tryparse_internal(::Type{Int64}, s::String, startpos::Int64, endpos::Int64, base_::Int64, raise::Bool)
+   @ Base ./parse.jl:143
+ [2] #parse#476
+   @ ./parse.jl:254 [inlined]
+ [3] parse
+   @ ./parse.jl:253 [inlined]
+ [4] worker_count(n_files::Int64)
+   @ Main ~/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probe_tree/test/runtests.jl:21
+ [5] main(names::Vector{String})
+   @ Main ~/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probe_tree/test/runtests.jl:44
+ [6] top-level scope
+   @ ~/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probe_tree/test/runtests.jl:82
+ [7] include(mod::Module, _path::String)
+   @ Base ./Base.jl:309
+ [8] exec_options(opts::Base.JLOptions)
+   @ Base ./client.jl:344
+ [9] _start()
+   @ Base ./client.jl:577
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probe_tree/test/runtests.jl:82

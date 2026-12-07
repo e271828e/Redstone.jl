@@ -1,0 +1,9 @@
+Running 2 files on 2 workers, `--warn-overwrite=yes` each, after 56.3 s of startup
+WORKER_FLAGS 1 1 1 2 1 1 4 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probes/scratch_tree/test/Project.toml
+Test Summary: | Pass  Total  Time
+declare       |   64     64  0.1s
+Test Summary: | Pass  Total  Time
+leaves        |  219    219  0.9s
+
+Redstone: 283 assertions, 283 passed, 0 failed, 0 errored, 0 broken, in 2 files and 60.2 s
+Slowest, from its call to its result: leaves 3 s, declare 1 s

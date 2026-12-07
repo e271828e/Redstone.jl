@@ -1,0 +1,33 @@
+workers before: 39383 39384 39385 ; captures open: 1
+/Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probes/edge.sh: line 31: 39379 Terminated: 15          ( cd "$T" && JULIA_LOAD_PATH="@" exec julia +1.13 $FLAGS test/runtests.jl library declare trim ) > "$log" 2>&1
+driver exit 143 after 1 s
++1s workers alive: [39383 39385 ]
++10s workers alive: [39383 39385 ]
++30s workers alive: [39383 ]
+captures left: 1
+--- log tail
+ [10] terminate_all_workers()
+    @ Distributed ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Distributed/src/cluster.jl:1271
+ [11] _atexit(exitcode::Int32)
+    @ Base ./initdefs.jl:488
+val already in a list
+Stacktrace:
+ [1] error(s::String)
+   @ Base ./error.jl:44
+ [2] push!
+   @ ./linked_list.jl:53 [inlined]
+ [3] _wait2(c::Base.GenericCondition{Base.Threads.SpinLock}, waiter::Task, first::Bool)
+   @ Base ./condition.jl:89
+ [4] wait(c::Base.GenericCondition{Base.Threads.SpinLock}; first::Bool)
+   @ Base ./condition.jl:138
+ [5] wait
+   @ ./condition.jl:136 [inlined]
+ [6] close(t::Base.AsyncCondition)
+   @ Base ./asyncevent.jl:232
+ [7] (::Base.var"#start_profile_listener##2#start_profile_listener##3"{Task, Base.AsyncCondition})()
+   @ Base ./Base.jl:360
+ [8] _atexit(exitcode::Int32)
+   @ Base ./initdefs.jl:488
+Running 3 files on 3 workers, `--threads=10,1 --warn-overwrite=yes` each, after 57.3 s of startup
+Test Summary: | Pass  Total  Time
+declare       |   64     64  0.1s

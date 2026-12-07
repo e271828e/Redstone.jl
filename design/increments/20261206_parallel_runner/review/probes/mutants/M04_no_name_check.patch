@@ -1,0 +1,10 @@
+--- a/test/runtests.jl
++++ b/test/runtests.jl
+@@ -39,7 +39,6 @@
+ 
+ function main(names)
+     unknown = filter(∉(FILES), names)
+-    isempty(unknown) || error("no tests named $(join(unknown, ", ")) (`test/files.jl` names them)")
+     started = time()
+     pids = start_workers(worker_count(length(names)))
+     println("Running $(length(names)) files on $(length(pids)) workers, ",

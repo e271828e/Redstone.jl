@@ -1,0 +1,92 @@
+== sweep 2026-12-07 02:00:58, load 3.13 2.96 3.22
+-- none (the driver as built)
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+PASS crash: one error naming declare, leaves still runs, exit 1, no hang
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+-- M01_no_exit
+FAIL failure: exit 1, 'Failed: declare', 1 failed in the total (status 0; Redstone: 65 assertions, 64 passed, 1 failed, 0 errored, 0 broken, in 1 files and 59.9 s)
+FAIL crash: one error naming declare, leaves still runs, exit 1, no hang (status 0; Redstone: 220 assertions, 219 passed, 0 failed, 1 errored, 0 broken, in 2 files and 119.4 s)
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+-- M02_no_replacement
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+FAIL crash: one error naming declare, leaves still runs, exit 1, no hang (status 1; Redstone: 2 assertions, 0 passed, 0 failed, 2 errored, 0 broken, in 2 files and 58.7 s)
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+-- M03_sum_passes_only
+FAIL failure: exit 1, 'Failed: declare', 1 failed in the total (status 1; Redstone: 64 assertions, 64 passed, 0 failed, 0 errored, 0 broken, in 1 files and 60.2 s)
+FAIL crash: one error naming declare, leaves still runs, exit 1, no hang (status 1; Redstone: 219 assertions, 219 passed, 0 failed, 0 errored, 0 broken, in 2 files and 119.1 s)
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+-- M04_no_name_check
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+PASS crash: one error naming declare, leaves still runs, exit 1, no hang
+FAIL misspelled name: refused before any worker starts, exit nonzero (60 s) (status 1)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+-- M05_no_warn_overwrite
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+PASS crash: one error naming declare, leaves still runs, exit 1, no hang
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+FAIL flags: worker's flags, threads, BLAS, load path, project match the driver's (driver [WORKER_FLAGS 1 1 1 2 10 1 4 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_probes/scratch_tree/test/Project.toml] worker [WORKER_FLAGS 1 1 0 2 10 1 4 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_probes/scratch_tree/test/Project.toml])
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+-- M06_no_threaded_blas
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+PASS crash: one error naming declare, leaves still runs, exit 1, no hang
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+FAIL flags: worker's flags, threads, BLAS, load path, project match the driver's (driver [WORKER_FLAGS 1 1 1 2 10 1 4 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_probes/scratch_tree/test/Project.toml] worker [WORKER_FLAGS 1 1 1 2 10 1 1 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_probes/scratch_tree/test/Project.toml])
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+-- M07_no_thread_forwarding
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+PASS crash: one error naming declare, leaves still runs, exit 1, no hang
+PASS misspelled name: refused before any worker starts, exit nonzero (2 s)
+FAIL flags: worker's flags, threads, BLAS, load path, project match the driver's (driver [WORKER_FLAGS 1 1 1 2 10 1 4 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_probes/scratch_tree/test/Project.toml] worker [WORKER_FLAGS 1 1 1 2 1 1 4 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_probes/scratch_tree/test/Project.toml])
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+-- M08_crash_not_an_error
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+FAIL crash: one error naming declare, leaves still runs, exit 1, no hang (status 0; Redstone: 219 assertions, 219 passed, 0 failed, 0 errored, 0 broken, in 2 files and 118.9 s)
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+-- M09_failed_list_ignores_errors
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+FAIL crash: one error naming declare, leaves still runs, exit 1, no hang (status 0; Redstone: 220 assertions, 219 passed, 0 failed, 1 errored, 0 broken, in 2 files and 119.1 s)
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+-- M10_run_file_drops_failures
+FAIL failure: exit 1, 'Failed: declare', 1 failed in the total (status 0; Redstone: 64 assertions, 64 passed, 0 failed, 0 errored, 0 broken, in 1 files and 59.6 s)
+PASS crash: one error naming declare, leaves still runs, exit 1, no hang
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+-- M11_no_output_printed
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+FAIL crash: one error naming declare, leaves still runs, exit 1, no hang (status 1; Redstone: 220 assertions, 219 passed, 0 failed, 1 errored, 0 broken, in 2 files and 118.9 s)
+PASS misspelled name: refused before any worker starts, exit nonzero (2 s)
+FAIL flags: worker's flags, threads, BLAS, load path, project match the driver's (driver [WORKER_FLAGS 1 1 1 2 10 1 4 @ /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_probes/scratch_tree/test/Project.toml] worker [])
+FAIL clean: exit 0, 2 workers for 2 files, total equal to the files' sum (0) (status 0; 0 summaries; Redstone: 283 assertions, 283 passed, 0 failed, 0 errored, 0 broken, in 2 files and 59.8 s)
+-- M12_no_clamp_to_files
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+PASS crash: one error naming declare, leaves still runs, exit 1, no hang
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+FAIL clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283) (status 0; 2 summaries; Redstone: 283 assertions, 283 passed, 0 failed, 0 errored, 0 broken, in 2 files and 65.7 s)
+-- M13_death_by_membership_only
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+PASS crash: one error naming declare, leaves still runs, exit 1, no hang
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+== done 2026-12-07 02:57:58
+
+Note added after the sweep: M13 survived. Distributed's deregister_worker removes the worker from pg.workers
+(cluster.jl:1160) before it closes the pending calls with ProcessExitedException (cluster.jl:1203), so the
+ProcessExitedException clause could never decide anything. The driver now tests membership alone (M13's
+semantics); the patch is kept as retired_M13_death_by_membership_only.patch. M02 was regenerated against the
+final driver and rerun with the unmutated checks: mutants/final_checks.log.

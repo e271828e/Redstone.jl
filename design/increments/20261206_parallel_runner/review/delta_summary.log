@@ -1,0 +1,38 @@
+== 2026-12-07 09:43:22 julia before: 0
+-- none (27d236b1)
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+PASS crash: one error naming declare, leaves still runs, exit 1, no hang
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+PASS order: override to 1 worker, given order, flags at 2,0, stderr captured, no capture left
+PASS zero: REDSTONE_TEST_WORKERS=0 starts one worker and runs the file
+PASS sigint: Ctrl-C at the driver mid-file leaves no worker 5 s after its exit
+-- M25_busy_workers_not_killed
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+PASS crash: one error naming declare, leaves still runs, exit 1, no hang
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+PASS order: override to 1 worker, given order, flags at 2,0, stderr captured, no capture left
+PASS zero: REDSTONE_TEST_WORKERS=0 starts one worker and runs the file
+FAIL sigint: Ctrl-C at the driver mid-file leaves no worker 5 s after its exit (status 130; workers [11180 11181 ]; alive [11180 ])
+-- M20_no_floor
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+PASS crash: one error naming declare, leaves still runs, exit 1, no hang
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+PASS order: override to 1 worker, given order, flags at 2,0, stderr captured, no capture left
+FAIL zero: REDSTONE_TEST_WORKERS=0 starts one worker and runs the file (status 0)
+PASS sigint: Ctrl-C at the driver mid-file leaves no worker 5 s after its exit
+-- sigterm probe
+workers before: [12670 12671 ]
+/Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/delta/sigterm_probe.sh: line 20: 12666 Terminated: 15          ( cd "$S" && JULIA_LOAD_PATH="@" exec julia $FLAGS test/runtests.jl library declare ) > "$LOG" 2>&1
+driver status 143
++5 s alive: []
++30 s alive: []
+[12666] signal 15: Terminated: 15
+┌ Warning: Forcibly interrupting busy workers
+Running 2 files on 2 workers, `--threads=10,1 --warn-overwrite=yes` each, after 56.1 s of startup
+== done 2026-12-07 10:07:59

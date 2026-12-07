@@ -1,0 +1,11 @@
+--- a/test/runtests.jl
++++ b/test/runtests.jl
+@@ -19,7 +19,7 @@
+ function worker_count(n_files)
+     n = get(ENV, "REDSTONE_TEST_WORKERS", nothing)
+     n = n === nothing ? min(Sys.CPU_THREADS, Int(Sys.total_memory() ÷ 2^32)) : parse(Int, n)
+-    clamp(n, 1, n_files)
++    min(n, n_files)
+ end
+ 
+ # `Distributed` would pin a worker's BLAS to one thread; the driver's layout stands.

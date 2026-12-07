@@ -1,0 +1,11 @@
+--- a/test/runtests.jl
++++ b/test/runtests.jl
+@@ -44,7 +44,7 @@
+     pids = start_workers(worker_count(length(names)))
+     println("Running $(length(names)) files on $(length(pids)) workers, ",
+             "$(worker_flags()) each, after $(round(time() - started; digits = 1)) s of startup")
+-    queue = collect(names)
++    queue = sort(collect(names); by = n -> findfirst(==(n), FILES))
+     results = []
+     @sync for pid in pids
+         @async while !isempty(queue)

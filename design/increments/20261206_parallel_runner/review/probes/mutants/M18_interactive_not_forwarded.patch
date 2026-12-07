@@ -1,0 +1,11 @@
+--- a/test/runtests.jl
++++ b/test/runtests.jl
+@@ -11,7 +11,7 @@
+ 
+ # `Base.julia_cmd()` carries the other gate flags; these two it drops.
+ function worker_flags()
+-    threads = "--threads=$(Threads.nthreads(:default)),$(Threads.nthreads(:interactive))"
++    threads = "--threads=$(Threads.nthreads(:default))"
+     Base.JLOptions().warn_overwrite == 1 ? `$threads --warn-overwrite=yes` : `$threads`
+ end
+ 

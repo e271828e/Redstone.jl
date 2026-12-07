@@ -425,3 +425,41 @@ check 7 red and M25 check 8 (`fix/mutants/summary.log`).
 **The delta check's launch.** The reviewer is resumed with its context
 intact, over `27d236b1` alone. The fixer ran the gate, so the reviewer
 does not run it again.
+
+## 16. The delta check and the state at the tip, 2026-12-07
+
+The reviewer, resumed over `27d236b1`, verified the delta. Its report is
+`review/report_2.md`, and its context stood at 227k tokens.
+
+- Each change of `27d236b1` does what its ruling says, and nothing else.
+- The eight checks pass on a scratch copy of `27d236b1`. M25 turns check 8
+  alone red, with the busy `library` worker still alive, and M20 turns
+  check 7 alone red (`review/delta_summary.log`).
+- The SIGTERM verdict holds, and no capture file is left after either
+  signal.
+- Nothing new was found.
+
+**What is kept here.** The review's probes, mutants, edge logs, state
+dumps and runs are in `review/probes/` and `review/runs/`, its notes in
+`review/notes.txt`. The edge probe's loud log, 45 MB, is not kept. The
+fixer's notes are `fix/notes.txt`.
+
+**The state at the tip.** The increment is landed, reviewed and fixed, on
+master at `27d236b1` and recorded through this section. Nothing is pushed.
+The rulings P1 to P13 are the user's, and C1 to C9 the coordinator's under
+section 5, none of them yet ratified by the user.
+
+**What is open.**
+
+- The user's review of C1 to C9 and diff check of the arc, from
+  `d52e60db` to the tip; then the push.
+- After the push, the items of section 10 and C9: CI on Linux and
+  Windows, the hook's `kill` on Windows, four workers on four virtual
+  cores, and the coverage workflow's merge and upload, with no "Forcibly
+  interrupting busy workers" line in its log.
+- At the push, `../roadmap_test_suite.md`'s item 1 points here and its
+  four open decisions on the runner leave the list.
+- The scratch, once the push is done:
+  `../Redstone.jl-worktrees/parallel_runner` (a worktree, branch
+  `proto-parallel-runner`), `parallel_runner_probes/`,
+  `parallel_runner_review/` and `parallel_runner_fix/`.

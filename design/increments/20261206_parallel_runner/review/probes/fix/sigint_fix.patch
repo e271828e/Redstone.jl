@@ -1,0 +1,28 @@
+--- a/test/runtests.jl
++++ b/test/runtests.jl
+@@ -9,6 +9,11 @@
+ 
+ include("files.jl")
+ 
++# `addprocs` detaches the workers, so Ctrl-C reaches the driver alone, and a worker
++# busy in a file would outlive it to the file's end; the driver's exit ends it.
++const BUSY = Dict{Int,Base.Process}()
++atexit(() -> foreach(proc -> kill(proc, Base.SIGKILL), values(BUSY)))
++
+ # `Base.julia_cmd()` carries the other gate flags; these two it drops.
+ function worker_flags()
+     threads = "--threads=$(Threads.nthreads(:default)),$(Threads.nthreads(:interactive))"
+@@ -51,11 +56,13 @@
+             name = popfirst!(queue)
+             file_started = time()
+             path = tempname()
++            BUSY[pid] = Distributed.worker_from_id(pid).config.process
+             result = try
+                 remotecall_eval(Main, pid, :(RedstoneTests.run_file($name, $path)))
+             catch err
+                 err
+             end
++            delete!(BUSY, pid)
+             isfile(path) && (print(read(path, String)); rm(path))
+             result isa Exception && (result = crashed(name, result, time() - file_started))
+             push!(results, result)

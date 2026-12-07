@@ -1,0 +1,11 @@
+--- a/test/runtests.jl
++++ b/test/runtests.jl
+@@ -57,7 +57,7 @@
+                 err
+             end
+             isfile(path) && (print(read(path, String)); rm(path))
+-            died = result isa ProcessExitedException || pid ∉ workers()
++            died = pid ∉ workers()
+             result isa Exception && (result = crashed(name, result, time() - file_started))
+             push!(results, result)
+             died && !isempty(queue) && (pid = only(start_workers(1)))   # a fresh one takes the rest

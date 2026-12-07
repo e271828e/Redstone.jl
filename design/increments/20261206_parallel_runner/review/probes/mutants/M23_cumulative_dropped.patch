@@ -1,0 +1,11 @@
+--- a/test/RedstoneTests.jl
++++ b/test/RedstoneTests.jl
+@@ -112,7 +112,7 @@
+             try
+                 ts = @testset "$name" begin f() end    # a root prints its own summary
+                 tc = Test.get_test_counts(ts)
+-                (pass = tc.passes + tc.cumulative_passes, fail = tc.fails + tc.cumulative_fails,
++                (pass = tc.passes, fail = tc.fails + tc.cumulative_fails,
+                  error = tc.errors + tc.cumulative_errors, broken = tc.broken + tc.cumulative_broken)
+             catch err                                  # a root that did not pass throws its counts
+                 err isa TestSetException || rethrow()

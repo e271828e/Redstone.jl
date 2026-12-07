@@ -1,0 +1,52 @@
+ERROR: LoadError: On worker 2:
+LoadError: planted at load
+Stacktrace:
+  [1] error
+    @ ./error.jl:44
+  [2] top-level scope
+    @ ~/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probe_tree/test/test_declare.jl:118
+  [3] include
+    @ ./Base.jl:310
+  [4] top-level scope
+    @ ~/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probe_tree/test/RedstoneTests.jl:12
+  [5] include
+    @ ./Base.jl:310
+  [6] top-level scope
+    @ none:1
+  [7] eval
+    @ ./boot.jl:489
+  [8] #handle_msg##8
+    @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Distributed/src/process_messages.jl:303
+  [9] run_work_thunk
+    @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Distributed/src/process_messages.jl:70
+ [10] run_work_thunk
+    @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Distributed/src/process_messages.jl:79
+ [11] #schedule_call##2
+    @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Distributed/src/process_messages.jl:88
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probe_tree/test/test_declare.jl:118
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probe_tree/test/RedstoneTests.jl:1
+
+...and 1 more exception.
+
+Stacktrace:
+  [1] sync_end(c::Channel{Any})
+    @ Base ./task.jl:630
+  [2] macro expansion
+    @ ./task.jl:663 [inlined]
+  [3] remotecall_eval(m::Module, procs::Vector{Int64}, ex::Expr)
+    @ Distributed ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Distributed/src/macros.jl:222
+  [4] macro expansion
+    @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Distributed/src/macros.jl:206 [inlined]
+  [5] start_workers(n::Int64)
+    @ Main ~/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probe_tree/test/runtests.jl:28
+  [6] main(names::Vector{String})
+    @ Main ~/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probe_tree/test/runtests.jl:44
+  [7] top-level scope
+    @ ~/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probe_tree/test/runtests.jl:82
+  [8] include(mod::Module, _path::String)
+    @ Base ./Base.jl:309
+  [9] exec_options(opts::Base.JLOptions)
+    @ Base ./client.jl:344
+ [10] _start()
+    @ Base ./client.jl:577
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probe_tree/test/runtests.jl:82

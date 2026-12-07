@@ -1,0 +1,8 @@
+Running 2 files on 2 workers, `--threads=10,1 --warn-overwrite=yes` each, after 56.6 s of startup
+Test Summary: | Pass  Total  Time
+declare       |   64     64  0.1s
+Test Summary: | Pass  Total  Time
+declare       |   64     64  0.1s
+
+Redstone: 128 assertions, 128 passed, 0 failed, 0 errored, 0 broken, in 2 files and 58.4 s
+Slowest, from its call to its result: declare 1 s, declare 1 s

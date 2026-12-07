@@ -1,0 +1,27 @@
+Running 1 files on 1 workers, `--threads=10,1 --warn-overwrite=yes` each, after 56.9 s of startup
+
+declare: Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probes/scratch_tree/test/test_declare.jl:13
+  Expression: false
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] test_declare()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probes/scratch_tree/test/test_declare.jl:13
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probes/scratch_tree/test/RedstoneTests.jl:113 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] (::Main.RedstoneTests.var"#run_file##2#run_file##3"{String, typeof(Main.RedstoneTests.test_declare)})()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/parallel_runner_review/probes/scratch_tree/test/RedstoneTests.jl:113
+Test Summary:                                                                                                                                     | Pass  Fail  Total  Time
+declare                                                                                                                                           |   64     1     65  0.7s
+  the wrappers are plain data over exact rationals (D-185, D-469)                                                                                 |   11           11  0.0s
+  a value `Rational{Int}` cannot hold finitely is refused at its declaration door, any other integer type taken at its value (§8.7, D-185, D-459) |   15           15  0.0s
+  `Relative` takes an integer count of any type, and refuses a count past `Int` and a fraction (§8.7, D-459)                                      |   20           20  0.0s
+  the bundle law (§5.2)                                                                                                                           |   10           10  0.0s
+  a foreign binding of a family name is the forgotten import (§8.1, D-246)                                                                        |    8            8  0.0s
+RNG of the outermost testset: Random.Xoshiro(0x9c0bb488ec2fe0ee, 0xde9794b1b8d3bf07, 0x371bdbb959e3e36f, 0x86fa2341e9f75328, 0xfc34b40a3de1d546)
+
+Redstone: 65 assertions, 64 passed, 1 failed, 0 errored, 0 broken, in 1 files and 59.4 s
+Slowest, from its call to its result: declare 2 s
+Failed: declare

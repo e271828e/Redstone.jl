@@ -1,0 +1,27 @@
+Fixer notes, parallel runner review fixes (C4-C9), 2026-12-07
+- Edited on the real tree: test/runtests.jl (F1 hook from sigint_fix.patch, comment shortened; F5 nits:
+  header order sentence, crashed wording, counted() for singular, repr() for unknown names),
+  design/rules/code_rules.md (two sentences), design/code_map.md (BUSY bullet).
+- Scratch: tree/ = rsync copy of the fixed real tree (Project, Manifest, src, ext, test); scratch_tree/ for checks.
+- Mutants copied from the review into fix/mutants/ (M01-M12, M14-M18, M20, M23, M24).
+- Regenerated against the fixed driver (did not apply at fuzz 0): M03, M04, M08, M11, M15, M16, M24.
+  Added M25_busy_workers_not_killed (full revert of the F1 fix). driver_checks.sh applies patches with -F0.
+- Scripts in fix/: driver_checks.sh (checks 1-8, paths from CHECKS_TREE/CHECKS_PROBES/CHECKS_SCRATCH),
+  sweep.sh, sigterm_probe.sh. Check 8 waits for the Running line, then 20 s, records the driver's --worker
+  children, sends SIGINT, asserts 130, children non-empty, none alive 5 s later, no total line.
+- Checks 3/5/6/7 greps updated for the quoted name and singular wording.
+- Order of runs: prewarm, checks on fixed driver, sigterm probe, gate on real tree, sweep (sequential: check 6
+  counts jl_ files in TMPDIR and the gate's memory would contend).
+- First full check run on fixed driver: 1-7 PASS, 8 FAIL from the script: stdout to a file flushes only at
+  exit, so waiting on the Running line ran out the 420 s loop. Check 8 reverted to sleep 90 (reviewer's timing)
+  plus an assertion that the Running line is in the log (startup ended before the interrupt) and no total line.
+- Check 8 alone: PASS on fixed driver; FAIL on M25 (status 130; busy worker alive, idle one gone).
+- SIGTERM probe on fixed driver: status 143, both workers gone at +5 s and +30 s. The hook covers SIGTERM.
+  Distributed's "Forcibly interrupting busy workers" warning still prints (its own hook).
+- Gate launched on the real tree at defaults.
+- Gate on real tree, 06:46: 12285/12285, exit 0, wall 488 s, driver total 487.4 s, startup 63.1 s, 4 workers,
+  --threads=10,1 --warn-overwrite=yes; slowest library 424, build 101, linearize 72, trim 66, executor 48.
+  No other julia process before launch. Log at gate.log here, to copy to fix/gate.log.
+- Battery from design/: linkify (no change), check_refs, check_rows, check_glossary --strict, check_bold: all exit 0.
+- Sweep launched after the gate (fixed driver + 21 mutants), summary at probes/summary.log.
+- Committed 27d236b1 with explicit paths. Sweep 06:54-09:41, all as required.

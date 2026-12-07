@@ -1,0 +1,14 @@
+== final driver 2026-12-07 02:58:37, load 3.39 3.24 3.16
+-- none (final driver)
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+PASS crash: one error naming declare, leaves still runs, exit 1, no hang
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+-- M02_no_replacement (regenerated against the final driver)
+PASS failure: exit 1, 'Failed: declare', 1 failed in the total
+FAIL crash: one error naming declare, leaves still runs, exit 1, no hang (status 1; Redstone: 2 assertions, 0 passed, 0 failed, 2 errored, 0 broken, in 2 files and 58.6 s)
+PASS misspelled name: refused before any worker starts, exit nonzero (1 s)
+PASS flags: worker's flags, threads, BLAS, load path, project match the driver's
+PASS clean: exit 0, 2 workers for 2 files, total equal to the files' sum (283)
+== done 2026-12-07 03:05:42

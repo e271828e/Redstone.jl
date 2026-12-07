@@ -1,0 +1,5 @@
+start 2026-12-07 05:53:28 head e1e74756 status []
+julia julia version 1.13.3; JULIA_NUM_THREADS=auto JULIA_PROJECT=@. REDSTONE_TEST_WORKERS=<unset>
+other julia before: 0; load 2.56 4.38 4.04
+cmd: julia --project=. -e using Pkg; Pkg.test()
+exit 0 wall 463 s end 2026-12-07 06:01:11
