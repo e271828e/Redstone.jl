@@ -10,7 +10,7 @@ Where its section 7 and this file differ, this file is the live one.
 ## What the arc is for
 
 The suite stands at 12283 assertions in 840 top-level testsets, and the gate
-takes about 16 minutes. The source is pruned and refactored constantly and
+takes about 16 minutes. Item 1 brought the gate to about 8. The source is pruned and refactored constantly and
 the suite is not, so the arc has two aims: a shorter gate, and a suite that
 weighs less on each refactor. Neither may cost thoroughness.
 
@@ -89,76 +89,14 @@ allocation testsets that cross groups and the library-wide sweeps stay in
 
 ## Item 1: the parallel runner
 
-Beyond R4 nothing here is ruled. This is the design as proposed.
-
-**The mechanism.** The `Distributed` standard library, as Julia's own test
-runner uses it. A driver starts the workers and keeps a queue of file
-names, the longest first. A worker that finishes a file takes the next
-name, so no table of expected times has to stay current.
-
-    # test/runtests.jl, the driver. It never loads Redstone.
-    using Distributed
-    names = isempty(ARGS) ? ALL_FILES : ARGS
-    addprocs(min(length(names), n_workers); exeflags = GATE_FLAGS)
-    @everywhere include($(joinpath(@__DIR__, "RedstoneTests.jl")))
-
-    queue = copy(names)
-    @sync for w in workers()
-        @async while !isempty(queue)
-            name = popfirst!(queue)
-            r = remotecall_fetch(RedstoneTests.run_file, w, name)
-            print(r.output)          # the file's summary, as it completes
-            push!(results, r)        # (; name, pass, fail, error, broken, seconds)
-        end
-    end
-    # print the summed assertion total; exit nonzero if any file failed
-
-`run_file` is today's `live` with its output captured and its counts
-returned as plain data. The driver sums the counts, so the suite's
-assertion total survives.
-
-**One mechanism.** Every scripted run goes through the driver, a named
-subset included: three named files start three workers and finish in the
-time of the slowest. The REPL loop, `RedstoneTests.test_trace()`, stays.
-
-**What it touches.**
-
-- `test/runtests.jl` and `test/RedstoneTests.jl`, for the driver and
-  `run_file`.
-- `test/Project.toml`, which must declare `Distributed`. It is a standard
-  library, but the gate's load path of `@` hides an undeclared one.
-- `rules/code_rules.md`'s section on running the suite, and `code_map.md`.
-- The CI workflows keep their command. Under coverage each worker writes
-  `.cov` files of its own. `.gitignore` covers them already. Whether the
-  processing step merges them has to be checked on CI.
-
-**What the suite already allows.** Each file is one function, and `runonly`
-runs files apart from one another. No test opens a fixed port or a shared
-temporary file. `test_linearize.jl` and `test_precompile.jl` each start a
-Julia process of their own. `test_devices.jl`, `test_trace.jl` and
-`test_lifecycle.jl` read `Threads.nthreads()`.
-
-**The estimate.** A file is the smallest unit a worker takes, so `library`
-at 362 s sets a floor. With four workers the gate should take about 7.5
-minutes with `library` whole and about 5 after the split. Both figures
-assume that workers compiling the same shared code cost CPU time and little
-wall time, which is unmeasured.
-
-**The first step** is a prototype in a scratch worktree under
-`../Redstone.jl-worktrees/`, by `rules/increment_rules.md`. It measures:
-
-- the gate's wall time at two, four and six workers;
-- each worker at `-t auto` against the threads divided among the workers.
-  Four workers at `-t auto` put 40 threads on this machine's ten cores, and
-  the device tests are where a strain would show first;
-- whether any file passes only after another, by running the queue in more
-  than one order;
-- the CPU time the workers' shared compilation adds.
-
-**Set aside.** `ParallelTestRunner.jl` exists. As recalled, and unverified,
-it runs each file as a standalone script in a sandbox module of its own,
-while this suite is one module with shared fixtures and one import list.
-It would also be a dependency outside the standard library.
+Built, reviewed and pushed on 2026-12-07 as `fcc6aa37` and `27d236b1`. The
+record, with its rulings P1 to P13 and C1 to C9, the measurements and the
+driver's checks, is
+`20261206_parallel_runner/notes_parallel_runner.md`. The driver runs the
+files on `Distributed` workers, as many as the cores and the memory allow
+at 4 GiB each. Each worker runs several files in turn, and the queue takes
+the costliest first. The gate fell from 1014 s to about 480 s on this
+machine and from about 44 minutes to 26 on CI, with `library` the floor.
 
 ## Item 2: the split of the library
 
@@ -275,15 +213,10 @@ Each names the item that needs it ruled.
 
 - **A target for the gate's time.** The arc as a whole.
 - **Which items run the pipeline** of `rules/increment_rules.md`. The
-  runner and the allocation rework change what the gate proves and read as
-  increments. The split is a pure move with a mechanical check, and pruning
+  runner ran it. The allocation rework changes what the gate proves and
+  reads as an increment. The split is a pure move with a mechanical check, and pruning
   is many small commits. Each item, before it starts.
 - **Where the two unplaced levers go** in the order. After item 2.
-- **The runner's base**, a driver on `Distributed` or
-  `ParallelTestRunner.jl`. Item 1.
-- **The runner's reach**, whether a named subset goes through workers too.
-  Item 1.
-- **The worker count and the threads per worker.** Item 1, by measurement.
 - **The name `src/library/structure.jl`.** Item 2.
 - **The home of the shared model helpers**, a new file or `fixtures.jl`.
   Item 2.
@@ -301,9 +234,12 @@ Each names the item that needs it ruled.
 ## Risks
 
 - **Hidden order dependence.** A file may pass only because an earlier one
-  ran in its process. The runner exposes this, and so does the split.
-- **Load.** The rules forbid a test that passes by timing, but the device
-  tests have not run beside three other workers.
+  ran in its process. The runner's prototype found no such file, in three
+  orders and with a fresh process per file. The split may still expose one
+  within `library`.
+- **Load.** The rules forbid a test that passes by timing. The device
+  tests have run beside three other workers here and two on CI with no
+  flake.
 - **Figures from one run.** Each of the report's figures is one run on one
   machine. CI runs Linux and Windows on four virtual cores.
 - **Shared working tree.** Other sessions commit here. A gate run beside

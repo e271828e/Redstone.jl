@@ -463,3 +463,40 @@ section 5, none of them yet ratified by the user.
   `../Redstone.jl-worktrees/parallel_runner` (a worktree, branch
   `proto-parallel-runner`), `parallel_runner_probes/`,
   `parallel_runner_review/` and `parallel_runner_fix/`.
+
+## 17. The push, CI and the scratch, 2026-12-07
+
+The user pushed the arc, `cc5a9f38..ecc8e52b`. The rulings C1 to C9 stand
+as recorded, since the user made no change before the push.
+
+**CI on `ecc8e52b`.** All four workflows pass, the gate at 12285 of 12285
+on both systems.
+
+| job | workers | startup, s | driver's total, s | job, min | before, min |
+|---|---|---|---|---|---|
+| CI, Linux | 3 | 207 | 1399 | 25 | about 44 |
+| CI, Windows | 3 | 280 | 1319 | 26 | about 44 |
+| Coverage, Linux | 3 | 97 | 1594 | 27 | about 56 |
+
+- The runners start three workers, not the four section 4 expected:
+  their memory reads just under 16 GiB, so the 4 GiB rule gives three.
+  `library`, at 17 to 25 minutes, is the floor either way.
+- On Windows the workers spawn and take `--threads=4,1`.
+- The coverage log holds no "Forcibly interrupting busy workers" line
+  (C9), and the upload to Codecov passed.
+- Not shown: the hook's `kill` on Windows, which only a signal to the
+  driver would exercise.
+
+**The bookkeeping.** `../roadmap_test_suite.md`'s item 1 now points here.
+Its three open decisions on the runner, the base, the reach and the
+worker count, left the list, and the decision on the pipeline says the
+runner ran it. Section 10 and section 16 said four. Its risks on order dependence and
+load take what the runs showed. The `../../pending.md` bullet names the
+push.
+
+**The scratch.** The worktree `../Redstone.jl-worktrees/parallel_runner`
+held only `parallel_runner.patch` uncommitted, checked by `cmp`, and went
+by `git worktree remove`. The branch `proto-parallel-runner` and the
+folders `parallel_runner_probes/`, `parallel_runner_review/` and
+`parallel_runner_fix/` are deleted. What the record rests on is in this
+folder. The unit is closed.

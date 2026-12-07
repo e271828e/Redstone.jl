@@ -16,8 +16,8 @@ item changes what the spec says, the spec edit is part of the item.
   and the open decisions are `design/increments/roadmap_test_suite.md`. The
   figures are the audit's, `design/reports/20261206_test_suite_audit/`.
   Stage reached: the report is committed as `77ce6e6b`. The parallel
-  runner is landed as `fcc6aa37`, reviewed cold, fixed as `27d236b1` and
-  verified, and waits on the user's diff check and the push. Its record is
+  runner is landed as `fcc6aa37`, reviewed cold, fixed as `27d236b1`,
+  verified and pushed, and CI passed on Linux and Windows. Its record is
   `design/increments/20261206_parallel_runner/notes_parallel_runner.md`.
   Next is the split of `src/library.jl`, then the allocation checks'
   rework, and pruning file by file.
