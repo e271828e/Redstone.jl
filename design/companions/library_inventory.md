@@ -159,7 +159,7 @@ Every port type and every `x` leaf type a component ships is therefore
 parameters, a discrete-tier type, and a value a continuous stage builds
 from pinned data alone need no parameter.
 
-### Structure
+### Junctions
 
 | Component | Status | Mechanism |
 |---|---|---|
@@ -463,7 +463,7 @@ each when wanted. A second sweep of Simulink's base library on
 backlash. The comparator, the reset and the schedule shipped first, as
 increment 86 on 2026-11-03, since the first two closed gaps a shipped
 docstring already named, and the limited double integrator as increment 87
-on 2026-11-04, and the structure components `Fn`, `Select` and `Fields` as
+on 2026-11-04, and the junctions group's `Fn`, `Select` and `Fields` as
 increment 88 on 2026-11-05, the day Tustin on the discretized pair and
 `Freeze` over a struct were retired from the candidates, and the discrete
 backlash as a loose commit on 2026-11-06, and the two additions to shipped

@@ -219,7 +219,7 @@ The standard library, `Redstone.Library`, grouped as the inventory in
 `companions/library_inventory.md` groups it. Every library component is reached
 by import from the submodule.
 
-### Structure
+### Junctions
 
 ```@docs
 Junction
