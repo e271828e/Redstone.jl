@@ -1,0 +1,307 @@
+# Notes: the parallel runner
+
+The record of item 1 of `../roadmap_test_suite.md`, the gate run as files
+in parallel processes. The item is the first bullet of `../../pending.md`'s
+work order. Opened on 2026-12-06 at `6639595c`.
+
+## 1. Rulings before the prototype
+
+Made by the user on 2026-12-06.
+
+**P1. The item runs the pipeline of `../../rules/increment_rules.md`.**
+The runner changes what the gate proves, through its process layout, its
+threads and its output, so it takes the readings round and a cold review.
+
+**P2. The runner is a driver of the suite's own on `Distributed`.**
+Rejected: `ParallelTestRunner.jl`, read at v2.10.0. It runs each file by
+`include` in a fresh module of its own, so the suite's one module, with its
+import list and fixtures loaded once, would split into self-contained
+files. It sets `JULIA_NUM_THREADS=1` on every worker, which changes the
+gate's thread layout. It depends on Malt, IOCapture and Scratch. Two of its
+ideas stay open to the prototype: a default worker count bounded by free
+memory, and a worker replaced when its resident memory passes a limit.
+
+## 2. The prototype's launch, 2026-12-06
+
+One high-tier prototyper, launched from `6639595c`. Its worktree is
+`../Redstone.jl-worktrees/parallel_runner`, on the branch
+`proto-parallel-runner` with no commits, with the root `Manifest.toml`
+copied in. Its probes, logs and notes are in
+`../Redstone.jl-worktrees/parallel_runner_probes/`.
+
+The prompt set P1 and P2 as ruled and took the rest of the roadmap's item 1
+as a proposal. It asked for the roadmap's four measurements and five more:
+reuse against a fresh process per file, the flags seen from inside a
+worker, the workers' peak memory, a default worker count that holds on
+CI's four virtual cores, and the coverage files' merge.
+
+## 3. The prototype's return, 2026-12-07
+
+The gate passes at 12285 of 12285 through the driver at its default of four
+workers, in 496 s, against 1014 s for today's runner at `6639595c` with
+the same total. The roadmap's 12283 was an older figure. The total held in
+every full run: two, four and six workers, the threads split, three queue
+orders and a fresh process per file. Nothing failed or flaked, and no file
+passes only after another. The patch is about 200 lines over six files.
+The prototyper's context stood at 210k tokens.
+
+## 4. The readings round, 2026-12-07
+
+The user took the coordinator's recommendation on every reading. The
+numbers are the report's.
+
+**P3. A worker runs several files in turn.** A fresh process per file took
+876 s and 3320 s of CPU against about 490 s and 1500 s, since each process
+pays 55 s to load the suite. Its run passed every file, which removes the
+reason to pay for it.
+
+**P4. The default worker count is the lesser of `Sys.CPU_THREADS` and
+total memory over 4 GiB, capped by the number of files, and
+`REDSTONE_TEST_WORKERS` overrides it.** Four workers here and, by the
+runners' documented size, four on CI. The gate took 578 s at two workers,
+477 to 496 s at four and 528 s at six, where the workers contend.
+`library` alone is about 420 s plus startup, the floor until item 2. The
+largest worker peaked at 4.1 GiB. Rejected: free memory as the bound,
+since `Sys.free_memory()` reads 1.4 GiB of 16 on macOS; the cores alone.
+The override stays because peer sessions run gates on this machine, which
+the memory bound cannot see, and the count will want raising after the
+split.
+
+**P5. Each worker takes the driver's whole thread layout.** Splitting the
+threads, two each at four workers, gave the same times, but under three
+threads the device tests take their `nthreads() < 3` branch. So a split
+would change which branches the gate runs.
+
+**P6. Every scripted run goes through the driver, a named subset
+included.** One file costs 3.6 s more than through `runonly`, and a routed
+subset should take startup plus its slowest file in place of the sum.
+
+**P7. The queue is the fixed list in `test/files.jl`, costliest first by
+the audit's times, and named files run in the order given.** Longest first
+took 477 s, shuffled 566 s and reversed 604 s. A stale order costs time
+alone, and the run's closing line names the slowest files. `runall()`
+reads the same list, so it now runs in cost order.
+
+**P8. A crashed worker counts as one error that names its file.** A fresh
+worker takes the rest of the queue. What the dead file printed is lost,
+since the capture's buffer is never flushed. Rejected for now: a capture
+through a pipe, about six lines. A crash names its file, and `runonly`
+reproduces it in one process with its whole output.
+
+**P9. No worker is replaced for its memory.** The workers' summed resident
+memory stayed under 6.2 GiB, and free and inactive memory above 2.4 GiB.
+
+**P10. The workers keep threaded BLAS (`enable_threaded_blas = true`).**
+This reverses the prototype's reading. `Distributed` pins each worker's
+BLAS to one thread, and the reason of P5 applies: the gate changes nothing
+about what a file runs under that it need not. No test reads the count and
+the matrices are small, so neither choice should cost time.
+
+**P11. The captured summaries print without colour.** It shows only in a
+terminal.
+
+**P12. `runonly`'s docstring gives a cold process as about 55 s**, the
+measured figure, where it said 30 s. The patch rewrites that docstring.
+
+**P13. `code_rules.md`'s claim that a bare `julia` on 1.13 gives the main
+task an interactive thread is a separate docs fix, after this increment.**
+The prototyper measured `1,0` with `JULIA_NUM_THREADS` unset. The claim
+holds up the rule on when a deviceless test may wait, so it is checked
+before it is changed.
+
+## 5. Delegated overnight on 2026-12-07
+
+The user delegated the rest of the increment overnight
+(`../../rules/increment_rules.md`). Every ruling the coordinator makes from
+here is recorded below with its reason, for the user's review. Nothing is
+pushed, and the coordinator reverses none of P1 to P13. A finding that
+contradicts one stops the run at that stage.
+
+**The coordinator's rulings.**
+
+- **C1. The driver's behaviours are pinned by a script outside the
+  suite.** The suite cannot test the driver that runs it, and a test that
+  spawns a driver per fault would add minutes to every gate. The script,
+  `driver_checks.sh`, plants a failing test, a crashed worker and a
+  misspelled name, reads the flags from inside a worker, and runs a clean
+  two-file subset. A mutant sweep on the driver shows which check turns
+  red for each mutant. The script and the mutants are kept in this folder
+  with the record, and the cold review runs them again.
+- **C2. One revision round** to the prototyper, resumed: P10, P12, the
+  script and its mutants of C1, and one gate at the defaults.
+
+## 6. The revision round's return, 2026-12-07
+
+The prototyper's report is `prototype/report_2.md`, its first one
+`prototype/report_1.md`, and its prompts `prototype/prompt.md` and
+`prototype/prompt_2.md`. Its context stood at 243k tokens at the end.
+
+- P10 and P12 are built. A worker's BLAS runs 4 threads, as the driver's
+  does.
+- The gate passes at 12285 of 12285 at the defaults, in 476 s.
+- The five checks of C1 pass on the final driver, and twelve of thirteen
+  mutants each turn one red.
+
+**C3. The driver detects a dead worker by its absence from `workers()`
+alone.** The thirteenth mutant, which dropped the other half of the test,
+survived. `Distributed` removes a dead worker from `workers()`
+(`cluster.jl:1160`) before it fails the pending call with a
+`ProcessExitedException` (`:1203`), so the clause on the exception could
+never decide anything. The prototyper removed it and kept the mutant as
+`retired_M13_death_by_membership_only.patch`. The coordinator accepts the
+change: it leaves one test where there were two, and the crash check still
+pins it through M02.
+
+## 7. The shape built
+
+The patch is `parallel_runner.patch` in this folder, 6 files, 211 lines
+added and 61 removed.
+
+- **`test/runtests.jl`**, the driver, on `Distributed`. It never loads
+  Redstone.
+  - `worker_flags` gives a worker the driver's thread layout and
+    `--warn-overwrite`, the two flags `Base.julia_cmd()` drops.
+    `Distributed` forwards the rest, the load path and the project.
+  - `worker_count` is the lesser of `Sys.CPU_THREADS` and total memory over
+    4 GiB, capped by the number of files. `REDSTONE_TEST_WORKERS`
+    overrides it.
+  - `start_workers` calls `addprocs` with `enable_threaded_blas = true` and
+    includes `RedstoneTests.jl` in each worker.
+  - `main` checks the names against `FILES` before any worker starts, then
+    runs one task per worker over the shared queue. Each task calls
+    `run_file` and prints the file's captured output whole when the call
+    returns. A call that throws makes the file one error by name
+    (`crashed`), and a worker gone from `workers()` is replaced.
+  - `total` prints the summed counts as `Redstone: N assertions, …` and the
+    five slowest files. The script exits 1 if any file failed or errored.
+- **`test/files.jl`**, new: `FILES`, the 30 names, costliest first by the
+  audit's times. The driver and `RedstoneTests.jl` both include it.
+- **`test/RedstoneTests.jl`**: `test_function(name)` resolves a name for
+  all three runners. `run_file(name, path)` runs one file as a root testset
+  with its output redirected to `path` and returns its counts as a named
+  tuple, read from `Test.get_test_counts` or from the `TestSetException` a
+  failing root throws. `runall` loops over `FILES`. `runonly`'s docstring
+  calls it the in-process loop. `live`, the file functions and
+  `test/repl.jl` are unchanged.
+- **`test/Project.toml`** declares `Distributed`.
+- **`design/rules/code_rules.md`**, "Running the suite": the driver, the
+  module's parts, that a new file is named in `FILES`, a worker's startup
+  cost and `library`'s floor, the total as the driver's `Redstone:` line,
+  the workers' flags and BLAS, their coverage files, and their thread
+  layout.
+- **`design/code_map.md`**: entries for `test/files.jl`,
+  `test/RedstoneTests.jl` and `test/runtests.jl`, none of which had one.
+
+The gate's command and the CI workflows are unchanged.
+
+## 8. Measurements
+
+On an Apple M4, 10 cores and 16 GB, with Julia 1.13.3 and the gate's
+flags. No other Julia process ran during a timed run. The logs, with each
+run's conditions and memory samples, are in `prototype/probes/`, named by
+run. CPU is summed over every Julia process, from 5 s samples.
+
+| run | workers | wall, s | CPU, s | peak per worker, GiB |
+|---|---|---|---|---|
+| today's runner, serial | 1 process | 1014 | 1155 | 5.23 |
+| longest first | 2 | 578 | 1253 | 4.10 |
+| longest first | 4 | 477 | | 2.89 |
+| longest first | 6 | 528 | 1958 | 2.10 |
+| threads split, `2,1` each | 4 | 485 | 1455 | 3.26 |
+| reversed order | 4 | 604 | 1476 | 2.62 |
+| shuffled order | 4 | 566 | 1503 | 2.86 |
+| a fresh process per file | 4 | 876 | 3320 | 3.67 |
+| final, defaults | 4 | 476 | 1510 | 2.86 |
+
+- Each full run passed at 12285 of 12285.
+- Loading the suite takes 55 s in one process, and 56 to 74 s with four
+  loading at once.
+- At four workers the duplicated compilation costs 320 to 400 s of CPU
+  over the serial run, of which 165 s is the three extra loads.
+- `library` takes 412 to 428 s in a worker, the floor until item 2.
+- `leaves` alone takes 62.4 s through the driver and 58.8 s through
+  `runonly`.
+- The roadmap's estimate for four workers was 7.5 minutes. The measured
+  figure is 8.0.
+- The workers' summed resident memory stayed under 6.2 GiB, and free and
+  inactive memory above 2.4 GiB, the low at six workers.
+- Under `--code-coverage=@.` each worker writes `.cov` files of its own.
+  CoverageTools 1.4.2 merged them to the sum of the per-process counts on
+  all 24194 lines, 147 of them run in more than one process
+  (`prototype/probes/cov_merge_check.jl`).
+- `Pkg.test(test_args = ["leaves", "declare"])` passes through the driver.
+
+## 9. What the checks pin
+
+The suite cannot test its own driver (C1). `prototype/probes/driver_checks.sh`
+plants each fault in a scratch copy of the tree and bounds every driver
+run at 420 s. Its paths name the prototype's worktree and probes folder.
+
+- **failure**: a planted `@test false` exits 1, prints `Failed: declare`,
+  and the total counts one failure.
+- **crash**: a planted `_exit(3)` with one worker over `declare leaves`
+  exits 1, names `declare` alone, and still runs `leaves`.
+- **name**: a misspelled name exits nonzero before any worker starts.
+- **flags**: the line a worker prints of its bounds checks, depwarn,
+  overwrite warning, startup file, thread layout, BLAS threads, load path
+  and project equals the one a plain process prints under the gate's
+  flags.
+- **clean**: `declare leaves` exits 0 on two workers, with a total of 283,
+  the two files' sum.
+
+The mutants are in `prototype/probes/mutants/`, with `summary.log`. Each
+turns at least one check red:
+
+| mutant | red |
+|---|---|
+| M01, no `exit(1)` | failure, crash |
+| M02, a dead worker is not replaced | crash |
+| M03, the total sums the passes alone | failure, crash |
+| M04, no name check | name |
+| M05, no `--warn-overwrite` forwarded | flags |
+| M06, no threaded BLAS | flags |
+| M07, no thread layout forwarded | flags |
+| M08, a crash counts no error | crash |
+| M09, the failed list ignores errors | crash |
+| M10, `run_file` drops the failures of a `TestSetException` | failure |
+| M11, a file's output is never printed | crash, flags, clean |
+| M12, no cap at the number of files | clean |
+
+M13 is retired under C3. Not pinned: the default count's formula, whose
+value depends on the machine, and the line of slowest files.
+
+## 10. Bookkeeping and what is out of scope
+
+- **`../../pending.md`**: the bullet names this file and the stage reached.
+- **`../roadmap_test_suite.md`**: at the push, item 1 points here, and its
+  four open decisions on the runner leave the list.
+- **After the push**: CI on Linux and Windows, worker spawning and the
+  thread flag on Windows, four workers on four virtual cores, and the
+  coverage workflow's merge and upload. None can be checked before it.
+- **Out of scope**: P13's docs fix; a per-file timeout, which the suite
+  lacks today as well; a capture through a pipe, which P8 set aside; the
+  split of the library, item 2.
+
+## 11. The cold review's charter
+
+One independent high-tier reviewer over the code commit, with an open
+mind. An empty review is acceptable.
+
+- **The gate** through the driver at its defaults, on Julia 1.13, the floor
+  of `Project.toml`. `Pkg.test()` whole, since `test/Project.toml`
+  changed. `runall()` once in one process, which the prototype never ran
+  whole.
+- **The checks and the mutants** of section 9, run again on a scratch copy
+  of the landed tree, with the script's paths pointed there. A survivor is
+  a missing check, or an accepted survivor named with its reason.
+- **The driver's edges**, probed outside the tree: Ctrl-C at the driver
+  and whether workers outlive it; an error thrown outside the tests'
+  testset; a file that prints a great deal; the capture files left behind;
+  two drivers at once in one tree; a name given twice.
+- **What the gate proves**: that a worker runs each file under the flags,
+  threads and BLAS a serial run gave it, and that nothing a file reads of
+  its process differs.
+- **The docs against the code**: `code_rules.md`'s section and the three
+  `code_map.md` entries, read against the driver.
+- **The sweep**: any other place in `src/`, `test/`, `docs/`,
+  `examples/`, `.github/` or `README.md` that describes how the suite runs.

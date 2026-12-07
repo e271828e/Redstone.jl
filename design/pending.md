@@ -15,10 +15,11 @@ item changes what the spec says, the spec edit is part of the item.
 - **The test suite's time and weight.** The rulings, each item's design
   and the open decisions are `design/increments/roadmap_test_suite.md`. The
   figures are the audit's, `design/reports/20261206_test_suite_audit/`.
-  Stage reached: the report is committed as `77ce6e6b` and no item is
-  started. Next is the parallel runner, whose first step is a prototype in
-  a scratch worktree, then the split of `src/library.jl`, the allocation
-  checks' rework, and pruning file by file.
+  Stage reached: the report is committed as `77ce6e6b`. The parallel
+  runner is prototyped and its readings ruled, and its record is
+  `design/increments/20261206_parallel_runner/notes_parallel_runner.md`.
+  Next is its landing and cold review, then the split of `src/library.jl`,
+  the allocation checks' rework, and pruning file by file.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,

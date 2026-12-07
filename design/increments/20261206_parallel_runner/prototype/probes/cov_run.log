@@ -1,0 +1,13 @@
+Running 3 files on 3 workers, `--threads=10,1 --warn-overwrite=yes` each, after 56.8 s of startup
+Test Summary: | Pass  Total  Time
+declare       |   64     64  0.1s
+Test Summary: | Pass  Total  Time
+leaves        |  219    219  1.1s
+Test Summary: | Pass  Total   Time
+store         |  114    114  19.4s
+
+Redstone: 397 assertions, 397 passed, 0 failed, 0 errored, 0 broken, in 3 files and 80.2 s
+Slowest, from its call to its result: store 23 s, leaves 4 s, declare 1 s
+real 81.16
+user 201.03
+sys 3.17

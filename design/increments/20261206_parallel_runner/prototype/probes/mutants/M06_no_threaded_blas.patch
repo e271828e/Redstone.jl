@@ -1,0 +1,11 @@
+--- a/test/runtests.jl
++++ b/test/runtests.jl
+@@ -24,7 +24,7 @@
+ 
+ # `Distributed` would pin a worker's BLAS to one thread; the driver's layout stands.
+ function start_workers(n)
+-    pids = addprocs(n; exeflags = worker_flags(), enable_threaded_blas = true)
++    pids = addprocs(n; exeflags = worker_flags())
+     @everywhere pids include($(joinpath(@__DIR__, "RedstoneTests.jl")))
+     pids
+ end

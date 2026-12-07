@@ -1,0 +1,17 @@
+ 1:23  up 54 days, 13:02, 7 users, load averages: 3.04 5.10 5.19
+       0
+== driver leaves
+leaves        |  219    219  0.8s
+
+Redstone: 219 assertions, 219 passed, 0 failed, 0 errored, 0 broken, in 1 files and 61.5 s
+Slowest, from its call to its result: leaves 3 s
+real 62.42
+user 65.15
+sys 0.75
+== runonly leaves (today's path)
+leaves        |  219    219  0.8s
+Test Summary: | Pass  Total  Time
+selected      |  219    219  3.2s
+real 58.81
+user 59.93
+sys 0.79

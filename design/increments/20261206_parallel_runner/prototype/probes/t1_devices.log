@@ -1,0 +1,11 @@
+Running 3 files on 3 workers, `--threads=1,0 --warn-overwrite=yes` each, after 58.4 s of startup
+Test Summary: | Pass  Total   Time
+devices       |  334    334  20.7s
+Test Summary: | Pass  Total   Time
+lifecycle     |  465    465  27.7s
+Test Summary: | Pass  Total   Time
+trace         |  611    611  41.2s
+
+Redstone: 1410 assertions, 1410 passed, 0 failed, 0 errored, 0 broken, in 3 files and 111.8 s
+Slowest, from its call to its result: trace 53 s, lifecycle 39 s, devices 33 s
+exit 0

@@ -1,0 +1,5 @@
+== w4_fresh  2026-12-07 01:08:04  env: RUNNER_WORKERS=4 THREADS= ORDER= FRESH=1
+load: 2.68 3.86 4.56
+other julia:        0
+exit: 0
+load after: 5.29 5.76 5.42

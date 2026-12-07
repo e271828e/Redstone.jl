@@ -1,0 +1,2 @@
+declare precompile leaves bindings continuous roster dataplane diagnostics store lifecycle events lattices log descriptor devices localization discrete assembly adaptive show readers stepper trace failures conditions executor linearize trim build library
+store diagnostics build log show bindings assembly stepper lifecycle events executor continuous descriptor precompile dataplane failures discrete lattices library declare devices roster adaptive conditions readers trim trace localization linearize leaves

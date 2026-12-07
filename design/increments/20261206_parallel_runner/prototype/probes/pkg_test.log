@@ -1,0 +1,102 @@
+      Status `~/.julia/dev/Redstone.jl-worktrees/parallel_runner/test/Project.toml`
+  [6e4b80f9] BenchmarkTools v1.8.0
+⌃ [b0b7db55] ComponentArrays v0.15.50
+  [f6369f11] ForwardDiff v1.5.0
+  [682c06a0] JSON v1.13.4
+  [7d188eb4] JSONSchema v1.6.0
+  [653472ee] Redstone v0.1.0 `.`
+⌃ [90137ffa] StaticArrays v1.9.25
+  [8ba89e20] Distributed v1.11.0
+  [b77e0a4c] InteractiveUtils v1.11.0
+  [37e2e46d] LinearAlgebra v1.13.0
+  [8dfed614] Test v1.11.0
+      Status `~/.julia/dev/Redstone.jl-worktrees/parallel_runner/Manifest.toml`
+  [79e6a3ab] Adapt v4.8.1
+⌃ [4fba245c] ArrayInterface v7.30.2
+  [6e4b80f9] BenchmarkTools v1.8.0
+⌃ [d360d2e6] ChainRulesCore v1.26.8
+  [bbf7d656] CommonSubexpressions v0.3.1
+  [f70d9fcc] CommonWorldInvalidations v1.2.2
+  [34da2185] Compat v4.18.1
+⌃ [b0b7db55] ComponentArrays v0.15.50
+  [187b0558] ConstructionBase v1.6.1
+  [163ba53b] DiffResults v1.1.0
+  [b552c78f] DiffRules v1.18.0
+  [ffbed154] DocStringExtensions v0.10.2
+  [f6369f11] ForwardDiff v1.5.0
+  [d9f16b24] Functors v0.5.5
+  [615f187c] IfElse v0.1.1
+  [92d709cd] IrrationalConstants v0.2.7
+  [692b3bcd] JLLWrappers v1.8.0
+  [682c06a0] JSON v1.13.4
+  [7d188eb4] JSONSchema v1.6.0
+  [2ab3a3ac] LogExpFunctions v1.0.6
+  [1914dd2f] MacroTools v0.5.17
+  [77ba4419] NaNMath v1.1.5
+  [69de0a69] Parsers v3.0.6
+  [aea7be01] PrecompileTools v1.4.0
+  [21216c6a] Preferences v1.6.1
+  [653472ee] Redstone v0.1.0 `.`
+  [431bcebd] SciMLPublic v1.3.0
+  [276daf66] SpecialFunctions v2.9.2
+  [aedffcd0] Static v1.4.6
+  [0d7ed370] StaticArrayInterface v1.10.0
+⌃ [90137ffa] StaticArrays v1.9.25
+  [1e83bf80] StaticArraysCore v1.4.5
+  [10745b16] Statistics v1.11.5
+  [ec057cc2] StructUtils v2.12.1
+  [5c2747f8] URIs v1.7.3
+  [efe28fd5] OpenSpecFun_jll v0.5.6+0
+  [0dad84c5] ArgTools v1.1.2
+  [56f22d72] Artifacts v1.11.0
+  [2a0f44e3] Base64 v1.11.0
+  [ade2ca70] Dates v1.11.0
+  [8ba89e20] Distributed v1.11.0
+  [f43a241f] Downloads v1.7.0
+  [7b1f6079] FileWatching v1.11.0
+  [b77e0a4c] InteractiveUtils v1.11.0
+  [ac6e5ff7] JuliaSyntaxHighlighting v1.12.0
+  [b27032c2] LibCURL v1.0.0
+  [8f399da3] Libdl v1.11.0
+  [37e2e46d] LinearAlgebra v1.13.0
+  [56ddb016] Logging v1.11.0
+  [d6f4376e] Markdown v1.11.0
+  [ca575930] NetworkOptions v1.3.0
+  [de0858da] Printf v1.11.0
+  [9abbd945] Profile v1.11.0
+  [9a3f8284] Random v1.11.0
+  [ea8e919c] SHA v1.0.0
+  [9e88b42a] Serialization v1.11.0
+  [6462fe0b] Sockets v1.11.0
+  [f489334b] StyledStrings v1.11.0
+  [fa267f1f] TOML v1.0.3
+  [8dfed614] Test v1.11.0
+  [cf7118a7] UUIDs v1.11.0
+  [4ec0a83e] Unicode v1.11.0
+  [e66e0078] CompilerSupportLibraries_jll v1.5.5+2
+  [deac9b47] LibCURL_jll v8.22.0+0
+  [29816b5a] LibSSH2_jll v1.11.104+0
+  [14a3606d] MozillaCACerts_jll v2026.10.20
+  [4536629a] OpenBLAS_jll v0.3.30+0
+  [05823500] OpenLibm_jll v0.8.7+0
+  [458c3c95] OpenSSL_jll v3.5.8+0
+  [83775a58] Zlib_jll v1.3.2+0
+  [3161d3a3] Zstd_jll v1.5.7+1
+  [8e850b90] libblastrampoline_jll v5.15.0+0
+  [8e850ede] nghttp2_jll v1.70.0+0
+        Info Packages marked with ⌃ have new versions available and may be upgradable.
+Precompiling for configuration --code-coverage=none --color=auto --warn-overwrite=yes --depwarn=yes --inline=yes --startup-file=no --track-allocation=none
+  17.1 s  ✓ Redstone
+   1.1 s  ✓ Redstone → RedstoneComponentArraysExt
+  2 dependencies successfully precompiled in 19 seconds. 77 already precompiled.
+     Testing Running tests...
+Running 2 files on 2 workers, `--threads=10,1 --warn-overwrite=yes` each, after 56.4 s of startup
+Test Summary: | Pass  Total  Time
+declare       |   64     64  0.1s
+Test Summary: | Pass  Total  Time
+leaves        |  219    219  0.9s
+
+Redstone: 283 assertions, 283 passed, 0 failed, 0 errored, 0 broken, in 2 files and 60.2 s
+Slowest, from its call to its result: leaves 3 s, declare 1 s
+     Testing Redstone tests passed 
+exit 0

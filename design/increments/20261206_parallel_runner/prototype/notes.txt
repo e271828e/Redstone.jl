@@ -1,0 +1,97 @@
+Prototyper notes: the parallel runner (item 1 of roadmap_test_suite.md)
+Worktree: /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner (branch proto-parallel-runner from 6639595c)
+Probes:   /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner_probes
+
+[M0 2026-12-06] Setup done. Root Manifest copied; Distributed already in it (1.11.0).
+Findings from reading Julia 1.13.3 sources:
+- Base.julia_cmd() forwards --check-bounds, --depwarn, --startup-file=no, --code-coverage=@path, --color,
+  but NOT --warn-overwrite and NOT --threads. The driver must add both itself.
+- Distributed's LocalManager sets JULIA_LOAD_PATH from LOAD_PATH (so "@" survives), JULIA_DEPOT_PATH,
+  JULIA_PROJECT from the active project, and OPENBLAS_NUM_THREADS=1 unless enable_threaded_blas.
+- Worker thread count otherwise falls back to JULIA_NUM_THREADS in the env (auto on this machine, unset on CI).
+
+[M1] Baseline serial gate launched (unchanged worktree, gate flags) -> parallel_runner_probes/baseline_serial.{log,err,cond,mem}.
+Load before: ~2.0-2.5 (Transmission, a storage extension at 100%, WindowServer); no other julia.
+Drafted (untested): test/files.jl (FILES, cost order), RedstoneTests.run_file/test_function, runall over FILES,
+test/runtests.jl driver on Distributed (env overrides REDSTONE_TEST_WORKERS/THREADS/FRESH for probes).
+Thread layouts on 1.13.3: -t auto -> 10,1; -t 2 -> 2,1; -t 1 -> 1,0; bare (no JULIA_NUM_THREADS) -> 1,0.
+Sys.free_memory() reads 1.4 GiB of 16 GiB on macOS (excludes inactive pages): a free-memory bound would starve workers here.
+
+[M2] Baseline done: wall 1013.9 s, CPU 1130.2 user + 25.1 sys = 1155.3 s, max RSS 5.75 GB (one process), 12285 assertions
+(Pass 12285 Total 12285; the roadmap's 12283 is older). Testset time column 12m22.7s = 743 s; the rest is the
+55 s module load and the file bodies' compile, which `live` pays before its testset starts timing (live specializes on f).
+Load: 2.66 before, 3.06 after (background apps, no other julia).
+- Loading RedstoneTests (include of the test files) costs 54.7 s CPU in a fresh process; using Redstone 0.3 s.
+- Flag probe (flags_probe.jl): worker runs check_bounds=yes, depwarn=yes, warn_overwrite=yes (forwarded by driver),
+  startup-file=no, threads (10,1) forwarded, LOAD_PATH ["@"], JULIA_LOAD_PATH "@", project test/Project.toml,
+  OPENBLAS_NUM_THREADS=1. Under --code-coverage=@. the worker has code_coverage=3 tracked=<worktree root>. Also with JULIA_NUM_THREADS unset.
+- Distributed added to test/Project.toml by Pkg.add in the worktree; Pkg re-sorted Redstone, reverted by hand to a one-line diff.
+- First driver run (leaves declare roster, 3 workers): 382 assertions, 68 s wall, 194 s CPU (3 x 55 s load).
+- Crash probe (_exit(3) at the head of test_declare, 1 worker, declare leaves): driver names declare, ProcessExitedException(2),
+  a fresh worker runs leaves, total shows 1 errored, exit 1, 118.6 s. Distributed prints "Worker 2 terminated" + an EOFError trace.
+  The dead file's own output is lost: the IOStream capture is buffered, and _exit skips the flush.
+- run_file now takes the capture path from the driver (run_file(name, path)), so the driver reads what a worker printed
+  when run_file throws outside a testset.
+
+[M3] W4 (-t 10,1 each): wall 477 s, 12285 assertions, startup 62.7 s, peak RSS per worker 2.89/2.24/1.34/1.32 GiB,
+summed 5.29 GiB, min free+inactive 3.38 GiB. Load 2.0 before. /usr/bin/time's CPU (335 s) misses workers the driver
+never reaped, so the sampler now records each process's cumulative CPU (ps time) instead.
+The Test summary's Time for a file excludes its body's compile (library: 5m34s shown, 79 s more before the testset);
+the wall is startup + library's whole cost. The driver now prints the five slowest files, call to result.
+W2: wall 578 s, CPU 1253 s (sampled), peak RSS 4.10/2.95 GiB, summed 5.52, min free+inactive 3.11. Load 2.1 before, 4.7 after
+(Transmission and a storage extension, not julia).
+W6: wall 528 s (worse than W4), CPU 1958 s, library 452 s call-to-result (387 at W2), startup 74 s, peak RSS 2.10 GiB max,
+summed 4.77, min free+inactive 2.39 GiB. Load 4.97 before (background apps). More workers than ~4 only add contention today:
+library sets the floor.
+W4 -t 2,1 each: wall 485 s (W4 auto 477), CPU 1455 s sampled, 12285 green, peak RSS 3.26 GiB max, summed 5.38, min free 3.34.
+Device files green at both layouts (devices 15.3 s vs 15.1, trace 35.7 vs 35.7, lifecycle 13.2 vs 13.0). No flake.
+At 2,1 the device tests take their nthreads()<3 branch: a split changes which branch the gate exercises.
+Orders: orders.txt line 1 reversed FILES, line 2 shuffle(Xoshiro(20261207)). Reverse run launched at W4.
+W4 reversed order (-t auto): wall 604 s (library last), CPU 1476 s, 12285 green, peak RSS 2.62 max, summed 6.16, min free 3.49. Load 3.2 before.
+Shuffled order launched. CoverageTools 1.4.2 installed in parallel_runner_probes/covenv; its process_cov reads every
+<file>.*.cov in the folder and merge_coverage_counts sums them line by line.
+W4 shuffled (-t auto): wall 566 s, CPU 1503 s, 12285 green, peak RSS 2.86 max, summed 5.72, min free 3.39. Load 2.4 before.
+No file failed in any order so far (longest-first, reversed, shuffled). Fresh-per-file run at W4 launched (REDSTONE_TEST_FRESH=1).
+Drafted code_map entries (test/files.jl, test/RedstoneTests.jl, test/runtests.jl).
+W4 fresh process per file: wall 876 s, CPU 3320 s sampled (3398 by time), 12285 green: every file passes alone in a fresh
+process, so no file depends on a predecessor. 33 worker processes, each 55-160 s CPU; peak RSS 3.67 max, summed 5.97, min free 4.39.
+Load 2.7 before, 5.3 after. Verdict: reuse (W4 ~480 s, ~1480 s CPU) over fresh (876 s, 3320 s CPU).
+Next: drop REDSTONE_TEST_FRESH and REDSTONE_TEST_THREADS, memory-derived default count, then leaves probe, coverage, final gate.
+
+[M4] Driver finalized: threads and --warn-overwrite forwarded from the driver's own layout (no THREADS override),
+no FRESH switch, default count min(Sys.CPU_THREADS, total_memory / 4 GiB) (4 here, 4 on CI's 16 GB runners),
+REDSTONE_TEST_WORKERS kept as override. A worker counts as dead on ProcessExitedException or absence from workers().
+- leaves through the driver: 62.4 s wall, 65.9 s CPU; through runonly in one process: 58.8 s wall, 60.7 s CPU (load 3.0).
+- Coverage (leaves declare store, 3 workers, --code-coverage=@.): 397 green, 81 s. 35 src .cov files from 3 worker pids
+  (6, 6, 23 files: a worker writes .cov for the files it ran); the count right after the driver exited equalled the final
+  count, no "Forcibly interrupting" warning (Distributed's atexit rmprocs waitfor=5 sufficed). cov_merge_check.jl:
+  24194 lines checked, 147 run in more than one process, merged != per-process sum: 0. Workers also write test/*.cov.
+- Crash probe 2 (2 workers, declare leaves bindings roster): declare named, 384 passed + 1 errored, exit 1.
+- Fail probe (planted @test failure + error outside nested testsets in declare): both reported in declare's block,
+  summary expanded, 221 assertions = 219+1+1, exit 1. Test prints the outermost testset's RNG on failure.
+
+[M5] Final gate, defaults (4 workers, 10,1 threads each): wall 496 s, CPU 1559 s sampled, 12285 green, startup 66 s,
+library 428 s call-to-result, peak RSS 2.89/2.30/1.38/1.22 GiB, summed 5.39, min free+inactive 3.29. Load 3.6 before.
+- -t 1 through the driver (devices trace lifecycle, workers --threads=1,0): 1410 green, 112 s.
+- Pkg.test(test_args = ["leaves", "declare"]) through the sandbox: 283 green, "Redstone tests passed".
+- Drafted code_rules "Running the suite" and code_map entries. Patch saved to parallel_runner_probes/parallel_runner.patch
+  (the worktree's git diff; test/files.jl marked intent-to-add in the worktree's index so it shows).
+Not checked: CI Linux/Windows, Codecov upload, Windows process spawning, a hung file (no per-file timeout), runall() whole.
+
+[M6] Revision round (rulings: readings 1-7, 9 stand; 8 reversed).
+- start_workers passes enable_threaded_blas = true; flags_probe now goes through start_workers(1) and prints BLAS:
+  driver blas=4, worker blas=4 (OPENBLAS_NUM_THREADS unset in the worker), threads (10,1) both, JULIA_NUM_THREADS unset.
+- code_rules gate paragraph and code_map's start_workers bullet now say the driver keeps the workers' BLAS threaded.
+- runonly docstring: about 30 s -> about 55 s.
+- driver_checks.sh (scratch copy at parallel_runner_probes/scratch_tree, test/ restored per check, perl alarm 420 s)
+  and 13 mutant patches in mutants/, mutant_sweep.sh writes mutants/summary.log. Trial run of the checks launched.
+- Trial of driver_checks.sh, unmutated: 5/5 PASS (worker flags line "1 1 1 2 10 1 4 @ <scratch>/test/Project.toml"
+  equals the plain process's). Mutant sweep launched (14 runs of the checks), summary in mutants/summary.log.
+- Mutant sweep (02:01-02:58, load 3.1): 12 of 13 red. M13 (death by membership only) survived: deregister_worker
+  drops the pid from pg.workers before closing pending calls with ProcessExitedException, so the clause was dead.
+  The driver now tests `pid ∉ workers()` alone, with a one-line comment. M02 regenerated; final_checks.sh reruns the
+  unmutated checks and M02 on the final driver -> mutants/final_checks.log. Then the gate.
+- Final checks on the final driver: 5/5 PASS; regenerated M02 red on the crash check.
+- Gate rerun at defaults (03:05, no other julia, load 3.22 before / 4.53 after): 12285 green, wall 476 s, CPU 1510 s sampled,
+  4 workers 10,1 each, startup 62 s, library 412 s, peak RSS 2.86 GiB, summed 5.43, min free+inactive 3.40.
+- Patch refreshed: parallel_runner.patch, 6 files, +211 -61.

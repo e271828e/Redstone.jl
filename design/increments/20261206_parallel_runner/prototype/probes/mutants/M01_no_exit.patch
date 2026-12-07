@@ -1,0 +1,8 @@
+--- a/test/runtests.jl
++++ b/test/runtests.jl
+@@ -79,4 +79,4 @@
+     isempty(failed)
+ end
+ 
+-main(isempty(ARGS) ? collect(FILES) : ARGS) || exit(1)
++main(isempty(ARGS) ? collect(FILES) : ARGS)

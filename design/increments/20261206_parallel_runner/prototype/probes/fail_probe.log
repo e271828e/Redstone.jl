@@ -1,0 +1,62 @@
+Running 2 files on 2 workers, `--threads=10,1 --warn-overwrite=yes` each, after 60.5 s of startup
+
+a planted failure: Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner/test/test_declare.jl:13
+  Expression: 1 + 1 == 3
+   Evaluated: 2 == 3
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/parallel_runner/test/test_declare.jl:13 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] test_declare()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/parallel_runner/test/test_declare.jl:13
+
+declare: Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/parallel_runner/test/RedstoneTests.jl:113
+  Got exception outside of a @test
+  a planted error outside any nested testset
+  Stacktrace:
+    [1] error(s::String)
+      @ Base ./error.jl:44
+    [2] test_declare()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/parallel_runner/test/test_declare.jl:14
+    [3] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/parallel_runner/test/RedstoneTests.jl:113 [inlined]
+    [4] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [5] (::Main.RedstoneTests.var"#run_file##2#run_file##3"{String, typeof(Main.RedstoneTests.test_declare)})()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/parallel_runner/test/RedstoneTests.jl:113
+    [6] redirect_stdio(f::Main.RedstoneTests.var"#run_file##2#run_file##3"{String, typeof(Main.RedstoneTests.test_declare)}; stdin::Nothing, stderr::IOStream, stdout::IOStream)
+      @ Base ./stream.jl:1468
+    [7] redirect_stdio
+      @ ./stream.jl:1431 [inlined]
+    [8] #run_file##0
+      @ ~/.julia/dev/Redstone.jl-worktrees/parallel_runner/test/RedstoneTests.jl:111 [inlined]
+    [9] open(::Main.RedstoneTests.var"#run_file##0#run_file##1"{String, typeof(Main.RedstoneTests.test_declare)}, ::String, ::Vararg{String}; kwargs::@Kwargs{})
+      @ Base ./io.jl:429
+   [10] open
+      @ ./io.jl:426 [inlined]
+   [11] run_file(name::String, path::String)
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/parallel_runner/test/RedstoneTests.jl:110
+   [12] top-level scope
+      @ none:1
+   [13] eval(m::Module, e::Any)
+      @ Core ./boot.jl:489
+   [14] (::Distributed.var"#handle_msg##4#handle_msg##5"{Distributed.CallMsg{:call_fetch}})()
+      @ Distributed ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Distributed/src/process_messages.jl:287
+   [15] run_work_thunk(thunk::Distributed.var"#handle_msg##4#handle_msg##5"{Distributed.CallMsg{:call_fetch}}, print_error::Bool)
+      @ Distributed ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Distributed/src/process_messages.jl:70
+   [16] (::Distributed.var"#handle_msg##2#handle_msg##3"{Distributed.CallMsg{:call_fetch}, Distributed.MsgHeader, Sockets.TCPSocket})()
+      @ Distributed ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Distributed/src/process_messages.jl:287
+Test Summary:       | Fail  Error  Total  Time
+declare             |    1      1      2  1.2s
+  a planted failure |    1             1  0.8s
+RNG of the outermost testset: Random.Xoshiro(0x118d5a3ecd968eca, 0xf26d96fc10e5101f, 0xa84397f7f94f0528, 0xe0748be52b7a4679, 0x5557ea4f0f28c63e)
+Test Summary: | Pass  Total  Time
+leaves        |  219    219  0.9s
+
+Redstone: 221 assertions, 219 passed, 1 failed, 1 errored, 0 broken, in 2 files and 64.7 s
+Slowest, from its call to its result: leaves 4 s, declare 2 s
+Failed: declare
+exit 1

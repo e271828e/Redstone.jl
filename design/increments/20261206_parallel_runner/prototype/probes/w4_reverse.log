@@ -1,0 +1,65 @@
+Running 30 files on 4 workers, `--threads=10,1 --warn-overwrite=yes` each, after 63.2 s of startup
+Test Summary: | Pass  Total  Time
+declare       |   64     64  0.1s
+Test Summary: | Pass  Total  Time
+precompile    |    1      1  1.1s
+Test Summary: | Pass  Total  Time
+leaves        |  219    219  1.0s
+Test Summary: | Pass  Total  Time
+bindings      |   66     66  6.5s
+Test Summary: | Pass  Total  Time
+roster        |   99     99  8.4s
+Test Summary: | Pass  Total   Time
+continuous    |   25     25  10.6s
+Test Summary: | Pass  Total   Time
+dataplane     |   51     51  12.1s
+Test Summary: | Pass  Total  Time
+diagnostics   | 1219   1219  3.6s
+Test Summary: | Pass  Total   Time
+store         |  114    114  14.7s
+Test Summary: | Pass  Total   Time
+events        |  117    117  22.2s
+Test Summary: | Pass  Total   Time
+lifecycle     |  465    465  25.4s
+Test Summary: | Pass  Total   Time
+lattices      |  228    228  20.1s
+Test Summary: | Pass  Total   Time
+log           |  105    105  18.9s
+Test Summary: | Pass  Total   Time
+devices       |  334    334  13.2s
+Test Summary: | Pass  Total   Time
+localization  |   91     91  22.4s
+Test Summary: | Pass  Total   Time
+descriptor    |  935    935  23.1s
+Test Summary: | Pass  Total   Time
+discrete      |  317    317  21.5s
+Test Summary: | Pass  Total   Time
+assembly      |  419    419  11.2s
+Test Summary: | Pass  Total   Time
+adaptive      |  131    131  26.0s
+Test Summary: | Pass  Total   Time
+show          |  244    244  13.8s
+Test Summary: | Pass  Total   Time
+readers       |  482    482  29.6s
+Test Summary: | Pass  Total   Time
+stepper       |  117    117  28.5s
+Test Summary: | Pass  Total   Time
+trace         |  611    611  35.2s
+Test Summary: | Pass  Total   Time
+failures      |  331    331  34.0s
+Test Summary: | Pass  Total   Time
+conditions    |  485    485  29.8s
+Test Summary: | Pass  Total   Time
+executor      |  132    132  41.0s
+Test Summary: | Pass  Total   Time
+linearize     |  225    225  45.8s
+Test Summary: | Pass  Total   Time
+trim          |  341    341  38.2s
+  Dual sweep: 166 covered, 63 skipped, 128 refused at nominal, in 22.7 s
+Test Summary: | Pass  Total     Time
+build         |  605    605  1m02.0s
+Test Summary: | Pass  Total     Time
+library       | 3712   3712  5m01.1s
+
+Redstone: 12285 assertions, 12285 passed, 0 failed, 0 errored, 0 broken, in 30 files and 603.0 s
+Slowest, from its call to its result: library 370 s, build 75 s, linearize 56 s, trim 53 s, trace 45 s

@@ -1,0 +1,5 @@
+== final_round2  2026-12-07 03:05:55  env: RUNNER_WORKERS= THREADS= ORDER= FRESH=
+load: 3.22 3.16 3.11
+other julia:        0
+exit: 0
+load after: 4.53 5.28 4.40

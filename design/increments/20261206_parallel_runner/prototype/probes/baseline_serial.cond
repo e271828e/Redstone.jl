@@ -1,0 +1,5 @@
+== baseline_serial  2026-12-06 23:46:30  env: RUNNER_WORKERS= THREADS= ORDER= FRESH=
+load: 2.66 2.19 2.01
+other julia:        0
+exit: 0
+load after: 3.06 3.08 2.85
