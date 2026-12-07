@@ -278,7 +278,7 @@ value depends on the machine, and the line of slowest files.
 - **After the push**: CI on Linux and Windows, worker spawning and the
   thread flag on Windows, four workers on four virtual cores, and the
   coverage workflow's merge and upload. None can be checked before it.
-- **Out of scope**: P13's docs fix; a per-file timeout, which the suite
+- **Out of scope**: a per-file timeout, which the suite
   lacks today as well; a capture through a pipe, which P8 set aside; the
   split of the library, item 2.
 
@@ -321,3 +321,73 @@ already held `Distributed`.
 **The review's launch.** One fresh high-tier reviewer, its prompt
 `review/prompt.md`, with section 11 as its charter. Its probes and notes
 go in `../Redstone.jl-worktrees/parallel_runner_review/`.
+
+## 13. The cold review, 2026-12-07
+
+The reviewer's report is `review/report_1.md`. Its context stood at 206k
+tokens. Its probes, mutants and notes are in
+`../Redstone.jl-worktrees/parallel_runner_review/`.
+
+- The gate passes through the driver at 12285 of 12285 in 482 s,
+  `Pkg.test()` at 12285 in 463 s, and `runall()` in one process at 12285
+  in 993 s.
+- The five checks pass on the landed tree. Every mutant of section 9
+  turns one red, M11 once regenerated against the landed driver.
+- A worker matches a serial process in everything a test reads. The
+  differences it found (`ARGS`, `PROGRAM_FILE`, `stdin`, the test's task,
+  the testset depth, `JULIA_PROJECT`, `exit_on_sigint` before
+  `test_failures` runs) are read by no test.
+- The docs hold against the code, and the sweep found nothing the
+  increment left false.
+
+**The findings.**
+
+- **F1.** Ctrl-C or SIGTERM at the driver leaves a worker busy in a file
+  running until the file ends, up to seven minutes for `library`.
+  `addprocs` detaches the workers, so the signal reaches the driver alone,
+  and a worker leaves only when its message loop runs, which a busy test
+  task holds off. A bug the increment adds. The fix proposed kills the
+  busy workers from an `atexit` hook.
+- **F2.** The fact behind P13 is false. A bare `julia` with
+  `JULIA_NUM_THREADS` unset gives `1,1` on 1.13.3, with the main task on
+  the interactive thread. The prototyper's `1,0` is what an empty
+  variable gives.
+- **F3.** No check pins the override, the named order, the captured
+  stderr or the interactive thread count, and none pins the floor of one
+  worker. Under M20 a zero override gives a green run of no assertions.
+  The reviewer wrote checks 6 and 7, which close both.
+- **F4.** The kept M11 predates C3 and does not apply to the landed
+  driver.
+- **F5.** Nits: the header comment's "costliest first", which holds of a
+  full run alone; `crashed`'s "after the output above"; "1 files on 1
+  workers"; an empty name printed unquoted; two sentences of
+  `code_rules.md` that hold only near enough.
+- **Survivors.** M15, the capture file left unremoved, since `tempname()`
+  removes it at exit anyway. M20, the floor, which check 7 pins.
+
+## 14. The rulings on the review, 2026-12-07
+
+The coordinator's, under section 5.
+
+- **C4. F1 is fixed as proposed.** The driver records each busy worker's
+  process and kills it from an `atexit` hook, so a normal end still leaves
+  the workers to `Distributed`'s shutdown and their coverage files. It
+  reads two internals of `Distributed`, `worker_from_id` and the
+  process in its config. `Distributed` ships with Julia, the floor is 1.13,
+  and check 8 pins the behaviour. Rejected: catching the interrupt and
+  calling `rmprocs`, which waits on a busy worker until its file ends. The
+  fixer probes SIGTERM too. If the hook does not cover it, the limit is
+  recorded and not worked around, since CI's cancellation ends the
+  runner's machine.
+- **C5. P13's check is done, and no docs fix follows.** P13 asked for the
+  claim to be checked before any change, and F2 shows it holds.
+- **C6. Checks 6, 7 and 8 join the kept script**, whose paths become
+  settable from the environment so that the next run needs no edit.
+- **C7. The kept mutants become the review's set**, M11 regenerated and
+  M14 to M24 added, with M15 an accepted survivor for the reason above.
+- **C8. The nits of F5 are fixed**, the two sentences of `code_rules.md`
+  among them.
+- **C9. One more after-push item.** Under coverage, a worker that takes
+  over 5 s to write its `.cov` files at exit is interrupted by
+  `Distributed`. A "Forcibly interrupting busy workers" line in the
+  coverage job's log would show it.
