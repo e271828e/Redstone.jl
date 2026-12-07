@@ -511,6 +511,7 @@ were derived.
 | [D-510][d-510] | Resolve a leaf address to a location, for a read and a seed alike | ratified |
 | [D-511][d-511] | Make every declared name a Julia identifier | ratified |
 | [D-512][d-512] | Give a tuple a kind marker of its own, carrying its length | ratified |
+| [D-513][d-513] | Classify an immutable `Real` that is not isbits as an opaque leaf | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -10114,6 +10115,10 @@ handle-typed root input. Root inputs are traced and checkpointed by value, and
 a bulk-data handle can neither be recorded faithfully nor be kept frozen when a
 writer supplies it.
 
+Annotation (2026-12-07): amended by [D-513][d-513]. An immutable `Real` that is not
+isbits, such as `BigFloat`, is an opaque leaf. The walk descends through an
+isbits `Real` alone.
+
 **Rejected.**
 - *An author-declared trait marking handle types:* a second place for the
   boundary [§4.4][s4-4] already states, and one that can drift from it.
@@ -18299,6 +18304,9 @@ Annotation (2026-12-06): amended by [D-512][d-512]. A tuple takes a `tuple` kind
 its `length`, and is no longer a struct whose `fields` are its positions, as
 the annotation of 2026-10-26 below had it.
 
+Annotation (2026-12-07): amended by [D-513][d-513]. A `Real` the walk stores whole,
+such as `BigFloat`, is opaque, tested ahead of the `integer` row.
+
 **Spec.** [§13.9][s13-9]
 
 **Rationale.** The prototype of increment 81 met each case in the fixtures
@@ -23884,6 +23892,8 @@ probes are in `increments/20261203_walk_refusals/`.
   `SizedVector` passed by the hole the storage check closes at every site. The
   rule would not be sufficient, since a struct holding a `Char` is isbits, and
   it would rule on the heap reals, `BigFloat` among them, as a side effect.
+  Annotation (2026-12-07): [D-513][d-513] rules on the heap reals. They are opaque
+  leaves, refused at a root input for that.
 - *Pinning by rule a type that cannot follow the scalar, in place of refusing
   it:* the declared type would stand in for the walked one. A `Pinned`
   consumer's entry equals it, so that consumer would read as not pinning, and
@@ -24659,6 +24669,72 @@ in words.
 - *A minor bump:* a reader of version 3.0 would accept the file and misread a
   tuple as opaque.
 
+### D-513 — Classify an immutable `Real` that is not isbits as an opaque leaf
+
+**Status.** ratified
+
+**Position.** An immutable `Real` that is not isbits, such as `BigFloat` or
+`Rational{BigInt}`, is an opaque leaf and no real leaf ([§4.3][s4-3]). The bundled
+rulings:
+
+- A root input of such a type is refused as `IllegalPortType`
+  `:handle_at_root`, as any opaque leaf is ([§8.2][s8-2]).
+- Its kind marker is `{"kind": "opaque"}`, by a row ahead of the `integer`
+  row ([§13.9][s13-9]). The format's version stays.
+
+Amends [D-237][d-237] and [D-433][d-433].
+
+**Spec.** [§4.3][s4-3], [§8.2][s8-2], [§13.9][s13-9], [Appendix D][sD]
+
+**Rationale.** [D-237][d-237] has the walk descend through `Real`s and stop at an
+immutable type that is not isbits. A heap real is both, and the entry does
+not say which clause takes it. The built walk tested `Real` first, at two
+sites. A bare `BigFloat` was a real leaf at a root input and a `float` in the
+descriptor. Inside any wrapper it was an opaque leaf already. Measured on
+2026-12-07 on Julia 1.13.3, `SVector{2, BigFloat}`, a struct with a `BigFloat`
+field and `Tuple{BigFloat, Int}` are each stored whole, refused at a root
+input and opaque in the descriptor, by [D-237][d-237] and [D-507][d-507]. So are
+`SVector{2, Real}` and a `FieldVector` with untyped fields. The bare type
+alone kept an exemption, and no entry backs it.
+
+The exemption does not fit the type. A `BigFloat` is an immutable struct over
+heap memory, which is the shape [§4.4][s4-4] gives a handle. In the same probe a
+producer publishes one `BigFloat` and then changes its memory in place
+through MPFR. The value a reader took at `init!` changes under it, from 0.0
+to 0.5. The frozen-reference requirement of [§4.1][s4-1] ([D-344][d-344]) rests on the author
+for a heap real as it does for a handle. [D-364][d-364]'s reason against a handle at
+a root input then holds for it too. A device or a script that hands one in
+keeps its memory, so the requirement cannot be enforced on a run's primary
+data. `zero` answers the missing synthesis, which is [D-237][d-237]'s stated mechanism,
+and leaves that reason standing.
+
+The ruling costs a model one thing, a heap real at a root input, and the
+refusal's message gives the remedy, a component that emits it. A wired port
+carries one as before. A port is the one home such a value has. No `Model`
+runs at a heap scalar ([D-320][d-320]), and an `s` or `m` store holds isbits values
+and `Symbol`s alone ([D-231][d-231]).
+
+The descriptor gains no kind and no field. A face that read `float` reads
+`opaque`, a kind every reader of version 4.0 knows, so the version stays
+([D-432][d-432], [D-483][d-483]).
+
+**Rejected.**
+- *Require every real leaf to be isbits, and refuse a heap real at
+  placement:* a bare `BigFloat` would be refused where `SVector{2, BigFloat}`
+  and a struct holding one stay opaque leaves. Closing that gap means reading
+  inside an opaque leaf, which [D-237][d-237] rejected. The rule also does nothing for
+  [§9.8][s9-8]. An isbits port does not keep a stage from allocating, and a handle
+  built once allocates nothing. Measured the same day, the gather of a
+  `BigFloat` cell allocates 0 B, and so does that of each wrapper above. A
+  frame's garbage is what the producing stage allocates to build the value.
+  [§4.1][s4-1] has isbits as the common case, not the rule.
+- *`Real` tested ahead of the opaque leaf (the built shape):* a heap real at
+  a root input has the exposure [D-364][d-364] refuses a handle for. The descriptor
+  called a `BigFloat` a `float` to a client whose floats are 64 bits wide.
+- *An opaque leaf everywhere but at a root input, valued there by its
+  `zero`:* one type would take two rules, and the root input is where the
+  frozen-reference requirement is weakest.
+
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
 [d-002]: #d-002--adopt-the-causal-port-based-paradigm
@@ -25146,6 +25222,7 @@ in words.
 [d-510]: #d-510--resolve-a-leaf-address-to-a-location-for-a-read-and-a-seed-alike
 [d-511]: #d-511--make-every-declared-name-a-julia-identifier
 [d-512]: #d-512--give-a-tuple-a-kind-marker-of-its-own-carrying-its-length
+[d-513]: #d-513--classify-an-immutable-real-that-is-not-isbits-as-an-opaque-leaf
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property

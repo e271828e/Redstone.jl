@@ -1029,9 +1029,12 @@ object a consumer evaluates at arguments of its own choosing, [§4.4][s4-4]) is
 such a leaf. **A function type is one opaque leaf too, whatever it captures**
 ([D-507][d-507]). A closure that captures a number is isbits, and the walk still does
 not open it. **A `Symbol` is an opaque leaf too** ([§7.3][s7-3],
-[D-243][d-243]). So a `Symbol` mode publishes like any other. **A mutable type
-the walk meets in a port value is refused, and so is an opaque leaf surfacing
-as a root input** ([§4.4][s4-4], [D-237][d-237]). A
+[D-243][d-243]). So a `Symbol` mode publishes like any other. **An immutable
+`Real` that is not isbits is an opaque leaf, and no real leaf** ([D-513][d-513]).
+`BigFloat` and `Rational{BigInt}` are such types. Each is an immutable value
+over heap data, as a handle is. A real leaf is isbits as a result. **A mutable
+type the walk meets in a port value is refused, and so is an opaque leaf
+surfacing as a root input** ([§4.4][s4-4], [D-237][d-237]). A
 [root input](#g-root-input) is a source cell the periphery feeds. A static
 array takes these rules as any struct does. An `MVector` is a mutable type.
 StaticArrays' `SizedVector` over a `Vector` is immutable and holds one, so it
@@ -3291,7 +3294,10 @@ A root input whose type is an opaque leaf, a non-isbits immutable stored whole
 through `probe_value` ([§9.3][s9-3]) and no producer. It would also be a
 second way for bulk data to enter a model, beside the field-emitting
 component ([§4.4][s4-4], [D-008][d-008]). And a trace could neither record it
-faithfully nor keep its data frozen ([D-364][d-364]).
+faithfully nor keep its data frozen ([D-364][d-364]). **A `Real` that is an
+opaque leaf is refused at a root input with the rest** ([D-513][d-513]). Its `zero`
+would give it a probe value, and its writer could still change the heap data
+under a value the trace holds.
 
 Under fan-out the root-input type is the unique concrete declaration among its
 consumers, and abstract co-consumers are checked against it ([D-236][d-236]).
@@ -13255,6 +13261,7 @@ matches, tested in this order because `Bool` is an `Integer`:
 | `T <: Bool` | `{"kind": "boolean"}` |
 | `T <: Enum` | `{"kind": "enum", "values": […]}`, the instance names |
 | `T <: Symbol` | `{"kind": "symbol"}` |
+| `T <: Real`, immutable, concrete and not isbits ([D-513][d-513]) | `{"kind": "opaque"}` |
 | `T <: Integer` | `{"kind": "integer"}` |
 | `T <: AbstractFloat` | `{"kind": "float"}` |
 | `T <: Real` | `{"kind": "number"}` |
@@ -13274,7 +13281,9 @@ for the second, and no selector takes a position spelled as a field name
 ([§14.4][s14-4]). A client composes the steps from 1 to `length`. The marker describes
 no element, as `fields` describes no field. An empty tuple is opaque, as a
 struct with no fields is. A tuple that holds an element that is not isbits
-is opaque by the row above the `tuple` row. A static
+is opaque by the row above the `tuple` row. **A `Real` the
+leaf walk stores whole is opaque**, by the row above the `integer` row
+([D-513][d-513]). `BigFloat` is one, and the `float` row would otherwise match it. A static
 array that is no `SArray`, such as a `FieldVector` subtype, takes the row the
 walk gives any struct ([D-507][d-507]). `String`,
 `Any` and an abstract declaration no row matches are opaque too, and an
@@ -17342,7 +17351,8 @@ mirrors another, and the table never holds transported data ([§5.2][s5-2], [§7
 isbits, where the [leaf walk](#g-leaf-walk) stops and treats it as one leaf. The
 table stores it whole, references included. A [field handle](#g-field-handle)
 and a `Symbol` are opaque leaves, and so is a function type, whatever it
-captures. An opaque leaf may not surface as a [root input](#g-root-input)
+captures. An immutable `Real` that is not isbits, such as `BigFloat`, is one
+too. An opaque leaf may not surface as a [root input](#g-root-input)
 ([§4.3][s4-3]).
 
 <a id="g-port"></a>**port** — the addressable unit of the model: one declared name, one [cell](#g-cell), one
@@ -18887,6 +18897,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-510]: log.md#d-510--resolve-a-leaf-address-to-a-location-for-a-read-and-a-seed-alike
 [d-511]: log.md#d-511--make-every-declared-name-a-julia-identifier
 [d-512]: log.md#d-512--give-a-tuple-a-kind-marker-of-its-own-carrying-its-length
+[d-513]: log.md#d-513--classify-an-immutable-real-that-is-not-isbits-as-an-opaque-leaf
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop
