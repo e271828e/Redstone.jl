@@ -43,6 +43,8 @@ include("test_show.jl")
 include("test_descriptor.jl")
 include("test_precompile.jl")
 
+include("files.jl")
+
 """
 Run one file's tests in a testset named `name` and print its summary as soon as
 it completes. A nested testset stays silent until the root prints the whole
@@ -55,64 +57,70 @@ function live(name, f)
 end
 
 """
-Run the whole suite. Each file's summary prints as the file completes. The root
-prints the total at the end, and expands only where something failed. One
-file's tests are callable on their own: `test_trace()`.
+The test function of the file `name`, `test_trace` for `"trace"`.
+"""
+function test_function(name::AbstractString)
+    s = Symbol("test_", name)
+    isdefined(@__MODULE__, s) || error("no tests named `$name` (`FILES` names them)")
+    getfield(@__MODULE__, s)
+end
+
+"""
+Run the whole suite in this process. Each file's summary prints as the file
+completes. The root prints the total at the end, and expands only where
+something failed. One file's tests are callable on their own: `test_trace()`.
+`runtests.jl` runs the same files in parallel processes.
 """
 function runall()
     @testset "Redstone" begin
-        live("leaves",       test_leaves)
-        live("declare",      test_declare)
-        live("assembly",     test_assembly)
-        live("store",        test_store)
-        live("build",        test_build)
-        live("library",      test_library)
-        live("executor",     test_executor)
-        live("continuous",   test_continuous)
-        live("discrete",     test_discrete)
-        live("stepper",      test_stepper)
-        live("events",       test_events)
-        live("localization", test_localization)
-        live("lattices",     test_lattices)
-        live("adaptive",     test_adaptive)
-        live("dataplane",    test_dataplane)
-        live("roster",       test_roster)
-        live("bindings",     test_bindings)
-        live("devices",      test_devices)
-        live("log",          test_log)
-        live("trace",        test_trace)
-        live("readers",      test_readers)
-        live("conditions",   test_conditions)
-        live("trim",         test_trim)
-        live("linearize",    test_linearize)
-        live("diagnostics",  test_diagnostics)
-        live("failures",     test_failures)
-        live("lifecycle",    test_lifecycle)
-        live("show",         test_show)
-        live("descriptor",   test_descriptor)
-        live("precompile",   test_precompile)
+        for name in FILES
+            live(name, test_function(name))
+        end
     end
 end
 
 """
     runonly("trace", "devices")
 
-Run only the named files' tests — the loop between commits, where the whole
-suite is too slow to run per edit. `runall` names them all. A cold process
-costs about 30 s before the first file's tests run and little per file after
-that, so name a generous set rather than the minimal one.
+Run only the named files' tests in this process, the loop of a live session.
+A cold process costs about 55 s before the first file's tests run and little
+per file after that, so name a generous set rather than the minimal one.
 """
 function runonly(names::AbstractString...)
-    functions = map(names) do n                       # resolve first: a typo costs no run
-        s = Symbol("test_", n)
-        isdefined(@__MODULE__, s) || error("no tests named `$n` (`runall` names them)")
-        getfield(@__MODULE__, s)
-    end
+    functions = map(test_function, names)            # resolve first: a typo costs no run
     @testset "selected" begin
         for (n, f) in zip(names, functions)
             live(n, f)
         end
     end
+end
+
+"""
+    run_file("trace", path)
+
+Run one file's tests as a root testset, a worker's call from `runtests.jl`, and
+return the counts and the time as plain data: `(; name, pass, fail, error,
+broken, seconds)`. The output, the summary and any failure's report, goes to
+the file at `path`, so that the driver prints each file's whole, never
+interleaved with another worker's, even when the call throws.
+"""
+function run_file(name::AbstractString, path::AbstractString)
+    f = test_function(name)
+    started = time()
+    counts = open(path, "w") do io
+        redirect_stdio(stdout = io, stderr = io) do
+            try
+                ts = @testset "$name" begin f() end    # a root prints its own summary
+                tc = Test.get_test_counts(ts)
+                (pass = tc.passes + tc.cumulative_passes, fail = tc.fails + tc.cumulative_fails,
+                 error = tc.errors + tc.cumulative_errors, broken = tc.broken + tc.cumulative_broken)
+            catch err                                  # a root that did not pass throws its counts
+                err isa TestSetException || rethrow()
+                (pass = err.pass, fail = err.fail, error = err.error, broken = err.broken)
+            end
+        end
+    end
+    (; name, counts..., seconds = time() - started)
 end
 
 end # module RedstoneTests

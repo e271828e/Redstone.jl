@@ -1795,6 +1795,12 @@ D-254, D-255, D-260, D-261, D-274, D-317, D-319.
 Spec: §9.6, §13.1, §14.5–§14.9, D-070, D-158, D-213, D-224, D-253, D-262,
 D-277, D-317, D-318, D-319, D-458, D-482.
 
+### `test/files.jl`
+
+`FILES`, the suite's file names, the costliest first: the order `runall`
+runs them in and the driver's queue. Included by `RedstoneTests.jl` and by
+`runtests.jl`, which loads nothing else of the suite.
+
 ### `test/fixtures.jl`
 
 The suite's fixtures:
@@ -1933,3 +1939,24 @@ The helpers shared across the test files, no model among them:
 The REPL bootstrap: `julia --project=test -L test/repl.jl` loads the list and
 the fixtures into `Main`.
 
+### `test/RedstoneTests.jl`
+
+The suite's one module: the includes, and the runners over the file
+functions. `runall` and `runonly` run in the calling process, each file's
+summary printed by `live`. `run_file(name, path)` is a worker's call from
+`runtests.jl`: one file as a root testset, its output written to `path`.
+`test_function` resolves a name for all three.
+
+### `test/runtests.jl`
+
+The driver, on `Distributed`, which never loads Redstone:
+
+- `worker_flags`, the two gate flags `Base.julia_cmd()` drops, the thread
+  layout and `--warn-overwrite`; `Distributed` forwards the rest, the load
+  path and the project.
+- `worker_count`, one worker per 4 GiB of memory and at most one per core.
+- `start_workers`, which keeps the workers' BLAS threaded and loads
+  `RedstoneTests.jl` in each.
+- `main`, the queue, each file's output printed whole as it completes, and
+  a dead worker replaced; `crashed`, its file as one error by name.
+- `total`, the suite's assertion total and the five slowest files.

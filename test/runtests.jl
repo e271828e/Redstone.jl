@@ -1,2 +1,82 @@
-include("RedstoneTests.jl")
-isempty(ARGS) ? RedstoneTests.runall() : RedstoneTests.runonly(ARGS...)
+# The suite's driver: runs the named files, or all of `FILES`, in worker
+# processes and sums their counts into the suite's total. It never loads
+# Redstone. Each worker loads `RedstoneTests` once and takes the next name from
+# the queue as it frees up, so the costliest files start first. A worker runs
+# under the driver's flags, threads and load path, so each file sees the
+# layout it would see in one process. A file whose worker dies fails by name,
+# and a fresh worker takes the rest of the queue.
+using Distributed
+
+include("files.jl")
+
+# `Base.julia_cmd()` carries the other gate flags; these two it drops.
+function worker_flags()
+    threads = "--threads=$(Threads.nthreads(:default)),$(Threads.nthreads(:interactive))"
+    Base.JLOptions().warn_overwrite == 1 ? `$threads --warn-overwrite=yes` : `$threads`
+end
+
+# A worker's resident memory peaked at 4.1 GiB in the prototype's runs.
+function worker_count(n_files)
+    n = get(ENV, "REDSTONE_TEST_WORKERS", nothing)
+    n = n === nothing ? min(Sys.CPU_THREADS, Int(Sys.total_memory() ÷ 2^32)) : parse(Int, n)
+    clamp(n, 1, n_files)
+end
+
+# `Distributed` would pin a worker's BLAS to one thread; the driver's layout stands.
+function start_workers(n)
+    pids = addprocs(n; exeflags = worker_flags(), enable_threaded_blas = true)
+    @everywhere pids include($(joinpath(@__DIR__, "RedstoneTests.jl")))
+    pids
+end
+
+# A worker that died or threw outside the tests fails its file by name.
+function crashed(name, err, seconds)
+    println("\n", name, ": the worker died or failed outside the tests, after the output above")
+    showerror(stdout, err)
+    println()
+    (; name, pass = 0, fail = 0, error = 1, broken = 0, seconds)
+end
+
+function main(names)
+    unknown = filter(∉(FILES), names)
+    isempty(unknown) || error("no tests named $(join(unknown, ", ")) (`test/files.jl` names them)")
+    started = time()
+    pids = start_workers(worker_count(length(names)))
+    println("Running $(length(names)) files on $(length(pids)) workers, ",
+            "$(worker_flags()) each, after $(round(time() - started; digits = 1)) s of startup")
+    queue = collect(names)
+    results = []
+    @sync for pid in pids
+        @async while !isempty(queue)
+            name = popfirst!(queue)
+            file_started = time()
+            path = tempname()
+            result = try
+                remotecall_eval(Main, pid, :(RedstoneTests.run_file($name, $path)))
+            catch err
+                err
+            end
+            isfile(path) && (print(read(path, String)); rm(path))
+            result isa Exception && (result = crashed(name, result, time() - file_started))
+            push!(results, result)
+            # `Distributed` drops a dead worker from `workers()` before its call throws.
+            pid ∉ workers() && !isempty(queue) && (pid = only(start_workers(1)))
+        end
+    end
+    total(results, time() - started)
+end
+
+function total(results, seconds)
+    sum_of(field) = sum(r -> getfield(r, field), results; init = 0)
+    pass, fail, error, broken = sum_of(:pass), sum_of(:fail), sum_of(:error), sum_of(:broken)
+    println("\nRedstone: $(pass + fail + error + broken) assertions, $pass passed, $fail failed, ",
+            "$error errored, $broken broken, in $(length(results)) files and $(round(seconds; digits = 1)) s")
+    slowest = first(sort(results; by = r -> -r.seconds), 5)
+    println("Slowest, from its call to its result: ",
+            join(("$(r.name) $(round(Int, r.seconds)) s" for r in slowest), ", "))
+    failed = [r.name for r in results if r.fail + r.error > 0]
+    isempty(failed) || println("Failed: ", join(failed, ", "))
+    isempty(failed)
+end
+
+main(isempty(ARGS) ? collect(FILES) : ARGS) || exit(1)

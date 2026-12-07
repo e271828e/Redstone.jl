@@ -270,19 +270,33 @@ From the repository root:
     julia --project=test test/runtests.jl                        # all of it
     julia --project=test test/runtests.jl roster devices trace   # named files
 
+`runtests.jl` is a driver on `Distributed` and never loads Redstone. It
+starts worker processes, one per 4 GiB of memory and at most one per core,
+never more than the files named; `REDSTONE_TEST_WORKERS` sets the count.
+Each worker loads the suite once and takes the next file off the queue as it
+frees up: the named files in the order given, or all of `FILES`
+(`test/files.jl`), the costliest first. Each file's summary prints whole as
+the file completes, then the suite's total and the five slowest files. The
+run exits nonzero if a file failed or errored. A file whose worker died
+counts as one error, by name, and a fresh worker takes the rest of the queue.
+
 The suite is the one `RedstoneTests` module in `test/RedstoneTests.jl`: the
-includes, the `import Redstone:` list (`imports.jl`), `runall()` and
-`runonly(names...)`. Each file's tests are one function
-(`RedstoneTests.test_trace()`), the tightest loop in a live session;
-`julia --project=test -L test/repl.jl` opens one with the list and the
-fixtures in `Main`. The tests are a workspace member (`[workspace]` in
-`Project.toml`), so one root `Manifest.toml`, never committed, resolves both.
+includes, the `import Redstone:` list (`imports.jl`), the file list
+(`files.jl`), `run_file(name, path)`, the workers' call, and `runall()` and
+`runonly(names...)`, which run in the calling process. Each file's tests are
+one function (`RedstoneTests.test_trace()`), the tightest loop in a live
+session; `julia --project=test -L test/repl.jl` opens one with the list and
+the fixtures in `Main`. A new test file is included in `RedstoneTests.jl`
+and named in `FILES` at its cost's place, since a file `FILES` omits never
+runs. The tests are a workspace member (`[workspace]` in `Project.toml`), so
+one root `Manifest.toml`, never committed, resolves both.
 
 The full run takes minutes, so run it only where the rules below call for
-it. A cold process pays its startup and any precompile once, and
-little per file after, so name a generous set rather than a minimal one.
-The package's precompile runs the workload in `src/precompile.jl`, which
-costs about 12 s more.
+it. Each worker pays about a minute loading the suite, once, and a named set
+takes that minute and its costliest file, so name a generous set rather than
+a minimal one. `library` takes about seven minutes in a worker and sets the
+floor of the full run. The package's precompile runs the workload in
+`src/precompile.jl`, which costs about 12 s more.
 Which files a change reaches is read off this table, the last row being the
 override:
 
@@ -301,8 +315,9 @@ override:
 | `precompile` | `precompile` |
 | `sim`, `model`, `deployment`, `store`, `leaves`, `Redstone`, or `diagnostics.jl` beyond a new kind | all of it |
 
-To check a refactor for test loss, compare the suite's own assertion total;
-`grep -c '@test '` misses the loops that multiply them.
+To check a refactor for test loss, compare the suite's own assertion total,
+the driver's `Redstone:` line; `grep -c '@test '` misses the loops that
+multiply them.
 
 A diagnostic's message text is asserted only in `test_diagnostics.jl`'s
 rendering testset, and the build tests assert kind and payload. A new
@@ -311,6 +326,11 @@ warning-severity kind joins that file's `warning_kinds`.
 **The gate** is the full suite under the sandbox flags:
 
     JULIA_LOAD_PATH="@" julia -t auto --startup-file=no --check-bounds=yes --warn-overwrite=yes --depwarn=yes --project=test test/runtests.jl
+
+Every worker runs under these flags. `Base.julia_cmd()` carries all but the
+thread layout and `--warn-overwrite`, which the driver adds from its own,
+and `Distributed` passes on the load path and the project. The driver keeps
+the workers' BLAS threaded, which `Distributed` would pin to one thread.
 
 A stage commit inside an increment runs its routed subset under the same
 flags and no more. The gate runs once per increment, by the cold reviewer,
@@ -323,9 +343,10 @@ changes that touch only `docs/`, `design/` and Markdown files. A separate workfl
 `--code-coverage=@.` on the same triggers and uploads the result to
 Codecov. Julia tracks one path, and the repository root is the one that holds
 both `src/` and `ext/`. `test/` is instrumented with them, and the upload reads
-`src` and `ext` alone. The workflow is kept apart so that a failure under
-instrumentation, such as an allocation the compiler adds, leaves the gate and
-its badge green.
+`src` and `ext` alone. Each worker writes `.cov` files of its own, and
+CoverageTools sums them line by line. The workflow is kept apart so that a
+failure under instrumentation, such as an allocation the compiler adds,
+leaves the gate and its badge green.
 
 A one-liner returning a constant can run and still read as a miss. Julia
 writes `-` for its line in the `.cov` file, and CoverageTools turns a `-` inside
@@ -366,8 +387,9 @@ stanza: it proves the conventional entry point still resolves, and nothing
 else the gate does not.
 
 `-t auto` makes the gate run multi-threaded whatever `JULIA_NUM_THREADS`
-says. The suite does not depend on the thread setup, and it passes under
-`-t 1` as well. There every rostered run carries §12.2's `ThreadBudget` in
+says, in every worker, since each takes the driver's thread layout whole.
+The suite does not depend on the thread setup, and it passes under `-t 1` as
+well. There every rostered run carries §12.2's `ThreadBudget` in
 the loop writer's first-frame delta and totals, or in the tail's residue when
 no frame ran, so an assertion on that writer names its field. §12.2 guarantees
 a per-frame yield only with devices attached, and an unpaced deviceless loop
