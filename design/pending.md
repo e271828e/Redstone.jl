@@ -22,7 +22,9 @@ item changes what the spec says, the spec edit is part of the item.
   The library's split is landed as `e35f7fe1` and `6ddf1699`, with its
   rulings, checks and figures in the roadmap's item 2. Next is the
   allocation checks' rework, ruled as R14 to R17 of the roadmap. Its trial
-  in a worktree comes first. Pruning file by file follows.
+  is run, with the figures in the roadmap's item 3 and the worktree and
+  probes named there. The form's ruling is next, then the library's
+  commit. Pruning file by file follows.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,

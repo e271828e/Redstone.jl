@@ -356,6 +356,62 @@ each form goes red on a body that allocates, how often a foreign allocation
 reaches one sample, and whether any site passes or fails today by the walk
 alone.
 
+**The trial** ran on 2026-12-07, by R16, in the worktree
+`../Redstone.jl-worktrees/allocation_trial` at `613644e2`. Its probes,
+scripts, logs and the mutant's patch are in `allocation_trial_probes/`
+beside it. Two helpers in `test/utils.jl` replace the nine blocks of
+`test_library.jl`, one for the bodies and one for the quiet boundaries, and
+a switch there chooses among today's form and the two candidates. No other
+file's sites are converted. Every figure is from this machine.
+
+What each form reads on a body whose allocation is known, in bytes:
+
+| body | today's form | `@ballocated`, one sample | `@allocated` |
+|---|---|---|---|
+| clean | 0 | 0 | 0 |
+| allocates on every call by a side effect | 64 | 64 | 64 |
+| a dynamic call that boxes its result | 16 | 16 | 16 |
+| returns a fresh object and does nothing else | 16 | 16 | 0 |
+| clean, while another thread allocates without pause, reds in 2000 reads | 0 | 676 | 324 |
+
+- The trap of `rules/increment_rules.md` is the fourth row. `@allocated`
+  drops the call's result, so the compiler deletes a call that does nothing
+  but allocate it. `@allocated Base.donotdelete(f(x))` reads 0 there too.
+  A helper that calls `f` without inlining, hands the result to
+  `Base.donotdelete` and is itself measured by `@allocated` reads the 16 B,
+  and 0 on a clean call that returns a plain value. A phase body writes
+  stores and returns nothing, so the library's sites are outside the trap.
+  A site that measures a call for its value, as `gather_reads`, is not.
+- `@allocated` read true on every call it wraps in a closure: a keyword, a
+  field read for an argument, and a local reassigned before the call.
+- The last row confirms that both counters are process-wide.
+
+The library file, through the driver and under the gate's flags:
+
+| form | `library`'s testset alone | runs | assertions |
+|---|---|---|---|
+| today's `@ballocated` | 205 s | 1 | 1659 |
+| `@ballocated`, one sample | 80.5 to 81.8 s | 7 | 1659 |
+| `@allocated` | 73.8 to 75.2 s | 7 | 1659 |
+
+- No site fails under either one-sample form, and the total holds.
+- With `UnitDelay`'s `s_update` and `Freeze`'s `y_feedthrough` made to
+  allocate, both one-sample forms fail the same 15 assertions, 13 at 64 B
+  and two at 80 B.
+- No red in six runs of `library` alone under each one-sample form, nor in
+  three under each with `library` last in one worker, after `devices`,
+  `lifecycle` and `trace`. That is about 11500 reads a form.
+
+The gate in the worktree, at 12313 assertions in each run:
+
+| form | workers | the gate, s | `library`, call to result, s | `build`, s |
+|---|---|---|---|---|
+| today's `@ballocated` | 4 | 388 | 253 | 99 |
+| `@allocated` | 4 | 345 and 356 | 103 and 102 | 99 |
+| `@allocated` | 6 | 319 | 126 | 121 |
+
+`library` and `build` now tie for the floor.
+
 `pending.md`'s unordered bullet on `Dual` allocation coverage for the
 library (§9.8, §13.7) extends the same testsets.
 
