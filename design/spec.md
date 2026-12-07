@@ -15352,7 +15352,10 @@ arrays in the order of the taps** ([D-475][d-475]). `ẋ₀`, `x₀`, `u₀` and
 vectors of `Float64`, and `A`, `B`, `C` and `D` are matrices of `Float64`.
 The three label tuples of the taps stand beside them and name each position
 ([D-272][d-272]). **A `y` tap on a `Real` leaf that is not a `Float64` reads into `y₀`
-as a `Float64`** ([D-475][d-475]), and its rows of `C` and `D` are zero. On plain arrays the
+as a `Float64`** ([D-475][d-475]), and its rows of `C` and `D` are zero. **A `y` tap reads a
+`Real` that is an opaque leaf the same way** ([D-514][d-514]). `BigFloat` is such a
+leaf ([§4.3][s4-3]). A row is a read, and the tap converts the value and keeps no
+reference to it. No other opaque leaf has a tap. On plain arrays the
 affine model computes as written, `ẋ₀ + A * (x - x₀) + B * (u - u₀)`.
 
 **The labeled form comes from a package extension** ([D-475][d-475]). ComponentArrays
@@ -18898,6 +18901,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-511]: log.md#d-511--make-every-declared-name-a-julia-identifier
 [d-512]: log.md#d-512--give-a-tuple-a-kind-marker-of-its-own-carrying-its-length
 [d-513]: log.md#d-513--classify-an-immutable-real-that-is-not-isbits-as-an-opaque-leaf
+[d-514]: log.md#d-514--keep-a-y-taps-read-of-a-real-that-is-an-opaque-leaf
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop
