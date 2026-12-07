@@ -296,8 +296,9 @@ one root `Manifest.toml`, never committed, resolves both.
 The full run takes minutes, so run it only where the rules below call for
 it. Each worker pays about a minute loading the suite, once, and a named set
 no larger than the worker count takes that minute and its costliest file, so
-name a generous set rather than a minimal one. `library` takes about seven
-minutes in a worker and sets the floor of the full run. The package's
+name a generous set rather than a minimal one. `library`, the library's
+allocation checks and sweeps, takes about four minutes in a worker and sets
+the floor of the full run. The package's
 precompile runs the workload in `src/precompile.jl`, which costs about 12 s
 more.
 Which files a change reaches is read off this table, the last row being the

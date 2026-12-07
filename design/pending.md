@@ -19,9 +19,9 @@ item changes what the spec says, the spec edit is part of the item.
   runner is landed as `fcc6aa37`, reviewed cold, fixed as `27d236b1`,
   verified and pushed, and CI passed on Linux and Windows. Its record is
   `design/increments/20261206_parallel_runner/notes_parallel_runner.md`.
-  Next is the split of `src/library.jl`, whose open decisions are ruled
-  as the roadmap's R8 to R13 and whose cut list is being drawn, then the
-  allocation checks' rework, and pruning file by file.
+  The library's split is landed as `e35f7fe1` and `6ddf1699`, with its
+  rulings, checks and figures in the roadmap's item 2. Next is the
+  allocation checks' rework, then pruning file by file.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,

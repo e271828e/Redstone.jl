@@ -10,8 +10,9 @@ Where its section 7 and this file differ, this file is the live one.
 ## What the arc is for
 
 The suite stands at 12283 assertions in 840 top-level testsets, and the gate
-takes about 16 minutes. Item 1 brought the gate to about 8. The source is pruned and refactored constantly and
-the suite is not, so the arc has two aims: a shorter gate, and a suite that
+takes about 16 minutes. Item 1 brought the gate to about 8, and item 2 to
+under 7. The source is pruned and refactored constantly and the suite is
+not, so the arc has two aims: a shorter gate, and a suite that
 weighs less on each refactor. Neither may cost thoroughness.
 
 The audit measured both. Compilation is 78% of the gate, which runs on one
@@ -173,9 +174,11 @@ machine and from about 44 minutes to 26 on CI, with `library` the floor.
 
 ## Item 2: the split of the library
 
-R5 to R7 and R9 to R13 rule the shape, and R8 the method. The report's
-section 7 holds the table. What follows is the detail the move needs, read
-off `src/library.jl` at `707c60f3`.
+Landed on 2026-12-07 as `e35f7fe1`, the source, and `6ddf1699`, the tests,
+with the records as `2b6bd0d8`. R5 to R7 and R9 to R13 rule the shape, and
+R8 the method. The report's section 7 holds the table. What follows is the
+detail the move needed, read off `src/library.jl` at `707c60f3`, then the
+result.
 
 **Where the shared helpers go.**
 
@@ -234,9 +237,33 @@ on the body of `test_library()` may shrink once it is several functions,
 which is unmeasured. The source split changes nothing at run time, since
 Julia precompiles by package.
 
-**At the close.** The gate is timed at four and at six workers, since P4
-of the runner's record expects the default count to rise once `library`
-is no longer the floor.
+**The checks.** R8's five passed. On both sides the only code lines added
+are the seven includes and the seven `function` and `end` pairs, and the
+only lines gone are comments: three banners in the source and the test
+file's header. The 121 names are the same set. The gate passed at 12285 of
+12285, the baseline's total at `b2257952`. Each of the eight library files
+passed alone in a fresh process, so the split exposed no order dependence.
+The docs build passed. After a rebase over five commits of two other
+sessions the gate passed at 12313, the library's files at 3712 as before.
+
+**The figures**, from the two gates at four workers and the one at six, on
+this machine:
+
+| file | assertions | its testset's time at four workers, s |
+|---|---|---|
+| `library`, the allocation checks and the sweeps | 1659 | 229 to 256 |
+| `library_continuous` | 451 | 55 to 62 |
+| `library_controllers` | 882 | 49 to 56 |
+| `library_junctions` | 227 | 21 to 22 |
+| `library_linear` | 157 | 20 to 21 |
+| `library_discrete` | 170 | 19 to 21 |
+| `library_discontinuities` | 70 | 15 to 17 |
+| `library_sources` | 96 | 15 to 16 |
+
+The eight sum to 3712, the old file's count. The gate took 392 and 405 s at
+four workers, against 476 to 488 s before the split, and 346 s at six.
+`library` is still the floor: from its call to its result it took 242 and
+270 s at four workers and 290 s at six. Item 3 is what shrinks it.
 
 ## Item 3: the allocation checks
 
@@ -300,7 +327,12 @@ Each names the item that needs it ruled.
   runner ran it, and the split does not, by R8. The allocation rework
   changes what the gate proves and reads as an increment. Pruning is many
   small commits. Each item, before it starts.
-- **Where the two unplaced levers go** in the order. After item 2.
+- **Where the two unplaced levers go** in the order. Due now, item 2
+  having landed.
+- **The default worker count.** Six workers ran the gate in 346 s against
+  392 s at four, on one run each and with no memory sample. The default is
+  bound by memory at 4 GiB a worker, which gives four here and on CI. After
+  item 3, which changes the floor again.
 - **The allocation check's form**, and whether the stricter reading stays.
   Item 3.
 - **The rework's scope**, the library's 34 sites or all 121. Item 3.
@@ -314,8 +346,8 @@ Each names the item that needs it ruled.
 
 - **Hidden order dependence.** A file may pass only because an earlier one
   ran in its process. The runner's prototype found no such file, in three
-  orders and with a fresh process per file. The split may still expose one
-  within `library`.
+  orders and with a fresh process per file. The split exposed none within
+  `library`, each of whose eight files passes alone in a fresh process.
 - **Load.** The rules forbid a test that passes by timing. The device
   tests have run beside three other workers here and two on CI with no
   flake.
