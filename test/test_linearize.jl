@@ -854,9 +854,11 @@ function test_linearize()
         @test ForwardDiff.value(seed) === 1.5
         @test ForwardDiff.partials(seed).values === ntuple(j -> Float64(j == 3), 33)
         @test iszero(ForwardDiff.partials(_seed(T, 1.5, 0)))
-        # The type is written out: an interpolated one reaches the call as a
-        # `DataType`, and the result comes back boxed.
-        @test (@ballocated _seed(ForwardDiff.Dual{LinearizeTag, Float64, 33}, 1.5, 3)) == 0
+        # The type is written out inside a function: one passed as an argument
+        # reaches the call as a `DataType`, and the result comes back boxed.
+        seed_at = (v, j) -> _seed(ForwardDiff.Dual{LinearizeTag, Float64, 33}, v, j)
+        seed_at(1.5, 3)
+        @test allocated_bytes(seed_at, 1.5, 3) == 0
     end
 
     @testset "the tap set is a type, and the misuses are directives (§14.2, D-272)" begin
