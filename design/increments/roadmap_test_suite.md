@@ -249,6 +249,15 @@ its own bullet in `pending.md`, which stays. This settles what R17 left
 open. The loop's new checks read through `allocated_bytes`, by the rule in
 `rules/code_rules.md`, and raise the gate's total.
 
+**R25. The nine allocation testsets divide by component.** Each model's
+check goes to the `test_library_<group>.jl` of the component it exercises,
+and a testset whose models cross groups splits, each piece keeping its
+recipe. The move comes before the `Dual` loop, which then extends the
+testsets in their new files. It is done by R8's method, from a cut list
+the user approves first. Rejected: each testset whole to the file of its
+theme, which leaves the discrete controllers checked in the discrete
+group's file and "the loops" with no home.
+
 ## Item 1: the parallel runner
 
 Built, reviewed and pushed on 2026-12-07 as `fcc6aa37` and `27d236b1`. The
@@ -355,9 +364,9 @@ four workers, against 476 to 488 s before the split, and 346 s at six.
 
 ## Item 3: the allocation checks
 
-R14 to R24 rule the reading, the scope, the method, the form, the
+R14 to R25 rule the reading, the scope, the method, the form, the
 helpers, one test's reading, the `setup` sites, the examples' form, the
-spec's wording and the `Dual` loop's place. The state is at the section's end. The facts are in the report's
+spec's wording, the `Dual` loop's place and the division. The state is at the section's end. The facts are in the report's
 section 4. The 24
 allocation testsets take 218 s, and 174 s of that is `@ballocated`
 sampling at its default budget. The library's testsets in the report's
@@ -628,8 +637,6 @@ Each names the item that needs it ruled.
   392 s at four, on one run each and with no memory sample. The default is
   bound by memory at 4 GiB a worker, which gives four here and on CI. After
   item 3, which changes the floor again.
-- **How the nine testsets divide** among the group files, which R7
-  promises. Item 3, after the trial's figures.
 - **The churn measure.** Item 4.
 - **Who rules on a removal**, one at a time or by file. Item 4.
 - **A cheap subsumed test.** Whether it goes, or only a costly one does.
