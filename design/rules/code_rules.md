@@ -324,11 +324,21 @@ override:
 | `readers`, `conditions`, `trim`, `linearize` | `readers conditions trim linearize` |
 | the extension under `ext/` | `linearize show`, since `test_linearize.jl` loads ComponentArrays at its head and `test_show.jl`'s `Linearization` testset calls `labeled` |
 | a new `AbstractComponent` fixture in any test file | add `build`, since `test_build.jl`'s Dual-activation sweep pins the skipped count |
-| `library`, or a file under `library/` | every library file and `build`: `library library_junctions library_sources library_continuous library_linear library_discontinuities library_discrete library_controllers build`, since one group's tests build models from the others' components |
+| `controllers` or `linear` under `library/` | every library file, `build`, `descriptor` and `precompile`: `library library_junctions library_sources library_continuous library_linear library_discontinuities library_discrete library_controllers build descriptor precompile`. One group's tests build models from the others' components, `test_descriptor.jl` pins a controller's parameters and docstring, and the precompile workload holds a controller and a transfer function |
+| `library`, or any other file under `library/` | all of it, since tests of every layer build their models from these files' components |
 | `show` | `show` |
 | `descriptor`, or `src/descriptor.json` | `descriptor` |
 | `precompile` | `precompile` |
 | `sim`, `model`, `deployment`, `store`, `leaves`, `Redstone`, or `diagnostics.jl` beyond a new kind | all of it |
+
+The library's two rows rest on a count of 2026-12-08. Outside the library's
+own test files, nine test files and the shared fixtures build from the
+components of `sources`, five and the fixtures from those of `junctions`,
+five from `continuous`, four from `discrete` and three from
+`discontinuities`. `controllers` reaches `test_descriptor.jl` alone and
+`linear` none, beside the workload. A test outside the library's files that
+comes to build from a controller or a linear system moves that file to the
+other row.
 
 To check a refactor for test loss, compare the suite's own assertion total,
 the driver's `Redstone:` line; `grep -c '@test '` misses the loops that
@@ -347,11 +357,12 @@ thread layout and `--warn-overwrite`, which the driver adds from its own,
 and `Distributed` passes on the load path and the project. The driver keeps
 the workers' BLAS threaded, which `Distributed` would pin to one thread.
 
-A stage commit inside an increment runs its routed subset under the same
-flags and no more. The gate runs once per increment, by the cold reviewer,
-and again by the fixer after a review fix. A loose fix outside an increment,
-and any commit in the table's last row, runs the gate itself. The suite is
-green at every push. CI (`.github/workflows/CI.yml`) runs the gate on Linux
+Every commit runs its routed subset under the same flags and no more, a
+stage commit inside an increment and a loose fix outside one alike. A row
+that reads all of it is the gate. The gate also runs once per increment, by
+the cold reviewer, and again by the fixer after a review fix. And it runs
+before every push, on the tip to be pushed, unless that tip has already
+passed it. The suite is green at every push. CI (`.github/workflows/CI.yml`) runs the gate on Linux
 and Windows for every push to master and every pull request, and skips
 changes that touch only `docs/`, `design/` and Markdown files. A separate workflow
 (`.github/workflows/Coverage.yml`) runs the gate on Linux under
