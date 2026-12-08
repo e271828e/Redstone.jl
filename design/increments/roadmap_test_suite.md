@@ -244,6 +244,11 @@ there, once as the code block for what CI asserts, where §9.8 already wrote
 `@allocated`. The three now agree with §9.8, as `f4e0b702`. The claim is
 unchanged. `log.md` keeps the name in the entries that decided it.
 
+**R24. The `Dual` loop leaves this arc.** Another session handles it under
+its own bullet in `pending.md`, which stays. This settles what R17 left
+open. The loop's new checks read through `allocated_bytes`, by the rule in
+`rules/code_rules.md`, and raise the gate's total.
+
 ## Item 1: the parallel runner
 
 Built, reviewed and pushed on 2026-12-07 as `fcc6aa37` and `27d236b1`. The
@@ -350,9 +355,9 @@ four workers, against 476 to 488 s before the split, and 346 s at six.
 
 ## Item 3: the allocation checks
 
-R14 to R23 rule the reading, the scope, the method, the form, the
-helpers, one test's reading, the `setup` sites, the examples' form and the
-spec's wording. The state is at the section's end. The facts are in the report's
+R14 to R24 rule the reading, the scope, the method, the form, the
+helpers, one test's reading, the `setup` sites, the examples' form, the
+spec's wording and the `Dual` loop's place. The state is at the section's end. The facts are in the report's
 section 4. The 24
 allocation testsets take 218 s, and 174 s of that is `@ballocated`
 sampling at its default budget. The library's testsets in the report's
@@ -554,13 +559,11 @@ of 344, the gate at 12316 in 384 s beside another session's run, and the
 root `Pkg.test()` at 12316. No site in either package reads through
 BenchmarkTools now.
 
-**Left**, in order:
-
-- the division of the nine testsets among the group files, by R7;
-- the `Dual` loop, by R17.
+**Left**: the division of the nine testsets among the group files, by R7.
 
 `pending.md`'s unordered bullet on `Dual` allocation coverage for the
-library (§9.8, §13.7) extends the same testsets.
+library (§9.8, §13.7) extends the same testsets. It is handled apart, by
+R24.
 
 ## Item 4: pruning
 
@@ -627,8 +630,6 @@ Each names the item that needs it ruled.
   item 3, which changes the floor again.
 - **How the nine testsets divide** among the group files, which R7
   promises. Item 3, after the trial's figures.
-- **Whether the `Dual` loop lands within item 3**, as its own commit by
-  R17. After the trial's price.
 - **The churn measure.** Item 4.
 - **Who rules on a removal**, one at a time or by file. Item 4.
 - **A cheap subsumed test.** Whether it goes, or only a costly one does.

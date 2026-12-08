@@ -30,8 +30,9 @@ item changes what the spec says, the spec edit is part of the item.
   `30f340a9`, and the examples' four as `44fd80fa`. BenchmarkTools is
   out of both test environments, as `f526d6c2`, with the gate at 12316.
   One finding on `test_stepper.jl` is recorded in the roadmap's item 3,
-  whose last list says what follows: the division of the library's nine
-  testsets, then the `Dual` loop. Pruning file by file comes after.
+  which says what follows: the division of the library's nine testsets.
+  Another session's landing, `0cd1f6cf`, brings the gate to 12322. Pruning
+  file by file comes after.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
