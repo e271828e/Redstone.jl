@@ -1,6 +1,6 @@
 module RedstoneTests
 
-using Test, StaticArrays, LinearAlgebra, ForwardDiff, BenchmarkTools
+using Test, StaticArrays, LinearAlgebra, ForwardDiff
 using Redstone
 
 include("imports.jl")
