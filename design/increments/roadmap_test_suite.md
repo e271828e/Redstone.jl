@@ -212,6 +212,15 @@ them at that file's commit, where it warms up and reads the same calls.
 Rejected: the block left in each testset, nine copies of the form in
 `test_library.jl` alone.
 
+**R20. `test_stepper.jl`'s attempt-loop check reads the frames past the
+diagnostic ring's fill.** Its rig takes the floor in every frame, and each
+frame's `StepFloor` report allocates its record until the model's ring
+holds `DIAG_RING` entries. The test runs that many frames, then requires
+the next eight to read 0, and its comment says why. This is what the
+minimum measured, now stated. Item 3 holds the finding. Rejected: a rig
+that rejects without reaching the floor, which changes what the test
+exercises.
+
 ## Item 1: the parallel runner
 
 Built, reviewed and pushed on 2026-12-07 as `fcc6aa37` and `27d236b1`. The
@@ -318,8 +327,8 @@ four workers, against 476 to 488 s before the split, and 346 s at six.
 
 ## Item 3: the allocation checks
 
-R14 to R19 rule the reading, the scope, the method, the form and the
-helpers. The state is at the section's end. The facts are in the report's
+R14 to R20 rule the reading, the scope, the method, the form, the helpers
+and one test's reading. The state is at the section's end. The facts are in the report's
 section 4. The 24
 allocation testsets take 218 s, and 174 s of that is `@ballocated`
 sampling at its default budget. The library's testsets in the report's
@@ -509,9 +518,10 @@ the floor in every frame, and each frame reports one `StepFloor` through
 `_report_floor!` and `report_cell!`, which copies the cell's ring and
 appends the record until the ring holds `DIAG_RING` entries, 16. Nothing
 drains a standalone model's ring. The probe is `stepper_frames.jl`. The
-candidate in the patch reads the eight frames past the ring's fill. Open
-with the user: that reading, and whether a run held at the floor, whose
-ring the loop drains at every frame, may allocate a record a frame.
+candidate in the patch reads the eight frames past the ring's fill, which
+R20 rules. Open with the user: the shape of the `setup` sites, and whether
+a run held at the floor, whose ring the loop drains at every frame, may
+allocate a record a frame.
 
 **Left**, in order:
 
