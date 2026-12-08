@@ -685,9 +685,9 @@ point, with anti-windup.
 
 The [library component](@ref g-library-component) takes the parameters,
 defaults, [ports](@ref g-port), outputs and law of [`LQRTracker`](@ref) to the
-discrete [tier](@ref g-tier). A [store](@ref g-store) field `u_int` stands in
-for its continuous state. `Δt` is the [component](@ref g-component)'s own
-period.
+discrete [tier](@ref g-tier). One [store](@ref g-store) value, the field `s`,
+stands in for its continuous state and is written `u_int` below. `Δt` is the
+[component](@ref g-component)'s own period.
 
 The inputs are `x`, `z` and `z_ref`. Two outputs come from
 [stage 2](@ref g-stage-function), `u_raw` and `u`, its clamp to
@@ -776,16 +776,16 @@ end
 DiscreteLQRTracker(; K_fbk, K_fwd, kw...) =
     DiscreteLQRTracker{tracker_sizes("DiscreteLQRTracker", (; K_fbk, K_fwd, kw...))...}(; K_fbk, K_fwd, kw...)
 
-s_init(::DiscreteLQRTracker{NX, NU}) where {NX, NU} = (u_int = zero(SVector{NU, Float64}),)
+s_init(::DiscreteLQRTracker{NX, NU}) where {NX, NU} = zero(SVector{NU, Float64})
 y_types(::DiscreteLQRTracker{NX, NU}) where {NX, NU} =
     (u = SVector{NU, Float64}, u_raw = SVector{NU, Float64}, saturated = SVector{NU, Int8})
 function y_feedthrough(c::DiscreteLQRTracker, (; s, u))
     p = direct_parameters(c, u)
-    u_raw = p.u_trim + p.K_fwd * (u.z_ref - p.z_trim) - p.K_fbk * (u.x - p.x_trim) + s.u_int
+    u_raw = p.u_trim + p.K_fwd * (u.z_ref - p.z_trim) - p.K_fbk * (u.x - p.x_trim) + s
     (u = clamp.(u_raw, p.u_min, p.u_max), u_raw = u_raw, saturated = saturation_code.(u_raw, p.u_min, p.u_max))
 end
 function s_update(c::DiscreteLQRTracker, (; s, u, y, Δt))
     p = parameters(c, u)
     β = -expm1.(-Δt ./ p.Tt)
-    (u_int = s.u_int + Δt .* gated_error(c, p.K_int * (u.z_ref - u.z), u) + β .* (correction_reference(c, u, y) - y.u_raw),)
+    s + Δt .* gated_error(c, p.K_int * (u.z_ref - u.z), u) + β .* (correction_reference(c, u, y) - y.u_raw)
 end

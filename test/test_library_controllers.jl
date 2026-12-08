@@ -919,7 +919,7 @@ function test_library_controllers()
         signals = (x = SVector(0.3, 0.1), z = SVector(0.4, 0.7), z_ref = SVector(0.9, 0.2))
         v = SVector(0.2, -0.3)
         x = SVector(0.05, -0.05)
-        s = (u_int = SVector(0.05, -0.05),)
+        s = SVector(0.05, -0.05)
         Δt = 0.01
         engaged, not_engaged = SVector(true, true), SVector(false, false)
         for (hold, tracking, axis_inputs, u_int_deriv, u_int_next) in
@@ -960,10 +960,10 @@ function test_library_controllers()
             @test outputs.u ≈ SVector(0.95, -0.7) atol = 1e-12
             @test outputs.saturated === SVector{2, Int8}(0, -1)
             updated = s_update(controller, (; s, u, y = outputs, Δt))
-            @test updated.u_int ≈ u_int_next atol = 1e-12
-            @test keys(updated) == (:u_int,)
+            @test updated isa SVector{2, Float64}
+            @test updated ≈ u_int_next atol = 1e-12
         end
-        @test s_init(DiscreteLQRTracker(; tracker_gains()...)) === (u_int = SVector(0.0, 0.0),)
+        @test s_init(DiscreteLQRTracker(; tracker_gains()...)) === SVector(0.0, 0.0)
         @test !Redstone.has_stage(y_state, DiscreteLQRTracker(; tracker_gains()...))
         @test !Redstone.has_stage(y_state, LQRTracker(; tracker_gains()...))
     end
