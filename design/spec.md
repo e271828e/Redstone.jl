@@ -6537,7 +6537,7 @@ are semantically forced ([D-288][d-288]). The blocks are as follows.
 [§10.5][s10-5] fixes.
 
 - The zero-arg `sweep_1()`/`sweep_2()` are the interior variants, over
-  continuous entries only. That is what makes `@ballocated(sweep_2()) == 0` a
+  continuous entries only. That is what makes `@allocated(sweep_2()) == 0` a
   well-defined measurement *of the interior path*, rather than of whichever
   tick phase the simulation happens to be sitting in.
 - The `sweep_1(tick)`/`sweep_2(tick)` forms are the boundary variants. They
@@ -6731,7 +6731,7 @@ per-component `x_projection` callables, keyed by the model's own roster.
 returns all of it always, whatever the model happens to declare. A model with
 no discrete components, no events or no continuous state at all still gets
 every body. The empty ones are legal, compile to no-ops, and their
-`@ballocated` assertion passes vacuously. That is the point, because
+`@allocated` assertion passes vacuously. That is the point, because
 consumers then iterate the roster uniformly, with no existence checks and no
 per-model branching in the measurement code.
 
@@ -6746,7 +6746,7 @@ cannot discharge the invariant.
 compiles, then CI asserts the following.
 
 ```julia
-@ballocated(body()) == 0
+@allocated(body()) == 0
 ```
 
 It asserts at per-body granularity, each sweep arity in its own right
