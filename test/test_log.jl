@@ -51,10 +51,10 @@ function test_log()
             init!(sim, authored; log)
             run!(sim; t_end = 10.0)
         end
-        logged_bytes = @ballocated(run!($sim; t_end = 10.0),
-                                   setup = (init!($sim, $authored; log = true)), evals = 1)
-        unlogged_bytes = @ballocated(run!($sim; t_end = 10.0),
-                                     setup = (init!($sim, $authored; log = false)), evals = 1)
+        init!(sim, authored; log = true)
+        logged_bytes = allocated_bytes(run!, sim; t_end = 10.0)
+        init!(sim, authored; log = false)
+        unlogged_bytes = allocated_bytes(run!, sim; t_end = 10.0)
         @test logged_bytes == unlogged_bytes
     end
 
