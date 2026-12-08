@@ -186,8 +186,7 @@ function test_adaptive()
             model = deployed()
             init!(model, set(u = (ref = T(0.7),)))
             frames!(model, 2)
-            k = Ref(3)
-            @test @ballocated(frame!($model, k), setup = (k = $k[]; $k[] += 1), evals = 1) == 0
+            @test sum(k -> allocated_bytes(frame!, model, k), 3:10) == 0
             # One attempt the tolerance refuses and one it admits, and the bare
             # step offered too much, which retries.
             model = deployed()
@@ -195,9 +194,9 @@ function test_adaptive()
             stepper = model.exec.stepper
             h_long, h_short = T(1//8), T(1//1024)
             @test !attempt!(stepper, model, h_long) && attempt!(stepper, model, h_short)
-            @test @ballocated(attempt!($stepper, $model, $h_long)) == 0
-            @test @ballocated(attempt!($stepper, $model, $h_short)) == 0
-            @test @ballocated(integrate!($model, $h_long)) == 0
+            @test allocated_bytes(attempt!, stepper, model, h_long) == 0
+            @test allocated_bytes(attempt!, stepper, model, h_short) == 0
+            @test allocated_bytes(integrate!, model, h_long) == 0
         end
     end
 
