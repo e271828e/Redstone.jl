@@ -1,15 +1,16 @@
 # The suite's file names, the costliest first: the order `runall` runs them in
-# and the queue `runtests.jl` hands its workers. The order is the 2026-12-06
-# audit's per-file times, with the library's group files placed by the gate of
-# 2026-12-07 that first ran them; a stale order costs wall time, never a test.
+# and the queue `runtests.jl` hands its workers. The order is each file's time
+# in the gate of 2026-12-08, at four workers, once the library's allocation
+# checks sat in its group files; a stale order costs wall time, never a test.
 # Shared by `RedstoneTests.jl` and the driver, which never loads Redstone.
 const FILES = (
-    "library", "build", "library_continuous", "library_controllers", "trim",
-    "linearize", "executor", "conditions", "failures", "trace", "stepper",
-    "readers", "library_junctions", "library_linear", "library_discrete",
-    "show", "adaptive", "assembly", "discrete", "localization",
-    "library_discontinuities", "library_sources", "devices", "descriptor",
-    "log", "lattices", "events", "lifecycle", "store", "diagnostics",
-    "dataplane", "roster", "continuous", "bindings", "leaves", "precompile",
+    "build", "linearize", "library_continuous", "library_controllers",
+    "trim", "failures", "trace", "conditions", "stepper", "executor",
+    "library_linear", "library_junctions", "readers",
+    "library_discrete", "descriptor", "adaptive", "discrete",
+    "library_sources", "events", "library_discontinuities", "store",
+    "lifecycle", "lattices", "show", "library", "localization",
+    "devices", "log", "assembly", "diagnostics", "continuous",
+    "dataplane", "roster", "precompile", "bindings", "leaves",
     "declare",
 )

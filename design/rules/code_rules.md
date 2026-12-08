@@ -21,8 +21,9 @@ is `code_map.md`; what the code still owes the spec is `pending.md`.
   library's files are the ones kept for a source file rather than a
   property: the leaf walk has no single consumer to own it, and the library
   is user material inside the package, with no property of its own to own
-  it. Each file under `src/library/` has its `test_library_<group>.jl`, and
-  `test_library.jl` keeps the allocation checks and the library-wide sweeps.
+  it. Each file under `src/library/` has its `test_library_<group>.jl`, its
+  components' allocation checks included, and `test_library.jl` keeps the
+  library-wide sweeps.
 - **Correctness is checked against analytically integrated references with
   a tolerance, never `==` (D-163)**, except the frame-top stamps, asserted
   bitwise against the indexed grid time because that is the claim.
@@ -307,9 +308,8 @@ one root `Manifest.toml`, never committed, resolves both.
 The full run takes minutes, so run it only where the rules below call for
 it. Each worker pays about a minute loading the suite, once, and a named set
 no larger than the worker count takes that minute and its costliest file, so
-name a generous set rather than a minimal one. `library`, the library's
-allocation checks and sweeps, and `build` take about 100 s each in a worker
-and set the floor of the full run. The package's
+name a generous set rather than a minimal one. `build` takes about 100 s
+in a worker and sets the floor of the full run. The package's
 precompile runs the workload in `src/precompile.jl`, which costs about 12 s
 more.
 Which files a change reaches is read off this table, the last row being the
