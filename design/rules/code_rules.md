@@ -284,7 +284,7 @@ From the repository root:
     julia --project=test test/runtests.jl roster devices trace   # named files
 
 `runtests.jl` is a driver on `Distributed` and never loads Redstone. It
-starts worker processes, one per 4 GiB of memory and at most one per core,
+starts worker processes, one per 3.5 GiB of memory and at most one per core,
 never more than the files named and never fewer than one;
 `REDSTONE_TEST_WORKERS` replaces the first two bounds.
 Each worker loads the suite once and takes the next file off the queue as it

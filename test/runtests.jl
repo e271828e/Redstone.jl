@@ -20,10 +20,10 @@ function worker_flags()
     Base.JLOptions().warn_overwrite == 1 ? `$threads --warn-overwrite=yes` : `$threads`
 end
 
-# A worker's resident memory peaked at 4.1 GiB in the prototype's runs.
+# One worker per 3.5 GiB: a worker's resident memory peaks at 2.4 GiB with four.
 function worker_count(n_files)
     n = get(ENV, "REDSTONE_TEST_WORKERS", nothing)
-    n = n === nothing ? min(Sys.CPU_THREADS, Int(Sys.total_memory() ÷ 2^32)) : parse(Int, n)
+    n = n === nothing ? min(Sys.CPU_THREADS, floor(Int, Sys.total_memory() / (3.5 * 2^30))) : parse(Int, n)
     clamp(n, 1, n_files)
 end
 

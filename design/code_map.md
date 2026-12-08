@@ -2040,7 +2040,7 @@ The driver, on `Distributed`, which never loads Redstone:
 - `worker_flags`, the two gate flags `Base.julia_cmd()` drops, the thread
   layout and `--warn-overwrite`; `Distributed` forwards the rest, the load
   path and the project.
-- `worker_count`, one worker per 4 GiB of memory and at most one per core.
+- `worker_count`, one worker per 3.5 GiB of memory and at most one per core.
 - `start_workers`, which keeps the workers' BLAS threaded and loads
   `RedstoneTests.jl` in each.
 - `main`, the queue, each file's output printed whole as it completes, and
