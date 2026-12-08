@@ -302,10 +302,10 @@ function test_localization()
         quiet_standalone = Model(quiet_sim.model.deployment)
         init!(quiet_standalone)
         frames!(quiet_standalone, 2)
-        @test @ballocated(frame!($quiet_standalone, 3)) == 0
+        @test allocated_bytes(frame!, quiet_standalone, 3) == 0
         quiet_hooks = LoopHooks(quiet_sim, quiet_sim.plane.roster, nothing, no_mask)
-        quiet_bytes = @ballocated publish!($quiet_sim, $(quiet_sim.plane.roster))
-        @test @ballocated(frame!($(quiet_sim.model), 3, $quiet_hooks)) == quiet_bytes
+        quiet_bytes = allocated_bytes(publish!, quiet_sim, quiet_sim.plane.roster)
+        @test allocated_bytes(frame!, quiet_sim.model, 3, quiet_hooks) == quiet_bytes
 
         # A localizing frame: one crossing, θ = 0 validation, ẋₙ₊₁, the bracketing
         # trials, the t* boundary and the remainder — all against preallocated
@@ -315,11 +315,15 @@ function test_localization()
         # localization machinery's.
         localizing_sim = Simulation(single(Bouncer(1.0, 0.07)); Δt_frame = 1//10)
         init!(localizing_sim; log = false)
-        publish_bytes = @ballocated publish!($localizing_sim, $(localizing_sim.plane.roster))
+        publish_bytes = allocated_bytes(publish!, localizing_sim, localizing_sim.plane.roster)
         hooks = LoopHooks(localizing_sim, localizing_sim.plane.roster, nothing, no_mask)
-        @test @ballocated(frame!($(localizing_sim.model), 1, $hooks), setup = (init!($localizing_sim; log = false)), evals = 1) == 2 * publish_bytes
+        init!(localizing_sim; log = false); frame!(localizing_sim.model, 1, hooks)   # warm the localizing frame
+        init!(localizing_sim; log = false)
+        @test allocated_bytes(frame!, localizing_sim.model, 1, hooks) == 2 * publish_bytes
         localizing_standalone = Model(localizing_sim.model.deployment)
-        @test @ballocated(frame!($localizing_standalone, 1), setup = (init!($localizing_standalone)), evals = 1) == 0
+        init!(localizing_standalone); frame!(localizing_standalone, 1)
+        init!(localizing_standalone)
+        @test allocated_bytes(frame!, localizing_standalone, 1) == 0
     end
 
     @testset "a model steps its frame under no hooks, and the hooks see every settled boundary (§10.4, D-317)" begin
@@ -398,8 +402,8 @@ function test_localization()
                                local_wires = ("src/q" => "s/sig",)); Δt_frame = 1//1000)
         init!(sim; log = false)
         step!(sim; frames = 10)
-        publish_bytes = @ballocated publish!($sim, $(sim.plane.roster))
-        advance(n) = (init!(sim; log = false); @allocated step!(sim; frames = n))
+        publish_bytes = allocated_bytes(publish!, sim, sim.plane.roster)
+        advance(n) = (init!(sim; log = false); allocated_bytes(step!, sim; frames = n))
         advance(1000)
         @test advance(2000) - advance(1000) == 1000 * publish_bytes
         @test modes(sim, "s").count == 0
