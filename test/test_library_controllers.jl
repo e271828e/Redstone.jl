@@ -377,7 +377,7 @@ function tracker_cascade(; delay = true, hold = true)
 end
 
 function test_library_controllers()
-    @testset "the discrete controllers' phase bodies allocate nothing (§9.8)" begin
+    @testset "the discrete controllers' phase bodies, at Float64 and at LinearizeDual, allocate nothing (§9.8)" begin
         standby_pid = DiscretePID(Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 0.1, hold = true, tracking = true)
         for (model, inputs) in
                 (map(model -> (model, (;)),
@@ -397,7 +397,7 @@ function test_library_controllers()
         end
     end
 
-    @testset "the loops' phase bodies and their quiet boundaries allocate nothing (§9.8)" begin
+    @testset "the loops' phase bodies, at Float64 and at LinearizeDual, and their quiet boundaries allocate nothing (§9.8)" begin
         for model in (pid_single_loop(pid_controller(false, false)), vector_pid_loop(), vector_standby_loop(),
                       scheduled_pid_loop(),
                       pid_single_loop(pid_assembly(Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 1.0, u_min = -1.0, u_max = 1.0)),

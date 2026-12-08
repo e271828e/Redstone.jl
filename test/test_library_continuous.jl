@@ -218,7 +218,7 @@ servo_loop(localized) =
           output_wires = ("plant/y" => "out",))
 
 function test_library_continuous()
-    @testset "the reset model's phase bodies and its quiet boundary allocate nothing (§9.8)" begin
+    @testset "the reset model's phase bodies, at Float64 and at LinearizeDual, and its quiet boundary allocate nothing (§9.8)" begin
         vector_limits = (lower = SVector(0, 0), upper = SVector(1, 1), x0 = SVector(0.5, 0.5))
         for localized in (true, false),
             (integrator, input) in ((Integrator(x0 = 0.5, reset = true), 1.0),
@@ -234,7 +234,7 @@ function test_library_continuous()
         end
     end
 
-    @testset "the lag models' phase bodies and their quiet boundaries allocate nothing (§9.8)" begin
+    @testset "the lag models' phase bodies, at Float64 and at LinearizeDual, and their quiet boundaries allocate nothing (§9.8)" begin
         for model in (lag_model(SVector(1.0, -1.0)), vector_lag_model())
             @test build(model; activations = (Float64, LinearizeDual)) isa Build
             sim = Simulation(model; Δt_frame = 1//100)
@@ -244,7 +244,7 @@ function test_library_continuous()
         end
     end
 
-    @testset "the limited integrator models' phase bodies and their quiet boundaries allocate nothing (§9.8)" begin
+    @testset "the limited integrator models' phase bodies, at Float64 and at LinearizeDual, and their quiet boundaries allocate nothing (§9.8)" begin
         for model in (servo_loop(true), servo_loop(false), vector_limited_model(true), vector_limited_model(false),
                       double_limited_model(true), double_limited_model(false), vector_double_limited_model(true),
                       vector_double_limited_model(false), lower_double_limited_model(true),

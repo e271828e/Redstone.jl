@@ -49,7 +49,7 @@ hold_pair_model(num, den, continuous; sample_times = (;)) =
           local_wires = ("k/y" => "d/u", "k/y" => "c/u"), sample_times = sample_times)
 
 function test_library_linear()
-    @testset "the discrete linear systems' phase bodies allocate nothing (§9.8)" begin
+    @testset "the discrete linear systems' phase bodies, at Float64 and at LinearizeDual, allocate nothing (§9.8)" begin
         for model in (fed_by(Constant(1.0), scalar_hold()),
                       fed_by(Constant(1.0), DiscretizedStateSpace(; scalar_direct()...)),
                       fed_by(Constant(SVector(1.0, -1.0)), DiscretizedStateSpace(two_state_system())),
@@ -71,7 +71,7 @@ function test_library_linear()
         end
     end
 
-    @testset "the linear systems' phase bodies and their quiet boundaries allocate nothing (§9.8)" begin
+    @testset "the linear systems' phase bodies, at Float64 and at LinearizeDual, and their quiet boundaries allocate nothing (§9.8)" begin
         for model in (fed_by(Constant(SVector(1.0, -1.0)), two_state_system()),
                       fed_by(Constant(SVector(1.0, -1.0)), two_state_system(D = two_state_direct())),
                       feedback_loop(0.0), fed_by(Constant(1.0), StateSpace(; scalar_direct()...)),

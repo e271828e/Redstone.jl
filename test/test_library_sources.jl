@@ -37,7 +37,7 @@ step_model(source; x0 = 0.0) = Group((; s = source, i = Integrator(x0 = x0)); lo
 step_events(model) = only(row for row in build(model).events.components if row.path == "s")
 
 function test_library_sources()
-    @testset "the stateless sources' phase bodies and their quiet boundaries allocate nothing (§9.8)" begin
+    @testset "the stateless sources' phase bodies, at Float64 and at LinearizeDual, and their quiet boundaries allocate nothing (§9.8)" begin
         for model in (fed_by(Source(sin), Integrator()), fed_by(Source(t -> 2 * sin(t)), Integrator()),
                       vector_source_model())
             sim = Simulation(model; Δt_frame = 1//10)
@@ -47,7 +47,7 @@ function test_library_sources()
         end
     end
 
-    @testset "the noise models' phase bodies allocate nothing (§9.8)" begin
+    @testset "the noise models' phase bodies, at Float64 and at LinearizeDual, allocate nothing (§9.8)" begin
         for model in (noise_model(GaussianWhiteNoise(seed = 42, σ = 1.0)),
                       noise_model(GaussianWhiteNoise(seed = 7, μ = SVector(1.0, -1.0), σ = SVector(1.0, 2.0))))
             @test build(model; activations = (Float64, LinearizeDual)) isa Build
@@ -58,7 +58,7 @@ function test_library_sources()
         end
     end
 
-    @testset "the step model's phase bodies and its quiet boundary allocate nothing (§9.8)" begin
+    @testset "the step model's phase bodies, at Float64 and at LinearizeDual, and its quiet boundary allocate nothing (§9.8)" begin
         for localized in (true, false), (before, after) in ((0.0, 1.0), (SVector(0.0, 0.0), SVector(1.0, -1.0)))
             source = Step(t_step = 0.25, before = before, after = after, localized = localized)
             sim = Simulation(step_model(source; x0 = zero(before)); Δt_frame = 1//10)
@@ -68,7 +68,7 @@ function test_library_sources()
         end
     end
 
-    @testset "the sequence model's phase bodies and its quiet boundary allocate nothing (§9.8)" begin
+    @testset "the sequence model's phase bodies, at Float64 and at LinearizeDual, and its quiet boundary allocate nothing (§9.8)" begin
         for localized in (true, false),
             levels in ((0.0, 1.0, -1.0, 2.0), (SVector(0.0, 0.0), SVector(1.0, -1.0), SVector(-1.0, 1.0), SVector(2.0, 0.0)))
             sequence = Sequence(times = (0.25, 0.45, 0.75), values = levels, localized = localized)

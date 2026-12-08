@@ -52,7 +52,7 @@ bang_bang_loop() =
           local_wires = ("relay/y" => "integrator/u", "integrator/y" => "relay/u"))
 
 function test_library_discontinuities()
-    @testset "the comparator models' phase bodies and their quiet boundaries allocate nothing (§9.8)" begin
+    @testset "the comparator models' phase bodies, at Float64 and at LinearizeDual, and their quiet boundaries allocate nothing (§9.8)" begin
         for model in (comparator_switch_model(true), comparator_switch_model(false),
                       vector_comparator_model(true), vector_comparator_model(false))
             sim = Simulation(model; Δt_frame = 1//10)
@@ -62,7 +62,7 @@ function test_library_discontinuities()
         end
     end
 
-    @testset "the relay models' phase bodies and their quiet boundaries allocate nothing (§9.8)" begin
+    @testset "the relay models' phase bodies, at Float64 and at LinearizeDual, and their quiet boundaries allocate nothing (§9.8)" begin
         for model in (bang_bang_loop(), vector_relay_model())
             sim = Simulation(model; Δt_frame = 1//10)
             bodies_allocate_nothing(sim)

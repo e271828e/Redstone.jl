@@ -41,7 +41,7 @@ discrete_reset_model(integrator, h; input = 1.0) =
                          "c/y" => "d/reset", "k/y" => "d/u"))
 
 function test_library_discrete()
-    @testset "the discrete tier's phase bodies allocate nothing (§9.8)" begin
+    @testset "the discrete tier's phase bodies, at Float64 and at LinearizeDual, allocate nothing (§9.8)" begin
         for model in (fed_by(Constant(1.0), DiscreteIntegrator()), feedback_loop(DiscreteIntegrator()),
                       discrete_limited_model(), limiter_model(0.0, 1.0),
                       discrete_reset_model(DiscreteIntegrator(s0 = 0.5, reset = true), 1//100),

@@ -140,7 +140,7 @@ freeze_model() = Group((; p = Pendulum(), f = Freeze{Float64}());
                        output_wires = ("p/θ" => "direct", "f/y" => "frozen"))
 
 function test_library_junctions()
-    @testset "the stateless junctions' phase bodies and their quiet boundaries allocate nothing (§9.8)" begin
+    @testset "the stateless junctions' phase bodies, at Float64 and at LinearizeDual, and their quiet boundaries allocate nothing (§9.8)" begin
         for (model, inputs) in
                 (map(model -> (model, (;)),
                      (gate_model(Or{3}(), (true, false, true)), gate_model(And{3}(), (true, false, true)),
@@ -163,7 +163,7 @@ function test_library_junctions()
         end
     end
 
-    @testset "the sum model's phase bodies allocate nothing (§9.8)" begin
+    @testset "the sum model's phase bodies, at Float64 and at LinearizeDual, allocate nothing (§9.8)" begin
         sim = Simulation(sum_model(); Δt_frame = 1//100, Δt_base = 1//100)
         bodies_allocate_nothing(sim)
         bodies_allocate_nothing(Model(sim.model.deployment, LinearizeDual))
