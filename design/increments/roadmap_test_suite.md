@@ -258,6 +258,16 @@ the user approves first. Rejected: each testset whole to the file of its
 theme, which leaves the discrete controllers checked in the discrete
 group's file and "the loops" with no home.
 
+## Ruled on 2026-12-08
+
+**R26. A change to the library runs the whole suite, and the gate moves to
+the push.** Ruled in another session and landed as `92a33afe` and
+`b6dc6e23` in `rules/code_rules.md`. R13's one row stands with a wider run:
+all of it, in place of every library file and `build`, since tests of every
+layer build their models from the library's components. Every commit runs
+its routed subset and no more, and the gate runs once per increment and
+before every push.
+
 ## Item 1: the parallel runner
 
 Built, reviewed and pushed on 2026-12-07 as `fcc6aa37` and `27d236b1`. The
@@ -329,7 +339,8 @@ neither should change.
 
 **What it gains.** A live session on one group runs that group's file. A
 commit runs every library file by R13, spread over the workers, in place
-of `library build` at about seven minutes in one. The 59 s spent
+of `library build` at about seven minutes in one. Since R26 it runs the
+whole suite. The 59 s spent
 on the body of `test_library()` may shrink once it is several functions,
 which is unmeasured. The source split changes nothing at run time, since
 Julia precompiles by package.
