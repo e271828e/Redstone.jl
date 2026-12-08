@@ -1,0 +1,159 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 5d8d590d..6ea4fa1e 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -15,7 +15,6 @@ spec change obliges the code to conform. Nothing deviates silently.
+ | the normative design | `design/spec.md`, read by section through its heading outline, never whole |
+ | settled decisions and the alternatives they rejected | `design/log.md`; the log lags the spec, the spec wins, and the latest entry outranks an older one |
+ | what the code owes the spec, the work order, open questions, deviations | `design/pending.md`, first bullet next; the state of an open task lives on its bullet, an increment's detail in its notes file |
+-| the map of `src/` and `test/` | `design/code_map.md`, read whole before building: about 27k tokens, and a fix often reaches files a topic search would miss |
+ | the rules each kind of file is written to | `design/rules/`: `spec_rules.md`, `log_rules.md`, `code_rules.md`, `docstring_rules.md`, `increment_rules.md`, `brief_rules.md` |
+ | explanations, walkthroughs, the library inventory | `design/companions/`; the spec wins over them |
+ | one folder per unit of work: its brief, notes and prototype patch | `design/increments/`; the live roadmaps sit at its top |
+@@ -23,8 +22,8 @@ spec change obliges the code to conform. Nothing deviates silently.
+ | the check tools and the PDF build | `design/tools/` |
+ | the inspector's design records, roadmap, work order and increments | `RedstoneInspector.jl/design/`, the separate repo, with its own `AGENTS.md` |
+ 
+-`implementation.md`, which older briefs and reports cite, was split on
+-2026-11-04 into `code_map.md` and `rules/code_rules.md`; `briefs/` became
++`implementation.md`, which older briefs and reports cite, became
++`rules/code_rules.md` on 2026-11-04; `briefs/` became
+ `increments/` the same day, file names unchanged. The inspector's
+ records, roadmap, increments and rendering spike moved to
+ `RedstoneInspector.jl` the same day, cited by older records as
+@@ -68,8 +67,7 @@ never a restatement.
+   commit; re-run `linkify.jl` after any move. They also say what an
+   unmarked spec sentence settles and what earns an entry; read them before
+   ruling by either.
+-- `src/` or `test/`: read `design/rules/code_rules.md` whole first, then
+-  the `code_map.md` entries for the files touched. The docstring of an
++- `src/` or `test/`: read `design/rules/code_rules.md` whole first. The docstring of an
+   exported name: `design/rules/docstring_rules.md`.
+ - A brief: `design/rules/brief_rules.md`. An increment:
+   `design/rules/increment_rules.md`.
+diff --git a/design/pending.md b/design/pending.md
+index b505ce1f..8871bcbb 100644
+--- a/design/pending.md
++++ b/design/pending.md
+@@ -151,15 +151,6 @@ breaking user code, and each may benefit from user feedback first.
+   wrapper steps without allocating, and what trim and linearization need
+   from it, pinned inputs or a local derivative rule. The Simulink
+   explainer's page describes the workflow as not built until this lands.
+-- **The code map's length.** `design/code_map.md` is read whole before any
+-  build in `src/` or `test/`, and it has grown to about 50k tokens over
+-  1823 lines. That is over 12% of a coding agent's usable context under the
+-  limits of `rules/increment_rules.md`, a steep price to pay before the
+-  first edit. `AGENTS.md` still gives it as about 27k tokens. The item
+-  looks into what an agent needs from the map before it builds, and what
+-  the entries carry beyond that. It follows the named ports' increment,
+-  whose record holds the finding as F7:
+-  `design/increments/20261203_named_ports/notes_named_ports.md`.
+ 
+ ## Deviations
+ 
+diff --git a/design/rules/brief_rules.md b/design/rules/brief_rules.md
+index 7d747b18..13b33bba 100644
+--- a/design/rules/brief_rules.md
++++ b/design/rules/brief_rules.md
+@@ -13,9 +13,8 @@ below, written to these rules.
+ 
+ ## Routing
+ 
+-- Route the reading: `code_map.md` entries for the files touched, the
+-  `pending.md` bullets, spec sections by line range, the authoring caveats
+-  that apply, the head of "What is real here". Never say "read the map".
++- Route the reading: the `pending.md` bullets, spec sections by line
++  range, and the authoring caveats that apply.
+ - Every number in a brief comes from a probe run as `increment_rules.md`
+   says; none is derived from a signature or a roadmap.
+ 
+diff --git a/design/rules/code_rules.md b/design/rules/code_rules.md
+index c21efc4f..8e2c1cf7 100644
+--- a/design/rules/code_rules.md
++++ b/design/rules/code_rules.md
+@@ -2,13 +2,12 @@
+ 
+ The rules `src/` and `test/` are written to, read whole before editing
+ either: what holds across every file, the traps the code does not warn
+-about, the naming rules, and how the suite runs. The map of what lives where
+-is `code_map.md`; what the code still owes the spec is `pending.md`.
++about, the naming rules, and how the suite runs. What the code still owes
++the spec is `pending.md`.
+ 
+ ## Every file
+ 
+-- **Nothing deviates silently.** Every construct a reader could mistake for
+-  the design's is in exactly one of three places: a `code_map.md` entry, or
++- **Nothing deviates silently.** Every construct that departs from the design is in
+   `pending.md`'s two work lists or its deviation list, the latter naming the
+   spec shape it replaces. No tool can see a deviation nobody wrote down, and
+   `src/` and `test/` sit outside every roster, so the diff review is what
+diff --git a/design/rules/spec_rules.md b/design/rules/spec_rules.md
+index e79763cc..a5ec123e 100644
+--- a/design/rules/spec_rules.md
++++ b/design/rules/spec_rules.md
+@@ -167,10 +167,10 @@ flag it for discussion instead of guessing.
+ - **A new file registers in both check tools' rosters** — `ROSTER` in
+   `check_refs.jl`, `FILES` in `check_rows.jl` — or its citations are silently
+   unchecked. Membership is about being checked, never about living in
+-  `companions/`: `log.md`, `code_map.md` and `rules/code_rules.md` are
+-  all members. `linkify.jl` keeps a third roster, also `ROSTER`, naming the
++  `companions/`: `log.md` and `rules/code_rules.md` are
++  both members. `linkify.jl` keeps a third roster, also `ROSTER`, naming the
+   files it rewrites besides `spec.md`: `log.md` and the companions. A file checked but not linkified keeps plain citations, as
+-  `code_map.md`, `rules/code_rules.md` and `pending.md` do.
++  `rules/code_rules.md` and `pending.md` do.
+ - **`linkify.jl` owns everything after the `<!-- citation link definitions`
+   marker** in a file it rewrites. New text, a new log entry included, goes
+   before it.
+diff --git a/design/tools/check_refs.jl b/design/tools/check_refs.jl
+index 6d4a0d74..528ba519 100644
+--- a/design/tools/check_refs.jl
++++ b/design/tools/check_refs.jl
+@@ -49,17 +49,16 @@ const DECISIONS = "log.md"
+ 
+ # Every file scanned besides `spec.md`, which the loop below splices on. This
+ # is the checked-file roster, not the `companions/` taxonomy: `log.md`,
+-# `code_map.md`, `rules/code_rules.md` and `pending.md` are members because
++# `rules/code_rules.md` and `pending.md` are members because
+ # their own citations can dangle, and dropping one silently unchecks that
+ # whole file.
+ # `log.md` is also `DECISIONS` above, in the other role — the anchor pool
+ # a link *into* the log resolves against.
+ const ROSTER = [DECISIONS,
+-                # The code map and the code rules. Checked here and in
++                # The code rules. Checked here and in
+                 # check_rows.jl, but deliberately out of linkify.jl's roster,
+                 # which rewrites log.md and the companions
+                 # besides spec.md: their citations stay plain.
+-                "code_map.md",
+                 "rules/code_rules.md",
+                 "pending.md",
+                 "companions/event_visibility_walkthrough.md",
+diff --git a/design/tools/check_rows.jl b/design/tools/check_rows.jl
+index 30cc49ec..5e1a8427 100644
+--- a/design/tools/check_rows.jl
++++ b/design/tools/check_rows.jl
+@@ -30,8 +30,7 @@ const BASELINE = joinpath(@__DIR__, "row_baseline.txt")
+ 
+ const FILES = [SPEC,
+                DECISIONS,   # rows cite each other; those pointers dangle too
+-               "code_map.md",         # the code map, the code rules
+-               "rules/code_rules.md", # and the work order: plain
++               "rules/code_rules.md", # the code rules and the work order: plain
+                "pending.md",          # citations, never linkified
+                "companions/event_visibility_walkthrough.md",
+                "companions/inbound_periphery_walkthrough.md",
+diff --git a/design/tools/linkify.jl b/design/tools/linkify.jl
+index 97d1a0ba..73bd8115 100644
+--- a/design/tools/linkify.jl
++++ b/design/tools/linkify.jl
+@@ -57,7 +57,7 @@ const DECISIONS = "log.md"
+ 
+ # Every file rewritten besides `spec.md`. The rewritten-file roster, not the
+ # `companions/` taxonomy — `log.md` is a member.
+-# `code_map.md`, `rules/code_rules.md` and `pending.md` are deliberately
++# `rules/code_rules.md` and `pending.md` are deliberately
+ # absent: they are checked by check_refs.jl and check_rows.jl, but their
+ # citations stay plain
+ # rather than becoming reference links.

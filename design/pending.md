@@ -12,6 +12,28 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
+- **The code map's retirement.** `design/code_map.md` goes, by the user's
+  ruling of 2026-12-09, with no smaller map in its place. The grounds are
+  `design/reports/20261209_code_map_experiment/report.md`: over 18 plan
+  runs on four cross-file changes, agents with the map and agents without
+  it found the same sites, and the map cost 20k to 30k tokens of context a
+  run. The item began as the map's length, finding F7 of
+  `design/increments/20261203_named_ports/notes_named_ports.md`. Stage
+  reached: the ruling and the report alone. Nothing is retired, so the map
+  and every rule that names it still stand. The work is the report's
+  section 6, each step proposed before it is made:
+  - a pass over the map, entry by entry, that moves a fact with no other
+    home to a comment at its site, and a cross-file fact to the header of
+    the file that owns it;
+  - the mentions removed from `AGENTS.md`, `rules/code_rules.md`,
+    `rules/spec_rules.md`, `rules/brief_rules.md` and the three tools'
+    rosters, from the report's `no_map_scrub.patch` as a starting point;
+  - the first code rule, "Nothing deviates silently", reworded by the
+    user's ruling, since it names a map entry as a home;
+  - `check_refs.jl` and `check_rows.jl` extended to the citations in the
+    comments of `src/`, `ext/` and `test/`, which no tool reads;
+  - the file deleted, with a line in `AGENTS.md` beside its other history
+    notes.
 - **The test suite's time and weight.** The rulings, each item's design
   and the open decisions are `design/increments/roadmap_test_suite.md`. The
   figures are the audit's, `design/reports/20261206_test_suite_audit/`.
@@ -154,15 +176,6 @@ breaking user code, and each may benefit from user feedback first.
   wrapper steps without allocating, and what trim and linearization need
   from it, pinned inputs or a local derivative rule. The Simulink
   explainer's page describes the workflow as not built until this lands.
-- **The code map's length.** `design/code_map.md` is read whole before any
-  build in `src/` or `test/`, and it has grown to about 50k tokens over
-  1823 lines. That is over 12% of a coding agent's usable context under the
-  limits of `rules/increment_rules.md`, a steep price to pay before the
-  first edit. `AGENTS.md` still gives it as about 27k tokens. The item
-  looks into what an agent needs from the map before it builds, and what
-  the entries carry beyond that. It follows the named ports' increment,
-  whose record holds the finding as F7:
-  `design/increments/20261203_named_ports/notes_named_ports.md`.
 
 ## Deviations
 
