@@ -467,15 +467,41 @@ passed at 12313, the total unchanged, in 352 s at four workers, with
 `library` at 99 s and `build` at 94 s. The canary is `0110e30c`, with the
 gate at 12315 in 329 s.
 
+The eleven files with no `setup` site follow, a commit each from `1b3dbdbd`
+to `ca92188f`: `executor`, `conditions`, `readers`, `store`, `discrete`,
+`trim`, `events`, `continuous`, `bindings`, `trace` and `linearize`, 59
+sites in all. One gate ran on the eleven together and passed at 12315 in
+341 s, each file's count as before. Each commit touches one test file and
+the files share no state, so every tree between them is made of file
+versions a gate has run. What is not the plain rewrite:
+
+- five blocks take `bodies_allocate_nothing`, four in `test_executor.jl`
+  and one in `test_store.jl`. The blocks that read `body(0)` or `body(2)`,
+  or warm up otherwise, keep their loop;
+- the two sites that pass a type, in `test_trim.jl` and
+  `test_linearize.jl`, call through a function with the type written in it,
+  and `test_bindings.jl`'s idiom calls through one that keeps
+  `binding(handle)` inside the read;
+- the bare `@allocated` of `test_conditions.jl` goes through the function;
+- ten sites gain a warm-up call. A call resolved at compile time reads 0
+  cold, and one with a dynamic call inside reads its compilation, 30720 B
+  in the probe `cold_read.jl`;
+- the three comments in `src/` now say "an allocation read of `body()`",
+  in `1b3dbdbd`.
+
+With the mutant of allocating stages on the real tree, `test_executor.jl`'s
+read of `ticks(1)` over a `UnitDelay` goes red at 928 B.
+`test_diagnostics.jl`'s one site compares counts by `@allocations`, another
+measure, and stays.
+
 **Left**, in order:
 
-- the 87 `@ballocated` sites of the other files in `test/`, a commit a
-  file by R15, with the 15 that pass a `setup` among them;
+- the 28 `@ballocated` sites of the six files that hold the 15 with a
+  `setup`: `adaptive`, `dataplane`, `localization`, `log`, `roster` and
+  `stepper`. `test_localization.jl` also holds a bare `@allocated`;
 - the four sites of `examples/test`;
 - BenchmarkTools out of both test environments, and the clause on the
   remaining sites out of the rule in `rules/code_rules.md`;
-- the three comments in `src/` that name `@ballocated(body()) == 0`, with
-  the commit that converts `test_executor.jl`;
 - the division of the nine testsets among the group files, by R7;
 - the `Dual` loop, by R17.
 
