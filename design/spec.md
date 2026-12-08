@@ -16622,7 +16622,8 @@ collection ([§9.2][s9-2], [D-250][d-250]).
   `:no_leaves`, `:mutable` (with the dotted position of the mutable type),
   `:primitive` (with the dotted position of a primitive type that is neither
   a `Real` nor an enum, such as `Char`, [D-507][d-507]),
-  `:handle_at_root` (an [opaque leaf](#g-opaque-leaf) at a root input),
+  `:handle_at_root` (an [opaque leaf](#g-opaque-leaf) at a root input, with
+  the leaf's dotted position),
   `:nested_marker` (a
   `Pinned` or `NoFeedthrough` marker below the top of the entry,
   [D-265][d-265], [D-500][d-500]), `:mark_on_port` (`NoFeedthrough` on an

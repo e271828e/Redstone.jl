@@ -183,8 +183,8 @@ Spec: §11.2, §11.4, §11.6, §14.4.
 - The layout, with the root-input meet (D-168, D-236), `IllegalPortType`'s
   four layout arms, `:mutable` and `:primitive` read off leaves.jl's
   `unstorable_position` (D-237, D-507), `:handle_at_root` for a root input
-  with any opaque leaf, a `Real` that is not isbits among them (D-513), and
-  its two stop-request arms (D-316),
+  with any opaque leaf, a `Real` that is not isbits among them (D-513), its
+  position read off `opaque_position`, and its two stop-request arms (D-316),
   `IllegalName`'s field arm after the unstorable one, read off
   `misnamed_position`, one refusal per entry (D-511), and the flat
   `x` ranges every offset is read from (D-261). `Requester` is one entry of the
@@ -720,7 +720,8 @@ D-256, D-261, D-268, D-270, D-315.
   (§8.5, §8.6, D-511).
 - `IllegalPortType`'s `:primitive`, whose message names the type below the
   top at the position it reads off leaves.jl's `unstorable_position` (§4.3,
-  D-507).
+  D-507), and its `:handle_at_root`, whose message names an opaque leaf
+  below the top the same way, off `opaque_position`.
 - `MissingProbeValue`, and `UserCodeFraming`'s probe-value frame
   `_probe_value_frame`, which names an author's `probe_value` or `zero` on a
   number (§9.3, §13.2, D-501, D-507).
@@ -898,7 +899,10 @@ D-455, D-460, D-461.
   spells an `SArray` element and a tuple's part by index through
   `_named_parts`, as `leaf_names` does (D-510). `misnamed_position` beside it
   finds the first field the walk opens whose name is no identifier, over the
-  same parts, an index naming nothing (D-511).
+  same parts, an index naming nothing (D-511). `opaque_position` finds the
+  first opaque leaf of a type the walk can store, named as `leaf_names` names
+  it. Only a function type sits below the top, since any other opaque leaf
+  makes its holder one (D-507).
 - `is_identifier`, the one test of a declared name, `Base.isidentifier` as it
   stands, which the build's name checks and readers.jl's `parse_leaf` and
   `parse_steps` share (§14.4, D-511).

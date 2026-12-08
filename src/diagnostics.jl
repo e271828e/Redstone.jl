@@ -976,8 +976,8 @@ Base.@kwdef struct IllegalPortType <: Diagnostic
                                              # :nested_marker | :stop_flag_nested | :stop_flag_at_root |
                                              # :not_a_type | :mark_on_port | :marker_without_type |
                                              # :scalar_bound
-    position::Any = nothing                  # :mutable, :primitive — the dotted position of the type
-                                             # refused, "" for the port itself
+    position::Any = nothing                  # :mutable, :primitive, :handle_at_root — the dotted
+                                             # position of the type refused, "" for the port itself
 end
 path(d::IllegalPortType) = d.path
 function message(d::IllegalPortType)
@@ -1020,8 +1020,11 @@ function message(d::IllegalPortType)
                "walks, which keeps the derivative through the port; otherwise mark the entry " *
                "`Pinned`, which keeps the type as declared at every activation (§8.2, D-263, D-506)"
     d.reason === :handle_at_root &&
-        return "$(_at_path(d.path)): root input `$(d.name)` declares $(d.declared), an opaque " *
-               "leaf, which has no synthesis and no producer here — wire a component that " *
+        return "$(_at_path(d.path)): root input `$(d.name)` declares $(d.declared), " *
+               (d.position == "" ? "an opaque leaf, which has" :
+                "which holds `$(last(opaque_position(d.declared)))` at `$(d.position)`, an " *
+                "opaque leaf with") *
+               " no synthesis and no producer here — wire a component that " *
                "emits it, or a stub child in a rig (§8.2, §13.7, D-237, D-364)"
     d.reason === :stop_flag_nested &&
         return "$(_at_path(d.path)): $site declares $(d.declared), which nests a " *

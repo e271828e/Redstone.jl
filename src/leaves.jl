@@ -123,6 +123,19 @@ function _unstorable_position(::Type{P}, prefix) where {P}
     nothing
 end
 
+"""
+    opaque_position(P)
+
+The dotted name and type of the first opaque leaf the leaf walk over `P` meets,
+or `nothing`, read off a `P` the walk can store. Layout-time only — the root
+input's refusal (D-237, D-507).
+"""
+function opaque_position(::Type{P}) where {P}
+    leaves = leaf_types(P)
+    k = findfirst(_opaque, leaves)
+    k === nothing ? nothing : (leaf_names(P)[k], leaves[k])
+end
+
 # The one test of a declared name, a child, a face, a contract or store key, a
 # field the walk opens, and of each name a leaf address spells: a Julia
 # identifier, `Base.isidentifier` as it stands, so every name the build admits

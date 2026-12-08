@@ -188,13 +188,6 @@ breaking user code, and each may benefit from user feedback first.
   the entries carry beyond that. It follows the named ports' increment,
   whose record holds the finding as F7:
   `design/increments/20261203_named_ports/notes_named_ports.md`.
-- **A function-typed field at depth of a root input** (§4.3, D-237,
-  D-507). The leaf locations' cold reviewer saw such a root input refused
-  as `IllegalPortType` with a message that calls the whole type an opaque
-  leaf and names no position. The coordinator has not reproduced it. A
-  loose fix: probe the message, then name the position as
-  `unstorable_position` does. The aside of section 22 of
-  `design/increments/20261204_leaf_locations/notes_leaf_locations.md`.
 
 ## Deviations
 

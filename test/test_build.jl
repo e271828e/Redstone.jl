@@ -952,7 +952,15 @@ function build_port_type_refusals()
         d = only(diagnostics(err))
         @test d isa IllegalPortType
         @test d.site === :root_input && d.reason === :handle_at_root
-        @test d.name === :terrain && d.declared === HeightField
+        @test d.name === :terrain && d.declared === HeightField && d.position == ""
+        # A function type is the one opaque leaf a walked type can hold, so the
+        # refusal names where it sits (D-507).
+        for (P, position) in ((@NamedTuple{x::Float64, gain::ScalerHolder{Scaler,Float64}}, "gain.f"),
+                              (Tuple{Float64,Scaler}, "[2]"))
+            d = only(diagnostics(failure(() -> build(fed(Probed{P}(), :q)))))
+            @test d isa IllegalPortType && d.site === :root_input && d.reason === :handle_at_root
+            @test d.declared === P && d.position == position
+        end
         @test path(d) == ""                                 # the face's own path is the root's
 
         # An immutable `Real` that is not isbits is an opaque leaf: refused at a

@@ -430,7 +430,7 @@ function diagnostics_kind_set()
             IllegalPortType(path = "a/b", site = :port, name = :y, declared = Tuple{Float64,Char},
                             reason = :primitive, position = "2"),
             IllegalPortType(path = "", site = :root_input, name = :terrain, declared = Nothing,
-                            reason = :handle_at_root),
+                            reason = :handle_at_root, position = ""),
             IllegalPortType(path = "a/b", site = :face, name = :v, declared = SVector{2,Pinned{Float64}},
                             reason = :nested_marker),
             IllegalPortType(path = "a/b", site = :port, name = :status,
@@ -1467,6 +1467,20 @@ function diagnostics_kind_set()
               "`a/b`: port `y` declares Char, which is a primitive type — the leaf walk stores a " *
               "primitive type as a real or an enum alone, so carry the value as one, a " *
               "character as its code point `UInt32(c)` (§4.3)"
+        # An opaque leaf below the top of a root input is named with its position,
+        # and one at the top is named once (§4.3, D-237, D-507).
+        @test message(IllegalPortType(path = "", site = :root_input, name = :in,
+                                      declared = Tuple{Float64,typeof(sin)},
+                                      reason = :handle_at_root, position = "[2]")) ==
+              "the root component: root input `in` declares Tuple{Float64, typeof(sin)}, which " *
+              "holds `typeof(sin)` at `[2]`, an opaque leaf with no synthesis and no producer " *
+              "here — wire a component that emits it, or a stub child in a rig (§8.2, §13.7, " *
+              "D-237, D-364)"
+        @test message(IllegalPortType(path = "", site = :root_input, name = :in, declared = Symbol,
+                                      reason = :handle_at_root, position = "")) ==
+              "the root component: root input `in` declares Symbol, an opaque leaf, which has no " *
+              "synthesis and no producer here — wire a component that emits it, or a stub child " *
+              "in a rig (§8.2, §13.7, D-237, D-364)"
         # A `Dual` at a pinned leaf has one honest cause. An opaque leaf the
         # entry walks, built at `Float64`, takes a handle's two cures instead
         # (§8.2, D-263, D-507).
