@@ -37,15 +37,16 @@ function continuous_skeleton()
         fill!(exec.ẋbuf, 0.0)
         evaluate!(exec)
         @test exec.ẋbuf == ẋ
-        @test @ballocated(evaluate!($exec)) == 0
+        @test allocated_bytes(evaluate!, exec) == 0
     end
 
     @testset "gate 1: stepping does not allocate (§9.8)" begin
         sim = Simulation(feedback_model(); Δt_frame = 1//1000)
         init!(sim, set(u = (ref = 0.0,)))
         integrate!(sim, 1e-3)
-        @test @ballocated(integrate!($sim, 1e-3)) == 0
-        @test @ballocated(evaluate!($sim)) == 0
+        @test allocated_bytes(integrate!, sim, 1e-3) == 0
+        evaluate!(sim)
+        @test allocated_bytes(evaluate!, sim) == 0
     end
 
     @testset "the whole continuous path is generic over the scalar (§7.2)" begin
