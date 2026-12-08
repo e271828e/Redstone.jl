@@ -4,23 +4,6 @@
 # built in a model and read off the snapshot. The models are built at top level,
 # like the fixtures they reuse.
 
-# The servo loop: a reference step, the error, a limited integrator as the
-# controller, a lag as the actuator and a lag as the plant, whose `out` leaves
-# the root.
-servo_loop(localized) =
-    Group((; reference = Step(t_step = 0.5), error = Junction{Float64, Float64, 2}(-),
-             controller = LimitedIntegrator(lower = -1.2, upper = 1.2, localized = localized),
-             actuator = FirstOrderLag(τ = 0.1), plant = FirstOrderLag(τ = 1.0));
-          local_wires = ("reference/y" => "error/in1", "plant/y" => "error/in2",
-                         "error/y" => "controller/u", "controller/out" => "actuator/u",
-                         "actuator/y" => "plant/u"),
-          output_wires = ("plant/y" => "out",))
-
-# The bang-bang loop: a relay switching an integrator's input on its output.
-bang_bang_loop() =
-    Group((; integrator = Integrator(), relay = Relay(lower = 0.2, upper = 0.8, off = 1.0, on = -1.0));
-          local_wires = ("relay/y" => "integrator/u", "integrator/y" => "relay/u"))
-
 # The PID at the gains its direct calls and linearizations use, in one spelling.
 pid_controller(hold, tracking) =
     PID(Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 1.0, u_min = -1.0, u_max = 1.0,
@@ -120,6 +103,16 @@ pid_single_loop(controller; plant = Integrator(), level = 5.0) = Group((
 # above at `pid_controller`'s gains, channel 2 the second set's on a reference of 3.
 vector_pid_loop(component_type = PID; plant = Integrator(x0 = SVector(0.0, 0.0))) =
     pid_single_loop(component_type(; map(SVector, pid_gain_sets()...)...); plant = plant, level = SVector(5.0, 3.0))
+
+# `vector_pid_loop` with hold and tracking: `v` is the plant's output, both codes
+# are zero, and channel 1 is engaged while channel 2 is not.
+vector_standby_loop(component_type = PID; plant = Integrator(x0 = SVector(0.0, 0.0))) = Group((
+        reference = Step(t_step = 0.5, before = SVector(0.0, 0.0), after = SVector(5.0, 3.0)),
+        controller = component_type(; map(SVector, pid_gain_sets()...)..., hold = true, tracking = true),
+        free = Constant(SVector{2, Int8}(0, 0)), engaged = Constant(SVector(true, false)), plant = plant);
+      local_wires = ("reference/y" => "controller/r", "plant/y" => "controller/y", "plant/y" => "controller/v",
+                     "free/y" => "controller/saturation", "engaged/y" => "controller/engaged",
+                     "controller/u" => "plant/u"))
 
 # The single loop at `pid_controller`'s gains with `Kp` a port, fed by a constant.
 scheduled_pid_loop() = Group((
@@ -384,6 +377,38 @@ function tracker_cascade(; delay = true, hold = true)
 end
 
 function test_library_controllers()
+    @testset "the discrete controllers' phase bodies allocate nothing (§9.8)" begin
+        standby_pid = DiscretePID(Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 0.1, hold = true, tracking = true)
+        for (model, inputs) in
+                (map(model -> (model, (;)),
+                     (pid_single_loop(DiscretePID(Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 1.0, u_min = -1.0, u_max = 1.0)),
+                      vector_pid_loop(DiscretePID; plant = DiscreteIntegrator(s0 = SVector(0.0, 0.0))),
+                      vector_standby_loop(DiscretePID; plant = DiscreteIntegrator(s0 = SVector(0.0, 0.0))),
+                      pid_cascade(DiscretePID(Kp = 0.5, Ki = 0.1, Tt = 2.0, hold = true, tracking = true); hold = true, tracking = true),
+                      discrete_pid_cascade(hold = true),
+                      tracker_loop(DiscreteLQRTracker(; tracker_loop_gains()...))))...,
+                 (standby_siblings(standby_pid, standby_pid, DiscreteIntegrator(); delay = true), (mode = false,)),
+                 (tracker_cascade(), (mode = false,)))
+            @test build(model; activations = (Float64, LinearizeDual)) isa Build
+            sim = Simulation(model; Δt_frame = 1//10, Δt_base = 1//10)
+            bodies_allocate_nothing(sim)
+            quiet_boundaries_allocate_nothing(sim, set(u = inputs))
+        end
+    end
+
+    @testset "the loops' phase bodies and their quiet boundaries allocate nothing (§9.8)" begin
+        for model in (pid_single_loop(pid_controller(false, false)), vector_pid_loop(), vector_standby_loop(),
+                      scheduled_pid_loop(),
+                      pid_single_loop(pid_assembly(Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 1.0, u_min = -1.0, u_max = 1.0)),
+                      pid_servo_loop(PID(Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 1.0, tracking = true)),
+                      pid_cascade(PID(Kp = 0.5, Ki = 0.1, Tt = 2.0, hold = true, tracking = true); hold = true, tracking = true),
+                      tracker_loop(LQRTracker(; tracker_loop_gains()...)))
+            sim = Simulation(model; Δt_frame = 1//10)
+            bodies_allocate_nothing(sim)
+            quiet_boundaries_allocate_nothing(sim, set())
+        end
+    end
+
     @testset "the PID's ports follow its two axes, the integral law's marked `NoFeedthrough` (§13.7, §8.2, D-313, D-385)" begin
         @test u_types(PID(Kp = 1.0)) == (r = Float64, y = Float64)
         @test u_types(PID(Kp = 1.0, hold = true)) ==
@@ -574,35 +599,6 @@ function test_library_controllers()
         @test maximum(abs.(getindex.(samples, 2) .- second_samples)) <= 1e-12
     end
 
-    @testset "the bang-bang loop builds with no algebraic loop and cycles between the thresholds (§5.3, §13.7)" begin
-        @test build(bang_bang_loop()) isa Build
-        @test build(bang_bang_loop(); activations = (Float64, LinearizeDual)) isa Build
-        sim = Simulation(bang_bang_loop(); Δt_frame = 1//10)
-        init!(sim, set())
-        step!(sim; t_plus = 5.0)
-        bracket_width = sim.model.deployment.localization_tol * sim.model.deployment.Δt_frame    # in time, at slope 1
-        @test 0.2 - bracket_width ≤ state(sim, "integrator") ≤ 0.8 + bracket_width
-    end
-
-    @testset "the servo loop saturates its controller, leaves the limit and settles on its reference (§13.7)" begin
-        @test build(servo_loop(true); activations = (Float64, LinearizeDual)) isa Build
-        sim = Simulation(servo_loop(true); Δt_frame = 1//100)
-        init!(sim, set())
-        # To t = 1, 2, 2.5, 4, 5, 10 and 40: the controller hits its upper limit
-        # near t = 2.04 and leaves it near t = 3.15.
-        for (t_plus, saturation) in ((1.0, Int8(0)), (1.0, Int8(0)), (0.5, Int8(1)), (1.5, Int8(0)),
-                                     (1.0, Int8(0)), (5.0, Int8(0)), (30.0, Int8(0)))
-            step!(sim; t_plus = t_plus)
-            @test state(sim, "controller") ≤ 1.2
-            @test modes(sim, "controller") === saturation
-        end
-        @test signal(sim, "plant") ≈ 1.0 atol = 1e-3
-        # Non-localized, the departure moves by up to one step.
-        non_localized_sim = Simulation(servo_loop(false); Δt_frame = 1//100)
-        init!(non_localized_sim, set())
-        step!(non_localized_sim; t_plus = 40.0)
-        @test signal(non_localized_sim, "plant") ≈ 1.0 atol = 1e-3
-    end
 
     @testset "the PID's correction against its own limits stops a single loop's windup (§13.7, D-313)" begin
         gains = (Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, u_min = -1.0, u_max = 1.0)

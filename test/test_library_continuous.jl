@@ -205,7 +205,55 @@ slow_departure_model(side, localized) =
                                           q0 = side * 1.0, localized = localized));
           local_wires = ("k/y" => "ramp/u", "ramp/y" => "li/u"))
 
+# The servo loop: a reference step, the error, a limited integrator as the
+# controller, a lag as the actuator and a lag as the plant, whose `out` leaves
+# the root.
+servo_loop(localized) =
+    Group((; reference = Step(t_step = 0.5), error = Junction{Float64, Float64, 2}(-),
+             controller = LimitedIntegrator(lower = -1.2, upper = 1.2, localized = localized),
+             actuator = FirstOrderLag(τ = 0.1), plant = FirstOrderLag(τ = 1.0));
+          local_wires = ("reference/y" => "error/in1", "plant/y" => "error/in2",
+                         "error/y" => "controller/u", "controller/out" => "actuator/u",
+                         "actuator/y" => "plant/u"),
+          output_wires = ("plant/y" => "out",))
+
 function test_library_continuous()
+    @testset "the reset model's phase bodies and its quiet boundary allocate nothing (§9.8)" begin
+        vector_limits = (lower = SVector(0, 0), upper = SVector(1, 1), x0 = SVector(0.5, 0.5))
+        for localized in (true, false),
+            (integrator, input) in ((Integrator(x0 = 0.5, reset = true), 1.0),
+                               (LimitedIntegrator(lower = 0, upper = 1, x0 = 0.5, reset = true), 1.0),
+                               (LimitedIntegrator(lower = 0, upper = 1, x0 = 0.5, reset = true, localized = false), 1.0),
+                               (Integrator(x0 = SVector(0.5, 0.5), reset = true), SVector(1.0, -1.0)),
+                               (LimitedIntegrator(; vector_limits..., reset = true), SVector(1.0, -1.0)),
+                               (LimitedIntegrator(; vector_limits..., reset = true, localized = false), SVector(1.0, -1.0)))
+            sim = Simulation(pulse_reset_model(localized; integrator = integrator, input = input); Δt_frame = 1//10)
+            bodies_allocate_nothing(sim)
+            quiet_boundaries_allocate_nothing(sim, set())
+        end
+    end
+
+    @testset "the lag models' phase bodies and their quiet boundaries allocate nothing (§9.8)" begin
+        for model in (lag_model(SVector(1.0, -1.0)), vector_lag_model())
+            @test build(model; activations = (Float64, LinearizeDual)) isa Build
+            sim = Simulation(model; Δt_frame = 1//100)
+            bodies_allocate_nothing(sim)
+            quiet_boundaries_allocate_nothing(sim, set())
+        end
+    end
+
+    @testset "the limited integrator models' phase bodies and their quiet boundaries allocate nothing (§9.8)" begin
+        for model in (servo_loop(true), servo_loop(false), vector_limited_model(true), vector_limited_model(false),
+                      double_limited_model(true), double_limited_model(false), vector_double_limited_model(true),
+                      vector_double_limited_model(false), lower_double_limited_model(true),
+                      lower_double_limited_model(false), vector_lower_double_limited_model(true),
+                      vector_lower_double_limited_model(false))
+            sim = Simulation(model; Δt_frame = 1//10)
+            bodies_allocate_nothing(sim)
+            quiet_boundaries_allocate_nothing(sim, set())
+        end
+    end
+
     @testset "the integrator integrates its input, scalar or vector, and linearizes to A = 0, B = 1 (§13.7, §7.2)" begin
         sim = Simulation(integrator_model(1.0, 2.0); Δt_frame = 1//100)
         init!(sim, set())
@@ -775,5 +823,25 @@ function test_library_continuous()
         @test state(non_localized_sim, "li").v ≈ -1.9 atol = 1e-12    # RK4 is exact on the cubic
         @test state(non_localized_sim, "li").q ≈ 0.15 - 1.95^3 / 6 + δ^2 * τ / 2 - δ^3 / 3 atol = 1e-12
         @test state(non_localized_sim, "li").v - state(localized_sim, "li").v ≈ δ^2 / 2 atol = bracket_width
+    end
+
+    @testset "the servo loop saturates its controller, leaves the limit and settles on its reference (§13.7)" begin
+        @test build(servo_loop(true); activations = (Float64, LinearizeDual)) isa Build
+        sim = Simulation(servo_loop(true); Δt_frame = 1//100)
+        init!(sim, set())
+        # To t = 1, 2, 2.5, 4, 5, 10 and 40: the controller hits its upper limit
+        # near t = 2.04 and leaves it near t = 3.15.
+        for (t_plus, saturation) in ((1.0, Int8(0)), (1.0, Int8(0)), (0.5, Int8(1)), (1.5, Int8(0)),
+                                     (1.0, Int8(0)), (5.0, Int8(0)), (30.0, Int8(0)))
+            step!(sim; t_plus = t_plus)
+            @test state(sim, "controller") ≤ 1.2
+            @test modes(sim, "controller") === saturation
+        end
+        @test signal(sim, "plant") ≈ 1.0 atol = 1e-3
+        # Non-localized, the departure moves by up to one step.
+        non_localized_sim = Simulation(servo_loop(false); Δt_frame = 1//100)
+        init!(non_localized_sim, set())
+        step!(non_localized_sim; t_plus = 40.0)
+        @test signal(non_localized_sim, "plant") ≈ 1.0 atol = 1e-3
     end
 end

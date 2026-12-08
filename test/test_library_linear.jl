@@ -7,6 +7,15 @@
 # unless given a direct term.
 two_state_system(; kwargs...) = StateSpace(A = [-1 0.5; 0 -2], B = [1 0.5; 0 1], C = [1 2; 0 1]; kwargs...)
 
+# Its discrete counterpart, a state space in `z`.
+two_state_discrete(; kwargs...) = DiscreteStateSpace(A = [0.5 0.1; 0 0.8], B = [1 0.5; 0 1], C = [1 2; 0 1]; kwargs...)
+
+# A direct term for either, every entry apart from the others.
+two_state_direct() = [1 0.5; 0.25 2]
+
+# A scalar state space's arguments, with a direct term.
+scalar_direct() = (A = [-0.5;;], B = [1.0;;], C = [1.0;;], D = [1.0;;])
+
 # A linear system under the root faces `in` and `out`.
 linear_root_model(system) =
     Group((; c = system); input_wires = ("in" => "c/u",), output_wires = ("c/y" => "out",))
@@ -23,6 +32,13 @@ lag_pair_model() =
     Group((; k = Constant(1.0), tf = lag_form(), l = FirstOrderLag(τ = 0.5));
           local_wires = ("k/y" => "tf/u", "k/y" => "l/u"))
 
+# The lead-lag driving a lag plant in a unit-feedback loop.
+lead_lag_loop() =
+    Group((; r = Constant(1.0), e = Junction{Float64, Float64, 2}(-), controller = lead_lag(),
+             plant = FirstOrderLag(τ = 1.0));
+          local_wires = ("r/y" => "e/in1", "plant/y" => "e/in2", "e/y" => "controller/u",
+                         "controller/y" => "plant/u"))
+
 # The hold of the scalar lag `1/(s + 1)` from `x0`.
 scalar_hold(; x0 = 0.0) = DiscretizedStateSpace(A = [-1.0;;], B = [1.0;;], C = [1.0;;], x0 = x0)
 
@@ -33,6 +49,39 @@ hold_pair_model(num, den, continuous; sample_times = (;)) =
           local_wires = ("k/y" => "d/u", "k/y" => "c/u"), sample_times = sample_times)
 
 function test_library_linear()
+    @testset "the discrete linear systems' phase bodies allocate nothing (§9.8)" begin
+        for model in (fed_by(Constant(1.0), scalar_hold()),
+                      fed_by(Constant(1.0), DiscretizedStateSpace(; scalar_direct()...)),
+                      fed_by(Constant(SVector(1.0, -1.0)), DiscretizedStateSpace(two_state_system())),
+                      fed_by(Constant(SVector(1.0, -1.0)), DiscretizedStateSpace(two_state_system(D = two_state_direct()))),
+                      hold_pair_model((1,), (0.5, 1), FirstOrderLag(τ = 0.5)),
+                      hold_pair_model((4,), (1, 1.2, 4), second_order()),
+                      hold_pair_model((1, 2), (1, 5), FirstOrderLag(τ = 0.5)),
+                      fed_by(Constant(1.0), DiscreteStateSpace(A = [0.5;;], B = [1.0;;], C = [1.0;;])),
+                      fed_by(Constant(1.0), DiscreteStateSpace(A = [0.5;;], B = [1.0;;], C = [1.0;;], D = [1.0;;])),
+                      fed_by(Constant(SVector(1.0, -1.0)), two_state_discrete()),
+                      fed_by(Constant(SVector(1.0, -1.0)), two_state_discrete(D = two_state_direct())),
+                      fed_by(Constant(1.0), DiscreteTransferFunction(num = (0.5,), den = (1, -0.5))),
+                      fed_by(Constant(1.0), DiscreteTransferFunction(num = (1, -0.9), den = (1, -0.5))))
+            @test build(model; activations = (Float64, LinearizeDual)) isa Build
+            sim = Simulation(model; Δt_frame = 1//10, Δt_base = 1//10)
+            bodies_allocate_nothing(sim)
+            quiet_boundaries_allocate_nothing(sim, set())
+        end
+    end
+
+    @testset "the linear systems' phase bodies and their quiet boundaries allocate nothing (§9.8)" begin
+        for model in (fed_by(Constant(SVector(1.0, -1.0)), two_state_system()),
+                      fed_by(Constant(SVector(1.0, -1.0)), two_state_system(D = two_state_direct())),
+                      feedback_loop(0.0), fed_by(Constant(1.0), StateSpace(; scalar_direct()...)),
+                      fed_by(Constant(1.0), lag_form()), lead_lag_loop())
+            @test build(model; activations = (Float64, LinearizeDual)) isa Build
+            sim = Simulation(model; Δt_frame = 1//100)
+            bodies_allocate_nothing(sim)
+            quiet_boundaries_allocate_nothing(sim, set())
+        end
+    end
+
     @testset "the state space linearizes to its own matrices at any operating point, over scalar or vector ports (§13.7, §14.10, D-313)" begin
         sim = Simulation(linear_root_model(two_state_system()); Δt_frame = 1//100)
         init!(sim, set(u = (in = SVector(1.0, -1.0),)))

@@ -41,6 +41,30 @@ discrete_reset_model(integrator, h; input = 1.0) =
                          "c/y" => "d/reset", "k/y" => "d/u"))
 
 function test_library_discrete()
+    @testset "the discrete tier's phase bodies allocate nothing (§9.8)" begin
+        for model in (fed_by(Constant(1.0), DiscreteIntegrator()), feedback_loop(DiscreteIntegrator()),
+                      discrete_limited_model(), limiter_model(0.0, 1.0),
+                      discrete_reset_model(DiscreteIntegrator(s0 = 0.5, reset = true), 1//100),
+                      discrete_reset_model(DiscreteLimitedIntegrator(lower = 0, upper = 1, s0 = 0.5, reset = true), 1//100),
+                      fed_by(Constant(SVector(1.0, -1.0)), UnitDelay(SVector(0.0, 0.0))),
+                      fed_by(Constant(SVector(1.0, -1.0)), DiscreteIntegrator(s0 = SVector(0.0, 0.0))),
+                      fed_by(Step(t_step = 0.1, before = SVector(1.0, 0.5), after = SVector(-1.0, -0.5)), DiscreteLimitedIntegrator(lower = SVector(-0.03, -0.03), upper = SVector(0.05, 0.05))),
+                      fed_by(Step(t_step = 0.1, before = SVector(0.0, 1.0), after = SVector(1.0, 0.0)), RateLimiter(rising = 2.0, falling = 5.0, s0 = SVector(0.0, 1.0))),
+                      fed_by(Step(t_step = 0.1, before = SVector(0.0, 1.0), after = SVector(1.0, 0.0)), RateLimiter(rising = SVector(2.0, 1.0), falling = SVector(5.0, 3.0), s0 = SVector(0.0, 1.0))),
+                      backlash_model(),
+                      fed_by(Step(t_step = 0.1, before = SVector(0.0, 1.0), after = SVector(1.0, 0.0)), Backlash(width = SVector(0.2, 0.4), s0 = SVector(0.0, 1.0))),
+                      discrete_reset_model(DiscreteIntegrator(s0 = SVector(0.5, 0.5), reset = true), 1//100; input = SVector(1.0, -1.0)),
+                      discrete_reset_model(DiscreteLimitedIntegrator(lower = SVector(0, 0), upper = SVector(1, 1), s0 = SVector(0.5, 0.5), reset = true), 1//100; input = SVector(1.0, -1.0)),
+                      fed_by(Constant(1.0), Delay(K = 50, v0 = 0.0)),
+                      fed_by(Constant(SVector(1.0, -1.0)), Delay(K = 50, v0 = SVector(0.0, 0.0))), window_model(50),
+                      fed_by(Constant(SVector(1.0, -1.0)), Delay(K = 50, v0 = SVector(0.0, 0.0), taps = true)))
+            @test build(model; activations = (Float64, LinearizeDual)) isa Build
+            sim = Simulation(model; Δt_frame = 1//10, Δt_base = 1//10)
+            bodies_allocate_nothing(sim)
+            quiet_boundaries_allocate_nothing(sim, set())
+        end
+    end
+
     @testset "the delay publishes its input one tick late, and `v0` first (§13.7, D-312)" begin
         sim = Simulation(delay_model(UnitDelay(-1)); Δt_frame = 1//100, Δt_base = 1//100)
         init!(sim, set())

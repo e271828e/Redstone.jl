@@ -46,7 +46,29 @@ vector_comparator_model(localized) =
 # The comparator's row of the events product.
 comparator_events(model) = only(row for row in build(model).events.components if row.path == "c")
 
+# The bang-bang loop: a relay switching an integrator's input on its output.
+bang_bang_loop() =
+    Group((; integrator = Integrator(), relay = Relay(lower = 0.2, upper = 0.8, off = 1.0, on = -1.0));
+          local_wires = ("relay/y" => "integrator/u", "integrator/y" => "relay/u"))
+
 function test_library_discontinuities()
+    @testset "the comparator models' phase bodies and their quiet boundaries allocate nothing (§9.8)" begin
+        for model in (comparator_switch_model(true), comparator_switch_model(false),
+                      vector_comparator_model(true), vector_comparator_model(false))
+            sim = Simulation(model; Δt_frame = 1//10)
+            bodies_allocate_nothing(sim)
+            quiet_boundaries_allocate_nothing(sim, set())
+        end
+    end
+
+    @testset "the relay models' phase bodies and their quiet boundaries allocate nothing (§9.8)" begin
+        for model in (bang_bang_loop(), vector_relay_model())
+            sim = Simulation(model; Δt_frame = 1//10)
+            bodies_allocate_nothing(sim)
+            quiet_boundaries_allocate_nothing(sim, set())
+        end
+    end
+
     @testset "the relay switches with hysteresis, from boundary zero on (§10.4, §10.6, D-313)" begin
         @test y_types(Relay(lower = 0.0, upper = 1.0)) == Pinned{Float64}    # D-312
         sim = Simulation(relay_model(); Δt_frame = 1//10)
@@ -190,5 +212,15 @@ function test_library_discontinuities()
             @test comparator_events(vector_comparator_model(localized)).policies ===
                   NamedTuple{(:switch_on_1, :switch_on_2, :switch_off_1, :switch_off_2)}(ntuple(_ -> policy[1 + localized], 4))
         end
+    end
+
+    @testset "the bang-bang loop builds with no algebraic loop and cycles between the thresholds (§5.3, §13.7)" begin
+        @test build(bang_bang_loop()) isa Build
+        @test build(bang_bang_loop(); activations = (Float64, LinearizeDual)) isa Build
+        sim = Simulation(bang_bang_loop(); Δt_frame = 1//10)
+        init!(sim, set())
+        step!(sim; t_plus = 5.0)
+        bracket_width = sim.model.deployment.localization_tol * sim.model.deployment.Δt_frame    # in time, at slope 1
+        @test 0.2 - bracket_width ≤ state(sim, "integrator") ≤ 0.8 + bracket_width
     end
 end

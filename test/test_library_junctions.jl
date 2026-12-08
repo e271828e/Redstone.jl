@@ -140,6 +140,33 @@ freeze_model() = Group((; p = Pendulum(), f = Freeze{Float64}());
                        output_wires = ("p/θ" => "direct", "f/y" => "frozen"))
 
 function test_library_junctions()
+    @testset "the stateless junctions' phase bodies and their quiet boundaries allocate nothing (§9.8)" begin
+        for (model, inputs) in
+                (map(model -> (model, (;)),
+                     (gate_model(Or{3}(), (true, false, true)), gate_model(And{3}(), (true, false, true)),
+                      pack_model(Pack{Float64, 2}()), unpack_model(), round_trip_model(), vector_switch_model(),
+                      flip_model(), fed_by(Constant(1.0), Freeze{Float64}()),
+                      fed_by(Constant(SVector(1.0, -1.0)), Freeze{SVector{2, Float64}}()), requested(true, "x"),
+                      fed_by(Constant(2.0), Fn{Float64}(v -> 3v - 1)), fed_by(Constant(2), Fn{Int, Float64}(Float64)),
+                      Group((; k = Constant(2), j = Junction{Int, Float64, 1}(Float64)); local_wires = ("k/y" => "j/in1",)),
+                      vector_select_model()))...,
+                 (switch_root(), (in1 = 1.0, in2 = -1.0, select = true)),
+                 (named_round_trip_root(), (h = 1.0, V = 2.0)),
+                 (select_root(), (climb = 1.0, cruise = 2.0, descent = 3.0, leg = DESCENT)),
+                 (course_model(), (a = 1.5,)),
+                 (course_model(Fn{Course{Float64}, Pinned{Course{Float64}}}(strip_partials)), (a = 1.5,)),
+                 (nested_course_model(), (a = 1.5,)))
+            sim = Simulation(model; Δt_frame = 1//10)
+            bodies_allocate_nothing(sim)
+            quiet_boundaries_allocate_nothing(sim, set(u = inputs))
+        end
+    end
+
+    @testset "the sum model's phase bodies allocate nothing (§9.8)" begin
+        sim = Simulation(sum_model(); Δt_frame = 1//100, Δt_base = 1//100)
+        bodies_allocate_nothing(sim)
+    end
+
     @testset "the junction's arity and port types come from its type (§13.7, D-311)" begin
         @test u_types(Or{3}()) == (in1 = Bool, in2 = Bool, in3 = Bool)
         @test y_types(Or{3}()) == Bool

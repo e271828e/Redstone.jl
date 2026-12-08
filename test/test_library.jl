@@ -1,9 +1,8 @@
 # --- the standard component library as a whole (§13.7) -------------------------
-# The allocation checks over every group's models and the library-wide sweeps:
-# the keyword constructors, the shadowing check and the rig. Each group's own
-# tests are in `test_library_<group>.jl`, and the models built there are used
-# here by name, as is test_build.jl's `requested`. The helpers below serve more
-# than one group's tests, or the allocation checks alone.
+# The library-wide sweeps: the keyword constructors, the shadowing check and the
+# rig. Each group's own tests are in `test_library_<group>.jl`, its allocation
+# checks among them, and the models built there are used here by name. The
+# helpers below serve more than one group's tests.
 
 # A component fed by a source, under the given rates.
 fed_by(src, c; sample_times = (;)) =
@@ -13,15 +12,6 @@ fed_by(src, c; sample_times = (;)) =
 held_reset_model(integrator, value) =
     Group((; k = Constant(value), r = Constant(true), i = integrator); local_wires = ("k/y" => "i/u", "r/y" => "i/reset"))
 
-# Its discrete counterpart, a state space in `z`.
-two_state_discrete(; kwargs...) = DiscreteStateSpace(A = [0.5 0.1; 0 0.8], B = [1 0.5; 0 1], C = [1 2; 0 1]; kwargs...)
-
-# A direct term for either, every entry apart from the others.
-two_state_direct() = [1 0.5; 0.25 2]
-
-# A scalar state space's arguments, with a direct term.
-scalar_direct() = (A = [-0.5;;], B = [1.0;;], C = [1.0;;], D = [1.0;;])
-
 # A unit-feedback loop through a difference junction around a scalar linear
 # system, or around a scalar state space whose direct term is `D`.
 feedback_loop(plant) =
@@ -29,170 +19,7 @@ feedback_loop(plant) =
           local_wires = ("r/y" => "e/in1", "p/y" => "e/in2", "e/y" => "p/u"))
 feedback_loop(D::Real) = feedback_loop(StateSpace(A = [-1.0;;], B = [1.0;;], C = [1.0;;], D = [D;;]))
 
-# The lead-lag driving a lag plant in a unit-feedback loop.
-lead_lag_loop() =
-    Group((; r = Constant(1.0), e = Junction{Float64, Float64, 2}(-), controller = lead_lag(),
-             plant = FirstOrderLag(τ = 1.0));
-          local_wires = ("r/y" => "e/in1", "plant/y" => "e/in2", "e/y" => "controller/u",
-                         "controller/y" => "plant/u"))
-
-# `vector_pid_loop` with hold and tracking: `v` is the plant's output, both codes
-# are zero, and channel 1 is engaged while channel 2 is not.
-vector_standby_loop(component_type = PID; plant = Integrator(x0 = SVector(0.0, 0.0))) = Group((
-        reference = Step(t_step = 0.5, before = SVector(0.0, 0.0), after = SVector(5.0, 3.0)),
-        controller = component_type(; map(SVector, pid_gain_sets()...)..., hold = true, tracking = true),
-        free = Constant(SVector{2, Int8}(0, 0)), engaged = Constant(SVector(true, false)), plant = plant);
-      local_wires = ("reference/y" => "controller/r", "plant/y" => "controller/y", "plant/y" => "controller/v",
-                     "free/y" => "controller/saturation", "engaged/y" => "controller/engaged",
-                     "controller/u" => "plant/u"))
-
 function test_library()
-    @testset "the stateless components' phase bodies and their quiet boundaries allocate nothing (§9.8)" begin
-        for (model, inputs) in
-                (map(model -> (model, (;)),
-                     (gate_model(Or{3}(), (true, false, true)), gate_model(And{3}(), (true, false, true)),
-                      pack_model(Pack{Float64, 2}()), unpack_model(), round_trip_model(),
-                      vector_switch_model(), fed_by(Source(sin), Integrator()),
-                      fed_by(Source(t -> 2 * sin(t)), Integrator()), vector_source_model(), flip_model(),
-                      fed_by(Constant(1.0), Freeze{Float64}()),
-                      fed_by(Constant(SVector(1.0, -1.0)), Freeze{SVector{2, Float64}}()),
-                      requested(true, "x"), fed_by(Constant(2.0), Fn{Float64}(v -> 3v - 1)),
-                      fed_by(Constant(2), Fn{Int, Float64}(Float64)),
-                      Group((; k = Constant(2), j = Junction{Int, Float64, 1}(Float64)); local_wires = ("k/y" => "j/in1",)),
-                      vector_select_model()))...,
-                 (switch_root(), (in1 = 1.0, in2 = -1.0, select = true)),
-                 (named_round_trip_root(), (h = 1.0, V = 2.0)),
-                 (select_root(), (climb = 1.0, cruise = 2.0, descent = 3.0, leg = DESCENT)),
-                 (course_model(), (a = 1.5,)),
-                 (course_model(Fn{Course{Float64}, Pinned{Course{Float64}}}(strip_partials)), (a = 1.5,)),
-                 (nested_course_model(), (a = 1.5,)))
-            sim = Simulation(model; Δt_frame = 1//10)
-            bodies_allocate_nothing(sim)
-            quiet_boundaries_allocate_nothing(sim, set(u = inputs))
-        end
-    end
-
-    @testset "the discrete tier's phase bodies allocate nothing (§9.8)" begin
-        standby_pid = DiscretePID(Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 0.1, hold = true, tracking = true)
-        for (model, inputs) in
-                (map(model -> (model, (;)),
-                     (fed_by(Constant(1.0), DiscreteIntegrator()), feedback_loop(DiscreteIntegrator()),
-                      discrete_limited_model(), limiter_model(0.0, 1.0),
-                      discrete_reset_model(DiscreteIntegrator(s0 = 0.5, reset = true), 1//100),
-                      discrete_reset_model(DiscreteLimitedIntegrator(lower = 0, upper = 1, s0 = 0.5, reset = true), 1//100),
-                      fed_by(Constant(SVector(1.0, -1.0)), UnitDelay(SVector(0.0, 0.0))),
-                      fed_by(Constant(SVector(1.0, -1.0)), DiscreteIntegrator(s0 = SVector(0.0, 0.0))),
-                      fed_by(Step(t_step = 0.1, before = SVector(1.0, 0.5), after = SVector(-1.0, -0.5)),
-                             DiscreteLimitedIntegrator(lower = SVector(-0.03, -0.03), upper = SVector(0.05, 0.05))),
-                      fed_by(Step(t_step = 0.1, before = SVector(0.0, 1.0), after = SVector(1.0, 0.0)),
-                             RateLimiter(rising = 2.0, falling = 5.0, s0 = SVector(0.0, 1.0))),
-                      fed_by(Step(t_step = 0.1, before = SVector(0.0, 1.0), after = SVector(1.0, 0.0)),
-                             RateLimiter(rising = SVector(2.0, 1.0), falling = SVector(5.0, 3.0), s0 = SVector(0.0, 1.0))),
-                      backlash_model(),
-                      fed_by(Step(t_step = 0.1, before = SVector(0.0, 1.0), after = SVector(1.0, 0.0)),
-                             Backlash(width = SVector(0.2, 0.4), s0 = SVector(0.0, 1.0))),
-                      discrete_reset_model(DiscreteIntegrator(s0 = SVector(0.5, 0.5), reset = true), 1//100;
-                                           input = SVector(1.0, -1.0)),
-                      discrete_reset_model(DiscreteLimitedIntegrator(lower = SVector(0, 0), upper = SVector(1, 1),
-                                                                     s0 = SVector(0.5, 0.5), reset = true), 1//100;
-                                           input = SVector(1.0, -1.0)),
-                      fed_by(Constant(1.0), Delay(K = 50, v0 = 0.0)),
-                      fed_by(Constant(SVector(1.0, -1.0)), Delay(K = 50, v0 = SVector(0.0, 0.0))),
-                      window_model(50),
-                      fed_by(Constant(SVector(1.0, -1.0)), Delay(K = 50, v0 = SVector(0.0, 0.0), taps = true)),
-                      fed_by(Constant(1.0), scalar_hold()),
-                      fed_by(Constant(1.0), DiscretizedStateSpace(; scalar_direct()...)),
-                      fed_by(Constant(SVector(1.0, -1.0)), DiscretizedStateSpace(two_state_system())),
-                      fed_by(Constant(SVector(1.0, -1.0)), DiscretizedStateSpace(two_state_system(D = two_state_direct()))),
-                      hold_pair_model((1,), (0.5, 1), FirstOrderLag(τ = 0.5)),
-                      hold_pair_model((4,), (1, 1.2, 4), second_order()),
-                      hold_pair_model((1, 2), (1, 5), FirstOrderLag(τ = 0.5)),
-                      fed_by(Constant(1.0), DiscreteStateSpace(A = [0.5;;], B = [1.0;;], C = [1.0;;])),
-                      fed_by(Constant(1.0), DiscreteStateSpace(A = [0.5;;], B = [1.0;;], C = [1.0;;], D = [1.0;;])),
-                      fed_by(Constant(SVector(1.0, -1.0)), two_state_discrete()),
-                      fed_by(Constant(SVector(1.0, -1.0)), two_state_discrete(D = two_state_direct())),
-                      fed_by(Constant(1.0), DiscreteTransferFunction(num = (0.5,), den = (1, -0.5))),
-                      fed_by(Constant(1.0), DiscreteTransferFunction(num = (1, -0.9), den = (1, -0.5))),
-                      pid_single_loop(DiscretePID(Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 1.0,
-                                                  u_min = -1.0, u_max = 1.0)),
-                      vector_pid_loop(DiscretePID; plant = DiscreteIntegrator(s0 = SVector(0.0, 0.0))),
-                      vector_standby_loop(DiscretePID; plant = DiscreteIntegrator(s0 = SVector(0.0, 0.0))),
-                      pid_cascade(DiscretePID(Kp = 0.5, Ki = 0.1, Tt = 2.0, hold = true, tracking = true);
-                                  hold = true, tracking = true),
-                      discrete_pid_cascade(hold = true),
-                      tracker_loop(DiscreteLQRTracker(; tracker_loop_gains()...)),
-                      noise_model(GaussianWhiteNoise(seed = 42, σ = 1.0)),
-                      noise_model(GaussianWhiteNoise(seed = 7, μ = SVector(1.0, -1.0), σ = SVector(1.0, 2.0)))))...,
-                 (standby_siblings(standby_pid, standby_pid, DiscreteIntegrator(); delay = true), (mode = false,)),
-                 (tracker_cascade(), (mode = false,)))
-            @test build(model; activations = (Float64, LinearizeDual)) isa Build
-            sim = Simulation(model; Δt_frame = 1//10, Δt_base = 1//10)
-            bodies_allocate_nothing(sim)
-            quiet_boundaries_allocate_nothing(sim, set(u = inputs))
-        end
-    end
-
-    @testset "the sum model's phase bodies allocate nothing (§9.8)" begin
-        sim = Simulation(sum_model(); Δt_frame = 1//100, Δt_base = 1//100)
-        bodies_allocate_nothing(sim)
-    end
-
-    @testset "the reset model's phase bodies and its quiet boundary allocate nothing (§9.8)" begin
-        vector_limits = (lower = SVector(0, 0), upper = SVector(1, 1), x0 = SVector(0.5, 0.5))
-        for localized in (true, false),
-            (integrator, input) in ((Integrator(x0 = 0.5, reset = true), 1.0),
-                               (LimitedIntegrator(lower = 0, upper = 1, x0 = 0.5, reset = true), 1.0),
-                               (LimitedIntegrator(lower = 0, upper = 1, x0 = 0.5, reset = true, localized = false), 1.0),
-                               (Integrator(x0 = SVector(0.5, 0.5), reset = true), SVector(1.0, -1.0)),
-                               (LimitedIntegrator(; vector_limits..., reset = true), SVector(1.0, -1.0)),
-                               (LimitedIntegrator(; vector_limits..., reset = true, localized = false), SVector(1.0, -1.0)))
-            sim = Simulation(pulse_reset_model(localized; integrator = integrator, input = input); Δt_frame = 1//10)
-            bodies_allocate_nothing(sim)
-            quiet_boundaries_allocate_nothing(sim, set())
-        end
-    end
-
-    @testset "the linear systems' phase bodies and their quiet boundaries allocate nothing (§9.8)" begin
-        for model in (fed_by(Constant(SVector(1.0, -1.0)), two_state_system()),
-                      fed_by(Constant(SVector(1.0, -1.0)), two_state_system(D = two_state_direct())),
-                      feedback_loop(0.0), fed_by(Constant(1.0), StateSpace(; scalar_direct()...)),
-                      fed_by(Constant(1.0), lag_form()), lead_lag_loop(), lag_model(SVector(1.0, -1.0)),
-                      vector_lag_model())
-            @test build(model; activations = (Float64, LinearizeDual)) isa Build
-            sim = Simulation(model; Δt_frame = 1//100)
-            bodies_allocate_nothing(sim)
-            quiet_boundaries_allocate_nothing(sim, set())
-        end
-    end
-
-    @testset "the step model's phase bodies and its quiet boundary allocate nothing (§9.8)" begin
-        for localized in (true, false), (before, after) in ((0.0, 1.0), (SVector(0.0, 0.0), SVector(1.0, -1.0)))
-            source = Step(t_step = 0.25, before = before, after = after, localized = localized)
-            sim = Simulation(step_model(source; x0 = zero(before)); Δt_frame = 1//10)
-            bodies_allocate_nothing(sim)
-            quiet_boundaries_allocate_nothing(sim, set())
-        end
-    end
-
-    @testset "the sequence model's phase bodies and its quiet boundary allocate nothing (§9.8)" begin
-        for localized in (true, false),
-            levels in ((0.0, 1.0, -1.0, 2.0), (SVector(0.0, 0.0), SVector(1.0, -1.0), SVector(-1.0, 1.0), SVector(2.0, 0.0)))
-            sequence = Sequence(times = (0.25, 0.45, 0.75), values = levels, localized = localized)
-            sim = Simulation(step_model(sequence; x0 = zero(first(levels))); Δt_frame = 1//10)
-            bodies_allocate_nothing(sim)
-            quiet_boundaries_allocate_nothing(sim, set())
-        end
-    end
-
-    @testset "the comparator models' phase bodies and their quiet boundaries allocate nothing (§9.8)" begin
-        for model in (comparator_switch_model(true), comparator_switch_model(false),
-                      vector_comparator_model(true), vector_comparator_model(false))
-            sim = Simulation(model; Δt_frame = 1//10)
-            bodies_allocate_nothing(sim)
-            quiet_boundaries_allocate_nothing(sim, set())
-        end
-    end
-
     @testset "every keyword constructor builds a `Float64` component from integer keywords, and a flag keyword or a misfit shape refuses one (§7.2)" begin
         @test Integrator(x0 = 1) isa Integrator{Float64}
         @test Integrator(x0 = 1) isa Integrator{Float64, false}
@@ -386,26 +213,6 @@ function test_library()
         @test DiscreteIntegrator(s0 = 1.5f0).s0 === 1.5
         @test Delay(K = 1, v0 = 1.5f0).v0 === 1.5
         @test Relay(lower = 0f0, upper = 1f0) isa Relay{Float64}
-    end
-
-    @testset "the loops' phase bodies and their quiet boundaries allocate nothing (§9.8)" begin
-        for model in (servo_loop(true), servo_loop(false), bang_bang_loop(),
-                      vector_limited_model(true), vector_limited_model(false), vector_relay_model(),
-                      double_limited_model(true), double_limited_model(false),
-                      vector_double_limited_model(true), vector_double_limited_model(false),
-                      lower_double_limited_model(true), lower_double_limited_model(false),
-                      vector_lower_double_limited_model(true), vector_lower_double_limited_model(false),
-                      pid_single_loop(pid_controller(false, false)), vector_pid_loop(), vector_standby_loop(),
-                      scheduled_pid_loop(), pid_single_loop(pid_assembly(Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 1.0,
-                                                   u_min = -1.0, u_max = 1.0)),
-                      pid_servo_loop(PID(Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 1.0, tracking = true)),
-                      pid_cascade(PID(Kp = 0.5, Ki = 0.1, Tt = 2.0, hold = true, tracking = true);
-                                  hold = true, tracking = true),
-                      tracker_loop(LQRTracker(; tracker_loop_gains()...)))
-            sim = Simulation(model; Δt_frame = 1//10)
-            bodies_allocate_nothing(sim)
-            quiet_boundaries_allocate_nothing(sim, set())
-        end
     end
 
     @testset "every library component passes the shadowing check from its own module (§8.1, D-246, D-313)" begin
