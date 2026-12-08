@@ -150,7 +150,7 @@ function test_bindings()
         b = TableBinding(; (Symbol(:c, i) => (face = "f$i",) for i in 1:64)...)
         datum = NamedTuple{ntuple(i -> Symbol(:c, i), 64)}(ntuple(i -> 0.1i, 64))
         @test map_input(datum, b)[64] == ("f64" => 0.1 * 64)
-        @test @ballocated(map_input($datum, $b)) == 0
+        @test allocated_bytes(map_input, datum, b) == 0
         @test isconcretetype(only(Base.return_types(map_input, (typeof(datum), typeof(b)))))
         # §11.6's own table, whose entries differ in shape: each channel's entry
         # is read by a fixed field, never looked up by a runtime name.
@@ -158,7 +158,8 @@ function test_bindings()
                                        throttle = (face = "throttle",),
                                        trigger = (face = "brake_count",))
         example_datum = (; stick_y = 0.4, throttle = 0.7, trigger = 3)
-        @test @ballocated(map_input($example_datum, $example_binding)) == 0
+        map_input(example_datum, example_binding)
+        @test allocated_bytes(map_input, example_datum, example_binding) == 0
     end
 
     @testset "the loop idiom end to end: poll → map_input(binding(handle)) → stage! (§11.6)" begin
@@ -169,7 +170,9 @@ function test_bindings()
         @test handle === sim.plane.roster[1].handle
         # The handle's type carries its binding's, so the idiom's call is static
         # and allocates nothing.
-        @test @ballocated(map_input($(dev.datum), binding($handle))) == 0
+        idiom = (datum, handle) -> map_input(datum, binding(handle))
+        idiom(dev.datum, handle)
+        @test allocated_bytes(idiom, dev.datum, handle) == 0
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         run_to_device_stop!(sim)                 # ends by the device's stop, past its observed apply
         @test signal(sim, "", :a) ≈ 0.5            # (0.55 − 0.1) / 0.9: conditioned at staging
