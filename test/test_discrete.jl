@@ -1146,14 +1146,15 @@ function discrete_deployment()
         for name in (:sweep_1, :sweep_2, :rhs, :ticks)
             body = bodies[name]
             body(); body(1); body(2)
-            @test @ballocated($body()) == 0
-            @test @ballocated($body(2)) == 0             # a boundary where gates split
+            @test allocated_bytes(body) == 0
+            @test allocated_bytes(body, 2) == 0             # a boundary where gates split
         end
         sim2 = Simulation(SampledLoop(; ctl_rate = Relative(2)); Δt_frame = 1//200, Δt_base = 1//100)
         init!(sim2, set(u = (ref = 0.0,)))
-        @test @ballocated(integrate!($sim2, 0.005)) == 0
-        @test @ballocated(offtick_boundary!($sim2)) == 0
-        @test @ballocated(boundary!($sim2, 3)) == 0
+        integrate!(sim2, 0.005); offtick_boundary!(sim2); boundary!(sim2, 3)
+        @test allocated_bytes(integrate!, sim2, 0.005) == 0
+        @test allocated_bytes(offtick_boundary!, sim2) == 0
+        @test allocated_bytes(boundary!, sim2, 3) == 0
     end
 
     @testset "an overlaid store is the next tick's state, its held cell kept until then (§12.6, §14.5, D-273, D-429)" begin
