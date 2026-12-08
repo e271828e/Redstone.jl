@@ -35,3 +35,9 @@ build. The analysis should assess:
   rebuilds every batch dynamically (`_normalize`), at any width. The
   collection trigger is process-wide, so the analysis counts this beside
   publication's garbage.
+- **Diagnostic records.** A report copies its writer's ring and appends
+  the record, and the loop drains the ring at every publication. A
+  diagnostic reported in every frame therefore allocates a record a frame.
+  A run held at the step floor does so through `StepFloor`, at 224 B and
+  up in `test_stepper.jl`'s rig. The finding is in item 3 of
+  `roadmap_test_suite.md`.

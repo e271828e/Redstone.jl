@@ -527,9 +527,10 @@ the floor in every frame, and each frame reports one `StepFloor` through
 `_report_floor!` and `report_cell!`, which copies the cell's ring and
 appends the record until the ring holds `DIAG_RING` entries, 16. Nothing
 drains a standalone model's ring. The probe is `stepper_frames.jl`. The
-test now reads the eight frames past the ring's fill, by R20. Open with
-the user: whether a run held at the floor, whose ring the loop drains at
-every frame, may allocate a record a frame.
+test now reads the eight frames past the ring's fill, by R20. In a
+simulation the loop drains the ring at every frame, so a run held at the
+floor allocates a record a frame. `roadmap_publication_garbage.md` lists
+that among what its analysis assesses.
 
 **Left**, in order:
 
@@ -607,9 +608,6 @@ Each names the item that needs it ruled.
 - **How the four sites of `examples/test` are spelled**, which cannot
   reach `test/utils.jl`: the plain `@allocated` on a phase body, or a copy
   of the helpers. Item 3, at their commit.
-- **Whether a run held at the floor may allocate a warning's record a
-  frame**, which item 3's finding on `test_stepper.jl` raises. It may
-  belong with `pending.md`'s bullet on publication's garbage.
 - **How the nine testsets divide** among the group files, which R7
   promises. Item 3, after the trial's figures.
 - **Whether the `Dual` loop lands within item 3**, as its own commit by
