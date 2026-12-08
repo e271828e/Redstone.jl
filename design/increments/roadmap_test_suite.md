@@ -230,6 +230,20 @@ canary pins the keyword read, a rise of one assertion. Rejected: a small
 function at each of the three keyword sites, which names a wrapper for a
 call the reader wants to see.
 
+**R22. The examples read a phase body with the plain `@allocated`.**
+`examples/` is a second package and cannot reach `test/utils.jl`. Its four
+sites all read a phase body, which writes its stores and returns nothing,
+so the macro has no unused result to lose, and a comment at the first site
+says so. This is also the recipe the user guide owes, shown at work. The
+rule against the bare macro is `test/`'s, where sites read calls of every
+kind. Rejected: a copy of the helpers in `examples/test/utils.jl`, which
+no canary would pin and no user has.
+
+**R23. §9.7 names `@allocated`.** The spec wrote `@ballocated` three times
+there, once as the code block for what CI asserts, where §9.8 already wrote
+`@allocated`. The three now agree with §9.8, as `f4e0b702`. The claim is
+unchanged. `log.md` keeps the name in the entries that decided it.
+
 ## Item 1: the parallel runner
 
 Built, reviewed and pushed on 2026-12-07 as `fcc6aa37` and `27d236b1`. The
@@ -336,8 +350,9 @@ four workers, against 476 to 488 s before the split, and 346 s at six.
 
 ## Item 3: the allocation checks
 
-R14 to R21 rule the reading, the scope, the method, the form, the
-helpers, one test's reading and the `setup` sites. The state is at the section's end. The facts are in the report's
+R14 to R23 rule the reading, the scope, the method, the form, the
+helpers, one test's reading, the `setup` sites, the examples' form and the
+spec's wording. The state is at the section's end. The facts are in the report's
 section 4. The 24
 allocation testsets take 218 s, and 174 s of that is `@ballocated`
 sampling at its default budget. The library's testsets in the report's
@@ -532,10 +547,15 @@ simulation the loop drains the ring at every frame, so a run held at the
 floor allocates a record a frame. `roadmap_publication_garbage.md` lists
 that among what its analysis assesses.
 
+The examples' four sites follow by R22 as `44fd80fa`, with BenchmarkTools
+out of `examples/test`, and `f526d6c2` takes it out of `test/`. The
+workspace's manifest is resolved again. The examples' runner passed at 344
+of 344, the gate at 12316 in 384 s beside another session's run, and the
+root `Pkg.test()` at 12316. No site in either package reads through
+BenchmarkTools now.
+
 **Left**, in order:
 
-- the four sites of `examples/test`, whose form the user is ruling;
-- BenchmarkTools out of both test environments;
 - the division of the nine testsets among the group files, by R7;
 - the `Dual` loop, by R17.
 
@@ -605,9 +625,6 @@ Each names the item that needs it ruled.
   392 s at four, on one run each and with no memory sample. The default is
   bound by memory at 4 GiB a worker, which gives four here and on CI. After
   item 3, which changes the floor again.
-- **How the four sites of `examples/test` are spelled**, which cannot
-  reach `test/utils.jl`: the plain `@allocated` on a phase body, or a copy
-  of the helpers. Item 3, at their commit.
 - **How the nine testsets divide** among the group files, which R7
   promises. Item 3, after the trial's figures.
 - **Whether the `Dual` loop lands within item 3**, as its own commit by
