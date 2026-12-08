@@ -3,7 +3,7 @@
 # level, for `code_rules.md`'s local-scope reason. With no arguments every file runs;
 # with names, `longitudinal`, only those.
 
-using Test, LinearAlgebra, BenchmarkTools
+using Test, LinearAlgebra
 using Statistics: std, cor
 using Redstone, RedstoneExamples
 import Redstone: Build, ProbeDual, Simulation, build, init!, run!, step!, stage!, trim!, linearize, state, modes,

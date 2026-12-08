@@ -980,11 +980,13 @@ end
 
     @testset "the approach's phase bodies allocate nothing (§9.8)" begin
         bodies = phase_bodies(Simulation(approach(solution); loop_deployment...))
+        # A phase body writes its stores and returns nothing, so `@allocated`
+        # reads it true: it has no unused result for the compiler to delete.
         for name in (:sweep_1, :sweep_2, :rhs, :ticks)
             body = bodies[name]
             body(); body(0)
-            @test @ballocated($body()) == 0
-            @test @ballocated($body(1)) == 0
+            @test @allocated(body()) == 0
+            @test @allocated(body(1)) == 0
         end
     end
 
@@ -993,8 +995,8 @@ end
         for name in (:sweep_1, :sweep_2, :rhs, :ticks)
             body = bodies[name]
             body(); body(0)
-            @test @ballocated($body()) == 0
-            @test @ballocated($body(1)) == 0
+            @test @allocated(body()) == 0
+            @test @allocated(body(1)) == 0
         end
     end
 end
