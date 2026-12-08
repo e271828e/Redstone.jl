@@ -11,6 +11,9 @@ function test_executor()
         cell(x) = Ref(x)                                # allocates its result and nothing else
         cell(1.0)
         @test allocated_bytes(cell, 1.0) == 16
+        scaled_cell(x; scale = 1.0) = Ref(scale * x)    # the same behind a keyword
+        scaled_cell(1.0; scale = 2.0)
+        @test allocated_bytes(scaled_cell, 1.0; scale = 2.0) == 16
         @test allocated_bytes(+, 1.0, 2.0) == 0         # a clean call that returns a value
     end
 

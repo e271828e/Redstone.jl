@@ -100,12 +100,14 @@ end
 # The bytes one call allocates, read once, with the call's result kept (§9.8).
 # `@allocated` alone drops the result, and the compiler then deletes a call that
 # does nothing but allocate it, which reads 0. So the macro measures
-# `keep_result`, and no test writes it bare. The caller warms the call up. A
-# type as the callee or as an argument arrives unspecialized and reads the boxes
-# of a dynamic call, so a site wraps such a call in a function.
-@noinline keep_result(f::F, args::Vararg{Any,N}) where {F,N} =
-    (Base.donotdelete(@noinline f(args...)); nothing)
-allocated_bytes(f::F, args::Vararg{Any,N}) where {F,N} = @allocated keep_result(f, args...)
+# `keep_result`, and no test writes it bare. Keywords are passed on to the call.
+# The caller warms the call up. A type as the callee or as an argument arrives
+# unspecialized and reads the boxes of a dynamic call, so a site wraps such a
+# call in a function.
+@noinline keep_result(f::F, args::Vararg{Any,N}; kwargs...) where {F,N} =
+    (Base.donotdelete(@noinline f(args...; kwargs...)); nothing)
+allocated_bytes(f::F, args::Vararg{Any,N}; kwargs...) where {F,N} =
+    @allocated keep_result(f, args...; kwargs...)
 
 # The four blocks' bodies allocate nothing, in both arities (§9.8).
 function bodies_allocate_nothing(sim)
