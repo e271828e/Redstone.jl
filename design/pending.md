@@ -23,8 +23,8 @@ item changes what the spec says, the spec edit is part of the item.
   rulings, checks and figures in the roadmap's item 2. Next is the
   allocation checks' rework, ruled as R14 to R17 of the roadmap. Its trial
   is run, with the figures in the roadmap's item 3 and the worktree and
-  probes named there. The form's ruling is next, then the library's
-  commit. Pruning file by file follows.
+  probes named there, and the form is ruled as R18. The library's commit
+  is next, its diff shown to the user first. Pruning file by file follows.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
@@ -83,6 +83,14 @@ item changes what the spec says, the spec edit is part of the item.
 - **The user guide and the API reference.** The reference is the Documenter
   build under `docs/`, deployed from master and already live over the
   current docstrings. The guide grows from the tutorial and the companions.
+  It owes a recipe for checking that a user's component allocates nothing,
+  neutral on the tool: bind a phase body to a name and read a plain call
+  on it, interpolated with `$` under BenchmarkTools. It says why a bare
+  stage call is not what to read, since `@allocated` reads 0 on a stage
+  that allocates only its result, and why a field read inside the
+  expression reads bytes on a clean body. The tutorial does not carry it.
+  The readings are in item 3 of
+  `design/increments/roadmap_test_suite.md`.
 
 ## Unordered
 

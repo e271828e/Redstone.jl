@@ -189,6 +189,20 @@ did for the split. The loop of `pending.md`'s unordered bullet is its own
 commit with a stated rise. Whether it lands within item 3 waits for the
 trial's price.
 
+**R18. The form is `@allocated`, through one function that keeps the
+result.** The function sits in `test/utils.jl`. It calls without inlining,
+hands the result to `Base.donotdelete`, and is itself what `@allocated`
+measures. No test writes the bare macro, and `rules/code_rules.md` takes
+that rule with the form's first commit. A canary testset pins the function
+on a call that only allocates its result and on a clean call that returns a
+value. It is its own commit with a stated rise of two assertions.
+BenchmarkTools leaves both test environments with the last site. A user of
+the framework reads with the tool of their choice, and the user guide owes
+them the recipe, by its bullet in `pending.md`. Rejected: `@ballocated` at
+one sample, which keeps the result by itself and needs no canary, at 7 s
+more on `library` and a dependency kept; the bare macro, which reads 0 on a
+call that only allocates its result.
+
 ## Item 1: the parallel runner
 
 Built, reviewed and pushed on 2026-12-07 as `fcc6aa37` and `27d236b1`. The
@@ -295,8 +309,8 @@ four workers, against 476 to 488 s before the split, and 346 s at six.
 
 ## Item 3: the allocation checks
 
-R14 to R17 rule the reading, the scope and the method. The form waits for
-the trial. The facts are in the report's section 4. The 24
+R14 to R18 rule the reading, the scope, the method and the form. The facts
+are in the report's section 4. The 24
 allocation testsets take 218 s, and 174 s of that is `@ballocated`
 sampling at its default budget. The library's testsets in the report's
 table take 161 s of the 218.
@@ -385,6 +399,16 @@ What each form reads on a body whose allocation is known, in bytes:
 - `@allocated` read true on every call it wraps in a closure: a keyword, a
   field read for an argument, and a local reassigned before the call.
 - The last row confirms that both counters are process-wide.
+- At default flags the fourth row is the shape of a stage, a pure function
+  that returns its outputs. On `f(x) = [x, 2x]`, a `Vector` where an
+  `SVector` was meant, `@allocated f(1.0)` reads 0 inside a function and at
+  global scope, and `@ballocated` reads 80.
+- At global scope either tool reads bytes on a clean phase body when the
+  expression holds an untyped read. With `bodies` and `rhs = bodies.rhs`
+  global, `@allocated bodies.rhs()` and `@ballocated bodies.rhs()` read 96,
+  and `@allocated rhs()` and `@ballocated $rhs()` read 0. A plain call
+  under `@allocated` passes its arguments through a function, as `$` does:
+  `@allocated add(x)` reads 0 where `@ballocated add(x)` reads 16.
 
 The library file, through the driver and under the gate's flags:
 
@@ -478,12 +502,13 @@ Each names the item that needs it ruled.
   392 s at four, on one run each and with no memory sample. The default is
   bound by memory at 4 GiB a worker, which gives four here and on CI. After
   item 3, which changes the floor again.
-- **The allocation check's form**, `@ballocated` at one sample or
-  `@allocated`. Item 3, after its trial.
 - **One helper for the allocation testsets' repeated block**, the lines
   that each of `test_library.jl`'s nine testsets repeats and four other
   files hold too. The user leans to adding it, and the trial shows its
-  shape. Item 3.
+  shape. Item 3, on the diff of the library's commit.
+- **How the 15 sites with a `setup` and the four of `examples/test` are
+  spelled** under R18. The first need a closure for a keyword call, and the
+  second cannot reach `test/utils.jl`. Item 3, at their commits.
 - **How the nine testsets divide** among the group files, which R7
   promises. Item 3, after the trial's figures.
 - **Whether the `Dual` loop lands within item 3**, as its own commit by
