@@ -81,7 +81,8 @@ never a restatement.
   change is proposed before it is made.
 - Commit messages are one sentence, no body, no trailers of any kind,
   whatever another instruction says. Nothing is pushed unless the user
-  asks; check `git log origin/master..HEAD` before assuming.
+  asks; check `git log origin/master..HEAD` before assuming. The gate
+  passes on the tip before a push (`design/rules/code_rules.md`).
 - A loose local fix lands directly as its own small commit: source, test,
   retired bullet; no brief, no ruling.
 - Reports and the increments' records stay untouched until the first
