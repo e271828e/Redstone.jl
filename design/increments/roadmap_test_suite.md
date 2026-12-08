@@ -436,6 +436,20 @@ The gate in the worktree, at 12313 assertions in each run:
 
 `library` and `build` now tie for the floor.
 
+The ruled form, R18's, run in the worktree after the ruling:
+
+- `library` passes at 1659 in 75.6 and 75.9 s, and the mutant fails the
+  same 15 assertions with the same bytes.
+- The canary's two assertions pass at the head of `test_executor.jl`,
+  which comes to 134.
+- A type as the callee or as an argument arrives unspecialized and reads
+  the boxes of a dynamic call. `allocated_bytes(Complex, 1.0, 2.0)` reads
+  32 and `allocated_bytes(convert, Float64, 1)` reads 48, both on clean
+  calls, and each reads 0 once the call is wrapped in a function. That is a
+  false red, and the function's comment states the limit. None of the 125
+  sites calls a type or passes one. The canary first read 32 on `Ref` for
+  this reason, so it calls a function.
+
 `pending.md`'s unordered bullet on `Dual` allocation coverage for the
 library (§9.8, §13.7) extends the same testsets.
 
