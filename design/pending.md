@@ -20,19 +20,14 @@ item changes what the spec says, the spec edit is part of the item.
   verified and pushed, and CI passed on Linux and Windows. Its record is
   `design/increments/20261206_parallel_runner/notes_parallel_runner.md`.
   The library's split is landed as `e35f7fe1` and `6ddf1699`, with its
-  rulings, checks and figures in the roadmap's item 2. Next is the
-  allocation checks' rework, ruled as R14 to R17 of the roadmap. Its trial
-  is run, with the figures in the roadmap's item 3 and the worktree and
-  probes named there, and the form is ruled as R18. The library's sites
-  are converted as `587981dd` and the canary is `0110e30c`, with the gate
-  at 12315. The eleven files with no `setup` site are converted, from
-  `1b3dbdbd` to `ca92188f`, and the six with one from `ba7a443e` to
-  `30f340a9`, and the examples' four as `44fd80fa`. BenchmarkTools is
-  out of both test environments, as `f526d6c2`, with the gate at 12316.
-  One finding on `test_stepper.jl` is recorded in the roadmap's item 3,
-  which says what follows: the division of the library's nine testsets.
-  Another session's landing, `0cd1f6cf`, brings the gate to 12322. Pruning
-  file by file comes after.
+  rulings, checks and figures in the roadmap's item 2. The
+  allocation checks' rework, the roadmap's item 3, is done, from
+  `587981dd` to `eaf5f1bd` under the rulings R14 to R25: every check reads
+  one call through `allocated_bytes`, BenchmarkTools is out of both test
+  environments, and the library's allocation testsets sit in its group
+  files. The gate stands at 12380 and `build` sets its floor. Next are the
+  two open decisions the roadmap marks as due, on the unplaced levers and
+  the default worker count, then pruning file by file.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,

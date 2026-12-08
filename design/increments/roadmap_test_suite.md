@@ -568,11 +568,47 @@ of 344, the gate at 12316 in 384 s beside another session's run, and the
 root `Pkg.test()` at 12316. No site in either package reads through
 BenchmarkTools now.
 
-**Left**: the division of the nine testsets among the group files, by R7.
+**The division**, by R25, is `eaf5f1bd`, on top of another session's
+`5acb3040`, which raised the gate from 12322 to 12380. The script, kept as
+`divide_testsets.py` beside the worktree, cuts every model expression from
+its old testset and retypes none. The nine testsets become 16 at the heads
+of the seven group functions:
 
-`pending.md`'s unordered bullet on `Dual` allocation coverage for the
-library (§9.8, §13.7) extends the same testsets. It is handled apart, by
-R24.
+| file | testsets, by the words that open their names | assertions added |
+|---|---|---|
+| `library_junctions` | the stateless junctions', the sum model's | 208 |
+| `library_sources` | the stateless sources', the noise models', the step model's, the sequence model's | 132 |
+| `library_continuous` | the reset model's, the lag models', the limited integrator models' | 262 |
+| `library_linear` | the discrete linear systems', the linear systems' | 209 |
+| `library_discontinuities` | the comparator models', the relay models' | 60 |
+| `library_discrete` | the discrete tier's | 209 |
+| `library_controllers` | the discrete controllers', the loops' | 168 |
+
+- `servo_loop` and `bang_bang_loop` exercise a limited integrator and a
+  relay and no controller. The split had left them in the controllers'
+  file by the old file's line order. Each went home with its helper and
+  its behaviour testset, the first to `library_continuous` and the second
+  to `library_discontinuities`, 17 and 3 assertions.
+- Five helpers left the head of `test_library.jl`: `two_state_discrete`,
+  `two_state_direct`, `scalar_direct` and `lead_lag_loop` for
+  `test_library_linear.jl`, and `vector_standby_loop` for
+  `test_library_controllers.jl`. `fed_by`, `feedback_loop` and
+  `held_reset_model` stay.
+- A piece with no root inputs loops over its models and passes `set()`,
+  which is identical to the `set(u = (;))` its origin passed.
+- The gate passed at 12380, equal to `5acb3040`'s, in 350 s. Each library
+  file passed alone in a fresh worker, at 411, 730, 1088, 435, 366, 379,
+  133 and 228, each as computed beforehand.
+- `library` takes 15 s and has left the five slowest files. `build` sets
+  the floor alone, at about 100 s.
+- `ec2796ac` orders `test/files.jl` by that gate's times. Its own gate
+  passed at 12380. That run and one at six workers took 396 s and 619 s
+  under a load average above 50 from outside the gate, so neither time
+  says anything of the order or of the worker count.
+
+**Item 3 is done.** `pending.md`'s unordered bullet on `Dual` allocation
+coverage for the library (§9.8, §13.7) extends the same testsets in their
+new files. It is handled apart, by R24.
 
 ## Item 4: pruning
 
@@ -634,9 +670,10 @@ Each names the item that needs it ruled.
 - **Where the two unplaced levers go** in the order. Due now, item 2
   having landed.
 - **The default worker count.** Six workers ran the gate in 346 s against
-  392 s at four, on one run each and with no memory sample. The default is
-  bound by memory at 4 GiB a worker, which gives four here and on CI. After
-  item 3, which changes the floor again.
+  392 s at four before item 3, and in 319 s against 345 and 356 s in its
+  trial, on one run each and with no memory sample. The default is bound
+  by memory at 4 GiB a worker, which gives four here and on CI. Due now,
+  item 3 being done, on runs taken with the machine quiet.
 - **The churn measure.** Item 4.
 - **Who rules on a removal**, one at a time or by file. Item 4.
 - **A cheap subsumed test.** Whether it goes, or only a costly one does.
