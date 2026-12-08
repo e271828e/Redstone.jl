@@ -324,21 +324,11 @@ override:
 | `readers`, `conditions`, `trim`, `linearize` | `readers conditions trim linearize` |
 | the extension under `ext/` | `linearize show`, since `test_linearize.jl` loads ComponentArrays at its head and `test_show.jl`'s `Linearization` testset calls `labeled` |
 | a new `AbstractComponent` fixture in any test file | add `build`, since `test_build.jl`'s Dual-activation sweep pins the skipped count |
-| `controllers` or `linear` under `library/` | every library file, `build`, `descriptor` and `precompile`: `library library_junctions library_sources library_continuous library_linear library_discontinuities library_discrete library_controllers build descriptor precompile`. One group's tests build models from the others' components, `test_descriptor.jl` pins a controller's parameters and docstring, and the precompile workload holds a controller and a transfer function |
-| `library`, or any other file under `library/` | all of it, since tests of every layer build their models from these files' components |
+| `library`, or a file under `library/` | all of it, since tests of every layer build their models from the library's components |
 | `show` | `show` |
 | `descriptor`, or `src/descriptor.json` | `descriptor` |
 | `precompile` | `precompile` |
 | `sim`, `model`, `deployment`, `store`, `leaves`, `Redstone`, or `diagnostics.jl` beyond a new kind | all of it |
-
-The library's two rows rest on a count of 2026-12-08. Outside the library's
-own test files, nine test files and the shared fixtures build from the
-components of `sources`, five and the fixtures from those of `junctions`,
-five from `continuous`, four from `discrete` and three from
-`discontinuities`. `controllers` reaches `test_descriptor.jl` alone and
-`linear` none, beside the workload. A test outside the library's files that
-comes to build from a controller or a linear system moves that file to the
-other row.
 
 To check a refactor for test loss, compare the suite's own assertion total,
 the driver's `Redstone:` line; `grep -c '@test '` misses the loops that
