@@ -2013,8 +2013,10 @@ The helpers shared across the test files, no model among them:
   once by `@allocated` through `keep_result`, which keeps the call's result
   so that the compiler cannot delete the call. `bodies_allocate_nothing` and
   `quiet_boundaries_allocate_nothing`, the assertions an allocation testset
-  makes of a simulation's four phase bodies and of its quiet boundaries
-  (§9.8).
+  makes of a simulation's or a model's four phase bodies and of a
+  simulation's quiet boundaries (§9.8). The library's testsets read the
+  bodies a second time, on a model of the simulation's deployment at
+  `LinearizeDual` (§9.4).
 
 ### `test/repl.jl`
 

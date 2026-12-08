@@ -42,6 +42,7 @@ function test_library_sources()
                       vector_source_model())
             sim = Simulation(model; Δt_frame = 1//10)
             bodies_allocate_nothing(sim)
+            bodies_allocate_nothing(Model(sim.model.deployment, LinearizeDual))
             quiet_boundaries_allocate_nothing(sim, set())
         end
     end
@@ -52,6 +53,7 @@ function test_library_sources()
             @test build(model; activations = (Float64, LinearizeDual)) isa Build
             sim = Simulation(model; Δt_frame = 1//10, Δt_base = 1//10)
             bodies_allocate_nothing(sim)
+            bodies_allocate_nothing(Model(sim.model.deployment, LinearizeDual))
             quiet_boundaries_allocate_nothing(sim, set())
         end
     end
@@ -61,6 +63,7 @@ function test_library_sources()
             source = Step(t_step = 0.25, before = before, after = after, localized = localized)
             sim = Simulation(step_model(source; x0 = zero(before)); Δt_frame = 1//10)
             bodies_allocate_nothing(sim)
+            bodies_allocate_nothing(Model(sim.model.deployment, LinearizeDual))
             quiet_boundaries_allocate_nothing(sim, set())
         end
     end
@@ -71,6 +74,7 @@ function test_library_sources()
             sequence = Sequence(times = (0.25, 0.45, 0.75), values = levels, localized = localized)
             sim = Simulation(step_model(sequence; x0 = zero(first(levels))); Δt_frame = 1//10)
             bodies_allocate_nothing(sim)
+            bodies_allocate_nothing(Model(sim.model.deployment, LinearizeDual))
             quiet_boundaries_allocate_nothing(sim, set())
         end
     end

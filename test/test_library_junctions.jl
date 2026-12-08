@@ -158,6 +158,7 @@ function test_library_junctions()
                  (nested_course_model(), (a = 1.5,)))
             sim = Simulation(model; Δt_frame = 1//10)
             bodies_allocate_nothing(sim)
+            bodies_allocate_nothing(Model(sim.model.deployment, LinearizeDual))
             quiet_boundaries_allocate_nothing(sim, set(u = inputs))
         end
     end
@@ -165,6 +166,7 @@ function test_library_junctions()
     @testset "the sum model's phase bodies allocate nothing (§9.8)" begin
         sim = Simulation(sum_model(); Δt_frame = 1//100, Δt_base = 1//100)
         bodies_allocate_nothing(sim)
+        bodies_allocate_nothing(Model(sim.model.deployment, LinearizeDual))
     end
 
     @testset "the junction's arity and port types come from its type (§13.7, D-311)" begin

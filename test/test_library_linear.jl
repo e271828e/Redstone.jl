@@ -66,6 +66,7 @@ function test_library_linear()
             @test build(model; activations = (Float64, LinearizeDual)) isa Build
             sim = Simulation(model; Δt_frame = 1//10, Δt_base = 1//10)
             bodies_allocate_nothing(sim)
+            bodies_allocate_nothing(Model(sim.model.deployment, LinearizeDual))
             quiet_boundaries_allocate_nothing(sim, set())
         end
     end
@@ -78,6 +79,7 @@ function test_library_linear()
             @test build(model; activations = (Float64, LinearizeDual)) isa Build
             sim = Simulation(model; Δt_frame = 1//100)
             bodies_allocate_nothing(sim)
+            bodies_allocate_nothing(Model(sim.model.deployment, LinearizeDual))
             quiet_boundaries_allocate_nothing(sim, set())
         end
     end

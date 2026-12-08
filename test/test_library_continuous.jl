@@ -229,6 +229,7 @@ function test_library_continuous()
                                (LimitedIntegrator(; vector_limits..., reset = true, localized = false), SVector(1.0, -1.0)))
             sim = Simulation(pulse_reset_model(localized; integrator = integrator, input = input); Δt_frame = 1//10)
             bodies_allocate_nothing(sim)
+            bodies_allocate_nothing(Model(sim.model.deployment, LinearizeDual))
             quiet_boundaries_allocate_nothing(sim, set())
         end
     end
@@ -238,6 +239,7 @@ function test_library_continuous()
             @test build(model; activations = (Float64, LinearizeDual)) isa Build
             sim = Simulation(model; Δt_frame = 1//100)
             bodies_allocate_nothing(sim)
+            bodies_allocate_nothing(Model(sim.model.deployment, LinearizeDual))
             quiet_boundaries_allocate_nothing(sim, set())
         end
     end
@@ -250,6 +252,7 @@ function test_library_continuous()
                       vector_lower_double_limited_model(false))
             sim = Simulation(model; Δt_frame = 1//10)
             bodies_allocate_nothing(sim)
+            bodies_allocate_nothing(Model(sim.model.deployment, LinearizeDual))
             quiet_boundaries_allocate_nothing(sim, set())
         end
     end

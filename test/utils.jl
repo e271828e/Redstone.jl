@@ -109,9 +109,12 @@ end
 allocated_bytes(f::F, args::Vararg{Any,N}; kwargs...) where {F,N} =
     @allocated keep_result(f, args...; kwargs...)
 
-# The four blocks' bodies allocate nothing, in both arities (§9.8).
-function bodies_allocate_nothing(sim)
-    bodies = phase_bodies(sim)
+# The four blocks' bodies allocate nothing, in both arities (§9.8). A library
+# testset reads its simulation's, then those of the same deployment at
+# `LinearizeDual`, where only the continuous stages run (§9.4).
+bodies_allocate_nothing(sim::Simulation) = bodies_allocate_nothing(sim.model)
+function bodies_allocate_nothing(model::Model)
+    bodies = phase_bodies(model)
     for name in (:sweep_1, :sweep_2, :rhs, :ticks)
         body = bodies[name]
         body(); body(0)

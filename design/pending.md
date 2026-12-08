@@ -139,13 +139,6 @@ breaking user code, and each may benefit from user feedback first.
   `InterruptException` too, outside §12.4 and outside both reports, and
   the item covers those sites: `_passes_frame` and the guard of
   `_inputs_spelling` in `src/declare.jl` (§13.2).
-- **`Dual` allocation coverage for the library** (§9.8, §13.7). The
-  allocation testsets in `test_library.jl` measure phase bodies at `Float64`
-  alone. Extend each continuous component's testset with the loop over
-  `(Float64, LinearizeDual)` that `test_executor.jl` runs over
-  `bare_ports_world`. A `Dual` model freezes the discrete tier and compiles
-  events out, so the sweep says nothing about the discrete components. The
-  standing rule for new library components is in `rules/brief_rules.md`.
 - **A component backed by an external library, demonstrated** (§8.2,
   §14.10, D-266). The FFI door of §8.2 is designed and has never been
   exercised. Add to the examples package the twin of one discrete

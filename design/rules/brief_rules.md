@@ -79,10 +79,11 @@ below, written to these rules.
   component that gains a form (a policy, a reset) runs every existing policy
   of that form; a model whose `localized` reaches only the sources leaves
   the component's non-localized arm untested.
-- A continuous component's allocation testset measures its phase bodies at
-  `LinearizeDual` beside `Float64`, by `test_executor.jl`'s loop over the
-  two scalars. A `Dual` model freezes the discrete tier and compiles events
-  out, so a discrete component has no bodies to measure there.
+- A library component's allocation testset reads its model's phase bodies
+  at `LinearizeDual` beside `Float64`: `bodies_allocate_nothing` on the
+  simulation, then on `Model(sim.model.deployment, LinearizeDual)`. A
+  `Dual` model freezes the discrete tier and compiles events out, so the
+  second read covers the model's continuous stages alone.
 
 ## Prose for agents
 

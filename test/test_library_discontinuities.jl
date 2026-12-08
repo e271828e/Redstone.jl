@@ -57,6 +57,7 @@ function test_library_discontinuities()
                       vector_comparator_model(true), vector_comparator_model(false))
             sim = Simulation(model; Δt_frame = 1//10)
             bodies_allocate_nothing(sim)
+            bodies_allocate_nothing(Model(sim.model.deployment, LinearizeDual))
             quiet_boundaries_allocate_nothing(sim, set())
         end
     end
@@ -65,6 +66,7 @@ function test_library_discontinuities()
         for model in (bang_bang_loop(), vector_relay_model())
             sim = Simulation(model; Δt_frame = 1//10)
             bodies_allocate_nothing(sim)
+            bodies_allocate_nothing(Model(sim.model.deployment, LinearizeDual))
             quiet_boundaries_allocate_nothing(sim, set())
         end
     end
