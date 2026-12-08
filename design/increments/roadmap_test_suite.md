@@ -268,6 +268,29 @@ layer build their models from the library's components. Every commit runs
 its routed subset and no more, and the gate runs once per increment and
 before every push.
 
+## Ruled on 2026-12-09
+
+The user's rulings on the two decisions that were due, on the runs of
+2026-12-08 below.
+
+**R27. The default stays four workers here, and a worker's allowance falls
+from 4 GiB to 3.5 GiB.** The largest worker peaks at 2.44 GiB with four,
+and the 4 GiB dated from the unsplit `library` under sampling. The new
+figure still gives four here. On CI it gives four, where 4 GiB gave three,
+since the runners read just under 16 GiB. It is `e50ea3a9`. What a fourth
+worker gains on CI is read off the next push's log. Rejected: a lower
+allowance, for six or eight workers here. The gate gains 6% and 10%, a
+routed row of seven files loses 12% with a worker a file, and load from
+outside the gate costs six workers far more than four.
+
+**R28. The file bodies take no item.** The library's body fell by 53% once
+its one function of 3000 lines became eight, where every other file's fell
+by 11%, the run's own gain. So a function of that size costs more than its
+parts, and the split took the gain. No test function is left above about
+1000 lines, and among the eight the cost per line shows no trend with
+length. Rejected: splitting the next largest functions, which the figures
+give no reason to expect a gain from.
+
 ## Item 1: the parallel runner
 
 Built, reviewed and pushed on 2026-12-07 as `fcc6aa37` and `27d236b1`. The
@@ -275,7 +298,7 @@ record, with its rulings P1 to P13 and C1 to C9, the measurements and the
 driver's checks, is
 `20261206_parallel_runner/notes_parallel_runner.md`. The driver runs the
 files on `Distributed` workers, as many as the cores and the memory allow
-at 4 GiB each. Each worker runs several files in turn, and the queue takes
+at 4 GiB each, 3.5 GiB since R27. Each worker runs several files in turn, and the queue takes
 the costliest first. The gate fell from 1014 s to about 480 s on this
 machine and from about 44 minutes to 26 on CI, with `library` the floor.
 
@@ -649,18 +672,23 @@ The per-line coverage data answers which testsets run a given line. It is
 not in the tree. The report's section 1 gives the two commands that rebuild
 it, in about 65 minutes.
 
-## Two levers with no place yet
+## The two levers
 
-- **The file bodies**, 216 s of compilation outside any testset. The probe
-  cannot say whether a body's time is the function's own compilation or
-  its callees'. The split reshapes the largest body, so a look after it
-  costs least. Smaller functions help in the first case alone. In the
-  second the time is work the testsets share.
-- **The `Dual` activation sweep** in `test_build.jl`, one testset of 25 s.
+Both had no place in the order until the runs below.
+
+- **The file bodies**, 216 s of compilation outside any testset at the
+  audit. The probe cannot say whether a body's time is the function's own
+  compilation or its callees'. The library's split was the experiment, and
+  R28 closes the lever on its result.
+- **The `Dual` activation sweep** in `test_build.jl`, one testset.
   `build_dual_sweep` builds each fixture that has a zero-argument
-  constructor twice, at nominal and then at `(Float64, ProbeDual)`. That is
-  over 90 fixtures for five assertions. No remedy is designed. The nominal
-  build sorts out the fixtures that refuse there, so it cannot simply go.
+  constructor at nominal, and each that builds there again at
+  `(Float64, ProbeDual)`. That is 166 fixtures built twice and 128 refused
+  at nominal, for five assertions. It takes 23 s in one process and 25 to
+  28 s in a worker of four. Of the 166, seven are assemblies, none with
+  more than four leaves, by `20261208_worker_count/sweep_census.jl`. It
+  runs no line of `src/` that another testset does not, by the audit's
+  `units.tsv`. Its place is an open decision below.
 
 **What a saving is worth.** The gate's wall time is the larger of two
 bounds: its costliest file with the worker's load before it, and the whole
@@ -673,6 +701,58 @@ the workers, so at four the 174 s of sampling come to about 45 s, the
 bodies' 216 s to 54 s at most, and the sweep's 25 s to 6 s at most. Item 3
 also lowers the first bound, which is what lets more workers pay.
 
+Since R26 the common run is a routed row, and a row no larger than the
+worker count takes the startup and its costliest file. `build` is that file
+in the table's first row, so a saving in `build` shortens that row one for
+one.
+
+## The runs of 2026-12-08
+
+For the two decisions that were due. They ran in a worktree at `87b378ff`,
+on this machine with every application closed but the terminal. Each run
+sampled every Julia process's resident memory and the system's at 5 s, and
+the CPU of every process outside the run, which averaged 14% to 56% of one
+core. The scripts, logs and samples are in `20261208_worker_count/`.
+
+The gate, at 13340 of 13340 in each run:
+
+| workers | the gate, s | startup, s | peak worker, GiB | peak sum, GiB | peak compressor, GiB | `build`, call to result, s |
+|---|---|---|---|---|---|---|
+| 4 | 263.1 and 262.0 | 42.7 and 42.0 | 2.44 | 8.20 | 2.4 | 80 and 81 |
+| 5 | 250.5 | 47.2 | 2.06 | 8.10 | 2.7 | 91 |
+| 6 | 249.1 and 246.5 | 52.0 and 50.8 | 1.83 | 8.29 | 3.4 | 103 and 99 |
+| 8 | 237.8 | 57.7 | 1.43 | 8.17 | 4.1 | 116 |
+
+- Swap stayed at 1.20 GiB in every run, and free and inactive memory above
+  4.6 GiB.
+- A first gate at four workers took 304.8 s with about one core of load
+  from outside and spikes above two in its startup. It is kept as
+  `loaded_gate_a4`.
+
+The routing table's first row, seven files at 3728 assertions:
+
+| workers | the run, s | startup, s | `build`, s |
+|---|---|---|---|
+| 4 | 122.3 | 42.7 | 79 |
+| 7, a worker a file, with eight asked | 136.9 | 54.2 | 82 |
+
+The audit's probe, in one process and in the audit's file order, with the
+library's eight files where `library` stood. The run took 690 s against
+960 s, and the bodies 167 s against 216 s:
+
+| | function lines | body at the audit, s | body now, s | ratio |
+|---|---|---|---|---|
+| `library`, one function then eight | 3088, then 3098 | 59.2 | 27.6 | 0.47 |
+| every other file | unchanged | 156.3 | 139.3 | 0.89 |
+
+- The other files' ratios run from 0.79 to 0.97.
+- The eight library functions have 176 to 715 lines and bodies of 0.8 to
+  6.6 s. `show` is the outlier among the rest, at 20.7 s for 713 lines.
+- One confound: item 3 changed the library's content between the two
+  runs. The other files it converted fell by no more than the rest.
+- Startup is 43 s of the row's 122 s, each worker loading the suite from
+  source. No lever on it is listed.
+
 ## Open decisions
 
 Each names the item that needs it ruled.
@@ -681,13 +761,10 @@ Each names the item that needs it ruled.
 - **Which items run the pipeline** of `rules/increment_rules.md`. The
   runner ran it. The split and the allocation rework do not, by R8 and
   R16. Pruning is many small commits. Item 4, before it starts.
-- **Where the two unplaced levers go** in the order. Due now, item 2
-  having landed.
-- **The default worker count.** Six workers ran the gate in 346 s against
-  392 s at four before item 3, and in 319 s against 345 and 356 s in its
-  trial, on one run each and with no memory sample. The default is bound
-  by memory at 4 GiB a worker, which gives four here and on CI. Due now,
-  item 3 being done, on runs taken with the machine quiet.
+- **The `Dual` sweep's place.** R27 and R28 settled the worker count and
+  the file bodies. For the sweep the user leans to aiming D-280's policy at
+  the shipped components, the library's and the examples', and keeping a
+  named few of the fixtures, the assemblies among them. Under discussion.
 - **The churn measure.** Item 4.
 - **Who rules on a removal**, one at a time or by file. Item 4.
 - **A cheap subsumed test.** Whether it goes, or only a costly one does.

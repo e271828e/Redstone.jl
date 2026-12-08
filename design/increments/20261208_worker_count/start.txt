@@ -1,0 +1,2 @@
+21:54  up 56 days,  9:32, 6 users, load averages: 6.59 5.94 5.87
+22:36  up 56 days, 10:15, 6 users, load averages: 3.21 3.14 4.35

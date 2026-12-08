@@ -1,0 +1,79 @@
+Running 37 files on 6 workers, `--threads=10,1 --warn-overwrite=yes` each, after 50.8 s of startup
+Test Summary: | Pass  Total   Time
+failures      |  331    331  45.8s
+Test Summary: | Pass  Total   Time
+trim          |  341    341  44.7s
+Test Summary:       | Pass  Total   Time
+library_controllers | 1216   1216  52.4s
+Test Summary: | Pass  Total   Time
+linearize     |  229    229  56.3s
+Test Summary:      | Pass  Total     Time
+library_continuous |  938    938  1m05.4s
+Test Summary: | Pass  Total   Time
+executor      |  135    135  21.5s
+Test Summary: | Pass  Total   Time
+stepper       |  117    117  29.2s
+  Dual sweep: 166 covered, 63 skipped, 128 refused at nominal, in 33.1 s
+Test Summary: | Pass  Total     Time
+build         |  622    622  1m23.2s
+Test Summary: | Pass  Total   Time
+trace         |  611    611  36.2s
+Test Summary:  | Pass  Total   Time
+library_linear |  518    518  27.9s
+Test Summary: | Pass  Total   Time
+conditions    |  485    485  36.8s
+Test Summary:     | Pass  Total   Time
+library_junctions |  603    603  29.2s
+Test Summary:    | Pass  Total   Time
+library_discrete |  531    531  29.4s
+Test Summary: | Pass  Total   Time
+descriptor    |  936    936  22.4s
+Test Summary: | Pass  Total   Time
+adaptive      |  131    131  23.2s
+Test Summary: | Pass  Total   Time
+readers       |  482    482  31.0s
+Test Summary: | Pass  Total   Time
+discrete      |  317    317  19.2s
+Test Summary: | Pass  Total   Time
+events        |  117    117  16.8s
+Test Summary:   | Pass  Total   Time
+library_sources |  332    332  20.0s
+Test Summary:           | Pass  Total   Time
+library_discontinuities |  181    181  19.0s
+Test Summary: | Pass  Total   Time
+store         |  121    121  17.9s
+Test Summary: | Pass  Total   Time
+lattices      |  228    228  17.4s
+Test Summary: | Pass  Total   Time
+localization  |   91     91  13.6s
+Test Summary: | Pass  Total   Time
+library       |  411    411  12.1s
+Test Summary: | Pass  Total   Time
+lifecycle     |  465    465  23.7s
+Test Summary: | Pass  Total  Time
+log           |  105    105  8.0s
+Test Summary: | Pass  Total  Time
+continuous    |   25     25  2.8s
+Test Summary: | Pass  Total  Time
+roster        |   99     99  3.6s
+Test Summary: | Pass  Total  Time
+dataplane     |   51     51  5.4s
+Test Summary: | Pass  Total  Time
+precompile    |    1      1  1.4s
+Test Summary: | Pass  Total  Time
+diagnostics   | 1221   1221  4.6s
+Test Summary: | Pass  Total  Time
+declare       |   64     64  0.1s
+Test Summary: | Pass  Total   Time
+devices       |  334    334  17.4s
+Test Summary: | Pass  Total  Time
+leaves        |  222    222  0.6s
+Test Summary: | Pass  Total  Time
+bindings      |   66     66  1.6s
+Test Summary: | Pass  Total  Time
+assembly      |  419    419  8.2s
+Test Summary: | Pass  Total   Time
+show          |  244    244  11.2s
+
+Redstone: 13340 assertions, 13340 passed, 0 failed, 0 errored, 0 broken, in 37 files and 246.5 s
+Slowest, from its call to its result: build 99 s, library_continuous 75 s, linearize 71 s, library_controllers 66 s, trim 62 s

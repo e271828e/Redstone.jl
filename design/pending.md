@@ -26,9 +26,12 @@ item changes what the spec says, the spec edit is part of the item.
   one call through `allocated_bytes`, BenchmarkTools is out of both test
   environments, and the library's allocation testsets sit in its group
   files. The gate stands at 13340 since the `Dual` loop, `2cea131b`, and
-  `build` sets its floor. Next are the two open decisions the roadmap marks
-  as due, on the unplaced levers and the default worker count, then pruning
-  file by file.
+  `build` sets its floor. The two decisions that were due are ruled as R27
+  and R28, on the runs of 2026-12-08: a worker's allowance is 3.5 GiB,
+  `e50ea3a9`, and the file bodies take no item. The next push's CI log
+  shows what a fourth worker gains there. Next is the `Dual` sweep's place,
+  under discussion in the roadmap's open decisions, then pruning file by
+  file.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,

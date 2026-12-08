@@ -1,0 +1,6 @@
+Running 1 file on 1 worker, `--threads=10,1 --warn-overwrite=yes` each, after 61.8 s of startup
+Test Summary: | Pass  Total  Time
+precompile    |    1      1  0.9s
+
+Redstone: 1 assertions, 1 passed, 0 failed, 0 errored, 0 broken, in 1 file and 63.6 s
+Slowest, from its call to its result: precompile 1 s

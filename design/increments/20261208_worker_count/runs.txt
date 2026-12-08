@@ -1,0 +1,9 @@
+gate_a4 exit=0 wall=269s Redstone: 13340 assertions, 13340 passed, 0 failed, 0 errored, 0 broken, in 37 files and 263.1 s
+gate_a6 exit=0 wall=254s Redstone: 13340 assertions, 13340 passed, 0 failed, 0 errored, 0 broken, in 37 files and 249.1 s
+gate_a5 exit=0 wall=254s Redstone: 13340 assertions, 13340 passed, 0 failed, 0 errored, 0 broken, in 37 files and 250.5 s
+gate_a8 exit=0 wall=240s Redstone: 13340 assertions, 13340 passed, 0 failed, 0 errored, 0 broken, in 37 files and 237.8 s
+gate_b4 exit=0 wall=264s Redstone: 13340 assertions, 13340 passed, 0 failed, 0 errored, 0 broken, in 37 files and 262.0 s
+gate_b6 exit=0 wall=249s Redstone: 13340 assertions, 13340 passed, 0 failed, 0 errored, 0 broken, in 37 files and 246.5 s
+row_4 exit=0 wall=127s Redstone: 3728 assertions, 3728 passed, 0 failed, 0 errored, 0 broken, in 7 files and 122.3 s
+row_8 exit=0 wall=142s Redstone: 3728 assertions, 3728 passed, 0 failed, 0 errored, 0 broken, in 7 files and 136.9 s
+timing exit=0 wall=733s 

@@ -1,0 +1,19 @@
+Running 7 files on 4 workers, `--threads=10,1 --warn-overwrite=yes` each, after 42.7 s of startup
+Test Summary: | Pass  Total   Time
+assembly      |  419    419  14.1s
+Test Summary: | Pass  Total   Time
+descriptor    |  936    936  21.6s
+Test Summary: | Pass  Total  Time
+leaves        |  222    222  0.8s
+Test Summary: | Pass  Total  Time
+diagnostics   | 1221   1221  3.4s
+Test Summary: | Pass  Total  Time
+declare       |   64     64  0.1s
+Test Summary: | Pass  Total   Time
+show          |  244    244  17.9s
+  Dual sweep: 166 covered, 63 skipped, 128 refused at nominal, in 25.4 s
+Test Summary: | Pass  Total     Time
+build         |  622    622  1m06.7s
+
+Redstone: 3728 assertions, 3728 passed, 0 failed, 0 errored, 0 broken, in 7 files and 122.3 s
+Slowest, from its call to its result: build 79 s, show 44 s, descriptor 30 s, assembly 24 s, diagnostics 10 s
