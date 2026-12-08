@@ -229,24 +229,28 @@ function test_stepper()
         sim = Simulation(feedback_model(); Δt_frame = 1//1000, algorithm = Heun())
         init!(sim, set(u = (ref = 0.0,)))
         integrate!(sim, 1e-3)
-        @test @ballocated(integrate!($sim, 1e-3)) == 0
+        @test allocated_bytes(integrate!, sim, 1e-3) == 0
         # The localizing frame allocates exactly its two boundaries' publications,
         # the t* one's and the frame top's — the framework-side carve-out (§9.8,
         # §11.2) — as under RK4 (gate 3).
         bouncer_sim = Simulation(single(Bouncer(1.0, 0.07)); Δt_frame = 1//10, algorithm = Heun())
         init!(bouncer_sim; log = false)
-        publish_bytes = @ballocated publish!($bouncer_sim, $(bouncer_sim.plane.roster))
+        publish_bytes = allocated_bytes(publish!, bouncer_sim, bouncer_sim.plane.roster)
         no_mask = Bool[]                    # the advance's argument (D-260, D-261)
         hooks = LoopHooks(bouncer_sim, bouncer_sim.plane.roster, nothing, no_mask)
-        @test @ballocated(frame!($(bouncer_sim.model), 1, $hooks), setup = (init!($bouncer_sim; log = false)), evals = 1) == 2 * publish_bytes
+        init!(bouncer_sim; log = false); frame!(bouncer_sim.model, 1, hooks)   # warm the localizing frame
+        init!(bouncer_sim; log = false)
+        @test allocated_bytes(frame!, bouncer_sim.model, 1, hooks) == 2 * publish_bytes
         # One honoured requester adds the scan of its buffer and no allocation
         # (§13.5, D-316).
         requested_sim = Simulation(requested_bouncer(); Δt_frame = 1//10, algorithm = Heun())
         init!(requested_sim; log = false)
-        requested_bytes = @ballocated publish!($requested_sim, $(requested_sim.plane.roster))
+        requested_bytes = allocated_bytes(publish!, requested_sim, requested_sim.plane.roster)
         honoured_mask = Bool[false]
         requested_hooks = LoopHooks(requested_sim, requested_sim.plane.roster, nothing, honoured_mask)
-        @test @ballocated(frame!($(requested_sim.model), 1, $requested_hooks), setup = (init!($requested_sim; log = false)), evals = 1) == 2 * requested_bytes
+        init!(requested_sim; log = false); frame!(requested_sim.model, 1, requested_hooks)
+        init!(requested_sim; log = false)
+        @test allocated_bytes(frame!, requested_sim.model, 1, requested_hooks) == 2 * requested_bytes
     end
 
     @testset "the second backend is generic over the scalar (§7.2)" begin
@@ -588,10 +592,14 @@ function test_seam_protocol()
         model = Model(seam_rig(); Δt_frame = 1//8, Δt_base = 1//32,
                       h_min = 1//2^20, algorithm = Scheduled(1/16; every = 2, factor = 0.5, record = false))
         init!(model, set(u = (ref = 0.7,)))
-        frames!(model, 2)
-        k = Ref(3)
+        # Every frame here takes the floor and reports its warning (D-460), and a
+        # report allocates its record until the model's ring is full (§11.8).
+        # Nothing drains a standalone model's ring, so past `DIAG_RING` frames
+        # the attempt loop is read alone.
+        frames!(model, DIAG_RING)
         attempts = model.exec.stepper.attempts
-        @test @ballocated(frame!($model, k), setup = (k = $k[]; $k[] += 1), evals = 1) == 0
+        first_frame = DIAG_RING + 1
+        @test sum(k -> allocated_bytes(frame!, model, k), first_frame:first_frame + 7) == 0
         @test model.exec.stepper.attempts > attempts
     end
 end
