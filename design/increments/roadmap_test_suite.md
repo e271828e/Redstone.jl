@@ -494,6 +494,25 @@ read of `ticks(1)` over a `UnitDelay` goes red at 928 B.
 `test_diagnostics.jl`'s one site compares counts by `@allocations`, another
 measure, and stays.
 
+The six files with a `setup` site are converted in the worktree, reset to
+master, and wait for the user: the patch is `setup_sites.patch` beside it.
+The worktree's gate passed at 12315 in 309 s, each file's count as before.
+A `setup` becomes a plain statement before the read. Three reads carry a
+keyword through a small function. The two counters that walked the frames
+become a sum over eight frames, every one of which must read 0.
+
+One check failed on the way, and its cause is found. In
+`test_stepper.jl`'s "the attempt loop allocates nothing, rejections
+included", frames 3 to 16 allocate 224 to 592 B each and frames from 17 on
+allocate nothing, so the check passed by the minimum alone. Its rig takes
+the floor in every frame, and each frame reports one `StepFloor` through
+`_report_floor!` and `report_cell!`, which copies the cell's ring and
+appends the record until the ring holds `DIAG_RING` entries, 16. Nothing
+drains a standalone model's ring. The probe is `stepper_frames.jl`. The
+candidate in the patch reads the eight frames past the ring's fill. Open
+with the user: that reading, and whether a run held at the floor, whose
+ring the loop drains at every frame, may allocate a record a frame.
+
 **Left**, in order:
 
 - the 28 `@ballocated` sites of the six files that hold the 15 with a
