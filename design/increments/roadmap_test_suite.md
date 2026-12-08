@@ -607,9 +607,11 @@ expression from its old testset and retypes none. The nine testsets become
   under a load average above 50 from outside the gate, so neither time
   says anything of the order or of the worker count.
 
-**Item 3 is done.** `pending.md`'s unordered bullet on `Dual` allocation
-coverage for the library (§9.8, §13.7) extends the same testsets in their
-new files. It is handled apart, by R24.
+**Item 3 is done.** The `Dual` loop, handled apart by R24, landed after it
+as `2cea131b`. Each of the 16 testsets reads its models' phase bodies a
+second time, on a model of the same deployment at `LinearizeDual`, eight
+assertions for each of the 120 models. The gate rose by 960, from 12380 to
+13340, and the loop's bullet left `pending.md`.
 
 ## Item 4: pruning
 

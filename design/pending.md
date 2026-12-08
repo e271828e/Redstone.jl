@@ -25,9 +25,10 @@ item changes what the spec says, the spec edit is part of the item.
   `587981dd` to `eaf5f1bd` under the rulings R14 to R25: every check reads
   one call through `allocated_bytes`, BenchmarkTools is out of both test
   environments, and the library's allocation testsets sit in its group
-  files. The gate stands at 12380 and `build` sets its floor. Next are the
-  two open decisions the roadmap marks as due, on the unplaced levers and
-  the default worker count, then pruning file by file.
+  files. The gate stands at 13340 since the `Dual` loop, `2cea131b`, and
+  `build` sets its floor. Next are the two open decisions the roadmap marks
+  as due, on the unplaced levers and the default worker count, then pruning
+  file by file.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
