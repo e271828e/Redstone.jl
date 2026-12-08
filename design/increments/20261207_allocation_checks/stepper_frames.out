@@ -1,0 +1,34 @@
+allocations in frame 4: 8, bytes 352
+Memory{Union{Redstone.DebtReanchor, Redstone.ThreadBudget, Redstone.ChatteringBudget, Redstone.ClaimedFaceEntry, Redstone.DeviceCrash, Redstone.DeviceJoinTimeout, Redstone.EmptyGreedyClaim, Redstone.EntryTypeMismatch, Redstone.FiringBudget, Redstone.MalformedDatum, Redstone.OutOfClaimEntry, Redstone.ReplayDiscardedStaging, Redstone.StepFloor, Redstone.UnboundedRun}}  40 B
+     report_cell!(cell::Redstone.DiagCell, occurrence::Redstone.StepFloor) at dataplane.jl:144
+     _report_floor!(model::Redstone.Model{Float64, Redstone.Executor{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Red
+     _frame_steps!(model::Redstone.Model{Float64, Redstone.Executor{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Reds
+     run_frame!(model::Redstone.Model{Float64, Redstone.Executor{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Redston
+     probed_frame!(model::Redstone.Model{Float64, Redstone.Executor{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Reds
+     probed_frame!(model::Redstone.Model{Float64, Redstone.Executor{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Reds
+Vector{Union{Redstone.DebtReanchor, Redstone.ThreadBudget, Redstone.ChatteringBudget, Redstone.ClaimedFaceEntry, Redstone.DeviceCrash, Redstone.DeviceJoinTimeout, Redstone.EmptyGreedyClaim, Redstone.EntryTypeMismatch, Redstone.FiringBudget, Redstone.MalformedDatum, Redstone.OutOfClaimEntry, Redstone.ReplayDiscardedStaging, Redstone.StepFloor, Redstone.UnboundedRun}}  32 B
+     report_cell!(cell::Redstone.DiagCell, occurrence::Redstone.StepFloor) at dataplane.jl:144
+     _report_floor!(model::Redstone.Model{Float64, Redstone.Executor{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Red
+     _frame_steps!(model::Redstone.Model{Float64, Redstone.Executor{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Reds
+     run_frame!(model::Redstone.Model{Float64, Redstone.Executor{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Redston
+     probed_frame!(model::Redstone.Model{Float64, Redstone.Executor{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Reds
+     probed_frame!(model::Redstone.Model{Float64, Redstone.Executor{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Reds
+Memory{Union{Redstone.DebtReanchor, Redstone.ThreadBudget, Redstone.ChatteringBudget, Redstone.ClaimedFaceEntry, Redstone.DeviceCrash, Redstone.DeviceJoinTimeout, Redstone.EmptyGreedyClaim, Redstone.EntryTypeMismatch, Redstone.FiringBudget, Redstone.MalformedDatum, Redstone.OutOfClaimEntry, Redstone.ReplayDiscardedStaging, Redstone.StepFloor, Redstone.UnboundedRun}}  88 B
+     _growend_internal!(a::Vector{Union{Redstone.DebtReanchor, Redstone.ThreadBudget, Redstone.ChatteringBudget, Redstone.ClaimedFaceEntry, Redstone.DeviceCrash, Redstone.Devi
+     report_cell!(cell::Redstone.DiagCell, occurrence::Redstone.StepFloor) at dataplane.jl:144
+     _report_floor!(model::Redstone.Model{Float64, Redstone.Executor{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Red
+     _frame_steps!(model::Redstone.Model{Float64, Redstone.Executor{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Reds
+     run_frame!(model::Redstone.Model{Float64, Redstone.Executor{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Redston
+     probed_frame!(model::Redstone.Model{Float64, Redstone.Executor{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Reds
+     probed_frame!(model::Redstone.Model{Float64, Redstone.Executor{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Reds
+Redstone.StepFloor  48 B
+     report_cell!(cell::Redstone.DiagCell, occurrence::Redstone.StepFloor) at dataplane.jl:144
+     _report_floor!(model::Redstone.Model{Float64, Redstone.Executor{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Red
+     _frame_steps!(model::Redstone.Model{Float64, Redstone.Executor{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Reds
+     run_frame!(model::Redstone.Model{Float64, Redstone.Executor{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Redston
+     probed_frame!(model::Redstone.Model{Float64, Redstone.Executor{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Reds
+     probed_frame!(model::Redstone.Model{Float64, Redstone.Executor{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Bool"::Redstone.CellStore{Bool}, var"Core.Float64"::Reds
+Core.MethodMatch  32 B
+Memory{Any}  24 B
+Vector{Any}  24 B
+Core.TypeMapEntry  64 B

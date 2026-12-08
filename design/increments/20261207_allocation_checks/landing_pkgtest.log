@@ -1,0 +1,167 @@
+      Status `~/.julia/dev/Redstone.jl/test/Project.toml`
+⌃ [b0b7db55] ComponentArrays v0.15.50
+  [f6369f11] ForwardDiff v1.5.0
+  [682c06a0] JSON v1.13.4
+  [7d188eb4] JSONSchema v1.6.0
+  [653472ee] Redstone v0.1.0 `.`
+⌃ [90137ffa] StaticArrays v1.9.25
+  [8ba89e20] Distributed v1.11.0
+  [b77e0a4c] InteractiveUtils v1.11.0
+  [37e2e46d] LinearAlgebra v1.13.0
+  [8dfed614] Test v1.11.0
+      Status `~/.julia/dev/Redstone.jl/Manifest.toml`
+  [79e6a3ab] Adapt v4.8.1
+⌃ [4fba245c] ArrayInterface v7.30.2
+⌃ [d360d2e6] ChainRulesCore v1.26.8
+  [bbf7d656] CommonSubexpressions v0.3.1
+  [f70d9fcc] CommonWorldInvalidations v1.2.2
+  [34da2185] Compat v4.18.1
+⌃ [b0b7db55] ComponentArrays v0.15.50
+  [187b0558] ConstructionBase v1.6.1
+  [163ba53b] DiffResults v1.1.0
+  [b552c78f] DiffRules v1.18.0
+  [ffbed154] DocStringExtensions v0.10.2
+  [f6369f11] ForwardDiff v1.5.0
+  [d9f16b24] Functors v0.5.5
+  [615f187c] IfElse v0.1.1
+  [92d709cd] IrrationalConstants v0.2.7
+  [692b3bcd] JLLWrappers v1.8.0
+  [682c06a0] JSON v1.13.4
+  [7d188eb4] JSONSchema v1.6.0
+  [2ab3a3ac] LogExpFunctions v1.0.6
+  [1914dd2f] MacroTools v0.5.17
+  [77ba4419] NaNMath v1.1.5
+  [69de0a69] Parsers v3.0.6
+  [aea7be01] PrecompileTools v1.4.0
+  [21216c6a] Preferences v1.6.1
+  [653472ee] Redstone v0.1.0 `.`
+  [431bcebd] SciMLPublic v1.3.0
+  [276daf66] SpecialFunctions v2.9.2
+  [aedffcd0] Static v1.4.6
+  [0d7ed370] StaticArrayInterface v1.10.0
+⌃ [90137ffa] StaticArrays v1.9.25
+  [1e83bf80] StaticArraysCore v1.4.5
+  [ec057cc2] StructUtils v2.12.1
+  [5c2747f8] URIs v1.7.3
+  [efe28fd5] OpenSpecFun_jll v0.5.6+0
+  [0dad84c5] ArgTools v1.1.2
+  [56f22d72] Artifacts v1.11.0
+  [2a0f44e3] Base64 v1.11.0
+  [ade2ca70] Dates v1.11.0
+  [8ba89e20] Distributed v1.11.0
+  [f43a241f] Downloads v1.7.0
+  [7b1f6079] FileWatching v1.11.0
+  [b77e0a4c] InteractiveUtils v1.11.0
+  [ac6e5ff7] JuliaSyntaxHighlighting v1.12.0
+  [b27032c2] LibCURL v1.0.0
+  [8f399da3] Libdl v1.11.0
+  [37e2e46d] LinearAlgebra v1.13.0
+  [56ddb016] Logging v1.11.0
+  [d6f4376e] Markdown v1.11.0
+  [ca575930] NetworkOptions v1.3.0
+  [de0858da] Printf v1.11.0
+  [9a3f8284] Random v1.11.0
+  [ea8e919c] SHA v1.0.0
+  [9e88b42a] Serialization v1.11.0
+  [6462fe0b] Sockets v1.11.0
+  [f489334b] StyledStrings v1.11.0
+  [fa267f1f] TOML v1.0.3
+  [8dfed614] Test v1.11.0
+  [cf7118a7] UUIDs v1.11.0
+  [4ec0a83e] Unicode v1.11.0
+  [e66e0078] CompilerSupportLibraries_jll v1.5.5+2
+  [deac9b47] LibCURL_jll v8.22.0+0
+  [29816b5a] LibSSH2_jll v1.11.104+0
+  [14a3606d] MozillaCACerts_jll v2026.10.20
+  [4536629a] OpenBLAS_jll v0.3.30+0
+  [05823500] OpenLibm_jll v0.8.7+0
+  [458c3c95] OpenSSL_jll v3.5.8+0
+  [83775a58] Zlib_jll v1.3.2+0
+  [3161d3a3] Zstd_jll v1.5.7+1
+  [8e850b90] libblastrampoline_jll v5.15.0+0
+  [8e850ede] nghttp2_jll v1.70.0+0
+        Info Packages marked with ⌃ have new versions available and may be upgradable.
+Precompiling for configuration --code-coverage=none --color=auto --warn-overwrite=yes --depwarn=yes --inline=yes --startup-file=no --track-allocation=none
+   0.7 s  ✓ Redstone → RedstoneComponentArraysExt
+  1 dependency successfully precompiled in 1 seconds. 74 already precompiled.
+     Testing Running tests...
+Running 37 files on 4 workers, `--threads=10,1 --warn-overwrite=yes` each, after 58.8 s of startup
+Test Summary:      | Pass  Total     Time
+library_continuous |  451    451  1m02.2s
+Test Summary:       | Pass  Total   Time
+library_controllers |  882    882  57.5s
+  Dual sweep: 166 covered, 63 skipped, 128 refused at nominal, in 38.1 s
+Test Summary: | Pass  Total     Time
+build         |  618    618  1m36.1s
+Test Summary: | Pass  Total     Time
+library       | 1659   1659  1m44.9s
+Test Summary: | Pass  Total   Time
+trim          |  341    341  42.9s
+Test Summary: | Pass  Total   Time
+executor      |  135    135  18.6s
+Test Summary: | Pass  Total   Time
+linearize     |  229    229  53.8s
+Test Summary: | Pass  Total   Time
+stepper       |  117    117  25.1s
+Test Summary: | Pass  Total   Time
+conditions    |  485    485  39.3s
+Test Summary: | Pass  Total   Time
+failures      |  331    331  38.7s
+Test Summary: | Pass  Total   Time
+trace         |  611    611  34.2s
+Test Summary:     | Pass  Total   Time
+library_junctions |  227    227  13.7s
+Test Summary:    | Pass  Total   Time
+library_discrete |  170    170  17.4s
+Test Summary:  | Pass  Total   Time
+library_linear |  157    157  18.6s
+Test Summary: | Pass  Total   Time
+readers       |  482    482  26.6s
+Test Summary: | Pass  Total   Time
+adaptive      |  131    131  16.8s
+Test Summary: | Pass  Total   Time
+assembly      |  419    419  12.0s
+Test Summary: | Pass  Total   Time
+discrete      |  317    317  16.5s
+Test Summary: | Pass  Total   Time
+show          |  244    244  14.9s
+Test Summary: | Pass  Total   Time
+localization  |   91     91  11.2s
+Test Summary:           | Pass  Total   Time
+library_discontinuities |   70     70  12.2s
+Test Summary:   | Pass  Total   Time
+library_sources |   96     96  14.1s
+Test Summary: | Pass  Total  Time
+log           |  105    105  8.9s
+Test Summary: | Pass  Total   Time
+descriptor    |  936    936  16.4s
+Test Summary: | Pass  Total   Time
+devices       |  334    334  14.7s
+Test Summary: | Pass  Total   Time
+lattices      |  228    228  12.4s
+Test Summary: | Pass  Total   Time
+events        |  117    117  16.5s
+Test Summary: | Pass  Total  Time
+dataplane     |   51     51  4.2s
+Test Summary: | Pass  Total   Time
+store         |  121    121  14.5s
+Test Summary: | Pass  Total  Time
+diagnostics   | 1219   1219  3.9s
+Test Summary: | Pass  Total  Time
+roster        |   99     99  2.4s
+Test Summary: | Pass  Total  Time
+continuous    |   25     25  3.8s
+Test Summary: | Pass  Total  Time
+bindings      |   66     66  1.5s
+Test Summary: | Pass  Total  Time
+precompile    |    1      1  1.3s
+Test Summary: | Pass  Total  Time
+leaves        |  222    222  0.8s
+Test Summary: | Pass  Total  Time
+declare       |   64     64  0.1s
+Test Summary: | Pass  Total   Time
+lifecycle     |  465    465  14.7s
+
+Redstone: 12316 assertions, 12316 passed, 0 failed, 0 errored, 0 broken, in 37 files and 342.5 s
+Slowest, from its call to its result: library 120 s, build 115 s, library_controllers 72 s, library_continuous 71 s, linearize 69 s
+     Testing Redstone tests passed 

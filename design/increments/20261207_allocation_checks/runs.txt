@@ -1,0 +1,35 @@
+default a exit=0 wall=260s
+one a exit=0 wall=135s
+base a exit=0 wall=129s
+one mutant exit=1 wall=162s
+base mutant exit=1 wall=131s
+alone1 one exit=0 wall=159s Redstone: 1659 assertions, 1659 passed, 0 failed, 0 errored, 0 broken, in 1 file and 157.6 s
+alone1 base exit=0 wall=129s Redstone: 1659 assertions, 1659 passed, 0 failed, 0 errored, 0 broken, in 1 file and 128.0 s
+alone2 one exit=0 wall=135s Redstone: 1659 assertions, 1659 passed, 0 failed, 0 errored, 0 broken, in 1 file and 133.7 s
+alone2 base exit=0 wall=128s Redstone: 1659 assertions, 1659 passed, 0 failed, 0 errored, 0 broken, in 1 file and 127.4 s
+alone3 one exit=0 wall=138s Redstone: 1659 assertions, 1659 passed, 0 failed, 0 errored, 0 broken, in 1 file and 137.0 s
+alone3 base exit=0 wall=130s Redstone: 1659 assertions, 1659 passed, 0 failed, 0 errored, 0 broken, in 1 file and 128.9 s
+alone4 one exit=0 wall=136s Redstone: 1659 assertions, 1659 passed, 0 failed, 0 errored, 0 broken, in 1 file and 135.0 s
+alone4 base exit=0 wall=130s Redstone: 1659 assertions, 1659 passed, 0 failed, 0 errored, 0 broken, in 1 file and 128.2 s
+alone5 one exit=0 wall=137s Redstone: 1659 assertions, 1659 passed, 0 failed, 0 errored, 0 broken, in 1 file and 135.8 s
+alone5 base exit=0 wall=130s Redstone: 1659 assertions, 1659 passed, 0 failed, 0 errored, 0 broken, in 1 file and 129.0 s
+alone6 one exit=0 wall=136s Redstone: 1659 assertions, 1659 passed, 0 failed, 0 errored, 0 broken, in 1 file and 135.1 s
+alone6 base exit=0 wall=130s Redstone: 1659 assertions, 1659 passed, 0 failed, 0 errored, 0 broken, in 1 file and 128.7 s
+after1 one exit=0 wall=220s Redstone: 3069 assertions, 3069 passed, 0 failed, 0 errored, 0 broken, in 4 files and 218.8 s
+after1 base exit=0 wall=212s Redstone: 3069 assertions, 3069 passed, 0 failed, 0 errored, 0 broken, in 4 files and 210.7 s
+after2 one exit=0 wall=219s Redstone: 3069 assertions, 3069 passed, 0 failed, 0 errored, 0 broken, in 4 files and 217.8 s
+after2 base exit=0 wall=211s Redstone: 3069 assertions, 3069 passed, 0 failed, 0 errored, 0 broken, in 4 files and 209.9 s
+after3 one exit=0 wall=218s Redstone: 3069 assertions, 3069 passed, 0 failed, 0 errored, 0 broken, in 4 files and 216.6 s
+after3 base exit=0 wall=210s Redstone: 3069 assertions, 3069 passed, 0 failed, 0 errored, 0 broken, in 4 files and 209.4 s
+gate4a base exit=0 wall=345s Redstone: 12313 assertions, 12313 passed, 0 failed, 0 errored, 0 broken, in 37 files and 343.8 s
+gate4b base exit=0 wall=356s Redstone: 12313 assertions, 12313 passed, 0 failed, 0 errored, 0 broken, in 37 files and 354.9 s
+gate6 base exit=0 wall=319s Redstone: 12313 assertions, 12313 passed, 0 failed, 0 errored, 0 broken, in 37 files and 318.0 s
+gate4 default exit=0 wall=388s Redstone: 12313 assertions, 12313 passed, 0 failed, 0 errored, 0 broken, in 37 files and 386.8 s
+final1 kept exit=1 wall=132s Redstone: 1793 assertions, 1792 passed, 1 failed, 0 errored, 0 broken, in 2 files and 130.1 s
+final2 kept exit=0 wall=130s Redstone: 1659 assertions, 1659 passed, 0 failed, 0 errored, 0 broken, in 1 file and 129.8 s
+final_mutant kept exit=1 wall=153s Redstone: 1659 assertions, 1644 passed, 15 failed, 0 errored, 0 broken, in 1 file and 152.6 s
+final3 kept exit=0 wall=116s Redstone: 135 assertions, 135 passed, 0 failed, 0 errored, 0 broken, in 1 file and 114.6 s
+final4 kept exit=0 wall=91s Redstone: 134 assertions, 134 passed, 0 failed, 0 errored, 0 broken, in 1 file and 90.3 s
+setup1 kept exit=1 wall=121s Redstone: 594 assertions, 593 passed, 1 failed, 0 errored, 0 broken, in 6 files and 119.9 s
+diag1 kept exit=0 wall=76s Redstone: 117 assertions, 117 passed, 0 failed, 0 errored, 0 broken, in 1 file and 74.8 s
+gate_setup kept exit=0 wall=311s Redstone: 12315 assertions, 12315 passed, 0 failed, 0 errored, 0 broken, in 37 files and 309.2 s

@@ -1,0 +1,32 @@
+Running 2 files on 2 workers, `--threads=10,1 --warn-overwrite=yes` each, after 44.0 s of startup
+
+the allocation read keeps the call's result (§9.8): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/allocation_trial/test/test_executor.jl:12
+  Expression: allocated_bytes(Ref, 1.0) == 16
+   Evaluated: 32 == 16
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/allocation_trial/test/test_executor.jl:12 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] test_executor()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/allocation_trial/test/test_executor.jl:11
+Test Summary:                                                                              | Pass  Fail  Total   Time
+executor                                                                                   |  133     1    134  42.9s
+  the allocation read keeps the call's result (§9.8)                                       |    1     1      2   0.9s
+  the phase-body roster is fixed and total (§9.7)                                          |   21           21   3.6s
+  the chunk walk is allocation-free at any width (§9.7)                                    |   42           42  21.7s
+  chunks and the event set are held by reference (§9.7)                                    |   12           12   4.2s
+  the event and projection callables ride with the four blocks (§9.7)                      |    6            6   0.6s
+  each kind of dispatch leaves the cursor naming no component (§13.4, D-502)               |   10           10   0.6s
+  the update and handler bundles gather behind a barrier (§9.7)                            |    6            6   6.5s
+  a bare store's write replaces it whole, its law the declared shape's (§9.5, §9.8, D-235) |   16           16   1.9s
+  a bare side is one cell, gathered and written as its value (§5.2, §9.5, §9.8, D-437)     |   19           19   3.0s
+RNG of the outermost testset: Random.Xoshiro(0xae73445685bc14a9, 0x4057e6026e0cab38, 0x6aab4c4dc850e052, 0xb5f2e8719be655aa, 0x7e77cefdfcc2cf91)
+Test Summary: | Pass  Total     Time
+library       | 1659   1659  1m15.6s
+
+Redstone: 1793 assertions, 1792 passed, 1 failed, 0 errored, 0 broken, in 2 files and 130.1 s
+Slowest, from its call to its result: library 85 s, executor 46 s
+Failed: executor

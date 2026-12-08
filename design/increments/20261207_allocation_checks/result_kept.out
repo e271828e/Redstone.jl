@@ -1,0 +1,5 @@
+call            bare  donotdelete  stored  behind
+fresh(1.0)         0            0      16      16
+plain(1.0)         0            0       0       0
+pair(1.0)          0            0       0       0
+every(1.0)        64           64      64      64

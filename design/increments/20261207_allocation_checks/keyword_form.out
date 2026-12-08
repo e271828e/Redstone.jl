@@ -1,0 +1,8 @@
+call                                                  keywords passed on  small function
+advance!(r; t_end = 2.0), clean                                        0               0
+step_frames!(r; frames = n), clean, n a local                          0               0
+step_frames!(r; frames = 3, log = true), allocates                    64              64
+fresh(1.0; scale = 2.0), allocates its result                         16              16
+clean_value(1.0; scale = 2.0), clean                                   0               0
+positional(r), clean, no keyword at the site                           0               0
+fresh(1.0), no keyword at the site                                    16              16

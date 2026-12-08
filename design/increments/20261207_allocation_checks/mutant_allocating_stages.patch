@@ -1,0 +1,28 @@
+diff --git a/src/library/discrete.jl b/src/library/discrete.jl
+index 7d004609..3217e1d8 100644
+--- a/src/library/discrete.jl
++++ b/src/library/discrete.jl
+@@ -35,7 +35,8 @@ s_init(delay::UnitDelay) = delay.s0
+ u_types(::UnitDelay{V}) where {V} = V
+ y_types(::UnitDelay{V}) where {V} = V
+ y_state(::UnitDelay, (; s)) = s
+-s_update(::UnitDelay, (; u)) = u
++const MUTANT_SINK = Ref{Any}()
++s_update(::UnitDelay, (; u)) = (MUTANT_SINK[] = [u]; u)
+ 
+ # Design: §5.5, §6.3, D-437.
+ # `Taps` is the `taps` keyword as a type parameter, so the output side stays
+diff --git a/src/library/junctions.jl b/src/library/junctions.jl
+index 20d49e0a..2ed6bf0f 100644
+--- a/src/library/junctions.jl
++++ b/src/library/junctions.jl
+@@ -381,7 +381,8 @@ struct Freeze{V <: Union{Float64, SArray{<:Tuple, Float64}}} <: AbstractComponen
+ x_init(::Freeze) = nothing
+ u_types(::Freeze{V}) where {V} = V
+ y_types(::Freeze{V}) where {V} = Pinned{V}
+-y_feedthrough(::Freeze, (; u)) = ForwardDiff.value.(u)
++const FREEZE_SINK = Ref{Any}()
++y_feedthrough(::Freeze, (; u)) = (FREEZE_SINK[] = [1.0]; ForwardDiff.value.(u))
+ 
+ # --- the stop request (§13.5, §13.7, D-316) -------------------------------------
+ 

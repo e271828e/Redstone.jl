@@ -1,0 +1,20 @@
+fresh, a function                 16    16
+x -> Ref(x)                       16    16
+Ref                               32    32
+Base.RefValue                     32    32
+Base.RefValue{Float64}            16    16
+Complex, clean                    32    32
+SVector{2, Float64}, clean       128   128
++, clean                           0     0
+typed at the site, as a test writes it:
+  allocated_bytes(Ref, 1.0)                     32    32
+  allocated_bytes(fresh, 1.0)                   16    16
+  allocated_bytes(Base.RefValue{Float64}, 1.0)    16
+  allocated_bytes(SVector{2, Float64}, 1.0, 2.0)   128
+  allocated_bytes(+, 1.0, 2.0)                   0
+a type as an argument, and a constructor wrapped in a function:
+  allocated_bytes(convert, Float64, 1), clean             48
+  allocated_bytes(x -> convert(Float64, x), 1), clean      0
+  allocated_bytes(x -> Complex(x, 2.0), 1.0), clean        0
+  allocated_bytes((a, b) -> SVector(a, b), 1.0, 2.0)       0
+  allocated_bytes(x -> Ref(x), 1.0), allocates 16         16

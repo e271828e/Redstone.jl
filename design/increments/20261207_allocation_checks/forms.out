@@ -1,0 +1,23 @@
+body                                         default     one    base
+Clean()                                            0       0       0
+Clean(1)                                           0       0       0
+Every()                                           64      64      64
+Every(1)                                          80      80      80
+fresh(1.0), result unused                         16      16       0
+dynamic(cell), boxed result returned              16      16      16
+dynamic_unused(cell), result dropped              16      16      16
+
+@allocated on a call it wraps in a closure                     bytes
+  keyword(1; n = 0), clean                                         0
+  keyword(1; n = 4), allocates                                    96
+  keyword(2.0; n = 0), clean                                       0
+  keyword(2.0; n = 4), allocates                                  96
+  keyword(y; n = 0), clean, y reassigned before                    0
+  keyword(holder.inner.value), clean, a field read                 0
+  fresh(holder.inner.value), result unused                         0
+
+threads: 10 default, 1 interactive
+quiet process, reds in 2000 reads                  0       0
+another thread allocating, reds in 2000 reads      14       0
+default form meanwhile                             -       -
+  default form's read under the same noise         0

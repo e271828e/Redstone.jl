@@ -1,0 +1,6 @@
+Running 1 file on 1 worker, `--threads=10,1 --warn-overwrite=yes` each, after 67.6 s of startup
+Test Summary: | Pass  Total   Time
+executor      |  135    135  43.3s
+
+Redstone: 135 assertions, 135 passed, 0 failed, 0 errored, 0 broken, in 1 file and 114.6 s
+Slowest, from its call to its result: executor 46 s

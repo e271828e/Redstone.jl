@@ -1,0 +1,215 @@
+diff --git a/test/test_library.jl b/test/test_library.jl
+index b32d098d..68484efa 100644
+--- a/test/test_library.jl
++++ b/test/test_library.jl
+@@ -67,17 +67,8 @@ function test_library()
+                  (course_model(Fn{Course{Float64}, Pinned{Course{Float64}}}(strip_partials)), (a = 1.5,)),
+                  (nested_course_model(), (a = 1.5,)))
+             sim = Simulation(model; Δt_frame = 1//10)
+-            bodies = phase_bodies(sim)
+-            for name in (:sweep_1, :sweep_2, :rhs, :ticks)
+-                body = bodies[name]
+-                body(); body(0)
+-                @test @ballocated($body()) == 0
+-                @test @ballocated($body(1)) == 0
+-            end
+-            init!(sim, set(u = inputs))
+-            boundary!(sim, 1); offtick_boundary!(sim)
+-            @test @ballocated(boundary!($sim, 1)) == 0
+-            @test @ballocated(offtick_boundary!($sim)) == 0
++            bodies_allocate_nothing(sim)
++            quiet_boundaries_allocate_nothing(sim, set(u = inputs))
+         end
+     end
+ 
+@@ -136,29 +127,14 @@ function test_library()
+                  (tracker_cascade(), (mode = false,)))
+             @test build(model; activations = (Float64, LinearizeDual)) isa Build
+             sim = Simulation(model; Δt_frame = 1//10, Δt_base = 1//10)
+-            bodies = phase_bodies(sim)
+-            for name in (:sweep_1, :sweep_2, :rhs, :ticks)
+-                body = bodies[name]
+-                body(); body(0)
+-                @test @ballocated($body()) == 0
+-                @test @ballocated($body(1)) == 0
+-            end
+-            init!(sim, set(u = inputs))
+-            boundary!(sim, 1); offtick_boundary!(sim)
+-            @test @ballocated(boundary!($sim, 1)) == 0
+-            @test @ballocated(offtick_boundary!($sim)) == 0
++            bodies_allocate_nothing(sim)
++            quiet_boundaries_allocate_nothing(sim, set(u = inputs))
+         end
+     end
+ 
+     @testset "the sum model's phase bodies allocate nothing (§9.8)" begin
+         sim = Simulation(sum_model(); Δt_frame = 1//100, Δt_base = 1//100)
+-        bodies = phase_bodies(sim)
+-        for name in (:sweep_1, :sweep_2, :rhs, :ticks)
+-            body = bodies[name]
+-            body(); body(0)
+-            @test @ballocated($body()) == 0
+-            @test @ballocated($body(1)) == 0
+-        end
++        bodies_allocate_nothing(sim)
+     end
+ 
+     @testset "the reset model's phase bodies and its quiet boundary allocate nothing (§9.8)" begin
+@@ -171,17 +147,8 @@ function test_library()
+                                (LimitedIntegrator(; vector_limits..., reset = true), SVector(1.0, -1.0)),
+                                (LimitedIntegrator(; vector_limits..., reset = true, localized = false), SVector(1.0, -1.0)))
+             sim = Simulation(pulse_reset_model(localized; integrator = integrator, input = input); Δt_frame = 1//10)
+-            bodies = phase_bodies(sim)
+-            for name in (:sweep_1, :sweep_2, :rhs, :ticks)
+-                body = bodies[name]
+-                body(); body(0)
+-                @test @ballocated($body()) == 0
+-                @test @ballocated($body(1)) == 0
+-            end
+-            init!(sim, set())
+-            boundary!(sim, 1); offtick_boundary!(sim)
+-            @test @ballocated(boundary!($sim, 1)) == 0
+-            @test @ballocated(offtick_boundary!($sim)) == 0
++            bodies_allocate_nothing(sim)
++            quiet_boundaries_allocate_nothing(sim, set())
+         end
+     end
+ 
+@@ -193,17 +160,8 @@ function test_library()
+                       vector_lag_model())
+             @test build(model; activations = (Float64, LinearizeDual)) isa Build
+             sim = Simulation(model; Δt_frame = 1//100)
+-            bodies = phase_bodies(sim)
+-            for name in (:sweep_1, :sweep_2, :rhs, :ticks)
+-                body = bodies[name]
+-                body(); body(0)
+-                @test @ballocated($body()) == 0
+-                @test @ballocated($body(1)) == 0
+-            end
+-            init!(sim, set())
+-            boundary!(sim, 1); offtick_boundary!(sim)
+-            @test @ballocated(boundary!($sim, 1)) == 0
+-            @test @ballocated(offtick_boundary!($sim)) == 0
++            bodies_allocate_nothing(sim)
++            quiet_boundaries_allocate_nothing(sim, set())
+         end
+     end
+ 
+@@ -211,17 +169,8 @@ function test_library()
+         for localized in (true, false), (before, after) in ((0.0, 1.0), (SVector(0.0, 0.0), SVector(1.0, -1.0)))
+             source = Step(t_step = 0.25, before = before, after = after, localized = localized)
+             sim = Simulation(step_model(source; x0 = zero(before)); Δt_frame = 1//10)
+-            bodies = phase_bodies(sim)
+-            for name in (:sweep_1, :sweep_2, :rhs, :ticks)
+-                body = bodies[name]
+-                body(); body(0)
+-                @test @ballocated($body()) == 0
+-                @test @ballocated($body(1)) == 0
+-            end
+-            init!(sim, set())
+-            boundary!(sim, 1); offtick_boundary!(sim)
+-            @test @ballocated(boundary!($sim, 1)) == 0
+-            @test @ballocated(offtick_boundary!($sim)) == 0
++            bodies_allocate_nothing(sim)
++            quiet_boundaries_allocate_nothing(sim, set())
+         end
+     end
+ 
+@@ -230,17 +179,8 @@ function test_library()
+             levels in ((0.0, 1.0, -1.0, 2.0), (SVector(0.0, 0.0), SVector(1.0, -1.0), SVector(-1.0, 1.0), SVector(2.0, 0.0)))
+             sequence = Sequence(times = (0.25, 0.45, 0.75), values = levels, localized = localized)
+             sim = Simulation(step_model(sequence; x0 = zero(first(levels))); Δt_frame = 1//10)
+-            bodies = phase_bodies(sim)
+-            for name in (:sweep_1, :sweep_2, :rhs, :ticks)
+-                body = bodies[name]
+-                body(); body(0)
+-                @test @ballocated($body()) == 0
+-                @test @ballocated($body(1)) == 0
+-            end
+-            init!(sim, set())
+-            boundary!(sim, 1); offtick_boundary!(sim)
+-            @test @ballocated(boundary!($sim, 1)) == 0
+-            @test @ballocated(offtick_boundary!($sim)) == 0
++            bodies_allocate_nothing(sim)
++            quiet_boundaries_allocate_nothing(sim, set())
+         end
+     end
+ 
+@@ -248,17 +188,8 @@ function test_library()
+         for model in (comparator_switch_model(true), comparator_switch_model(false),
+                       vector_comparator_model(true), vector_comparator_model(false))
+             sim = Simulation(model; Δt_frame = 1//10)
+-            bodies = phase_bodies(sim)
+-            for name in (:sweep_1, :sweep_2, :rhs, :ticks)
+-                body = bodies[name]
+-                body(); body(0)
+-                @test @ballocated($body()) == 0
+-                @test @ballocated($body(1)) == 0
+-            end
+-            init!(sim, set())
+-            boundary!(sim, 1); offtick_boundary!(sim)
+-            @test @ballocated(boundary!($sim, 1)) == 0
+-            @test @ballocated(offtick_boundary!($sim)) == 0
++            bodies_allocate_nothing(sim)
++            quiet_boundaries_allocate_nothing(sim, set())
+         end
+     end
+ 
+@@ -472,17 +403,8 @@ function test_library()
+                                   hold = true, tracking = true),
+                       tracker_loop(LQRTracker(; tracker_loop_gains()...)))
+             sim = Simulation(model; Δt_frame = 1//10)
+-            bodies = phase_bodies(sim)
+-            for name in (:sweep_1, :sweep_2, :rhs, :ticks)
+-                body = bodies[name]
+-                body(); body(0)
+-                @test @ballocated($body()) == 0
+-                @test @ballocated($body(1)) == 0
+-            end
+-            init!(sim, set())
+-            boundary!(sim, 1); offtick_boundary!(sim)
+-            @test @ballocated(boundary!($sim, 1)) == 0
+-            @test @ballocated(offtick_boundary!($sim)) == 0
++            bodies_allocate_nothing(sim)
++            quiet_boundaries_allocate_nothing(sim, set())
+         end
+     end
+ 
+diff --git a/test/utils.jl b/test/utils.jl
+index 26587e0b..a1c23c71 100644
+--- a/test/utils.jl
++++ b/test/utils.jl
+@@ -96,3 +96,33 @@ function run_to_device_stop!(sim; limit = 60.0)
+         wait(watchdog)
+     end
+ end
++
++# The bytes one call allocates, read once, with the call's result kept (§9.8).
++# `@allocated` alone drops the result, and the compiler then deletes a call that
++# does nothing but allocate it, which reads 0. So the macro measures
++# `keep_result`, and no test writes it bare. The caller warms the call up. A
++# type as the callee or as an argument arrives unspecialized and reads the boxes
++# of a dynamic call, so a site wraps such a call in a function.
++@noinline keep_result(f::F, args::Vararg{Any,N}) where {F,N} =
++    (Base.donotdelete(@noinline f(args...)); nothing)
++allocated_bytes(f::F, args::Vararg{Any,N}) where {F,N} = @allocated keep_result(f, args...)
++
++# The four blocks' bodies allocate nothing, in both arities (§9.8).
++function bodies_allocate_nothing(sim)
++    bodies = phase_bodies(sim)
++    for name in (:sweep_1, :sweep_2, :rhs, :ticks)
++        body = bodies[name]
++        body(); body(0)
++        @test allocated_bytes(body) == 0
++        @test allocated_bytes(body, 1) == 0
++    end
++end
++
++# A quiet boundary allocates nothing, on the tick and off it, from the given
++# initial condition (§9.8).
++function quiet_boundaries_allocate_nothing(sim, initial)
++    init!(sim, initial)
++    boundary!(sim, 1); offtick_boundary!(sim)
++    @test allocated_bytes(boundary!, sim, 1) == 0
++    @test allocated_bytes(offtick_boundary!, sim) == 0
++end

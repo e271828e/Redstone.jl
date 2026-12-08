@@ -1,0 +1,16 @@
+global scope, as typed at the REPL
+  @allocated vector_out(1.0)  = 0
+  @allocated named_out(1.0)   = 0
+  @allocated ref_out(1.0)     = 0
+  @allocated cell_out(1.0)    = 0
+  @allocated matrix_out(1.0)  = 176
+  @allocated static_out(1.0)  = 0
+  @allocated vector_out(x), x a global = 0
+  y = @allocated(vector_out(1.0)) then @allocations = 0
+inside a function
+  vector_out   @allocated    0   @ballocated   80   @ballocated one sample   80
+  named_out    @allocated    0   @ballocated   80   @ballocated one sample   80
+  ref_out      @allocated    0   @ballocated   16   @ballocated one sample   16
+  cell_out     @allocated    0   @ballocated   16   @ballocated one sample   16
+  matrix_out   @allocated  176   @ballocated  112   @ballocated one sample  112
+  static_out   @allocated    0   @ballocated    0   @ballocated one sample    0

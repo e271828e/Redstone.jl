@@ -1,0 +1,224 @@
+diff --git a/test/test_adaptive.jl b/test/test_adaptive.jl
+index fd29abbe..c04f3b98 100644
+--- a/test/test_adaptive.jl
++++ b/test/test_adaptive.jl
+@@ -186,8 +186,7 @@ function test_adaptive()
+             model = deployed()
+             init!(model, set(u = (ref = T(0.7),)))
+             frames!(model, 2)
+-            k = Ref(3)
+-            @test @ballocated(frame!($model, k), setup = (k = $k[]; $k[] += 1), evals = 1) == 0
++            @test sum(k -> allocated_bytes(frame!, model, k), 3:10) == 0
+             # One attempt the tolerance refuses and one it admits, and the bare
+             # step offered too much, which retries.
+             model = deployed()
+@@ -195,9 +194,9 @@ function test_adaptive()
+             stepper = model.exec.stepper
+             h_long, h_short = T(1//8), T(1//1024)
+             @test !attempt!(stepper, model, h_long) && attempt!(stepper, model, h_short)
+-            @test @ballocated(attempt!($stepper, $model, $h_long)) == 0
+-            @test @ballocated(attempt!($stepper, $model, $h_short)) == 0
+-            @test @ballocated(integrate!($model, $h_long)) == 0
++            @test allocated_bytes(attempt!, stepper, model, h_long) == 0
++            @test allocated_bytes(attempt!, stepper, model, h_short) == 0
++            @test allocated_bytes(integrate!, model, h_long) == 0
+         end
+     end
+ 
+diff --git a/test/test_dataplane.jl b/test/test_dataplane.jl
+index 20c4d14a..34bcab94 100644
+--- a/test/test_dataplane.jl
++++ b/test/test_dataplane.jl
+@@ -194,7 +194,7 @@ function dataplane_exchange()
+     @testset "an empty drain is free: the frame top adds no work to a quiet loop (§11.1)" begin
+         sim = Simulation(chain3(); Δt_frame = 1//10)
+         init!(sim, set(u = (u = 0.0,)))
+-        @test @ballocated(drain!($sim, $(sim.plane.roster))) == 0
++        @test allocated_bytes(drain!, sim, sim.plane.roster) == 0
+     end
+ 
+     @testset "a populated drain is as free as an empty one, whatever the batch touches (§11.4, D-202)" begin
+@@ -205,12 +205,14 @@ function dataplane_exchange()
+         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+         init!(sim, set(u = (a = 0.0, b = 0.0)); trace = false)
+         stage!(sim, "a" => 1.0); drain!(sim, sim.plane.roster)  # warm the writer's one scatter
+-        @test @ballocated(drain!($sim, $(sim.plane.roster)), setup = (stage!($sim, "a" => 1.0)), evals = 1) == 0
++        stage!(sim, "a" => 1.0)
++        @test allocated_bytes(drain!, sim, sim.plane.roster) == 0
+         # A never-drained sparsity pattern costs the same nothing: the scatter is
+         # one specialization per writer, never one per touched-face combination.
+-        @test @ballocated(drain!($sim, $(sim.plane.roster)), setup = (stage!($sim, "b" => 1.0)), evals = 1) == 0
+-        @test @ballocated(drain!($sim, $(sim.plane.roster)), setup = (stage!($sim, "a" => 1.0, "b" => 2.0)),
+-                          evals = 1) == 0
++        stage!(sim, "b" => 1.0)
++        @test allocated_bytes(drain!, sim, sim.plane.roster) == 0
++        stage!(sim, "a" => 1.0, "b" => 2.0)
++        @test allocated_bytes(drain!, sim, sim.plane.roster) == 0
+     end
+ end
+ 
+@@ -241,8 +243,10 @@ function dataplane_wide_surface()
+                                   ("b$i" => -Float64(i) for i in 1:17)...)
+         dense(); drain!(sim, sim.plane.roster)            # warm the wide scatter
+         @test signal(sim, "", :b17) === -17.0
+-        @test @ballocated(drain!($sim, $(sim.plane.roster)), setup = (stage!($sim, "a7" => 1.0)), evals = 1) == 0
+-        @test @ballocated(drain!($sim, $(sim.plane.roster)), setup = ($dense()), evals = 1) == 0
++        stage!(sim, "a7" => 1.0)
++        @test allocated_bytes(drain!, sim, sim.plane.roster) == 0
++        dense()
++        @test allocated_bytes(drain!, sim, sim.plane.roster) == 0
+     end
+ end
+ 
+diff --git a/test/test_localization.jl b/test/test_localization.jl
+index 302faa9b..4637533d 100644
+--- a/test/test_localization.jl
++++ b/test/test_localization.jl
+@@ -302,10 +302,10 @@ function test_localization()
+         quiet_standalone = Model(quiet_sim.model.deployment)
+         init!(quiet_standalone)
+         frames!(quiet_standalone, 2)
+-        @test @ballocated(frame!($quiet_standalone, 3)) == 0
++        @test allocated_bytes(frame!, quiet_standalone, 3) == 0
+         quiet_hooks = LoopHooks(quiet_sim, quiet_sim.plane.roster, nothing, no_mask)
+-        quiet_bytes = @ballocated publish!($quiet_sim, $(quiet_sim.plane.roster))
+-        @test @ballocated(frame!($(quiet_sim.model), 3, $quiet_hooks)) == quiet_bytes
++        quiet_bytes = allocated_bytes(publish!, quiet_sim, quiet_sim.plane.roster)
++        @test allocated_bytes(frame!, quiet_sim.model, 3, quiet_hooks) == quiet_bytes
+ 
+         # A localizing frame: one crossing, θ = 0 validation, ẋₙ₊₁, the bracketing
+         # trials, the t* boundary and the remainder — all against preallocated
+@@ -315,11 +315,15 @@ function test_localization()
+         # localization machinery's.
+         localizing_sim = Simulation(single(Bouncer(1.0, 0.07)); Δt_frame = 1//10)
+         init!(localizing_sim; log = false)
+-        publish_bytes = @ballocated publish!($localizing_sim, $(localizing_sim.plane.roster))
++        publish_bytes = allocated_bytes(publish!, localizing_sim, localizing_sim.plane.roster)
+         hooks = LoopHooks(localizing_sim, localizing_sim.plane.roster, nothing, no_mask)
+-        @test @ballocated(frame!($(localizing_sim.model), 1, $hooks), setup = (init!($localizing_sim; log = false)), evals = 1) == 2 * publish_bytes
++        init!(localizing_sim; log = false); frame!(localizing_sim.model, 1, hooks)   # warm the localizing frame
++        init!(localizing_sim; log = false)
++        @test allocated_bytes(frame!, localizing_sim.model, 1, hooks) == 2 * publish_bytes
+         localizing_standalone = Model(localizing_sim.model.deployment)
+-        @test @ballocated(frame!($localizing_standalone, 1), setup = (init!($localizing_standalone)), evals = 1) == 0
++        init!(localizing_standalone); frame!(localizing_standalone, 1)
++        init!(localizing_standalone)
++        @test allocated_bytes(frame!, localizing_standalone, 1) == 0
+     end
+ 
+     @testset "a model steps its frame under no hooks, and the hooks see every settled boundary (§10.4, D-317)" begin
+@@ -398,8 +402,9 @@ function test_localization()
+                                local_wires = ("src/q" => "s/sig",)); Δt_frame = 1//1000)
+         init!(sim; log = false)
+         step!(sim; frames = 10)
+-        publish_bytes = @ballocated publish!($sim, $(sim.plane.roster))
+-        advance(n) = (init!(sim; log = false); @allocated step!(sim; frames = n))
++        publish_bytes = allocated_bytes(publish!, sim, sim.plane.roster)
++        step_frames = (sim, n) -> step!(sim; frames = n)
++        advance(n) = (init!(sim; log = false); allocated_bytes(step_frames, sim, n))
+         advance(1000)
+         @test advance(2000) - advance(1000) == 1000 * publish_bytes
+         @test modes(sim, "s").count == 0
+diff --git a/test/test_log.jl b/test/test_log.jl
+index dc8e5d72..0802f5f8 100644
+--- a/test/test_log.jl
++++ b/test/test_log.jl
+@@ -51,10 +51,11 @@ function test_log()
+             init!(sim, authored; log)
+             run!(sim; t_end = 10.0)
+         end
+-        logged_bytes = @ballocated(run!($sim; t_end = 10.0),
+-                                   setup = (init!($sim, $authored; log = true)), evals = 1)
+-        unlogged_bytes = @ballocated(run!($sim; t_end = 10.0),
+-                                     setup = (init!($sim, $authored; log = false)), evals = 1)
++        run_to_end = sim -> run!(sim; t_end = 10.0)
++        init!(sim, authored; log = true)
++        logged_bytes = allocated_bytes(run_to_end, sim)
++        init!(sim, authored; log = false)
++        unlogged_bytes = allocated_bytes(run_to_end, sim)
+         @test logged_bytes == unlogged_bytes
+     end
+ 
+diff --git a/test/test_roster.jl b/test/test_roster.jl
+index 20c7e2f4..f937f828 100644
+--- a/test/test_roster.jl
++++ b/test/test_roster.jl
+@@ -389,7 +389,7 @@ function test_roster()
+         attach!(sim, Pad("da"), Enumerated("a"))
+         attach!(sim, Pad("gui"), Greedy())
+         init!(sim, set(u = (a = 0.0, b = 0.0)))
+-        @test @ballocated(drain!($sim, $(sim.plane.roster))) == 0
++        @test allocated_bytes(drain!, sim, sim.plane.roster) == 0
+     end
+ 
+     @testset "a populated device drain is as free as an empty one (§11.4, D-202)" begin
+@@ -401,9 +401,9 @@ function test_roster()
+         init!(sim, set(u = (a = 0.0, b = 0.0)); trace = false)
+         # warm both scatters
+         stage!(handle_a, "a" => 1.0); stage!(greedy_handle, "b" => 1.0); drain!(sim, sim.plane.roster)
+-        @test @ballocated(drain!($sim, $(sim.plane.roster)), setup = (stage!($handle_a, "a" => 2.0)),
+-                           evals = 1) == 0
+-        @test @ballocated(drain!($sim, $(sim.plane.roster)), setup = (stage!($greedy_handle, "b" => 2.0)),
+-                           evals = 1) == 0
++        stage!(handle_a, "a" => 2.0)
++        @test allocated_bytes(drain!, sim, sim.plane.roster) == 0
++        stage!(greedy_handle, "b" => 2.0)
++        @test allocated_bytes(drain!, sim, sim.plane.roster) == 0
+     end
+ end
+diff --git a/test/test_stepper.jl b/test/test_stepper.jl
+index 85fd8a48..cf0bcfab 100644
+--- a/test/test_stepper.jl
++++ b/test/test_stepper.jl
+@@ -229,24 +229,28 @@ function test_stepper()
+         sim = Simulation(feedback_model(); Δt_frame = 1//1000, algorithm = Heun())
+         init!(sim, set(u = (ref = 0.0,)))
+         integrate!(sim, 1e-3)
+-        @test @ballocated(integrate!($sim, 1e-3)) == 0
++        @test allocated_bytes(integrate!, sim, 1e-3) == 0
+         # The localizing frame allocates exactly its two boundaries' publications,
+         # the t* one's and the frame top's — the framework-side carve-out (§9.8,
+         # §11.2) — as under RK4 (gate 3).
+         bouncer_sim = Simulation(single(Bouncer(1.0, 0.07)); Δt_frame = 1//10, algorithm = Heun())
+         init!(bouncer_sim; log = false)
+-        publish_bytes = @ballocated publish!($bouncer_sim, $(bouncer_sim.plane.roster))
++        publish_bytes = allocated_bytes(publish!, bouncer_sim, bouncer_sim.plane.roster)
+         no_mask = Bool[]                    # the advance's argument (D-260, D-261)
+         hooks = LoopHooks(bouncer_sim, bouncer_sim.plane.roster, nothing, no_mask)
+-        @test @ballocated(frame!($(bouncer_sim.model), 1, $hooks), setup = (init!($bouncer_sim; log = false)), evals = 1) == 2 * publish_bytes
++        init!(bouncer_sim; log = false); frame!(bouncer_sim.model, 1, hooks)   # warm the localizing frame
++        init!(bouncer_sim; log = false)
++        @test allocated_bytes(frame!, bouncer_sim.model, 1, hooks) == 2 * publish_bytes
+         # One honoured requester adds the scan of its buffer and no allocation
+         # (§13.5, D-316).
+         requested_sim = Simulation(requested_bouncer(); Δt_frame = 1//10, algorithm = Heun())
+         init!(requested_sim; log = false)
+-        requested_bytes = @ballocated publish!($requested_sim, $(requested_sim.plane.roster))
++        requested_bytes = allocated_bytes(publish!, requested_sim, requested_sim.plane.roster)
+         honoured_mask = Bool[false]
+         requested_hooks = LoopHooks(requested_sim, requested_sim.plane.roster, nothing, honoured_mask)
+-        @test @ballocated(frame!($(requested_sim.model), 1, $requested_hooks), setup = (init!($requested_sim; log = false)), evals = 1) == 2 * requested_bytes
++        init!(requested_sim; log = false); frame!(requested_sim.model, 1, requested_hooks)
++        init!(requested_sim; log = false)
++        @test allocated_bytes(frame!, requested_sim.model, 1, requested_hooks) == 2 * requested_bytes
+     end
+ 
+     @testset "the second backend is generic over the scalar (§7.2)" begin
+@@ -588,10 +592,14 @@ function test_seam_protocol()
+         model = Model(seam_rig(); Δt_frame = 1//8, Δt_base = 1//32,
+                       h_min = 1//2^20, algorithm = Scheduled(1/16; every = 2, factor = 0.5, record = false))
+         init!(model, set(u = (ref = 0.7,)))
+-        frames!(model, 2)
+-        k = Ref(3)
++        # Every frame here takes the floor and reports its warning (D-460), and a
++        # report allocates its record until the model's ring is full (§11.8).
++        # Nothing drains a standalone model's ring, so past `DIAG_RING` frames
++        # the attempt loop is read alone.
++        frames!(model, DIAG_RING)
+         attempts = model.exec.stepper.attempts
+-        @test @ballocated(frame!($model, k), setup = (k = $k[]; $k[] += 1), evals = 1) == 0
++        first_frame = DIAG_RING + 1
++        @test sum(k -> allocated_bytes(frame!, model, k), first_frame:first_frame + 7) == 0
+         @test model.exec.stepper.attempts > attempts
+     end
+ end

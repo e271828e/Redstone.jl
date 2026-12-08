@@ -1,0 +1,12 @@
+Running 4 files on 4 workers, `--threads=10,1 --warn-overwrite=yes` each, after 77.1 s of startup
+Test Summary: | Pass  Total   Time
+library       |  411    411  17.1s
+Test Summary:     | Pass  Total   Time
+library_junctions |  435    435  32.3s
+Test Summary:       | Pass  Total   Time
+library_controllers | 1088   1088  47.2s
+Test Summary:      | Pass  Total   Time
+library_continuous |  730    730  59.5s
+
+Redstone: 2664 assertions, 2664 passed, 0 failed, 0 errored, 0 broken, in 4 files and 145.6 s
+Slowest, from its call to its result: library_continuous 68 s, library_controllers 61 s, library_junctions 40 s, library 26 s

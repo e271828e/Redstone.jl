@@ -1,0 +1,12 @@
+Running 4 files on 4 workers, `--threads=10,1 --warn-overwrite=yes` each, after 52.4 s of startup
+Test Summary:           | Pass  Total   Time
+library_discontinuities |  133    133  24.4s
+Test Summary:   | Pass  Total   Time
+library_sources |  228    228  26.5s
+Test Summary:    | Pass  Total   Time
+library_discrete |  379    379  36.1s
+Test Summary:  | Pass  Total   Time
+library_linear |  366    366  34.1s
+
+Redstone: 1106 assertions, 1106 passed, 0 failed, 0 errored, 0 broken, in 4 files and 97.4 s
+Slowest, from its call to its result: library_linear 44 s, library_discrete 42 s, library_sources 32 s, library_discontinuities 28 s

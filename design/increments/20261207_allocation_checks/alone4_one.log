@@ -1,0 +1,6 @@
+Running 1 file on 1 worker, `--threads=10,1 --warn-overwrite=yes` each, after 43.9 s of startup
+Test Summary: | Pass  Total     Time
+library       | 1659   1659  1m20.9s
+
+Redstone: 1659 assertions, 1659 passed, 0 failed, 0 errored, 0 broken, in 1 file and 135.0 s
+Slowest, from its call to its result: library 90 s

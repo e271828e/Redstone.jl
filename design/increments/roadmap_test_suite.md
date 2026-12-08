@@ -427,10 +427,9 @@ each form goes red on a body that allocates, how often a foreign allocation
 reaches one sample, and whether any site passes or fails today by the walk
 alone.
 
-**The trial** ran on 2026-12-07, by R16, in the worktree
-`../Redstone.jl-worktrees/allocation_trial` at `613644e2`. Its probes,
-scripts, logs and the mutant's patch are in `allocation_trial_probes/`
-beside it. Two helpers in `test/utils.jl` replace the nine blocks of
+**The trial** ran on 2026-12-07, by R16, in a scratch worktree at
+`613644e2`, since removed. Its probes, scripts, logs and the mutant's patch
+are in `20261207_allocation_checks/`, with the landing's. Two helpers in `test/utils.jl` replace the nine blocks of
 `test_library.jl`, one for the bodies and one for the quiet boundaries, and
 a switch there chooses among today's form and the two candidates. No other
 file's sites are converted. Every figure is from this machine.
@@ -532,7 +531,7 @@ versions a gate has run. What is not the plain rewrite:
 - the bare `@allocated` of `test_conditions.jl` goes through the function;
 - ten sites gain a warm-up call. A call resolved at compile time reads 0
   cold, and one with a dynamic call inside reads its compilation, 30720 B
-  in the probe `cold_read.jl`;
+  in the probe `20261207_allocation_checks/cold_read.jl`;
 - the three comments in `src/` now say "an allocation read of `body()`",
   in `1b3dbdbd`.
 
@@ -546,7 +545,8 @@ The six files with a `setup` site follow by R21, a commit each from
 adds the canary's keyword read. One gate ran on the seven together and
 passed at 12316 in 341 s, each of the six files' counts as before. The
 keyword form read as the small-function form did on every call of the
-probe `keyword_form.jl`. No `@ballocated` is left under `test/`.
+probe `20261207_allocation_checks/keyword_form.jl`. No `@ballocated` is
+left under `test/`.
 
 One check failed on the way, and its cause is found. In
 `test_stepper.jl`'s "the attempt loop allocates nothing, rejections
@@ -555,11 +555,12 @@ allocate nothing, so the check passed by the minimum alone. Its rig takes
 the floor in every frame, and each frame reports one `StepFloor` through
 `_report_floor!` and `report_cell!`, which copies the cell's ring and
 appends the record until the ring holds `DIAG_RING` entries, 16. Nothing
-drains a standalone model's ring. The probe is `stepper_frames.jl`. The
-test now reads the eight frames past the ring's fill, by R20. In a
-simulation the loop drains the ring at every frame, so a run held at the
-floor allocates a record a frame. `roadmap_publication_garbage.md` lists
-that among what its analysis assesses.
+drains a standalone model's ring. The probe is
+`20261207_allocation_checks/stepper_frames.jl`. The test now reads the
+eight frames past the ring's fill, by R20. In a simulation the loop drains
+the ring at every frame, so a run held at the floor allocates a record a
+frame. `roadmap_publication_garbage.md` lists that among what its analysis
+assesses.
 
 The examples' four sites follow by R22 as `44fd80fa`, with BenchmarkTools
 out of `examples/test`, and `f526d6c2` takes it out of `test/`. The
@@ -570,9 +571,9 @@ BenchmarkTools now.
 
 **The division**, by R25, is `eaf5f1bd`, on top of another session's
 `5acb3040`, which raised the gate from 12322 to 12380. The script, kept as
-`divide_testsets.py` beside the worktree, cuts every model expression from
-its old testset and retypes none. The nine testsets become 16 at the heads
-of the seven group functions:
+`20261207_allocation_checks/divide_testsets.py`, cuts every model
+expression from its old testset and retypes none. The nine testsets become
+16 at the heads of the seven group functions:
 
 | file | testsets, by the words that open their names | assertions added |
 |---|---|---|

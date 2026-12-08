@@ -1,0 +1,7 @@
+
+threads: 10 default, 1 interactive
+quiet process, reds in 2000 reads                  0       0
+  the noise task's allocations meanwhile         6114119
+another thread allocating, reds in 2000 reads     676     324
+default form meanwhile                             -       -
+  default form's read under the same noise         0

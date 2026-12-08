@@ -1,0 +1,53 @@
+Running 6 files on 4 workers, `--threads=10,1 --warn-overwrite=yes` each, after 73.4 s of startup
+Test Summary: | Pass  Total   Time
+dataplane     |   51     51  10.4s
+Test Summary: | Pass  Total  Time
+roster        |   99     99  3.0s
+Test Summary: | Pass  Total   Time
+log           |  105    105  14.2s
+Test Summary: | Pass  Total   Time
+localization  |   91     91  17.6s
+Test Summary: | Pass  Total   Time
+adaptive      |  131    131  24.0s
+
+the attempt loop allocates nothing, rejections included (§9.8, D-452): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/allocation_trial/test/test_stepper.jl:597
+  Expression: sum((k->begin
+                #= /Users/miguel/.julia/dev/Redstone.jl-worktrees/allocation_trial/test/test_stepper.jl:597 =#
+                allocated_bytes(frame!, model, k)
+            end), 3:10) == 0
+   Evaluated: 2672 == 0
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/allocation_trial/test/test_stepper.jl:597 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.3+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] test_seam_protocol()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/allocation_trial/test/test_stepper.jl:592
+Test Summary:                                                                                                                                                                                   | Pass  Fail  Total   Time
+stepper                                                                                                                                                                                         |  116     1    117  24.5s
+  the method is a deployment binding by instance, RK4() the default (§10.2, D-442, D-449)                                                                                                       |   11           11   0.5s
+  h_max bounds the step, divides nothing, and is recorded resolved against the frame (§9.2, §10.5, D-449)                                                                                       |   17           17   0.9s
+  convergence order: each backend is itself — 4 and 2 (§10.2)                                                                                                                                   |    2            2   1.5s
+  localization is seam-generic: t* under Heun (§10.2, §10.4)                                                                                                                                    |    7            7   3.3s
+  gate 4: the second backend holds the §9.8 invariant                                                                                                                                           |    3            3   1.8s
+  the second backend is generic over the scalar (§7.2)                                                                                                                                          |    1            1   1.8s
+  a rejected attempt leaves no trace: the retry starts from the step's start, and the run publishes the unrejected one bit for bit (§10.2, §10.3, D-452)                                        |   10           10   3.5s
+  a proposal is clamped to h_max and the span divided equally, a rejection's proposal is the retry's, and a shortened step ends at the clock plus its length (§10.2, §10.5, D-452, D-460)       |    9            9   0.5s
+  the notice reaches the backend where a handler fired, a tick ran, a drain wrote, and at init! and overlay!, never at a restore, and the same under one advance and many (§10.2, §12.6, D-452) |    5            5   0.4s
+  a checkpoint carries the stepper's state, and a restore followed by a step is the unrestored run bit for bit (§12.6, D-274, D-452)                                                            |   10           10   1.8s
+  a cursor frame names the attempt, rendered past the first (§13.4, D-452)                                                                                                                      |    4            4   0.6s
+  a rejected trial is discarded unread: a nonfinite one raises nothing (§13.4, D-157, D-452)                                                                                                    |    2            2   0.0s
+  a step that reaches the span's end takes its clock where the float sum would miss it (§10.2, §10.5, D-452)                                                                                    |    8            8   0.8s
+  a localized event that never fires leaves the trajectory bit-identical to the same model without it, under a bound and under a proposal (§10.4, §10.5, D-455)                                 |    8            8   3.8s
+  an accepted trial is checked before it is committed, and the report reads the trial (§13.4, D-157, D-452)                                                                                     |    5            5   0.4s
+  init! resets the stepper's carried state, so a run is a function of its condition (§2.4, §10.2, D-452)                                                                                        |    3            3   1.1s
+  a model with no continuous state never asks its stepper for a proposal (§10.2, D-156, D-452)                                                                                                  |    1            1   0.7s
+  a proposal that would not advance the clock is lifted to the floor, and one that is not a number is refused as the backend's bug (§10.2, D-452, D-460)                                        |    9            9   0.2s
+  the attempt loop allocates nothing, rejections included (§9.8, D-452)                                                                                                                         |    1     1      2   0.9s
+RNG of the outermost testset: Random.Xoshiro(0x57ec68a64668c1f6, 0xbe75edd80f686f14, 0x67b911abd21600e1, 0xd20ff424a8506756, 0x585b378a2942e6f1)
+
+Redstone: 594 assertions, 593 passed, 1 failed, 0 errored, 0 broken, in 6 files and 119.9 s
+Slowest, from its call to its result: adaptive 29 s, stepper 28 s, localization 22 s, log 19 s, dataplane 13 s
+Failed: stepper

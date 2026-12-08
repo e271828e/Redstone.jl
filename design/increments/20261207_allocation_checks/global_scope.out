@@ -1,0 +1,10 @@
+BenchmarkTools, the body interpolated:   @ballocated $rhs()            = 0
+BenchmarkTools, a field read interpolated: @ballocated $(bodies.rhs)() = 0
+BenchmarkTools, nothing interpolated:    @ballocated rhs()             = 0
+BenchmarkTools, nothing interpolated:    @ballocated bodies.rhs()      = 96
+Base, a simple call on a global:         @allocated rhs()              = 0
+Base, a simple call with an argument:    @allocated rhs(1)             = 0
+Base, the callee a field read:           @allocated bodies.rhs()       = 96
+Base, the callee a field read:           @allocated bodies.rhs(1)      = 96
+the user's example:  @ballocated $x[1] + $x[2] = 0   @ballocated x[1] + x[2] = 48   @allocated x[1] + x[2] = 48
+the same as a simple call:  @allocated add(x) = 0   @ballocated add(x) = 16   @ballocated add($x) = 0

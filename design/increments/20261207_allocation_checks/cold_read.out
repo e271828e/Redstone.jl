@@ -1,0 +1,3 @@
+static_chain, first read and second            0       0
+deeper, first read and second                  0       0
+dynamic_inside, first read and second      30720      32
