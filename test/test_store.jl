@@ -63,7 +63,7 @@ function store_mixed_cell()
         out = signal(sim, "c", :out)
         @test out isa TaggedValue{Float64} && out.n === 1
         integrate!(sim, 1e-2)
-        @test @ballocated(integrate!($sim, 1e-2)) == 0
+        @test allocated_bytes(integrate!, sim, 1e-2) == 0
 
         # The pinned leaf inside a declared struct (D-263): homogeneous at nominal
         # (K = 1), mixed off it — same declaration, and at `Dual` the `T` half
@@ -210,8 +210,8 @@ function store_workspace()
         for name in (:sweep_1, :sweep_2, :rhs, :ticks)
             body = bodies[name]
             body(); body(1)
-            @test @ballocated($body()) == 0
-            @test @ballocated($body(1)) == 0
+            @test allocated_bytes(body) == 0
+            @test allocated_bytes(body, 1) == 0
         end
     end
 end
@@ -301,7 +301,7 @@ function store_successor_type()
         @test state(sim, "c") === (n = 4, v = 2.0)
         ticks = phase_bodies(sim).ticks
         ticks(0)
-        @test @ballocated($ticks(0)) == 0
+        @test allocated_bytes(ticks, 0) == 0
     end
 end
 
@@ -348,13 +348,7 @@ function store_opaque_leaf()
 
         # One load and one store: the sweep that gathers and scatters a handle
         # allocates nothing (§9.7's canary, `test_executor.jl`).
-        bodies = phase_bodies(sim)
-        for name in (:sweep_1, :sweep_2, :rhs, :ticks)
-            body = bodies[name]
-            body(); body(0)
-            @test @ballocated($body()) == 0
-            @test @ballocated($body(1)) == 0
-        end
+        bodies_allocate_nothing(sim)
 
         # The log and the trace: a snapshot copies the buffer whole, so the
         # handle cell is one struct copy sharing the bulk reference (§9.7).
