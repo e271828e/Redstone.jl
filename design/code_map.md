@@ -2003,6 +2003,12 @@ The helpers shared across the test files, no model among them:
 - `writer_status`, `accounted` and `crash_accounted`, one writer's record in
   a snapshot's status and a device-task diagnostic's single account (§11.8,
   §12.4).
+- `allocated_bytes`, the bytes one call allocates, read once by
+  `@allocated` through `keep_result`, which keeps the call's result so that
+  the compiler cannot delete the call. `bodies_allocate_nothing` and
+  `quiet_boundaries_allocate_nothing`, the assertions an allocation testset
+  makes of a simulation's four phase bodies and of its quiet boundaries
+  (§9.8).
 
 ### `test/repl.jl`
 

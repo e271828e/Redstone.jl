@@ -150,6 +150,14 @@ Traps the code does not warn about, each hit more than once while building.
   read of an `Int` field, off a `@nospecialize`d or `Any` value, returns a
   boxed `Int`. Julia caches those boxes only in -512..511, so the read
   allocates 16 B from 512 on;
+- **an allocation check reads through `allocated_bytes`** (`test/utils.jl`),
+  never through a bare `@allocated`. The bare macro drops the call's
+  result, and the compiler then deletes a call that does nothing but
+  allocate it, so the check reads 0 and proves nothing. The function reads
+  one call. The test therefore warms the call up first and sets up the
+  state it means to read. A type as the callee or as an argument reads the
+  boxes of a dynamic call, so such a call is wrapped in a function. The
+  `@ballocated` sites that remain are converted file by file;
 - **a test's clock value is the float nearest its exact instant**, bitwise:
   `Float64(t₀ + k * Δt_frame)` in exact arithmetic for a frame top, and
   likewise a due instant and a step end inside a span, the span's exact
@@ -297,8 +305,8 @@ The full run takes minutes, so run it only where the rules below call for
 it. Each worker pays about a minute loading the suite, once, and a named set
 no larger than the worker count takes that minute and its costliest file, so
 name a generous set rather than a minimal one. `library`, the library's
-allocation checks and sweeps, takes about four minutes in a worker and sets
-the floor of the full run. The package's
+allocation checks and sweeps, and `build` take about 100 s each in a worker
+and set the floor of the full run. The package's
 precompile runs the workload in `src/precompile.jl`, which costs about 12 s
 more.
 Which files a change reaches is read off this table, the last row being the

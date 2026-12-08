@@ -96,3 +96,33 @@ function run_to_device_stop!(sim; limit = 60.0)
         wait(watchdog)
     end
 end
+
+# The bytes one call allocates, read once, with the call's result kept (§9.8).
+# `@allocated` alone drops the result, and the compiler then deletes a call that
+# does nothing but allocate it, which reads 0. So the macro measures
+# `keep_result`, and no test writes it bare. The caller warms the call up. A
+# type as the callee or as an argument arrives unspecialized and reads the boxes
+# of a dynamic call, so a site wraps such a call in a function.
+@noinline keep_result(f::F, args::Vararg{Any,N}) where {F,N} =
+    (Base.donotdelete(@noinline f(args...)); nothing)
+allocated_bytes(f::F, args::Vararg{Any,N}) where {F,N} = @allocated keep_result(f, args...)
+
+# The four blocks' bodies allocate nothing, in both arities (§9.8).
+function bodies_allocate_nothing(sim)
+    bodies = phase_bodies(sim)
+    for name in (:sweep_1, :sweep_2, :rhs, :ticks)
+        body = bodies[name]
+        body(); body(0)
+        @test allocated_bytes(body) == 0
+        @test allocated_bytes(body, 1) == 0
+    end
+end
+
+# A quiet boundary allocates nothing, on the tick and off it, from the given
+# initial condition (§9.8).
+function quiet_boundaries_allocate_nothing(sim, initial)
+    init!(sim, initial)
+    boundary!(sim, 1); offtick_boundary!(sim)
+    @test allocated_bytes(boundary!, sim, 1) == 0
+    @test allocated_bytes(offtick_boundary!, sim) == 0
+end
