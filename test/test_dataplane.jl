@@ -194,7 +194,7 @@ function dataplane_exchange()
     @testset "an empty drain is free: the frame top adds no work to a quiet loop (§11.1)" begin
         sim = Simulation(chain3(); Δt_frame = 1//10)
         init!(sim, set(u = (u = 0.0,)))
-        @test @ballocated(drain!($sim, $(sim.plane.roster))) == 0
+        @test allocated_bytes(drain!, sim, sim.plane.roster) == 0
     end
 
     @testset "a populated drain is as free as an empty one, whatever the batch touches (§11.4, D-202)" begin
@@ -205,12 +205,14 @@ function dataplane_exchange()
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         init!(sim, set(u = (a = 0.0, b = 0.0)); trace = false)
         stage!(sim, "a" => 1.0); drain!(sim, sim.plane.roster)  # warm the writer's one scatter
-        @test @ballocated(drain!($sim, $(sim.plane.roster)), setup = (stage!($sim, "a" => 1.0)), evals = 1) == 0
+        stage!(sim, "a" => 1.0)
+        @test allocated_bytes(drain!, sim, sim.plane.roster) == 0
         # A never-drained sparsity pattern costs the same nothing: the scatter is
         # one specialization per writer, never one per touched-face combination.
-        @test @ballocated(drain!($sim, $(sim.plane.roster)), setup = (stage!($sim, "b" => 1.0)), evals = 1) == 0
-        @test @ballocated(drain!($sim, $(sim.plane.roster)), setup = (stage!($sim, "a" => 1.0, "b" => 2.0)),
-                          evals = 1) == 0
+        stage!(sim, "b" => 1.0)
+        @test allocated_bytes(drain!, sim, sim.plane.roster) == 0
+        stage!(sim, "a" => 1.0, "b" => 2.0)
+        @test allocated_bytes(drain!, sim, sim.plane.roster) == 0
     end
 end
 
@@ -241,8 +243,10 @@ function dataplane_wide_surface()
                                   ("b$i" => -Float64(i) for i in 1:17)...)
         dense(); drain!(sim, sim.plane.roster)            # warm the wide scatter
         @test signal(sim, "", :b17) === -17.0
-        @test @ballocated(drain!($sim, $(sim.plane.roster)), setup = (stage!($sim, "a7" => 1.0)), evals = 1) == 0
-        @test @ballocated(drain!($sim, $(sim.plane.roster)), setup = ($dense()), evals = 1) == 0
+        stage!(sim, "a7" => 1.0)
+        @test allocated_bytes(drain!, sim, sim.plane.roster) == 0
+        dense()
+        @test allocated_bytes(drain!, sim, sim.plane.roster) == 0
     end
 end
 
