@@ -156,7 +156,9 @@ Traps the code does not warn about, each hit more than once while building.
   allocate it, so the check reads 0 and proves nothing. The function reads
   one call. The test therefore warms the call up first and sets up the
   state it means to read. A type as the callee or as an argument reads the
-  boxes of a dynamic call, so such a call is wrapped in a function. The
+  boxes of a dynamic call, so such a call is wrapped in a function.
+  `test_executor.jl`'s first testset pins the function on a call that only
+  allocates its result and on a clean one that returns a value. The
   `@ballocated` sites that remain are converted file by file;
 - **a test's clock value is the float nearest its exact instant**, bitwise:
   `Float64(t₀ + k * Δt_frame)` in exact arithmetic for a frame top, and

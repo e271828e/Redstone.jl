@@ -7,6 +7,13 @@
 const BLOCKS = (:sweep_1, :sweep_2, :rhs, :ticks)   # the four blocks, both arities
 
 function test_executor()
+    @testset "the allocation read keeps the call's result (§9.8)" begin
+        cell(x) = Ref(x)                                # allocates its result and nothing else
+        cell(1.0)
+        @test allocated_bytes(cell, 1.0) == 16
+        @test allocated_bytes(+, 1.0, 2.0) == 0         # a clean call that returns a value
+    end
+
     @testset "the phase-body roster is fixed and total (§9.7)" begin
         sim = Simulation(feedback_model(); Δt_frame = 1//100)
         bodies = phase_bodies(sim)
