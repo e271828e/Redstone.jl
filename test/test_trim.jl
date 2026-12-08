@@ -62,7 +62,8 @@ end
 
 function solve(probe::AllocProbe, eval!, d0, lower, upper, tol)
     r, J = zeros(length(tol)), zeros(length(tol), length(d0))
-    probe.bytes[] = @ballocated $eval!($r, $J, $d0)
+    eval!(r, J, d0)
+    probe.bytes[] = allocated_bytes(eval!, r, J, d0)
     (; d = d0, status = :probe, n_evaluations = 1, n_iterations = 0)
 end
 
@@ -970,8 +971,8 @@ function test_trim()
         apply!(exec, plan, tree)
         evaluate!(exec)
         @test gather_reads(reader, exec).ω̇ isa TD
-        @test (@ballocated apply!($exec, $plan, $tree)) == 0
-        @test (@ballocated gather_reads($reader, $exec)) == 0
+        @test allocated_bytes(apply!, exec, plan, tree) == 0
+        @test allocated_bytes(gather_reads, reader, exec) == 0
 
         # And the seeded pass yields value and partials together: one sweep is `r`
         # and the column of `J` beside it (§14.7).
@@ -1001,10 +1002,11 @@ function test_trim()
         seeded = _seeded(SEEDED_KEYS_33, d, T)
         @test ForwardDiff.value(seeded.d7) === d[7]
         @test ForwardDiff.partials(seeded.d7).values === ntuple(j -> Float64(j == 7), 33)
-        # The type is written out: an interpolated one reaches the call as a
-        # `DataType`, and the result comes back boxed.
-        @test (@ballocated _seeded($SEEDED_KEYS_33, $d,
-                                   ForwardDiff.Dual{TrimTag, Float64, 33})) == 0
+        # The type is written out inside a function: one passed as an argument
+        # reaches the call as a `DataType`, and the result comes back boxed.
+        seeded_at = d -> _seeded(SEEDED_KEYS_33, d, ForwardDiff.Dual{TrimTag, Float64, 33})
+        seeded_at(d)
+        @test allocated_bytes(seeded_at, d) == 0
     end
 
     @testset "`trim!` is a stopped-sim service on a nominal deployment (§14.8, §12.6)" begin
