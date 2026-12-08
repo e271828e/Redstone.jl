@@ -24828,7 +24828,8 @@ outer loop's own step drives the inner command onto its limit, the onset falls
 on a tick the two share, and the stored code cost one period of the outer
 loop. On a 50 m descent the altitude loop integrated one step more, 0.005 rad
 on its `u_raw`. No flight of the tutorial puts an inner loop on a limit, so
-every one of them is the same to the bit under either code.
+every one of them is the same to the bit under either code. The probe and its
+figures are `reports/20261208_saturated_code/report.md`.
 
 The ruling comes before the first release. Moving a port from stage 1 to stage
 2 afterwards could refuse a component tree that built, since a consumer that

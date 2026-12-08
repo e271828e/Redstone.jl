@@ -1,0 +1,7 @@
+approach, stored: (t = 726.6468115368581, n = 6667, x = (V = 50.00340096555099, γ = -0.030257961674619215, θ = -0.010417195649204528, q = 0.00026041537020497335, h = -1.9502712422445057e-10))
+approach, fresh:  (t = 726.6468115368581, n = 6667, x = (V = 50.00340096555099, γ = -0.030257961674619215, θ = -0.010417195649204528, q = 0.00026041537020497335, h = -1.9502712422445057e-10))
+identical: true
+chapter 9's tour, noise             snapshots with θ_ctl on its limit:      0   q_ctl:      0   of 65537
+                                    largest gap  h: 0.000e+00 m   θ: 0.000e+00 rad   V: 0.000e+00 m/s   δe: 0.000e+00 rad   h_ctl u_raw: 0.000e+00
+chapter 9's step, cascade           snapshots with θ_ctl on its limit:      0   q_ctl:      0   of 48001
+                                    largest gap  h: 0.000e+00 m   θ: 0.000e+00 rad   V: 0.000e+00 m/s   δe: 0.000e+00 rad   h_ctl u_raw: 0.000e+00

@@ -1,0 +1,28 @@
+trim: (θ = 0.019930198715528237, δe = 0.025058167737049112, δt = 0.37233719527321874)
+climb +50 m, quiet                  snapshots with θ_ctl on its limit:      0   q_ctl:      0   of 48001
+                                    largest gap  h: 0.000e+00 m   θ: 0.000e+00 rad   V: 0.000e+00 m/s   δe: 0.000e+00 rad   h_ctl u_raw: 0.000e+00
+climb +50 m, noise                  snapshots with θ_ctl on its limit:      0   q_ctl:      0   of 48001
+                                    largest gap  h: 0.000e+00 m   θ: 0.000e+00 rad   V: 0.000e+00 m/s   δe: 0.000e+00 rad   h_ctl u_raw: 0.000e+00
+descent -50 m, quiet                snapshots with θ_ctl on its limit:     56   q_ctl:      0   of 48001
+                                    largest gap  h: 9.848e-05 m   θ: 2.016e-06 rad   V: 1.326e-05 m/s   δe: 7.579e-06 rad   h_ctl u_raw: 5.000e-03
+descent -50 m, noise                snapshots with θ_ctl on its limit:     56   q_ctl:      0   of 48001
+                                    largest gap  h: 1.651e-01 m   θ: 1.619e-03 rad   V: 2.378e-02 m/s   δe: 8.289e-04 rad   h_ctl u_raw: 5.013e-03
+descent -200 m, quiet               snapshots with θ_ctl on its limit:     56   q_ctl:      0   of 48001
+                                    largest gap  h: 0.000e+00 m   θ: 0.000e+00 rad   V: 0.000e+00 m/s   δe: 0.000e+00 rad   h_ctl u_raw: 2.000e-02
+engage at 30 s, quiet               snapshots with θ_ctl on its limit:      0   q_ctl:      0   of 36001
+                                    largest gap  h: 0.000e+00 m   θ: 0.000e+00 rad   V: 0.000e+00 m/s   δe: 0.000e+00 rad   h_ctl u_raw: 0.000e+00
+engage at 30 s, noise               snapshots with θ_ctl on its limit:      0   q_ctl:      0   of 36001
+                                    largest gap  h: 0.000e+00 m   θ: 0.000e+00 rad   V: 0.000e+00 m/s   δe: 0.000e+00 rad   h_ctl u_raw: 0.000e+00
+engage at 30 s, -50 m, quiet        snapshots with θ_ctl on its limit:     16   q_ctl:      0   of 36001
+                                    largest gap  h: 0.000e+00 m   θ: 0.000e+00 rad   V: 0.000e+00 m/s   δe: 0.000e+00 rad   h_ctl u_raw: 0.000e+00
+
+the quiet descent's first 0.35 s, at the altitude loop's ticks and one base tick after each
+     t      θ_raw(stored)  θ_ctl/saturated   h_raw(stored)   h_raw(fresh)
+  0.0000      -0.559860          0      -0.48006980     -0.48006980
+  0.0050      -0.559860          0      -0.48006980     -0.48006980
+  0.1000      -0.502858         -1      -0.26648214     -0.26148214
+  0.1050      -0.502858         -1      -0.26648214     -0.26148214
+  0.2000      -0.488945          0      -0.26001528     -0.25998159
+  0.2050      -0.488945          0      -0.26001528     -0.25998159
+  0.3000      -0.451807          0      -0.26480889     -0.26479037
+  0.3050      -0.451807          0      -0.26480889     -0.26479037
