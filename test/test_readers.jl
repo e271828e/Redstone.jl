@@ -250,7 +250,7 @@ function test_readers()
         evaluate!(sim.model.exec)
         reader, exec = _compile_reads(readable_reads(), sim.model.deployment.build), sim.model.exec
         gather_reads(reader, exec)
-        @test @ballocated(gather_reads($reader, $exec)) == 0
+        @test allocated_bytes(gather_reads, reader, exec) == 0
         @test @inferred(gather_reads(reader, exec)) isa NamedTuple
         @test gather_reads(_compile_reads(reads(), sim.model.deployment.build), exec) === (;)   # the empty set reads nothing
 
@@ -259,7 +259,7 @@ function test_readers()
         init!(pose_sim)
         pose_reader, pose_exec = _compile_reads(pose_reads(), pose_sim.model.deployment.build), pose_sim.model.exec
         gather_reads(pose_reader, pose_exec)
-        @test @ballocated(gather_reads($pose_reader, $pose_exec)) == 0
+        @test allocated_bytes(gather_reads, pose_reader, pose_exec) == 0
         @test @inferred(gather_reads(pose_reader, pose_exec)) isa NamedTuple
 
         # 64 reads, past the 32 elements where `map` over a tuple allocates and
@@ -270,7 +270,7 @@ function test_readers()
                                      bank_sim.model.deployment.build)
         bank_exec = bank_sim.model.exec
         gather_reads(bank_reader, bank_exec)
-        @test @ballocated(gather_reads($bank_reader, $bank_exec)) == 0
+        @test allocated_bytes(gather_reads, bank_reader, bank_exec) == 0
         @test isconcretetype(only(Base.return_types(gather_reads, (typeof(bank_reader), typeof(bank_exec)))))
     end
 
@@ -652,7 +652,7 @@ function test_readers()
         @test gather(handle, snapshot) === (q2 = 0.2, qin1 = 0.5, face2 = 0.2)
         # The handle's type carries its gatherer's, so the device-side call is
         # static and allocates nothing.
-        @test @ballocated(gather($handle, $snapshot)) == 0
+        @test allocated_bytes(gather, handle, snapshot) == 0
 
         # A `.name` step into a struct port, and a matrix entry by its indices.
         pose_sim = Simulation(pose_model(); Δt_frame = 1//10)
@@ -663,7 +663,8 @@ function test_readers()
         pose = signal(snapshot, "c", :pose)
         @test gather(handle, snapshot) === (v = pose.v, m12 = pose.m[1, 2])
         gatherer = handle.gatherer
-        @test @ballocated(gather_reads($gatherer, $snapshot)) == 0      # `pose.m[1,2]` is two steps
+        gather_reads(gatherer, snapshot)
+        @test allocated_bytes(gather_reads, gatherer, snapshot) == 0      # `pose.m[1,2]` is two steps
 
         # A device reading 64 outputs: the gather walks a tuple of 64 entries.
         bank_sim = Simulation(sawtooth_bank(); Δt_frame = 1//10)
@@ -672,7 +673,7 @@ function test_readers()
         init!(bank_sim)
         bank_gatherer, bank_snapshot = bank_handle.gatherer, latest(bank_sim)
         gather_reads(bank_gatherer, bank_snapshot)
-        @test @ballocated(gather_reads($bank_gatherer, $bank_snapshot)) == 0
+        @test allocated_bytes(gather_reads, bank_gatherer, bank_snapshot) == 0
         @test isconcretetype(only(Base.return_types(gather_reads,
                                                     (typeof(bank_gatherer), typeof(bank_snapshot)))))
 
@@ -1173,7 +1174,7 @@ function test_gather_by_hand()
         # The compiled read of an `m` store allocates nothing.
         reader = _compile_reads(bare_reads, bare.deployment.build)
         gather_reads(reader, bare.exec)
-        @test @ballocated(gather_reads($reader, $bare.exec)) == 0
+        @test allocated_bytes(gather_reads, reader, bare.exec) == 0
         # The refusals, collected: a headless address against named modes, an
         # unknown mode, a component with no modes and a discrete one, an
         # assembly's path, a step into a `Symbol` and a named head on a bare `m`.
