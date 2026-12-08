@@ -10,8 +10,8 @@ Where its section 7 and this file differ, this file is the live one.
 ## What the arc is for
 
 The suite stands at 12283 assertions in 840 top-level testsets, and the gate
-takes about 16 minutes. Item 1 brought the gate to about 8, and item 2 to
-under 7. The source is pruned and refactored constantly and the suite is
+takes about 16 minutes. Item 1 brought the gate to about 8, item 2 to
+under 7, and item 3's first commit to under 6. The source is pruned and refactored constantly and the suite is
 not, so the arc has two aims: a shorter gate, and a suite that
 weighs less on each refactor. Neither may cost thoroughness.
 
@@ -203,6 +203,15 @@ one sample, which keeps the result by itself and needs no canary, at 7 s
 more on `library` and a dependency kept; the bare macro, which reads 0 on a
 call that only allocates its result.
 
+**R19. The repeated block is two helpers in `test/utils.jl`**,
+`bodies_allocate_nothing(sim)` and
+`quiet_boundaries_allocate_nothing(sim, initial)`. Each makes the
+assertions the block made, so the total holds. The user approved them on
+the diff of the library's commit. Another file's copy of the block takes
+them at that file's commit, where it warms up and reads the same calls.
+Rejected: the block left in each testset, nine copies of the form in
+`test_library.jl` alone.
+
 ## Item 1: the parallel runner
 
 Built, reviewed and pushed on 2026-12-07 as `fcc6aa37` and `27d236b1`. The
@@ -309,8 +318,9 @@ four workers, against 476 to 488 s before the split, and 346 s at six.
 
 ## Item 3: the allocation checks
 
-R14 to R18 rule the reading, the scope, the method and the form. The facts
-are in the report's section 4. The 24
+R14 to R19 rule the reading, the scope, the method, the form and the
+helpers. The state is at the section's end. The facts are in the report's
+section 4. The 24
 allocation testsets take 218 s, and 174 s of that is `@ballocated`
 sampling at its default budget. The library's testsets in the report's
 table take 161 s of the 218.
@@ -450,6 +460,25 @@ The ruled form, R18's, run in the worktree after the ruling:
   sites calls a type or passes one. The canary first read 32 on `Ref` for
   this reason, so it calls a function.
 
+**Landed.** The library's sites are converted as `587981dd`: the three
+functions in `test/utils.jl`, the nine testsets of `test_library.jl`, the
+rule in `rules/code_rules.md` and the entry in `code_map.md`. The gate
+passed at 12313, the total unchanged, in 352 s at four workers, with
+`library` at 99 s and `build` at 94 s. The canary is `0110e30c`, with the
+gate at 12315 in 329 s.
+
+**Left**, in order:
+
+- the 87 `@ballocated` sites of the other files in `test/`, a commit a
+  file by R15, with the 15 that pass a `setup` among them;
+- the four sites of `examples/test`;
+- BenchmarkTools out of both test environments, and the clause on the
+  remaining sites out of the rule in `rules/code_rules.md`;
+- the three comments in `src/` that name `@ballocated(body()) == 0`, with
+  the commit that converts `test_executor.jl`;
+- the division of the nine testsets among the group files, by R7;
+- the `Dual` loop, by R17.
+
 `pending.md`'s unordered bullet on `Dual` allocation coverage for the
 library (§9.8, §13.7) extends the same testsets.
 
@@ -516,10 +545,6 @@ Each names the item that needs it ruled.
   392 s at four, on one run each and with no memory sample. The default is
   bound by memory at 4 GiB a worker, which gives four here and on CI. After
   item 3, which changes the floor again.
-- **One helper for the allocation testsets' repeated block**, the lines
-  that each of `test_library.jl`'s nine testsets repeats and four other
-  files hold too. The user leans to adding it, and the trial shows its
-  shape. Item 3, on the diff of the library's commit.
 - **How the 15 sites with a `setup` and the four of `examples/test` are
   spelled** under R18. The first need a closure for a keyword call, and the
   second cannot reach `test/utils.jl`. Item 3, at their commits.
