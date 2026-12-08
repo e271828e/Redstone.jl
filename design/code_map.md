@@ -1011,7 +1011,8 @@ The library's controllers:
   `PID_INTEGRAL_PARAMETERS` and `PID_DIRECT_PARAMETERS`, the
   helper `shape_type`, and the helpers `fixed_parameters`, `check_tracking`
   and `check_output_limits`, shared with the trackers (D-313, D-383, D-384,
-  D-385).
+  D-385). `DiscretePID` publishes its saturation code from `y_feedthrough`,
+  and so does `DiscreteLQRTracker` (D-515).
 - `AbstractLQRTracker{NX, NU, NZ, Hold, Track, Fixed}`, an
   `AbstractAntiWindupController`, carrying `data_ports`, `u_types`, `y_types`,
   `parameters` and `direct_parameters`, over `LQRTracker` and
@@ -1024,7 +1025,8 @@ The library's controllers:
   reads: `axis_ports`' three, the PID's scheduled `Ki` and `Tt`, the
   trackers' `z` and scheduled `K_int` and `Tt` (§8.2).
 
-Spec: §5.4, §6.3, §8.2, §8.7, §13.7, D-313, D-383, D-384, D-385, D-438, D-500.
+Spec: §5.4, §6.3, §8.2, §8.7, §13.7, D-313, D-383, D-384, D-385, D-438, D-500,
+D-515.
 
 ### `src/library/discontinuities.jl`
 

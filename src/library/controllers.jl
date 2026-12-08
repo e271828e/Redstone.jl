@@ -299,10 +299,10 @@ end
 # `pid_anti_windup.md`, sections 9 to 11, gives the reasoning.
 # `PID` publishes no code, since a continuous one would need a mode and events.
 # `hold` is the parameter `Hold` and `tracking` the parameter `Track`. The shape
-# of the broadcast `V` is the sum of the keywords' `zero`s. `s_update` writes
-# the code to the store from `u_raw` at the tick, and `y_state` publishes it
-# from stage 1 at the next. The component never reads its own code, since its
-# own windup is the correction's.
+# of the broadcast `V` is the sum of the keywords' `zero`s. `y_feedthrough`
+# publishes the code of the tick's own `u_raw` beside it, and the store holds
+# none (D-515). The component never reads its own code, since its own windup is
+# the correction's.
 """
     DiscretePID(; Kp, Ki = 0.0, Kd = 0.0, τd = 0.1, Tt = Inf, u_min = -Inf, u_max = Inf,
                   b = 1.0, c = 0.0, hold::Bool = false, tracking::Bool = false) -> DiscretePID
@@ -314,8 +314,8 @@ The [library component](@ref g-library-component) takes the parameters,
 defaults, [ports](@ref g-port) and law of [`PID`](@ref) to the discrete
 [tier](@ref g-tier). Two [store](@ref g-store) fields stand in for its
 continuous states. `u_int` is the integral term, and `yf` is the weighted
-measurement `w = y - c r` through a lag. A third, `saturated`, holds its code.
-`Δt` is the [component](@ref g-component)'s own period.
+measurement `w = y - c r` through a lag. `Δt` is the
+[component](@ref g-component)'s own period.
 
 The inputs are `r` and `y`, with the error `e = r - y`. Two outputs come from
 [stage 2](@ref g-stage-function), `u_raw` and `u`, its clamp to
@@ -369,20 +369,21 @@ constant `v` while `r` and `y` hold.
 
 A third output, `saturated`, publishes the `Int8` code of the component's own
 clamp, an `SArray` of `Int8` of `V`'s shape over an array. The code is `1` with
-`u_raw` at or above `u_max`, `-1` at or below `u_min` and `0` between. The
-component stores the code from `u_raw` at the tick and publishes it from stage 1
-at the next. It is therefore one tick stale, and flips only on a tick
-[boundary](@ref g-boundary).
+`u_raw` at or above `u_max`, `-1` at or below `u_min` and `0` between. It comes
+from stage 2 with `u_raw`, so it is the code of the tick's own command, and it
+flips only on a tick [boundary](@ref g-boundary).
 
 The code serves the hold of an outer controller in a cascade, wired to its input
-`saturation`. The outer controller's integrator takes one extra step before the
-hold engages. As a stage-1 port the code closes no cycle through the outer
-controller's `u`.
+`saturation`. At a tick the two share, the outer controller's update reads the
+code of that tick's command. That input is `NoFeedthrough`, so the wire closes
+no cycle through the outer controller's `u`.
 
 The inputs only the integral term reads are declared
 [`NoFeedthrough`](@ref), as in `PID`, so `v` may be wired
 from a memoryless function of the component's own `u`. A port the direct law
-reads, computed memorylessly from `u`, is refused as an `AlgebraicCycle`.
+reads, computed memorylessly from `u`, `u_raw` or `saturated`, is refused as an
+`AlgebraicCycle`. A [`UnitDelay`](@ref) on the code's wire breaks such a loop,
+at one tick of delay.
 
 # Keywords
 
@@ -418,21 +419,19 @@ function DiscretePID(; Kp, Ki = 0.0, Kd = 0.0, τd = 0.1, Tt = Inf, u_min = -Inf
     DiscretePID{V, hold, tracking, typeof(fixed)}(fixed)
 end
 
-s_init(::DiscretePID{V}) where {V} = (u_int = zero(V), yf = zero(V), saturated = zero(saturation_type(V)))
+s_init(::DiscretePID{V}) where {V} = (u_int = zero(V), yf = zero(V))
 y_types(::DiscretePID{V}) where {V} = (u = V, u_raw = V, saturated = saturation_type(V))
-y_state(::DiscretePID, (; s)) = (saturated = s.saturated,)
 function y_feedthrough(c::DiscretePID, (; s, u, Δt))
     p = direct_parameters(c, u)
     deriv = (u.y - p.c .* u.r - s.yf) ./ (p.τd .+ Δt)
     u_raw = p.Kp .* (p.b .* u.r - u.y) + s.u_int - p.Kd .* deriv
-    (u = clamp.(u_raw, p.u_min, p.u_max), u_raw = u_raw)
+    (u = clamp.(u_raw, p.u_min, p.u_max), u_raw = u_raw, saturated = saturation_code.(u_raw, p.u_min, p.u_max))
 end
 function s_update(c::DiscretePID, (; s, u, y, Δt))
     p = parameters(c, u)
     β = -expm1.(-Δt ./ p.Tt)
     (u_int = s.u_int + Δt .* p.Ki .* gated_error(c, u.r - u.y, u) + β .* (correction_reference(c, u, y) - y.u_raw),
-     yf    = s.yf + Δt .* (u.y - p.c .* u.r - s.yf) ./ (p.τd .+ Δt),
-     saturated = saturation_code.(y.u_raw, p.u_min, p.u_max))
+     yf    = s.yf + Δt .* (u.y - p.c .* u.r - s.yf) ./ (p.τd .+ Δt))
 end
 
 # --- the LQR tracker (§13.7, §5.4, D-383) ---------------------------------------
@@ -667,10 +666,10 @@ end
 # `lqr_tracker.md`, sections 4, 6 and 7, gives the reasoning. The sizeless
 # method forwards `kw...`, so its line shows the sized method's keywords.
 # `hold` is the parameter `Hold` and `tracking` the parameter `Track`.
-# `s_update` writes the code to the store from `u_raw` at the tick, and
-# `y_state` publishes it from stage 1 at the next. The component never reads its
-# own code, since its own windup is the correction's. The keywords are those
-# of `LQRTracker`, with the same meanings and defaults.
+# `y_feedthrough` publishes the code of the tick's own `u_raw` beside it, and
+# the store holds none (D-515). The component never reads its own code, since
+# its own windup is the correction's. The keywords are those of `LQRTracker`,
+# with the same meanings and defaults.
 """
     DiscreteLQRTracker(; K_fbk, K_fwd, K_int = zero(SMatrix{NU, NZ, Float64}),
                        x_trim = zero(SVector{NX, Float64}), u_trim = zero(SVector{NU, Float64}),
@@ -687,8 +686,8 @@ point, with anti-windup.
 The [library component](@ref g-library-component) takes the parameters,
 defaults, [ports](@ref g-port), outputs and law of [`LQRTracker`](@ref) to the
 discrete [tier](@ref g-tier). A [store](@ref g-store) field `u_int` stands in
-for its continuous state, and a second, `saturated`, holds its code. `Δt` is
-the [component](@ref g-component)'s own period.
+for its continuous state. `Δt` is the [component](@ref g-component)'s own
+period.
 
 The inputs are `x`, `z` and `z_ref`. Two outputs come from
 [stage 2](@ref g-stage-function), `u_raw` and `u`, its clamp to
@@ -725,21 +724,22 @@ the size inference and the explicit spelling, the second form, are those of
 
 A third output, `saturated`, publishes the `Int8` code of the component's own
 clamp per channel at `SVector{NU, Int8}`. The code is `1` with `u_raw` at or
-above `u_max`, `-1` at or below `u_min` and `0` between. The component stores
-the code from `u_raw` at the tick and publishes it from stage 1 at the next. It
-is therefore one tick stale, and flips only on a tick
-[boundary](@ref g-boundary).
+above `u_max`, `-1` at or below `u_min` and `0` between. It comes from stage 2
+with `u_raw`, so it is the code of the tick's own command, and it flips only on
+a tick [boundary](@ref g-boundary).
 
 The code serves the hold of an outer controller in a cascade, wired to its input
 `saturation`, each channel reaching a scalar consumer through
-[`Unpack`](@ref)`{Int8, NU}`. The outer integrator takes one extra step before
-the hold engages. As a stage-1 port the code closes no cycle through the outer
-component's `u`.
+[`Unpack`](@ref)`{Int8, NU}`. At a tick the two share, the outer controller's
+update reads the code of that tick's command. That input is `NoFeedthrough`, so
+the wire closes no cycle through the outer component's `u`.
 
 The inputs only the integral term reads are declared
 [`NoFeedthrough`](@ref), as in `LQRTracker`. A `z_ref`,
 or a port the direct law reads, computed memorylessly from the component's own
-`u` is refused as an `AlgebraicCycle`, and `v` so wired is not.
+`u`, `u_raw` or `saturated` is refused as an `AlgebraicCycle`, and `v` so wired
+is not. A [`UnitDelay`](@ref) on the code's wire breaks such a loop, at one tick
+of delay.
 
 # Keywords
 
@@ -776,19 +776,16 @@ end
 DiscreteLQRTracker(; K_fbk, K_fwd, kw...) =
     DiscreteLQRTracker{tracker_sizes("DiscreteLQRTracker", (; K_fbk, K_fwd, kw...))...}(; K_fbk, K_fwd, kw...)
 
-s_init(::DiscreteLQRTracker{NX, NU}) where {NX, NU} =
-    (u_int = zero(SVector{NU, Float64}), saturated = zero(SVector{NU, Int8}))
+s_init(::DiscreteLQRTracker{NX, NU}) where {NX, NU} = (u_int = zero(SVector{NU, Float64}),)
 y_types(::DiscreteLQRTracker{NX, NU}) where {NX, NU} =
     (u = SVector{NU, Float64}, u_raw = SVector{NU, Float64}, saturated = SVector{NU, Int8})
-y_state(::DiscreteLQRTracker, (; s)) = (saturated = s.saturated,)
 function y_feedthrough(c::DiscreteLQRTracker, (; s, u))
     p = direct_parameters(c, u)
     u_raw = p.u_trim + p.K_fwd * (u.z_ref - p.z_trim) - p.K_fbk * (u.x - p.x_trim) + s.u_int
-    (u = clamp.(u_raw, p.u_min, p.u_max), u_raw = u_raw)
+    (u = clamp.(u_raw, p.u_min, p.u_max), u_raw = u_raw, saturated = saturation_code.(u_raw, p.u_min, p.u_max))
 end
 function s_update(c::DiscreteLQRTracker, (; s, u, y, Δt))
     p = parameters(c, u)
     β = -expm1.(-Δt ./ p.Tt)
-    (u_int = s.u_int + Δt .* gated_error(c, p.K_int * (u.z_ref - u.z), u) + β .* (correction_reference(c, u, y) - y.u_raw),
-     saturated = saturation_code.(y.u_raw, p.u_min, p.u_max))
+    (u_int = s.u_int + Δt .* gated_error(c, p.K_int * (u.z_ref - u.z), u) + β .* (correction_reference(c, u, y) - y.u_raw),)
 end

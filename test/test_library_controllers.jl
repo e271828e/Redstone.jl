@@ -219,7 +219,6 @@ y_feedthrough(c::MarksStripped, bundle) = y_feedthrough(c.inner, bundle)
 x_init(c::MarksStripped{<:Union{PID, LQRTracker}}) = x_init(c.inner)
 x_deriv(c::MarksStripped{<:Union{PID, LQRTracker}}, bundle) = x_deriv(c.inner, bundle)
 s_init(c::MarksStripped{<:Union{DiscretePID, DiscreteLQRTracker}}) = s_init(c.inner)
-y_state(c::MarksStripped{<:Union{DiscretePID, DiscreteLQRTracker}}, bundle) = y_state(c.inner, bundle)
 s_update(c::MarksStripped{<:Union{DiscretePID, DiscreteLQRTracker}}, bundle) = s_update(c.inner, bundle)
 
 # A controller's own `u` fed back into one face, by identity where the types
@@ -232,6 +231,19 @@ function face_loop(controller, face)
     Group((; controller, feedback);
           local_wires = ("controller/u" => "feedback/u", "feedback/y" => "controller/$face"),
           input_wires = Tuple(String(name) => "controller/$name" for name in keys(entries) if name !== face))
+end
+
+# A discrete controller's own code fed back into its reference `face`, negated
+# at the face's type, with `delay` through a `UnitDelay` first. Its other faces
+# are root inputs.
+function code_loop(controller, face; delay)
+    code_type, face_type = y_types(controller).saturated, u_types(controller)[face]
+    wires = delay ? ("controller/saturated" => "delay/u", "delay/y" => "feedback/u", "feedback/y" => "controller/$face") :
+                    ("controller/saturated" => "feedback/u", "feedback/y" => "controller/$face")
+    Group(merge((; controller, feedback = Fn{code_type, face_type}(code -> -face_type(code))),
+                delay ? (delay = UnitDelay(zero(code_type)),) : (;));
+          local_wires = wires,
+          input_wires = Tuple(String(name) => "controller/$name" for name in keys(u_types(controller)) if name !== face))
 end
 
 # A discrete cascade: the outer PID's `u` is the inner PID's reference, the
@@ -679,8 +691,8 @@ function test_library_controllers()
         # clamped to `u = 1`; `Δt Ki e = 0.0125`, and the correction reads
         # `β (1 - 2)` against `u` or `β (0.7 - 2)` against `v`, `β = 1 - e^{-0.01}`.
         # Not engaged reads `β (0.7 - 2)` alone with tracking and `β (1 - 2)`
-        # alone without, as the continuous rows do. `u_raw = 2` is above `u_max`,
-        # so the update writes the code `1`.
+        # alone without, as the continuous rows do. `u_raw` is above `u_max`, so
+        # the code is `1`, and the update returns the two store fields alone.
         # The second pass schedules `Ki` and `Tt`, their values moved into `u`.
         gains = (Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 1.0, u_min = -1.0, u_max = 1.0)
         s = (u_int = 0.3, yf = 0.1)
@@ -708,14 +720,16 @@ function test_library_controllers()
             outputs = y_feedthrough(controller, (; s, u = inputs, Δt))
             @test outputs.u_raw ≈ 2.0727272727272723 atol = 1e-12
             @test outputs.u == 1.0
+            @test outputs.saturated === Int8(1)
             updated = s_update(controller, (; s, u = inputs, y, Δt))
             @test updated.u_int ≈ u_int_next atol = 1e-12
             @test updated.yf ≈ 0.13636363636363635 atol = 1e-12
-            @test updated.saturated === Int8(1)
+            @test keys(updated) == (:u_int, :yf)
         end
-        # Inside the limits the code is `0`.
-        @test s_update(DiscretePID(; gains...), (; s, u = (r = 3.0, y = 0.5), y = (u = 0.5, u_raw = 0.5), Δt)).saturated ===
-              Int8(0)
+        # Inside the limits the code is `0`, `u_raw = 0.1 + 0.3 - 0.2 · 0.4 / 0.11`, and
+        # below `u_min` it is `-1`, `u_raw = -3.5 + 0.3 - 0.2 · 0.4 / 0.11`.
+        @test y_feedthrough(DiscretePID(; gains...), (; s, u = (r = 0.6, y = 0.5), Δt)).saturated === Int8(0)
+        @test y_feedthrough(DiscretePID(; gains...), (; s, u = (r = -3.0, y = 0.5), Δt)).saturated === Int8(-1)
         # The weights: `deriv = -2.6 / 0.11`, `u_raw = 1.3 + 0.2 · 2.6 / 0.11`,
         # `yf⁺ = 0.1 - 0.026 / 0.11` and `u_int⁺ = 0.3 + 0.0125 + β (1 - u_raw)`.
         weighted = DiscretePID(; gains..., b = 0.5, c = 1.0)
@@ -738,13 +752,12 @@ function test_library_controllers()
         @test u_types(DiscretePID(Kp = 1.0, Tt = 1.0, hold = true, tracking = true)) ==
               (r = Float64, y = Float64, saturation = NoFeedthrough{Int8}, engaged = NoFeedthrough{Bool}, v = NoFeedthrough{Float64})
         @test y_types(DiscretePID(Kp = 1.0)) == (u = Float64, u_raw = Float64, saturated = Int8)
-        @test y_state(DiscretePID(Kp = 1.0), (; s = (u_int = 0.0, yf = 0.0, saturated = Int8(-1)))) ==
-              (saturated = Int8(-1),)
+        @test s_init(DiscretePID(Kp = 1.0)) === (u_int = 0.0, yf = 0.0)
         @test PID(Kp = 1.0) isa Redstone.Library.AbstractPID{Float64, false, false}
         @test DiscretePID(Kp = 1.0, Tt = 1.0, hold = true, tracking = true) isa Redstone.Library.AbstractPID{Float64, true, true}
         @test DiscretePID(Kp = 1.0, Tt = 1.0, hold = true, tracking = true) isa Redstone.Library.AbstractAntiWindupController{true, true}
         @test Redstone.has_stage(y_feedthrough, DiscretePID(Kp = 1.0))
-        @test Redstone.has_stage(y_state, DiscretePID(Kp = 1.0))
+        @test !Redstone.has_stage(y_state, DiscretePID(Kp = 1.0))
     end
 
     @testset "the discrete PID's loops match the continuous PID's, and `Tt = 0` and `τd = 0` are legal (§13.7, D-313)" begin
@@ -831,17 +844,20 @@ function test_library_controllers()
         @test limited_frames[end].u_int ≈ -2.9858991837419993 atol = 1e-9
     end
 
-    @testset "the discrete PID's code reaches an outer controller one tick late and stops its integrator (§13.7, §7.3, D-383)" begin
-        # The inner PID writes the code at the tick `u_raw` first passes `u_max`
-        # and publishes it at the next, where the outer update reads it.
+    @testset "the discrete PID's code reaches an outer controller's update at the tick of the saturation and stops its integrator (§13.7, §7.3, D-515)" begin
+        # The inner PID publishes the code at the tick `u_raw` first passes
+        # `u_max`, and the outer update of that tick reads it. Up to the tick
+        # before, the two runs are one.
         @test build(discrete_pid_cascade(hold = true); activations = (Float64, LinearizeDual)) isa Build
         free, held = (cascade_frames(discrete_pid_cascade(; hold), 3000) for hold in (false, true))
         first_saturated = findfirst(frame -> frame.u_raw > 1, free)
-        @test free[first_saturated].saturated === Int8(0)
-        @test free[first_saturated + 1].saturated === Int8(1)
+        @test free[first_saturated - 1].saturated === Int8(0)
+        @test free[first_saturated].saturated === Int8(1)
+        @test held[first_saturated - 1].u_int === free[first_saturated - 1].u_int
         stretch = findall(frame -> frame.saturated == 1, free)
+        @test first(stretch) == first_saturated
         @test all(k -> held[k].u_int < free[k].u_int, stretch)
-        @test maximum(frame -> frame.u_int, free) - maximum(frame -> frame.u_int, held) ≈ 1.2635695014151755 atol = 1e-9    # 6.26 against 5.00
+        @test maximum(frame -> frame.u_int, free) - maximum(frame -> frame.u_int, held) ≈ 1.263572812631148 atol = 1e-9    # 6.26 against 5.00
     end
 
     @testset "the tracker's ports and parameters follow its sizes and its two axes (§13.7, D-383, D-385)" begin
@@ -899,13 +915,13 @@ function test_library_controllers()
         # term apart. The code `(1, 0)` gates channel 1, whose input is positive,
         # `(0, -1)` channel 2, and `(-1, 0)` neither. Not engaged, both inputs are
         # zero: the correction alone, against `v` with tracking and against `u`
-        # without, the freeze. The update writes `(0, -1)`.
+        # without, the freeze. The code is `(0, -1)`.
         # The second pass schedules `K_int` and `u_min`, their values moved into `u`.
         gains = merge(tracker_gains(), (Tt = 2.0, u_min = -0.7))
         signals = (x = SVector(0.3, 0.1), z = SVector(0.4, 0.7), z_ref = SVector(0.9, 0.2))
         v = SVector(0.2, -0.3)
         x = SVector(0.05, -0.05)
-        s = (u_int = SVector(0.05, -0.05), saturated = zero(SVector{2, Int8}))
+        s = (u_int = SVector(0.05, -0.05),)
         Δt = 0.01
         engaged, not_engaged = SVector(true, true), SVector(false, false)
         for (hold, tracking, axis_inputs, u_int_deriv, u_int_next) in
@@ -944,13 +960,13 @@ function test_library_controllers()
             outputs = y_feedthrough(controller, (; s, u, Δt))
             @test outputs.u_raw ≈ SVector(0.95, -0.75) atol = 1e-12
             @test outputs.u ≈ SVector(0.95, -0.7) atol = 1e-12
+            @test outputs.saturated === SVector{2, Int8}(0, -1)
             updated = s_update(controller, (; s, u, y = outputs, Δt))
             @test updated.u_int ≈ u_int_next atol = 1e-12
-            @test updated.saturated === SVector{2, Int8}(0, -1)
+            @test keys(updated) == (:u_int,)
         end
-        @test y_state(DiscreteLQRTracker(; tracker_gains()...), (; s = (u_int = s.u_int, saturated = SVector{2, Int8}(1, -1)))) ==
-              (saturated = SVector{2, Int8}(1, -1),)
-        @test Redstone.has_stage(y_state, DiscreteLQRTracker(; tracker_gains()...))
+        @test s_init(DiscreteLQRTracker(; tracker_gains()...)) === (u_int = SVector(0.0, 0.0),)
+        @test !Redstone.has_stage(y_state, DiscreteLQRTracker(; tracker_gains()...))
         @test !Redstone.has_stage(y_state, LQRTracker(; tracker_gains()...))
     end
 
@@ -978,16 +994,16 @@ function test_library_controllers()
                        atol = 1e-12)
         @test isapprox(linearization.B, [1.0 -1.0; 2.0 4.0; 0.5 0.0; 0.0 0.25]; atol = 1e-12)
         @test plant_state(tracker_loop(DiscreteLQRTracker(; plain...)), 20) ≈ target atol = 1e-6
-        # The step lifts `u_raw[1]` to 0.5 at once; the code is written at that
-        # tick and published at the next.
+        # The step lifts `u_raw[1]` to 0.5 at once, and the code is published at
+        # that tick.
         sim = Simulation(tracker_loop(DiscreteLQRTracker(; plain..., u_max = SVector(0.4, Inf))); Δt_frame = 1//100, Δt_base = 1//100)
         init!(sim, set())
         samples = [(step!(sim; frames = 1);
                     (u_raw = signal(sim, "controller", :u_raw), saturated = signal(sim, "controller", :saturated)))
                    for _ in 1:100]
         first_saturated = findfirst(sample -> sample.u_raw[1] > 0.4, samples)
-        @test samples[first_saturated].saturated === SVector{2, Int8}(0, 0)
-        @test samples[first_saturated + 1].saturated === SVector{2, Int8}(1, 0)
+        @test samples[first_saturated - 1].saturated === SVector{2, Int8}(0, 0)
+        @test samples[first_saturated].saturated === SVector{2, Int8}(1, 0)
         for component_type in (LQRTracker, DiscreteLQRTracker)
             @test build(tracker_loop(component_type(; integral...)); activations = (Float64, LinearizeDual)) isa Build
         end
@@ -1003,6 +1019,17 @@ function test_library_controllers()
             @test d.wires == ["controller/u" => "feedback/in1", "feedback/y" => "controller/z_ref"]
             @test build(tracker_cycle(component_type(; gains..., tracking = true), :v);
                         activations = (Float64, LinearizeDual)) isa Build
+        end
+    end
+
+    @testset "a discrete controller's code fed back memorylessly into its reference closes a cycle, and a unit delay on the code breaks it (§5.4, §5.5, D-515)" begin
+        # The code comes from stage 2 off `u_raw`, which reads the reference.
+        for (controller, face) in ((DiscretePID(Kp = 1.0, u_min = -1.0, u_max = 1.0), :r),
+                                   (DiscreteLQRTracker(; tracker_gains()...), :z_ref))
+            d = only(diagnostics(failure(() -> build(code_loop(controller, face; delay = false)))))
+            @test d isa AlgebraicCycle
+            @test d.wires == ["controller/saturated" => "feedback/u", "feedback/y" => "controller/$face"]
+            @test build(code_loop(controller, face; delay = true)) isa Build
         end
     end
 
@@ -1057,10 +1084,11 @@ function test_library_controllers()
         free, held = (cascade_frames(tracker_cascade(; hold), 300; outer = "a", inputs = (mode = true,))
                       for hold in (false, true))
         first_saturated = findfirst(frame -> frame.u_raw[1] > 0.6, free)
-        @test free[first_saturated].saturated === SVector{2, Int8}(0, -1)
-        @test free[first_saturated + 1].saturated === SVector{2, Int8}(1, 0)
+        @test free[first_saturated - 1].saturated === SVector{2, Int8}(0, -1)
+        @test free[first_saturated].saturated === SVector{2, Int8}(1, 0)
         stretch = findall(frame -> frame.saturated[1] == 1, free)
+        @test first(stretch) == first_saturated
         @test all(k -> held[k].u_int < free[k].u_int, stretch)
-        @test maximum(k -> free[k].u_int - held[k].u_int, stretch) ≈ 0.21385439553190302 atol = 1e-9
+        @test maximum(k -> free[k].u_int - held[k].u_int, stretch) ≈ 0.27915749297649156 atol = 1e-9
     end
 end

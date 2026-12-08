@@ -162,24 +162,6 @@ breaking user code, and each may benefit from user feedback first.
   wrapper steps without allocating, and what trim and linearization need
   from it, pinned inputs or a local derivative rule. The Simulink
   explainer's page describes the workflow as not built until this lands.
-- **The stored `saturated` code of the discrete controllers** (§5.4, D-383,
-  D-500). `DiscretePID` and `DiscreteLQRTracker` write their saturation
-  code in `s_update` and publish it from `y_state`. It reaches a consumer
-  one tick late, so an outer hold engages one tick after the inner command
-  saturates. The question is whether they publish a fresh code from
-  `y_feedthrough` instead. It was set aside as R4 of
-  `design/increments/roadmap_input_feedthrough.md` until the mark landed,
-  which it has. Of the two reasons for the store, the mark removes one: an
-  outer controller's hold marks `saturation`, so a fresh code would close
-  no cycle through it. The other is a code that flips on a tick boundary
-  alone, and a discrete stage-2 output gives that too. What argues for the
-  store now is something else. A stored code closes no cycle through any
-  consumer, where a fresh one closes a real loop through a memoryless
-  consumer that feeds the inner reference. A fresh code would also move
-  the hold's timing, and with it the tutorial's results and the tables of
-  `design/companions/pid_anti_windup.md`, whose section 11 holds the
-  reasoning. And it would drop a field from both stores. It is a ruling
-  beside D-383 first, then the library, the companions and the tutorial.
 - **The code map's length.** `design/code_map.md` is read whole before any
   build in `src/` or `test/`, and it has grown to about 50k tokens over
   1823 lines. That is over 12% of a coding agent's usable context under the
