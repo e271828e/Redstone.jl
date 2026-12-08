@@ -389,7 +389,7 @@ function test_roster()
         attach!(sim, Pad("da"), Enumerated("a"))
         attach!(sim, Pad("gui"), Greedy())
         init!(sim, set(u = (a = 0.0, b = 0.0)))
-        @test @ballocated(drain!($sim, $(sim.plane.roster))) == 0
+        @test allocated_bytes(drain!, sim, sim.plane.roster) == 0
     end
 
     @testset "a populated device drain is as free as an empty one (§11.4, D-202)" begin
@@ -401,9 +401,9 @@ function test_roster()
         init!(sim, set(u = (a = 0.0, b = 0.0)); trace = false)
         # warm both scatters
         stage!(handle_a, "a" => 1.0); stage!(greedy_handle, "b" => 1.0); drain!(sim, sim.plane.roster)
-        @test @ballocated(drain!($sim, $(sim.plane.roster)), setup = (stage!($handle_a, "a" => 2.0)),
-                           evals = 1) == 0
-        @test @ballocated(drain!($sim, $(sim.plane.roster)), setup = (stage!($greedy_handle, "b" => 2.0)),
-                           evals = 1) == 0
+        stage!(handle_a, "a" => 2.0)
+        @test allocated_bytes(drain!, sim, sim.plane.roster) == 0
+        stage!(greedy_handle, "b" => 2.0)
+        @test allocated_bytes(drain!, sim, sim.plane.roster) == 0
     end
 end
