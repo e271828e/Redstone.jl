@@ -49,8 +49,9 @@ function conditions_algebra()
         # trim iteration allocates nothing.
         @test isbits(set(x = (q = 1.0,), u = (u = 2.0,)))
         @test isbits(combine(set(), set()))
-        @test (@ballocated tri_tree(SVector(9.0, 8.0), 7.0, :armed, 6.0, 5.5)) == 0
-        @test (@ballocated ledger_tree(3.0, 4.0)) == 0
+        tri_tree(SVector(9.0, 8.0), 7.0, :armed, 6.0, 5.5); ledger_tree(3.0, 4.0)
+        @test allocated_bytes(tri_tree, SVector(9.0, 8.0), 7.0, :armed, 6.0, 5.5) == 0
+        @test allocated_bytes(ledger_tree, 3.0, 4.0) == 0
         # It fails at resolution, where the build is finally in hand.
         @test failure(() -> resolve_condition(composition, build(tri()))) isa
               DiagnosticError
@@ -531,7 +532,8 @@ function conditions_specialized_apply()
         # The whole path: the prefix sweep, the flat-buffer write, both stores as
         # whole values, and the two root-input scatters. The tree is handed in
         # already built; its construction is measured on its own above.
-        @test (@ballocated apply!($(sim.model.exec), $plan, $tree)) == 0
+        apply!(sim.model.exec, plan, tree)
+        @test allocated_bytes(apply!, sim.model.exec, plan, tree) == 0
     end
 
     @testset "the specialized `apply!` stays allocation-free past 32 writes (§14.4, §9.8)" begin
@@ -543,7 +545,7 @@ function conditions_specialized_apply()
         @test length(plan.xs) == 64 && length(plan.prefixes) == 64
         apply!(sim.model.exec, plan, tree)
         @test sim.model.exec.xbuf == [0.25 + i for i in 1:64]
-        @test (@ballocated apply!($(sim.model.exec), $plan, $tree)) == 0
+        @test allocated_bytes(apply!, sim.model.exec, plan, tree) == 0
 
         # One store of 64 fields: one write, its overlay 64 authored values.
         wide_sim = Simulation(Group((; w = WideStore())); Δt_frame = 1//10, Δt_base = 1//10)
@@ -553,7 +555,7 @@ function conditions_specialized_apply()
         @test length(wide_plan.stores) == 1
         apply!(wide_sim.model.exec, wide_plan, wide_tree)
         @test state(wide_sim, "w") === authored
-        @test (@ballocated apply!($(wide_sim.model.exec), $wide_plan, $wide_tree)) == 0
+        @test allocated_bytes(apply!, wide_sim.model.exec, wide_plan, wide_tree) == 0
     end
 
     @testset "the store merge is the composite's, not one layer's (§14.3)" begin
@@ -565,7 +567,7 @@ function conditions_specialized_apply()
         plan = compile_plan(ledger_tree(1.0, 2.0), sim.model.deployment.build)
         apply!(sim.model.exec, plan, ledger_tree(3.0, 4.0))
         @test state(sim, "led") === (a = 3.0, b = 4.0)
-        @test (@ballocated apply!($(sim.model.exec), $plan, $(ledger_tree(3.0, 4.0)))) == 0
+        @test allocated_bytes(apply!, sim.model.exec, plan, ledger_tree(3.0, 4.0)) == 0
     end
 
     @testset "shape drift is a structured error, and nothing is written (§14.4, §9.5)" begin
@@ -685,7 +687,7 @@ function conditions_bare_stores()
         apply!(model.exec, plan, tree)
         @test state(model, "acc") === 2.5 && state(model, "tick") === 7
         @test modes(model, "latch") === true
-        @test @allocated(apply!(model.exec, plan, tree)) == 0
+        @test allocated_bytes(apply!, model.exec, plan, tree) == 0
     end
 
     @testset "a bare payload names the bare store's letter, and a named one names it too (§14.3, D-438)" begin
@@ -1153,7 +1155,7 @@ function conditions_entry()
         later = tree(D8(2.0))
         apply!(model.exec, plan, later)
         @test held_landed((model,), :u) === (StrictPair{D8}(D8(2.0), D8(0.5)),)
-        @test (@ballocated apply!($(model.exec), $plan, $later)) == 0
+        @test allocated_bytes(apply!, model.exec, plan, later) == 0
     end
 end
 
