@@ -513,6 +513,7 @@ were derived.
 | [D-512][d-512] | Give a tuple a kind marker of its own, carrying its length | ratified |
 | [D-513][d-513] | Classify an immutable `Real` that is not isbits as an opaque leaf | ratified |
 | [D-514][d-514] | Keep a `y` tap's read of a `Real` that is an opaque leaf | ratified |
+| [D-515][d-515] | Publish the discrete controllers' saturation code from stage 2, off the tick's own command | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -16646,6 +16647,13 @@ Annotation (2026-11-12): the controller blocks are the controllers since
 [D-453][d-453], and their parents are `AbstractAntiWindupController`, `AbstractPID`
 and `AbstractLQRTracker`. The tracker and the rest stand.
 
+Annotation (2026-12-08): amended by [D-515][d-515]. The two discrete controllers
+publish the code from stage 2, off the tick's own `u_raw`, and the store holds
+none. The second rejected alternative is the position since. The hold's input
+is `NoFeedthrough` since [D-500][d-500], so the code closes no cycle through an outer
+controller. The tracker, the hold and the continuous controllers' lack of a
+code stand.
+
 ### D-384 — Publish the discrete controllers' saturation code as `saturated`
 
 **Status.** ratified
@@ -16673,6 +16681,9 @@ face, so it takes the new name, and the wire from an inner block's
   asks for.
 - *Renaming the hold's input:* it is shipped, every hold wiring lands on it,
   and `pid_anti_windup.md` section 4 documents it.
+
+Annotation (2026-12-08): amended by [D-515][d-515]. The output `saturated` comes from
+stage 2 and no store field stands behind it. The name stands.
 
 ### D-385 — Two controller axes, the hold with two inputs and the tracking reference
 
@@ -24775,6 +24786,70 @@ each with a zero row of `C`. An `SVector{2, BigFloat}` output is refused as
   returns the value its author asked for. The refusal's remedy is a step to a
   scalar, and a heap real has no step to name.
 
+### D-515 — Publish the discrete controllers' saturation code from stage 2, off the tick's own command
+
+**Status.** ratified
+
+**Position.** `DiscretePID` and `DiscreteLQRTracker` publish `saturated` from
+`y_feedthrough`, as the `Int8` code of the tick's own `u_raw` against the
+limits, and their stores hold no code. Amends [D-383][d-383] and [D-384][d-384].
+
+**Spec.** [§5.4][s5-4], [§13.7][s13-7]
+
+**Rationale.** [D-383][d-383] wrote the code to the store at the tick and published it
+from stage 1 at the next, for two reasons. A fresh code closed an algebraic
+cycle through an outer controller's hold, and a code from a clamp flips inside
+a step. Neither holds any longer. The hold's `saturation` is `NoFeedthrough`
+since [D-500][d-500], so a wire into it closes no cycle through the outer `u`. The
+second reason concerned the continuous tier, where the controllers publish no
+code. A stage-2 output of a discrete component flips only at a tick.
+
+What remained of the store was a `UnitDelay` built into the producer. Every
+consumer paid its tick, and the library's own hold has no loop for it to
+break. [D-500][d-500] removed the same delay from the tracking input `v`, a tick of lag
+for a loop that is not there. The store also held a derived fact as state. An
+initial condition could seed a code that contradicted the integral term, and a
+log showed `u` on its limit beside a zero code for one tick.
+
+With the code from stage 2 the three outputs describe one command at every
+instant, as `DiscreteLimitedIntegrator`'s `out` and `saturation` do. The PID's
+store is `(u_int, yf)`, the continuous PID's state. An outer update at a tick
+the two controllers share reads the code of that tick's command, so the hold
+gates the integral step that follows a limited command. The change adds no
+false edge, since the code does depend on every input the direct law reads.
+
+The delay stays one component away. A `UnitDelay` at the controller's rate on
+the code's wire gives the stored code exactly. The reverse took `u_raw` and a second copy of the limits
+outside the controller, with a wire per scheduled limit.
+
+A probe on 2026-12-08 flew the tutorial's cascade both ways, at 200, 50 and
+10 Hz, with the fresh code spelled as an `Fn` off the inner `u_raw`. Where the
+outer loop's own step drives the inner command onto its limit, the onset falls
+on a tick the two share, and the stored code cost one period of the outer
+loop. On a 50 m descent the altitude loop integrated one step more, 0.005 rad
+on its `u_raw`. No flight of the tutorial puts an inner loop on a limit, so
+every one of them is the same to the bit under either code.
+
+The ruling comes before the first release. Moving a port from stage 1 to stage
+2 afterwards could refuse a component tree that built, since a consumer that
+feeds the code back within the instant then closes a cycle.
+
+**Rejected.**
+- *Superseded position — the code from the store, one tick stale ([D-383][d-383]):* a
+  delay inside the producer that the library's own consumer does not need,
+  and a derived fact held as state. Its two reasons fell as above. What
+  argued for it afterwards was that no consumer can close a cycle through a
+  stage-1 port. The cycles a fresh code closes are refused at build with
+  their exits named. A consumer that feeds the controller's reference
+  memorylessly closes a real loop, and a `UnitDelay` breaks it. A user's
+  outer controller that reads the code in its update alone marks the input.
+- *Both codes, a stored port beside the fresh one:* two ports for one fact,
+  the second a `UnitDelay` of the first.
+- *A keyword that chooses the stage:* an option no model asked for, on a
+  choice the wiring already spells with one component.
+- *Leaving the fresh code to the model, as an `Fn` off `u_raw`:* the limits
+  are then written twice, and a scheduled limit takes a wire to each copy.
+
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
 [d-002]: #d-002--adopt-the-causal-port-based-paradigm
@@ -25264,6 +25339,7 @@ each with a zero row of `C`. An `SVector{2, BigFloat}` output is refused as
 [d-512]: #d-512--give-a-tuple-a-kind-marker-of-its-own-carrying-its-length
 [d-513]: #d-513--classify-an-immutable-real-that-is-not-isbits-as-an-opaque-leaf
 [d-514]: #d-514--keep-a-y-taps-read-of-a-real-that-is-an-opaque-leaf
+[d-515]: #d-515--publish-the-discrete-controllers-saturation-code-from-stage-2-off-the-ticks-own-command
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property

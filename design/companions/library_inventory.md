@@ -386,9 +386,9 @@ and `c = 0`, and the same inputs declared `NoFeedthrough`, as in `PID`. It
 uses forward Euler on the integral, backward Euler on the derivative filter
 so `τd = 0` is the backward difference, and the
 correction's step `1 - e^{-Δt/Tt}` so every `Tt` is stable and `Tt = 0` is
-instant, which makes standby follow exactly. A second output `saturated`, the
-own clamp's `Int8` code written to the store at the tick and published from
-stage 1 at the next, one tick stale, serves an outer component's hold, named
+instant, which makes standby follow exactly. A third output `saturated`, the
+own clamp's `Int8` code published from stage 2 off the tick's own `u_raw`
+([D-515][d-515]), serves an outer component's hold, named
 apart from the hold's input ([D-384][d-384]). See `pid_anti_windup.md`, sections 9 to 11.
 
 **`LQRTracker`.** The law is
@@ -405,7 +405,7 @@ the direct law reads, computed memorylessly from the own `u` is refused as an
 `AlgebraicCycle`, and `v` so wired is not. See `lqr_tracker.md`.
 
 **`DiscreteLQRTracker`.** The own clamp's `Int8` code vector is the output
-`saturated` ([D-384][d-384]), from stage 1 off the store, one tick stale, for the outer
+`saturated` ([D-384][d-384]), from stage 2 off the tick's own `u_raw` ([D-515][d-515]), for the outer
 loops of a cascade, each channel reaching a scalar consumer through
 `Unpack{Int8, NU}`. Its `NoFeedthrough` inputs are `LQRTracker`'s. See
 `lqr_tracker.md`, sections 6 and 7.
@@ -498,6 +498,7 @@ qualifies the two they share, `StateSpace` and `TransferFunction`.
 [d-437]: ../log.md#d-437--address-a-bare-contracts-port-by-the-default-face-u-or-y
 [d-500]: ../log.md#d-500--mark-an-input-that-no-output-stage-reads-with-nofeedthroughp
 [d-504]: ../log.md#d-504--name-a-junctions-inputs-and-an-unpacks-outputs-by-a-count-or-a-tuple-of-names
+[d-515]: ../log.md#d-515--publish-the-discrete-controllers-saturation-code-from-stage-2-off-the-ticks-own-command
 [s10-6]: ../spec.md#106-event-iteration-at-boundaries-to-quiescence-budgeted
 [s13-5]: ../spec.md#135-termination-is-a-state-not-an-exception
 [s13-7]: ../spec.md#137-tooling-consequences-face-routes-and-the-component-library

@@ -321,8 +321,8 @@ and holds `engaged` true through a `Constant`.
 the plant's trim pitch angle beside its level state and the root inputs at
 the trim references, 1000 m and 50 m/s, and seeds the stores of three of
 the four PIDs through `at` and `set(s = …)`. A `DiscretePID`'s store
-is `(u_int, yf, saturated)`, the integral term, the derivative filter's state
-and the clamp code, all zero by default. At trim every loop's error is
+is `(u_int, yf)`, the integral term and the derivative filter's state, both
+zero by default. At trim every loop's error is
 zero: `h_ref = h`, the attitude reference is the altitude loop's output,
 which equals `θ`, the rate reference is the attitude loop's output, which
 equals `q = 0`, and `V_ref = V`. With `b = 1` and `Kd = 0` the law
@@ -338,8 +338,7 @@ measurement each PID reads, 1000 for the altitude loop, 0 for the rate
 loop and 50 for the airspeed loop; with `Kd = 0` it never reaches the
 output, and the seed only spares the filter the start-up jump that
 `pid_anti_windup.md` section 9 lists. A store overlay merges onto `s_init`
-([§14.3][s14-3]), so `cruise` names `u_int` and `yf` and leaves `saturated` at
-its default. The loop then starts at rest at the trim: with the noise off
+([§14.3][s14-3]), and `cruise` names both of its fields, `u_int` and `yf`. The loop then starts at rest at the trim: with the noise off
 the altitude drifts by less than 3e-10 m over 60 s. `hand_flown(solution)`
 is `piloted`'s, `cruise`'s with the pilot's commands at the trim and
 `engage` false.

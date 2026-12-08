@@ -225,7 +225,7 @@ clamping scheme on the discrete tier. The data ports are `x` at
 FlightPhysics names, because `z` is a chosen command subset and not the
 measurement the PID's `y` names. The outputs `u` and `u_raw` come from stage
 2 at `SVector{NU, Float64}`, and the discrete tracker adds `saturated` from
-stage 1 (section 6).
+stage 2 too (section 6).
 
 The nine parameters are the roster `K_fbk` (`NU × NX`), `K_fwd` and `K_int`
 (`NU × NZ`), `x_trim`, `u_trim`, `z_trim`, and `Tt`, `u_min` and `u_max` per
@@ -296,19 +296,22 @@ transients.
 
 **The discrete tier makes the FlightPhysics mechanism legitimate.** The
 objection to a code from a clamp is that it flips inside a step, a mode made
-silently ([§2.3][s2-3]). On the discrete tier the code lives in the store: `s_update`
-writes it from `u_raw` against the limits, the `Int8` code `saturation_code`
-produces for the limited integrators, and `y_state` publishes it as
-`saturated` at the next tick. The name is apart from the hold's input
+silently ([§2.3][s2-3]). On the discrete tier the code is a stage-2 output:
+`y_feedthrough` returns it from the tick's `u_raw` against the limits, the
+`Int8` code `saturation_code` produces for the limited integrators, and
+publishes it as `saturated` beside `u` and `u_raw` ([D-515][d-515]). The name is apart
+from the hold's input
 `saturation` because a root's input and output faces share one name space
 ([§8.6][s8-6], [D-210][d-210]), and one name on both would refuse the tracker alone as a
-root ([D-384][d-384]). It flips only on a tick boundary, which the gate's doctrine asks for,
-and its publication from stage 1 closes no cycle through any consumer. A
-consumer that marks `saturation`, as the library's controllers do, would
-close none with a fresh code either ([D-500][d-500]). A memoryless consumer that
-feeds the inner reference still would. The
-code is one tick stale, as FlightPhysics's was, so an outer integrator takes
-one extra step before the hold engages. The tracker itself never reads its
+root ([D-384][d-384]). It flips only on a tick boundary, which the gate's doctrine asks for.
+A consumer that marks `saturation`, as the library's controllers do, closes
+no cycle through it ([D-500][d-500]), and its update at a tick it shares with the
+tracker reads the code of that tick's command. A memoryless consumer that
+feeds the inner reference closes a real loop, which the build refuses and a
+`UnitDelay` on the code breaks. FlightPhysics's code was one tick stale, and
+so was the store [D-383][d-383] first published it from. The sweep orders the
+tracker before the outer updates, so the code needs no delay. The tracker
+itself never reads its
 own code; its own windup is the correction's. `DiscretePID` publishes the
 same code, so a PID commanding a PID has the same story.
 
@@ -413,7 +416,7 @@ textbook procedures, and the tracker's novelty is deliberately none.
 
 [D-383][d-383] admits the two trackers under [D-313][d-313]'s guidelines and rules the four
 points this companion argues: the gains come from outside, the saturation
-code is published on the discrete tier alone from stage 1 off the store, the
+code is published on the discrete tier alone, from stage 2 since [D-515][d-515], the
 standby reaches all four controllers, through the hold's `engaged`
 input since [D-385][d-385], and the ports keep the FlightPhysics names. Against the guidelines, the tracker is
 domain-agnostic, it is the one library component that shows the trim and
@@ -429,6 +432,7 @@ and the vector PID's `Ki` is componentwise.
 [d-384]: ../log.md#d-384--publish-the-discrete-controllers-saturation-code-as-saturated
 [d-385]: ../log.md#d-385--two-controller-axes-the-hold-with-two-inputs-and-the-tracking-reference
 [d-500]: ../log.md#d-500--mark-an-input-that-no-output-stage-reads-with-nofeedthroughp
+[d-515]: ../log.md#d-515--publish-the-discrete-controllers-saturation-code-from-stage-2-off-the-ticks-own-command
 [s13-7]: ../spec.md#137-tooling-consequences-face-routes-and-the-component-library
 [s14-10]: ../spec.md#1410-linearization-tap-selectors-one-seeded-pass-a-pure-query
 [s14-8]: ../spec.md#148-the-trim-service-solver-seam-scratch-stores-commit-and-report

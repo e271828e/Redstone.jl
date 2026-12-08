@@ -19,15 +19,18 @@ each. Section 5 says what a wrong declaration costs.
 A component's instantaneous dependence is a table, with its ports as rows
 and its inputs as columns. A cell is filled when that port reads that input
 within the instant. A discrete PID controller with a tracking input reads
-its reference `r` and its measurement `y` for its command `u` and its
-unclamped command `u_raw`. It reads the tracking input `v` in its integral
-law alone, and it publishes its saturation code from its store.
+its reference `r` and its measurement `y` for its command `u`, its
+unclamped command `u_raw` and its saturation code. It reads the tracking
+input `v` in its integral law alone.
 
 | | `r` | `y` | `v` |
 |---|---|---|---|
 | `u` | ● | ● | |
 | `u_raw` | ● | ● | |
-| `saturated` | | | |
+| `saturated` | ● | ● | |
+
+The column of `v` is empty. A port that reads no input has an empty row, as
+the velocity of section 4's body does.
 
 Asking an author for every cell would be exact and tedious. The design
 declares the table's two margins instead.

@@ -349,8 +349,9 @@ hold variant a one-liner.
 
 ## 9. The discrete tier
 
-`DiscretePID{Hold, Track}` is the PID of section 7 with `s = (u_int, yf, saturated)` in
-place of `x`, the code `saturated` being section 11's addition. Same seven fields, the same ports plus `saturated`, the same two axes, the same law. A
+`DiscretePID{Hold, Track}` is the PID of section 7 with `s = (u_int, yf)` in
+place of `x`. Same seven fields, the same ports plus the output `saturated`,
+section 11's addition, the same two axes, the same law. A
 user moves a controller onto the discrete tier by changing a name, and the
 anti-windup reasoning of sections 3 and 4 carries over unchanged. The
 velocity form stays uncarried (section 6).
@@ -359,7 +360,8 @@ velocity form stays uncarried (section 6).
 texts computes the output from the integral term as it stands, then updates
 the integral with the current error and the back-calculation term. That is
 `y_feedthrough` over `s` and `s_update` reading `y`, the PID's own fresh `u`
-and `u_raw` the update may read. Both outputs come from stage 2, so the
+and `u_raw` the update may read. Both outputs come from stage 2, and the
+code `saturated` with them, so the
 PID is feedthrough as the continuous one is. It marks the same inputs
 `NoFeedthrough` ([D-500][d-500]), so a tracking input wired from a memoryless clamp
 of the own `u` closes no cycle on this tier either. The limits stay inside.
@@ -368,7 +370,7 @@ of the own `u` closes no cycle on this tier either. The limits stay inside.
 function y_feedthrough(c::DiscretePID, (; s, u, Δt))
     d = (u.y - s.yf) / (c.τd + Δt)                          # backward Euler on the filter
     u_raw = c.Kp * (u.r - u.y) + s.u_int - c.Kd * d
-    (u = clamp(u_raw, c.u_min, c.u_max), u_raw = u_raw)
+    (u = clamp(u_raw, c.u_min, c.u_max), u_raw = u_raw, saturated = saturation_code(u_raw, c.u_min, c.u_max))
 end
 function s_update(c::DiscretePID, (; s, u, y, Δt))
     β = -expm1(-Δt / c.Tt)                                  # 0 at Tt = Inf, 1 at Tt = 0
@@ -416,9 +418,8 @@ continuous `PID` reparents in one line.
 **Two smaller points.** The hold wires from either tier, a continuous
 `LimitedIntegrator`'s code read at the tick or a `DiscreteLimitedIntegrator`
 on the same tier, whose stage-1 `saturation` breaks the loop back into the
-PID's stage-2 `u`. And `s_init` is
-`(u_int = zero(V), yf = zero(V), saturated = zero(saturation_type(V)))` with no
-keywords, as the continuous PID's `x_init` is `(u_int = zero(V), yf = zero(V))`; both share the start-up
+PID's stage-2 `u`. And `s_init` is `(u_int = zero(V), yf = zero(V))` with no
+keywords, as the continuous PID's `x_init` is; both share the start-up
 kick from `yf` starting at zero rather than at the first measurement, a
 not-carried item common to the pair.
 
@@ -596,19 +597,24 @@ from its `MAN`, `AUTO` and `CAS` modes; this design keeps the hold's two
 inputs apart from the reference because they come from different sources.
 
 **The discrete saturation output.** `DiscretePID` publishes `saturated`,
-the `Int8` code of its own clamp, from stage 1 off a store field of the same
-name: `s_update` writes it from `u_raw` against `u_min` and `u_max` with
-`saturation_code`, and `y_state` publishes it at the next tick. The name is
+the `Int8` code of its own clamp, from stage 2: `y_feedthrough` returns
+`saturation_code` of the tick's `u_raw` against `u_min` and `u_max`, beside
+`u` and `u_raw` ([D-515][d-515]). The name is
 apart from the hold's input `saturation` because a root's input and output
 faces share one name space ([§8.6][s8-6], [D-210][d-210]), so one name on both would
 refuse the PID alone as a root ([D-384][d-384]). Section 3's objection to a code
-from a clamp is that it flips inside a step. On the discrete tier the store
-flips only on a tick boundary, which the gate's doctrine asks for, and the
-stage-1 publication closes no cycle through any consumer. An outer PID's
-hold marks `saturation`, so it would close none with a fresh code either
-([D-500][d-500]). A memoryless consumer that feeds the inner reference still would.
-The code is one tick stale, so an outer integrator takes
-one extra step before the hold engages. The PID never reads its own code;
+from a clamp is that it flips inside a step. On the discrete tier a stage-2
+output flips only on a tick boundary, which the gate's doctrine asks for. An
+outer PID's hold marks `saturation`, so the wire closes no cycle through its
+`u` ([D-500][d-500]). Its update at a tick the two share reads the code of that
+tick's command, so the hold gates the integral step that follows a limited
+command. A memoryless consumer that feeds the inner reference closes a real
+loop. The build refuses it, and a `UnitDelay` on the code breaks it at one
+tick of delay. [D-383][d-383] first published the code from the store, one tick
+stale, which was that delay built into the PID for every consumer. In a
+cascade whose outer loop ticks slower it cost one outer period whenever the
+outer loop's own step drove the inner command onto its limit. The PID never
+reads its own code;
 own windup stays the correction's. `PID` publishes none, since a continuous
 code would need a mode and events for a consumer that does not exist;
 `lqr_tracker.md` section 6 gives the reasoning and the industrial and
@@ -623,6 +629,7 @@ flight-stack precedents for a signed limit status reported up a cascade.
 [d-384]: ../log.md#d-384--publish-the-discrete-controllers-saturation-code-as-saturated
 [d-385]: ../log.md#d-385--two-controller-axes-the-hold-with-two-inputs-and-the-tracking-reference
 [d-500]: ../log.md#d-500--mark-an-input-that-no-output-stage-reads-with-nofeedthroughp
+[d-515]: ../log.md#d-515--publish-the-discrete-controllers-saturation-code-from-stage-2-off-the-ticks-own-command
 [s10-4]: ../spec.md#104-localization-mechanics
 [s13-7]: ../spec.md#137-tooling-consequences-face-routes-and-the-component-library
 [s13-8]: ../spec.md#138-cycle-diagnosis
