@@ -502,7 +502,7 @@ end
 
 # The §9.8 seam's view of one event and one projection (§9.7): the guard and
 # the handler as the walks run them, closed over the entry and the buffers, so
-# `@ballocated(body()) == 0` measures the loop's own call. The entry arrives
+# an allocation read of `body()` measures the loop's own call. The entry arrives
 # typed through this barrier, never as the `Any` the build collects it in.
 function _event_bodies(entry::EventEntry, store, xbuf, cursor::ExecutionCursor)
     function guard()
@@ -594,8 +594,8 @@ end
 A phase body: **two chunk tuples compiled from one entry list** (§9.7, §10.5).
 
 The zero-arg call is the *interior* variant, walking continuous entries only —
-what RK stage evaluations and guard trial evaluations run, and what
-`@ballocated(body()) == 0` measures. The ZOH therefore holds mid-step **by
+what RK stage evaluations and guard trial evaluations run, and what an
+allocation read of `body()` measures. The ZOH therefore holds mid-step **by
 construction**: discrete entries are not gated out at runtime, they are absent
 from the compiled walk, and the hot path carries no gating test at all.
 

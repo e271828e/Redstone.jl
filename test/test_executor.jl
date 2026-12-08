@@ -21,12 +21,7 @@ function test_executor()
         @test bodies.ticks() === nothing            # empty body: legal, a no-op
         @test bodies.ticks(3) === nothing           # and total in both arities
         @test isempty(bodies.events) && isempty(bodies.projections)
-        for name in BLOCKS
-            body = bodies[name]
-            body(); body(0)
-            @test @ballocated($body()) == 0
-            @test @ballocated($body(1)) == 0
-        end
+        bodies_allocate_nothing(sim)
 
         # One stage-1 return over both homes (§5.3): `Motor` returns `ω` from
         # `x` and `running` from `m` in a single `y_state`, so its stage-1
@@ -35,12 +30,7 @@ function test_executor()
         bodies = phase_bodies(motor_sim)
         walk = walked(bodies.sweep_1, :interior)
         @test count(e -> e isa StageEntry, walk) == 1
-        for name in BLOCKS
-            body = bodies[name]
-            body(); body(0)
-            @test @ballocated($body()) == 0
-            @test @ballocated($body(1)) == 0
-        end
+        bodies_allocate_nothing(motor_sim)
     end
 
     @testset "the chunk walk is allocation-free at any width (§9.7)" begin
@@ -55,12 +45,7 @@ function test_executor()
         # `Model`'s build form forwards `chunk_size` as `Simulation`'s does (§9.2).
         @test length(Model(six; Δt_frame = 1//100, chunk_size = 1).exec.bodies.sweep_2.interior) ==
               length(sim.model.exec.bodies.sweep_2.interior)
-        for name in BLOCKS
-            body = phase_bodies(sim)[name]
-            body(); body(0)
-            @test @ballocated($body()) == 0
-            @test @ballocated($body(1)) == 0
-        end
+        bodies_allocate_nothing(sim)
 
         # Past 32 elements, where a `Base.tail` recursion stops inferring and
         # allocates at every call. Forty loops at chunk_size = 1 give sweep_2 a
@@ -72,12 +57,7 @@ function test_executor()
             sweep_2 = sim.model.exec.bodies.sweep_2
             @test length(sweep_2.interior) == 120 ÷ chunk_size
             @test length(first(sweep_2.interior).entries) == chunk_size
-            for name in BLOCKS
-                body = phase_bodies(sim)[name]
-                body(); body(0)
-                @test @ballocated($body()) == 0
-                @test @ballocated($body(1)) == 0
-            end
+            bodies_allocate_nothing(sim)
         end
 
         # The event set's three walks, at 40 projections and 40 events: forty
@@ -94,9 +74,9 @@ function test_executor()
             cursor = sim.model.exec.cursor
             _projects!(events, xbuf, cursor); _guards!(events, store, xbuf, cursor)
             _fire!(events, store, xbuf, cursor)
-            @test @ballocated(_projects!($events, $xbuf, $cursor)) == 0
-            @test @ballocated(_guards!($events, $store, $xbuf, $cursor)) == 0
-            @test @ballocated(_fire!($events, $store, $xbuf, $cursor)) == 0
+            @test allocated_bytes(_projects!, events, xbuf, cursor) == 0
+            @test allocated_bytes(_guards!, events, store, xbuf, cursor) == 0
+            @test allocated_bytes(_fire!, events, store, xbuf, cursor) == 0
         end
     end
 
@@ -168,7 +148,7 @@ function test_executor()
         @test event.guard() isa Float64        # the sign-form guard over the live bundle
         event.handler(); bodies.projections["rot"]()
         for f in (event.guard, event.handler, bodies.projections["rot"])
-            @test @ballocated($f()) == 0
+            @test allocated_bytes(f) == 0
         end
     end
 
@@ -219,7 +199,8 @@ function test_executor()
         ticks = phase_bodies(sim).ticks
         @test invokes_barrier(only(ticks.boundary), (Int,))
         @test !invokes_barrier(only(phase_bodies(sim).sweep_1.boundary), (Int,))
-        @test @ballocated($ticks(1)) == 0
+        ticks(1)
+        @test allocated_bytes(ticks, 1) == 0
 
         sim = Simulation(Group((; k = Constant(wide), r = Constant(false),
                                   d = Integrator(x0 = wide, reset = true));
@@ -229,7 +210,7 @@ function test_executor()
         @test invokes_barrier(event.handler, ())
         @test !invokes_barrier(event.guard, ())
         event.handler()
-        @test @ballocated($(event.handler)()) == 0
+        @test allocated_bytes(event.handler) == 0
     end
 
     @testset "a bare store's write replaces it whole, its law the declared shape's (§9.5, §9.8, D-235)" begin
@@ -267,8 +248,8 @@ function test_executor()
         for name in BLOCKS
             body = bodies[name]
             body(); body(0)
-            @test @ballocated($body()) == 0
-            @test @ballocated($body(0)) == 0
+            @test allocated_bytes(body) == 0
+            @test allocated_bytes(body, 0) == 0
         end
     end
 
@@ -290,8 +271,8 @@ function test_executor()
             for name in BLOCKS
                 body = bodies[name]
                 body(); body(0)
-                @test @ballocated($body()) == 0
-                @test @ballocated($body(0)) == 0
+                @test allocated_bytes(body) == 0
+                @test allocated_bytes(body, 0) == 0
             end
         end
     end

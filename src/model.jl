@@ -539,7 +539,7 @@ _apply_plan!(model::Model, plan::ConditionPlan) = apply!(model.exec, plan)
 # Design: §9.8.
 # These are the bodies the loop runs, not re-derivations, which is what makes
 # the §9.8 measurement honest. The empty `ticks` compiles to a no-op whose
-# `@ballocated` assertion passes vacuously.
+# allocation check passes vacuously.
 """
     phase_bodies(model::Model) -> NamedTuple
     phase_bodies(sim::Simulation) -> NamedTuple
