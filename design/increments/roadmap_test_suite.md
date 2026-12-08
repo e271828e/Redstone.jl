@@ -221,6 +221,15 @@ minimum measured, now stated. Item 3 holds the finding. Rejected: a rig
 that rejects without reaching the floor, which changes what the test
 exercises.
 
+**R21. A `setup` is a statement before its read, and `allocated_bytes`
+passes keywords on.** A site that re-ran from `init!` warms up with the
+same pair first. A counter that walked the frames becomes a sum over eight
+frames, each of which must read 0. A measured call with a keyword is
+written as it is, `allocated_bytes(run!, sim; t_end = 10.0)`, and the
+canary pins the keyword read, a rise of one assertion. Rejected: a small
+function at each of the three keyword sites, which names a wrapper for a
+call the reader wants to see.
+
 ## Item 1: the parallel runner
 
 Built, reviewed and pushed on 2026-12-07 as `fcc6aa37` and `27d236b1`. The
@@ -327,8 +336,8 @@ four workers, against 476 to 488 s before the split, and 346 s at six.
 
 ## Item 3: the allocation checks
 
-R14 to R20 rule the reading, the scope, the method, the form, the helpers
-and one test's reading. The state is at the section's end. The facts are in the report's
+R14 to R21 rule the reading, the scope, the method, the form, the
+helpers, one test's reading and the `setup` sites. The state is at the section's end. The facts are in the report's
 section 4. The 24
 allocation testsets take 218 s, and 174 s of that is `@ballocated`
 sampling at its default budget. The library's testsets in the report's
@@ -503,12 +512,12 @@ read of `ticks(1)` over a `UnitDelay` goes red at 928 B.
 `test_diagnostics.jl`'s one site compares counts by `@allocations`, another
 measure, and stays.
 
-The six files with a `setup` site are converted in the worktree, reset to
-master, and wait for the user: the patch is `setup_sites.patch` beside it.
-The worktree's gate passed at 12315 in 309 s, each file's count as before.
-A `setup` becomes a plain statement before the read. Three reads carry a
-keyword through a small function. The two counters that walked the frames
-become a sum over eight frames, every one of which must read 0.
+The six files with a `setup` site follow by R21, a commit each from
+`ba7a443e` to `30f340a9`, after `127909d7`, which passes keywords on and
+adds the canary's keyword read. One gate ran on the seven together and
+passed at 12316 in 341 s, each of the six files' counts as before. The
+keyword form read as the small-function form did on every call of the
+probe `keyword_form.jl`. No `@ballocated` is left under `test/`.
 
 One check failed on the way, and its cause is found. In
 `test_stepper.jl`'s "the attempt loop allocates nothing, rejections
@@ -518,19 +527,14 @@ the floor in every frame, and each frame reports one `StepFloor` through
 `_report_floor!` and `report_cell!`, which copies the cell's ring and
 appends the record until the ring holds `DIAG_RING` entries, 16. Nothing
 drains a standalone model's ring. The probe is `stepper_frames.jl`. The
-candidate in the patch reads the eight frames past the ring's fill, which
-R20 rules. Open with the user: the shape of the `setup` sites, and whether
-a run held at the floor, whose ring the loop drains at every frame, may
-allocate a record a frame.
+test now reads the eight frames past the ring's fill, by R20. Open with
+the user: whether a run held at the floor, whose ring the loop drains at
+every frame, may allocate a record a frame.
 
 **Left**, in order:
 
-- the 28 `@ballocated` sites of the six files that hold the 15 with a
-  `setup`: `adaptive`, `dataplane`, `localization`, `log`, `roster` and
-  `stepper`. `test_localization.jl` also holds a bare `@allocated`;
-- the four sites of `examples/test`;
-- BenchmarkTools out of both test environments, and the clause on the
-  remaining sites out of the rule in `rules/code_rules.md`;
+- the four sites of `examples/test`, whose form the user is ruling;
+- BenchmarkTools out of both test environments;
 - the division of the nine testsets among the group files, by R7;
 - the `Dual` loop, by R17.
 
@@ -600,9 +604,12 @@ Each names the item that needs it ruled.
   392 s at four, on one run each and with no memory sample. The default is
   bound by memory at 4 GiB a worker, which gives four here and on CI. After
   item 3, which changes the floor again.
-- **How the 15 sites with a `setup` and the four of `examples/test` are
-  spelled** under R18. The first need a closure for a keyword call, and the
-  second cannot reach `test/utils.jl`. Item 3, at their commits.
+- **How the four sites of `examples/test` are spelled**, which cannot
+  reach `test/utils.jl`: the plain `@allocated` on a phase body, or a copy
+  of the helpers. Item 3, at their commit.
+- **Whether a run held at the floor may allocate a warning's record a
+  frame**, which item 3's finding on `test_stepper.jl` raises. It may
+  belong with `pending.md`'s bullet on publication's garbage.
 - **How the nine testsets divide** among the group files, which R7
   promises. Item 3, after the trial's figures.
 - **Whether the `Dual` loop lands within item 3**, as its own commit by

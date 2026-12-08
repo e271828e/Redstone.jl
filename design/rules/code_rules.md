@@ -159,8 +159,7 @@ Traps the code does not warn about, each hit more than once while building.
   boxes of a dynamic call, so such a call is wrapped in a function.
   `test_executor.jl`'s first testset pins the function on a call that only
   allocates its result, on the same behind a keyword, and on a clean one
-  that returns a value. The
-  `@ballocated` sites that remain are converted file by file;
+  that returns a value;
 - **a test's clock value is the float nearest its exact instant**, bitwise:
   `Float64(t₀ + k * Δt_frame)` in exact arithmetic for a frame top, and
   likewise a due instant and a step end inside a span, the span's exact

@@ -26,10 +26,11 @@ item changes what the spec says, the spec edit is part of the item.
   probes named there, and the form is ruled as R18. The library's sites
   are converted as `587981dd` and the canary is `0110e30c`, with the gate
   at 12315. The eleven files with no `setup` site are converted, from
-  `1b3dbdbd` to `ca92188f`. The six files with a `setup` site are
-  converted in the worktree and wait for the user, with one finding on
-  `test_stepper.jl` recorded in the roadmap's item 3, whose last list says
-  what follows. Pruning file by file comes after.
+  `1b3dbdbd` to `ca92188f`, and the six with one from `ba7a443e` to
+  `30f340a9`, with the gate at 12316 and no `@ballocated` left under
+  `test/`. One finding on `test_stepper.jl` is recorded in the roadmap's
+  item 3, whose last list says what follows, the examples' four sites
+  first. Pruning file by file comes after.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
