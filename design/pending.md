@@ -22,6 +22,33 @@ item changes what the spec says, the spec edit is part of the item.
   fixed as `4abf785c` and pushed, and its record, with the rulings K1 to
   K21, is
   `design/increments/20261201_tutorial_tracker/notes_tutorial_tracker.md`.
+  The user's second review pass comes before increment 5. The user reads
+  each chapter closely and runs every block by hand, the notes are
+  discussed, and the chapter is edited where they call for it. Stage
+  reached: the setup is built and no chapter is reviewed. The pass
+  compares two trees. The baseline is
+  `../Redstone.jl-worktrees/tutorial_baseline`, a worktree detached at
+  `9f860e02` with the root `Manifest.toml` copied in and the whole site
+  built in its `docs/build`. Its outputs and figures matched the real
+  tree's on all nine chapters. It can move by `git checkout --detach` and
+  a rebuild once a chapter is settled, and it goes by
+  `git worktree remove` when the pass ends. In the real tree one Julia
+  session under `--project=docs` runs `LiveServer.servedocs`, which the
+  docs environment does not list. With the chapter's name pushed to
+  `ARGS`, it builds that page into `docs/build_pages`, serves it and
+  rebuilds it on each save, in 2 s against 30 s for a fresh process. The
+  call is
+  `servedocs(; buildfoldername = "build_pages", skip_files, port = 8000)`,
+  where `skip_files` names `index.md`, `glossary.md` and `descriptor.json`
+  under `docs/src`, since `make.jl` rewrites them on every build and the
+  watcher would take them for edits. An edit is checked three ways: the
+  two built pages side by side in a browser,
+  `design/tools/page_outputs.jl` run on both with its texts diffed, and
+  `git diff` of the chapter's source against the baseline's commit. A
+  page build only warns on a failing block, so the whole site's build runs
+  before each commit, by the roadmap's rule 25. Makie's
+  `Error while freeing scene` in the session's log is the cleanup of an
+  earlier build's figure, not a failed block.
   Increment 5, the closing, is left.
   The plan, the arc's rulings, the open decisions and the rules for the
   pages are `design/increments/roadmap_tutorial.md`; the increments'
