@@ -83,7 +83,14 @@ item changes what the spec says, the spec edit is part of the item.
 - **The `§` references in diagnostic messages.** Every message ends by
   citing a spec section, which a user without the spec cannot follow. The
   pass drops each reference or replaces it with a pointer into the
-  documentation, kind by kind. Messages are presentation (D-058), and only
+  documentation, kind by kind. It also gives each noun written as `(s)`
+  its number by the count in hand. `diagnostics.jl` has ten such sites, in
+  `ClassMixed`, `FaceNameCollision` (two), `DeclaredNotProduced`,
+  `ConditionNodeMisuse`, `UninitializedInputs`, `TrimProblemInvalid`
+  (three) and `ReadSetMisuse`, and `sim.jl` has one, the tail's warning on
+  suppressed occurrences. Some need their verb to agree too, as in "appear
+  twice" and "in hand are", so a helper for the noun alone does not cover
+  them. Messages are presentation (D-058), and only
   `test_diagnostics.jl`'s rendering testset pins their text. It follows the
   exported-name audit, whose renames reach the messages too.
 - **The first release.** Registration in General, the tag, the inspector's
