@@ -2,17 +2,15 @@
 
 The rules `src/` and `test/` are written to, read whole before editing
 either: what holds across every file, the traps the code does not warn
-about, the naming rules, and how the suite runs. The map of what lives where
-is `code_map.md`; what the code still owes the spec is `pending.md`.
+about, the naming rules, and how the suite runs. What the code still owes
+the spec is `pending.md`.
 
 ## Every file
 
 - **Nothing deviates silently.** Every construct a reader could mistake for
-  the design's is in exactly one of three places: a `code_map.md` entry, or
-  `pending.md`'s two work lists or its deviation list, the latter naming the
-  spec shape it replaces. No tool can see a deviation nobody wrote down, and
-  `src/` and `test/` sit outside every roster, so the diff review is what
-  holds the rule.
+  the design's is in `pending.md`: in its two work lists, or in its
+  deviation list, naming the spec shape it replaces. No tool can see a
+  deviation nobody wrote down, so the diff review is what holds the rule.
 - **`test/` does not mirror `src/`**, and the remainder is not to be
   "finished": `src/` is cut by layering, `test/` by property. `sim.jl` gets
   no `test_sim.jl`; `log`, `lifecycle`, `failures`, `localization` and the
