@@ -26,9 +26,10 @@ item changes what the spec says, the spec edit is part of the item.
   each chapter closely and runs every block by hand, the notes are
   discussed, and the chapter is edited where they call for it. Stage
   reached: chapter 1's notes are ruled and its changes landed, and the
-  baseline has not moved yet. The workflow, the rulings and the friction
-  found are in
-  `design/increments/20261209_tutorial_review/notes_tutorial_review.md`.
+  baseline has not moved yet. The workflow and the rulings are in
+  `design/increments/20261209_tutorial_review/notes_tutorial_review.md`,
+  and the friction found goes to the list of
+  `design/increments/roadmap_api_audit.md`.
   Increment 5, the closing, is left.
   The plan, the arc's rulings, the open decisions and the rules for the
   pages are `design/increments/roadmap_tutorial.md`; the increments'

@@ -6,24 +6,228 @@ and the friction a user meets. `pending.md`'s bullet carries the state.
 
 ## The friction review
 
-Every item the tutorial arc records is ruled: fixed, documented, or declined
-with its reason. The items sit in each increment's notes, by R17 of
-`roadmap_tutorial.md`, and the arc's closing increment collates them:
-
-- nineteen, `20261118_tutorial_example/notes_tutorial_example.md`, section 5;
-- eleven, `20261119_tutorial_pages/notes_tutorial_pages.md`, section 6;
-- one, on `lqr_gains`' weights,
-  `20261121_tutorial_loose_change/notes_tutorial_loose_change.md`, section 4;
-- seven, `20261127_tutorial_rates/notes_tutorial_rates.md`, section 6;
-- thirteen, `20261130_tutorial_chapters/notes_tutorial_chapters.md`,
-  section 5;
-- five, `20261201_tutorial_tracker/notes_tutorial_tracker.md`, section 9,
-  items 4 to 8;
-- two so far, `20261209_tutorial_review/notes_tutorial_review.md`,
-  section 3, from the second review pass, which is open.
-
+Every item below is ruled: fixed, documented, or declined with its reason.
 A fix lands as a loose commit or as an increment of its own, and before the
 exported-name audit, since it can add or rename a name.
+
+This list is the one home of the items and of each one's state. It was
+collated on 2026-12-09 from the notes of the tutorial's increments, where
+R17 of `roadmap_tutorial.md` had each one record its own, and each state
+was checked that day against the tree at `2db29430`. The notes stay as
+written and keep each item's detail. A new item is added here, in its area,
+under the next number. A number is never reused.
+
+Each entry ends on its sources. `1.4` is item 4 of increment 1's list:
+
+- `1`: `20261118_tutorial_example/notes_tutorial_example.md`, section 5,
+  nineteen items;
+- `2`: `20261119_tutorial_pages/notes_tutorial_pages.md`, section 6, eleven;
+- `L`: `20261121_tutorial_loose_change/notes_tutorial_loose_change.md`,
+  section 4, one;
+- `1b`: `20261127_tutorial_rates/notes_tutorial_rates.md`, section 6, seven;
+- `3`: `20261130_tutorial_chapters/notes_tutorial_chapters.md`, section 5,
+  thirteen, and `3.R`, the one the cold review added near the file's end;
+- `4`: `20261201_tutorial_tracker/notes_tutorial_tracker.md`, section 9,
+  eight;
+- `P`: the second review pass,
+  `20261209_tutorial_review/notes_tutorial_review.md`, by ruling.
+
+### Open
+
+Conditions, initialization and trim:
+
+- **F1.** A PID's condition key changes from `x` to `s` with its tier.
+  Shown by the continuous `x.u_int` condition on a `DiscretePID`, which
+  chapter 4 shows refused. A `condition` method or an initial-value
+  keyword for the controllers was sketched. Source 1.1.
+- **F2.** A condition that writes a root input is refused once a parent
+  feeds that input. Shown by reusing a root's condition after nesting the
+  root. Source 1.9.
+- **F3.** `trim!` requires `baseline` even when the problem writes the
+  whole state and every root input. Shown by
+  `trim!(sim, level_flight(); baseline = set())`. Source 2.6.
+
+Assembly and nesting:
+
+- **F4.** An inner root must export a port only so that a later parent
+  reads it. Shown by `piloted`'s `"plant/h" => "h"`. Source 1.8.
+- **F5.** A face appears once across `input_wires`, so a keyword that adds
+  a reader rebuilds the face's whole reader tuple. Shown by
+  `cascade(; standby)`. Source 1.15.
+- **F6.** A `Group`'s `children` has no accessor, and changing one wire of
+  a copy rewrites that keyword's whole tuple. The rest of the item is
+  fixed, as the settled list says. Source 1.5.
+
+The library's components:
+
+- **F7.** A hold controller's `engaged` has no default, so an
+  always-engaged loop wires a `Constant(true)`. `DiscreteLQRTracker` with
+  `hold` and `tracking` takes a flag per channel, through
+  `Fn{Bool, SVector{2, Bool}}(engaged -> SVector(engaged, engaged))` and
+  `Constant(SVector{2, Int8}(0, 0))`. Sources 1.2, 4.4.
+- **F8.** The tracker's gains must be `SMatrix`es and `lqr` returns a
+  `Matrix`, so the examples' `lqr_gains` ends on three conversions.
+  Source 4.5.
+
+Rates and the deployment:
+
+- **F9.** A rate is written once per discrete child, and an entry of
+  `sample_times` reads only off its source. Shown by seven entries of the
+  form `Relative(sensor_multipliers.x)`, with nothing that reads back
+  which constant an entry came from. The reason 1.14 gave for an entry per
+  child, the silent default of 1.13, is gone. Sources 1.14, 1b.6.
+- **F10.** A module constant cannot vary the rates by run, and `sensing`
+  and `cascade` take no rate keyword. Shown by the probes that evaluated
+  copies of both over a run-time knob. Source 1b.7, whose second half is
+  Julia's.
+- **F11.** The bound rates have no public reader. The pins read
+  `sim.model.deployment.schedule.rows` and
+  `build(model).structure.anchors`. Source 1b.1.
+- **F12.** `show(::Simulation)` gives the deployment's one line, and the
+  schedule needs `Deployment(build(model); …)`. Source 3.3.
+- **F13.** An omitted `Relative(1)` cannot be told from a written one, in
+  the schedule or in the build. Source 1b.2.
+- **F14.** At a frame equal to the base tick, the log cannot tell a
+  component at the base tick from a continuous one. Source 1b.3.
+- **F15.** The deployment's `rate scopes` table lists the groups an entry
+  of `sample_times` names, where the glossary defines a rate scope as the
+  declaring assembly's `sample_times`. So nothing in the deployment says
+  that `sensing` and `cascade` share the root's grid. Sources 1b.5, 3.R.
+- **F16.** The discrete pitch hold's deployment lists anchors `A₀` and
+  `A₁`, both `1//50`, for one anchor. Source 3.5.
+
+Staged writes and stepping:
+
+- **F17.** No write can be scheduled by time, so a write meant for a tick
+  is staged one frame early. F40 is its other face. Source 1.11.
+- **F18.** No call advances to an absolute instant and keeps the run open.
+  `step!(sim; t_end = 5)` advances one frame and returns 1. Source 3.8.
+
+Reading results and the log:
+
+- **F19.** A run past `log_max` thins the log, and only the snapshot count
+  shows it. Shown by the approach's long run and by the tour's 76 000
+  frames. Sources 1.12, 4.7.
+- **F20.** No public step count. The page writes `length(flight.t) - 1`,
+  and every step end is a logged boundary, so `Δt_frame = 1` with
+  `h_max = 1//10` logs 1201 snapshots where a reader expects 121.
+  Source 2.5.
+- **F21.** A `Series` has no value at a time. The page writes
+  `flight.V[findfirst(==(t), flight.t)]`, which leans on exact floats at
+  the frame tops. Source 2.7.
+- **F22.** `series(a, …) == series(b, …)` is false for logs that are equal
+  bit for bit. Source 3.9.
+- **F23.** One read set cannot mix a mounted face with root-level
+  selectors, so a page that reads an inner group's face beside a root
+  signal falls back on a primitive's output,
+  `get_output("sensing/air_data/h_meas")`. Sources 3.2, 3.10.
+
+Printing:
+
+- **F24.** `show(::Group)` prints the raw parametric type, about 10 KB
+  for `flight_modes(solution, linearization)`. Sources 3.1, 4.6.
+- **F25.** `Checkpoint`, `Trace` and `TerminationRecord` have no compact
+  `show`. Source 3.7.
+
+Checkpoints:
+
+- **F26.** A checkpoint is refused on a model that only nests the old one
+  under a prefix. Source 1.6.
+- **F27.** A checkpoint's instant is only at `cp.state.t`. Source 3.13.
+
+Diagnostics and messages:
+
+- **F28.** Messages cite the spec's sections and the log's entries.
+  Scheduled: the bullet of `pending.md` on the `§` references in
+  diagnostic messages owns it. Source 2.2.
+- **F29.** `DiagnosticError` opens with "1 diagnostics" when it carries
+  one. Chapters 3, 4 and 5 show it. Sources 2.3, P.
+- **F30.** A `StepError` reads "replay!(sim2, trc; to_boundary = 3) then
+  step!(sim2) reproduces it", with names the user never bound, and "the
+  frame from boundary 3 (t = 4.0)" reads as if boundary 3 sat at 4 s.
+  Shown by `fly(Δt_frame = 1)`. Source 2.4.
+- **F31.** Messages are verbose and lean on the spec's vocabulary.
+  `DeploymentInvalid` reads "is/are unanchored", and the two
+  `TapResolution` texts of chapter 4 use "unseedable by tier", "partials
+  at any activation" and "the step map Φ" over 325 and 292 characters.
+  `UninitializedInputs` ran to 269 characters until the pass's ruling 2
+  cut its middle clause. The pending pass of F28 rewrites every message
+  and could take this on. Sources 3.6, P.
+- **F32.** `CheckpointMismatch` against another model prints whole path
+  lists, 3365 characters. Source 3.12.
+- **F33.** `@test_throws` cannot name the kind of a collected refusal, so
+  tests catch the error and filter `diagnostics(err)`. Source 1.3.
+
+Naming and documentation:
+
+- **F34.** `condition` is one name in two senses, the generic function and
+  `TrimProblem`'s keyword, as `reads` and `trace` are. Source 2.9.
+- **F35.** The status counts the loop as a writer. A simulation with no
+  device prints `FrameworkStatus(2 writers, no occurrences, unpaced)`
+  after a run. The two are the harness writer, the path behind `stage!`,
+  and the loop, which writes no input and holds a record only for the
+  diagnostics it reports. Chapter 8 reads the trace of the same kind of
+  run and finds one writer, since the trace's schemas leave the loop out.
+  Source P, ruling 4.
+- **F36.** RedstoneExamples has no reference page, so `aircraft`,
+  `level_flight` and `longitudinal_taps` take no link. Source 2.8.
+- **F37.** A library name's bare `@ref` fails on a page whose module is
+  `Redstone`, so the pages write `@ref Redstone.Library.Switch`.
+  Source 3.11.
+
+### Explained by the tutorial, and not yet ruled
+
+The code is as it was, and a page written after the item now explains the
+behavior. The review rules whether that is enough.
+
+- **F38.** `step!` returns the full count when the stop falls in its last
+  frame, so a staged loop polls `lifecycle`. Chapter 7 says how.
+  Source 1.10.
+- **F39.** One staged root input reaches a continuous reader and two
+  discrete rates at three instants, with no warning. Chapter 6 cures it
+  in the model with a latch. Source 1.16.
+- **F40.** Staging at the stop time delays a discrete reader by up to a
+  tick. Chapter 6 says so. Source 1.17.
+- **F41.** A stateless leaf's tier comes from declaring an empty store,
+  and `s_init(::Measurement) = nothing` reads like "no store". Chapter 5
+  explains the declaration. Source 1.18.
+- **F42.** Coordinating one mode flag across rates takes a latch in the
+  model, at the cost of up to two ticks of the slowest rate. Chapters 6
+  and 9 build it. Source 1.19.
+- **F43.** A derived base tick prints exactly like a passed one. Chapter 4
+  says the framework derived it. Source 3.4.
+
+### Settled before the review
+
+These need no ruling. Each was settled after its notes were written, or
+its own notes rule it out.
+
+- 1.4, `series` refuses `get_state`: settled design, since a snapshot
+  carries no store (D-261).
+- 1.5, in part: `2b77bcd0` gave `Group` a copy constructor that carries
+  every field a keyword does not replace (D-473), so a group is no longer
+  rebuilt by hand and no declaration is dropped. F6 is the remainder.
+- 1.7, nesting a root rewired each root input by name: `4907ebb3` lets a
+  wire keyword take a function of the `Group`, and `approach` writes
+  `input_wires = g -> input_passthrough(g, "vehicle"; prefix = "")`.
+- 1.13 and 1b.4, unlisted discrete children ran at the frame rate
+  silently: `7137d984` binds `Δt_base` from the keyword or the anchors
+  and refuses otherwise (D-484).
+- 2.1, no compact `show` for `Simulation`, `Series` and `TrimReport`:
+  `23458b8f`.
+- 2.10, a `Linearization`'s matrices indexed by position: `23458b8f`
+  added `labeled` through a ComponentArrays extension (D-475).
+- 2.11, `flight.columns.V`: `23458b8f` reads a column as a property
+  (D-474).
+- L.1, `lqr_gains` took its weights by position: `847a50ae` takes them by
+  name, in the example.
+- 4.1, a staged write that does not convert was dropped: `850274ae`
+  refuses it at the caller (D-492).
+- 4.2, `run!` zeroed the account of the run it continued: `60d27148`.
+- 4.3, a cycle through `Select` classed `:artificial`: `c43bef0a` dropped
+  the verdict (D-493).
+- 4.8, a rate limiter at the base tick behind a slower controller made a
+  limit cycle: a trap of modeling and not of the API, by its own notes.
 
 ## The exported-name audit
 

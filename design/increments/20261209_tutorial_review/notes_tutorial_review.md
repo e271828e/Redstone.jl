@@ -4,8 +4,9 @@ The user's second pass over the nine chapters of `../roadmap_tutorial.md`,
 before increment 5. The user reads each chapter closely and runs every
 block by hand, the notes are discussed, and the chapter is edited where
 they call for it. This file takes each ruling as it is made, with its
-reason, and the friction the pass finds. Section 1 is the workflow. The
-pass's bullet in `../../pending.md` holds the stage reached.
+reason. Section 1 is the workflow. The friction the pass finds goes to
+the friction review's list in `../roadmap_api_audit.md`, under the source
+`P`. The pass's bullet in `../../pending.md` holds the stage reached.
 
 ## 1. The workflow
 
@@ -62,7 +63,8 @@ are read from the repository's root.
    user found it verbose and odd to read. The clause paraphrased the spec
    on why a root input has no default, and the chapter's prose gives that
    reason right after the block. The message keeps the shortfall, the
-   list of inputs and "nothing was written". Landed as `4c1a8c06`.
+   list of inputs and "nothing was written". Landed as `4c1a8c06`. The
+   wider habit is F31 of `../roadmap_api_audit.md`.
 3. **The message keeps `(s)`.** The user asked for "root input" or "root
    inputs" by the count. Eleven sites write a plural that way, and some
    need their verb to agree, so a helper for the noun alone does not
@@ -71,30 +73,5 @@ are read from the repository's root.
 4. **Chapter 1 says nothing on the status line's two writers.** The run's
    summary prints `FrameworkStatus(2 writers, no occurrences, unpaced)`
    and the chapter does not explain it. The user ruled that the prose
-   stays and that the naming is recorded as friction, item 2 of section 3.
-
-## 3. Friction, for the API audit's friction review
-
-1. **Diagnostic messages are verbose and lean on the spec's vocabulary.**
-   The call was `init!(sim)` on chapter 1's simulation. Before ruling 2
-   its message ran to 269 characters and called a root input "the one
-   initialized datum with no declared default". Three messages that
-   chapter 4 shows share the habit. Its two `TapResolution`s run to 325
-   and 292 characters, and one calls a root input "unseedable by tier".
-   A `ConditionResolution` ends on two stacked citations. The pending pass
-   over the messages' section references rewrites every message and
-   could take this on.
-2. **The status counts the loop as a writer.** The call was `sim` after
-   `run!(sim; t_end = 120.0)` in chapter 1, on a simulation with no
-   device. The two writers are the harness writer, the path behind
-   `stage!`, and the loop. The loop writes no input and holds a record
-   only for the diagnostics it reports. Chapter 8 reads the trace of the
-   same kind of run and finds one writer, since the trace's schemas leave
-   the loop out. A reader meets 2 in one place and 1 in the other.
-
-## 4. Open
-
-- `DiagnosticError` opens with `1 diagnostics` when it carries one
-  (`src/diagnostics.jl`, in its `showerror`). Chapters 3, 4 and 5 show
-  it. `show.jl`'s `_count` already prints "1 anchor" and "4 components".
-  Found on 2026-12-09 and not yet ruled.
+   stays and that the naming is recorded as friction. It is F35 of
+   `../roadmap_api_audit.md`.
