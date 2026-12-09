@@ -40,20 +40,21 @@ y_state(::Longitudinal, (; x)) = (V = x.V, γ = x.γ, θ = x.θ, q = x.q, h = x.
                                   α = x.θ - x.γ)
 
 function x_deriv(plant::Longitudinal, (; x, u))
+    (; m, S, c̄, Iyy, T_max, ρ, CL0, CLα, CD0, k, Cm0, Cmα, Cmq, Cmδe) = plant
     (; V, γ, θ, q) = x
+    (; δe, δt) = u
     α = θ - γ
-    q̄ = 0.5 * plant.ρ * V^2
-    CL = plant.CL0 + plant.CLα * α
-    Cm = plant.Cm0 + plant.Cmα * α + plant.Cmq * q * plant.c̄ / (2V) +
-         plant.Cmδe * u.δe
-    lift = q̄ * plant.S * CL
-    drag = q̄ * plant.S * (plant.CD0 + plant.k * CL^2)
-    moment = q̄ * plant.S * plant.c̄ * Cm
-    thrust = u.δt * plant.T_max
-    (V = (thrust * cos(α) - drag) / plant.m - g * sin(γ),
-     γ = (lift + thrust * sin(α)) / (plant.m * V) - g * cos(γ) / V,
+    q̄ = 0.5 * ρ * V^2
+    CL = CL0 + CLα * α
+    Cm = Cm0 + Cmα * α + Cmq * q * c̄ / (2V) + Cmδe * δe
+    lift = q̄ * S * CL
+    drag = q̄ * S * (CD0 + k * CL^2)
+    moment = q̄ * S * c̄ * Cm
+    thrust = δt * T_max
+    (V = (thrust * cos(α) - drag) / m - g * sin(γ),
+     γ = (lift + thrust * sin(α)) / (m * V) - g * cos(γ) / V,
      θ = q,
-     q = moment / plant.Iyy,
+     q = moment / Iyy,
      h = V * sin(γ))
 end
 
@@ -64,7 +65,7 @@ sim = Simulation(Longitudinal(); Δt_frame = 1//100)</code></pre><pre class="doc
   deployment: Deployment(Δt_frame = 1//100, h_max = 1//100, RK4())
   log: no snapshots
   devices: none
-  warnings: none</code></pre><p>The simulation is built and holds no state yet. Its deployment line shows the frame of 10 ms beside two defaults, a fourth-order Runge–Kutta method and one integration step per frame. <a href="../linearize/">Chapter 3</a> changes both.</p><h2 id="A-condition-to-start-from"><a class="docs-heading-anchor" href="#A-condition-to-start-from">A condition to start from</a><a id="A-condition-to-start-from-1"></a><a class="docs-heading-anchor-permalink" href="#A-condition-to-start-from" title="Permalink"></a></h2><p><a href="../../api/#Redstone.init!"><code>init!</code></a> gives the simulation its initial state. Called with nothing else, it is refused.</p><pre><code class="language-julia-repl hljs" style="display:block;">julia&gt; import Redstone: init!</code><br/><code class="language-julia-repl hljs" style="display:block;">julia&gt; init!(sim)</code><code class="nohighlight hljs ansi" style="display:block;">ERROR: DiagnosticError: UninitializedInputs: the condition given to `init!` covers no value for root input(s) `δe`, `δt` — root inputs are the one initialized datum with no declared default (§11.3), so an application establishing a complete world authors every one of them; nothing was written (§14.6, D-068)</code></pre><p>Every state has the default that <code>x_init</code> declares. A root input has none, so you must give each one a value.</p><p>You give values through a <a href="../../glossary/#g-condition">condition</a>, which says what to set and where. A condition is sparse. It names only what differs from the declared defaults. <a href="../../api/#Redstone.set"><code>set</code></a> builds one. It sets values at one level of the tree, in that level&#39;s own names. At this model&#39;s root, <code>set(x = …)</code> names the aircraft&#39;s states and <code>set(u = …)</code> the root inputs.</p><p>The flight starts 5 m/s fast. The pitch angle, the elevator and the throttle are those that hold level flight at 50 m/s. They are typed in here, and <a href="../trim/">chapter 2</a> computes them.</p><pre><code class="language-julia hljs">import Redstone: set, state
+  warnings: none</code></pre><p>The simulation is built and holds no state yet. Its deployment line shows the frame of 10 ms beside two defaults, a fourth-order Runge–Kutta method and one integration step per frame. <a href="../linearize/">Chapter 3</a> changes both.</p><h2 id="A-condition-to-start-from"><a class="docs-heading-anchor" href="#A-condition-to-start-from">A condition to start from</a><a id="A-condition-to-start-from-1"></a><a class="docs-heading-anchor-permalink" href="#A-condition-to-start-from" title="Permalink"></a></h2><p><a href="../../api/#Redstone.init!"><code>init!</code></a> gives the simulation its initial state. Called with nothing else, it is refused.</p><pre><code class="language-julia-repl hljs" style="display:block;">julia&gt; import Redstone: init!</code><br/><code class="language-julia-repl hljs" style="display:block;">julia&gt; init!(sim)</code><code class="nohighlight hljs ansi" style="display:block;">ERROR: DiagnosticError: UninitializedInputs: the condition given to `init!` covers no value for root input(s) `δe`, `δt`; nothing was written (§14.6, D-068)</code></pre><p>Every state has the default that <code>x_init</code> declares. A root input has none, so you must give each one a value.</p><p>You give values through a <a href="../../glossary/#g-condition">condition</a>, which says what to set and where. A condition is sparse. It names only what differs from the declared defaults. <a href="../../api/#Redstone.set"><code>set</code></a> builds one. It sets values at one level of the tree, in that level&#39;s own names. At this model&#39;s root, <code>set(x = …)</code> names the aircraft&#39;s states and <code>set(u = …)</code> the root inputs.</p><p>The flight starts 5 m/s fast. The pitch angle, the elevator and the throttle are those that hold level flight at 50 m/s. They are typed in here, and <a href="../trim/">chapter 2</a> computes them.</p><pre><code class="language-julia hljs">import Redstone: set, state
 
 start = set(x = (V = 55.0, θ = 0.019930), u = (δe = 0.025058, δt = 0.37234))
 init!(sim, start)
@@ -100,4 +101,4 @@ fig</code></pre><img src="04337e9a.png" alt="Example block output" width="720" h
 shipped = Simulation(RedstoneExamples.Longitudinal(); Δt_frame = 1//100)
 init!(shipped, start)
 run!(shipped; t_end = 120.0)
-series(shipped, reads(V = get_output(&quot;&quot;, :V))).V == flight.V</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">true</code></pre><p>The next chapters start from the shipped name.</p><pre><code class="language-julia hljs">import RedstoneExamples: Longitudinal</code></pre></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../">« Introduction</a><a class="docs-footer-nextpage" href="../trim/">2. Trim »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Wednesday 9 December 2026 02:21">Wednesday 9 December 2026</span>. Using Julia version 1.13.4.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+series(shipped, reads(V = get_output(&quot;&quot;, :V))).V == flight.V</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">true</code></pre><p>The next chapters start from the shipped name.</p><pre><code class="language-julia hljs">import RedstoneExamples: Longitudinal</code></pre></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../">« Introduction</a><a class="docs-footer-nextpage" href="../trim/">2. Trim »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Wednesday 9 December 2026 13:10">Wednesday 9 December 2026</span>. Using Julia version 1.13.4.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
