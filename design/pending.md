@@ -42,11 +42,12 @@ item changes what the spec says, the spec edit is part of the item.
   the plot and the diagram, and links to the tutorial; the interactive part
   is the binding's few lines until the live inspector gives a recording.
 - **The API audit.** The API is reviewed as a whole before the release: the
-  friction review first, then the exported-name audit. Until the second
-  runs the module exports nothing (D-226). It decides the export list, the
-  extension-only surface, the operator side's packaging and the boundary
-  cases, `peek` among them (D-270). The scope and the items are
-  `design/increments/roadmap_api_audit.md`.
+  friction review first, then the exported-name audit, then the friction
+  review's pass over the diagnostic messages, which waits for the names.
+  Until the second runs the module exports nothing (D-226). It decides the
+  export list, the extension-only surface, the operator side's packaging
+  and the boundary cases, `peek` among them (D-270). The scope and the
+  items are `design/increments/roadmap_api_audit.md`.
 - **The API docstrings' two later passes**, under
   `design/rules/docstring_rules.md`. Unexported names keep their docstrings
   as they are.
@@ -57,19 +58,6 @@ item changes what the spec says, the spec edit is part of the item.
     earlier imports every name it uses.
   - The signature-and-link pass follows the audit's renames, since a rename
     costs a signature line and the Documenter build catches a stale link.
-- **The `§` references in diagnostic messages.** Every message ends by
-  citing a spec section, which a user without the spec cannot follow. The
-  pass drops each reference or replaces it with a pointer into the
-  documentation, kind by kind. It also gives each noun written as `(s)`
-  its number by the count in hand. `diagnostics.jl` has ten such sites, in
-  `ClassMixed`, `FaceNameCollision` (two), `DeclaredNotProduced`,
-  `ConditionNodeMisuse`, `UninitializedInputs`, `TrimProblemInvalid`
-  (three) and `ReadSetMisuse`, and `sim.jl` has one, the tail's warning on
-  suppressed occurrences. Some need their verb to agree too, as in "appear
-  twice" and "in hand are", so a helper for the noun alone does not cover
-  them. Messages are presentation (D-058), and only
-  `test_diagnostics.jl`'s rendering testset pins their text. It follows the
-  exported-name audit, whose renames reach the messages too.
 - **The first release.** Registration in General, the tag, the inspector's
   registration, and the announcement, in that order. Registration is quiet and the announcement
   is the public moment, so the announcement waits for everything above.

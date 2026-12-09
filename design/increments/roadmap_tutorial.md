@@ -178,8 +178,10 @@ signals; and mounting. A feature enters only where an engineer flying
 this problem would reach for it.
 
 **R15. The cycle's verdict is reworded.** A real verdict that rests on a
-structurally traced member will read "presumed real". It rides with the
+structurally traced member will read "presumed real". It rode with the
 pending pass over the diagnostic messages, recorded there in `3049361`.
+D-493 then dropped the cycle's verdict, in `bf8471b9` and `c43bef0a`, so
+nothing is left to reword.
 
 **R16. The work is a multi-increment arc.** A whole-tutorial prototype is
 too large for one increment, and the example is the part every chapter

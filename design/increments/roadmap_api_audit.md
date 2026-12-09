@@ -8,7 +8,8 @@ and the friction a user meets. `pending.md`'s bullet carries the state.
 
 Every item below is ruled: fixed, documented, or declined with its reason.
 A fix lands as a loose commit or as an increment of its own, and before the
-exported-name audit, since it can add or rename a name.
+exported-name audit, since it can add or rename a name, the messages pass
+below excepted.
 
 This list is the one home of the items and of each one's state. It was
 collated on 2026-12-09 from the notes of the tutorial's increments, where
@@ -137,11 +138,11 @@ Checkpoints:
 
 Diagnostics and messages:
 
-- **F28.** Messages cite the spec's sections and the log's entries.
-  Scheduled: the bullet of `pending.md` on the `§` references in
-  diagnostic messages owns it. Source 2.2.
+- **F28.** Messages cite the spec's sections and the log's entries. The
+  messages pass takes it. Source 2.2.
 - **F29.** `DiagnosticError` opens with "1 diagnostics" when it carries
-  one. Chapters 3, 4 and 5 show it. Sources 2.3, P.
+  one. Chapters 3, 4 and 5 show it. The messages pass takes it.
+  Sources 2.3, P.
 - **F30.** A `StepError` reads "replay!(sim2, trc; to_boundary = 3) then
   step!(sim2) reproduces it", with names the user never bound, and "the
   frame from boundary 3 (t = 4.0)" reads as if boundary 3 sat at 4 s.
@@ -151,12 +152,18 @@ Diagnostics and messages:
   `TapResolution` texts of chapter 4 use "unseedable by tier", "partials
   at any activation" and "the step map Φ" over 325 and 292 characters.
   `UninitializedInputs` ran to 269 characters until the pass's ruling 2
-  cut its middle clause. The pending pass of F28 rewrites every message
-  and could take this on. Sources 3.6, P.
+  cut its middle clause. The messages pass takes it. Sources 3.6, P.
 - **F32.** `CheckpointMismatch` against another model prints whole path
   lists, 3365 characters. Source 3.12.
 - **F33.** `@test_throws` cannot name the kind of a collected refusal, so
   tests catch the error and filter `diagnostics(err)`. Source 1.3.
+- **F44.** Messages write a plural as `(s)`. `diagnostics.jl` has ten such
+  sites, in `ClassMixed`, `FaceNameCollision` (two), `DeclaredNotProduced`,
+  `ConditionNodeMisuse`, `UninitializedInputs`, `TrimProblemInvalid`
+  (three) and `ReadSetMisuse`, and `sim.jl` has one, the tail's warning on
+  suppressed occurrences. Some need their verb to agree too, as in "appear
+  twice" and "in hand are", so a helper for the noun alone does not cover
+  them. The messages pass takes it. Source P, ruling 3.
 
 Naming and documentation:
 
@@ -228,6 +235,25 @@ its own notes rule it out.
   the verdict (D-493).
 - 4.8, a rate limiter at the base tick behind a slower controller made a
   limit cycle: a trap of modeling and not of the API, by its own notes.
+
+### The messages pass
+
+The friction items on the texts of diagnostic messages are fixed together,
+in one pass over every message, kind by kind. It takes F28, F29, F31 and
+F44. F30 and F32 are message texts too, and the review rules whether they
+go with it.
+
+- For F28 it drops each reference to the spec or the log, or replaces it
+  with a pointer into the documentation.
+- For F44 it gives each noun its number by the count in hand, and its verb
+  where the verb must agree.
+
+Messages are presentation (D-058), and only `test_diagnostics.jl`'s
+rendering testset pins their text.
+
+The pass lands after the exported-name audit, whose renames reach the
+messages too. It is the one friction fix that does not land before the
+names.
 
 ## The exported-name audit
 

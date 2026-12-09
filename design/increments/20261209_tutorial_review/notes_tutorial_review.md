@@ -69,7 +69,8 @@ are read from the repository's root.
    inputs" by the count. Eleven sites write a plural that way, and some
    need their verb to agree, so a helper for the noun alone does not
    cover them. The user ruled that this one then waits with the others,
-   which went to the pending pass over diagnostic messages as `398573d4`.
+   which went to the pending pass over diagnostic messages as `398573d4`
+   and are now F44 of `../roadmap_api_audit.md`.
 4. **Chapter 1 says nothing on the status line's two writers.** The run's
    summary prints `FrameworkStatus(2 writers, no occurrences, unpaced)`
    and the chapter does not explain it. The user ruled that the prose
