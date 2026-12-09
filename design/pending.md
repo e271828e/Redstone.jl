@@ -30,9 +30,11 @@ item changes what the spec says, the spec edit is part of the item.
   `../Redstone.jl-worktrees/tutorial_baseline`, a worktree detached at
   `9f860e02` with the root `Manifest.toml` copied in and the whole site
   built in its `docs/build`. Its outputs and figures matched the real
-  tree's on all nine chapters. It moves by `git checkout --detach` and a
-  rebuild after each chapter, and it goes by `git worktree remove` when
-  the pass ends. In the real tree the agent starts one Julia session under
+  tree's on all nine chapters. `python3 -m http.server`, bound to
+  `127.0.0.1`, serves that folder on port 8001, since a browser extension
+  may not run on a page opened from disk. The baseline moves by
+  `git checkout --detach` and a rebuild after each chapter, and it goes by
+  `git worktree remove` when the pass ends. In the real tree the agent starts one Julia session under
   `--project=docs` as a background task, and it runs
   `LiveServer.servedocs`, which the docs environment does not list. Its
   output goes through a pipe to `../Redstone.jl-worktrees/tutorial_watcher.log`,
