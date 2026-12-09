@@ -280,8 +280,13 @@ The user's rulings on the two decisions that were due, on the runs of
 from 4 GiB to 3.5 GiB.** The largest worker peaks at 2.44 GiB with four,
 and the 4 GiB dated from the unsplit `library` under sampling. The new
 figure still gives four here. On CI it gives four, where 4 GiB gave three,
-since the runners read just under 16 GiB. It is `e50ea3a9`. What a fourth
-worker gains on CI is read off the next push's log. Rejected: a lower
+since the runners read just under 16 GiB. It is `e50ea3a9`. The push of
+`cb0a4e67` ran four workers on CI and passed at 13345. The driver took
+886 s on Linux, 1123 s on Windows and 821 s under coverage, against 1399 s,
+1319 s and 1594 s at three workers after item 1. Items 2 and 3 landed in
+between, and no run of this suite at three workers exists, so the fourth
+worker's own share is unknown. Startup is 211 s and 204 s of the two
+gates. Rejected: a lower
 allowance, for six or eight workers here. The gate gains 6% and 10%, a
 routed row of seven files loses 12% with a worker a file, and load from
 outside the gate costs six workers far more than four.
