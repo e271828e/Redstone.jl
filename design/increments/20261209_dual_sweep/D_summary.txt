@@ -1,0 +1,36 @@
+M01_retype_nested_tuple exit=0 286s Redstone: 13346 assertions, 13346 passed, 0 failed, 0 errored, 0 broken, in 37 files and 284.3 s | 
+status after M01_retype_nested_tuple:  M test/test_build.jl  M test/test_library.jl 
+M02_retype_opaque_tuple exit=1 287s Redstone: 13345 assertions, 13343 passed, 1 failed, 1 errored, 0 broken, in 37 files and 286.6 s | Failed: build, leaves
+status after M02_retype_opaque_tuple:  M test/test_build.jl  M test/test_library.jl 
+M03_contract_namedtuple exit=1 300s Redstone: 13336 assertions, 13330 passed, 3 failed, 3 errored, 0 broken, in 37 files and 299.8 s | Failed: build, trim, conditions, library_junctions
+status after M03_contract_namedtuple:  M test/test_build.jl  M test/test_library.jl 
+M04_accepts_struct_embed exit=1 290s Redstone: 13345 assertions, 13341 passed, 1 failed, 3 errored, 0 broken, in 37 files and 288.5 s | Failed: build, conditions, leaves
+status after M04_accepts_struct_embed:  M test/test_build.jl  M test/test_library.jl 
+M05_requesters_nominal_only exit=1 284s Redstone: 13156 assertions, 13152 passed, 0 failed, 4 errored, 0 broken, in 37 files and 282.8 s | Failed: linearize, library_junctions, library
+status after M05_requesters_nominal_only:  M test/test_build.jl  M test/test_library.jl 
+M06_layout_offsets exit=1 281s Redstone: 11741 assertions, 11719 passed, 0 failed, 22 errored, 0 broken, in 37 files and 279.6 s | Failed: library_controllers, build, library_continuous, linearize, library_linear, library_junctions, library_discrete, library_sources, library_discontinuities
+status after M06_layout_offsets:  M test/test_build.jl  M test/test_library.jl 
+M07_bare_marker exit=0 273s Redstone: 13346 assertions, 13346 passed, 0 failed, 0 errored, 0 broken, in 37 files and 272.5 s | 
+status after M07_bare_marker:  M test/test_build.jl  M test/test_library.jl 
+M08_probe_value_at_cell exit=1 270s Redstone: 13124 assertions, 13096 passed, 10 failed, 18 errored, 0 broken, in 37 files and 269.6 s | Failed: linearize, build, trim, conditions
+status after M08_probe_value_at_cell:  M test/test_build.jl  M test/test_library.jl 
+M09_probe_override_skipped exit=1 20s  | 
+status after M09_probe_override_skipped:  M test/test_build.jl  M test/test_library.jl 
+M10_pinning_discrete exit=1 291s Redstone: 13345 assertions, 13334 passed, 7 failed, 4 errored, 0 broken, in 37 files and 289.8 s | Failed: build, linearize, descriptor, show
+status after M10_pinning_discrete:  M test/test_build.jl  M test/test_library.jl 
+M11_activation_walk_order exit=1 288s Redstone: 13296 assertions, 13280 passed, 1 failed, 15 errored, 0 broken, in 37 files and 286.8 s | Failed: library_controllers, build, linearize, trace, stepper, adaptive, descriptor, lifecycle, continuous, assembly
+status after M11_activation_walk_order:  M test/test_build.jl  M test/test_library.jl 
+M12_bare_sarray_derivative exit=1 273s Redstone: 12887 assertions, 12874 passed, 0 failed, 13 errored, 0 broken, in 37 files and 272.6 s | Failed: library_continuous, library_sources, library_discontinuities
+status after M12_bare_sarray_derivative:  M test/test_build.jl  M test/test_library.jl 
+M09_probe_override_skipped exit=1 270s Redstone: 13090 assertions, 13039 passed, 21 failed, 30 errored, 0 broken, in 37 files and 268.8 s | Failed: linearize, build, trim, conditions, library_junctions
+status after M09_probe_override_skipped:  M test/test_build.jl  M test/test_library.jl 
+M01_retype_nested_tuple (original sweep, build only) exit=1 Redstone: 622 assertions, 621 passed, 1 failed, 0 errored, 0 broken, in 1 file and 135.3 s | Failed: build
+status after M01_retype_nested_tuple sweep run:  M test/test_build.jl  M test/test_library.jl 
+M07_bare_marker (original sweep, build only) exit=1 Redstone: 618 assertions, 617 passed, 0 failed, 1 errored, 0 broken, in 1 file and 117.9 s | Failed: build
+status after M07_bare_marker sweep run:  M test/test_build.jl  M test/test_library.jl 
+M13_opaque_store_refused exit=1 273s Redstone: 13305 assertions, 13295 passed, 2 failed, 8 errored, 0 broken, in 37 files and 272.1 s | Failed: build, linearize, store, leaves
+status after M13_opaque_store_refused:  M test/test_build.jl  M test/test_library.jl 
+M14_requester_slot_local exit=0 273s Redstone: 13346 assertions, 13346 passed, 0 failed, 0 errored, 0 broken, in 37 files and 272.6 s | 
+status after M14_requester_slot_local:  M test/test_build.jl  M test/test_library.jl 
+M14_requester_slot_local (original sweep, build only) exit=0 Redstone: 622 assertions, 622 passed, 0 failed, 0 errored, 0 broken, in 1 file and 111.7 s | 
+status after M14_requester_slot_local sweep run:  M test/test_build.jl  M test/test_library.jl 

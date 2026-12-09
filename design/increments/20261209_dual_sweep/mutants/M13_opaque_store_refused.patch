@@ -1,0 +1,12 @@
+diff --git a/src/leaves.jl b/src/leaves.jl
+index cdc14d6..2fd4204 100644
+--- a/src/leaves.jl
++++ b/src/leaves.jl
+@@ -411,6 +411,7 @@ ask whether the result is `P` itself. At a store an opaque leaf is identity
+ alone; `at_wire` lets the lift enter it (D-237, D-264).
+ """
+ function _accepts(::Type{P}, ::Type{V}, ::Type{T}, at_wire::Bool = false) where {P,V,T}
++    T !== Float64 && !at_wire && _opaque(P) && return false
+     P === V && return true
+     V === Float64 && P === T && return true          # the one embedding
+     _opaque(P) && !at_wire && return false           # a store holds an opaque leaf whole (D-237)

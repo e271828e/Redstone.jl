@@ -1,0 +1,95 @@
+name	kind	tier	x	s	m	ws	u	y	stages	sample_times	state_events	stop_reason	pinned	nofeedthrough
+Actuator	leaf	C	-	-	-		(cmd::Float64)	(e::Float64,a::Float64,r::Float64,brake_left::Float64,brake_right::Float64)	y_feedthrough					
+Aero	leaf	C	-	-	-		(e::Float64,a::Float64,r::Float64,alpha::Float64)	(wrench::Float64)	y_feedthrough					
+Attitude	leaf	C	-	-	-		(q::RQuat{Float64})	(s::Float64)	y_feedthrough					
+BareDiscrete	leaf	D	-	bare::Float64	-		(;)	(a::Float64)	y_state,s_update					
+BareModes	leaf	C	bare::Float64	-	bare::Int64		(;)	(;)	x_deriv					
+BarePoseHold	leaf	D	-	bare::LeafPose	-		bare::LeafPose{Float64}	bare::SArray{Tuple{2,2},Float64,2,4}	y_state,s_update					
+BareSink	leaf	C	-	-	-		bare::Float64	(y::Float64)	y_feedthrough					
+BareState	leaf	C	bare::SArray	-	-		(;)	(;)	x_deriv					
+BareThrower	leaf	C	(q::Float64)	-	-		(;)	(q::Float64)	y_state,x_deriv					
+BareTicker	leaf	D	-	bare::Int64	-		(;)	(n::Int64)	y_state,s_update					
+BehindCall	leaf	C	-	-	-		(;)	(q::Float64)	y_state					
+BoolEntry	leaf	C	-	-	-		(u::Bool)	(y::Float64)	y_feedthrough					
+BundleA	leaf	C	-	-	-		(q::NamedTuple{(:a,),Tuple{Float64}})	(y::Float64)	y_feedthrough					
+BundleB	leaf	C	-	-	-		(;)	(q::NamedTuple{(:b,),Tuple{Float64}})	y_state					
+Chatterer	leaf	C	-	-	(v::Bool,flips::Int64)		(;)	(v::Bool)	y_state		up,down			
+Cliff	leaf	C	bare::Float64	-	-		(;)	bare::Float64	y_state,x_deriv					
+ClockedPendulum	leaf	C	(θ::Float64,ω::Float64,e::Float64)	-	-		(u::Float64)	(θ::Float64,ω::Float64)	y_state,x_deriv					
+DerivativeFed	leaf	C	(q::Float64)	-	-		(a::Float64,b::Float64)	(y::Float64)	y_feedthrough,x_deriv					
+DetonatedOnReset	leaf	C	(q::Float64)	-	-		(;)	(q::Float64)	y_state,x_deriv,x_projection		reset			
+DirectRequester	leaf	C	-	-	-		(;)	(halt::StopFlag)	y_state					
+DiscreteCounter	leaf	D	-	(n::Int64)	-		(;)	(n::Int64)	y_state,s_update					
+DiscreteMap	leaf	D	-	-	-		(a::Int64)	(b::Int64)	y_feedthrough					
+EmptyContractInputs	leaf	C	bare::Float64	-	-		(;)	bare::Float64	y_state,x_deriv					
+Exploder	leaf	C	(q::Float64)	-	-		(arm::Bool)	(q::Float64)	y_state,x_deriv					
+Follower	leaf	C	-	-	(state::Symbol)		(go::Bool)	(on::Bool)	y_state		engage			
+FrameReader	leaf	C	-	-	-		(f::Pinned{Frame{Float64}})	(y::Float64)	y_feedthrough				pinned	
+FrameSource	leaf	C	-	-	-		(;)	(f::Frame{Float64})	y_state					
+FrozenEntry	leaf	C	-	-	-		(u::Pinned{Float64})	(y::Float64)	y_feedthrough				pinned	
+GatedExploder	leaf	C	(q::Float64)	-	-		(;)	(q::Float64)	y_state,x_deriv					
+GreekGains	assembly													
+HandleOut	leaf	C	-	-	-		(;)	(h::OddHandle)	y_feedthrough					
+HookedRamp	leaf	C	(q::Float64)	-	-		(arm::Bool)	(q::Float64)	y_state,x_deriv					
+Interpolated	leaf	C	-	-	-		(;)	(out::Float64)	y_state					
+Interrupter	leaf	C	(q::Float64)	-	-		(arm::Bool)	(q::Float64)	y_state,x_deriv					
+JumpMarkedReader	leaf	C	(q::Float64)	-	-		(a::Float64,b::NoFeedthrough{Float64})	bare::Float64	y_feedthrough,x_deriv		jump			nofeed
+Kepler	leaf	C	(r::SArray,v::SArray)	-	-		(;)	(rx::Float64)	y_state,x_deriv					
+KeyedGains	assembly													
+LastStage	leaf	C	(q::Float64)	-	-		(arm::Bool)	(q::Float64)	y_state,x_deriv					
+LateBareMarkedReader	leaf	C	bare::Float64	-	-		bare::NoFeedthrough{Float64}	bare::Float64	y_feedthrough,x_deriv					nofeed
+LateDiscreteMarkedReader	leaf	D	-	(k::Int64)	-		(a::Float64,b::NoFeedthrough{Float64})	bare::Float64	y_feedthrough,s_update					nofeed
+LateDoc	leaf	C	-	-	-		(;)	(out::Float64)	y_state					
+LateExtraPort	leaf	C	-	-	-		(;)	(q::Float64)	y_state					
+LateInlinedThrow	leaf	C	-	-	-		(;)	(q::Float64)	y_state					
+LateInteger	leaf	C	-	-	-		(;)	(q::Float64)	y_state					
+LateIntegerProjection	leaf	C	(a::Float64)	-	-		(;)	(q::Float64)	y_state,x_deriv,x_projection					
+LateIntegerRate	leaf	C	(a::Float64)	-	-		(;)	(q::Float64)	y_state,x_deriv					
+LateMarkedReader	leaf	C	bare::Float64	-	-		(a::Float64,b::NoFeedthrough{Float64})	bare::Float64	y_feedthrough,x_deriv					nofeed
+LateMissingPort	leaf	C	-	-	-		(;)	(a::Float64,b::Float64)	y_state					
+LateMode	leaf	C	-	-	(k::Int64)		(;)	(k::Int64)	y_state		fire			
+LateModeScalar	leaf	C	-	-	(k::Int64)		(;)	(k::Int64)	y_state		fire			
+LateMutable	leaf	C	-	-	-		(;)	(v::SArray{Tuple{2},Float64,1,2})	y_state					
+LateOwnMiss	leaf	C	(a::Float64)	-	-		(;)	(p::Float64)	y_state,x_deriv					
+LateOwnTupleReader	leaf	C	bare::Float64	-	-		(a::Float64,b::NoFeedthrough{Float64})	bare::Float64	y_feedthrough,x_deriv					nofeed
+LateRead	leaf	C	(a::Float64)	-	-		(;)	(p::Float64)	y_state,x_deriv					
+LateSignal	leaf	C	(q::Float64)	-	-		(;)	(q::Float64)	y_state,x_deriv					
+LateSuccessor	leaf	D	-	(n::Float64)	-		(;)	(u::Float64)	y_state,s_update					
+Ledger	leaf	D	-	(a::Float64,b::Float64)	-		(;)	(total::Float64)	y_state,s_update					
+LocatedSource	leaf	C	(q::Float64)	-	-		(;)	(l::LocatedOnly{Float64})	y_state,x_deriv					
+Mine	leaf	C	-	-	(blown::Bool)		(sig::Bool)	(blown::Bool)	y_state		blow			
+MixedCell	leaf	C	-	-	-		(;)	(out::TaggedValue{Float64})	y_state					
+Overflowing	leaf	C	bare::Float64	-	-		(;)	bare::Float64	y_state,x_deriv					
+ParsedFaces	leaf	C	(q::SArray)	-	-		(u::SArray{Tuple{2},Float64,1,2})	(θ::Float64,pose::LeafPose{Float64},v::SArray{Tuple{3},Float64,1,3})	y_state,x_deriv					
+PermutedUpdate	leaf	D	-	(n::Int64,v::Float64)	-		(;)	(n::Int64)	y_state,s_update					
+PhaseMode	leaf	C	-	-	(phase::Symbol)		(;)	(phase::Symbol,y::Float64)	y_state					
+PhaseSelector	leaf	D	-	(n::Int64)	-		(;)	(phase::Symbol)	y_state,s_update					
+PortlessSink	leaf	D	-	(n::Int64)	-		(a::Float64)	(;)	s_update					
+PoseOut	leaf	C	-	-	-		(;)	(pose::Pose3)	y_state					
+PoseStore	leaf	D	-	(pose::LeafPose,w::SArray)	-		(;)	(v1::Float64)	y_state,s_update					
+Preempted	leaf	C	-	-	(a::Bool,b::Bool)		(sig::Float64)	(a::Bool)	y_state		first,second			
+ProjectedReset	leaf	C	(q::Float64)	-	(resets::Int64,leaks::Int64)		(;)	(q::Float64)	y_state,x_deriv,x_projection		reset,leak			
+Recharger	leaf	C	(q::Float64)	-	(count::Int64)		(;)	(q::Float64)	y_state,x_deriv		reset			
+ReorderedPendulum	leaf	C	(ω::Float64,θ::Float64)	-	-		(u::Float64)	(θ::Float64,ω::Float64)	y_state,x_deriv					
+Sapper	leaf	D	-	(n::Int64)	-		(sig::Bool)	(n::Int64)	y_state,s_update					
+ScrambledDerivative	leaf	C	(a::Float64,b::Float64)	-	-		(;)	(;)	x_deriv					
+ScrambledPorts	leaf	C	-	-	-		(;)	(a::Float64,b::Float64)	y_state					
+ScrambledRate	leaf	C	(a::Float64,b::Float64)	-	-		(;)	(pa::Float64,pb::Float64)	y_state,x_deriv					
+Staller	leaf	C	(q::Float64)	-	-		(stall::Float64)	(q::Float64)	y_state,x_deriv					
+SwappedPendulum	leaf	C	(θ::Float64,ω::Float64)	-	-		(u::Float64)	(ω::Float64,θ::Float64)	y_state,x_deriv					
+SwappedPorts	leaf	C	(p::Float64,q::Float64)	-	-		(;)	(p::Float64,q::Float64)	y_state,x_deriv					
+Synthesized	leaf	C	-	-	-		(q::WithProbe{Float64})	(s::Float64)	y_feedthrough					
+TerrainRig	assembly													
+TickAlarm	leaf	D	-	(n::Int64)	-		(;)	(alarm::Bool)	y_state,s_update					
+TickInterrupter	leaf	D	-	(n::Int64)	-		(arm::Bool)	(n::Int64)	y_state,s_update					
+TopInterrupter	leaf	C	(q::Float64)	-	-		(;)	(q::Float64)	y_state,x_deriv		cut			
+TupleSource	leaf	C	(q::Float64)	-	-		(;)	(t::Tuple{Int64,Float64,Tuple{Bool,Float64}},nt::NamedTuple{(:n, :v),Tuple{Int64,SArray{Tuple{2},Float64,1,2}}},mixed::MixedLeaves{Float64},opaque::Tuple{Float64,Symbol})	y_state,x_deriv					
+TupleStore	leaf	D	-	(t::Tuple)	-		(;)	(n::Int64)	y_state,s_update					
+TwoFlags	leaf	C	-	-	-		(;)	(fa::StopFlag,fb::StopFlag)	y_state			stop		
+TwoShot	leaf	C	-	-	(a::Bool,b::Bool)		(sig::Float64)	(a::Bool)	y_state		first,second			
+TypedBundleEvent	leaf	C	bare::Float64	-	-		(;)	(;)	x_deriv		go			
+UnmarkedSum	leaf	C	bare::Float64	-	-		(a::Float64,b::Float64)	bare::Float64	y_feedthrough,x_deriv					
+VectorWires	assembly													
+Voiceless	leaf	C	(a::Float64)	-	-		(;)	(;)	x_deriv					
+WellNamed	leaf	C	(θ::Float64,ω_eb_b::Float64)	-	(x!::Bool)		(x′::Float64)	(a₊b::Float64)	y_feedthrough,x_deriv					
+WideStore	leaf	D	-	(f1::Float64,f2::Float64,f3::Float64,f4::Float64,f5::Float64,f6::Float64,f7::Float64,f8::Float64,f9::Float64,f10::Float64,f11::Float64,f12::Float64,f13::Float64,f14::Float64,f15::Float64,f16::Float64,f17::Float64,f18::Float64,f19::Float64,f20::Float64,f21::Float64,f22::Float64,f23::Float64,f24::Float64,f25::Float64,f26::Float64,f27::Float64,f28::Float64,f29::Float64,f30::Float64,f31::Float64,f32::Float64,f33::Float64,f34::Float64,f35::Float64,f36::Float64,f37::Float64,f38::Float64,f39::Float64,f40::Float64,f41::Float64,f42::Float64,f43::Float64,f44::Float64,f45::Float64,f46::Float64,f47::Float64,f48::Float64,f49::Float64,f50::Float64,f51::Float64,f52::Float64,f53::Float64,f54::Float64,f55::Float64,f56::Float64,f57::Float64,f58::Float64,f59::Float64,f60::Float64,f61::Float64,f62::Float64,f63::Float64,f64::Float64)	-		(;)	(f1::Float64)	y_state,s_update					

@@ -1,0 +1,13 @@
+diff --git a/src/build.jl b/src/build.jl
+index 3c649e5..b8098d0 100644
+--- a/src/build.jl
++++ b/src/build.jl
+@@ -476,6 +476,8 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
+         # filled in, fail-fast.
+         declared = structure.root_types[i]
+         value = try
++            T !== Float64 && which(probe_value, Tuple{Type{declared}}).module !== Redstone &&
++                throw(ProbeValueMiss(:no_method, declared, nothing))
+             synthesize_probe_value(declared)
+         catch err
+             if err isa ProbeValueMiss

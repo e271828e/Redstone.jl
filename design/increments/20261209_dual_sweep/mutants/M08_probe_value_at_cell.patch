@@ -1,0 +1,13 @@
+diff --git a/src/build.jl b/src/build.jl
+index 3c649e5..77db944 100644
+--- a/src/build.jl
++++ b/src/build.jl
+@@ -476,7 +476,7 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
+         # filled in, fail-fast.
+         declared = structure.root_types[i]
+         value = try
+-            synthesize_probe_value(declared)
++            synthesize_probe_value(T === Float64 ? declared : cell_type)
+         catch err
+             if err isa ProbeValueMiss
+                 push!(diags, MissingProbeValue(face = face, declared = declared,

@@ -1,0 +1,72 @@
+BareAccumulator	discrete@Dual{Nothing,1} discrete@Dual{Nothing,8}
+BareFlow	build@Dual{LinearizeTag,8} build@Dual{ProbeTag,1} executor@Dual{LinearizeTag,8}
+BareLatch	events@Dual{LinearizeTag,8}
+BareRamp	build@Dual{LinearizeTag,8} build@Dual{ProbeTag,1} executor@Dual{LinearizeTag,8}
+BareScale	build@Dual{LinearizeTag,8} build@Dual{ProbeTag,1} executor@Dual{LinearizeTag,8}
+BareSpin	build@Dual{LinearizeTag,8} build@Dual{ProbeTag,1} executor@Dual{LinearizeTag,8}
+BareSummer	build@Dual{LinearizeTag,8} build@Dual{ProbeTag,1} executor@Dual{LinearizeTag,8}
+ClockStamp	build@Dual{Nothing,8} discrete@Dual{Nothing,8} linearize@Dual{LinearizeTag,8}
+ConstantBranch	build@Dual{Nothing,8}
+Consumer	failures@Dual{Nothing,8}
+CutLag	trim@Dual{TrimTag,1}
+DecayingBranch	failures@Dual{Nothing,8}
+DeepConsumer	linearize@Dual{LinearizeTag,8}
+DiscreteOffsetSource	build@Dual{Nothing,8}
+DiscreteScratch	build@Dual{ProbeTag,1}
+Diverger	failures@Dual{Nothing,8}
+FieldSourceA	build@Dual{Nothing,8}
+FieldSourceB	build@Dual{Nothing,8}
+FlipLag	trim@Dual{TrimTag,1}
+FloorLag	linearize@Dual{LinearizeTag,1} linearize@Dual{LinearizeTag,8}
+FrozenReader	build@Dual{Nothing,8} build@Dual{ProbeTag,1}
+Fuse	discrete@Dual{Nothing,8}
+GearMode	build@Dual{Nothing,8} discrete@Dual{Nothing,8}
+GearReader	build@Dual{Nothing,8}
+GearSelector	build@Dual{Nothing,8}
+GearStateSource	build@Dual{Nothing,8}
+Kick	trim@Dual{TrimTag,1}
+KnobLag	conditions@Dual{Nothing,8} trim@Dual{TrimTag,1}
+MarkedPinnedSum	linearize@Dual{LinearizeTag,8}
+MarkedSum	build@Dual{LinearizeTag,8}
+MatrixConsumer	linearize@Dual{LinearizeTag,8}
+MatrixDecay	linearize@Dual{LinearizeTag,8}
+MixEmitter	linearize@Dual{LinearizeTag,8}
+ModedSource	readers@Dual{LinearizeTag,8} readers@Dual{Nothing,8}
+MultiRate	discrete@Dual{Nothing,1} discrete@Dual{Nothing,8} show@Dual{Nothing,8}
+Negator	discrete@Dual{Nothing,8}
+NomSource	build@Dual{Nothing,8} build@Dual{ProbeTag,1}
+OffsetAtT	build@Dual{Nothing,8}
+Pendulum	library_junctions@Dual{LinearizeTag,8} linearize@Dual{LinearizeTag,1} linearize@Dual{LinearizeTag,3} linearize@Dual{LinearizeTag,8} linearize@Dual{Nothing,8} show@Dual{TrimTag,1} trim@Dual{Nothing,8} trim@Dual{TrimTag,1} trim@Dual{TrimTag,2}
+PinnedEntry	build@Dual{Nothing,8} library_junctions@Dual{LinearizeTag,8} library_sources@Dual{LinearizeTag,8}
+PinnedGain	descriptor@Dual{ProbeTag,1} linearize@Dual{LinearizeTag,8}
+PinnedInside	store@Dual{Nothing,8}
+PinnedLeaf	store@Dual{Nothing,8}
+PinnedOffsetSource	build@Dual{Nothing,8}
+PinnedSVecEntry	build@Dual{Nothing,8}
+PinnedVecSource	build@Dual{Nothing,8}
+PinnedVectorEntry	descriptor@Dual{ProbeTag,1}
+Plant	adaptive@Dual{LinearizeTag,8} adaptive@Dual{Nothing,8} assembly@Dual{Nothing,8} build@Dual{FreshTag,1} conditions@Dual{Nothing,8} continuous@Dual{Nothing,8} descriptor@Dual{ProbeTag,1} discrete@Dual{Nothing,8} lattices@Dual{Nothing,8} lifecycle@Dual{Nothing,8} readers@Dual{LinearizeTag,8} readers@Dual{Nothing,8} stepper@Dual{Nothing,8} trace@Dual{Nothing,8}
+PoseConsumer	linearize@Dual{LinearizeTag,8}
+PoseModes	readers@Dual{Nothing,8}
+PoseSource	readers@Dual{Nothing,8}
+RealEntry	build@Dual{Nothing,8} library_sources@Dual{LinearizeTag,8}
+RootLag	trim@Dual{TrimTag,1}
+Rotor	discrete@Dual{Nothing,8} events@Dual{Nothing,8}
+SVecEntry	build@Dual{Nothing,8}
+SampledLoop	assembly@Dual{Nothing,8} build@Dual{FreshTag,1} descriptor@Dual{ProbeTag,1}
+ShyState	linearize@Dual{LinearizeTag,1} linearize@Dual{LinearizeTag,8}
+Sum	adaptive@Dual{LinearizeTag,8} adaptive@Dual{Nothing,8} assembly@Dual{Nothing,8} build@Dual{FreshTag,1} continuous@Dual{Nothing,8} descriptor@Dual{ProbeTag,1} discrete@Dual{Nothing,8} lifecycle@Dual{Nothing,8} linearize@Dual{LinearizeTag,1} linearize@Dual{LinearizeTag,3} linearize@Dual{LinearizeTag,8} linearize@Dual{Nothing,8} stepper@Dual{Nothing,8} trace@Dual{Nothing,8}
+Terrain	store@Dual{Nothing,8}
+TickCounter	adaptive@Dual{LinearizeTag,8} adaptive@Dual{Nothing,8} lattices@Dual{Nothing,8} library_discrete@Dual{LinearizeTag,8}
+TimedDecay	linearize@Dual{LinearizeTag,8} trim@Dual{TrimTag,1}
+TripleReader	linearize@Dual{LinearizeTag,8}
+TupleOut	build@Dual{Nothing,8}
+TypedNamedProjection	events@Dual{ProbeTag,1}
+VecSource	build@Dual{Nothing,8}
+VectorPlant	linearize@Dual{LinearizeTag,8}
+Vehicle	assembly@Dual{Nothing,8} build@Dual{FreshTag,1} descriptor@Dual{ProbeTag,1}
+ZOH	discrete@Dual{Nothing,1} discrete@Dual{Nothing,8} show@Dual{Nothing,8}
+OffsetAtLiteral	REFUSED-ONLY build@Dual{Nothing,8}
+PinnedGetsDual	REFUSED-ONLY build@Dual{Nothing,8} build@Dual{ProbeTag,1}
+PinnedState	REFUSED-ONLY build@Dual{Nothing,8}
+TypedGain	REFUSED-ONLY build@Dual{ProbeTag,1}

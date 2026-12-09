@@ -1,0 +1,132 @@
+Notes: what test_build.jl's Dual sweep alone protects
+Worktree: /Users/miguel/.julia/dev/Redstone.jl-worktrees/dual_sweep (detached at 8ec15882)
+Probes:   /Users/miguel/.julia/dev/Redstone.jl-worktrees/dual_sweep_probes
+Machine: 10 cores, 16 GiB. Another session's monitor (python) runs; other sessions may run julia.
+
+== Readings before work ==
+- The hook for task B goes in _activate (src/build.jl 1076): the one path that
+  derives every non-Float64 activation (activation() at 1015 calls it; build's
+  `activations` keyword calls activation()). Structure.components holds leaves only;
+  assemblies are in structure.levels.
+- Covered 166 includes the 4 DUAL_PINNED, which the cut keeps by name, so the cut
+  drops 155 leaves, not 159.
+
+== A. Baseline ==
+A0 precompile: A0_precompile.log, 60.3 s (not timed for comparison).
+A1 baseline, `build library`, 2 workers, unmodified tip: A1_build_library.log
+  build:   622 assertions, testset 64.8 s, call to result 76 s
+  library: 411 assertions, testset 12.2 s, call to result 19 s
+  Dual sweep line: 166 covered, 63 skipped, 128 refused at nominal, in 25.2 s
+  run 117.5 s (driver), load avg ~3 before, ~2.6 after; only another session's python monitor seen.
+
+== B. Census of non-Float64 activations ==
+Hook: B_census_hook.patch (try/finally in _activate writing one TSV line per activation:
+tag (test file, or build:sweep inside the sweep loop), scalar, ok/refused, root, leaves:tier, levels).
+Gate with hook on: B_gate_census.log, 13340/13340, 291.6 s; sweep line 166/63/128 in 31.0 s.
+Raw lines: B_census/act_<pid>.tsv (1078 activations), sweep's covered list B_census/covered.txt.
+Analysis: B_analyze.py -> B_sweep_only.txt (94 names), B_elsewhere.txt (68 ok elsewhere + 4 pinned refused-only elsewhere).
+Shapes: shapes.jl -> B_shapes.tsv (all covered), B_sweep_only_shapes.tsv (the 94).
+Result: of 166 covered, 94 get a non-Float64 activation from the sweep alone: 4 assemblies
+(GreekGains, KeyedGains, TerrainRig, VectorWires; kept by the cut) and 90 leaves (74 continuous, 16 discrete).
+The 4 DUAL_PINNED are activated elsewhere only in refused activations (kept by the cut anyway).
+The kept assemblies' leaves (Gain, TerrainGain, ModedSource, Plant, DiscreteAccumulator, Sum, Ramp, ZOH,
+Library.Constant) include no sweep-only covered fixture, so the cut leaves 90 fixtures with no Dual activation.
+Note: activations are mostly not ProbeDual: elsewhere they are LinearizeDual, trim's, the default tag (Model at Dual).
+Discrete leaves at a Dual are frozen: no stage runs; only declarations, layout, carried products.
+Events never probe at a non-nominal activation (probe_events is nominal only).
+
+
+== C. The cut ==
+cut.patch = worktree `git diff -- test/` (test_build.jl: sweep -> build_dual_named over 7 assemblies
++ 4 DUAL_PINNED by type; NOMINAL_PASSTHROUGH and the walk/counts gone; test_library.jl:272 gains
+activations = (Float64, ProbeDual)).
+C1 `build library` with the cut: C1_build_library_cut.log
+  build:   628 assertions (+6: -5 sweep, +11 named: 7 assemblies, 4 pinned), testset 39.3 s (was 64.8), call to result 51 s (was 76)
+  library: 411 assertions (unchanged count; same @test now also builds ProbeDual), testset 15.2 s (was 12.2), call to result 21 s (was 19)
+  run 110.4 s (was 117.5). Load avg ~2.4-3.2 (another session active on the machine).
+  No library instance of the list at test_library.jl:218 refused at ProbeDual (all pass).
+First routed row `build descriptor show assembly diagnostics leaves declare`, 4 workers:
+  before (C3_row_before.log): 3728 assertions, 129.2 s, build call to result 84 s
+  after  (C2_row_cut.log):    3734 assertions, 104.7 s, build call to result 59 s
+  load avg 2.8-4.8 during these; WindowServer/ghostty/claude the only visible CPU users besides the run.
+Cut re-applied after; git status shows only test/test_build.jl and test/test_library.jl.
+
+== D. Mutants ==
+Patches: mutants/Mnn_<name>.patch (made by mutants/make_mutants.py); runner mutants/run_mutants.sh.
+Per-mutant gate with the cut: D_<mutant>_cut.log; one line each in D_summary.txt.
+Mutants (each guarded to a non-nominal scalar, so the nominal build is untouched):
+  M01_retype_nested_tuple   retype: a Tuple parameter of a Tuple is not walked. Aims at TupleSource.t (Tuple{Int,Float64,Tuple{Bool,Float64}}).
+  M02_retype_opaque_tuple   retype: a non-isbits Tuple is left whole. Aims at TupleSource.opaque (Tuple{Float64,Symbol}).
+  M03_contract_namedtuple   retype_entry: a NamedTuple-valued contract entry is not walked. Aims at BundleA/BundleB, TupleSource.nt.
+  M04_accepts_struct_embed  _accepts at a store: no embedding inside a user struct. Aims at FrameSource (Frame{Float64} literal at Frame{Dual}).
+  M05_requesters_nominal_only  cell_layout: the StopFlag roster filled at nominal only (InternalInvariant at Dual). Aims at DirectRequester, TwoFlags.
+  M06_layout_offsets        cell_layout: a non-T eltype advances by 1, not by its leaf count (silent overlap). Aims at TupleSource/MixedCell-type ports.
+  M07_bare_marker           contract_at: a bare NoFeedthrough contract keeps its marker and walks. Aims at LateBareMarkedReader.
+                            (first draft walked every bare marked contract; it hits the library's bare Pinned outputs, so it was narrowed before its run)
+  M08_probe_value_at_cell   cell_layout: root-input probe value synthesized at the walked cell type (D-501 broken). Aims at Attitude, Synthesized.
+  M09_probe_override_skipped cell_layout: at Dual an author's probe_value method is not consulted (MissingProbeValue). Aims at Attitude, Synthesized, FrameReader.
+  M10_pinning_discrete      pinning_consumers: discrete consumers read as continuous, so they never pin. Not on the build path at all.
+  M11_activation_walk_order probe_stage2 at Dual in walk order, not execution order. Aims at assemblies (kept by the cut).
+  M12_bare_sarray_derivative _check_derivative: at Dual a bare SArray derivative must match exactly (no Float64 embedding). Aims at BareState.
+
+D results, round 1 (gate with the cut per mutant; D_summary.txt; failing testsets read off D_<m>_cut.log;
+per-fixture sweep outcome from sweep_probe.jl -> P_<m>.tsv, CHANGED = differs from the unmutated P_baseline.tsv, which has none):
+  M01 nested tuple    SURVIVED the cut (13346/13346). Original sweep + mutant, `build` alone: FAILS (D_M01_..._sweep.log), sweep assertion
+                      DUAL_PINNED gains :TupleSource. Probe: TupleSource alone. => TupleSource is protected by the sweep alone.
+  M02 opaque tuple    caught under cut: test_build:502 (abstract entry takes any concrete producer), test_leaves:410 (the activation walk). Sweep: TupleSource.
+  M03 NamedTuple entry caught under cut: test_build:1134/1143 (D-501 root input kinds), conditions:663, trim:281, library_junctions:143/501 (Fields). Sweep: BundleB, TupleSource.
+  M04 struct embed    caught under cut: test_build:1269, test_build:2298 (mixed-leaf port embeds leaf by leaf), conditions:898, leaves:468. Sweep: FrameSource, GearStateSource.
+  M05 requesters      caught under cut: test_library:272 (the cut's added ProbeDual build of StopRequest), library_junctions:143/531, linearize:477. Sweep: DirectRequester, TwoFlags.
+  M06 layout offsets  caught under cut: 22 errors in build, linearize and 7 library files. Sweep: nothing (silent at build).
+  M07 bare marker     SURVIVED the cut. Original sweep + mutant, `build`: ERRORS (InternalInvariant thrown out of the sweep at
+                      LateBareMarkedReader). Probe: LateBareMarkedReader alone. => protected by the sweep alone.
+  M08 D-501 at cell   caught under cut: test_build:1149/1155, conditions (many), linearize, trim:1149. Sweep: DeepConsumer, TripleReader.
+  M09 override skipped (first patch had a parse error, fixed: `@__MODULE__ &&` -> `Redstone &&`) caught under cut: build:1035/1100/1120/1149,
+                      conditions, linearize, trim, library_junctions:503. Sweep: Attitude, BarePoseHold, DeepConsumer, FrameReader, PoseConsumer, Synthesized, TripleReader.
+  M10 pinning_consumers caught under cut: build:1031/1058/1114, descriptor:745.., linearize:695/916, show:231/839. Sweep: nothing (not on build's path).
+  M11 walk order      caught under cut: the named testset itself (test_build:2541, through Vehicle) and 15 others. Sweep: Vehicle (kept).
+  M12 bare SArray deriv caught under cut: library_continuous, library_discontinuities, library_sources (vector library stores). Sweep: BareState.
+Load: avg 2.4-5.7 over the mutant runs (Firefox and another claude session active). git status after each: only the cut's two files.
+
+D results, round 2 (aimed at the groups round 1 left: opaque leaves in continuous ports, several requester leaves):
+  M13_opaque_store_refused  _accepts at a store, at Dual: an opaque declared type refused even when the arrival is identical.
+                      caught under cut: test_build:582/1015/1035/1249 (opaque by identity)/1269, the named testset (TerrainRig), leaves:172/207,
+                      linearize:821, store:317. Sweep: HandleOut, OffsetAtT, PhaseMode, PinnedOffsetSource, TerrainRig, TupleSource.
+  M14_requester_slot_local  cell_layout at Dual: a requester's roster slot is its index among its own leaf's flags, not its cell offset;
+                      two requester leaves collide (InternalInvariant) at Dual only.
+                      SURVIVED the cut (13346/13346). Probe: no fixture changes. Original sweep run: see D_summary.txt (expected to pass:
+                      no zero-argument fixture holds two requester leaves) => missing test, not a sweep-only protection.
+
+Correction to B: the 90 sweep-only leaves are 73 continuous and 17 discrete (recounted from B_sweep_only_shapes.tsv with census tiers).
+Shape groups of the 90 (a leaf may sit in two):
+  composite port types walked at Dual: TupleSource, MixedCell, LocatedSource, FrameSource, ParsedFaces, PoseOut, LateMutable, BundleA, BundleB, HandleOut (opaque)
+  root inputs valued by an author's probe_value: Attitude, Synthesized, FrameReader (Pinned{Frame})
+  markers on entries: FrozenEntry (Pinned{Float64}); NoFeedthrough named: JumpMarkedReader, LateMarkedReader, LateOwnTupleReader; bare: LateBareMarkedReader
+  stop requests: DirectRequester, TwoFlags (two flags in one leaf)
+  modes and mode-valued ports: Chatterer, Follower, Mine, Preempted, TwoShot, ProjectedReset, Recharger, LateMode, LateModeScalar, PhaseMode (Symbol port), BareModes (bare m), WellNamed
+  x_projection: DetonatedOnReset, LateIntegerProjection, ProjectedReset
+  bare stores or ports: BareState (bare SArray, literal derivative), Cliff, Overflowing, EmptyContractInputs, TypedBundleEvent, UnmarkedSum, BareSink, BareThrower
+  Bool root inputs: BoolEntry, Exploder, HookedRamp, Interrupter, LastStage
+  plain Float64 named stores/ports (names, order, failure fixtures): Actuator, Aero, ClockedPendulum, ReorderedPendulum, SwappedPendulum, SwappedPorts,
+    ScrambledDerivative, ScrambledPorts, ScrambledRate, DerivativeFed, Kepler, Staller, Voiceless, GatedExploder, BehindCall, Interpolated, LateDoc,
+    LateExtraPort, LateInlinedThrow, LateInteger, LateIntegerRate, LateMissingPort, LateOwnMiss, LateRead, LateSignal, TopInterrupter
+  discrete, frozen at Dual (17): BareDiscrete, BarePoseHold, BareTicker, DiscreteCounter, DiscreteMap, LateDiscreteMarkedReader, LateSuccessor, Ledger,
+    PermutedUpdate, PhaseSelector, PortlessSink, PoseStore, Sapper, TickAlarm, TickInterrupter, TupleStore, WideStore
+  events (never probed at Dual): Chatterer, DetonatedOnReset, Follower, JumpMarkedReader, LateMode, LateModeScalar, Mine, Preempted, ProjectedReset,
+    Recharger, TopInterrupter, TwoFlags, TwoShot, TypedBundleEvent
+  M14 with the original sweep, `build` alone: 622/622 pass, so M14 survives both (D_M14_requester_slot_local_sweep.log). Missing test.
+
+== E. Patches ==
+cut.patch: the cut alone (worktree `git diff -- test/` at the end of task C).
+cut_with_leaves.patch: the whole diff over test/ (the cut plus the leaves), applied in place of cut.patch; the worktree is left in this state.
+  It adds to build_dual_named a loop over (LateBareMarkedReader, TupleSource), each `@test build(...; activations = (Float64, ProbeDual)) isa Build`.
+  Named in the function body, not as a top-level const: test_failures.jl and test_readers.jl are included after test_build.jl.
+  TupleSource answers M01; LateBareMarkedReader answers M07.
+  Verified: E_leaves_build.log 630/630, build testset 39.1 s; with M01 and with M07 the named testset errors (E_leaves_M0*.log).
+
+== Summary ==
+Of 14 mutants, 11 are caught under the cut and 3 survive it. M01 and M07 are caught by the original sweep, each through
+one sweep-only leaf (TupleSource, LateBareMarkedReader). M14 survives both (missing test: two requester leaves at a Dual).
+No library instance refused at ProbeDual. Cut saves about 25 s on `build` and on the first routed row; costs about 3 s on `library`.
+Not covered: the other 88 sweep-only leaves got no mutant aimed at them alone beyond the groups above;
+one gate per mutant, so times are indications on a loaded machine.

@@ -1,0 +1,12 @@
+diff --git a/src/leaves.jl b/src/leaves.jl
+index cdc14d6..5c13772 100644
+--- a/src/leaves.jl
++++ b/src/leaves.jl
+@@ -416,6 +416,7 @@ function _accepts(::Type{P}, ::Type{V}, ::Type{T}, at_wire::Bool = false) where
+     _opaque(P) && !at_wire && return false           # a store holds an opaque leaf whole (D-237)
+     (P isa DataType && V isa DataType && P.name === V.name &&
+      length(P.parameters) == length(V.parameters)) || return false
++    T !== Float64 && !at_wire && !(P <: Union{Tuple,NamedTuple,SArray}) && return false
+     all(declared isa Type && observed isa Type ? _accepts(declared, observed, T, at_wire) :
+                                                  declared === observed
+         for (declared, observed) in zip(P.parameters, V.parameters))

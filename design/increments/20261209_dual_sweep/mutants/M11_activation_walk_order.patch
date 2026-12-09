@@ -1,0 +1,13 @@
+diff --git a/src/build.jl b/src/build.jl
+index 3c649e5..68fc812 100644
+--- a/src/build.jl
++++ b/src/build.jl
+@@ -1145,7 +1145,7 @@ function probe_stage2(structure::Structure, decls::Vector{Decls},
+         (_probe_input(structure, layout, products, ci, face, keyed_ins(decl)[face], T)
+          for face in faces)...))
+ 
+-    for ci in order
++    for ci in (T === Float64 ? order : eachindex(structure.components))
+         entry = structure.components[ci]
+         path, decl = entry.path, decls[ci]
+         (has_stage(y_feedthrough, entry.instance) && !_frozen(entry.tier, T)) || continue

@@ -1,0 +1,13 @@
+diff --git a/src/build.jl b/src/build.jl
+index 3c649e5..0b8f387 100644
+--- a/src/build.jl
++++ b/src/build.jl
+@@ -516,7 +516,7 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
+     requesters = Vector{Requester}(undef, get(offsets, StopFlag, 0))
+     for (entry, decl) in zip(structure.components, decls)
+         flag_ports = Symbol[port_name for (port_name, P) in pairs(keyed_outs(decl)) if P === StopFlag]
+-        isempty(flag_ports) && continue
++        (isempty(flag_ports) || T !== Float64) && continue
+         reason = at_component(() -> invoke_declaration(stop_reason, entry.instance), entry.path)
+         for port_name in flag_ports
+             requesters[addr[(entry.path, port_name)].offsets[1] + 1] =

@@ -1,0 +1,16 @@
+diff --git a/src/build.jl b/src/build.jl
+index 3c649e5..f70bcfd 100644
+--- a/src/build.jl
++++ b/src/build.jl
+@@ -1702,6 +1702,11 @@ end
+ # structurally here so the runtime `flatten!` into the derivative block is safe.
+ function _check_derivative(path, ẋ, x, ::Type{T}) where {T}
+     # The declared shape picks the law: a bare state's derivative is one value.
++    T !== Float64 && x isa SArray && typeof(ẋ) !== typeof(x) &&
++        return Diagnostic[ConformanceFailure(path = path, what = "x_deriv", reason = :field_type,
++                                             shape = :x_init, field = default_name(x_init),
++                                             observed = typeof(ẋ), declared = typeof(x),
++                                             activation = T)]
+     is_bare(x) &&
+         return _accepts(typeof(x), typeof(ẋ), T) ? Diagnostic[] :
+                Diagnostic[ConformanceFailure(path = path, what = "x_deriv",

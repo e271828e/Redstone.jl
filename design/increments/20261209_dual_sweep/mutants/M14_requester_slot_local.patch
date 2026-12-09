@@ -1,0 +1,14 @@
+diff --git a/src/build.jl b/src/build.jl
+index 3c649e5..efd0522 100644
+--- a/src/build.jl
++++ b/src/build.jl
+@@ -519,7 +519,8 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
+         isempty(flag_ports) && continue
+         reason = at_component(() -> invoke_declaration(stop_reason, entry.instance), entry.path)
+         for port_name in flag_ports
+-            requesters[addr[(entry.path, port_name)].offsets[1] + 1] =
++            requesters[T === Float64 ? addr[(entry.path, port_name)].offsets[1] + 1 :
++                       findfirst(==(port_name), flag_ports)] =
+                 Requester(entry.path, port_name, reason)
+         end
+     end

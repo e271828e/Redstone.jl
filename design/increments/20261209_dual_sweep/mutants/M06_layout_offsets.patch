@@ -1,0 +1,13 @@
+diff --git a/src/build.jl b/src/build.jl
+index 3c649e5..bc6adf5 100644
+--- a/src/build.jl
++++ b/src/build.jl
+@@ -425,7 +425,7 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
+         eltypes = leaf_eltypes(P)
+         addr[(path, name)] = CellAddr{P,length(eltypes)}(Tuple(get(offsets, L, 0) for L in eltypes))
+         for L in eltypes
+-            offsets[L] = get(offsets, L, 0) + count(==(L), leaves)
++            offsets[L] = get(offsets, L, 0) + (T !== Float64 && L !== T ? 1 : count(==(L), leaves))
+         end
+         true
+     end

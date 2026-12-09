@@ -1,0 +1,84 @@
+diff --git a/src/build.jl b/src/build.jl
+index 3c649e56..85d173e4 100644
+--- a/src/build.jl
++++ b/src/build.jl
+@@ -1075,6 +1075,8 @@ _declarations(structure::Structure, ::Type{T}) where {T} =
+ # outside this activation's executable set.
+ function _activate(structure::Structure, outputs::Outputs, nominal::Activation{Float64},
+                    ::Type{T}) where {T}
++    census_status = "refused"
++    try
+     decls = _declarations(structure, T)
+     mstores = _mstores(structure)
+     workspaces = _workspaces(structure, T)
+@@ -1083,7 +1085,30 @@ function _activate(structure::Structure, outputs::Outputs, nominal::Activation{F
+     layout = cell_layout(structure, decls, T)
+     products = probe_stage2(structure, decls, stage1, outputs.order, layout,
+                             workspaces, mstores, nominal, T)
+-    Activation{T}(decls, products, layout)
++    result = Activation{T}(decls, products, layout)
++    census_status = "ok"
++    return result
++    finally
++        _census_activation(structure, T, census_status)
++    end
++end
++
++# CENSUS PROBE, not for the tree: one line per non-nominal activation.
++const _CENSUS_LOCK = ReentrantLock()
++_census_name(@nospecialize(x)) = string(nameof(parentmodule(typeof(x)))) * "." * string(nameof(typeof(x)))
++function _census_activation(structure::Structure, ::Type{T}, status::String) where {T}
++    dir = get(ENV, "REDSTONE_DUAL_CENSUS", "")
++    isempty(dir) && return nothing
++    tag = get(ENV, "REDSTONE_CENSUS_TAG", "?")
++    scalar = T <: ForwardDiff.Dual ? "Dual{" * string(nameof(T.parameters[1])) * "," * string(T.parameters[3]) * "}" : string(T)
++    root = isempty(structure.levels) ? structure.components[1].instance : structure.levels[1].instance
++    leaves = join((_census_name(e.instance) * ":" * (e.tier === CONTINUOUS ? "C" : "D") for e in structure.components), ",")
++    levels = join((_census_name(l.instance) for l in structure.levels), ",")
++    line = join((tag, scalar, status, _census_name(root), leaves, levels), '\t')
++    @lock _CENSUS_LOCK open(joinpath(dir, "act_$(getpid()).tsv"), "a") do io
++        println(io, line)
++    end
++    nothing
+ end
+ 
+ # Probe-scoped mode stores (§9.3). One read of `m_init` per component, under the
+diff --git a/test/RedstoneTests.jl b/test/RedstoneTests.jl
+index 202ad805..4f7e4ea8 100644
+--- a/test/RedstoneTests.jl
++++ b/test/RedstoneTests.jl
+@@ -117,7 +117,9 @@ function run_file(name::AbstractString, path::AbstractString)
+     counts = open(path, "w") do io
+         redirect_stdio(stdout = io, stderr = io) do
+             try
+-                ts = @testset "$name" begin f() end    # a root prints its own summary
++                ts = withenv("REDSTONE_CENSUS_TAG" => name) do
++                    @testset "$name" begin f() end    # a root prints its own summary
++                end
+                 tc = Test.get_test_counts(ts)
+                 (pass = tc.passes + tc.cumulative_passes, fail = tc.fails + tc.cumulative_fails,
+                  error = tc.errors + tc.cumulative_errors, broken = tc.broken + tc.cumulative_broken)
+diff --git a/test/test_build.jl b/test/test_build.jl
+index e2230c07..6895b1e2 100644
+--- a/test/test_build.jl
++++ b/test/test_build.jl
+@@ -2572,7 +2572,9 @@ function build_dual_sweep()
+                 end
+                 push!(covered, name)
+                 try
+-                    build(comp; activations = (Float64, ProbeDual))
++                    withenv("REDSTONE_CENSUS_TAG" => "build:sweep") do
++                        build(comp; activations = (Float64, ProbeDual))
++                    end
+                 catch err
+                     err isa DiagnosticError || rethrow()
+                     push!(dual_refusals, name => carried_diagnostics(err))
+@@ -2581,6 +2583,8 @@ function build_dual_sweep()
+         end
+         println("  Dual sweep: $(length(covered)) covered, $(length(skipped)) skipped, ",
+                 "$(length(refused)) refused at nominal, in ", round(sweep_seconds; digits = 1), " s")
++        census_dir = get(ENV, "REDSTONE_DUAL_CENSUS", "")
++        isempty(census_dir) || write(joinpath(census_dir, "covered.txt"), join(covered, "\n") * "\n")
+ 
+         # The refusers are the pinned list exactly, each refused as a pin.
+         @test Tuple(first.(dual_refusals)) == DUAL_PINNED

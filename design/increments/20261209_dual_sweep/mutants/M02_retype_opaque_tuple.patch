@@ -1,0 +1,12 @@
+diff --git a/src/leaves.jl b/src/leaves.jl
+index cdc14d6..01d3935 100644
+--- a/src/leaves.jl
++++ b/src/leaves.jl
+@@ -328,6 +328,7 @@ retype(::Type{T}, ::Type{Float64}) where {T} = T
+ function retype(::Type{T}, ::Type{P}) where {T,P}
+     P === T && return P
+     P isa DataType && !isempty(P.parameters) && !ismutabletype(P) || return P
++    T !== Float64 && P <: Tuple && !isbitstype(P) && return P
+     P.name.wrapper{(_retype_parameter(T, p) for p in P.parameters)...}
+ end
+ 

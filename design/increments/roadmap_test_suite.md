@@ -764,7 +764,11 @@ Each names the item that needs it ruled.
 - **The `Dual` sweep's place.** R27 and R28 settled the worker count and
   the file bodies. For the sweep the user leans to aiming D-280's policy at
   the shipped components, the library's and the examples', and keeping a
-  named few of the fixtures, the assemblies among them. Under discussion.
+  named few of the fixtures, the assemblies among them. A prototype and
+  fourteen mutants then showed that the sweep is the only `Dual` activation
+  of 94 of its 166 fixtures, and that two mutants die through one leaf of
+  it alone. The record, with the options, is
+  `20261209_dual_sweep/notes_dual_sweep.md`. Not ruled.
 - **The churn measure.** Item 4.
 - **Who rules on a removal**, one at a time or by file. Item 4.
 - **A cheap subsumed test.** Whether it goes, or only a costly one does.

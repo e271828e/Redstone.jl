@@ -1,0 +1,14 @@
+M01_retype_nested_tuple: 1 changed, 128 nominal-refused; status:  M test/test_build.jl  M test/test_library.jl 
+M02_retype_opaque_tuple: 1 changed, 128 nominal-refused; status:  M test/test_build.jl  M test/test_library.jl 
+M03_contract_namedtuple: 2 changed, 128 nominal-refused; status:  M test/test_build.jl  M test/test_library.jl 
+M04_accepts_struct_embed: 2 changed, 128 nominal-refused; status:  M test/test_build.jl  M test/test_library.jl 
+M05_requesters_nominal_only: 2 changed, 128 nominal-refused; status:  M test/test_build.jl  M test/test_library.jl 
+M06_layout_offsets:  changed, 128 nominal-refused; status:  M test/test_build.jl  M test/test_library.jl 
+M07_bare_marker: 1 changed, 128 nominal-refused; status:  M test/test_build.jl  M test/test_library.jl 
+M08_probe_value_at_cell: 2 changed, 128 nominal-refused; status:  M test/test_build.jl  M test/test_library.jl 
+M09_probe_override_skipped: 7 changed, 128 nominal-refused; status:  M test/test_build.jl  M test/test_library.jl 
+M10_pinning_discrete:  changed, 128 nominal-refused; status:  M test/test_build.jl  M test/test_library.jl 
+M11_activation_walk_order: 1 changed, 128 nominal-refused; status:  M test/test_build.jl  M test/test_library.jl 
+M12_bare_sarray_derivative: 1 changed, 128 nominal-refused; status:  M test/test_build.jl  M test/test_library.jl 
+M13_opaque_store_refused: 6 changed, 128 nominal-refused; status:  M test/test_build.jl  M test/test_library.jl 
+M14_requester_slot_local:  changed, 128 nominal-refused; status:  M test/test_build.jl  M test/test_library.jl 

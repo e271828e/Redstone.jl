@@ -1,0 +1,14 @@
+diff --git a/src/declare.jl b/src/declare.jl
+index 16a7aff..5734500 100644
+--- a/src/declare.jl
++++ b/src/declare.jl
+@@ -842,7 +842,8 @@ function contract_at(fn, @nospecialize(comp), tier::Tier, ::Type{S} = Float64) w
+     _declares(fn, comp) || return NamedTuple()
+     decl = invoke_declaration(fn, comp)
+     entry_at(P) = tier === CONTINUOUS ? retype_entry(S, P) : _unmarked(P)
+-    decl isa NamedTuple ? map(entry_at, decl) : entry_at(decl)
++    decl isa NamedTuple ? map(entry_at, decl) :
++        S !== Float64 && tier === CONTINUOUS && decl isa Type && decl <: NoFeedthrough ? retype(S, decl) : entry_at(decl)
+ end
+ 
+ """

@@ -1,0 +1,13 @@
+diff --git a/src/build.jl b/src/build.jl
+index 3c649e5..9fea8ab 100644
+--- a/src/build.jl
++++ b/src/build.jl
+@@ -561,7 +561,7 @@ function pinning_consumers(structure::Structure, ::Type{T} = ProbeDual) where {T
+     pinning = [@NamedTuple{path::String, port::Symbol, tier::Tier}[] for _ in structure.root_inputs]
+     walked_types = [_walked_type(T, root_type) for root_type in structure.root_types]
+     for entry in structure.components
+-        for (face, input_type) in pairs(declared_at(u_types, entry.instance, entry.tier, T))
++        for (face, input_type) in pairs(declared_at(u_types, entry.instance, CONTINUOUS, T))
+             producer_path, root_face = terminal_producer(structure, (entry.path, face))
+             isempty(producer_path) || continue
+             k = findfirst(==(root_face), structure.root_inputs)
