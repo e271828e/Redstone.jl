@@ -25,8 +25,8 @@ item changes what the spec says, the spec edit is part of the item.
   The user's second review pass comes before increment 5. The user reads
   each chapter closely and runs every block by hand, the notes are
   discussed, and the chapter is edited where they call for it. Stage
-  reached: chapter 1's notes are ruled and its changes landed, and the
-  baseline has not moved yet. The workflow and the rulings are in
+  reached: chapter 1 is closed, the baseline stands at `fa93ee0d`, and
+  chapter 2 is next. The workflow and the rulings are in
   `design/increments/20261209_tutorial_review/notes_tutorial_review.md`,
   and the friction found goes to the list of
   `design/increments/roadmap_api_audit.md`.
