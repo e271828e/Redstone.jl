@@ -53,19 +53,21 @@ u_types(::Longitudinal) = (δe = Float64, δt = Float64)
 y_types(::Longitudinal) = (V = Float64, γ = Float64, θ = Float64, q = Float64, h = Float64, α = Float64)
 y_state(::Longitudinal, (; x)) = (V = x.V, γ = x.γ, θ = x.θ, q = x.q, h = x.h, α = x.θ - x.γ)
 function x_deriv(plant::Longitudinal, (; x, u))
+    (; m, S, c̄, Iyy, T_max, ρ, CL0, CLα, CD0, k, Cm0, Cmα, Cmq, Cmδe) = plant
     (; V, γ, θ, q) = x
+    (; δe, δt) = u
     α = θ - γ
-    q̄ = 0.5 * plant.ρ * V^2
-    CL = plant.CL0 + plant.CLα * α
-    Cm = plant.Cm0 + plant.Cmα * α + plant.Cmq * q * plant.c̄ / (2V) + plant.Cmδe * u.δe
-    lift = q̄ * plant.S * CL
-    drag = q̄ * plant.S * (plant.CD0 + plant.k * CL^2)
-    moment = q̄ * plant.S * plant.c̄ * Cm
-    thrust = u.δt * plant.T_max
-    (V = (thrust * cos(α) - drag) / plant.m - g * sin(γ),
-     γ = (lift + thrust * sin(α)) / (plant.m * V) - g * cos(γ) / V,
+    q̄ = 0.5 * ρ * V^2
+    CL = CL0 + CLα * α
+    Cm = Cm0 + Cmα * α + Cmq * q * c̄ / (2V) + Cmδe * δe
+    lift = q̄ * S * CL
+    drag = q̄ * S * (CD0 + k * CL^2)
+    moment = q̄ * S * c̄ * Cm
+    thrust = δt * T_max
+    (V = (thrust * cos(α) - drag) / m - g * sin(γ),
+     γ = (lift + thrust * sin(α)) / (m * V) - g * cos(γ) / V,
      θ = q,
-     q = moment / plant.Iyy,
+     q = moment / Iyy,
      h = V * sin(γ))
 end
 
