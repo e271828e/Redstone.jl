@@ -514,6 +514,7 @@ were derived.
 | [D-513][d-513] | Classify an immutable `Real` that is not isbits as an opaque leaf | ratified |
 | [D-514][d-514] | Keep a `y` tap's read of a `Real` that is an opaque leaf | ratified |
 | [D-515][d-515] | Publish the discrete controllers' saturation code from stage 2, off the tick's own command | ratified |
+| [D-516][d-516] | Read the cell behind an input face, and refuse a fed face only where a tap seeds it | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -13116,6 +13117,11 @@ the chain landed on.
 Annotation (2026-11-30): `get_input` and `get_face` are spelled `get_input_face` and
 `get_output_face` since [D-487][d-487].
 
+Annotation (2026-12-09): amended by [D-516][d-516]. A face a component feeds is no
+longer refused at the rebase. A `get_input_face` naming it becomes the
+`get_output` of the producer's port, and only linearization's `u` list
+refuses it.
+
 **Rejected.**
 - *`Scoped{Reads}`, the sketch's literal reuse:* the union leak above; the
   guards on `Taps` and in the trim setup widen, and a catch-all in the
@@ -22534,6 +22540,10 @@ Annotation (2026-12-06): amended by [D-511][d-511]. A face name is an identifier
 [D-511][d-511], so the reason that a face name may hold a dot no longer holds. The
 position stands, and [D-511][d-511] does not reopen it.
 
+Annotation (2026-12-09): amended by [D-516][d-516]. `signal` reads the name of an input
+below the root at the cell its export chain lands on, and no longer refuses
+it. `get_output` on an input port stays refused as `:input_port_not_output`.
+
 **Rejected.**
 - *`state` merged with `get_state`, and `signal` with a selector, by
   dispatch on the first argument:* a call that forgot its simulation would
@@ -24851,6 +24861,67 @@ feeds the code back within the instant then closes a cycle.
 - *Leaving the fresh code to the model, as an `Fn` off `u_raw`:* the limits
   are then written twice, and a scheduled limit takes a wire to each copy.
 
+### D-516 — Read the cell behind an input face, and refuse a fed face only where a tap seeds it
+
+**Status.** ratified
+
+**Position.** A read through an input face returns the cell its export chain
+lands on, a root input or a producer's port. Only a write refuses a face a
+component feeds.
+
+- A mounted `get_input_face` whose face a component feeds rebases to the
+  `get_output` of the producer's port. One whose chain lands on a root input
+  rebases as [D-277][d-277] states.
+- `signal(source, path, name)` on the name of an input below the root, a
+  primitive's input port or an assembly's input face, returns the cell that
+  input's chain lands on. The names `signal` lists on a miss include the
+  inputs'. `get_output` on an input port stays refused as
+  `:input_port_not_output`.
+- Linearization's `u` list refuses a `get_input_face` whose face a component
+  feeds as `TapResolution` with reason `:internally_wired`, the producer in
+  hand. A condition's entry keeps [D-427][d-427]'s refusal.
+
+**Spec.** [§14.4][s14-4], [§14.9][s14-9], [§14.10][s14-10], [Appendix C][sC]
+
+**Rationale.** The refusal guarded a write. A root input is the one cell
+nothing computes, so a condition entry or a seed lands only there ([D-427][d-427]).
+A read needs no free cell. A fed face carries its producer's signal every
+frame, and the export chain that finds a root input finds that port alike.
+
+Refusing at every read tied each reader to a constraint only the writers
+have. A trim problem written in an aircraft's own vocabulary could not read
+the aircraft's throttle in a world whose scenario component drives it.
+Nothing in its mounted read set could reach the value, since a path joins
+below the mount and never climbs to a producer above it. [D-488][d-488] named an
+inner assembly's input face as a read with no spelling at the REPL, and
+settled it on `gather` with `at`, which refused exactly where a component
+drives the face.
+
+Each name now reads what it promises. `get_input_face` names a face, and
+`signal` a signal at a path, which an input carries as much as a port does.
+`get_output` names an output port, so an input's name stays refused there
+with what feeds it.
+
+The rebase stays one step that knows no consumer ([D-277][d-277]). It hands a fed
+face to the resolvers as the producer's `get_output`, which resolves to the
+cell read a written `get_output` would, so a widened read compiles nothing
+that read would not. Linearization checks a tap's kind on the selector as
+authored, before the rebase, and refuses the rebased port where it would
+seed.
+
+**Rejected.**
+- *Superseded position — a fed face refused at every read, with its
+  producer ([D-277][d-277]):* the constraint is a write's. Applied to reads it left
+  a mounted read set blind to an input its world drives, and the refusal
+  named a value it could have returned.
+- *Superseded position — `signal` refuses an input's name below the root,
+  naming the feeder ([D-488][d-488]):* `signal` reads by path whatever cell the
+  table holds, and an input's name stands for one cell. The refusal sent
+  the reader to a second call for the value the first could return.
+- *A rebase that knows its consumer and refuses for the writers alone:*
+  the mount-aware resolution [D-277][d-277] rejected, with the consumer as one more
+  argument through every resolver.
+
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
 [d-002]: #d-002--adopt-the-causal-port-based-paradigm
@@ -25341,6 +25412,7 @@ feeds the code back within the instant then closes a cycle.
 [d-513]: #d-513--classify-an-immutable-real-that-is-not-isbits-as-an-opaque-leaf
 [d-514]: #d-514--keep-a-y-taps-read-of-a-real-that-is-an-opaque-leaf
 [d-515]: #d-515--publish-the-discrete-controllers-saturation-code-from-stage-2-off-the-ticks-own-command
+[d-516]: #d-516--read-the-cell-behind-an-input-face-and-refuse-a-fed-face-only-where-a-tap-seeds-it
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property

@@ -14177,8 +14177,11 @@ up exactly. A string is a name and never an address, so
 with steps such as `"pose.q[2]"` is refused as an unknown name.
 At a primitive's path the names are its output ports. At an assembly's path
 they are its output faces, each standing for its producer's cell. At the
-empty path they are the root's, with the root inputs beside them. A
-snapshot is read the same way. With the name left out, `signal` reads a
+empty path they are the root's, with the root inputs beside them. **Below
+the root, `signal` reads the name of an input at the cell that input's
+export chain lands on** ([D-516][d-516]). The input is a primitive's input
+port or an assembly's input face, and the cell a root input or the
+feeding component's port. A snapshot is read the same way. With the name left out, `signal` reads a
 bare output's face `y` ([D-437][d-437]). The name stays on `signal` because
 it is part of the table's key, one cell per path and name, where a
 component has one state.
@@ -14187,10 +14190,8 @@ component has one state.
 `signal` refuses every other miss as a `ReadResolution` with no label**
 ([D-440][d-440], [D-488][d-488]). The other misses are an unknown name,
 under the family `:signal`, and a name left out at a named output contract
-or at an assembly, as `:port_shape`. Below the root, `signal` refuses the
-name of an input, a primitive's input port or an assembly's input face,
-with what feeds it, as `get_output` does. A snapshot holds its build
-([§11.2][s11-2]), so it names the feeder too.
+or at an assembly, as `:port_shape`. An unknown name comes with the names
+the path holds, its inputs' included ([D-516][d-516]).
 
 **A simulation refuses `signal`, `state`, `gather` and `modes` as
 `ServiceLifecycle` while it runs** ([D-488][d-488]). A read from another
@@ -14217,8 +14218,8 @@ selector, a read set or a tap set now. A value read returns a value, and
 Julia's own access walks it. The value reads pair with the selectors,
 `state` with `get_state`, `signal` with `get_output` and the face
 selectors, and `modes` with `get_mode`. Several values in one call, a read set or a
-tap set already in hand, an inner assembly's input face, and reads under a
-shared prefix, which a mount states once, therefore go through `gather`.
+tap set already in hand, and reads under a shared prefix, which a mount
+states once, therefore go through `gather`.
 
 ### 14.5 Boundary zero: an ordinary boundary with authored incoming transitions
 
@@ -14509,7 +14510,7 @@ steps below it). `get_state` and `get_deriv` address a declared state field
 and its derivative (validated against `x_init`/`s_init`), and `get_mode`
 a declared mode field (validated against `m_init`, [D-490][d-490]). `get_output`
 addresses a declared output [port](#g-port) (validated against `y_types`).
-`get_input_face` and `get_output_face` address a [root input](#g-root-input)
+`get_input_face` and `get_output_face` address an input
 [face](#g-face) and an output face (validated against the faces of the level
 the read set is mounted at, the root's when unmounted) ([D-277][d-277]).
 
@@ -15096,8 +15097,10 @@ previous one reached ([§13.3][s13-3], [D-277][d-277]). It then rebases every [s
 closed family of deferred reads) to the root before the selector resolves. A
 path selector's path is joined to the mount (`"vehicle/dynamics"` →
 `"wing/vehicle/dynamics"`). `get_input_face` names an input [face](#g-face) (the name a port wears
-on its [component](#g-component)'s boundary) of the mount level. It follows the [export chain](#g-export-chain) to
-the [root input](#g-root-input) it lands on (the root component's own input face). `get_output_face` names
+on its [component](#g-component)'s boundary) of the mount level. **A read through an input face
+returns the cell its [export chain](#g-export-chain) lands on** ([D-516][d-516]). That cell is a
+[root input](#g-root-input) (the root component's own input face), or the port of the component
+that feeds the face. `get_output_face` names
 an output face of the mount level and reads its producer's port ([D-277][d-277]).
 
 **A refusal spells the selector as authored and names the mount**
@@ -15112,9 +15115,10 @@ mounted at `"wing"`, the input entry `throttle` resolves to root input
 `"wing_throttle"`. An unexported face fails resolution by name, and correctly so
 ([§14.2][s14-2]). An internally wired input (a [scenario
 component](#g-scenario-component) driving the wingman's throttle) is untrimmable
-from outside. Resolution refuses it by name, with the producer that drives it in
-hand, as `ConditionResolution` for a condition entry and as `ReadResolution` for
-a `get_input_face` ([D-277][d-277], [D-427][d-427]). The service compiles the scoped condition and reads,
+from outside. Resolution refuses a condition entry naming it, with the producer
+that drives it in hand, as `ConditionResolution` ([D-427][d-427]). A `get_input_face`
+reads it at that producer's port. Only a tap that would seed it refuses it
+([§14.10][s14-10], [D-516][d-516]). The service compiles the scoped condition and reads,
 and runs the identical loop. It never knows where its paths are mounted.
 
 **A problem never authors the environment** ([D-139][d-139], [D-417][d-417]). The environment is
@@ -15240,6 +15244,10 @@ hybrid formalism), the `u` list against [faces](#g-face), and the `y` list again
 the tap and its tier in hand ([D-197][d-197]). That is the no-silent-zeros rule ([§9.5][s9-5]).
 The discrete tier is frozen ([§8.2][s8-2]), so its only possible partials are zeros. The
 rejection's next-move guidance points at the recorded step-map extension below.
+**A `u` tap whose face a component feeds is rejected at resolution as a
+`TapResolution` with reason `:internally_wired`, the producer in hand** ([D-516][d-516]).
+A seed goes into a root input, the one cell nothing computes, and the export
+chain of a fed face lands on a port instead ([§14.9][s14-9]).
 The lists compile to offsets once, and relocate whole via `at(prefix, taps)`
 ([D-072][d-072]). That compiled writer/reader pair maps the model's stores to
 the state-space vectors, and **a model carries no hand-written state-space
@@ -16820,8 +16828,7 @@ activation):
   but fail-fast at a value read and at `gather` on one selector. The
   read's label where it has one and the selector as authored, the mount path, path and field,
   the leaf address and the offending step, candidates where a list is in
-  hand, the producer for an internally wired face or for an input's name,
-  and a `reason`. On
+  hand, the producer for an input's name, and a `reason`. On
   `:undeclared` the payload names the family searched (`:state_field`,
   `:mode_field`, `:output_port`, or `:signal` at `signal`), its names the
   candidates. On
@@ -16830,12 +16837,11 @@ activation):
   On a leaf-step reason it carries the type the step met.
   The reasons are grouped by what failed:
   - an assembly path, `:assembly_path`;
-  - an undeclared name, `:undeclared`, an input's name under `get_output`
-    or `signal`, `:input_port_not_output` ([D-488][d-488]), or `get_deriv`
+  - an undeclared name, `:undeclared`, an input's name under `get_output`,
+    `:input_port_not_output` ([D-488][d-488], [D-516][d-516]), or `get_deriv`
     on a discrete component, `:discrete_deriv`;
   - a face miss, `:unknown_root_input` at the root and `:no_input_face` at a
-    mount, `:unknown_output_face`, `:input_face_not_output`, or
-    `:internally_wired`;
+    mount, `:unknown_output_face` or `:input_face_not_output`;
   - a step the leaf address cannot take ([D-276][d-276]), `:leaf_syntax`,
     `:no_such_field`, `:opaque_leaf`, `:not_indexable`, `:index_arity` or
     `:index_bounds`;
@@ -16864,6 +16870,8 @@ activation):
   - `:discrete_state`, a discrete store;
   - `:vector_tap`, a leaf that is not a real scalar;
   - `:duplicate_site`, with the earlier tap's label;
+  - `:internally_wired`, a `u` tap whose face a component feeds, with the
+    producer ([D-516][d-516]);
   - `:unseedable`. A seeded tap's leaf is a `Float64` that follows the
     activation scalar ([D-510][d-510]). A leaf of another real type is in hand. For a
     leaf that does not follow the scalar, the type that fixes it and the
@@ -18903,6 +18911,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-512]: log.md#d-512--give-a-tuple-a-kind-marker-of-its-own-carrying-its-length
 [d-513]: log.md#d-513--classify-an-immutable-real-that-is-not-isbits-as-an-opaque-leaf
 [d-514]: log.md#d-514--keep-a-y-taps-read-of-a-real-that-is-an-opaque-leaf
+[d-516]: log.md#d-516--read-the-cell-behind-an-input-face-and-refuse-a-fed-face-only-where-a-tap-seeds-it
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop
