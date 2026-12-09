@@ -34,11 +34,17 @@ function start_workers(n)
     pids
 end
 
-# A worker that died or threw outside the tests fails its file by name.
-function crashed(name, err, seconds)
+# A worker that died or threw outside the tests fails its file by name. A dead
+# worker's exit status tells a crash from an exit of its own, as on a lost
+# link to the driver. The wait is bounded: the link can drop before the process ends.
+function crashed(name, err, process, seconds)
     println("\n", name, ": the worker died or failed outside the tests")
     showerror(stdout, err)
     println()
+    if err isa ProcessExitedException
+        timedwait(() -> process_exited(process), 10.0)
+        println("the worker's process: ", Base.process_status(process))
+    end
     (; name, pass = 0, fail = 0, error = 1, broken = 0, seconds)
 end
 
@@ -58,7 +64,8 @@ function main(names)
             name = popfirst!(queue)
             file_started = time()
             path = tempname()
-            BUSY[pid] = Distributed.worker_from_id(pid).config.process
+            process = Distributed.worker_from_id(pid).config.process
+            BUSY[pid] = process
             result = try
                 remotecall_eval(Main, pid, :(RedstoneTests.run_file($name, $path)))
             catch err
@@ -66,7 +73,7 @@ function main(names)
             end
             delete!(BUSY, pid)
             isfile(path) && (print(read(path, String)); rm(path))
-            result isa Exception && (result = crashed(name, result, time() - file_started))
+            result isa Exception && (result = crashed(name, result, process, time() - file_started))
             push!(results, result)
             # `Distributed` drops a dead worker from `workers()` before its call throws.
             pid ∉ workers() && !isempty(queue) && (pid = only(start_workers(1)))

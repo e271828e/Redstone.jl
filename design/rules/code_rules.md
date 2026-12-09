@@ -291,6 +291,9 @@ frees up: the named files in the order given, or all of `FILES`
 the file completes, then the suite's total and the five slowest files. The
 run exits nonzero if a file failed or errored. A file whose worker died
 counts as one error, by name, and a fresh worker takes the rest of the queue.
+The driver prints the dead process's exit status, `ProcessExited` with its
+code or `ProcessSignaled` with its signal. On Windows a crash exits with its
+NTSTATUS code, and a worker that lost its link to the driver exits with 1.
 
 The suite is the one `RedstoneTests` module in `test/RedstoneTests.jl`: the
 includes, the `import Redstone:` list (`imports.jl`), the file list
