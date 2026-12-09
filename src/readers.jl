@@ -133,8 +133,8 @@ end
 """
     GetInputFace
 
-The [selector](@ref g-selector) that reads one leaf of a
-[root input](@ref g-root-input)'s value back.
+The [selector](@ref g-selector) that reads one leaf of an input
+[face](@ref g-face) through the [root input](@ref g-root-input) behind it.
 
 [`get_input_face`](@ref) returns it, and [`reads`](@ref) labels it in a
 [read set](@ref g-read-set). A selector holds its address as authored. A reader
@@ -307,22 +307,30 @@ get_output(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") =
 """
     get_input_face(leaf::Union{Symbol,AbstractString} = "") -> GetInputFace
 
-Return a [selector](@ref g-selector) that reads one leaf of a
-[root input](@ref g-root-input)'s value back.
+Return a [selector](@ref g-selector) that reads one leaf of an input
+[face](@ref g-face) through the [root input](@ref g-root-input) behind it.
 
-`leaf` is a [leaf address](@ref g-leaf-address) that starts with a
-[face](@ref g-face) name. At the root, the face is a root input. In a
-[read set](@ref g-read-set) mounted below the root with [`at`](@ref), it is an
-input face of the mounted level that reaches a root input. Where that level is a
-[primitive](@ref g-primitive) whose `u_types` is [bare](@ref g-bare-contract),
-the face `u` may be left out. `get_input_face()` reads it whole, and
-`get_input_face(".field")` reads one field of it. A selector is labeled in a read set
+`leaf` is a [leaf address](@ref g-leaf-address) that starts with a face name.
+The selector takes no path, so the face belongs to the level its
+[read set](@ref g-read-set) stands at. Unmounted, that level is the root, and
+the face is a root input. In a read set mounted with [`at`](@ref), it is an
+input face of the mount level, an [assembly](@ref g-assembly) or a
+[primitive](@ref g-primitive). The read follows the
+[export chain](@ref g-export-chain) to the root input the face surfaces as.
+For an aircraft mounted at `wing` whose `throttle` face the root exports as
+`wing_throttle`, `at("wing", reads(t = get_input_face(:throttle)))` reads
+`wing_throttle`.
+
+At a primitive level whose `u_types` is [bare](@ref g-bare-contract), the face
+`u` may be left out. `get_input_face()` then reads the whole input, and
+`get_input_face(".field")` one field of it. A selector is labeled in a read set
 built with [`reads`](@ref).
 
 `get_input_face` resolves against the [signal table](@ref g-signal-table) or a
-published [snapshot](@ref g-snapshot) alike. A face that names no input there is
-refused as `ReadResolution`, and so is an input face a
-[component](@ref g-component) feeds, since only a root input is read back.
+published [snapshot](@ref g-snapshot) alike. A name that is no input face of
+the level is refused as `ReadResolution`. So is a face a
+[component](@ref g-component) feeds, since no root input holds its value, and
+the refusal names that component's port.
 
 See also [`get_output_face`](@ref), [`get_output`](@ref).
 """
@@ -332,20 +340,24 @@ get_input_face(leaf::Union{Symbol,AbstractString} = "") = GetInputFace(_authored
 """
     get_output_face(leaf::Union{Symbol,AbstractString} = "") -> GetOutputFace
 
-Return a [selector](@ref g-selector) that reads one leaf of an exported output
-[face](@ref g-face).
+Return a [selector](@ref g-selector) that reads one leaf of an output
+[face](@ref g-face) from the port that produces it.
 
-`leaf` is a [leaf address](@ref g-leaf-address) that starts with a face name. At
-the root, the face is one the root exports. In a [read set](@ref g-read-set)
-mounted below the root with [`at`](@ref), it is an output face of the mounted
-level. At a [primitive](@ref g-primitive) root the faces are its own
-[ports](@ref g-port), and a [bare](@ref g-bare-contract) one, the port `y`, may
-be left out, as in `get_output_face()` or `get_output_face("[1,2]")`. A selector is labeled in
-a read set built with [`reads`](@ref).
+`leaf` is a [leaf address](@ref g-leaf-address) that starts with a face name.
+The selector takes no path, so the face belongs to the level its
+[read set](@ref g-read-set) stands at. That level is the root, or the mount
+level of a read set mounted with [`at`](@ref). At an
+[assembly](@ref g-assembly), the faces are the ones it exports, and the read
+lands on the primitive's port behind the face. At a
+[primitive](@ref g-primitive), the faces are its own [ports](@ref g-port), and a
+[bare](@ref g-bare-contract) one, the port `y`, may be left out, as in
+`get_output_face()` or `get_output_face("[1,2]")`. A selector is labeled in a
+read set built with [`reads`](@ref).
 
-`get_output_face` is an [integration read](@ref g-inspection-read). It resolves against
-the [signal table](@ref g-signal-table) or a published
-[snapshot](@ref g-snapshot) alike. A name that is no output face there,
+`get_output_face` is an [integration read](@ref g-inspection-read). The name it
+reads keeps its meaning when the component behind the face is replaced. It
+resolves against the [signal table](@ref g-signal-table) or a published
+[snapshot](@ref g-snapshot) alike. A name that is no output face of the level,
 including an input face, is refused as `ReadResolution`.
 
 See also [`get_output`](@ref), [`get_input_face`](@ref).
