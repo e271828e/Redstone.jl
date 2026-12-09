@@ -18,7 +18,9 @@ with its reason. The items sit in each increment's notes, by R17 of
 - thirteen, `20261130_tutorial_chapters/notes_tutorial_chapters.md`,
   section 5;
 - five, `20261201_tutorial_tracker/notes_tutorial_tracker.md`, section 9,
-  items 4 to 8.
+  items 4 to 8;
+- two so far, `20261209_tutorial_review/notes_tutorial_review.md`,
+  section 2, from the second review pass, which is open.
 
 A fix lands as a loose commit or as an increment of its own, and before the
 exported-name audit, since it can add or rename a name.
