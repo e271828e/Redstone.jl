@@ -20,8 +20,14 @@
 #      reported, not errors. After an approved change to the covered set, run
 #      with --rebaseline to regenerate the file.
 #
+# The validity check also runs over every `.jl` file of the source
+# (`sourcefiles` in slugs.jl), for `D-nnn` alone: a comment there may count a
+# matrix's rows, so the retired spelling is not looked for.
+#
 # Usage:  julia design/tools/check_rows.jl [--rebaseline]
 # Exits nonzero if a citation dangles or the spec's coverage shrank.
+
+include(joinpath(@__DIR__, "slugs.jl"))
 
 const DESIGN = normpath(joinpath(@__DIR__, ".."))
 const SPEC = "spec.md"
@@ -95,6 +101,25 @@ function definedrows()
     return rows
 end
 
+"""
+Check the `D-nnn` citations on one line, ranges expanded, adding each to `cited`
+and each that names no entry to `bad`. Returns how many the line holds.
+"""
+function entries!(bad, cited, defined, file, lineno, line)
+    n = 0
+    for g in eachmatch(DGROUP, line)
+        lo = parse(Int, g[1])
+        hi = g[2] === nothing ? lo : parse(Int, g[2])
+        lo <= hi || error("descending range \"$(g.match)\" at $file:$lineno")
+        for r in lo:hi
+            n += 1
+            push!(cited, r)
+            r in defined || push!(bad, (file, lineno, "D-$r"))
+        end
+    end
+    return n
+end
+
 function main(rebaseline::Bool)
     defined = definedrows()
     println("decision log: ", length(defined), " rows (max ", maximum(defined), ")")
@@ -116,16 +141,7 @@ function main(rebaseline::Bool)
                     r in defined || push!(bad, (file, lineno, "row $r"))
                 end
             end
-            for g in eachmatch(DGROUP, line)
-                lo = parse(Int, g[1])
-                hi = g[2] === nothing ? lo : parse(Int, g[2])
-                lo <= hi || error("descending range \"$(g.match)\"")
-                for r in lo:hi
-                    n += 1
-                    push!(cited, r)
-                    r in defined || push!(bad, (file, lineno, "D-$r"))
-                end
-            end
+            n += entries!(bad, cited, defined, file, lineno, line)
         end
         # The per-line pass cannot see a retired spelling split across a line
         # break ("rows\n106–107"); this whole-file pass catches exactly those —
@@ -145,6 +161,15 @@ function main(rebaseline::Bool)
         println("  ", rpad(file, 42), lpad(n, 4), " citations, ",
                 lpad(length(cited), 3), " distinct rows")
     end
+
+    source = sourcefiles(DESIGN)
+    sourcecited = Set{Int}()
+    ns = 0
+    for file in source, (lineno, rawline) in enumerate(eachline(joinpath(DESIGN, file)))
+        ns += entries!(bad, sourcecited, defined, file, lineno, replace(rawline, LINKED => s"\1"))
+    end
+    println("  ", rpad("source, $(length(source)) .jl files", 42), lpad(ns, 4), " citations, ",
+            lpad(length(sourcecited), 3), " distinct rows")
 
     if rebaseline
         write(BASELINE, join(sort(collect(speccited)), "\n") * "\n")

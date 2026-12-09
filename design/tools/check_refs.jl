@@ -2,7 +2,8 @@
 #
 # Cross-reference checker for the framework spec and its companion files.
 #
-# Two checks, both over spec.md and every file in `ROSTER` below:
+# Two checks, both over spec.md and every file in `ROSTER` below, and the first
+# also over every `.jl` file of the source (`sourcefiles` in slugs.jl):
 #
 #   1. Citations — every `§N` / `§N.M` / `§X.N` / `Appendix X` names a heading
 #      that exists in spec.md. Citations inside fenced code blocks, code spans
@@ -127,6 +128,19 @@ function main()
     isempty(dup) || println("  slug suffixes in use: ", dup)
 
     bad = Tuple{String,Int,String,String}[]
+
+    "Check the section citations on one line, returning how many it holds."
+    function cite!(bad, file, lineno, line)
+        n = 0
+        for m in eachmatch(CITATION, line)
+            n += 1
+            id = m[3] !== nothing ? m[3] :
+                 m[2] === nothing ? m[1] : "$(m[1]).$(m[2])"
+            id in numbers || push!(bad, (file, lineno, m.match, "unknown section"))
+        end
+        return n
+    end
+
     ambiguous = Tuple{String,Int,String}[]
     absent = String[]
     tc = ta = tr = 0
@@ -153,12 +167,7 @@ function main()
         infence = false
         for (lineno, line) in enumerate(eachline(path))
             startswith(line, "```") && (infence = !infence)
-            for m in eachmatch(CITATION, line)
-                nc += 1
-                id = m[3] !== nothing ? m[3] :
-                     m[2] === nothing ? m[1] : "$(m[1]).$(m[2])"
-                id in numbers || push!(bad, (file, lineno, m.match, "unknown section"))
-            end
+            nc += cite!(bad, file, lineno, line)
             for m in eachmatch(ANCHOR, line)
                 na += 1
                 dest, slug = m[1], m[2]
@@ -199,6 +208,15 @@ function main()
         println("  ", rpad(file, 42), lpad(nc, 5), " citations ", lpad(na, 5),
                 " anchors ", lpad(nr, 5), " refs")
     end
+    # The source: its section citations alone, since anchors and reference
+    # links are markdown, which a `.jl` file does not use.
+    source = sourcefiles(DESIGN)
+    ns = 0
+    for file in source, (lineno, line) in enumerate(eachline(joinpath(DESIGN, file)))
+        ns += cite!(bad, file, lineno, line)
+    end
+    tc += ns
+    println("  ", rpad("source, $(length(source)) .jl files", 42), lpad(ns, 5), " citations")
     println("total: ", tc, " citations, ", ta, " anchors, ", tr, " reference links")
 
     if !isempty(ambiguous)

@@ -1,7 +1,7 @@
 # Shared heading/slug machinery for the design-doc tooling.
 #
 # `included` by tools/linkify.jl and tools/check_refs.jl so both compute the
-# same anchors. Plain stdlib.
+# same anchors, and by tools/check_rows.jl for `sourcefiles`. Plain stdlib.
 #
 # The slugger reproduces GitHub's: strip markdown formatting, lowercase, drop
 # punctuation and symbols (keeping letters, digits, spaces, `-` and `_`), then
@@ -79,3 +79,22 @@ linktarget(owner, file) =
 "The file a link target found in `file` names, or `file` itself when empty."
 resolve(dest, file) =
     dest == "" ? file : normpath(joinpath(dirname(file), dest))
+
+"""
+    sourcefiles(design) -> Vector{String}
+
+Every `.jl` file under `src/`, `ext/`, `test/` and `examples/`, as a path
+relative to `design`, sorted. Found by walking, so a new source file is checked
+from its first commit. A missing directory is an error, never a skip.
+"""
+function sourcefiles(design)
+    out = String[]
+    for top in ("src", "ext", "test", "examples")
+        root = normpath(joinpath(design, "..", top))
+        isdir(root) || error("no $top/ beside design/")
+        for (dir, _, files) in walkdir(root), f in files
+            endswith(f, ".jl") && push!(out, relpath(joinpath(dir, f), design))
+        end
+    end
+    return sort!(out)
+end

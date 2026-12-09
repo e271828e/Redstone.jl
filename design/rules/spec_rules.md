@@ -170,7 +170,10 @@ flag it for discussion instead of guessing.
   `companions/`: `log.md` and `rules/code_rules.md` are
   both members. `linkify.jl` keeps a third roster, also `ROSTER`, naming the
   files it rewrites besides `spec.md`: `log.md` and the companions. A file checked but not linkified keeps plain citations, as
-  `rules/code_rules.md` and `pending.md` do.
+  `rules/code_rules.md` and `pending.md` do. The `.jl` files under `src/`,
+  `ext/`, `test/` and `examples/` need no registration: both tools find them
+  by walking, `sourcefiles` in `slugs.jl`, and check their `§` and `D-nnn`
+  citations.
 - **`linkify.jl` owns everything after the `<!-- citation link definitions`
   marker** in a file it rewrites. New text, a new log entry included, goes
   before it.

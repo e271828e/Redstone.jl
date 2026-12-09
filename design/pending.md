@@ -12,16 +12,6 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **The citations in the source, checked.** The code map is retired, by the
-  user's ruling of 2026-12-09, on the grounds of
-  `design/reports/20261209_code_map_experiment/report.md`. The citations in
-  the comments of `src/`, `ext/` and `test/` are now the only pointers from
-  the code to the spec and the log, and no tool reads them. `check_refs.jl`
-  and `check_rows.jl` are extended to them, the report's section 6, step 4.
-  Its other steps are done: the facts the code does not show moved to their
-  sites as `8a150c02`, the log entries only the map cited as `4b2847fe`, the
-  first code rule reworded as `9929ac74`, and the map deleted with every
-  mention of it.
 - **The test suite's time and weight.** The rulings, each item's design
   and the open decisions are `design/increments/roadmap_test_suite.md`. The
   figures are the audit's, `design/reports/20261206_test_suite_audit/`.
