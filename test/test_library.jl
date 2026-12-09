@@ -268,8 +268,9 @@ function test_library()
             @test parentmodule(typeof(comp)) === Redstone.Library
             @test isempty(foreign_declarations(comp))
             # A bare input is no root input, so the component builds under the
-            # rig (D-437).
-            @test build(u_types(comp) isa NamedTuple ? comp : fed(comp)) isa Build
+            # rig (D-437). Each gets its `Dual` activation in CI (§9.4, D-280).
+            @test build(u_types(comp) isa NamedTuple ? comp : fed(comp);
+                        activations = (Float64, ProbeDual)) isa Build
         end
     end
 

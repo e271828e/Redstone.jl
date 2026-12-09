@@ -1296,19 +1296,22 @@ requested(value, reason) = Group((; src = Constant(value), stop = StopRequest(re
                                  local_wires = ("src/y" => "stop/u",))
 
 function build_stop_roster()
-    @testset "the layout rosters every `StopFlag` port, aligned with its buffer, with its reason (§9.7, §13.5, D-316)" begin
+    @testset "the layout rosters every `StopFlag` port, aligned with its buffer, with its reason, at every activation (§9.7, §13.5, D-316)" begin
         # Two `StopRequest`s in two subtrees and a direct publisher:
         # build order, each entry at its own offset, their reasons and
-        # the default `""`.
+        # the default `""`. The roster is laid again at each scalar.
         model = Group((; a = requested(true, "a fell"), b = requested(false, "b done"),
                          d = DirectRequester()))
-        layout = activation(build(model), Float64).layout
-        @test [(r.path, r.port, r.reason) for r in layout.requesters] ==
-              [("a/stop", :y, "a fell"), ("b/stop", :y, "b done"), ("d", :halt, "")]
-        for (i, r) in enumerate(layout.requesters)
-            @test layout.addr[(r.path, r.port)].offsets == (i - 1,)
+        model_build = build(model; activations = (Float64, ProbeDual))
+        for T in (Float64, ProbeDual)
+            layout = activation(model_build, T).layout
+            @test [(r.path, r.port, r.reason) for r in layout.requesters] ==
+                  [("a/stop", :y, "a fell"), ("b/stop", :y, "b done"), ("d", :halt, "")]
+            for (i, r) in enumerate(layout.requesters)
+                @test layout.addr[(r.path, r.port)].offsets == (i - 1,)
+            end
+            @test (StopFlag => 3) in layout.sizes
         end
-        @test (StopFlag => 3) in layout.sizes
 
         # The same type at two paths: one entry each, alike but for the path.
         layout = activation(build(Group((; p = DirectRequester(), q = DirectRequester()))), Float64).layout
