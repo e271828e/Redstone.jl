@@ -12,30 +12,6 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **The test suite's time and weight.** The rulings, each item's design
-  and the open decisions are `design/increments/roadmap_test_suite.md`. The
-  figures are the audit's, `design/reports/20261206_test_suite_audit/`.
-  Stage reached: the report is committed as `77ce6e6b`. The parallel
-  runner is landed as `fcc6aa37`, reviewed cold, fixed as `27d236b1`,
-  verified and pushed, and CI passed on Linux and Windows. Its record is
-  `design/increments/20261206_parallel_runner/notes_parallel_runner.md`.
-  The library's split is landed as `e35f7fe1` and `6ddf1699`, with its
-  rulings, checks and figures in the roadmap's item 2. The
-  allocation checks' rework, the roadmap's item 3, is done, from
-  `587981dd` to `eaf5f1bd` under the rulings R14 to R25: every check reads
-  one call through `allocated_bytes`, BenchmarkTools is out of both test
-  environments, and the library's allocation testsets sit in its group
-  files. The gate stands at 13340 since the `Dual` loop, `2cea131b`, and
-  `build` sets its floor. The two decisions that were due are ruled as R27
-  and R28, on the runs of 2026-12-08: a worker's allowance is 3.5 GiB,
-  `e50ea3a9`, and the file bodies take no item. The next push's CI log
-  shows what a fourth worker gains there. The `Dual` sweep stays in place
-  by R29, with the library's components built at `ProbeDual` and the
-  stop-request roster read at every activation, `3dc16ee3`. Its record, with the
-  state a new session needs, is
-  `design/increments/20261209_dual_sweep/notes_dual_sweep.md`. The gate
-  has not run on this tip and runs before the push. Next is pruning file
-  by file, whose open decisions the roadmap lists.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,

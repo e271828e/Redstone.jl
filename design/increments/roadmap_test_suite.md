@@ -1,8 +1,9 @@
 # Roadmap: the test suite's time and weight
 
-What the first bullet of `pending.md`'s work order covers: the rulings, each
-item's design as far as it is settled, and the open decisions. `pending.md`'s
-bullet carries the state. The figures are in
+What the test suite's bullet of `pending.md`'s work order covered: the
+rulings, each item's design as far as it was settled, and the decisions
+left unruled. The arc ran from 2026-12-06 and closed on 2026-12-09, by R30,
+and its bullet is retired. The figures are in
 `../reports/20261206_test_suite_audit/README.md`, cited below as the report,
 and this file repeats only the ones a sentence needs. The report is frozen.
 Where its section 7 and this file differ, this file is the live one.
@@ -11,9 +12,11 @@ Where its section 7 and this file differ, this file is the live one.
 
 The suite stands at 12283 assertions in 840 top-level testsets, and the gate
 takes about 16 minutes. Item 1 brought the gate to about 8, item 2 to
-under 7, and item 3's first commit to under 6. The source is pruned and refactored constantly and the suite is
-not, so the arc has two aims: a shorter gate, and a suite that
-weighs less on each refactor. Neither may cost thoroughness.
+under 7, and item 3's first commit to under 6. At the close it takes 262 s
+at four workers on an idle machine, by the runs of 2026-12-08. The source
+is pruned and refactored constantly and the suite is not, so the arc had
+two aims: a shorter gate, and a suite that weighs less on each refactor.
+Neither may cost thoroughness. The first is met, and R30 drops the second.
 
 The audit measured both. Compilation is 78% of the gate, which runs on one
 core. A fifth of it is compilation charged to the test files' function
@@ -21,7 +24,7 @@ bodies, and another fifth is the allocation checks' sampling. The remaining
 815 testsets cost 0.6 s each on average. Line coverage is saturated at 99.4%
 and cannot tell a redundant test from a needed one.
 
-No target for the gate's time is set.
+No target for the gate's time was set.
 
 ## Ruled on 2026-12-06
 
@@ -306,6 +309,21 @@ or with a list by shape, each a hand-kept list that covers the faults
 someone thought of; the sweep in a test file of its own, which buys
 parallel running alone, about 24 s on the routing table's first row, for
 11 s more work in every run that holds both files.
+
+**R30. Pruning leaves the arc, and the arc closes.** The gate fell from
+960 s to 262 s at four workers, more than the user expected at the audit,
+and by R1 pruning adds nothing to that. What pruning serves is the suite's
+weight on a refactor, which nothing measured. The audit found no sign of
+many redundant tests, and a reading of 29570 lines in 37 files with a
+mutant for each removal is the work of ten to twenty long agents, by an
+estimate and no measurement. R2's bar holds for a removal that a later
+change proposes in passing, and `../rules/code_rules.md` carries it from
+here. The open decisions close unruled. The arc's last gate passed on
+`cb0a4e67`, at 13345 of 13345 in 300 s, with the examples' 344 and the
+docs build. Rejected: a pilot on `test_build.jl`, the file that changes
+most with the source, which is one long agent for a yield nobody can state
+beforehand; a reading of one section's testsets there with no mutants, to
+size that yield first.
 
 ## Item 1: the parallel runner
 
@@ -665,7 +683,8 @@ assertions for each of the 120 models. The gate rose by 960, from 12380 to
 
 ## Item 4: pruning
 
-R2 rules the bar. The classes of candidate, as proposed and not ruled:
+Dropped by R30, with none of it started. R2 rules the bar. The classes of
+candidate, as proposed and not ruled:
 
 - **Duplicate.** Two testsets pin one property through one code path.
 - **Subsumed.** A broad test's assertions imply a narrow one's. The narrow
@@ -683,6 +702,30 @@ R2 rules the bar. The classes of candidate, as proposed and not ruled:
 The mutant for a candidate is the one its increment recorded, found by
 `git blame` on the testset and the increment's folder, or a new one where
 none applies.
+
+**The churn**, which the report's section 8 lists as not measured, was
+read on 2026-12-09 off `git log --no-merges --no-renames --numstat` up to
+2026-12-06. Of 2502 commits, 700 touch `src/` or `ext/`, and 485 of those
+touch `test/`. The lines those 700 delete from each file under `test/`:
+
+| file | commits of the 700 that touch it | lines deleted | lines added |
+|---|---|---|---|
+| `build` | 116 | 1964 | 4520 |
+| `library`, as `test_blocks.jl` until `a12a8e86`, the rename left out | 84 | 1672 | 5351 |
+| `fixtures.jl` | 71 | 1048 | 2957 |
+| `diagnostics` | 187 | 1046 | 2808 |
+| `devices` | 56 | 737 | 2059 |
+| `assembly` | 58 | 735 | 1539 |
+| `trace` | 66 | 694 | 2554 |
+| `discrete` | 63 | 653 | 1489 |
+| `conditions` | 52 | 650 | 1796 |
+| `lifecycle` | 71 | 613 | 1606 |
+| `readers` | 60 | 563 | 1722 |
+
+A deleted line is test text that a source change rewrote, where an added
+line is mostly a new test. By this measure a reading would have started
+at `test_build.jl`. `diagnostics` leads by commits and holds 12 testsets,
+each new kind adding its rows.
 
 The per-line coverage data answers which testsets run a given line. It is
 not in the tree. The report's section 1 gives the two commands that rebuild
@@ -771,7 +814,8 @@ library's eight files where `library` stood. The run took 690 s against
 
 ## Open decisions
 
-Each names the item that needs it ruled.
+R30 closed the arc with all five unruled. Each names the item that needed
+it.
 
 - **A target for the gate's time.** The arc as a whole.
 - **Which items run the pipeline** of `rules/increment_rules.md`. The

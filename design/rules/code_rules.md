@@ -332,6 +332,12 @@ To check a refactor for test loss, compare the suite's own assertion total,
 the driver's `Redstone:` line; `grep -c '@test '` misses the loops that
 multiply them.
 
+A test is removed as redundant only on a mutant: with the test gone,
+another test still goes red on the fault it caught. The removal is its own
+commit, and the commit states the drop in the assertion total. No sweep
+for redundant tests is planned (`design/increments/roadmap_test_suite.md`,
+R2 and R30).
+
 A diagnostic's message text is asserted only in `test_diagnostics.jl`'s
 rendering testset, and the build tests assert kind and payload. A new
 warning-severity kind joins that file's `warning_kinds`.
