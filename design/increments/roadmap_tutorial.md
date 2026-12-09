@@ -186,10 +186,12 @@ too large for one increment, and the example is the part every chapter
 depends on and the part with real unknowns. The cuts are the sequence
 below.
 
-**R17. A rule for friction.** Each increment's notes record what the
-writing found in the API. A small fix lands as its own commit, and
-anything larger goes to the friction review of the API audit in
-`pending.md`. The arc does not stall on API changes.
+**R17. A rule for friction.** What the writing finds in the API goes to
+the friction review's list in `roadmap_api_audit.md`. Until 2026-12-09
+each increment's notes recorded their own, and the list was collated from
+them that day. A small fix lands as its own commit, and anything larger
+waits for the friction review of the API audit in `pending.md`. The arc
+does not stall on API changes.
 
 ## Ruled on 2026-11-18
 
@@ -520,9 +522,8 @@ order or side by side.
    `20261121_tutorial_loose_change/notes_tutorial_loose_change.md`. Its
    record is `20261201_tutorial_tracker/notes_tutorial_tracker.md`.
 
-5. **The closing.** The README's condensed chapters, the cold-agent test
-   of R13, and the friction list collated from the increments' notes for
-   the API audit's friction review. Needs 3.
+5. **The closing.** The README's condensed chapters and the cold-agent
+   test of R13. Needs 3.
 
 ## Risks
 
@@ -658,8 +659,9 @@ the coordinator's guess, and the user confirmed it on the pilot.
 
 ### For the agent
 
-24. **Friction goes to the increment's notes**, by R17, each item with the
-    call that showed it.
+24. **Friction goes to the friction review's list** in
+    `roadmap_api_audit.md`, by R17, each item with the call that showed
+    it.
 25. **The docs build is green** before a page is reported, and every pin
     the page relies on exists in the examples' testset. That build is the
     whole site's. For work on a page,
