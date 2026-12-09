@@ -452,7 +452,8 @@ Each list is mounted (§14.9, D-277). The kind check reads the selector as
 authored and runs before the rebase, and everything after it reads the rebased
 selector: a `get_output_face` in the `y` list is admitted, and seeded, as the
 `get_output` of its producer. A mount chain that fails is reported once, for
-every list that carries it.
+every list that carries it. The rebase in readers.jl adds its own refusals to
+the same error, `:no_input_face` and `:internally_wired` among them (D-277).
 """
 function _resolve_taps(tap_set::Taps, build::Build, ::Type{T}) where {T}
     nominal_act, act = activation(build, Float64), activation(build, T)

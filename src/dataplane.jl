@@ -30,8 +30,9 @@ end
 
 """
 The closed set's one home (§11.8, Appendix C): the union below is built from
-it, `KindCounts` keeps one field per member in its order, and a renderer walks
-it to name a kind no retained value carries.
+it, `KindCounts` keeps one field per member in its order and `_kind` one
+method, both written by hand, and a renderer walks it to name a kind no
+retained value carries.
 """
 const KINDS = (MalformedDatum, OutOfClaimEntry, ClaimedFaceEntry, EntryTypeMismatch,
                ChatteringBudget, FiringBudget, StepFloor, DebtReanchor, UnboundedRun, ThreadBudget,

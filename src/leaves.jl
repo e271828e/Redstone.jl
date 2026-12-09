@@ -128,7 +128,9 @@ end
 
 The dotted name and type of the first opaque leaf the leaf walk over `P` meets,
 or `nothing`, read off a `P` the walk can store. Layout-time only — the root
-input's refusal (D-237, D-507).
+input's refusal (D-237, D-507). Only a function type can sit below the top,
+since a struct holding any other opaque leaf is not isbits and so is opaque
+itself.
 """
 function opaque_position(::Type{P}) where {P}
     leaves = leaf_types(P)

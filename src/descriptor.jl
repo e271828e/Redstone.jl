@@ -307,7 +307,9 @@ end
 # stores whole is opaque, and so is a function type whatever its captures, an
 # `SArray` whose size is left free, and one the walk stores whole, its elements
 # not isbits (D-237, D-433, D-507). A `Real` the walk stores whole, as
-# `BigFloat`, is opaque by the row ahead of the `integer` row (D-513).
+# `BigFloat`, is opaque by the row ahead of the `integer` row (D-513). The
+# `vector` row is the `SArray` cut that an index step of readers.jl's
+# `resolve_leaf` takes, and the two must agree (D-433, D-507).
 function _kind_marker(@nospecialize(face_type::Type))
     face_type <: Bool && return (kind = "boolean",)
     face_type <: Enum && isconcretetype(face_type) &&

@@ -2786,9 +2786,10 @@ _checkpoint_value(d::CheckpointMismatch, value) =
 
 _checkpoint_paths(paths) = isempty(paths) ? "none" : join((_at_path(p) for p in paths), ", ")
 
-# The `:deployment` arms, one per case the walk in `trace.jl` emits: the nine
-# parameters and the two lists carry no path, a schedule row and a rate scope
-# carry theirs, and a scope column rides in `name` behind its prefix.
+# The `:deployment` arms, one per case `_walk_deployment!` in checkpoint.jl
+# emits: the nine parameters and the two lists carry no path, a schedule row and
+# a rate scope carry theirs, and a scope column rides in `name` behind its
+# prefix. The message's "nine" counts that walk's parameters.
 _checkpoint_deployment(d::CheckpointMismatch) =
     isempty(d.path) ?
     (d.name === :schedule ?

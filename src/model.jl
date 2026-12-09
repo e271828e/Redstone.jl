@@ -302,6 +302,10 @@ settled!(::NoHooks) = false  # COV_EXCL_LINE
 # The claim's gate at the top of each model door (D-318): a claimed model
 # refuses every hooks but its simulation's. The `LoopHooks` method (sim.jl)
 # returns `nothing`, so dispatch compiles the check away on the loop's path.
+# The gated doors are `init!`, `overlay!`, `apply!` and `restore!` here,
+# `frame!` in frame.jl and `trim!` in trim.jl. The stepping primitives
+# `evaluate!`, `integrate!`, `boundary!`, `offtick_boundary!` and
+# `boundary_zero!` stay ungated.
 _claimed_gate(model::Model, ::FrameHooks, call::Symbol) =
     (@atomic :acquire model.claimed) && throw(DiagnosticError(ArgumentInvalid(
         call = call, reason = :claimed, argument = :model)))

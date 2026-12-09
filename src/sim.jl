@@ -636,6 +636,8 @@ end
 
 # The model's doors on the simulation, each forwarded to its model (model.jl, D-317).
 phase_bodies(sim::Simulation) = phase_bodies(sim.model)
+# `apply!` takes the model's ungated `_apply_plan!`, since the simulation
+# holds the claim that the model's gate checks (D-318).
 apply!(sim::Simulation, plan::ConditionPlan) = _apply_plan!(sim.model, plan)
 @inline evaluate!(sim::Simulation) = evaluate!(sim.model)
 @inline boundary!(sim::Simulation, tick::Int) = boundary!(sim.model, tick)

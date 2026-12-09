@@ -246,7 +246,7 @@ function bind_schedule(build::Build, Δt_frame, Δt_base, h_max, h_min, proposin
     # The attribution over the constraint pool — every anchor's period and every
     # nonzero offset (§9.1) — computed once, ahead of the branch, and handed to
     # every refusal that names the grid (§9.2, D-187, D-466). The build's trial
-    # binding fits its arithmetic in `Int` (D-465).
+    # binding fits its arithmetic in `Int` (D-465), so the call needs no catch.
     grid = _grid_report(anchors)
 
     # The Δt_base branch is its own premise, and never reads `Δt_frame` (D-484):

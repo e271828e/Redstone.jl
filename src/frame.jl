@@ -114,6 +114,8 @@ function _frame_steps!(model::Model, k::Int, hooks::FrameHooks, fresh::Bool)
     exec, deployment = model.exec, model.deployment
     lattice, rows = deployment.lattice, deployment.schedule.rows
     origin = (k - 1) * lattice.frame
+    # Recomputed at each due boundary and never cached, so a restore, an
+    # overlay or `init!` has nothing to invalidate.
     (due, due_at) = _next_due(rows, lattice.base, origin)
     exec.has_localized && fill!(exec.events.loc_warned, false)   # one report per event per frame
     model.floor_reported = false                                  # one floor report per frame (D-460)

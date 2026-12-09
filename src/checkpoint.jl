@@ -191,7 +191,8 @@ _deployment_diff!(diags::Vector{Diagnostic}, path::String, name::Symbol, expecte
 # covers with every column — the anchor and the rates included, so a rate
 # re-declared through a different anchor at the same tick table is a different
 # deployment. The walk covers exactly what `Deployment`'s and `Schedule`'s `==`
-# compare, so a refusal is never silent.
+# compare, so a refusal is never silent. diagnostics.jl's
+# `_checkpoint_deployment` spells this count, "nine", in its message.
 function _walk_deployment!(diags::Vector{Diagnostic}, recorded::Deployment,
                            target::Deployment)
     for name in (:Δt_base, :Δt_frame, :h_max, :h_min, :algorithm, :localization_tol,

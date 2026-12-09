@@ -15,6 +15,12 @@ import ForwardDiff
 # groups them. The helpers that more than one file calls are here, ahead of the
 # includes.
 
+# Every component here declares a lone state field or mode bare, and a
+# stateless one `nothing` (§8.2, D-438). A side with one port declares it bare,
+# its face `u` or `y` (§13.5, §13.7, D-437). A side with two or more ports stays
+# named. So do the outputs of `Fields` at any count, since its fields name them,
+# and the inputs of `Junction` and the outputs of `Unpack`, `in1` and `out1` at one.
+
 # --- the reset form (§5.3, D-141, D-437) ----------------------------------------
 
 # A component's reset form, `R = true`, names its input side `(u, reset)` and

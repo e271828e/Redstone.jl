@@ -462,7 +462,8 @@ Walk the declared type `P` through the steps (§14.4, D-276, D-507). A `.name`
 step needs an isbits struct or a `NamedTuple` with that field, any static array
 but an `SArray` included, and never enters an opaque leaf; an index step needs
 an `SArray` the walk opens, one index or one per dimension, or a tuple, one
-index, within its size or length.
+index, within its size or length. descriptor.jl's `vector` row reports this
+same cut.
 The chain is the steps as a tuple, which `_location` turns into the place the
 sub-value lives; nothing is checked against a value.
 """
