@@ -1969,7 +1969,7 @@ Base.@kwdef struct ReadResolution <: Diagnostic
     selector::String                         # the selector as authored, or the value read's call
     mount::String = ""                       # the joined mount path it was authored at (D-277)
     reason::Symbol   # :assembly_path|:undeclared|:discrete_deriv|:input_port_not_output|
-                     # :unknown_root_input|:no_input_face|:internally_wired|
+                     # :unknown_root_input|:no_input_face|
                      # :input_face_not_output|:unknown_output_face|
                      # the source rule's (§14.4): :store_selector|:deriv_at_rest|
                      # the leaf address's (§14.4, D-276): :leaf_syntax|:no_such_field|
@@ -1989,7 +1989,7 @@ Base.@kwdef struct ReadResolution <: Diagnostic
     declares::Union{Nothing,Symbol} = nothing  # :state_field | :mode_field | :output_port | :signal | :input_face | :assembly_face
     declared::Any = nothing
     candidates::Vector{Symbol} = Symbol[]
-    producer::Union{Nothing,Tuple{String,Symbol}} = nothing  # :internally_wired, :input_port_not_output — what feeds the input
+    producer::Union{Nothing,Tuple{String,Symbol}} = nothing  # :input_port_not_output — what feeds the input
 end
 path(d::ReadResolution) = d.path
 
@@ -2104,12 +2104,6 @@ function message(d::ReadResolution)
     d.reason === :no_input_face &&
         return _read_message(d, "`$(d.field)` is no input face of $(_at_path(d.mount)) — its " *
                            "input faces are $(_namelist(d.candidates))", "§14.9, D-277")
-    d.reason === :internally_wired &&
-        return _read_message(d, "`$(d.field)` " *
-                           "is fed by $(_at_port(d.producer...)), " *
-                           "so no root input holds it — a mounted " *
-                           "problem or tap set reads and writes its level's faces through the export " *
-                           "chain, and a face the world computes is not free", "§14.9")
     d.reason === :input_face_not_output &&
         return _read_message(d, "`$(d.field)` is an *input* face of $(_at_path(d.mount)) — " *
                            "`get_output_face` reads the output faces a level exports, and an input " *
@@ -2262,7 +2256,7 @@ Base.@kwdef struct TapResolution <: Diagnostic
     selector::String                         # the selector as authored
     mount::String = ""                       # the joined mount path it was authored at (D-277)
     reason::Symbol   # the tap set's (§14.10): :tap_kind|:discrete_state|:vector_tap|:unseedable|
-                     # :duplicate_site
+                     # :duplicate_site|:internally_wired
     tap::Union{Nothing,Symbol} = nothing     # :x | :u | :y
     # Both describe the read as authored, at a mount too. `path` is the mount
     # path joined to the selector's own path, the mount itself for a face
@@ -2277,6 +2271,7 @@ Base.@kwdef struct TapResolution <: Diagnostic
     list::Union{Nothing,Symbol} = nothing          # :tap_kind — the list the selector sat in
     pinning::Vector{Tuple{String,Symbol,Any}} = Tuple{String,Symbol,Any}[]  # :unseedable — (consumer path, its tier, its declared entry)
     duplicate_of::Union{Nothing,Symbol} = nothing  # :duplicate_site — the earlier tap's label
+    producer::Union{Nothing,Tuple{String,Symbol}} = nothing  # :internally_wired — the port that feeds the face (D-516)
 end
 path(d::TapResolution) = d.path
 
@@ -2341,6 +2336,11 @@ function message(d::TapResolution)
         return _read_message(d, "the leaf it names is declared $(d.declared) — a tap is one " *
                            "scalar" * _vector_tap_remedy(d), "§14.10, D-276")
     d.reason === :unseedable && return _read_message(d, _unseedable_clause(d)...)
+    d.reason === :internally_wired &&
+        return _read_message(d, "`$(d.field)` is fed by $(_at_port(d.producer...)), so no " *
+                           "root input holds it — a seed goes into a root input, the one cell " *
+                           "nothing computes, and a face the world computes is not free",
+                           "§14.10, D-516")
     _read_message(d, "it resolves to the site the tap labeled `$(d.duplicate_of)` " *
                 "already seeds — one site is one column, and a second seed there " *
                 "would overwrite the first", "§14.10, D-272")

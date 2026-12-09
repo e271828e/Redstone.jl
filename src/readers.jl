@@ -126,15 +126,15 @@ struct GetOutput
     leaf::Union{Symbol,String}
 end
 
-# Design: §14.4, Appendix B, D-276.
+# Design: §14.4, Appendix B, D-276, D-516.
 # The address is a leaf address that starts with the face name, or headless for
-# a primitive's bare face. It reads back the value of a root input, the source
-# cell the input is.
+# a primitive's bare face. It reads the cell the face's export chain lands on,
+# a root input or the port of the component that feeds the face.
 """
     GetInputFace
 
 The [selector](@ref g-selector) that reads one leaf of an input
-[face](@ref g-face) through the [root input](@ref g-root-input) behind it.
+[face](@ref g-face) from the cell that feeds it.
 
 [`get_input_face`](@ref) returns it, and [`reads`](@ref) labels it in a
 [read set](@ref g-read-set). A selector holds its address as authored. A reader
@@ -303,21 +303,22 @@ See also [`get_state`](@ref), [`get_input_face`](@ref).
 get_output(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") =
     GetOutput(String(path), _authored_leaf(leaf))
 
-# Design: §14.4, §14.9, D-276, D-277.
+# Design: §14.4, §14.9, §14.10, D-276, D-277, D-516.
 """
     get_input_face(leaf::Union{Symbol,AbstractString} = "") -> GetInputFace
 
 Return a [selector](@ref g-selector) that reads one leaf of an input
-[face](@ref g-face) through the [root input](@ref g-root-input) behind it.
+[face](@ref g-face) from the cell that feeds it.
 
 `leaf` is a [leaf address](@ref g-leaf-address) that starts with a face name.
 The selector takes no path, so the face belongs to the level its
 [read set](@ref g-read-set) stands at. Unmounted, that level is the root, and
-the face is a root input. In a read set mounted with [`at`](@ref), it is an
-input face of the mount level, an [assembly](@ref g-assembly) or a
-[primitive](@ref g-primitive). The read follows the
-[export chain](@ref g-export-chain) to the root input the face surfaces as.
-For an aircraft mounted at `wing` whose `throttle` face the root exports as
+the face is a [root input](@ref g-root-input). In a read set mounted with
+[`at`](@ref), it is an input face of the mount level, an
+[assembly](@ref g-assembly) or a [primitive](@ref g-primitive). The read follows
+the [export chain](@ref g-export-chain) to the cell it lands on. That cell is
+the root input the face surfaces as, or the port of the
+[component](@ref g-component) that feeds the face. For an aircraft mounted at `wing` whose `throttle` face the root exports as
 `wing_throttle`, `at("wing", reads(t = get_input_face(:throttle)))` reads
 `wing_throttle`.
 
@@ -328,11 +329,11 @@ built with [`reads`](@ref).
 
 `get_input_face` resolves against the [signal table](@ref g-signal-table) or a
 published [snapshot](@ref g-snapshot) alike. A name that is no input face of
-the level is refused as `ReadResolution`. So is a face a
-[component](@ref g-component) feeds, since no root input holds its value, and
-the refusal names that component's port.
+the level is refused as `ReadResolution`. In the `u` list of a
+[tap set](@ref g-taps), which seeds the cell, a face a component feeds is
+refused as `TapResolution`, since a seed goes into a root input alone.
 
-See also [`get_output_face`](@ref), [`get_output`](@ref).
+See also [`get_output_face`](@ref), [`get_output`](@ref), [`taps`](@ref).
 """
 get_input_face(leaf::Union{Symbol,AbstractString} = "") = GetInputFace(_authored_leaf(leaf))
 
@@ -942,9 +943,10 @@ function _read_shape(selector::GetOutput, build::Build)
 end
 
 # `get_input_face` names an input face of the mount level and follows the export
-# chain to the root input it lands on, the address's steps after that input's
-# name (§14.9, D-277). A face fed by a component is refused with the producer,
-# as a condition's `u` entry is (§14.2).
+# chain to the cell it lands on, the address's steps after that cell's name
+# (§14.9, D-277, D-516). A root input stays a `get_input_face`. A face fed by a
+# component reads as the `get_output` of the feeding port, which linearization's
+# `u` list refuses to seed.
 function _rebase(authored::GetInputFace, label::Union{Nothing,Symbol}, mount::String, level,
                  build::Build, diags::Vector{Diagnostic})
     structure, decls = build.structure, activation(build, Float64).decls
@@ -959,10 +961,8 @@ function _rebase(authored::GetInputFace, label::Union{Nothing,Symbol}, mount::St
                                                isempty(mount) ? :unknown_root_input : :no_input_face;
                                                field = face, candidates = faces)); nothing)
     producer = _face_producer(structure, decls, mount, face)
-    isempty(first(producer)) ||
-        return (push!(diags, _reader_violation(label, authored, mount, :internally_wired;
-                                               field = face, producer = producer)); nothing)
-    MountedRead(label, authored, mount, GetInputFace(last(producer)), face, last(producer), steps)
+    selector = isempty(first(producer)) ? GetInputFace(last(producer)) : GetOutput(producer...)
+    MountedRead(label, authored, mount, selector, face, last(producer), steps)
 end
 
 # `get_output_face` names an output face of the mount level and reads its producer's
@@ -1275,11 +1275,12 @@ _not_a_read_set(@nospecialize(other)) = throw(DiagnosticError(
 
 # The value read `signal` (§11.2, D-488): the cell the table holds at `path`
 # under `name`, looked up exactly among the layout's names there, or a bare
-# output's face `y` where the name is left out (D-437). A value read takes no
-# leaf address, so a string is the name itself, never parsed; the refusal spells
-# the call with the name as given. A path
-# naming no component is `PathResolution`; every other miss is a
-# `ReadResolution` with no label, an input's name refused with what feeds it.
+# output's face `y` where the name is left out (D-437). The name of an input
+# below the root reads the cell its export chain lands on, a root input or the
+# feeding port (D-516). A value read takes no leaf address, so a string is the
+# name itself, never parsed; the refusal spells the call with the name as given.
+# A path naming no component is `PathResolution`; every other miss is a
+# `ReadResolution` with no label, its candidates the path's names, inputs included.
 function signal_addr(build::Build, layout::Layout, path::String, name::Union{Nothing,Symbol,AbstractString})
     refuse_path(:signal, layout.component_paths, path)
     signal_names = sort!(Symbol[last(key) for key in keys(layout.addr) if first(key) == path])
@@ -1295,7 +1296,10 @@ function signal_addr(build::Build, layout::Layout, path::String, name::Union{Not
         return layout.addr[(path, default_name(y_types))]
     end
     signal_name in signal_names && return layout.addr[(path, signal_name)]
-    producer = _face_producer(build.structure, activation(build, Float64).decls, path, signal_name)
-    producer === nothing && refusal(:undeclared; declares = :signal, candidates = signal_names)
-    refusal(:input_port_not_output; producer = producer)
+    decls = activation(build, Float64).decls
+    producer = _face_producer(build.structure, decls, path, signal_name)
+    producer === nothing &&
+        refusal(:undeclared; declares = :signal,
+                candidates = sort!(union(signal_names, _input_faces_at(build.structure, decls, path))))
+    layout.addr[producer]
 end

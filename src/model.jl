@@ -1028,7 +1028,7 @@ warnings(model::Model) = vcat(warnings(model.deployment.build), warnings(model.d
 # §8.6's canonical strings, and an assembly's own path addresses its faces —
 # which resolve to the cells they derive from.
 
-# Design: §7.3, §11.2, §14.4, Appendix B, D-317, D-437, D-440, D-488, D-511.
+# Design: §7.3, §11.2, §14.4, Appendix B, D-317, D-437, D-440, D-488, D-511, D-516.
 # A value read takes no leaf address (D-488). The name is looked up whole among
 # the names the table holds at the path, never parsed (D-511); `signal_addr` in
 # readers.jl resolves it. The simulation's method
@@ -1050,8 +1050,9 @@ root exports, or a primitive root's own ports. A string is the name itself,
 never an address. So `signal(sim, "", "pose")` reads the face `pose`, and
 `signal(sim, "", "pose.q[2]")` is refused as a name the table does not hold. Leave the name out to read a [bare](@ref g-bare-contract) port,
 the port `y`, as in
-`signal(sim, "integrator")`. An input [face](@ref g-face) below the root holds
-no signal of its own.
+`signal(sim, "integrator")`. Below the root, the name of an input
+[face](@ref g-face) reads the cell that feeds it, a root input or the feeding
+component's port.
 
 `signal`, [`state`](@ref) and [`modes`](@ref) are the
 [value reads](@ref g-value-read). Each returns what one home holds, and Julia's
@@ -1067,10 +1068,9 @@ so the read explains a failed `init!` or a failed [frame](@ref g-frame).
 
 A path naming no component is refused as `PathResolution`, with the children of
 the level it stopped at. Any other miss is refused as `ReadResolution`, a name
-the table does not hold there or a name left out where the output
-[contract](@ref g-contract) is named or at an assembly. Below the root, a name
-that is an input of the component is refused with what feeds it, where the
-signal can be read. At the root, a root input reads.
+the path does not hold or a name left out where the output
+[contract](@ref g-contract) is named or at an assembly. The names in hand
+include the path's inputs.
 
 A simulation's `signal(sim, path, name)` reads its model's, and is refused as
 `ServiceLifecycle` while the simulation runs. A published

@@ -451,9 +451,12 @@ its seed would overwrite the first; `y` taps are reads and may repeat.
 Each list is mounted (§14.9, D-277). The kind check reads the selector as
 authored and runs before the rebase, and everything after it reads the rebased
 selector: a `get_output_face` in the `y` list is admitted, and seeded, as the
-`get_output` of its producer. A mount chain that fails is reported once, for
-every list that carries it. The rebase in readers.jl adds its own refusals to
-the same error, `:no_input_face` and `:internally_wired` among them (D-277).
+`get_output` of its producer. A `get_input_face` in the `u` list whose face a
+component feeds arrives as that producer's `get_output` too, and its seeding
+refuses it (D-516). A mount chain
+that fails is reported once, for every list that carries it. The rebase in
+readers.jl adds its own refusals to the same error, `:no_input_face` among
+them (D-277).
 """
 function _resolve_taps(tap_set::Taps, build::Build, ::Type{T}) where {T}
     nominal_act, act = activation(build, Float64), activation(build, T)
@@ -567,6 +570,14 @@ function _seeded_tap(::Val{:u}, entry::CellRead, ::GetInputFace, read::MountedRe
                                 _fixed_part(root_type, _port_type(addr), chain)...))
     nothing
 end
+
+# The `u` list's fed face: its chain lands on the port of the component that
+# feeds it, and a seed goes into a root input alone, so it is refused with that
+# port (D-516).
+_seeded_tap(::Val{:u}, ::CellRead, selector::GetOutput, read::MountedRead, ::Build,
+            ::Activation, diags::Vector{Diagnostic}) =
+    (push!(diags, _tap_violation(read, :internally_wired; producer = (selector.path, read.head)));
+     nothing)
 
 # Where a leaf stops following the scalar, between the root input's declared type
 # `P` and its seeded cell's `S`: the first part along the chain the seeded

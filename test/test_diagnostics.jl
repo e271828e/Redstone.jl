@@ -605,8 +605,6 @@ function diagnostics_kind_set()
             # a mounted read's own (§14.9, D-277)
             ReadResolution(label = :r, selector = "get_input_face(:q)", mount = "a", reason = :no_input_face,
                            path = "a", field = :q, candidates = [:u]),
-            ReadResolution(label = :r, selector = "get_input_face(:u)", mount = "a", reason = :internally_wired,
-                           path = "a", field = :u, producer = ("a/b", :y)),
             ReadResolution(label = :r, selector = "get_output_face(:q)", mount = "a", reason = :unknown_output_face,
                            path = "a", field = :q, candidates = [:y]),
             ReadResolution(label = :r, selector = "get_state(\"b\", :q)", mount = "a", reason = :undeclared,
@@ -655,6 +653,8 @@ function diagnostics_kind_set()
                           pinning = [("a/b", :discrete, Float64)]),
             TapResolution(label = :r2, selector = "get_state(\"a/b\", :q)", reason = :duplicate_site,
                           tap = :x, path = "a/b", duplicate_of = :r),
+            TapResolution(label = :r, selector = "get_input_face(:u)", mount = "a", reason = :internally_wired,
+                          tap = :u, path = "a", field = :u, producer = ("a/b", :y)),
             TapResolution(label = :r, selector = "get_input_face(:q)", reason = :unseedable, tap = :u,
                           field = :q, declared = Int),
             TapResolution(label = :r, selector = "get_input_face(\"gs.h\")", reason = :unseedable,
@@ -1056,12 +1056,11 @@ function diagnostics_kind_set()
         @test message(WireTypeMismatch(path = "a/s", face = :u, declared = Float64,
                                        producer_path = "a/r", producer_port = :y, observed = Bool)) ==
               "`a/s/u` declared Float64, fed from `a/r/y`::Bool"
-        @test endswith(message(ReadResolution(label = :r, selector = "get_input_face()", mount = "p/f",
-                                              reason = :internally_wired, field = :u,
-                                              producer = ("p/g", :y))),
-                       "`u` is fed by `p/g/y`, so no root input holds it — a mounted " *
-                       "problem or tap set reads and writes its level's faces through the export " *
-                       "chain, and a face the world computes is not free (§14.9)")
+        @test message(TapResolution(label = :r, selector = "get_input_face()", mount = "p/f", tap = :u,
+                                    reason = :internally_wired, field = :u, producer = ("p/g", :y))) ==
+              "the read labeled `r` is get_input_face(), mounted at `p/f` (tap `u`), and `u` is fed " *
+              "by `p/g/y`, so no root input holds it — a seed goes into a root input, the one cell " *
+              "nothing computes, and a face the world computes is not free (§14.10, D-516)"
         @test startswith(message(ConditionResolution(path = "p/f", field = :u, reason = :internally_wired,
                                                      producer = ("p/g", :y), origin = "set(u)")),
                          "`p/f`'s input face `u` reaches no root input — it is wired internally, to `p/g/y`, and ")
@@ -1184,7 +1183,7 @@ function diagnostics_kind_set()
               "the read is get_output(\"c\", :u), and `u` is an *input* of `c`, fed by the root " *
               "input `u` — an input holds no signal of its own, so read the one it carries there, " *
               "with `get_input_face(:u)` or `signal(source, \"\", :u)` (§14.4, D-488)"
-        @test endswith(message(ReadResolution(selector = "signal(\"t\", :sig)", reason = :input_port_not_output,
+        @test endswith(message(ReadResolution(selector = "get_output(\"t\", :sig)", reason = :input_port_not_output,
                                               path = "t", field = :sig, producer = ("a/b", :y))),
                        "carries there, with `get_output(\"a/b\", :y)` or `signal(source, \"a/b\", :y)` " *
                        "(§14.4, D-488)")

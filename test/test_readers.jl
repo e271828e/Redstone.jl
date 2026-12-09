@@ -130,9 +130,12 @@ wrapped_parsed() = Group((; inner = parsed_model());
                          output_wires = ("inner/pose" => "pose", "inner/v" => "v"))
 
 # `tri()`'s shape (test_conditions.jl): `trig/sig` is fed by its sibling's
-# `plant/y`, so no root input holds it.
-sibling_fed() = Group((; plant = Plant(), trig = Trigger(0.5));
-                      local_wires = ("plant/y" => "trig/sig",), input_wires = ("u" => "plant/u",))
+# `plant/y`, so no root input holds it. With `q₀ = SVector(0.4, -0.2)` and the
+# root input at 1.0, `plant/y` holds 0.4 and `plant/power` -0.2, so a read
+# shows which cell it reached.
+sibling_fed(; q₀ = SVector(0.0, 0.0)) =
+    Group((; plant = Plant(; q₀), trig = Trigger(0.5));
+          local_wires = ("plant/y" => "trig/sig",), input_wires = ("u" => "plant/u",))
 
 # A tuple port, a `NamedTuple` port and a struct whose leaves mix eltypes, each
 # leaf distinct, for the tuple's index step and a leaf's location among leaves
@@ -572,14 +575,22 @@ function test_readers()
                            parsed_sim.model.exec).b === parsed.b
     end
 
+    @testset "a mounted input face reads the cell its export chain lands on, a root input or the feeding port (§14.9, D-277, D-516)" begin
+        sim = Simulation(sibling_fed(q₀ = SVector(0.4, -0.2)); Δt_frame = 1//10, Δt_base = 1//10)
+        init!(sim, set(u = (u = 1.0,)))
+        for source in (sim, sim.model, latest(sim))
+            @test gather(source, at("trig", reads(s = get_input_face(:sig)))) === (s = 0.4,)
+            @test gather(source, at("plant", reads(u = get_input_face(:u)))) === (u = 1.0,)
+        end
+        # A refusal after the rebase to the feeding port still describes the
+        # read as authored: the mount, the face, never `plant/y`.
+        d = only(diagnostics(failure(() -> gather(sim, at("trig", reads(s = get_input_face("sig[1]")))))))
+        @test d isa ReadResolution && d.reason === :not_indexable && d.mount == "trig" &&
+              d.path == "trig" && d.field === :sig && d.selector == "get_input_face(\"sig[1]\")"
+    end
+
     @testset "a refusal at a mount spells the read as authored and names the mount (§14.9, D-277)" begin
-        # The chain at a mount: a face its sibling feeds reaches no root input and
-        # is refused with the producer, as a condition's `u` entry is (§14.2).
         fed_build = build(sibling_fed())
-        d = only(diagnostics(failure(() ->
-                _compile_reads(at("trig", reads(s = get_input_face(:sig))), fed_build))))
-        @test d isa ReadResolution && d.reason === :internally_wired && d.mount == "trig" &&
-              d.producer == ("plant", :y) && d.field === :sig && d.selector == "get_input_face(:sig)"
         d = only(diagnostics(failure(() ->
                 _compile_reads(at("plant", reads(n = get_input_face(:nope))), fed_build))))
         @test d isa ReadResolution && d.reason === :no_input_face && d.mount == "plant" &&
@@ -613,17 +624,18 @@ function test_readers()
         @test d isa ReadResolution && d.reason === :index_bounds && d.mount == "inner" &&
               d.path == "inner" && d.field === :left_brake
 
-        # Collecting: a bad path, a wired input and an unknown face in one mounted
-        # set are one refusal with three diagnostics, each naming the mount.
+        # Collecting: a bad path, an unknown input face and an unknown output face
+        # in one mounted set are one refusal with three diagnostics, each naming
+        # the mount.
         err = failure(() -> _compile_reads(at("trig", reads(a = get_state("nope", :q),
-                                                            b = get_input_face(:sig),
+                                                            b = get_input_face(:nope),
                                                             c = get_output_face(:nope))), fed_build))
         @test err isa DiagnosticError && length(diagnostics(err)) == 3
         (a, b_, c) = diagnostics(err)
         @test a isa PathResolution && a.reason === :unknown_child && a.segment == "nope" &&
               a.entry == "the read labeled `a`, get_state(\"nope\", :q), mounted at `trig`"
-        @test b_ isa ReadResolution && b_.reason === :internally_wired && b_.mount == "trig" &&
-              b_.producer == ("plant", :y)
+        @test b_ isa ReadResolution && b_.reason === :no_input_face && b_.mount == "trig" &&
+              b_.candidates == [:sig]
         @test c isa ReadResolution && c.reason === :unknown_output_face && c.mount == "trig" &&
               c.candidates == [:on]
     end
@@ -1062,29 +1074,29 @@ function test_gather_by_hand()
         @test_throws MethodError state(model, "plant", :q)
         @test_throws MethodError state(sim, "c", "q[2]")
     end
-    @testset "an input port's name is refused with what feeds it, on every value read and `get_output` (§14.4, D-488)" begin
-        sim = Simulation(sibling_fed(); Δt_frame = 1//10, Δt_base = 1//10)
+    @testset "a value read takes an input's name at the cell that feeds it, and `get_output` refuses it with that cell (§14.4, D-488, D-516)" begin
+        sim = Simulation(sibling_fed(q₀ = SVector(0.4, -0.2)); Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim, set(u = (u = 1.0,)))
-        for read in (() -> signal(sim, "trig", :sig), () -> signal(sim.model, "trig", :sig),
-                     () -> signal(latest(sim), "trig", :sig), () -> gather(sim, get_output("trig", :sig)))
-            d = diagnostic(failure(read))
-            @test (d.reason, d.field, d.producer) == (:input_port_not_output, :sig, ("plant", :y))
-        end
         for source in (sim, sim.model, latest(sim))   # a name given as a string alike
-            d = diagnostic(failure(() -> signal(source, "trig", "sig")))
-            @test (d.reason, d.field, d.producer) == (:input_port_not_output, :sig, ("plant", :y))
-            @test d.selector == "signal(\"trig\", \"sig\")"
+            @test signal(source, "trig", :sig) === 0.4 === signal(source, "trig", "sig")
+            @test signal(source, "plant", :u) === 1.0
         end
+        # An unknown name comes with the path's names, its inputs' included.
+        d = diagnostic(failure(() -> signal(sim, "trig", :nope)))
+        @test (d.reason, d.candidates) == (:undeclared, [:on, :sig])
+        # `get_output` names an output port, so an input's name is refused with its feeder.
+        d = diagnostic(failure(() -> gather(sim, get_output("trig", :sig))))
+        @test (d.reason, d.field, d.producer) == (:input_port_not_output, :sig, ("plant", :y))
         d = diagnostic(failure(() -> gather(sim, get_output("plant", :u))))
         @test (d.reason, d.producer) == (:input_port_not_output, ("", :u))
         d = only(diagnostics(failure(() -> _compile_reads(reads(a = get_output("trig", :sig)),
                                                           sim.model.deployment.build))))
         @test (d.label, d.reason) == (:a, :input_port_not_output)
-        # A root input feeds an input port by name, and a mounted read names the feeder under its mount.
-        d = diagnostic(failure(() -> signal(sim, "plant", :u)))
-        @test (d.reason, d.field, d.producer) == (:input_port_not_output, :u, ("", :u))
-        wrapped = Simulation(Group((; w = sibling_fed()); input_wires = ("u" => "w/u",)); Δt_frame = 1//10, Δt_base = 1//10)
+        # An assembly's input face reads through its chain, and a mounted read names the feeder under its mount.
+        wrapped = Simulation(Group((; w = sibling_fed(q₀ = SVector(0.4, -0.2))); input_wires = ("u" => "w/u",));
+                             Δt_frame = 1//10, Δt_base = 1//10)
         init!(wrapped, set(u = (u = 1.0,)))
+        @test signal(wrapped, "w", :u) === 1.0 && signal(wrapped, "w/trig", :sig) === 0.4
         d = only(diagnostics(failure(() -> gather(wrapped, at("w", reads(a = get_output("trig", :sig)))))))
         @test (d.reason, d.mount, d.producer) == (:input_port_not_output, "w", ("w/plant", :y))
     end

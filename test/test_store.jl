@@ -162,10 +162,12 @@ function store_portless_reads()
         sim = Simulation(root; Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim, set(u = (in = 1.0,)))
         snapshot = latest(sim)
-        for path in ("inner", "sink"), read in (() -> signal(sim, path, :nope), () -> signal(snapshot, path, :nope),
-                                                () -> signal(sim.model, path, :nope))
+        # The names in hand are the path's inputs, which `signal` reads (D-516).
+        for (path, inputs) in (("inner", Symbol[]), ("sink", [:a])),
+                read in (() -> signal(sim, path, :nope), () -> signal(snapshot, path, :nope),
+                         () -> signal(sim.model, path, :nope))
             d = diagnostic(failure(read))
-            @test d isa ReadResolution && d.reason === :undeclared && d.candidates == Symbol[]
+            @test d isa ReadResolution && d.reason === :undeclared && d.candidates == inputs
         end
         # A name left out at a component with no bare output is the shape's refusal.
         @test [(d.reason, d.declares) for d in (diagnostic(failure(() -> signal(sim, path)))

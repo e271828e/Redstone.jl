@@ -602,9 +602,9 @@ struct Snapshot{T,S<:StoreBundle}
     status::FrameworkStatus
 end
 
-# Design: §11.2, §14.4, D-437, D-440, D-488, D-489, D-511.
+# Design: §11.2, §14.4, D-437, D-440, D-488, D-489, D-511, D-516.
 # The snapshot holds the build it was published from, so its reads resolve
-# exactly as on the live table, an input's feeder named included (D-489).
+# exactly as on the live table, an input's name read at its feeder included (D-489).
 """
     signal(snapshot::Snapshot, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) -> Any
 
@@ -615,8 +615,9 @@ Return a [signal](@ref g-signal)'s value in the [snapshot](@ref g-snapshot)'s
 A snapshot carries the whole signal table, [root inputs](@ref g-root-input)
 included. Address a signal exactly as in the live table, by its
 [component](@ref g-component)'s path and a name the table holds there, a
-`Symbol` or a string, matched whole. An input [face](@ref g-face) below the root
-has no address. Leave the name out to read a [bare](@ref g-bare-contract) port,
+`Symbol` or a string, matched whole. Below the root, the name of an input
+[face](@ref g-face) reads the cell that feeds it, a root input or the feeding
+component's port. Leave the name out to read a [bare](@ref g-bare-contract) port,
 the port `y`. An [assembly](@ref g-assembly)'s own path addresses its output
 faces. The empty path addresses the root inputs and the outputs the root
 exports, or a [primitive](@ref g-primitive) root's own ports.
@@ -631,9 +632,7 @@ Nothing in a published snapshot is written again, so the read is safe from any
 task, a running simulation's included.
 
 A path naming no component is refused as `PathResolution`, and any other
-miss as `ReadResolution`, as on the live table. Below the root, an input's
-name is refused with the port or root input that feeds it. At the root, a root
-input reads.
+miss as `ReadResolution`, as on the live table.
 
 A snapshot carries no state, only ports. For a signal's live value, see
 `signal(sim, path, name)` and `signal(model, path, name)`, and for snapshots

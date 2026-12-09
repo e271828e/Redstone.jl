@@ -893,7 +893,7 @@ function test_linearize()
         @test same_linearization(mounted, flat)                  # the labels included
     end
 
-    @testset "the tap refusals at a mount: the pinning meet, the wired face, the kind (§14.10, D-277)" begin
+    @testset "the tap refusals at a mount: the pinning meet, the wired face, the kind (§14.10, D-277, D-516)" begin
         # The meet sees the root input the chain landed on, and the consumer it
         # names is the mount itself.
         sim = Simulation(lin_pinned(); Δt_frame = 1//10)
@@ -902,10 +902,10 @@ function test_linearize()
         @test d isa TapResolution && d.reason === :unseedable && d.mount == "g"
         @test d.field === :τ && d.pinning == [("g", :continuous, Pinned{Float64})]
 
-        # A face fed by a component holds no root input to seed.
+        # A face fed by a component lands on its port, which a seed cannot write.
         d = only(diagnostics(failure(() -> linearize(lin_pend_sim(), at("c", taps(u = (u = get_input_face(:u),)))))))
-        @test d isa ReadResolution && d.reason === :internally_wired && d.mount == "c"
-        @test d.field === :u && d.producer == ("s", :e)
+        @test d isa TapResolution && d.reason === :internally_wired && d.mount == "c" && d.tap === :u
+        @test d.field === :u && d.producer == ("s", :e) && d.selector == "get_input_face(:u)"
 
         # The kind check reads the selector as authored.
         d = only(diagnostics(failure(() -> linearize(lin_pend_sim(), at("c", taps(x = (f = get_output_face(:θ),)))))))
