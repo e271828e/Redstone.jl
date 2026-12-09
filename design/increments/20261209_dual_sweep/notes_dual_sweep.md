@@ -2,7 +2,8 @@
 
 The record of one open decision of `../roadmap_test_suite.md`, and the
 handover of its coordinating session, which passed its context ceiling.
-Written on 2026-12-09 at `a88e45a3`. Nothing here is ruled yet.
+Written on 2026-12-09 at `a88e45a3`, and ruled the same day: the last
+section but one says how.
 
 ## The question
 
@@ -124,7 +125,26 @@ fixture adds `build` for the sweep's count alone, and would add the sweep's
 file in its place. Leaving the sweep where it is, with the library's
 keyword and M14's test, is therefore a fourth option, and the simplest.
 
-## What a ruling then touches
+## Ruled, and landed
+
+The user took the fourth option, as R29 of `../roadmap_test_suite.md`. The
+sweep stays in `test_build.jl` as it is, and D-280 and §9.4 keep their
+wording. `3dc16ee3` lands the two additions:
+
+- `test/test_library.jl`'s library-wide testset builds each listed
+  component with `activations = (Float64, ProbeDual)`. The file keeps its
+  411 assertions.
+- `test/test_build.jl`'s testset on the stop-request roster makes its
+  assertions at `Float64` and at `ProbeDual`. `build` rises by five, to 627.
+  Under M14 it goes red: the build at `ProbeDual` raises an
+  `InternalInvariant`, a `StopFlag` offset with no requester.
+
+`build` and `library` passed with both, at 1038. The gate has not run on
+this tip and runs before the push. Neither patch of this folder was
+applied, and the section below is kept for what it lists, since nothing
+it names changed.
+
+## What a ruling would have touched
 
 - **Docs first, if the policy's wording moves**: §9.4 in `design/spec.md`
   and D-280 in `design/log.md`. Whether D-280 is rewritten in place, as
@@ -158,7 +178,8 @@ keyword and M14's test, is therefore a fourth option, and the simplest.
 - **Scratch on this machine**, all under
   `/Users/miguel/.julia/dev/Redstone.jl-worktrees/`:
   - `dual_sweep`, the prototype's worktree, detached at `8ec15882`, with
-    `cut_with_leaves.patch` applied and `src/` clean;
+    `cut_with_leaves.patch` applied and `src/` clean. It is no longer
+    needed and goes once the arc is pushed;
   - `dual_sweep_probes/`, the agent's logs, of which this folder holds the
     patches, the mutants, the notes and the summaries;
   - `worker_count_probes/`, all committed in `../20261208_worker_count/`;

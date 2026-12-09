@@ -291,6 +291,22 @@ parts, and the split took the gain. No test function is left above about
 length. Rejected: splitting the next largest functions, which the figures
 give no reason to expect a gain from.
 
+**R29. The `Dual` sweep stays where it is.** A census of activations and
+fourteen mutants showed that it earns its 25 s. It is the only activation
+at a scalar other than `Float64` of 94 of its 166 fixtures, and two mutants
+die through one leaf of it alone. Two things land beside it, as `3dc16ee3`. The
+library-wide testset of `test_library.jl` builds each listed component at
+`ProbeDual`, which holds D-280 for the components the repository ships.
+And `test_build.jl`'s testset on the stop-request roster reads it at every
+activation, the test one mutant showed missing. The record is
+`20261209_dual_sweep/notes_dual_sweep.md`. Rejected: the sweep cut down to
+the assemblies and the pinned fixtures by name, which leaves 90 fixtures
+with no `Dual` activation; the same with the two leaves the mutants found,
+or with a list by shape, each a hand-kept list that covers the faults
+someone thought of; the sweep in a test file of its own, which buys
+parallel running alone, about 24 s on the routing table's first row, for
+11 s more work in every run that holds both files.
+
 ## Item 1: the parallel runner
 
 Built, reviewed and pushed on 2026-12-07 as `fcc6aa37` and `27d236b1`. The
@@ -688,7 +704,7 @@ Both had no place in the order until the runs below.
   28 s in a worker of four. Of the 166, seven are assemblies, none with
   more than four leaves, by `20261208_worker_count/sweep_census.jl`. It
   runs no line of `src/` that another testset does not, by the audit's
-  `units.tsv`. Its place is an open decision below.
+  `units.tsv`. R29 leaves it in place.
 
 **What a saving is worth.** The gate's wall time is the larger of two
 bounds: its costliest file with the worker's load before it, and the whole
@@ -761,14 +777,6 @@ Each names the item that needs it ruled.
 - **Which items run the pipeline** of `rules/increment_rules.md`. The
   runner ran it. The split and the allocation rework do not, by R8 and
   R16. Pruning is many small commits. Item 4, before it starts.
-- **The `Dual` sweep's place.** R27 and R28 settled the worker count and
-  the file bodies. For the sweep the user leans to aiming D-280's policy at
-  the shipped components, the library's and the examples', and keeping a
-  named few of the fixtures, the assemblies among them. A prototype and
-  fourteen mutants then showed that the sweep is the only `Dual` activation
-  of 94 of its 166 fixtures, and that two mutants die through one leaf of
-  it alone. The record, with the options, is
-  `20261209_dual_sweep/notes_dual_sweep.md`. Not ruled.
 - **The churn measure.** Item 4.
 - **Who rules on a removal**, one at a time or by file. Item 4.
 - **A cheap subsumed test.** Whether it goes, or only a costly one does.

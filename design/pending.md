@@ -29,11 +29,13 @@ item changes what the spec says, the spec edit is part of the item.
   `build` sets its floor. The two decisions that were due are ruled as R27
   and R28, on the runs of 2026-12-08: a worker's allowance is 3.5 GiB,
   `e50ea3a9`, and the file bodies take no item. The next push's CI log
-  shows what a fourth worker gains there. Next is the `Dual` sweep's place:
-  its prototype and mutants are in, the options await the user's ruling,
-  and the record and the session's handover are
-  `design/increments/20261209_dual_sweep/notes_dual_sweep.md`. Then pruning
-  file by file.
+  shows what a fourth worker gains there. The `Dual` sweep stays in place
+  by R29, with the library's components built at `ProbeDual` and the
+  stop-request roster read at every activation, `3dc16ee3`. Its record, with the
+  state a new session needs, is
+  `design/increments/20261209_dual_sweep/notes_dual_sweep.md`. The gate
+  has not run on this tip and runs before the push. Next is pruning file
+  by file, whose open decisions the roadmap lists.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
