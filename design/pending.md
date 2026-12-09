@@ -19,9 +19,11 @@ item changes what the spec says, the spec edit is part of the item.
   it found the same sites, and the map cost 20k to 30k tokens of context a
   run. The item began as the map's length, finding F7 of
   `design/increments/20261203_named_ports/notes_named_ports.md`. Stage
-  reached: the ruling and the report alone. Nothing is retired, so the map
-  and every rule that names it still stand. The work is the report's
-  section 6, each step proposed before it is made:
+  reached: the first step is done. Twelve agents read the map against the
+  source and found no deviation. The facts the code does not show moved to
+  their sites as `8a150c02`, and the log entries only the map cited as
+  `4b2847fe`. The map and every rule that names it still stand. The work is
+  the report's section 6, each step proposed before it is made:
   - a pass over the map, entry by entry, that moves a fact with no other
     home to a comment at its site, and a cross-file fact to the header of
     the file that owns it;
