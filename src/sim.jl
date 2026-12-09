@@ -2015,9 +2015,10 @@ function _present_residue(residue::Vector{ResidueRecord})
 end
 
 # The loop's hooks (§11.2, §11.4, §13.5, D-317), one per advance and one per
-# `init!`: the top hook is the drain, and the settled hook publishes the
-# boundary, then samples the stop requests off that snapshot. Which request
-# holds is the loop's to read again; the model learns only whether one does.
+# `init!`, `overlay!` and checkpoint restore: the top hook is the drain, and
+# the settled hook publishes the boundary, then samples the stop requests off
+# that snapshot. Which request holds is the loop's to read again; the model
+# learns only whether one does.
 struct LoopHooks{S<:Simulation} <: FrameHooks
     sim::S
     roster::Vector{RosterEntry}     # the run's copy (§11.3)
