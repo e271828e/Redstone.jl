@@ -34,7 +34,9 @@ item changes what the spec says, the spec edit is part of the item.
   rebuild after each chapter, and it goes by `git worktree remove` when
   the pass ends. In the real tree the agent starts one Julia session under
   `--project=docs` as a background task, and it runs
-  `LiveServer.servedocs`, which the docs environment does not list. With
+  `LiveServer.servedocs`, which the docs environment does not list. Its
+  output goes through a pipe to `../Redstone.jl-worktrees/tutorial_watcher.log`,
+  since Julia holds a stream redirected to a file until the process ends. With
   the chapter's name pushed to `ARGS`, it builds that page into
   `docs/build_pages`, serves it and rebuilds it on each save, in 2 s
   against 30 s for a fresh process. The call is
