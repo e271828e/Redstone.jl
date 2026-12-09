@@ -530,7 +530,7 @@ end
 # The `u` list: the root input's cell follows the seeded scalar only when every
 # consumer tolerates it, D-168's meet. A consumer whose entry refuses the walked
 # type is a pinning consumer, build.jl's `pinning_consumers` at this
-# activation's scalar, named with its tier and its declared entry: a continuous
+# activation's scalar (D-468), named with its tier and its declared entry: a continuous
 # one pins by declaration (D-263), a discrete one by tier (§8.2). The entry is
 # named with its `NoFeedthrough` stripped, which has no part in the pinning
 # (§8.2). The face is the root input the mount step landed on, so the meet is

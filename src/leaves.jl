@@ -439,7 +439,7 @@ _pin_hint(::Type{P}, ::Type{V}, ::Type{T}) where {P,V,T} =
     _accepts_wire(P, V, T)
 
 Is a producer declaring `V` a lawful feed for an entry declaring `P`, both
-retyped at activation `T` (§8.2, D-236, D-263)? A concrete entry is `_accepts`,
+retyped at activation `T` (§8.2, D-236, D-263, D-506)? A concrete entry is `_accepts`,
 decided on the type, with a frozen opaque arrival admitted as the producer's
 cell (D-264). An abstract entry has no leaves to walk, so it is decided on
 the whole declaration: `V` as declared, or `V` with every pinned leaf lifted
@@ -511,7 +511,7 @@ end
 
 # The declared shape picks the law. Against a named state a return that is no
 # NamedTuple is the law's first clause failing; a bare state is one arrival,
-# decided at generation like the named fields.
+# decided at generation like the named fields (D-438).
 @generated function flatten_state!(buffer::AbstractVector, offset::Int, value::V,
                                    ::Type{XT}, ::Type{T}, path::String, what::Symbol,
                                    shape::Symbol,

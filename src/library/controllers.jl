@@ -25,7 +25,7 @@ const PID_PARAMETERS = (:Kp, :Ki, :Kd, :τd, :Tt, :u_min, :u_max, :b, :c)
 const PID_INTEGRAL_PARAMETERS = (:Ki, :Tt)
 const PID_DIRECT_PARAMETERS = filter(∉(PID_INTEGRAL_PARAMETERS), PID_PARAMETERS)
 
-# Design: The parent carries what reads the axes alone. That is the axis ports,
+# Design: D-385. The parent carries what reads the axes alone. That is the axis ports,
 # the gate on the integrator's input and the correction's reference. Each family
 # carries its data ports, its parameters and its controllers' stages.
 """
@@ -62,7 +62,7 @@ abstract type AbstractAntiWindupController{Hold, Track} <: AbstractComponent end
 
 # The axis ports in the order `saturation`, `engaged`, `v`, at the code's type,
 # the flag's and the tracking input's. Only the integral law reads them, so each
-# is `NoFeedthrough`.
+# is `NoFeedthrough` (D-500).
 axis_ports(::AbstractAntiWindupController{Hold, Track}, code_type, flag_type, value_type) where {Hold, Track} =
     merge(Hold ? (saturation = NoFeedthrough{code_type}, engaged = NoFeedthrough{flag_type}) : (;),
           Track ? (v = NoFeedthrough{value_type},) : (;))

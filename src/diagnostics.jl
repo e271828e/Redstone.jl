@@ -686,7 +686,7 @@ message(d::DeclarationOnWrongTier) =
     "$(_at_path(d.path)): `$(d.declaration)` is declared in the $(d.found)-tier form, but this " *
     "component's other declarations announce the $(d.announced) tier (§8.2)"
 
-"§8.2, §8.5, §8.6, §14.4, D-046, D-437: a declared name that is no Julia identifier — a child name, a face, a contract or store key, or a field of a value the leaf walk opens."
+"§8.2, §8.5, §8.6, §14.4, D-046, D-437, D-511: a declared name that is no Julia identifier — a child name, a face, a contract or store key, or a field of a value the leaf walk opens."
 Base.@kwdef struct IllegalName <: Diagnostic
     path::String
     site::Symbol                             # :child | :face | :contract | :store | :field
@@ -841,6 +841,7 @@ function message(d::RatesViolation)
     d.reason === :value_vocabulary &&
         return "$(_rates_entry(d)): $(repr(d.value)) — the wrappers are the whole value " *
                "vocabulary; a bare integer or a bare rational is a declaration error (§8.7)"
+    # The time doors' `:range` refusals (D-459, D-465).
     d.reason === :range && d.value isa Absolute &&
         return "$(_rates_entry(d)): no base tick the model's anchors admit counts " *
                "Absolute($(d.value.Δt), $(d.value.τ)) in an `Int` (§9.2)"
@@ -928,7 +929,7 @@ Base.@kwdef struct TransparentContainerUnknown <: Diagnostic
     field::Any                               # what the declaration returns, a `Symbol` or not
     component::String                        # the declaring type, as a string
     candidates::Vector{Symbol}               # the type's `NamedTuple` container fields, the list-in-hand
-    reason::Symbol = :no_container           # :no_container | :tuple, a `Tuple` container named
+    reason::Symbol = :no_container           # :no_container | :tuple, a `Tuple` container named (D-511)
 end
 path(d::TransparentContainerUnknown) = d.path
 message(d::TransparentContainerUnknown) =
@@ -1249,7 +1250,7 @@ message(d::GuardForm) =
     "`Bool`-valued (non-localized) or returns the continuous sign value (localized) " *
     "(§2.3, §10.4)"
 
-"§5.2, §8.2, §13.2: a bundle field a component function destructured that its bundle does not carry, classified against the legal sets, or an input face a `NoFeedthrough` mark withholds from `y_feedthrough`."
+"§5.2, §8.2, §13.2, D-500: a bundle field a component function destructured that its bundle does not carry, classified against the legal sets, or an input face a `NoFeedthrough` mark withholds from `y_feedthrough`."
 Base.@kwdef struct BundleFieldError <: Diagnostic
     path::String
     family::String                           # "y_state" | "y_feedthrough" | "x_deriv" | "s_update" | "guard" | "handler"
@@ -1593,6 +1594,7 @@ function message(d::DeploymentInvalid)
                ", ill-defined over floats (§9.2, §10.5)"
     d.reason === :not_a_quantity &&
         return "`$(d.parameter)` must be an integer or a Rational, got $(d.value)"
+    # A proposing method needs a floor (D-460).
     d.reason === :missing && d.parameter === :h_min &&
         return "an adaptive algorithm needs the step floor: `Simulation(…; h_min = 1//10^6)` " *
                "— a domain rate is not a framework default (§9.2, §10.2)"
@@ -2298,7 +2300,7 @@ const LEAF_REASONS = (:leaf_syntax, :no_such_field, :opaque_leaf, :not_indexable
                       :index_arity, :index_bounds)
 
 # The six leaf-address refusals, one clause each naming the step at fault
-# (§14.4, D-276), for `ReadResolution`; the caller adds its prefix and the
+# (§14.4, D-276, D-510), for `ReadResolution`; the caller adds its prefix and the
 # citation.
 function _leaf_clause(d)
     d.reason === :leaf_syntax &&
@@ -2361,7 +2363,7 @@ _vector_tap_remedy(d::TapResolution) =
 # type: the type that fixes it beside the steps from that type to it, or no step
 # and the root input's type. A pinning consumer on the continuous tier pins by its
 # declared entry, which the author can promote (D-168, D-263); one on the
-# discrete tier pins by tier, with nothing to promote (§8.2, D-272).
+# discrete tier pins by tier, with nothing to promote (§8.2, D-272, D-510).
 function _unseedable_clause(d::TapResolution)
     seed = "a seed is a `Float64` direction written into one slot, and only a " *
            "`Float64` leaf that follows the scalar takes one"
@@ -2469,7 +2471,7 @@ function message(d::TrimProblemInvalid)
     " (§14.7)"
 end
 
-"§14.8: boundary zero fired events at the commit, moving the committed stores off the solved point."
+"§14.8, D-262: boundary zero fired events at the commit, moving the committed stores off the solved point."
 Base.@kwdef struct TrimCommitEvents <: Diagnostic
     events::Vector{Tuple{String,Symbol}}     # component path and event name
 end
@@ -2480,7 +2482,7 @@ message(d::TrimCommitEvents) =
     "fires there moves the committed stores off the solved point, and the committed-state " *
     "residuals are where they actually sit (§14.5, §14.8)"
 
-"§14.8: a converged solve whose committed-state residuals leave the box."
+"§14.8, D-262: a converged solve whose committed-state residuals leave the box."
 Base.@kwdef struct TrimCommitResiduals <: Diagnostic
     residuals::Vector{Tuple{Symbol,Float64,Float64}}   # name, committed value, tolerance
 end
@@ -2554,12 +2556,12 @@ function message(d::ArgumentInvalid)
                "period in seconds, takes `Absolute`, as in `Absolute(1//100)` (§8.7)"
     d.reason === :range && d.call === :Relative &&
         return "`Relative` holds its counts in `Int`, and $(repr(d.value)) is past it (§8.7)"
-    # A declaration door's value that `Rational{Int}` cannot hold finitely.
+    # A declaration door's value that `Rational{Int}` cannot hold finitely (D-459).
     d.reason === :range && d.call === :Absolute &&
         return "`Absolute` holds an exact `Rational{Int}`, and $(repr(d.value)) " *
                "is past `Int` or not finite (§8.7)"
     # The harness writer's two refusals, the checks of a condition's `u` entry
-    # (§11.4, §14.3).
+    # (§11.4, §14.3, D-492).
     d.reason === :unknown_root_input &&
         return "`stage!` writes root inputs, and `$(d.argument)` is no root input face — the " *
                "root's inputs are $(_namelist(d.vocabulary)); nothing of the call is staged (§11.4)"
@@ -2577,6 +2579,7 @@ function message(d::ArgumentInvalid)
         return "live! on a simulation whose input mode is already `:live` — there is no " *
                "recording to drop, and a silent no-op would let a caller believe one was " *
                "attached (§12.7, D-219)"
+    # A service on a `Model` at another scalar (D-319).
     d.reason === :non_nominal &&
         return "`$(d.call)` needs a nominal `Model{Float64}` and this one is " *
                "$(d.value) — " *
@@ -2821,6 +2824,7 @@ _checkpoint_deployment(d::CheckpointMismatch) =
     "through a different anchor at the same tick table is a different deployment (§12.7)"
 
 message(d::CheckpointMismatch) =
+    # A model's checkpoint goes back only at the scalar it was taken at (D-319).
     d.what === :scalar ?
     "the checkpoint was taken on a `Model{$(d.expected)}` and the target is a " *
     "`Model{$(d.found)}` — the scalar is a structural fact of the activation, and a " *

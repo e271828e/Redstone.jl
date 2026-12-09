@@ -860,7 +860,7 @@ function classify_tier(path::String, @nospecialize(comp), diags::Vector{Diagnost
             elseif tier === CONTINUOUS && !_is_marker(P) && _walked_type(Marker, P) === nothing
                 # The wire pass retypes a walked entry at the marker: a bound
                 # among its parameters that refuses the scalar leaves no type to
-                # walk to, and `Pinned` keeps the entry as declared (§8.2).
+                # walk to, and `Pinned` keeps the entry as declared (§8.2, D-506).
                 push!(diags, IllegalPortType(path = path, site = site, name = entry_name,
                                              declared = written, reason = :scalar_bound))
             end

@@ -458,7 +458,7 @@ _supplied_head(declared, letter::Symbol) = is_bare(declared) ? letter : nothing
 """
     resolve_leaf(P, steps) → (chain, leaf_type) | LeafRefusal
 
-Walk the declared type `P` through the steps (§14.4, D-276, D-507). A `.name`
+Walk the declared type `P` through the steps (§14.4, D-276, D-507, D-510). A `.name`
 step needs an isbits struct or a `NamedTuple` with that field, any static array
 but an `SArray` included, and never enters an opaque leaf; an index step needs
 an `SArray` the walk opens, one index or one per dimension, or a tuple, one
@@ -504,7 +504,7 @@ end
     _location(addr::CellAddr, chain) → CellAddr
     _location(offset, P, chain) → (Q, offset)
 
-Where the sub-value a resolved chain lands on lives (§14.4). The build fixes a
+Where the sub-value a resolved chain lands on lives (§14.4, D-510). The build fixes a
 cell's address and the cell's type fixes the slot of each of its leaves, so
 the sub-value of type `Q` has an address of its own in the table: for each leaf
 eltype of `Q`, the cell's offset for it plus the leaves of that eltype the walk

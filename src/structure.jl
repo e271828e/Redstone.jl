@@ -553,7 +553,7 @@ Base.@nospecializeinfer function _walk!(draft::StructureDraft, path::String,
                 tier = classify_tier(path, comp, diags)
                 check_stores(path, comp, diags)
                 check_state_leaves(path, comp, diags)
-                check_store_names(path, comp, diags)
+                check_store_names(path, comp, diags)   # store names are identifiers too (D-511)
                 check_contract_names(path, comp, diags)
             else
                 tier = nothing                      # read no further
@@ -755,7 +755,7 @@ end
 
 # §8.6's two face-name invariants, over the boundary entries the walk already
 # evaluated: a face name is an identifier, and unique across the two
-# declarations.
+# declarations (D-511).
 function _check_face_names(path::String, input_entries, output_entries, diags::Vector{Diagnostic})
     input_names = String[String(face) for (face, _) in input_entries]
     output_names = String[String(face) for (_, face) in output_entries]

@@ -4,8 +4,8 @@
 # --- the junction (§13.7, D-311) -------------------------------------------------
 
 # The names a port parameter stands for, a count's numbered under the prefix
-# and a tuple of names itself. Generated, so a stage body reads a constant
-# tuple, where names built in the body would allocate at every sweep.
+# and a tuple of names itself (D-504). Generated, so a stage body reads a
+# constant tuple, where names built in the body would allocate at every sweep.
 @generated resolve_names(::Val{prefix}, ::Val{P}) where {prefix, P} =
     QuoteNode(P isa Int ? ntuple(i -> Symbol(prefix, i), P) : P)
 
@@ -143,7 +143,7 @@ end
 y_types(::Junction{In, Out}) where {In, Out} = Out
 y_feedthrough(j::Junction, (; u)) = j.f(u...)
 
-# Design: §9.7, §13.7, D-033, D-312, D-437.
+# Design: §9.7, §13.7, D-033, D-266, D-312, D-437.
 # `F` is the function's type, inferred by the constructor, as `Junction`'s fold.
 # The port types are the spelled parameters and are never read off `f` (D-033).
 # A pinned `Y` is the hand-spelled `Freeze` for a struct (§13.7): `f` must

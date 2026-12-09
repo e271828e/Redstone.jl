@@ -11,7 +11,7 @@
 
 # Records and returns `nothing` on its three refusing arms; the call's list
 # carries it. An integer or a `Rational` of any integer type is taken at its
-# value, refused as `:range` where `Rational{Int}` cannot hold it.
+# value, refused as `:range` where `Rational{Int}` cannot hold it (D-459).
 function _exact(name::Symbol, value::Union{Integer,Rational{<:Integer}},
                 diags::Vector{Diagnostic})
     exact = _exact_or_nothing(() -> Rational{Int}(value))
@@ -297,7 +297,7 @@ function bind_schedule(build::Build, Δt_frame, Δt_base, h_max, h_min, proposin
     # rate scopes resolve by the same law, off the timing the fold left them.
     # The law runs in checked `Int`, and a schedule it cannot hold is `nothing`:
     # `Φ₀ < D₀`, so a divisor past `Int` counts a period in base ticks, and so in
-    # units, past it, the lattices' refusal below. `_timing_counts` is the
+    # units, past it, the lattices' refusal below (D-459). `_timing_counts` is the
     # trial binding's law too (structure.jl). A row's `Δt` is the float nearest
     # its exact period `D₀·Δt_base` (D-454), the product of two `Int`s in `Int128`.
     schedule = _exact_or_nothing() do

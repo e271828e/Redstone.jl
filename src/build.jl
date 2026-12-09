@@ -192,7 +192,7 @@ order; the graph stays the builder's scratch. Edges run producer → consumer fo
 every consumed **stage-2** port; consuming a stage-1 port adds no edge, which is
 the whole structural payoff of the split — a stage-1 port takes no input and so
 carries no input dependence (§5.3). A face a `NoFeedthrough` mark withholds
-from `y_feedthrough` adds none either, since stage 2 never receives it (§8.2). A stall is not reported as its residue: the
+from `y_feedthrough` adds none either, since stage 2 never receives it (§8.2, D-500). A stall is not reported as its residue: the
 residue is *decomposed* into one `AlgebraicCycle` per strongly connected cluster
 below (§13.8, D-012), which is why `edges` keeps each dependence's port and face,
 which Kahn itself discards.
@@ -207,7 +207,7 @@ function _outputs(structure::Structure, decls::Vector{Decls}, stage1::Vector)
     edges = [Tuple{Int,Symbol,Symbol}[] for _ in 1:n_components]
     for (ci, entry) in enumerate(structure.components)
         has_stage(y_feedthrough, entry.instance) || continue
-        # A face `y_feedthrough` does not receive adds no dependence (§8.2).
+        # A face `y_feedthrough` does not receive adds no dependence (§8.2, D-500).
         for face in feedthrough_faces(entry.instance, entry.tier)
             (producer_path, producer_port) = terminal_producer(structure, (entry.path, face))
             isempty(producer_path) && continue           # a root input: no producer to wait for
@@ -401,7 +401,7 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
                                          position = position))
             return false
         end
-        # A leaf address names every field the walk opens (§8.2, §14.4).
+        # A leaf address names every field the walk opens (§8.2, §14.4, D-511).
         misnamed = misnamed_position(P)
         if misnamed !== nothing
             position, field_name = misnamed
@@ -1235,7 +1235,7 @@ function probe_stage2(structure::Structure, decls::Vector{Decls},
     products
 end
 
-# The complete state write-back (§9.3): the same predicate for
+# The complete state write-back (§9.3, D-438): the same predicate for
 # `x_projection`'s return and a handler's `x` key, both written to the flat
 # buffer wholesale.
 #
@@ -1356,7 +1356,7 @@ function _check_handler(path, name, returned, decl::Decls, @nospecialize(comp))
                                           event = name))
     if haskey(returned, :m) && :m in stores
         if is_bare(m₀)
-            # A bare mode store is written whole, at its own type exactly.
+            # A bare mode store is written whole, at its own type exactly (D-438).
             typeof(returned.m) === typeof(m₀) ||
                 push!(diags, ConformanceFailure(path = path, what = "$what `m`", event = name,
                                                reason = :field_type, shape = :mode,
@@ -1701,7 +1701,8 @@ end
 # §7.1: `Ẋ` has exactly `X`'s shape at the activation scalar. Checked
 # structurally here so the runtime `flatten!` into the derivative block is safe.
 function _check_derivative(path, ẋ, x, ::Type{T}) where {T}
-    # The declared shape picks the law: a bare state's derivative is one value.
+    # The declared shape picks the law: a bare state's derivative is one value,
+    # and its failure names the field by the letter (D-438).
     is_bare(x) &&
         return _accepts(typeof(x), typeof(ẋ), T) ? Diagnostic[] :
                Diagnostic[ConformanceFailure(path = path, what = "x_deriv",
@@ -1738,6 +1739,7 @@ end
 # walk, no embedding — which makes the store assignment type-stable and the ban
 # on arithmetic over stores enforceable by construction.
 function _check_update(path, s⁺, s)
+    # A bare store's failure names the field by the letter (D-438).
     is_bare(s) &&
         return typeof(s⁺) === typeof(s) ? Diagnostic[] :
                Diagnostic[ConformanceFailure(path = path, what = "s_update",

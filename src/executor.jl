@@ -462,7 +462,7 @@ end
 # §9.5's `m` predicate at the write, decided at generation like the port write.
 # A named store takes a partial write: every written mode exists and keeps its
 # type. A bare store is replaced whole, at its own type exactly. The declared
-# shape decides which, never the return's.
+# shape decides which, never the return's (D-438).
 @generated function _merge_modes!(mstore::Base.RefValue{M}, m, path::String, what::Symbol,
                                   event::Union{Nothing,Symbol}) where {M}
     M <: NamedTuple ||
@@ -570,7 +570,7 @@ end
 # --- the walk -----------------------------------------------------------------
 
 # Mutable so a phase body holds it by reference: a barrier call loads one
-# pointer, where a chunk stored inline would be copied at every call site (§9.7).
+# pointer, where a chunk stored inline would be copied at every call site (§9.7, D-289).
 mutable struct Chunk{E<:Tuple,S,X}
     entries::E
     store::S

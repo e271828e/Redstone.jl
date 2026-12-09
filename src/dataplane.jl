@@ -434,12 +434,12 @@ The harness writer's caller stands at the faulty line, so the two findings
 that are facts of the build, a face that names none of the root inputs and a
 value that does not convert to its root input's declared type, are refused
 there as `ArgumentInvalid` — the two checks of a condition's `u` entry
-(§14.3). A root input off the surface has its value checked before the roster
+(§14.3, D-492). A root input off the surface has its value checked before the roster
 is read (D-494). The refusals are collected over the call and thrown together,
 and nothing of the call is staged or recorded. A face a rostered claim covers
 is a fact of the roster: with a value that converts, it is discarded under
 `ClaimedFaceEntry`, naming the incumbent and carrying the value as written,
-and the rest of the batch stands.
+and the rest of the batch stands (D-044).
 
 The out-of-schema kind discriminates by writer (§11.3, Appendix C). The
 harness writer's caller holds the roster's lock (D-498), so a root input off
