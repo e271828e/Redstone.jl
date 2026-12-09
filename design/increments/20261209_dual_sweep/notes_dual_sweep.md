@@ -111,6 +111,19 @@ options are:
 
 The coordinator recommends the first, with a test for M14's gap.
 
+**What the move buys, probed after the above.** Parallel running and
+nothing else. Alone in a fresh process the sweep takes 36 s, against about
+25 s at the end of `build`, whose earlier testsets compile what it needs.
+So the move adds about 11 s of work to every run that holds both files.
+The gain shows only where `build` is the costliest file and a worker is
+free, which is the routing table's first row: an estimated 105 s against
+129 s, not measured. The gate gains nothing. No row of the table could run
+`build` without the sweep, since every source file that routes to `build`
+is on the path the sweep exercises. The reverse holds for one row: a new
+fixture adds `build` for the sweep's count alone, and would add the sweep's
+file in its place. Leaving the sweep where it is, with the library's
+keyword and M14's test, is therefore a fourth option, and the simplest.
+
 ## What a ruling then touches
 
 - **Docs first, if the policy's wording moves**: §9.4 in `design/spec.md`
