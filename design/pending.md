@@ -12,30 +12,16 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **The code map's retirement.** `design/code_map.md` goes, by the user's
-  ruling of 2026-12-09, with no smaller map in its place. The grounds are
-  `design/reports/20261209_code_map_experiment/report.md`: over 18 plan
-  runs on four cross-file changes, agents with the map and agents without
-  it found the same sites, and the map cost 20k to 30k tokens of context a
-  run. The item began as the map's length, finding F7 of
-  `design/increments/20261203_named_ports/notes_named_ports.md`. Stage
-  reached: the first step is done. Twelve agents read the map against the
-  source and found no deviation. The facts the code does not show moved to
-  their sites as `8a150c02`, and the log entries only the map cited as
-  `4b2847fe`. The map and every rule that names it still stand. The work is
-  the report's section 6, each step proposed before it is made:
-  - a pass over the map, entry by entry, that moves a fact with no other
-    home to a comment at its site, and a cross-file fact to the header of
-    the file that owns it;
-  - the mentions removed from `AGENTS.md`, `rules/code_rules.md`,
-    `rules/spec_rules.md`, `rules/brief_rules.md` and the three tools'
-    rosters, from the report's `no_map_scrub.patch` as a starting point;
-  - the first code rule, "Nothing deviates silently", reworded by the
-    user's ruling, since it names a map entry as a home;
-  - `check_refs.jl` and `check_rows.jl` extended to the citations in the
-    comments of `src/`, `ext/` and `test/`, which no tool reads;
-  - the file deleted, with a line in `AGENTS.md` beside its other history
-    notes.
+- **The citations in the source, checked.** The code map is retired, by the
+  user's ruling of 2026-12-09, on the grounds of
+  `design/reports/20261209_code_map_experiment/report.md`. The citations in
+  the comments of `src/`, `ext/` and `test/` are now the only pointers from
+  the code to the spec and the log, and no tool reads them. `check_refs.jl`
+  and `check_rows.jl` are extended to them, the report's section 6, step 4.
+  Its other steps are done: the facts the code does not show moved to their
+  sites as `8a150c02`, the log entries only the map cited as `4b2847fe`, the
+  first code rule reworded as `9929ac74`, and the map deleted with every
+  mention of it.
 - **The test suite's time and weight.** The rulings, each item's design
   and the open decisions are `design/increments/roadmap_test_suite.md`. The
   figures are the audit's, `design/reports/20261206_test_suite_audit/`.

@@ -167,10 +167,10 @@ flag it for discussion instead of guessing.
 - **A new file registers in both check tools' rosters** — `ROSTER` in
   `check_refs.jl`, `FILES` in `check_rows.jl` — or its citations are silently
   unchecked. Membership is about being checked, never about living in
-  `companions/`: `log.md`, `code_map.md` and `rules/code_rules.md` are
-  all members. `linkify.jl` keeps a third roster, also `ROSTER`, naming the
+  `companions/`: `log.md` and `rules/code_rules.md` are
+  both members. `linkify.jl` keeps a third roster, also `ROSTER`, naming the
   files it rewrites besides `spec.md`: `log.md` and the companions. A file checked but not linkified keeps plain citations, as
-  `code_map.md`, `rules/code_rules.md` and `pending.md` do.
+  `rules/code_rules.md` and `pending.md` do.
 - **`linkify.jl` owns everything after the `<!-- citation link definitions`
   marker** in a file it rewrites. New text, a new log entry included, goes
   before it.

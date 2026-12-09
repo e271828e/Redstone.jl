@@ -57,7 +57,7 @@ const DECISIONS = "log.md"
 
 # Every file rewritten besides `spec.md`. The rewritten-file roster, not the
 # `companions/` taxonomy — `log.md` is a member.
-# `code_map.md`, `rules/code_rules.md` and `pending.md` are deliberately
+# `rules/code_rules.md` and `pending.md` are deliberately
 # absent: they are checked by check_refs.jl and check_rows.jl, but their
 # citations stay plain
 # rather than becoming reference links.

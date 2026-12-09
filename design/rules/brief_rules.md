@@ -13,9 +13,8 @@ below, written to these rules.
 
 ## Routing
 
-- Route the reading: `code_map.md` entries for the files touched, the
-  `pending.md` bullets, spec sections by line range, the authoring caveats
-  that apply, the head of "What is real here". Never say "read the map".
+- Route the reading: the `pending.md` bullets, spec sections by line
+  range, and the authoring caveats that apply.
 - Every number in a brief comes from a probe run as `increment_rules.md`
   says; none is derived from a signature or a roadmap.
 
@@ -150,12 +149,12 @@ mutant that turns it red.>
 runners, the commit, the handoff notes it writes.>
 
 ## Routing
-<The reading per stage: map entries, spec line ranges, pending bullets,
-rules sections.>
+<The reading per stage: spec line ranges, pending bullets, rules
+sections.>
 
 ## Bookkeeping
-<The map entries, the pending bullets retired or added, the inventory
-rows, the docs files, each named.>
+<The pending bullets retired or added, the inventory rows, the docs
+files, each named.>
 
 ## Out of scope
 <What stays out, and where it is recorded.>

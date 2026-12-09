@@ -49,17 +49,16 @@ const DECISIONS = "log.md"
 
 # Every file scanned besides `spec.md`, which the loop below splices on. This
 # is the checked-file roster, not the `companions/` taxonomy: `log.md`,
-# `code_map.md`, `rules/code_rules.md` and `pending.md` are members because
+# `rules/code_rules.md` and `pending.md` are members because
 # their own citations can dangle, and dropping one silently unchecks that
 # whole file.
 # `log.md` is also `DECISIONS` above, in the other role — the anchor pool
 # a link *into* the log resolves against.
 const ROSTER = [DECISIONS,
-                # The code map and the code rules. Checked here and in
+                # The code rules. Checked here and in
                 # check_rows.jl, but deliberately out of linkify.jl's roster,
                 # which rewrites log.md and the companions
                 # besides spec.md: their citations stay plain.
-                "code_map.md",
                 "rules/code_rules.md",
                 "pending.md",
                 "companions/event_visibility_walkthrough.md",

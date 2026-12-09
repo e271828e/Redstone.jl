@@ -30,8 +30,7 @@ const BASELINE = joinpath(@__DIR__, "row_baseline.txt")
 
 const FILES = [SPEC,
                DECISIONS,   # rows cite each other; those pointers dangle too
-               "code_map.md",         # the code map, the code rules
-               "rules/code_rules.md", # and the work order: plain
+               "rules/code_rules.md", # the code rules and the work order: plain
                "pending.md",          # citations, never linkified
                "companions/event_visibility_walkthrough.md",
                "companions/inbound_periphery_walkthrough.md",

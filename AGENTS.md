@@ -15,7 +15,6 @@ spec change obliges the code to conform. Nothing deviates silently.
 | the normative design | `design/spec.md`, read by section through its heading outline, never whole |
 | settled decisions and the alternatives they rejected | `design/log.md`; the log lags the spec, the spec wins, and the latest entry outranks an older one |
 | what the code owes the spec, the work order, open questions, deviations | `design/pending.md`, first bullet next; the state of an open task lives on its bullet, an increment's detail in its notes file |
-| the map of `src/` and `test/` | `design/code_map.md`, read whole before building: about 27k tokens, and a fix often reaches files a topic search would miss |
 | the rules each kind of file is written to | `design/rules/`: `spec_rules.md`, `log_rules.md`, `code_rules.md`, `docstring_rules.md`, `increment_rules.md`, `brief_rules.md` |
 | explanations, walkthroughs, the library inventory | `design/companions/`; the spec wins over them |
 | one folder per unit of work: its brief, notes and prototype patch | `design/increments/`; the live roadmaps sit at its top |
@@ -36,7 +35,9 @@ and the files under `src/library/`, and `test/test_library.jl` into itself
 and a `test_library_<group>.jl` for each, and older records cite the
 unsplit files for all. The library's Structure group became Junctions the
 same day. The stage `y_direct`, which older records name,
-became `y_feedthrough` on 2026-12-02 (D-495). A bare path is this repo's; a path in
+became `y_feedthrough` on 2026-12-02 (D-495). `code_map.md`, which older
+records cite, was retired on 2026-12-09 and its facts moved to comments at
+their sites (`design/reports/20261209_code_map_experiment/`). A bare path is this repo's; a path in
 the inspector repo carries its name as prefix, and the inspector cites this
 repo as `Redstone.jl/design/spec.md`.
 
@@ -68,9 +69,8 @@ never a restatement.
   commit; re-run `linkify.jl` after any move. They also say what an
   unmarked spec sentence settles and what earns an entry; read them before
   ruling by either.
-- `src/` or `test/`: read `design/rules/code_rules.md` whole first, then
-  the `code_map.md` entries for the files touched. The docstring of an
-  exported name: `design/rules/docstring_rules.md`.
+- `src/` or `test/`: read `design/rules/code_rules.md` whole first. The
+  docstring of an exported name: `design/rules/docstring_rules.md`.
 - A brief: `design/rules/brief_rules.md`. An increment:
   `design/rules/increment_rules.md`.
 
