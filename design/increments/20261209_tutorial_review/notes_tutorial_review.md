@@ -19,7 +19,9 @@ are read from the repository's root.
   built in its `docs/build`. Its outputs and figures matched the real
   tree's on all nine chapters, at the start and after each move. It moves by
   `git checkout --detach` and a rebuild after each chapter, and it goes by
-  `git worktree remove` when the pass ends.
+  `git worktree remove` when the pass ends. It also moves when another
+  unit's code lands on master, as it did to `5f12b4d6` on 2026-12-09, so
+  that a chapter's diff shows the pass's edits alone.
 - **The baseline's server.** `python3 -m http.server`, bound to
   `127.0.0.1`, serves that `docs/build` on port 8001, since a browser
   extension may not run on a page opened from disk. It reads the folder
