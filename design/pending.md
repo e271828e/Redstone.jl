@@ -26,36 +26,9 @@ item changes what the spec says, the spec edit is part of the item.
   each chapter closely and runs every block by hand, the notes are
   discussed, and the chapter is edited where they call for it. Stage
   reached: chapter 1's notes are ruled and its changes landed, and the
-  baseline has not moved yet. The rulings and the friction found are in
+  baseline has not moved yet. The workflow, the rulings and the friction
+  found are in
   `design/increments/20261209_tutorial_review/notes_tutorial_review.md`.
-  The pass
-  compares two trees. The baseline is
-  `../Redstone.jl-worktrees/tutorial_baseline`, a worktree detached at
-  `9f860e02` with the root `Manifest.toml` copied in and the whole site
-  built in its `docs/build`. Its outputs and figures matched the real
-  tree's on all nine chapters. `python3 -m http.server`, bound to
-  `127.0.0.1`, serves that folder on port 8001, since a browser extension
-  may not run on a page opened from disk. The baseline moves by
-  `git checkout --detach` and a rebuild after each chapter, and it goes by
-  `git worktree remove` when the pass ends. In the real tree the agent starts one Julia session under
-  `--project=docs` as a background task, and it runs
-  `LiveServer.servedocs`, which the docs environment does not list. Its
-  output goes through a pipe to `../Redstone.jl-worktrees/tutorial_watcher.log`,
-  since Julia holds a stream redirected to a file until the process ends. With
-  the chapter's name pushed to `ARGS`, it builds that page into
-  `docs/build_pages`, serves it and rebuilds it on each save, in 2 s
-  against 30 s for a fresh process. The call is
-  `servedocs(; buildfoldername = "build_pages", skip_files, port = 8000)`,
-  where `skip_files` names `index.md`, `glossary.md` and `descriptor.json`
-  under `docs/src`, since `make.jl` rewrites them on every build and the
-  watcher would take them for edits. An edit is checked three ways: the
-  two built pages side by side in a browser,
-  `design/tools/page_outputs.jl` run on both with its texts diffed, and
-  `git diff` of the chapter's source against the baseline's commit. A
-  page build only warns on a failing block, so the whole site's build runs
-  before each commit, by the roadmap's rule 25. Makie's
-  `Error while freeing scene` in the session's log is the cleanup of an
-  earlier build's figure, not a failed block.
   Increment 5, the closing, is left.
   The plan, the arc's rulings, the open decisions and the rules for the
   pages are `design/increments/roadmap_tutorial.md`; the increments'
