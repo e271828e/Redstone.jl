@@ -2253,9 +2253,7 @@ Base.@kwdef struct UninitializedInputs <: Diagnostic
 end
 message(d::UninitializedInputs) =
     "the condition given to `$(d.op)` covers no value for root input(s) " *
-    "$(_namelist(d.faces)) — root inputs are the one initialized datum with no declared " *
-    "default (§11.3), so an application establishing a complete world authors every one of " *
-    "them; nothing was written (§14.6, D-068)"
+    "$(_namelist(d.faces)); nothing was written (§14.6, D-068)"
 
 "§14.10: a tap the tap set itself refuses, beside the reads' `ReadResolution` values."
 Base.@kwdef struct TapResolution <: Diagnostic

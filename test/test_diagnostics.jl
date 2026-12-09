@@ -1882,7 +1882,7 @@ function diagnostics_kind_set()
             @test all(trait -> occursin("`$trait`", rendered), traits)
         end
 
-        # The remedy form: the shortfall, then the fix, with the list in hand.
+        # The shortfall with the list in hand, and that nothing was written.
         rendered = message(UninitializedInputs(op = :init!, faces = [:u, :e]))
         @test occursin("`init!`", rendered) && occursin("`u`, `e`", rendered)
         @test occursin("nothing was written", rendered)
