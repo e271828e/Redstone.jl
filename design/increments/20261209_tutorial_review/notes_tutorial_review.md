@@ -52,6 +52,15 @@ are read from the repository's root.
   whole site's build runs before each commit, by rule 25 of
   `../roadmap_tutorial.md`.
 
+- **A chapter's image.** By R41 of `../roadmap_tutorial.md` a page shows
+  the inspector's hosted image, linked to its hosted example. An image is
+  drawn at an inspector release only, so a chapter that wants one of
+  another level notes the wish as it closes and carries the link meanwhile,
+  which opens any level of a hosted example by its hash, as in
+  `?example=autopilot_deployment#level=cascade`. One inspector release
+  then draws the gathered images, and each page takes its image line when
+  that release is out.
+
 ## 2. Rulings, by chapter
 
 ### Chapter 1, the aircraft, 2026-12-09
@@ -87,3 +96,33 @@ The user closed the chapter the same day, and the baseline moved to
 The chapter was reopened on 2026-12-10 by R39 to R42 of
 `../roadmap_tutorial.md`, which bring the inspector and the deployment
 into it. Its rulings from 5 on are the reopening's.
+
+#### The reopening's state, 2026-12-10
+
+Neither page is edited. The user takes the Introduction's change and
+chapter 1's passage to a fresh session, to be written there with the user
+and not from a draft.
+
+What the pages can rely on:
+
+- The inspector's v0.1.8 hosts chapter 1's image at
+  `https://e271828e.github.io/RedstoneInspector.jl/img/longitudinal.png`
+  and its example at
+  `https://e271828e.github.io/RedstoneInspector.jl/?example=longitudinal_deployment`.
+  The user approved the six images that day. The example's label reads
+  `Longitudinal`, as a reader's own `inspect(deployment)` labels it.
+- The install block's lines, with the inspector's, were run in a fresh
+  environment on 2026-12-10, at the inspector's v0.1.6
+  (`../../reports/20261210_inspector_in_docs/report.md`, section 3.6).
+- `Deployment(build(Longitudinal()); Δt_frame = 1//100)` prints the frame,
+  `h_max = 1//100`, `RK4()`, four budgets and tolerances that no chapter
+  sets, `steps per frame: 1`, the build's line, `schedule: no rows` and
+  `warnings: none`.
+
+Three facts for the user to weigh when the passage is written:
+
+- The deployment's first line carries four budgets and tolerances that no
+  chapter explains.
+- The image's type reads `RedstoneExamples.Longitudinal`, where the
+  reader's own tab reads `Main.Longitudinal`.
+- The image folds the tree, and a reader's first tab shows it open.
