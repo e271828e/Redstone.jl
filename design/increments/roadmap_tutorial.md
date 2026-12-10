@@ -1,8 +1,8 @@
 # Roadmap: the tutorial
 
 The live roadmap for the tutorial, settled in discussion on 2026-11-17 and
-amended on 2026-11-18, 2026-11-19, 2026-11-27, 2026-11-30, 2026-12-01 and
-2026-12-02. It
+amended on 2026-11-18, 2026-11-19, 2026-11-27, 2026-11-30, 2026-12-01,
+2026-12-02 and 2026-12-10. It
 states the tutorial's aim and arc, names the rulings the discussion
 settled, stages the work in six increments, lists the decisions each
 increment still needs, and holds the draft rules the pages are written to.
@@ -11,7 +11,8 @@ R6 and R10 below in place, and those of 2026-11-19 on increment 2's
 prototype amend rows 1 and 3 of the arc, R2, R12 and the rules for the
 pages. Those of 2026-11-27 on the example's rates and sensing, R25 to
 R28, amend R4 and row 5 of the arc in place, with the numbers the rework
-ruled.
+ruled. Those of 2026-12-10 on the inspector, R39 to R42, amend rows 1, 4,
+6, 7 and 9 of the arc and rule 16 in place.
 Its
 `pending.md` bullet carries the state of the
 work; this file carries the plan. The probes behind the rulings are
@@ -42,15 +43,15 @@ component, so a reader who skipped a chapter imports its end state.
 
 | # | Chapter | The reader builds | Domain idea | Framework features | Evidence shown |
 |---|---|---|---|---|---|
-| 1 | The aircraft | `Longitudinal`, run off trim | five ODEs | continuous primitive, declarations, the primitive as the model's root, a condition, the frame, `run!`, `series` | the phugoid plot |
+| 1 | The aircraft | `Longitudinal`, run off trim | five ODEs | continuous primitive, declarations, the primitive as the model's root, a condition, the frame, the deployment, the inspector's diagram, `run!`, `series` | the phugoid plot |
 | 2 | Trim | the level-flight problem | equilibrium, three unknowns | conditions, `TrimProblem`, the report | the solver within 1% of the hand estimate |
 | 3 | Linearize | the tap set | modes as eigenvalues | taps, `labeled`, exact Jacobians, `h_max`, fixed against adaptive steps | the Jacobian against finite differences, the eigenvalues against chapter 1's period |
-| 4 | A first loop | pitch hold, continuous then discrete | one PID on pitch attitude | `Group`, wires, the path `"plant"`, `at` and `combine`, sample time, the store, the base tick | margins from `A` and `B`, the gap between the tiers |
+| 4 | A first loop | pitch hold, continuous then discrete | one PID on pitch attitude | `Group`, wires, the path `"plant"`, `at` and `combine`, sample time, the store, the base tick, the inspector's diagram | margins from `A` and `B`, the gap between the tiers |
 | 5 | The autopilot | the cascade, actuators, sensing | cascade, actuator, sensor noise | hierarchy, faces, a discrete primitive, the library, three rates as `Relative` multipliers, the base tick, the deployment's schedule, `override`, the inspector's diagram | the altitude step |
-| 6 | Hands on and off | the engage switch, the tracking wires | bumpless engage | `stage!`, `NoFeedthrough`, `UnitDelay` | a bumpless engage |
-| 7 | Approach and touchdown | the ground and a stop request | a descent to the ground | localized event, `StopRequest`, the termination record, a boundary computed by `input_passthrough` through a function of the `Group` | `h = 0` at the stop |
+| 6 | Hands on and off | the engage switch, the tracking wires | bumpless engage | `stage!`, `NoFeedthrough`, `UnitDelay`, the inspector's diagram | a bumpless engage |
+| 7 | Approach and touchdown | the ground and a stop request | a descent to the ground | localized event, `StopRequest`, the termination record, a boundary computed by `input_passthrough` through a function of the `Group`, the inspector's diagram | `h = 0` at the stop |
 | 8 | The flight, again | nothing new in the model | none | trace and replay, checkpoint and restore | a bit-identical replay of the whole flight, a second approach from a checkpoint |
-| 9 | A second controller, optional | the LQR tracker, a new `selection` | multivariable control | the trim and linearize pipeline feeding parameters, vector signals, `Select` over an enum | the eigenvalue match, the airspeed excursion against the cascade's |
+| 9 | A second controller, optional | the LQR tracker, a new `selection` | multivariable control | the trim and linearize pipeline feeding parameters, vector signals, `Select` over an enum, the inspector's diagram | the eigenvalue match, the airspeed excursion against the cascade's |
 
 ## Settled in discussion
 
@@ -454,6 +455,69 @@ the model has no natural ring left and a contrived one teaches less. The
 latch on `engage` keeps `UnitDelay` in row 6. Rejected: keeping the delays,
 which lag the commands by one tick for a loop that is not there.
 
+## Ruled on 2026-12-10, on the inspector
+
+The user's rulings in the second review pass, after chapter 1 closed. They
+bring the inspector from chapter 5 forward to chapter 1, and the deployment
+with it. They amend rows 1, 4, 6, 7 and 9 of the arc and rule 16 in place,
+and they supersede L21 of
+`20261119_tutorial_pages/notes_tutorial_pages.md`. What was probed on the
+way is `../reports/20261210_inspector_in_docs/report.md`.
+
+**R39. The inspector enters in chapter 1 and stays.** Chapters 1, 4 and 5
+give it a section, and chapters 6, 7 and 9 a sentence with the diagram.
+Chapters 2, 3 and 8 build no new model and show none. The reader learns the
+call and the page while the model is one block, and from then on sees each
+model they build. Chapter 5's section no longer introduces the package.
+What each section teaches of the page is its chapter's to rule in the
+pass. Rejected: the inspector in chapter 5 alone, where the tool and a
+tree four levels deep arrive together; and a diagram in every chapter,
+which shows one model three times over.
+
+**R40. Chapter 1 builds the deployment before the simulation.** The page
+writes `Deployment(build(Longitudinal()); Δt_frame = 1//100)`, with one
+clause on `build`, as chapter 5 does. It calls the deployment the built
+model placed on its time grid, and never the compiled model, since the
+specialized code is the `Model`'s. The passage sits in "The root and the
+frame": the deployment, the `inspect` call with its diagram,
+`Simulation(deployment)`, and a sentence on the direct form,
+`Simulation(Longitudinal(); Δt_frame = 1//100)`, which chapters 2 to 4
+keep. A reader who sees a component become a simulation asks what stands
+between the two, and the simulation's summary already prints a deployment
+that the page did not explain. `inspect(deployment)` is then one spelling
+in every chapter. R10 stands: it places the deployment's quantities, and
+the frame is chapter 1's. Chapter 5's "You can make it yourself" becomes a
+reminder. The page does not name `Model`, and whether chapters 2 and 3 do
+is theirs to rule. Rejected: a `Deployment(root; …)` method, new API for
+one line of one chapter, which goes to the friction review as F45;
+`inspect(Longitudinal())`, which draws the build with no frame; and
+`inspect(sim)`, which the inspector keeps for its live session.
+
+**R41. A page shows the diagram as the inspector's hosted image, linked to
+its hosted example.** This is C12's form, of
+`20261130_tutorial_chapters/notes_tutorial_chapters.md`, extended from
+chapter 5 to every chapter of R39. The call stays displayed and not run,
+by R32, and the image is the one output on a page that its build does not
+produce. The inspector's releases host each chapter-end model and its
+image (`RedstoneInspector.jl/design/build_release.md` answer 6), and the
+core's docs build needs nothing from the inspector. Both hosted files can
+lag a chapter until the inspector's next pin bump. The reader's own call
+draws their own model and cannot lag. Rejected: a descriptor written by
+the docs build and read by the hosted page, which that page refuses by its
+rule on addresses, and which would show a local build the published file;
+the inspector's page copied into the docs site, behind a link or in a
+frame, with its image taken by a headless browser in the build, which
+works and ties the docs build to a pinned bundle, a JSON writer and
+Chrome, with the two repos pinning each other; and the link with no image.
+
+**R42. The Introduction installs the inspector and drops the clone's
+paragraph.** The install block gains one line, by address at the
+inspector's `release` branch until both packages register. The paragraph
+on a clone and `--project=docs` goes, since the block serves every reader,
+and L21 is superseded. Checked on 2026-12-10 in a fresh environment: the
+block gives the core's tip and the inspector's v0.1.6, and the two load
+together.
+
 ## Open decisions
 
 Each names the increment that needs it ruled. Increment 1's three are
@@ -545,6 +609,8 @@ order or side by side.
   beside the new functions, so some wiring exists twice for a while.
   Increment 4 removes it.
 - Friction found in the writing may ask for API changes. R17 bounds it.
+- The inspector's hosted examples and images can lag a chapter-end model
+  until its next pin bump. R41 accepts it.
 
 ## The rules for the pages
 
@@ -610,7 +676,8 @@ the coordinator's guess, and the user confirmed it on the pilot.
 ### Output, figures and numbers
 
 16. **Output is real.** It comes from the build and is never typed or
-    trimmed by hand. Code that would print too much prints less.
+    trimmed by hand. Code that would print too much prints less. By R41
+    the inspector's image is the one exception, hosted and not built.
 17. **A number in the prose is one the page's output shows**, rounded. The
     examples' testset pins each number a model produces. A hand result the
     page computes from the parameters is not pinned. A number typed into a

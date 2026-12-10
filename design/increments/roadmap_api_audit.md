@@ -96,6 +96,9 @@ Rates and the deployment:
   that `sensing` and `cascade` share the root's grid. Sources 1b.5, 3.R.
 - **F16.** The discrete pitch hold's deployment lists anchors `A₀` and
   `A₁`, both `1//50`, for one anchor. Source 3.5.
+- **F45.** `Deployment` takes a `Build` alone, where `Model` and
+  `Simulation` take a root too. Chapters 1 and 5 write
+  `Deployment(build(root); …)`. Source P, R40 of `roadmap_tutorial.md`.
 
 Staged writes and stepping:
 
@@ -129,6 +132,9 @@ Printing:
   for `flight_modes(solution, linearization)`. Sources 3.1, 4.6.
 - **F25.** `Checkpoint`, `Trace` and `TerminationRecord` have no compact
   `show`. Source 3.7.
+- **F46.** A `Model` prints as its type, on one long line, where a
+  `Build`, a `Deployment` and a `Simulation` print a summary. Source P,
+  R40 of `roadmap_tutorial.md`.
 
 Checkpoints:
 

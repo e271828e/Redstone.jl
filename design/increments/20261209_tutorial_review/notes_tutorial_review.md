@@ -83,3 +83,7 @@ are read from the repository's root.
 
 The user closed the chapter the same day, and the baseline moved to
 `fa93ee0d`.
+
+The chapter was reopened on 2026-12-10 by R39 to R42 of
+`../roadmap_tutorial.md`, which bring the inspector and the deployment
+into it. Its rulings from 5 on are the reopening's.
