@@ -83,6 +83,10 @@ never a restatement.
   whatever another instruction says. Nothing is pushed unless the user
   asks; check `git log origin/master..HEAD` before assuming. The gate
   passes on the tip before a push (`design/rules/code_rules.md`).
+- A change that breaks the inspector, a major bump of the descriptor's
+  format or a rename of a name it calls, obliges a pin bump there, and each
+  breaking release an inspector release before the announcement
+  (`RedstoneInspector.jl/CONTRIBUTING.md`, "The pin").
 - A loose local fix lands directly as its own small commit: source, test,
   retired bullet; no brief, no ruling.
 - Reports and the increments' records stay untouched until the first
