@@ -1,0 +1,73 @@
+<pathsim.blocks.amplifier.Amplifier object at 0x108d5fe00> in 'connections' but not in 'blocks'!
+STEADYSTATE -> FAILED (evals: 200, iters: 200, runtime: 10.111ms)
+  PID: 3.82e-01
+  DynamicalSystem: 1.11e-16
+
+## a. feedthrough by a Jacobian at t = 0: y = x u in the loop u = 1 + y
+x0=0.0: loops=False y=0.993497 exact=1.000000 u-(1+y)=0.00e+00
+x0=0.1: loops=True y=1.500000 exact=1.500000 u-(1+y)=0.00e+00
+
+## b. an event enabled by another event's action
+RK4: A at [1.0], B at []
+RKDP54: A at [np.float64(1.0)], B at []
+
+## c. two sources on one input port
+ValueError Connection conflict detected
+
+## d. unconnected input, out-of-range integer port, misspelled name, block left out
+unconnected input: output = 0.0
+Constant[4] -> Integrator accepted, state = [0.]
+misspelled: ValueError Port alias 'oot' not defined for Block <pathsim.blocks.sources.Constant object at 0x108e0e9c0>!
+block not listed: runs, its output = 0.0
+
+## e. the clock
+dt=0.001 T=10.0: end=9.999999999999897 off by -1.03e-13, ticks=501 expected=501
+dt=0.1 T=1000.0: end=1000.0000000001588 off by 1.59e-10, ticks=2001 expected=2001
+dt=0.001 T=100.0: end=100.0 off by 0.00e+00, ticks=5001 expected=5001
+
+## f. a reader and a reset at one instant, by order in the block list
+reader first [1. 1. 1.]
+resetter first [0. 0. 0.]
+
+## g. steadystate on a PI loop (issue 242)
+RuntimeError STEADYSTATE -> FAILED (evals: 200, iters: 200, runtime: 10.111ms)
+
+## h. localization: falling ball, crossing at t* = sqrt(2h/g); Down event
+RK4 dt=0.01 adaptive=False: error -1.42e-05 s
+RKDP54 dt=0.01 adaptive=True: error 2.14e-05 s
+RKDP54 dt=None adaptive=True: error 2.05e-05 s
+RKDP54 tolerance=1e-10: error 7.86e-13 s
+
+## h2. fixed step: the state after a reset, when the crossing is inside the step (bounce, dt = 0.1)
+RK4 adaptive=False: bounces=4 energy/initial=3.550600
+RKDP54 adaptive=True: bounces=6 energy/initial=1.000166
+
+## i. Jacobian accuracy: y' = sin(50 x) + x^3 at x = 0.3
+A = -37.71297115413279 exact = -37.714395642941064 rel err = 3.777042649077966e-05
+
+## j. randomness
+RandomNumberGenerator two runs equal: False
+WhiteNoise two runs equal: True
+WhiteNoise two runs equal: False
+
+## k. checkpoint at t = 1, resume to 2, against an unbroken run
+unbroken [0.09663505]  run+run [0.11612834]  restored [-0.12354135]
+
+## l. an algebraic loop u = 1 - 0.5 u
+y = 0.6666666666666666 exact 2/3
+gain -3: y = 0.25 exact 0.25
+
+## m. a nonfinite state
+x' = x^2 past its pole: state [nan] t 2.0000000000000013
+
+## n. a shape error in a block's function
+IndexError index 3 is out of bounds for axis 0 with size 1
+one derivative for two states: ran [0. 0.]
+RK4 ZeroCrossing x(5) = [0.00312006] bounces 64
+RK4 ZeroCrossingDown x(5) = [0.00312006] bounces 64
+RKBS32 ZeroCrossing x(5) = [8.79069279e-05] bounces 433
+RKBS32 ZeroCrossingDown x(5) = [8.79069279e-05] bounces 433
+RKDP54 ZeroCrossing x(5) = [8.41002647e-05] bounces 435
+RKDP54 ZeroCrossingDown x(5) = [8.41002647e-05] bounces 435
+reset to exactly 0: RK4 x(5) = [0.0001635] bounces 185
+reset to exactly 0: RKDP54 x(5) = [-65.27992437] bounces 8

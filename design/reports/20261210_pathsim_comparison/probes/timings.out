@@ -1,0 +1,52 @@
+load at start: { 2.72 7.64 7.44 }
+python 3.12.8 numpy 2.5.5 pathsim 0.33.0
+loops N=   1 blocks=   4 setup=   0.23 ms  per-step=     36.0 us  per-block-step=  8.99 us  x-realtime=  27.80  err=1.9e-12 t_end=9.999999999999897
+loops N=  10 blocks=  31 setup=   0.52 ms  per-step=    248.2 us  per-block-step=  8.01 us  x-realtime=   4.03  err=9.5e-13 t_end=5.000000000000004
+loops N= 100 blocks= 301 setup=   4.94 ms  per-step=   2332.4 us  per-block-step=  7.75 us  x-realtime=   0.43  err=1.2e-12 t_end=1.0000000000000007
+hybrid README loop: per-step=   26.2 us  x(10)=[0.96542978 0.01205842]
+heat n=   10: per-step=    26.2 us  x[0]=0.9090908927
+heat n=  100: per-step=    26.9 us  x[0]=0.9601182448
+heat n=  400: per-step=    30.3 us  x[0]=0.9601182448
+heat n= 2000: per-step=    45.1 us  x[0]=0.9601182448
+vdp mu=1000 T=2000 ESDIRK43:    0.55 s  |x1(T/2)-ref|=4.3e-06
+vdp mu=1000 T=2000 ESDIRK32:    0.78 s  |x1(T/2)-ref|=1.7e-04
+vdp mu=1000 T=2000 GEAR52A:    0.22 s  |x1(T/2)-ref|=6.1e-04
+load 0.30 s
+julia 1.13.4
+loops N=   1 comps=   3 first=  0.96 s rebuild=   0.98 ms per-step=    0.21 us (no log)     0.21 us (log and trace) per-comp-step=  69.1 ns x-realtime=4825 err=1.9e-12
+loops N=  10 comps=  30 first=  0.68 s rebuild=   4.73 ms per-step=    0.32 us (no log)     0.32 us (log and trace) per-comp-step=  10.8 ns x-realtime=3085 err=1.9e-12
+loops N= 100 comps= 300 first=  1.23 s rebuild=  56.88 ms per-step=    1.61 us (no log)     1.98 us (log and trace) per-comp-step=   5.4 ns x-realtime=620 err=1.9e-12
+hybrid README loop: first=0.76 s per-step=0.20 us x(10)=(q = 0.9654297795999609, v = 0.012058421909455224)
+heat n=   10: first=  0.89 s per-step=    0.22 us x[1]=0.9090908927
+heat n=  100: first=  0.98 s per-step=    0.47 us x[1]=0.9601182448
+heat n=  400: first=  2.38 s per-step=    1.31 us x[1]=0.9601182448
+vdp mu=1000 T=2000 BS3 reltol=0.0001: 0.31 s  x1(T/2)=-1.863616124506
+robertson T=40 ESDIRK43: 0.033 s rel err 2.9e-06  ref np.float64(0.7158270687199545)
+robertson T=40 GEAR52A: 0.028 s rel err 6.6e-05  ref np.float64(0.7158270687199545)
+robertson T=1000 ESDIRK43: 0.050 s rel err 1.2e-05  ref np.float64(0.336874530663299)
+robertson T=1000 GEAR52A: 0.039 s rel err 3.0e-04  ref np.float64(0.336874530663299)
+robertson T=10000 ESDIRK43: 0.065 s rel err 8.6e-06  ref np.float64(0.10730042853908123)
+robertson T=10000 GEAR52A: 0.053 s rel err 3.0e-04  ref np.float64(0.10730042853908123)
+PID loop RKCK54 0.017 s
+PID loop ESDIRK43 1.678 s
+PID loop GEAR52A 0.148 s
+deterministic: run [-0.85934936 -0.69917191] run+run equal True restored equal True
+bounce SSPRK22 dt 0.01 energy/initial 1.2661099999999987 n 5
+bounce RK4 dt 0.01 energy/initial 1.2661099999999983 n 5
+bounce RKDP54 dt 0.01 energy/initial 1.0000554492383997 n 6
+default solver: SSPRK22
+robertson T=40 BS3: 0.02 s  a=0.715827036424
+robertson T=1000 BS3: 0.38 s  a=0.336873649596
+robertson T=10000 BS3: 5.47 s  a=0.107292956826
+pathsim fresh 0.67  redstone fresh 1.47
+pathsim fresh 0.67  redstone fresh 1.49
+pathsim fresh 0.68  redstone fresh 1.48
+pathsim fresh 0.69  redstone fresh 1.51
+pathsim fresh 0.67  redstone fresh 1.47
+import pathsim 0.6
+load 0.30 s
+components   30: first 1.04 s, rebuild 0.005 s
+components   33: first 0.69 s, rebuild 0.005 s
+components  300: first 1.23 s, rebuild 0.054 s
+components  900: first 2.82 s, rebuild 0.229 s
+load at end: { 2.07 6.57 7.05 }

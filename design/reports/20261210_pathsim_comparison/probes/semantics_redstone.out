@@ -1,0 +1,43 @@
+
+## a. y = x u in the loop u = 1 + y
+DiagnosticError: 1 diagnostics   AlgebraicCycle: algebraic loop among `p`, `i`: p/y → i/u, i/y → p/u. Break it with a state, a `y_state` port, or a `UnitDelay`, which makes the signal discrete, sampled every base tick and held in between (§5.5). If a member's `y_feedthrough` does not read its input on the loop, mark that input `NoFeedthrough` in `u_types`. If it reads that input only for an output off the loop, split
+
+## b. an event enabled by another event
+(a = true, tb = 1.0)
+
+## c/d. two sources on one input; an input left open; a misspelled port; a component not listed
+DiagnosticError: 1 diagnostics   TwoProducers: `g/u` is fed twice: from `a/y` by local_wires at the root component, entry `"a/y" => "g/u"`, and from `b/y` by local_wires at the root component, entry `"b/y" => "g/u"` — every input takes exactly one connection, across levels included (§6.1)
+DiagnosticError: 1 diagnostics   UnconnectedInput: `g/u` declared Float64 is fed by nothing — every input is fed exactly once, by a local wire or by an `input_wires` chain ending at a root input face (§6.1)
+DiagnosticError: 2 diagnostics   UnknownPort: local_wires at the root component, entry `"a/oot" => "g/u"`: `a/oot` names no `oot` on `a` — its faces are y   UnconnectedInput: `g/u` declared Float64 is fed by nothing — every input is fed exactly once, by a local wire or by an `input_wires` chain ending at a root input face (§6.1)
+DiagnosticError: 1 diagnostics   PathResolution: local_wires at the root component, entry `"a/y" => "g/u"`: `g/u` names no child `g` of the root component — its children are a
+
+## e. the clock
+h=1//1000 T=10.0: end=10.0
+h=1//10 T=1000.0: end=1000.0
+h=1//1000 T=100.0: end=100.0
+
+## h. localization: falling ball, t* = sqrt(2h/g)
+h=1//100: error 6.34268748633815e-11
+h=1//10: error 1.2385954706317648e-8
+bounce h=1//100: bounces 6 energy/initial 1.0000000133602842
+bounce h=1//10: bounces 6 energy/initial 1.000000640240847
+
+## i. Jacobian: sin(50x) + x^3 at 0.3
+A = [-37.714395642941064;;] rel err 0.0
+
+## m. a nonfinite state
+StepError: in the root component, integration of the frame from boundary 102 (t = 1.03):   replay!(sim2, trc; to_boundary = 102) then step!(sim2) reproduces it   cause: NonfiniteState: the root component: state leaf `x` is Inf at t = 1.03, the end of a step in the frame from boundary 102 — the model diverged; replay to 102 and step! to inspect the frame
+
+## n. a shape error
+DiagnosticError: 1 diagnostics   ConformanceFailure: ``: x_deriv returns fields (:a,), state has (:a, :b) — derivative completeness is structural (§7.1)
+
+## o. the ball with restitution 0.5 whose handler writes x = 0 exactly (zeno.jl has the abs(x) form)
+x (x = -65.56223530288594, v = -35.86547440300227) n (n = 7,)
+strict=false RK4 x(5) = 2.227063397831066e-6 bounces 1589 warnings 0
+strict=false BS3 x(5) = 0.0003697281690360751 bounces 1519 warnings 0
+strict=true RK4 x(5) = 2.227063397831066e-6 bounces 1589 warnings 0
+strict=true BS3 x(5) = 0.0003697281690360751 bounces 1519 warnings 0
+unbroken 0.050509708282588855 restored 0.050509708282588855 equal true
+replayed equal true
+true (x = 0.99999999999912, xi = 0.499999999998598) 5
+0.99999999999912 0.499999999998598
