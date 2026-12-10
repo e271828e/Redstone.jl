@@ -28,9 +28,10 @@ item changes what the spec says, the spec edit is part of the item.
   reached: chapter 1 was closed and is reopened by R39 to R42 of the
   roadmap, which bring the inspector and the deployment into it, and the
   baseline stands at `5f12b4d6`. The Introduction and chapter 1's passage
-  are next. The chapter's image and link wait for the inspector's v0.1.7,
-  the first bullet of `RedstoneInspector.jl/design/pending.md`, and
-  chapter 2 follows. The workflow and the rulings are in
+  are next. The inspector's v0.1.7 hosts the six models and their images,
+  and the chapter's image and link wait for the user's look at them, the
+  first bullet of `RedstoneInspector.jl/design/pending.md`. Chapter 2
+  follows. The workflow and the rulings are in
   `design/increments/20261209_tutorial_review/notes_tutorial_review.md`,
   and the friction found goes to the list of
   `design/increments/roadmap_api_audit.md`.
