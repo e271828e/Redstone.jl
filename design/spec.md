@@ -8628,7 +8628,8 @@ Every cell is reachable, because the table is public throughout
 A binding chooses its side ([D-129][d-129]). A deep path is an *inspection* read. It
 makes zero promises, gives free access, and is right for looking at *this*
 build. A face of the root itself, spelled `get_input("", name)` or
-`get_output("", name)` ([§14.4][s14-4]), is an *integration* read. It is named, curated and meaning-stable under substitution,
+`get_output("", name)` ([§14.4][s14-4]), is an *integration* read. It is
+named, curated and meaning-stable under substitution,
 and right for consumers that outlive the build they were configured against.
 What makes a face meaning-stable is writer-independent semantics ([§11.4][s11-4], [D-045][d-045]).
 
@@ -15258,7 +15259,7 @@ rejection's next-move guidance points at the recorded step-map extension below.
 **A `u` tap whose input a component feeds is rejected at resolution as a
 `TapResolution` with reason `:internally_wired`, the producer in hand** ([D-516][d-516]).
 A seed goes into a root input, the one cell nothing computes, and the export
-chain of a fed face lands on a port instead ([§14.9][s14-9]).
+chain of a fed input lands on a port instead ([§14.9][s14-9]).
 The lists compile to offsets once, and relocate whole via `at(prefix, taps)`
 ([D-072][d-072]). That compiled writer/reader pair maps the model's stores to
 the state-space vectors, and **a model carries no hand-written state-space

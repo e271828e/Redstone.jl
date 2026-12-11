@@ -254,7 +254,52 @@ outside the tree.
 
 No survivor is known or accepted in advance.
 
-## 11. State and scratch
+## 11. The review's record
+
+An independent high-tier agent reviewed `0a36bbac` cold on 2026-12-11, in
+its own worktree at `292d3080`. It found no wrong behavior.
+
+Its checks: the gate on Julia 1.13.4, the floor, at 13399 assertions, all
+passed; the examples' tests at 344 of 344; the Documenter build of the
+whole site, with the peer session's `c4da0932` in, exit 0; the table
+rebase cell by cell against `signal`; `series`, `gather` and linearization
+by path and under a mount; the rename redone with its own regex and
+diffed against the commit; and every kept `get_output` site reading the
+same address key as before.
+
+The findings, and what became of each:
+
+| Finding | Outcome |
+|---|---|
+| F1. Nothing pinned that `get_input` in the `y` list is refused. It predates the increment. | `da30dca9` adds the tap `g` to the collecting testset of `test_linearize.jl`. |
+| F2. The `:port_shape` message for an assembly's input face was never rendered. | `da30dca9` adds the rendering assert in `test_diagnostics.jl`. |
+| F3, F4, F5. Three stale comments: "six selectors", "a face selector", and the integration read given to `get_output` alone in `src/readers.jl`. | Fixed in `da30dca9`. |
+| F6. §11.2 spelled the integration read as `get_output("", name)` alone. | The docs commit `420ff8d4` names both selectors. |
+| F7. §14.10, Appendix C and the `:internally_wired` message call a fed tap's input a face, which is wrong at a primitive. | `420ff8d4` says "input" in the spec. The message stays with F49. |
+| F8. A wrong-side refusal can propose a read whose leaf step then fails. | No fix. The step's own refusal follows. |
+| F9. "They are none" at an assembly with no faces on a side. It predates the increment. | No fix. |
+| F10. One line of `get_input`'s docstring ran to 106 characters. | Rewrapped in `da30dca9`. |
+
+The mutants. The builder's eighteen all went red under the reviewer's own
+runs. Of the reviewer's ten, seven went red. X4, the `y` list widened to
+take `get_input`, and X6, the assembly branch of the `:port_shape` message
+narrowed to the output side, survived and are F1 and F2. After the fix the
+fixer ran both red, X4 on `linearize` with one failure and two errors, X6
+on `diagnostics` with one failure.
+
+One survivor is accepted. X3 gives a wrong-side refusal a `declares`, and
+no test pins its absence. Appendix C gives that field to a miss and to
+`:port_shape` alone, and F49 asks whether the wrong-side refusals should
+carry it, so a pin now would fix a state the messages pass may change.
+
+The fix commit's gate read 13401 assertions, all passed, in 330.1 s.
+
+The reviewer then read the delta, resumed with its context. Every finding
+the two commits address is closed, nothing new is introduced, and it does
+not object to X3. Its two touch-ups to the spec, a rewrap in §11.2 and
+"a fed input" in §14.10, went into the commit that adds this section.
+
+## 12. State and scratch
 
 - Stage reached: the code landed as `0a36bbac` on 2026-12-11, the patch
   applied to the real tree with the sketch renamed and the deviation
@@ -262,6 +307,13 @@ No survivor is known or accepted in advance.
   in 327.7 s, the examples' tests 344 of 344, and the sketch ran to its
   end with the numbers its companion quotes. The record is `44e7a035`.
   The cold review is next.
+- The review is done and its fixes are `da30dca9` and `420ff8d4`. What is
+  left is the user's diff check of the arc, the push, and the clearing of
+  the scratch.
+- The reviewer's worktree is
+  `/Users/miguel/.julia/dev/Redstone.jl-worktrees/selector_family_review`,
+  with its notes in `selector_family_review_notes.md` and its probes under
+  `selector_family_review_probes/` beside it.
 - A peer session committed `c4da0932` to the same tree during the
   landing, on the tutorial's chapters 1 to 3. It touched
   `docs/src/tutorial/linearize.md` in other hunks than the patch's, and
