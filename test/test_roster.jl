@@ -324,19 +324,19 @@ function test_roster()
         sim = Simulation(chain3(); Δt_frame = 1//100000)
         init!(sim, set(u = (u = 0.0,)))
         dev = Pad("d")
-        attach!(sim, dev, Enumerated("u"))               # also warms both compile paths, so
-        @test sim.plane.roster[end].id == 1              # the mid-run checks below race no JIT
+        attach!(sim, dev, Enumerated("u"))
+        @test sim.plane.roster[end].id == 1
         detach!(sim, dev)
         attach!(sim, TailProbe(), NoClaim())   # a rostered device makes the loop yield every
                                                # frame (§12.2), so the spin gets its turn on one thread
-        task = Threads.@spawn run!(sim; t_end = 1.0)                # 100k frames: alive throughout the checks
+        # A `t_end` no run reaches: the test's own stop ends the run, after the checks.
+        task = Threads.@spawn run!(sim; t_end = 1.0e6)
         while lifecycle(sim) !== :running && !istaskdone(task)   # a missed start fails below, never hangs
             yield()
         end
-        # Inline try/catch rather than `failure`: a fresh closure would JIT-compile
-        # mid-run, and the run could end inside that pause.
-        attach_err = try attach!(sim, dev, Enumerated("u")) catch err; err end
-        detach_err = try detach!(sim, dev) catch err; err end
+        attach_err = failure(() -> attach!(sim, dev, Enumerated("u")))
+        detach_err = failure(() -> detach!(sim, dev))
+        stop!(sim)
         wait(task)
         @test attach_err isa DiagnosticError && diagnostic(attach_err) isa ServiceLifecycle
         @test detach_err isa DiagnosticError && diagnostic(detach_err) isa ServiceLifecycle
