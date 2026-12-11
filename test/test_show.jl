@@ -685,13 +685,14 @@ function test_show()
         # every frame, as in test_log.jl's gate.
         racing = Simulation(fed(Plant(), "u"); Δt_frame = 1//100000)
         init!(racing, set(u = (in = 0.0,)); log_max = 16)
-        plain(racing)                                        # warms the compile path
         attach!(racing, TailProbe(), NoClaim())
-        task = Threads.@spawn run!(racing; t_end = 1.0)
+        # A `t_end` no run reaches: the test's own stop ends the run, after the read.
+        task = Threads.@spawn run!(racing; t_end = 1.0e6)
         while lifecycle(racing) !== :running && !istaskdone(task)
             yield()
         end
         text = plain(racing)
+        stop!(racing)
         wait(task)
         @test startswith(text, "Simulation: running, frame ") && !occursin("\n  log:", text)
         # The status is read as any task reads it, so a running simulation prints
