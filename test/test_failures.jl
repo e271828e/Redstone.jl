@@ -78,13 +78,14 @@ end
 
 # A test sending a real SIGINT runs under this: the signal raises rather than
 # kills the process, and the default comes back after, the kill for a script
-# and the prompt for a REPL.
+# and the prompt for a REPL. A worker process keeps the raise: Julia starts
+# one without the kill, and the gate runs every file in one.
 function sigint_raising(f)
     Base.exit_on_sigint(false)
     try
         f()
     finally
-        Base.exit_on_sigint(!isinteractive())
+        Base.exit_on_sigint(!isinteractive() && Base.JLOptions().worker == 0)
     end
 end
 
