@@ -28,9 +28,9 @@ item changes what the spec says, the spec edit is part of the item.
   reached: the Introduction and chapters 1 and 2 are closed, with the
   inspector and the deployment brought into the first two by R39 to R43 of
   the roadmap and chapters 1 to 3 closed on their own ends by R44, and
-  the baseline stands at `dc7f14be`. Chapter 2 is reopened for the
-  agent's own review and chapter 3 is under way, and both wait for the
-  user's close. The inspector's
+  the baseline stands at `dc7f14be`. Chapter 2 was reopened for the
+  agent's own review and closed again at `a18c4acc`, and chapter 3 is
+  under way. The inspector's
   v0.1.8 hosts the six models and their images, which the user approved
   on 2026-12-10, so each later chapter of R39 takes its image and link
   with its passage. The workflow and the rulings are in

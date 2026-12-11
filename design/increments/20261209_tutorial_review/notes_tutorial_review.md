@@ -269,6 +269,10 @@ arithmetic; a failed trim leaves a built simulation built and an
 initialized one at its state, by a run; and the title "A trim with no
 solution" stands, since the problem has none inside its bounds.
 
+The user closed the chapter again the same day, at `a18c4acc`. The
+baseline stays at `dc7f14be` until chapter 3 closes, since a move would
+fold chapter 3's open edits into it.
+
 ### Chapter 3, linearize, 2026-12-11
 
 The user asked the agent to read the chapter critically before giving
