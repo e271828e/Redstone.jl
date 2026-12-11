@@ -1,0 +1,2181 @@
+diff --git a/src/control.jl b/src/control.jl
+index e0be68bd..732be6aa 100644
+--- a/src/control.jl
++++ b/src/control.jl
+@@ -126,8 +126,37 @@ mutable struct Pacer
+     forgiven::Float64
+     waits::Int
+     waited::Float64
++    # §9.8's scheduled collection, and the gate that keeps a frame free of any
++    policy::Symbol       # :off, :schedule, :gate or :gate_only, read once per run (prototype switch)
++    collections::Int     # young collections the wait ran
++    collected::Float64   # their total pause, seconds
++    longest_pause::Float64
++    forced::Int          # frames the ceiling made collect at their top, or run ungated
++    frame_collections::Int   # collections that ran while a frame computed
++    pauses::Vector{Float64}  # the last young pauses the wait measured, the estimate's ring
++    pause_slot::Int
++    total_bytes::Int     # the process's allocation count at the last wait
++    gated::Bool          # collection disabled on this task's thread, the task pinned to it
++    was_sticky::Bool     # the task's own `sticky`, restored as the gate opens
++    frame_pauses::Int    # the collector's pause count as the frame began; -1 outside a frame
+ end
+-Pacer() = Pacer(Inf, 0.0, 0.0, 0.0, 0.0, 0, 0, 0.0, 0, 0.0)
++Pacer(policy::Symbol = _collection_policy()) =
++    Pacer(Inf, 0.0, 0.0, 0.0, 0.0, 0, 0, 0.0, 0, 0.0,
++          policy, 0, 0.0, 0.0, 0, 0, zeros(8), 1, 0, false, false, -1)
++
++# The prototype's switch between the variants, read once per run, `:off` unless set:
++# `:gate_only` gates without scheduling, for measurement.
++_collection_policy() = Symbol(get(ENV, "REDSTONE_GC_PACING", "off"))
++
++# Julia's stock collector's `default_collect_interval` (`gc-stock.c`, 1.13): its first heap
++# target, and an eighth of it the least it lets accrue between two automatic collections. The
++# wait collects at half that floor, so no automatic trigger fires first. The gate's ceiling
++# is four intervals or the heap the last collection left live, whichever is larger: past it
++# the heap would have doubled, which the collector's own target never lets happen.
++# `Base.gc_live_bytes` would count the pending bytes too, so the ceiling would never be met.
++const COLLECT_INTERVAL = Sys.WORD_SIZE == 64 ? 5600 * 1024 * 8 : 3200 * 1024 * 4
++const COLLECT_AT = COLLECT_INTERVAL ÷ 16
++_collect_ceiling() = max(4 * COLLECT_INTERVAL, Int(ccall(:jl_gc_live_bytes, Int64, ())))
+ 
+ "τ(): the pacer's wall clock, monotonic, in seconds (§10.7)."
+ _wall_now() = time_ns() / 1.0e9
+@@ -182,7 +211,8 @@ function wait_deadline!(control::Control, pacer::Pacer, loop_diag::DiagCell, t::
+         return nothing
+     end
+     pacer.debt = 0.0
+-    remaining = deadline - (@atomic control.margin) - now
++    collect_young!(pacer, deadline, now)                # §9.8: the slack's head, before the sleep
++    remaining = deadline - (@atomic control.margin) - _wall_now()
+     remaining > 0 && sleep(remaining)                   # the coarse phase: yields, an unmask point
+     while _wall_now() < deadline                        # the spin phase: never yields
+         GC.safepoint()                                  # a safepoint, not a yield (§12.2, D-027)
+@@ -192,7 +222,95 @@ function wait_deadline!(control::Control, pacer::Pacer, loop_diag::DiagCell, t::
+     nothing
+ end
+ 
++# §9.8's scheduled young collection, in the wait before its sleep: when what the process
++# has allocated since the last collection, with two frames' more, reaches `COLLECT_AT`, and
++# the time left to the deadline is 1.25 times the longest of the last young pauses measured here.
++function collect_young!(pacer::Pacer, deadline::Float64, now::Float64)
++    (pacer.policy === :off || pacer.policy === :gate_only) && return nothing
++    counts = Base.gc_num()
++    pending = counts.allocd + counts.deferred_alloc
++    total_bytes = counts.total_allocd + pending
++    frame_bytes = pacer.total_bytes == 0 ? 0 : total_bytes - pacer.total_bytes   # the first wait seeds it
++    pacer.total_bytes = total_bytes
++    pending + 2 * frame_bytes ≥ COLLECT_AT || return nothing
++    deadline - now ≥ 1.25 * maximum(pacer.pauses) || return nothing
++    collect_timed!(pacer)
++end
++
++# One young collection the pacer asks for, timed and counted where it ran. A collection the
++# collector runs full is counted but kept out of the estimate, since it says nothing about the
++# next young one. A `GC.gc` while another run's gate holds collection off returns having run
++# nothing, and counts nothing.
++function collect_timed!(pacer::Pacer)
++    counts = Base.gc_num()
++    start = _wall_now()
++    GC.gc(false)
++    pause = _wall_now() - start
++    after = Base.gc_num()
++    after.pause > counts.pause || return nothing
++    pacer.collections += 1
++    pacer.collected += pause
++    pacer.longest_pause = max(pacer.longest_pause, pause)
++    if after.full_sweep == counts.full_sweep
++        pacer.pauses[pacer.pause_slot] = pause
++        pacer.pause_slot = mod1(pacer.pause_slot + 1, length(pacer.pauses))
++    end
++    nothing
++end
++
++# The frame's start, after the wait and inside the mask: the collector's pause count, read so
++# the frame's end counts what ran while it computed. Under `:gate` collection is switched off
++# for the frame. The switch is a per-thread flag behind a process-wide count, so the task is
++# pinned to its thread until `open_gate!` restores it: a task that moved would switch the
++# wrong thread back on and leave collection off for the process. Past the ceiling the frame
++# collects at its top instead, inside its budget, counted as forced, and runs ungated where
++# that collection could not run, another run's gate holding it off.
++function close_gate!(pacer::Pacer)
++    (pacer.policy === :off || isinf(pacer.pace)) && return nothing
++    if pacer.policy === :gate || pacer.policy === :gate_only
++        counts = Base.gc_num()
++        if counts.allocd + counts.deferred_alloc ≥ _collect_ceiling()
++            pacer.forced += 1
++            GC.gc(false)
++            after = Base.gc_num()
++            if after.pause == counts.pause
++                pacer.frame_pauses = after.pause
++                return nothing
++            end
++        end
++        task = current_task()
++        pacer.was_sticky = task.sticky
++        task.sticky = true
++        GC.enable(false)                     # waits out a collection already running
++        pacer.gated = true
++    end
++    pacer.frame_pauses = Base.gc_num().pause
++    nothing
++end
++
++# The frame's end, after its last publication, and every exit's: counts the collections the
++# frame saw, switches collection back on where the gate closed it, then unpins the task.
++# Where the collector's trigger fired while the gate held (its deferred bytes are nonzero),
++# the collection it asked for would start at the next allocation anywhere in the slack; under
++# `:gate` it runs here instead, at the slack's head. Idempotent, so the run's tail calls it
++# again on any exit.
++function open_gate!(pacer::Pacer)
++    if pacer.frame_pauses ≥ 0
++        pacer.frame_collections += Base.gc_num().pause - pacer.frame_pauses
++        pacer.frame_pauses = -1
++    end
++    if pacer.gated
++        triggered = Base.gc_num().deferred_alloc > 0
++        GC.enable(true)
++        current_task().sticky = pacer.was_sticky
++        pacer.gated = false
++        triggered && pacer.policy === :gate && collect_timed!(pacer)
++    end
++    nothing
++end
++
+ # The record's copy off a live pacer (§10.7): isbits, one read per field.
+ PacerStatus(pacer::Pacer) =
+     PacerStatus(pacer.pace, pacer.debt, pacer.peak_debt, pacer.overruns, pacer.reanchors,
+-                pacer.forgiven, pacer.waits, pacer.waited)
++                pacer.forgiven, pacer.waits, pacer.waited, pacer.collections, pacer.collected,
++                pacer.longest_pause, pacer.forced, pacer.frame_collections)
+diff --git a/src/dataplane.jl b/src/dataplane.jl
+index 3ddd3331..d9ccd5c0 100644
+--- a/src/dataplane.jl
++++ b/src/dataplane.jl
+@@ -280,7 +280,11 @@ the pace the loop's frames run under (`Inf` where no frame waits); `debt`
+ and `peak_debt` in seconds; `overruns`, the frames that exceeded their
+ budget; `reanchors`, every re-anchor after the run's first, and `forgiven`,
+ the seconds of debt they cleared; `waits` and `waited`, the frames that
+-waited and their total wall time. Isbits, so the copy is the read, as
++waited and their total wall time; `collections`, the young collections the
++waits ran (§9.8), `collected` their total pause and `longest_pause` the
++longest, in seconds; `forced`, the frames the collection ceiling made collect
++at their top or run ungated; `frame_collections`, the collections that ran
++while a frame computed. Isbits, so the copy is the read, as
+ `KindCounts`. `step!` and boundary zero carry no pacer, and their record
+ reads `Inf` and zeros. The copy off a live `Pacer` is control.jl's.
+ """
+@@ -293,8 +297,13 @@ struct PacerStatus
+     forgiven::Float64
+     waits::Int
+     waited::Float64
++    collections::Int
++    collected::Float64
++    longest_pause::Float64
++    forced::Int
++    frame_collections::Int
+ end
+-PacerStatus(::Nothing) = PacerStatus(Inf, 0.0, 0.0, 0, 0, 0.0, 0, 0.0)
++PacerStatus(::Nothing) = PacerStatus(Inf, 0.0, 0.0, 0, 0, 0.0, 0, 0.0, 0, 0.0, 0.0, 0, 0)
+ 
+ """
+ The published framework status (§11.8, §11.2): a concrete frozen value, never
+@@ -555,10 +564,13 @@ end
+ # Design: §11.2, §11.8, §12.3, Appendix B.
+ # The counter-home rule: the index rides *in* the snapshot, so any holder of
+ # one — the log, a post-run inspector — indexes it without consulting the loop.
+-# The framework status is the per-writer diagnostic account, frozen. Built in
+-# private memory by copying the cell buffers, then handed out through one
+-# release-store; nothing a published snapshot holds of its own is ever written
+-# again, which is what makes the read of its table lock-free. A read by hand
++# The framework status is the per-writer diagnostic account, frozen. A pooled
++# snapshot is one of the loop's recycled records: the loop rewrites it in place
++# only while no hazard slot names it and `latest` does not hold it, so a
++# published one is never written while a reader holds it. An owned snapshot,
++# `pooled = false`, is a copy nothing writes again. `copied` is a pooled
++# record's owned copy of its current publication, made by the first
++# `latest(sim)` to find it, and cleared when the record is recycled. A read by hand
+ # also resolves against the build it holds, whose activation lookup takes the
+ # build's lock; the nominal activation it reads was settled by the build and
+ # never changes (D-489). The state stores (`x`, `s`, `m`) are deliberately not
+@@ -566,13 +578,14 @@ end
+ """
+     Snapshot
+ 
+-The immutable publication of one settled [boundary](@ref g-boundary), with its
++The publication of one settled [boundary](@ref g-boundary), with its
+ [signal table](@ref g-signal-table), its time and its counters.
+ 
+ A [snapshot](@ref g-snapshot) holds the whole signal table at its boundary,
+-[root inputs](@ref g-root-input) included, and no state. Nothing in a published
+-snapshot is ever written again, so a reader on any task may hold one for as long
+-as it likes.
++[root inputs](@ref g-root-input) included, and no state. A snapshot a device
++takes through its handle is lent: it holds still until the same handle's next
++take, and `copy(snapshot)` keeps it longer. Every other snapshot, the ones
++`latest(sim)`, `logged` and `copy` return, is owned, and nothing writes it again.
+ 
+ [`latest`](@ref) returns the newest snapshot, [`wait_next_snapshot`](@ref) the
+ newest once an unseen one is published and [`logged`](@ref) the retained ones.
+@@ -593,15 +606,25 @@ A snapshot holds these fields, beside the table that `signal` reads.
+   [`WriterStatus`](@ref) per writer in `status.writers` and the pacer's record
+   in `status.pacer`.
+ """
+-struct Snapshot{T,S<:StoreBundle}
++mutable struct Snapshot{T,S<:StoreBundle}
+     t::T
+     frame::Int
+     boundary::Int     # the trajectory's published-boundary ordinal (§12.3, D-230); boundary zero = 0
+-    store::S
+-    build::Build      # the build it was published from, its addressing, shared, never copied (D-489)
++    const store::S
++    const build::Build      # the build it was published from, its addressing, shared, never copied (D-489)
+     status::FrameworkStatus
++    const pooled::Bool      # the loop's recycled record, lent to a taker; `false` for an owned copy
++    copied::Union{Nothing,Snapshot{T,S}}   # a pooled record's owned copy of this publication
+ end
+ 
++# An owned copy (§11.2): fresh table buffers and a fresh status vector, the
++# records in it shared, since a status's `recent` vector is never written once
++# a status took it. Copying a lent snapshot is legal until the taker's next take.
++Base.copy(snapshot::Snapshot) =
++    Snapshot(snapshot.t, snapshot.frame, snapshot.boundary, capture_stores(snapshot.store),
++             snapshot.build, FrameworkStatus(copy(snapshot.status.writers), snapshot.status.pacer),
++             false, nothing)
++
+ # Design: §11.2, §14.4, D-437, D-440, D-488, D-489, D-511, D-516.
+ # The snapshot holds the build it was published from, so its reads resolve
+ # exactly as on the live table, an input's name read at its feeder included (D-489).
+@@ -687,114 +710,494 @@ gather(::Snapshot, @nospecialize(other)) = _not_a_read_set(other)
+ §11.2's `@atomic latest` reference in a mutable object of its own. The plane is
+ a mutable struct whose other fields the loop and the service calls rewrite
+ non-atomically, so the one published reference lives apart from them: the
+-wait-free exchange shares no struct with loop-owned mutable state, and a
+-handle's `latest` is one load off a small object. Release-store at publication,
+-acquire-load at `latest(sim)`, wait-free in both directions: a wedged reader
+-cannot delay publication, and the loop cannot tear a reader's view.
++exchange shares no struct with loop-owned mutable state, and a handle's take is
++a few loads and one store off small objects. The store at publication and the
++take's second load are sequentially consistent, the Dekker pair `hold_latest!`
++describes. Publication stays wait-free: a wedged reader pins one pooled record
++and cannot delay the loop.
+ """
+ mutable struct Published
+     @atomic latest::Union{Nothing,Snapshot}
+ end
+ 
++"""
++One reader's hazard slot: the pooled snapshot it holds, or `nothing`. Each
++device handle owns one, and the plane one more for `latest(sim)`. The loop
++never rewrites a pooled snapshot a slot names, and it scans every slot the
++simulation ever registered, a detached handle's included, since its reads stay
++legal (D-244).
++"""
++mutable struct HazardSlot
++    @atomic held::Union{Nothing,Snapshot}
++end
++
++# The take (§11.2): load `latest`, name it in the slot, load `latest` again,
++# and retry while the two differ. The store in the slot and the reload are a
++# Dekker pair with the loop's store of `latest` and its scan of the slots at the
++# next publication, so all four are sequentially consistent: under release and
++# acquire alone both sides may read the other's old value, the reader keeping a
++# snapshot the loop then rewrites. In the single order of the four, either the
++# slot store precedes the loop's scan, and the scan skips the snapshot, or the
++# scan precedes it, and then so does the loop's store of a newer `latest`, which
++# the reload sees, and the reader retries. The slot's store at the reader's next
++# take is a release that the scan's load acquires, so every read of the old
++# snapshot happens before the loop writes it again. A retry needs a publication
++# between the two loads, so the loop finishes in one or two passes at any rate
++# the pacer allows; it is lock-free, and the loop never waits on it.
++function hold_latest!(hazard::HazardSlot, published::Published)
++    snapshot = @atomic :acquire published.latest
++    while true
++        @atomic :sequentially_consistent hazard.held = snapshot
++        current = @atomic :sequentially_consistent published.latest
++        current === snapshot && return snapshot
++        snapshot = current
++    end
++end
++
++# The loop's side (§11.2), on the loop task: a pooled snapshot neither `latest`
++# nor any slot names, else a new one. The pool therefore never passes the slot
++# count plus two, its size at the moment every slot holds a different record
++# beside `latest`, and it grows only while readers first take, never in a
++# steady run.
++function free_snapshot!(pool::Vector{P}, hazards::Vector{HazardSlot}, published::Published,
++                        store::StoreBundle, build::Build) where {P<:Snapshot}
++    current = @atomic :monotonic published.latest       # the loop is its one writer
++    for snapshot in pool
++        snapshot === current && continue
++        _named(hazards, snapshot) || return snapshot
++    end
++    snapshot = P(0.0, 0, 0, capture_stores(store), build,
++                 FrameworkStatus(WriterStatus[], PacerStatus(nothing)), true, nothing)
++    push!(pool, snapshot)
++    snapshot
++end
++
++function _named(hazards::Vector{HazardSlot}, snapshot::Snapshot)
++    for hazard in hazards
++        (@atomic :sequentially_consistent hazard.held) === snapshot && return true
++    end
++    false
++end
++
+ # --- the log (§11.2) -----------------------------------------------------------
+ 
++# Design: §11.2, §11.8, §9.8, D-137.
++# The log copies what it retains into storage of plain bits-type rows, which
++# the collector neither scans nor frees during a run: a published snapshot
++# still dies young, logged or not. A row lives in a slot, and a slot is a
++# column of a page. Retention and thinning move slot numbers, never rows.
++
++# One retained row's stamps: the boundary's time, frame index and ordinal.
++struct LogStamp
++    t::Float64
++    frame::Int
++    boundary::Int
++end
++
++# One retained row's status beside its writers' records (§11.8): the roster it
++# was published under, an index into the log's `rosters`, and the pacer's record.
++struct StatusRow
++    roster::Int
++    pacer::PacerStatus
++end
++
++# One writer's record in one retained row (§11.8): its totals, its heartbeat
++# with `NaN` for none, and its task state as an index into `TASK_STATES`, 0
++# for none. `recent` and `suppressed` ride apart, in the noisy rows alone.
++struct WriterRow
++    totals::KindCounts
++    heartbeat::Float64
++    task_state::UInt8
++end
++
++const TASK_STATES = (:none, :running, :done)
++_task_code(::Nothing) = 0x00
++_task_code(task_state::Symbol) = UInt8(something(findfirst(==(task_state), TASK_STATES)))
++_decoded_task_state(code::UInt8) = code == 0x00 ? nothing : TASK_STATES[code]
++
++# The whole table's rows: per page one store bundle of the run's own type,
++# each eltype's buffer holding the page's rows end to end, beside the
++# status rows and a writers × rows matrix. A roster is interned once in
++# `rosters`, and a row whose drain took a diagnostic keeps its writers'
++# `recent` and `suppressed` in `noisy`, under its slot.
++struct TableRows{S<:StoreBundle}
++    pages::Vector{S}
++    status::Vector{Vector{StatusRow}}
++    writers::Vector{Matrix{WriterRow}}
++    rosters::Vector{Vector{String}}
++    noisy::Dict{Int,Vector{Tuple{Vector{DiagValue},KindCounts}}}
++end
++
++TableRows(store::StoreBundle) =
++    TableRows(typeof(store)[], Vector{StatusRow}[], Matrix{WriterRow}[], Vector{String}[],
++              Dict{Int,Vector{Tuple{Vector{DiagValue},KindCounts}}}())
++
++# A selection's rows: the compiled reader of the read set `log` took, and per
++# page one plain vector per labeled entry, typed by the entry's port type.
++struct SelectedRows{R<:Reader,C<:Tuple}
++    reader::R
++    pages::Vector{C}
++end
++
++SelectedRows(reader::Reader) =
++    SelectedRows(reader, Tuple{(Vector{_port_type(entry.addr)} for entry in reader.entries)...}[])
++
++"The bytes the log reserves per page, a row's bytes setting its row count (§9.8)."
++const LOG_PAGE_BYTES = 64 * 2^20
++
+ """
+-The log (§11.2): logging dissolves into publication. What is retained are the
+-published snapshots themselves — the same objects, zero extra copies (D-023
+-rejected preallocated buffers; unlogged snapshots die young) — under three
+-policies the door that builds the run takes (D-261): the plain switch, the keep-every-kth
+-stride `log_every`, and the retention bound `log_max` (`Inf` stored as
+-`typemax(Int)`). Normative are the guarantees, not the mechanism below: the
++The log (§11.2): what it retains is copied, at publication, into rows of bits
++types, and the published snapshot itself is never held. `rows` is `nothing`
++under `log = false`, a `TableRows` under `log = true` and a `SelectedRows`
++under a read set. Normative are the guarantees, not the mechanism below: the
+ bound is respected *continuously*, the retained count never exceeding
+ `log_max`; coverage is global at the effective stride `log_every · 2^k` after
+ `k` generations; and the two endpoints are kept unconditionally.
+ 
+-The endpoints ride outside the bounded middle — two extra references, never
+-counted against it. `first` is the run's first publication, the boundary-zero
+-snapshot under `init!` (§14.5) and the restored one under `restore!` and
+-`replay!` (D-274); `last` is the latest published boundary — which at any
+-stopped moment is the tail's final snapshot, published before the sticky
+-status was set (§12.4), the terminal snapshot the spec retains unconditionally.
+-
+-The middle re-decimates progressively (D-137: a rolling window was rejected —
+-what coarsens is density, never extent), amortized: `snaps` holds one
+-generation's retained snapshots, `nothing` marking a released slot until the
+-once-per-generation compaction. The arithmetic rests on one invariant — at
+-each generation's start the compacted vector holds the boundaries at ordinals
+-`stride · (1..log_max)` past `first`'s, index by index — so the entries the
+-doubled stride abandons are exactly the odd indices, and `cursor` walks them.
+-"""
+-mutable struct SnapshotLog
+-    enabled::Bool
+-    log_max::Int                    # what bounds `live`, never the endpoints
+-    stride::Int                     # the effective stride, log_every · 2^generation
+-    first::Union{Nothing,Snapshot}  # the run's first publication (§14.5, D-274)
+-    last::Union{Nothing,Snapshot}   # the terminal endpoint: the latest published boundary
+-    snaps::Vector{Union{Nothing,Snapshot}}   # the bounded middle; `nothing` = released
+-    live::Int                       # retained middles: the count `log_max` bounds
+-    cursor::Int                     # the thinning cursor over odd indices; 0 = inactive
+-end
+-
+-# A finite bound hints the middle's capacity, so regrowth is a non-event (§9.8,
+-# §11.2). `init!` knows no duration (D-255), so the bound alone sets the hint;
+-# a disabled or unbounded log gets none.
+-function SnapshotLog(enabled::Bool, log_every::Int, log_max::Int)
+-    snaps = Union{Nothing,Snapshot}[]
+-    enabled && log_max != typemax(Int) && sizehint!(snaps, log_max)
+-    SnapshotLog(enabled, log_max, log_every, nothing, nothing, snaps, 0, 0)
++A row lives in a slot, slot `s` being column `(s - 1) % rows_per_page + 1` of
++page `(s - 1) ÷ rows_per_page + 1`. A finite bound reserves its `log_max + 2`
++slots at the door, which the system commits as rows first touch them; an
++unbounded log adds a page as it fills one. The endpoints are slots outside the
++bounded middle. `first` holds the run's first publication, and `last` the
++latest published boundary, a slot of its own while `last_alone`, the middle's
++newest otherwise. A boundary that only `last` holds is overwritten by the next.
++
++The middle is `order`, its slots in boundary order. At each generation's start
++it holds the boundaries at ordinals `stride · (1..log_max)` past `first`'s,
++index by index, so the entries the doubled stride abandons are the odd
++indices. While thinning, `cursor` names the next odd index: each retained
++append releases its slot, moves the even entry after it into `next`, and
++places itself at `next[log_max ÷ 2 + k]`, the `k`-th such append. The work per
++append is constant, and a generation's thinning completes exactly when its
++refill does, when `next` becomes `order`.
++"""
++mutable struct SnapshotLog{R}
++    const rows::R
++    const log_max::Int                  # what bounds `live`, never the endpoints
++    stride::Int                         # the effective stride, log_every · 2^generation
++    const rows_per_page::Int
++    const stamps::Vector{Vector{LogStamp}}   # per page, per row
++    n_slots::Int                        # the slots ever claimed
++    const free::Vector{Int}             # released slots, reused first
++    first::Int                          # the first endpoint's slot; 0 = nothing published
++    last::Int                           # the latest boundary's slot
++    last_alone::Bool                    # `last` is held by no other retention
++    order::Vector{Int}                  # the middle, oldest first
++    next::Vector{Int}                   # the next generation's middle, while thinning
++    live::Int                           # retained middles: the count `log_max` bounds
++    cursor::Int                         # the next odd index to release; 0 = not thinning
++end
++
++# `selection` is the door's `log`, compiled: `false`, `true` or the `Reader` of
++# a read set (`_check_recording`). `n_writers` is the roster's width at the
++# door, the devices' and the two writers of the framework's own. A finite bound
++# reserves all its pages here, so the loop allocates nothing for the log
++# (§9.8); an unbounded log adds its pages as it fills them.
++function SnapshotLog(selection, log_every::Int, log_max::Int, store::StoreBundle, n_writers::Int)
++    rows = selection === false ? nothing :
++           selection === true ? TableRows(store) : SelectedRows(selection)
++    bounded = log_max != typemax(Int)
++    capacity = bounded ? log_max + 2 : typemax(Int)
++    rows_per_page = rows === nothing ? 1 :
++                    clamp(LOG_PAGE_BYTES ÷ _row_bytes(rows, store, n_writers), 1, capacity)
++    order = Int[]
++    bounded && sizehint!(order, log_max)
++    next = bounded && rows !== nothing ? Vector{Int}(undef, log_max) : Int[]
++    snapshot_log = SnapshotLog(rows, log_max, log_every, rows_per_page, Vector{LogStamp}[], 0,
++                               sizehint!(Int[], 4), 0, 0, false, order, next, 0, 0)
++    if rows !== nothing && bounded
++        for _ in 1:cld(capacity, rows_per_page)
++            _add_page!(snapshot_log, store, n_writers)
++        end
++    end
++    snapshot_log
++end
++
++# The bytes one row costs, the stamps and the status included. A cell of a
++# reference type costs a pointer.
++_row_bytes(rows::TableRows, store::StoreBundle, n_writers::Int) =
++    sizeof(LogStamp) + sizeof(StatusRow) + n_writers * sizeof(WriterRow) +
++    sum(_cell_bytes(eltype(cells.buffer)) * length(cells.buffer) for cells in store.stores; init = 0)
++_row_bytes(rows::SelectedRows, ::StoreBundle, ::Int) =
++    sizeof(LogStamp) + sum(_cell_bytes(eltype(V)) for V in fieldtypes(eltype(rows.pages)); init = 0)
++_cell_bytes(::Type{E}) where {E} = isbitstype(E) ? sizeof(E) : sizeof(Ptr{Cvoid})
++
++# One page more, in every column, the writers' matrices `n_writers` wide.
++function _add_page!(snapshot_log::SnapshotLog, store::StoreBundle, n_writers::Int)
++    push!(snapshot_log.stamps, Vector{LogStamp}(undef, snapshot_log.rows_per_page))
++    _add_page!(snapshot_log.rows, store, snapshot_log.rows_per_page, n_writers)
++end
++
++function _add_page!(rows::TableRows{S}, store::S, rows_per_page::Int, n_writers::Int) where {S}
++    push!(rows.pages, StoreBundle(_page_stores(store.stores, rows_per_page)))
++    push!(rows.status, Vector{StatusRow}(undef, rows_per_page))
++    push!(rows.writers, Matrix{WriterRow}(undef, n_writers, rows_per_page))
++    nothing
++end
++
++function _add_page!(rows::SelectedRows{R,C}, ::StoreBundle, rows_per_page::Int, ::Int) where {R,C}
++    push!(rows.pages, C(Tuple(V(undef, rows_per_page) for V in fieldtypes(C))))
++    nothing
+ end
+ 
++# A page's stores: each eltype's buffer `rows_per_page` rows long. The
++# bundle's width is the model's count of leaf eltypes, so the walk is unrolled.
++@generated _page_stores(stores::NT, rows_per_page::Int) where {NT<:NamedTuple} =
++    :(NT($(Expr(:tuple, (:(CellStore(similar(getfield(stores, $i).buffer,
++                                              length(getfield(stores, $i).buffer) * rows_per_page)))
++                         for i in 1:fieldcount(NT))...))))
++
++# A slot's page and column.
++@inline _page_column(snapshot_log::SnapshotLog, slot::Int) =
++    divrem(slot - 1, snapshot_log.rows_per_page) .+ 1
++
+ """
+ One published boundary enters the log (§11.2), on the loop task, right behind
+-the release-store: the run's first publication lands in `first`, a stride
++the store of `latest`: the run's first publication lands in `first`, a stride
+ multiple of the ordinals past it is retained into the middle, and every
+-snapshot re-points `last` — one field store, which is all the terminal endpoint
+-costs. Off, the switch retains nothing at all: retention is what it gates,
+-publication being upstream of it. The snapshot is the box `latest` holds,
+-taken unspecialized, so every store here reuses publication's one allocation
+-(§9.8). Its concrete type rides beside it and keeps the two `boundary` reads
+-static, since a dynamic read boxes an `Int` past 511.
+-"""
+-function log!(snapshot_log::SnapshotLog, @nospecialize(snapshot::Snapshot),
+-              snapshot_type::Type{<:Snapshot})
+-    snapshot_log.enabled || return nothing
+-    if snapshot_log.first === nothing
+-        snapshot_log.first = snapshot
+-    else
+-        # the trajectory's ordinal rides in the snapshot (D-230), counted here
+-        # from the first endpoint's, which a restore places past zero (D-274);
+-        # one run's snapshots share one concrete type
+-        ordinal = (snapshot::snapshot_type).boundary -
+-                  (snapshot_log.first::snapshot_type).boundary
+-        ordinal % snapshot_log.stride == 0 && _retain!(snapshot_log, snapshot, ordinal)
++boundary is written to `last`'s slot. Off, the switch retains nothing at all:
++retention is what it gates, publication being upstream of it. The snapshot is
++read here, and never held: it is the loop's pooled record, which nothing
++rewrites while `latest` names it. The call reaches the log's own type by
++dispatch, so every argument is a reference and nothing is boxed (§9.8).
++"""
++log!(::SnapshotLog{Nothing}, ::Snapshot) = nothing
++
++function log!(snapshot_log::SnapshotLog, snapshot::Snapshot)
++    if snapshot_log.first == 0
++        slot = _claim_slot!(snapshot_log, snapshot)
++        _write_row!(snapshot_log, slot, snapshot)
++        snapshot_log.first = snapshot_log.last = slot
++        snapshot_log.last_alone = false
++        return nothing
+     end
+-    snapshot_log.last = snapshot
++    # the boundary `last` held alone is superseded
++    snapshot_log.last_alone && push!(snapshot_log.free, snapshot_log.last)
++    # the trajectory's ordinal rides in the snapshot (D-230), counted here from
++    # the first endpoint's, which a restore places past zero (D-274)
++    ordinal = snapshot.boundary - _stamp(snapshot_log, snapshot_log.first).boundary
++    retained = ordinal % snapshot_log.stride == 0 && _make_room!(snapshot_log, ordinal)
++    slot = _claim_slot!(snapshot_log, snapshot)
++    _write_row!(snapshot_log, slot, snapshot)
++    retained && _place!(snapshot_log, slot)
++    snapshot_log.last = slot
++    snapshot_log.last_alone = !retained
+     nothing
+ end
+ 
+-# One retained append (§11.2, D-137), the amortized re-decimation in full. At
+-# the fill point — middle at `log_max`, no thinning under way — the stride doubles
+-# *immediately*, and the candidate in hand re-tests against it, half the old
+-# stride's multiples being no longer retained; the appends that follow continue
+-# the surviving even multiples seamlessly. While thinning is active each
+-# retained append first releases one predecessor at the cursor, so the bound
+-# holds continuously and a generation's thinning completes exactly when its
+-# refill does; compaction then runs, once per generation, restoring the
+-# index-by-ordinal invariant for the next fill.
+-function _retain!(snapshot_log::SnapshotLog, @nospecialize(snapshot::Snapshot), ordinal::Int)
++# A free slot, a released one first. An unbounded log adds a page when the
++# slots run out, the one allocation the log makes in the loop.
++function _claim_slot!(snapshot_log::SnapshotLog, snapshot::Snapshot)
++    isempty(snapshot_log.free) || return pop!(snapshot_log.free)
++    snapshot_log.n_slots += 1
++    snapshot_log.n_slots > length(snapshot_log.stamps) * snapshot_log.rows_per_page &&
++        _add_page!(snapshot_log, snapshot.store, _writers_width(snapshot_log.rows, snapshot))
++    snapshot_log.n_slots
++end
++
++# The writers' width of a page added in the loop: the pages', or the snapshot's roster.
++_writers_width(rows::TableRows, snapshot::Snapshot) =
++    isempty(rows.writers) ? length(snapshot.status.writers) : size(rows.writers[end], 1)
++_writers_width(::SelectedRows, ::Snapshot) = 0
++
++# The retention decision for a stride multiple (§11.2, D-137). At the fill
++# point, middle at `log_max` and no thinning under way, the stride doubles
++# *immediately*, and the candidate re-tests against it. While thinning, each
++# retained append first releases the slot at the cursor, so the bound holds
++# continuously.
++function _make_room!(snapshot_log::SnapshotLog, ordinal::Int)
+     if snapshot_log.cursor == 0 && snapshot_log.live == snapshot_log.log_max
+         snapshot_log.stride *= 2
+         snapshot_log.cursor = 1
+-        ordinal % snapshot_log.stride == 0 || return nothing
++        ordinal % snapshot_log.stride == 0 || return false
+     end
+     if snapshot_log.cursor > 0
+-        snapshot_log.snaps[snapshot_log.cursor] = nothing
++        push!(snapshot_log.free, snapshot_log.order[snapshot_log.cursor])
+         snapshot_log.live -= 1
+-        snapshot_log.cursor += 2
+-        snapshot_log.cursor > snapshot_log.log_max &&
+-            (filter!(!isnothing, snapshot_log.snaps); snapshot_log.cursor = 0)
+     end
+-    push!(snapshot_log.snaps, snapshot)
++    true
++end
++
++# The retained slot joins the middle. While thinning, the `k`-th append moves
++# the survivor after the released slot into `next[k]` and takes
++# `next[log_max ÷ 2 + k]`; the generation's last swaps the two vectors.
++function _place!(snapshot_log::SnapshotLog, slot::Int)
+     snapshot_log.live += 1
++    if snapshot_log.cursor == 0
++        push!(snapshot_log.order, slot)
++        return nothing
++    end
++    k = (snapshot_log.cursor + 1) ÷ 2
++    survivor = 2k
++    survivor ≤ snapshot_log.log_max &&
++        (snapshot_log.next[k] = snapshot_log.order[survivor])
++    snapshot_log.next[snapshot_log.log_max ÷ 2 + k] = slot
++    snapshot_log.cursor += 2
++    if snapshot_log.cursor > snapshot_log.log_max
++        snapshot_log.order, snapshot_log.next = snapshot_log.next, snapshot_log.order
++        snapshot_log.cursor = 0
++    end
++    nothing
++end
++
++# The retained slots, oldest first: `first`, the middle in boundary order,
++# and `last` where it is held alone. While thinning, the middle is the moved
++# survivors, the part of `order` the cursor has not reached, and the appends.
++function _retained_slots(snapshot_log::SnapshotLog)
++    slots = Int[]
++    snapshot_log.first == 0 && return slots
++    push!(slots, snapshot_log.first)
++    if snapshot_log.cursor == 0
++        append!(slots, snapshot_log.order)
++    else
++        k = (snapshot_log.cursor - 1) ÷ 2         # the appends this generation made
++        half = snapshot_log.log_max ÷ 2
++        append!(slots, view(snapshot_log.next, 1:k))
++        append!(slots, view(snapshot_log.order, 2k+1:snapshot_log.log_max))
++        append!(slots, view(snapshot_log.next, half+1:half+k))
++    end
++    snapshot_log.last_alone && push!(slots, snapshot_log.last)
++    slots
++end
++
++# The count `logged` returns, without building it.
++_retained_count(snapshot_log::SnapshotLog) =
++    snapshot_log.first == 0 ? 0 : 1 + snapshot_log.live + snapshot_log.last_alone
++_retained_count(::SnapshotLog{Nothing}) = 0
++
++function _stamp(snapshot_log::SnapshotLog, slot::Int)
++    page, column = _page_column(snapshot_log, slot)
++    snapshot_log.stamps[page][column]
++end
++
++# One row: the stamps, then the rows' own columns.
++function _write_row!(snapshot_log::SnapshotLog, slot::Int, snapshot::Snapshot)
++    page, column = _page_column(snapshot_log, slot)
++    snapshot_log.stamps[page][column] = LogStamp(snapshot.t, snapshot.frame, snapshot.boundary)
++    _write_row!(snapshot_log.rows, page, column, slot, snapshot)
++end
++
++# The whole table: one copy per eltype buffer, then the status.
++function _write_row!(rows::TableRows{S}, page::Int, column::Int, slot::Int,
++                     snapshot::Snapshot{Float64,S}) where {S}
++    _copy_row!(rows.pages[page].stores, snapshot.store.stores, column)
++    _write_status!(rows, page, column, slot, snapshot.status)
++end
++
++@generated _copy_row!(page_stores::NT, stores::NT, column::Int) where {NT<:NamedTuple} =
++    _unrolled(i -> :(_copy_cells!(getfield(page_stores, $i).buffer, getfield(stores, $i).buffer, column)),
++              fieldcount(NT))
++
++@inline function _copy_cells!(page_buffer::Vector{E}, buffer::Vector{E}, column::Int) where {E}
++    width = length(buffer)
++    copyto!(page_buffer, (column - 1) * width + 1, buffer, 1, width)
++end
++
++# The status (§11.8): the roster interned, the pacer and each writer's totals,
++# heartbeat and task state into bits rows; a drain's `recent` and `suppressed`
++# are kept by reference in `noisy`, frozen as the ring is (§11.2's binding
++# rule), and a quiet row clears its slot there. A roster wider than the
++# writers' matrices, a device attached past the door, widens them in the loop,
++# once per growth.
++function _write_status!(rows::TableRows, page::Int, column::Int, slot::Int, status::FrameworkStatus)
++    writers = status.writers
++    length(writers) > size(rows.writers[page], 1) && _widen_writers!(rows, length(writers))
++    rows.status[page][column] = StatusRow(_roster_index!(rows, writers), status.pacer)
++    matrix = rows.writers[page]
++    noisy = false
++    for (i, record) in enumerate(writers)
++        matrix[i, column] = WriterRow(record.totals,
++                                      record.heartbeat === nothing ? NaN : record.heartbeat,
++                                      _task_code(record.task_state))
++        noisy |= !isempty(record.recent) || record.suppressed !== KindCounts()
++    end
++    if noisy
++        rows.noisy[slot] = [(record.recent, record.suppressed) for record in writers]
++    else
++        isempty(rows.noisy) || delete!(rows.noisy, slot)
++    end
++    nothing
++end
++
++# The roster's index, the newest interned one when its names are the same
++# strings, as they are while no roster change intervenes.
++function _roster_index!(rows::TableRows, writers::Vector{WriterStatus})
++    if !isempty(rows.rosters)
++        roster = rows.rosters[end]
++        length(roster) == length(writers) &&
++            all(i -> roster[i] == writers[i].who, eachindex(writers)) &&
++            return length(rows.rosters)
++    end
++    push!(rows.rosters, String[record.who for record in writers])
++    length(rows.rosters)
++end
++
++@noinline function _widen_writers!(rows::TableRows, width::Int)
++    for (page, matrix) in enumerate(rows.writers)
++        widened = Matrix{WriterRow}(undef, width, size(matrix, 2))
++        widened[1:size(matrix, 1), :] = matrix
++        rows.writers[page] = widened
++    end
++    nothing
++end
++
++# A selection: the compiled reader's gather over the published table, stored
++# entry by entry.
++function _write_row!(rows::SelectedRows, page::Int, column::Int, ::Int, snapshot::Snapshot)
++    _store_values!(rows.pages[page], _read_entries(rows.reader.entries, snapshot.store), column)
+     nothing
+ end
++
++@generated _store_values!(page::Tuple, values::Tuple, column::Int) =
++    _unrolled(i -> :(getfield(page, $i)[column] = getfield(values, $i)), fieldcount(page))
++
++# --- reading the log back (§11.2), on a stopped simulation -----------------------
++
++# One retained row as a snapshot, built on call: the table copied out of its
++# page, the status rebuilt from its rows, the build the run's.
++function _rebuild_snapshot(snapshot_log::SnapshotLog{<:TableRows{S}}, slot::Int,
++                           build::Build) where {S}
++    rows = snapshot_log.rows
++    page, column = _page_column(snapshot_log, slot)
++    stamp = snapshot_log.stamps[page][column]
++    store = S(_row_stores(rows.pages[page].stores, column, snapshot_log.rows_per_page))
++    Snapshot{Float64,S}(stamp.t, stamp.frame, stamp.boundary, store, build,
++                        _rebuild_status(rows, page, column, slot), false, nothing)
++end
++
++@generated _row_stores(page_stores::NT, column::Int, rows_per_page::Int) where {NT<:NamedTuple} =
++    :(NT($(Expr(:tuple, (:(CellStore(_row_cells(getfield(page_stores, $i).buffer, column, rows_per_page)))
++                         for i in 1:fieldcount(NT))...))))
++
++function _row_cells(page_buffer::Vector, column::Int, rows_per_page::Int)
++    width = length(page_buffer) ÷ rows_per_page
++    page_buffer[(column-1)*width+1:column*width]
++end
++
++function _rebuild_status(rows::TableRows, page::Int, column::Int, slot::Int)
++    status_row = rows.status[page][column]
++    roster = rows.rosters[status_row.roster]
++    noisy = get(rows.noisy, slot, nothing)
++    writers = Vector{WriterStatus}(undef, length(roster))
++    for (i, who) in enumerate(roster)
++        record = rows.writers[page][i, column]
++        recent, suppressed = noisy === nothing ? (EMPTY_RECENT, KindCounts()) : noisy[i]
++        writers[i] = WriterStatus(who, recent, suppressed, record.totals,
++                                  isnan(record.heartbeat) ? nothing : record.heartbeat,
++                                  _decoded_task_state(record.task_state))
++    end
++    FrameworkStatus(writers, status_row.pacer)
++end
++
++# A cell's address in one row of a page: each offset moved by the rows before
++# it in its own eltype's buffer.
++@generated function _row_addr(addr::CellAddr{P,K}, page::StoreBundle, column::Int,
++                              rows_per_page::Int) where {P,K}
++    shifted = [:(addr.offsets[$k] + (column - 1) *
++                 (length(getfield(page.stores, $(QuoteNode(_cell_key(L)))).buffer) ÷ rows_per_page))
++               for (k, L) in enumerate(leaf_eltypes(P))]
++    quote
++        $(Expr(:meta, :inline))
++        CellAddr{P,K}(($(shifted...),))
++    end
++end
+diff --git a/src/devices.jl b/src/devices.jl
+index 24b1461b..8635898c 100644
+--- a/src/devices.jl
++++ b/src/devices.jl
+@@ -67,6 +67,7 @@ mutable struct DeviceHandle{B<:AbstractBinding,G<:Union{Nothing,Reader}}
+     const claimedby::ClaimIndex                 # the plane's exclusivity index, by reference
+     const control::Control
+     const published::Published
++    const hazard::HazardSlot                    # the snapshot this handle's last take lent (§11.2)
+     const diag_cell::DiagCell
+     const gatherer::G                           # the compiled reads; nothing without an output side
+     const structure::Structure                  # the build's rows, for the panel kit's bake (§11.7, D-270)
+@@ -272,20 +273,30 @@ own calls.
+ """
+ binding(handle::DeviceHandle) = handle.b
+ 
+-# Design: §11.6.
+-# An acquire load of the holder `latest(sim)` reads, through the capability the
+-# handle carries.
++# Design: §11.6, §11.2.
++# The take: the handle's slot names the snapshot before it is returned, so the
++# loop leaves it alone until this handle's next take (`hold_latest!`).
+ """
+     latest(handle::DeviceHandle) -> Snapshot or nothing
+ 
+ Return the most recently published [snapshot](@ref g-snapshot), or `nothing`
+ before anything is published.
+ 
+-The snapshot is exactly the value `latest(sim)` returns, read through the
+-handle. To block until a newer one is published, use
+-[`wait_next_snapshot`](@ref).
++The snapshot is lent to the handle. It holds still until the handle's next
++`latest` or [`wait_next_snapshot`](@ref), whichever task makes it, and the
++loop may rewrite it after. To keep it longer, `copy(snapshot)`. To block until
++a newer one is published, use [`wait_next_snapshot`](@ref).
+ """
+-latest(handle::DeviceHandle) = (_beat!(handle.diag_cell); @atomic :acquire handle.published.latest)
++latest(handle::DeviceHandle) =
++    (_beat!(handle.diag_cell); hold_latest!(handle.hazard, handle.published))
++
++# A lent snapshot is legal at the handle's reads only while the handle's slot
++# names it; an owned one always is. One atomic load: the cheap catch of a
++# device reading past its lease, at the two reads that take a handle.
++_assert_lent(handle::DeviceHandle, snapshot::Snapshot) =
++    snapshot.pooled && (@atomic :monotonic handle.hazard.held) !== snapshot &&
++        throw(DiagnosticError(DeviceContractMismatch(device = handle.who,
++                                                     reason = :released_snapshot)))
+ 
+ # Design: §11.7, D-244.
+ # One acquire load of the staging cell, never a take. A batch is never mutated
+@@ -371,6 +382,7 @@ function gather(handle::DeviceHandle, snapshot::Snapshot)
+     _beat!(handle.diag_cell)
+     handle.gatherer === nothing && throw(DiagnosticError(
+         DeviceContractMismatch(device = handle.who, reason = :no_output_side)))
++    _assert_lent(handle, snapshot)
+     gather_reads(handle.gatherer, snapshot)
+ end
+ 
+@@ -429,7 +441,8 @@ reads `false`, then return the latest [snapshot](@ref g-snapshot).
+ 
+ The snapshot returned is at least the one whose publication woke the wait.
+ Beyond it the newest wins, so a slow consumer skips boundaries and always
+-receives the current one. A stop wakes the wait too, so the
++receives the current one. The snapshot is lent to the handle until its next
++take, as [`latest`](@ref) lends it. A stop wakes the wait too, so the
+ [device](@ref g-device)'s [`loop`](@ref) checks [`running`](@ref) after it
+ returns, as after any blocking call. The call returns `nothing` only where
+ [`latest`](@ref) does, before anything is published.
+@@ -570,6 +583,7 @@ a [frame](@ref g-frame)'s [drain](@ref g-drain) and its publication, a view
+ shows the previous snapshot's value.
+ """
+ function peek(view::PortView, handle::DeviceHandle, snapshot::Snapshot)
++    _assert_lent(handle, snapshot)
+     if view.live
+         staged = pending(handle, view.slot)
+         staged === nothing || return something(staged)
+diff --git a/src/diagnostics.jl b/src/diagnostics.jl
+index 29427ce2..a04b1a84 100644
+--- a/src/diagnostics.jl
++++ b/src/diagnostics.jl
+@@ -1949,12 +1949,16 @@ end
+ "§11.6: the device twin of `BindingContractMismatch` — no `loop` method, `gather` against a binding with no output side, or a write through a detached handle (D-244)."
+ Base.@kwdef struct DeviceContractMismatch <: Diagnostic
+     device::String                           # the device type, or the roster id where that is what the site holds
+-    reason::Symbol                           # :no_loop | :no_output_side | :detached
++    reason::Symbol                           # :no_loop | :no_output_side | :detached | :released_snapshot
+ end
+ function message(d::DeviceContractMismatch)
+     d.reason === :no_loop &&
+         return "$(d.device) defines no `loop` method — the task body is the authoring " *
+                "contract's one mandatory function (§11.6)"
++    d.reason === :released_snapshot &&
++        return "$(d.device) read a snapshot its handle no longer holds — a snapshot " *
++               "`latest` or `wait_next_snapshot` returns is lent until the handle's next " *
++               "take, and `copy(snapshot)` keeps one longer (§11.2)"
+     d.reason === :detached &&
+         return "$(d.device) was detached — its handle's `stage!` and `report!` have no " *
+                "roster entry to reach, and rebinding is spelled `attach!` (§11.6, D-244)"
+@@ -1974,6 +1978,7 @@ Base.@kwdef struct ReadResolution <: Diagnostic
+                      # the leaf address's (§14.4, D-276): :leaf_syntax|:no_such_field|
+                      # :opaque_leaf|:not_indexable|:index_arity|:index_bounds|
+                      # a headless address against a declaration not bare (D-437, D-438): :port_shape|:store_shape
++                     # a read a selected log does not keep (§11.2): :not_logged
+                      # A missed name is :undeclared under every selector, its
+                      # family in `declares`.
+     # Both describe the read as authored, at a mount too. `path` is the mount
+@@ -2009,6 +2014,11 @@ _other_side_read(d::ReadResolution) = d.reason === :input_not_output ?
+     "get_output" * chopprefix(d.selector, "get_input")
+ 
+ function message(d::ReadResolution)
++    # A log that took a read set keeps those entries alone (§11.2).
++    d.reason === :not_logged &&
++        return _read_message(d, "the log took a read set and keeps its entries alone — they are " *
++                           "$(_namelist(d.candidates)); log this read too, or the whole table " *
++                           "with `log = true`", "§11.2")
+     # A mode reaches the log only through an output port that returns it (D-490).
+     d.reason === :store_selector && d.declares === :mode_field &&
+         return _read_message(d, "it is a *store* selector — the store selectors resolve only " *
+@@ -2522,6 +2532,9 @@ Base.@kwdef struct ArgumentInvalid <: Diagnostic
+ end
+ 
+ function message(d::ArgumentInvalid)
++    d.reason === :selected_log &&
++        return "the log took a read set and keeps no whole table to rebuild a snapshot from — " *
++               "read it with `series`, or log the whole table with `log = true` (§11.2)"
+     d.reason === :inexact &&
+         return d.argument === :Δt ?
+                "a period is an exact Rational in seconds — write `Absolute(1//50)` for 50 Hz, " *
+diff --git a/src/roster.jl b/src/roster.jl
+index 7ebcae8e..1bcc063d 100644
+--- a/src/roster.jl
++++ b/src/roster.jl
+@@ -321,7 +321,10 @@ the store and the run's trace as arguments, and `harness_drain` holds the
+ 
+ The loop is a diagnostic writer too, so its cell and account are the plane's
+ (§11.8, D-256), and `published` is §11.2's holder, read by `latest(sim)` and
+-by every device handle.
++by every device handle. `pool` holds the loop's recycled snapshots, typed at
++construction, and `hazards` every slot a reader names its snapshot in, which
++the loop scans: first `inspected`, `latest(sim)`'s, taken under `inspection`,
++then one per handle ever attached, in attachment order.
+ """
+ mutable struct DataPlane
+     roster::Vector{RosterEntry}     # attachment order (§11.3): the drain applies in it
+@@ -332,15 +335,21 @@ mutable struct DataPlane
+     loop_diag::DiagCell             # the loop's own diagnostic cell (§11.8)
+     loop_account::WriterAccount     # and the account behind it
+     published::Published            # §11.2's `@atomic latest` holder
++    const pool::Vector{<:Snapshot}  # the loop's recycled snapshots, one concrete type
++    const hazards::Vector{HazardSlot}   # the loop's scan: `inspected`, then each handle's ever attached
++    const inspected::HazardSlot     # `latest(sim)`'s slot, read here since `attach!` grows `hazards`
++    const inspection::ReentrantLock # serializes `latest(sim)`'s takers on their one slot
+     run_tasks::Dict{Int,Task}       # the run's device tasks, by device id (§12.2, D-193)
+     claimedby::ClaimIndex           # face → incumbent: the exclusivity index, with the roster's lock
+     next_id::Int
+ end
+ 
+-function DataPlane(layout::Layout)
++function DataPlane(layout::Layout, store::StoreBundle)
+     harness = Writer(layout, Symbol[f for (f, _) in layout.root_inputs])
++    inspected = HazardSlot(nothing)
+     DataPlane(RosterEntry[], harness, _no_drain, DiagCell(EMPTY_DIAG),
+               WriterAccount(), DiagCell(EMPTY_DIAG), WriterAccount(), Published(nothing),
++              Snapshot{Float64,typeof(store)}[], [inspected], inspected, ReentrantLock(),
+               Dict{Int,Task}(), ClaimIndex(), 1)
+ end
+ 
+diff --git a/src/show.jl b/src/show.jl
+index 1a0fbdea..4f2ae35d 100644
+--- a/src/show.jl
++++ b/src/show.jl
+@@ -493,7 +493,10 @@ _pacer_line(pacer::PacerStatus) =
+     "pacer: " * join((_pace_label(pacer.pace), "debt $(pacer.debt) s",
+                       "peak $(pacer.peak_debt) s", _count(pacer.overruns, "overrun"),
+                       _count(pacer.reanchors, "reanchor"), "$(pacer.forgiven) s forgiven",
+-                      _count(pacer.waits, "wait"), "$(pacer.waited) s waited"), ", ")
++                      _count(pacer.waits, "wait"), "$(pacer.waited) s waited",
++                      _count(pacer.collections, "collection"), "$(pacer.collected) s collected",
++                      "longest $(pacer.longest_pause) s", "$(pacer.forced) forced",
++                      "$(pacer.frame_collections) in frames"), ", ")
+ 
+ # The writers in the status's order, the pacer's line last (§11.8, §10.7).
+ _lines(status::FrameworkStatus) =
+@@ -543,11 +546,14 @@ function _termination_line(record::TerminationRecord)
+     isempty(record.residue) ? line : line * ", " * _count(length(record.residue), "residue record")
+ end
+ 
+-# The retained snapshots, counted off `logged`, which a running loop refuses.
+-function _log_line(sim::Simulation)
+-    sim.run.log.enabled || return "log: off"
+-    "log: " * _count(length(logged(sim)), "snapshot")
+-end
++# The retained rows, counted off the log, read on a stopped simulation alone.
++_log_line(sim::Simulation) = _log_line(sim.run.log)
++_log_line(::SnapshotLog{Nothing}) = "log: off"
++_log_line(snapshot_log::SnapshotLog{<:TableRows}) =
++    "log: " * _count(_retained_count(snapshot_log), "snapshot")
++_log_line(snapshot_log::SnapshotLog{<:SelectedRows}) =
++    "log: " * _count(_retained_count(snapshot_log), "row") * " of " *
++    _count(length(snapshot_log.rows.reader.entries), "read")
+ 
+ function _devices_line(sim::Simulation)
+     isempty(sim.plane.roster) && return "devices: none"
+diff --git a/src/sim.jl b/src/sim.jl
+index 07257c2f..0998c1c4 100644
+--- a/src/sim.jl
++++ b/src/sim.jl
+@@ -380,8 +380,8 @@ function Simulation(model::Model{Float64,E}; join_timeout = 5.0) where {E}
+     # §12.6's placeholder run (D-255, D-261): an empty log at the defaults that
+     # nothing reads and no trace, so every accessor has a run to read. It
+     # carries no configuration; the first door builds the run that records.
+-    run = Run(SnapshotLog(true, 1, typemax(Int)), nothing, nothing, nothing, 0, 0)
+-    Simulation{E}(model, DataPlane(model.exec.act.layout),
++    run = Run(SnapshotLog(true, 1, typemax(Int), model.exec.store, 2), nothing, nothing, nothing, 0, 0)
++    Simulation{E}(model, DataPlane(model.exec.act.layout, model.exec.store),
+                   Control(Float64(join_timeout)), run)
+ end
+ 
+@@ -575,7 +575,7 @@ termination(sim::Simulation) = sim.run.termination
+ # where it stops travelling (D-255, D-260).
+ _record(sim::Simulation, policy::StopPolicy, source::TerminationSource,
+         residue::Vector{ResidueRecord}) =
+-    TerminationRecord(latest(sim).t, policy, source, residue)
++    TerminationRecord(_published(sim).t, policy, source, residue)
+ 
+ # §13.5's sampling read, after every publication: the `StopFlag` buffer of the
+ # just-published snapshot, scanned in roster order, the first honoured request
+@@ -585,7 +585,7 @@ _record(sim::Simulation, policy::StopPolicy, source::TerminationSource,
+ function _stop_hit(sim::Simulation, ignore_mask::Vector{Bool})
+     all(ignore_mask) && return nothing          # none honoured, the empty roster included
+     # asserted, since the plane's type does not fix the snapshot's
+-    snapshot = latest(sim)::Snapshot{Float64,typeof(sim.model.exec.store)}
++    snapshot = _published(sim)::Snapshot{Float64,typeof(sim.model.exec.store)}
+     buffer = getfield(snapshot.store.stores, STOP_FLAG_KEY).buffer
+     for i in eachindex(ignore_mask)
+         !ignore_mask[i] && buffer[i] === STOP_REQUESTED &&
+@@ -666,20 +666,29 @@ end
+ # The four recording keywords, and `replay!`'s `restore` beside them, validated
+ # as the door's own `ArgumentInvalid`s and collected into one throw (§9.1,
+ # D-229, D-261). Called after the door's lifecycle gate and before its first
+-# write, so a refused keyword writes nothing.
+-function _check_recording(call::Symbol, trace_switch, log_switch, log_every, log_max,
+-                          restore = true)
++# write, so a refused keyword writes nothing. `log` takes a read set beside
++# the switch, the signals the log keeps: it resolves here for a table source,
++# its refusals joining the throw, and the return is the log as `SnapshotLog`
++# takes it, `true`, `false` or the compiled reader.
++function _check_recording(call::Symbol, build::Build, trace_switch, log_switch, log_every,
++                          log_max, restore = true)
+     diags = Diagnostic[]
+     _arg(argument, v) = push!(diags, ArgumentInvalid(call = call, reason = :range,
+                                                      argument = argument, value = v))
+     trace_switch isa Bool || _arg(:trace, trace_switch)
+-    log_switch isa Bool || _arg(:log, log_switch)
++    selection = log_switch
++    if log_switch isa Reads
++        selection, read_diags = _resolve_reads(log_switch, build, Float64; source = :table)
++        append!(diags, read_diags)
++    elseif !(log_switch isa Bool)
++        _arg(:log, log_switch)
++    end
+     log_every isa Integer && 1 ≤ log_every ≤ typemax(Int) || _arg(:log_every, log_every)
+     (log_max isa Integer && 1 ≤ log_max ≤ typemax(Int)) || log_max === Inf ||
+         _arg(:log_max, log_max)
+     restore isa Bool || _arg(:restore, restore)
+     isempty(diags) || throw(DiagnosticError(diags))
+-    nothing
++    selection
+ end
+ 
+ # The run one door opens (§12.6, D-255, D-260, D-261): the door's four recording
+@@ -697,11 +706,12 @@ end
+ # compiles the drain's thunks against the new trace for the trajectory about to
+ # open.
+ function _open_run!(sim::Simulation, header, schemas, feed, frame::Int, boundary::Int,
+-                    trace_switch::Bool, log_switch::Bool, log_every::Int, log_max)
++                    trace_switch::Bool, log_selection, log_every::Int, log_max)
+     trc = trace_switch ? Trace(header, schemas, TraceBatch[], frame) : nothing
+-    sim.run = Run(SnapshotLog(log_switch, log_every,
+-                                 log_max === Inf ? typemax(Int) : Int(log_max)),
+-                     trc, feed, nothing, frame, boundary)
++    sim.run = Run(SnapshotLog(log_selection, log_every,
++                              log_max === Inf ? typemax(Int) : Int(log_max), sim.model.exec.store,
++                              length(sim.plane.roster) + 2),
++                  trc, feed, nothing, frame, boundary)
+     _install_writers!(sim.plane, sim.model.exec.store, trc)
+     nothing
+ end
+@@ -840,7 +850,8 @@ function init!(sim::Simulation, condition = set(); t0 = 0, trace = true,
+         ServiceLifecycle(op = :init!, status = :running, legal = collect(STOPPED_SIM_LEGAL))))
+     lifecycle_state === :errored && throw(DiagnosticError(
+         ServiceLifecycle(op = :init!, status = :errored, legal = collect(STOPPED_SIM_LEGAL))))
+-    _check_recording(:init!, trace, log, log_every, log_max)   # the run's keywords (D-261)
++    log = _check_recording(:init!, sim.model.deployment.build, trace, log, log_every,
++                           log_max)   # the run's keywords (D-261)
+     _check_origin(sim.model, :init!, t0)                       # before the run opens
+     plan = resolve_condition(condition, sim.model.deployment.build, Float64)   # both refusals precede every write
+     assert_total(plan, sim.model.deployment.build.structure, :init!)   # (§14.6): all-or-nothing
+@@ -967,7 +978,8 @@ function overlay!(sim::Simulation, condition = set(); trace = true, log = true,
+                   log_every = 1, log_max = 65536)
+     _assert_at_rest(sim, :overlay!)
+     _assert_at_rest(sim.model, :overlay!)   # the clock, before any write; the plan method repeats it
+-    _check_recording(:overlay!, trace, log, log_every, log_max)   # the run's keywords (D-261)
++    log = _check_recording(:overlay!, sim.model.deployment.build, trace, log, log_every,
++                           log_max)   # the run's keywords (D-261)
+     plan = resolve_condition(condition, sim.model.deployment.build, Float64;
+                              bases = _store_values(sim.model.exec))   # the refusals precede every write
+     _reset_periphery!(sim)
+@@ -995,11 +1007,11 @@ end
+ # checkpoint into the run this opens (D-317). Nothing reads the hook's return,
+ # so the mask is empty.
+ function _enter_checkpoint!(sim::Simulation, cp::Checkpoint, schemas, feed,
+-                            trace_switch::Bool, log_switch::Bool, log_every::Int,
++                            trace_switch::Bool, log_selection, log_every::Int,
+                             log_max)
+     _reset_periphery!(sim)
+     _open_run!(sim, trace_switch ? _detach(cp) : nothing, schemas, feed, cp.frame, cp.boundary,
+-               trace_switch, log_switch, log_every, log_max)
++               trace_switch, log_selection, log_every, log_max)
+     sim.run.boundary -= 1
+     _restore_state!(sim.model, cp.state; hooks = LoopHooks(sim, sim.plane.roster, nothing, Bool[]))
+     nothing
+@@ -1069,7 +1081,8 @@ function restore!(sim::Simulation, cp::Checkpoint; trace = true, log = true,
+         ServiceLifecycle(op = :restore!, status = :running, legal = collect(STOPPED_SIM_LEGAL))))
+     lifecycle_state === :errored && throw(DiagnosticError(
+         ServiceLifecycle(op = :restore!, status = :errored, legal = collect(STOPPED_SIM_LEGAL))))
+-    _check_recording(:restore!, trace, log, log_every, log_max)   # the run's keywords (D-261)
++    log = _check_recording(:restore!, sim.model.deployment.build, trace, log, log_every,
++                           log_max)   # the run's keywords (D-261)
+     diags = Diagnostic[]
+     _check_checkpoint!(diags, sim.model, cp.state)
+     _check_grid!(diags, cp.state)
+@@ -1086,7 +1099,8 @@ function restore!(sim::Simulation, model_state::ModelState{Float64}; trace = tru
+         ServiceLifecycle(op = :restore!, status = :running, legal = collect(STOPPED_SIM_LEGAL))))
+     lifecycle_state === :errored && throw(DiagnosticError(
+         ServiceLifecycle(op = :restore!, status = :errored, legal = collect(STOPPED_SIM_LEGAL))))
+-    _check_recording(:restore!, trace, log, log_every, log_max)   # the run's keywords (D-261)
++    log = _check_recording(:restore!, sim.model.deployment.build, trace, log, log_every,
++                           log_max)   # the run's keywords (D-261)
+     diags = Diagnostic[]
+     _check_checkpoint!(diags, sim.model, model_state)
+     k = _check_grid!(diags, model_state)   # the frame the state's clock sits inside
+@@ -1359,7 +1373,8 @@ function replay!(sim::Simulation, trc::Trace; to_boundary = nothing,
+     else
+         _assert_advanceable(sim, :replay!)   # the feed joins a trajectory in progress (§12.7)
+     end
+-    _check_recording(:replay!, trace, log, log_every, log_max, restore)   # the run's keywords (D-261)
++    log = _check_recording(:replay!, sim.model.deployment.build, trace, log, log_every, log_max,
++                           restore)   # the run's keywords (D-261)
+     p, margin_seconds = _pace_value(pace, :replay!), _margin_value(margin, :replay!)   # D-269
+     to_boundary === nothing || to_time === nothing ||     # two spellings of one halt (D-219)
+         throw(DiagnosticError(ArgumentInvalid(call = :replay!, reason = :both_given)))
+@@ -1674,6 +1689,7 @@ function _run_body!(sim::Simulation, policy::StopPolicy, ignore_mask::Vector{Boo
+             err isa InterruptException || (cause = err)
+             rethrow()
+         finally
++            open_gate!(pacer)                 # §9.8: no exit leaves collection off
+             _finish!(sim)                     # tail (1)–(2), even off a loop-side throw
+             tail_ran = true
+             _tail!(sim, live, tasks)          # tail (3)–(5)
+@@ -1753,6 +1769,7 @@ function _run_body!(sim::Simulation, policy::StopPolicy, ignore_mask::Vector{Boo
+         # The bookkeeping lands whatever arrives: masked, a raise deferred to
+         # its end propagating raw, the simulation already terminal (§12.4, D-268).
+         Base.sigatomic_begin()
++        open_gate!(pacer)                     # again, where an interrupt cut the tail's first
+         @atomic control.stopped = true
+         _discard_late_staging!(sim, roster)   # §12.7: a replay's staging past its last top
+         residue = _sweep_tail!(sim, roster)   # the run's last take (§11.8): what landed past
+@@ -1952,7 +1969,7 @@ end
+ 
+ # Tail step (5)'s abandonment report, into the loop's own cell (D-203).
+ function _report_join_timeout!(sim::Simulation, entry::RosterEntry)
+-    snapshot = latest(sim)                      # after init!, never nothing (§14.5)
++    snapshot = _published(sim)                  # after init!, never nothing (§14.5)
+     report_cell!(sim.plane.loop_diag,
+                  DeviceJoinTimeout(_who(entry), sim.control.join_timeout,
+                                    _seconds(snapshot.t), snapshot.boundary))
+@@ -2138,6 +2155,7 @@ function _advance!(sim::Simulation, ignore_mask::Vector{Bool}, upto::Int,
+             pacer === nothing ||              # the pacer's wait: an unmask point (§12.4)
+                 wait_deadline!(control, pacer, plane.loop_diag, _seconds(clock.t), Δt_frame)
+             Base.sigatomic_begin()                 # §12.4: masked across the boundary sequence
++            pacer === nothing || close_gate!(pacer)   # §9.8: no collection while the frame computes
+             try
+                 # the top hook advances the index, then drains, so a batch taken
+                 # at the top of frame `k` is recorded at `k` (§11.5, D-317)
+@@ -2158,9 +2176,11 @@ function _advance!(sim::Simulation, ignore_mask::Vector{Bool}, upto::Int,
+                 # throws it. The model wraps every throw inside the frame, the
+                 # forced interrupt included, so the frame ends the run errored.
+                 failure = err
++                pacer === nothing || open_gate!(pacer)
+                 Base.sigatomic_end()
+                 rethrow(failure)                   # the model's backtrace kept
+             end
++            pacer === nothing || open_gate!(pacer) # after the frame's last publication
+             Base.sigatomic_end()                   # the mask's end: a deferred raise lands here
+         catch err
+             err isa InterruptException || rethrow()
+@@ -2563,8 +2583,10 @@ function attach!(sim::Simulation, dev::AbstractDevice, new_binding::AbstractBind
+     plane.next_id += 1                             # rejected attach consumes no id
+     writer = Writer(sim.model.exec.act.layout, claim)
+     diag_cell = DiagCell(EMPTY_DIAG)                    # the device's diagnostic cell (§11.8)
++    hazard = HazardSlot(nothing)                        # scanned for as long as the sim lives
++    push!(plane.hazards, hazard)
+     handle = DeviceHandle("device $device_id ($(_typename(dev)))", new_binding, writer,
+-                          plane.claimedby, sim.control, sim.plane.published, diag_cell,
++                          plane.claimedby, sim.control, sim.plane.published, hazard, diag_cell,
+                           gatherer, sim.model.deployment.build.structure, sim.model.exec.act.layout,
+                           sim.control.counter, false)
+     push!(plane.roster,
+@@ -2815,35 +2837,43 @@ function _discard_late_staging!(sim::Simulation, roster::Vector{RosterEntry})
+ end
+ 
+ """
+-Publish this boundary (§11.2): build the snapshot in private memory — one
+-buffer copy, the framework side of §9.8's scope — then a single release-store
+-to `latest`. Runs only after the boundary sequence completes, so every
+-published table is boundary-consistent (§10.3), and the copy is what makes the
+-binding rule hold: nothing reachable from a published snapshot is ever written
+-again. The framework status is built here too (§11.8): each writer's record
+-takes the account's pending delta — so the drain's `recent` rides exactly one
+-snapshot, the first published after the frame top — beside the totals copy,
+-the heartbeat acquire-load and the `task_state` read off the run's `Task`
+-handle (D-193), fresh at every publication. Behind the store the snapshot
+-enters the log (§11.2) — logging dissolves into publication, retention being
+-the only thing the log adds — and the §12.3 counter increments under its
+-lock, *after* the release-store: the normative order, so a waiter observing
+-the new count finds at least this boundary in `latest`. The snapshot's
+-ordinal is the trajectory's, off the run (D-230, D-317); the counter is the
+-wait predicate's alone.
++Publish this boundary (§11.2): rewrite a pooled snapshot no reader holds — one
++buffer copy into its buffers, the framework side of §9.8's scope — then a
++single store to `latest`. Runs only after the boundary sequence completes, so
++every published table is boundary-consistent (§10.3). The record is one that
++neither `latest` nor any hazard slot names (`free_snapshot!`), so no reader
++holds what is written. The framework status is built into the record's own
++vector (§11.8): each writer's record takes the account's pending delta — so
++the drain's `recent` rides exactly one snapshot, the first published after the
++frame top — beside the totals copy, the heartbeat acquire-load and the
++`task_state` read off the run's `Task` handle (D-193). The store is
++sequentially consistent, one side of `hold_latest!`'s Dekker pair. Behind it
++the snapshot enters the log (§11.2), which copies a row out of the record and
++holds nothing; the loop alone rewrites a record, and never the one `latest`
++names. The §12.3 counter increments under its lock *after* both: the normative
++order, so a waiter
++observing the new count finds at least this boundary in `latest`. The
++snapshot's ordinal is the trajectory's, off the run (D-230, D-317); the
++counter is the wait predicate's alone.
+ """
+ function publish!(sim::Simulation, roster::Vector{RosterEntry},
+                   pacer::Union{Nothing,Pacer} = nothing)
+-    control = sim.control
+-    run = sim.run
+-    snapshot = Snapshot(sim.model.exec.clock.t, run.frame, run.boundary,
+-                        capture_stores(sim.model.exec.store),
+-                        sim.model.deployment.build, _status(sim, roster, pacer))
++    plane, control, run = sim.plane, sim.control, sim.run
++    store = sim.model.exec.store
++    pool = plane.pool::Vector{Snapshot{Float64,typeof(store)}}
++    snapshot = free_snapshot!(pool, plane.hazards, plane.published, store,
++                              sim.model.deployment.build)
++    snapshot.t = sim.model.exec.clock.t
++    snapshot.frame = run.frame
++    snapshot.boundary = run.boundary
++    capture_stores!(snapshot.store, store)
++    snapshot.status = _status!(snapshot.status.writers, sim, roster, pacer)
++    snapshot.copied = nothing
+     run.boundary += 1
+-    @atomic :release sim.plane.published.latest = snapshot
+-    # reloaded, so the log stores the box the release-store made (§9.8)
+-    log!(sim.run.log, (@atomic :monotonic sim.plane.published.latest)::Snapshot,
+-         typeof(snapshot))
++    @atomic :sequentially_consistent plane.published.latest = snapshot
++    # the log copies what it keeps out of the record, which holds still while
++    # `latest` names it, and holds nothing (§9.8)
++    log!(run.log, snapshot)
+     lock(control.wake)
+     try
+         control.counter += 1
+@@ -2866,16 +2896,19 @@ function _writer_status(who::String, account::WriterAccount, heartbeat, task_sta
+     status
+ end
+ 
+-# The status assembly (§11.8, §11.2), on the publishing task: per-writer
+-# records in the drain's order — devices in attachment order, then the
+-# harness writer, then the loop itself — and the pacer's record beside them,
+-# `Inf` and zeros where no pacer runs (§10.7). A device with no registered task
+-# reads `:done` inside a run and `:none` outside one (§12.2); the sticky status
+-# is what tells the two apart, since `step!` holds `:running` with no task.
+-function _status(sim::Simulation, roster::Vector{RosterEntry}, pacer::Union{Nothing,Pacer})
++# The status assembly (§11.8, §11.2), on the publishing task, into the pooled
++# record's own vector: per-writer records in the drain's order — devices in
++# attachment order, then the harness writer, then the loop itself — and the
++# pacer's record beside them, `Inf` and zeros where no pacer runs (§10.7). The
++# vector resizes only when the roster changed since the record's last use. A
++# device with no registered task reads `:done` inside a run and `:none` outside
++# one (§12.2); the sticky status is what tells the two apart, since `step!`
++# holds `:running` with no task.
++function _status!(statuses::Vector{WriterStatus}, sim::Simulation, roster::Vector{RosterEntry},
++                  pacer::Union{Nothing,Pacer})
+     plane, control = sim.plane, sim.control
+     no_task_state = (@atomic control.stopped) ? :none : :done
+-    statuses = Vector{WriterStatus}(undef, length(roster) + 2)
++    resize!(statuses, length(roster) + 2)
+     for (i, entry) in enumerate(roster)
+         task = @lock control.wake get(plane.run_tasks, entry.id, nothing)
+         statuses[i] = _writer_status(_who(entry), entry.account, _heartbeat(_handle(entry).diag_cell),
+@@ -2886,17 +2919,23 @@ function _status(sim::Simulation, roster::Vector{RosterEntry}, pacer::Union{Noth
+     FrameworkStatus(statuses, PacerStatus(pacer))
+ end
+ 
+-# Design: §12.6.
+-# An acquire load. The calling task reads the same reference, §12.6's inspection
+-# read. A snapshot is a coherent view of the signal table at one boundary.
++# Design: §12.6, §11.2.
++# The take through the plane's own slot, under the lock that gives the slot one
++# taker at a time, then the owned copy: the one the log made at this boundary,
++# or one made now and kept on the record, so two calls with no publication
++# between return the same object. The lock is the takers' alone; the loop never
++# takes it. A snapshot is a coherent view of the signal table at one boundary.
+ """
+     latest(sim::Simulation) -> Snapshot or nothing
+ 
+ Return the most recently published [snapshot](@ref g-snapshot), or `nothing`
+ before anything is published.
+ 
+-A reader on any task may hold a snapshot for as long as it likes without
+-coordinating with the loop, since nothing in it is ever written again. Read a
++The snapshot is owned: nothing writes it again, so a reader on any task may hold
++it for as long as it likes, across `step!` included. Two calls with no
++publication between return the same snapshot. Beside a running loop each call
++that finds a new boundary copies the signal table, so a reader polling at a
++high rate reads through a device's handle instead. Read a
+ [signal](@ref g-signal) off it with `signal(snapshot, path, name)`, one of the
+ methods of [`signal`](@ref), and evaluate a [selector](@ref g-selector) or a
+ [read set](@ref g-read-set) on it with [`gather`](@ref).
+@@ -2905,7 +2944,26 @@ methods of [`signal`](@ref), and evaluate a [selector](@ref g-selector) or a
+ `state`, `gather` and `modes` on the simulation itself are refused as
+ `ServiceLifecycle`, since the loop owns its table and its stores.
+ """
+-latest(sim::Simulation) = @atomic :acquire sim.plane.published.latest
++function latest(sim::Simulation)
++    plane = sim.plane
++    hazard = plane.inspected
++    lock(plane.inspection)
++    try
++        snapshot = hold_latest!(hazard, plane.published)
++        snapshot === nothing && return nothing
++        owned = snapshot.copied
++        owned === nothing || return owned
++        return snapshot.copied = copy(snapshot)
++    finally
++        @atomic :release hazard.held = nothing
++        unlock(plane.inspection)
++    end
++end
++
++# The raw reference, for the loop's own task between its publications: the
++# stop-request sampling, the record's time, the join timeout's report. Nothing
++# publishes while that task reads, so the pooled record holds still.
++_published(sim::Simulation) = @atomic :acquire sim.plane.published.latest
+ 
+ # Design: §11.2, §11.3.
+ # A stopped-sim read behind the §11.3 gate: the log is loop-task bookkeeping, so
+@@ -2929,17 +2987,19 @@ snapshots it needs itself. To gather the log into columns, see [`series`](@ref).
+ """
+ function logged(sim::Simulation)
+     assert_stopped(sim, :logged)
+-    snapshot_log = sim.run.log
+-    retained = Snapshot{Float64,typeof(sim.model.exec.store)}[]
+-    snapshot_log.first === nothing && return retained
+-    push!(retained, snapshot_log.first)
+-    for snapshot in snapshot_log.snaps
+-        snapshot === nothing || push!(retained, snapshot)
+-    end
+-    snapshot_log.last === retained[end] || push!(retained, snapshot_log.last)
+-    retained
++    _logged(sim.run.log, sim.model.deployment.build,
++            Snapshot{Float64,typeof(sim.model.exec.store)})
+ end
+ 
++# Each retained row rebuilt as a snapshot of the run's type, oldest first. A
++# selection holds no whole table to rebuild, and is refused.
++_logged(::SnapshotLog{Nothing}, ::Build, snapshot_type::Type) = snapshot_type[]
++_logged(snapshot_log::SnapshotLog{<:TableRows}, build::Build, snapshot_type::Type) =
++    snapshot_type[_rebuild_snapshot(snapshot_log, slot, build)
++                  for slot in _retained_slots(snapshot_log)]
++_logged(::SnapshotLog{<:SelectedRows}, ::Build, ::Type) =
++    throw(DiagnosticError(ArgumentInvalid(call = :logged, reason = :selected_log, argument = :log)))
++
+ # Design: §11.2, Appendix B, D-407, D-474.
+ """
+     Series
+@@ -3014,24 +3074,71 @@ function series(sim::Simulation, @nospecialize(read_set::Reads))
+     end
+     assert_stopped(sim, :series)
+     reader = _compile_reads(read_set, sim.model.deployment.build, Float64; source = :table)
+-    snapshots = logged(sim)
+-    columns = Any[_column(snapshots, entry) for entry in reader.entries]
+-    Series([s.t for s in snapshots], [s.frame for s in snapshots], [s.boundary for s in snapshots],
++    snapshot_log = sim.run.log
++    _assert_logged(snapshot_log, read_set, reader)
++    slots = _retained_slots(snapshot_log)
++    stamps = LogStamp[_stamp(snapshot_log, slot) for slot in slots]
++    columns = Any[_column(snapshot_log, slots, entry) for entry in reader.entries]
++    Series([stamp.t for stamp in stamps], [stamp.frame for stamp in stamps],
++           [stamp.boundary for stamp in stamps],
+            NamedTuple{keys(read_set.selectors)}(Tuple(columns)))
+ end
+ 
++# A selection answers the entries it logged, matched by the cell each resolves
++# to, whatever their labels; any other is refused as `ReadResolution`, every
++# miss collected, naming the labels the log took.
++_assert_logged(::SnapshotLog, @nospecialize(read_set::Reads), ::Reader) = nothing
++function _assert_logged(snapshot_log::SnapshotLog{<:SelectedRows{R}}, @nospecialize(read_set::Reads),
++                        reader::Reader) where {R}
++    logged_entries = snapshot_log.rows.reader.entries
++    diags = Diagnostic[]
++    for (label, entry) in zip(keys(read_set.selectors), reader.entries)
++        any(logged_entry -> logged_entry.addr === entry.addr, logged_entries) && continue
++        push!(diags, _reader_violation(label, read_set.selectors[label], foldl(_join, read_set.prefixes; init = ""),
++                                       :not_logged; candidates = collect(Symbol, _labels(R))))
++    end
++    isempty(diags) || throw(DiagnosticError(diags))
++    nothing
++end
++
++_labels(::Type{<:Reader{T,L}}) where {T,L} = L
++
+ # A bare NamedTuple of selectors is the read side's §14.2 misuse, refused with
+ # the directive `reads` names rather than a `MethodError`, as `_compile_reads`
+ # and `taps` refuse it (readers.jl). A whole tap set is refused with its lists
+ # named, through `_not_a_read_set`'s `Taps` method (linearize.jl, D-488).
+ series(::Simulation, other) = _not_a_read_set(other)
+ 
+-# One column, the function barrier: specialized on the entry's location alone,
+-# the eltype read off it so an empty log yields a typed empty vector.
+-function _column(snapshots::Vector, entry::CellRead)
+-    column = Vector{_port_type(entry.addr)}(undef, length(snapshots))
+-    for (i, snapshot) in enumerate(snapshots)
+-        column[i] = _read(entry, snapshot.store)
++# One column, the function barrier: specialized on the log's type and the
++# entry's location alone, the eltype read off it so an empty log yields a
++# typed empty vector. The whole table's rows are read in place, each address
++# moved to its row (`_row_addr`).
++_column(::SnapshotLog{Nothing}, ::Vector{Int}, entry::CellRead) = Vector{_port_type(entry.addr)}()
++
++function _column(snapshot_log::SnapshotLog{<:TableRows}, slots::Vector{Int}, entry::CellRead)
++    column = Vector{_port_type(entry.addr)}(undef, length(slots))
++    pages = snapshot_log.rows.pages
++    for (i, slot) in enumerate(slots)
++        page, row = _page_column(snapshot_log, slot)
++        bundle = pages[page]
++        column[i] = gather_cell(bundle, _row_addr(entry.addr, bundle, row, snapshot_log.rows_per_page))
++    end
++    column
++end
++
++# A selection's column is the logged entry's vectors read in slot order.
++function _column(snapshot_log::SnapshotLog{<:SelectedRows}, slots::Vector{Int}, entry::CellRead)
++    isempty(slots) && return Vector{_port_type(entry.addr)}()
++    i = findfirst(logged_entry -> logged_entry.addr === entry.addr, snapshot_log.rows.reader.entries)
++    _selected_column([page[i] for page in snapshot_log.rows.pages], snapshot_log, slots)
++end
++
++function _selected_column(vectors::Vector{Vector{V}}, snapshot_log::SnapshotLog,
++                          slots::Vector{Int}) where {V}
++    column = Vector{V}(undef, length(slots))
++    for (i, slot) in enumerate(slots)
++        page, row = _page_column(snapshot_log, slot)
++        column[i] = vectors[page][row]
+     end
+     column
+ end
+diff --git a/src/store.jl b/src/store.jl
+index 072a8ac2..7a10c161 100644
+--- a/src/store.jl
++++ b/src/store.jl
+@@ -165,6 +165,14 @@ capture_stores(bundle::StoreBundle{NT}) where {NT} = StoreBundle(NT(_captured_st
+ @generated _captured_stores(stores::NamedTuple) =
+     _unrolled_tuple(i -> :(CellStore(copy(getfield(stores, $i).buffer))), fieldcount(stores))
+ 
++# Its twin into a pooled snapshot's buffers (§11.2), which one model's
++# bundles share in type and length: one `copyto!` per eltype store, no allocation.
++capture_stores!(captured::StoreBundle{NT}, bundle::StoreBundle{NT}) where {NT} =
++    _capture_stores!(captured.stores, bundle.stores)
++@generated _capture_stores!(captured::NamedTuple, stores::NamedTuple) =
++    _unrolled(i -> :(copyto!(getfield(captured, $i).buffer, getfield(stores, $i).buffer)),
++              fieldcount(stores))
++
+ """
+ The clock, in its own mutable cell so the zero-arg phase bodies can close over
+ it. `t` is a bundle field for every stage (§5.2's bundle law) and varies within
+diff --git a/test/imports.jl b/test/imports.jl
+index b5cc3142..7d628a47 100644
+--- a/test/imports.jl
++++ b/test/imports.jl
+@@ -8,7 +8,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
+     AbstractDevice, AlgebraicCycle, AlreadyAttached, Anchor, ArgumentInvalid,
+     AbstractAtRoot, AttachUnknownFace, Authored, BUILD_WARNINGS, BindingContractMismatch,
+     Build, BundleFieldError, CellStore,
+-    CONTINUOUS, ChatteringBudget, Checkpoint, CheckpointMidFrame,
++    COLLECT_AT, CONTINUOUS, ChatteringBudget, Checkpoint, CheckpointMidFrame,
+     CheckpointMismatch, Child, ChildNameCollision,
+     ClaimConflict, ClaimedFaceEntry, Class, ClassMixed, ClassUnreadable,
+     Combined, ComponentEntry, ComponentEvents, ComponentOutputs, ConditionNodeMisuse,
+@@ -53,7 +53,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
+     _fire!, _frame_at, _frames_fit, _frames_to, _grid_report, _last_frame, _nearest, _prime_powers, _rounded_quotient, _guards!, _mflatten_expr, _mreconstruct_expr, _ports, _projects!,
+     report_cell!, report_thread_budget!, _restore_state!, _saturated, _take!, _termination_line,
+     _total, _typename, _value_spelling, _walk!, _walk_at,
+-    _walked_children, _wall_now, _warn!, _workspace, activation, anchor!, apply!, at, at_component, attach!,
++    _walked_children, _wall_now, _collect_ceiling, _warn!, _workspace, activation, anchor!, apply!, at, at_component, attach!,
+     binding, boundary!,
+     build, bundle_names, capture_stores, check_state_leaves, check_store_form, check_stores,
+     checkpoint, local_wires, children, claims,
+@@ -77,7 +77,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
+     scatter_cell!, series, set, settled!, severity, shutdown!, signal, solve, stage!, stale, state,
+     state_events, step!, taps,
+     stop!, stop_reason, terminal_producer, termination, trace, transparent_container, trim!, u_types, unblock!,
+-    unstorable_position, wait_deadline!, wait_next_snapshot, warnings, withheld_faces, ws_init,
++    unstorable_position, close_gate!, collect_young!, open_gate!, wait_deadline!, wait_next_snapshot, warnings, withheld_faces, ws_init,
+     x_deriv, x_init, x_projection, y_feedthrough, y_state, y_types
+ import Redstone.Library: Junction, SumJunction, Or, And, Pack, Unpack, Switch, Source, Fn, Select, Fields,
+     Constant, Freeze, StopRequest, Sequence, UnitDelay, Delay, DiscreteIntegrator, DiscreteLimitedIntegrator, RateLimiter, Backlash,
+diff --git a/test/test_dataplane.jl b/test/test_dataplane.jl
+index 34bcab94..14926bc0 100644
+--- a/test/test_dataplane.jl
++++ b/test/test_dataplane.jl
+@@ -133,7 +133,7 @@ function dataplane_exchange()
+     end
+ 
+     @testset "every snapshot's status carries the pacer's record, Inf and zeros where no pacer runs (§10.7, §11.8)" begin
+-        idle = PacerStatus(Inf, 0.0, 0.0, 0, 0, 0.0, 0, 0.0)
++        idle = PacerStatus(Inf, 0.0, 0.0, 0, 0, 0.0, 0, 0.0, 0, 0.0, 0.0, 0, 0)
+         sim = Simulation(chain3(); Δt_frame = 1//100)
+         init!(sim, set(u = (u = 1.0,)))
+         @test latest(sim).status.pacer === idle          # boundary zero runs no pacer
+diff --git a/test/test_devices.jl b/test/test_devices.jl
+index ebb47b57..c7d83ae0 100644
+--- a/test/test_devices.jl
++++ b/test/test_devices.jl
+@@ -274,6 +274,31 @@ loop_reanchors(sim) =
+     [d for snapshot in logged(sim) for d in writer_status(snapshot, "loop").recent
+      if d isa DebtReanchor]
+ 
++"""
++CollectionAsker: `q̇ = 1` whose RHS asks for a young collection at every evaluation past
++`t = 0`, counting the requests in `ASKED` and the collections that ran in `COLLECTED`, so a
++test reads whether a frame held collection off (§9.8).
++"""
++struct CollectionAsker <: AbstractComponent end
++const ASKED = Ref(0)
++const COLLECTED = Ref(0)
++
++x_init(::CollectionAsker) = (q = 0.0,)
++y_types(::CollectionAsker) = (q = Float64,)
++y_state(::CollectionAsker, (; x)) = (q = x.q,)
++function x_deriv(::CollectionAsker, (; x, t))
++    if t isa Float64 && t > 0
++        before = Base.gc_num().pause
++        GC.gc(false)
++        ASKED[] += 1
++        COLLECTED[] += Base.gc_num().pause - before
++    end
++    (q = one(x.q),)
++end
++
++# Garbage a test makes on purpose, held by a global so the compiler keeps the allocation.
++const GARBAGE = Ref{Any}(nothing)
++
+ # One round of the pacing knobs, each read back after its write.
+ knob_round(sim) = (pace!(sim, 2.0); margin!(sim, 0.01); (pace(sim), margin(sim)))
+ 
+@@ -331,7 +356,7 @@ function test_devices()
+         # While stopped the wait returns at once instead of parking (§12.3's
+         # predicate routes on the sticky status): re-read through the handle.
+         snapshot = wait_next_snapshot(sim.plane.roster[1].handle)
+-        @test snapshot === latest(sim)
++        @test snapshot.pooled && snapshot.boundary == latest(sim).boundary   # lent, the newest
+     end
+ 
+     @testset "the boundary ordinal rides in the snapshot (§12.3)" begin
+@@ -705,6 +730,100 @@ function test_devices()
+         @test isempty(_take!(cell).ring)              # a deliberate re-anchor warns nothing
+     end
+ 
++    # The wait's collection driven directly against a deadline a second away, so no
++    # timing enters: 4 MB stays under the collector's own floor of an eighth of
++    # `COLLECT_INTERVAL`, so nothing collects automatically in between.
++    @testset "the wait collects young once enough is allocated and the slack covers the pauses (§9.8)" begin
++        pacer = Pacer(:schedule)
++        GC.gc(false)
++        collect_young!(pacer, _wall_now() + 1.0, _wall_now())   # seeds the count, nothing pending
++        none_pending = pacer.collections
++        GARBAGE[] = zeros(UInt8, 4_000_000)
++        GARBAGE[] = nothing
++        collect_young!(pacer, _wall_now() + 1.0, _wall_now())
++        collected = (pacer.collections, pacer.collected)
++        collect_young!(pacer, _wall_now() + 1.0, _wall_now())   # nothing allocated since
++        @test none_pending == 0 && collected[1] == 1 && pacer.collections == 1
++        @test 0 < pacer.longest_pause == collected[2] < 1.0
++        fill!(pacer.pauses, 1.0)                     # pauses past the slack: no room
++        GARBAGE[] = zeros(UInt8, 4_000_000)
++        GARBAGE[] = nothing
++        collect_young!(pacer, _wall_now() + 1.0, _wall_now())
++        @test pacer.collections == 1
++        off = Pacer(:off)
++        collect_young!(off, _wall_now() + 1.0, _wall_now())
++        @test off.collections == 0
++    end
++
++    # Collection held off by hand stands for another run's closed gate; past it, the
++    # second close runs with nothing allocated in between, so the collection is its own.
++    @testset "past the ceiling a frame collects at its top, or runs ungated where it cannot (§9.8)" begin
++        pacer = Pacer(:gate)
++        pacer.pace = 1.0
++        GC.enable(false)
++        for _ in 1:ceil(Int, _collect_ceiling() / 4_000_000) + 1
++            GARBAGE[] = zeros(UInt8, 4_000_000)      # past the ceiling
++        end
++        GARBAGE[] = nothing
++        close_gate!(pacer)
++        held = (pacer.forced, pacer.gated)
++        open_gate!(pacer)
++        GC.enable(true)
++        close_gate!(pacer)
++        ran = (pacer.forced, pacer.gated, Base.gc_num().allocd < COLLECT_AT)
++        open_gate!(pacer)
++        @test held == (1, false) && ran == (2, true, true)
++        @test gc_disable_count() == 0 && pacer.frame_collections == 0
++    end
++
++    @testset "a paced frame holds collection off through its last publication, an unpaced one does not (§9.8)" begin
++        withenv("REDSTONE_GC_PACING" => "gate") do   # the policy under test, off by default
++            sim = Simulation(single(CollectionAsker()); Δt_frame = 1//100)
++            init!(sim)
++            ASKED[] = COLLECTED[] = 0
++            run!(sim; t_end = 0.05, pace = 10)           # five 1 ms budgets
++            @test ASKED[] > 0 && COLLECTED[] == 0
++            @test latest(sim).status.pacer.frame_collections == 0
++            init!(sim)
++            ASKED[] = COLLECTED[] = 0
++            run!(sim; t_end = 0.05)
++            @test COLLECTED[] == ASKED[] > 0
++            @test gc_disable_count() == 0
++        end
++    end
++
++    @testset "a paced run ends with collection on and its task's pinning restored, on every exit (§9.8, §12.4)" begin
++        withenv("REDSTONE_GC_PACING" => "gate") do   # the policy under test, off by default
++            sticky = current_task().sticky
++            ended = Simulation(single(CollectionAsker()); Δt_frame = 1//100)
++            init!(ended)
++            run!(ended; t_end = 0.05, pace = 10)
++            @test termination(ended).source === EndTimeReached()
++            @test gc_disable_count() == 0 && current_task().sticky == sticky
++            requested = Simulation(monitored(); Δt_frame = 1//10)
++            init!(requested)
++            run!(requested; t_end = 5.0, pace = 100)
++            @test termination(requested).source isa ModelRequestedStop
++            @test gc_disable_count() == 0 && current_task().sticky == sticky
++            crashed = Simulation(fed(Exploder(), "arm"); Δt_frame = 1//10)
++            init!(crashed, set(u = (in = false,)))
++            stage!(crashed, "in" => true)                # frame 1 throws, rethrown with no device
++            @test_throws StepError run!(crashed; t_end = 5.0, pace = 100)
++            @test lifecycle(crashed) === :errored
++            @test gc_disable_count() == 0 && current_task().sticky == sticky
++            # A spawned task is not sticky: the gate pins it for each frame and unpins it.
++            stopped = Simulation(single(CollectionAsker()); Δt_frame = 1//100)
++            init!(stopped)
++            attach!(stopped, TailProbe(), NoClaim())     # the loop yields every frame (§12.2)
++            task = Threads.@spawn run!(stopped; t_end = 1.0e6, pace = 1)
++            started = timedwait(() -> latest(stopped).frame ≥ 2, 10.0; pollint = 0.001) === :ok
++            stop!(stopped)
++            wait(task)
++            @test started && termination(stopped).source === ControlRequestedStop(:code)
++            @test gc_disable_count() == 0 && !task.sticky
++        end
++    end
++
+     @testset "un-pause re-anchors and clears the debt (§10.7, §12.1)" begin
+         sim = warm_staller()
+         attach!(sim, TailProbe(), NoClaim())
+@@ -1164,6 +1283,28 @@ function test_devices()
+         @test d.reason === :no_output_side && d.device == "device 1 (Pad)"
+     end
+ 
++    @testset "a lent snapshot holds until its handle's next take, and the handle's reads refuse it after (§11.2, §11.6)" begin
++        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
++        handle = attach!(sim, Pad("r"), Readout(a = get_input("", :a)))
++        init!(sim, set(u = (a = 0.25, b = 0.0)))
++        lent = latest(handle)
++        @test lent.pooled && lent.boundary == 0
++        stage!(sim, "a" => 0.75)
++        step!(sim; frames = 5)                               # five publications under the lease
++        @test lent.boundary == 0 && gather(handle, lent) === (a = 0.25,)
++        owned = latest(sim)
++        @test !owned.pooled && owned === latest(sim)         # owned, and stable between publications
++        newer = latest(handle)                               # the next take ends the lease
++        @test newer.boundary == 5 && gather(handle, newer) === (a = 0.75,)
++        d = carried(@test_throws DiagnosticError{DeviceContractMismatch} gather(handle, lent))
++        @test d.reason === :released_snapshot && d.device == "device 1 (Pad)"
++        @test gather(handle, owned) === (a = 0.75,)          # an owned snapshot is never refused
++        kept = copy(newer)
++        step!(sim; frames = 5); latest(handle)
++        @test !kept.pooled && kept.boundary == 5 && signal(kept, "", :a) === 0.75
++        @test owned.boundary == 5                            # nothing writes an owned snapshot
++    end
++
+     @testset "a detached handle's writes refuse by name, its reads stay legal (§11.6, D-244)" begin
+         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+         dev = Pad("p")
+@@ -1175,7 +1316,7 @@ function test_devices()
+         @test d.reason === :detached && d.device == "device 1 (Pad)"
+         d = carried(@test_throws DiagnosticError{DeviceContractMismatch} report!(handle, MalformedDatum(ErrorException("x"))))
+         @test d.reason === :detached
+-        @test latest(handle) === latest(sim)          # the reads touch shared state alone
++        @test latest(handle).boundary == latest(sim).boundary   # the reads touch shared state alone
+         @test running(handle) === false
+         # A fresh attachment is a fresh handle; the retired one stays refused.
+         handle2 = attach!(sim, dev, Enumerated("a"))
+diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
+index 6ebe8c9d..621239ab 100644
+--- a/test/test_diagnostics.jl
++++ b/test/test_diagnostics.jl
+@@ -120,15 +120,15 @@ function diagnostics_channel()
+         @test writer.totals.malformed == 20
+     end
+ 
+-    @testset "a quiet publication allocates the capture, the status vector and the snapshot (§11.8, D-241)" begin
++    @testset "a quiet publication allocates nothing (§11.8, §11.2, D-241)" begin
+         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+         attach!(sim, Pad("p"), Enumerated("a"))
+         init!(sim, set(u = (a = 0.0, b = 0.0)); log = false)
+-        publish!(sim, sim.plane.roster); capture_stores(sim.model.exec.store)  # warm
+-        # Nothing scales with diagnostic activity: the store capture's own
+-        # allocations, the status vector (object and memory), and the snapshot
+-        # they are frozen into — a fixed shape whatever the roster holds.
+-        @test @allocations(publish!(sim, sim.plane.roster)) == @allocations(capture_stores(sim.model.exec.store)) + 3
++        publish!(sim, sim.plane.roster)                      # warm, and the pool's second record
++        # The capture, the status vector and the snapshot are a pooled record's,
++        # rewritten in place: nothing scales with diagnostic activity, nothing is
++        # allocated at all.
++        @test @allocations(publish!(sim, sim.plane.roster)) == 0
+         @test length(latest(sim).status.writers) == 3
+     end
+ 
+@@ -1152,6 +1152,9 @@ function diagnostics_kind_set()
+               "`c`: event `fire`'s handler must be a NamedTuple, got Int64 (§5.2)"
+         @test startswith(message(DeviceContractMismatch(device = "device 1 (Pad)", reason = :detached)),
+                          "device 1 (Pad) was detached — ")
++        @test startswith(message(DeviceContractMismatch(device = "device 1 (Pad)",
++                                                        reason = :released_snapshot)),
++                         "device 1 (Pad) read a snapshot its handle no longer holds — ")
+         @test startswith(message(DeclarationOnWrongTier(path = "d", declaration = :u_types,
+                                                         reason = :pinned_entry, entry = :u)),
+                          "`d`: entry `u` is declared `Pinned` in `u_types`, ")
+diff --git a/test/test_failures.jl b/test/test_failures.jl
+index 05cc4590..885d8821 100644
+--- a/test/test_failures.jl
++++ b/test/test_failures.jl
+@@ -636,6 +636,26 @@ function failures_runtime()
+         end
+     end
+ 
++    @testset "an interrupt inside a gated paced frame ends the run with collection on (§9.8, §12.4)" begin
++        withenv("REDSTONE_GC_PACING" => "gate") do   # the policy under test, off by default
++            sigint_raising() do
++                sticky = current_task().sticky
++                sim = Simulation(single(SelfInterrupter(0.22)); Δt_frame = 1//10)
++                init!(sim)
++                run!(sim; t_end = 5.0, pace = 100)
++                @test termination(sim).source === ControlRequestedStop(:interrupt)
++                @test latest(sim).frame == 3 && !sigint_pending()
++                @test gc_disable_count() == 0 && current_task().sticky == sticky
++                thrower = Simulation(single(SelfInterrupter(0.22; throws = true)); Δt_frame = 1//10)
++                init!(thrower)
++                err = failure(() -> run!(thrower; t_end = 5.0, pace = 100))
++                @test err isa StepError{Exploded} && lifecycle(thrower) === :errored
++                @test !sigint_pending()
++                @test gc_disable_count() == 0 && current_task().sticky == sticky
++            end
++        end
++    end
++
+     @testset "a signal while the failed frame's StepError is built still ends errored under it (§12.4, §13.4, D-268)" begin
+         sigint_raising() do
+             for advance in (sim -> run!(sim; t_end = 5.0), sim -> step!(sim; frames = 50))
+diff --git a/test/test_lifecycle.jl b/test/test_lifecycle.jl
+index e74e98f0..487b387e 100644
+--- a/test/test_lifecycle.jl
++++ b/test/test_lifecycle.jl
+@@ -561,7 +561,8 @@ function test_lifecycle()
+         @test record.t ≈ 0.315 atol = 1e-6                    # the analytic crossing, not a frame top
+         @test record.t == sim.model.exec.clock.t                         # the frame's remainder was abandoned
+         @test latest(sim).t === record.t
+-        @test logged(sim)[end] === latest(sim)           # the log's terminal endpoint is the t* boundary
++        terminal = logged(sim)[end]                      # the log's terminal endpoint is the t* boundary
++        @test terminal.boundary == latest(sim).boundary && terminal.t === latest(sim).t
+     end
+ 
+     @testset "ignore_stop_requests binds per advance, like t_end (§13.5, D-316)" begin
+diff --git a/test/test_localization.jl b/test/test_localization.jl
+index 6e73fd88..a4bef3c5 100644
+--- a/test/test_localization.jl
++++ b/test/test_localization.jl
+@@ -309,17 +309,17 @@ function test_localization()
+ 
+         # A localizing frame: one crossing, θ = 0 validation, ẋₙ₊₁, the bracketing
+         # trials, the t* boundary and the remainder — all against preallocated
+-        # buffers, re-run from init! each sample. What it allocates is exactly the
+-        # two boundaries' own publications, the t* one's and the frame top's —
+-        # the framework-side carve-out (§9.8, §11.2) — and nothing of the
+-        # localization machinery's.
++        # buffers, re-run from init! each sample. Its two boundaries, the t* one's
++        # and the frame top's, publish into pooled snapshots, so it allocates
++        # nothing at all, the localization machinery included (§9.8, §11.2).
+         localizing_sim = Simulation(single(Bouncer(1.0, 0.07)); Δt_frame = 1//10)
+         init!(localizing_sim; log = false)
+-        publish_bytes = allocated_bytes(publish!, localizing_sim, localizing_sim.plane.roster)
++        publish!(localizing_sim, localizing_sim.plane.roster)      # the pool's second record
++        @test allocated_bytes(publish!, localizing_sim, localizing_sim.plane.roster) == 0
+         hooks = LoopHooks(localizing_sim, localizing_sim.plane.roster, nothing, no_mask)
+         init!(localizing_sim; log = false); frame!(localizing_sim.model, 1, hooks)   # warm the localizing frame
+         init!(localizing_sim; log = false)
+-        @test allocated_bytes(frame!, localizing_sim.model, 1, hooks) == 2 * publish_bytes
++        @test allocated_bytes(frame!, localizing_sim.model, 1, hooks) == 0
+         localizing_standalone = Model(localizing_sim.model.deployment)
+         init!(localizing_standalone); frame!(localizing_standalone, 1)
+         init!(localizing_standalone)
+diff --git a/test/test_log.jl b/test/test_log.jl
+index 59c7f630..6941a286 100644
+--- a/test/test_log.jl
++++ b/test/test_log.jl
+@@ -27,13 +27,18 @@ function test_log()
+         @test issorted(ts) && allunique(ts)    # t never decreases, t* strictly inside
+     end
+ 
+-    @testset "the log is the publications themselves: full density, zero copies (§11.2)" begin
++    @testset "the log copies every boundary at full density, its terminal endpoint the latest (§11.2)" begin
+         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+         init!(sim, set(u = (in = 1.0,)))
+         step!(sim; t_plus = 1.0)
+         snapshots = logged(sim)
+         @test [snapshot.frame for snapshot in snapshots] == collect(0:10)      # boundary zero + every frame top
+-        @test snapshots[end] === latest(sim)                     # the same object publication handed out
++        # a copy built on call, never the object publication handed out
++        @test snapshots[end] !== latest(sim) && snapshots[end].boundary == latest(sim).boundary
++        @test [cells.buffer for cells in snapshots[end].store.stores] ==
++              [cells.buffer for cells in latest(sim).store.stores]
++        @test snapshots[end].status.writers == latest(sim).status.writers
++        @test snapshots[end].build === latest(sim).build
+         ys = [signal(snapshot, "c", :y) for snapshot in snapshots]
+         @test issorted(ys) && allunique(ys)                  # the step response, one value per boundary
+         @test ys[end] === signal(sim, "c", :y)        # the terminal endpoint is the live boundary
+@@ -41,9 +46,9 @@ function test_log()
+         @test length(logged(sim)) == 21                      # the session accumulates: one trajectory, one log
+     end
+ 
+-    @testset "the log allocates nothing beyond publication (§9.8, §11.2)" begin
+-        # Equal, not zero: §11.2 builds a snapshot and a table copy per frame
+-        # by design, log or no log. The log stores the box publication made.
++    @testset "the log allocates nothing, and publication nothing per frame (§9.8, §11.2)" begin
++        # Publication recycles pooled snapshots, and the log copies into rows
++        # reserved at the door, so neither allocates per frame.
+         # 1000 frames carry the ordinal past 511, where a dynamic `Int` read boxes.
+         sim = Simulation(feedback_model(); Δt_frame = 1//100)
+         authored = set(u = (ref = 0.0,))
+@@ -55,6 +60,7 @@ function test_log()
+         logged_bytes = allocated_bytes(run!, sim; t_end = 10.0)
+         init!(sim, authored; log = false)
+         unlogged_bytes = allocated_bytes(run!, sim; t_end = 10.0)
++        @test unlogged_bytes < 1000                          # the run's fixed cost, no per-frame term
+         @test logged_bytes == unlogged_bytes
+     end
+ 
+@@ -107,7 +113,7 @@ function test_log()
+         # stride·(1..log_max) — coverage global at the effective stride, gap-free —
+         # and the retained final boundary dedups against the terminal endpoint.
+         @test sim.run.log.stride == 16
+-        @test [snapshot.frame for snapshot in sim.run.log.snaps] == collect(16:16:128)
++        @test [Redstone._stamp(sim.run.log, slot).frame for slot in sim.run.log.order] == collect(16:16:128)
+         @test length(logged(sim)) == 9
+ 
+         # The effective stride composes with the authored one: log_every · 2^k.
+@@ -201,13 +207,13 @@ function test_log()
+         @test d isa ArgumentInvalid && d.argument === :log_max
+         @test lifecycle(sim) === :built
+         init!(sim, authored; log_max = Inf)                         # the explicit opt-out
+-        @test length(sim.run.log.snaps.ref.mem) < 1024              # no bound, no hint
++        @test length(sim.run.log.stamps) == 1                       # no bound: a page as it fills
+         run!(sim; t_end = 1.0)
+         @test length(logged(sim)) == 11
+-        # A finite bound hints the middle's capacity at `init!` (§9.8, §11.2).
++        # A finite bound reserves its slots at `init!`, the endpoints' two
++        # included, so the loop allocates nothing for the log (§9.8, §11.2).
+         init!(sim, authored; log_max = 4096)
+-        @test isempty(sim.run.log.snaps)
+-        @test length(sim.run.log.snaps.ref.mem) ≥ 4096
++        @test length(sim.run.log.stamps) * sim.run.log.rows_per_page ≥ 4096 + 2
+     end
+ 
+     # --- the series over the log (§11.2, D-407) --------------------------------------
+@@ -383,4 +389,144 @@ function test_log()
+         series(sim, reads(q1 = get_output("c", "q[1]")))          # a new chain to a leaf of a seen type
+         @test specialization_counts((series, Redstone._column)) == counts
+     end
++
++    # --- the log's rows (§11.2, §9.8, §11.8) -------------------------------------------
++
++    @testset "thinning moves slots, never rows: every bound keeps what the amortized mechanism keeps (§11.2, D-137)" begin
++        # The oracle is the mechanism §11.2 sketches, over ordinals alone: a
++        # middle of retained ordinals, `nothing` marking a released one until
++        # the once-per-generation compaction.
++        function sketch(n, log_every, log_max)
++            stride, middle, live, cursor = log_every, Union{Nothing,Int}[], 0, 0
++            for ordinal in 1:n
++                ordinal % stride == 0 || continue
++                if cursor == 0 && live == log_max
++                    stride *= 2
++                    cursor = 1
++                    ordinal % stride == 0 || continue
++                end
++                if cursor > 0
++                    middle[cursor] = nothing
++                    live -= 1
++                    cursor += 2
++                    cursor > log_max && (filter!(!isnothing, middle); cursor = 0)
++                end
++                push!(middle, ordinal)
++                live += 1
++            end
++            kept = Int[ordinal for ordinal in middle if ordinal !== nothing]
++            n == 0 ? [0] : [0; kept; (isempty(kept) || kept[end] != n) ? [n] : Int[]]
++        end
++        ok_kept = ok_series = ok_bound = true
++        for log_every in (1, 3), log_max in (1, 2, 3, 5, 7, 8)
++            sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
++            init!(sim, set(u = (in = 1.0,)); log_every, log_max)
++            for n in 1:100
++                step!(sim; frames = 1)
++                boundaries = [snapshot.boundary for snapshot in logged(sim)]
++                ok_kept &= boundaries == sketch(n, log_every, log_max)
++                ok_series &= series(sim, reads(y = get_output("c", :y))).boundary == boundaries
++                ok_bound &= sim.run.log.live ≤ log_max && sim.run.log.n_slots ≤ log_max + 2
++            end
++        end
++        @test ok_kept && ok_series && ok_bound
++    end
++
++    @testset "a rebuilt snapshot keeps its status: totals, a noisy row's recent, the terminal counters (§11.2, §11.8)" begin
++        comp = HookedRamp()
++        sim = Simulation(hooked_ramp(comp); Δt_frame = 1//10)
++        comp.hook[] = () -> stop!(sim)
++        init!(sim)
++        run!(sim)                                         # unbounded: the loop reports once
++        snapshots = logged(sim)
++        totals = [writer_status(snapshot, "loop").totals.unbounded for snapshot in snapshots]
++        @test issorted(totals) && totals[1] == 0 && totals[end] == 1
++        @test count(snapshot -> !isempty(writer_status(snapshot, "loop").recent), snapshots) == 1
++        @test snapshots[end].status.writers == latest(sim).status.writers
++        @test snapshots[end].status.pacer === latest(sim).status.pacer
++        @test [record.who for record in snapshots[end].status.writers] == ["harness", "loop"]
++    end
++
++    @testset "a paced row keeps the pacer's record whole, its collection counters included (§11.2, §10.7, §9.8)" begin
++        withenv("REDSTONE_GC_PACING" => "schedule") do
++            sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//100)
++            init!(sim, set(u = (in = 1.0,)); log_max = 4)
++            run!(sim; t_end = 0.1, pace = 10)                # ten 1 ms budgets
++            pacers = [snapshot.status.pacer for snapshot in logged(sim)]
++            @test pacers[end] === latest(sim).status.pacer
++            @test pacers[end].waits > 0 && issorted([pacer.waits for pacer in pacers])
++        end
++    end
++
++    @testset "a device attached past the door widens the rows, and every row keeps its own roster (§11.2, §11.8)" begin
++        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
++        init!(sim, set(u = (in = 0.0,)); log_max = 4)
++        step!(sim; frames = 3)
++        attach!(sim, TailProbe(), NoClaim())                 # three writers, the door sized two
++        step!(sim; frames = 7)
++        rosters = [[record.who for record in snapshot.status.writers] for snapshot in logged(sim)]
++        @test rosters[1] == ["harness", "loop"]
++        @test rosters[end] == ["device 1 (TailProbe)", "harness", "loop"]
++        @test writer_status(logged(sim)[end], "device 1 (TailProbe)").task_state ===
++              writer_status(latest(sim), "device 1 (TailProbe)").task_state
++        @test logged(sim)[end].status.writers == latest(sim).status.writers
++    end
++
++    @testset "a model with field handles logs its reference cells by reference (§11.2, §9.8, §4.4)" begin
++        sim = Simulation(handle_model(); Δt_frame = 1//10, Δt_base = 1//10)
++        init!(sim; log_max = 4)
++        run!(sim; t_end = 1.0)
++        snapshots = logged(sim)
++        @test length(snapshots) == 6
++        @test all(snapshot -> signal(snapshot, "src", :terrain) === signal(latest(sim), "src", :terrain),
++                  snapshots)
++        @test series(sim, reads(h = get_output("q", :h))).h == fill(signal(latest(sim), "q", :h), 6)
++    end
++
++    @testset "a read set logs its entries alone, and series reads them by cell, whatever the label (§11.2)" begin
++        full, selected = (Simulation(fed(VectorPlant(), "u"); Δt_frame = 1//10) for _ in 1:2)
++        init!(full, set(u = (in = 1.0,)); log_max = 4)
++        init!(selected, set(u = (in = 1.0,)); log_max = 4,
++              log = reads(state = get_output("c", :q), second = get_output("c", "q[2]")))
++        run!(full; t_end = 2.0)
++        run!(selected; t_end = 2.0)
++        read_set = reads(q = get_output("c", :q), q2 = get_output("c", "q[2]"))
++        expected, taken = series(full, read_set), series(selected, read_set)
++        @test taken.q == expected.q && taken.q2 == expected.q2
++        @test taken.t == expected.t && taken.frame == expected.frame && taken.boundary == expected.boundary
++        @test typeof(taken.columns) === typeof(expected.columns)
++        @test occursin("log: $(length(taken.t)) rows of 2 reads", sprint(show, MIME("text/plain"), selected))
++        # A read the set did not take is refused, every miss collected; a leaf
++        # of a logged port is a cell of its own, so it misses too.
++        diags = diagnostics(failure(() -> series(selected, reads(p = get_output("c", :power),
++                                                                 q1 = get_output("c", "q[1]")))))
++        @test [d.reason for d in diags] == [:not_logged, :not_logged]
++        @test [d.label for d in diags] == [:p, :q1] && diags[1].candidates == [:state, :second]
++        # No whole table to rebuild a snapshot from.
++        d = diagnostic(failure(() -> logged(selected)))
++        @test d isa ArgumentInvalid && d.call === :logged && d.reason === :selected_log
++        # The read set resolves at the door, its refusals beside the keywords'.
++        diags = diagnostics(failure(() -> init!(selected, set(u = (in = 1.0,));
++                                                log = reads(h = get_output("c", :nope)), log_every = 0)))
++        @test any(d -> d isa ReadResolution && d.reason === :undeclared && d.label === :h, diags)
++        @test any(d -> d isa ArgumentInvalid && d.argument === :log_every, diags)
++        @test lifecycle(selected) === :stopped
++    end
++
++    @testset "the log allocates nothing in the loop, whole table or read set, thinning included (§9.8, §11.2)" begin
++        # 1000 frames past a bound of 64 thin through several generations.
++        sim = Simulation(feedback_model(); Δt_frame = 1//100)
++        authored = set(u = (ref = 0.0,))
++        selection = reads(y = get_output("plant", :y))
++        for log in (true, false, selection)                 # compilation out of the number
++            init!(sim, authored; log, log_max = 64)
++            run!(sim; t_end = 10.0)
++        end
++        init!(sim, authored; log = false)
++        unlogged_bytes = allocated_bytes(run!, sim; t_end = 10.0)
++        init!(sim, authored; log_max = 64)
++        @test allocated_bytes(run!, sim; t_end = 10.0) == unlogged_bytes
++        init!(sim, authored; log = selection, log_max = 64)
++        @test allocated_bytes(run!, sim; t_end = 10.0) == unlogged_bytes
++    end
+ end
+diff --git a/test/test_show.jl b/test/test_show.jl
+index cf449dcf..39d378c9 100644
+--- a/test/test_show.jl
++++ b/test/test_show.jl
+@@ -45,7 +45,7 @@ FrameworkStatus: 3 writers, no occurrences, unpaced
+   device 1 (Parser): running, heartbeat 1.0e9, no occurrences
+   harness: no occurrences
+   loop: no occurrences
+-  pacer: unpaced, debt 0.0 s, peak 0.0 s, no overruns, no reanchors, 0.0 s forgiven, no waits, 0.0 s waited"""
++  pacer: unpaced, debt 0.0 s, peak 0.0 s, no overruns, no reanchors, 0.0 s forgiven, no waits, 0.0 s waited, no collections, 0.0 s collected, longest 0.0 s, 0 forced, 0 in frames"""
+ 
+ const MULTIRATE_STRUCTURE = """
+ Structure: 4 components, 1 anchor, 1 rate scope; root inputs: none
+@@ -579,7 +579,7 @@ function test_show()
+         @test compact(hand_status(malformed_record(21, 16, 5))) ==
+               "FrameworkStatus(3 writers, 21 occurrences, unpaced)"
+         paced = hand_status(malformed_record(0, 0, 0);
+-                            pacer = PacerStatus(2.0, 0.0, 0.0, 0, 0, 0.0, 3, 0.25))
++                            pacer = PacerStatus(2.0, 0.0, 0.0, 0, 0, 0.0, 3, 0.25, 0, 0.0, 0.0, 0, 0))
+         @test compact(paced) == "FrameworkStatus(3 writers, no occurrences, pace = 2.0)"
+         for x in (hand_status(malformed_record(21, 16, 5)), paced)
+             @test !occursin('\n', compact(x))
+@@ -592,10 +592,11 @@ function test_show()
+         # carries a task state and a heartbeat, the raw value and no verdict.
+         @test plain(hand_status(malformed_record(0, 0, 0))) == QUIET_STATUS
+         paced = hand_status(malformed_record(0, 0, 0);
+-                            pacer = PacerStatus(2.0, 0.5, 0.75, 1, 1, 0.5, 3, 0.25))
++                            pacer = PacerStatus(2.0, 0.5, 0.75, 1, 1, 0.5, 3, 0.25, 2, 0.5, 0.25, 1, 0))
+         @test last(split(plain(paced), '\n')) ==
+               "  pacer: pace = 2.0, debt 0.5 s, peak 0.75 s, 1 overrun, 1 reanchor, " *
+-              "0.5 s forgiven, 3 waits, 0.25 s waited"
++              "0.5 s forgiven, 3 waits, 0.25 s waited, 2 collections, 0.5 s collected, " *
++              "longest 0.25 s, 1 forced, 0 in frames"
+ 
+         # Under the cap, the kind's count line and every retained occurrence.
+         lines = split(plain(hand_status(malformed_record(3, 3, 0))), '\n')
+diff --git a/test/test_stepper.jl b/test/test_stepper.jl
+index cf0bcfab..0e23ee04 100644
+--- a/test/test_stepper.jl
++++ b/test/test_stepper.jl
+@@ -230,27 +230,27 @@ function test_stepper()
+         init!(sim, set(u = (ref = 0.0,)))
+         integrate!(sim, 1e-3)
+         @test allocated_bytes(integrate!, sim, 1e-3) == 0
+-        # The localizing frame allocates exactly its two boundaries' publications,
+-        # the t* one's and the frame top's — the framework-side carve-out (§9.8,
+-        # §11.2) — as under RK4 (gate 3).
++        # The localizing frame publishes two boundaries, the t* one's and the frame
++        # top's, into pooled snapshots, so it allocates nothing at all (§9.8, §11.2).
+         bouncer_sim = Simulation(single(Bouncer(1.0, 0.07)); Δt_frame = 1//10, algorithm = Heun())
+         init!(bouncer_sim; log = false)
+-        publish_bytes = allocated_bytes(publish!, bouncer_sim, bouncer_sim.plane.roster)
++        publish!(bouncer_sim, bouncer_sim.plane.roster)        # the pool's second record
++        @test allocated_bytes(publish!, bouncer_sim, bouncer_sim.plane.roster) == 0
+         no_mask = Bool[]                    # the advance's argument (D-260, D-261)
+         hooks = LoopHooks(bouncer_sim, bouncer_sim.plane.roster, nothing, no_mask)
+         init!(bouncer_sim; log = false); frame!(bouncer_sim.model, 1, hooks)   # warm the localizing frame
+         init!(bouncer_sim; log = false)
+-        @test allocated_bytes(frame!, bouncer_sim.model, 1, hooks) == 2 * publish_bytes
++        @test allocated_bytes(frame!, bouncer_sim.model, 1, hooks) == 0
+         # One honoured requester adds the scan of its buffer and no allocation
+         # (§13.5, D-316).
+         requested_sim = Simulation(requested_bouncer(); Δt_frame = 1//10, algorithm = Heun())
+         init!(requested_sim; log = false)
+-        requested_bytes = allocated_bytes(publish!, requested_sim, requested_sim.plane.roster)
++        publish!(requested_sim, requested_sim.plane.roster)
+         honoured_mask = Bool[false]
+         requested_hooks = LoopHooks(requested_sim, requested_sim.plane.roster, nothing, honoured_mask)
+         init!(requested_sim; log = false); frame!(requested_sim.model, 1, requested_hooks)
+         init!(requested_sim; log = false)
+-        @test allocated_bytes(frame!, requested_sim.model, 1, requested_hooks) == 2 * requested_bytes
++        @test allocated_bytes(frame!, requested_sim.model, 1, requested_hooks) == 0
+     end
+ 
+     @testset "the second backend is generic over the scalar (§7.2)" begin
+diff --git a/test/test_trace.jl b/test/test_trace.jl
+index ff8fc698..d41529c9 100644
+--- a/test/test_trace.jl
++++ b/test/test_trace.jl
+@@ -1786,12 +1786,15 @@ function trace_checkpoints()
+         for frame in (4, 8, 9)
+             outside = replay_twin()
+             replay!(outside, long_trc; to_boundary = frame)
+-            before, old_run, old_log = checkpoint(outside), outside.run, logged(outside)
++            # the log's rows, compared by value: `logged` builds its snapshots on call
++            rows(sim) = [(snapshot.boundary, [cells.buffer for cells in snapshot.store.stores])
++                         for snapshot in logged(sim)]
++            before, old_run, old_log = checkpoint(outside), outside.run, rows(outside)
+             d = only(diagnostics(failure(() -> replay!(outside, late; restore = false))))
+             @test d isa CheckpointMismatch && d.what === :clock && d.name === :frame
+             @test d.expected == 5:7 && d.found == frame
+             assert_unwritten(outside, before)
+-            @test outside.run === old_run && logged(outside) == old_log
++            @test outside.run === old_run && rows(outside) == old_log
+         end
+         for frame in (5, 7)
+             inside = replay_twin()
+diff --git a/test/utils.jl b/test/utils.jl
+index d538dc80..c3f35937 100644
+--- a/test/utils.jl
++++ b/test/utils.jl
+@@ -31,6 +31,9 @@ single(c) = Group((; c = c))
+ fed(c, face) = Group((; c = c); input_wires = ("in" => "c/$face",))
+ fed(c) = fed(c, "u")
+ 
++# The collector's count of threads holding collection off: zero when it is on (§9.8).
++gc_disable_count() = ccall(:jl_get_gc_disable_counter, UInt32, ())
++
+ # The drain's counterfactual: the same value written straight into a root
+ # input's cell at a stopped point, reaching under the data plane on purpose.
+ # The framework's own write paths are `init!`'s condition (stopped) and

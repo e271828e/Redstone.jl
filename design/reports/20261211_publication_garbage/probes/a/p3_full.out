@@ -1,0 +1,12 @@
+log on (65536), schedule none                  collections    6  full   2  gc ms total   25.8  max pause ms  13.1  heap MB   650  retained 8001  reasons LARGE_PROMOTION_RATE=1,LARGE_HEAP_GROWTH=2
+log on (65536), schedule every 1               collections 8013  full  14  gc ms total 1105.9  max pause ms  13.1  heap MB   650  retained 8001  reasons LARGE_PROMOTION_RATE=14
+log on (65536), schedule every 10              collections  813  full  13  gc ms total  245.3  max pause ms  13.1  heap MB   650  retained 8001  reasons LARGE_PROMOTION_RATE=13
+log on (65536), schedule every 100             collections   91  full   9  gc ms total  110.6  max pause ms  13.1  heap MB   650  retained 8001  reasons LARGE_PROMOTION_RATE=9
+log on (65536), none, auto full off            collections   10  full   0  gc ms total    2.1  max pause ms  13.1  heap MB   650  retained 8001  reasons LARGE_PROMOTION_RATE=8,LARGE_HEAP_GROWTH=1
+log on (65536), every 10, auto full off        collections  808  full   0  gc ms total  101.9  max pause ms  13.1  heap MB   650  retained 8001  reasons LARGE_PROMOTION_RATE=794
+log small (4096), schedule none                collections    6  full   2  gc ms total   24.8  max pause ms  13.1  heap MB   422  retained 4097  reasons LARGE_PROMOTION_RATE=1,LARGE_HEAP_GROWTH=1
+log small (4096), schedule every 1             collections 8004  full  13  gc ms total  933.9  max pause ms  13.1  heap MB   362  retained 4097  reasons LARGE_PROMOTION_RATE=13
+log small (4096), schedule every 10            collections  804  full  12  gc ms total  209.3  max pause ms  13.1  heap MB   379  retained 4097  reasons LARGE_PROMOTION_RATE=12
+log small (4096), schedule every 100           collections   85  full   8  gc ms total   98.1  max pause ms  13.1  heap MB   369  retained 4097  reasons LARGE_PROMOTION_RATE=8
+log small (4096), none, auto full off          collections    6  full   0  gc ms total    1.5  max pause ms  13.1  heap MB   535  retained 4097  reasons LARGE_PROMOTION_RATE=5,LARGE_HEAP_GROWTH=1
+log small (4096), every 10, auto full off      collections  805  full   0  gc ms total   81.0  max pause ms  13.1  heap MB   495  retained 4097  reasons LARGE_PROMOTION_RATE=790

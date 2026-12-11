@@ -1,0 +1,8 @@
+RACE mutant=false frames=60000 wall_s=5.08 pool=6 slots=5
+  checker 1 (wait) takes=58016 torn=0 moved=0
+  checker 2 (latest) takes=757522 torn=0 moved=0
+  checker 3 (wait) takes=58210 torn=0 moved=0
+  inspector takes=1269511 bad=0
+  logged rows=66 torn=0 terminal_equal=true
+  control takes=440679 changed_after_lease=3654 refused=28078
+exit=0

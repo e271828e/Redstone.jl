@@ -1,0 +1,32 @@
+ALLOC log=off log_max=4096 cells=10240 hz=1000 frames=3000 bytes=720 B_per_frame=0.24 gcs=1 full=0 policy=gate
+  1 allocs 176 B  Pacer @ Pacer control.jl:119
+  1 allocs 96 B  Memory{Float64} @ Pacer control.jl:143
+  1 allocs 64 B  Core.TypeMapEntry @ top-level scope alloc.jl:36
+  1 allocs 56 B  DataType @ top-level scope alloc.jl:36
+  1 allocs 48 B  TerminationRecord @ _run_body! sim.jl:1798
+  1 allocs 32 B  Vector{Redstone.RosterEntry} @ _run_body! sim.jl:1660
+  1 allocs 32 B  Vector{Task} @ _spawn! devices.jl:699
+  1 allocs 32 B  Vector{Float64} @ Pacer control.jl:143
+  1 allocs 32 B  Vector{Redstone.RosterEntry} @ _run_body! sim.jl:1664
+  1 allocs 32 B  Vector{Bool} @ #_ignored_requests#667 sim.jl:450
+  1 allocs 32 B  Vector{String} @ #_ignored_requests#667 sim.jl:435
+  1 allocs 32 B  Vector{ResidueRecord} @ _sweep_tail! sim.jl:1993
+  1 allocs 32 B  @NamedTuple{pace::Int64, t_end::Float64} @ top-level scope alloc.jl:36
+  1 allocs 32 B  Core.MethodMatch @ top-level scope alloc.jl:36
+  1 allocs 32 B  Vector{Diagnostic} @ #_ignored_requests#671 sim.jl:462
+ALLOC log=table log_max=4096 cells=10240 hz=1000 frames=3000 bytes=720 B_per_frame=0.24 gcs=0 full=0 policy=gate
+  1 allocs 176 B  Pacer @ Pacer control.jl:119
+  1 allocs 96 B  Memory{Float64} @ Pacer control.jl:143
+  1 allocs 56 B  DataType @ top-level scope alloc.jl:36
+  1 allocs 48 B  TerminationRecord @ _run_body! sim.jl:1798
+  1 allocs 32 B  Vector{Redstone.RosterEntry} @ _run_body! sim.jl:1660
+  1 allocs 32 B  Vector{Task} @ _spawn! devices.jl:699
+  1 allocs 32 B  Vector{Float64} @ Pacer control.jl:143
+  1 allocs 32 B  Vector{Redstone.RosterEntry} @ _run_body! sim.jl:1664
+  1 allocs 32 B  Vector{Bool} @ #_ignored_requests#667 sim.jl:450
+  1 allocs 32 B  Vector{String} @ #_ignored_requests#667 sim.jl:435
+  1 allocs 32 B  Vector{ResidueRecord} @ _sweep_tail! sim.jl:1993
+  1 allocs 32 B  @NamedTuple{pace::Int64, t_end::Float64} @ top-level scope alloc.jl:36
+  1 allocs 32 B  Vector{Diagnostic} @ #_ignored_requests#671 sim.jl:462
+  1 allocs 32 B  Vector{String} @ #_ignored_requests#667 sim.jl:436
+  1 allocs 24 B  Core.SimpleVector @ top-level scope alloc.jl:36

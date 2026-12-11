@@ -1,0 +1,19 @@
+threads=10 gcthreads=10
+ballast=none 0 MB, log off, every 1          n=3000  wall p50/p99/max ms 0.092/0.128/1.098  gc-own p50/max 0.089/1.085  kB since last p50 81  auto 0  full 0 (sched 0)  heap 34 MB
+ballast=none 0 MB, log off, every 10         n= 600  wall p50/p99/max ms 0.094/0.131/0.926  gc-own p50/max 0.091/0.914  kB since last p50 810  auto 0  full 0 (sched 0)  heap 34 MB
+ballast=none 0 MB, log off, every 100        n= 120  wall p50/p99/max ms 0.098/0.134/0.136  gc-own p50/max 0.094/0.133  kB since last p50 8102  auto 0  full 0 (sched 0)  heap 34 MB
+ballast=array 512 MB, log off, every 1       n=3000  wall p50/p99/max ms 0.094/0.128/0.139  gc-own p50/max 0.09/0.136  kB since last p50 81  auto 0  full 0 (sched 0)  heap 530 MB
+ballast=array 512 MB, log off, every 10      n= 600  wall p50/p99/max ms 0.097/0.132/0.142  gc-own p50/max 0.093/0.139  kB since last p50 810  auto 0  full 0 (sched 0)  heap 530 MB
+ballast=array 512 MB, log off, every 100     n= 120  wall p50/p99/max ms 0.095/0.126/0.134  gc-own p50/max 0.092/0.13  kB since last p50 8102  auto 0  full 0 (sched 0)  heap 530 MB
+ballast=objects 256 MB, log off, every 1     n=3000  wall p50/p99/max ms 0.196/0.23/0.249  gc-own p50/max 0.193/0.245  kB since last p50 81  auto 0  full 0 (sched 0)  heap 274 MB
+ballast=objects 256 MB, log off, every 10    n= 600  wall p50/p99/max ms 0.196/0.231/0.257  gc-own p50/max 0.192/0.253  kB since last p50 810  auto 0  full 0 (sched 0)  heap 274 MB
+ballast=objects 256 MB, log off, every 100   n= 120  wall p50/p99/max ms 0.197/0.237/0.242  gc-own p50/max 0.192/0.238  kB since last p50 8102  auto 0  full 0 (sched 0)  heap 274 MB
+log small (4096), every 1                    n=3000  wall p50/p99/max ms 0.099/0.137/10.971  gc-own p50/max 0.095/10.963  kB since last p50 81  auto 7  full 9 (sched 9)  heap 259 MB
+log small (4096), every 10                   n= 600  wall p50/p99/max ms 0.104/9.824/11.282  gc-own p50/max 0.1/11.271  kB since last p50 810  auto 3  full 10 (sched 10)  heap 410 MB
+log small (4096), every 100                  n= 120  wall p50/p99/max ms 0.132/10.588/10.647  gc-own p50/max 0.126/10.632  kB since last p50 8102  auto 0  full 9 (sched 9)  heap 351 MB
+log on, every 1                              n=6000  wall p50/p99/max ms 0.128/0.148/15.288  gc-own p50/max 0.124/15.279  kB since last p50 81  auto 1  full 10 (sched 10)  heap 497 MB
+log on, every 10                             n= 600  wall p50/p99/max ms 0.134/9.842/10.801  gc-own p50/max 0.13/10.789  kB since last p50 810  auto 1  full 8 (sched 8)  heap 496 MB
+churn 20 MB/s, log off, every 1              n=3000  wall p50/p99/max ms 0.119/0.51/1.761  gc-own p50/max 0.108/1.709  kB since last p50 81  auto 0  full 0 (sched 0)  heap 498 MB
+churn 20 MB/s, log off, every 10             n= 600  wall p50/p99/max ms 0.104/0.14/0.153  gc-own p50/max 0.1/0.149  kB since last p50 810  auto 0  full 0 (sched 0)  heap 498 MB
+churn 20 MB/s, log off, every 100            n= 120  wall p50/p99/max ms 0.109/0.144/0.148  gc-own p50/max 0.105/0.145  kB since last p50 8102  auto 0  full 0 (sched 0)  heap 498 MB
+no schedule, log off, 12000 frames: autos 24, mean pause 0.149 ms, 82800 B/frame

@@ -1,0 +1,222 @@
+      From worker 5:	┌ Warning: Module Redstone with build ID fafbfcfd-8687-07d8-e526-155751061abb is missing from the cache.
+      From worker 5:	│ This may mean Redstone [653472ee-a41b-4fb0-9ffa-a5db0d34d125] does not support precompilation but is imported by a module that does.
+      From worker 5:	└ @ Base loading.jl:2814
+      From worker 5:	
+      From worker 5:	  1 dependency had output during precompilation:
+      From worker 5:	┌ Redstone → RedstoneComponentArraysExt
+      From worker 5:	│  [Output was shown above]
+      From worker 5:	└  
+      From worker 7:	┌ Warning: Module Redstone with build ID fafbfcfd-8687-07d8-e526-155751061abb is missing from the cache.
+      From worker 7:	│ This may mean Redstone [653472ee-a41b-4fb0-9ffa-a5db0d34d125] does not support precompilation but is imported by a module that does.
+      From worker 7:	└ @ Base loading.jl:2814
+      From worker 7:	
+      From worker 7:	  1 dependency had output during precompilation:
+      From worker 7:	┌ Redstone → RedstoneComponentArraysExt
+      From worker 7:	│  [Output was shown above]
+      From worker 7:	└  
+      From worker 2:	┌ Warning: Module Redstone with build ID fafbfcfd-8687-07d8-e526-155751061abb is missing from the cache.
+      From worker 2:	│ This may mean Redstone [653472ee-a41b-4fb0-9ffa-a5db0d34d125] does not support precompilation but is imported by a module that does.
+      From worker 2:	└ @ Base loading.jl:2814
+      From worker 2:	
+      From worker 2:	  1 dependency had output during precompilation:
+      From worker 2:	┌ Redstone → RedstoneComponentArraysExt
+      From worker 2:	│  [Output was shown above]
+      From worker 2:	└  
+      From worker 3:	┌ Warning: Module Redstone with build ID fafbfcfd-8687-07d8-e526-155751061abb is missing from the cache.
+      From worker 3:	│ This may mean Redstone [653472ee-a41b-4fb0-9ffa-a5db0d34d125] does not support precompilation but is imported by a module that does.
+      From worker 3:	└ @ Base loading.jl:2814
+      From worker 3:	
+      From worker 3:	  1 dependency had output during precompilation:
+      From worker 3:	┌ Redstone → RedstoneComponentArraysExt
+      From worker 3:	│  [Output was shown above]
+      From worker 3:	└  
+      From worker 6:	┌ Warning: Module Redstone with build ID fafbfcfd-8687-07d8-e526-155751061abb is missing from the cache.
+      From worker 6:	│ This may mean Redstone [653472ee-a41b-4fb0-9ffa-a5db0d34d125] does not support precompilation but is imported by a module that does.
+      From worker 6:	└ @ Base loading.jl:2814
+      From worker 6:	
+      From worker 6:	  1 dependency had output during precompilation:
+      From worker 6:	┌ Redstone → RedstoneComponentArraysExt
+      From worker 6:	│  [Output was shown above]
+      From worker 6:	└  
+      From worker 4:	┌ Warning: Module Redstone with build ID fafbfcfd-8687-07d8-e526-155751061abb is missing from the cache.
+      From worker 4:	│ This may mean Redstone [653472ee-a41b-4fb0-9ffa-a5db0d34d125] does not support precompilation but is imported by a module that does.
+      From worker 4:	└ @ Base loading.jl:2814
+      From worker 4:	
+      From worker 4:	  1 dependency had output during precompilation:
+      From worker 4:	┌ Redstone → RedstoneComponentArraysExt
+      From worker 4:	│  [Output was shown above]
+      From worker 4:	└  
+Running 15 files on 6 workers, `--threads=10,1 --warn-overwrite=yes` each, after 114.9 s of startup
+Test Summary: | Pass  Total  Time
+bindings      |   64     64  7.6s
+Test Summary: | Pass  Total  Time
+roster        |   99     99  8.2s
+Test Summary: | Pass  Total   Time
+dataplane     |   51     51  13.3s
+
+a quiet publication allocates the capture, the status vector and the snapshot (§11.8, D-241): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/publication_garbage/wt_leased/test/test_diagnostics.jl:131
+  Expression: #= /Users/miguel/.julia/dev/Redstone.jl-worktrees/publication_garbage/wt_leased/test/test_diagnostics.jl:131 =# @allocations(publish!(sim, sim.plane.roster)) == #= /Users/miguel/.julia/dev/Redstone.jl-worktrees/publication_garbage/wt_leased/test/test_diagnostics.jl:131 =# @allocations(capture_stores(sim.model.exec.store)) + 3
+   Evaluated: 0 == 5
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/publication_garbage/wt_leased/test/test_diagnostics.jl:131 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] diagnostics_channel()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/publication_garbage/wt_leased/test/test_diagnostics.jl:124
+Test Summary:                                                                                  | Pass  Fail  Total  Time
+diagnostics                                                                                    | 1232     1   1233  5.0s
+  a bad datum is tolerated: catch, stage nothing, report, continue (§11.6)                     |    4            4  0.3s
+  the ring's bound is the rate limit: 16 retained, excess to the counts (§11.8)                |    3            3  0.0s
+  a quiet publication allocates the capture, the status vector and the snapshot (§11.8, D-241) |    1     1      2  1.1s
+  the status: the delta rides one snapshot, totals ride every one (§11.8, §11.2)               |    8            8  0.1s
+  liveness: heartbeat and task_state ride the device's record (§11.8, §12.2, §12.4)            |    3            3  0.1s
+  the run's-end sweep: past the final frame top, loud rather than lost (§11.8, §12.4)          |    2            2  0.1s
+  totals count since the run began: `run!` after `step!` keeps the account (§11.8)             |    3            3  0.0s
+  the run's-end sweep presents what the ring refused as a count (§11.8, §12.4)                 |    4            4  0.1s
+  the cell is kind-generic: mixed rings, per-kind suppression (§11.8, §13.2)                   |   14           14  0.0s
+  the heartbeat rides in the cell, stored by the handle primitives (§11.8, §12.2)              |    3            3  0.0s
+  diagnostic kinds (§13.2, Appendix C, D-214, D-215)                                           |  926          926  2.0s
+  rendering: the carrier compiler-style, the didactic style (§13.1, §13.2)                     |  261          261  1.2s
+RNG of the outermost testset: Random.Xoshiro(0xd2ceea8e608577e3, 0x1608998810459450, 0x33bbc8b25a7367f1, 0xf30369650921005c, 0xbcab8465957e3f0c)
+
+the log allocates nothing beyond publication (§9.8, §11.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/publication_garbage/wt_leased/test/test_log.jl:58
+  Expression: logged_bytes == unlogged_bytes
+   Evaluated: 928416 == 416
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/publication_garbage/wt_leased/test/test_log.jl:58 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] test_log()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/publication_garbage/wt_leased/test/test_log.jl:48
+Test Summary:                                                                                       | Pass  Fail  Total   Time
+log                                                                                                 |  104     1    105  12.8s
+  every boundary publishes: t* included, boundary-consistent (§11.2, §10.6)                         |    6            6   2.9s
+  the log is the publications themselves: full density, zero copies (§11.2)                         |    5            5   0.3s
+  the log allocates nothing beyond publication (§9.8, §11.2)                                        |          1      1   2.5s
+  logged is typed by the run's snapshot type, empty or not (§11.2)                                  |    3            3   0.0s
+  log_every thins retention, never publication (§11.2)                                              |    3            3   0.1s
+  the endpoints are unconditional and outside the bound (§11.2)                                     |    2            2   0.0s
+  re-decimation: stride doubles, coverage stays global, the bound holds continuously (§11.2, D-137) |    6            6   0.0s
+  log = false retains nothing; publication is upstream of the switch (§11.2)                        |    2            2   0.0s
+  view policies, never trajectory-determining (§11.2)                                               |    4            4   1.6s
+  a warm restart is a new trajectory: the log starts over (§11.2)                                   |    2            2   0.0s
+  a restored run counts its stride from its first endpoint (§11.2, D-274)                           |    1            1   0.3s
+  logged is a stopped-sim read behind the §11.3 gate                                                |    3            3   0.1s
+  the retention keywords are validated with their siblings (§11.2)                                  |    9            9   0.1s
+  columns are the comprehension's values, typed by the leaf (§11.2, D-407)                          |   10           10   2.1s
+  a leaf step reads one component (§14.4, D-276, D-407)                                             |    6            6   2.1s
+  labels and order are the set's (D-407)                                                            |    2            2   0.0s
+  a column reads as a property, after the four fields (§11.2, D-474)                                |   18           18   0.0s
+  empty before the first init!, typed all the same (§11.2, D-407)                                   |    3            3   0.0s
+  a mount reads what its root-authored twin reads (§14.9, D-277)                                    |    2            2   0.3s
+  refusals are the resolver's, collected (§14.4, §13.1, D-406, D-407)                               |    9            9   0.1s
+  the stride thins the columns with the log (§11.2)                                                 |    2            2   0.0s
+  series is a stopped-sim read behind the §11.3 gate                                                |    5            5   0.0s
+  labels and chains reach no compiled body (D-407, §14.4)                                           |    1            1   0.0s
+RNG of the outermost testset: Random.Xoshiro(0xe6781c2954d4db7e, 0x25da33a4b69828e1, 0x7664257bc58faab5, 0x1ee9a7105fbf21d2, 0x805f03f4f2a59868)
+
+wait_next_snapshot observes ordered boundaries and wakes on the stop (§12.3, §12.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/publication_garbage/wt_leased/test/test_devices.jl:334
+  Expression: snapshot === latest(sim)
+   Evaluated: Redstone.Snapshot{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Float64"::Redstone.CellStore{Float64}}}}(1.0, 10, 10, Redstone.StoreBundle{@NamedTuple{var"Core.Float64"::Redstone.CellStore{Float64}}}((var"Core.Float64" = Redstone.CellStore{Float64}([0.0, 0.0, 0.0]),)), Build(1 component, activations: Float64), FrameworkStatus(3 writers, no occurrences, unpaced), true, Redstone.Snapshot{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Float64"::Redstone.CellStore{Float64}}}}(1.0, 10, 10, Redstone.StoreBundle{@NamedTuple{var"Core.Float64"::Redstone.CellStore{Float64}}}((var"Core.Float64" = Redstone.CellStore{Float64}([0.0, 0.0, 0.0]),)), Build(1 component, activations: Float64), FrameworkStatus(3 writers, no occurrences, unpaced), false, nothing)) === Redstone.Snapshot{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Float64"::Redstone.CellStore{Float64}}}}(1.0, 10, 10, Redstone.StoreBundle{@NamedTuple{var"Core.Float64"::Redstone.CellStore{Float64}}}((var"Core.Float64" = Redstone.CellStore{Float64}([0.0, 0.0, 0.0]),)), Build(1 component, activations: Float64), FrameworkStatus(3 writers, no occurrences, unpaced), false, nothing)
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/publication_garbage/wt_leased/test/test_devices.jl:334 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] test_devices()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/publication_garbage/wt_leased/test/test_devices.jl:322
+
+a detached handle's writes refuse by name, its reads stay legal (§11.6, D-244): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/publication_garbage/wt_leased/test/test_devices.jl:1178
+  Expression: latest(handle) === latest(sim)
+   Evaluated: Redstone.Snapshot{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Float64"::Redstone.CellStore{Float64}}}}(0.0, 0, 0, Redstone.StoreBundle{@NamedTuple{var"Core.Float64"::Redstone.CellStore{Float64}}}((var"Core.Float64" = Redstone.CellStore{Float64}([0.0, 0.0, 0.0]),)), Build(1 component, activations: Float64), FrameworkStatus(3 writers, no occurrences, unpaced), true, Redstone.Snapshot{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Float64"::Redstone.CellStore{Float64}}}}(0.0, 0, 0, Redstone.StoreBundle{@NamedTuple{var"Core.Float64"::Redstone.CellStore{Float64}}}((var"Core.Float64" = Redstone.CellStore{Float64}([0.0, 0.0, 0.0]),)), Build(1 component, activations: Float64), FrameworkStatus(3 writers, no occurrences, unpaced), false, nothing)) === Redstone.Snapshot{Float64, Redstone.StoreBundle{@NamedTuple{var"Core.Float64"::Redstone.CellStore{Float64}}}}(0.0, 0, 0, Redstone.StoreBundle{@NamedTuple{var"Core.Float64"::Redstone.CellStore{Float64}}}((var"Core.Float64" = Redstone.CellStore{Float64}([0.0, 0.0, 0.0]),)), Build(1 component, activations: Float64), FrameworkStatus(3 writers, no occurrences, unpaced), false, nothing)
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/publication_garbage/wt_leased/test/test_devices.jl:1178 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] test_devices()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/publication_garbage/wt_leased/test/test_devices.jl:1168
+Test Summary:                                                                                                         | Pass  Fail  Total   Time
+devices                                                                                                               |  335     2    337  25.5s
+  a device stages through its handle from its own task, and departure consults should_abort (§11.6, §12.4)            |    5            5   3.6s
+  wait_next_snapshot observes ordered boundaries and wakes on the stop (§12.3, §12.4)                                 |    4     1      5   1.3s
+  the boundary ordinal rides in the snapshot (§12.3)                                                                  |    7            7   0.0s
+  stop! from any task ends the run at a frame top (§12.1, §12.4)                                                      |    5            5   0.2s
+  pause! from another task parks the loop at a frame top, and resume! lets it advance (§12.1)                         |    7            7   0.1s
+  a stop issued while paused ends the run at that frame top, with no further frame (§12.1, §12.4(2))                  |    8            8   0.4s
+  pause! before run! starts the run paused at its first frame top, and the tail clears the flag (§12.1)               |    7            7   0.1s
+  step! blocks while paused until a resume! from another task, then advances in full (§12.1)                          |    4            4   0.2s
+  an interrupt in the pause wait ends the run stopped at that frame top (§12.1, §12.4, D-268)                         |    7            7   0.0s
+  an interrupt in the failed frame's `_finish!` on the calling task keeps its StepError (§12.4, §13.4, D-268)         |   11           11   2.0s
+  paused reads the flag in every lifecycle state, and the verbs refuse none (§12.1, D-268)                            |    5            5   1.7s
+  paced and unpaced runs are bit-identical (§10.7)                                                                    |    4            4   2.1s
+  the deadline law's long-run rate: every frame after the anchor waits for its deadline (§10.7)                       |    4            4   1.2s
+  pace = Inf is pacer-off: no deadline, no debt, no warning however long a frame stalls (§10.7)                       |    4            4   0.2s
+  an overrun leaves debt that later frames repay (§10.7)                                                              |    5            5   0.0s
+  debt past five budgets is forgiven by a re-anchor and a warning (§10.7, §11.8)                                      |    5            5   0.0s
+  a forgiven debt's warning reaches the loop's record (§10.7, §11.8)                                                  |    4            4   0.2s
+  a live pace! re-anchors and applies forward (§10.7, §12.1)                                                          |    4            4   0.1s
+  a live switch to pace = Inf re-anchors and clears the debt (§10.7, D-269)                                           |    5            5   0.1s
+  the switch to pace = Inf forgives outstanding debt, counted (§10.7, D-269)                                          |    6            6   0.0s
+  un-pause re-anchors and clears the debt (§10.7, §12.1)                                                              |    3            3   0.1s
+  a stop issued during a wait lands at the next frame top (§12.1, D-269)                                              |    4            4   1.0s
+  margin tunes the wait, never the arithmetic (§10.7, §12.1)                                                          |    8            8   0.2s
+  step! never waits, whatever pace the control plane holds (§12.6, D-269)                                             |    3            3   0.1s
+  the pacing keywords and verbs validate, and every lifecycle state admits the verbs (§12.1, D-269)                   |   54           54   1.1s
+  a crash is caught, shutdown! runs, the run continues, claims persist (§12.4(6))                                     |    4            4   0.1s
+  a crash under should_abort requests the stop (§12.4(6))                                                             |    2            2   0.0s
+  a failed init! is bracketed: shutdown!, no task, claims persist (§12.4)                                             |   10           10   0.1s
+  report! by roster entry files a crash in that entry's cell alone, with no beat (§12.4)                              |    5            5   0.0s
+  an interrupt inside init! is the operator's stop: released, no crash, no task (§12.4, D-268)                        |    9            9   0.1s
+  an interrupt escaping the init bracket still releases every device whose init! began (§11.6, §12.4, D-268)          |    6            6   0.3s
+  a body ignoring the predicate is abandoned under join_timeout, by name (§12.4(5))                                   |    6            6   0.5s
+  a throw out of the residue's presentation finds the run terminal and its record written (§12.4)                     |    5            5   0.3s
+  a stepped run writes its record ahead of the residue's presentation too (§12.4)                                     |    7            7   3.7s
+  an interrupt during the tail collapses the joins, the device named (§12.4, D-268)                                   |    8            8   0.2s
+  unblock! makes the blocking call return: a clean exit, no timeout (§12.4(3))                                        |    5            5   0.1s
+  the raise unblock! provokes is shutdown, not a crash (§12.4(3))                                                     |    5            5   0.1s
+  an interrupt leaving a loop body is a stop, never a crash (§11.6, D-132)                                            |    7            7   0.1s
+  a device with no loop method is refused at attach!, by kind (§11.6)                                                 |    5            5   0.2s
+  gather without an output side is a contract misuse, by kind (§11.6)                                                 |    2            2   0.0s
+  a detached handle's writes refuse by name, its reads stay legal (§11.6, D-244)                                      |    7     1      8   0.1s
+  join_timeout is validated and never trajectory-determining (§12.4, D-198)                                           |    4            4   0.1s
+  port views resolve every port across levels, and liveness follows the claim (§11.7)                                 |   14           14   1.2s
+  a root's exported output reads as a produced port, its root inputs keeping the harness (§11.7, D-270)               |    5            5   0.5s
+  pending reads the cell without taking it, and the peek composes it with the snapshot (§11.7, §11.4)                 |   12           12   1.3s
+  an edge widget counts multi-click through the pending peek (§11.7)                                                  |    2            2   0.0s
+  a staged edit shows through the peek while paused, and through the snapshot after the un-pause drain (§11.7, §12.1) |    5            5   0.2s
+  incumbent_status joins the view to the writer record, and orphaned reads the task state (§11.7, §12.2)              |   17           17   0.5s
+RNG of the outermost testset: Random.Xoshiro(0x6fe2fbcabae2dc11, 0x37b603f34a87d159, 0x989c728c1aae19a9, 0xd57fcb4973aa18f7, 0xe891d36349877f2a)
+Test Summary: | Pass  Total   Time
+lifecycle     |  465    465  36.7s
+Test Summary: | Pass  Total   Time
+trace         |  611    611  56.8s
+Test Summary: | Pass  Total   Time
+show          |  244    244  21.6s
+Test Summary: | Pass  Total   Time
+conditions    |  486    486  46.6s
+Test Summary: | Pass  Total   Time
+events        |  117    117  21.0s
+Test Summary: | Pass  Total   Time
+readers       |  520    520  41.6s
+Test Summary: | Pass  Total   Time
+failures      |  331    331  41.7s
+Test Summary: | Pass  Total   Time
+discrete      |  319    319  20.3s
+Test Summary: | Pass  Total     Time
+linearize     |  234    234  1m05.2s
+
+Redstone: 5216 assertions, 5212 passed, 4 failed, 0 errored, 0 broken, in 15 files and 224.6 s
+Slowest, from its call to its result: linearize 81 s, trace 72 s, conditions 63 s, show 58 s, readers 56 s
+Failed: diagnostics, log, devices
+exit=1

@@ -1,0 +1,494 @@
+diff --git a/src/control.jl b/src/control.jl
+index e0be68bd..9a841394 100644
+--- a/src/control.jl
++++ b/src/control.jl
+@@ -126,8 +126,37 @@ mutable struct Pacer
+     forgiven::Float64
+     waits::Int
+     waited::Float64
++    # §9.8's scheduled collection, and the gate that keeps a frame free of any
++    policy::Symbol       # :off, :schedule, :gate or :gate_only, read once per run (prototype switch)
++    collections::Int     # young collections the wait ran
++    collected::Float64   # their total pause, seconds
++    longest_pause::Float64
++    forced::Int          # frames the ceiling made collect at their top, or run ungated
++    frame_collections::Int   # collections that ran while a frame computed
++    pauses::Vector{Float64}  # the last young pauses the wait measured, the estimate's ring
++    pause_slot::Int
++    total_bytes::Int     # the process's allocation count at the last wait
++    gated::Bool          # collection disabled on this task's thread, the task pinned to it
++    was_sticky::Bool     # the task's own `sticky`, restored as the gate opens
++    frame_pauses::Int    # the collector's pause count as the frame began; -1 outside a frame
+ end
+-Pacer() = Pacer(Inf, 0.0, 0.0, 0.0, 0.0, 0, 0, 0.0, 0, 0.0)
++Pacer(policy::Symbol = _collection_policy()) =
++    Pacer(Inf, 0.0, 0.0, 0.0, 0.0, 0, 0, 0.0, 0, 0.0,
++          policy, 0, 0.0, 0.0, 0, 0, zeros(8), 1, 0, false, false, -1)
++
++# The prototype's switch between the variants, read once per run: `:gate_only` gates
++# without scheduling, for measurement.
++_collection_policy() = Symbol(get(ENV, "REDSTONE_GC_PACING", "gate"))
++
++# Julia's stock collector's `default_collect_interval` (`gc-stock.c`, 1.13): its first heap
++# target, and an eighth of it the least it lets accrue between two automatic collections. The
++# wait collects at half that floor, so no automatic trigger fires first. The gate's ceiling
++# is four intervals or the heap the last collection left live, whichever is larger: past it
++# the heap would have doubled, which the collector's own target never lets happen.
++# `Base.gc_live_bytes` would count the pending bytes too, so the ceiling would never be met.
++const COLLECT_INTERVAL = Sys.WORD_SIZE == 64 ? 5600 * 1024 * 8 : 3200 * 1024 * 4
++const COLLECT_AT = COLLECT_INTERVAL ÷ 16
++_collect_ceiling() = max(4 * COLLECT_INTERVAL, Int(ccall(:jl_gc_live_bytes, Int64, ())))
+ 
+ "τ(): the pacer's wall clock, monotonic, in seconds (§10.7)."
+ _wall_now() = time_ns() / 1.0e9
+@@ -182,7 +211,8 @@ function wait_deadline!(control::Control, pacer::Pacer, loop_diag::DiagCell, t::
+         return nothing
+     end
+     pacer.debt = 0.0
+-    remaining = deadline - (@atomic control.margin) - now
++    collect_young!(pacer, deadline, now)                # §9.8: the slack's head, before the sleep
++    remaining = deadline - (@atomic control.margin) - _wall_now()
+     remaining > 0 && sleep(remaining)                   # the coarse phase: yields, an unmask point
+     while _wall_now() < deadline                        # the spin phase: never yields
+         GC.safepoint()                                  # a safepoint, not a yield (§12.2, D-027)
+@@ -192,7 +222,95 @@ function wait_deadline!(control::Control, pacer::Pacer, loop_diag::DiagCell, t::
+     nothing
+ end
+ 
++# §9.8's scheduled young collection, in the wait before its sleep: when what the process
++# has allocated since the last collection, with two frames' more, reaches `COLLECT_AT`, and
++# the time left to the deadline is 1.25 times the longest of the last young pauses measured here.
++function collect_young!(pacer::Pacer, deadline::Float64, now::Float64)
++    (pacer.policy === :off || pacer.policy === :gate_only) && return nothing
++    counts = Base.gc_num()
++    pending = counts.allocd + counts.deferred_alloc
++    total_bytes = counts.total_allocd + pending
++    frame_bytes = pacer.total_bytes == 0 ? 0 : total_bytes - pacer.total_bytes   # the first wait seeds it
++    pacer.total_bytes = total_bytes
++    pending + 2 * frame_bytes ≥ COLLECT_AT || return nothing
++    deadline - now ≥ 1.25 * maximum(pacer.pauses) || return nothing
++    collect_timed!(pacer)
++end
++
++# One young collection the pacer asks for, timed and counted where it ran. A collection the
++# collector runs full is counted but kept out of the estimate, since it says nothing about the
++# next young one. A `GC.gc` while another run's gate holds collection off returns having run
++# nothing, and counts nothing.
++function collect_timed!(pacer::Pacer)
++    counts = Base.gc_num()
++    start = _wall_now()
++    GC.gc(false)
++    pause = _wall_now() - start
++    after = Base.gc_num()
++    after.pause > counts.pause || return nothing
++    pacer.collections += 1
++    pacer.collected += pause
++    pacer.longest_pause = max(pacer.longest_pause, pause)
++    if after.full_sweep == counts.full_sweep
++        pacer.pauses[pacer.pause_slot] = pause
++        pacer.pause_slot = mod1(pacer.pause_slot + 1, length(pacer.pauses))
++    end
++    nothing
++end
++
++# The frame's start, after the wait and inside the mask: the collector's pause count, read so
++# the frame's end counts what ran while it computed. Under `:gate` collection is switched off
++# for the frame. The switch is a per-thread flag behind a process-wide count, so the task is
++# pinned to its thread until `open_gate!` restores it: a task that moved would switch the
++# wrong thread back on and leave collection off for the process. Past the ceiling the frame
++# collects at its top instead, inside its budget, counted as forced, and runs ungated where
++# that collection could not run, another run's gate holding it off.
++function close_gate!(pacer::Pacer)
++    (pacer.policy === :off || isinf(pacer.pace)) && return nothing
++    if pacer.policy === :gate || pacer.policy === :gate_only
++        counts = Base.gc_num()
++        if counts.allocd + counts.deferred_alloc ≥ _collect_ceiling()
++            pacer.forced += 1
++            GC.gc(false)
++            after = Base.gc_num()
++            if after.pause == counts.pause
++                pacer.frame_pauses = after.pause
++                return nothing
++            end
++        end
++        task = current_task()
++        pacer.was_sticky = task.sticky
++        task.sticky = true
++        GC.enable(false)                     # waits out a collection already running
++        pacer.gated = true
++    end
++    pacer.frame_pauses = Base.gc_num().pause
++    nothing
++end
++
++# The frame's end, after its last publication, and every exit's: counts the collections the
++# frame saw, switches collection back on where the gate closed it, then unpins the task.
++# Where the collector's trigger fired while the gate held (its deferred bytes are nonzero),
++# the collection it asked for would start at the next allocation anywhere in the slack; under
++# `:gate` it runs here instead, at the slack's head. Idempotent, so the run's tail calls it
++# again on any exit.
++function open_gate!(pacer::Pacer)
++    if pacer.frame_pauses ≥ 0
++        pacer.frame_collections += Base.gc_num().pause - pacer.frame_pauses
++        pacer.frame_pauses = -1
++    end
++    if pacer.gated
++        triggered = Base.gc_num().deferred_alloc > 0
++        GC.enable(true)
++        current_task().sticky = pacer.was_sticky
++        pacer.gated = false
++        triggered && pacer.policy === :gate && collect_timed!(pacer)
++    end
++    nothing
++end
++
+ # The record's copy off a live pacer (§10.7): isbits, one read per field.
+ PacerStatus(pacer::Pacer) =
+     PacerStatus(pacer.pace, pacer.debt, pacer.peak_debt, pacer.overruns, pacer.reanchors,
+-                pacer.forgiven, pacer.waits, pacer.waited)
++                pacer.forgiven, pacer.waits, pacer.waited, pacer.collections, pacer.collected,
++                pacer.longest_pause, pacer.forced, pacer.frame_collections)
+diff --git a/src/dataplane.jl b/src/dataplane.jl
+index 3ddd3331..d2cf7f0c 100644
+--- a/src/dataplane.jl
++++ b/src/dataplane.jl
+@@ -280,7 +280,11 @@ the pace the loop's frames run under (`Inf` where no frame waits); `debt`
+ and `peak_debt` in seconds; `overruns`, the frames that exceeded their
+ budget; `reanchors`, every re-anchor after the run's first, and `forgiven`,
+ the seconds of debt they cleared; `waits` and `waited`, the frames that
+-waited and their total wall time. Isbits, so the copy is the read, as
++waited and their total wall time; `collections`, the young collections the
++waits ran (§9.8), `collected` their total pause and `longest_pause` the
++longest, in seconds; `forced`, the frames the collection ceiling made collect
++at their top or run ungated; `frame_collections`, the collections that ran
++while a frame computed. Isbits, so the copy is the read, as
+ `KindCounts`. `step!` and boundary zero carry no pacer, and their record
+ reads `Inf` and zeros. The copy off a live `Pacer` is control.jl's.
+ """
+@@ -293,8 +297,13 @@ struct PacerStatus
+     forgiven::Float64
+     waits::Int
+     waited::Float64
++    collections::Int
++    collected::Float64
++    longest_pause::Float64
++    forced::Int
++    frame_collections::Int
+ end
+-PacerStatus(::Nothing) = PacerStatus(Inf, 0.0, 0.0, 0, 0, 0.0, 0, 0.0)
++PacerStatus(::Nothing) = PacerStatus(Inf, 0.0, 0.0, 0, 0, 0.0, 0, 0.0, 0, 0.0, 0.0, 0, 0)
+ 
+ """
+ The published framework status (§11.8, §11.2): a concrete frozen value, never
+diff --git a/src/show.jl b/src/show.jl
+index 1a0fbdea..117caddf 100644
+--- a/src/show.jl
++++ b/src/show.jl
+@@ -493,7 +493,10 @@ _pacer_line(pacer::PacerStatus) =
+     "pacer: " * join((_pace_label(pacer.pace), "debt $(pacer.debt) s",
+                       "peak $(pacer.peak_debt) s", _count(pacer.overruns, "overrun"),
+                       _count(pacer.reanchors, "reanchor"), "$(pacer.forgiven) s forgiven",
+-                      _count(pacer.waits, "wait"), "$(pacer.waited) s waited"), ", ")
++                      _count(pacer.waits, "wait"), "$(pacer.waited) s waited",
++                      _count(pacer.collections, "collection"), "$(pacer.collected) s collected",
++                      "longest $(pacer.longest_pause) s", "$(pacer.forced) forced",
++                      "$(pacer.frame_collections) in frames"), ", ")
+ 
+ # The writers in the status's order, the pacer's line last (§11.8, §10.7).
+ _lines(status::FrameworkStatus) =
+diff --git a/src/sim.jl b/src/sim.jl
+index 07257c2f..d6bcd954 100644
+--- a/src/sim.jl
++++ b/src/sim.jl
+@@ -1674,6 +1674,7 @@ function _run_body!(sim::Simulation, policy::StopPolicy, ignore_mask::Vector{Boo
+             err isa InterruptException || (cause = err)
+             rethrow()
+         finally
++            open_gate!(pacer)                 # §9.8: no exit leaves collection off
+             _finish!(sim)                     # tail (1)–(2), even off a loop-side throw
+             tail_ran = true
+             _tail!(sim, live, tasks)          # tail (3)–(5)
+@@ -1753,6 +1754,7 @@ function _run_body!(sim::Simulation, policy::StopPolicy, ignore_mask::Vector{Boo
+         # The bookkeeping lands whatever arrives: masked, a raise deferred to
+         # its end propagating raw, the simulation already terminal (§12.4, D-268).
+         Base.sigatomic_begin()
++        open_gate!(pacer)                     # again, where an interrupt cut the tail's first
+         @atomic control.stopped = true
+         _discard_late_staging!(sim, roster)   # §12.7: a replay's staging past its last top
+         residue = _sweep_tail!(sim, roster)   # the run's last take (§11.8): what landed past
+@@ -2138,6 +2140,7 @@ function _advance!(sim::Simulation, ignore_mask::Vector{Bool}, upto::Int,
+             pacer === nothing ||              # the pacer's wait: an unmask point (§12.4)
+                 wait_deadline!(control, pacer, plane.loop_diag, _seconds(clock.t), Δt_frame)
+             Base.sigatomic_begin()                 # §12.4: masked across the boundary sequence
++            pacer === nothing || close_gate!(pacer)   # §9.8: no collection while the frame computes
+             try
+                 # the top hook advances the index, then drains, so a batch taken
+                 # at the top of frame `k` is recorded at `k` (§11.5, D-317)
+@@ -2158,9 +2161,11 @@ function _advance!(sim::Simulation, ignore_mask::Vector{Bool}, upto::Int,
+                 # throws it. The model wraps every throw inside the frame, the
+                 # forced interrupt included, so the frame ends the run errored.
+                 failure = err
++                pacer === nothing || open_gate!(pacer)
+                 Base.sigatomic_end()
+                 rethrow(failure)                   # the model's backtrace kept
+             end
++            pacer === nothing || open_gate!(pacer) # after the frame's last publication
+             Base.sigatomic_end()                   # the mask's end: a deferred raise lands here
+         catch err
+             err isa InterruptException || rethrow()
+diff --git a/test/imports.jl b/test/imports.jl
+index b5cc3142..7d628a47 100644
+--- a/test/imports.jl
++++ b/test/imports.jl
+@@ -8,7 +8,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
+     AbstractDevice, AlgebraicCycle, AlreadyAttached, Anchor, ArgumentInvalid,
+     AbstractAtRoot, AttachUnknownFace, Authored, BUILD_WARNINGS, BindingContractMismatch,
+     Build, BundleFieldError, CellStore,
+-    CONTINUOUS, ChatteringBudget, Checkpoint, CheckpointMidFrame,
++    COLLECT_AT, CONTINUOUS, ChatteringBudget, Checkpoint, CheckpointMidFrame,
+     CheckpointMismatch, Child, ChildNameCollision,
+     ClaimConflict, ClaimedFaceEntry, Class, ClassMixed, ClassUnreadable,
+     Combined, ComponentEntry, ComponentEvents, ComponentOutputs, ConditionNodeMisuse,
+@@ -53,7 +53,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
+     _fire!, _frame_at, _frames_fit, _frames_to, _grid_report, _last_frame, _nearest, _prime_powers, _rounded_quotient, _guards!, _mflatten_expr, _mreconstruct_expr, _ports, _projects!,
+     report_cell!, report_thread_budget!, _restore_state!, _saturated, _take!, _termination_line,
+     _total, _typename, _value_spelling, _walk!, _walk_at,
+-    _walked_children, _wall_now, _warn!, _workspace, activation, anchor!, apply!, at, at_component, attach!,
++    _walked_children, _wall_now, _collect_ceiling, _warn!, _workspace, activation, anchor!, apply!, at, at_component, attach!,
+     binding, boundary!,
+     build, bundle_names, capture_stores, check_state_leaves, check_store_form, check_stores,
+     checkpoint, local_wires, children, claims,
+@@ -77,7 +77,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
+     scatter_cell!, series, set, settled!, severity, shutdown!, signal, solve, stage!, stale, state,
+     state_events, step!, taps,
+     stop!, stop_reason, terminal_producer, termination, trace, transparent_container, trim!, u_types, unblock!,
+-    unstorable_position, wait_deadline!, wait_next_snapshot, warnings, withheld_faces, ws_init,
++    unstorable_position, close_gate!, collect_young!, open_gate!, wait_deadline!, wait_next_snapshot, warnings, withheld_faces, ws_init,
+     x_deriv, x_init, x_projection, y_feedthrough, y_state, y_types
+ import Redstone.Library: Junction, SumJunction, Or, And, Pack, Unpack, Switch, Source, Fn, Select, Fields,
+     Constant, Freeze, StopRequest, Sequence, UnitDelay, Delay, DiscreteIntegrator, DiscreteLimitedIntegrator, RateLimiter, Backlash,
+diff --git a/test/test_dataplane.jl b/test/test_dataplane.jl
+index 34bcab94..14926bc0 100644
+--- a/test/test_dataplane.jl
++++ b/test/test_dataplane.jl
+@@ -133,7 +133,7 @@ function dataplane_exchange()
+     end
+ 
+     @testset "every snapshot's status carries the pacer's record, Inf and zeros where no pacer runs (§10.7, §11.8)" begin
+-        idle = PacerStatus(Inf, 0.0, 0.0, 0, 0, 0.0, 0, 0.0)
++        idle = PacerStatus(Inf, 0.0, 0.0, 0, 0, 0.0, 0, 0.0, 0, 0.0, 0.0, 0, 0)
+         sim = Simulation(chain3(); Δt_frame = 1//100)
+         init!(sim, set(u = (u = 1.0,)))
+         @test latest(sim).status.pacer === idle          # boundary zero runs no pacer
+diff --git a/test/test_devices.jl b/test/test_devices.jl
+index ebb47b57..8b685d66 100644
+--- a/test/test_devices.jl
++++ b/test/test_devices.jl
+@@ -274,6 +274,31 @@ loop_reanchors(sim) =
+     [d for snapshot in logged(sim) for d in writer_status(snapshot, "loop").recent
+      if d isa DebtReanchor]
+ 
++"""
++CollectionAsker: `q̇ = 1` whose RHS asks for a young collection at every evaluation past
++`t = 0`, counting the requests in `ASKED` and the collections that ran in `COLLECTED`, so a
++test reads whether a frame held collection off (§9.8).
++"""
++struct CollectionAsker <: AbstractComponent end
++const ASKED = Ref(0)
++const COLLECTED = Ref(0)
++
++x_init(::CollectionAsker) = (q = 0.0,)
++y_types(::CollectionAsker) = (q = Float64,)
++y_state(::CollectionAsker, (; x)) = (q = x.q,)
++function x_deriv(::CollectionAsker, (; x, t))
++    if t isa Float64 && t > 0
++        before = Base.gc_num().pause
++        GC.gc(false)
++        ASKED[] += 1
++        COLLECTED[] += Base.gc_num().pause - before
++    end
++    (q = one(x.q),)
++end
++
++# Garbage a test makes on purpose, held by a global so the compiler keeps the allocation.
++const GARBAGE = Ref{Any}(nothing)
++
+ # One round of the pacing knobs, each read back after its write.
+ knob_round(sim) = (pace!(sim, 2.0); margin!(sim, 0.01); (pace(sim), margin(sim)))
+ 
+@@ -705,6 +730,96 @@ function test_devices()
+         @test isempty(_take!(cell).ring)              # a deliberate re-anchor warns nothing
+     end
+ 
++    # The wait's collection driven directly against a deadline a second away, so no
++    # timing enters: 4 MB stays under the collector's own floor of an eighth of
++    # `COLLECT_INTERVAL`, so nothing collects automatically in between.
++    @testset "the wait collects young once enough is allocated and the slack covers the pauses (§9.8)" begin
++        pacer = Pacer(:schedule)
++        GC.gc(false)
++        collect_young!(pacer, _wall_now() + 1.0, _wall_now())   # seeds the count, nothing pending
++        none_pending = pacer.collections
++        GARBAGE[] = zeros(UInt8, 4_000_000)
++        GARBAGE[] = nothing
++        collect_young!(pacer, _wall_now() + 1.0, _wall_now())
++        collected = (pacer.collections, pacer.collected)
++        collect_young!(pacer, _wall_now() + 1.0, _wall_now())   # nothing allocated since
++        @test none_pending == 0 && collected[1] == 1 && pacer.collections == 1
++        @test 0 < pacer.longest_pause == collected[2] < 1.0
++        fill!(pacer.pauses, 1.0)                     # pauses past the slack: no room
++        GARBAGE[] = zeros(UInt8, 4_000_000)
++        GARBAGE[] = nothing
++        collect_young!(pacer, _wall_now() + 1.0, _wall_now())
++        @test pacer.collections == 1
++        off = Pacer(:off)
++        collect_young!(off, _wall_now() + 1.0, _wall_now())
++        @test off.collections == 0
++    end
++
++    # Collection held off by hand stands for another run's closed gate; past it, the
++    # second close runs with nothing allocated in between, so the collection is its own.
++    @testset "past the ceiling a frame collects at its top, or runs ungated where it cannot (§9.8)" begin
++        pacer = Pacer(:gate)
++        pacer.pace = 1.0
++        GC.enable(false)
++        for _ in 1:ceil(Int, _collect_ceiling() / 4_000_000) + 1
++            GARBAGE[] = zeros(UInt8, 4_000_000)      # past the ceiling
++        end
++        GARBAGE[] = nothing
++        close_gate!(pacer)
++        held = (pacer.forced, pacer.gated)
++        open_gate!(pacer)
++        GC.enable(true)
++        close_gate!(pacer)
++        ran = (pacer.forced, pacer.gated, Base.gc_num().allocd < COLLECT_AT)
++        open_gate!(pacer)
++        @test held == (1, false) && ran == (2, true, true)
++        @test gc_disable_count() == 0 && pacer.frame_collections == 0
++    end
++
++    @testset "a paced frame holds collection off through its last publication, an unpaced one does not (§9.8)" begin
++        sim = Simulation(single(CollectionAsker()); Δt_frame = 1//100)
++        init!(sim)
++        ASKED[] = COLLECTED[] = 0
++        run!(sim; t_end = 0.05, pace = 10)           # five 1 ms budgets
++        @test ASKED[] > 0 && COLLECTED[] == 0
++        @test latest(sim).status.pacer.frame_collections == 0
++        init!(sim)
++        ASKED[] = COLLECTED[] = 0
++        run!(sim; t_end = 0.05)
++        @test COLLECTED[] == ASKED[] > 0
++        @test gc_disable_count() == 0
++    end
++
++    @testset "a paced run ends with collection on and its task's pinning restored, on every exit (§9.8, §12.4)" begin
++        sticky = current_task().sticky
++        ended = Simulation(single(CollectionAsker()); Δt_frame = 1//100)
++        init!(ended)
++        run!(ended; t_end = 0.05, pace = 10)
++        @test termination(ended).source === EndTimeReached()
++        @test gc_disable_count() == 0 && current_task().sticky == sticky
++        requested = Simulation(monitored(); Δt_frame = 1//10)
++        init!(requested)
++        run!(requested; t_end = 5.0, pace = 100)
++        @test termination(requested).source isa ModelRequestedStop
++        @test gc_disable_count() == 0 && current_task().sticky == sticky
++        crashed = Simulation(fed(Exploder(), "arm"); Δt_frame = 1//10)
++        init!(crashed, set(u = (in = false,)))
++        stage!(crashed, "in" => true)                # frame 1 throws, rethrown with no device
++        @test_throws StepError run!(crashed; t_end = 5.0, pace = 100)
++        @test lifecycle(crashed) === :errored
++        @test gc_disable_count() == 0 && current_task().sticky == sticky
++        # A spawned task is not sticky: the gate pins it for each frame and unpins it.
++        stopped = Simulation(single(CollectionAsker()); Δt_frame = 1//100)
++        init!(stopped)
++        attach!(stopped, TailProbe(), NoClaim())     # the loop yields every frame (§12.2)
++        task = Threads.@spawn run!(stopped; t_end = 1.0e6, pace = 1)
++        started = timedwait(() -> latest(stopped).frame ≥ 2, 10.0; pollint = 0.001) === :ok
++        stop!(stopped)
++        wait(task)
++        @test started && termination(stopped).source === ControlRequestedStop(:code)
++        @test gc_disable_count() == 0 && !task.sticky
++    end
++
+     @testset "un-pause re-anchors and clears the debt (§10.7, §12.1)" begin
+         sim = warm_staller()
+         attach!(sim, TailProbe(), NoClaim())
+diff --git a/test/test_failures.jl b/test/test_failures.jl
+index 05cc4590..f3667b96 100644
+--- a/test/test_failures.jl
++++ b/test/test_failures.jl
+@@ -636,6 +636,24 @@ function failures_runtime()
+         end
+     end
+ 
++    @testset "an interrupt inside a gated paced frame ends the run with collection on (§9.8, §12.4)" begin
++        sigint_raising() do
++            sticky = current_task().sticky
++            sim = Simulation(single(SelfInterrupter(0.22)); Δt_frame = 1//10)
++            init!(sim)
++            run!(sim; t_end = 5.0, pace = 100)
++            @test termination(sim).source === ControlRequestedStop(:interrupt)
++            @test latest(sim).frame == 3 && !sigint_pending()
++            @test gc_disable_count() == 0 && current_task().sticky == sticky
++            thrower = Simulation(single(SelfInterrupter(0.22; throws = true)); Δt_frame = 1//10)
++            init!(thrower)
++            err = failure(() -> run!(thrower; t_end = 5.0, pace = 100))
++            @test err isa StepError{Exploded} && lifecycle(thrower) === :errored
++            @test !sigint_pending()
++            @test gc_disable_count() == 0 && current_task().sticky == sticky
++        end
++    end
++
+     @testset "a signal while the failed frame's StepError is built still ends errored under it (§12.4, §13.4, D-268)" begin
+         sigint_raising() do
+             for advance in (sim -> run!(sim; t_end = 5.0), sim -> step!(sim; frames = 50))
+diff --git a/test/test_show.jl b/test/test_show.jl
+index cf449dcf..39d378c9 100644
+--- a/test/test_show.jl
++++ b/test/test_show.jl
+@@ -45,7 +45,7 @@ FrameworkStatus: 3 writers, no occurrences, unpaced
+   device 1 (Parser): running, heartbeat 1.0e9, no occurrences
+   harness: no occurrences
+   loop: no occurrences
+-  pacer: unpaced, debt 0.0 s, peak 0.0 s, no overruns, no reanchors, 0.0 s forgiven, no waits, 0.0 s waited"""
++  pacer: unpaced, debt 0.0 s, peak 0.0 s, no overruns, no reanchors, 0.0 s forgiven, no waits, 0.0 s waited, no collections, 0.0 s collected, longest 0.0 s, 0 forced, 0 in frames"""
+ 
+ const MULTIRATE_STRUCTURE = """
+ Structure: 4 components, 1 anchor, 1 rate scope; root inputs: none
+@@ -579,7 +579,7 @@ function test_show()
+         @test compact(hand_status(malformed_record(21, 16, 5))) ==
+               "FrameworkStatus(3 writers, 21 occurrences, unpaced)"
+         paced = hand_status(malformed_record(0, 0, 0);
+-                            pacer = PacerStatus(2.0, 0.0, 0.0, 0, 0, 0.0, 3, 0.25))
++                            pacer = PacerStatus(2.0, 0.0, 0.0, 0, 0, 0.0, 3, 0.25, 0, 0.0, 0.0, 0, 0))
+         @test compact(paced) == "FrameworkStatus(3 writers, no occurrences, pace = 2.0)"
+         for x in (hand_status(malformed_record(21, 16, 5)), paced)
+             @test !occursin('\n', compact(x))
+@@ -592,10 +592,11 @@ function test_show()
+         # carries a task state and a heartbeat, the raw value and no verdict.
+         @test plain(hand_status(malformed_record(0, 0, 0))) == QUIET_STATUS
+         paced = hand_status(malformed_record(0, 0, 0);
+-                            pacer = PacerStatus(2.0, 0.5, 0.75, 1, 1, 0.5, 3, 0.25))
++                            pacer = PacerStatus(2.0, 0.5, 0.75, 1, 1, 0.5, 3, 0.25, 2, 0.5, 0.25, 1, 0))
+         @test last(split(plain(paced), '\n')) ==
+               "  pacer: pace = 2.0, debt 0.5 s, peak 0.75 s, 1 overrun, 1 reanchor, " *
+-              "0.5 s forgiven, 3 waits, 0.25 s waited"
++              "0.5 s forgiven, 3 waits, 0.25 s waited, 2 collections, 0.5 s collected, " *
++              "longest 0.25 s, 1 forced, 0 in frames"
+ 
+         # Under the cap, the kind's count line and every retained occurrence.
+         lines = split(plain(hand_status(malformed_record(3, 3, 0))), '\n')
+diff --git a/test/utils.jl b/test/utils.jl
+index d538dc80..c3f35937 100644
+--- a/test/utils.jl
++++ b/test/utils.jl
+@@ -31,6 +31,9 @@ single(c) = Group((; c = c))
+ fed(c, face) = Group((; c = c); input_wires = ("in" => "c/$face",))
+ fed(c) = fed(c, "u")
+ 
++# The collector's count of threads holding collection off: zero when it is on (§9.8).
++gc_disable_count() = ccall(:jl_get_gc_disable_counter, UInt32, ())
++
+ # The drain's counterfactual: the same value written straight into a root
+ # input's cell at a stopped point, reaching under the data plane on purpose.
+ # The framework's own write paths are `init!`'s condition (stopped) and

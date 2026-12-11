@@ -1,0 +1,2 @@
+PUBLISH tree=Redstone.jl cells=10240 n=20000 p50_us=1.29 p99_us=5.08 max_us=131.1 mean_us=1.99 B_per_call=82800 gcs=150 gc_ms=12.76
+PUBLISH tree=wt_leased cells=10240 n=20000 p50_us=1.21 p99_us=1.33 max_us=10.3 mean_us=1.21 B_per_call=0 gcs=0 gc_ms=0.0

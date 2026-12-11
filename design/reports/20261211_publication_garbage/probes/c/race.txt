@@ -1,0 +1,12 @@
+RACE mutant=false frames=60000 wall_s=5.85 pool=7 slots=5
+  checker 1 (wait) takes=20568 torn=0 moved=0
+  checker 2 (latest) takes=154200 torn=0 moved=0
+  checker 3 (wait) takes=22975 torn=0 moved=0
+  inspector takes=280874 bad=0
+  control takes=103129 changed_after_lease=1035 refused=7954
+RACE mutant=true frames=60000 wall_s=5.86 pool=2 slots=5
+  checker 1 (wait) takes=18341 torn=5 moved=48
+  checker 2 (latest) takes=168531 torn=13 moved=134
+  checker 3 (wait) takes=18185 torn=2 moved=31
+  inspector takes=305817 bad=4198
+  control takes=34834 changed_after_lease=2348 refused=34833

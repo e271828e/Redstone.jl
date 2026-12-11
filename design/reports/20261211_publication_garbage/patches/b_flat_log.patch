@@ -1,0 +1,1034 @@
+diff --git a/src/dataplane.jl b/src/dataplane.jl
+index 3ddd3331..599777cd 100644
+--- a/src/dataplane.jl
++++ b/src/dataplane.jl
+@@ -698,103 +698,422 @@ end
+ 
+ # --- the log (§11.2) -----------------------------------------------------------
+ 
++# Design: §11.2, §11.8, §9.8, D-137.
++# The log copies what it retains into storage of plain bits-type rows, which
++# the collector neither scans nor frees during a run: a published snapshot
++# still dies young, logged or not. A row lives in a slot, and a slot is a
++# column of a page. Retention and thinning move slot numbers, never rows.
++
++# One retained row's stamps: the boundary's time, frame index and ordinal.
++struct LogStamp
++    t::Float64
++    frame::Int
++    boundary::Int
++end
++
++# One retained row's status beside its writers' records (§11.8): the roster it
++# was published under, an index into the log's `rosters`, and the pacer's record.
++struct StatusRow
++    roster::Int
++    pacer::PacerStatus
++end
++
++# One writer's record in one retained row (§11.8): its totals, its heartbeat
++# with `NaN` for none, and its task state as an index into `TASK_STATES`, 0
++# for none. `recent` and `suppressed` ride apart, in the noisy rows alone.
++struct WriterRow
++    totals::KindCounts
++    heartbeat::Float64
++    task_state::UInt8
++end
++
++const TASK_STATES = (:none, :running, :done)
++_task_code(::Nothing) = 0x00
++_task_code(task_state::Symbol) = UInt8(something(findfirst(==(task_state), TASK_STATES)))
++_decoded_task_state(code::UInt8) = code == 0x00 ? nothing : TASK_STATES[code]
++
++# The whole table's rows: per page one store bundle of the run's own type,
++# each eltype's buffer holding the page's rows end to end, beside the
++# status rows and a writers × rows matrix. A roster is interned once in
++# `rosters`, and a row whose drain took a diagnostic keeps its writers'
++# `recent` and `suppressed` in `noisy`, under its slot.
++struct TableRows{S<:StoreBundle}
++    pages::Vector{S}
++    status::Vector{Vector{StatusRow}}
++    writers::Vector{Matrix{WriterRow}}
++    rosters::Vector{Vector{String}}
++    noisy::Dict{Int,Vector{Tuple{Vector{DiagValue},KindCounts}}}
++end
++
++TableRows(store::StoreBundle) =
++    TableRows(typeof(store)[], Vector{StatusRow}[], Matrix{WriterRow}[], Vector{String}[],
++              Dict{Int,Vector{Tuple{Vector{DiagValue},KindCounts}}}())
++
++# A selection's rows: the compiled reader of the read set `log` took, and per
++# page one plain vector per labeled entry, typed by the entry's port type.
++struct SelectedRows{R<:Reader,C<:Tuple}
++    reader::R
++    pages::Vector{C}
++end
++
++SelectedRows(reader::Reader) =
++    SelectedRows(reader, Tuple{(Vector{_port_type(entry.addr)} for entry in reader.entries)...}[])
++
++"The bytes the log reserves per page, a row's bytes setting its row count (§9.8)."
++const LOG_PAGE_BYTES = 64 * 2^20
++
+ """
+-The log (§11.2): logging dissolves into publication. What is retained are the
+-published snapshots themselves — the same objects, zero extra copies (D-023
+-rejected preallocated buffers; unlogged snapshots die young) — under three
+-policies the door that builds the run takes (D-261): the plain switch, the keep-every-kth
+-stride `log_every`, and the retention bound `log_max` (`Inf` stored as
+-`typemax(Int)`). Normative are the guarantees, not the mechanism below: the
++The log (§11.2): what it retains is copied, at publication, into rows of bits
++types, and the published snapshot itself is never held. `rows` is `nothing`
++under `log = false`, a `TableRows` under `log = true` and a `SelectedRows`
++under a read set. Normative are the guarantees, not the mechanism below: the
+ bound is respected *continuously*, the retained count never exceeding
+ `log_max`; coverage is global at the effective stride `log_every · 2^k` after
+ `k` generations; and the two endpoints are kept unconditionally.
+ 
+-The endpoints ride outside the bounded middle — two extra references, never
+-counted against it. `first` is the run's first publication, the boundary-zero
+-snapshot under `init!` (§14.5) and the restored one under `restore!` and
+-`replay!` (D-274); `last` is the latest published boundary — which at any
+-stopped moment is the tail's final snapshot, published before the sticky
+-status was set (§12.4), the terminal snapshot the spec retains unconditionally.
+-
+-The middle re-decimates progressively (D-137: a rolling window was rejected —
+-what coarsens is density, never extent), amortized: `snaps` holds one
+-generation's retained snapshots, `nothing` marking a released slot until the
+-once-per-generation compaction. The arithmetic rests on one invariant — at
+-each generation's start the compacted vector holds the boundaries at ordinals
+-`stride · (1..log_max)` past `first`'s, index by index — so the entries the
+-doubled stride abandons are exactly the odd indices, and `cursor` walks them.
+-"""
+-mutable struct SnapshotLog
+-    enabled::Bool
+-    log_max::Int                    # what bounds `live`, never the endpoints
+-    stride::Int                     # the effective stride, log_every · 2^generation
+-    first::Union{Nothing,Snapshot}  # the run's first publication (§14.5, D-274)
+-    last::Union{Nothing,Snapshot}   # the terminal endpoint: the latest published boundary
+-    snaps::Vector{Union{Nothing,Snapshot}}   # the bounded middle; `nothing` = released
+-    live::Int                       # retained middles: the count `log_max` bounds
+-    cursor::Int                     # the thinning cursor over odd indices; 0 = inactive
+-end
+-
+-# A finite bound hints the middle's capacity, so regrowth is a non-event (§9.8,
+-# §11.2). `init!` knows no duration (D-255), so the bound alone sets the hint;
+-# a disabled or unbounded log gets none.
+-function SnapshotLog(enabled::Bool, log_every::Int, log_max::Int)
+-    snaps = Union{Nothing,Snapshot}[]
+-    enabled && log_max != typemax(Int) && sizehint!(snaps, log_max)
+-    SnapshotLog(enabled, log_max, log_every, nothing, nothing, snaps, 0, 0)
++A row lives in a slot, slot `s` being column `(s - 1) % rows_per_page + 1` of
++page `(s - 1) ÷ rows_per_page + 1`. A finite bound reserves its `log_max + 2`
++slots at the door, which the system commits as rows first touch them; an
++unbounded log adds a page as it fills one. The endpoints are slots outside the
++bounded middle. `first` holds the run's first publication, and `last` the
++latest published boundary, a slot of its own while `last_alone`, the middle's
++newest otherwise. A boundary that only `last` holds is overwritten by the next.
++
++The middle is `order`, its slots in boundary order. At each generation's start
++it holds the boundaries at ordinals `stride · (1..log_max)` past `first`'s,
++index by index, so the entries the doubled stride abandons are the odd
++indices. While thinning, `cursor` names the next odd index: each retained
++append releases its slot, moves the even entry after it into `next`, and
++places itself at `next[log_max ÷ 2 + k]`, the `k`-th such append. The work per
++append is constant, and a generation's thinning completes exactly when its
++refill does, when `next` becomes `order`.
++"""
++mutable struct SnapshotLog{R}
++    const rows::R
++    const log_max::Int                  # what bounds `live`, never the endpoints
++    stride::Int                         # the effective stride, log_every · 2^generation
++    const rows_per_page::Int
++    const stamps::Vector{Vector{LogStamp}}   # per page, per row
++    n_slots::Int                        # the slots ever claimed
++    const free::Vector{Int}             # released slots, reused first
++    first::Int                          # the first endpoint's slot; 0 = nothing published
++    last::Int                           # the latest boundary's slot
++    last_alone::Bool                    # `last` is held by no other retention
++    order::Vector{Int}                  # the middle, oldest first
++    next::Vector{Int}                   # the next generation's middle, while thinning
++    live::Int                           # retained middles: the count `log_max` bounds
++    cursor::Int                         # the next odd index to release; 0 = not thinning
++end
++
++# `selection` is the door's `log`, compiled: `false`, `true` or the `Reader` of
++# a read set (`_check_recording`). `n_writers` is the roster's width at the
++# door, the devices' and the two writers of the framework's own. A finite bound
++# reserves all its pages here, so the loop allocates nothing for the log
++# (§9.8); an unbounded log adds its pages as it fills them.
++function SnapshotLog(selection, log_every::Int, log_max::Int, store::StoreBundle, n_writers::Int)
++    rows = selection === false ? nothing :
++           selection === true ? TableRows(store) : SelectedRows(selection)
++    bounded = log_max != typemax(Int)
++    capacity = bounded ? log_max + 2 : typemax(Int)
++    rows_per_page = rows === nothing ? 1 :
++                    clamp(LOG_PAGE_BYTES ÷ _row_bytes(rows, store, n_writers), 1, capacity)
++    order = Int[]
++    bounded && sizehint!(order, log_max)
++    next = bounded && rows !== nothing ? Vector{Int}(undef, log_max) : Int[]
++    snapshot_log = SnapshotLog(rows, log_max, log_every, rows_per_page, Vector{LogStamp}[], 0,
++                               sizehint!(Int[], 4), 0, 0, false, order, next, 0, 0)
++    if rows !== nothing && bounded
++        for _ in 1:cld(capacity, rows_per_page)
++            _add_page!(snapshot_log, store, n_writers)
++        end
++    end
++    snapshot_log
+ end
+ 
++# The bytes one row costs, the stamps and the status included. A cell of a
++# reference type costs a pointer.
++_row_bytes(rows::TableRows, store::StoreBundle, n_writers::Int) =
++    sizeof(LogStamp) + sizeof(StatusRow) + n_writers * sizeof(WriterRow) +
++    sum(_cell_bytes(eltype(cells.buffer)) * length(cells.buffer) for cells in store.stores; init = 0)
++_row_bytes(rows::SelectedRows, ::StoreBundle, ::Int) =
++    sizeof(LogStamp) + sum(_cell_bytes(eltype(V)) for V in fieldtypes(eltype(rows.pages)); init = 0)
++_cell_bytes(::Type{E}) where {E} = isbitstype(E) ? sizeof(E) : sizeof(Ptr{Cvoid})
++
++# One page more, in every column, the writers' matrices `n_writers` wide.
++function _add_page!(snapshot_log::SnapshotLog, store::StoreBundle, n_writers::Int)
++    push!(snapshot_log.stamps, Vector{LogStamp}(undef, snapshot_log.rows_per_page))
++    _add_page!(snapshot_log.rows, store, snapshot_log.rows_per_page, n_writers)
++end
++
++function _add_page!(rows::TableRows{S}, store::S, rows_per_page::Int, n_writers::Int) where {S}
++    push!(rows.pages, StoreBundle(_page_stores(store.stores, rows_per_page)))
++    push!(rows.status, Vector{StatusRow}(undef, rows_per_page))
++    push!(rows.writers, Matrix{WriterRow}(undef, n_writers, rows_per_page))
++    nothing
++end
++
++function _add_page!(rows::SelectedRows{R,C}, ::StoreBundle, rows_per_page::Int, ::Int) where {R,C}
++    push!(rows.pages, C(Tuple(V(undef, rows_per_page) for V in fieldtypes(C))))
++    nothing
++end
++
++# A page's stores: each eltype's buffer `rows_per_page` rows long. The
++# bundle's width is the model's count of leaf eltypes, so the walk is unrolled.
++@generated _page_stores(stores::NT, rows_per_page::Int) where {NT<:NamedTuple} =
++    :(NT($(Expr(:tuple, (:(CellStore(similar(getfield(stores, $i).buffer,
++                                              length(getfield(stores, $i).buffer) * rows_per_page)))
++                         for i in 1:fieldcount(NT))...))))
++
++# A slot's page and column.
++@inline _page_column(snapshot_log::SnapshotLog, slot::Int) =
++    divrem(slot - 1, snapshot_log.rows_per_page) .+ 1
++
+ """
+ One published boundary enters the log (§11.2), on the loop task, right behind
+ the release-store: the run's first publication lands in `first`, a stride
+ multiple of the ordinals past it is retained into the middle, and every
+-snapshot re-points `last` — one field store, which is all the terminal endpoint
+-costs. Off, the switch retains nothing at all: retention is what it gates,
+-publication being upstream of it. The snapshot is the box `latest` holds,
+-taken unspecialized, so every store here reuses publication's one allocation
+-(§9.8). Its concrete type rides beside it and keeps the two `boundary` reads
+-static, since a dynamic read boxes an `Int` past 511.
+-"""
+-function log!(snapshot_log::SnapshotLog, @nospecialize(snapshot::Snapshot),
+-              snapshot_type::Type{<:Snapshot})
+-    snapshot_log.enabled || return nothing
+-    if snapshot_log.first === nothing
+-        snapshot_log.first = snapshot
+-    else
+-        # the trajectory's ordinal rides in the snapshot (D-230), counted here
+-        # from the first endpoint's, which a restore places past zero (D-274);
+-        # one run's snapshots share one concrete type
+-        ordinal = (snapshot::snapshot_type).boundary -
+-                  (snapshot_log.first::snapshot_type).boundary
+-        ordinal % snapshot_log.stride == 0 && _retain!(snapshot_log, snapshot, ordinal)
++boundary is written to `last`'s slot. Off, the switch retains nothing at all:
++retention is what it gates, publication being upstream of it. The snapshot is
++read here, and never held. The call reaches the log's own type by dispatch,
++so every argument is a reference and nothing is boxed (§9.8).
++"""
++log!(::SnapshotLog{Nothing}, ::Snapshot) = nothing
++
++function log!(snapshot_log::SnapshotLog, snapshot::Snapshot)
++    if snapshot_log.first == 0
++        slot = _claim_slot!(snapshot_log, snapshot)
++        _write_row!(snapshot_log, slot, snapshot)
++        snapshot_log.first = snapshot_log.last = slot
++        snapshot_log.last_alone = false
++        return nothing
+     end
+-    snapshot_log.last = snapshot
++    # the boundary `last` held alone is superseded
++    snapshot_log.last_alone && push!(snapshot_log.free, snapshot_log.last)
++    # the trajectory's ordinal rides in the snapshot (D-230), counted here from
++    # the first endpoint's, which a restore places past zero (D-274)
++    ordinal = snapshot.boundary - _stamp(snapshot_log, snapshot_log.first).boundary
++    retained = ordinal % snapshot_log.stride == 0 && _make_room!(snapshot_log, ordinal)
++    slot = _claim_slot!(snapshot_log, snapshot)
++    _write_row!(snapshot_log, slot, snapshot)
++    retained && _place!(snapshot_log, slot)
++    snapshot_log.last = slot
++    snapshot_log.last_alone = !retained
+     nothing
+ end
+ 
+-# One retained append (§11.2, D-137), the amortized re-decimation in full. At
+-# the fill point — middle at `log_max`, no thinning under way — the stride doubles
+-# *immediately*, and the candidate in hand re-tests against it, half the old
+-# stride's multiples being no longer retained; the appends that follow continue
+-# the surviving even multiples seamlessly. While thinning is active each
+-# retained append first releases one predecessor at the cursor, so the bound
+-# holds continuously and a generation's thinning completes exactly when its
+-# refill does; compaction then runs, once per generation, restoring the
+-# index-by-ordinal invariant for the next fill.
+-function _retain!(snapshot_log::SnapshotLog, @nospecialize(snapshot::Snapshot), ordinal::Int)
++# A free slot, a released one first. An unbounded log adds a page when the
++# slots run out, the one allocation the log makes in the loop.
++function _claim_slot!(snapshot_log::SnapshotLog, snapshot::Snapshot)
++    isempty(snapshot_log.free) || return pop!(snapshot_log.free)
++    snapshot_log.n_slots += 1
++    snapshot_log.n_slots > length(snapshot_log.stamps) * snapshot_log.rows_per_page &&
++        _add_page!(snapshot_log, snapshot.store, _writers_width(snapshot_log.rows, snapshot))
++    snapshot_log.n_slots
++end
++
++# The writers' width of a page added in the loop: the pages', or the snapshot's roster.
++_writers_width(rows::TableRows, snapshot::Snapshot) =
++    isempty(rows.writers) ? length(snapshot.status.writers) : size(rows.writers[end], 1)
++_writers_width(::SelectedRows, ::Snapshot) = 0
++
++# The retention decision for a stride multiple (§11.2, D-137). At the fill
++# point, middle at `log_max` and no thinning under way, the stride doubles
++# *immediately*, and the candidate re-tests against it. While thinning, each
++# retained append first releases the slot at the cursor, so the bound holds
++# continuously.
++function _make_room!(snapshot_log::SnapshotLog, ordinal::Int)
+     if snapshot_log.cursor == 0 && snapshot_log.live == snapshot_log.log_max
+         snapshot_log.stride *= 2
+         snapshot_log.cursor = 1
+-        ordinal % snapshot_log.stride == 0 || return nothing
++        ordinal % snapshot_log.stride == 0 || return false
+     end
+     if snapshot_log.cursor > 0
+-        snapshot_log.snaps[snapshot_log.cursor] = nothing
++        push!(snapshot_log.free, snapshot_log.order[snapshot_log.cursor])
+         snapshot_log.live -= 1
+-        snapshot_log.cursor += 2
+-        snapshot_log.cursor > snapshot_log.log_max &&
+-            (filter!(!isnothing, snapshot_log.snaps); snapshot_log.cursor = 0)
+     end
+-    push!(snapshot_log.snaps, snapshot)
++    true
++end
++
++# The retained slot joins the middle. While thinning, the `k`-th append moves
++# the survivor after the released slot into `next[k]` and takes
++# `next[log_max ÷ 2 + k]`; the generation's last swaps the two vectors.
++function _place!(snapshot_log::SnapshotLog, slot::Int)
+     snapshot_log.live += 1
++    if snapshot_log.cursor == 0
++        push!(snapshot_log.order, slot)
++        return nothing
++    end
++    k = (snapshot_log.cursor + 1) ÷ 2
++    survivor = 2k
++    survivor ≤ snapshot_log.log_max &&
++        (snapshot_log.next[k] = snapshot_log.order[survivor])
++    snapshot_log.next[snapshot_log.log_max ÷ 2 + k] = slot
++    snapshot_log.cursor += 2
++    if snapshot_log.cursor > snapshot_log.log_max
++        snapshot_log.order, snapshot_log.next = snapshot_log.next, snapshot_log.order
++        snapshot_log.cursor = 0
++    end
+     nothing
+ end
++
++# The retained slots, oldest first: `first`, the middle in boundary order,
++# and `last` where it is held alone. While thinning, the middle is the moved
++# survivors, the part of `order` the cursor has not reached, and the appends.
++function _retained_slots(snapshot_log::SnapshotLog)
++    slots = Int[]
++    snapshot_log.first == 0 && return slots
++    push!(slots, snapshot_log.first)
++    if snapshot_log.cursor == 0
++        append!(slots, snapshot_log.order)
++    else
++        k = (snapshot_log.cursor - 1) ÷ 2         # the appends this generation made
++        half = snapshot_log.log_max ÷ 2
++        append!(slots, view(snapshot_log.next, 1:k))
++        append!(slots, view(snapshot_log.order, 2k+1:snapshot_log.log_max))
++        append!(slots, view(snapshot_log.next, half+1:half+k))
++    end
++    snapshot_log.last_alone && push!(slots, snapshot_log.last)
++    slots
++end
++
++# The count `logged` returns, without building it.
++_retained_count(snapshot_log::SnapshotLog) =
++    snapshot_log.first == 0 ? 0 : 1 + snapshot_log.live + snapshot_log.last_alone
++_retained_count(::SnapshotLog{Nothing}) = 0
++
++function _stamp(snapshot_log::SnapshotLog, slot::Int)
++    page, column = _page_column(snapshot_log, slot)
++    snapshot_log.stamps[page][column]
++end
++
++# One row: the stamps, then the rows' own columns.
++function _write_row!(snapshot_log::SnapshotLog, slot::Int, snapshot::Snapshot)
++    page, column = _page_column(snapshot_log, slot)
++    snapshot_log.stamps[page][column] = LogStamp(snapshot.t, snapshot.frame, snapshot.boundary)
++    _write_row!(snapshot_log.rows, page, column, slot, snapshot)
++end
++
++# The whole table: one copy per eltype buffer, then the status.
++function _write_row!(rows::TableRows{S}, page::Int, column::Int, slot::Int,
++                     snapshot::Snapshot{Float64,S}) where {S}
++    _copy_row!(rows.pages[page].stores, snapshot.store.stores, column)
++    _write_status!(rows, page, column, slot, snapshot.status)
++end
++
++@generated _copy_row!(page_stores::NT, stores::NT, column::Int) where {NT<:NamedTuple} =
++    _unrolled(i -> :(_copy_cells!(getfield(page_stores, $i).buffer, getfield(stores, $i).buffer, column)),
++              fieldcount(NT))
++
++@inline function _copy_cells!(page_buffer::Vector{E}, buffer::Vector{E}, column::Int) where {E}
++    width = length(buffer)
++    copyto!(page_buffer, (column - 1) * width + 1, buffer, 1, width)
++end
++
++# The status (§11.8): the roster interned, the pacer and each writer's totals,
++# heartbeat and task state into bits rows; a drain's `recent` and `suppressed`
++# are kept by reference in `noisy`, frozen as the ring is (§11.2's binding
++# rule), and a quiet row clears its slot there. A roster wider than the
++# writers' matrices, a device attached past the door, widens them in the loop,
++# once per growth.
++function _write_status!(rows::TableRows, page::Int, column::Int, slot::Int, status::FrameworkStatus)
++    writers = status.writers
++    length(writers) > size(rows.writers[page], 1) && _widen_writers!(rows, length(writers))
++    rows.status[page][column] = StatusRow(_roster_index!(rows, writers), status.pacer)
++    matrix = rows.writers[page]
++    noisy = false
++    for (i, record) in enumerate(writers)
++        matrix[i, column] = WriterRow(record.totals,
++                                      record.heartbeat === nothing ? NaN : record.heartbeat,
++                                      _task_code(record.task_state))
++        noisy |= !isempty(record.recent) || record.suppressed !== KindCounts()
++    end
++    if noisy
++        rows.noisy[slot] = [(record.recent, record.suppressed) for record in writers]
++    else
++        isempty(rows.noisy) || delete!(rows.noisy, slot)
++    end
++    nothing
++end
++
++# The roster's index, the newest interned one when its names are the same
++# strings, as they are while no roster change intervenes.
++function _roster_index!(rows::TableRows, writers::Vector{WriterStatus})
++    if !isempty(rows.rosters)
++        roster = rows.rosters[end]
++        length(roster) == length(writers) &&
++            all(i -> roster[i] == writers[i].who, eachindex(writers)) &&
++            return length(rows.rosters)
++    end
++    push!(rows.rosters, String[record.who for record in writers])
++    length(rows.rosters)
++end
++
++@noinline function _widen_writers!(rows::TableRows, width::Int)
++    for (page, matrix) in enumerate(rows.writers)
++        widened = Matrix{WriterRow}(undef, width, size(matrix, 2))
++        widened[1:size(matrix, 1), :] = matrix
++        rows.writers[page] = widened
++    end
++    nothing
++end
++
++# A selection: the compiled reader's gather over the published table, stored
++# entry by entry.
++function _write_row!(rows::SelectedRows, page::Int, column::Int, ::Int, snapshot::Snapshot)
++    _store_values!(rows.pages[page], _read_entries(rows.reader.entries, snapshot.store), column)
++    nothing
++end
++
++@generated _store_values!(page::Tuple, values::Tuple, column::Int) =
++    _unrolled(i -> :(getfield(page, $i)[column] = getfield(values, $i)), fieldcount(page))
++
++# --- reading the log back (§11.2), on a stopped simulation -----------------------
++
++# One retained row as a snapshot, built on call: the table copied out of its
++# page, the status rebuilt from its rows, the build the run's.
++function _rebuild_snapshot(snapshot_log::SnapshotLog{<:TableRows{S}}, slot::Int,
++                           build::Build) where {S}
++    rows = snapshot_log.rows
++    page, column = _page_column(snapshot_log, slot)
++    stamp = snapshot_log.stamps[page][column]
++    store = S(_row_stores(rows.pages[page].stores, column, snapshot_log.rows_per_page))
++    Snapshot{Float64,S}(stamp.t, stamp.frame, stamp.boundary, store, build,
++                        _rebuild_status(rows, page, column, slot))
++end
++
++@generated _row_stores(page_stores::NT, column::Int, rows_per_page::Int) where {NT<:NamedTuple} =
++    :(NT($(Expr(:tuple, (:(CellStore(_row_cells(getfield(page_stores, $i).buffer, column, rows_per_page)))
++                         for i in 1:fieldcount(NT))...))))
++
++function _row_cells(page_buffer::Vector, column::Int, rows_per_page::Int)
++    width = length(page_buffer) ÷ rows_per_page
++    page_buffer[(column-1)*width+1:column*width]
++end
++
++function _rebuild_status(rows::TableRows, page::Int, column::Int, slot::Int)
++    status_row = rows.status[page][column]
++    roster = rows.rosters[status_row.roster]
++    noisy = get(rows.noisy, slot, nothing)
++    writers = Vector{WriterStatus}(undef, length(roster))
++    for (i, who) in enumerate(roster)
++        record = rows.writers[page][i, column]
++        recent, suppressed = noisy === nothing ? (EMPTY_RECENT, KindCounts()) : noisy[i]
++        writers[i] = WriterStatus(who, recent, suppressed, record.totals,
++                                  isnan(record.heartbeat) ? nothing : record.heartbeat,
++                                  _decoded_task_state(record.task_state))
++    end
++    FrameworkStatus(writers, status_row.pacer)
++end
++
++# A cell's address in one row of a page: each offset moved by the rows before
++# it in its own eltype's buffer.
++@generated function _row_addr(addr::CellAddr{P,K}, page::StoreBundle, column::Int,
++                              rows_per_page::Int) where {P,K}
++    shifted = [:(addr.offsets[$k] + (column - 1) *
++                 (length(getfield(page.stores, $(QuoteNode(_cell_key(L)))).buffer) ÷ rows_per_page))
++               for (k, L) in enumerate(leaf_eltypes(P))]
++    quote
++        $(Expr(:meta, :inline))
++        CellAddr{P,K}(($(shifted...),))
++    end
++end
+diff --git a/src/diagnostics.jl b/src/diagnostics.jl
+index 29427ce2..5df4c198 100644
+--- a/src/diagnostics.jl
++++ b/src/diagnostics.jl
+@@ -1974,6 +1974,7 @@ Base.@kwdef struct ReadResolution <: Diagnostic
+                      # the leaf address's (§14.4, D-276): :leaf_syntax|:no_such_field|
+                      # :opaque_leaf|:not_indexable|:index_arity|:index_bounds|
+                      # a headless address against a declaration not bare (D-437, D-438): :port_shape|:store_shape
++                     # a read a selected log does not keep (§11.2): :not_logged
+                      # A missed name is :undeclared under every selector, its
+                      # family in `declares`.
+     # Both describe the read as authored, at a mount too. `path` is the mount
+@@ -2009,6 +2010,11 @@ _other_side_read(d::ReadResolution) = d.reason === :input_not_output ?
+     "get_output" * chopprefix(d.selector, "get_input")
+ 
+ function message(d::ReadResolution)
++    # A log that took a read set keeps those entries alone (§11.2).
++    d.reason === :not_logged &&
++        return _read_message(d, "the log took a read set and keeps its entries alone — they are " *
++                           "$(_namelist(d.candidates)); log this read too, or the whole table " *
++                           "with `log = true`", "§11.2")
+     # A mode reaches the log only through an output port that returns it (D-490).
+     d.reason === :store_selector && d.declares === :mode_field &&
+         return _read_message(d, "it is a *store* selector — the store selectors resolve only " *
+@@ -2522,6 +2528,9 @@ Base.@kwdef struct ArgumentInvalid <: Diagnostic
+ end
+ 
+ function message(d::ArgumentInvalid)
++    d.reason === :selected_log &&
++        return "the log took a read set and keeps no whole table to rebuild a snapshot from — " *
++               "read it with `series`, or log the whole table with `log = true` (§11.2)"
+     d.reason === :inexact &&
+         return d.argument === :Δt ?
+                "a period is an exact Rational in seconds — write `Absolute(1//50)` for 50 Hz, " *
+diff --git a/src/show.jl b/src/show.jl
+index 1a0fbdea..0e424181 100644
+--- a/src/show.jl
++++ b/src/show.jl
+@@ -543,11 +543,14 @@ function _termination_line(record::TerminationRecord)
+     isempty(record.residue) ? line : line * ", " * _count(length(record.residue), "residue record")
+ end
+ 
+-# The retained snapshots, counted off `logged`, which a running loop refuses.
+-function _log_line(sim::Simulation)
+-    sim.run.log.enabled || return "log: off"
+-    "log: " * _count(length(logged(sim)), "snapshot")
+-end
++# The retained rows, counted off the log, read on a stopped simulation alone.
++_log_line(sim::Simulation) = _log_line(sim.run.log)
++_log_line(::SnapshotLog{Nothing}) = "log: off"
++_log_line(snapshot_log::SnapshotLog{<:TableRows}) =
++    "log: " * _count(_retained_count(snapshot_log), "snapshot")
++_log_line(snapshot_log::SnapshotLog{<:SelectedRows}) =
++    "log: " * _count(_retained_count(snapshot_log), "row") * " of " *
++    _count(length(snapshot_log.rows.reader.entries), "read")
+ 
+ function _devices_line(sim::Simulation)
+     isempty(sim.plane.roster) && return "devices: none"
+diff --git a/src/sim.jl b/src/sim.jl
+index 07257c2f..66674fed 100644
+--- a/src/sim.jl
++++ b/src/sim.jl
+@@ -380,7 +380,7 @@ function Simulation(model::Model{Float64,E}; join_timeout = 5.0) where {E}
+     # §12.6's placeholder run (D-255, D-261): an empty log at the defaults that
+     # nothing reads and no trace, so every accessor has a run to read. It
+     # carries no configuration; the first door builds the run that records.
+-    run = Run(SnapshotLog(true, 1, typemax(Int)), nothing, nothing, nothing, 0, 0)
++    run = Run(SnapshotLog(true, 1, typemax(Int), model.exec.store, 2), nothing, nothing, nothing, 0, 0)
+     Simulation{E}(model, DataPlane(model.exec.act.layout),
+                   Control(Float64(join_timeout)), run)
+ end
+@@ -666,20 +666,29 @@ end
+ # The four recording keywords, and `replay!`'s `restore` beside them, validated
+ # as the door's own `ArgumentInvalid`s and collected into one throw (§9.1,
+ # D-229, D-261). Called after the door's lifecycle gate and before its first
+-# write, so a refused keyword writes nothing.
+-function _check_recording(call::Symbol, trace_switch, log_switch, log_every, log_max,
+-                          restore = true)
++# write, so a refused keyword writes nothing. `log` takes a read set beside
++# the switch, the signals the log keeps: it resolves here for a table source,
++# its refusals joining the throw, and the return is the log as `SnapshotLog`
++# takes it, `true`, `false` or the compiled reader.
++function _check_recording(call::Symbol, build::Build, trace_switch, log_switch, log_every,
++                          log_max, restore = true)
+     diags = Diagnostic[]
+     _arg(argument, v) = push!(diags, ArgumentInvalid(call = call, reason = :range,
+                                                      argument = argument, value = v))
+     trace_switch isa Bool || _arg(:trace, trace_switch)
+-    log_switch isa Bool || _arg(:log, log_switch)
++    selection = log_switch
++    if log_switch isa Reads
++        selection, read_diags = _resolve_reads(log_switch, build, Float64; source = :table)
++        append!(diags, read_diags)
++    elseif !(log_switch isa Bool)
++        _arg(:log, log_switch)
++    end
+     log_every isa Integer && 1 ≤ log_every ≤ typemax(Int) || _arg(:log_every, log_every)
+     (log_max isa Integer && 1 ≤ log_max ≤ typemax(Int)) || log_max === Inf ||
+         _arg(:log_max, log_max)
+     restore isa Bool || _arg(:restore, restore)
+     isempty(diags) || throw(DiagnosticError(diags))
+-    nothing
++    selection
+ end
+ 
+ # The run one door opens (§12.6, D-255, D-260, D-261): the door's four recording
+@@ -697,11 +706,12 @@ end
+ # compiles the drain's thunks against the new trace for the trajectory about to
+ # open.
+ function _open_run!(sim::Simulation, header, schemas, feed, frame::Int, boundary::Int,
+-                    trace_switch::Bool, log_switch::Bool, log_every::Int, log_max)
++                    trace_switch::Bool, log_selection, log_every::Int, log_max)
+     trc = trace_switch ? Trace(header, schemas, TraceBatch[], frame) : nothing
+-    sim.run = Run(SnapshotLog(log_switch, log_every,
+-                                 log_max === Inf ? typemax(Int) : Int(log_max)),
+-                     trc, feed, nothing, frame, boundary)
++    sim.run = Run(SnapshotLog(log_selection, log_every,
++                              log_max === Inf ? typemax(Int) : Int(log_max), sim.model.exec.store,
++                              length(sim.plane.roster) + 2),
++                  trc, feed, nothing, frame, boundary)
+     _install_writers!(sim.plane, sim.model.exec.store, trc)
+     nothing
+ end
+@@ -840,7 +850,8 @@ function init!(sim::Simulation, condition = set(); t0 = 0, trace = true,
+         ServiceLifecycle(op = :init!, status = :running, legal = collect(STOPPED_SIM_LEGAL))))
+     lifecycle_state === :errored && throw(DiagnosticError(
+         ServiceLifecycle(op = :init!, status = :errored, legal = collect(STOPPED_SIM_LEGAL))))
+-    _check_recording(:init!, trace, log, log_every, log_max)   # the run's keywords (D-261)
++    log = _check_recording(:init!, sim.model.deployment.build, trace, log, log_every,
++                           log_max)   # the run's keywords (D-261)
+     _check_origin(sim.model, :init!, t0)                       # before the run opens
+     plan = resolve_condition(condition, sim.model.deployment.build, Float64)   # both refusals precede every write
+     assert_total(plan, sim.model.deployment.build.structure, :init!)   # (§14.6): all-or-nothing
+@@ -967,7 +978,8 @@ function overlay!(sim::Simulation, condition = set(); trace = true, log = true,
+                   log_every = 1, log_max = 65536)
+     _assert_at_rest(sim, :overlay!)
+     _assert_at_rest(sim.model, :overlay!)   # the clock, before any write; the plan method repeats it
+-    _check_recording(:overlay!, trace, log, log_every, log_max)   # the run's keywords (D-261)
++    log = _check_recording(:overlay!, sim.model.deployment.build, trace, log, log_every,
++                           log_max)   # the run's keywords (D-261)
+     plan = resolve_condition(condition, sim.model.deployment.build, Float64;
+                              bases = _store_values(sim.model.exec))   # the refusals precede every write
+     _reset_periphery!(sim)
+@@ -995,11 +1007,11 @@ end
+ # checkpoint into the run this opens (D-317). Nothing reads the hook's return,
+ # so the mask is empty.
+ function _enter_checkpoint!(sim::Simulation, cp::Checkpoint, schemas, feed,
+-                            trace_switch::Bool, log_switch::Bool, log_every::Int,
++                            trace_switch::Bool, log_selection, log_every::Int,
+                             log_max)
+     _reset_periphery!(sim)
+     _open_run!(sim, trace_switch ? _detach(cp) : nothing, schemas, feed, cp.frame, cp.boundary,
+-               trace_switch, log_switch, log_every, log_max)
++               trace_switch, log_selection, log_every, log_max)
+     sim.run.boundary -= 1
+     _restore_state!(sim.model, cp.state; hooks = LoopHooks(sim, sim.plane.roster, nothing, Bool[]))
+     nothing
+@@ -1069,7 +1081,8 @@ function restore!(sim::Simulation, cp::Checkpoint; trace = true, log = true,
+         ServiceLifecycle(op = :restore!, status = :running, legal = collect(STOPPED_SIM_LEGAL))))
+     lifecycle_state === :errored && throw(DiagnosticError(
+         ServiceLifecycle(op = :restore!, status = :errored, legal = collect(STOPPED_SIM_LEGAL))))
+-    _check_recording(:restore!, trace, log, log_every, log_max)   # the run's keywords (D-261)
++    log = _check_recording(:restore!, sim.model.deployment.build, trace, log, log_every,
++                           log_max)   # the run's keywords (D-261)
+     diags = Diagnostic[]
+     _check_checkpoint!(diags, sim.model, cp.state)
+     _check_grid!(diags, cp.state)
+@@ -1086,7 +1099,8 @@ function restore!(sim::Simulation, model_state::ModelState{Float64}; trace = tru
+         ServiceLifecycle(op = :restore!, status = :running, legal = collect(STOPPED_SIM_LEGAL))))
+     lifecycle_state === :errored && throw(DiagnosticError(
+         ServiceLifecycle(op = :restore!, status = :errored, legal = collect(STOPPED_SIM_LEGAL))))
+-    _check_recording(:restore!, trace, log, log_every, log_max)   # the run's keywords (D-261)
++    log = _check_recording(:restore!, sim.model.deployment.build, trace, log, log_every,
++                           log_max)   # the run's keywords (D-261)
+     diags = Diagnostic[]
+     _check_checkpoint!(diags, sim.model, model_state)
+     k = _check_grid!(diags, model_state)   # the frame the state's clock sits inside
+@@ -1359,7 +1373,8 @@ function replay!(sim::Simulation, trc::Trace; to_boundary = nothing,
+     else
+         _assert_advanceable(sim, :replay!)   # the feed joins a trajectory in progress (§12.7)
+     end
+-    _check_recording(:replay!, trace, log, log_every, log_max, restore)   # the run's keywords (D-261)
++    log = _check_recording(:replay!, sim.model.deployment.build, trace, log, log_every, log_max,
++                           restore)   # the run's keywords (D-261)
+     p, margin_seconds = _pace_value(pace, :replay!), _margin_value(margin, :replay!)   # D-269
+     to_boundary === nothing || to_time === nothing ||     # two spellings of one halt (D-219)
+         throw(DiagnosticError(ArgumentInvalid(call = :replay!, reason = :both_given)))
+@@ -2841,9 +2856,9 @@ function publish!(sim::Simulation, roster::Vector{RosterEntry},
+                         sim.model.deployment.build, _status(sim, roster, pacer))
+     run.boundary += 1
+     @atomic :release sim.plane.published.latest = snapshot
+-    # reloaded, so the log stores the box the release-store made (§9.8)
+-    log!(sim.run.log, (@atomic :monotonic sim.plane.published.latest)::Snapshot,
+-         typeof(snapshot))
++    # reloaded, so the log's dynamic call passes the box the release-store made
++    # and allocates nothing (§9.8); the log copies what it keeps, and holds nothing
++    log!(sim.run.log, (@atomic :monotonic sim.plane.published.latest)::Snapshot)
+     lock(control.wake)
+     try
+         control.counter += 1
+@@ -2929,17 +2944,19 @@ snapshots it needs itself. To gather the log into columns, see [`series`](@ref).
+ """
+ function logged(sim::Simulation)
+     assert_stopped(sim, :logged)
+-    snapshot_log = sim.run.log
+-    retained = Snapshot{Float64,typeof(sim.model.exec.store)}[]
+-    snapshot_log.first === nothing && return retained
+-    push!(retained, snapshot_log.first)
+-    for snapshot in snapshot_log.snaps
+-        snapshot === nothing || push!(retained, snapshot)
+-    end
+-    snapshot_log.last === retained[end] || push!(retained, snapshot_log.last)
+-    retained
++    _logged(sim.run.log, sim.model.deployment.build,
++            Snapshot{Float64,typeof(sim.model.exec.store)})
+ end
+ 
++# Each retained row rebuilt as a snapshot of the run's type, oldest first. A
++# selection holds no whole table to rebuild, and is refused.
++_logged(::SnapshotLog{Nothing}, ::Build, snapshot_type::Type) = snapshot_type[]
++_logged(snapshot_log::SnapshotLog{<:TableRows}, build::Build, snapshot_type::Type) =
++    snapshot_type[_rebuild_snapshot(snapshot_log, slot, build)
++                  for slot in _retained_slots(snapshot_log)]
++_logged(::SnapshotLog{<:SelectedRows}, ::Build, ::Type) =
++    throw(DiagnosticError(ArgumentInvalid(call = :logged, reason = :selected_log, argument = :log)))
++
+ # Design: §11.2, Appendix B, D-407, D-474.
+ """
+     Series
+@@ -3014,24 +3031,71 @@ function series(sim::Simulation, @nospecialize(read_set::Reads))
+     end
+     assert_stopped(sim, :series)
+     reader = _compile_reads(read_set, sim.model.deployment.build, Float64; source = :table)
+-    snapshots = logged(sim)
+-    columns = Any[_column(snapshots, entry) for entry in reader.entries]
+-    Series([s.t for s in snapshots], [s.frame for s in snapshots], [s.boundary for s in snapshots],
++    snapshot_log = sim.run.log
++    _assert_logged(snapshot_log, read_set, reader)
++    slots = _retained_slots(snapshot_log)
++    stamps = LogStamp[_stamp(snapshot_log, slot) for slot in slots]
++    columns = Any[_column(snapshot_log, slots, entry) for entry in reader.entries]
++    Series([stamp.t for stamp in stamps], [stamp.frame for stamp in stamps],
++           [stamp.boundary for stamp in stamps],
+            NamedTuple{keys(read_set.selectors)}(Tuple(columns)))
+ end
+ 
++# A selection answers the entries it logged, matched by the cell each resolves
++# to, whatever their labels; any other is refused as `ReadResolution`, every
++# miss collected, naming the labels the log took.
++_assert_logged(::SnapshotLog, @nospecialize(read_set::Reads), ::Reader) = nothing
++function _assert_logged(snapshot_log::SnapshotLog{<:SelectedRows{R}}, @nospecialize(read_set::Reads),
++                        reader::Reader) where {R}
++    logged_entries = snapshot_log.rows.reader.entries
++    diags = Diagnostic[]
++    for (label, entry) in zip(keys(read_set.selectors), reader.entries)
++        any(logged_entry -> logged_entry.addr === entry.addr, logged_entries) && continue
++        push!(diags, _reader_violation(label, read_set.selectors[label], foldl(_join, read_set.prefixes; init = ""),
++                                       :not_logged; candidates = collect(Symbol, _labels(R))))
++    end
++    isempty(diags) || throw(DiagnosticError(diags))
++    nothing
++end
++
++_labels(::Type{<:Reader{T,L}}) where {T,L} = L
++
+ # A bare NamedTuple of selectors is the read side's §14.2 misuse, refused with
+ # the directive `reads` names rather than a `MethodError`, as `_compile_reads`
+ # and `taps` refuse it (readers.jl). A whole tap set is refused with its lists
+ # named, through `_not_a_read_set`'s `Taps` method (linearize.jl, D-488).
+ series(::Simulation, other) = _not_a_read_set(other)
+ 
+-# One column, the function barrier: specialized on the entry's location alone,
+-# the eltype read off it so an empty log yields a typed empty vector.
+-function _column(snapshots::Vector, entry::CellRead)
+-    column = Vector{_port_type(entry.addr)}(undef, length(snapshots))
+-    for (i, snapshot) in enumerate(snapshots)
+-        column[i] = _read(entry, snapshot.store)
++# One column, the function barrier: specialized on the log's type and the
++# entry's location alone, the eltype read off it so an empty log yields a
++# typed empty vector. The whole table's rows are read in place, each address
++# moved to its row (`_row_addr`).
++_column(::SnapshotLog{Nothing}, ::Vector{Int}, entry::CellRead) = Vector{_port_type(entry.addr)}()
++
++function _column(snapshot_log::SnapshotLog{<:TableRows}, slots::Vector{Int}, entry::CellRead)
++    column = Vector{_port_type(entry.addr)}(undef, length(slots))
++    pages = snapshot_log.rows.pages
++    for (i, slot) in enumerate(slots)
++        page, row = _page_column(snapshot_log, slot)
++        bundle = pages[page]
++        column[i] = gather_cell(bundle, _row_addr(entry.addr, bundle, row, snapshot_log.rows_per_page))
++    end
++    column
++end
++
++# A selection's column is the logged entry's vectors read in slot order.
++function _column(snapshot_log::SnapshotLog{<:SelectedRows}, slots::Vector{Int}, entry::CellRead)
++    isempty(slots) && return Vector{_port_type(entry.addr)}()
++    i = findfirst(logged_entry -> logged_entry.addr === entry.addr, snapshot_log.rows.reader.entries)
++    _selected_column([page[i] for page in snapshot_log.rows.pages], snapshot_log, slots)
++end
++
++function _selected_column(vectors::Vector{Vector{V}}, snapshot_log::SnapshotLog,
++                          slots::Vector{Int}) where {V}
++    column = Vector{V}(undef, length(slots))
++    for (i, slot) in enumerate(slots)
++        page, row = _page_column(snapshot_log, slot)
++        column[i] = vectors[page][row]
+     end
+     column
+ end
+diff --git a/test/test_lifecycle.jl b/test/test_lifecycle.jl
+index e74e98f0..487b387e 100644
+--- a/test/test_lifecycle.jl
++++ b/test/test_lifecycle.jl
+@@ -561,7 +561,8 @@ function test_lifecycle()
+         @test record.t ≈ 0.315 atol = 1e-6                    # the analytic crossing, not a frame top
+         @test record.t == sim.model.exec.clock.t                         # the frame's remainder was abandoned
+         @test latest(sim).t === record.t
+-        @test logged(sim)[end] === latest(sim)           # the log's terminal endpoint is the t* boundary
++        terminal = logged(sim)[end]                      # the log's terminal endpoint is the t* boundary
++        @test terminal.boundary == latest(sim).boundary && terminal.t === latest(sim).t
+     end
+ 
+     @testset "ignore_stop_requests binds per advance, like t_end (§13.5, D-316)" begin
+diff --git a/test/test_log.jl b/test/test_log.jl
+index 59c7f630..48b0ce72 100644
+--- a/test/test_log.jl
++++ b/test/test_log.jl
+@@ -27,13 +27,18 @@ function test_log()
+         @test issorted(ts) && allunique(ts)    # t never decreases, t* strictly inside
+     end
+ 
+-    @testset "the log is the publications themselves: full density, zero copies (§11.2)" begin
++    @testset "the log copies every boundary at full density, its terminal endpoint the latest (§11.2)" begin
+         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+         init!(sim, set(u = (in = 1.0,)))
+         step!(sim; t_plus = 1.0)
+         snapshots = logged(sim)
+         @test [snapshot.frame for snapshot in snapshots] == collect(0:10)      # boundary zero + every frame top
+-        @test snapshots[end] === latest(sim)                     # the same object publication handed out
++        # a copy built on call, never the object publication handed out
++        @test snapshots[end] !== latest(sim) && snapshots[end].boundary == latest(sim).boundary
++        @test [cells.buffer for cells in snapshots[end].store.stores] ==
++              [cells.buffer for cells in latest(sim).store.stores]
++        @test snapshots[end].status.writers == latest(sim).status.writers
++        @test snapshots[end].build === latest(sim).build
+         ys = [signal(snapshot, "c", :y) for snapshot in snapshots]
+         @test issorted(ys) && allunique(ys)                  # the step response, one value per boundary
+         @test ys[end] === signal(sim, "c", :y)        # the terminal endpoint is the live boundary
+@@ -107,7 +112,7 @@ function test_log()
+         # stride·(1..log_max) — coverage global at the effective stride, gap-free —
+         # and the retained final boundary dedups against the terminal endpoint.
+         @test sim.run.log.stride == 16
+-        @test [snapshot.frame for snapshot in sim.run.log.snaps] == collect(16:16:128)
++        @test [Redstone._stamp(sim.run.log, slot).frame for slot in sim.run.log.order] == collect(16:16:128)
+         @test length(logged(sim)) == 9
+ 
+         # The effective stride composes with the authored one: log_every · 2^k.
+@@ -201,13 +206,13 @@ function test_log()
+         @test d isa ArgumentInvalid && d.argument === :log_max
+         @test lifecycle(sim) === :built
+         init!(sim, authored; log_max = Inf)                         # the explicit opt-out
+-        @test length(sim.run.log.snaps.ref.mem) < 1024              # no bound, no hint
++        @test length(sim.run.log.stamps) == 1                       # no bound: a page as it fills
+         run!(sim; t_end = 1.0)
+         @test length(logged(sim)) == 11
+-        # A finite bound hints the middle's capacity at `init!` (§9.8, §11.2).
++        # A finite bound reserves its slots at `init!`, the endpoints' two
++        # included, so the loop allocates nothing for the log (§9.8, §11.2).
+         init!(sim, authored; log_max = 4096)
+-        @test isempty(sim.run.log.snaps)
+-        @test length(sim.run.log.snaps.ref.mem) ≥ 4096
++        @test length(sim.run.log.stamps) * sim.run.log.rows_per_page ≥ 4096 + 2
+     end
+ 
+     # --- the series over the log (§11.2, D-407) --------------------------------------
+@@ -383,4 +388,133 @@ function test_log()
+         series(sim, reads(q1 = get_output("c", "q[1]")))          # a new chain to a leaf of a seen type
+         @test specialization_counts((series, Redstone._column)) == counts
+     end
++
++    # --- the log's rows (§11.2, §9.8, §11.8) -------------------------------------------
++
++    @testset "thinning moves slots, never rows: every bound keeps what the amortized mechanism keeps (§11.2, D-137)" begin
++        # The oracle is the mechanism §11.2 sketches, over ordinals alone: a
++        # middle of retained ordinals, `nothing` marking a released one until
++        # the once-per-generation compaction.
++        function sketch(n, log_every, log_max)
++            stride, middle, live, cursor = log_every, Union{Nothing,Int}[], 0, 0
++            for ordinal in 1:n
++                ordinal % stride == 0 || continue
++                if cursor == 0 && live == log_max
++                    stride *= 2
++                    cursor = 1
++                    ordinal % stride == 0 || continue
++                end
++                if cursor > 0
++                    middle[cursor] = nothing
++                    live -= 1
++                    cursor += 2
++                    cursor > log_max && (filter!(!isnothing, middle); cursor = 0)
++                end
++                push!(middle, ordinal)
++                live += 1
++            end
++            kept = Int[ordinal for ordinal in middle if ordinal !== nothing]
++            n == 0 ? [0] : [0; kept; (isempty(kept) || kept[end] != n) ? [n] : Int[]]
++        end
++        ok_kept = ok_series = ok_bound = true
++        for log_every in (1, 3), log_max in (1, 2, 3, 5, 7, 8)
++            sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
++            init!(sim, set(u = (in = 1.0,)); log_every, log_max)
++            for n in 1:100
++                step!(sim; frames = 1)
++                boundaries = [snapshot.boundary for snapshot in logged(sim)]
++                ok_kept &= boundaries == sketch(n, log_every, log_max)
++                ok_series &= series(sim, reads(y = get_output("c", :y))).boundary == boundaries
++                ok_bound &= sim.run.log.live ≤ log_max && sim.run.log.n_slots ≤ log_max + 2
++            end
++        end
++        @test ok_kept && ok_series && ok_bound
++    end
++
++    @testset "a rebuilt snapshot keeps its status: totals, a noisy row's recent, the terminal counters (§11.2, §11.8)" begin
++        comp = HookedRamp()
++        sim = Simulation(hooked_ramp(comp); Δt_frame = 1//10)
++        comp.hook[] = () -> stop!(sim)
++        init!(sim)
++        run!(sim)                                         # unbounded: the loop reports once
++        snapshots = logged(sim)
++        totals = [writer_status(snapshot, "loop").totals.unbounded for snapshot in snapshots]
++        @test issorted(totals) && totals[1] == 0 && totals[end] == 1
++        @test count(snapshot -> !isempty(writer_status(snapshot, "loop").recent), snapshots) == 1
++        @test snapshots[end].status.writers == latest(sim).status.writers
++        @test snapshots[end].status.pacer === latest(sim).status.pacer
++        @test [record.who for record in snapshots[end].status.writers] == ["harness", "loop"]
++    end
++
++    @testset "a device attached past the door widens the rows, and every row keeps its own roster (§11.2, §11.8)" begin
++        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
++        init!(sim, set(u = (in = 0.0,)); log_max = 4)
++        step!(sim; frames = 3)
++        attach!(sim, TailProbe(), NoClaim())                 # three writers, the door sized two
++        step!(sim; frames = 7)
++        rosters = [[record.who for record in snapshot.status.writers] for snapshot in logged(sim)]
++        @test rosters[1] == ["harness", "loop"]
++        @test rosters[end] == ["device 1 (TailProbe)", "harness", "loop"]
++        @test writer_status(logged(sim)[end], "device 1 (TailProbe)").task_state ===
++              writer_status(latest(sim), "device 1 (TailProbe)").task_state
++        @test logged(sim)[end].status.writers == latest(sim).status.writers
++    end
++
++    @testset "a model with field handles logs its reference cells by reference (§11.2, §9.8, §4.4)" begin
++        sim = Simulation(handle_model(); Δt_frame = 1//10, Δt_base = 1//10)
++        init!(sim; log_max = 4)
++        run!(sim; t_end = 1.0)
++        snapshots = logged(sim)
++        @test length(snapshots) == 6
++        @test all(snapshot -> signal(snapshot, "src", :terrain) === signal(latest(sim), "src", :terrain),
++                  snapshots)
++        @test series(sim, reads(h = get_output("q", :h))).h == fill(signal(latest(sim), "q", :h), 6)
++    end
++
++    @testset "a read set logs its entries alone, and series reads them by cell, whatever the label (§11.2)" begin
++        full, selected = (Simulation(fed(VectorPlant(), "u"); Δt_frame = 1//10) for _ in 1:2)
++        init!(full, set(u = (in = 1.0,)); log_max = 4)
++        init!(selected, set(u = (in = 1.0,)); log_max = 4,
++              log = reads(state = get_output("c", :q), second = get_output("c", "q[2]")))
++        run!(full; t_end = 2.0)
++        run!(selected; t_end = 2.0)
++        read_set = reads(q = get_output("c", :q), q2 = get_output("c", "q[2]"))
++        expected, taken = series(full, read_set), series(selected, read_set)
++        @test taken.q == expected.q && taken.q2 == expected.q2
++        @test taken.t == expected.t && taken.frame == expected.frame && taken.boundary == expected.boundary
++        @test typeof(taken.columns) === typeof(expected.columns)
++        @test occursin("log: $(length(taken.t)) rows of 2 reads", sprint(show, MIME("text/plain"), selected))
++        # A read the set did not take is refused, every miss collected; a leaf
++        # of a logged port is a cell of its own, so it misses too.
++        diags = diagnostics(failure(() -> series(selected, reads(p = get_output("c", :power),
++                                                                 q1 = get_output("c", "q[1]")))))
++        @test [d.reason for d in diags] == [:not_logged, :not_logged]
++        @test [d.label for d in diags] == [:p, :q1] && diags[1].candidates == [:state, :second]
++        # No whole table to rebuild a snapshot from.
++        d = diagnostic(failure(() -> logged(selected)))
++        @test d isa ArgumentInvalid && d.call === :logged && d.reason === :selected_log
++        # The read set resolves at the door, its refusals beside the keywords'.
++        diags = diagnostics(failure(() -> init!(selected, set(u = (in = 1.0,));
++                                                log = reads(h = get_output("c", :nope)), log_every = 0)))
++        @test any(d -> d isa ReadResolution && d.reason === :undeclared && d.label === :h, diags)
++        @test any(d -> d isa ArgumentInvalid && d.argument === :log_every, diags)
++        @test lifecycle(selected) === :stopped
++    end
++
++    @testset "the log allocates nothing in the loop, whole table or read set, thinning included (§9.8, §11.2)" begin
++        # 1000 frames past a bound of 64 thin through several generations.
++        sim = Simulation(feedback_model(); Δt_frame = 1//100)
++        authored = set(u = (ref = 0.0,))
++        selection = reads(y = get_output("plant", :y))
++        for log in (true, false, selection)                 # compilation out of the number
++            init!(sim, authored; log, log_max = 64)
++            run!(sim; t_end = 10.0)
++        end
++        init!(sim, authored; log = false)
++        unlogged_bytes = allocated_bytes(run!, sim; t_end = 10.0)
++        init!(sim, authored; log_max = 64)
++        @test allocated_bytes(run!, sim; t_end = 10.0) == unlogged_bytes
++        init!(sim, authored; log = selection, log_max = 64)
++        @test allocated_bytes(run!, sim; t_end = 10.0) == unlogged_bytes
++    end
+ end
+diff --git a/test/test_trace.jl b/test/test_trace.jl
+index ff8fc698..d41529c9 100644
+--- a/test/test_trace.jl
++++ b/test/test_trace.jl
+@@ -1786,12 +1786,15 @@ function trace_checkpoints()
+         for frame in (4, 8, 9)
+             outside = replay_twin()
+             replay!(outside, long_trc; to_boundary = frame)
+-            before, old_run, old_log = checkpoint(outside), outside.run, logged(outside)
++            # the log's rows, compared by value: `logged` builds its snapshots on call
++            rows(sim) = [(snapshot.boundary, [cells.buffer for cells in snapshot.store.stores])
++                         for snapshot in logged(sim)]
++            before, old_run, old_log = checkpoint(outside), outside.run, rows(outside)
+             d = only(diagnostics(failure(() -> replay!(outside, late; restore = false))))
+             @test d isa CheckpointMismatch && d.what === :clock && d.name === :frame
+             @test d.expected == 5:7 && d.found == frame
+             assert_unwritten(outside, before)
+-            @test outside.run === old_run && logged(outside) == old_log
++            @test outside.run === old_run && rows(outside) == old_log
+         end
+         for frame in (5, 7)
+             inside = replay_twin()

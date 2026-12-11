@@ -1,0 +1,24 @@
+== off busy 0.4
+run 1: frames 5000 overruns 2 reanchors 0 peak_debt_us 868.0 sched 0 sched_max_ms 0.0 forced 0 in_frame 0 wait_avg_us 576.5
+run 2: frames 5000 overruns 2 reanchors 0 peak_debt_us 869.7 sched 0 sched_max_ms 0.0 forced 0 in_frame 0 wait_avg_us 575.0
+process: policy off collections 200 full 0 heap_mb 42 maxrss_mb 548 bystander GC.gc ran 200 of 200 disable count at end 0
+== off busy 0.6
+run 1: frames 5000 overruns 6 reanchors 0 peak_debt_us 3437.5 sched 0 sched_max_ms 0.0 forced 0 in_frame 0 wait_avg_us 362.0
+run 2: frames 5000 overruns 5 reanchors 1 peak_debt_us 5707.9 sched 0 sched_max_ms 0.0 forced 0 in_frame 0 wait_avg_us 365.1
+process: policy off collections 200 full 0 heap_mb 40 maxrss_mb 550 bystander GC.gc ran 200 of 200 disable count at end 0
+== schedule busy 0.4
+run 1: frames 5000 overruns 2 reanchors 0 peak_debt_us 923.7 sched 1 sched_max_ms 1.708 forced 0 in_frame 87 wait_avg_us 586.5
+run 2: frames 5000 overruns 2 reanchors 0 peak_debt_us 927.6 sched 1 sched_max_ms 1.722 forced 0 in_frame 88 wait_avg_us 584.9
+process: policy schedule collections 201 full 0 heap_mb 40 maxrss_mb 553 bystander GC.gc ran 200 of 200 disable count at end 0
+== schedule busy 0.6
+run 1: frames 5000 overruns 3 reanchors 0 peak_debt_us 1354.7 sched 1 sched_max_ms 1.534 forced 0 in_frame 108 wait_avg_us 379.1
+run 2: frames 5000 overruns 3 reanchors 0 peak_debt_us 1356.3 sched 1 sched_max_ms 1.539 forced 0 in_frame 108 wait_avg_us 377.7
+process: policy schedule collections 201 full 0 heap_mb 42 maxrss_mb 550 bystander GC.gc ran 200 of 200 disable count at end 0
+== gate busy 0.4
+run 1: frames 5000 overruns 2 reanchors 0 peak_debt_us 518.4 sched 13 sched_max_ms 1.479 forced 0 in_frame 0 wait_avg_us 598.9
+run 2: frames 5000 overruns 2 reanchors 0 peak_debt_us 516.2 sched 128 sched_max_ms 1.484 forced 0 in_frame 0 wait_avg_us 597.0
+process: policy gate collections 266 full 0 heap_mb 23 maxrss_mb 553 bystander GC.gc ran 128 of 200 disable count at end 0
+== gate busy 0.6
+run 1: frames 5000 overruns 2 reanchors 0 peak_debt_us 817.0 sched 7 sched_max_ms 1.637 forced 0 in_frame 0 wait_avg_us 397.5
+run 2: frames 5000 overruns 5 reanchors 0 peak_debt_us 809.7 sched 84 sched_max_ms 1.141 forced 0 in_frame 0 wait_avg_us 393.1
+process: policy gate collections 192 full 0 heap_mb 30 maxrss_mb 551 bystander GC.gc ran 101 of 200 disable count at end 0
