@@ -1,0 +1,24 @@
+M1: readers fail=10 error=0, bindings fail=1 error=0  RED
+M2: diagnostics fail=2 error=0  RED
+M3: readers fail=0 error=1  RED
+M4: readers fail=3 error=7, linearize fail=0 error=1  RED
+M5: readers fail=4 error=11  RED
+M6: readers fail=10 error=11  RED
+M7: readers fail=1 error=1  RED
+M8: readers fail=2 error=1  RED
+M9: readers fail=0 error=1  RED
+M10: readers fail=1 error=2  RED
+M11: linearize fail=13 error=19  RED
+M12: linearize fail=0 error=2  RED
+M14: readers fail=3 error=0  RED
+M15: readers fail=5 error=0  RED
+M16: linearize fail=1 error=0  RED
+M13: readers fail=1 error=0  RED
+M1: readers fail=10 error=0, bindings fail=1 error=0  RED
+M7: readers fail=1 error=1  RED
+M8: readers fail=2 error=1  RED
+M9: readers fail=0 error=1  RED
+M14: readers fail=10 error=0, bindings fail=2 error=0  RED
+M15: readers fail=4 error=0, bindings fail=1 error=0, linearize fail=1 error=0  RED
+M17: conditions fail=1 error=0  RED
+M18: diagnostics fail=2 error=0  RED
