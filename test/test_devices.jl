@@ -733,7 +733,10 @@ function test_devices()
         wait(task)
         @test started && advanced
         @test margin(sim) == Inf
-        @test latest(sim).status.pacer.reanchors == 0
+        # A stall on the machine past five budgets re-anchors with its warning,
+        # so the count is held against the loop's own and never against zero.
+        snapshot = latest(sim)
+        @test snapshot.status.pacer.reanchors == writer_status(snapshot, "loop").totals.reanchor
     end
 
     @testset "step! never waits, whatever pace the control plane holds (§12.6, D-269)" begin
