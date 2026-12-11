@@ -575,17 +575,18 @@ function test_devices()
         @test writer_status(latest(sim), "loop").totals.reanchor == 0
     end
 
-    # The two pacer tests below drive the wait by hand and make the overrun by
-    # moving the anchor into the past. No frame runs, so a stall on the machine
-    # adds no debt the test did not make.
+    # The pacer tests below drive the wait by hand and make the overrun by
+    # moving the anchor into the past, so no frame runs. Where no call waits,
+    # the budget is 20 s: a stall between two calls adds debt, but moves no
+    # count short of tens of seconds.
     @testset "an overrun leaves debt that later frames repay (§10.7)" begin
         control, pacer, cell = Control(5.0), Pacer(), DiagCell(EMPTY_DIAG)
-        h = 0.1
+        h = 20.0
         @atomic control.pace = 1.0
         anchor!(pacer, 0.0, 1.0)
         pacer.τ_anchor -= 3h                         # frame 1 took 3h against an h budget
         wait_deadline!(control, pacer, cell, h, h)   # 2h late: an overrun, its debt kept
-        @test pacer.overruns == 1 && pacer.peak_debt ≥ 0.19
+        @test pacer.overruns == 1 && pacer.peak_debt ≥ 1.9h
         wait_deadline!(control, pacer, cell, 2h, h)  # a quiet frame repays one budget
         @test pacer.debt < pacer.peak_debt           # repaid, not forgiven
         @test pacer.overruns == 1 && pacer.waits == 0
@@ -659,15 +660,16 @@ function test_devices()
     end
 
     # The switch with debt outstanding, which the spawned run above cannot
-    # time: the wait driven directly, the stall landing between two frame tops.
+    # time: the wait driven directly, the overrun made by moving the anchor
+    # into the past, under the 20 s budget of the hand-driven tests above.
     @testset "the switch to pace = Inf forgives outstanding debt, counted (§10.7, D-269)" begin
         control, pacer, cell = Control(5.0), Pacer(), DiagCell(EMPTY_DIAG)
-        h = 0.01
+        h = 20.0
         @atomic control.pace = 1.0
         anchor!(pacer, 0.0, 1.0)
-        Libc.systemsleep(0.03)                   # frame 1 took 30 ms against a 10 ms budget
+        pacer.τ_anchor -= 3h                     # frame 1 took 3h against an h budget
         wait_deadline!(control, pacer, cell, h, h)
-        @test pacer.overruns == 1 && pacer.debt ≥ 0.02 && pacer.forgiven == 0
+        @test pacer.overruns == 1 && pacer.debt ≥ 1.9h && pacer.forgiven == 0
         @atomic control.pace = Inf
         wait_deadline!(control, pacer, cell, 2h, h)
         @test pacer.pace == Inf && pacer.debt == 0
