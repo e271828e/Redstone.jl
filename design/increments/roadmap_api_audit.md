@@ -149,7 +149,7 @@ Diagnostics and messages:
 - **F30.** A `StepError` reads "replay!(sim2, trc; to_boundary = 3) then
   step!(sim2) reproduces it", with names the user never bound, and "the
   frame from boundary 3 (t = 4.0)" reads as if boundary 3 sat at 4 s.
-  Shown by `fly(Δt_frame = 1)`. Source 2.4.
+  Shown by `fly(Δt_frame = 1)`. Sources 2.4, P.
 - **F31.** Messages are verbose and lean on the spec's vocabulary.
   `DeploymentInvalid` reads "is/are unanchored", and the two
   `TapResolution` texts of chapter 4 use "unseedable by tier", "partials
@@ -167,6 +167,11 @@ Diagnostics and messages:
   suppressed occurrences. Some need their verb to agree too, as in "appear
   twice" and "in hand are", so a helper for the noun alone does not cover
   them. The messages pass takes it. Source P, ruling 3.
+- **F50.** The refusal of an adaptive algorithm with no floor offers
+  `Simulation(…; h_min = 1//10^6)` as its remedy and then says that "a
+  domain rate is not a framework default". The sample value can pass for
+  a recommended one. Shown by `fly(Δt_frame = 1, algorithm = BS3())`.
+  Source P, ruling 9 of chapter 3.
 
 - **F48.** A missed input takes one reason on a read and three on a
   write. A read is `:undeclared` at every level since D-517. A condition's
@@ -265,8 +270,8 @@ its own notes rule it out.
 
 The friction items on the texts of diagnostic messages are fixed together,
 in one pass over every message, kind by kind. It takes F28, F29, F31 and
-F44. F30 and F32 are message texts too, and the review rules whether they
-go with it. F48 and F49 are matters of reasons and payload names, and the
+F44. F30, F32 and F50 are message texts too, and the review rules whether
+they go with it. F48 and F49 are matters of reasons and payload names, and the
 review rules whether they are evened out there.
 
 - For F28 it drops each reference to the spec or the log, or replaces it

@@ -233,3 +233,54 @@ and the baseline moved to that commit.
 
 The user closed the chapter the same day, and the baseline moved to
 `dc7f14be`, which also holds the selector family's code.
+
+### Chapter 3, linearize, 2026-12-11
+
+The user asked the agent to read the chapter critically before giving
+their own notes. The agent's list covered them, and the user ruled that
+all of it is applied. Every number of the prose was checked against the
+built page, and none moved.
+
+1. **`fly` names its splat `keywords`.** It was `deployment...`, and since
+   the reopening chapter 1 binds `deployment` to a `Deployment`. The prose
+   says that the function passes its keywords to `Simulation`.
+   `fly_open_loop` in `examples/test/test_longitudinal.jl` keeps
+   `deployment...`, as the test's other helpers keep `loop_deployment`.
+2. **The page names the default method.** Chapter 1 says its deployment
+   shows two defaults, a fourth-order Runge–Kutta method and one step per
+   frame, and that chapter 3 changes both. The page wrote "the method"
+   with none named. It now names `RK4` where `h_max` enters, linked, and
+   links `BS3`, by rule 19.
+3. **The framework divides a frame, not the method.** A fixed-step method
+   proposes nothing and the framework takes the fewest equal steps under
+   `h_max`. Under an adaptive method it asks before each step and divides
+   what is left of the frame into equal steps no longer than the proposal
+   (`src/stepper.jl`, `src/model.jl`). The page said that the method fits
+   a whole number of equal steps into each frame, which the plot's first
+   three frames contradict.
+4. **The plot is read as it is drawn.** The steps start at 2 ms, are
+   hundredths of a second in the first second and about a tenth in the
+   second, and from 3 s each frame takes three, four or five. The page
+   said hundredths while the oscillation lasts. The same flight started on
+   the trim takes steps of 1 s from the start, so the short steps are the
+   short period's and not the method's start.
+5. **One sentence names the root's path for the three selectors.** The
+   selector family had put the clause on the `u` bullet alone, and its
+   ruling 4 left the wording to this pass. Chapter 1 teaches the empty
+   path, and the sentence keeps that ruling's wish to name it here.
+6. **The page says why the outputs are the altitude and the airspeed.**
+   The chapter reads `A` alone, and `B`, `C` and `D` serve chapters 4 and
+   9, to which the page now points with their links. Rule 15 keeps a block
+   free of what only a later chapter uses. The tap set stays whole all the
+   same, since the package ships it under one name.
+7. **The period's comparison states its result**, one part in a thousand.
+   The 10 ms between samples does not explain a gap of 20 ms.
+8. **Three small wordings.** "Part of `A`" replaces "Two entries of `A`",
+   which introduced one entry and a column. "It runs the code" loses
+   "once", since `linearize` makes a pass per eight directions and this
+   tap set has seven. The `y` bullet says "each selected", as the others
+   do. The finite-difference check still relies on the tap set's order
+   matching the component's, with no remark.
+9. **Two messages are friction, and no page edit.** The step error's
+   "boundary 3 (t = 4.0)" was already F30 of `../roadmap_api_audit.md`,
+   which takes the pass as a second source. The floor's refusal is F50.

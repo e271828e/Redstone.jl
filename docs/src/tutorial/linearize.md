@@ -45,9 +45,10 @@ quantities make up `x`, `u` and `y`, and in what order. That is the
 
 - `x` lists states, each selected with [`get_state`](@ref).
 - `u` lists [root inputs](@ref g-root-input), each selected with
-  [`get_input`](@ref) and the empty path, which names the root.
-- `y` lists outputs, selected with [`get_output`](@ref).
+  [`get_input`](@ref).
+- `y` lists outputs, each selected with [`get_output`](@ref).
 
+Each selector takes a path and a name, and the path here is the root's `""`.
 The labels name the rows and the columns of the four matrices. A state or an
 input that you leave out stays fixed at the operating point.
 
@@ -82,7 +83,11 @@ The result is a [`Linearization`](@ref). It prints the operating point and
 then the matrices under their labels. The `ẋ₀` column holds the three
 residuals that the trim left.
 
-Two entries of `A` can be read off the equations. Since
+This chapter reads `A` alone. [Chapter 4](loop.md) designs a loop from `A` and
+`B`. [Chapter 9](tracker.md) designs a controller that tracks the altitude and
+the airspeed, which is why they are the outputs here.
+
+Part of `A` can be read off the equations. Since
 ``\dot h = V \sin\gamma``, the entry in row `h` and column `γ` is
 ``V \cos\gamma``, which is 50 at the trim. The `h` column is zero, because the
 air density is constant and nothing in the model reads the altitude.
@@ -93,9 +98,9 @@ air density is constant and nothing in the model reads the altitude.
 
 ## An exact Jacobian
 
-`linearize` differentiates the model's own code. It runs the code once on
-numbers that carry their derivatives with them, so no step size enters and the
-result is exact to round-off. You can check it against central differences of
+`linearize` differentiates the model's own code. It runs the code on numbers
+that carry their derivatives with them, so no step size enters and the result
+is exact to round-off. You can check it against central differences of
 the aircraft's `x_deriv`, called as the plain function it is. The labeled
 `x₀` and `u₀` go in as they are, since a component reads its states and its
 inputs by name.
@@ -152,7 +157,7 @@ The first is the short period, the aircraft pitching about its flight path. It
 has a period of 1.40 s and is well damped. The second is the phugoid, the slow
 exchange of airspeed and altitude that chapter 1 flew. The linear model gives
 it a period of 27.31 s. Chapter 1 measured 27.33 s on the nonlinear model,
-between samples 10 ms apart.
+between samples 10 ms apart. The two agree to one part in a thousand.
 
 ## The step the fast mode allows
 
@@ -162,13 +167,14 @@ frame. Nothing in this flight needs a hundred
 would be well drawn with one per second, so try a frame of 1 s.
 
 The flight is the one of chapter 1, started 5 m/s fast at the trim's controls.
-A function flies it under any deployment and returns the airspeed.
+A function passes its keywords to `Simulation`, flies the flight and returns
+the airspeed.
 
 ```@example linearize
 import Redstone: init!, run!, series, reads
 
-function fly(; deployment...)
-    sim = Simulation(Longitudinal(); deployment...)
+function fly(; keywords...)
+    sim = Simulation(Longitudinal(); keywords...)
     init!(sim, set(x = (V = 55.0, θ = solution.θ),
                    u = (δe = solution.δe, δt = solution.δt)))
     run!(sim; t_end = 120.0)
@@ -190,9 +196,11 @@ four frames. The framework stops the run at the first
 value that is not finite, and names the state, the instant and the component,
 here the root component.
 
-The step does not have to follow the frame. `h_max` bounds the step, and the
-method then divides each frame into the fewest equal steps that respect the
-bound. With `h_max = 1//10` a frame of 1 s takes ten steps, fourteen to a
+The step does not have to follow the frame. The default method is
+[`RK4`](@ref), the fourth-order Runge–Kutta method that chapter 1's deployment
+showed, and it takes steps of a fixed length. `h_max` bounds that length, and
+the framework then divides each frame into the fewest equal steps that respect
+the bound. With `h_max = 1//10` a frame of 1 s takes ten steps, fourteen to a
 short period.
 
 ```@example linearize
@@ -218,8 +226,8 @@ A tenth of the reference's steps gives the same airspeed to 1e-6 m/s.
 
 ## Adaptive steps
 
-The other way to choose the step is to let the method do it. `BS3` is an
-adaptive method. It estimates the error of each step and picks the next
+The other way to choose the step is to let the method do it. [`BS3`](@ref) is
+an adaptive method. It estimates the error of each step and picks the next
 step's length from it. You select it with the `algorithm` keyword, and alone
 it is refused.
 
@@ -262,13 +270,15 @@ scatter!(ax, adaptive.t[early], diff(adaptive.t)[early]; color = :black)
 fig
 ```
 
-The flight starts off the trim, which excites the short period. While that
-oscillation lasts the method takes steps of hundredths of a second. It dies
-out in about two seconds, and the steps then grow to between a fifth and a
-third of a second, which is all the phugoid asks for. They come in levels
-because no step crosses the start of a frame. The method fits a whole number
-of equal steps into each frame of 1 s, three of them where the plot shows a
-third. That is the step of the fixed flight above, found without the
+The flight starts off the trim, which excites the short period. The method
+starts with a step of 2 ms and lengthens it as that oscillation dies out, to
+hundredths of a second in the first second and to about a tenth in the second.
+After three seconds the steps are between a fifth and a third of a second,
+which is all the phugoid asks for. They come in levels because no step crosses
+the start of a frame. Before each step the framework divides what is left of
+the frame into equal steps, none longer than the method asks for. After three
+seconds each frame takes three, four or five steps, three where the plot shows
+a third. That is the step of the fixed flight above, found without the
 eigenvalues.
 
 Both ways integrate this flight well. With a fixed step you choose the cost
