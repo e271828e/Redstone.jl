@@ -214,6 +214,9 @@ that no chapter sets the four entries after the semicolon; that the next
 chapters write the direct form; and the elevator's sign. The agent could
 not open the hosted image and read the diagram's paragraph as text alone.
 
+The edits landed as `d1050b7d`, and the user closed the chapter again the
+same day.
+
 ### Chapter 2, trim, 2026-12-11
 
 1. **The page closes on its own end.** It is R44 of
@@ -381,3 +384,7 @@ built page, and none moved.
     beside it. Chapter 9 takes its two links, ControlSystemsBase and
     StaticArrays, in the same commit and ahead of its pass. CairoMakie is
     named in no prose. The addresses are the General registry's.
+
+The user closed the chapter the same day, with chapters 1 and 2. The
+baseline moved to `d1050b7d`, the last commit of the three chapters'
+pages.
