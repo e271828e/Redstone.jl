@@ -3,7 +3,7 @@
 # package image carries it. The workload sees those components alone, so a user's
 # component types still pay their own stage methods, the chunks they fill and
 # their `Dual` activation. `test/test_precompile.jl` runs `workload` in a fresh
-# process and pins what it compiles.
+# process and bounds what it still compiles.
 
 # COV_EXCL_START
 

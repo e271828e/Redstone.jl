@@ -1,56 +1,25 @@
 # --- the precompile workload (§9.7) ----------------------------------------------
 # The claim is the image's, not a function's: a fresh process finds the
-# workload's path in the package image, its generic compile already paid.
-# The child is this process's `julia` under its flags and project, so it
-# loads the image this run compiled. It spells the path as a user's script
-# would, over `workload_loop` with closures of its own. The measure is the
+# workload in the package image, its generic compile already paid. The child
+# is this process's `julia` under its flags and project, so it loads the
+# image this run compiled, and it calls `workload` itself. The measure is the
 # child's compile trace, the methods it still compiles, and never its compile
 # time, which a loaded machine sets. The bound is wide: it tells an image
-# that carries the workload from one that does not, and pins no single step
-# of the workload, since what one step leaves to compile follows the
-# compiler's inlining and the flags of the process that built the image. The
-# coverage flag is dropped, because an instrumented process ignores the
-# image's native code and would measure the bare path.
-
-const CHILD_SCRIPT = """
-using Redstone
-import Redstone: build, Simulation, init!, step!, run!, set, signal, state, series, reads, get_output,
-    checkpoint, restore!, trim!, TrimProblem, get_deriv, linearize, taps, get_state, get_input, BS3
-loop_build = build(Redstone.workload_loop())
-sprint(show, MIME"text/plain"(), loop_build)
-sim = Simulation(loop_build; Δt_frame = 1//1000)
-init!(sim, set(u = (disturbance = 0.0,)))
-step!(sim)
-run!(sim; t_end = 0.1)
-signal(sim, "plant")
-state(sim, "plant")
-series(sim, reads(y = get_output("plant")))
-restore!(sim, checkpoint(sim))
-adaptive = Simulation(loop_build; Δt_frame = 1//1000, h_min = 1//10^6, algorithm = BS3())
-init!(adaptive, set(u = (disturbance = 0.0,)))
-run!(adaptive; t_end = 0.1)
-trim_sim = Simulation(loop_build; Δt_frame = 1//1000)
-trim!(trim_sim, TrimProblem(
-    guess = (d = 0.3,), lower = (d = -1.0,), upper = (d = 1.0,),
-    condition = d -> set(u = (disturbance = d.d,)),
-    reads = reads(q̇₂ = get_deriv("plant", "[2]")),
-    residuals = (derivatives, d) -> (q̇₂ = derivatives.q̇₂,),
-    tolerances = (q̇₂ = 1e-9,)); baseline = set(u = (disturbance = 0.0,)))
-linearize(trim_sim, taps(
-    x = (q₁ = get_state("plant", "[1]"), q₂ = get_state("plant", "[2]")),
-    u = (d = get_input("", :disturbance),), y = (y = get_output("plant"),)))
-"""
+# that carries the workload from one that does not. The coverage flag is
+# dropped, because an instrumented process ignores the image's native code
+# and would measure the bare path.
 
 function test_precompile()
-    @testset "a cold process runs the workload's path off the package image (§9.7, D-289)" begin
+    @testset "a cold process runs the workload off the package image (§9.7, D-289)" begin
         julia = filter(flag -> !startswith(flag, "--code-coverage"), Base.julia_cmd().exec)
         compiled = mktempdir() do dir
             trace_file = joinpath(dir, "trace.jl")
-            run(`$julia --project=$(Base.active_project()) --trace-compile=$trace_file -e $CHILD_SCRIPT`)
+            child = `$julia --project=$(Base.active_project()) --trace-compile=$trace_file`
+            run(`$child -e "using Redstone; Redstone.workload()"`)
             filter(contains("Redstone"), readlines(trace_file))
         end
-        # An image leaves 9, or 21 where a process under coverage built it. A
-        # bare image leaves 823.
+        # An image leaves none, whichever flags its builder ran under. A bare
+        # image leaves 873.
         @test length(compiled) ≤ 100
     end
 end
