@@ -135,6 +135,13 @@ breaking user code, and each may benefit from user feedback first.
   `InterruptException` too, outside §12.4 and outside both reports, and
   the item covers those sites: `_passes_frame` and the guard of
   `_inputs_spelling` in `src/declare.jl` (§13.2).
+- **The dotted face names of `trim_environment_walkthrough.md`** (D-511).
+  The companion reads faces such as `"pwp.ω_dot"` and `"airflow.EAS"`. A
+  face name is an identifier since D-511, so the head of such an address
+  ends at the dot and no build exports the face. Under D-517 the reads
+  become paths, as in `get_output("pwp", :ω_dot)`, or the faces take
+  names joined by `_`. The companion's worked example is rewritten to one
+  of the two.
 - **A component backed by an external library, demonstrated** (§8.2,
   §14.10, D-266). The FFI door of §8.2 is designed and has never been
   exercised. Add to the examples package the twin of one discrete
@@ -163,6 +170,6 @@ the code conforms.
   miss under `get_input_face`. The code conforms in an increment of its
   own, with the tests, the docstrings, the examples and the tutorial's
   pages, and that settles F23 of `design/increments/roadmap_api_audit.md`.
-  Its brief also rules whether the plain-miss reasons are evened out, since
-  a missed input is `:unknown_root_input` or `:no_input_face` and a missed
-  output `:undeclared` or `:unknown_output_face`.
+  A miss still takes the face selectors' reasons, `:unknown_root_input`,
+  `:no_input_face` and `:unknown_output_face`, and the payload still says
+  `:input_face` beside `:output_port` at a primitive.

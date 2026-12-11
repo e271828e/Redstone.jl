@@ -13991,7 +13991,7 @@ whole, and its read runs as field loads and indexing unrolled at compile time
 
 **The names carry a deliberate `get_` prefix** ([D-095][d-095]). A selector is
 a *deferred read*, a value describing the read the compiled gather will
-perform. The prefix names that action, and it keeps six short common nouns
+perform. The prefix names that action, and it keeps five short common nouns
 out of the namespace user declarations share with domain code.
 
 There is no selector for a value a [component](#g-component) computes without declaring it, and
@@ -14015,10 +14015,10 @@ so, and the refusal names `get_input("", :δe)`.
 [Mounting](#g-mounting) relocates a whole problem or [tap set](#g-taps) (the three selector lists
 declaring what linearization seeds and reports) with `at(prefix, …)`. Every
 path is then read from the mount level, and the empty path names that level
-itself ([§14.9][s14-9], [D-277][d-277]). **A `get_output` with the empty path is an
-[integration read](#g-inspection-read)** ([D-517][d-517]). It reads a face the
-level itself exports, so its meaning holds wherever the set is mounted and
-whatever component stands behind the face ([§11.2][s11-2]). A `get_output` with any
+itself ([§14.9][s14-9], [D-277][d-277]). **A `get_input` or a `get_output` with the empty
+path is an [integration read](#g-inspection-read)** ([D-517][d-517]). It reads a face
+of the level itself, so its meaning holds wherever the set is mounted and
+whatever component stands behind the face ([§11.2][s11-2]). One with any
 other path is an inspection read.
 
 **A selector resolves against a source** ([D-098][d-098]). The table selectors (`get_input`,
@@ -14055,7 +14055,7 @@ and trim's `reads` `get_mode` as well. They do so within
 the scopes the [locality law](#g-locality-law) (each level speaks only of its own children) ([§6.1][s6-1])
 and fragment scoping ([§14.2][s14-2]) describe. A service read, trim's `reads` or a tap,
 that should outlive the build reads a face of its own level, with
-`get_output` and the empty path ([D-125][d-125]). That read
+`get_input` or `get_output` and the empty path ([D-125][d-125]). That read
 resolves through [export chains](#g-export-chain) (the faces under which the assemblies above
 surface a port) exactly as mounting resolves [root input](#g-root-input) faces ([§14.9][s14-9], [D-125][d-125]), so
 the read side mirrors the write side. An equilibrium equation meant to outlive
@@ -14223,8 +14223,8 @@ The two surfaces divide by what they take. A selector takes an address,
 because it describes a read that has no value yet, and `gather` evaluates a
 selector, a read set or a tap set now. A value read returns a value, and
 Julia's own access walks it. The value reads pair with the selectors,
-`state` with `get_state`, `signal` with `get_output` and the face
-selectors, and `modes` with `get_mode`. Several values in one call, a read set or a
+`state` with `get_state`, `signal` with `get_input` and
+`get_output`, and `modes` with `get_mode`. Several values in one call, a read set or a
 tap set already in hand, and reads under a shared prefix, which a mount
 states once, therefore go through `gather`.
 
@@ -16840,19 +16840,19 @@ activation):
   read's label where it has one and the selector as authored, the mount path, path and field,
   the leaf address and the offending step, candidates where a list is in
   hand, and a `reason`. On
-  `:undeclared` the payload names the family searched (`:state_field`,
-  `:mode_field`, `:output_port`, or `:signal` at `signal`), its names the
-  candidates. On
-  `:port_shape` it names the side, `:input_face`, `:output_port`, or
-  `:signal` at `signal` on a primitive, or `:assembly_face` at an assembly.
+  `:undeclared` the payload names the family searched, its names the
+  candidates. The family is `:state_field` or `:mode_field` under a store
+  selector, and `:signal` at `signal`. Under `get_input` and `get_output` it
+  is the side by the kind of level, `:input_port` or `:output_port` at a
+  primitive and `:input_face` or `:output_face` at an assembly
+  ([D-517][d-517]). On `:port_shape` it names the side the same way, or at `signal`
+  `:signal` on a primitive and `:assembly_face` at an assembly.
   On a leaf-step reason it carries the type the step met.
   The reasons are grouped by what failed:
   - an assembly path, `:assembly_path`;
   - an undeclared name, `:undeclared`, a name asked on the wrong side,
     `:input_not_output` or `:output_not_input` ([D-517][d-517]), or `get_deriv`
     on a discrete component, `:discrete_deriv`;
-  - a face miss, `:unknown_root_input` at the root and `:no_input_face`
-    below it, or `:unknown_output_face`;
   - a step the leaf address cannot take ([D-276][d-276]), `:leaf_syntax`,
     `:no_such_field`, `:opaque_leaf`, `:not_indexable`, `:index_arity` or
     `:index_bounds`;
@@ -18005,8 +18005,8 @@ one whose heartbeat is recent, read against the 2 s staleness threshold
 
 <a id="g-inspection-read"></a>**inspection read / integration read** — the two
 reads a [binding](#g-binding) chooses between. A deep path is an inspection read, with zero
-promises, right for looking at this [build](#g-build). An exported output [face](#g-face), read with
-`get_output` and the empty path, is an integration read, curated and meaning-stable under
+promises, right for looking at this [build](#g-build). A [face](#g-face) of the level itself, read with
+`get_input` or `get_output` and the empty path, is an integration read, curated and meaning-stable under
 substitution, right for consumers that outlive the build ([§11.2][s11-2],
 [§14.4][s14-4]).
 

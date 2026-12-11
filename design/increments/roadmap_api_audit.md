@@ -175,6 +175,20 @@ Diagnostics and messages:
   twice" and "in hand are", so a helper for the noun alone does not cover
   them. The messages pass takes it. Source P, ruling 3.
 
+- **F48.** A missed input takes one reason on a read and three on a
+  write. A read is `:undeclared` at every level since D-517. A condition's
+  entry is `:unexported_face` at the root and `:no_input_face` below it,
+  and `stage!` raises `:unknown_root_input`. Source:
+  `20261211_selector_family/notes_selector_family.md`, section 4.
+- **F49.** The read and write sides name a port and a face unevenly in
+  what they print. `ConditionResolution` holds in `role` what
+  `ReadResolution` holds in `declares`. A condition's `u` entry at a
+  primitive prints "input face" beside a role that says port, and the
+  `:internally_wired` tap message says "face" at a primitive's path.
+  `signal`'s `:port_shape` gives `:signal` at a primitive where it gives
+  `:assembly_face` at an assembly, and the wrong-side refusals carry no
+  `declares`. Source: the same notes, section 4.
+
 Naming and documentation:
 
 - **F34.** `condition` is one name in two senses, the generic function and
@@ -254,7 +268,8 @@ its own notes rule it out.
 The friction items on the texts of diagnostic messages are fixed together,
 in one pass over every message, kind by kind. It takes F28, F29, F31 and
 F44. F30 and F32 are message texts too, and the review rules whether they
-go with it.
+go with it. F48 and F49 are matters of reasons and payload names, and the
+review rules whether they are evened out there.
 
 - For F28 it drops each reference to the spec or the log, or replaces it
   with a pointer into the documentation.
