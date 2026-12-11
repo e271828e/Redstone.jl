@@ -8627,8 +8627,8 @@ Every cell is reachable, because the table is public throughout
 
 A binding chooses its side ([D-129][d-129]). A deep path is an *inspection* read. It
 makes zero promises, gives free access, and is right for looking at *this*
-build. An exported output face, spelled `get_output("", name)` ([§14.4][s14-4]), is an
-*integration* read. It is named, curated and meaning-stable under substitution,
+build. A face of the root itself, spelled `get_input("", name)` or
+`get_output("", name)` ([§14.4][s14-4]), is an *integration* read. It is named, curated and meaning-stable under substitution,
 and right for consumers that outlive the build they were configured against.
 What makes a face meaning-stable is writer-independent semantics ([§11.4][s11-4], [D-045][d-045]).
 
@@ -15255,7 +15255,7 @@ of the level each path names, a primitive's ports or an assembly's
 the tap and its tier in hand ([D-197][d-197]). That is the no-silent-zeros rule ([§9.5][s9-5]).
 The discrete tier is frozen ([§8.2][s8-2]), so its only possible partials are zeros. The
 rejection's next-move guidance points at the recorded step-map extension below.
-**A `u` tap whose face a component feeds is rejected at resolution as a
+**A `u` tap whose input a component feeds is rejected at resolution as a
 `TapResolution` with reason `:internally_wired`, the producer in hand** ([D-516][d-516]).
 A seed goes into a root input, the one cell nothing computes, and the export
 chain of a fed face lands on a port instead ([§14.9][s14-9]).
@@ -16881,7 +16881,7 @@ activation):
   - `:discrete_state`, a discrete store;
   - `:vector_tap`, a leaf that is not a real scalar;
   - `:duplicate_site`, with the earlier tap's label;
-  - `:internally_wired`, a `u` tap whose face a component feeds, with the
+  - `:internally_wired`, a `u` tap whose input a component feeds, with the
     producer ([D-516][d-516]);
   - `:unseedable`. A seeded tap's leaf is a `Float64` that follows the
     activation scalar ([D-510][d-510]). A leaf of another real type is in hand. For a
