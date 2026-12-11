@@ -121,7 +121,10 @@ Reading results and the log:
 - **F23.** One read set cannot mix a mounted face with root-level
   selectors, so a page that reads an inner group's face beside a root
   signal falls back on a primitive's output,
-  `get_output("sensing/air_data/h_meas")`. Sources 3.2, 3.10.
+  `get_output("sensing/air_data/h_meas")`. Ruled by D-517, which gives
+  every selector a path, so the face reads as
+  `get_output("sensing/air_data", :h_meas)`. The code owes it, by the
+  deviation in `pending.md`. Sources 3.2, 3.10.
 
 Printing:
 

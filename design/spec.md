@@ -4258,7 +4258,7 @@ loop that exchanges data with it) has a write side, made of input devices,
 mappings, the trace and the GUI write path. That write side speaks face names
 exclusively ([§11.3][s11-3]). The read side speaks them wherever it wants
 meaning that outlives the build. It does so in integration bindings
-(`get_output_face`, [§11.2][s11-2]) and service reads ([§14.4][s14-4]). The three
+(`get_output` with the empty path, [§11.2][s11-2]) and service reads ([§14.4][s14-4]). The three
 declarations return pairs of strings rather than NamedTuples
 ([D-046][d-046]).
 
@@ -8627,7 +8627,7 @@ Every cell is reachable, because the table is public throughout
 
 A binding chooses its side ([D-129][d-129]). A deep path is an *inspection* read. It
 makes zero promises, gives free access, and is right for looking at *this*
-build. An exported output face, spelled `get_output_face(name)` ([§14.4][s14-4]), is an
+build. An exported output face, spelled `get_output("", name)` ([§14.4][s14-4]), is an
 *integration* read. It is named, curated and meaning-stable under substitution,
 and right for consumers that outlive the build they were configured against.
 What makes a face meaning-stable is writer-independent semantics ([§11.4][s11-4], [D-045][d-045]).
@@ -9638,13 +9638,14 @@ different private helper.
 
 **`reads(b)` returns a labeled NamedTuple of [selectors](#g-selector)** ([D-199][d-199]). Selectors are
 the closed family of deferred reads ([§14.4][s14-4]). An example is
-`(; alt = get_output(…), pose = get_output_face(…))`. The labels are the binding's own
+`(; alt = get_output(…), pose = get_output("", …))`. The labels are the binding's own
 naming, carried through compilation in declaration order, so the NamedTuple
 `map_output` receives is keyed by exactly the names `reads` declared. One
 returned value thereby fixes names, order and reads together, under the same
 attach-time validation as `claims` ([D-199][d-199]). **The [read set](#g-read-set) (a `Reads` value of named
-selectors) resolves at the root, with no mount** ([D-406][d-406]). A path selector's path
-is absolute, and a face selector names a root input or a root-exported face.
+selectors) resolves at the root, with no mount** ([D-406][d-406]). Every path
+is absolute, and the empty path names the root, whose inputs are the root
+inputs and whose outputs are the faces it exports.
 
 The periphery gets roots where [components](#g-component) (the units of modeling) have one. [§8.5][s8-5]
 refuses a supertype for [class](#g-class) (a component's primitive-vs-assembly status) for
@@ -13890,30 +13891,35 @@ empty integrate), which [§14.5][s14-5] specifies.
 #### The read-selector family
 
 The family of read [selectors](#g-selector) (values describing a read the compiled gather will
-perform) is closed ([D-095][d-095]). Its members are `get_state(path, leaf)`,
-`get_deriv(path, leaf)`, `get_mode(path, leaf)`, `get_output(path, leaf)`,
-`get_input_face(leaf)` and `get_output_face(leaf)`. They form one address
-space for every reader that takes a selector.
+perform) is closed ([D-095][d-095]). **Its members are `get_state`, `get_deriv`,
+`get_mode`, `get_input` and `get_output`, and each takes `(path, leaf)`**
+([D-517][d-517]). They form one address space for every reader that takes a selector.
+**A selector always takes its path, and the empty path names the level the
+read stands at** ([D-487][d-487], [D-517][d-517]). That level is the root, or the level a read set is
+mounted at ([§14.9][s14-9]).
 
-The first four are the path selectors. Each names a [primitive](#g-primitive)
-by its path and reads what that primitive holds, a state field, its
-derivative, a mode or an output port. **`get_mode` reads one field of a
+The first three are the store selectors. Each names a [primitive](#g-primitive)
+by its path and reads what that primitive keeps to itself, a state field, its
+derivative or a mode. **`get_mode` reads one field of a
 component's `m` store, as `get_state` reads one state field**
 ([D-490][d-490]), as in `get_mode("engine", :phase)`, which reads an engine
 component's operating phase. A condition writes
-all three stores, and the store selectors read all three. **A path selector always takes its path, and
-the empty path names the level the read stands at** ([D-487][d-487]), so
-`get_output("", :V)` reads the port `V` of a primitive root. The last two
-are the face selectors. They take no path, and each reads a face of the
-level the read stands at, the root or a mount level ([§14.9][s14-9]). **The
-`_face` suffix marks the two pathless selectors** ([D-487][d-487]), beside
-the helpers `input_faces` and `output_faces` whose names they read
-([§8.8][s8-8]). `get_output` reads a primitive's output port and nothing
-else, and `get_output_face` an output face and nothing else, so no two
-names of the family differ only by a side.
+all three stores, and the store selectors read all three. An assembly holds
+no store, so a store selector whose path names one is refused as
+`ReadResolution` with reason `:assembly_path`.
 
-**`leaf` is a [leaf address](#g-leaf-address)** ([D-276][d-276]). It is the field or [face](#g-face) name (the name a port
-wears on its component's boundary), followed by `.name` and `[k]` or `[k,l]`
+The last two read what a level exposes. **`get_input` and `get_output` take
+the path of a primitive or of an [assembly](#g-assembly)** ([D-517][d-517]). At a
+primitive they read its [ports](#g-port), and at an assembly its
+[faces](#g-face) (the names its ports wear on the boundary). Take an
+aircraft's dynamics `plant`, a primitive with the airspeed output `V`, and an
+assembly `sensing` of its sensors, which exports a measured airspeed as
+`V_meas`. Then `get_output("plant", :V)` reads the port, and
+`get_output("sensing", :V_meas)` reads the face at the port that produces it.
+`get_output("", :V)` reads the output `V` of the level the read stands at.
+
+**`leaf` is a [leaf address](#g-leaf-address)** ([D-276][d-276]). It is the field, port or
+face name, followed by `.name` and `[k]` or `[k,l]`
 steps in any order, as in `"pose.q[2]"`, `"ω[1]"` or `"J[1,3]"`. These
 illustrative addresses name a vehicle's attitude quaternion `q` inside a pose
 bundle `pose`, its angular velocity `ω` and its inertia matrix `J`. **A bare
@@ -13939,24 +13945,24 @@ type, one port with the default face `u` or `y`) may be read the same way.
 headless address takes the default face as its head** ([D-437][d-437]), and is then
 resolved as any face. `get_output("integrator")` reads the one output and
 `get_output("integrator", "[2]")` one component of it, `leaf` defaulting to
-the empty address. `get_input_face` and `get_output_face` take the same
-default, so at a primitive mount level or root with a bare contract
-`get_input_face()` reads the bare input through its export chain
-([§14.9][s14-9]), `get_output_face()` the bare output, and
-`get_output_face("[1,2]")` or `get_input_face(".field")` reach into the
+the empty address. `get_input("integrator")` reads the one input the same
+way. With the empty path the rule holds at the level the read stands at. At
+a primitive root or mount level `get_input("")` reads the bare input through
+its export chain ([§14.9][s14-9]), `get_output("")` the bare output, and
+`get_output("", "[1,2]")` or `get_input("", ".field")` reach into the
 port. A headless address at a level whose contract on that side is named, or
-at an assembly, is `ReadResolution` with reason `:port_shape`, the face list
-in hand. A named head against a bare port is the ordinary face miss, with
-`u` or `y` as the candidate. **The face selectors parse their head, as the
-path selectors do** ([D-511][d-511]). A face name is an identifier ([§8.6][s8-6]), so
+at an assembly, is `ReadResolution` with reason `:port_shape`, the names
+in hand. A named head against a bare port is the ordinary miss, with
+`u` or `y` as the candidate. **The head of an address is parsed the same way
+at every level** ([D-511][d-511]). A face name is an identifier ([§8.6][s8-6]), so
 the head ends at the first `.` or `[`, and the selector looks it up among
-the level's faces. A `Symbol` leaf is read as its string. An unknown face is
-refused by its head, with the level's faces in hand. Suppose a wingman
-aircraft mounted at `wing` surfaces its throttle as the root input face
-`wing_throttle` ([§14.9][s14-9]), and the root input face `wind` holds a
-wind-velocity vector. Then `get_input_face("wing_throttle")` and
-`get_input_face("wind[1]")` both resolve, and `get_input_face("wing.throttle")`
-is refused as an unknown face, by its head `wing`.
+the level's names on its side. A `Symbol` leaf is read as its string. An
+unknown name is refused by its head, with the level's names in hand. Suppose
+a wingman aircraft mounted at `wing` surfaces its throttle as the root input
+`wing_throttle` ([§14.9][s14-9]), and the root input `wind` holds a
+wind-velocity vector. Then `get_input("", "wing_throttle")` and
+`get_input("", "wind[1]")` both resolve, and `get_input("", "wing.throttle")`
+is refused as an unknown input, by its head `wing`.
 
 **Each step is checked at resolution against the type resolved so far** ([D-276][d-276]). A
 `.name` step needs an isbits struct with that field. An index step needs an
@@ -13995,27 +14001,28 @@ declare it an output ([§8.3][s8-3]). A service evaluation needing an undeclared
 intermediate has the same remedy, whatever its client. The component exports it
 ([§14.7][s14-7]).
 
-An input port has no selector either, because a wired input holds no cell of
-its own. The value it sees is the [signal](#g-signal) (the value a cell
-holds) of whatever feeds it. **`get_output` on a name that is an input port
-of the addressed primitive is refused with what feeds that port**
-([D-488][d-488]), a producer's output port or a root input, as
-`ReadResolution` with reason `:input_port_not_output`. The refusal thereby
-gives the address the value can be read at. At a primitive root the root
-inputs are the primitive's own input ports, so `get_output("", :δe)` (with `δe`
-an elevator-deflection input) is
-refused too, and the refusal names the reads that reach the value,
-`get_input_face(:δe)` and `signal(source, "", :δe)`.
+A wired input holds no cell of its own. The value it sees is the
+[signal](#g-signal) (the value a cell holds) of whatever feeds it.
+`get_input` reads that signal at the cell the input's export chain lands on,
+a root input or a producer's output port ([§14.9][s14-9], [D-516][d-516]). **A name asked on
+the wrong side is refused with the other selector at the same address in
+hand** ([D-517][d-517]), as `ReadResolution`. `get_output` on a name that is an input
+of the addressed level takes the reason `:input_not_output`, and `get_input`
+on one that is an output takes `:output_not_input`. At a primitive root,
+`get_output("", :δe)` (with `δe` an elevator-deflection input) is refused
+so, and the refusal names `get_input("", :δe)`.
 
 [Mounting](#g-mounting) relocates a whole problem or [tap set](#g-taps) (the three selector lists
-declaring what linearization seeds and reports) with `at(prefix, …)`. `get_output_face`
-addresses an output face of the mount level, the level a problem's or tap set's
-reads are mounted at ([§14.9][s14-9], [D-277][d-277]). At the root that face is root-exported.
-Either way the read is an [*integration* read](#g-inspection-read) (a curated face read,
-meaning-stable under substitution) ([§11.2][s11-2]).
+declaring what linearization seeds and reports) with `at(prefix, …)`. Every
+path is then read from the mount level, and the empty path names that level
+itself ([§14.9][s14-9], [D-277][d-277]). **A `get_output` with the empty path is an
+[integration read](#g-inspection-read)** ([D-517][d-517]). It reads a face the
+level itself exports, so its meaning holds wherever the set is mounted and
+whatever component stands behind the face ([§11.2][s11-2]). A `get_output` with any
+other path is an inspection read.
 
-**A selector resolves against a source** ([D-098][d-098]). The table selectors (`get_output`,
-`get_input_face`, `get_output_face`) resolve against a *table source*. A table source is a
+**A selector resolves against a source** ([D-098][d-098]). The table selectors (`get_input`,
+`get_output`) resolve against a *table source*. A table source is a
 [boundary](#g-boundary) [snapshot](#g-snapshot) (the immutable publication at a published consistency point),
 or the scratch tables a service evaluation instantiates ([§14.8][s14-8], [D-124][d-124]). The
 table of a `Model` or a simulation is a third, read by `gather` and by the
@@ -14037,17 +14044,18 @@ a table source that names a store selector is therefore refused at resolution,
 as a `ReadResolution` with reason `:store_selector` ([D-406][d-406]). **The resolver takes
 the source it resolves for**, so the rule is the resolver's and not a client's
 ([D-406][d-406]). The honest remedy ([§11.2][s11-2]) is to declare the field in `y_types`, return
-it from `y_state`, and read the resulting [port](#g-port) ([§5.3][s5-3]).
+it from `y_state`, and read the resulting port ([§5.3][s5-3]).
 A mode field takes the same remedy, which is the one way to a mode's
 history in the log, and the refusal of `get_mode` says so ([D-490][d-490]).
 
 On top of the source rule sits one piece of authoring guidance ([D-414][d-414]). Trim's
 `reads` and linearization's taps name
-`get_state`/`get_deriv`/`get_output`/`get_input_face`/`get_output_face`,
+`get_state`/`get_deriv`/`get_input`/`get_output`,
 and trim's `reads` `get_mode` as well. They do so within
 the scopes the [locality law](#g-locality-law) (each level speaks only of its own children) ([§6.1][s6-1])
 and fragment scoping ([§14.2][s14-2]) describe. A service read, trim's `reads` or a tap,
-that should outlive the build reads a face with `get_output_face` ([D-125][d-125]). `get_output_face`
+that should outlive the build reads a face of its own level, with
+`get_output` and the empty path ([D-125][d-125]). That read
 resolves through [export chains](#g-export-chain) (the faces under which the assemblies above
 surface a port) exactly as mounting resolves [root input](#g-root-input) faces ([§14.9][s14-9], [D-125][d-125]), so
 the read side mirrors the write side. An equilibrium equation meant to outlive
@@ -14060,7 +14068,7 @@ has, since it promises nothing beyond this build ([D-083][d-083]). Both kinds of
 resolve under the one service walk ([§13.3][s13-3]). Inspection reads admit the whole
 family, within the source rule. Bindings of an output [device](#g-device) (an attached
 participant in the periphery) and log extraction by `series` take deep paths,
-`get_output_face` names and leaf addresses alike ([D-406][d-406], [D-407][d-407], [D-414][d-414]). Snapshot
+a level's exported faces and leaf addresses alike ([D-406][d-406], [D-407][d-407], [D-414][d-414]). Snapshot
 inspection ([§11.2][s11-2]) reads a cell by path and name with `signal`, or
 evaluates a selector with `gather` (below). A store selector
 resolves only for a reader that runs over live stores, which are the
@@ -14071,19 +14079,18 @@ not by client.
 `ignore_stop_requests` is not a family client. It names requesters from the
 `Build`'s [requester roster](#g-requester-roster) (the build's list of stop requests, one per
 `StopFlag` output port) and nothing else ([§13.5][s13-5], [D-316][d-316]). Termination is run
-policy over the requests the model declares, and no path selector reaches
+policy over the requests the model declares, and no selector reaches
 `ignore_stop_requests` ([D-060][d-060], [D-316][d-316]).
 
-The six selectors and their sources:
+The five selectors and their sources:
 
 | selector | resolves against |
 |---|---|
 | `get_state(path, leaf)` | live stores |
 | `get_deriv(path, leaf)` | a service evaluation's live stores |
 | `get_mode(path, leaf)` | live stores |
+| `get_input(path, leaf)` | a table source |
 | `get_output(path, leaf)` | a table source |
-| `get_input_face(leaf)` | a table source |
-| `get_output_face(leaf)` | a table source |
 
 Over this family and the [layout](#g-schema-vs-layout) tables (where each value physically lives),
 **compiled readers are the gather twin** ([D-066][d-066]). Trim's residual reads (`ẋ` and
@@ -14117,7 +14124,7 @@ of the wingman mounted at `wing`.
 gather(sim, get_output("vehicle/airflow", :EAS))
 gather(sim, reads(EAS = get_output("vehicle/airflow", :EAS),
                   pitch_rate = get_state("vehicle/dynamics", "ω[2]")))
-gather(latest(sim), at("wing", reads(pose = get_output_face(:pose))))
+gather(latest(sim), at("wing", reads(pose = get_output("", :pose))))
 ```
 
 Both forms resolve through the one resolver every reader of the family
@@ -14502,20 +14509,20 @@ pure `trim_condition(ac, params, d)` [fragment](#g-fragment)-tree function
 
 **The read side is declared, then compiled** ([D-069][d-069]). **The spelling
 is `reads(name = get_state(path, leaf) | get_deriv(path, leaf) |
-get_mode(path, leaf) | get_output(path, leaf) | get_input_face(leaf) |
-get_output_face(leaf), ...)`**, the
-service read set ([§14.4][s14-4], [D-124][d-124]). Each `leaf` is a
+get_mode(path, leaf) | get_input(path, leaf) | get_output(path, leaf), ...)`**,
+the service read set ([§14.4][s14-4], [D-124][d-124]). Each `leaf` is a
 [leaf address](#g-leaf-address) (the field name with dotted and bracketed
 steps below it). `get_state` and `get_deriv` address a declared state field
 and its derivative (validated against `x_init`/`s_init`), and `get_mode`
-a declared mode field (validated against `m_init`, [D-490][d-490]). `get_output`
-addresses a declared output [port](#g-port) (validated against `y_types`).
-`get_input_face` and `get_output_face` address an input
-[face](#g-face) and an output face (validated against the faces of the level
-the read set is mounted at, the root's when unmounted) ([D-277][d-277]).
+a declared mode field (validated against `m_init`, [D-490][d-490]). `get_input` and
+`get_output` address an input and an output of the level their path names.
+At a primitive that is a declared [port](#g-port) (validated against
+`u_types` or `y_types`), and at an assembly a [face](#g-face) (validated
+against the faces it carries on that side). Every path is read from the
+level the read set is mounted at, the root when unmounted ([D-277][d-277]).
 
-The path [selectors](#g-selector) (the closed family of deferred reads resolving against a
-source) reach any port or state field the structure has ([§13.3][s13-3], [D-414][d-414]). As
+The [selectors](#g-selector) (the closed family of deferred reads resolving against a
+source) reach any port, face or state field the structure has ([§13.3][s13-3], [D-414][d-414]). As
 authoring guidance, an equilibrium equation meant to survive substitution at a
 generic seam reads a face ([D-414][d-414], [D-125][d-125]). A trim evaluation needing a value a
 [component](#g-component) computes without declaring it finds no selector for it ([§14.4][s14-4]). That
@@ -15095,13 +15102,15 @@ nothing. **A `Reads` value is no condition node**, so `Scoped` never wraps one (
 **Resolution walks the chain from the root**, each prefix from the level the
 previous one reached ([§13.3][s13-3], [D-277][d-277]). It then rebases every [selector](#g-selector) (one of the
 closed family of deferred reads) to the root before the selector resolves. A
-path selector's path is joined to the mount (`"vehicle/dynamics"` →
-`"wing/vehicle/dynamics"`). `get_input_face` names an input [face](#g-face) (the name a port wears
-on its [component](#g-component)'s boundary) of the mount level. **A read through an input face
+selector's path is joined to the mount (`"vehicle/dynamics"` →
+`"wing/vehicle/dynamics"`), and the empty path becomes the mount itself.
+`get_input` names an input of the level its path reaches, a primitive's port
+or an assembly's [face](#g-face) (the name a port wears on its
+[component](#g-component)'s boundary). **A read through an input face
 returns the cell its [export chain](#g-export-chain) lands on** ([D-516][d-516]). That cell is a
 [root input](#g-root-input) (the root component's own input face), or the port of the component
-that feeds the face. `get_output_face` names
-an output face of the mount level and reads its producer's port ([D-277][d-277]).
+that feeds the face. `get_output` at an assembly names
+an output face it exports and reads its producer's port ([D-277][d-277]).
 
 **A refusal spells the selector as authored and names the mount**
 ([D-277][d-277]). `at` refuses an empty prefix on a read set, as it does on a
@@ -15116,7 +15125,7 @@ mounted at `"wing"`, the input entry `throttle` resolves to root input
 ([§14.2][s14-2]). An internally wired input (a [scenario
 component](#g-scenario-component) driving the wingman's throttle) is untrimmable
 from outside. Resolution refuses a condition entry naming it, with the producer
-that drives it in hand, as `ConditionResolution` ([D-427][d-427]). A `get_input_face`
+that drives it in hand, as `ConditionResolution` ([D-427][d-427]). A `get_input`
 reads it at that producer's port. Only a tap that would seed it refuses it
 ([§14.10][s14-10], [D-516][d-516]). The service compiles the scoped condition and reads,
 and runs the identical loop. It never knows where its paths are mounted.
@@ -15195,8 +15204,8 @@ all three as [selector](#g-selector) lists (the closed family of deferred
 reads resolving against a source).
 **The three lists are declared together as one tap set,
 `taps(x = …, u = …, y = …)`** ([D-072][d-072], [D-272][d-272]). Membership is
-closed per list. The `x` list takes `get_state`, the `u` list `get_input_face`,
-and the `y` list `get_output` and `get_output_face` ([§14.4][s14-4]). No list
+closed per list. The `x` list takes `get_state`, the `u` list `get_input`,
+and the `y` list `get_output` ([§14.4][s14-4]). No list
 takes `get_mode`, since a mode has no derivative ([D-490][d-490]). The NamedTuple
 key is the label control design slices by.
 
@@ -15230,8 +15239,8 @@ component.
 ```julia
 taps(x = (p = get_state("vehicle/dynamics", "ω[1]"),
           θ = get_state("vehicle/kinematics", :θ), …),
-     u = (throttle_cmd = get_input_face(:throttle),
-          wind_n = get_input_face("wind[1]"), …),
+     u = (throttle_cmd = get_input("", :throttle),
+          wind_n = get_input("", "wind[1]"), …),
      y = (EAS = get_output("vehicle/airflow", :EAS), …))
 ```
 
@@ -15239,7 +15248,9 @@ The three lists are validated at resolution, with [did-you-mean](#g-did-you-mean
 offending name plus the list-in-hand it should have matched). Those errors are
 the selectors' own `ReadResolution` ([D-406][d-406]). The `x` list is validated against the
 `x_init` [stores](#g-store) of the continuous [tier](#g-tier) (the continuous or discrete side of the
-hybrid formalism), the `u` list against [faces](#g-face), and the `y` list against `y_types`. **An
+hybrid formalism), and the `u` and `y` lists against the inputs and outputs
+of the level each path names, a primitive's ports or an assembly's
+[faces](#g-face). **An
 `x` tap naming a discrete store is rejected at resolution** as a `TapResolution`, with
 the tap and its tier in hand ([D-197][d-197]). That is the no-silent-zeros rule ([§9.5][s9-5]).
 The discrete tier is frozen ([§8.2][s8-2]), so its only possible partials are zeros. The
@@ -16264,18 +16275,17 @@ Authoring list above carries it.
   all empty. A package extension
   provides the method when ComponentArrays is loaded ([§14.10][s14-10], [D-475][d-475]).
 - `get_state(path, leaf = "")`, `get_deriv(path, leaf = "")`, `get_mode(path, leaf = "")`,
-  `get_output(path, leaf = "")`, `get_input_face(leaf = "")` and
-  `get_output_face(leaf = "")`. The closed read-selector family, one
-  address space for every reader that takes a selector ([§14.4][s14-4],
-  [D-490][d-490]). The
+  `get_input(path, leaf = "")` and `get_output(path, leaf = "")`. The closed
+  read-selector family, one address space for every reader that takes a
+  selector ([§14.4][s14-4], [D-490][d-490], [D-517][d-517]). The
   empty default stands for a bare store's letter, `x`, `s` or `m`, or a bare
   contract's default face, `u` or `y` ([D-438][d-438], [D-437][d-437]).
 - `taps(; x = (;), u = (;), y = (;))`. Builds the tap set, three labeled
   selector lists with closed membership, every tap a
   [leaf address](#g-leaf-address) resolving to one scalar ([§14.4][s14-4],
   [§14.10][s14-10], [D-272][d-272], [D-276][d-276]).
-- Holder types. `GetState`, `GetDeriv`, `GetMode`, `GetOutput`,
-  `GetInputFace` and `GetOutputFace` are what the six selectors return. `Taps` is what `taps`
+- Holder types. `GetState`, `GetDeriv`, `GetMode`, `GetInput` and
+  `GetOutput` are what the five selectors return. `Taps` is what `taps`
   returns and `linearize` takes, and `Reads` is what `reads(; selectors...)`
   returns and `series` takes.
 
@@ -16829,7 +16839,7 @@ activation):
   but fail-fast at a value read and at `gather` on one selector. The
   read's label where it has one and the selector as authored, the mount path, path and field,
   the leaf address and the offending step, candidates where a list is in
-  hand, the producer for an input's name, and a `reason`. On
+  hand, and a `reason`. On
   `:undeclared` the payload names the family searched (`:state_field`,
   `:mode_field`, `:output_port`, or `:signal` at `signal`), its names the
   candidates. On
@@ -16838,11 +16848,11 @@ activation):
   On a leaf-step reason it carries the type the step met.
   The reasons are grouped by what failed:
   - an assembly path, `:assembly_path`;
-  - an undeclared name, `:undeclared`, an input's name under `get_output`,
-    `:input_port_not_output` ([D-488][d-488], [D-516][d-516]), or `get_deriv`
+  - an undeclared name, `:undeclared`, a name asked on the wrong side,
+    `:input_not_output` or `:output_not_input` ([D-517][d-517]), or `get_deriv`
     on a discrete component, `:discrete_deriv`;
-  - a face miss, `:unknown_root_input` at the root and `:no_input_face` at a
-    mount, `:unknown_output_face` or `:input_face_not_output`;
+  - a face miss, `:unknown_root_input` at the root and `:no_input_face`
+    below it, or `:unknown_output_face`;
   - a step the leaf address cannot take ([D-276][d-276]), `:leaf_syntax`,
     `:no_such_field`, `:opaque_leaf`, `:not_indexable`, `:index_arity` or
     `:index_bounds`;
@@ -17188,7 +17198,7 @@ the referencing wires impose on the child ([§8.8][s8-8]).
 assemblies above a [port](#g-port) surface it, one level at a time. It is the only marking
 of which ports the GUI may command ([§11.7][s11-7]). [Condition](#g-condition) resolution walks
 it to the [root input](#g-root-input) and errors if the face never surfaces ([§14.2][s14-2]).
-`get_output_face` and [mounting](#g-mounting) resolve through it too ([§14.4][s14-4], [§14.9][s14-9]).
+`get_input`, `get_output` and [mounting](#g-mounting) resolve through it too ([§14.4][s14-4], [§14.9][s14-9]).
 
 <a id="g-function-family"></a>**function family** — which [bundle](#g-bundle) fields a given
 function may legally receive. The families are
@@ -17996,7 +18006,7 @@ one whose heartbeat is recent, read against the 2 s staleness threshold
 <a id="g-inspection-read"></a>**inspection read / integration read** — the two
 reads a [binding](#g-binding) chooses between. A deep path is an inspection read, with zero
 promises, right for looking at this [build](#g-build). An exported output [face](#g-face), read with
-`get_output_face`, is an integration read, curated and meaning-stable under
+`get_output` and the empty path, is an integration read, curated and meaning-stable under
 substitution, right for consumers that outlive the build ([§11.2][s11-2],
 [§14.4][s14-4]).
 
@@ -18276,7 +18286,7 @@ partial. A shortfall is one declaration-ordered
 `UninitializedInputs`, leaving the simulation untouched ([§14.6][s14-6]).
 
 <a id="g-selector"></a>**selector (read-selector family)** — the closed set of deferred reads
-`get_state`/`get_deriv`/`get_mode`/`get_output`/`get_input_face`/`get_output_face`, each naming one
+`get_state`/`get_deriv`/`get_mode`/`get_input`/`get_output`, each naming one
 leaf by its [leaf address](#g-leaf-address). Each resolves
 against a source. Table sources are a
 [boundary](#g-boundary) [snapshot](#g-snapshot) or a service evaluation's [scratch](#g-scratch) tables; the other source
@@ -18320,8 +18330,8 @@ whole state and `modes` its modes. A value read takes no
 and only `signal` reads a [snapshot](#g-snapshot). A simulation refuses
 each while it runs. Not to be confused with a [selector](#g-selector),
 which describes a read that has no value yet and which `gather` evaluates
-now. `state` pairs with `get_state`, `signal` with `get_output` and the
-face selectors, and `modes` with `get_mode` ([§14.4][s14-4]).
+now. `state` pairs with `get_state`, `signal` with `get_input` and
+`get_output`, and `modes` with `get_mode` ([§14.4][s14-4]).
 
 ### D.9 Error discipline and diagnostics
 
@@ -18913,6 +18923,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-513]: log.md#d-513--classify-an-immutable-real-that-is-not-isbits-as-an-opaque-leaf
 [d-514]: log.md#d-514--keep-a-y-taps-read-of-a-real-that-is-an-opaque-leaf
 [d-516]: log.md#d-516--read-the-cell-behind-an-input-face-and-refuse-a-fed-face-only-where-a-tap-seeds-it
+[d-517]: log.md#d-517--give-every-selector-a-path-and-read-a-levels-inputs-and-outputs-with-get_input-and-get_output
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

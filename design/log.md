@@ -515,6 +515,7 @@ were derived.
 | [D-514][d-514] | Keep a `y` tap's read of a `Real` that is an opaque leaf | ratified |
 | [D-515][d-515] | Publish the discrete controllers' saturation code from stage 2, off the tick's own command | ratified |
 | [D-516][d-516] | Read the cell behind an input face, and refuse a fed face only where a tap seeds it | ratified |
+| [D-517][d-517] | Give every selector a path, and read a level's inputs and outputs with `get_input` and `get_output` | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -4525,6 +4526,9 @@ outlive the build, and the export doctrine as advice for that consumer.
 
 Annotation (2026-11-30): `get_face` is spelled `get_output_face` since [D-487][d-487]. Its admission to the
 service reads stands.
+
+Annotation (2026-12-11): amended by [D-517][d-517]. The read for a consumer meant to
+outlive the build is `get_output` with the empty path. The admission stands.
 
 **Rejected.**
 - *Service deep paths past generic seams / instance-resolved `reads`:*
@@ -13122,6 +13126,10 @@ longer refused at the rebase. A `get_input_face` naming it becomes the
 `get_output` of the producer's port, and only linearization's `u` list
 refuses it.
 
+Annotation (2026-12-11): amended by [D-517][d-517]. `get_input_face` and
+`get_output_face` are `get_input` and `get_output` with the empty path, and
+either may take a path below the mount, joined as any selector's is.
+
 **Rejected.**
 - *`Scoped{Reads}`, the sketch's literal reuse:* the union leak above; the
   guards on `Taps` and in the trim setup widen, and a catch-all in the
@@ -17303,6 +17311,10 @@ identifies the read inside the binding, and the `attach!` call that threw
 named both the device and the binding, so the kind carries neither.
 
 Annotation (2026-11-30): `get_face` is spelled `get_output_face` since [D-487][d-487].
+
+Annotation (2026-12-11): amended by [D-517][d-517]. `get_output` takes an assembly's
+path and reads the face it exports, so the fourth rejected alternative is
+adopted, and a binding reads an inner assembly's face by its path.
 
 **Rejected.**
 - *Lift the binding's resolver into readers.jl as a neutral function and
@@ -22402,6 +22414,11 @@ ports exchange. One meaning per word is what lets the glossary define it,
 so the library's helper, the library's `signal_ports` and the example's port
 that carried the word take other names.
 
+Annotation (2026-12-11): amended by [D-517][d-517]. The face selectors take a path
+and are named `get_input` and `get_output`, so the first bullet and the
+third rejected alternative no longer hold. The path on the other selectors
+and the rename of `port` to `signal` stand.
+
 **Rejected.**
 - *A pathless form of the path selectors for a `Symbol` leaf, as in
   `get_state(:V)`:* a lone string already means a path with the leaf left
@@ -22543,6 +22560,10 @@ position stands, and [D-511][d-511] does not reopen it.
 Annotation (2026-12-09): amended by [D-516][d-516]. `signal` reads the name of an input
 below the root at the cell its export chain lands on, and no longer refuses
 it. `get_output` on an input port stays refused as `:input_port_not_output`.
+
+Annotation (2026-12-11): amended by [D-517][d-517]. A name asked on the wrong side is
+refused as `:input_not_output` under `get_output` and as `:output_not_input`
+under `get_input`, with the other selector at the same address in hand.
 
 **Rejected.**
 - *`state` merged with `get_state`, and `signal` with a selector, by
@@ -24909,6 +24930,9 @@ that read would not. Linearization checks a tap's kind on the selector as
 authored, before the rebase, and refuses the rebased port where it would
 seed.
 
+Annotation (2026-12-11): `get_input_face` is spelled `get_input` since
+[D-517][d-517] and takes a path. The position stands.
+
 **Rejected.**
 - *Superseded position — a fed face refused at every read, with its
   producer ([D-277][d-277]):* the constraint is a write's. Applied to reads it left
@@ -24921,6 +24945,141 @@ seed.
 - *A rebase that knows its consumer and refuses for the writers alone:*
   the mount-aware resolution [D-277][d-277] rejected, with the consumer as one more
   argument through every resolver.
+
+### D-517 — Give every selector a path, and read a level's inputs and outputs with `get_input` and `get_output`
+
+**Status.** ratified
+
+**Position.** The read-selector family has five members of one shape,
+`(path, leaf = "")`, and two of them read what any level exposes ([§14.4][s14-4]). The
+bundled rulings:
+
+- The members are `get_state`, `get_deriv`, `get_mode`, `get_input` and
+  `get_output`. Each always takes its path, and the empty path names the
+  level the read stands at, the root or a mount level.
+- `get_state`, `get_deriv` and `get_mode` read what a primitive keeps to
+  itself. Their path names a primitive, and an assembly's path stays refused
+  as `:assembly_path`.
+- `get_input` and `get_output` read what a level exposes, at a primitive its
+  ports and at an assembly its faces. `get_output` reads the producer's port
+  behind a face ([D-277][d-277]), and `get_input` the cell the input's export chain
+  lands on ([D-516][d-516]).
+- `get_input_face(leaf)` is `get_input("", leaf)`, and `get_output_face(leaf)`
+  is `get_output("", leaf)`. The two pathless selectors retire with their
+  holder types, and `GetInput` holds a path as `GetOutput` does.
+- A headless address takes the default face where the level is a primitive
+  whose contract on that side is bare ([D-437][d-437]). At an assembly, or at a named
+  contract, it is refused as `:port_shape`.
+- A name asked on the wrong side is refused with the other selector at the
+  same address in hand. `get_output` on a name that is an input of the
+  addressed level is `:input_not_output`, and `get_input` on one that is an
+  output is `:output_not_input`. The two reasons replace
+  `:input_port_not_output` and `:input_face_not_output`, and the refusal no
+  longer carries the producer.
+- The `u` list of a tap set takes `get_input` and the `y` list `get_output`.
+  A `u` tap whose input a component feeds stays refused as
+  `:internally_wired` ([D-516][d-516]).
+- An integration read is a `get_output` with the empty path. A `get_output`
+  with any other path is an inspection read.
+
+**Spec.** [§8.6][s8-6], [§11.2][s11-2], [§11.6][s11-6], [§14.4][s14-4], [§14.7][s14-7], [§14.9][s14-9], [§14.10][s14-10], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+
+**Rationale.** The family had two shapes. Four selectors took a path. Two
+took none and read a face of the level their read set stood at. The pathless
+form dated from when a face was the root's alone ([D-125][d-125], [D-206][d-206]). [D-277][d-277]
+carried it below the root through the mount, and [D-487][d-487] marked it with a
+suffix. A lone string was a path in four selectors and a leaf in two.
+
+The mount was the one way to a face below the root, and it moves a whole
+read set. One set could therefore not read an inner assembly's face beside
+any other read. A reader who wanted an air data system's measurement next to
+the plant's altitude read the primitive behind the face instead. A trim
+problem holds one read set, so it reached a child's face only through a
+re-export.
+
+A path on an input face would have bought little before [D-516][d-516]. A face a
+component feeds was refused at every read, and below the root a component
+feeds almost every face. [D-516][d-516] made that read return the producer's port,
+and `signal` has read an input or an assembly's face by path and name since.
+
+With a path on the face selectors, `get_output` is `get_output_face` at a
+primitive. The mount step already rewrote every face read into the
+`get_output` of its producer's port, and no reader told the two apart. The
+family keeps one of them. It keeps the shape with the path first, because
+the commonest read, a bare port by its path alone, needs the lone string to
+be a path. It keeps the name `get_output`, which fits either kind of level
+and stands beside the three store selectors.
+
+The split that remains is the source rule's ([D-098][d-098]). The store selectors
+read what live stores hold, and a primitive alone has stores. `get_input`
+and `get_output` read table-borne values, which every level exposes. Each
+half now has one shape.
+
+[D-406][d-406] and [D-487][d-487] rejected `get_output` through an assembly's path. Their
+reasons were that a path selector naming a face would blur it with the face
+selector, and that the mount gave the face its spelling. With one selector
+nothing is blurred, and the mount's spelling left the gap above. A face's
+type and tier are still its producer's ([§8.6][s8-6]), and the rebase resolves them
+as it did.
+
+[D-487][d-487] renamed `get_input` because it and `get_output` looked like a pair and
+were not one. They are one now, so the name returns with the path it lacked.
+The old one-argument call fails loudly. A `Symbol` matches no method, and a
+string reads as a path that names no component.
+
+The two selectors differ by one word, and at an assembly a reader may know a
+wire's name and not its side. A plain miss would list the names of the side
+asked and leave the reader to infer the rest. Each wrong-side refusal names
+the read that reaches the value. That read is at the same address, so the
+refusal no longer needs the producer [D-488][d-488] gave it. A primitive may share a
+key between its two contracts ([D-210][d-210]), and both reads then resolve.
+
+The name no longer marks an integration read, and the path does. A read set
+written against its level's own faces keeps its meaning wherever it is
+mounted and whatever stands behind those faces ([D-125][d-125]). The author chooses
+per selector, and the address shows the choice.
+
+The cost is the empty string in a read of the level itself, as in
+`get_input("", :δe)`. A tap set's `u` list writes it for every root input.
+`get_state("", …)` and `get_output("", …)` already wrote it ([D-487][d-487]).
+
+**Rejected.**
+- *Superseded position — two pathless face selectors, marked by the `_face`
+  suffix ([D-487][d-487]):* the suffix named a difference of shape and gave no reason
+  for it. The mount was the faces' only path, so a read set could not mix a
+  face below the root with another read, and a lone string meant a path or a
+  leaf by the selector's name.
+- *Superseded position — `get_output` refuses an assembly's path ([D-406][d-406]):*
+  the refusal kept two selectors apart. One selector has nothing to keep
+  apart, and the refusal sent the reader to a mount for a value the address
+  already named.
+- *The face selectors with an optional leading path, the family staying at
+  six:* two arities, with the lone string still a leaf in two selectors and
+  a path in four. `get_output_face(path, leaf)` and `get_output(path, leaf)`
+  would read the same cell at a primitive, and a bare port at a path would
+  need its default name written out.
+- *Retire `get_output` and keep `get_output_face` with an optional path:*
+  the bare read by path alone, `get_output("integrator")`, loses its form,
+  since a lone string there is a leaf.
+- *A `get_input(path, leaf)` for a primitive's input port, beside the two
+  face selectors:* a seventh member that stops at a primitive, so an
+  assembly's face below the root keeps its gap, and a primitive's input
+  gains a third spelling.
+- *The names `get_input_face` and `get_output_face` on the widened pair:*
+  `get_output` already reads most outputs, and a reader whose model holds
+  only primitives would meet the word "face" before plotting one signal.
+- *A path that defaults to the empty one, so `get_input()` reads the
+  level's bare input:* a second arity for one read, which the store
+  selectors would have to share.
+- *A name asked on the wrong side as a plain miss, with the candidates of
+  the side asked:* the list holds names the reader did not ask for, and
+  the one read that reaches the value goes unnamed.
+- *A wrong-side refusal under `get_output` alone:* `get_input` on an
+  output's name would stay a plain miss, so two selectors of one shape
+  would answer the same slip in two ways.
+- *A read set that merges sets mounted at different levels:* a mount chain
+  per selector in place of one per set ([D-277][d-277]), through `Reads`, `Taps` and
+  the trim setup. The two shapes would remain.
 
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
@@ -25413,6 +25572,7 @@ seed.
 [d-514]: #d-514--keep-a-y-taps-read-of-a-real-that-is-an-opaque-leaf
 [d-515]: #d-515--publish-the-discrete-controllers-saturation-code-from-stage-2-off-the-ticks-own-command
 [d-516]: #d-516--read-the-cell-behind-an-input-face-and-refuse-a-fed-face-only-where-a-tap-seeds-it
+[d-517]: #d-517--give-every-selector-a-path-and-read-a-levels-inputs-and-outputs-with-get_input-and-get_output
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property
