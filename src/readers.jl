@@ -35,8 +35,9 @@
 # against a table source, an executor's own signal table or a published
 # snapshot. The resolver takes the source it resolves for, and under a table
 # source a store selector is refused as `ReadResolution`'s `:store_selector`,
-# by source rather than by client (D-406). A `get_output` with the empty path is
-# the integration read of §11.2. Only cells and stores are addressable (§4.2, §8.3).
+# by source rather than by client (D-406). A `get_input` or a `get_output` with
+# the empty path is the integration read of §11.2 (D-517). Only cells and stores
+# are addressable (§4.2, §8.3).
 # The address is the component's path and a leaf address into its state. A bare
 # `Symbol` is the short form of a plain name.
 """
@@ -325,8 +326,9 @@ published [snapshot](@ref g-snapshot) alike. With the empty path it is an
 when the component behind it is replaced. With any other path it is an
 [inspection read](@ref g-inspection-read).
 
-A name that is no input of the level is refused as `ReadResolution`. So is a name that is an output of the
-level, with the [`get_output`](@ref) that reads it. In the `u` list of a
+A name that is no input of the level is refused as `ReadResolution`. So is a
+name that is an output of the level, with the [`get_output`](@ref) that reads
+it. In the `u` list of a
 [tap set](@ref g-taps), which seeds the cell, an input a component feeds is
 refused as `TapResolution`, since a seed goes into a root input alone.
 

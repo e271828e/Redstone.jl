@@ -754,18 +754,20 @@ function test_linearize()
         init!(sim, lin_vector_point())
         err = failure(() -> linearize(sim, taps(x = (a = get_state("p", :q), b = get_deriv("p", "q[1]")),
                                                 u = (c = get_output("", "q[1]"), d = get_input("", :nope)),
-                                                y = (e = get_state("p", "q[1]"), f = get_output("", :q)))))
-        @test err isa DiagnosticError && length(diagnostics(err)) == 6            # the full list, one throw
+                                                y = (e = get_state("p", "q[1]"), f = get_output("", :q),
+                                                     g = get_input("", :qin)))))
+        @test err isa DiagnosticError && length(diagnostics(err)) == 7            # the full list, one throw
         # The unknown root input is the read's own refusal, the rest the tap set's (D-406).
         @test all(d -> d isa (d.label === :d ? ReadResolution : TapResolution), diagnostics(err))
         by_label = Dict(d.label => d for d in diagnostics(err))
-        @test sort(collect(keys(by_label))) == [:a, :b, :c, :d, :e, :f]
+        @test sort(collect(keys(by_label))) == [:a, :b, :c, :d, :e, :f, :g]
         @test by_label[:a].reason === :vector_tap && by_label[:a].declared == SVector{2,Float64}
         @test by_label[:b].reason === :tap_kind && by_label[:b].list === :x && by_label[:b].tap === :x
         @test by_label[:c].reason === :tap_kind && by_label[:c].list === :u && by_label[:c].tap === :y
         @test by_label[:d].reason === :undeclared && by_label[:d].candidates == [:qin]
         @test by_label[:e].reason === :tap_kind && by_label[:e].list === :y
         @test by_label[:f].reason === :vector_tap
+        @test by_label[:g].reason === :tap_kind && by_label[:g].list === :y && by_label[:g].tap === :u
 
         # An index on a `Float64` state is the read side's own refusal (D-276).
         d = only(diagnostics(failure(() -> linearize(lin_pend_sim(), taps(x = (θ = get_state("c", "θ[1]"),))))))

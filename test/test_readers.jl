@@ -95,8 +95,9 @@ y_state(::TupleStore, (; s)) = (n = s.t[1],)
 s_update(::TupleStore, (; s)) = s
 
 # Faces grouped by `_`, and `pose` exported beside `v`, a struct face beside a
-# face named like its field: a face selector parses its head, so `"pose.v"` is
-# `pose`'s field and `"v"` the other face (§14.4, D-276).
+# face named like its field: an address's head is parsed at an assembly's faces
+# as at a primitive's ports, so `"pose.v"` is `pose`'s field and `"v"` the other
+# face (§14.4, D-276).
 struct ParsedFaces <: AbstractComponent end
 x_init(::ParsedFaces) = (q = SVector(0.5, -0.25),)
 u_types(::ParsedFaces) = (u = SVector{2,Float64},)

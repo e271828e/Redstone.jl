@@ -1257,6 +1257,11 @@ function diagnostics_kind_set()
               "the read labeled `a` is get_output(\"\"), mounted at `p`, and the address names no output face, " *
               "which only a primitive's bare contract leaves out, and `p` is an assembly, whose " *
               "faces are named — they are `out`; name the face at the head of the address (§14.9, D-437)"
+        @test message(ReadResolution(selector = "get_input(\"bp\")", reason = :port_shape, path = "bp",
+                                     declares = :input_face, candidates = [:a])) ==
+              "the read is get_input(\"bp\"), and the address names no input face, which only a " *
+              "primitive's bare contract leaves out, and `bp` is an assembly, whose faces are named " *
+              "— they are `a`; name the face at the head of the address (§14.9, D-437)"
         @test message(ConditionResolution(path = "a/b", store = :x, field = nothing,
                                           reason = :store_shape, candidates = [:q],
                                           origin = "set(x)")) ==
@@ -1603,7 +1608,7 @@ function diagnostics_kind_set()
         @test endswith(message(ReadSetMisuse(observed = NamedTuple, reason = :not_a_read_set)),
                        "wrap the labeled selectors in `reads(…)`: reads(name = get_output(\"path\", :port), …) " *
                        "(§14.4, §14.7)")
-        # A read set's misuse lists the six selectors (§14.4, D-490).
+        # A read set's misuse lists the five selectors (§14.4, D-490).
         @test endswith(message(ReadSetMisuse(observed = Int, reason = :not_a_selector, label = :r)),
                        "get_state / get_deriv / get_mode / get_input / get_output (§14.4)")
         # A mode's refusal names the output port as its one way into the log (D-490).
