@@ -234,6 +234,41 @@ and the baseline moved to that commit.
 The user closed the chapter the same day, and the baseline moved to
 `dc7f14be`, which also holds the selector family's code.
 
+The chapter was reopened the same day. After the agent's review of chapter
+3 the user asked for the same on chapter 2, and ruled that what it found
+is applied. Its rulings from 8 on are the reopening's.
+
+8. **"The commit" explains the report's `committed` column.** A converged
+   report prints the residuals under `value` and again under `committed`,
+   and the page explained the word in the verdict alone. The column holds
+   the residuals read again on the committed simulation (`src/show.jl`),
+   and the page says so.
+9. **The last section says what the bound prevents.** The page ended on
+   "has no stall" and left the reader to finish the thought. The same
+   trim with the pitch bound at 1 rad converges in four iterations at
+   0.413 rad. The page says "beyond 0.4 rad", since its output shows the
+   hand's 0.44 and not the solver's figure.
+10. **The opening announces the failed trim**, which is a fifth of the
+    page, by rule 6.
+11. **Two small wordings.** A `TrimProblem` "states" a condition with
+    unknowns in it, where the page said it "is" one and the glossary's
+    entry says it is not. The baseline's `set` takes its link, since rule
+    19 is applied per page.
+12. **Two points of the report are friction**, F51 and F52 of
+    `../roadmap_api_audit.md`: the word "backend", and the `committed`
+    column that repeats `value`.
+13. **"The problem has as many residuals as decisions" stays.** The agent
+    proposed "must have", taking the trim for a square root-find, and
+    withdrew it on a test: a problem of three decisions and two residuals
+    converges. The spec's §14.7 says that non-squareness degrades
+    gracefully (D-069). The sentence is a remark on this problem, and it
+    is true.
+
+Checked and left: the thrust's tilt accounts for the 0.75% gap on `θ`, by
+arithmetic; a failed trim leaves a built simulation built and an
+initialized one at its state, by a run; and the title "A trim with no
+solution" stands, since the problem has none inside its bounds.
+
 ### Chapter 3, linearize, 2026-12-11
 
 The user asked the agent to read the chapter critically before giving

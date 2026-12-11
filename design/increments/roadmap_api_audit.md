@@ -132,6 +132,14 @@ Printing:
   at their defaults and runs to 150 characters, where the simulation's
   summary prints the deployment without them. Chapter 1 shows the print
   and spends a sentence on the four. Source P, ruling 7 of chapter 1.
+- **F51.** A `TrimReport`'s second line says "backend" for the solver, as
+  in "backend: status converged, 4 iterations, 5 evaluations". The word
+  is the implementation's, and chapter 2 says "solver". Source P, ruling
+  12 of chapter 2.
+- **F52.** A converged `TrimReport` prints the residuals twice, under
+  `value` and under `committed`, and in the common case the two columns
+  are equal digit for digit. Chapter 2 spends a sentence on the second.
+  Source P, ruling 12 of chapter 2.
 
 Checkpoints:
 

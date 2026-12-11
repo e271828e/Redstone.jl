@@ -7,9 +7,10 @@ CurrentModule = Redstone
 [Chapter 1](aircraft.md) started its flight from three typed numbers, the
 pitch angle, the elevator and the throttle of level flight at 50 m/s. This
 chapter computes them. You state level flight as a trim problem, let the
-framework solve it, and read the report. The chapter ends with the solver's
-answer within 1% of an estimate made by hand, and with the aircraft at rest on
-it for two minutes.
+framework solve it, and read the report. The solver's answer comes within 1%
+of an estimate made by hand, and the aircraft rests on it for two minutes. The
+chapter ends with a trim that fails, at an airspeed too low for the problem's
+bounds.
 
 ## Level flight
 
@@ -43,8 +44,8 @@ estimate = (θ = α,
 
 ## The problem
 
-A [`TrimProblem`](@ref) is a [condition](@ref g-condition) with unknowns in
-it. It holds four things.
+A [`TrimProblem`](@ref) states a [condition](@ref g-condition) with unknowns
+in it. It holds four things.
 
 - The decisions are the unknowns, each with a guess and two bounds.
 - The `condition` is a function of the decisions. It returns the condition
@@ -88,7 +89,8 @@ altitude changes no force, and the trim is the same at any altitude.
 [`trim!`](@ref) solves the problem on a simulation. It asks for a
 [baseline](@ref g-baseline), a condition that the problem's own is laid over
 and that sets whatever the problem leaves alone. This problem leaves nothing
-alone, so its baseline is the empty `set()`.
+alone, so its baseline is the empty condition, [`set`](@ref) with no
+arguments.
 
 ```@example trim
 import Redstone: Simulation, trim!
@@ -120,8 +122,10 @@ does not.
 
 The verdict also says "committed". A trim that converges initializes the
 simulation at its solution, as [`init!`](@ref) would with the solved
-condition. The simulation is therefore ready to run, and from an equilibrium a
-run should go nowhere.
+condition. It then reads the residuals again on the simulation, and the
+report's `committed` column holds them. Here they repeat the solver's. The
+simulation is therefore ready to run, and from an equilibrium a run should go
+nowhere.
 
 ```@example trim
 import Redstone: run!, series, get_output
@@ -159,7 +163,8 @@ residuals are far from their tolerances, and nothing was committed, so
 `slow_sim` is as it was before the call.
 
 The bound does real work in this problem. The model's lift is linear in the
-angle of attack and has no stall.
+angle of attack and has no stall, so without the bound the solver would find
+level flight beyond 0.4 rad, where a real wing has stalled.
 
 ## Where this chapter ends
 
