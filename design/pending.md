@@ -161,15 +161,3 @@ introducing a deviation adds its bullet, and the one retiring it deletes it.
 Where the code's shape is coherent and the spec may be what moves, the call
 is the user's; a ruling lands docs-commit-first, then the bullet retires or
 the code conforms.
-
-- **The read-selector family** (§14.4, §14.9, §14.10, D-517). The spec has
-  five selectors of one shape, `(path, leaf = "")`, and the code still has
-  six. `get_input_face` and `get_output_face` take no path, `get_output`
-  refuses an assembly's path, and a name asked on the wrong side is refused
-  as `:input_port_not_output` or `:input_face_not_output`, or is a plain
-  miss under `get_input_face`. The code conforms in an increment of its
-  own, with the tests, the docstrings, the examples and the tutorial's
-  pages, and that settles F23 of `design/increments/roadmap_api_audit.md`.
-  A miss still takes the face selectors' reasons, `:unknown_root_input`,
-  `:no_input_face` and `:unknown_output_face`, and the payload still says
-  `:input_face` beside `:output_port` at a primitive.

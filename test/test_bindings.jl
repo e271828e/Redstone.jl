@@ -30,10 +30,10 @@ is_output(::NoReads) = true
 struct ReadsUndeclared <: AbstractBinding end    # enumeration written, trait false
 is_input(::ReadsUndeclared) = true
 claims(::ReadsUndeclared) = ("a",)
-reads(::ReadsUndeclared) = (; x = get_input_face("a"))
+reads(::ReadsUndeclared) = (; x = get_input("", "a"))
 struct BadReadsShape <: AbstractBinding end      # the wrong return shape
 is_output(::BadReadsShape) = true
-reads(::BadReadsShape) = [get_input_face("a")]
+reads(::BadReadsShape) = [get_input("", "a")]
 struct BadReadsEntry <: AbstractBinding end      # a non-selector entry
 is_output(::BadReadsEntry) = true
 reads(::BadReadsEntry) = (; x = 1.0)
@@ -41,7 +41,7 @@ struct Duplex <: AbstractBinding end             # both sides, one binding
 is_input(::Duplex) = true
 is_output(::Duplex) = true
 claims(::Duplex) = ("a",)
-reads(::Duplex) = (; echo = get_input_face("a"), e = get_output("s", "e"))
+reads(::Duplex) = (; echo = get_input("", "a"), e = get_output("s", "e"))
 
 # A poll-once input device: assembles one datum, stages it through the loop
 # idiom — map_input against the handle's own binding — then holds its loop
@@ -222,29 +222,23 @@ function test_bindings()
         d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(alt = get_output("p", "nope"))))))
         @test d isa ReadResolution && d.reason === :undeclared && d.declares === :output_port &&
               d.label === :alt && d.candidates == [:y, :power]   # in declaration order
-        d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(v = get_input_face("nope"))))))
-        @test d.reason === :unknown_root_input && d.candidates == [:u]  # the root-input list, in hand
-        d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(v = get_output_face("u"))))))
-        @test d.reason === :input_face_not_output
-        d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(v = get_output_face("nope"))))))
-        @test d.reason === :unknown_output_face && d.candidates == [:y]
+        d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(v = get_input("", "nope"))))))
+        @test d.reason === :undeclared && d.declares === :input_face && d.candidates == [:u]  # the root-input list, in hand
+        d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(v = get_output("", "u"))))))
+        @test d.reason === :input_not_output && isempty(d.candidates)
+        d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(v = get_output("", "nope"))))))
+        @test d.reason === :undeclared && d.declares === :output_face && d.candidates == [:y]
         d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(v = get_state("p", :x))))))
         @test d.reason === :store_selector
         # Every violation is collected, in declared order (§13.1).
         err = failure(() -> attach!(sim, Pad("t"), Readout(a = get_output("p", "nope"),
                                                            b = get_state("p", :x),
-                                                           c = get_output_face("nope"))))
+                                                           c = get_output("", "nope"))))
         @test err isa DiagnosticError{Vector{Diagnostic}} &&
               [d.reason for d in diagnostics(err)] ==
-              [:undeclared, :store_selector, :unknown_output_face]
-        # A path selector names a primitive's own port: an assembly's face and a
-        # root input, each by the empty path, are an assembly path (D-406).
-        d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(v = get_output("", "y"))))))
-        @test d.reason === :assembly_path
-        d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(v = get_output("", "u"))))))
-        @test d.reason === :assembly_path
+              [:undeclared, :store_selector, :undeclared]
         # A rejected attach consumed no id, and the good one lands as device 1.
-        handle = attach!(sim, Pad("t"), Readout(alt = get_output_face("y")))
+        handle = attach!(sim, Pad("t"), Readout(alt = get_output("", "y")))
         @test sim.plane.roster[1].id == 1
         # An output-only binding stakes no claim: the harness keeps every face.
         @test isempty(sim.plane.claimedby.incumbents)
@@ -253,9 +247,9 @@ function test_bindings()
     @testset "the compiled gather: wait → gather → map_output on the device task (§11.2, §12.3)" begin
         sim = Simulation(outfaced(); Δt_frame = 1//10)
         dev = Telemetry()
-        handle = attach!(sim, dev, Readout(alt = get_output_face("y"),
+        handle = attach!(sim, dev, Readout(alt = get_output("", "y"),
                                            raw = get_output("p", "y"),
-                                           cmd = get_input_face("u")))
+                                           cmd = get_input("", "u")))
         init!(sim, set(u = (u = 0.0,)))
         stage!(sim, "u" => 2.0)
         run!(sim; t_end = 0.5)
@@ -289,7 +283,7 @@ function test_bindings()
         stage!(handle, "a" => 0.4)
         run!(sim; t_end = 0.2)
         readout = gather(handle, latest(sim))                        # the output half: the gather compiled
-        @test readout.echo === 0.4                        # the root input read back through get_input_face
+        @test readout.echo === 0.4                        # the root input read back through get_input
         @test readout.e === signal(sim, "s", :e)
     end
 end

@@ -283,7 +283,7 @@ cruise = TrimProblem(
     condition  = d -> trim_condition(ac, params, d),   #queries params.atm
     reads      = reads(v̇ = get_deriv("vehicle/dynamics", :v_eb_b),
                        ω̇ = get_deriv("vehicle/dynamics", :ω_eb_b),
-                       ω̇_eng = get_output_face("pwp.ω_dot")),
+                       ω̇_eng = get_output("", "pwp.ω_dot")),
     residuals  = (r, d) -> (fx = r.v̇[1], fy = r.v̇[2], fz = r.v̇[3],
                             mx = r.ω̇[1], my = r.ω̇[2], mz = r.ω̇[3],
                             eng = r.ω̇_eng),
@@ -320,7 +320,7 @@ cruise = TrimProblem(
     condition  = d -> trim_condition(ac, params, d),   #ρ and wind from params.atm
     reads      = reads(v̇ = get_deriv("vehicle/dynamics", :v_eb_b),
                        ω̇ = get_deriv("vehicle/dynamics", :ω_eb_b),
-                       ω̇_eng = get_output_face("pwp.ω_dot")),
+                       ω̇_eng = get_output("", "pwp.ω_dot")),
     residuals  = (r, d) -> (fx = r.v̇[1], …, eng = r.ω̇_eng),
     tolerances = (fx = 1e-3, …, eng = 1e-4))
 
@@ -355,10 +355,10 @@ cruise = TrimProblem(
     condition  = d -> trim_condition(ac, params, d),   #pure: d → state overlay
     reads      = reads(v̇ = get_deriv("vehicle/dynamics", :v_eb_b),
                        ω̇ = get_deriv("vehicle/dynamics", :ω_eb_b),
-                       ω̇_eng = get_output_face("pwp.ω_dot"),
-                       EAS = get_output_face("airflow.EAS"),     #swept, not computed
-                       β   = get_output_face("airflow.β"),
-                       γ   = get_output_face("kinematics.γ_wb_n")),
+                       ω̇_eng = get_output("", "pwp.ω_dot"),
+                       EAS = get_output("", "airflow.EAS"),     #swept, not computed
+                       β   = get_output("", "airflow.β"),
+                       γ   = get_output("", "kinematics.γ_wb_n")),
     residuals  = (r, d) -> (fx = r.v̇[1], fy = r.v̇[2], fz = r.v̇[3],
                             mx = r.ω̇[1], my = r.ω̇[2], mz = r.ω̇[3],
                             eng = r.ω̇_eng,
@@ -395,10 +395,10 @@ cruise = TrimProblem(
     condition  = d -> trim_condition(ac, params, d),
     reads      = reads(v̇ = get_deriv("vehicle/dynamics", :v_eb_b),
                        ω̇ = get_deriv("vehicle/dynamics", :ω_eb_b),
-                       ω̇_eng = get_output_face("pwp.ω_dot"),
-                       EAS = get_output_face("airflow.EAS"),
-                       β   = get_output_face("airflow.β"),
-                       γ   = get_output_face("kinematics.γ_wb_n")),
+                       ω̇_eng = get_output("", "pwp.ω_dot"),
+                       EAS = get_output("", "airflow.EAS"),
+                       β   = get_output("", "airflow.β"),
+                       γ   = get_output("", "kinematics.γ_wb_n")),
     residuals  = (r, d) -> (fx = r.v̇[1], …, eng = r.ω̇_eng,
                             eas = r.EAS - params.EAS,
                             beta = r.β - params.β,
@@ -633,7 +633,7 @@ For the elimination problem of Part I, the check is the read-back Part I
 asked for, spelled as one line:
 
 ```julia
-    reads            = reads(…, EAS = get_output_face("airflow.EAS"), γ = get_output_face("kinematics.γ")),
+    reads            = reads(…, EAS = get_output("", "airflow.EAS"), γ = get_output("", "kinematics.γ")),
     checks           = (r, d) -> (EAS = r.EAS - params.EAS, γ = r.γ - params.γ),
     check_tolerances = (EAS = 0.1, γ = 1e-3))
 ```
@@ -747,11 +747,11 @@ cruise = TrimProblem(
     condition  = d -> trim_condition(ac, params, d),
     reads      = reads(v̇ = get_deriv("vehicle/dynamics", :v_eb_b),
                        ω̇ = get_deriv("vehicle/dynamics", :ω_eb_b),
-                       ω̇_eng = get_output_face("pwp.ω_dot"),
-                       EAS = get_output_face("airflow.EAS"), TAS = get_output_face("airflow.TAS"),
-                       α = get_output_face("airflow.α"), β = get_output_face("airflow.β"),
-                       γ = get_output_face("kinematics.γ"),
-                       wind = get_output_face("atmosphere.wind")),
+                       ω̇_eng = get_output("", "pwp.ω_dot"),
+                       EAS = get_output("", "airflow.EAS"), TAS = get_output("", "airflow.TAS"),
+                       α = get_output("", "airflow.α"), β = get_output("", "airflow.β"),
+                       γ = get_output("", "kinematics.γ"),
+                       wind = get_output("", "atmosphere.wind")),
     residuals  = (r, d) -> (fx = r.v̇[1], fy = r.v̇[2], fz = r.v̇[3],
                             mx = r.ω̇[1], my = r.ω̇[2], mz = r.ω̇[3], eng = r.ω̇_eng,
                             eas = r.EAS - targets.EAS, beta = r.β - targets.β,
@@ -847,7 +847,7 @@ assumption: the problem is valid over baselines whose wind is zero. An
 assumption about the world is exactly what a check expresses:
 
 ```julia
-    reads            = reads(…, wind = get_output_face("atmosphere.wind")),
+    reads            = reads(…, wind = get_output("", "atmosphere.wind")),
     checks           = (r, d) -> (still_air = norm(r.wind),),   # the problem assumes no wind
     check_tolerances = (still_air = 1e-6,))
 ```

@@ -1684,7 +1684,7 @@ knob_lag() = fed(KnobLag(), :knob)
 
 # The knob read back by its face and by one leaf, off a model's live cells.
 read_knob(model::Model{T}) where {T} =
-    gather_reads(_compile_reads(reads(knob = get_input_face(:in), re = get_input_face("in.z.re")),
+    gather_reads(_compile_reads(reads(knob = get_input("", :in), re = get_input("", "in.z.re")),
                                 model.deployment.build, T), model.exec)
 
 # --- the periphery's coverage set: devices and bindings (§11.3, §11.6) ----------

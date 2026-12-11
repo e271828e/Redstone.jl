@@ -259,8 +259,8 @@ function test_library_junctions()
         @test build(pack_model(Pack{Float64, 2}()); activations = (Float64, LinearizeDual)) isa Build
         root_sim = Simulation(pack_root_model(); Δt_frame = 1//100)
         init!(root_sim, set(u = (a = 1.0, b = 2.0)))
-        linearization = linearize(root_sim, taps(u = (a = get_input_face(:a), b = get_input_face(:b)),
-                                                 y = (v1 = get_output_face("v[1]"), v2 = get_output_face("v[2]"))))
+        linearization = linearize(root_sim, taps(u = (a = get_input("", :a), b = get_input("", :b)),
+                                                 y = (v1 = get_output("", "v[1]"), v2 = get_output("", "v[2]"))))
         @test isapprox(linearization.D, [1 0; 0 1]; atol = 1e-12)
     end
 
@@ -301,8 +301,8 @@ function test_library_junctions()
         @test build(unpack_model(); activations = (Float64, LinearizeDual)) isa Build
         root_sim = Simulation(unpack_root_model(); Δt_frame = 1//100)
         init!(root_sim, set(u = (v = SVector(1.0, 2.0),)))
-        linearization = linearize(root_sim, taps(u = (v1 = get_input_face("v[1]"), v2 = get_input_face("v[2]")),
-                                                 y = (a = get_output_face(:a), b = get_output_face(:b))))
+        linearization = linearize(root_sim, taps(u = (v1 = get_input("", "v[1]"), v2 = get_input("", "v[2]")),
+                                                 y = (a = get_output("", :a), b = get_output("", :b))))
         @test isapprox(linearization.D, [1 0; 0 1]; atol = 1e-12)
         round_sim = Simulation(round_trip_model(); Δt_frame = 1//10)
         init!(round_sim, set())
@@ -323,8 +323,8 @@ function test_library_junctions()
         sim = Simulation(named_round_trip_root(); Δt_frame = 1//100)
         init!(sim, set(u = (h = 1.0, V = 2.0)))
         @test (signal(sim, "u", :δe), signal(sim, "u", :δt)) == (1.0, 2.0)
-        linearization = linearize(sim, taps(u = (h = get_input_face(:h), V = get_input_face(:V)),
-                                            y = (δe = get_output_face(:δe), δt = get_output_face(:δt))))
+        linearization = linearize(sim, taps(u = (h = get_input("", :h), V = get_input("", :V)),
+                                            y = (δe = get_output("", :δe), δt = get_output("", :δt))))
         @test isapprox(linearization.D, [1 0; 0 1]; atol = 1e-12)
         @test build(named_round_trip_root(); activations = (Float64, LinearizeDual)) isa Build
     end
@@ -334,8 +334,8 @@ function test_library_junctions()
             sim = Simulation(switch_root(); Δt_frame = 1//100)
             init!(sim, set(u = (in1 = 1.0, in2 = -1.0, select = select)))
             @test signal(sim, "s") == out
-            linearization = linearize(sim, taps(u = (in1 = get_input_face(:in1), in2 = get_input_face(:in2)),
-                                                y = (out = get_output_face(:out),)))
+            linearization = linearize(sim, taps(u = (in1 = get_input("", :in1), in2 = get_input("", :in2)),
+                                                y = (out = get_output("", :out),)))
             @test isapprox(linearization.D, row; atol = 1e-12)
         end
         @test build(switch_root(); activations = (Float64, LinearizeDual)) isa Build
@@ -393,7 +393,7 @@ function test_library_junctions()
         @test build(triple; activations = (Float64, LinearizeDual)) isa Build
         root_sim = Simulation(fed(triple); Δt_frame = 1//100)
         init!(root_sim, set(u = (in = 2.0,)))
-        linearization = linearize(root_sim, taps(u = (in = get_input_face(:in),), y = (y = get_output("c"),)))
+        linearization = linearize(root_sim, taps(u = (in = get_input("", :in),), y = (y = get_output("c"),)))
         @test isapprox(linearization.D, [3.0;;]; atol = 1e-12)
         # The output type is the parameter, never `f`'s: nothing converts.
         d = only(diagnostics(failure(() -> build(fed(Fn{Float64}(v -> 1))))))
@@ -409,8 +409,8 @@ function test_library_junctions()
             sim = Simulation(model_build; Δt_frame = 1//10)
             init!(sim, set(u = (a = 1.5,)))
             @test signal(sim, "g", :along) == 1.5
-            linearization = linearize(sim, taps(u = (a = get_input_face(:a),),
-                                                y = (along = get_output_face(:along), cross2 = get_output_face("cross[2]"))))
+            linearization = linearize(sim, taps(u = (a = get_input("", :a),),
+                                                y = (along = get_output("", :along), cross2 = get_output("", "cross[2]"))))
             @test isapprox(linearization.D[:, 1], column; atol = 1e-12)
         end
         # An identity at the pinned output keeps the partials. The nominal build
@@ -421,7 +421,7 @@ function test_library_junctions()
                     let sim = Simulation(kept; Δt_frame = 1//10)
                         init!(sim, set(u = (a = 1.5,)))
                         @test signal(sim, "g", :along) == 1.5
-                        failure(() -> linearize(sim, taps(u = (a = get_input_face(:a),), y = (along = get_output_face(:along),))))
+                        failure(() -> linearize(sim, taps(u = (a = get_input("", :a),), y = (along = get_output("", :along),))))
                     end)
         for err in refusals
             d = only(diagnostics(err))
@@ -437,8 +437,8 @@ function test_library_junctions()
         @test Redstone.has_stage(y_feedthrough, Select{Float64, FlightLeg}())
         @test !Redstone.has_stage(y_state, Select{Float64, FlightLeg}())
         inputs = (climb = 1.0, cruise = 2.0, descent = 3.0)
-        selector_taps = taps(u = (climb = get_input_face(:climb), cruise = get_input_face(:cruise), descent = get_input_face(:descent)),
-                             y = (out = get_output_face(:out),))
+        selector_taps = taps(u = (climb = get_input("", :climb), cruise = get_input("", :cruise), descent = get_input("", :descent)),
+                             y = (out = get_output("", :out),))
         for (leg, out, row) in ((CLIMB, 1.0, [1 0 0]), (CRUISE, 2.0, [0 1 0]), (DESCENT, 3.0, [0 0 1]))
             sim = Simulation(select_root(); Δt_frame = 1//100)
             init!(sim, set(u = (; inputs..., leg)))
@@ -450,7 +450,7 @@ function test_library_junctions()
         @test (FlightLeg => 1) in activation(select_build, LinearizeDual).layout.sizes
         sim = Simulation(select_build; Δt_frame = 1//100)
         init!(sim, set(u = (; inputs..., leg = CRUISE)))
-        err = failure(() -> linearize(sim, taps(u = (leg = get_input_face(:leg),), y = (out = get_output_face(:out),))))
+        err = failure(() -> linearize(sim, taps(u = (leg = get_input("", :leg),), y = (out = get_output("", :out),))))
         @test only(diagnostics(err)) isa TapResolution
         vector_sim = Simulation(vector_select_model(); Δt_frame = 1//10)
         init!(vector_sim, set())
@@ -514,8 +514,8 @@ function test_library_junctions()
         init!(sim, combine(at("p", condition(Pendulum(); θ = 0.3)), set(u = (τ = 0.0,))))
         @test signal(sim, "f") == signal(sim, "p", :θ) == 0.3
         linearization = linearize(sim, taps(x = (θ = get_state("p", :θ), ω = get_state("p", :ω)),
-                                            u = (τ = get_input_face(:τ),),
-                                            y = (direct = get_output_face(:direct), frozen = get_output_face(:frozen))))
+                                            u = (τ = get_input("", :τ),),
+                                            y = (direct = get_output("", :direct), frozen = get_output("", :frozen))))
         @test linearization.y_labels == (:direct, :frozen)
         @test isapprox(linearization.C[1, :], [1, 0]; atol = 1e-12)
         @test iszero(linearization.C[2, :])

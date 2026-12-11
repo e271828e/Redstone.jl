@@ -381,12 +381,11 @@ altitude stays within 0.08 m of the reference and the airspeed within
 
 The altitude loop never reads the altitude. It reads the air data system's
 measurement, which carries the sensor's noise and changes ten times a second.
-Two seconds of the steady flight show both. The measurement is the output of
-the leaf `h_meas`. Since that output has no name of its own, the leaf's path
-alone selects it.
+Two seconds of the steady flight show both. The measurement is the face
+`h_meas` the air data system exports, read at the assembly's path.
 
 ```@example autopilot
-air_data = series(sim, reads(h = get_output("plant", :h), h_meas = get_output("sensing/air_data/h_meas")))
+air_data = series(sim, reads(h = get_output("plant", :h), h_meas = get_output("sensing/air_data", :h_meas)))
 window = findall(t -> 60 <= t <= 62, air_data.t)
 
 fig = Figure()

@@ -228,18 +228,18 @@ sim
 ```
 
 The run stopped at its end time. Read the inputs and the latch back from the
-log to see when each write landed. [`get_input_face`](@ref) selects a root
-input, as it did in the tap sets, and [`get_output_face`](@ref) selects the
+log to see when each write landed. With the empty path, [`get_input`](@ref)
+selects a root input, as it did in the tap sets, and [`get_output`](@ref) the
 model's output `h`.
 
 ```@example engage
-import Redstone: series, reads, get_output, get_input_face, get_output_face
+import Redstone: series, reads, get_output, get_input
 
-flight = series(sim, reads(δe_pilot = get_input_face("δe_pilot"), engage = get_input_face("engage"),
+flight = series(sim, reads(δe_pilot = get_input("", "δe_pilot"), engage = get_input("", "engage"),
                            engaged = get_output("selection/latch"),
                            δe = get_output("selection/select_δe"), δt = get_output("selection/select_δt"),
                            δe_auto = get_output("cascade/q_ctl", :u), δt_auto = get_output("cascade/V_ctl", :u),
-                           h = get_output_face("h")))
+                           h = get_output("", "h")))
 first_time(flags) = flight.t[findfirst(flags)]
 
 (pull = first_time(flight.δe_pilot .!= solution.δe), engage = first_time(flight.engage),
@@ -358,7 +358,7 @@ shipped = Simulation(RedstoneExamples.piloted(solution); Δt_frame = 1//400, Δt
 init!(shipped, RedstoneExamples.hand_flown(solution))
 fly_by_hand!(shipped, solution)
 run!(shipped; t_end = 90)
-series(shipped, reads(h = get_output_face("h"))).h == flight.h
+series(shipped, reads(h = get_output("", "h"))).h == flight.h
 ```
 
 From here on, import the shipped names.

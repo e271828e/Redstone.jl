@@ -697,7 +697,7 @@ _no_store(entry::CEntry, tier::Tier) =
 function _undeclared(entry::CEntry, comp, tier::Tier, declared::NamedTuple,
                      ::Type{T}) where {T}
     role = haskey(declared_at(y_types, comp, tier), entry.field) ? :output_port :
-           haskey(declared_at(u_types, comp, tier), entry.field) ? :input_face :
+           haskey(declared_at(u_types, comp, tier), entry.field) ? :input_port :
            (_declares_workspace(comp) &&
             haskey(_declared_workspace(comp, tier, T), entry.field)) ? :workspace : nothing
     _condition_violation(entry, :undeclared_field; candidates = collect(keys(declared)), role = role)

@@ -1,5 +1,5 @@
 # --- the read-selector family and the compiled reader (§14.4; increment 21) ------
-# The six deferred reads, their resolution against a build in §13.1's
+# The five deferred reads, their resolution against a build in §13.1's
 # collecting form, and the gather twin of `apply!` over an executor. The fixtures
 # live at top level for `code_rules.md`'s local-scope reason; `lin_vector`
 # and `lin_vector_point` are test_linearize.jl's.
@@ -25,8 +25,8 @@ readable_condition(q = SVector(0.3, -0.2), acc = 4.0) =
 readable_reads() = reads(q = get_state("plant", :q), v = get_state("plant", "q[2]"),
                          acc = get_state("ctl", :acc), q̇ = get_deriv("plant", :q),
                          a = get_deriv("plant", "q[2]"), phase = get_mode("src", :phase),
-                         y = get_output("plant", :y), u = get_input_face(:u),
-                         face = get_output_face(:y))
+                         y = get_output("plant", :y), u = get_input("", :u),
+                         face = get_output("", :y))
 
 # A struct port holding a vector and a matrix, over a vector state: the leaf
 # address's `.name`, `[k]` and `[k,l]` steps (§14.4, D-276). Every leaf is
@@ -194,7 +194,7 @@ world(model::Model) = (copy(model.exec.xbuf),
 world(sim::Simulation) = world(sim.model)
 
 function test_readers()
-    @testset "the six selectors read what they name, at either activation (§14.4)" begin
+    @testset "the five selectors read what they name, at either activation (§14.4)" begin
         for T in (Float64, D8)
             model = Model(readable(), T; Δt_frame = 1//10, Δt_base = 1//10)
             init!(model, readable_condition())
@@ -368,7 +368,7 @@ function test_readers()
         err = failure(() -> _compile_reads(reads(a = get_state("plnt", :q),
                                                  b = get_output("plant", :thrust),
                                                  c = get_deriv("ctl", :acc),
-                                                 d = get_output_face(:nope)), readable_build))
+                                                 d = get_output("", :nope)), readable_build))
         @test err isa DiagnosticError && length(diagnostics(err)) == 4              # the full list, one throw
         (a, b_, c, d) = diagnostics(err)
         # The path itself is the walk's refusal, one case over, and the one
@@ -380,19 +380,19 @@ function test_readers()
         @test b_.reason === :undeclared && b_.declares === :output_port &&
               b_.field === :thrust && b_.candidates == [:y, :power]            # the list in hand
         @test c.selector == "get_deriv(\"ctl\", :acc)" && c.reason === :discrete_deriv
-        @test d.reason === :unknown_output_face && d.field === :nope && d.candidates == [:y]
+        @test d.reason === :undeclared && d.declares === :output_face && d.field === :nope && d.candidates == [:y]
         @test [x.label for x in (b_, c, d)] == [:b, :c, :d]                     # each read, by label
 
-        # An assembly path, a root input read as a face, an index on a scalar leaf,
-        # and a state field the component does not declare.
-        err = failure(() -> _compile_reads(reads(a = get_output("", :y), b = get_output_face(:u),
+        # A store selector at an assembly, a root input asked with `get_output`, an
+        # index on a scalar leaf, and a state field the component does not declare.
+        err = failure(() -> _compile_reads(reads(a = get_state("", :q), b = get_output("", :u),
                                                  c = get_output("plant", "y[1]"),
                                                  d = get_state("plant", :ω),
-                                                 e = get_input_face("u[1]"), f = get_output_face("y[1]")),
+                                                 e = get_input("", "u[1]"), f = get_output("", "y[1]")),
                                      readable_build))
         (a, b_, c, d, e, f) = diagnostics(err)
         @test a.reason === :assembly_path && a.path == ""
-        @test b_.reason === :input_face_not_output && b_.field === :u
+        @test b_.reason === :input_not_output && b_.field === :u && isempty(b_.candidates)
         @test c.reason === :not_indexable && c.step == "[1]" && c.declared === Float64 &&
               c.leaf == "y[1]" && c.field === :y
         @test d.reason === :undeclared && d.declares === :state_field && d.field === :ω &&
@@ -401,7 +401,7 @@ function test_readers()
         @test e.reason === :not_indexable && e.step == "[1]" && e.declared === Float64
         @test f.reason === :not_indexable && f.step == "[1]" && f.declared === Float64
         # The selector as authored: a `Symbol` leaf with its colon, a string one quoted.
-        @test b_.selector == "get_output_face(:u)" && c.selector == "get_output(\"plant\", \"y[1]\")"
+        @test b_.selector == "get_output(\"\", :u)" && c.selector == "get_output(\"plant\", \"y[1]\")"
 
         # Every step the leaf address cannot take, each checked against the type
         # resolved so far and named as spelled (§14.4, D-276).
@@ -479,7 +479,7 @@ function test_readers()
         # D-125's face remedy, the one that survives substitution: the seam
         # publishes a face, which is what a read meant to outlive the build binds to.
         for holder in (ConcreteHold(SampledLoop()), GenericHold(SampledLoop()))
-            @test _compile_reads(reads(y = get_output_face(:y)), build(holder)) isa Reader
+            @test _compile_reads(reads(y = get_output("", :y)), build(holder)) isa Reader
         end
 
         # The walk stops at a primitive here too: a leaf's component-typed field is
@@ -539,14 +539,14 @@ function test_readers()
             wrapped_build = model.deployment.build
             mounted = gather_reads(_compile_reads(at("inner", readable_reads()), wrapped_build, T),
                                    model.exec)
-            # Every path carries `inner/`, `get_input_face(:u)` is the root input the
-            # chain lands on, and `get_output_face(:y)` the face the root re-exports.
+            # Every path carries `inner/`, `get_input("", :u)` is the root input the
+            # chain lands on, and `get_output("", :y)` the face the root re-exports.
             twin = gather_reads(_compile_reads(
                 reads(q = get_state("inner/plant", :q), v = get_state("inner/plant", "q[2]"),
                       acc = get_state("inner/ctl", :acc), q̇ = get_deriv("inner/plant", :q),
                       a = get_deriv("inner/plant", "q[2]"), phase = get_mode("inner/src", :phase),
-                      y = get_output("inner/plant", :y), u = get_input_face(:drive),
-                      face = get_output_face(:lift)), wrapped_build, T), model.exec)
+                      y = get_output("inner/plant", :y), u = get_input("", :drive),
+                      face = get_output("", :lift)), wrapped_build, T), model.exec)
             @test mounted === twin                                # field by field, labels included
             @test mounted.q == SVector{2,T}(0.3, -0.2) && mounted.u === T(1.5)
             @test mounted.v === mounted.q[2]                      # the leaf address carried through
@@ -555,7 +555,7 @@ function test_readers()
             # A primitive as the mount: the empty path is the plant itself, its
             # face its own port, its input the root input feeding it.
             at_plant = gather_reads(_compile_reads(
-                at("inner/plant", reads(q = get_state("", :q), y = get_output_face(:y), u = get_input_face(:u))),
+                at("inner/plant", reads(q = get_state("", :q), y = get_output("", :y), u = get_input("", :u))),
                 wrapped_build, T), model.exec)
             @test at_plant === (q = twin.q, y = twin.y, u = twin.u)
         end
@@ -565,13 +565,13 @@ function test_readers()
         parsed_sim = Simulation(wrapped_parsed(); Δt_frame = 1//10)
         init!(parsed_sim, at("inner", parsed_condition()))
         parsed_build = parsed_sim.model.deployment.build
-        parsed = gather_reads(_compile_reads(at("inner", reads(b = get_input_face("left_brake[2]"),
-                                                               v = get_output_face("v[2]"),
-                                                               pv = get_output_face("pose.v[2]"),
-                                                               m = get_output_face("pose.m[1,2]"))),
+        parsed = gather_reads(_compile_reads(at("inner", reads(b = get_input("", "left_brake[2]"),
+                                                               v = get_output("", "v[2]"),
+                                                               pv = get_output("", "pose.v[2]"),
+                                                               m = get_output("", "pose.m[1,2]"))),
                                              parsed_build), parsed_sim.model.exec)
         @test parsed === (b = 2.5, v = 8.0, pv = -0.25, m = 3.0)
-        @test gather_reads(_compile_reads(reads(b = get_input_face("outer_left_brake[2]")), parsed_build),
+        @test gather_reads(_compile_reads(reads(b = get_input("", "outer_left_brake[2]")), parsed_build),
                            parsed_sim.model.exec).b === parsed.b
     end
 
@@ -579,65 +579,65 @@ function test_readers()
         sim = Simulation(sibling_fed(q₀ = SVector(0.4, -0.2)); Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim, set(u = (u = 1.0,)))
         for source in (sim, sim.model, latest(sim))
-            @test gather(source, at("trig", reads(s = get_input_face(:sig)))) === (s = 0.4,)
-            @test gather(source, at("plant", reads(u = get_input_face(:u)))) === (u = 1.0,)
+            @test gather(source, at("trig", reads(s = get_input("", :sig)))) === (s = 0.4,)
+            @test gather(source, at("plant", reads(u = get_input("", :u)))) === (u = 1.0,)
         end
         # A refusal after the rebase to the feeding port still describes the
         # read as authored: the mount, the face, never `plant/y`.
-        d = only(diagnostics(failure(() -> gather(sim, at("trig", reads(s = get_input_face("sig[1]")))))))
+        d = only(diagnostics(failure(() -> gather(sim, at("trig", reads(s = get_input("", "sig[1]")))))))
         @test d isa ReadResolution && d.reason === :not_indexable && d.mount == "trig" &&
-              d.path == "trig" && d.field === :sig && d.selector == "get_input_face(\"sig[1]\")"
+              d.path == "trig" && d.field === :sig && d.selector == "get_input(\"\", \"sig[1]\")"
     end
 
     @testset "a refusal at a mount spells the read as authored and names the mount (§14.9, D-277)" begin
         fed_build = build(sibling_fed())
         d = only(diagnostics(failure(() ->
-                _compile_reads(at("plant", reads(n = get_input_face(:nope))), fed_build))))
-        @test d isa ReadResolution && d.reason === :no_input_face && d.mount == "plant" &&
-              d.field === :nope && d.candidates == [:u]
-        d = only(diagnostics(failure(() -> _compile_reads(reads(n = get_input_face(:nope)), fed_build))))
-        @test d isa ReadResolution && d.reason === :unknown_root_input && d.mount == "" &&
-              d.field === :nope && d.candidates == [:u]
+                _compile_reads(at("plant", reads(n = get_input("", :nope))), fed_build))))
+        @test d isa ReadResolution && d.reason === :undeclared && d.declares === :input_port &&
+              d.mount == "plant" && d.field === :nope && d.candidates == [:u]
+        d = only(diagnostics(failure(() -> _compile_reads(reads(n = get_input("", :nope)), fed_build))))
+        @test d isa ReadResolution && d.reason === :undeclared && d.declares === :input_face &&
+              d.mount == "" && d.field === :nope && d.candidates == [:u]
 
-        # The faces at a mount are the level's own, and an input face read as an
-        # output one is refused at every level as at the root.
+        # The faces at a mount are the level's own, and an input face asked with
+        # `get_output` is refused at every level as at the root (D-517).
         wrapped_build = build(wrapped_readable())
         d = only(diagnostics(failure(() ->
-                _compile_reads(at("inner", reads(f = get_output_face(:nope))), wrapped_build))))
-        @test d isa ReadResolution && d.reason === :unknown_output_face && d.mount == "inner" &&
-              d.field === :nope && d.candidates == [:y]
+                _compile_reads(at("inner", reads(f = get_output("", :nope))), wrapped_build))))
+        @test d isa ReadResolution && d.reason === :undeclared && d.declares === :output_face &&
+              d.mount == "inner" && d.field === :nope && d.candidates == [:y]
         d = only(diagnostics(failure(() ->
-                _compile_reads(at("inner", reads(f = get_output_face(:u))), wrapped_build))))
-        @test d isa ReadResolution && d.reason === :input_face_not_output && d.mount == "inner" &&
-              d.field === :u
+                _compile_reads(at("inner", reads(f = get_output("", :u))), wrapped_build))))
+        @test d isa ReadResolution && d.reason === :input_not_output && d.mount == "inner" &&
+              d.path == "inner" && d.field === :u
 
         # A refusal raised after the rebase still describes the read as authored:
         # the path is the mount, the field the face, never the producer's
         # path and port (`inner/c`, `θ`) or the root input (`outer_left_brake`).
         parsed_build = build(wrapped_parsed())
         d = only(diagnostics(failure(() ->
-                _compile_reads(at("inner", reads(a = get_output_face("att_theta[1]"))), parsed_build))))
+                _compile_reads(at("inner", reads(a = get_output("", "att_theta[1]"))), parsed_build))))
         @test d isa ReadResolution && d.reason === :not_indexable && d.mount == "inner" &&
               d.path == "inner" && d.field === :att_theta
         d = only(diagnostics(failure(() ->
-                _compile_reads(at("inner", reads(b = get_input_face("left_brake[3]"))), parsed_build))))
+                _compile_reads(at("inner", reads(b = get_input("", "left_brake[3]"))), parsed_build))))
         @test d isa ReadResolution && d.reason === :index_bounds && d.mount == "inner" &&
               d.path == "inner" && d.field === :left_brake
 
-        # Collecting: a bad path, an unknown input face and an unknown output face
-        # in one mounted set are one refusal with three diagnostics, each naming
-        # the mount.
+        # Collecting: a bad path, an unknown input and an unknown output in one
+        # mounted set are one refusal with three diagnostics, each naming the
+        # mount. At a primitive the missed output is its undeclared port.
         err = failure(() -> _compile_reads(at("trig", reads(a = get_state("nope", :q),
-                                                            b = get_input_face(:nope),
-                                                            c = get_output_face(:nope))), fed_build))
+                                                            b = get_input("", :nope),
+                                                            c = get_output("", :nope))), fed_build))
         @test err isa DiagnosticError && length(diagnostics(err)) == 3
         (a, b_, c) = diagnostics(err)
         @test a isa PathResolution && a.reason === :unknown_child && a.segment == "nope" &&
               a.entry == "the read labeled `a`, get_state(\"nope\", :q), mounted at `trig`"
-        @test b_ isa ReadResolution && b_.reason === :no_input_face && b_.mount == "trig" &&
-              b_.candidates == [:sig]
-        @test c isa ReadResolution && c.reason === :unknown_output_face && c.mount == "trig" &&
-              c.candidates == [:on]
+        @test b_ isa ReadResolution && b_.reason === :undeclared && b_.declares === :input_port &&
+              b_.mount == "trig" && b_.candidates == [:sig]
+        @test c isa ReadResolution && c.reason === :undeclared && c.declares === :output_port &&
+              c.mount == "trig" && c.candidates == [:on]
     end
 
     @testset "the source rule: a snapshot-bound reader may not name a store selector (§14.4)" begin
@@ -654,8 +654,8 @@ function test_readers()
         # family's baked read over the snapshot (§14.4, D-276).
         vector_sim = Simulation(lin_vector(); Δt_frame = 1//10)
         handle = attach!(vector_sim, Pad("t"), Readout(q2 = get_output("p", "q[2]"),
-                                                       qin1 = get_input_face("qin[1]"),
-                                                       face2 = get_output_face("q[2]")))
+                                                       qin1 = get_input("", "qin[1]"),
+                                                       face2 = get_output("", "q[2]")))
         init!(vector_sim, lin_vector_point())
         snapshot = latest(vector_sim)
         @test gather(handle, snapshot) === (q2 = signal(snapshot, "p", :q)[2],
@@ -701,18 +701,18 @@ function test_readers()
         @test length(pose_sim.plane.roster) == 1     # the two rejections left the roster as it was
     end
 
-    @testset "a face selector parses its head, as a path selector does (§14.4, D-276, D-511)" begin
+    @testset "an address's head is parsed the same way at an assembly's faces as at a primitive's ports (§14.4, D-276, D-511)" begin
         sim = Simulation(parsed_model(); Δt_frame = 1//10)
         init!(sim, parsed_condition())
-        v = gather_reads(_compile_reads(reads(brake = get_input_face("left_brake"),
-                                              short = get_input_face(:left_brake),
-                                              brake2 = get_input_face("left_brake[2]"),
-                                              theta = get_output_face("att_theta"),
-                                              face_v = get_output_face("v"),
-                                              pose_v = get_output_face("pose.v"),
-                                              pose_v2 = get_output_face("pose.v[2]"),
-                                              symbol_v2 = get_output_face(Symbol("pose.v[2]")),
-                                              m12 = get_output_face("pose.m[1,2]")),
+        v = gather_reads(_compile_reads(reads(brake = get_input("", "left_brake"),
+                                              short = get_input("", :left_brake),
+                                              brake2 = get_input("", "left_brake[2]"),
+                                              theta = get_output("", "att_theta"),
+                                              face_v = get_output("", "v"),
+                                              pose_v = get_output("", "pose.v"),
+                                              pose_v2 = get_output("", "pose.v[2]"),
+                                              symbol_v2 = get_output("", Symbol("pose.v[2]")),
+                                              m12 = get_output("", "pose.m[1,2]")),
                                         sim.model.deployment.build), sim.model.exec)
         @test v.brake === v.short === SVector(1.5, 2.5)
         @test v.brake2 === 2.5
@@ -725,39 +725,40 @@ function test_readers()
 
         # A binding read parses the same way (§11.2).
         bound_sim = Simulation(parsed_model(); Δt_frame = 1//10)
-        handle = attach!(bound_sim, Pad("t"), Readout(brake = get_input_face("left_brake"),
-                                                      theta = get_output_face("att_theta"),
-                                                      pose_v = get_output_face("pose.v")))
+        handle = attach!(bound_sim, Pad("t"), Readout(brake = get_input("", "left_brake"),
+                                                      theta = get_output("", "att_theta"),
+                                                      pose_v = get_output("", "pose.v")))
         init!(bound_sim, parsed_condition())
         snapshot = latest(bound_sim)
         @test gather(handle, snapshot) === (brake = SVector(1.5, 2.5), theta = 0.5,
                                             pose_v = SVector(0.5, -0.25, 3.0))
 
         # An unknown face is reported by its head, the candidates the list.
-        err = failure(() -> _compile_reads(reads(a = get_input_face("left.brake"),
-                                                 b = get_output_face("att"),
-                                                 c = get_input_face(Symbol("left.brake[2]"))),
+        err = failure(() -> _compile_reads(reads(a = get_input("", "left.brake"),
+                                                 b = get_output("", "att"),
+                                                 c = get_input("", Symbol("left.brake[2]"))),
                                            sim.model.deployment.build))
         (a, b_, c) = diagnostics(err)
-        @test a.reason === :unknown_root_input && a.field === :left && a.candidates == [:left_brake]
-        @test b_.reason === :unknown_output_face && b_.field === :att &&
+        @test a.reason === :undeclared && a.declares === :input_face && a.field === :left &&
+              a.candidates == [:left_brake]
+        @test b_.reason === :undeclared && b_.declares === :output_face && b_.field === :att &&
               b_.candidates == [:att_theta, :pose, :v]
-        @test c.reason === :unknown_root_input && c.field === :left
-        d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(v = get_output_face("att.th"))))))
-        @test d isa ReadResolution && d.reason === :unknown_output_face && d.field === :att &&
+        @test c.reason === :undeclared && c.field === :left
+        d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(v = get_output("", "att.th"))))))
+        @test d isa ReadResolution && d.reason === :undeclared && d.field === :att &&
               d.candidates == [:att_theta, :pose, :v]
         # A face refuses its steps under its own name, and a head that is no
-        # identifier is the address's syntax, as on a path selector.
-        d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(v = get_output_face("att_theta.x"))))))
+        # identifier is the address's syntax, as at a primitive.
+        d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(v = get_output("", "att_theta.x"))))))
         @test d isa ReadResolution && d.reason === :no_such_field && d.field === :att_theta && d.step == ".x"
-        d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(v = get_output_face("1st.x"))))))
+        d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(v = get_output("", "1st.x"))))))
         @test d isa ReadResolution && d.reason === :leaf_syntax && d.step == "1st" && d.field === nothing
         # A headless address is parsed first too, so its syntax error is the
         # syntax's at a named contract, never the shape's, and at a bare one it
         # never reads the whole port.
         bare_root = Model(BareScale(); Δt_frame = 1//10)
-        for (read_set, model_build) in ((at("c", reads(a = get_output_face(".1"))), sim.model.deployment.build),
-                                        (reads(a = get_output_face(".1")), bare_root.deployment.build))
+        for (read_set, model_build) in ((at("c", reads(a = get_output("", ".1"))), sim.model.deployment.build),
+                                        (reads(a = get_output("", ".1")), bare_root.deployment.build))
             d = only(diagnostics(failure(() -> _compile_reads(read_set, model_build))))
             @test d isa ReadResolution && d.reason === :leaf_syntax && d.field === nothing
         end
@@ -793,7 +794,7 @@ function test_readers()
             for face in build_.structure.root_inputs
                 value = signal(sim, "", face)
                 for (name, leaf) in zip(leaf_names(typeof(value)), _leaf_values(value))
-                    add!(get_input_face(address(face, name)), leaf)
+                    add!(get_input("", address(face, name)), leaf)
                 end
             end
             got = gather_reads(_compile_reads(reads(; selectors...), build_), sim.model.exec)
@@ -899,8 +900,8 @@ function test_readers()
         init!(model, set(u = (u = 0.5,)))
         r = _compile_reads(reads(spin = get_output("plant/spin"), spin_y = get_output("plant/spin", "y"),
                                  y = get_output("plant/spin", "[2]"),
-                                 flow = get_output("plant/loop/flow"), total = get_output_face("total"),
-                                 ramp = get_output_face("ramp")), model.deployment.build)
+                                 flow = get_output("plant/loop/flow"), total = get_output("", "total"),
+                                 ramp = get_output("", "ramp")), model.deployment.build)
         v = gather_reads(r, model.exec)
         @test v.spin == SVector(1.0, 0.0) == v.spin_y && v.y === 0.0 && v.flow === 1.0 && v.ramp === 0.0
         @test v.total === signal(model, "plant/summer") === signal(model, "", :total)
@@ -923,7 +924,7 @@ function test_readers()
                                            model.deployment.build))
         (a, b_, c) = diagnostics(err)
         @test a.reason === :undeclared && a.field === :q && a.candidates == [:y]
-        @test b_.reason === :assembly_path
+        @test b_.reason === :port_shape && b_.declares === :output_face
         @test c.reason === :index_bounds && c.step == "[3]"
         # A headless address against named ports, one port or two: the shape triggers.
         named = Model(bare_world(); Δt_frame = 1//100, Δt_base = 1//100)
@@ -957,33 +958,123 @@ function test_readers()
         # At a primitive mount and at a primitive root, the bare input and output.
         held = Model(Group((; hold = BarePoseHold()); input_wires = ("pose" => "hold/u",)); Δt_frame = 1//10, Δt_base = 1//10)
         init!(held, set(u = (pose = LeafPose(SVector(0.1, 0.2, 0.3), SMatrix{2,2}(0.0, 0.0, 0.0, 0.0)),)))
-        r = _compile_reads(at("hold", reads(u = get_input_face(), v1 = get_input_face(".v[1]"), y = get_output_face(),
-                                            m12 = get_output_face("[1,2]"), m12_y = get_output_face("y[1,2]"))),
+        r = _compile_reads(at("hold", reads(u = get_input(""), v1 = get_input("", ".v[1]"), y = get_output(""),
+                                            m12 = get_output("", "[1,2]"), m12_y = get_output("", "y[1,2]"))),
                            held.deployment.build)
         v = gather_reads(r, held.exec)
         @test v.u.v === SVector(0.1, 0.2, 0.3) && v.v1 === 0.1
         @test v.y === SMatrix{2,2}(5.0, 6.0, 7.0, 8.0) && v.m12 === 7.0 === v.m12_y
+        # By path, at a bare primitive below the root, the same reads (D-517).
+        r = _compile_reads(reads(u = get_input("hold"), v1 = get_input("hold", ".v[1]"), y = get_output("hold")),
+                           held.deployment.build)
+        @test gather_reads(r, held.exec) === (u = v.u, v1 = v.v1, y = v.y)
         root = Model(BareScale(); Δt_frame = 1//10)
         init!(root, set(u = (u = 1.5,)))
-        r = _compile_reads(reads(u = get_input_face(), y = get_output_face()), root.deployment.build)
+        r = _compile_reads(reads(u = get_input(""), y = get_output("")), root.deployment.build)
         @test gather_reads(r, root.exec) === (u = 1.5, y = -3.0)
         @test signal(root, "") === -3.0
         # At an assembly, or at a primitive whose contract on that side is named,
         # the headless address is the shape's, the faces in hand.
-        diags = diagnostics(failure(() -> _compile_reads(at("plant", reads(a = get_output_face(), b = get_input_face())),
+        diags = diagnostics(failure(() -> _compile_reads(at("plant", reads(a = get_output(""), b = get_input(""))),
                                                          model.deployment.build)))
         @test [(d.reason, d.declares, d.candidates) for d in diags] ==
-              [(:port_shape, :assembly_face, [:total, :spin]), (:port_shape, :assembly_face, [:u])]
-        d = only(diagnostics(failure(() -> _compile_reads(reads(c = get_input_face()), model.deployment.build))))
-        @test (d.reason, d.declares, d.candidates) == (:port_shape, :assembly_face, [:u])
+              [(:port_shape, :output_face, [:total, :spin]), (:port_shape, :input_face, [:u])]
+        d = only(diagnostics(failure(() -> _compile_reads(reads(c = get_input("")), model.deployment.build))))
+        @test (d.reason, d.declares, d.candidates) == (:port_shape, :input_face, [:u])
         diags = [only(diagnostics(failure(() -> _compile_reads(at(mount, reads(a = selector)),
                                                                named.deployment.build))))
-                 for (mount, selector) in (("neg", get_input_face()), ("acc", get_output_face()))]
+                 for (mount, selector) in (("neg", get_input("")), ("acc", get_output("")))]
         @test [(d.reason, d.declares, d.candidates) for d in diags] ==
-              [(:port_shape, :input_face, [:u]), (:port_shape, :output_port, [:y])]
-        d = only(diagnostics(failure(() -> _compile_reads(reads(a = get_output_face()),
+              [(:port_shape, :input_port, [:u]), (:port_shape, :output_port, [:y])]
+        # By path, as under a mount: refused at an assembly and at a named contract.
+        diags = diagnostics(failure(() -> _compile_reads(reads(a = get_input("plant"), b = get_input("plant/loop")),
+                                                         model.deployment.build)))
+        @test [(d.reason, d.declares, d.path) for d in diags] ==
+              [(:port_shape, :input_face, "plant"), (:port_shape, :input_face, "plant/loop")]
+        diags = diagnostics(failure(() -> _compile_reads(reads(a = get_input("neg"), b = get_output("acc")),
+                                                         named.deployment.build)))
+        @test [(d.reason, d.declares, d.candidates) for d in diags] ==
+              [(:port_shape, :input_port, [:u]), (:port_shape, :output_port, [:y])]
+        d = only(diagnostics(failure(() -> _compile_reads(reads(a = get_output("")),
                                                           Model(Sawtooth(1.0); Δt_frame = 1//10).deployment.build))))
         @test (d.reason, d.declares, d.candidates) == (:port_shape, :output_port, [:q])
+    end
+
+    @testset "`get_input` and `get_output` read a level's inputs and outputs by path, a primitive's ports and an assembly's faces, at the root and under a mount (§14.4, §14.9, D-517)" begin
+        model = Model(wrapped_readable(); Δt_frame = 1//10, Δt_base = 1//10)
+        init!(model, at("inner", readable_condition()))
+        wrapped_build = model.deployment.build
+        read_at(read_set) = gather_reads(_compile_reads(read_set, wrapped_build), model.exec)
+        # The cells the reads land on, read at their homes: the plant's port and
+        # the root input the chain of `inner/u` lands on.
+        y, u = signal(model, "inner/plant", :y), signal(model, "", :drive)
+        @test u === 1.5
+        # An assembly's faces by its path: the output at its producer's port, the
+        # input at the root input its chain lands on.
+        @test read_at(reads(y = get_output("inner", :y), u = get_input("inner", :u))) === (y = y, u = u)
+        # The root's own faces with the empty path, and a primitive's ports by path.
+        @test read_at(reads(y = get_output("", :lift), u = get_input("", :drive))) === (y = y, u = u)
+        @test read_at(reads(y = get_output("inner/plant", :y), u = get_input("inner/plant", :u))) === (y = y, u = u)
+        # Under a mount, the same reads by the path below it, the empty path naming the mount.
+        @test read_at(at("inner", reads(y = get_output("", :y), u = get_input("", :u)))) === (y = y, u = u)
+        @test read_at(at("inner", reads(y = get_output("plant", :y), u = get_input("plant", :u)))) === (y = y, u = u)
+        # One read set holds an inner assembly's face beside a store read.
+        @test read_at(reads(q = get_state("inner/plant", :q), y = get_output("inner", :y))).y === y
+        # On a simulation and its snapshot alike, the second input through its own chain.
+        sim = Simulation(wrapped_readable(); Δt_frame = 1//10, Δt_base = 1//10)
+        init!(sim, at("inner", readable_condition()))
+        for source in (sim, latest(sim))
+            @test gather(source, get_output("inner", :y)) === signal(source, "inner", :y)
+            @test gather(source, get_input("inner", :e)) === signal(source, "", :gap)
+        end
+        # A plain miss is `:undeclared` at every level, its family the side by kind
+        # of level: a primitive's ports, an assembly's faces.
+        diags = diagnostics(failure(() -> _compile_reads(reads(a = get_input("", :nope), b = get_input("inner", :nope),
+                                                               c = get_output("inner/plant", :nope),
+                                                               d = get_output("inner", :nope)), wrapped_build)))
+        @test [(d.reason, d.declares, d.path, d.candidates) for d in diags] ==
+              [(:undeclared, :input_face, "", [:drive, :gap]), (:undeclared, :input_face, "inner", [:u, :e]),
+               (:undeclared, :output_port, "inner/plant", [:y, :power]),
+               (:undeclared, :output_face, "inner", [:y])]
+    end
+
+    @testset "a name asked on the wrong side is refused with the other read's address in hand, and a name in both contracts resolves on both sides (§14.4, D-210, D-517)" begin
+        # At an assembly root: its input face under `get_output`, its output face
+        # under `get_input`, each with no list in hand.
+        readable_build = build(readable())
+        (a, b_) = diagnostics(failure(() -> _compile_reads(reads(a = get_output("", :u), b = get_input("", :y)),
+                                                           readable_build)))
+        @test (a.reason, a.path, a.field, a.candidates, a.selector) ==
+              (:input_not_output, "", :u, Symbol[], "get_output(\"\", :u)")
+        @test (b_.reason, b_.path, b_.field, b_.candidates, b_.selector) ==
+              (:output_not_input, "", :y, Symbol[], "get_input(\"\", :y)")
+        # At a primitive under a mount, spelled as authored.
+        d = only(diagnostics(failure(() -> _compile_reads(at("plant", reads(a = get_input("", "power[1]"))),
+                                                          readable_build))))
+        @test (d.reason, d.mount, d.path, d.field, d.selector) ==
+              (:output_not_input, "plant", "plant", :power, "get_input(\"\", \"power[1]\")")
+        # A key both contracts declare is a port under `get_output` and an input
+        # under `get_input` (D-210); its other output is on the wrong side for `get_input`.
+        model = Model(fed(RootCollision(), "u"); Δt_frame = 1//10)
+        init!(model, set(u = (in = 1.5,)))
+        @test gather(model, reads(y = get_output("c", :u), u = get_input("c", :u))) === (y = 3.0, u = 1.5)
+        d = diagnostic(failure(() -> gather(model, get_input("c", :v))))
+        @test (d.reason, d.path, d.field) == (:output_not_input, "c", :v)
+    end
+
+    @testset "the store selectors still refuse an assembly, and the retired one-argument spellings fail loudly (§14.4, D-517)" begin
+        readable_build = build(readable())
+        diags = diagnostics(failure(() -> _compile_reads(reads(a = get_state("", :q), b = get_deriv("", :q),
+                                                               c = get_mode("", :phase)), readable_build)))
+        @test [(d.reason, d.path) for d in diags] == fill((:assembly_path, ""), 3)
+        # The pathless face selectors are gone with their holder types.
+        @test !any(name -> isdefined(Redstone, name),
+                   (:get_input_face, :get_output_face, :GetInputFace, :GetOutputFace))
+        # A `Symbol` alone matches no method, and a string alone is a path naming no component.
+        @test_throws MethodError get_input(:u)
+        @test_throws MethodError get_output(:y)
+        d = only(diagnostics(failure(() -> _compile_reads(reads(a = get_input("u")), readable_build))))
+        @test d isa PathResolution && d.reason === :unknown_child && d.segment == "u"
     end
     test_gather_by_hand()
 end
@@ -1000,7 +1091,7 @@ status_condition() = combine(at("plant", set(x = (q = SVector(5.0, 6.0),))), set
 # the compiled reader, so the two paths cannot drift.
 hand_reads() = reads(q = get_state("plant", :q), v = get_state("plant", "q[2]"),
                      acc = get_state("ctl", :acc), phase = get_mode("src", :phase),
-                     y = get_output("plant", :y), u = get_input_face(:u), face = get_output_face(:y))
+                     y = get_output("plant", :y), u = get_input("", :u), face = get_output("", :y))
 
 function test_gather_by_hand()
     @testset "`gather` on a source walks what the compiled reader reads, on every source (§14.4, D-488)" begin
@@ -1022,10 +1113,10 @@ function test_gather_by_hand()
         # The simulation reads its model's; a snapshot its own table, a store selector refused.
         sim = Simulation(readable(); Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim, readable_condition())
-        table = reads(y = get_output("plant", :y), u = get_input_face(:u), face = get_output_face(:y))
+        table = reads(y = get_output("plant", :y), u = get_input("", :u), face = get_output("", :y))
         @test gather(sim, hand_reads()) == gather(model, hand_reads())
         @test gather(latest(sim), table) == gather(sim, table) == (y = 0.3, u = 1.5, face = 0.3)
-        @test gather(latest(sim), get_output_face(:y)) === 0.3
+        @test gather(latest(sim), get_output("", :y)) === 0.3
         d = diagnostic(failure(() -> gather(latest(sim), get_state("plant", :q))))
         @test d isa ReadResolution && d.reason === :store_selector && d.label === nothing
         err = failure(() -> gather(latest(sim), reads(a = get_state("plant", :q), y = get_output("plant", :y))))
@@ -1074,31 +1165,41 @@ function test_gather_by_hand()
         @test_throws MethodError state(model, "plant", :q)
         @test_throws MethodError state(sim, "c", "q[2]")
     end
-    @testset "a value read takes an input's name at the cell that feeds it, and `get_output` refuses it with that cell (§14.4, D-488, D-516)" begin
+    @testset "a value read and `get_input` take an input's name at the cell that feeds it, and `get_output` refuses it naming `get_input` (§14.4, D-488, D-516, D-517)" begin
         sim = Simulation(sibling_fed(q₀ = SVector(0.4, -0.2)); Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim, set(u = (u = 1.0,)))
         for source in (sim, sim.model, latest(sim))   # a name given as a string alike
             @test signal(source, "trig", :sig) === 0.4 === signal(source, "trig", "sig")
             @test signal(source, "plant", :u) === 1.0
+            # By path, `get_input` reads the feeding port and the root input.
+            @test gather(source, get_input("trig", :sig)) === 0.4
+            @test gather(source, get_input("plant", :u)) === 1.0
         end
         # An unknown name comes with the path's names, its inputs' included.
         d = diagnostic(failure(() -> signal(sim, "trig", :nope)))
         @test (d.reason, d.candidates) == (:undeclared, [:on, :sig])
-        # `get_output` names an output port, so an input's name is refused with its feeder.
+        # `get_output` on an input's name is refused with no feeder and no list;
+        # the selector as authored is what the message turns into the
+        # `get_input` at the same address (D-517).
         d = diagnostic(failure(() -> gather(sim, get_output("trig", :sig))))
-        @test (d.reason, d.field, d.producer) == (:input_port_not_output, :sig, ("plant", :y))
+        @test (d.reason, d.path, d.field, d.candidates) == (:input_not_output, "trig", :sig, Symbol[])
+        @test d.selector == "get_output(\"trig\", :sig)"
         d = diagnostic(failure(() -> gather(sim, get_output("plant", :u))))
-        @test (d.reason, d.producer) == (:input_port_not_output, ("", :u))
+        @test (d.reason, d.path, d.field) == (:input_not_output, "plant", :u)
         d = only(diagnostics(failure(() -> _compile_reads(reads(a = get_output("trig", :sig)),
                                                           sim.model.deployment.build))))
-        @test (d.label, d.reason) == (:a, :input_port_not_output)
-        # An assembly's input face reads through its chain, and a mounted read names the feeder under its mount.
+        @test (d.label, d.reason) == (:a, :input_not_output)
+        # An assembly's input face reads through its chain, and a mounted read names
+        # the read as authored under its mount.
         wrapped = Simulation(Group((; w = sibling_fed(q₀ = SVector(0.4, -0.2))); input_wires = ("u" => "w/u",));
                              Δt_frame = 1//10, Δt_base = 1//10)
         init!(wrapped, set(u = (u = 1.0,)))
         @test signal(wrapped, "w", :u) === 1.0 && signal(wrapped, "w/trig", :sig) === 0.4
+        @test gather(wrapped, reads(u = get_input("w", :u), sig = get_input("w/trig", :sig))) === (u = 1.0, sig = 0.4)
+        @test gather(wrapped, at("w", reads(u = get_input("", :u), sig = get_input("trig", :sig)))) ===
+              (u = 1.0, sig = 0.4)
         d = only(diagnostics(failure(() -> gather(wrapped, at("w", reads(a = get_output("trig", :sig)))))))
-        @test (d.reason, d.mount, d.producer) == (:input_port_not_output, "w", ("w/plant", :y))
+        @test (d.reason, d.mount, d.path, d.selector) == (:input_not_output, "w", "w/trig", "get_output(\"trig\", :sig)")
     end
     @testset "`gather` keeps a bare store's steps, a lone read's wording and the source rule; a value read takes the bare whole (§14.4, D-437, D-438, D-488)" begin
         held_sim = Simulation(Group((; hold = BarePoseHold()); input_wires = ("pose" => "hold/u",)); Δt_frame = 1//10, Δt_base = 1//10)
@@ -1128,7 +1229,7 @@ function test_gather_by_hand()
         sim = Simulation(readable(); Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim, readable_condition())
         tap_set = taps(x = (q1 = get_state("plant", "q[1]"), q2 = get_state("plant", "q[2]")),
-                       u = (u = get_input_face(:u),), y = (y = get_output("plant", :y), face = get_output_face(:y)))
+                       u = (u = get_input("", :u),), y = (y = get_output("plant", :y), face = get_output("", :y)))
         whole = (x = (q1 = 0.3, q2 = -0.2), u = (u = 1.5,), y = (y = 0.3, face = 0.3))
         @test gather(sim, tap_set) === gather(sim.model, tap_set) === whole
         @test gather(sim, tap_set) === (x = gather(sim, tap_set.x), u = gather(sim, tap_set.u), y = gather(sim, tap_set.y))
@@ -1155,7 +1256,7 @@ function test_gather_by_hand()
         @test state(fresh, "plant") == (q = SVector(1.0, 2.0),) && state(fresh, "ctl") === (acc = 0.0,)
         @test modes(fresh, "mine") === (blown = false,) === gather(fresh, reads(blown = get_mode("mine", :blown)))
         @test signal(fresh, "plant", :y) === 1.0 && signal(fresh, "plant", :power) === 0.0
-        @test signal(fresh, "", :u) === 0.0 && gather(fresh, get_input_face(:sig)) === false
+        @test signal(fresh, "", :u) === 0.0 && gather(fresh, get_input("", :sig)) === false
         # A throw inside `init!` leaves `:built`, the state the plan applied and
         # the cells the sweep wrote before it, and every read still serves.
         failed = Simulation(status_world(); Δt_frame = 1//10, Δt_base = 1//10)

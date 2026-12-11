@@ -725,7 +725,7 @@ function test_show()
 
     @testset "Series: the snapshots' span and each column's element type (§11.2, D-476)" begin
         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
-        read_set = reads(y = get_output("c", :y), input = get_input_face(:in))
+        read_set = reads(y = get_output("c", :y), input = get_input("", :in))
         @test plain(series(sim, read_set)) ==
               join(["Series: no snapshots", "  column  eltype", "  y       Float64", "  input   Float64"], "\n")
         @test plain(series(sim, reads())) == "Series: no snapshots"          # no columns, no table

@@ -262,7 +262,7 @@ function test_log()
         init!(sim, set(u = (in = 1.0,)))
         run!(sim; t_end = 0.5)
         columns = series(sim, reads(power = get_output("c", :power), q = get_output("c", :q),
-                                    input = get_input_face(:in))).columns
+                                    input = get_input("", :in))).columns
         @test keys(columns) === (:power, :q, :input)
         @test columns.input == fill(1.0, 6)
     end
@@ -287,7 +287,7 @@ function test_log()
             d = carried(@test_throws DiagnosticError{ReadSetMisuse} series(sim, read_set))
             @test d.reason === :reserved_label && d.label === label && d.observed === GetOutput
         end
-        d = carried(@test_throws DiagnosticError{ReadSetMisuse} series(sim, at("c", reads(frame = get_output_face(:q)))))
+        d = carried(@test_throws DiagnosticError{ReadSetMisuse} series(sim, at("c", reads(frame = get_output("", :q)))))
         @test d.reason === :reserved_label && d.label === :frame
     end
 
@@ -304,7 +304,7 @@ function test_log()
         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
         init!(sim, set(u = (in = 1.0,)))
         run!(sim; t_end = 1.0)
-        mounted = series(sim, at("c", reads(h = get_output_face(:y), p = get_output_face(:power)))).columns
+        mounted = series(sim, at("c", reads(h = get_output("", :y), p = get_output("", :power)))).columns
         rooted = series(sim, reads(h = get_output("c", :y), p = get_output("c", :power))).columns
         @test mounted == rooted
         @test mounted.h == [signal(snapshot, "c", :y) for snapshot in logged(sim)]
@@ -323,10 +323,10 @@ function test_log()
         @test d isa PathResolution && d.reason === :unknown_child && d.segment == "nope"
         diags = diagnostics(failure(() -> series(sim, reads(a = get_output("c", :nope),
                                                             b = get_state("c", :q),
-                                                            c = get_output_face(:nope)))))
+                                                            c = get_output("", :nope)))))
         @test all(d -> d isa ReadResolution, diags)
         @test [d.label for d in diags] == [:a, :b, :c]
-        @test [d.reason for d in diags] == [:undeclared, :store_selector, :unknown_output_face]
+        @test [d.reason for d in diags] == [:undeclared, :store_selector, :undeclared]
         # A bare NamedTuple of selectors is the §14.2 misuse, not a MethodError.
         d = carried(@test_throws DiagnosticError{ReadSetMisuse} series(sim, (; h = get_output("c", :q))))
         @test d.reason === :not_a_read_set && d.observed <: NamedTuple
@@ -377,7 +377,7 @@ function test_log()
         series(sim, reads(q = get_output("c", :q), power = get_output("c", :power)))
         counts = specialization_counts((series, Redstone._column))
         series(sim, reads(b = get_output("c", :power), a = get_output("c", :q)))   # new labels, new order
-        series(sim, reads(input = get_input_face(:in)))           # a new entry of a seen type
+        series(sim, reads(input = get_input("", :in)))           # a new entry of a seen type
         series(sim, reads(q1 = get_output("c", "q[1]")))          # a new chain to a leaf of a seen type
         @test specialization_counts((series, Redstone._column)) == counts
     end

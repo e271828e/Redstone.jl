@@ -590,30 +590,32 @@ function diagnostics_kind_set()
                            path = "a/b", field = :q, declares = :state_field, candidates = [:x]),
             ReadResolution(label = :r, selector = "get_output(\"a/b\")", reason = :port_shape,
                            path = "a/b", declares = :output_port, candidates = [:y, :power]),
-            ReadResolution(label = :r, selector = "get_input_face()", mount = "a", reason = :port_shape,
-                           path = "a", declares = :input_face, candidates = [:p, :q]),
-            ReadResolution(label = :r, selector = "get_output_face()", mount = "a", reason = :port_shape,
-                           path = "a", declares = :assembly_face, candidates = [:out]),
+            ReadResolution(label = :r, selector = "get_input(\"\")", mount = "a", reason = :port_shape,
+                           path = "a", declares = :input_port, candidates = [:p, :q]),
+            ReadResolution(label = :r, selector = "get_output(\"\")", mount = "a", reason = :port_shape,
+                           path = "a", declares = :output_face, candidates = [:out]),
             ReadResolution(label = :r, selector = "get_deriv(\"a/b\", :q)",
                            reason = :discrete_deriv, path = "a/b", field = :q),
-            ReadResolution(label = :r, selector = "get_input_face(:q)", reason = :unknown_root_input,
-                           field = :q, candidates = [:a]),
-            ReadResolution(label = :r, selector = "get_output_face(:a)", reason = :input_face_not_output,
+            ReadResolution(label = :r, selector = "get_input(\"\", :q)", reason = :undeclared,
+                           field = :q, declares = :input_face, candidates = [:a]),
+            ReadResolution(label = :r, selector = "get_output(\"\", :a)", reason = :input_not_output,
                            field = :a),
-            ReadResolution(label = :r, selector = "get_output_face(:q)", reason = :unknown_output_face,
-                           field = :q, candidates = [:done]),
+            ReadResolution(label = :r, selector = "get_input(\"a/b\", :y)", reason = :output_not_input,
+                           path = "a/b", field = :y),
+            ReadResolution(label = :r, selector = "get_output(\"\", :q)", reason = :undeclared,
+                           field = :q, declares = :output_face, candidates = [:done]),
             # a mounted read's own (§14.9, D-277)
-            ReadResolution(label = :r, selector = "get_input_face(:q)", mount = "a", reason = :no_input_face,
-                           path = "a", field = :q, candidates = [:u]),
-            ReadResolution(label = :r, selector = "get_output_face(:q)", mount = "a", reason = :unknown_output_face,
-                           path = "a", field = :q, candidates = [:y]),
+            ReadResolution(label = :r, selector = "get_input(\"\", :q)", mount = "a", reason = :undeclared,
+                           path = "a", field = :q, declares = :input_port, candidates = [:u]),
+            ReadResolution(label = :r, selector = "get_output(\"\", :q)", mount = "a", reason = :undeclared,
+                           path = "a", field = :q, declares = :output_face, candidates = [:y]),
             ReadResolution(label = :r, selector = "get_state(\"b\", :q)", mount = "a", reason = :undeclared,
                            path = "a/b", field = :q, declares = :state_field, candidates = [:p]),
             # the leaf address's six (§14.4, D-276), each branch of its clause once
             ReadResolution(label = :r, selector = "get_output(\"a/b\", \"pose.q[\")",
                            reason = :leaf_syntax, path = "a/b", leaf = "pose.q[",
                            step = "["),
-            ReadResolution(label = :r, selector = "get_input_face(\"\")", reason = :leaf_syntax),
+            ReadResolution(label = :r, selector = "get_input(\"\", \"\")", reason = :leaf_syntax),
             ReadResolution(label = :r, selector = "get_output(\"a/b\", \"gs.q\")",
                            reason = :no_such_field, path = "a/b", field = :gs,
                            leaf = "gs.q", step = ".q", declared = GearState{Float64},
@@ -624,15 +626,15 @@ function diagnostics_kind_set()
             ReadResolution(label = :r, selector = "get_output(\"a/b\", \"terrain.h0\")",
                            reason = :opaque_leaf, path = "a/b", field = :terrain,
                            leaf = "terrain.h0", step = ".h0", declared = OffsetField{Float64}),
-            ReadResolution(label = :r, selector = "get_input_face(\"q[1]\")", reason = :not_indexable,
+            ReadResolution(label = :r, selector = "get_input(\"\", \"q[1]\")", reason = :not_indexable,
                            field = :q, leaf = "q[1]", step = "[1]", declared = Float64),
-            ReadResolution(label = :r, selector = "get_output_face(\"q[2,3]\")", reason = :index_arity,
+            ReadResolution(label = :r, selector = "get_output(\"\", \"q[2,3]\")", reason = :index_arity,
                            field = :q, leaf = "q[2,3]", step = "[2,3]",
                            declared = SVector{3,Float64}),
-            ReadResolution(label = :r, selector = "get_output_face(\"m[1,2,1]\")", reason = :index_arity,
+            ReadResolution(label = :r, selector = "get_output(\"\", \"m[1,2,1]\")", reason = :index_arity,
                            field = :m, leaf = "m[1,2,1]", step = "[1,2,1]",
                            declared = SMatrix{2,2,Float64,4}),
-            ReadResolution(label = :r, selector = "get_output_face(\"q[4]\")", reason = :index_bounds,
+            ReadResolution(label = :r, selector = "get_output(\"\", \"q[4]\")", reason = :index_bounds,
                            field = :q, leaf = "q[4]", step = "[4]",
                            declared = SVector{3,Float64}),
             TapResolution(label = :r, selector = "get_deriv(\"a/b\", :q)", reason = :tap_kind,
@@ -643,21 +645,21 @@ function diagnostics_kind_set()
                           tap = :x, path = "a/b", field = :q, declared = SVector{2,Float64}),
             TapResolution(label = :r, selector = "get_output(\"a/b\", :gs)", reason = :vector_tap,
                           tap = :y, path = "a/b", field = :gs, declared = GearState{Float64}),
-            TapResolution(label = :r, selector = "get_input_face(:gs)", reason = :vector_tap,
+            TapResolution(label = :r, selector = "get_input(\"\", :gs)", reason = :vector_tap,
                           tap = :u, field = :gs, declared = GearState{Float64}),
-            TapResolution(label = :r, selector = "get_input_face(:q)", reason = :unseedable, tap = :u,
+            TapResolution(label = :r, selector = "get_input(\"\", :q)", reason = :unseedable, tap = :u,
                           field = :q, declared = Float64,
                           pinning = [("a/b", :continuous, Pinned{Float64})]),
-            TapResolution(label = :r, selector = "get_input_face(:q)", reason = :unseedable, tap = :u,
+            TapResolution(label = :r, selector = "get_input(\"\", :q)", reason = :unseedable, tap = :u,
                           field = :q, declared = Float64,
                           pinning = [("a/b", :discrete, Float64)]),
             TapResolution(label = :r2, selector = "get_state(\"a/b\", :q)", reason = :duplicate_site,
                           tap = :x, path = "a/b", duplicate_of = :r),
-            TapResolution(label = :r, selector = "get_input_face(:u)", mount = "a", reason = :internally_wired,
+            TapResolution(label = :r, selector = "get_input(\"\", :u)", mount = "a", reason = :internally_wired,
                           tap = :u, path = "a", field = :u, producer = ("a/b", :y)),
-            TapResolution(label = :r, selector = "get_input_face(:q)", reason = :unseedable, tap = :u,
+            TapResolution(label = :r, selector = "get_input(\"\", :q)", reason = :unseedable, tap = :u,
                           field = :q, declared = Int),
-            TapResolution(label = :r, selector = "get_input_face(\"gs.h\")", reason = :unseedable,
+            TapResolution(label = :r, selector = "get_input(\"\", \"gs.h\")", reason = :unseedable,
                           tap = :u, field = :gs, leaf = "gs.h", step = ".h",
                           declared = GearState{Float64}),
             TrimProblemInvalid(field = :guess, reason = :not_a_namedtuple, observed = Int),
@@ -1056,9 +1058,9 @@ function diagnostics_kind_set()
         @test message(WireTypeMismatch(path = "a/s", face = :u, declared = Float64,
                                        producer_path = "a/r", producer_port = :y, observed = Bool)) ==
               "`a/s/u` declared Float64, fed from `a/r/y`::Bool"
-        @test message(TapResolution(label = :r, selector = "get_input_face()", mount = "p/f", tap = :u,
+        @test message(TapResolution(label = :r, selector = "get_input(\"\")", mount = "p/f", tap = :u,
                                     reason = :internally_wired, field = :u, producer = ("p/g", :y))) ==
-              "the read labeled `r` is get_input_face(), mounted at `p/f` (tap `u`), and `u` is fed " *
+              "the read labeled `r` is get_input(\"\"), mounted at `p/f` (tap `u`), and `u` is fed " *
               "by `p/g/y`, so no root input holds it — a seed goes into a root input, the one cell " *
               "nothing computes, and a face the world computes is not free (§14.10, D-516)"
         @test startswith(message(ConditionResolution(path = "p/f", field = :u, reason = :internally_wired,
@@ -1178,15 +1180,17 @@ function diagnostics_kind_set()
                                      field = :z, declares = :signal, candidates = [:y])) ==
               "the read is signal(\"p\", :z), and the signal table holds no signal `z` at `p` — " *
               "the signals there are `y` (§14.4, D-488)"
-        @test message(ReadResolution(selector = "get_output(\"c\", :u)", reason = :input_port_not_output,
-                                     path = "c", field = :u, producer = ("", :u))) ==
-              "the read is get_output(\"c\", :u), and `u` is an *input* of `c`, fed by the root " *
-              "input `u` — an input holds no signal of its own, so read the one it carries there, " *
-              "with `get_input_face(:u)` or `signal(source, \"\", :u)` (§14.4, D-488)"
-        @test endswith(message(ReadResolution(selector = "get_output(\"t\", :sig)", reason = :input_port_not_output,
-                                              path = "t", field = :sig, producer = ("a/b", :y))),
-                       "carries there, with `get_output(\"a/b\", :y)` or `signal(source, \"a/b\", :y)` " *
-                       "(§14.4, D-488)")
+        # A name asked on the wrong side names the other selector at the address
+        # as authored, its leaf and its mount kept (D-517).
+        @test message(ReadResolution(selector = "get_output(\"c\", :u)", reason = :input_not_output,
+                                     path = "c", field = :u)) ==
+              "the read is get_output(\"c\", :u), and `u` is an *input* of `c`, which `get_output` " *
+              "does not read — read it with `get_input(\"c\", :u)` (§14.4, D-517)"
+        @test message(ReadResolution(label = :a, selector = "get_input(\"t\", \"on[1]\")", mount = "w",
+                                     reason = :output_not_input, path = "w/t", field = :on)) ==
+              "the read labeled `a` is get_input(\"t\", \"on[1]\"), mounted at `w`, and `on` is an " *
+              "*output* of `w/t`, which `get_input` does not read — read it with " *
+              "`get_output(\"t\", \"on[1]\")` (§14.4, D-517)"
         # A headless `signal`: the table's names at a primitive, or none declared.
         @test message(ReadResolution(selector = "signal(\"\")", reason = :port_shape, path = "",
                                      declares = :signal, candidates = [:power, :u, :y])) ==
@@ -1215,14 +1219,31 @@ function diagnostics_kind_set()
         @test message(ReadSetMisuse(observed = Taps, reason = :tap_set)) ==
               "a tap set is three read sets, not one — `series` takes its `u` or `y` list, as in " *
               "series(sim, tap_set.y), and the log keeps no state for its `x` list (§11.2, §14.10)"
-        # At a primitive root the input port is a root input, itself a signal.
-        @test message(ReadResolution(selector = "get_output(\"\", :δe)", reason = :input_port_not_output,
-                                     path = "", field = :δe, producer = ("", :δe))) ==
-              "the read is get_output(\"\", :δe), and `δe` is a root input of the root component, " *
-              "which `get_output` does not read — read it with `get_input_face(:δe)` or " *
-              "`signal(source, \"\", :δe)` (§14.4, D-488)"
-        @test occursin("fed by `a/b/y`", message(ReadResolution(selector = "s", reason = :input_port_not_output,
-                                                                 path = "c", field = :u, producer = ("a/b", :y))))
+        # At a primitive root the input is a root input, read with the empty path.
+        @test message(ReadResolution(selector = "get_output(\"\", :δe)", reason = :input_not_output,
+                                     path = "", field = :δe)) ==
+              "the read is get_output(\"\", :δe), and `δe` is an *input* of the root component, " *
+              "which `get_output` does not read — read it with `get_input(\"\", :δe)` (§14.4, D-517)"
+        # A store selector at an assembly names the table selectors (D-517).
+        @test message(ReadResolution(selector = "get_state(\"a\", :x)", reason = :assembly_path, path = "a")) ==
+              "the read is get_state(\"a\", :x), and `a` is an assembly, which holds no store — a " *
+              "store selector reads what a primitive keeps to itself, and a level's inputs and " *
+              "outputs are read with `get_input` and `get_output` (§14.4, D-517)"
+        # A missed name is undeclared in the family of its side and kind of level.
+        @test message(ReadResolution(selector = "get_input(\"a\", :q)", reason = :undeclared,
+                                     path = "a", field = :q, declares = :input_port, candidates = [:u])) ==
+              "the read is get_input(\"a\", :q), and `a` declares no input port `q` — its input port " *
+              "names are `u` (§14.4)"
+        @test message(ReadResolution(selector = "get_output(\"\", :q)", mount = "m", reason = :undeclared,
+                                     path = "m", field = :q, declares = :output_face, candidates = [:y])) ==
+              "the read is get_output(\"\", :q), mounted at `m`, and `m` declares no output face `q` — its " *
+              "output face names are `y` (§14.4)"
+        @test occursin("the root component declares no input face `q`",
+                       message(ReadResolution(selector = "get_input(\"\", :q)", reason = :undeclared,
+                                              field = :q, declares = :input_face, candidates = [:u])))
+        @test occursin("the address names no input port, which only a bare contract leaves out",
+                       message(ReadResolution(selector = "get_input(\"p\")", reason = :port_shape,
+                                              path = "p", declares = :input_port, candidates = [:a, :b])))
         @test startswith(message(ReadResolution(selector = "get_deriv(\"p\", :q)", reason = :deriv_at_rest)),
                          "the read is get_deriv(\"p\", :q), and it is `get_deriv` on a model or a simulation at rest")
         @test message(ReadResolution(label = :a, selector = "get_output(\"p\")", reason = :port_shape,
@@ -1230,10 +1251,10 @@ function diagnostics_kind_set()
               "the read labeled `a` is get_output(\"p\"), and the address names no output port, " *
               "which only a bare contract leaves out, and `p`'s are named, `y`, `power`; name the " *
               "port at the head of the address (§14.4, D-437)"
-        @test message(ReadResolution(label = :a, selector = "get_output_face()", mount = "p",
-                                     reason = :port_shape, path = "p", declares = :assembly_face,
+        @test message(ReadResolution(label = :a, selector = "get_output(\"\")", mount = "p",
+                                     reason = :port_shape, path = "p", declares = :output_face,
                                      candidates = [:out])) ==
-              "the read labeled `a` is get_output_face(), mounted at `p`, and the address names no face, " *
+              "the read labeled `a` is get_output(\"\"), mounted at `p`, and the address names no output face, " *
               "which only a primitive's bare contract leaves out, and `p` is an assembly, whose " *
               "faces are named — they are `out`; name the face at the head of the address (§14.9, D-437)"
         @test message(ConditionResolution(path = "a/b", store = :x, field = nothing,
@@ -1253,10 +1274,13 @@ function diagnostics_kind_set()
               "the bare `u` payload at `bp` names the face `u` of a primitive's bare `u_types`, " *
               "and `bp` is an assembly, whose input faces are named — they are `a`; name the " *
               "faces it sets, `set(; u = (face = …,))` (§14.2, D-437) [at(\"bp\") → set(u)]"
+        @test occursin("`u` is an input port",
+                       message(ConditionResolution(path = "a/b", store = :x, field = :u, reason = :undeclared_field,
+                                                   candidates = [:q], role = :input_port, origin = "set")))
         # A face name renders in backticks as spelled, never shell-quoted.
-        @test occursin("`thr[2]` is no root input face",
-                       message(ReadResolution(label = :a, selector = "get_input_face(\"thr[2]\")",
-                                              reason = :unknown_root_input,
+        @test occursin("declares no input face `thr[2]`",
+                       message(ReadResolution(label = :a, selector = "get_input(\"\", \"thr[2]\")",
+                                              reason = :undeclared, declares = :input_face,
                                               field = Symbol("thr[2]"), candidates = [:thr])))
         @test message(ConditionNodeMisuse(observed = Nothing, reason = :set_payload, payload = :u)) ==
               "`set`'s `u` payload is `nothing`, which sets nothing — omit the keyword, or give " *
@@ -1521,13 +1545,13 @@ function diagnostics_kind_set()
                                  "and index steps, one tap per scalar (§14.10, D-276)")
         # A seeded tap steps into a struct as a `y` tap does, so its remedy is
         # the same (§14.10).
-        rendered = message(TapResolution(label = :r, selector = "get_input_face(:pose)",
+        rendered = message(TapResolution(label = :r, selector = "get_input(\"\", :pose)",
                                          reason = :vector_tap, tap = :u, field = :pose, declared = Pose3))
         @test endswith(rendered, "— a tap is one scalar, so step to a scalar field with `.name` " *
                                  "and index steps, one tap per scalar (§14.10, D-276)")
         # A leaf that does not follow the scalar names the part that keeps its
         # type, or the root input's whole type, and a real of another type its own.
-        rendered = message(TapResolution(label = :r, selector = "get_input_face(\"in.c\")",
+        rendered = message(TapResolution(label = :r, selector = "get_input(\"\", \"in.c\")",
                                          reason = :unseedable, tap = :u, field = :in, leaf = "in.c",
                                          step = ".c", declared = FixedField{Float64}))
         @test occursin("FixedField{Float64}` fixes the type of `.c`, which stays as declared at the " *
@@ -1535,26 +1559,26 @@ function diagnostics_kind_set()
                        "parameter carries to the scalar (§14.10)", rendered)
         # A slot fixed inside a tuple names the struct that holds the tuple and
         # every step from it.
-        rendered = message(TapResolution(label = :r, selector = "get_input_face(\"in.t[2]\")",
+        rendered = message(TapResolution(label = :r, selector = "get_input(\"\", \"in.t[2]\")",
                                          reason = :unseedable, tap = :u, field = :in, leaf = "in.t[2]",
                                          step = ".t[2]", declared = FixedInside{Float64}))
         @test occursin("FixedInside{Float64}` fixes the type of `.t[2]`, which stays as declared at the " *
                        "seeded scalar, so it takes no seed — a seed enters a `Float64` leaf a type " *
                        "parameter carries to the scalar (§14.10)", rendered)
-        rendered = message(TapResolution(label = :r, selector = "get_input_face(\"in.x\")",
+        rendered = message(TapResolution(label = :r, selector = "get_input(\"\", \"in.x\")",
                                          reason = :unseedable, tap = :u, field = :in, leaf = "in.x",
                                          declared = UnitFV))
         @test occursin("UnitFV` fixes the type of root input `in`, which stays as declared at the " *
                        "seeded scalar, so no leaf of it takes a seed — a seed enters a `Float64` leaf " *
                        "a type parameter carries to the scalar (§14.10)", rendered)
-        rendered = message(TapResolution(label = :r, selector = "get_input_face(\"in.s\")",
+        rendered = message(TapResolution(label = :r, selector = "get_input(\"\", \"in.s\")",
                                          reason = :unseedable, tap = :u, field = :in, leaf = "in.s",
                                          declared = Float32))
         @test endswith(rendered, "the leaf it names is declared Float32, which no seed enters — a seed " *
                                  "is a `Float64` direction written into one slot, and only a `Float64` " *
                                  "leaf that follows the scalar takes one (§14.10)")
         # A tuple takes an index step, one index (§14.4).
-        rendered = message(ReadResolution(label = :r, selector = "get_output_face(\"t[1,1]\")",
+        rendered = message(ReadResolution(label = :r, selector = "get_output(\"\", \"t[1,1]\")",
                                           reason = :index_arity, field = :t, leaf = "t[1,1]",
                                           step = "[1,1]", declared = Tuple{Float64,Float64}))
         @test endswith(rendered, "`[1,1]` gives two indices to `Tuple{Float64, Float64}`, which takes one (§14.4, D-276)")
@@ -1581,7 +1605,7 @@ function diagnostics_kind_set()
                        "(§14.4, §14.7)")
         # A read set's misuse lists the six selectors (§14.4, D-490).
         @test endswith(message(ReadSetMisuse(observed = Int, reason = :not_a_selector, label = :r)),
-                       "get_state / get_deriv / get_mode / get_output / get_input_face / get_output_face (§14.4)")
+                       "get_state / get_deriv / get_mode / get_input / get_output (§14.4)")
         # A mode's refusal names the output port as its one way into the log (D-490).
         @test message(ReadResolution(label = :p, selector = "get_mode(\"p\", :phase)",
                                      reason = :store_selector, path = "p", field = :phase,
@@ -1595,6 +1619,18 @@ function diagnostics_kind_set()
         rendered = message(TapResolution(label = :r, selector = "get_deriv(\"a/b\", :q)",
                                          reason = :tap_kind, tap = :x, path = "a/b", list = :x))
         @test occursin(" (tap `x`)", rendered)
+        # Each list names what it takes, and a binding's reads what they may hold,
+        # in the family's own names (D-517).
+        @test endswith(message(TapResolution(label = :r, selector = "get_output(\"\", :y)", reason = :tap_kind,
+                                             tap = :y, path = "", list = :u)),
+                       "sits in the tap list `u`, which takes `get_input` alone — membership is closed " *
+                       "per list (§14.10, D-272)")
+        @test occursin("which takes `get_output` alone",
+                       message(TapResolution(label = :r, selector = "get_input(\"\", :u)", reason = :tap_kind,
+                                             tap = :u, path = "", list = :y)))
+        @test endswith(message(BindingContractMismatch(binding = "B", reason = :reads_not_selectors,
+                                                       observed = Float64)),
+                       "must be read selectors — get_input or get_output (§14.4) — got Float64")
 
         # The forgotten import (§8.1, D-246) states its fix as the line to paste,
         # spelled for exactly the names the module shadowed.

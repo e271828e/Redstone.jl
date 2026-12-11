@@ -126,7 +126,7 @@ the order `(V, γ, θ, q, h)`, the two inputs `(δe, δt)`, and the outputs
 longitudinal_taps() = taps(
     x = (V = get_state("", :V), γ = get_state("", :γ), θ = get_state("", :θ),
          q = get_state("", :q), h = get_state("", :h)),
-    u = (δe = get_input_face(:δe), δt = get_input_face(:δt)),
+    u = (δe = get_input("", :δe), δt = get_input("", :δt)),
     y = (h = get_output("", :h), V = get_output("", :V)))
 
 """

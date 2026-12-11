@@ -7,7 +7,7 @@
 
 using Redstone, ForwardDiff, LinearAlgebra, Printf
 using Redstone: AbstractComponent, Group, Model, init!, frame!, state, signal, set, at, combine,
-                linearize, taps, get_state, get_input_face
+                linearize, taps, get_state, get_input
 import Redstone: x_init, s_init, u_types, y_types, y_state, y_feedthrough, x_deriv
 
 # --- the components ---------------------------------------------------------------
@@ -81,7 +81,7 @@ fd = hcat((fly(1.0 + h, 0.0, 0.5) - fly(1.0 - h, 0.0, 0.5)) / 2h,
 # --- 2. one period: the discretized plant -----------------------------------------
 
 println("\n== 2. one period: the discretized plant")
-tap_set = taps(x = (θ = get_state("c", :θ), ω = get_state("c", :ω)), u = (τ = get_input_face(:τ),))
+tap_set = taps(x = (θ = get_state("c", :θ), ω = get_state("c", :ω)), u = (τ = get_input("", :τ),))
 
 function one_period(θ, ω, τ)
     model = Model(open_loop(), D; Δt_frame = 1//50)

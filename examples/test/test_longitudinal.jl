@@ -48,7 +48,7 @@ end
 # integral term `u_int`, the reference in and the pitch angle out.
 pitch_hold_taps() = taps(x = (V = get_state("plant", :V), γ = get_state("plant", :γ), θ = get_state("plant", :θ),
                               q = get_state("plant", :q), u_int = get_state("θ_ctl", :u_int)),
-                         u = (θ_ref = get_input_face(:θ_ref),), y = (θ = get_output("plant", :θ),))
+                         u = (θ_ref = get_input("", :θ_ref),), y = (θ = get_output("plant", :θ),))
 
 # Chapter 4's hand-built loop: the aircraft's `A` and `b` from elevator to its states `(V, γ, θ, q)`,
 # the row `c` that reads `θ`, and the gains of `pitch_hold`.
@@ -142,7 +142,7 @@ end
 design_taps() = taps(x = (V = get_state("plant", :V), γ = get_state("plant", :γ), θ = get_state("plant", :θ),
                           q = get_state("plant", :q), h = get_state("plant", :h),
                           q_δe = get_state("lqr", "[1]"), q_δt = get_state("lqr", "[2]")),
-                     u = (h_ref = get_input_face(:h_ref), V_ref = get_input_face(:V_ref)),
+                     u = (h_ref = get_input("", :h_ref), V_ref = get_input("", :V_ref)),
                      y = (h = get_output("plant", :h), V = get_output("plant", :V)))
 
 # Chapter 9's model, or `model` in its place, flown from the trim under `mode` from the outset, the
@@ -344,7 +344,7 @@ end
     @testset "chapter 4: the continuous pitch hold linearizes with unit DC gain, the discrete one refuses (§14.10, D-272)" begin
         loop_taps = taps(x = (V = get_state("plant", :V), γ = get_state("plant", :γ), θ = get_state("plant", :θ),
                               q = get_state("plant", :q), u_int = get_state("θ_ctl", :u_int)),
-                         u = (θ_ref = get_input_face(:θ_ref),), y = (θ = get_output("plant", :θ),))
+                         u = (θ_ref = get_input("", :θ_ref),), y = (θ = get_output("plant", :θ),))
         closed = linearize(pitch_hold_at_trim(solution), loop_taps)
         # The probe's eigenvalues: -2.047 ± 8.064im, -1.392, -0.642 and -0.052.
         λs = eigvals(closed.A)
@@ -600,7 +600,7 @@ end
     @testset "chapter 6: the pilot's staged commands and the engage land on their ticks (§11.3)" begin
         # Snapshot k + 1 is the frame top t = k h, and a write staged at t applies from the frame
         # after it, so the pull shows at snapshot 2002, its release at 2802 and the engage at 12002.
-        staged = series(hand, reads(δe = get_input_face("δe_pilot"), engage = get_input_face("engage")))
+        staged = series(hand, reads(δe = get_input("", "δe_pilot"), engage = get_input("", "engage")))
         @test findfirst(!=(solution.δe), staged.δe) == 2002
         @test findfirst(==(solution.δe), staged.δe[2002:end]) + 2001 == 2802
         @test findfirst(identity, staged.engage) == 12002
@@ -636,7 +636,7 @@ end
         # The switches act at the same tick, where the selected elevator command first leaves the
         # pilot's.
         times = logged_times(hand)
-        δe_pilot = series(hand, reads(δe = get_input_face("δe_pilot"))).δe
+        δe_pilot = series(hand, reads(δe = get_input("", "δe_pilot"))).δe
         handover = findfirst(k -> times[k] > 29.9 && δe_selected[k] != δe_pilot[k], eachindex(times))
         @test times[handover] == 30.2
         # Until the latch publishes, each controller computes exactly what it computes in the same
@@ -705,7 +705,7 @@ end
         # publishes thin to 65 538.
         @test length(logged_times(flight)) == 65538
         @test logged_times(flight)[end] == record.t
-        h_refs = series(flight, reads(h_ref = get_input_face("h_ref"))).h_ref
+        h_refs = series(flight, reads(h_ref = get_input("", "h_ref"))).h_ref
         # The last staged reference, read back: the probe's -0.04999999989 m, 1000 m less 6667 writes.
         @test h_refs[end] ≈ -0.05 atol = 1e-6
         # The probe's largest tracking error over [160 s, the last second): 0.246 m.
@@ -763,7 +763,7 @@ end
         aircraft, _ = trimmed_aircraft()
         permuted = linearize(aircraft, taps(x = (h = get_state("", :h), q = get_state("", :q), θ = get_state("", :θ),
                                                  γ = get_state("", :γ), V = get_state("", :V)),
-                                            u = (δt = get_input_face(:δt), δe = get_input_face(:δe)),
+                                            u = (δt = get_input("", :δt), δe = get_input("", :δe)),
                                             y = (V = get_output("", :V), h = get_output("", :h))))
         moved = lqr_gains(permuted)
         # The probe's largest difference: 3.2e-14.
@@ -796,7 +796,7 @@ end
         # Labels of other names are refused by `lqr_gains`, whose default weights name them.
         renamed = linearize(aircraft, taps(x = (V = get_state("", :V), γ = get_state("", :γ), θ = get_state("", :θ),
                                                 q = get_state("", :q), alt = get_state("", :h)),
-                                           u = (δe = get_input_face(:δe), δt = get_input_face(:δt)),
+                                           u = (δe = get_input("", :δe), δt = get_input("", :δt)),
                                            y = (h = get_output("", :h), V = get_output("", :V))))
         @test_throws ArgumentError RedstoneExamples.tracker(renamed)
     end
@@ -926,7 +926,7 @@ end
         changes = [(times[k], latched[k]) for k in 2:length(times) if latched[k] != latched[k - 1]]
         @test changes == [(30.2, CASCADE), (65.2, TRACKER), (120.2, CASCADE), (150.2, TRACKER), (180.2, MANUAL)]
         selected = logged_face(tour, "selection", :δe)
-        δe_pilot = series(tour, reads(δe = get_input_face("δe_pilot"))).δe
+        δe_pilot = series(tour, reads(δe = get_input("", "δe_pilot"))).δe
         @test selected[window(tour, 0, 30.2)] == δe_pilot[window(tour, 0, 30.2)]
         @test selected[window(tour, 30.2, 65.2)] == logged_face(tour, "cascade", :δe)[window(tour, 30.2, 65.2)]
         @test selected[window(tour, 65.2, 120.2)] == logged_face(tour, "tracker", :δe)[window(tour, 65.2, 120.2)]

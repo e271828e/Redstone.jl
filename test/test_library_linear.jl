@@ -89,16 +89,16 @@ function test_library_linear()
         init!(sim, set(u = (in = SVector(1.0, -1.0),)))
         step!(sim; t_plus = 0.3)
         linearization = linearize(sim, taps(x = (q1 = get_state("c", "[1]"), q2 = get_state("c", "[2]")),
-                                            u = (in1 = get_input_face("in[1]"), in2 = get_input_face("in[2]")),
-                                            y = (out1 = get_output_face("out[1]"), out2 = get_output_face("out[2]"))))
+                                            u = (in1 = get_input("", "in[1]"), in2 = get_input("", "in[2]")),
+                                            y = (out1 = get_output("", "out[1]"), out2 = get_output("", "out[2]"))))
         @test isapprox(linearization.A, [-1 0.5; 0 -2]; atol = 1e-12)
         @test isapprox(linearization.B, [1 0.5; 0 1]; atol = 1e-12)
         @test isapprox(linearization.C, [1 2; 0 1]; atol = 1e-12)
         @test isapprox(linearization.D, zeros(2, 2); atol = 1e-12)
         # The bare state's headless `"[1]"` is its field `x` stepped, the one site (D-438).
         headed = linearize(sim, taps(x = (q1 = get_state("c", "x[1]"), q2 = get_state("c", "x[2]")),
-                                     u = (in1 = get_input_face("in[1]"), in2 = get_input_face("in[2]")),
-                                     y = (out1 = get_output_face("out[1]"), out2 = get_output_face("out[2]"))))
+                                     u = (in1 = get_input("", "in[1]"), in2 = get_input("", "in[2]")),
+                                     y = (out1 = get_output("", "out[1]"), out2 = get_output("", "out[2]"))))
         @test (headed.A, headed.B, headed.C, headed.D) ==
               (linearization.A, linearization.B, linearization.C, linearization.D)
         # The state is an `SVector` at every size, so a scalar system's tap
@@ -106,7 +106,7 @@ function test_library_linear()
         scalar_sim = Simulation(fed(StateSpace(A = [-2.0;;], B = [3.0;;], C = [1.0;;])); Δt_frame = 1//100)
         init!(scalar_sim, set(u = (in = 0.0,)))
         scalar_linearization = linearize(scalar_sim, taps(x = (q = get_state("c", "[1]"),),
-                                                          u = (in = get_input_face(:in),)))
+                                                          u = (in = get_input("", :in),)))
         @test isapprox(scalar_linearization.A, [-2.0;;]; atol = 1e-12)
         @test isapprox(scalar_linearization.B, [3.0;;]; atol = 1e-12)
         # The ports are scalars one wide and `SVector`s wider, by the matrix shapes.
@@ -171,8 +171,8 @@ function test_library_linear()
     @testset "the lead-lag and the second-order system linearize to their transfer functions (§14.10, D-313)" begin
         sim = Simulation(linear_root_model(lead_lag()); Δt_frame = 1//100)
         init!(sim, set(u = (in = 0.0,)))
-        linearization = linearize(sim, taps(x = (q = get_state("c", "[1]"),), u = (in = get_input_face(:in),),
-                                            y = (out = get_output_face(:out),)))
+        linearization = linearize(sim, taps(x = (q = get_state("c", "[1]"),), u = (in = get_input("", :in),),
+                                            y = (out = get_output("", :out),)))
         @test isapprox(linearization.A, [-5.0;;]; atol = 1e-12)
         @test isapprox(linearization.B, [1.0;;]; atol = 1e-12)
         @test isapprox(linearization.C, [-3.0;;]; atol = 1e-12)
@@ -180,7 +180,7 @@ function test_library_linear()
         second_sim = Simulation(linear_root_model(second_order()); Δt_frame = 1//100)
         init!(second_sim, set(u = (in = 0.0,)))
         (; A, B, C, D) = linearize(second_sim, taps(x = (q1 = get_state("c", "[1]"), q2 = get_state("c", "[2]")),
-                                                    u = (in = get_input_face(:in),), y = (out = get_output_face(:out),)))
+                                                    u = (in = get_input("", :in),), y = (out = get_output("", :out),)))
         for s in (0, im, 2im, 1 + 3im)
             H = (C * ((s * I - A) \ B) + D)[1]
             @test abs(H - 4 / (s^2 + 1.2s + 4)) < 1e-12

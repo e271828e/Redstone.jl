@@ -12,7 +12,7 @@ module RedstoneExamples
 using Redstone
 import Redstone: AbstractComponent, StateEvent, x_init, m_init, s_init, u_types, y_types, y_state, y_feedthrough, x_deriv,
     state_events, set, at, combine, TrimProblem, reads, get_state, get_deriv,
-    get_input_face, get_output, taps, Absolute, Relative, Group, input_passthrough
+    get_input, get_output, taps, Absolute, Relative, Group, input_passthrough
 import Redstone.Library: Constant, StopRequest, GaussianWhiteNoise, Fn, Pack, Unpack, Switch, Select, UnitDelay,
     RateLimiter, FirstOrderLag, PID, DiscretePID, DiscreteLQRTracker
 using StaticArrays: SMatrix, SVector

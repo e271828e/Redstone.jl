@@ -44,20 +44,20 @@ quantities make up `x`, `u` and `y`, and in what order. That is the
 [selectors](@ref g-selector).
 
 - `x` lists states, each selected with [`get_state`](@ref).
-- `u` lists [root inputs](@ref g-root-input), selected with
-  [`get_input_face`](@ref).
+- `u` lists [root inputs](@ref g-root-input), each selected with
+  [`get_input`](@ref) and the empty path, which names the root.
 - `y` lists outputs, selected with [`get_output`](@ref).
 
 The labels name the rows and the columns of the four matrices. A state or an
 input that you leave out stays fixed at the operating point.
 
 ```@example linearize
-import Redstone: taps, get_state, get_input_face, get_output
+import Redstone: taps, get_state, get_input, get_output
 
 longitudinal_taps() = taps(
     x = (V = get_state("", :V), γ = get_state("", :γ), θ = get_state("", :θ),
          q = get_state("", :q), h = get_state("", :h)),
-    u = (δe = get_input_face(:δe), δt = get_input_face(:δt)),
+    u = (δe = get_input("", :δe), δt = get_input("", :δt)),
     y = (h = get_output("", :h), V = get_output("", :V)))
 ```
 

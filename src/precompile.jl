@@ -61,7 +61,7 @@ function workload()
         tolerances = (q̇₂ = 1e-9,)); baseline = set(u = (disturbance = 0.0,)))
     linearize(trim_sim, taps(
         x = (q₁ = get_state("plant", "[1]"), q₂ = get_state("plant", "[2]")),
-        u = (d = get_input_face(:disturbance),), y = (y = get_output("plant"),)))
+        u = (d = get_input("", :disturbance),), y = (y = get_output("plant"),)))
     nothing
 end
 

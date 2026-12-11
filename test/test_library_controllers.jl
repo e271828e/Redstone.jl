@@ -50,7 +50,7 @@ function pid_linearization(model, inputs)
     init!(sim, set(u = inputs))
     real_names = filter(!=(:saturation), keys(inputs))
     linearize(sim, taps(x = (u_int = get_state("controller", :u_int), yf = get_state("controller", :yf)),
-                        u = NamedTuple{real_names}(map(get_input_face, real_names)), y = (u = get_output_face(:u),)))
+                        u = NamedTuple{real_names}(map(name -> get_input("", name), real_names)), y = (u = get_output("", :u),)))
 end
 
 # A tracking PID whose `v` is a memoryless clamp of its own `u`, the clamp also
@@ -334,7 +334,7 @@ plant_state(model, t_end) = last(loop_samples(sim -> state(sim, "plant"), model,
 function tracker_linearization(controller, state_taps)
     sim = Simulation(tracker_loop(controller; stepped = false); Δt_frame = 1//100)
     init!(sim, set(u = (z_ref = SVector(0.0, 0.0),)))
-    linearize(sim, taps(x = state_taps, u = (z_ref1 = get_input_face("z_ref[1]"), z_ref2 = get_input_face("z_ref[2]"))))
+    linearize(sim, taps(x = state_taps, u = (z_ref1 = get_input("", "z_ref[1]"), z_ref2 = get_input("", "z_ref[2]"))))
 end
 
 # A tracker whose input `name`, `z_ref` or `v`, is a memoryless function of its
@@ -514,10 +514,10 @@ function test_library_controllers()
             @test build(model; activations = (Float64, LinearizeDual)) isa Build
             sim = Simulation(model; Δt_frame = 1//100)
             init!(sim, set(u = inputs))
-            real_inputs = tracking ? (r = get_input_face(:r), y = get_input_face(:y), v = get_input_face(:v)) :
-                                     (r = get_input_face(:r), y = get_input_face(:y))
+            real_inputs = tracking ? (r = get_input("", :r), y = get_input("", :y), v = get_input("", :v)) :
+                                     (r = get_input("", :r), y = get_input("", :y))
             linearization = linearize(sim, taps(x = (u_int = get_state("controller", :u_int), yf = get_state("controller", :yf)),
-                                                u = real_inputs, y = (u = get_output_face(:u),)))
+                                                u = real_inputs, y = (u = get_output("", :u),)))
             @test isapprox(linearization.A, expected.A; atol = 1e-12)
             @test isapprox(linearization.B, expected.B; atol = 1e-12)
             @test isapprox(linearization.C, expected.C; atol = 1e-12)
@@ -642,8 +642,8 @@ function test_library_controllers()
             @test build(model; activations = (Float64, LinearizeDual)) isa Build
             sim = Simulation(model; Δt_frame = 1//100)
             init!(sim, set(u = (r = 0.0, y = 0.0)))
-            linearization = linearize(sim, taps(x = state_taps, u = (r = get_input_face(:r), y = get_input_face(:y)),
-                                                y = (u = get_output_face(:u),)))
+            linearization = linearize(sim, taps(x = state_taps, u = (r = get_input("", :r), y = get_input("", :y)),
+                                                y = (u = get_output("", :u),)))
             @test isapprox(linearization.A, plain_matrices.A; atol = 1e-12)
             @test isapprox(linearization.B, plain_matrices.B; atol = 1e-12)
             @test isapprox(linearization.C, plain_matrices.C; atol = 1e-12)

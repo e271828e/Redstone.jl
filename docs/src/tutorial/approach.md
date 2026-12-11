@@ -216,11 +216,11 @@ frame top after it, with the aircraft below the ground.
 ## The descent
 
 ```@example approach
-import Redstone: series, reads, get_output, get_input_face
+import Redstone: series, reads, get_output, get_input
 using CairoMakie
 
 descent = series(flight, reads(h = get_output("vehicle/plant", :h), γ = get_output("vehicle/plant", :γ),
-                               h_ref = get_input_face("h_ref")))
+                               h_ref = get_input("", "h_ref")))
 fig = Figure()
 ax_h = Axis(fig[1, 1]; ylabel = "h (m)")
 ax_γ = Axis(fig[2, 1]; ylabel = "γ (rad)", xlabel = "t (s)")

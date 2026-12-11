@@ -125,12 +125,12 @@ computed below needs the inverse of `A`. The one input is the reference, and
 the one output is the pitch angle.
 
 ```@example loop
-import Redstone: linearize, labeled, taps, get_state, get_input_face, get_output
+import Redstone: linearize, labeled, taps, get_state, get_input, get_output
 import ComponentArrays
 
 loop_taps = taps(x = (V = get_state("plant", :V), γ = get_state("plant", :γ), θ = get_state("plant", :θ),
                       q = get_state("plant", :q), u_int = get_state("θ_ctl", :u_int)),
-                 u = (θ_ref = get_input_face(:θ_ref),),
+                 u = (θ_ref = get_input("", :θ_ref),),
                  y = (θ = get_output("plant", :θ),))
 closed = labeled(linearize(loop, loop_taps))
 ```

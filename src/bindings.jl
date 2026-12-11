@@ -145,11 +145,11 @@ end
 # here is §11.6's shape check on the enumeration. The resolver runs for a table
 # source at the root, so a store selector is refused by source, and the
 # compiled `Reader` runs over a snapshot's store (dataplane.jl's
-# `gather_reads`). `get_output` is an inspection read of a primitive's own port
-# — deep paths, zero promises, free access, right for looking at *this* build —
-# and `get_output_face` an integration read: a root-exported output face, named,
-# curated, meaning-stable under substitution (§11.2). `get_input_face` reads a root
-# input back, the source cell it is.
+# `gather_reads`). `get_output` with a path is an inspection read — deep paths,
+# zero promises, free access, right for looking at *this* build — and with the
+# empty path an integration read: a root-exported output face, named, curated,
+# meaning-stable under substitution (§11.2, D-517). `get_input("", …)` reads a
+# root input back, the source cell it is.
 
 """
 Check one attachment's `reads` against its contract and compile them —

@@ -127,7 +127,7 @@ it names the same way. Each one below takes the labels of the vector it
 carries, so a wire names its label, as in `"x_pack/V"`.
 
 ```@example tracker
-import Redstone: Group, init!, combine, at, taps, get_state, get_input_face, get_output
+import Redstone: Group, init!, combine, at, taps, get_state, get_input, get_output
 import Redstone.Library: LQRTracker, Pack, Unpack
 
 function design_loop(linearization)
@@ -155,7 +155,7 @@ init!(loop, combine(set(u = (h_ref = 1000.0, V_ref = 50.0)), at("plant", set(x =
 closed = linearize(loop, taps(x = (V = get_state("plant", :V), γ = get_state("plant", :γ), θ = get_state("plant", :θ),
                                    q = get_state("plant", :q), h = get_state("plant", :h),
                                    q_δe = get_state("lqr", "[1]"), q_δt = get_state("lqr", "[2]")),
-                              u = (h_ref = get_input_face(:h_ref), V_ref = get_input_face(:V_ref)),
+                              u = (h_ref = get_input("", :h_ref), V_ref = get_input("", :V_ref)),
                               y = (h = get_output("plant", :h), V = get_output("plant", :V))))
 ```
 

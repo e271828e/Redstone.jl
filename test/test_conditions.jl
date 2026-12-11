@@ -202,6 +202,10 @@ function conditions_algebra()
         d = only(diagnostics(failure(() -> resolve_condition(at("plant", set(x = (y = 1.0,))),
                                                  build(tri())))))
         @test d.reason === :undeclared_field && d.field === :y && d.role === :output_port
+        # An input port named in a store is told by its side, as a port (D-517's vocabulary).
+        d = only(diagnostics(failure(() -> resolve_condition(at("plant", set(x = (u = 1.0,))),
+                                                 build(tri())))))
+        @test d.reason === :undeclared_field && d.field === :u && d.role === :input_port
         d = only(diagnostics(failure(() -> resolve_condition(at("sm", set(s = (tmp = 1.0,))),
                                                  build(scratchy())))))
         @test d.reason === :undeclared_field && d.field === :tmp && d.role === :workspace
@@ -833,7 +837,7 @@ end
 # What one home holds, on each way's model.
 held_landed(models, home::Symbol) = map(model -> held_home(model, home), models)
 held_home(model::Model{T}, home::Symbol) where {T} =
-    home === :u ? gather_reads(_compile_reads(reads(k = get_input_face(:in)), model.deployment.build, T),
+    home === :u ? gather_reads(_compile_reads(reads(k = get_input("", :in)), model.deployment.build, T),
                                model.exec).k :
     home === :x ? state(model, "c").p : home === :m ? modes(model, "c").q : state(model, "d").p
 

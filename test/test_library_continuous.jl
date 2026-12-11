@@ -40,7 +40,7 @@ vector_lag_model() =
 component_linearization(comp) =
     (sim = Simulation(fed(comp); Δt_frame = 1//100);
      init!(sim, set(u = (in = 0.0,)));
-     linearize(sim, taps(x = (q = get_state("c"),), u = (in = get_input_face(:in),))))
+     linearize(sim, taps(x = (q = get_state("c"),), u = (in = get_input("", :in),))))
 
 # A limited integrator fed by a step from `1` down to `-1`.
 limited_model(localized) =
@@ -314,11 +314,11 @@ function test_library_continuous()
     @testset "the reset form linearizes as the plain one about a held `reset`, which no tap can seed (§14.10, D-168)" begin
         sim = Simulation(reset_root_model(); Δt_frame = 1//100)
         init!(sim, set(u = (in = 0.0, reset = false)))
-        linearization = linearize(sim, taps(x = (q = get_state("c"),), u = (in = get_input_face(:in),)))
+        linearization = linearize(sim, taps(x = (q = get_state("c"),), u = (in = get_input("", :in),)))
         @test isapprox(linearization.A, [0.0;;]; atol = 1e-12)
         @test isapprox(linearization.B, [1.0;;]; atol = 1e-12)
         d = only(diagnostics(failure(() -> linearize(sim, taps(x = (q = get_state("c"),),
-                                                              u = (in = get_input_face(:in), r = get_input_face(:reset)))))))
+                                                              u = (in = get_input("", :in), r = get_input("", :reset)))))))
         @test d isa TapResolution && d.reason === :unseedable && d.tap === :u && d.declared === Bool
     end
 
@@ -431,7 +431,7 @@ function test_library_continuous()
         init!(rig, set(u = (in = 1.0,)))
         step!(rig; t_plus = 0.7)
         @test state(rig, "c") == 0.5 && modes(rig, "c") === Int8(1)
-        linearization = linearize(rig, taps(x = (q = get_state("c"),), u = (in = get_input_face(:in),)))
+        linearization = linearize(rig, taps(x = (q = get_state("c"),), u = (in = get_input("", :in),)))
         @test isapprox(linearization.B, [0.0;;]; atol = 1e-12)
         # An `x0` outside the limits is clamped at boundary zero (§10.6).
         clamped = Simulation(fed(LimitedIntegrator(x0 = 2.0, lower = -1.0, upper = 0.5)); Δt_frame = 1//10)
@@ -496,7 +496,7 @@ function test_library_continuous()
         init!(rig, set(u = (in = SVector(1.0, 0.0),)))
         step!(rig; t_plus = 0.7)
         linearization = linearize(rig, taps(x = (q1 = get_state("c", "[1]"), q2 = get_state("c", "[2]")),
-                                            u = (in1 = get_input_face("in[1]"), in2 = get_input_face("in[2]"))))
+                                            u = (in1 = get_input("", "in[1]"), in2 = get_input("", "in[2]"))))
         @test isapprox(linearization.A, zeros(2, 2); atol = 1e-12)
         @test isapprox(linearization.B, diagm([0.0, 1.0]); atol = 1e-12)
     end
@@ -621,7 +621,7 @@ function test_library_continuous()
             @test signal(sim, "li", :saturation) === modes(sim, "li")
         end
         # The derivative reads the mode, so the Jacobian does too.
-        double_taps = taps(x = (q = get_state("c", "q"), v = get_state("c", "v")), u = (in = get_input_face(:in),))
+        double_taps = taps(x = (q = get_state("c", "q"), v = get_state("c", "v")), u = (in = get_input("", :in),))
         free_rig = Simulation(fed(LimitedDoubleIntegrator(lower = -1.0, upper = 0.5)); Δt_frame = 1//10)
         init!(free_rig, set(u = (in = 0.0,)))
         free_linearization = linearize(free_rig, double_taps)

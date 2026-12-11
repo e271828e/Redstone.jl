@@ -23,8 +23,8 @@ lin_point(θ = 0.3) = combine(at("c", condition(Pendulum(); θ = θ)),
 lin_point_at(x, u) = combine(at("c", condition(Pendulum(); θ = x[1], ω = x[2])),
                              set(u = (τ = u[1], d = u[2])))
 lin_taps() = taps(x = (θ = get_state("c", :θ), ω = get_state("c", :ω)),
-                  u = (τ = get_input_face(:τ), d = get_input_face(:d)),
-                  y = (θ = get_output_face(:θ), u_eff = get_output_face(:u_eff)))
+                  u = (τ = get_input("", :τ), d = get_input("", :d)),
+                  y = (θ = get_output("", :θ), u_eff = get_output("", :u_eff)))
 
 # The same model initialized at its trim point, for the refusals that need a
 # legal call around them.
@@ -520,9 +520,9 @@ function test_linearize()
         sim = Simulation(lin_vector(); Δt_frame = 1//10)
         init!(sim, lin_vector_point())
         linearization = linearize(sim, taps(x = (q1 = get_state("p", "q[1]"), q2 = get_state("p", "q[2]")),
-                                u = (qin1 = get_input_face("qin[1]"), qin2 = get_input_face("qin[2]")),
-                                y = (q1 = get_output_face("q[1]"), q2 = get_output_face("q[2]"),
-                                     power = get_output_face(:power))))
+                                u = (qin1 = get_input("", "qin[1]"), qin2 = get_input("", "qin[2]")),
+                                y = (q1 = get_output("", "q[1]"), q2 = get_output("", "q[2]"),
+                                     power = get_output("", :power))))
         @test isapprox(linearization.A, [0 1; -4 -0.4]; atol = 1e-12)
         @test isapprox(linearization.B, [0 0; -2 0]; atol = 1e-12)
         @test isapprox(linearization.C, [1 0; 0 1; 0 -1.0]; atol = 1e-12)
@@ -554,10 +554,10 @@ function test_linearize()
         about = set(u = (in = SMatrix{2,2}(1.0, 2.0, 3.0, 4.0),))
         state_taps = (q = get_state("c", :q),)
         d = only(diagnostics(failure(() -> linearize(sim, taps(
-            x = state_taps, u = (a = get_input_face("in[1,2]"), b = get_input_face("in[3]"))); about = about))))
+            x = state_taps, u = (a = get_input("", "in[1,2]"), b = get_input("", "in[3]"))); about = about))))
         @test d.reason === :duplicate_site && d.label === :b && d.duplicate_of === :a
-        linearization = linearize(sim, taps(x = state_taps, u = (a = get_input_face("in[1,2]"),
-                                                                  b = get_input_face("in[2,1]"))); about = about)
+        linearization = linearize(sim, taps(x = state_taps, u = (a = get_input("", "in[1,2]"),
+                                                                  b = get_input("", "in[2,1]"))); about = about)
         @test isapprox(linearization.B, [2.0 5.0]; atol = 1e-12)
     end
 
@@ -566,9 +566,9 @@ function test_linearize()
         # `FieldVector`'s field, each seeded at its one slot: the column is the
         # leaf's own coefficient, and no constructor runs.
         deep_taps = taps(x = (q = get_state("c", :q),),
-                         u = (v2 = get_input_face("in.pose.v[2]"), m12 = get_input_face("in.pose.m[1,2]"),
-                              t2 = get_input_face("in.t[2]"), b = get_input_face("in.nt.b"),
-                              a = get_input_face("in.fv.a")))
+                         u = (v2 = get_input("", "in.pose.v[2]"), m12 = get_input("", "in.pose.m[1,2]"),
+                              t2 = get_input("", "in.t[2]"), b = get_input("", "in.nt.b"),
+                              a = get_input("", "in.fv.a")))
         sim = Simulation(fed(DeepConsumer(), "deep"); Δt_frame = 1//10)
         init!(sim, set(u = (in = deep_input(),)))
         DUAL_CONSTRUCTIONS[] = 0
@@ -587,7 +587,7 @@ function test_linearize()
         init!(sim, set(u = (in = CountedPair(2.0, 0.5),)))
         DUAL_CONSTRUCTIONS[] = 0
         linearization = linearize(sim, taps(x = (x = get_state("c", :x),),
-                                            u = (a = get_input_face("in.a"), b = get_input_face("in.b"))))
+                                            u = (a = get_input("", "in.a"), b = get_input("", "in.b"))))
         @test DUAL_CONSTRUCTIONS[] == 0
         @test isapprox(linearization.B, [-1.0 1.0]; atol = 1e-12) && linearization.u₀ == [2.0, 0.5]
         # A seed perturbs one stored component and nothing restores the invariant,
@@ -596,8 +596,8 @@ function test_linearize()
         sim = Simulation(fed(TripleReader(), :v); Δt_frame = 1//10)
         init!(sim, set(u = (in = UnitTriple(0.6, 0.8, 0.0),)))
         y_taps = (a = get_output("c", :a), b = get_output("c", :b), c = get_output("c", :c))
-        forward = linearize(sim, taps(u = (a = get_input_face("in.a"), b = get_input_face("in.b")), y = y_taps))
-        backward = linearize(sim, taps(u = (b = get_input_face("in.b"), a = get_input_face("in.a")), y = y_taps))
+        forward = linearize(sim, taps(u = (a = get_input("", "in.a"), b = get_input("", "in.b")), y = y_taps))
+        backward = linearize(sim, taps(u = (b = get_input("", "in.b"), a = get_input("", "in.a")), y = y_taps))
         @test forward.D == [1.0 0.0; 0.0 1.0; 0.0 0.0]
         @test backward.D == [0.0 1.0; 1.0 0.0; 0.0 0.0]
     end
@@ -608,11 +608,11 @@ function test_linearize()
         sim = Simulation(fed(HeldReader{FixedField{Float64}}(), :h); Δt_frame = 1//10)
         init!(sim, set(u = (in = FixedField(1.0, 2.0, 3.0f0),)))
         state_taps = (q = get_state("c", :q),)
-        linearization = linearize(sim, taps(x = state_taps, u = (v = get_input_face("in.v"),)))
+        linearization = linearize(sim, taps(x = state_taps, u = (v = get_input("", "in.v"),)))
         @test isapprox(linearization.B, [1.0;;]; atol = 1e-12)
         err = failure(() -> linearize(sim, taps(x = state_taps,
-                                                u = (c = get_input_face("in.c"), s = get_input_face("in.s"),
-                                                     whole = get_input_face(:in)))))
+                                                u = (c = get_input("", "in.c"), s = get_input("", "in.s"),
+                                                     whole = get_input("", :in)))))
         by_label = Dict(d.label => d for d in diagnostics(err))
         @test length(by_label) == 3 && all(d -> d isa TapResolution && d.tap === :u, values(by_label))
         @test by_label[:c].reason === :unseedable && by_label[:c].field === :in &&
@@ -628,13 +628,13 @@ function test_linearize()
         inside = FixedInside((1.0, 2.0), (a = 3.0, b = 4.0), SVector((5.0, 6.0), (7.0, 8.0)),
                              FixedMiddle(FixedField(9.0, 10.0, 11.0f0), 12.0))
         init!(sim, set(u = (in = inside,)))
-        linearization = linearize(sim, taps(x = state_taps, u = (t1 = get_input_face("in.t[1]"),
-                                                                 q = get_input_face("in.o.q"))))
+        linearization = linearize(sim, taps(x = state_taps, u = (t1 = get_input("", "in.t[1]"),
+                                                                 q = get_input("", "in.o.q"))))
         @test isapprox(linearization.B, [1.0 2.0]; atol = 1e-12) && linearization.u₀ == [1.0, 12.0]
         err = failure(() -> linearize(sim, taps(x = state_taps,
-                                                u = (t2 = get_input_face("in.t[2]"), b = get_input_face("in.nt.b"),
-                                                     arr = get_input_face("in.arr[1][2]"),
-                                                     pv = get_input_face("in.o.p.v")))))
+                                                u = (t2 = get_input("", "in.t[2]"), b = get_input("", "in.nt.b"),
+                                                     arr = get_input("", "in.arr[1][2]"),
+                                                     pv = get_input("", "in.o.p.v")))))
         by_label = Dict(d.label => d for d in diagnostics(err))
         @test length(by_label) == 4 && all(d -> d isa TapResolution && d.reason === :unseedable &&
                                                 d.field === :in && isempty(d.pinning), values(by_label))
@@ -645,7 +645,7 @@ function test_linearize()
         # No type parameter carries `UnitFV`'s fields, so its whole cell keeps its type.
         sim = Simulation(fed(HeldReader{UnitFV}(), :h); Δt_frame = 1//10)
         init!(sim, set(u = (in = UnitFV(),)))
-        d = only(diagnostics(failure(() -> linearize(sim, taps(x = state_taps, u = (x = get_input_face("in.x"),))))))
+        d = only(diagnostics(failure(() -> linearize(sim, taps(x = state_taps, u = (x = get_input("", "in.x"),))))))
         @test d isa TapResolution && d.reason === :unseedable && d.field === :in &&
               isempty(d.step) && d.declared === UnitFV && isempty(d.pinning)
     end
@@ -710,27 +710,27 @@ function test_linearize()
         # discrete consumer's entries pin wholesale (§6.1, §8.2), so its cell is
         # `Float64` at every activation and a seed has nowhere to go. The
         # consumer is named with its tier, since there is no entry to promote.
-        d = only(diagnostics(failure(() -> linearize(sim, taps(x = state_taps, u = (in = get_input_face(:in),)); about = lin_sampled_point()))))
+        d = only(diagnostics(failure(() -> linearize(sim, taps(x = state_taps, u = (in = get_input("", :in),)); about = lin_sampled_point()))))
         @test d isa TapResolution && d.reason === :unseedable && d.pinning == [("ctl", :discrete, Float64)]
     end
 
     @testset "the pinned root input is refused naming its consumer and its pinned entry, a `NoFeedthrough` over it stripped (§8.2, §14.10, D-168, D-263)" begin
         sim = Simulation(lin_pinned(); Δt_frame = 1//10)
-        d = only(diagnostics(failure(() -> linearize(sim, taps(u = (τ = get_input_face(:τ),)); about = set(u = (τ = 0.0,))))))
+        d = only(diagnostics(failure(() -> linearize(sim, taps(u = (τ = get_input("", :τ),)); about = set(u = (τ = 0.0,))))))
         @test d isa TapResolution && d.reason === :unseedable && d.field === :τ && d.tap === :u
         @test d.pinning == [("g", :continuous, Pinned{Float64})] && d.declared === Float64
         # The consumers named are the refused root input's own, here the second's.
         second_pinned = Group((; h = Gain(1.0), g = PinnedGain(), c = Pendulum());
                               local_wires = ("g/out" => "c/u",), input_wires = ("free" => "h/e", "τ" => "g/e"))
         sim = Simulation(second_pinned; Δt_frame = 1//10)
-        d = only(diagnostics(failure(() -> linearize(sim, taps(u = (τ = get_input_face(:τ),));
+        d = only(diagnostics(failure(() -> linearize(sim, taps(u = (τ = get_input("", :τ),));
                                                      about = set(u = (free = 0.0, τ = 0.0))))))
         @test d isa TapResolution && d.reason === :unseedable && d.field === :τ &&
               d.pinning == [("g", :continuous, Pinned{Float64})]
         # A `NoFeedthrough` over the pin is no part of the pinning, so the
         # refusal names the entry below it (§8.2).
         sim = Simulation(lin_marked_pinned(); Δt_frame = 1//10)
-        d = only(diagnostics(failure(() -> linearize(sim, taps(u = (τ = get_input_face(:τ),));
+        d = only(diagnostics(failure(() -> linearize(sim, taps(u = (τ = get_input("", :τ),));
                                                      about = set(u = (free = 0.0, τ = 0.0))))))
         @test d isa TapResolution && d.reason === :unseedable && d.field === :τ &&
               d.pinning == [("g", :continuous, Pinned{Float64})]
@@ -740,12 +740,12 @@ function test_linearize()
         sim = Simulation(fed(Decaying{BoundedPair{Float64}}(), :k); Δt_frame = 1//10)
         init!(sim, set(u = (in = BoundedPair(1.0, 0.0),)))
         d = only(diagnostics(failure(() -> linearize(sim, taps(x = (x = get_state("c", :x),),
-                                                               u = (in = get_input_face("in.v"),))))))
+                                                               u = (in = get_input("", "in.v"),))))))
         @test d isa TapResolution && d.reason === :unseedable && d.field === :in && isempty(d.step) &&
               d.declared === BoundedPair{Float64} &&
               d.pinning == [("c", :continuous, Pinned{BoundedPair{Float64}})]
         d = only(diagnostics(failure(() -> linearize(sim, taps(x = (x = get_state("c", :x),),
-                                                               u = (in = get_input_face("in[1]"),))))))
+                                                               u = (in = get_input("", "in[1]"),))))))
         @test d isa ReadResolution && d.reason === :not_indexable && d.declared === BoundedPair{Float64}
     end
 
@@ -753,8 +753,8 @@ function test_linearize()
         sim = Simulation(lin_vector(); Δt_frame = 1//10)
         init!(sim, lin_vector_point())
         err = failure(() -> linearize(sim, taps(x = (a = get_state("p", :q), b = get_deriv("p", "q[1]")),
-                                                u = (c = get_output_face("q[1]"), d = get_input_face(:nope)),
-                                                y = (e = get_state("p", "q[1]"), f = get_output_face(:q)))))
+                                                u = (c = get_output("", "q[1]"), d = get_input("", :nope)),
+                                                y = (e = get_state("p", "q[1]"), f = get_output("", :q)))))
         @test err isa DiagnosticError && length(diagnostics(err)) == 6            # the full list, one throw
         # The unknown root input is the read's own refusal, the rest the tap set's (D-406).
         @test all(d -> d isa (d.label === :d ? ReadResolution : TapResolution), diagnostics(err))
@@ -763,7 +763,7 @@ function test_linearize()
         @test by_label[:a].reason === :vector_tap && by_label[:a].declared == SVector{2,Float64}
         @test by_label[:b].reason === :tap_kind && by_label[:b].list === :x && by_label[:b].tap === :x
         @test by_label[:c].reason === :tap_kind && by_label[:c].list === :u && by_label[:c].tap === :y
-        @test by_label[:d].reason === :unknown_root_input && by_label[:d].candidates == [:qin]
+        @test by_label[:d].reason === :undeclared && by_label[:d].candidates == [:qin]
         @test by_label[:e].reason === :tap_kind && by_label[:e].list === :y
         @test by_label[:f].reason === :vector_tap
 
@@ -776,7 +776,7 @@ function test_linearize()
     @testset "two seeds at one site are refused naming the earlier label, and a y tap may repeat (§14.10)" begin
         sim = lin_pend_sim()
         err = failure(() -> linearize(sim, taps(x = (a = get_state("c", :ω), b = get_state("c", :ω)),
-                                                u = (τ = get_input_face(:τ), again = get_input_face(:τ)))))
+                                                u = (τ = get_input("", :τ), again = get_input("", :τ)))))
         by_label = Dict(d.label => d for d in diagnostics(err))
         @test sort(collect(keys(by_label))) == [:again, :b]                    # the later tap, each list
         @test by_label[:b].reason === :duplicate_site && by_label[:b].duplicate_of === :a &&
@@ -797,12 +797,12 @@ function test_linearize()
         init!(deep_sim, set(u = (in = deep_input(),)))
         d = only(diagnostics(failure(() -> linearize(deep_sim, taps(
             x = (q = get_state("c", :q),),
-            u = (m12 = get_input_face("in.pose.m[1,2]"), m3 = get_input_face("in.pose.m[3]"),
-                 m21 = get_input_face("in.pose.m[2,1]")))))))
+            u = (m12 = get_input("", "in.pose.m[1,2]"), m3 = get_input("", "in.pose.m[3]"),
+                 m21 = get_input("", "in.pose.m[2,1]")))))))
         @test d.reason === :duplicate_site && d.label === :m3 && d.duplicate_of === :m12 && d.tap === :u
 
         # A `y` row is a read, not a seed.
-        linearization = linearize(sim, taps(x = (θ = get_state("c", :θ),), y = (a = get_output_face(:θ), b = get_output_face(:θ))))
+        linearization = linearize(sim, taps(x = (θ = get_state("c", :θ),), y = (a = get_output("", :θ), b = get_output("", :θ))))
         @test linearization.C[1, :] == linearization.C[2, :] && isapprox(linearization.C, [1.0; 1.0;;]; atol = 1e-12)
         @test linearization.y_labels == (:a, :b) && linearization.y₀ == [0.3, 0.3]
     end
@@ -839,7 +839,7 @@ function test_linearize()
         # At `q = 0.5`, `u = 2`: the fixed leaves read their values with zero rows.
         sim = Simulation(fed(MixEmitter()); Δt_frame = 1//10)
         init!(sim, set(u = (in = 2.0,)))
-        linearization = linearize(sim, taps(x = (q = get_state("c", :q),), u = (u = get_input_face(:in),),
+        linearization = linearize(sim, taps(x = (q = get_state("c", :q),), u = (u = get_input("", :in),),
                                             y = (v = get_output("c", "o.v"), c = get_output("c", "o.c"),
                                                  w1 = get_output("c", "o.w[1]"), w2 = get_output("c", "o.w[2]"),
                                                  d = get_output("c", "o.d"))))
@@ -880,10 +880,10 @@ function test_linearize()
     @testset "the two table selectors read a component through the leaf address (§14.4, D-276)" begin
         sim = Simulation(lin_vector(); Δt_frame = 1//10)
         init!(sim, lin_vector_point())
-        reader = _compile_reads(reads(a = get_input_face("qin[2]"), b = get_output_face("q[1]")), sim.model.deployment.build)
+        reader = _compile_reads(reads(a = get_input("", "qin[2]"), b = get_output("", "q[1]")), sim.model.deployment.build)
         @test gather_reads(reader, sim.model.exec) === (a = 0.0, b = 0.1)
         # The trailing index is retired: no selector takes a third argument.
-        @test_throws MethodError get_input_face(:qin, 1)
+        @test_throws MethodError get_input("", :qin, 1)
     end
 
     @testset "a mounted tap set linearizes what the flat world does (§14.10, D-277)" begin
@@ -893,22 +893,46 @@ function test_linearize()
         @test same_linearization(mounted, flat)                  # the labels included
     end
 
+    @testset "a `u` tap takes `get_input` at any path: one whose chain lands on a root input seeds it, one a component feeds is refused (§14.10, D-516, D-517)" begin
+        flat = linearize(Simulation(lin_pend(); Δt_frame = 1//10), lin_taps(); about = lin_point())
+        # The sum's ports by path land on the root inputs `τ` and `d`, and the
+        # `y` list reads the producers by path.
+        by_port = linearize(Simulation(lin_pend(); Δt_frame = 1//10),
+                            taps(x = (θ = get_state("c", :θ), ω = get_state("c", :ω)),
+                                 u = (τ = get_input("s", :a), d = get_input("s", :b)),
+                                 y = (θ = get_output("c", :θ), u_eff = get_output("s", :e)));
+                            about = lin_point())
+        @test same_linearization(by_port, flat)
+        # An assembly's faces by path, below the root: the rig's inputs land on
+        # the root inputs `torque` and `gust`.
+        by_face = linearize(Simulation(rig_lin_pend(); Δt_frame = 1//10),
+                            taps(x = (θ = get_state("rig/c", :θ), ω = get_state("rig/c", :ω)),
+                                 u = (τ = get_input("rig", :τ), d = get_input("rig", :d)),
+                                 y = (θ = get_output("rig", :θ), u_eff = get_output("rig", :u_eff)));
+                            about = at("rig", lin_point()))
+        @test same_linearization(by_face, flat)
+        # An input a component feeds, named by its path, lands on that port.
+        d = only(diagnostics(failure(() -> linearize(lin_pend_sim(), taps(u = (u = get_input("c", :u),))))))
+        @test d isa TapResolution && d.reason === :internally_wired && d.tap === :u && d.mount == ""
+        @test (d.path, d.field, d.producer, d.selector) == ("c", :u, ("s", :e), "get_input(\"c\", :u)")
+    end
+
     @testset "the tap refusals at a mount: the pinning meet, the wired face, the kind (§14.10, D-277, D-516)" begin
         # The meet sees the root input the chain landed on, and the consumer it
         # names is the mount itself.
         sim = Simulation(lin_pinned(); Δt_frame = 1//10)
-        d = only(diagnostics(failure(() -> linearize(sim, at("g", taps(u = (e = get_input_face(:e),)));
+        d = only(diagnostics(failure(() -> linearize(sim, at("g", taps(u = (e = get_input("", :e),)));
                                                      about = set(u = (τ = 0.0,))))))
         @test d isa TapResolution && d.reason === :unseedable && d.mount == "g"
         @test d.field === :τ && d.pinning == [("g", :continuous, Pinned{Float64})]
 
         # A face fed by a component lands on its port, which a seed cannot write.
-        d = only(diagnostics(failure(() -> linearize(lin_pend_sim(), at("c", taps(u = (u = get_input_face(:u),)))))))
+        d = only(diagnostics(failure(() -> linearize(lin_pend_sim(), at("c", taps(u = (u = get_input("", :u),)))))))
         @test d isa TapResolution && d.reason === :internally_wired && d.mount == "c" && d.tap === :u
-        @test d.field === :u && d.producer == ("s", :e) && d.selector == "get_input_face(:u)"
+        @test d.field === :u && d.producer == ("s", :e) && d.selector == "get_input(\"\", :u)"
 
         # The kind check reads the selector as authored.
-        d = only(diagnostics(failure(() -> linearize(lin_pend_sim(), at("c", taps(x = (f = get_output_face(:θ),)))))))
+        d = only(diagnostics(failure(() -> linearize(lin_pend_sim(), at("c", taps(x = (f = get_output("", :θ),)))))))
         @test d isa TapResolution && d.reason === :tap_kind && d.mount == "c"
         @test d.list === :x && d.tap === :y
     end
@@ -918,7 +942,7 @@ function test_linearize()
         sim = Simulation(pair; Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim, set(u = (u = 0.0,)))
         d = only(diagnostics(failure(() -> linearize(sim, taps(x = (x = get_state("int"),),
-                                                              u = (u = get_input_face(:u),))))))
+                                                              u = (u = get_input("", :u),))))))
         @test d isa TapResolution && d.reason === :unseedable && d.field === :u
         @test d.pinning == [("del", :discrete, Float64)]
     end
@@ -939,7 +963,7 @@ function test_linearize()
         stamped = Model(Group((; c = TimedDecay(), s = ClockStamp()); input_wires = ("in" => "c/u",),
                               output_wires = ("s/stamp" => "stamp",)); Δt_frame = 1//10, Δt_base = 1//10)
         linearization = linearize(stamped, taps(x = (q = get_state("c", :q),),
-                                                y = (stamp = get_output_face(:stamp),));
+                                                y = (stamp = get_output("", :stamp),));
                                   about = set(u = (in = 0.0,)), t0 = t₀)
         @test linearization.y₀[1] === -linearization.ẋ₀[1] === 1.330442639634298
     end
