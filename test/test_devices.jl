@@ -99,15 +99,19 @@ end
 
 # The same obligation met with no catch of its own: the raise unblock! provokes
 # leaves the body, and the wrapper files it as shutdown, not a crash (§12.4(3)).
+# `entered` says the body is past its `running` check, so its `take!` will
+# raise once the channel closes, parked by then or not.
 mutable struct Raising <: AbstractDevice
     ch::Channel{Int}
+    entered::Threads.Atomic{Bool}
     log::Vector{Symbol}
 end
-Raising() = Raising(Channel{Int}(1), Symbol[])
+Raising() = Raising(Channel{Int}(1), Threads.Atomic{Bool}(false), Symbol[])
 unblock!(dev::Raising) = (close(dev.ch); nothing)
 shutdown!(dev::Raising) = (push!(dev.log, :shutdown); nothing)
 function loop(dev::Raising, handle)
     while running(handle)
+        dev.entered[] = true
         take!(dev.ch)                           # blocks; unblock! closes → raises out of the body
     end
     nothing
@@ -1092,9 +1096,17 @@ function test_devices()
         dev = Raising()
         attach!(sim, dev, Enumerated())
         init!(sim, set(u = (a = 0.0, b = 0.0)))
-        logs, _ = Test.collect_test_logs() do
-            run!(sim; t_end = 0.3)
+        # The stop waits for the body to enter: a device that started after
+        # the stop would leave by its `running` check and raise nothing.
+        stopper = Threads.@spawn begin
+            entered = timedwait(() -> dev.entered[], 10.0; pollint = 0.001) === :ok
+            stop!(sim)
+            entered
         end
+        logs, _ = Test.collect_test_logs() do
+            run!(sim; t_end = 1.0e6)
+        end
+        @test fetch(stopper)
         @test !any(occursin("DeviceCrash", string(l.message)) for l in logs)
         @test isempty(termination(sim).residue)
         @test writer_status(latest(sim), "device 1 (Raising)").totals.crash == 0
