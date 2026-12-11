@@ -433,6 +433,10 @@ function discrete_deployment()
               deployment.localization_budget == 8 && deployment.localization_tol == 1e-6
         # the very build, never a reconstruction
         @test deployment.build === multirate_build
+        # The root's form calls `build` first and binds the same keywords (§9.2).
+        from_root = Deployment(MultiRate(); Δt_frame = 1//500, Δt_base = 1//500)
+        @test from_root == deployment && from_root.build isa Build
+        @test from_root.build !== multirate_build
 
         # The typed schedule: the §9.2 worked example's rows, each with the anchor
         # it resolved against (0 is the base grid) and the `sample_times` links met

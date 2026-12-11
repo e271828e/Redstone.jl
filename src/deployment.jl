@@ -477,9 +477,15 @@ Base.show(io::IO, algorithm::BS3) =
                h_min = nothing, algorithm = RK4(), firing_budget = 4,
                localization_tol = 1e-6, localization_budget = 8,
                attempt_budget = 7) -> Deployment
+    Deployment(root::AbstractComponent; Δt_frame, Δt_base = nothing,
+               h_max = nothing, h_min = nothing, algorithm = RK4(),
+               firing_budget = 4, localization_tol = 1e-6,
+               localization_budget = 8, attempt_budget = 7) -> Deployment
 
 The build fixed to its time quantities, an algorithm and event parameters,
 with no scalar type.
+
+`Deployment(root; kw...)` calls [`build`](@ref) first.
 
 The time quantities are a [frame](@ref g-frame) period, a
 [base tick](@ref g-tick), a step bound and, for an adaptive method, a step
@@ -594,6 +600,10 @@ function Deployment(build::Build; Δt_frame = nothing, Δt_base = nothing, h_max
                Int(localization_budget), Int(attempt_budget), bound.schedule,
                bound.lattice, Diagnostic[])
 end
+
+# The root's form, *defined as* the composition, as `Model`'s and `Simulation`'s
+# are (§9.2, D-254).
+Deployment(root::AbstractComponent; kw...) = Deployment(build(root); kw...)
 
 # §12.7's header check is the consumer, and a what-if replay re-drives a
 # recording against a *modified model of the same structure*, so **the build is

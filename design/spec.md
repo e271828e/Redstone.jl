@@ -16008,6 +16008,7 @@ Authoring list above carries it.
   | `localization_budget` | `8` | the per-frame localization allowance | [§10.4][s10-4] |
   | [`firing_budget`](#g-firing-budget) | `4` | the per-event, per-boundary firing allowance, an integer ≥ 1; exhaustion warns `FiringBudget` | [§10.6][s10-6] |
 
+- `Deployment(root; kw...)`. The composed form, which calls `build` first.
 - `RK4()` and `Heun()`. The algorithm instances the `algorithm` keyword
   takes, each a token that carries no step ([§10.2][s10-2], [D-442][d-442],
   [D-449][d-449]).
