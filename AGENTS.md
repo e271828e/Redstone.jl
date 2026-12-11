@@ -22,24 +22,10 @@ spec change obliges the code to conform. Nothing deviates silently.
 | the check tools and the PDF build | `design/tools/` |
 | the inspector's design records, roadmap, work order and increments | `RedstoneInspector.jl/design/`, the separate repo, with its own `AGENTS.md` |
 
-`implementation.md`, which older briefs and reports cite, was split on
-2026-11-04 into `code_map.md` and `rules/code_rules.md`; `briefs/` became
-`increments/` the same day, file names unchanged. The inspector's
-records, roadmap, increments and rendering spike moved to
-`RedstoneInspector.jl` the same day, cited by older records as
-`design/inspector/`, `design/increments/roadmap_inspector.md` and
-`design/prototypes/render_spike/`. `src/assembly.jl` was split on
-2026-11-20 into `assembly.jl` and `structure.jl`, and older records cite
-the first for both. `src/library.jl` was split on 2026-12-07 into a shell
-and the files under `src/library/`, and `test/test_library.jl` into itself
-and a `test_library_<group>.jl` for each, and older records cite the
-unsplit files for all. The library's Structure group became Junctions the
-same day. The stage `y_direct`, which older records name,
-became `y_feedthrough` on 2026-12-02 (D-495). `code_map.md`, which older
-records cite, was retired on 2026-12-09 and its facts moved to comments at
-their sites (`design/reports/20261209_code_map_experiment/`). A bare path is this repo's; a path in
-the inspector repo carries its name as prefix, and the inspector cites this
-repo as `Redstone.jl/design/spec.md`.
+Older records cite paths and names since moved or renamed; `git log -- <path>`
+or the log says where they went. A bare path is this repo's; a path in the
+inspector repo carries its name as prefix, and the inspector cites this repo
+as `Redstone.jl/design/spec.md`.
 
 ## Where a new fact goes
 
