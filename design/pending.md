@@ -152,6 +152,23 @@ breaking user code, and each may benefit from user feedback first.
   wrapper steps without allocating, and what trim and linearization need
   from it, pinned inputs or a local derivative rule. The Simulink
   explainer's page describes the workflow as not built until this lands.
+- **A test that a cold process pays for its own model alone** (§9.7,
+  D-289). The spec promises that the package image carries the generic
+  machinery, so that a fresh session compiles its model's own methods and
+  nothing else. `test/test_precompile.jl` checks less. Its child replays
+  the workload's own loop, and its bound tells an image that carries the
+  workload from a bare one. No test runs a model the image has never seen,
+  so three kinds of fault are out of sight. The machinery may come to
+  specialize on a user's types, which `test_build.jl`'s specialization
+  counts pin at the mechanism. A user's model may reach a service or a
+  shape the workload never does, such as a device, a pace, a trace, a third
+  leaf type or another `Dual` width. And a session may be unable to use the
+  image, where the user's own methods or another package invalidate it.
+  The item is a child that declares component types of its own, as a
+  user's file does, and a bound on the generic compilation it still pays.
+  What to measure is open. A compile time follows the machine's load. A
+  count of traced methods follows the compiler's inlining and the flags of
+  the process that built the image, which the test's header records.
 
 ## Deviations
 
