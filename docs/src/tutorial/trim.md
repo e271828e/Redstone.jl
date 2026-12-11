@@ -80,7 +80,8 @@ level_flight(; V = 50.0, h = 1000.0) = TrimProblem(
 The condition is the one chapter 1 wrote, with the decisions `d` where the
 typed numbers were. It holds the airspeed and the altitude at the values the
 function takes, and it writes all five states and both
-[root inputs](@ref g-root-input).
+[root inputs](@ref g-root-input). The model's air density is constant, so the
+altitude changes no force, and the trim is the same at any altitude.
 
 ## The solve
 

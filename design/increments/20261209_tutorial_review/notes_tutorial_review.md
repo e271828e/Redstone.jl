@@ -203,3 +203,16 @@ and the baseline moved to that commit.
    flight wants the three derivatives themselves at zero. A sentence on a
    problem with a target other than zero was left out, since the page
    builds none.
+6. **The page says that the altitude does not move the trim.**
+   `level_flight` takes an altitude, and a reader who changes it gets the
+   same solution, since the model's density is constant. Chapters 1 and 3
+   say so, and chapter 2 did not. The paragraph after the problem's block
+   gains one sentence. Rejected: a density law in `Longitudinal`, such as
+   `ρ0 * exp(-(h / H))`. It would give the altitude a meaning in the trim
+   and in chapter 7's descent. It would also end the zero column of `A`
+   that chapter 3 reads off the equations and the zero eigenvalue that
+   chapters 4 and 9 argue from, and it would move every number of the
+   nine chapters, the examples' pins, the companion's tables and the
+   inspector's hosted models. Also rejected: `level_flight` without its
+   `h`, which would leave the altitude to the baseline, where the page
+   says the problem leaves nothing alone.
