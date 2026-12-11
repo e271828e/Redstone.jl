@@ -79,15 +79,19 @@ Base.CoreLogging.handle_message(::RaisingBackend, level, text, args...; kw...) =
     occursin("past the final snapshot", string(text)) && throw(InterruptException())
 
 # The obligation met: a blocking wait made interruptible by unblock! (§12.4(3)).
+# `entered` says the body is past its `running` check, so its `take!` will
+# raise once the channel closes, parked by then or not.
 mutable struct Blocked <: AbstractDevice
     ch::Channel{Int}
+    entered::Threads.Atomic{Bool}
     log::Vector{Symbol}
 end
-Blocked() = Blocked(Channel{Int}(1), Symbol[])
+Blocked() = Blocked(Channel{Int}(1), Threads.Atomic{Bool}(false), Symbol[])
 unblock!(dev::Blocked) = (close(dev.ch); nothing)
 shutdown!(dev::Blocked) = (push!(dev.log, :shutdown); nothing)
 function loop(dev::Blocked, handle)
     while running(handle)
+        dev.entered[] = true
         try
             take!(dev.ch)                       # blocks; unblock! closes → raises here
         catch
@@ -99,8 +103,7 @@ end
 
 # The same obligation met with no catch of its own: the raise unblock! provokes
 # leaves the body, and the wrapper files it as shutdown, not a crash (§12.4(3)).
-# `entered` says the body is past its `running` check, so its `take!` will
-# raise once the channel closes, parked by then or not.
+# `entered` is `Blocked`'s.
 mutable struct Raising <: AbstractDevice
     ch::Channel{Int}
     entered::Threads.Atomic{Bool}
@@ -204,6 +207,16 @@ mutable struct NarrowLoop <: AbstractDevice end   # `loop` on the handle type it
 loop(::NarrowLoop, ::DeviceHandle) = nothing
 mutable struct BindingLoop <: AbstractDevice end  # `loop` on the binding the handle's type carries
 loop(::BindingLoop, ::DeviceHandle{<:Enumerated}) = nothing
+
+# Spawn the stop of `sim`'s run for once `dev`'s body has entered, and return
+# whether it did. A device that started after the stop would leave by its
+# `running` check and never block, so the run must outlast its start. The
+# wait is bounded: a device that never enters fails the test, never hangs it.
+stop_once_entered(sim, dev) = Threads.@spawn begin
+    entered = timedwait(() -> dev.entered[], 10.0; pollint = 0.001) === :ok
+    stop!(sim)
+    entered
+end
 
 # Issue a stop against a paused run and wait for the run to leave `:running`
 # (§12.1). A stop that fails to wake the pause is followed by a `resume!`, so
@@ -1082,9 +1095,11 @@ function test_devices()
         attach!(sim, dev, Enumerated())
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         t0 = time()
+        stopper = stop_once_entered(sim, dev)
         logs, _ = Test.collect_test_logs() do
-            run!(sim; t_end = 0.3)
+            run!(sim; t_end = 1.0e6)
         end
+        @test fetch(stopper)
         @test time() - t0 < 15.0                 # joined promptly, well inside the cap
         @test !any(occursin("DeviceJoinTimeout", string(l.message)) for l in logs)
         @test isempty(termination(sim).residue)  # nothing landed past the account (D-203)
@@ -1096,13 +1111,7 @@ function test_devices()
         dev = Raising()
         attach!(sim, dev, Enumerated())
         init!(sim, set(u = (a = 0.0, b = 0.0)))
-        # The stop waits for the body to enter: a device that started after
-        # the stop would leave by its `running` check and raise nothing.
-        stopper = Threads.@spawn begin
-            entered = timedwait(() -> dev.entered[], 10.0; pollint = 0.001) === :ok
-            stop!(sim)
-            entered
-        end
+        stopper = stop_once_entered(sim, dev)
         logs, _ = Test.collect_test_logs() do
             run!(sim; t_end = 1.0e6)
         end
