@@ -182,6 +182,38 @@ Introduction's lines.
 The pages landed as `33ca3330`. The user closed the chapter the same day,
 and the baseline moved to that commit.
 
+#### The second reopening, 2026-12-11
+
+After the agent's reviews of chapters 3 and 2 the user asked for the same
+on chapter 1, and ruled that all of it is applied.
+
+15. **The inspector's call "opens the page pictured below".** The page
+    said "this page" before the picture, which can read as the tutorial's
+    own page.
+16. **The deployment's sentence names `RK4` and `h_max`.** It said that
+    the first line shows one integration step per frame, where that line
+    shows `h_max = 1//100` and the second line holds the count. Chapter 3
+    now speaks of the `RK4` that chapter 1's deployment showed and of
+    `h_max`, so the page names both, with `RK4` linked, and says that a
+    longest step equal to the frame makes each frame one step.
+17. **The default state is called that.** The opening promises a flight
+    from "a state that is not an equilibrium", the one 5 m/s fast, and the
+    component's section said "this state is not an equilibrium" of the
+    default state at half throttle, which is never flown.
+18. **The page says that the altitude does not come back.** The plot
+    swings about 1025 m and not about 1000 m, and a run of 1200 s rests at
+    1024.5 m. The excess kinetic energy, `(55² - 50²) / 2g`, is 26.8 m of
+    height, less what the drag takes. The sentence carries no number,
+    since the page's output shows none of these.
+19. **`UninitializedInputs` names a condition that was not given.** It is
+    a further instance under F31 of `../roadmap_api_audit.md`. Two source
+    paragraphs were also rewrapped, with no change on the built page.
+
+Checked and left: the derivative at the default state, recomputed by hand;
+that no chapter sets the four entries after the semicolon; that the next
+chapters write the direct form; and the elevator's sign. The agent could
+not open the hosted image and read the diagram's paragraph as text alone.
+
 ### Chapter 2, trim, 2026-12-11
 
 1. **The page closes on its own end.** It is R44 of

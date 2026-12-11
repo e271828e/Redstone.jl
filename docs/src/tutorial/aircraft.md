@@ -8,9 +8,8 @@ This chapter builds the model the rest of the tutorial flies, an aircraft
 moving in its vertical plane. You write its five equations of motion as one
 [component](@ref g-component), make that component the whole model, look at it
 as a diagram, and fly it for two minutes from a state that is not an
-equilibrium. The chapter
-ends at a plot of the oscillation that follows, in which the aircraft trades
-airspeed for altitude every 27 seconds.
+equilibrium. The chapter ends at a plot of the oscillation that follows, in
+which the aircraft trades airspeed for altitude every 27 seconds.
 
 ## The equations
 
@@ -136,7 +135,7 @@ x_deriv(Longitudinal(), (x = x_init(Longitudinal()), u = (δe = 0.0, δt = 0.5))
 The declarations are ordinary functions, and the last line calls one. It
 returns the derivative at the default state with the elevator centered and
 half throttle. The airspeed, the flight path and the pitch rate all have a
-rate there, so this state is not an equilibrium.
+rate there, so the default state is not an equilibrium.
 
 ## The root and the frame
 
@@ -165,8 +164,9 @@ import Redstone: Deployment
 deployment = Deployment(Longitudinal(); Δt_frame = 1//100)
 ```
 
-The first line shows the frame of 10 ms beside two defaults, a fourth-order
-Runge–Kutta method and one integration step per frame.
+The first line shows the frame of 10 ms beside two defaults. [`RK4`](@ref) is
+a fourth-order Runge–Kutta method, and `h_max`, the longest step it may take,
+equals the frame, so each frame is one integration step.
 [Chapter 3](linearize.md) changes both. The four entries after the semicolon
 concern events and step-size control, and the tutorial leaves them at their
 defaults.
@@ -181,9 +181,9 @@ import RedstoneInspector: inspect
 inspect(deployment)
 ```
 
-The call starts a local server and opens this page in your browser. The
-picture links to the same page on the web, drawn from the examples package's
-copy of the component.
+The call starts a local server and opens the page pictured below in your
+browser. The picture links to the same page on the web, drawn from the
+examples package's copy of the component.
 
 [![The aircraft as the inspector draws it](https://e271828e.github.io/RedstoneInspector.jl/img/longitudinal.png)](https://e271828e.github.io/RedstoneInspector.jl/?example=longitudinal_deployment)
 
@@ -238,8 +238,8 @@ init!(sim, start)
 state(sim, "")
 ```
 
-[`state`](@ref) reads the aircraft's state back at the root's path. The condition set two of its
-fields, and the other three kept their defaults.
+[`state`](@ref) reads the aircraft's state back at the root's path. The
+condition set two of its fields, and the other three kept their defaults.
 
 ## The flight
 
@@ -286,7 +286,8 @@ fig
 The aircraft starts with more speed than level flight needs, so it climbs. The
 climb costs it speed, it sinks again, and the cycle repeats while it slowly
 dies out. This exchange between kinetic and potential energy is the phugoid.
-Three numbers describe it.
+The altitude swings about a level above its start, since the extra airspeed
+has become height. Three numbers describe it.
 
 ```@example aircraft
 upward = [flight.t[i] for i in 2:length(flight.t)

@@ -163,7 +163,9 @@ Diagnostics and messages:
   `TapResolution` texts of chapter 4 use "unseedable by tier", "partials
   at any activation" and "the step map Φ" over 325 and 292 characters.
   `UninitializedInputs` ran to 269 characters until the pass's ruling 2
-  cut its middle clause. The messages pass takes it. Sources 3.6, P.
+  cut its middle clause, and it still names "the condition given to
+  `init!`" when `init!(sim)` was given none. The messages pass takes it.
+  Sources 3.6, P.
 - **F32.** `CheckpointMismatch` against another model prints whole path
   lists, 3365 characters. Source 3.12.
 - **F33.** `@test_throws` cannot name the kind of a collected refusal, so
