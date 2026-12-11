@@ -1,0 +1,7 @@
+series: Series(4 snapshots, t = 0.0 to 0.3; eb, ua, ob, pa_mounted)
+  eb=[-0.2, -0.24670012800000002, -0.2819283924715941, -0.30475790506535544] ob=[-0.6000000000000001, -0.740100384, -0.8457851774147824, -0.9142737151960663] ua=[1.0, 1.0, 1.0, 1.0]
+series mounted: Series(4 snapshots, t = 0.0 to 0.3; eb)
+snapshot: (eb = -0.30475790506535544, ob = -0.9142737151960663, e = -0.30475790506535544)
+y list get_input: TapResolution tap_kind | the read labeled `a` is get_input("", :drive) (tap `u`), and it sits in the tap list `y`, which takes `get_output` alone — membership is closed per list (§14.10, D-272)
+root a=>pass: REFUSED DiagnosticError: 1 diagnostics
+  PathResolution: output_wires at the root component, entry `"a" => "pass"`: `a` names no child `a` of the root component — its children are g

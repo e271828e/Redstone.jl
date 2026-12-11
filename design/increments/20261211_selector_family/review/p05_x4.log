@@ -1,0 +1,2 @@
+fed: ACCEPTED, D = [-0.2;;]
+root input: MethodError MethodError: no method matching _seeded_tap(::Val{:y}, ::CellRead{CellAddr{Float64, 1}}, ::Redstone.GetInput, ::Redstone.MountedRead, ::Build, ::Redstone.Activation{ForwardDiff.Dual{LinearizeTag, Floa

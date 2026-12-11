@@ -1,0 +1,26 @@
+--- hits
+in a:ua                            => 1.0
+in a/plant:u                       => 1.0
+in b:eb (fed)                      => -0.2
+in b/g:e (fed)                     => -0.2
+in '':drive                        => 1.0
+in k:e                             => 2.0
+out b:ob                           => -0.6000000000000001
+out '':out                         => -0.6000000000000001
+out a:pa                           => -0.2
+out a/plant:power                  => -0.2
+out '':alt                         => 0.4
+signal b/g out: -0.6000000000000001  a/plant power: -0.2
+at b, in '':eb                     => (v = -0.2,)
+at a, out '':pa                    => (v = -0.2,)
+at a, in plant:u                   => (v = 1.0,)
+at a/plant, in '':u                => (v = 1.0,)
+at a/plant, out '' power           => (v = -0.2,)
+--- the rebased selectors
+get_input("a", :ua)                -> Redstone.GetInput("", :drive)  face=ua head=drive
+get_input("b", :eb)                -> GetOutput("a/plant", :power)  face=eb head=power
+get_output("b", :ob)               -> GetOutput("b/g", :out)  face=ob head=out
+get_output("a/plant", :y)          -> GetOutput("a/plant", :y)  face=y head=y
+get_input("k", :e)                 -> Redstone.GetInput("", :kin)  face=e head=kin
+get_output("", :out)               -> GetOutput("b/g", :out)  face=out head=out
+get_input("", :drive)              -> Redstone.GetInput("", :drive)  face=drive head=drive

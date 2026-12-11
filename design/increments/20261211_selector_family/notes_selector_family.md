@@ -299,31 +299,23 @@ the two commits address is closed, nothing new is introduced, and it does
 not object to X3. Its two touch-ups to the spec, a rewrap in §11.2 and
 "a fed input" in §14.10, went into the commit that adds this section.
 
-## 12. State and scratch
+## 12. Closed
 
-- Stage reached: the code landed as `0a36bbac` on 2026-12-11, the patch
-  applied to the real tree with the sketch renamed and the deviation
-  bullet deleted. On that tree the gate read 13399 assertions, all passed,
-  in 327.7 s, the examples' tests 344 of 344, and the sketch ran to its
-  end with the numbers its companion quotes. The record is `44e7a035`.
-  The cold review is next.
-- The review is done and its fixes are `da30dca9` and `420ff8d4`. What is
-  left is the user's diff check of the arc, the push, and the clearing of
-  the scratch.
-- The reviewer's worktree is
-  `/Users/miguel/.julia/dev/Redstone.jl-worktrees/selector_family_review`,
-  with its notes in `selector_family_review_notes.md` and its probes under
-  `selector_family_review_probes/` beside it.
-- A peer session committed `c4da0932` to the same tree during the
-  landing, on the tutorial's chapters 1 to 3. It touched
-  `docs/src/tutorial/linearize.md` in other hunks than the patch's, and
-  nothing of either was lost. The Documenter build has not run on the two
-  together.
-- The worktree is `/Users/miguel/.julia/dev/Redstone.jl-worktrees/selector_family`,
-  on the branch `proto/selector_family`, uncommitted on `c61864cf`.
-- The prototyper's notes are
-  `/Users/miguel/.julia/dev/Redstone.jl-worktrees/selector_family_notes.md`,
-  and its probes and logs are under
-  `/Users/miguel/.julia/dev/Redstone.jl-worktrees/selector_family_probes/`.
-  The four files the record rests on are copied to `probes/` beside this
-  file.
+The user checked the arc's diff on 2026-12-11 and had it pushed. The
+increment's commits are `dc3d021e`, `c61864cf`, `4ce71eb0`, `44e7a035`,
+`0a36bbac`, `292d3080`, `420ff8d4`, `da30dca9`, `616a2d6f` and the one that
+adds this section, which also retires the bullet in `design/pending.md`.
+
+The scratch under `../Redstone.jl-worktrees/` is cleared after the push:
+the worktrees `selector_family` and `selector_family_review`, the branch
+`proto/selector_family`, and the two agents' notes, probes and logs. The
+prototype's worktree held exactly `selector_family.patch`, and the
+reviewer's was clean. What the record rests on stays in this folder: the
+patch, `probes/` from the prototyper, and `review/` from the reviewer,
+with its mutant script, its mutants' results and its five probes with
+their outputs.
+
+A peer session committed to the same tree during the landing and the
+review, on the tutorial's chapters 1 to 3. Its commits touched
+`docs/src/tutorial/linearize.md` in other hunks than the patch's, and the
+reviewer's Documenter build ran on the two together.

@@ -1,0 +1,72 @@
+=== wrong side, by path, assembly / primitive / root
+  ReadResolution reason=input_not_output path="b" declares=nothing cands=Symbol[] field=eb
+  MSG: the read labeled `a` is get_output("b", :eb), and `eb` is an *input* of `b`, which `get_output` does not read — read it with `get_input("b", :eb)` (§14.4, D-517)
+  ReadResolution reason=output_not_input path="a" declares=nothing cands=Symbol[] field=ya
+  MSG: the read labeled `b` is get_input("a", :ya), and `ya` is an *output* of `a`, which `get_input` does not read — read it with `get_output("a", :ya)` (§14.4, D-517)
+  ReadResolution reason=output_not_input path="" declares=nothing cands=Symbol[] field=out
+  MSG: the read labeled `c` is get_input("", :out), and `out` is an *output* of the root component, which `get_input` does not read — read it with `get_output("", :out)` (§14.4, D-517)
+  ReadResolution reason=input_not_output path="" declares=nothing cands=Symbol[] field=drive
+  MSG: the read labeled `d` is get_output("", :drive), and `drive` is an *input* of the root component, which `get_output` does not read — read it with `get_input("", :drive)` (§14.4, D-517)
+  ReadResolution reason=input_not_output path="a/plant" declares=nothing cands=Symbol[] field=u
+  MSG: the read labeled `e` is get_output("a/plant", :u), and `u` is an *input* of `a/plant`, which `get_output` does not read — read it with `get_input("a/plant", :u)` (§14.4, D-517)
+  ReadResolution reason=output_not_input path="a/plant" declares=nothing cands=Symbol[] field=power
+  MSG: the read labeled `f` is get_input("a/plant", :power), and `power` is an *output* of `a/plant`, which `get_input` does not read — read it with `get_output("a/plant", :power)` (§14.4, D-517)
+  ReadResolution reason=input_not_output path="b" declares=nothing cands=Symbol[] field=eb
+  MSG: the read labeled `g` is get_output("b", "eb"), and `eb` is an *input* of `b`, which `get_output` does not read — read it with `get_input("b", "eb")` (§14.4, D-517)
+  ReadResolution reason=output_not_input path="a/plant" declares=nothing cands=Symbol[] field=y
+  MSG: the read labeled `h` is get_input("a/plant", "y.x[1]"), and `y` is an *output* of `a/plant`, which `get_input` does not read — read it with `get_output("a/plant", "y.x[1]")` (§14.4, D-517)
+=== wrong side under a mount, steps and Symbol/string leaves
+  ReadResolution reason=input_not_output path="a" declares=nothing cands=Symbol[] field=ua
+  MSG: the read labeled `a` is get_output("", "ua[1]"), mounted at `a`, and `ua` is an *input* of `a`, which `get_output` does not read — read it with `get_input("", "ua[1]")` (§14.4, D-517)
+  ReadResolution reason=output_not_input path="a/plant" declares=nothing cands=Symbol[] field=power
+  MSG: the read labeled `b` is get_input("plant", :power), mounted at `a`, and `power` is an *output* of `a/plant`, which `get_input` does not read — read it with `get_output("plant", :power)` (§14.4, D-517)
+  ReadResolution reason=input_not_output path="a/plant" declares=nothing cands=Symbol[] field=u
+  MSG: the read labeled `c` is get_output("plant", "u"), mounted at `a`, and `u` is an *input* of `a/plant`, which `get_output` does not read — read it with `get_input("plant", "u")` (§14.4, D-517)
+=== misses at every level
+  ReadResolution reason=undeclared path="" declares=input_face cands=[:drive, :kin] field=zz
+  MSG: the read labeled `a` is get_input("", :zz), and the root component declares no input face `zz` — its input face names are `drive`, `kin` (§14.4)
+  ReadResolution reason=undeclared path="" declares=output_face cands=[:out, :alt] field=zz
+  MSG: the read labeled `b` is get_output("", :zz), and the root component declares no output face `zz` — its output face names are `out`, `alt` (§14.4)
+  ReadResolution reason=undeclared path="b" declares=input_face cands=[:eb] field=zz
+  MSG: the read labeled `c` is get_input("b", :zz), and `b` declares no input face `zz` — its input face names are `eb` (§14.4)
+  ReadResolution reason=undeclared path="b" declares=output_face cands=[:ob] field=zz
+  MSG: the read labeled `d` is get_output("b", :zz), and `b` declares no output face `zz` — its output face names are `ob` (§14.4)
+  ReadResolution reason=undeclared path="b/g" declares=input_port cands=[:e] field=zz
+  MSG: the read labeled `e` is get_input("b/g", :zz), and `b/g` declares no input port `zz` — its input port names are `e` (§14.4)
+  ReadResolution reason=undeclared path="b/g" declares=output_port cands=[:out] field=zz
+  MSG: the read labeled `f` is get_output("b/g", :zz), and `b/g` declares no output port `zz` — its output port names are `out` (§14.4)
+=== headless at assembly, named primitive, root
+  ReadResolution reason=port_shape path="b" declares=input_face cands=[:eb] field=nothing
+  MSG: the read labeled `a` is get_input("b"), and the address names no input face, which only a primitive's bare contract leaves out, and `b` is an assembly, whose faces are named — they are `eb`; name the face at the head of the address (§14.9, D-437)
+  ReadResolution reason=port_shape path="b" declares=output_face cands=[:ob] field=nothing
+  MSG: the read labeled `b` is get_output("b"), and the address names no output face, which only a primitive's bare contract leaves out, and `b` is an assembly, whose faces are named — they are `ob`; name the face at the head of the address (§14.9, D-437)
+  ReadResolution reason=port_shape path="b/g" declares=input_port cands=[:e] field=nothing
+  MSG: the read labeled `c` is get_input("b/g"), and the address names no input port, which only a bare contract leaves out, and `b/g`'s are named, `e`; name the port at the head of the address (§14.4, D-437)
+  ReadResolution reason=port_shape path="b/g" declares=output_port cands=[:out] field=nothing
+  MSG: the read labeled `d` is get_output("b/g"), and the address names no output port, which only a bare contract leaves out, and `b/g`'s are named, `out`; name the port at the head of the address (§14.4, D-437)
+  ReadResolution reason=port_shape path="" declares=input_face cands=[:drive, :kin] field=nothing
+  MSG: the read labeled `e` is get_input(""), and the address names no input face, which only a primitive's bare contract leaves out, and the root component is an assembly, whose faces are named — they are `drive`, `kin`; name the face at the head of the address (§14.9, D-437)
+  ReadResolution reason=port_shape path="" declares=output_face cands=[:out, :alt] field=nothing
+  MSG: the read labeled `f` is get_output(""), and the address names no output face, which only a primitive's bare contract leaves out, and the root component is an assembly, whose faces are named — they are `out`, `alt`; name the face at the head of the address (§14.9, D-437)
+=== store selectors at an assembly
+  ReadResolution reason=assembly_path path="a" declares=nothing cands=Symbol[] field=q
+  MSG: the read labeled `a` is get_state("a", :q), and `a` is an assembly, which holds no store — a store selector reads what a primitive keeps to itself, and a level's inputs and outputs are read with `get_input` and `get_output` (§14.4, D-517)
+  ReadResolution reason=assembly_path path="" declares=nothing cands=Symbol[] field=m
+  MSG: the read labeled `b` is get_mode("", :m), and the root component is an assembly, which holds no store — a store selector reads what a primitive keeps to itself, and a level's inputs and outputs are read with `get_input` and `get_output` (§14.4, D-517)
+=== faceless levels
+  reason=undeclared path="" declares=input_face cands=Symbol[]
+  MSG: the read labeled `a` is get_input("", :x), and the root component declares no input face `x` — its input face names are none (§14.4)
+  reason=undeclared path="" declares=output_face cands=Symbol[]
+  MSG: the read labeled `b` is get_output("", :x), and the root component declares no output face `x` — its output face names are none (§14.4)
+  reason=port_shape path="" declares=input_face cands=Symbol[]
+  MSG: the read labeled `c` is get_input(""), and the address names no input face, which only a primitive's bare contract leaves out, and the root component is an assembly, whose faces are named — they are none; name the face at the head of the address (§14.9, D-437)
+  reason=port_shape path="" declares=output_face cands=Symbol[]
+  MSG: the read labeled `d` is get_output(""), and the address names no output face, which only a primitive's bare contract leaves out, and the root component is an assembly, whose faces are named — they are none; name the face at the head of the address (§14.9, D-437)
+  reason=undeclared path="sub" declares=output_face cands=Symbol[]
+  MSG: the read labeled `e` is get_output("sub", :q), and `sub` declares no output face `q` — its output face names are none (§14.4)
+  reason=port_shape path="sub" declares=output_face cands=Symbol[]
+  MSG: the read labeled `f` is get_output("sub"), and the address names no output face, which only a primitive's bare contract leaves out, and `sub` is an assembly, whose faces are named — they are none; name the face at the head of the address (§14.9, D-437)
+  reason=undeclared path="sub" declares=input_face cands=Symbol[]
+  MSG: the read labeled `g` is get_input("sub", :q), and `sub` declares no input face `q` — its input face names are none (§14.4)
+  reason=port_shape path="sub" declares=input_face cands=Symbol[]
+  MSG: the read labeled `h` is get_input("sub"), and the address names no input face, which only a primitive's bare contract leaves out, and `sub` is an assembly, whose faces are named — they are none; name the face at the head of the address (§14.9, D-437)

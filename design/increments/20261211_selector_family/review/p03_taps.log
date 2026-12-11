@@ -1,0 +1,26 @@
+flat B = [0.0 0.0; 1.0 0.0]  deep B = [0.0 0.0; 1.0 0.0]
+flat D = [-0.6000000000000001 0.0; 0.0 5.0]  deep D = [-0.6000000000000001 0.0; 0.0 5.0]
+flat C = [0.0 3.0; 0.0 0.0]  deep C = [0.0 3.0; 0.0 0.0]
+equal: true
+mounted B = [0.0; 1.0;;] C = [1.0 0.0]
+=== duplicate site across spellings
+  TapResolution reason=duplicate_site path="a" field=ua producer=nothing dup=a
+  MSG: the read labeled `b` is get_input("a", :ua) (tap `u`), and it resolves to the site the tap labeled `a` already seeds — one site is one column, and a second seed there would overwrite the first (§14.10, D-272)
+  TapResolution reason=duplicate_site path="a/plant" field=u producer=nothing dup=a
+  MSG: the read labeled `c` is get_input("a/plant", :u) (tap `u`), and it resolves to the site the tap labeled `a` already seeds — one site is one column, and a second seed there would overwrite the first (§14.10, D-272)
+=== internally wired by path and under a mount
+  TapResolution reason=internally_wired path="b" field=eb producer=("a/plant", :power) dup=nothing
+  MSG: the read labeled `a` is get_input("b", :eb) (tap `u`), and `eb` is fed by `a/plant/power`, so no root input holds it — a seed goes into a root input, the one cell nothing computes, and a face the world computes is not free (§14.10, D-516)
+  TapResolution reason=internally_wired path="b/g" field=e producer=("a/plant", :power) dup=nothing
+  MSG: the read labeled `c` is get_input("b/g", :e) (tap `u`), and `e` is fed by `a/plant/power`, so no root input holds it — a seed goes into a root input, the one cell nothing computes, and a face the world computes is not free (§14.10, D-516)
+=== internally wired under a mount
+  TapResolution reason=internally_wired path="b" field=eb producer=("a/plant", :power) dup=nothing
+  MSG: the read labeled `a` is get_input("", :eb), mounted at `b` (tap `u`), and `eb` is fed by `a/plant/power`, so no root input holds it — a seed goes into a root input, the one cell nothing computes, and a face the world computes is not free (§14.10, D-516)
+=== wrong list
+  TapResolution reason=tap_kind path="" field=nothing producer=nothing dup=nothing
+  MSG: the read labeled `a` is get_output("", :drive) (tap `y`), and it sits in the tap list `u`, which takes `get_input` alone — membership is closed per list (§14.10, D-272)
+  TapResolution reason=tap_kind path="" field=nothing producer=nothing dup=nothing
+  MSG: the read labeled `b` is get_input("", :drive) (tap `u`), and it sits in the tap list `y`, which takes `get_output` alone — membership is closed per list (§14.10, D-272)
+=== wrong side in u list
+  ReadResolution reason=output_not_input path="" field=out
+  MSG: the read labeled `a` is get_input("", :out), and `out` is an *output* of the root component, which `get_input` does not read — read it with `get_output("", :out)` (§14.4, D-517)

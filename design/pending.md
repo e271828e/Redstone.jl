@@ -12,14 +12,6 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **The read-selector family, conformed to D-517.** The code takes the
-  spec's five selectors of one shape. Stage reached: the code landed as
-  `0a36bbac`, after the docs commits `dc3d021e` and `4ce71eb0`, with the
-  gate green on the real tree, and its deviation is retired. The cold
-  review is next, then its fixes, the user's diff check and the push. The
-  record, with the rulings, the pins, the review's charter and the
-  scratch, is
-  `design/increments/20261211_selector_family/notes_selector_family.md`.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
@@ -36,7 +28,9 @@ item changes what the spec says, the spec edit is part of the item.
   reached: the Introduction and chapters 1 and 2 are closed, with the
   inspector and the deployment brought into the first two by R39 to R43 of
   the roadmap and chapters 1 to 3 closed on their own ends by R44, and
-  the baseline stands at `dc7f14be`. Chapter 3 is next. The inspector's
+  the baseline stands at `dc7f14be`. Chapter 2 is reopened for the
+  agent's own review and chapter 3 is under way, and both wait for the
+  user's close. The inspector's
   v0.1.8 hosts the six models and their images, which the user approved
   on 2026-12-10, so each later chapter of R39 takes its image and link
   with its passage. The workflow and the rulings are in

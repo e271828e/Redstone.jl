@@ -1,0 +1,30 @@
+M1: src/readers.jl -> readers bindings: failed=11 errored=0  RED
+M2: src/diagnostics.jl -> diagnostics: failed=2 errored=0  RED
+M3: src/readers.jl -> readers: failed=0 errored=1  RED
+M4: src/readers.jl -> readers linearize: failed=3 errored=8  RED
+M5: src/readers.jl -> readers: failed=4 errored=11  RED
+M6: src/readers.jl -> readers: failed=10 errored=11  RED
+M7: no summary line  CHECK
+M8: src/readers.jl -> readers: failed=2 errored=1  RED
+M9: src/readers.jl -> readers: failed=0 errored=1  RED
+M10: src/readers.jl -> readers: failed=1 errored=2  RED
+M11: no summary line  CHECK
+M12: src/readers.jl -> linearize: failed=0 errored=2  RED
+M13: src/readers.jl -> readers: failed=1 errored=0  RED
+M14: src/readers.jl -> readers bindings: failed=12 errored=0  RED
+M15: src/readers.jl -> readers bindings linearize: failed=6 errored=0  RED
+M16: src/linearize.jl -> linearize: failed=1 errored=0  RED
+M17: src/conditions.jl -> conditions: failed=1 errored=0  RED
+M18: src/diagnostics.jl -> diagnostics: failed=2 errored=0  RED
+X1: src/readers.jl -> readers: failed=1 errored=0  RED
+X2: src/diagnostics.jl -> diagnostics: failed=1 errored=0  RED
+X3: src/readers.jl -> readers bindings diagnostics: failed=0 errored=0  SURVIVED
+X4: src/linearize.jl -> linearize: failed=0 errored=0  SURVIVED
+X5: src/diagnostics.jl -> diagnostics: failed=2 errored=0  RED
+X6: src/diagnostics.jl -> diagnostics readers: failed=0 errored=0  SURVIVED
+X7: src/readers.jl -> readers: failed=1 errored=0  RED
+X8: src/readers.jl -> readers linearize: failed=6 errored=0  RED
+X9: src/readers.jl -> readers: failed=7 errored=0  RED
+X10: src/readers.jl -> readers bindings linearize: failed=15 errored=0  RED
+worktree src clean
+exit 0
