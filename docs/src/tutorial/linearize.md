@@ -286,8 +286,8 @@ import RedstoneExamples
 linearize(sim, RedstoneExamples.longitudinal_taps()).A == A
 ```
 
-The next chapter starts from the shipped names.
+From here on, import the shipped name.
 
 ```julia
-import RedstoneExamples: Longitudinal, level_flight, longitudinal_taps
+import RedstoneExamples: longitudinal_taps
 ```

@@ -53,6 +53,8 @@ it. It holds four things.
   [`get_deriv`](@ref) selects the derivative of one state.
 - The `residuals` are a function of what was read and of the decisions. It
   returns the named equations that must reach zero, each with a tolerance.
+  Level flight wants the three derivatives themselves at zero, so its
+  function returns them as read.
 
 The problem has as many residuals as decisions, and the solver looks for
 their common root.
@@ -171,8 +173,8 @@ shipped = trim!(shipped_sim, RedstoneExamples.level_flight(); baseline = set())
 shipped.solution == report.solution
 ```
 
-The next chapter starts from the shipped names.
+From here on, import the shipped name.
 
 ```julia
-import RedstoneExamples: Longitudinal, level_flight
+import RedstoneExamples: level_flight
 ```

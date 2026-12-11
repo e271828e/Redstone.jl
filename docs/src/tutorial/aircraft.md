@@ -313,7 +313,7 @@ run!(shipped; t_end = 120.0)
 series(shipped, reads(V = get_output("", :V))).V == flight.V
 ```
 
-The next chapters start from the shipped name.
+From here on, import the shipped name.
 
 ```julia
 import RedstoneExamples: Longitudinal

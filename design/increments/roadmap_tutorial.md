@@ -13,7 +13,8 @@ pages. Those of 2026-11-27 on the example's rates and sensing, R25 to
 R28, amend R4 and row 5 of the arc in place, with the numbers the rework
 ruled. Those of 2026-12-10 on the inspector, R39 to R42, amend rows 1, 4,
 6, 7 and 9 of the arc and rule 16 in place. That of 2026-12-11 on the
-deployment's constructor, R43, amends R40.
+deployment's constructor, R43, amends R40, and that of the same day on the
+closing imports, R44, ends the exception R30 left.
 Its
 `pending.md` bullet carries the state of the
 work; this file carries the plan. The probes behind the rulings are
@@ -533,6 +534,22 @@ artifact before it, so the form completes a rule the code already
 followed. R40's rejection of the method is withdrawn, and F45 is settled.
 Whether chapter 5 keeps `Deployment(build(…); …)`, as the place that names
 `build`, is chapter 5's to rule in the pass.
+
+## Ruled on 2026-12-11, on the closing imports
+
+The user's ruling in the second review pass, on chapter 2. It ends the
+exception R30 left for chapters 1 to 3.
+
+**R44. Chapters 1 to 3 close on their own ends, as the others do.** A
+page's last section points the reader to the names of `RedstoneExamples`
+for what the page just built. What the next chapter needs is that
+chapter's own business, and its first block states it. Chapter 2 closes on
+`import RedstoneExamples: level_flight` and chapter 3 on
+`import RedstoneExamples: longitudinal_taps`, each under the sentence
+chapters 4 to 7 use, "From here on, import the shipped name." Chapter 1
+already imported `Longitudinal` alone, and it takes the sentence. R30 kept
+the three cumulative lists until a pass over them, and this is that pass.
+R30 holds the alternative it rejected.
 
 ## Open decisions
 

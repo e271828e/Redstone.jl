@@ -181,3 +181,25 @@ Introduction's lines.
 
 The pages landed as `33ca3330`. The user closed the chapter the same day,
 and the baseline moved to that commit.
+
+### Chapter 2, trim, 2026-12-11
+
+1. **The page closes on its own end.** It is R44 of
+   `../roadmap_tutorial.md`, which the user ruled for chapters 1 to 3
+   together. The page closes on `import RedstoneExamples: level_flight`.
+   Chapter 1's sentence and chapter 3's closing changed in the same
+   commit, chapter 3's ahead of its own pass.
+2. **The page does not name `Model`.** R40 left that to the chapter.
+   `trim!` takes a `Model` too, but "The commit" runs the simulation the
+   page trimmed.
+3. **The direct form stays.** Chapter 1 now says the next chapters write
+   `Simulation(Longitudinal(); Δt_frame = 1//100)`, and the page does.
+4. **`baseline = set()` raises no new item.** It is F3 of
+   `../roadmap_api_audit.md`.
+5. **The fourth bullet says why the residuals return the reads
+   unchanged.** The page calls the residuals a function of what was read
+   and of the decisions, and its function ignores the decisions and passes
+   the three derivatives through. The bullet gains one sentence: level
+   flight wants the three derivatives themselves at zero. A sentence on a
+   problem with a target other than zero was left out, since the page
+   builds none.
