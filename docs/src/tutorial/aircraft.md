@@ -6,8 +6,9 @@ CurrentModule = Redstone
 
 This chapter builds the model the rest of the tutorial flies, an aircraft
 moving in its vertical plane. You write its five equations of motion as one
-[component](@ref g-component), make that component the whole model, and fly it
-for two minutes from a state that is not an equilibrium. The chapter
+[component](@ref g-component), make that component the whole model, look at it
+as a diagram, and fly it for two minutes from a state that is not an
+equilibrium. The chapter
 ends at a plot of the oscillation that follows, in which the aircraft trades
 airspeed for altitude every 27 seconds.
 
@@ -154,17 +155,57 @@ only you know how often the model must be seen and commanded. It is a rational
 number of seconds or an integer, never a float, so that the simulation's
 instants are exact.
 
-[`Simulation`](@ref) takes the root component and the frame period.
+The frame period belongs to a [deployment](@ref g-deployment), the built model
+placed on its time grid. [`Deployment`](@ref) takes the root component and the
+frame period.
+
+```@example aircraft
+import Redstone: Deployment
+
+deployment = Deployment(Longitudinal(); Δt_frame = 1//100)
+```
+
+The first line shows the frame of 10 ms beside two defaults, a fourth-order
+Runge–Kutta method and one integration step per frame.
+[Chapter 3](linearize.md) changes both. The four entries after the semicolon
+concern events and step-size control, and the tutorial leaves them at their
+defaults.
+
+## The diagram
+
+[RedstoneInspector](https://github.com/e271828e/RedstoneInspector.jl) draws a
+deployment as a block diagram.
+
+```julia
+import RedstoneInspector: inspect
+inspect(deployment)
+```
+
+The call starts a local server and opens this page in your browser. The
+picture links to the same page on the web, drawn from the examples package's
+copy of the component.
+
+[![The aircraft as the inspector draws it](https://e271828e.github.io/RedstoneInspector.jl/img/longitudinal.png)](https://e271828e.github.io/RedstoneInspector.jl/?example=longitudinal_deployment)
+
+The picture is your declarations read back. The box is the component, with the
+inputs of `u_types` at its left and the outputs of `y_types` at its right. The
+two tags at the far left are the root inputs, and the circles at the far right
+are the model's outputs. The pane at the right lists the struct's fields as
+the component's parameters, and each input and output with its type.
+
+## The simulation
+
+[`Simulation`](@ref) takes the deployment.
 
 ```@example aircraft
 import Redstone: Simulation
 
-sim = Simulation(Longitudinal(); Δt_frame = 1//100)
+sim = Simulation(deployment)
 ```
 
-The simulation is built and holds no state yet. Its deployment line shows the
-frame of 10 ms beside two defaults, a fourth-order Runge–Kutta method and one
-integration step per frame. [Chapter 3](linearize.md) changes both.
+The simulation is built and holds no state yet. Its deployment line is the
+print above, shortened. `Simulation(Longitudinal(); Δt_frame = 1//100)` makes
+the deployment itself, and the next chapters write it that way.
 
 ## A condition to start from
 

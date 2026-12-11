@@ -126,3 +126,55 @@ Three facts for the user to weigh when the passage is written:
 - The image's type reads `RedstoneExamples.Longitudinal`, where the
   reader's own tab reads `Main.Longitudinal`.
 - The image folds the tree, and a reader's first tab shows it open.
+
+#### The reopening's rulings, 2026-12-11
+
+The passage and the Introduction's change were written with the user on
+the page, and the user ran every block in an environment made from the
+Introduction's lines.
+
+5. **`Deployment` takes a root, and the chapter names no `build`.** It is
+   R43 of `../roadmap_tutorial.md`, and the method landed as `b180d421`.
+   The page writes `Deployment(Longitudinal(); Δt_frame = 1//100)`. It
+   keeps R40's phrase for the deployment, the built model placed on its
+   time grid, which names no function.
+6. **The passage takes three headings.** "The root and the frame" ends at
+   the deployment's print, "The diagram" holds the call and the image,
+   and "The simulation" holds `Simulation(deployment)` and the direct
+   form. In one section it would hold three blocks and an image, where
+   the page's other sections hold one or two. R39 asks for a section, and
+   R40's order stands.
+7. **The page spends one sentence on the four entries after the
+   semicolon.** The deployment's print is the passage's subject, so its
+   first line is not left unexplained, as ruling 4 left the status line.
+   The page says nothing on `schedule: no rows` or on the `build` line,
+   since it has no word yet for a discrete component. The line's length
+   is F47 of `../roadmap_api_audit.md`.
+8. **The call comes before the image.** By R42 the reader has the
+   inspector installed, so the image stands where the call's output
+   would. Chapter 5 shows the image first, from when the package was
+   optional, and its order is that chapter's to rule.
+9. **The section teaches that the picture is the declarations read
+   back.** It names the box with the inputs of `u_types` and the outputs
+   of `y_types`, the root inputs' tags, the circles of the model's
+   outputs, and the detail pane with the parameters and the types. The
+   coloring, the tabs below and the tree wait for the chapters that need
+   them. The user's own first tab opens with the detail pane filled, as
+   the image shows it.
+10. **The page says nothing on the two differences from the reader's
+    tab.** The remark on `RedstoneExamples.Longitudinal` against
+    `Main.Longitudinal` was written and dropped: the user found it true
+    and not essential. The folded tree has one row here. The page says
+    once that the picture links to the same page on the web, drawn from
+    the examples package's copy of the component.
+11. **The direct form's sentence names "the next chapters".** Naming
+    chapters 2 to 4 would oblige a link at each one's first mention, by
+    R34.
+12. **The opening paragraph gains "look at it as a diagram".**
+13. **The Introduction names RedstoneInspector in one sentence, with its
+    link.** R42 rules the block's line alone. The line is the only one
+    from a second repository, so the page says what it is for.
+14. **The Introduction says nothing on `Pkg.update()`.** An environment
+    made before a push lacks what the page then shows, as the user's
+    lacked `b180d421`. The user ruled the sentence out, since the package
+    is not announced until it registers.

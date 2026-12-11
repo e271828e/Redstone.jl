@@ -2,7 +2,7 @@
 
 The live roadmap for the tutorial, settled in discussion on 2026-11-17 and
 amended on 2026-11-18, 2026-11-19, 2026-11-27, 2026-11-30, 2026-12-01,
-2026-12-02 and 2026-12-10. It
+2026-12-02, 2026-12-10 and 2026-12-11. It
 states the tutorial's aim and arc, names the rulings the discussion
 settled, stages the work in six increments, lists the decisions each
 increment still needs, and holds the draft rules the pages are written to.
@@ -12,7 +12,8 @@ prototype amend rows 1 and 3 of the arc, R2, R12 and the rules for the
 pages. Those of 2026-11-27 on the example's rates and sensing, R25 to
 R28, amend R4 and row 5 of the arc in place, with the numbers the rework
 ruled. Those of 2026-12-10 on the inspector, R39 to R42, amend rows 1, 4,
-6, 7 and 9 of the arc and rule 16 in place.
+6, 7 and 9 of the arc and rule 16 in place. That of 2026-12-11 on the
+deployment's constructor, R43, amends R40.
 Its
 `pending.md` bullet carries the state of the
 work; this file carries the plan. The probes behind the rulings are
@@ -517,6 +518,21 @@ on a clone and `--project=docs` goes, since the block serves every reader,
 and L21 is superseded. Checked on 2026-12-10 in a fresh environment: the
 block gives the core's tip and the inspector's v0.1.6, and the two load
 together.
+
+## Ruled on 2026-12-11, on the deployment's constructor
+
+The user's ruling while chapter 1's passage was written. It amends R40.
+
+**R43. `Deployment` takes a root, and chapter 1 names no `build`.** The
+page writes `Deployment(Longitudinal(); Δt_frame = 1//100)`. R40's clause
+on `build` existed only because the constructor took a `Build` alone, and
+it explained a step the chapter's reader has no use for. `b180d421` adds
+the form, which calls `build` first, as `Model(root; …)` and
+`Simulation(root; …)` do. Each constructor of the chain then takes every
+artifact before it, so the form completes a rule the code already
+followed. R40's rejection of the method is withdrawn, and F45 is settled.
+Whether chapter 5 keeps `Deployment(build(…); …)`, as the place that names
+`build`, is chapter 5's to rule in the pass.
 
 ## Open decisions
 

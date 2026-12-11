@@ -96,9 +96,6 @@ Rates and the deployment:
   that `sensing` and `cascade` share the root's grid. Sources 1b.5, 3.R.
 - **F16.** The discrete pitch hold's deployment lists anchors `A₀` and
   `A₁`, both `1//50`, for one anchor. Source 3.5.
-- **F45.** `Deployment` takes a `Build` alone, where `Model` and
-  `Simulation` take a root too. Chapters 1 and 5 write
-  `Deployment(build(root); …)`. Source P, R40 of `roadmap_tutorial.md`.
 
 Staged writes and stepping:
 
@@ -135,6 +132,10 @@ Printing:
 - **F46.** A `Model` prints as its type, on one long line, where a
   `Build`, a `Deployment` and a `Simulation` print a summary. Source P,
   R40 of `roadmap_tutorial.md`.
+- **F47.** A `Deployment`'s first line prints four budgets and tolerances
+  at their defaults and runs to 150 characters, where the simulation's
+  summary prints the deployment without them. Chapter 1 shows the print
+  and spends a sentence on the four. Source P, ruling 7 of chapter 1.
 
 Checkpoints:
 
@@ -226,6 +227,9 @@ its own notes rule it out.
 - 1.13 and 1b.4, unlisted discrete children ran at the frame rate
   silently: `7137d984` binds `Δt_base` from the keyword or the anchors
   and refuses otherwise (D-484).
+- F45, `Deployment` took a `Build` alone, where `Model` and `Simulation`
+  take a root too: `b180d421` gave it the root's form, which calls `build`
+  first, by R43 of `roadmap_tutorial.md`. Source P.
 - 2.1, no compact `show` for `Simulation`, `Series` and `TrimReport`:
   `23458b8f`.
 - 2.10, a `Linearization`'s matrices indexed by position: `23458b8f`
