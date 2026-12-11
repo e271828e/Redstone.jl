@@ -168,15 +168,18 @@ function diagnostics_channel()
         dev = Ticker()
         attach!(sim, dev, Enumerated())
         init!(sim, set(u = (a = 0.0, b = 0.0)))
+        before = time()
         run_to_device_stop!(sim)                             # ends by the device's stop, ≥ 3 boundaries in
         @test dev.n ≥ 3
         writer = writer_status(latest(sim), "device 1 (Ticker)")
         # The device consumed boundaries through the handle primitives, each pass
-        # storing the heartbeat: the terminal record reads fresh, with a live (or
-        # by now returned) task — never `:none`, never the stale silence of a
-        # device that was never there (§12.2: a starved or dead device shows as a
-        # stale heartbeat with a name on it).
-        @test writer.heartbeat > 0 && !stale(writer)
+        # storing the heartbeat: the terminal record carries one stored during
+        # this run, with a live (or by now returned) task — never `:none`, never
+        # the stale silence of a device that was never there (§12.2: a starved or
+        # dead device shows as a stale heartbeat with a name on it). Read against
+        # the run's start, not the wall clock now, which the tail and a stall on
+        # the machine move on.
+        @test writer.heartbeat ≥ before
         @test writer.task_state in (:running, :done)
     end
 
