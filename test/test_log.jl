@@ -169,15 +169,16 @@ function test_log()
     @testset "logged is a stopped-sim read behind the §11.3 gate" begin
         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//100000)
         init!(sim, set(u = (in = 0.0,)); log_max = 16)
-        logged(sim)                                          # warms the compile path, so the
-                                                             # mid-run check below races no JIT
         attach!(sim, TailProbe(), NoClaim())   # a rostered device makes the loop yield every
                                                # frame (§12.2), so the spin gets its turn on one thread
-        task = Threads.@spawn run!(sim; t_end = 1.0)
-        while lifecycle(sim) !== :running && !istaskdone(task)   # a missed start fails below, never hangs
+        # A `t_end` no run reaches: the test's own stop ends the run, after a
+        # frame published and the check.
+        task = Threads.@spawn run!(sim; t_end = 1.0e6)
+        while latest(sim).frame == 0 && !istaskdone(task)   # a missed start fails below, never hangs
             yield()
         end
         err = try logged(sim) catch err; err end
+        stop!(sim)
         wait(task)
         @test err isa DiagnosticError && diagnostic(err) isa ServiceLifecycle
         # the readers' gate refuses `:running` alone, post-mortem reads included (§13.6)
@@ -346,18 +347,19 @@ function test_log()
         init!(sim, set(u = (in = 0.0,)); log_max = 16)
         read_set = reads(y = get_output("c", :y))
         reserved = reads(t = get_output("c", :y))
-        series(sim, read_set)                                # warms the compile path, so the
-        failure(() -> series(sim, reserved))                 # mid-run checks below race no JIT
         attach!(sim, TailProbe(), NoClaim())   # a rostered device makes the loop yield every
                                                # frame (§12.2), so the spin gets its turn on one thread
-        task = Threads.@spawn run!(sim; t_end = 1.0)
-        while lifecycle(sim) !== :running && !istaskdone(task)   # a missed start fails below, never hangs
+        # A `t_end` no run reaches: the test's own stop ends the run, after a
+        # frame published and the checks.
+        task = Threads.@spawn run!(sim; t_end = 1.0e6)
+        while latest(sim).frame == 0 && !istaskdone(task)   # a missed start fails below, never hangs
             yield()
         end
         # A reserved label is refused before the lifecycle; the refusal below
         # shows the loop was still running.
         reserved_err = try series(sim, reserved) catch err; err end
         err = try series(sim, read_set) catch err; err end
+        stop!(sim)
         wait(task)
         @test reserved_err isa DiagnosticError && diagnostic(reserved_err) isa ReadSetMisuse
         @test err isa DiagnosticError && diagnostic(err) isa ServiceLifecycle
