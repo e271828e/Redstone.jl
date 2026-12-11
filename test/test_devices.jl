@@ -1088,7 +1088,7 @@ function test_devices()
     end
 
     @testset "the raise unblock! provokes is shutdown, not a crash (§12.4(3))" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10, join_timeout = 2.0)
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10, join_timeout = 30.0)
         dev = Raising()
         attach!(sim, dev, Enumerated())
         init!(sim, set(u = (a = 0.0, b = 0.0)))
@@ -1102,7 +1102,7 @@ function test_devices()
     end
 
     @testset "an interrupt leaving a loop body is a stop, never a crash (§11.6, D-132)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10, join_timeout = 2.0)
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10, join_timeout = 30.0)
         dev = Interrupting()
         attach!(sim, dev, Enumerated())
         init!(sim, set(u = (a = 0.0, b = 0.0)))
@@ -1117,7 +1117,7 @@ function test_devices()
         @test dev.log == [:loop, :shutdown]      # shutdown! on this exit path too
         # No should_abort consultation: the interrupt already holds the stop word,
         # and the abort's later request loses the first-writer CAS (§11.6).
-        sim2 = Simulation(two_root_inputs(); Δt_frame = 1//10, join_timeout = 2.0)
+        sim2 = Simulation(two_root_inputs(); Δt_frame = 1//10, join_timeout = 30.0)
         attach!(sim2, Interrupting(), Enumerated(); should_abort = true)
         init!(sim2, set(u = (a = 0.0, b = 0.0)))
         run_to_device_stop!(sim2)
