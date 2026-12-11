@@ -5,16 +5,15 @@
 # run compiled. The child spells the path itself over `workload_loop`, with
 # closures of its own, rather than calling `workload`: a child that ran the
 # workload's body would measure whatever that body contains, and a step
-# dropped from it would never show. The coverage flag is dropped, because an
-# instrumented process ignores the image's native code and would measure the
-# bare path.
+# dropped from it would never show. The measure is the child's compile
+# trace, the methods it still compiles, and never its compile time, which a
+# loaded machine sets. The coverage flag is dropped, because an instrumented
+# process ignores the image's native code and would measure the bare path.
 
 const CHILD_SCRIPT = """
-Base.cumulative_compile_timing(true)
 using Redstone
 import Redstone: build, Simulation, init!, step!, run!, set, signal, state, series, reads, get_output,
     checkpoint, restore!, trim!, TrimProblem, get_deriv, linearize, taps, get_state, get_input, BS3
-compile_ns = Base.cumulative_compile_time_ns()[1]
 loop_build = build(Redstone.workload_loop())
 sprint(show, MIME"text/plain"(), loop_build)
 sim = Simulation(loop_build; Δt_frame = 1//1000)
@@ -38,15 +37,20 @@ trim!(trim_sim, TrimProblem(
 linearize(trim_sim, taps(
     x = (q₁ = get_state("plant", "[1]"), q₂ = get_state("plant", "[2]")),
     u = (d = get_input("", :disturbance),), y = (y = get_output("plant"),)))
-println(Base.cumulative_compile_time_ns()[1] - compile_ns)
 """
 
 function test_precompile()
     @testset "a cold process runs the workload's path off the package image (§9.7, D-289)" begin
         julia = filter(flag -> !startswith(flag, "--code-coverage"), Base.julia_cmd().exec)
-        output = read(`$julia --project=$(Base.active_project()) -e $CHILD_SCRIPT`, String)
-        compile_seconds = parse(Int, last(split(strip(output), '\n'))) / 1e9
-        # Loose for slow runners under the parallel gate; a bare image pays ~6 s more (§9.7).
-        @test compile_seconds < 5.0
+        compiled = mktempdir() do dir
+            trace_file = joinpath(dir, "trace.jl")
+            run(`$julia --project=$(Base.active_project()) --trace-compile=$trace_file -e $CHILD_SCRIPT`)
+            filter(contains("Redstone"), readlines(trace_file))
+        end
+        # The nine are the child's own: the methods its closures specialize and
+        # the entry methods its top-level calls reach. Every step dropped from
+        # the workload adds at least one, and a bare image leaves over 800.
+        length(compiled) ≤ 9 || foreach(statement -> println(first(statement, 200)), compiled)
+        @test length(compiled) ≤ 9
     end
 end
