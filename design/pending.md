@@ -25,12 +25,12 @@ item changes what the spec says, the spec edit is part of the item.
   The user's second review pass comes before increment 5. The user reads
   each chapter closely and runs every block by hand, the notes are
   discussed, and the chapter is edited where they call for it. Stage
-  reached: chapter 1 was closed and is reopened by R39 to R42 of the
-  roadmap, which bring the inspector and the deployment into it, and the
-  baseline stands at `5f12b4d6`. The Introduction and chapter 1's passage
-  are next. The inspector's v0.1.8 hosts the six models and their images,
-  which the user approved on 2026-12-10, so the chapter's image and link
-  go in with its passage. Chapter 2 follows. The workflow and the rulings are in
+  reached: the Introduction and chapter 1 are closed, with the inspector
+  and the deployment brought into them by R39 to R43 of the roadmap, and
+  the baseline stands at `33ca3330`. Chapter 2 is next. The inspector's
+  v0.1.8 hosts the six models and their images, which the user approved
+  on 2026-12-10, so each later chapter of R39 takes its image and link
+  with its passage. The workflow and the rulings are in
   `design/increments/20261209_tutorial_review/notes_tutorial_review.md`,
   and the friction found goes to the list of
   `design/increments/roadmap_api_audit.md`.

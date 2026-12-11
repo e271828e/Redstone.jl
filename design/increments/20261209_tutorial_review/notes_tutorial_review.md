@@ -178,3 +178,6 @@ Introduction's lines.
     made before a push lacks what the page then shows, as the user's
     lacked `b180d421`. The user ruled the sentence out, since the package
     is not announced until it registers.
+
+The pages landed as `33ca3330`. The user closed the chapter the same day,
+and the baseline moved to that commit.
