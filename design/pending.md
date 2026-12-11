@@ -13,9 +13,12 @@ is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
 - **The read-selector family, conformed to D-517.** The code takes the
-  spec's five selectors of one shape, and the deviation below retires with
-  it. Stage reached: the docs commit is `dc3d021e`, and the prototype is
-  next. The record, with the seams the prototype reads and the scratch, is
+  spec's five selectors of one shape. Stage reached: the code landed as
+  `0a36bbac`, after the docs commits `dc3d021e` and `4ce71eb0`, with the
+  gate green on the real tree, and its deviation is retired. The cold
+  review is next, then its fixes, the user's diff check and the push. The
+  record, with the rulings, the pins, the review's charter and the
+  scratch, is
   `design/increments/20261211_selector_family/notes_selector_family.md`.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.

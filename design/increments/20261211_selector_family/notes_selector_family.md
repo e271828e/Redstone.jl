@@ -256,9 +256,17 @@ No survivor is known or accepted in advance.
 
 ## 11. State and scratch
 
-- Stage reached: the prototype is settled and the docs of the readings
-  round are `4ce71eb0`. The record and the patch are shown to the user
-  before they are committed, and the code lands after that.
+- Stage reached: the code landed as `0a36bbac` on 2026-12-11, the patch
+  applied to the real tree with the sketch renamed and the deviation
+  bullet deleted. On that tree the gate read 13399 assertions, all passed,
+  in 327.7 s, the examples' tests 344 of 344, and the sketch ran to its
+  end with the numbers its companion quotes. The record is `44e7a035`.
+  The cold review is next.
+- A peer session committed `c4da0932` to the same tree during the
+  landing, on the tutorial's chapters 1 to 3. It touched
+  `docs/src/tutorial/linearize.md` in other hunks than the patch's, and
+  nothing of either was lost. The Documenter build has not run on the two
+  together.
 - The worktree is `/Users/miguel/.julia/dev/Redstone.jl-worktrees/selector_family`,
   on the branch `proto/selector_family`, uncommitted on `c61864cf`.
 - The prototyper's notes are

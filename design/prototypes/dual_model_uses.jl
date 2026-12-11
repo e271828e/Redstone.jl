@@ -3,7 +3,7 @@
 #
 #     julia --project=. design/prototypes/dual_model_uses.jl
 #
-# Verified: 2026-12-02, on the tree of commit f8f28b5f.
+# Verified: 2026-12-11, on the tree of commit 0a36bbac.
 
 using Redstone, ForwardDiff, LinearAlgebra, Printf
 using Redstone: AbstractComponent, Group, Model, init!, frame!, state, signal, set, at, combine,

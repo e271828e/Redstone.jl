@@ -118,13 +118,6 @@ Reading results and the log:
   the frame tops. Source 2.7.
 - **F22.** `series(a, …) == series(b, …)` is false for logs that are equal
   bit for bit. Source 3.9.
-- **F23.** One read set cannot mix a mounted face with root-level
-  selectors, so a page that reads an inner group's face beside a root
-  signal falls back on a primitive's output,
-  `get_output("sensing/air_data/h_meas")`. Ruled by D-517, which gives
-  every selector a path, so the face reads as
-  `get_output("sensing/air_data", :h_meas)`. The code owes it, by the
-  deviation in `pending.md`. Sources 3.2, 3.10.
 
 Printing:
 
@@ -244,6 +237,11 @@ its own notes rule it out.
 - 1.13 and 1b.4, unlisted discrete children ran at the frame rate
   silently: `7137d984` binds `Δt_base` from the keyword or the anchors
   and refuses otherwise (D-484).
+- F23, one read set could not mix a mounted face with root-level
+  selectors: D-517 gives every selector a path, and `0a36bbac` builds it,
+  so an inner group's face reads as
+  `get_output("sensing/air_data", :h_meas)` beside any other read.
+  Sources 3.2, 3.10.
 - F45, `Deployment` took a `Build` alone, where `Model` and `Simulation`
   take a root too: `b180d421` gave it the root's form, which calls `build`
   first, by R43 of `roadmap_tutorial.md`. Source P.
