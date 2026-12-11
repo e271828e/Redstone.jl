@@ -644,6 +644,10 @@ function test_devices()
 
     @testset "a live switch to pace = Inf re-anchors and clears the debt (§10.7, D-269)" begin
         sim = warm_staller()
+        # Past the switch the loop free-runs until the stop below, so the test
+        # task's timing sets the run's length, and a thinned log would drop the
+        # two frames read below (§11.2).
+        init!(sim, set(u = (in = 0.0,)); log_max = Inf)
         attach!(sim, TailProbe(), NoClaim())    # the loop yields every frame (§12.2)
         task = Threads.@spawn run!(sim; t_end = 1.0e6, pace = 1)
         started = timedwait(() -> lifecycle(sim) === :running &&   # anchored at pace 1
