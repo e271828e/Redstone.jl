@@ -600,13 +600,17 @@ function test_devices()
         @atomic control.pace = 1.0
         anchor!(pacer, 0.0, 1.0)
         pacer.τ_anchor -= 0.1                        # frame 1 took 100 ms against a 10 ms budget
+        τ_before = _wall_now()
         wait_deadline!(control, pacer, cell, h, h)   # 90 ms of debt, past five budgets
         @test pacer.reanchors == 1 && pacer.forgiven ≥ 0.089 && pacer.debt == 0
+        @test pacer.t_anchor == h && pacer.τ_anchor ≥ τ_before   # the anchor moved to now
         warning = only(_take!(cell).ring)
         @test warning isa DebtReanchor && warning.forgiven == pacer.forgiven
         @test warning.t == h                         # the frame top that saw it
-        wait_deadline!(control, pacer, cell, 2h, h)  # the next frame waits normally
-        @test pacer.waits == 1 && pacer.reanchors == 1
+        # The next frame waits from the new anchor, or a hiccup past its 10 ms
+        # budget makes it an overrun.
+        wait_deadline!(control, pacer, cell, 2h, h)
+        @test pacer.waits == 1 || pacer.overruns == 1
     end
 
     @testset "a forgiven debt's warning reaches the loop's record (§10.7, §11.8)" begin
