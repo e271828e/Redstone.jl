@@ -12,6 +12,11 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
+- **The read-selector family, conformed to D-517.** The code takes the
+  spec's five selectors of one shape, and the deviation below retires with
+  it. Stage reached: the docs commit is `dc3d021e`, and the prototype is
+  next. The record, with the seams the prototype reads and the scratch, is
+  `design/increments/20261211_selector_family/notes_selector_family.md`.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
