@@ -67,10 +67,10 @@ takes the simulation's present state as the operating point, which is the trim
 that `trim!` just committed.
 
 The matrices come back as plain arrays, in the tap set's order. With the
-ComponentArrays package loaded, [`labeled`](@ref) puts the labels on them, so
-you read an entry, a row or a column by name. The arithmetic on labeled arrays
-still goes by position, and it never checks that two operands carry the same
-labels.
+[ComponentArrays](https://github.com/SciML/ComponentArrays.jl) package loaded,
+[`labeled`](@ref) puts the labels on them, so you read an entry, a row or a
+column by name. The arithmetic on labeled arrays still goes by position, and
+it never checks that two operands carry the same labels.
 
 ```@example linearize
 import Redstone: linearize, labeled
@@ -99,11 +99,13 @@ air density is constant and nothing in the model reads the altitude.
 ## An exact Jacobian
 
 `linearize` differentiates the model's own code. It runs the code on numbers
-that carry their derivatives with them, so no step size enters and the result
-is exact to round-off. You can check it against central differences of
-the aircraft's `x_deriv`, called as the plain function it is. The labeled
-`x₀` and `u₀` go in as they are, since a component reads its states and its
-inputs by name.
+of [ForwardDiff](https://github.com/JuliaDiff/ForwardDiff.jl)'s `Dual` type,
+which carry their derivatives with them, so no step size enters and the result
+is exact to round-off. The trim of chapter 2 got its Jacobian the same way.
+
+You can check the result against central differences of the aircraft's
+`x_deriv`, called as the plain function it is. The labeled `x₀` and `u₀` go in
+as they are, since a component reads its states and its inputs by name.
 
 ```@example linearize
 import Redstone: x_deriv

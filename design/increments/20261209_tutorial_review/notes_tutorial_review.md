@@ -284,3 +284,24 @@ built page, and none moved.
 9. **Two messages are friction, and no page edit.** The step error's
    "boundary 3 (t = 4.0)" was already F30 of `../roadmap_api_audit.md`,
    which takes the pass as a second source. The floor's refusal is F50.
+10. **The page names ForwardDiff's `Dual` type.** "Numbers that carry
+    their derivatives with them" left a reader who knows automatic
+    differentiation to guess its kind, and rule 5 allows a familiar name
+    once. The name also tells that reader what a component's code must
+    accept. The page does not explain a dual number, and it says nothing
+    on a component written for `Float64` alone, whose refusal it would
+    not show. The sentence stands in chapter 3 and not in chapter 2, which
+    first claims an exact Jacobian: the arc gives the feature to row 3,
+    and chapter 3 demonstrates what chapter 2 only uses. One sentence
+    points back, since `trim!` seeds its decisions the same way
+    (`src/trim.jl`). The user first asked for "the `Dual` types", and
+    the page says "numbers of ForwardDiff's `Dual` type", the user's
+    second wording, since a number is not a type.
+11. **A third-party package is linked at its first mention in a page's
+    prose**, to its repository, as the Introduction links
+    RedstoneInspector. Rule 19 of `../roadmap_tutorial.md` is amended in
+    place. ForwardDiff needs the link most, since the reader never
+    installs it, and the rule keeps ComponentArrays from standing unlinked
+    beside it. Chapter 9 takes its two links, ControlSystemsBase and
+    StaticArrays, in the same commit and ahead of its pass. CairoMakie is
+    named in no prose. The addresses are the General registry's.

@@ -60,8 +60,9 @@ accept, such as 5 m/s of airspeed or 0.2 rad of elevator. The values are the
 [aircraft's companion](https://github.com/e271828e/Redstone.jl/blob/master/design/companions/longitudinal_aircraft.md#4-the-closed-loop)'s.
 Each weight carries the name of the label it weighs, and the function orders
 the weights by the linearization's labels, so a tap set in another order
-weighs the same states. `lqr` comes from ControlSystemsBase and `SMatrix` from
-StaticArrays.
+weighs the same states. `lqr` comes from
+[ControlSystemsBase](https://github.com/JuliaControl/ControlSystems.jl) and
+`SMatrix` from [StaticArrays](https://github.com/JuliaArrays/StaticArrays.jl).
 
 ```@example tracker
 using ControlSystemsBase: lqr, Continuous

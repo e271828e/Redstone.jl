@@ -14,7 +14,8 @@ R28, amend R4 and row 5 of the arc in place, with the numbers the rework
 ruled. Those of 2026-12-10 on the inspector, R39 to R42, amend rows 1, 4,
 6, 7 and 9 of the arc and rule 16 in place. That of 2026-12-11 on the
 deployment's constructor, R43, amends R40, and that of the same day on the
-closing imports, R44, ends the exception R30 left.
+closing imports, R44, ends the exception R30 left. The second pass's
+ruling on package links, of the same day, amends rule 19 in place.
 Its
 `pending.md` bullet carries the state of the
 work; this file carries the plan. The probes behind the rulings are
@@ -745,7 +746,9 @@ the coordinator's guess, and the user confirmed it on the pilot.
     entry, as `docstring_rules.md` rules 25 and 27 do. A component is a
     component, never a block. A name of the examples package takes no
     link while that package has no reference page. By R34 a page's first
-    reference to another chapter links to its page.
+    reference to another chapter links to its page. A third-party
+    package's first mention in a page's prose links to its repository, by
+    the second pass's ruling 11 on chapter 3.
 20. **No `§` and no `D-nnn` in the prose.** A message printed whole by
     rule 10 or rule 16 keeps what it cites. A derivation is linked to its
     companion by its GitHub address on master, as the README links it, and
