@@ -207,12 +207,29 @@ and the baseline moved to that commit.
    `level_flight` takes an altitude, and a reader who changes it gets the
    same solution, since the model's density is constant. Chapters 1 and 3
    say so, and chapter 2 did not. The paragraph after the problem's block
-   gains one sentence. Rejected: a density law in `Longitudinal`, such as
-   `ρ0 * exp(-(h / H))`. It would give the altitude a meaning in the trim
-   and in chapter 7's descent. It would also end the zero column of `A`
-   that chapter 3 reads off the equations and the zero eigenvalue that
-   chapters 4 and 9 argue from, and it would move every number of the
-   nine chapters, the examples' pins, the companion's tables and the
-   inspector's hosted models. Also rejected: `level_flight` without its
-   `h`, which would leave the altitude to the baseline, where the page
-   says the problem leaves nothing alone.
+   gains one sentence. Also rejected: `level_flight` without its `h`,
+   which would leave the altitude to the baseline, where the page says the
+   problem leaves nothing alone.
+7. **`Longitudinal` keeps its constant density.** The user weighed a
+   density law, `ρ0 * exp(-h / H)`, as the other answer to ruling 6's
+   question, and asked whether it would obscure a lesson on the framework.
+   `probe_density.jl`, beside this file, ran it with `H` at 10 km. It
+   loses no such lesson, and it gains one: the trim moves with the
+   altitude, `θ` from 0.0199 at the ground to 0.0283 at 1000 m, so chapter
+   2's second keyword means something. Three explanations grow and turn to
+   flight mechanics. Chapter 3's `h` column of `A` is no longer zero. `A`
+   keeps a zero eigenvalue, printed as 3.6e-15, and its reason becomes a
+   family of equilibria: with the controls fixed the aircraft rests at any
+   altitude, at the airspeed of the same dynamic pressure. Chapter 4's tap
+   set without the altitude becomes an approximation, 0.6% on the
+   phugoid's period. The law was rejected for what it adds and where it
+   leads. It adds domain weight and no framework feature. It leaves the
+   model half realistic: the trim throttle falls with the altitude, since
+   the thrust ignores the density. A thrust that follows the density mends
+   that and moves the zero eigenvalue to −4.4e-4, so chapter 9's `A` turns
+   from singular to badly conditioned. The law would also move every
+   number of the nine chapters, the examples' pins, the companion's tables
+   and the inspector's hosted models.
+
+The user closed the chapter the same day, and the baseline moved to
+`dc7f14be`, which also holds the selector family's code.

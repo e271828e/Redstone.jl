@@ -33,9 +33,10 @@ item changes what the spec says, the spec edit is part of the item.
   The user's second review pass comes before increment 5. The user reads
   each chapter closely and runs every block by hand, the notes are
   discussed, and the chapter is edited where they call for it. Stage
-  reached: the Introduction and chapter 1 are closed, with the inspector
-  and the deployment brought into them by R39 to R43 of the roadmap, and
-  the baseline stands at `33ca3330`. Chapter 2 is next. The inspector's
+  reached: the Introduction and chapters 1 and 2 are closed, with the
+  inspector and the deployment brought into the first two by R39 to R43 of
+  the roadmap and chapters 1 to 3 closed on their own ends by R44, and
+  the baseline stands at `dc7f14be`. Chapter 3 is next. The inspector's
   v0.1.8 hosts the six models and their images, which the user approved
   on 2026-12-10, so each later chapter of R39 takes its image and link
   with its passage. The workflow and the rulings are in
