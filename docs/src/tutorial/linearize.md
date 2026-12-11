@@ -272,16 +272,13 @@ scatter!(ax, adaptive.t[early], diff(adaptive.t)[early]; color = :black)
 fig
 ```
 
-The flight starts off the trim, which excites the short period. The method
-starts with a step of 2 ms and lengthens it as that oscillation dies out, to
-hundredths of a second in the first second and to about a tenth in the second.
-After three seconds the steps are between a fifth and a third of a second,
-which is all the phugoid asks for. They come in levels because no step crosses
-the start of a frame. Before each step the framework divides what is left of
-the frame into equal steps, none longer than the method asks for. After three
-seconds each frame takes three, four or five steps, three where the plot shows
-a third. That is the step of the fixed flight above, found without the
-eigenvalues.
+The flight starts off the trim, which excites the short period. While that
+oscillation lasts the method takes short steps, growing from 2 ms. After three
+seconds they are between a fifth and a third of a second, which is all the
+phugoid asks for. They come in levels because no step crosses the start of a
+frame, so the framework fits a whole number of equal steps into what is left
+of each frame. A third of a second is the step of the fixed flight above,
+found without the eigenvalues.
 
 Both ways integrate this flight well. With a fixed step you choose the cost
 and check the accuracy, as above. With an adaptive method you choose the

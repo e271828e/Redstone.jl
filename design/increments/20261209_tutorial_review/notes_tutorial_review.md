@@ -263,7 +263,12 @@ built page, and none moved.
    second, and from 3 s each frame takes three, four or five. The page
    said hundredths while the oscillation lasts. The same flight started on
    the trim takes steps of 1 s from the start, so the short steps are the
-   short period's and not the method's start.
+   short period's and not the method's start. The user then found the
+   corrected paragraph too long, and it was cut from seven sentences to
+   five. The account by second and the count of steps to a frame went,
+   since the plot shows both, and the dividing rule shrank to a clause
+   that no longer says the equal steps are none longer than the method's
+   proposal.
 5. **One sentence names the root's path for the three selectors.** The
    selector family had put the clause on the `u` bullet alone, and its
    ruling 4 left the wording to this pass. Chapter 1 teaches the empty
