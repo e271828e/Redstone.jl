@@ -38,7 +38,21 @@ The prototypes' worktrees are kept under
      whether a selected log keeps any status.
    - The memory policy: every row reserved at the door inside Julia's
      accounting, as built, a reservation outside it by `Mmap`, or commit in
-     pieces.
+     pieces. Two more options came up on 2026-12-12, after the report.
+     Neither is prototyped or measured.
+     - Write every row once at the door. A run that cannot fit then fails
+       before it starts, and no frame pays for a row's first touch, which
+       agent B measured at up to 6.2 ms
+       (`../reports/20261211_publication_garbage/prototypes/b_flat_log.md`,
+       section 4). The door gets slower, and the run holds its full memory
+       from the first frame.
+     - Pin the pages with `mlock`, so that the system never swaps out a row
+       that thinning will write again.
+
+     Both answer a hazard that is reasoned and not checked. A reservation
+     takes addresses and no memory. If memory runs short mid-run, a row's
+     write stalls the loop or the system kills the process, with no exception
+     for Julia to catch.
    - Whether `logged` may cost a full copy of the log, or becomes lazy or
      windowed.
 2. **C, publication.** It removes the last per-frame garbage of a quiet
