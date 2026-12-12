@@ -96,11 +96,14 @@ Items with no order among them. Nothing prevents any of them before the
 first release, but each is low priority, additive, and lands without
 breaking user code, and each may benefit from user feedback first.
 
-- **Publication's garbage** (§9.8, §10.7, §11.2, D-269). A paced
-  hardware-in-the-loop run needs that no collection pause breaks a frame
-  deadline, and publication allocates at every boundary. An analysis on a
-  model of real size comes first, then a ruling beside D-269, then the
-  build. What it assesses is
+- **Publication's garbage** (§9.8, §10.7, §11.2, D-023, D-137, D-269). A
+  paced hardware-in-the-loop run needs that no collection pause breaks a
+  frame deadline. Stage reached: the analysis is done, in
+  `design/reports/20261211_publication_garbage/report.md`. The log's
+  retained snapshots cause the long pauses, and two prototypes together
+  remove every collection from a quiet paced run: a log in rows of bits
+  types, and publication into pooled snapshots. The rulings they need come
+  next, then the builds. The plan and the rulings are
   `design/increments/roadmap_publication_garbage.md`.
 - **The NLopt fallback** (§14.8, H 4.5): `NLoptBackend(:LN_BOBYQA)` as a
   package extension, the squared and normalized objective at `stopval = 1`,
