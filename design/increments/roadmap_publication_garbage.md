@@ -54,7 +54,23 @@ The prototypes' worktrees are kept under
      write stalls the loop or the system kills the process, with no exception
      for Julia to catch.
    - Whether `logged` may cost a full copy of the log, or becomes lazy or
-     windowed.
+     windowed. A reading from 2026-12-12, after the report, with nothing
+     built. Under B `series` and `show` no longer call `logged`. Three uses
+     still want whole snapshots:
+     - The status history, which no read set selects.
+     - The comparison of two runs cell by cell, as the replay and restore
+       tests make it.
+     - The inspection of one boundary after a run, or its hand-off to code
+       written for `latest(sim)`.
+
+     Each wants one row, or one row at a time, and none wants every row
+     alive at once. An accessor by index, or an iterator that rebuilds a row
+     per step, would serve all three at one row's copy each. A row is
+     overwritten once the run continues
+     (`../reports/20261211_publication_garbage/prototypes/b_flat_log.md`,
+     section 7). A lazy form therefore copies each row on access and checks
+     the lifecycle at each access, where `logged` checks it once at the
+     call.
    - Whether the door warns of a large log. The question came up on
      2026-12-12, after the report, and nothing is built. Under B a row's
      size is exact at the door (`_row_bytes` in the patch), so the
