@@ -55,6 +55,28 @@ The prototypes' worktrees are kept under
      for Julia to catch.
    - Whether `logged` may cost a full copy of the log, or becomes lazy or
      windowed.
+   - Whether the door warns of a large log. The question came up on
+     2026-12-12, after the report, and nothing is built. Under B a row's
+     size is exact at the door (`_row_bytes` in the patch), so the
+     reservation is known before the first frame. §11.2's "a count, not a
+     memory budget" rests on a snapshot's bytes being fuzzy (D-137, D-368),
+     which no longer holds for the log. The options:
+     - An advisory when the reservation passes a set fraction of
+       `Sys.total_memory()`, a warning of `ThreadBudget`'s kind (D-027),
+       raised once at the door. It names the figure and the three ways out:
+       a smaller `log_max`, a selection, and `log = false`. A fixed figure
+       and `Sys.free_memory()` are the other measures it could compare
+       against.
+     - The reserved and used figures on the simulation's `show` line,
+       whatever their size.
+     - A refusal when the reservation exceeds total memory. It goes past
+       "a warning and a sizing rule, never a hard error", and it matters
+       most if every row is written at the door.
+     - A default bound derived from a byte budget in place of the fixed
+       65 536, which reopens D-137 and D-368.
+
+     Recommended: the advisory against total memory and the `show` line,
+     with the default left fixed.
 2. **C, publication.** It removes the last per-frame garbage of a quiet
    run. It rewrites D-023's binding rule and moves "preallocated snapshot
    rings" from rejected to adopted. The rulings:
