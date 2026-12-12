@@ -94,16 +94,35 @@ The prototypes' worktrees are kept under
      Recommended: the advisory against total memory and the `show` line,
      with the default left fixed.
 
-   Two notes for building the increment, from 2026-12-12:
+   Notes for building the increment, from 2026-12-12:
    - The cells' pages become one `Matrix{T}` per leaf eltype, cells ×
      boundaries, in place of the prototype's flat vector with hand-written
      offsets. A boundary's leaves are then a column and a leaf's history a
      row. Every array in the log has the slot as its last index, as the
-     writers' matrix already does. `series` reads in place through a column
-     view at the cell's own address, which retires `_row_addr`. The cost is
-     twofold. `CellStore`'s `buffer::Vector{T}` loosens, or the log wraps
-     its views in a sibling type. And `gather_cell` compiles once more per
-     port type that `series` reads, on a stopped simulation.
+     writers' matrix already does. `series` reads in place through a
+     `StoreBundle` of column views at the cell's own address, which retires
+     `_row_addr`.
+   - `CellStore` is removed first, in a commit of its own ahead of the
+     increment. The removal is proposed and not yet approved. `CellStore`
+     is a one-field wrapper that nothing dispatches on, left from the
+     kernel prototype (`a9f52a4c`), where the reads were its methods. Its
+     `buffer::Vector{T}` is what keeps a column view out of a bundle:
+     `CellStore(view)` is refused, and `CellStore{T}(view)` copies the
+     column. Without it a bundle holds its arrays directly, a `Vector` for
+     the live table and a view for a column of the log, and `gather_cell`
+     reads either. The removal touches six lines in `src/` beside the
+     definition and its docstring, and ten in `test/`.
+   - A check read one `Float64` cell through the real `gather_cell` from a
+     matrix of 10 240 × 2000, at a shifted address in a flat vector and
+     through a column view held in a sibling wrapper. The two agreed in
+     value and in allocation. They took 5.2 and 5.7 µs for 2000 reads, and
+     6.0 and 3.9 ms for the first call, compilation included. The read is
+     inlined into its caller, so neither form reuses a compiled body. The
+     view read without `CellStore` was not run, nor a port of mixed leaves.
+     The script is not in the repo.
+   - If `CellStore` stays, two forms serve the matrix. A sibling type whose
+     buffer may be a view retires `_row_addr`. `CellStore(vec(matrix))`
+     shares the matrix's memory, adds no type and keeps `_row_addr`.
    - The names follow the layout. The prototype calls a boundary's data a
      row (`TableRows`, `rows_per_page`, `_write_row!`) and stores it as a
      column. This file and the report say "rows" in the prototype's sense.
