@@ -28,6 +28,28 @@ prototype's patch in `../reports/20261211_publication_garbage/patches/`.
 The prototypes' worktrees are kept under
 `../Redstone.jl-worktrees/publication_garbage/` until the rulings land.
 
+An audit of the signal machinery on 2026-12-12,
+`../reports/20261212_signal_machinery/report.md`, proposes changes ahead of
+both steps and inside each. They are entered below by its section numbers
+as "the audit". Each is proposed and none is ruled, the removal of
+`CellStore` apart.
+
+Ahead of step 1, each in a commit of its own:
+
+- `CellStore` is removed, as the notes under step 1 say.
+- Two copy functions serve every holder of the table (the audit, section
+  3.4). `capture_stores` makes fresh vectors, and a new `capture_stores!`
+  copies between two bundles, vectors or views. The restore's hand-written
+  loop in `checkpoint.jl` goes, and so do the prototypes' own copiers once
+  B and C are built.
+- `Snapshot` drops its scalar parameter (section 3.5). A snapshot is built
+  at one site, always with `Float64`.
+- A ruling on two names (section 3.6), so that B's increment writes the
+  chosen ones once. The code calls the signal table `store`, where the
+  glossary's store is a component's `x`, `s` or `m`. A rename to `table`
+  touches about 72 field reads. `SnapshotLog` holds no snapshot after B.
+  The audit calls both a matter of taste.
+
 1. **B, the log.** The larger gain, and the smaller change of contract. It
    revises D-023's "log = retained snapshot references" and D-137's
    mechanism sketch (D-368). The rulings:
@@ -35,7 +57,34 @@ The prototypes' worktrees are kept under
      its snapshots on call.
    - `log` takes a read set. What `logged` does under a selection, whether
      `series` matches exact cells only or also leaves of a logged port, and
-     whether a selected log keeps any status.
+     whether a selected log keeps any status. The audit proposes one
+     storage for the whole table and for a selection (section 3.1), in
+     place of the prototype's second kind of rows:
+     - The log keeps, per leaf eltype, the ranges of the live buffer it
+       copies. The whole table is one range. A boundary's write is one
+       `copyto!` per range. `series` resolves a read against the build as
+       today and translates its address into the log's narrower table.
+     - A leaf of a logged port then reads, which answers the question
+       above. Whether a selected log keeps status becomes a choice, since
+       the storage has a place for it.
+     - The prototype's selection compiles at the door for each new set of
+       labels: 123 ms the first time, and 53 ms for the same cell under a
+       new label. The proposed log's type depends on the model's leaf
+       eltypes alone.
+     - The audit's probe `subtable_log.jl` ran the proposal on ports of
+       mixed leaves, for the whole table and for a selection. Not measured:
+       the cost of publication under a selection of many scattered cells.
+     - The selection is then no longer built from the prototype's patch.
+   - Whether the terminal endpoint is a copy. The prototype copies every
+     boundary into a slot, retained or not, so that the log always holds
+     the newest. The audit proposes to read it from `latest` (section 3.2):
+     - `logged` and `series` run on a stopped simulation, where `latest` is
+       the run's terminal boundary. The log then copies retained boundaries
+       only, and `logged(sim)[end] === latest(sim)` holds again.
+     - It rests on one invariant that is reasoned and not tested: when the
+       log has a first entry, `latest` belongs to the same run. A door that
+       fails before boundary zero and a `replay!` that joins a trajectory
+       are the cases to test.
    - The memory policy: every row reserved at the door inside Julia's
      accounting, as built, a reservation outside it by `Mmap`, or commit in
      pieces. Two more options came up on 2026-12-12, after the report.
@@ -70,7 +119,9 @@ The prototypes' worktrees are kept under
      (`../reports/20261211_publication_garbage/prototypes/b_flat_log.md`,
      section 7). A lazy form therefore copies each row on access and checks
      the lifecycle at each access, where `logged` checks it once at the
-     call.
+     call. The audit adds that `signal` and `gather` on a snapshot use its
+     table and its build alone, so a row read in place as a bundle of
+     column views needs no new read code.
    - Whether the door warns of a large log. The question came up on
      2026-12-12, after the report, and nothing is built. Under B a row's
      size is exact at the door (`_row_bytes` in the patch), so the
@@ -103,7 +154,7 @@ The prototypes' worktrees are kept under
      `StoreBundle` of column views at the cell's own address, which retires
      `_row_addr`.
    - `CellStore` is removed first, in a commit of its own ahead of the
-     increment. The removal is proposed and not yet approved. `CellStore`
+     increment. The user approved the removal on 2026-12-12. `CellStore`
      is a one-field wrapper that nothing dispatches on, left from the
      kernel prototype (`a9f52a4c`), where the reads were its methods. Its
      `buffer::Vector{T}` is what keeps a column view out of a bundle:
@@ -118,14 +169,19 @@ The prototypes' worktrees are kept under
      value and in allocation. They took 5.2 and 5.7 µs for 2000 reads, and
      6.0 and 3.9 ms for the first call, compilation included. The read is
      inlined into its caller, so neither form reuses a compiled body. The
-     view read without `CellStore` was not run, nor a port of mixed leaves.
-     The script is not in the repo.
+     script is `../reports/20261212_signal_machinery/probes/matrix_pages.jl`.
+     It ran neither the view read without `CellStore` nor a port of mixed
+     leaves. The audit's `subtable_log.jl` has since run both.
    - If `CellStore` stays, two forms serve the matrix. A sibling type whose
      buffer may be a view retires `_row_addr`. `CellStore(vec(matrix))`
      shares the matrix's memory, adds no type and keeps `_row_addr`.
    - The names follow the layout. The prototype calls a boundary's data a
      row (`TableRows`, `rows_per_page`, `_write_row!`) and stores it as a
      column. This file and the report say "rows" in the prototype's sense.
+   - Two smaller points from the audit (section 3.7). One page struct holds
+     the four arrays the prototype indexes in parallel. The heartbeat stays
+     a `Union{Nothing,Float64}`, which an array stores inline and free of
+     pointers, so the prototype's `NaN` code is not needed.
 2. **C, publication.** It removes the last per-frame garbage of a quiet
    run. It rewrites D-023's binding rule and moves "preallocated snapshot
    rings" from rejected to adopted. The rulings:
@@ -137,6 +193,19 @@ The prototypes' worktrees are kept under
    - `latest(sim)` returns an owned copy, and `Snapshot` turns mutable.
    - Whether a hazard slot outlives `detach!` (D-244), and what a dead
      handle's pinned table is worth.
+
+   Notes for building the increment, from the audit:
+   - The source is `d_combined.patch` less A, and not `c_leased.patch`
+     (section 3.7). C's own patch carries code that let the log hold a
+     snapshot, which has no reader once B has landed.
+   - The holder of the published snapshot and the hazard slot take the
+     run's concrete snapshot type (section 3.3). The holder's field is
+     abstract today, so a device's take-then-gather dispatches dynamically
+     and allocates: 80 B and 61 ns a pass, against 0 B and 28 ns with the
+     type known, by the audit's probe `device_gather_box.jl`. A handle's
+     type then carries the model's table type. The compile cost of an
+     attach is not measured, and the specialization pins in `test_build.jl`
+     and the bound in `test_precompile.jl` are to be checked.
 3. **Whatever is ruled on B and C**, two spec corrections from prototype A,
    which is not landed:
    - §9.8's sentence that a scheduled `GC.gc(false)` moves collection out
@@ -148,7 +217,8 @@ The prototypes' worktrees are kept under
 
 - **Device-side garbage.** What remains once B and C land. The framework's
   share is staging's rebuild of every batch (`_normalize`) and the boxing
-  of a device's gather. The larger share is a device's own work, which a
+  of a device's gather, which the typed holder noted under step 2 would
+  end. The larger share is a device's own work, which a
   guide note for device authors addresses, and for a bridge an encoding in
   another process.
 - **Diagnostic records.** A report copies its writer's ring, so a
