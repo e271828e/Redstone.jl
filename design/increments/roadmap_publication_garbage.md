@@ -93,6 +93,20 @@ The prototypes' worktrees are kept under
 
      Recommended: the advisory against total memory and the `show` line,
      with the default left fixed.
+
+   Two notes for building the increment, from 2026-12-12:
+   - The cells' pages become one `Matrix{T}` per leaf eltype, cells ×
+     boundaries, in place of the prototype's flat vector with hand-written
+     offsets. A boundary's leaves are then a column and a leaf's history a
+     row. Every array in the log has the slot as its last index, as the
+     writers' matrix already does. `series` reads in place through a column
+     view at the cell's own address, which retires `_row_addr`. The cost is
+     twofold. `CellStore`'s `buffer::Vector{T}` loosens, or the log wraps
+     its views in a sibling type. And `gather_cell` compiles once more per
+     port type that `series` reads, on a stopped simulation.
+   - The names follow the layout. The prototype calls a boundary's data a
+     row (`TableRows`, `rows_per_page`, `_write_row!`) and stores it as a
+     column. This file and the report say "rows" in the prototype's sense.
 2. **C, publication.** It removes the last per-frame garbage of a quiet
    run. It rewrites D-023's binding rule and moves "preallocated snapshot
    rings" from rejected to adopted. The rulings:
