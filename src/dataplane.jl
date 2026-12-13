@@ -593,8 +593,8 @@ A snapshot holds these fields, beside the table that `signal` reads.
   [`WriterStatus`](@ref) per writer in `status.writers` and the pacer's record
   in `status.pacer`.
 """
-struct Snapshot{T,S<:StoreBundle}
-    t::T
+struct Snapshot{S<:StoreBundle}
+    t::Float64
     frame::Int
     boundary::Int     # the trajectory's published-boundary ordinal (§12.3, D-230); boundary zero = 0
     store::S
@@ -638,8 +638,8 @@ A snapshot carries no state, only ports. For a signal's live value, see
 `signal(sim, path, name)` and `signal(model, path, name)`, and for snapshots
 themselves, [`latest`](@ref) and [`logged`](@ref).
 """
-signal(snapshot::Snapshot{T}, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) where {T} =
-    gather_cell(snapshot.store, signal_addr(snapshot.build, activation(snapshot.build, T).layout, path, name))
+signal(snapshot::Snapshot, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) =
+    gather_cell(snapshot.store, signal_addr(snapshot.build, activation(snapshot.build, Float64).layout, path, name))
 
 # Design: §11.2, §14.4, §14.10, D-406, D-488, D-490.
 # A snapshot is a table source, so the resolution is `_resolve_entries`' for
@@ -671,16 +671,16 @@ throw. A [tap set](@ref g-taps) is evaluated list by list as on a model, so
 the `get_state` selectors of its `x` list are refused. For one value by path,
 use [`signal`](@ref).
 """
-gather(snapshot::Snapshot{T}, selector::ReadSelector) where {T} =
-    gather_selector(selector, snapshot.build, T, :table, snapshot.store)
-gather(snapshot::Snapshot{T}, @nospecialize(read_set::Reads)) where {T} =
-    gather_read_set(read_set, snapshot.build, T, :table, snapshot.store)
+gather(snapshot::Snapshot, selector::ReadSelector) =
+    gather_selector(selector, snapshot.build, Float64, :table, snapshot.store)
+gather(snapshot::Snapshot, @nospecialize(read_set::Reads)) =
+    gather_read_set(read_set, snapshot.build, Float64, :table, snapshot.store)
 gather(::Snapshot, @nospecialize(other)) = _not_a_read_set(other)
 
 # A compiled read set's gather over a snapshot's store (§11.2, §14.4): a
 # binding's reads, compiled at attach for a table source, run per snapshot on
 # the device's task. Here rather than in readers.jl for include order alone.
-@inline gather_reads(reader::Reader{T,L}, snapshot::Snapshot{T}) where {T,L} =
+@inline gather_reads(reader::Reader{Float64,L}, snapshot::Snapshot) where {L} =
     NamedTuple{L}(_read_entries(reader.entries, snapshot.store))
 
 """

@@ -585,7 +585,7 @@ _record(sim::Simulation, policy::StopPolicy, source::TerminationSource,
 function _stop_hit(sim::Simulation, ignore_mask::Vector{Bool})
     all(ignore_mask) && return nothing          # none honoured, the empty roster included
     # asserted, since the plane's type does not fix the snapshot's
-    snapshot = latest(sim)::Snapshot{Float64,typeof(sim.model.exec.store)}
+    snapshot = latest(sim)::Snapshot{typeof(sim.model.exec.store)}
     buffer = getfield(snapshot.store.stores, STOP_FLAG_KEY)
     for i in eachindex(ignore_mask)
         !ignore_mask[i] && buffer[i] === STOP_REQUESTED &&
@@ -2930,7 +2930,7 @@ snapshots it needs itself. To gather the log into columns, see [`series`](@ref).
 function logged(sim::Simulation)
     assert_stopped(sim, :logged)
     snapshot_log = sim.run.log
-    retained = Snapshot{Float64,typeof(sim.model.exec.store)}[]
+    retained = Snapshot{typeof(sim.model.exec.store)}[]
     snapshot_log.first === nothing && return retained
     push!(retained, snapshot_log.first)
     for snapshot in snapshot_log.snaps
