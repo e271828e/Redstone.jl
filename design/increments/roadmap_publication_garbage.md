@@ -39,11 +39,26 @@ list and its order on 2026-12-13. Two of the audit's proposals moved out of
 it. The second copy function arrives with C, and the log's name is ruled
 with B.
 
-1. A ruling on one name (the audit, section 3.6). The code calls the signal
-   table `store`, where the glossary's store is a component's `x`, `s` or
-   `m`. The ruling comes first, since the commits below edit these names.
-   The audit calls the choice a matter of taste. A rename to `table` costs:
-   - About 72 field reads, and the example `capture_stores` in
+1. The signal table's names (the audit, section 3.6), ruled on 2026-12-13.
+   The code takes the spec's words. The glossary gives "store", "bundle"
+   and "buffer" one meaning each, and the code uses all three for the
+   signal table in another. The mapping:
+   - `Executor.store`, `Chunk.store`, `Snapshot.store` and the parameter
+     `store` become `table`, as `ModelState.table` already is.
+   - `StoreBundle` becomes `SignalTable`. Its field `stores` becomes
+     `blocks`, §9.7's word for one element type's storage.
+   - `capture_stores` becomes `capture_table`.
+   - `store.jl` and `test_store.jl` become `table.jl` and `test_table.jl`.
+   - Every name in the glossary's sense stays, `sstores`, `StoreRead` and
+     the diagnostics' `store::Symbol` among them. So does the payload
+     `what = :store` of `CheckpointMismatch`, which is public.
+
+   Rejected: no rename, and a rename of the fields and the type alone,
+   which leaves two words for one thing. The costs:
+   - About 115 lines of `src/` and 25 of `test/`, by a classified grep and
+     not an exact count. The audit's 72 are field reads. The executor also
+     passes the table as a parameter, and its generators quote the name.
+   - The examples `capture_stores` and `store.jl` in
      `../rules/code_rules.md`.
    - The prototypes' patches, which stop applying. `b_flat_log.patch`
      spells these names on 29 lines and `d_combined.patch` on 55. B is
@@ -53,7 +68,7 @@ with B.
 3. `Snapshot` drops its scalar parameter (section 3.5). A snapshot is built
    at one site, always with `Float64`. `Checkpoint` has no scalar parameter
    for the same reason.
-4. The rename, if ruled.
+4. The rename, as ruled in 1.
 
 1. **B, the log.** The larger gain, and the smaller change of contract. It
    revises D-023's "log = retained snapshot references" and D-137's
