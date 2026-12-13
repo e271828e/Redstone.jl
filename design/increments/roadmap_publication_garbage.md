@@ -34,52 +34,58 @@ both steps and inside each. They are entered below by its section numbers
 as "the audit". Each is proposed and none is ruled, the work ahead of
 step 1 apart.
 
-Ahead of step 1, in this order, each commit its own. The user agreed to the
-list and its order on 2026-12-13. Two of the audit's proposals moved out of
-it. The second copy function arrives with C, and the log's name is ruled
-with B.
+Ahead of step 1 came three commits. Each passed the full gate at 13 404
+assertions, the count on the tip before them, and the examples' tests. The
+user agreed to the list and its order on 2026-12-13. Two of the audit's
+proposals moved out of it. The second copy function arrives with C, and the
+log's name is ruled with B.
 
-1. The signal table's names (the audit, section 3.6), ruled on 2026-12-13.
-   The code takes the spec's words. The glossary gives "store", "bundle"
-   and "buffer" one meaning each, and the code uses all three for the
-   signal table in another. The mapping:
+1. `CellStore` is removed, at `5b2e7e66`. The user approved the removal on
+   2026-12-12. It was a one-field wrapper that nothing dispatched on, left
+   from the kernel prototype (`a9f52a4c`), where the reads were its
+   methods. Its `Vector` field kept a column view out of a signal table.
+   The table now holds its arrays directly.
+2. `Snapshot` has no scalar parameter (the audit, section 3.5), at
+   `ec801e36`. A snapshot is built at one site, always with `Float64`.
+   `Checkpoint` has no scalar parameter for the same reason.
+3. The signal table's names take the spec's words (section 3.6), ruled on
+   2026-12-13, at `a64b005d`. The glossary gives "store", "bundle" and
+   "buffer" one meaning each, and the code used all three for the signal
+   table in another. The mapping:
    - `Executor.store`, `Chunk.store`, `Snapshot.store` and the parameter
-     `store` become `table`, as `ModelState.table` already is.
-   - `StoreBundle` becomes `SignalTable`. Its field `stores` becomes
-     `blocks`, §9.7's word for one element type's storage.
-   - `capture_stores` becomes `capture_table`.
-   - `store.jl` and `test_store.jl` become `table.jl` and `test_table.jl`.
+     `store` became `table`, as `ModelState.table` already was.
+   - `StoreBundle` became `SignalTable`. Its field `stores` became
+     `blocks`, §9.7's word for one element type's storage, and the
+     generators' `buffer1` became `block1`.
+   - `capture_stores` became `capture_table`.
+   - `store.jl` and `test_store.jl` became `table.jl` and `test_table.jl`.
    - Every name in the glossary's sense stays, `sstores`, `StoreRead` and
-     the diagnostics' `store::Symbol` among them. So does the payload
-     `what = :store` of `CheckpointMismatch`, which is public.
+     the diagnostics' `store::Symbol` among them.
 
    Rejected: no rename, and a rename of the fields and the type alone,
-   which leaves two words for one thing. The costs:
-   - About 115 lines of `src/` and 25 of `test/`, by a classified grep and
-     not an exact count. The audit's 72 are field reads. The executor also
-     passes the table as a parameter, and its generators quote the name.
-   - The examples `capture_stores` and `store.jl` in
-     `../rules/code_rules.md`.
-   - The prototypes' patches, which stop applying. `b_flat_log.patch`
-     spells these names on 29 lines and `d_combined.patch` on 55. B is
-     mostly rewritten, so the cost falls on C, which is then ported by
-     hand.
-2. `CellStore` is removed, as the notes under step 1 say.
-3. `Snapshot` drops its scalar parameter (section 3.5). A snapshot is built
-   at one site, always with `Float64`. `Checkpoint` has no scalar parameter
-   for the same reason.
-4. The rename, as ruled in 1.
-5. `CheckpointMismatch`'s arm `what = :store` becomes `:layout`, agreed on
-   2026-12-13. It does not gate step 1. The arm reports any item of the
-   fingerprint apart from the root-input faces: a store's type, and also
-   the cell-size list, a cell's address or type, the component-path list
-   and the event list. `name` keeps its values. The check compares
-   `ModelState.layout`, and the glossary calls the fingerprint "the
-   structural layout". The payload is public, so the change lands docs
-   first: Appendix C's entry and the glossary's "store layout", then the
-   code. Rejected: no change, and a split of the arm by kind, which adds
-   arms where `name` already tells the items apart. The `port.` prefix in
-   `name` stays, as the deployment arm's `scope.` does.
+   which leaves two words for one thing. What the rename leaves:
+   - The prototypes' patches no longer apply. `b_flat_log.patch` spells
+     the old names on 29 lines and `d_combined.patch` on 55. B is mostly
+     rewritten, so the cost falls on C, which is ported by hand.
+   - The reports keep the old names. This file uses the new ones, except
+     where it describes the prototypes' code.
+   - `test_table.jl` also holds three testsets on discrete stores and one
+     on the workspace, which its header calls contrasts. They are not
+     moved.
+
+Open behind them, and no gate on step 1:
+
+- `CheckpointMismatch`'s arm `what = :store` becomes `:layout`, agreed on
+  2026-12-13. The arm reports any item of the fingerprint apart from the
+  root-input faces: a store's type, and also the cell-size list, a cell's
+  address or type, the component-path list and the event list. `name`
+  keeps its values. The check compares `ModelState.layout`, and the
+  glossary calls the fingerprint "the structural layout". The payload is
+  public, so the change lands docs first: Appendix C's entry and the
+  glossary's "store layout", then the code. Rejected: no change, and a
+  split of the arm by kind, which adds arms where `name` already tells the
+  items apart. The `port.` prefix in `name` stays, as the deployment arm's
+  `scope.` does.
 
 1. **B, the log.** The larger gain, and the smaller change of contract. It
    revises D-023's "log = retained snapshot references" and D-137's
@@ -91,7 +97,7 @@ with B.
      whether a selected log keeps any status. The audit proposes one
      storage for the whole table and for a selection (section 3.1), in
      place of the prototype's second kind of rows:
-     - The log keeps, per leaf eltype, the ranges of the live buffer it
+     - The log keeps, per leaf eltype, the ranges of the live block it
        copies. The whole table is one range. A boundary's write is one
        `copyto!` per range. `series` resolves a read against the build as
        today and translates its address into the log's narrower table.
@@ -151,7 +157,7 @@ with B.
      section 7). A lazy form therefore copies each row on access and checks
      the lifecycle at each access, where `logged` checks it once at the
      call. The audit adds that `signal` and `gather` on a snapshot use its
-     table and its build alone, so a row read in place as a bundle of
+     table and its build alone, so a row read in place as a table of
      column views needs no new read code.
    - Whether the door warns of a large log. The question came up on
      2026-12-12, after the report, and nothing is built. Under B a row's
@@ -187,18 +193,8 @@ with B.
      offsets. A boundary's leaves are then a column and a leaf's history a
      row. Every array in the log has the slot as its last index, as the
      writers' matrix already does. `series` reads in place through a
-     `StoreBundle` of column views at the cell's own address, which retires
+     `SignalTable` of column views at the cell's own address, which retires
      `_row_addr`.
-   - `CellStore` is removed first, in a commit of its own ahead of the
-     increment. The user approved the removal on 2026-12-12. `CellStore`
-     is a one-field wrapper that nothing dispatches on, left from the
-     kernel prototype (`a9f52a4c`), where the reads were its methods. Its
-     `buffer::Vector{T}` is what keeps a column view out of a bundle:
-     `CellStore(view)` is refused, and `CellStore{T}(view)` copies the
-     column. Without it a bundle holds its arrays directly, a `Vector` for
-     the live table and a view for a column of the log, and `gather_cell`
-     reads either. The removal touches six lines in `src/` beside the
-     definition and its docstring, and ten in `test/`.
    - A check read one `Float64` cell through the real `gather_cell` from a
      matrix of 10 240 × 2000, at a shifted address in a flat vector and
      through a column view held in a sibling wrapper. The two agreed in
@@ -208,9 +204,6 @@ with B.
      script is `../reports/20261212_signal_machinery/probes/matrix_pages.jl`.
      It ran neither the view read without `CellStore` nor a port of mixed
      leaves. The audit's `subtable_log.jl` has since run both.
-   - If `CellStore` stays, two forms serve the matrix. A sibling type whose
-     buffer may be a view retires `_row_addr`. `CellStore(vec(matrix))`
-     shares the matrix's memory, adds no type and keeps `_row_addr`.
    - The names follow the layout. The prototype calls a boundary's data a
      row (`TableRows`, `rows_per_page`, `_write_row!`) and stores it as a
      column. This file and the report say "rows" in the prototype's sense.
@@ -220,10 +213,10 @@ with B.
      pointers, so the prototype's `NaN` code is not needed.
    - B needs no second copy function. Under the audit's section 3.1 the
      log's write is its own loop over runs. `logged`'s rebuilt snapshot
-     calls `capture_stores` on a bundle of column views. `capture_stores`
+     calls `capture_table` on a table of column views. `capture_table`
      rebuilds with the source's named-tuple type today, which would be the
-     views' type. It then rebuilds by the bundle's keys. Reasoned from
-     `store.jl`, not run.
+     views' type. It then rebuilds by the table's keys. Reasoned from
+     `table.jl`, not run.
 2. **C, publication.** It removes the last per-frame garbage of a quiet
    run. It rewrites D-023's binding rule and moves "preallocated snapshot
    rings" from rejected to adopted. The rulings:
@@ -238,12 +231,12 @@ with B.
 
    Notes for building the increment, from the audit:
    - Two copy functions serve every holder of the table (section 3.4).
-     `capture_stores` makes fresh vectors, and a new `capture_stores!`
-     copies between two bundles. It arrives here, with publication into a
+     `capture_table` makes fresh vectors, and a new `capture_table!`
+     copies between two tables. It arrives here, with publication into a
      pooled record as its second caller. Before C its one caller would be
-     the restore in `checkpoint.jl`, whose loop is one line once `CellStore`
-     is gone. That loop and the prototype's copier then go. The name calls
-     a restore a capture, and it follows the ruling on `store`.
+     the restore in `checkpoint.jl`, whose loop is one line now that
+     `CellStore` is gone. That loop and the prototype's copier then go. The
+     name calls a restore a capture.
    - The source is `d_combined.patch` less A, and not `c_leased.patch`
      (section 3.7). C's own patch carries code that let the log hold a
      snapshot, which has no reader once B has landed.
