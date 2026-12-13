@@ -86,12 +86,12 @@ Behind them, and no gate on step 1:
   already tells the items apart. The `port.` prefix in `name` stays, as
   the deployment arm's `scope.` does. No log entry was written, the
   change being read as the spelling of a payload value.
-- Open: the spec says the fingerprint is "the store layout and the
-  root-input faces" in four places, §11.5, §12.7 twice and the glossary's
-  entry. From the `Fingerprint` struct the phrase seems to mean the
-  component-path list and the cell-size list, which is inferred and not
-  ruled. The four are left as they are until the user rules on the
-  wording.
+- The spec no longer says "store layout" of the fingerprint, ruled on
+  2026-12-13, at `9bc5582d`. Its four passages, §11.5, §12.7 twice and the
+  glossary's entry, name the component-path list and the cell-size list,
+  as Appendix C does. §11.5 gained one sentence on what the cell-size list
+  holds. The diagnostic's message says "the structural layout" in its
+  place, at `f7675bca`.
 
 1. **B, the log.** The larger gain, and the smaller change of contract. It
    revises D-023's "log = retained snapshot references" and D-137's
