@@ -9307,11 +9307,13 @@ header replay compares rather than restores ([§12.7][s12-7]).
 The deployment comes from [§9.2][s9-2]. It carries `Δt_frame`, `Δt_base`, the
 step bound `h_max`, the step [floor](#g-floor) `h_min`, the algorithm with its tolerances,
 the attempt budget ([§10.2][s10-2], [D-460][d-460]), `localization_tol`, `localization_budget` ([§10.4][s10-4]) and
-`firing_budget` ([§10.6][s10-6], [D-254][d-254]). The fingerprint is the store layout and the
-root-input faces the [`Build`](#g-build) (the artifact `build(world)` produces) fixes. It
-also holds what a copy by position relies on, namely each component's `x`, `s`
-and `m` types,
-every cell's address with its type, and the event list in the order of the
+`firing_budget` ([§10.6][s10-6], [D-254][d-254]). The fingerprint is the
+component-path list, the cell-size list and the root-input faces the
+[`Build`](#g-build) (the artifact `build(world)` produces) fixes. The cell-size
+list gives the size of the signal table's block for each element type
+([§9.7][s9-7]). The fingerprint also holds what a copy by position relies on,
+namely each component's `x`, `s` and `m` types, every cell's address with its
+type, and the event list in the order of the
 priors. Both are taken at the same instant as the state. The deployment holds no
 policy ([D-255][d-255]). `t_end` and `ignore_stop_requests` are keywords of each advance
 ([§12.6][s12-6], [D-316][d-316]). Only the terminating advance's policy explains the stop, so the
@@ -11482,8 +11484,9 @@ run's account.
 **Validation is loud and up front** ([D-101][d-101], [D-391][d-391]). Before the first frame, the
 checkpoint's [deployment](#g-deployment) (the scalar-free artifact the grid parameters fix) is
 compared against the target's. Its [fingerprint](#g-fingerprint), the structural layout, is
-compared against the `Build`. The fingerprint covers the store layout, the
-root-input faces, and what a copy by position relies on ([§11.5][s11-5]). The trace's
+compared against the `Build`. The fingerprint covers the component-path list, the
+cell-size list, the root-input faces, and what a copy by position relies on
+([§11.5][s11-5]). The trace's
 batch entries are validated against the root input-face list, and each batch's
 frame ordinal against the recording's frames, from the one after the header's to
 the last ([D-217][d-217]). Each writer's face-name → position schema, on the trace's
@@ -11541,7 +11544,7 @@ The dispositions, by trace content:
 
 | trace content | disposition |
 |---|---|
-| the checkpoint's fingerprint: store layout, root-input faces, and what a copy by position relies on | compared against the `Build` |
+| the checkpoint's fingerprint: component-path list, cell-size list, root-input faces, and what a copy by position relies on | compared against the `Build` |
 | the recorded `Deployment`, carrying `Δt_frame`, `Δt_base`, `h_max`, `h_min`, the algorithm, `attempt_budget`, `localization_tol`, `localization_budget`, `firing_budget` | compared as a value against the deployment the target simulation's `Model` carries |
 | each writer's face-name → position schema (on the trace's `schemas` list) | validated against the target model's root-input faces: disagreement is a replay error |
 | the checkpoint's state | restored under the default form; no boundary zero |
@@ -18130,9 +18133,9 @@ the [trace](#g-trace) still records every frame's inputs. When the log fills its
 never trajectory-determining ([§11.2][s11-2]).
 
 <a id="g-fingerprint"></a>**fingerprint** — the structural layout a [checkpoint](#g-checkpoint)
-carries. It is the [store](#g-store) layout and root-input [faces](#g-face) the [`Build`](#g-build)
-fixes, with what a copy by position relies on, each [component's](#g-component) `x`, `s` and `m` types, every
-[cell's](#g-cell) address and type, and the event list in the order of the [priors](#g-prior)
+carries. It is the [component](#g-component)-path list, the [cell](#g-cell)-size list and the
+root-input [faces](#g-face) the [`Build`](#g-build) fixes, with what a copy by position relies on,
+each component's `x`, `s` and `m` types, every cell's address and type, and the event list in the order of the [priors](#g-prior)
 ([§11.5][s11-5]). [Replay](#g-replay) and `restore!` check it against the target simulation
 ([§12.6][s12-6], [§12.7][s12-7]).
 
