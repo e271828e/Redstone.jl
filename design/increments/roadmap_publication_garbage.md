@@ -73,19 +73,25 @@ log's name is ruled with B.
      on the workspace, which its header calls contrasts. They are not
      moved.
 
-Open behind them, and no gate on step 1:
+Behind them, and no gate on step 1:
 
-- `CheckpointMismatch`'s arm `what = :store` becomes `:layout`, agreed on
-  2026-12-13. The arm reports any item of the fingerprint apart from the
+- `CheckpointMismatch`'s arm `what = :store` is `:layout`, agreed on
+  2026-12-13: Appendix C at `78dbd6df`, the code at `c6732ceb`, under the same
+  gate. The arm reports any item of the fingerprint apart from the
   root-input faces: a store's type, and also the cell-size list, a cell's
   address or type, the component-path list and the event list. `name`
   keeps its values. The check compares `ModelState.layout`, and the
-  glossary calls the fingerprint "the structural layout". The payload is
-  public, so the change lands docs first: Appendix C's entry and the
-  glossary's "store layout", then the code. Rejected: no change, and a
-  split of the arm by kind, which adds arms where `name` already tells the
-  items apart. The `port.` prefix in `name` stays, as the deployment arm's
-  `scope.` does.
+  glossary calls the fingerprint "the structural layout". Rejected: no
+  change, and a split of the arm by kind, which adds arms where `name`
+  already tells the items apart. The `port.` prefix in `name` stays, as
+  the deployment arm's `scope.` does. No log entry was written, the
+  change being read as the spelling of a payload value.
+- Open: the spec says the fingerprint is "the store layout and the
+  root-input faces" in four places, §11.5, §12.7 twice and the glossary's
+  entry. From the `Fingerprint` struct the phrase seems to mean the
+  component-path list and the cell-size list, which is inferred and not
+  ruled. The four are left as they are until the user rules on the
+  wording.
 
 1. **B, the log.** The larger gain, and the smaller change of contract. It
    revises D-023's "log = retained snapshot references" and D-137's
