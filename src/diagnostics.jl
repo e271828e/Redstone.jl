@@ -2831,7 +2831,7 @@ message(d::CheckpointMismatch) =
      "convert to its declared type $(d.expected) — a record is replayed through the " *
      "target's own compiled scatter (§11.4, §12.7)") :
     "the $(_checkpoint_subject(d)) was $(_checkpoint_value(d, d.expected)) when the " *
-    "checkpoint was taken and is $(_checkpoint_value(d, d.found)) here — the store layout " *
+    "checkpoint was taken and is $(_checkpoint_value(d, d.found)) here — the structural layout " *
     "is compared against the `Build`, structural mismatch being an error and only " *
     "*parametric* difference the what-if replay (§12.7)"
 

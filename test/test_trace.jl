@@ -248,8 +248,8 @@ function trace_entry_pass()
     @testset "the header is compared against the build and the deployment binding (§12.7)" begin
         trc = recorded_session()
 
-        # An extra component is a different store layout: the path list and the
-        # cell-size list both move, and both are `:layout`.
+        # An extra component moves the path list and the cell-size list, and
+        # both are `:layout`.
         err = failure(() -> _compile_feed(Simulation(extra_component(); Δt_frame = 1//10, Δt_base = 1//10), trc))
         @test err isa DiagnosticError && all(d isa CheckpointMismatch for d in diagnostics(err))
         d = only(d for d in diagnostics(err) if d.name === :paths)
