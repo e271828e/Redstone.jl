@@ -16922,7 +16922,7 @@ activation):
   `restore!`, by dispatch. One kind for the replay entry pass and for
   `restore!`, raised when a checkpoint's [fingerprint](#g-fingerprint) (the structural layout it
   carries) or deployment disagrees with the target simulation or model. The
-  mismatch, discriminated by `what` (`:store`, `:root_input`, `:deployment`, `:scalar`,
+  mismatch, discriminated by `what` (`:layout`, `:root_input`, `:deployment`, `:scalar`,
   `:frame` or `:clock`). It is the component-path list or the cell-size list, a
   store or root input (component path, store, expected vs. found layout/type),
   the root input-face list, a component's `x` type, a cell's address or type,
