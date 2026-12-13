@@ -69,6 +69,17 @@ with B.
    at one site, always with `Float64`. `Checkpoint` has no scalar parameter
    for the same reason.
 4. The rename, as ruled in 1.
+5. `CheckpointMismatch`'s arm `what = :store` becomes `:layout`, agreed on
+   2026-12-13. It does not gate step 1. The arm reports any item of the
+   fingerprint apart from the root-input faces: a store's type, and also
+   the cell-size list, a cell's address or type, the component-path list
+   and the event list. `name` keeps its values. The check compares
+   `ModelState.layout`, and the glossary calls the fingerprint "the
+   structural layout". The payload is public, so the change lands docs
+   first: Appendix C's entry and the glossary's "store layout", then the
+   code. Rejected: no change, and a split of the arm by kind, which adds
+   arms where `name` already tells the items apart. The `port.` prefix in
+   `name` stays, as the deployment arm's `scope.` does.
 
 1. **B, the log.** The larger gain, and the smaller change of contract. It
    revises D-023's "log = retained snapshot references" and D-137's
