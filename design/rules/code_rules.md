@@ -70,7 +70,7 @@ Traps the code does not warn about, each hit more than once while building.
 - **a callee that needs one more value takes it as an argument.** Never add
   a field to a container the callee already holds so the value can be
   reached without one: that is how the plane came to hold the executor's
-  store and the cursor the loop's stop hit (§12.6, D-261). A struct holds
+  table and the cursor the loop's stop hit (§12.6, D-261). A struct holds
   what it owns or must retain across calls;
 - **an artifact holds declared facts; compile at the consumer, once.** A
   compiled form stored beside its declared one (the schedule's vectors
@@ -79,7 +79,7 @@ Traps the code does not warn about, each hit more than once while building.
   home for address facts (§9.2, D-261);
 - **a walk over a tuple whose width a model sets is a generated unroll**
   where it runs in the loop or in a service, through `_unrolled` or
-  `_unrolled_tuple` in `store.jl`. A walk that runs once per build or per
+  `_unrolled_tuple` in `table.jl`. A walk that runs once per build or per
   attach is exempt. Two Julia thresholds make a walk that is not a generated
   unroll allocate. A `Base.tail` recursion allocates at every call once the
   tuple passes 32 elements. `map` over a tuple of 32 or more falls back to a
@@ -105,7 +105,7 @@ Traps the code does not warn about, each hit more than once while building.
   Three kinds of site print a type in full, parameters included. They are a
   refused argument's type in `trim.jl` and `linearize.jl`, the `Model{T}` of
   their `:non_nominal` refusals, and a column's leaf type in `show.jl`'s
-  `Series` table. `Symbol(::Type)` has the same dependence, so key buffers
+  `Series` table. `Symbol(::Type)` has the same dependence, so key blocks
   with `_cell_key`;
 - **an empty comprehension can be a `Vector{Union{}}`**, as over the `pairs`
   of an empty `NamedTuple`, and JSON.jl encodes one as `{}`, not `[]`. A
@@ -247,7 +247,7 @@ rulings behind them are `design/reports/20260923_naming_inventory/README.md`.
   `_cviol`); a generic has one meaning across its methods; a private helper
   never shares an API function's name, and where the spec's verb is the
   right verb the helper appends its target (`gather_cell`, `gather_reads`,
-  `capture_stores`, `run_entry!`); an underscore does not lift the rule: a
+  `capture_table`, `run_entry!`); an underscore does not lift the rule: a
   prefixed twin appends its target like any helper (`report_cell!`, never
   `_report!` beside `report!`), the one exception being a keyword-to-positional
   shim (`reads`/`_reads`), one function in two calling conventions;
@@ -329,7 +329,7 @@ override:
 | `show` | `show` |
 | `descriptor`, or `src/descriptor.json` | `descriptor` |
 | `precompile` | `precompile` |
-| `sim`, `model`, `deployment`, `store`, `leaves`, `Redstone`, or `diagnostics.jl` beyond a new kind | all of it |
+| `sim`, `model`, `deployment`, `table`, `leaves`, `Redstone`, or `diagnostics.jl` beyond a new kind | all of it |
 
 To check a refactor for test loss, compare the suite's own assertion total,
 the driver's `Redstone:` line; `grep -c '@test '` misses the loops that

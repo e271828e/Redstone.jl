@@ -770,7 +770,7 @@ function apply!(exec::Executor{T}, plan::ConditionPlan{T}) where {T}
         (store === :s ? exec.sstores : exec.mstores)[ci][] = v
     end
     for (addr, v) in plan.inputs
-        scatter_cell!(exec.store, addr, v)
+        scatter_cell!(exec.table, addr, v)
     end
     nothing
 end
@@ -856,7 +856,7 @@ StoreWrite{K,S,F}(ci::Int, defaults::S, authored::A) where {K,S,F,A<:Tuple} =
     flatten!(exec.xbuf, w.offset, w.authored(tree))
 
 @inline _write!(w::InputWrite, exec::Executor, tree) =
-    scatter_cell!(exec.store, w.addr, w.authored(tree))
+    scatter_cell!(exec.table, w.addr, w.authored(tree))
 
 @inline function _write!(w::StoreWrite{K,S,F}, exec::Executor, tree) where {K,S,F}
     overlay = NamedTuple{F}(_authored_values(w.authored, tree))
@@ -866,7 +866,7 @@ StoreWrite{K,S,F}(ci::Int, defaults::S, authored::A) where {K,S,F,A<:Tuple} =
 end
 
 # One store's authored fields can number 32 or more, so their values are an
-# unrolled tuple rather than a `map` (store.jl's `_unrolled_tuple`).
+# unrolled tuple rather than a `map` (table.jl's `_unrolled_tuple`).
 @generated _authored_values(authored::Tuple, tree) =
     _unrolled_tuple(i -> :(authored[$i](tree)), fieldcount(authored))
 
@@ -1011,7 +1011,7 @@ apply!(::Executor{S}, ::SpecializedPlan{T}, tree) where {S,T} =
     _activation_mismatch("plan", T, S)
 
 # A plan's writes and prefixes are as many as the tree authors, so both walks
-# are generated unrolls through store.jl's `_unrolled` (§14.4).
+# are generated unrolls through table.jl's `_unrolled` (§14.4).
 @generated _writes!(writes::Tuple, exec::Executor, tree) =
     _unrolled(i -> :(_write!(writes[$i], exec, tree)), fieldcount(writes))
 

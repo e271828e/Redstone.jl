@@ -267,7 +267,7 @@ end
 # buffer by buffer.
 same_snapshots(a, b) =
     length(a) == length(b) &&
-    all(s.t === r.t && s.frame == r.frame && s.boundary == r.boundary && same_table(s.store, r.store)
+    all(s.t === r.t && s.frame == r.frame && s.boundary == r.boundary && same_table(s.table, r.table)
         for (s, r) in zip(a, b))
 
 function test_seam_protocol()

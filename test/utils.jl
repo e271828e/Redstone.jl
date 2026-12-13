@@ -38,13 +38,13 @@ fed(c) = fed(c, "u")
 # is exactly what the drain-equivalence tests need as their reference. Not
 # framework API, and used nowhere else.
 poke!(sim, face, v) =
-    (scatter_cell!(sim.model.exec.store, sim.model.exec.act.layout.addr[("", Symbol(face))], v);
+    (scatter_cell!(sim.model.exec.table, sim.model.exec.act.layout.addr[("", Symbol(face))], v);
      nothing)
 
-# Two signal tables buffer by buffer: a `StoreBundle` defines no `==`, and a
+# Two signal tables block by block: a `SignalTable` defines no `==`, and a
 # checkpoint's `==` is identity.
-same_table(a::StoreBundle, b::StoreBundle) =
-    all(x == y for (x, y) in zip(values(a.stores), values(b.stores)))
+same_table(a::SignalTable, b::SignalTable) =
+    all(x == y for (x, y) in zip(values(a.blocks), values(b.blocks)))
 
 # The structure's component paths in walk order, off its rows.
 paths(structure::Structure) = [entry.path for entry in structure.components]

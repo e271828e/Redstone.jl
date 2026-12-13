@@ -349,7 +349,7 @@ function stage!(handle::DeviceHandle, writes::Pair...)
 end
 
 # Design: §11.2, §11.6, §12.3.
-# The compiled reads run over the frozen store. No name is resolved per call,
+# The compiled reads run over the frozen table. No name is resolved per call,
 # and nothing here touches the running loop.
 """
     gather(handle::DeviceHandle, snapshot::Snapshot) -> NamedTuple
@@ -574,7 +574,7 @@ function peek(view::PortView, handle::DeviceHandle, snapshot::Snapshot)
         staged = pending(handle, view.slot)
         staged === nothing || return something(staged)
     end
-    gather_cell(snapshot.store, view.addr)
+    gather_cell(snapshot.table, view.addr)
 end
 
 # Design: §11.7, §11.8, §12.2.

@@ -68,14 +68,14 @@ them. It enters no condition expression and yields none. To write a condition
 onto a model at rest, use [`overlay!`](@ref).
 
 `==` compares identity, on a state and on its `table` and `layout` fields, so
-compare `x`, `s`, `m`, `prior` and `stepper` by value and the table buffer by
-buffer.
+compare `x`, `s`, `m`, `prior` and `stepper` by value and the table block by
+block.
 """
 struct ModelState{T}
     x::Vector{T}                     # the flat buffer
     s::Vector{Any}                   # per component: the store value, or nothing
     m::Vector{Any}                   # likewise for the mode stores
-    table::StoreBundle               # the signal table, every cell buffer copied
+    table::SignalTable               # the signal table, every block copied
     prior::Vector{Bool}              # the guard priors
     stepper::Any                     # the stepper's carried state (§10.2), immutable
     t::T                             # the clock's time
@@ -118,7 +118,7 @@ end
 function _restore_state!(exec::Executor{T}, model_state::ModelState{T}) where {T}
     copyto!(exec.xbuf, model_state.x)
     _restore_stores!(exec, model_state)
-    foreach(copyto!, values(exec.store.stores), values(model_state.table.stores))
+    foreach(copyto!, values(exec.table.blocks), values(model_state.table.blocks))
     copyto!(exec.events.prior, model_state.prior)
     copyto!(exec.events.last, model_state.prior)
     clock = exec.clock
@@ -148,7 +148,7 @@ end
 # and ride as they are.
 _detach(model_state::ModelState{T}) where {T} =
     ModelState{T}(copy(model_state.x), copy(model_state.s), copy(model_state.m),
-                  capture_stores(model_state.table), copy(model_state.prior),
+                  capture_table(model_state.table), copy(model_state.prior),
                   model_state.stepper, model_state.t, model_state.t₀,
                   model_state.deployment, model_state.layout)
 _detach(cp::Checkpoint) = Checkpoint(_detach(cp.state), cp.frame, cp.boundary)

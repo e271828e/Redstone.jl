@@ -8,8 +8,8 @@
 # handle. The walk never looks inside either. A struct is rebuilt with `new`,
 # so the walk calls no constructor of a type it does not own (§7.1, D-507).
 #
-# The continuous state buffer is flat by decision (§7.1), and the per-eltype
-# cell stores (D-162) reuse the same flatten/reconstruct machinery for cells.
+# The continuous state buffer is flat by decision (§7.1), and the signal
+# table's per-eltype blocks (D-162) reuse the same flatten/reconstruct machinery for cells.
 
 # D-237's opaque leaf: a concrete immutable type that is not isbits — a
 # handle, a struct holding a `Ref` — stored whole. A `Symbol` is one by ruling
@@ -43,7 +43,7 @@ nleaves(::Type{P}) where {P} = _opaque(P) ? 1 : sum(nleaves, fieldtypes(P); init
 
 The element type of each leaf a value of type `P` occupies, in flat order.
 Layout-time only — the shape counterpart of `nleaves`, used to check a declared
-cell against the store it has to live in. An opaque leaf is its own eltype: the
+cell against the blocks it has to live in. An opaque leaf is its own eltype: the
 handle type itself, one entry (D-237).
 """
 leaf_types(::Type{P}) where {P<:Real} = Type[P]
@@ -57,8 +57,8 @@ leaf_types(::Type{P}) where {P} =
 
 The distinct leaf eltypes of `P`, in first-appearance order over the flat
 walk — the one canonical order, shared by layout (which allocates one cursor
-per entry) and by the store bundle's generated gather/scatter (which bind one
-buffer per entry). `K = length(leaf_eltypes(P))` is a pure function of `P`.
+per entry) and by the signal table's generated gather/scatter (which bind one
+block per entry). `K = length(leaf_eltypes(P))` is a pure function of `P`.
 """
 leaf_eltypes(::Type{P}) where {P} = unique(leaf_types(P))
 
@@ -210,8 +210,8 @@ end
 
 # --- mixed-cell expression builders (compile time) ----------------------------
 # The per-eltype generalization of the two builders above: a cell whose leaves
-# span several eltypes lives split across the per-eltype buffers, so leaf i is
-# drawn from the buffer bound as `buffer<k>` for its own eltype, at
+# span several eltypes lives split across the per-eltype blocks, so leaf i is
+# drawn from the block bound as `block<k>` for its own eltype, at
 # `offsets[k] + <static index>` — one running base per eltype, all indices static
 # relative to the offsets. The homogeneous cell is the `K = 1` case, where
 # these emit exactly the single-base expressions above.
@@ -220,8 +220,8 @@ function _mreconstruct_expr(::Type{P}, eltypes::Vector, bases::Vector{Int}) wher
     if _atom(P)
         eltype_index = findfirst(==(P), eltypes)
         bases[eltype_index] += 1
-        return :(@inbounds $(Symbol(:buffer, eltype_index))[offsets[$eltype_index] +
-                                                            $(bases[eltype_index])])
+        return :(@inbounds $(Symbol(:block, eltype_index))[offsets[$eltype_index] +
+                                                           $(bases[eltype_index])])
     end
     _rebuild_expr(P, [_mreconstruct_expr(field_type, eltypes, bases) for field_type in fieldtypes(P)])
 end
@@ -231,9 +231,9 @@ function _mflatten_expr(::Type{P}, value_expr, eltypes::Vector, bases::Vector{In
     if _atom(P)
         eltype_index = findfirst(==(P), eltypes)
         bases[eltype_index] += 1
-        push!(statements, :(@inbounds $(Symbol(:buffer, eltype_index))[offsets[$eltype_index] +
-                                                                       $(bases[eltype_index])] =
-                                                                       $value_expr))
+        push!(statements, :(@inbounds $(Symbol(:block, eltype_index))[offsets[$eltype_index] +
+                                                                      $(bases[eltype_index])] =
+                                                                      $value_expr))
     else
         for (i, field_type) in enumerate(fieldtypes(P))
             push!(statements,

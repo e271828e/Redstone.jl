@@ -155,17 +155,17 @@ UpdateEntry{BN}(comp, inputs, y, clock, sstore, ws, Δt, path, ci) where {BN} =
 # value, `gather_input` dispatching on the address (D-437). `gather` names the
 # gather the sides go through: `gather_input` inline for the stage, RHS and
 # guard bundles, whose consumers write a buffer, and `gather_input_barrier`
-# (store.jl) for the update entry's and the handler's, whose consumers write a
+# (table.jl) for the update entry's and the handler's, whose consumers write a
 # store by field store alone, the shape the compiler's escape analysis runs on.
 function _bundle_expr(BN, XT, gather::Symbol = :gather_input)
     args = map(BN) do field
         field === :x   ? :(reconstruct($XT, xbuf, entry.x_off)) :
         field === :s   ? :(entry.sstore[]) :
         field === :m   ? :(entry.mstore[]) :
-        field === :u   ? :($gather(entry.inputs, store)) :
-        field === :y_x ? :($gather(entry.y1, store)) :
-        field === :y_s ? :($gather(entry.y1, store)) :
-        field === :y   ? :($gather(entry.y, store)) :
+        field === :u   ? :($gather(entry.inputs, table)) :
+        field === :y_x ? :($gather(entry.y1, table)) :
+        field === :y_s ? :($gather(entry.y1, table)) :
+        field === :y   ? :($gather(entry.y, table)) :
         field === :ws  ? :(entry.ws) :
         field === :t   ? :(entry.clock.t) :
         field === :Δt  ? :(entry.Δt) :
@@ -174,7 +174,7 @@ function _bundle_expr(BN, XT, gather::Symbol = :gather_input)
     :(NamedTuple{$BN}(($(args...),)))
 end
 
-@generated function make_bundle(entry::StageEntry{F,Comp,XT,BN}, store,
+@generated function make_bundle(entry::StageEntry{F,Comp,XT,BN}, table,
                                 xbuf) where {F,Comp,XT,BN}
     quote
         $(Expr(:meta, :inline))
@@ -182,30 +182,30 @@ end
     end
 end
 
-@generated function make_bundle(entry::RHSEntry{Comp,XT,BN}, store, xbuf) where {Comp,XT,BN}
+@generated function make_bundle(entry::RHSEntry{Comp,XT,BN}, table, xbuf) where {Comp,XT,BN}
     quote
         $(Expr(:meta, :inline))
         $(_bundle_expr(BN, XT))
     end
 end
 
-@generated function make_bundle(entry::UpdateEntry{Comp,BN}, store, xbuf) where {Comp,BN}
+@generated function make_bundle(entry::UpdateEntry{Comp,BN}, table, xbuf) where {Comp,BN}
     quote
         $(Expr(:meta, :inline))
         $(_bundle_expr(BN, Nothing, :gather_input_barrier))
     end
 end
 
-@inline function run_entry!(entry::StageEntry, store, xbuf, ẋbuf, cursor)
+@inline function run_entry!(entry::StageEntry, table, xbuf, ẋbuf, cursor)
     cursor.comp = entry.ci; cursor.fn = _cursor_fn(entry.fn) # the dispatch store (§13.4)
-    y = entry.fn(entry.comp, make_bundle(entry, store, xbuf))
-    scatter_group!(store, entry.outputs, y, activation_scalar(entry.clock), entry.path, entry.fn_name)
+    y = entry.fn(entry.comp, make_bundle(entry, table, xbuf))
+    scatter_group!(table, entry.outputs, y, activation_scalar(entry.clock), entry.path, entry.fn_name)
     _clear_dispatch!(cursor)
 end
 
-@inline function run_entry!(entry::RHSEntry{Comp,XT}, store, xbuf, ẋbuf, cursor) where {Comp,XT}
+@inline function run_entry!(entry::RHSEntry{Comp,XT}, table, xbuf, ẋbuf, cursor) where {Comp,XT}
     cursor.comp = entry.ci; cursor.fn = FN_X_DERIV
-    ẋ = x_deriv(entry.comp, make_bundle(entry, store, xbuf))
+    ẋ = x_deriv(entry.comp, make_bundle(entry, table, xbuf))
     flatten_state!(ẋbuf, entry.x_off, ẋ, XT, activation_scalar(entry.clock), entry.path,
                    :x_deriv, :x_init, nothing)
     _clear_dispatch!(cursor)
@@ -214,9 +214,9 @@ end
 # The jump map: `s_update` reads the fresh table and writes only its own
 # store, which is what makes the update block order-free with disjoint writes
 # (§9.7).
-@inline function run_entry!(entry::UpdateEntry, store, xbuf, ẋbuf, cursor)
+@inline function run_entry!(entry::UpdateEntry, table, xbuf, ẋbuf, cursor)
     cursor.comp = entry.ci; cursor.fn = FN_S_UPDATE
-    _store_successor!(entry.sstore, s_update(entry.comp, make_bundle(entry, store, xbuf)),
+    _store_successor!(entry.sstore, s_update(entry.comp, make_bundle(entry, table, xbuf)),
                       entry.path, :s_update)
     _clear_dispatch!(cursor)
 end
@@ -255,7 +255,7 @@ EventEntry{XT,BN}(guard, handler, projection, comp, event_index, inputs, y, x_of
         guard, handler, projection, comp, event_index, inputs, y, x_off, clock, mstore, ws,
         path, event, ci)
 
-@generated function make_bundle(entry::EventEntry{G,H,P,Comp,XT,BN}, store,
+@generated function make_bundle(entry::EventEntry{G,H,P,Comp,XT,BN}, table,
                                 xbuf) where {G,H,P,Comp,XT,BN}
     quote
         $(Expr(:meta, :inline))
@@ -265,7 +265,7 @@ end
 
 # The handler's bundle, the guard's with the sides gathered behind the barrier:
 # a handler that returns no `x` writes the mode store alone (see `_bundle_expr`).
-@generated function make_handler_bundle(entry::EventEntry{G,H,P,Comp,XT,BN}, store,
+@generated function make_handler_bundle(entry::EventEntry{G,H,P,Comp,XT,BN}, table,
                                         xbuf) where {G,H,P,Comp,XT,BN}
     quote
         $(Expr(:meta, :inline))
@@ -381,17 +381,17 @@ _projects!(event_set::EventSet, xbuf, cursor::ExecutionCursor) =
 @generated _project_walk(projects::Tuple, xbuf, cursor) =
     _unrolled(i -> :(run_project!(projects[$i], xbuf, cursor)), fieldcount(projects))
 
-_guards!(event_set::EventSet, store, xbuf, cursor::ExecutionCursor) =
-    _guard_chunks(event_set.entries, store, xbuf, event_set.now, event_set.σ, cursor)
-@generated _guard_chunks(chunks::Tuple, store, xbuf, now, σs, cursor) =
-    _unrolled(i -> :(_guard_chunk!(chunks[$i], store, xbuf, now, σs, cursor)), fieldcount(chunks))
-@noinline _guard_chunk!(chunk::EventChunk, store, xbuf, now, σs, cursor) =
-    _guard_walk(chunk.entries, store, xbuf, now, σs, cursor)
-@generated _guard_walk(entries::Tuple, store, xbuf, now, σs, cursor) =
-    _unrolled(i -> :(_guard_entry!(entries[$i], store, xbuf, now, σs, cursor)), fieldcount(entries))
-@inline function _guard_entry!(entry, store, xbuf, now, σs, cursor)
+_guards!(event_set::EventSet, table, xbuf, cursor::ExecutionCursor) =
+    _guard_chunks(event_set.entries, table, xbuf, event_set.now, event_set.σ, cursor)
+@generated _guard_chunks(chunks::Tuple, table, xbuf, now, σs, cursor) =
+    _unrolled(i -> :(_guard_chunk!(chunks[$i], table, xbuf, now, σs, cursor)), fieldcount(chunks))
+@noinline _guard_chunk!(chunk::EventChunk, table, xbuf, now, σs, cursor) =
+    _guard_walk(chunk.entries, table, xbuf, now, σs, cursor)
+@generated _guard_walk(entries::Tuple, table, xbuf, now, σs, cursor) =
+    _unrolled(i -> :(_guard_entry!(entries[$i], table, xbuf, now, σs, cursor)), fieldcount(entries))
+@inline function _guard_entry!(entry, table, xbuf, now, σs, cursor)
     cursor.comp = entry.ci; cursor.fn = FN_GUARD
-    σ = entry.guard(entry.comp, make_bundle(entry, store, xbuf))
+    σ = entry.guard(entry.comp, make_bundle(entry, table, xbuf))
     now[entry.event_index] = _holding(σ)
     # The numeric sample, for the localization brackets (§10.4). The guard's
     # return type is in the entry's type, so the branch folds per entry: a
@@ -400,18 +400,18 @@ _guards!(event_set::EventSet, store, xbuf, cursor::ExecutionCursor) =
     _clear_dispatch!(cursor)
 end
 
-_fire!(event_set::EventSet, store, xbuf, cursor::ExecutionCursor) =
-    _fire_chunks(event_set.entries, store, xbuf, event_set.fire, cursor)
-@generated _fire_chunks(chunks::Tuple, store, xbuf, fire, cursor) =
-    _unrolled(i -> :(_fire_chunk!(chunks[$i], store, xbuf, fire, cursor)), fieldcount(chunks))
-@noinline _fire_chunk!(chunk::EventChunk, store, xbuf, fire, cursor) =
-    _fire_walk(chunk.entries, store, xbuf, fire, cursor)
-@generated _fire_walk(entries::Tuple, store, xbuf, fire, cursor) =
-    _unrolled(i -> :(_fire_entry!(entries[$i], store, xbuf, fire, cursor)), fieldcount(entries))
-@inline function _fire_entry!(entry, store, xbuf, fire, cursor)
+_fire!(event_set::EventSet, table, xbuf, cursor::ExecutionCursor) =
+    _fire_chunks(event_set.entries, table, xbuf, event_set.fire, cursor)
+@generated _fire_chunks(chunks::Tuple, table, xbuf, fire, cursor) =
+    _unrolled(i -> :(_fire_chunk!(chunks[$i], table, xbuf, fire, cursor)), fieldcount(chunks))
+@noinline _fire_chunk!(chunk::EventChunk, table, xbuf, fire, cursor) =
+    _fire_walk(chunk.entries, table, xbuf, fire, cursor)
+@generated _fire_walk(entries::Tuple, table, xbuf, fire, cursor) =
+    _unrolled(i -> :(_fire_entry!(entries[$i], table, xbuf, fire, cursor)), fieldcount(entries))
+@inline function _fire_entry!(entry, table, xbuf, fire, cursor)
     if fire[entry.event_index]
         cursor.comp = entry.ci; cursor.fn = FN_HANDLER
-        _latch!(entry, entry.handler(entry.comp, make_handler_bundle(entry, store, xbuf)), xbuf)
+        _latch!(entry, entry.handler(entry.comp, make_handler_bundle(entry, table, xbuf)), xbuf)
         _fire_project!(entry, xbuf, cursor)
         _clear_dispatch!(cursor)
     end
@@ -504,15 +504,15 @@ end
 # the handler as the walks run them, closed over the entry and the buffers, so
 # an allocation read of `body()` measures the loop's own call. The entry arrives
 # typed through this barrier, never as the `Any` the build collects it in.
-function _event_bodies(entry::EventEntry, store, xbuf, cursor::ExecutionCursor)
+function _event_bodies(entry::EventEntry, table, xbuf, cursor::ExecutionCursor)
     function guard()
         cursor.comp = entry.ci; cursor.fn = FN_GUARD
-        σ = entry.guard(entry.comp, make_bundle(entry, store, xbuf))
+        σ = entry.guard(entry.comp, make_bundle(entry, table, xbuf))
         _clear_dispatch!(cursor)
         σ
     end
     handler() = (cursor.comp = entry.ci; cursor.fn = FN_HANDLER;
-                 _latch!(entry, entry.handler(entry.comp, make_handler_bundle(entry, store, xbuf)), xbuf);
+                 _latch!(entry, entry.handler(entry.comp, make_handler_bundle(entry, table, xbuf)), xbuf);
                  _fire_project!(entry, xbuf, cursor); _clear_dispatch!(cursor))
     (guard = guard, handler = handler)
 end
@@ -551,21 +551,21 @@ const ESTABLISH = Establish()
 # one site that reads it, and dispatch there is what separates the two gates.
 # Every caller passes a concrete `Int` or `ESTABLISH`, so each specializes
 # exactly as it did when the annotation was `::Int`.
-@inline run_at!(entry, store, xbuf, ẋbuf, cursor, tick) = run_entry!(entry, store, xbuf, ẋbuf, cursor)
+@inline run_at!(entry, table, xbuf, ẋbuf, cursor, tick) = run_entry!(entry, table, xbuf, ẋbuf, cursor)
 
-@inline function run_at!(entry::Gated, store, xbuf, ẋbuf, cursor, tick::Int)
+@inline function run_at!(entry::Gated, table, xbuf, ẋbuf, cursor, tick::Int)
     # Under the canonical residue 0 ≤ Φ₀ < D₀, truncated rem is never 0 on the
     # negative pre-first-tick differences, so one subtraction and one remainder
     # are the whole admission test — and "everything with Φ₀ = 0" is this same
     # gate at index 0, implemented by nothing (§6.3, §10.5).
-    (tick - entry.Φ) % entry.D == 0 && run_entry!(entry.entry, store, xbuf, ẋbuf, cursor)
+    (tick - entry.Φ) % entry.D == 0 && run_entry!(entry.entry, table, xbuf, ẋbuf, cursor)
     nothing
 end
 
 # Establishment admits every gated entry (§14.5, D-205). Dueness at boundary
 # zero governs the `s_update` updates alone.
-@inline run_at!(entry::Gated, store, xbuf, ẋbuf, cursor, ::Establish) =
-    (run_entry!(entry.entry, store, xbuf, ẋbuf, cursor); nothing)
+@inline run_at!(entry::Gated, table, xbuf, ẋbuf, cursor, ::Establish) =
+    (run_entry!(entry.entry, table, xbuf, ẋbuf, cursor); nothing)
 
 # --- the walk -----------------------------------------------------------------
 
@@ -573,22 +573,22 @@ end
 # pointer, where a chunk stored inline would be copied at every call site (§9.7, D-289).
 mutable struct Chunk{E<:Tuple,S,X}
     entries::E
-    store::S
+    table::S
     xbuf::X
     ẋbuf::X
     cursor::ExecutionCursor   # the executor's, passed to each dispatch (§13.4)
 end
 
 @noinline (chunk::Chunk)() =
-    _walk(chunk.entries, chunk.store, chunk.xbuf, chunk.ẋbuf, chunk.cursor)
+    _walk(chunk.entries, chunk.table, chunk.xbuf, chunk.ẋbuf, chunk.cursor)
 @noinline (chunk::Chunk)(tick) =
-    _walk_at(chunk.entries, chunk.store, chunk.xbuf, chunk.ẋbuf, chunk.cursor, tick)
+    _walk_at(chunk.entries, chunk.table, chunk.xbuf, chunk.ẋbuf, chunk.cursor, tick)
 
-@generated _walk(entries::Tuple, store, xbuf, ẋbuf, cursor) =
-    _unrolled(i -> :(run_entry!(entries[$i], store, xbuf, ẋbuf, cursor)), fieldcount(entries))
+@generated _walk(entries::Tuple, table, xbuf, ẋbuf, cursor) =
+    _unrolled(i -> :(run_entry!(entries[$i], table, xbuf, ẋbuf, cursor)), fieldcount(entries))
 
-@generated _walk_at(entries::Tuple, store, xbuf, ẋbuf, cursor, tick) =
-    _unrolled(i -> :(run_at!(entries[$i], store, xbuf, ẋbuf, cursor, tick)), fieldcount(entries))
+@generated _walk_at(entries::Tuple, table, xbuf, ẋbuf, cursor, tick) =
+    _unrolled(i -> :(run_at!(entries[$i], table, xbuf, ẋbuf, cursor, tick)), fieldcount(entries))
 
 """
 A phase body: **two chunk tuples compiled from one entry list** (§9.7, §10.5).
@@ -631,11 +631,11 @@ end
 # `gates` runs parallel to `entries`: `nothing` for a continuous entry, the
 # compiled `(D₀, Φ₀)` pair for a discrete one — which is also what selects the
 # interior subset, discreteness being a build-time fact (§10.5, D-147).
-function chunked_body(entries::Vector, gates::Vector, store, xbuf, ẋbuf, cursor::ExecutionCursor;
+function chunked_body(entries::Vector, gates::Vector, table, xbuf, ẋbuf, cursor::ExecutionCursor;
                       chunk_size::Int = 16)
     chunks(walk_entries) =
         tuple((Chunk(tuple(walk_entries[lo:min(lo + chunk_size - 1, length(walk_entries))]...),
-                    store, xbuf, ẋbuf, cursor)
+                    table, xbuf, ẋbuf, cursor)
               for lo in 1:chunk_size:length(walk_entries))...)
     PhaseBody(chunks(Any[e for (e, gt) in zip(entries, gates) if gt === nothing]),
               chunks(Any[gt === nothing ? e : Gated(e, gt[1], gt[2])

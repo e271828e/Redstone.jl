@@ -577,18 +577,18 @@ _record(sim::Simulation, policy::StopPolicy, source::TerminationSource,
         residue::Vector{ResidueRecord}) =
     TerminationRecord(latest(sim).t, policy, source, residue)
 
-# §13.5's sampling read, after every publication: the `StopFlag` buffer of the
+# §13.5's sampling read, after every publication: the `StopFlag` block of the
 # just-published snapshot, scanned in roster order, the first honoured request
 # holding wins and its requester is returned (D-316). `ignore_mask` is
-# index-aligned with the roster and so with the buffer, by `_bind_policy`
+# index-aligned with the roster and so with the block, by `_bind_policy`
 # (D-261). The roster is read on a hit only.
 function _stop_hit(sim::Simulation, ignore_mask::Vector{Bool})
     all(ignore_mask) && return nothing          # none honoured, the empty roster included
     # asserted, since the plane's type does not fix the snapshot's
-    snapshot = latest(sim)::Snapshot{typeof(sim.model.exec.store)}
-    buffer = getfield(snapshot.store.stores, STOP_FLAG_KEY)
+    snapshot = latest(sim)::Snapshot{typeof(sim.model.exec.table)}
+    flags = getfield(snapshot.table.blocks, STOP_FLAG_KEY)
     for i in eachindex(ignore_mask)
-        !ignore_mask[i] && buffer[i] === STOP_REQUESTED &&
+        !ignore_mask[i] && flags[i] === STOP_REQUESTED &&
             return sim.model.exec.act.layout.requesters[i]
     end
     nothing
@@ -702,7 +702,7 @@ function _open_run!(sim::Simulation, header, schemas, feed, frame::Int, boundary
     sim.run = Run(SnapshotLog(log_switch, log_every,
                                  log_max === Inf ? typemax(Int) : Int(log_max)),
                      trc, feed, nothing, frame, boundary)
-    _install_writers!(sim.plane, sim.model.exec.store, trc)
+    _install_writers!(sim.plane, sim.model.exec.table, trc)
     nothing
 end
 
@@ -2571,7 +2571,7 @@ function attach!(sim::Simulation, dev::AbstractDevice, new_binding::AbstractBind
           RosterEntry(dev, device_id, _no_drain, should_abort, WriterAccount(), handle))
     # the thunk above is the sentinel: `reclaim!` appends the new writer set to
     # the trace's schema list and compiles every thunk against it (§11.5, D-261)
-    reclaim!(plane, sim.model.exec.act.layout, sim.model.exec.store, sim.run.trace)
+    reclaim!(plane, sim.model.exec.act.layout, sim.model.exec.table, sim.run.trace)
     if is_greedy(new_binding) && isempty(claim)
         # `attach!` mutates the roster, so the warning lives in the entry's own
         # cell (§11.3, §11.8, D-250): the first frame-top drain folds it into the
@@ -2613,7 +2613,7 @@ function detach!(sim::Simulation, dev::AbstractDevice)
         device = _typename(dev), roster = [_who(e) for e in plane.roster])))
     @atomic :release plane.roster[slot].handle.detached = true   # D-244
     deleteat!(plane.roster, slot)
-    reclaim!(plane, sim.model.exec.act.layout, sim.model.exec.store, sim.run.trace)
+    reclaim!(plane, sim.model.exec.act.layout, sim.model.exec.table, sim.run.trace)
     nothing
 end
 
@@ -2816,7 +2816,7 @@ end
 
 """
 Publish this boundary (§11.2): build the snapshot in private memory — one
-buffer copy, the framework side of §9.8's scope — then a single release-store
+table copy, the framework side of §9.8's scope — then a single release-store
 to `latest`. Runs only after the boundary sequence completes, so every
 published table is boundary-consistent (§10.3), and the copy is what makes the
 binding rule hold: nothing reachable from a published snapshot is ever written
@@ -2837,7 +2837,7 @@ function publish!(sim::Simulation, roster::Vector{RosterEntry},
     control = sim.control
     run = sim.run
     snapshot = Snapshot(sim.model.exec.clock.t, run.frame, run.boundary,
-                        capture_stores(sim.model.exec.store),
+                        capture_table(sim.model.exec.table),
                         sim.model.deployment.build, _status(sim, roster, pacer))
     run.boundary += 1
     @atomic :release sim.plane.published.latest = snapshot
@@ -2930,7 +2930,7 @@ snapshots it needs itself. To gather the log into columns, see [`series`](@ref).
 function logged(sim::Simulation)
     assert_stopped(sim, :logged)
     snapshot_log = sim.run.log
-    retained = Snapshot{typeof(sim.model.exec.store)}[]
+    retained = Snapshot{typeof(sim.model.exec.table)}[]
     snapshot_log.first === nothing && return retained
     push!(retained, snapshot_log.first)
     for snapshot in snapshot_log.snaps
@@ -3031,7 +3031,7 @@ series(::Simulation, other) = _not_a_read_set(other)
 function _column(snapshots::Vector, entry::CellRead)
     column = Vector{_port_type(entry.addr)}(undef, length(snapshots))
     for (i, snapshot) in enumerate(snapshots)
-        column[i] = _read(entry, snapshot.store)
+        column[i] = _read(entry, snapshot.table)
     end
     column
 end

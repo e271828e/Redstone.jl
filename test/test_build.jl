@@ -679,7 +679,7 @@ end
 # `IllegalPortType`'s other two arms, both raised by `cell_layout`: a mutable
 # type anywhere the walk visits, and a handle-typed face surfacing as a root
 # input, which has no producer and no synthesis. The fixtures are in
-# `fixtures.jl`, shared with `test_store.jl`.
+# `fixtures.jl`, shared with `test_table.jl`.
 
 # The synthesis chain (§9.3, D-501), reached by a root input past the handle
 # check. `NoDefault` is a struct with no method, a miss though its fields have

@@ -8,7 +8,7 @@ const FILES = (
     "trim", "failures", "trace", "conditions", "stepper", "executor",
     "library_linear", "library_junctions", "readers",
     "library_discrete", "descriptor", "adaptive", "discrete",
-    "library_sources", "events", "library_discontinuities", "store",
+    "library_sources", "events", "library_discontinuities", "table",
     "lifecycle", "lattices", "show", "library", "localization",
     "devices", "log", "assembly", "diagnostics", "continuous",
     "dataplane", "roster", "precompile", "bindings", "leaves",

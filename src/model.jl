@@ -159,8 +159,8 @@ function _establish_frozen!(seeded_exec::Executor, act::Activation{T},
         _frozen(entry.tier, T) || continue
         path = entry.path
         for name in _ports(build.outputs.components[ci])
-            scatter_cell!(seeded_exec.store, act.layout.addr[(path, name)],
-                     gather_cell(nominal_exec.store, nominal_exec.act.layout.addr[(path, name)]))
+            scatter_cell!(seeded_exec.table, act.layout.addr[(path, name)],
+                     gather_cell(nominal_exec.table, nominal_exec.act.layout.addr[(path, name)]))
         end
     end
     nothing
@@ -189,8 +189,8 @@ function _establish_frozen!(model::Model{T}, origin::Rational{Int}) where {T}
     end
     for face in build.structure.root_inputs
         addr = nominal_exec.act.layout.addr[("", face)]
-        value = gather_cell(exec.store, exec.act.layout.addr[("", face)])
-        scatter_cell!(nominal_exec.store, addr, _drop_partials(_port_type(addr), value))
+        value = gather_cell(exec.table, exec.act.layout.addr[("", face)])
+        scatter_cell!(nominal_exec.table, addr, _drop_partials(_port_type(addr), value))
     end
     _set_origin!(nominal_exec.clock, origin, model.deployment.lattice.unit)
     _hosted(nominal, 0, :boundary_zero) do nominal
@@ -604,7 +604,7 @@ end
 # nearest its instant (D-456), so from the exact origin `-3//10` frame 3 reads
 # `0.0`, while from the float `-0.3` it reads about `1.1e-17`, whose own ulps
 # absorb none of that. `t` and `t₀` are any reals, an exact origin read at the
-# site as boundary zero's clock (store.jl's `_origin_clock`, D-458), and the
+# site as boundary zero's clock (table.jl's `_origin_clock`, D-458), and the
 # stride is `Float64` (D-260, D-457). A bound at or
 # before the origin is frame 0, whatever its distance, so `_frames_to` never
 # rounds a count `Int` cannot hold on that side. `_frames_fit` is the doors'
@@ -795,7 +795,7 @@ function event_phase!(model::Model, tick)
     fill!(events.warned, false)
     budget = model.deployment.firing_budget
     while true
-        _guards!(events, model.exec.store, model.exec.xbuf, model.exec.cursor)
+        _guards!(events, model.exec.table, model.exec.xbuf, model.exec.cursor)
         fill!(events.comp_fired, false)
         any_fired = false
         for i in 1:n_events
@@ -822,7 +822,7 @@ function event_phase!(model::Model, tick)
         end
         any_fired || break
         fired = true
-        _fire!(events, model.exec.store, model.exec.xbuf, model.exec.cursor)
+        _fire!(events, model.exec.table, model.exec.xbuf, model.exec.cursor)
         cursor.index += 1
         _round!(model, tick)
     end
@@ -1078,7 +1078,7 @@ A simulation's `signal(sim, path, name)` reads its model's, and is refused as
 `signal(latest(sim), path, name)`.
 """
 signal(model::Model, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) =
-    gather_cell(model.exec.store, signal_addr(model.deployment.build, model.exec.act.layout, path, name))
+    gather_cell(model.exec.table, signal_addr(model.deployment.build, model.exec.act.layout, path, name))
 
 # Design: §7.3, §14.4, Appendix B, D-317, D-440, D-488.
 # A value read takes no leaf address (D-488): one leaf of a state is
@@ -1380,7 +1380,7 @@ function checkpoint(model::Model{T}) where {T}
     clock = exec.clock
     s = Any[st === nothing ? nothing : st[] for st in exec.sstores]
     m = Any[st === nothing ? nothing : st[] for st in exec.mstores]
-    ModelState{T}(copy(exec.xbuf), s, m, capture_stores(exec.store), copy(exec.events.prior),
+    ModelState{T}(copy(exec.xbuf), s, m, capture_table(exec.table), copy(exec.events.prior),
                   checkpoint_stepper(exec.stepper), clock.t, clock.t₀, model.deployment,
                   _fingerprint(model))
 end

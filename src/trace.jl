@@ -164,10 +164,10 @@ function _check_schemas!(diags::Vector{Diagnostic}, faces::Vector{Symbol},
 end
 
 # The compiled scatter as a zero-argument thunk, the `_drain_thunk` idiom: the
-# store, the address tuple and the batch are captured *concretely*, so the
+# table, the address tuple and the batch are captured *concretely*, so the
 # `@generated` `_apply!` specializes once per writer at this stopped-sim compile
 # and the replayed frame calls through a barrier with nothing left to infer.
-_apply_thunk(store, addrs::Tuple, batch::Batch) = () -> _apply!(store, addrs, batch)
+_apply_thunk(table, addrs::Tuple, batch::Batch) = () -> _apply!(table, addrs, batch)
 
 # One recorded writer's compiled scatter against the *target* layout. The
 # schema check above already proved every face addressable, so the guard here
@@ -197,7 +197,7 @@ that produced a diagnostic contributes no record: a partially applied frame is
 not a replay of anything.
 """
 function _compile_records!(diags::Vector{Diagnostic}, sim, trc::Trace, faces::Vector{Symbol})
-    layout, store, schemas = sim.model.exec.act.layout, sim.model.exec.store, trc.schemas
+    layout, table, schemas = sim.model.exec.act.layout, sim.model.exec.table, trc.schemas
     writers = Dict{Int,Writer}()
     replay_records = ReplayRecord[]
     recorded_frames = (trc.header.frame + 1):trc.frames
@@ -257,7 +257,7 @@ function _compile_records!(diags::Vector{Diagnostic}, sim, trc::Trace, faces::Ve
         resolved || continue
         batch = Batch(convert(typeof(writer.blank.staged), (batch_values...,)), (mask...,))
         push!(replay_records,
-              (frame = record.frame, thunk = _apply_thunk(store, writer.addrs, batch),
+              (frame = record.frame, thunk = _apply_thunk(table, writer.addrs, batch),
                record = record))
     end
     # the drain's own order (§11.5): by frame, then by the recording's writer

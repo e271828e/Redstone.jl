@@ -196,7 +196,7 @@ once more under the phase `:validation`:
 ```julia
 copyto!(exec.xbuf, x₀); exec.clock.t = t_seg
 exec.bodies.sweep_1(); exec.bodies.sweep_2()
-_guards!(events, exec.store, exec.xbuf)
+_guards!(events, exec.table, exec.xbuf)
 copyto!(events.σ0, events.σ)
 events.triggered[i] = events.triggered[i] && events.σ0[i] < 0
 ```
@@ -216,7 +216,7 @@ Then `_crossing` runs ITP ([D-018][d-018]) on `θ ∈ [0, 1]`, each iteration on
 dense!(exec.stepper, exec.xbuf, exec.xnext, exec.ẋnext, θ, h′)
 exec.clock.t = t_seg + θ * h′
 exec.bodies.sweep_1(); exec.bodies.sweep_2()
-_guards!(exec.events, exec.store, exec.xbuf)
+_guards!(exec.events, exec.table, exec.xbuf)
 ```
 
 `dense!` in `stepper.jl` writes `x̂(θ)` from the `startpoint` pair `(x₀, ẋ₀)`
@@ -260,7 +260,7 @@ armed for this boundary, `last` from `prior`, counts and warned flags cleared,
 and the iteration runs:
 
 ```julia
-_guards!(events, model.exec.store, model.exec.xbuf)
+_guards!(events, model.exec.table, model.exec.xbuf)
 for i in 1:n_events
     edge = !events.last[i] && events.now[i]
     eligible = edge && events.count[i] < budget
@@ -268,7 +268,7 @@ for i in 1:n_events
     ...
 end
 any_fired || break
-_fire!(events, model.exec.store, model.exec.xbuf)
+_fire!(events, model.exec.table, model.exec.xbuf)
 _round!(model, tick)
 ```
 
@@ -321,7 +321,7 @@ entries run through the fallback `run_at!` unchanged. Each discrete entry
 wears a `Gated` wrapper whose `run_at!` is the [§6.3][s6-3] gate:
 
 ```julia
-(tick - entry.Φ) % entry.D == 0 && run_entry!(entry.entry, store, xbuf, ẋbuf)
+(tick - entry.Φ) % entry.D == 0 && run_entry!(entry.entry, table, xbuf, ẋbuf)
 ```
 
 With `tick = 2` and `(D₀, Φ₀) = (1, 0)` the controller is due. Its

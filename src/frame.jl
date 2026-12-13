@@ -212,7 +212,7 @@ function _localized_step!(model::Model, h, t_to, t_limit, k::Int, hooks::FrameHo
         # sweep that closes the integration step is what raises the trigger.
         _phase!(cursor, :arrival)
         exec.bodies.sweep_1(); exec.bodies.sweep_2()
-        _guards!(events, exec.store, exec.xbuf, exec.cursor)
+        _guards!(events, exec.table, exec.xbuf, exec.cursor)
         copyto!(events.σ1, events.σ)
 
         # The trigger (§10.4): localized policy, prior not-holding at the last
@@ -258,7 +258,7 @@ function _localized_step!(model::Model, h, t_to, t_limit, k::Int, hooks::FrameHo
         exec.clock.t = t_seg
         _phase!(cursor, :validation)
         exec.bodies.sweep_1(); exec.bodies.sweep_2()
-        _guards!(events, exec.store, exec.xbuf, exec.cursor)
+        _guards!(events, exec.table, exec.xbuf, exec.cursor)
         copyto!(events.σ0, events.σ)
         remaining = false
         for i in 1:n_events
@@ -340,7 +340,7 @@ function _trial!(model::Model, θ::Float64, t_seg, h′)
     dense!(exec.stepper, exec.xbuf, exec.xnext, exec.ẋnext, θ, h′)
     exec.clock.t = t_seg + θ * h′
     exec.bodies.sweep_1(); exec.bodies.sweep_2()
-    _guards!(exec.events, exec.store, exec.xbuf, exec.cursor)
+    _guards!(exec.events, exec.table, exec.xbuf, exec.cursor)
     nothing
 end
 

@@ -358,8 +358,8 @@ function _linearize(model::Model{Float64}, tap_set::Taps, operating_point, about
         # the declared type, so the seeded cell's write lifts it leaf by leaf,
         # no constructor runs and nothing can refuse (§7.1, §14.10, D-507, D-509)
         for face in build.structure.root_inputs
-            value = gather_cell(nominal_exec.store, nominal_exec.act.layout.addr[("", face)])
-            scatter_cell!(seeded_exec.store, act.layout.addr[("", face)], value)
+            value = gather_cell(nominal_exec.table, nominal_exec.act.layout.addr[("", face)])
+            scatter_cell!(seeded_exec.table, act.layout.addr[("", face)], value)
         end
         _set_clock!(seeded_exec, operating_point.t, operating_point.t₀, model.deployment)
     else
@@ -620,7 +620,7 @@ _seed(::Type{ForwardDiff.Dual{TG,Float64,W}}, site_value::Float64, pos::Int) whe
 _seed_site!(exec::Executor, site::Int, seed) = (exec.xbuf[site] = seed; nothing)
 # A root input's leaf at its location: one store into one slot, the one-leaf form
 # of the whole-value write, so no value of the cell's type is built (§14.10).
-_seed_site!(exec::Executor, site::CellRead, seed) = scatter_cell!(exec.store, site.addr, seed)
+_seed_site!(exec::Executor, site::CellRead, seed) = scatter_cell!(exec.table, site.addr, seed)
 
 # One row of a matrix pair out of one read: the group's partials into the `x`
 # matrix's or the `u` matrix's column, the value returned. A frozen `Float64`

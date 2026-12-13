@@ -271,7 +271,7 @@ _handle(entry::RosterEntry) = entry.handle::DeviceHandle
 _who(entry::RosterEntry) = _handle(entry).who
 
 # The stopped-sim compile of one writer's drain (§11.4): a zero-argument thunk
-# capturing the store and the writer *concretely* — this dynamic dispatch is
+# capturing the table and the writer *concretely* — this dynamic dispatch is
 # what specializes the closure — so the frame top's call boxes no argument and
 # the drain, empty or populated, stays allocation-free (D-202). The per-entry
 # dispatch this leaves is
@@ -281,8 +281,8 @@ _who(entry::RosterEntry) = _handle(entry).who
 # site alone — `_install_writers!` below — and recompiled whenever the
 # indices move. `trc` is concrete in the closure, a `Trace` or `nothing`, so
 # the record branch inside `_drain!` folds where there is nothing to record.
-_drain_thunk(store, writer::Writer, trc, writer_index::Int) =
-    () -> _drain!(store, writer, trc, writer_index)
+_drain_thunk(table, writer::Writer, trc, writer_index::Int) =
+    () -> _drain!(table, writer, trc, writer_index)
 
 # The thunk a plane and a fresh entry hold before a door or a roster change
 # compiles one (D-261): nothing drains before boundary zero has run, so a call
@@ -312,11 +312,11 @@ at spawn and emptied at run end, which is what lets `publish!` read
 absent from it reads `:done` inside a run and `:none` outside one — device
 tasks are run-scoped observables (§12.2, §12.4).
 
-The trace the drain writes into is the run's (§11.5, D-260) and the store it
+The trace the drain writes into is the run's (§11.5, D-260) and the table it
 scatters into is the executor's: both are closed into every thunk rather than
 held on the plane. The plane compiles no thunk at construction (D-261): a door
 or a roster change compiles them, at `_install_writers!` alone, which takes
-the store and the run's trace as arguments, and `harness_drain` holds the
+the table and the run's trace as arguments, and `harness_drain` holds the
 `_no_drain` sentinel until the first does.
 
 The loop is a diagnostic writer too, so its cell and account are the plane's
@@ -388,11 +388,11 @@ only broadens and every pending entry survives the reshape.
 
 The roster change is also where the trace's schema list grows (§11.5): the
 current writer set is appended and every drain thunk recompiled against its
-new index, which is what `_install_writers!` does at the tail here. The store
+new index, which is what `_install_writers!` does at the tail here. The table
 the thunks scatter into and the trace they grow are the executor's and the
 current run's, passed in by `attach!` and `detach!` (D-260, D-261).
 """
-function reclaim!(plane::DataPlane, layout::Layout, store, trc)
+function reclaim!(plane::DataPlane, layout::Layout, table, trc)
     index = plane.claimedby
     @lock index.lock begin
         empty!(index.incumbents)
@@ -404,7 +404,7 @@ function reclaim!(plane::DataPlane, layout::Layout, store, trc)
         harness = Writer(layout, Symbol[f for (f, _) in layout.root_inputs
                                         if !haskey(index.incumbents, f)])
         plane.harness = harness
-        _install_writers!(plane, store, trc)   # §11.5: the schema list grows, the thunks follow
+        _install_writers!(plane, table, trc)   # §11.5: the schema list grows, the thunks follow
         if taken !== nothing
             batch = taken[]
             entries = [old.faces[i] => batch.staged[i] for i in 1:length(old.faces) if batch.mask[i]]
@@ -441,12 +441,12 @@ a roster change before the first door, whose placeholder run has no trace
 before a door has, so nothing reads either.
 
 The appended range is a local (D-260): the thunks are compiled against it here
-and nothing reads it afterwards. `store` is the executor's and `trc` the run's
+and nothing reads it afterwards. `table` is the executor's and `trc` the run's
 trace, `nothing` under the switch, both taken as arguments (D-261) and closed
 over concretely — so the record branch inside `_drain!` folds away where there
 is nothing to record.
 """
-function _install_writers!(plane, store, trc)
+function _install_writers!(plane, table, trc)
     writer_count = length(plane.roster) + 1
     live_writers = if trc === nothing
         1:writer_count
@@ -460,10 +460,10 @@ function _install_writers!(plane, store, trc)
         # recompilation replaces the entry itself (§11.4's stopped-sim compile)
         plane.roster[i] = RosterEntry(
             entry.dev, entry.id,
-            _drain_thunk(store, _handle(entry).writer, trc, live_writers[i]),
+            _drain_thunk(table, _handle(entry).writer, trc, live_writers[i]),
             entry.should_abort, entry.account, entry.handle)
     end
     plane.harness_drain =
-        _drain_thunk(store, plane.harness, trc, live_writers[writer_count])
+        _drain_thunk(table, plane.harness, trc, live_writers[writer_count])
     nothing
 end

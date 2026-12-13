@@ -1,6 +1,6 @@
-# The signal table: per-eltype homogeneous cell stores with build-time offsets
+# The signal table: per-eltype homogeneous blocks with build-time offsets
 # (D-162, §9.7). Cells are flattened by the §7.1 leaf walk into one contiguous
-# buffer per element type; a mixed-leaf cell (§8.2's leaf walk, D-263
+# block per element type; a mixed-leaf cell (§8.2's leaf walk, D-263
 # pinning) simply spans several of them. An address carries the port type as
 # its parameter and one cursor per distinct leaf eltype as an `NTuple` *field*,
 # so instances of one component type share one compiled body; `K` is a pure
@@ -13,35 +13,35 @@ struct CellAddr{P,K}
 end
 
 """
-The store bundle: one homogeneous `Vector` per element type present in the
-model's cells, keyed by the eltype's name — the *plural* in §9.7's "per-eltype
-stores". One concrete bundle type per model, so `Chunk`'s store parameter stays
-a single type: chunk-type count, not model size, is what bounds the compile
+The signal table: one homogeneous `Vector` per element type present in the
+model's cells, keyed by the eltype's name — §9.7's "one contiguous block per
+element type". One concrete table type per model, so `Chunk`'s table parameter
+stays a single type: chunk-type count, not model size, is what bounds the compile
 curve D-162 measured. Selection is static — the address's port type names its
-leaf eltypes at compile time, so a gather binds exactly the buffers `P`'s
+leaf eltypes at compile time, so a gather binds exactly the blocks `P`'s
 leaves live in, with no runtime lookup — and each of an address's offsets is
-relative to its own eltype's buffer, `leaf_eltypes` fixing the order.
+relative to its own eltype's block, `leaf_eltypes` fixing the order.
 """
-struct StoreBundle{NT<:NamedTuple}
-    stores::NT
+struct SignalTable{NT<:NamedTuple}
+    blocks::NT
 end
 
-# The bundle's field name for one leaf eltype. `Symbol(L)` will not do: `show`
+# A block's key in the table, for one leaf eltype. `Symbol(L)` will not do: `show`
 # for a type abbreviates the module prefix when the type is visible from the
 # *printing* module, and the module a `@generated` body prints from is not the
 # one `compile` prints from — so a scalar tagged by a type outside `Base` (a
-# service's own seeding tag, §9.4) keys the bundle one way at construction and
+# service's own seeding tag, §9.4) keys the table one way at construction and
 # is looked up another way at the gather. Printing with no module context at all
 # fixes one fully-qualified spelling for every site.
 _cell_key(::Type{L}) where {L} = Symbol(sprint(show, L; context = :module => nothing))
 
-# The stop-request buffer's key, fixed once: `_cell_key` prints and allocates
+# The stop-request block's key, fixed once: `_cell_key` prints and allocates
 # (§13.5, D-316).
 const STOP_FLAG_KEY = _cell_key(StopFlag)
 
-@generated function gather_cell(bundle::StoreBundle, addr::CellAddr{P,K}) where {P,K}
+@generated function gather_cell(table::SignalTable, addr::CellAddr{P,K}) where {P,K}
     eltypes = leaf_eltypes(P)
-    binds = [:($(Symbol(:buffer, k)) = getfield(bundle.stores, $(QuoteNode(_cell_key(L)))))
+    binds = [:($(Symbol(:block, k)) = getfield(table.blocks, $(QuoteNode(_cell_key(L)))))
              for (k, L) in enumerate(eltypes)]
     expr = _mreconstruct_expr(P, eltypes, zeros(Int, K))
     quote
@@ -52,16 +52,16 @@ const STOP_FLAG_KEY = _cell_key(StopFlag)
     end
 end
 
-@generated function scatter_cell!(bundle::StoreBundle, addr::CellAddr{P,K}, value) where {P,K}
+@generated function scatter_cell!(table::SignalTable, addr::CellAddr{P,K}, value) where {P,K}
     eltypes = leaf_eltypes(P)
-    binds = [:($(Symbol(:buffer, k)) = getfield(bundle.stores, $(QuoteNode(_cell_key(L)))))
+    binds = [:($(Symbol(:block, k)) = getfield(table.blocks, $(QuoteNode(_cell_key(L)))))
              for (k, L) in enumerate(eltypes)]
-    block = _mflatten_expr(P, :value, eltypes, zeros(Int, K))
+    writes = _mflatten_expr(P, :value, eltypes, zeros(Int, K))
     quote
         $(Expr(:meta, :inline))
         offsets = addr.offsets
         $(binds...)
-        $block
+        $writes
         nothing
     end
 end
@@ -71,8 +71,8 @@ end
 # bundle the author destructures. A bare side is one address, no group: its
 # bundle field is the cell's value and its stage returns that value (D-437).
 
-@generated function gather_group(addrs::NamedTuple{Ns}, store) where {Ns}
-    args = [:(gather_cell(store, addrs[$i])) for i in 1:length(Ns)]
+@generated function gather_group(addrs::NamedTuple{Ns}, table) where {Ns}
+    args = [:(gather_cell(table, addrs[$i])) for i in 1:length(Ns)]
     quote
         $(Expr(:meta, :inline))
         NamedTuple{$Ns}(($(args...),))
@@ -81,26 +81,26 @@ end
 
 # One bundle field off its side's addresses: a named side's `NamedTuple`, a bare
 # side's value itself (§5.2, D-437).
-@inline gather_input(addrs::NamedTuple, store) = gather_group(addrs, store)
-@inline gather_input(addr::CellAddr, store) = gather_cell(store, addr)
+@inline gather_input(addrs::NamedTuple, table) = gather_group(addrs, table)
+@inline gather_input(addr::CellAddr, table) = gather_cell(table, addr)
 
 # The same gather behind a function barrier, for the two bundles whose
 # consumer writes a store by field store and nothing else, the update entry's
 # and the handler's (executor.jl). Julia 1.13 runs its escape analysis on a
 # body whose only side effects are field stores, and that analysis costs about
 # the cube of a value's leaf count when the value is built in the body from
-# as many buffer loads: a 200-wide gather there compiled in 40 s. Behind the
+# as many block loads: a 200-wide gather there compiled in 40 s. Behind the
 # barrier the value arrives from a call and nothing is tracked. The call
 # returns the value on the stack, allocating nothing, and costs about 3 ns
 # per gathered side. Record: `design/reports/20261106_update_entry_escape_analysis/report.md`.
-@noinline gather_input_barrier(addrs, store) = gather_input(addrs, store)
+@noinline gather_input_barrier(addrs, table) = gather_input(addrs, table)
 
 # §9.5's always-on check, decided at generation (D-235): the key sets must agree
 # as sets, and each returned field must be a lawful arrival at its cell under
 # the embed-accept relation. A conformant return type generates the straight
 # stores below; a non-conformant one generates a throw, which is how the check
 # costs nothing on the conformant path.
-@generated function scatter_group!(store, addrs::NamedTuple{Ns}, y::NamedTuple{Ys},
+@generated function scatter_group!(table, addrs::NamedTuple{Ns}, y::NamedTuple{Ys},
                                    ::Type{T}, path::String, what::Symbol) where {Ns,Ys,T}
     Set(Ys) == Set(Ns) ||
         return :(throw(DiagnosticError(ConformanceFailure(
@@ -115,7 +115,7 @@ end
                 path = path, what = String(what), reason = :field_type, shape = :ports,
                 field = $(QuoteNode(port_name)), observed = $observed,
                 declared = $declared, activation = $T))))
-        push!(statements, :(scatter_cell!(store, addrs[$i], getfield(y, $(QuoteNode(port_name))))))
+        push!(statements, :(scatter_cell!(table, addrs[$i], getfield(y, $(QuoteNode(port_name))))))
     end
     quote
         $(Expr(:meta, :inline))
@@ -126,7 +126,7 @@ end
 
 # Its single-cell twin, a bare port's write (D-437): the return is the port's
 # value, held to the cell's type by the same relation and decided at generation.
-@generated function scatter_group!(store, addr::CellAddr{P,K}, y, ::Type{T}, path::String,
+@generated function scatter_group!(table, addr::CellAddr{P,K}, y, ::Type{T}, path::String,
                                    what::Symbol) where {P,K,T}
     _accepts(P, y, T) ||
         return :(throw(DiagnosticError(ConformanceFailure(
@@ -135,7 +135,7 @@ end
             activation = $T))))
     quote
         $(Expr(:meta, :inline))
-        scatter_cell!(store, addr, y)
+        scatter_cell!(table, addr, y)
         nothing
     end
 end
@@ -154,12 +154,12 @@ _unrolled(statement, n::Int) =
 _unrolled_tuple(element, n::Int) =
     Expr(:block, Expr(:meta, :inline), Expr(:tuple, map(element, 1:n)...))
 
-# One boundary's capture: a fresh buffer per eltype store — the framework side
-# of §9.8's scope, which carved publication and logging out. The bundle's width
+# One boundary's capture: a fresh vector per block — the framework side
+# of §9.8's scope, which carved publication and logging out. The table's width
 # is the model's count of leaf eltypes, so the walk is unrolled.
-capture_stores(bundle::StoreBundle{NT}) where {NT} = StoreBundle(NT(_captured_stores(bundle.stores)))
-@generated _captured_stores(stores::NamedTuple) =
-    _unrolled_tuple(i -> :(copy(getfield(stores, $i))), fieldcount(stores))
+capture_table(table::SignalTable{NT}) where {NT} = SignalTable(NT(_captured_blocks(table.blocks)))
+@generated _captured_blocks(blocks::NamedTuple) =
+    _unrolled_tuple(i -> :(copy(getfield(blocks, $i))), fieldcount(blocks))
 
 """
 The clock, in its own mutable cell so the zero-arg phase bodies can close over

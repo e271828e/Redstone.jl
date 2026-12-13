@@ -179,8 +179,8 @@ x_deriv(::LocatedSource, (; x)) = (q = -x.q,)
 function located_table(value)
     P = typeof(value)
     eltypes = leaf_eltypes(P)
-    stores = Tuple(Vector{L}(undef, 3 + count(==(L), leaf_types(P))) for L in eltypes)
-    table = StoreBundle(NamedTuple{Tuple(_cell_key(L) for L in eltypes)}(stores))
+    blocks = Tuple(Vector{L}(undef, 3 + count(==(L), leaf_types(P))) for L in eltypes)
+    table = SignalTable(NamedTuple{Tuple(_cell_key(L) for L in eltypes)}(blocks))
     addr = CellAddr{P,length(eltypes)}(ntuple(Returns(3), length(eltypes)))
     scatter_cell!(table, addr, value)
     table, addr
@@ -357,7 +357,7 @@ function test_readers()
         located = Model(single(LocatedSource()); Δt_frame = 1//10)
         init!(located)
         cell = activation(located.deployment.build, Float64).layout.addr[("c", :l)]
-        gather_cell(located.exec.store, _location(cell, (:b,)))
+        gather_cell(located.exec.table, _location(cell, (:b,)))
         counts = specialization_counts((gather_cell,))
         @test gather(located, get_output("c", "l.a[2]")) === 1.0 && gather(located, get_output("c", "l.b")) === 2.0
         @test specialization_counts((gather_cell,)) == counts

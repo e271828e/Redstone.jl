@@ -1437,7 +1437,7 @@ file, which a call tolerates and a field type would not.
 """
 struct Executor{T,S,B,CL,EV,M}
     act::Activation{T}     # the layout and probe products it was materialized from
-    store::S               # the signal table: cells and root inputs
+    table::S               # the signal table: cells and root inputs
     xbuf::Vector{T}        # continuous state, the flat buffer (§7.1)
     ẋbuf::Vector{T}        # its derivative, the flat `ẋ` buffer (§7.1)
     sstores::Vector{Any}   # discrete state stores, by component index
@@ -1497,9 +1497,9 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
     mstores = _mstores(structure)
     workspaces = _workspaces(structure, T)
 
-    # A real leaf's store starts at zero. An opaque leaf's starts unfilled, a
+    # A real leaf's block starts at zero. An opaque leaf's starts unfilled, a
     # `Real` that is not isbits among them, so its type needs no `zero` (D-513).
-    store = StoreBundle(NamedTuple{tuple((_cell_key(L) for (L, _) in layout.sizes)...)}(
+    table = SignalTable(NamedTuple{tuple((_cell_key(L) for (L, _) in layout.sizes)...)}(
         tuple((L <: Real && !_opaque(L) ? zeros(L, n) : Vector{L}(undef, n)
                for (L, n) in layout.sizes)...)))
 
@@ -1534,12 +1534,12 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
     # handle at a root input is refused at layout (D-237).
     for (ci, entry) in enumerate(components)
         isempty(act.products[ci]) ||
-            scatter_group!(store, addr_group(entry.path, keys(act.products[ci])),
+            scatter_group!(table, addr_group(entry.path, keys(act.products[ci])),
                            act.products[ci], T, entry.path, :probe)
     end
     # Root inputs hold their synthesized values until a writer replaces them.
     for (face, v) in layout.root_inputs
-        scatter_cell!(store, layout.addr[("", face)], v)
+        scatter_cell!(table, layout.addr[("", face)], v)
     end
 
     frozen(ci) = _frozen(components[ci].tier, T)
@@ -1644,11 +1644,11 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
                              if entry.tier === CONTINUOUS &&
                                 has_stage(x_projection, entry.instance)]
 
-    body(entries, gates) = chunked_body(entries, gates, store, xbuf, ẋbuf, cursor; chunk_size)
+    body(entries, gates) = chunked_body(entries, gates, table, xbuf, ẋbuf, cursor; chunk_size)
     # Beside the four blocks ride the per-event and per-projection callables,
     # keyed by the roster (§9.7): (path, event name) and path.
     event_bodies = Dict{Tuple{String,Symbol},NamedTuple}(
-        event_names[i] => _event_bodies(event_entries[i], store, xbuf, cursor)
+        event_names[i] => _event_bodies(event_entries[i], table, xbuf, cursor)
         for i in eachindex(event_entries))
     projection_bodies = Dict{String,Function}(
         projection_entry.path => _project_body(projection_entry, xbuf, cursor)
@@ -1663,7 +1663,7 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
                          event_localized, length(components); chunk_size)
     # The seam's backend and the arrival pair are this buffer set's, so they are
     # built here rather than by the caller (§12.6, D-256).
-    Executor(act, store, xbuf, ẋbuf, sstores, mstores, clock, bodies, event_set, cursor,
+    Executor(act, table, xbuf, ẋbuf, sstores, mstores, clock, bodies, event_set, cursor,
              chunk_size, bind_stepper(algorithm, T, n_x), zeros(T, n_x), zeros(T, n_x),
              any(event_localized))
 end

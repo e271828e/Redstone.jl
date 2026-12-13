@@ -72,14 +72,14 @@ function test_executor()
             init!(sim)
             @test length(phase_bodies(sim).projections) == 40
             @test length(phase_bodies(sim).events) == 40
-            events, store, xbuf = sim.model.exec.events, sim.model.exec.store, sim.model.exec.xbuf
+            events, table, xbuf = sim.model.exec.events, sim.model.exec.table, sim.model.exec.xbuf
             @test length(events.entries) == length(events.projects) == 40 ÷ chunk_size
             cursor = sim.model.exec.cursor
-            _projects!(events, xbuf, cursor); _guards!(events, store, xbuf, cursor)
-            _fire!(events, store, xbuf, cursor)
+            _projects!(events, xbuf, cursor); _guards!(events, table, xbuf, cursor)
+            _fire!(events, table, xbuf, cursor)
             @test allocated_bytes(_projects!, events, xbuf, cursor) == 0
-            @test allocated_bytes(_guards!, events, store, xbuf, cursor) == 0
-            @test allocated_bytes(_fire!, events, store, xbuf, cursor) == 0
+            @test allocated_bytes(_guards!, events, table, xbuf, cursor) == 0
+            @test allocated_bytes(_fire!, events, table, xbuf, cursor) == 0
         end
     end
 
@@ -173,11 +173,11 @@ function test_executor()
         event = bodies.events[("saw", :wrap)]
         @test cleared(event.guard) && cleared(event.handler)
         @test cleared(bodies.projections["rot"])
-        events, store, xbuf = sim.model.exec.events, sim.model.exec.store, sim.model.exec.xbuf
+        events, table, xbuf = sim.model.exec.events, sim.model.exec.table, sim.model.exec.xbuf
         fill!(events.fire, true)
         @test cleared(() -> _projects!(events, xbuf, cursor))
-        @test cleared(() -> _guards!(events, store, xbuf, cursor))
-        @test cleared(() -> _fire!(events, store, xbuf, cursor))
+        @test cleared(() -> _guards!(events, table, xbuf, cursor))
+        @test cleared(() -> _fire!(events, table, xbuf, cursor))
     end
 
     @testset "the update and handler bundles gather behind a barrier (§9.7)" begin
@@ -257,12 +257,12 @@ function test_executor()
     end
 
     @testset "a bare side is one cell, gathered and written as its value (§5.2, §9.5, §9.8, D-437)" begin
-        store = StoreBundle(NamedTuple{(_cell_key(Float64),)}((zeros(2),)))
+        table = SignalTable(NamedTuple{(_cell_key(Float64),)}((zeros(2),)))
         addr = Redstone.CellAddr{Float64,1}((1,))
-        Redstone.scatter_group!(store, addr, 2.5, Float64, "p", :y_state)
-        @test Redstone.gather_input(addr, store) === 2.5
-        @test Redstone.gather_input((; a = addr), store) === (a = 2.5,)
-        d = diagnostic(failure(() -> Redstone.scatter_group!(store, addr, 1, Float64, "p", :y_state)))
+        Redstone.scatter_group!(table, addr, 2.5, Float64, "p", :y_state)
+        @test Redstone.gather_input(addr, table) === 2.5
+        @test Redstone.gather_input((; a = addr), table) === (a = 2.5,)
+        d = diagnostic(failure(() -> Redstone.scatter_group!(table, addr, 1, Float64, "p", :y_state)))
         @test d isa ConformanceFailure && d.reason === :field_type && d.shape === :ports &&
               d.field === :y && d.observed === Int && d.declared === Float64
         # Over bare contracts at depth, under a `Dual` activation too, the phase

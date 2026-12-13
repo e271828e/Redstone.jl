@@ -143,7 +143,7 @@ end
 # `cld(units·q, p)` steps, `bound = p/q`, so the products checked are the
 # frame's `units·q` and its step count times the unit's denominator. The second
 # keeps the clock's products `scale·steps` and `origin·steps` below `2^126`
-# from any origin a `Rational{Int}` holds (store.jl's `_instant`). The origin's
+# from any origin a `Rational{Int}` holds (table.jl's `_instant`). The origin's
 # door checks the clock's whole formula (model.jl's `_clock_integers`, D-457),
 # so this check refuses some bounds whose clocks `Int128` would carry from a
 # zero origin.
@@ -305,7 +305,7 @@ function bind_schedule(build::Build, Δt_frame, Δt_base, h_max, h_min, proposin
         for entry in structure.components
             entry.tier === DISCRETE || continue
             D, Φ = _timing_counts(entry.timing, D_anchors, Φ_anchors)
-            Δt = _nearest(Int128(D) * numerator(Δt_r), Int128(denominator(Δt_r)))   # store.jl's
+            Δt = _nearest(Int128(D) * numerator(Δt_r), Int128(denominator(Δt_r)))   # table.jl's
             # the rates vector itself: the structure is immutable, so no copy
             push!(rows, ScheduleEntry(entry.path, entry.timing.anchor, D, Φ, Δt, entry.rates))
         end

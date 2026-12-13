@@ -144,7 +144,7 @@ end
 # collecting resolver, the one trim and linearization use (D-406). What stays
 # here is §11.6's shape check on the enumeration. The resolver runs for a table
 # source at the root, so a store selector is refused by source, and the
-# compiled `Reader` runs over a snapshot's store (dataplane.jl's
+# compiled `Reader` runs over a snapshot's table (dataplane.jl's
 # `gather_reads`). `get_output` with a path is an inspection read — deep paths,
 # zero promises, free access, right for looking at *this* build — and with the
 # empty path an integration read: a root-exported output face, named, curated,

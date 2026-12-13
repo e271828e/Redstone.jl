@@ -420,8 +420,8 @@ Directions are numbered in list order, `x` first then `u`:
 |---|---|---|
 | 1 | `x.θ` | `xbuf[1] = Dual(θ₀, e₁)` |
 | 2 | `x.ω` | `xbuf[2] = Dual(ω₀, e₂)` |
-| 3 | `u.τ` | `scatter_cell!(store, addr_τ, Dual(τ₀, e₃))` |
-| 4 | `u.d` | `scatter_cell!(store, addr_d, Dual(d₀, e₄))` |
+| 3 | `u.τ` | `scatter_cell!(table, addr_τ, Dual(τ₀, e₃))` |
+| 4 | `u.d` | `scatter_cell!(table, addr_d, Dual(d₀, e₄))` |
 
 so $N = n_x + n_u = 4$.
 

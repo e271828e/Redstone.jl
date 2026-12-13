@@ -91,9 +91,9 @@ function trace_recording()
         @test header.state.m[1] == modes(sim, "t") && header.state.s[2] == state(sim, "d")
         # the table is the published one, every cell, and the prior the guard's
         # boundary-zero sample
-        @test same_table(header.state.table, latest(sim).store)
+        @test same_table(header.state.table, latest(sim).table)
         @test all(x !== y
-                  for (x, y) in zip(values(header.state.table.stores), values(latest(sim).store.stores)))
+                  for (x, y) in zip(values(header.state.table.blocks), values(latest(sim).table.blocks)))
         @test header.state.prior == [true]
         # the clock in full: frame 0, one publication behind it
         @test header.state.t === 0.0 && header.state.t₀ === 0//1
@@ -490,7 +490,7 @@ replay_model(k = 4.0) =
 # claim (§12.7), D-163's tolerance rule being about numerical agreement.
 snap_cells(s::Snapshot) =
     (addr = activation(s.build, Float64).layout.addr;
-     Any[gather_cell(s.store, addr[k]) for k in sort!(collect(keys(addr)))])
+     Any[gather_cell(s.table, addr[k]) for k in sort!(collect(keys(addr)))])
 
 # Two sessions' logs, boundary for boundary: the `t` stamps and every cell.
 same_trajectory(candidate, reference) =
@@ -576,8 +576,8 @@ function trace_replay_loop()
         @test recording.header.state.s == trc.header.state.s && recording.header.state.m == trc.header.state.m
         @test recording.header.state.prior !== trc.header.state.prior &&
               recording.header.state.prior == trc.header.state.prior
-        @test all(x !== y for (x, y) in zip(values(recording.header.state.table.stores),
-                                            values(trc.header.state.table.stores)))
+        @test all(x !== y for (x, y) in zip(values(recording.header.state.table.blocks),
+                                            values(trc.header.state.table.blocks)))
         @test same_table(recording.header.state.table, trc.header.state.table)
         @test table_inputs(sim2, recording.header) == table_inputs(sim, trc.header)
         # …and the replay's snapshots carry the recording's ordinals, the first

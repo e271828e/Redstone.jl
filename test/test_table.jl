@@ -1,6 +1,6 @@
 # --- the signal table (§9.7, §8.2, §7.3, D-162, D-263) ------------------------
-# Cells are flattened by the §7.1 leaf walk into one contiguous buffer per
-# element type, so what this file asserts is which buffers a model ends up with
+# Cells are flattened by the §7.1 leaf walk into one contiguous block per
+# element type, so what this file asserts is which blocks a model ends up with
 # and what an address into them costs. Two routes make a cell span several: a
 # leaf whose eltype is not the activation scalar, and a leaf deliberately pinned
 # off it. The offsets live in the address's fields, which is what lets instances
@@ -14,15 +14,15 @@ x_init(::PinnedLeaf) = nothing
 y_types(::PinnedLeaf) = (a = Float64, frozen = Pinned{Float64})
 y_state(::PinnedLeaf, (; t)) = (a = t, frozen = 2.0)
 
-function store_pinned_leaf()
-    @testset "a pinned leaf lives in its own store (D-162, D-263)" begin
-        # Nominally the pin and the activation scalar coincide: one buffer.
+function table_pinned_leaf()
+    @testset "a pinned leaf lives in its own block (D-162, D-263)" begin
+        # Nominally the pin and the activation scalar coincide: one block.
         sim = Simulation(single(PinnedLeaf()); Δt_frame = 1//100)
-        @test keys(sim.model.exec.store.stores) === (_cell_key(Float64),)
-        # Off nominal the pin keeps a `Float64` buffer of its own beside the `Dual`
+        @test keys(sim.model.exec.table.blocks) === (_cell_key(Float64),)
+        # Off nominal the pin keeps a `Float64` block of its own beside the `Dual`
         # one, rather than being flattened into it as a zero-partial.
         dual_model = Model(single(PinnedLeaf()), D8; Δt_frame = 1//100)
-        @test Set(keys(dual_model.exec.store.stores)) == Set([_cell_key(D8), _cell_key(Float64)])
+        @test Set(keys(dual_model.exec.table.blocks)) == Set([_cell_key(D8), _cell_key(Float64)])
         init!(dual_model)
         @test signal(dual_model, "c", :a) isa D8
         @test signal(dual_model, "c", :frozen) isa Float64
@@ -32,7 +32,7 @@ end
 
 # Mixed-leaf cells (§8.2's leaf walk): the ordinary route, an `Int` leaf
 # beside `T` leaves, and a pinned `Float64` a declared struct fixes as a field
-# type, which the walk never reaches (D-263). The cell spans one buffer per
+# type, which the walk never reaches (D-263). The cell spans one block per
 # leaf eltype; its address carries one cursor per eltype as an `NTuple` field
 # (D-162's C2M point).
 struct TaggedValue{T}
@@ -53,12 +53,12 @@ x_init(::PinnedInside) = nothing
 y_types(::PinnedInside) = (out = PinnedPair{Float64},)
 y_state(::PinnedInside, (; t)) = (out = PinnedPair(t, 2.0),)
 
-function store_mixed_cell()
-    @testset "a mixed-leaf cell lays out across its eltypes' buffers (§8.2, D-162)" begin
+function table_mixed_cell()
+    @testset "a mixed-leaf cell lays out across its eltypes' blocks (§8.2, D-162)" begin
         # The Int leaf beside T: mixed at every activation. The tag must come back
-        # as a stored `Int`, not a converted double in the `T` buffer.
+        # as a stored `Int`, not a converted double in the `T` block.
         sim = Simulation(single(MixedCell()); Δt_frame = 1//100)
-        @test Set(keys(sim.model.exec.store.stores)) == Set([_cell_key(Float64), _cell_key(Int)])
+        @test Set(keys(sim.model.exec.table.blocks)) == Set([_cell_key(Float64), _cell_key(Int)])
         init!(sim)
         out = signal(sim, "c", :out)
         @test out isa TaggedValue{Float64} && out.n === 1
@@ -67,11 +67,11 @@ function store_mixed_cell()
 
         # The pinned leaf inside a declared struct (D-263): homogeneous at nominal
         # (K = 1), mixed off it — same declaration, and at `Dual` the `T` half
-        # walks while `ref` stays a pinned `Float64` in its own buffer.
+        # walks while `ref` stays a pinned `Float64` in its own block.
         sim = Simulation(single(PinnedInside()); Δt_frame = 1//100)
-        @test keys(sim.model.exec.store.stores) === (_cell_key(Float64),)
+        @test keys(sim.model.exec.table.blocks) === (_cell_key(Float64),)
         dual_model = Model(single(PinnedInside()), D8; Δt_frame = 1//100)
-        @test Set(keys(dual_model.exec.store.stores)) == Set([_cell_key(D8), _cell_key(Float64)])
+        @test Set(keys(dual_model.exec.table.blocks)) == Set([_cell_key(D8), _cell_key(Float64)])
         init!(dual_model)
         out = signal(dual_model, "c", :out)
         @test out isa PinnedPair{D8}
@@ -81,7 +81,7 @@ end
 
 # --- the discrete tier's own cells (§7.3) -------------------------------------
 
-function store_discrete_cells()
+function table_discrete_cells()
     @testset "discrete state and modes live outside the buffer (§7.3)" begin
         sim = Simulation(Group((; counter = TickCounter(), moded = ModedSource()));
                          Δt_frame = 1//10, Δt_base = 1//10)
@@ -91,11 +91,11 @@ function store_discrete_cells()
         @test state(sim, "counter") === (n = 0,)
         @test modes(sim, "moded") === (phase = :idle,)
 
-        # `Int` and `Bool` cells force their own buffers — the plural in
-        # "per-eltype stores", first exercised here. The field names are the
-        # eltypes' fully-qualified spellings (`_cell_key`), which is the one
-        # spelling a `@generated` gather and a plain `compile` agree on.
-        @test Set(keys(sim.model.exec.store.stores)) ==
+        # `Int` and `Bool` cells force their own blocks, first exercised here.
+        # The field names are the eltypes' fully-qualified spellings
+        # (`_cell_key`), which is the one spelling a `@generated` gather and a
+        # plain `compile` agree on.
+        @test Set(keys(sim.model.exec.table.blocks)) ==
               Set([_cell_key(Int), _cell_key(Bool), _cell_key(Float64)])
 
         init!(sim)
@@ -112,7 +112,7 @@ end
 
 # --- the reads on a bad path (§7.3, Appendix B, D-440) --------------------------
 
-function store_read_refusals()
+function table_read_refusals()
     @testset "a value read refuses an unknown path as `PathResolution` and an unknown name as an unlabeled `ReadResolution` (D-440, D-488)" begin
         sim = Simulation(Group((; counter = TickCounter(), moded = ModedSource())); Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim)
@@ -154,7 +154,7 @@ s_init(::PortlessSink) = (n = 0,)
 u_types(::PortlessSink) = (a = Float64,)
 s_update(::PortlessSink, (; s)) = (n = s.n + 1,)
 
-function store_portless_reads()
+function table_portless_reads()
     @testset "a real component with no port or store is named as such, never as an unknown path (Appendix B, D-440)" begin
         faceless = Group((; k = Constant(1.0), g = Gain(2.0)); local_wires = ("k/y" => "g/e",))
         root = Group((; inner = faceless, sink = PortlessSink());
@@ -194,7 +194,7 @@ end
 
 # --- the workspace, the home that is not a store (§7.3) -----------------------
 
-function store_workspace()
+function table_workspace()
     @testset "the workspace is scratch, on both tiers (§7.3)" begin
         sim = Simulation(Group((; sm = Smoother(0.5), src = ModedSource(), wg = WorkGain(2.0));
                                local_wires = ("src/out" => "sm/a",
@@ -221,25 +221,25 @@ end
 
 # --- the capture past Base's tuple-`map` threshold (§9.8, D-289) ---------------
 
-function store_wide_capture()
-    @testset "a capture past 32 eltype stores keeps its concrete type (§9.8, D-289)" begin
+function table_wide_capture()
+    @testset "a capture past 32 blocks keeps its concrete type (§9.8, D-289)" begin
         # `map` over a tuple of 32 or more returns a type that is not concrete
         # and dispatches per element, so the capture is a generated unroll.
-        wide = StoreBundle(NamedTuple{ntuple(k -> Symbol(:e, k), 33)}(
+        wide = SignalTable(NamedTuple{ntuple(k -> Symbol(:e, k), 33)}(
             ntuple(k -> [zero(SVector{k, Float64})], 33)))
-        captured = @inferred capture_stores(wide)
+        captured = @inferred capture_table(wide)
         @test typeof(captured) === typeof(wide)
-        @test all(captured.stores[k] == wide.stores[k] &&
-                  captured.stores[k] !== wide.stores[k] for k in 1:33)
+        @test all(captured.blocks[k] == wide.blocks[k] &&
+                  captured.blocks[k] !== wide.blocks[k] for k in 1:33)
     end
 end
 
 # --- one compiled body per component type (D-162) -----------------------------
 
-function store_shared_bodies()
+function table_shared_bodies()
     @testset "instances of one component type share one compiled body (D-162)" begin
         # Two independent loops, each a sub-assembly of one root: eight components,
-        # still one entry type per stage per component type — the store's addressing
+        # still one entry type per stage per component type — the table's addressing
         # keeps offsets in fields. The root's one face fans out to both.
         two = Group((; a = feedback_model(), b = feedback_model(k = 3.0));
                     input_wires = ("ref" => ("a/ref", "b/ref"),))
@@ -257,8 +257,8 @@ function store_shared_bodies()
         @test length(walked(counters.model.exec.bodies.ticks)) == 2
         @test length(types(counters.model.exec.bodies.ticks)) == 1
         @test length(types(counters.model.exec.bodies.sweep_1)) == 1
-        # And one bundle type per model, whatever the eltype count (D-162).
-        @test counters.model.exec.store isa StoreBundle
+        # And one table type per model, whatever the eltype count (D-162).
+        @test counters.model.exec.table isa SignalTable
     end
 end
 
@@ -285,7 +285,7 @@ y_state(::PermutedUpdate, (; s)) = (n = s.n,)
 s_update(::PermutedUpdate, (; s)) =
     iseven(s.n) ? (n = s.n + 1, v = s.v + 0.5) : (v = s.v + 0.5, n = s.n + 1)
 
-function store_successor_type()
+function table_successor_type()
     @testset "a discrete successor holds the store's fields at its own types (§9.5)" begin
         d = only(diagnostics(failure(() -> build(single(WidenedUpdate())))))
         @test d isa ConformanceFailure && d.what == "s_update" && d.reason === :field_type &&
@@ -315,10 +315,10 @@ struct HeapReal <: Real
     digits::Vector{Float64}
 end
 
-function store_opaque_leaf()
-    @testset "a handle type is its own cell store (§9.7, D-237)" begin
+function table_opaque_leaf()
+    @testset "a handle type has its own block (§9.7, D-237)" begin
         sim = Simulation(handle_model(); Δt_frame = 1//10, Δt_base = 1//10)
-        @test Set(keys(sim.model.exec.store.stores)) ==
+        @test Set(keys(sim.model.exec.table.blocks)) ==
               Set([_cell_key(Float64), _cell_key(HeightField)])
 
         init!(sim)
@@ -329,12 +329,12 @@ function store_opaque_leaf()
         # rebuilt, which is what makes the handle a handle.
         @test signal(sim, "src", :terrain).z === signal(sim, "src", :terrain).z
 
-        # A `Real` that is not isbits is an opaque leaf, so its store starts
+        # A `Real` that is not isbits is an opaque leaf, so its block starts
         # unfilled and its type needs no `zero` (D-513).
         @test failure(() -> zero(HeapReal)) isa MethodError
         for value in (HeapReal([1.5]), big"1.5", big(1) // 3)
             heap_sim = Simulation(Group((; k = Constant(value))); Δt_frame = 1//10)
-            @test _cell_key(typeof(value)) in keys(heap_sim.model.exec.store.stores)
+            @test _cell_key(typeof(value)) in keys(heap_sim.model.exec.table.blocks)
             init!(heap_sim)
             run!(heap_sim; t_end = 0.2)
             @test signal(heap_sim, "k", :y) === value
@@ -344,7 +344,7 @@ function store_opaque_leaf()
         # at every activation while the numeric ports follow the scalar.
         dual_model = Model(build(handle_model()), D8; Δt_frame = 1//10, Δt_base = 1//10)
         init!(dual_model)
-        @test _cell_key(HeightField) in keys(dual_model.exec.store.stores)
+        @test _cell_key(HeightField) in keys(dual_model.exec.table.blocks)
         @test signal(dual_model, "src", :terrain) isa HeightField
         @test signal(dual_model, "q", :h) isa D8
 
@@ -352,7 +352,7 @@ function store_opaque_leaf()
         # allocates nothing (§9.7's canary, `test_executor.jl`).
         bodies_allocate_nothing(sim)
 
-        # The log and the trace: a snapshot copies the buffer whole, so the
+        # The log and the trace: a snapshot copies the block whole, so the
         # handle cell is one struct copy sharing the bulk reference (§9.7).
         run!(sim; t_end = 0.5)
         @test signal(latest(sim), "src", :terrain) isa HeightField
@@ -371,15 +371,15 @@ function store_opaque_leaf()
     end
 end
 
-function test_store()
-    store_pinned_leaf()
-    store_mixed_cell()
-    store_discrete_cells()
-    store_read_refusals()
-    store_portless_reads()
-    store_workspace()
-    store_wide_capture()
-    store_shared_bodies()
-    store_successor_type()
-    store_opaque_leaf()
+function test_table()
+    table_pinned_leaf()
+    table_mixed_cell()
+    table_discrete_cells()
+    table_read_refusals()
+    table_portless_reads()
+    table_workspace()
+    table_wide_capture()
+    table_shared_bodies()
+    table_successor_type()
+    table_opaque_leaf()
 end

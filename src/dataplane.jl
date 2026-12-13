@@ -524,8 +524,8 @@ end
 # input's cell, statically typed, masked-off positions skipped — pure
 # application, no checks. One specialization per writer, compiled at the
 # stopped-sim point that compiled the writer, whatever the batch touches (D-202).
-@generated function _apply!(store, addrs::Tuple, batch::Batch)
-    statements = [:(batch.mask[$i] && scatter_cell!(store, addrs[$i], batch.staged[$i]))
+@generated function _apply!(table, addrs::Tuple, batch::Batch)
+    statements = [:(batch.mask[$i] && scatter_cell!(table, addrs[$i], batch.staged[$i]))
                   for i in 1:fieldcount(fieldtype(batch, :mask))]
     quote
         $(statements...)
@@ -541,11 +541,11 @@ end
 # earlier, against the writer's own schema index — closed into the thunk with
 # the run's trace (trace.jl, `trc` untyped for include order alone). Under the
 # kill switch that capture is `nothing` and the branch below folds (D-260).
-function _drain!(store, writer::Writer, trc, writer_index::Int)
+function _drain!(table, writer::Writer, trc, writer_index::Int)
     taken = @atomicswap writer.cell.pending = nothing
     taken === nothing && return false
     batch = taken[]
-    _apply!(store, writer.addrs, batch)
+    _apply!(table, writer.addrs, batch)
     trc === nothing || _record!(trc, writer_index, batch)
     true          # a batch reached the table: the drain's report (§10.3, D-447)
 end
@@ -556,7 +556,7 @@ end
 # The counter-home rule: the index rides *in* the snapshot, so any holder of
 # one — the log, a post-run inspector — indexes it without consulting the loop.
 # The framework status is the per-writer diagnostic account, frozen. Built in
-# private memory by copying the cell buffers, then handed out through one
+# private memory by copying the table's blocks, then handed out through one
 # release-store; nothing a published snapshot holds of its own is ever written
 # again, which is what makes the read of its table lock-free. A read by hand
 # also resolves against the build it holds, whose activation lookup takes the
@@ -593,11 +593,11 @@ A snapshot holds these fields, beside the table that `signal` reads.
   [`WriterStatus`](@ref) per writer in `status.writers` and the pacer's record
   in `status.pacer`.
 """
-struct Snapshot{S<:StoreBundle}
+struct Snapshot{S<:SignalTable}
     t::Float64
     frame::Int
     boundary::Int     # the trajectory's published-boundary ordinal (§12.3, D-230); boundary zero = 0
-    store::S
+    table::S
     build::Build      # the build it was published from, its addressing, shared, never copied (D-489)
     status::FrameworkStatus
 end
@@ -639,12 +639,12 @@ A snapshot carries no state, only ports. For a signal's live value, see
 themselves, [`latest`](@ref) and [`logged`](@ref).
 """
 signal(snapshot::Snapshot, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) =
-    gather_cell(snapshot.store, signal_addr(snapshot.build, activation(snapshot.build, Float64).layout, path, name))
+    gather_cell(snapshot.table, signal_addr(snapshot.build, activation(snapshot.build, Float64).layout, path, name))
 
 # Design: §11.2, §14.4, §14.10, D-406, D-488, D-490.
 # A snapshot is a table source, so the resolution is `_resolve_entries`' for
 # `:table` and refuses a store selector (D-406). The read walks each address as
-# data over the snapshot's store and compiles no `Reader` (D-488). A tap set is
+# data over the snapshot's table and compiles no `Reader` (D-488). A tap set is
 # its three read sets gathered in turn, the method linearize.jl's, where `Taps`
 # is defined; its `x` list's store selectors are refused here as anywhere.
 """
@@ -672,16 +672,16 @@ the `get_state` selectors of its `x` list are refused. For one value by path,
 use [`signal`](@ref).
 """
 gather(snapshot::Snapshot, selector::ReadSelector) =
-    gather_selector(selector, snapshot.build, Float64, :table, snapshot.store)
+    gather_selector(selector, snapshot.build, Float64, :table, snapshot.table)
 gather(snapshot::Snapshot, @nospecialize(read_set::Reads)) =
-    gather_read_set(read_set, snapshot.build, Float64, :table, snapshot.store)
+    gather_read_set(read_set, snapshot.build, Float64, :table, snapshot.table)
 gather(::Snapshot, @nospecialize(other)) = _not_a_read_set(other)
 
-# A compiled read set's gather over a snapshot's store (§11.2, §14.4): a
+# A compiled read set's gather over a snapshot's table (§11.2, §14.4): a
 # binding's reads, compiled at attach for a table source, run per snapshot on
 # the device's task. Here rather than in readers.jl for include order alone.
 @inline gather_reads(reader::Reader{Float64,L}, snapshot::Snapshot) where {L} =
-    NamedTuple{L}(_read_entries(reader.entries, snapshot.store))
+    NamedTuple{L}(_read_entries(reader.entries, snapshot.table))
 
 """
 §11.2's `@atomic latest` reference in a mutable object of its own. The plane is

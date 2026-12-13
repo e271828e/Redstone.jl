@@ -3,7 +3,7 @@
 # the same — walked to shape a flat buffer, to name a position in it, and to
 # retype a declaration at the activation scalar. A leaf whose type is not
 # `Float64` does not follow it, which is what the pins and the mixed cells in
-# `test_store.jl` are laid out around.
+# `test_table.jl` are laid out around.
 
 # The fixtures cover the vocabulary one shape at a time. §7.1 admits real
 # scalars and `SArray`s of a common eltype, so `Body` nests a struct, a static
@@ -115,24 +115,24 @@ function roundtrip(v, off; E = Float64)
     @test all(isnan, buffer[off+n+1:end])
 end
 
-# `_mreconstruct_expr` and `_mflatten_expr` build the bodies of `store.jl`'s
-# generated gather and scatter: one buffer bound per leaf eltype, every index
+# `_mreconstruct_expr` and `_mflatten_expr` build the bodies of `table.jl`'s
+# generated gather and scatter: one block bound per leaf eltype, every index
 # static against `offsets`. Compiling one into a function of exactly the arguments
-# the generator binds runs it with no store bundle in the way. Both take a
-# `buffer2` even at `K = 1`, where the built expression ignores it. Each returns
+# the generator binds runs it with no signal table in the way. Both take a
+# `block2` even at `K = 1`, where the built expression ignores it. Each returns
 # the `bases` vector the builder mutated as it walked, and wraps the compiled
 # method in `invokelatest`, which is what a method defined mid-call costs.
 function mgather(P)
     bases = zeros(Int, length(leaf_eltypes(P)))
     e = _mreconstruct_expr(P, leaf_eltypes(P), bases)
-    fn = Core.eval(@__MODULE__, Expr(:->, Expr(:tuple, :buffer1, :buffer2, :offsets), e))
+    fn = Core.eval(@__MODULE__, Expr(:->, Expr(:tuple, :block1, :block2, :offsets), e))
     (a...) -> Base.invokelatest(fn, a...), bases
 end
 
 function mscatter(P)
     bases = zeros(Int, length(leaf_eltypes(P)))
     e = _mflatten_expr(P, :v, leaf_eltypes(P), bases)
-    fn = Core.eval(@__MODULE__, Expr(:->, Expr(:tuple, :buffer1, :buffer2, :offsets, :v), e))
+    fn = Core.eval(@__MODULE__, Expr(:->, Expr(:tuple, :block1, :block2, :offsets, :v), e))
     (a...) -> Base.invokelatest(fn, a...), bases
 end
 
@@ -153,7 +153,7 @@ function leaves_shape()
 
         # First-appearance order over the walk, and nothing else: the same two
         # eltypes come back in whichever order the walk meets them. That order
-        # is the contract layout and the store bundle share.
+        # is the contract layout and the signal table share.
         @test leaf_eltypes(Tagged{Float64}) == Type[Float64, Int]
         @test leaf_eltypes(Counted) == Type[Int, Float64]
         @test leaf_eltypes(Body) == Type[Float64]
@@ -353,17 +353,17 @@ function leaves_mixed()
         @test scatter_bases == [2, 1]
         @test scatter_bases == [count(==(L), leaf_types(P)) for L in leaf_eltypes(P)]
 
-        # Every leaf lands in its own eltype's buffer, at that buffer's own
+        # Every leaf lands in its own eltype's block, at that block's own
         # offset. The `Int` is stored as an `Int`, never widened into the
-        # `Float64` buffer.
-        buffer1, buffer2 = zeros(6), zeros(Int, 4)
-        scatter(buffer1, buffer2, (3, 1), value)
-        @test buffer1 == [0.0, 0.0, 0.0, 1.5, 2.5, 0.0]
-        @test buffer2 == [0, 7, 0, 0]
+        # `Float64` block.
+        block1, block2 = zeros(6), zeros(Int, 4)
+        scatter(block1, block2, (3, 1), value)
+        @test block1 == [0.0, 0.0, 0.0, 1.5, 2.5, 0.0]
+        @test block2 == [0, 7, 0, 0]
 
         compiled_gather, gather_bases = mgather(P)
         @test gather_bases == scatter_bases
-        @test compiled_gather(buffer1, buffer2, (3, 1)) === value
+        @test compiled_gather(block1, block2, (3, 1)) === value
 
         # The NamedTuple branch of the same builder.
         namedtuple_gather, _ = mgather(@NamedTuple{a::Float64, n::Int})

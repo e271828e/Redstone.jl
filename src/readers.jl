@@ -1,7 +1,7 @@
 # The read-selector family and the compiled reader (§14.4, §14.7): the closed
 # set of deferred reads every reader of the model addresses through, the
 # declared read set they are labeled in, and the compiled gather that runs one
-# such set against an executor, or over a snapshot's store through
+# such set against an executor, or over a snapshot's table through
 # dataplane.jl's `gather_reads`.
 #
 # The reader is `apply!`'s **gather twin** (§14.4): one primitive family run in
@@ -670,8 +670,8 @@ end
 # The executor's stores of the letter `K`, a constant once `K` is in the type.
 @inline _stores(exec::Executor, K::Symbol) = K === :s ? exec.sstores : exec.mstores
 # The signal table's read is store-level, so every gather over a table shares it.
-@inline _read(entry::CellRead, store::StoreBundle) = gather_cell(store, entry.addr)
-@inline _read(entry::CellRead, exec::Executor) = _read(entry, exec.store)
+@inline _read(entry::CellRead, table::SignalTable) = gather_cell(table, entry.addr)
+@inline _read(entry::CellRead, exec::Executor) = _read(entry, exec.table)
 
 """
 One compiled read set (§14.4): the labels as a type parameter, the resolved
@@ -699,9 +699,9 @@ Reader{T,L}(entries::E) where {T,L,E<:Tuple} = Reader{T,L,E}(entries)
 
 gather_reads(::Reader{T}, ::Executor{S}) where {T,S} = _activation_mismatch("reader", T, S)
 
-# One `_read` per entry over an executor or a snapshot's store, shared with
+# One `_read` per entry over an executor or a snapshot's table, shared with
 # dataplane.jl's `gather_reads` over a snapshot. A read set can name 32 or more
-# labels, so the walk is an unrolled tuple rather than a `map` (store.jl's
+# labels, so the walk is an unrolled tuple rather than a `map` (table.jl's
 # `_unrolled_tuple`).
 @generated _read_entries(entries::Tuple, source) =
     _unrolled_tuple(i -> :(_read(entries[$i], source)), fieldcount(entries))
@@ -1154,8 +1154,8 @@ function _home_value(@nospecialize(entry::StoreRead), exec::Executor)
     stored = _stores(exec, K)[entry.ci][]
     _walk_data(S <: NamedTuple ? getfield(stored, F) : stored, C)
 end
-_home_value(@nospecialize(entry::CellRead), exec::Executor) = gather_cell(exec.store, entry.addr)
-_home_value(@nospecialize(entry::CellRead), store::StoreBundle) = gather_cell(store, entry.addr)
+_home_value(@nospecialize(entry::CellRead), exec::Executor) = gather_cell(exec.table, entry.addr)
+_home_value(@nospecialize(entry::CellRead), table::SignalTable) = gather_cell(table, entry.addr)
 
 # A resolved chain run on a value as data, the dynamic twin of `walk_steps`.
 function _walk_data(@nospecialize(value), chain::Tuple)
@@ -1168,7 +1168,7 @@ end
 """
     gather_labeled(labeled, prefixes, build, T, source, holder) → (read_values, diags)
 
-Evaluate labeled selectors now on `holder`, an executor or a snapshot's store,
+Evaluate labeled selectors now on `holder`, an executor or a snapshot's table,
 through `_resolve_entries` for `source` (D-488). The values come in the authored
 order, and are empty when anything was refused.
 """
