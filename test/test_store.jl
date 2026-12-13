@@ -226,11 +226,11 @@ function store_wide_capture()
         # `map` over a tuple of 32 or more returns a type that is not concrete
         # and dispatches per element, so the capture is a generated unroll.
         wide = StoreBundle(NamedTuple{ntuple(k -> Symbol(:e, k), 33)}(
-            ntuple(k -> CellStore([zero(SVector{k, Float64})]), 33)))
+            ntuple(k -> [zero(SVector{k, Float64})], 33)))
         captured = @inferred capture_stores(wide)
         @test typeof(captured) === typeof(wide)
-        @test all(captured.stores[k].buffer == wide.stores[k].buffer &&
-                  captured.stores[k].buffer !== wide.stores[k].buffer for k in 1:33)
+        @test all(captured.stores[k] == wide.stores[k] &&
+                  captured.stores[k] !== wide.stores[k] for k in 1:33)
     end
 end
 
@@ -308,7 +308,7 @@ function store_successor_type()
 end
 
 # D-237's opaque leaf in the table: a handle type is its own leaf eltype, so it
-# gets one homogeneous `CellStore` beside the numeric ones, and the gather and
+# gets one homogeneous vector beside the numeric ones, and the gather and
 # the scatter are one load and one store of the whole struct.
 # An immutable `Real` over heap data with no `zero` method, an opaque leaf (D-513).
 struct HeapReal <: Real

@@ -118,8 +118,7 @@ end
 function _restore_state!(exec::Executor{T}, model_state::ModelState{T}) where {T}
     copyto!(exec.xbuf, model_state.x)
     _restore_stores!(exec, model_state)
-    foreach((cell_store, saved) -> copyto!(cell_store.buffer, saved.buffer),
-            values(exec.store.stores), values(model_state.table.stores))
+    foreach(copyto!, values(exec.store.stores), values(model_state.table.stores))
     copyto!(exec.events.prior, model_state.prior)
     copyto!(exec.events.last, model_state.prior)
     clock = exec.clock

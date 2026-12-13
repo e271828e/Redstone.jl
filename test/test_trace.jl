@@ -92,7 +92,7 @@ function trace_recording()
         # the table is the published one, every cell, and the prior the guard's
         # boundary-zero sample
         @test same_table(header.state.table, latest(sim).store)
-        @test all(x.buffer !== y.buffer
+        @test all(x !== y
                   for (x, y) in zip(values(header.state.table.stores), values(latest(sim).store.stores)))
         @test header.state.prior == [true]
         # the clock in full: frame 0, one publication behind it
@@ -576,8 +576,8 @@ function trace_replay_loop()
         @test recording.header.state.s == trc.header.state.s && recording.header.state.m == trc.header.state.m
         @test recording.header.state.prior !== trc.header.state.prior &&
               recording.header.state.prior == trc.header.state.prior
-        @test all(x.buffer !== y.buffer for (x, y) in zip(values(recording.header.state.table.stores),
-                                                           values(trc.header.state.table.stores)))
+        @test all(x !== y for (x, y) in zip(values(recording.header.state.table.stores),
+                                            values(trc.header.state.table.stores)))
         @test same_table(recording.header.state.table, trc.header.state.table)
         @test table_inputs(sim2, recording.header) == table_inputs(sim, trc.header)
         # …and the replay's snapshots carry the recording's ordinals, the first

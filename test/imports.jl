@@ -7,7 +7,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
     StepFloor, _at_floor, _seed, _seeded, _shaped,
     AbstractDevice, AlgebraicCycle, AlreadyAttached, Anchor, ArgumentInvalid,
     AbstractAtRoot, AttachUnknownFace, Authored, BUILD_WARNINGS, BindingContractMismatch,
-    Build, BundleFieldError, CellStore,
+    Build, BundleFieldError,
     CONTINUOUS, ChatteringBudget, Checkpoint, CheckpointMidFrame,
     CheckpointMismatch, Child, ChildNameCollision,
     ClaimConflict, ClaimedFaceEntry, Class, ClassMixed, ClassUnreadable,

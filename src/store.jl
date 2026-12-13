@@ -12,12 +12,8 @@ struct CellAddr{P,K}
     offsets::NTuple{K,Int}
 end
 
-struct CellStore{T}
-    buffer::Vector{T}
-end
-
 """
-The store bundle: one homogeneous `CellStore` per element type present in the
+The store bundle: one homogeneous `Vector` per element type present in the
 model's cells, keyed by the eltype's name — the *plural* in §9.7's "per-eltype
 stores". One concrete bundle type per model, so `Chunk`'s store parameter stays
 a single type: chunk-type count, not model size, is what bounds the compile
@@ -45,7 +41,7 @@ const STOP_FLAG_KEY = _cell_key(StopFlag)
 
 @generated function gather_cell(bundle::StoreBundle, addr::CellAddr{P,K}) where {P,K}
     eltypes = leaf_eltypes(P)
-    binds = [:($(Symbol(:buffer, k)) = getfield(bundle.stores, $(QuoteNode(_cell_key(L)))).buffer)
+    binds = [:($(Symbol(:buffer, k)) = getfield(bundle.stores, $(QuoteNode(_cell_key(L)))))
              for (k, L) in enumerate(eltypes)]
     expr = _mreconstruct_expr(P, eltypes, zeros(Int, K))
     quote
@@ -58,7 +54,7 @@ end
 
 @generated function scatter_cell!(bundle::StoreBundle, addr::CellAddr{P,K}, value) where {P,K}
     eltypes = leaf_eltypes(P)
-    binds = [:($(Symbol(:buffer, k)) = getfield(bundle.stores, $(QuoteNode(_cell_key(L)))).buffer)
+    binds = [:($(Symbol(:buffer, k)) = getfield(bundle.stores, $(QuoteNode(_cell_key(L)))))
              for (k, L) in enumerate(eltypes)]
     block = _mflatten_expr(P, :value, eltypes, zeros(Int, K))
     quote
@@ -163,7 +159,7 @@ _unrolled_tuple(element, n::Int) =
 # is the model's count of leaf eltypes, so the walk is unrolled.
 capture_stores(bundle::StoreBundle{NT}) where {NT} = StoreBundle(NT(_captured_stores(bundle.stores)))
 @generated _captured_stores(stores::NamedTuple) =
-    _unrolled_tuple(i -> :(CellStore(copy(getfield(stores, $i).buffer))), fieldcount(stores))
+    _unrolled_tuple(i -> :(copy(getfield(stores, $i))), fieldcount(stores))
 
 """
 The clock, in its own mutable cell so the zero-arg phase bodies can close over

@@ -44,7 +44,7 @@ poke!(sim, face, v) =
 # Two signal tables buffer by buffer: a `StoreBundle` defines no `==`, and a
 # checkpoint's `==` is identity.
 same_table(a::StoreBundle, b::StoreBundle) =
-    all(x.buffer == y.buffer for (x, y) in zip(values(a.stores), values(b.stores)))
+    all(x == y for (x, y) in zip(values(a.stores), values(b.stores)))
 
 # The structure's component paths in walk order, off its rows.
 paths(structure::Structure) = [entry.path for entry in structure.components]
