@@ -1410,10 +1410,10 @@ function _check_checkpoint!(diags::Vector{Diagnostic}, model::Model, model_state
     target = _fingerprint(model)
     recorded = model_state.layout
     recorded.sizes == target.sizes ||
-        push!(diags, CheckpointMismatch(what = :store, name = :sizes,
+        push!(diags, CheckpointMismatch(what = :layout, name = :sizes,
                                         expected = recorded.sizes, found = target.sizes))
     recorded.paths == target.paths ||
-        push!(diags, CheckpointMismatch(what = :store, name = :paths,
+        push!(diags, CheckpointMismatch(what = :layout, name = :paths,
                                         expected = recorded.paths, found = target.paths))
     recorded.root_faces == target.root_faces ||
         push!(diags, CheckpointMismatch(what = :root_input,
@@ -1426,21 +1426,21 @@ function _check_checkpoint!(diags::Vector{Diagnostic}, model::Model, model_state
         for (i, path) in enumerate(target.paths)
             # the `x` type fixes the block's width and what each position holds
             recorded.xtypes[i] === target.xtypes[i] ||
-                push!(diags, CheckpointMismatch(what = :store, path = path, name = :x,
+                push!(diags, CheckpointMismatch(what = :layout, path = path, name = :x,
                                                 expected = recorded.xtypes[i],
                                                 found = target.xtypes[i]))
             recorded.stypes[i] === target.stypes[i] ||
-                push!(diags, CheckpointMismatch(what = :store, path = path, name = :s,
+                push!(diags, CheckpointMismatch(what = :layout, path = path, name = :s,
                                                 expected = recorded.stypes[i],
                                                 found = target.stypes[i]))
             recorded.mtypes[i] === target.mtypes[i] ||
-                push!(diags, CheckpointMismatch(what = :store, path = path, name = :m,
+                push!(diags, CheckpointMismatch(what = :layout, path = path, name = :m,
                                                 expected = recorded.mtypes[i],
                                                 found = target.mtypes[i]))
         end
         recorded.addrs == target.addrs || _check_addresses!(diags, recorded.addrs, target.addrs)
         recorded.events == target.events ||
-            push!(diags, CheckpointMismatch(what = :store, name = :events,
+            push!(diags, CheckpointMismatch(what = :layout, name = :events,
                                             expected = recorded.events, found = target.events))
     end
     model_state.deployment == model.deployment ||

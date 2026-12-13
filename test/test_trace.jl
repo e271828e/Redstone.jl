@@ -249,12 +249,12 @@ function trace_entry_pass()
         trc = recorded_session()
 
         # An extra component is a different store layout: the path list and the
-        # cell-size list both move, and both are `:store`.
+        # cell-size list both move, and both are `:layout`.
         err = failure(() -> _compile_feed(Simulation(extra_component(); Δt_frame = 1//10, Δt_base = 1//10), trc))
         @test err isa DiagnosticError && all(d isa CheckpointMismatch for d in diagnostics(err))
         d = only(d for d in diagnostics(err) if d.name === :paths)
-        @test d.what === :store && d.expected == ["s", "g"] && d.found == ["s", "g", "k"]
-        @test any(d -> d.what === :store && d.name === :sizes, diagnostics(err))
+        @test d.what === :layout && d.expected == ["s", "g"] && d.found == ["s", "g", "k"]
+        @test any(d -> d.what === :layout && d.name === :sizes, diagnostics(err))
 
         # The seven trajectory-determining parameters, one assertion each where the
         # keyword is independently settable. `Δt_frame` moves the default bound
@@ -1560,7 +1560,7 @@ function trace_checkpoints()
         wider = Simulation(fed(ClockedPendulum(), "u"); Δt_frame = 1//10)
         init!(wider, set(u = (in = 0.0,)))
         d = only(diagnostics(failure(() -> restore!(wider, cp))))
-        @test d isa CheckpointMismatch && d.what === :store
+        @test d isa CheckpointMismatch && d.what === :layout
         @test d.path == "c" && d.name === :x && d.expected === pendulum_x && d.found === clocked_x
         @test wider.model.exec.xbuf == [0.0, 0.0, 0.0] && wider.run.frame == 0
         replayed = Simulation(fed(ClockedPendulum(), "u"); Δt_frame = 1//10)
@@ -1578,7 +1578,7 @@ function trace_checkpoints()
         init!(reordered, set(u = (in = 0.0,)))
         before = checkpoint(reordered)
         d = only(diagnostics(failure(() -> restore!(reordered, cp))))
-        @test d isa CheckpointMismatch && d.what === :store && d.path == "c" && d.name === :x
+        @test d isa CheckpointMismatch && d.what === :layout && d.path == "c" && d.name === :x
         @test d.expected === pendulum_x && d.found === @NamedTuple{ω::Float64, θ::Float64}
         assert_unwritten(reordered, before)
         d = only(diagnostics(failure(() -> replay!(reordered, trace(source)))))
@@ -1590,7 +1590,7 @@ function trace_checkpoints()
         init!(swapped, set(u = (in = 0.0,)))
         err = failure(() -> restore!(swapped, cp))
         @test err isa DiagnosticError &&
-              all(d -> d isa CheckpointMismatch && d.what === :store && d.path == "c",
+              all(d -> d isa CheckpointMismatch && d.what === :layout && d.path == "c",
                   diagnostics(err))
         @test [d.name for d in diagnostics(err)] == [Symbol("port.θ"), Symbol("port.ω")]
         @test diagnostics(err)[1].expected == (Float64, (0,)) &&
@@ -1625,7 +1625,7 @@ function trace_checkpoints()
             target = ramp(names)
             before = checkpoint(target)
             d = only(diagnostics(failure(() -> restore!(target, cp))))
-            @test d isa CheckpointMismatch && d.what === :store && d.name === :events
+            @test d isa CheckpointMismatch && d.what === :layout && d.name === :events
             @test d.path == "" && d.expected == cp.state.layout.events && d.found == found
             assert_unwritten(target, before)
         end

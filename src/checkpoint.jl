@@ -165,7 +165,7 @@ function _check_addresses!(diags::Vector{Diagnostic}, recorded, target)
         for key in port_keys
             expected, found = get(recorded_addrs, key, nothing), get(target_addrs, key, nothing)
             differs(expected, found) &&
-                push!(diags, CheckpointMismatch(what = :store, path = first(key),
+                push!(diags, CheckpointMismatch(what = :layout, path = first(key),
                                                 name = Symbol("port.", last(key)),
                                                 expected = expected, found = found))
         end

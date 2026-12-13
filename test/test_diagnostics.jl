@@ -749,16 +749,16 @@ function diagnostics_kind_set()
             ReadSetMisuse(observed = GetDeriv, reason = :reserved_label, label = :t),
             NotAttached(device = "Pad", roster = ["device 1 (Pad)"]),
             CheckpointMismatch(what = :scalar, expected = Float64, found = D8),
-            CheckpointMismatch(what = :store, name = :paths, expected = ["a"],
+            CheckpointMismatch(what = :layout, name = :paths, expected = ["a"],
                                found = ["a", "b"]),
-            CheckpointMismatch(what = :store, path = "a", name = :s, expected = NamedTuple,
+            CheckpointMismatch(what = :layout, path = "a", name = :s, expected = NamedTuple,
                                found = nothing),
-            CheckpointMismatch(what = :store, path = "a", name = :x,
+            CheckpointMismatch(what = :layout, path = "a", name = :x,
                                expected = @NamedTuple{θ::Float64, ω::Float64},
                                found = @NamedTuple{ω::Float64, θ::Float64}),
-            CheckpointMismatch(what = :store, name = :events, expected = [("a", :low)],
+            CheckpointMismatch(what = :layout, name = :events, expected = [("a", :low)],
                                found = [("a", :low), ("a", :high)]),
-            CheckpointMismatch(what = :store, path = "a", name = Symbol("port.q"),
+            CheckpointMismatch(what = :layout, path = "a", name = Symbol("port.q"),
                                expected = (Float64, (0,)), found = nothing),
             CheckpointMismatch(what = :root_input, expected = [:a], found = [:a, :b]),
             CheckpointMismatch(what = :root_input, name = :a, expected = Float64, found = "x"),
@@ -1155,7 +1155,7 @@ function diagnostics_kind_set()
         @test startswith(message(DeclarationOnWrongTier(path = "d", declaration = :u_types,
                                                         reason = :pinned_entry, entry = :u)),
                          "`d`: entry `u` is declared `Pinned` in `u_types`, ")
-        @test occursin("cell of `p`'s port `y`", message(CheckpointMismatch(what = :store, path = "p",
+        @test occursin("cell of `p`'s port `y`", message(CheckpointMismatch(what = :layout, path = "p",
                                                                            name = Symbol("port.y"))))
         # A headless address against a declaration that is not bare: the store's
         # fields, a named contract's faces, an assembly's faces (D-437, D-438).
@@ -1820,24 +1820,24 @@ function diagnostics_kind_set()
                                               found = [:a, :b]))
         @test occursin("the checkpoint's table holds a cell per face", rendered)
         @test !occursin("boundary zero", rendered)
-        rendered = message(CheckpointMismatch(what = :store, name = :paths, expected = ["a"],
+        rendered = message(CheckpointMismatch(what = :layout, name = :paths, expected = ["a"],
                                               found = ["a", "b"]))
         @test occursin("when the checkpoint was taken", rendered)
         @test !occursin("boundary zero", rendered)
         # The positional copy's three facts: a component's `x` type, a port's
         # cell, its type and offsets or its absence, and the events in the
         # priors' order.
-        rendered = message(CheckpointMismatch(what = :store, path = "a", name = :x,
+        rendered = message(CheckpointMismatch(what = :layout, path = "a", name = :x,
                                               expected = @NamedTuple{θ::Float64, ω::Float64},
                                               found = @NamedTuple{ω::Float64, θ::Float64}))
         @test startswith(rendered, "the `a`'s `x` type was " *
                                    "@NamedTuple{θ::Float64, ω::Float64} when the checkpoint " *
                                    "was taken and is @NamedTuple{ω::Float64, θ::Float64} here")
-        rendered = message(CheckpointMismatch(what = :store, path = "a", name = Symbol("port.q"),
+        rendered = message(CheckpointMismatch(what = :layout, path = "a", name = Symbol("port.q"),
                                               expected = (Float64, (0,)), found = nothing))
         @test startswith(rendered, "the cell of `a`'s port `q` was a Float64 cell at offsets " *
                                    "(0,) when the checkpoint was taken and is absent here")
-        rendered = message(CheckpointMismatch(what = :store, name = :events,
+        rendered = message(CheckpointMismatch(what = :layout, name = :events,
                                               expected = [("a", :low)],
                                               found = [("a", :high), ("a", :low)]))
         @test startswith(rendered, "the event list, `(path, name)` in the priors' order, was " *

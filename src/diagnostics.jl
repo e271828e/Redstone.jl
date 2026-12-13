@@ -2740,9 +2740,9 @@ message(d::NotAttached) =
 
 "§11.5, §12.6, §12.7: a checkpoint, a trace's header included, disagrees with the target build, its scalar or its deployment binding."
 Base.@kwdef struct CheckpointMismatch <: Diagnostic
-    what::Symbol                             # :store | :root_input | :deployment | :scalar | :frame
+    what::Symbol                             # :layout | :root_input | :deployment | :scalar | :frame
                                              # | :clock
-    path::String = ""                        # the component path: the per-component :store arms,
+    path::String = ""                        # the component path: the per-component :layout arms,
                                              # a :deployment schedule row and a rate scope (§12.7)
     name::Union{Nothing,Symbol} = nothing    # :sizes|:paths|:events|:s|:m|:x or `port.name`, the
                                              # root-input face, the deployment parameter, a
