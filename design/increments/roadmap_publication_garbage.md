@@ -31,24 +31,29 @@ The prototypes' worktrees are kept under
 An audit of the signal machinery on 2026-12-12,
 `../reports/20261212_signal_machinery/report.md`, proposes changes ahead of
 both steps and inside each. They are entered below by its section numbers
-as "the audit". Each is proposed and none is ruled, the removal of
-`CellStore` apart.
+as "the audit". Each is proposed and none is ruled, the work ahead of
+step 1 apart.
 
-Ahead of step 1, each in a commit of its own:
+Ahead of step 1, in this order, each commit its own. The user agreed to the
+list and its order on 2026-12-13. Two of the audit's proposals moved out of
+it. The second copy function arrives with C, and the log's name is ruled
+with B.
 
-- `CellStore` is removed, as the notes under step 1 say.
-- Two copy functions serve every holder of the table (the audit, section
-  3.4). `capture_stores` makes fresh vectors, and a new `capture_stores!`
-  copies between two bundles, vectors or views. The restore's hand-written
-  loop in `checkpoint.jl` goes, and so do the prototypes' own copiers once
-  B and C are built.
-- `Snapshot` drops its scalar parameter (section 3.5). A snapshot is built
-  at one site, always with `Float64`.
-- A ruling on two names (section 3.6), so that B's increment writes the
-  chosen ones once. The code calls the signal table `store`, where the
-  glossary's store is a component's `x`, `s` or `m`. A rename to `table`
-  touches about 72 field reads. `SnapshotLog` holds no snapshot after B.
-  The audit calls both a matter of taste.
+1. A ruling on one name (the audit, section 3.6). The code calls the signal
+   table `store`, where the glossary's store is a component's `x`, `s` or
+   `m`. The ruling comes first, since the commits below edit these names.
+   The audit calls the choice a matter of taste. A rename to `table` costs:
+   - About 72 field reads, and the example `capture_stores` in
+     `../rules/code_rules.md`.
+   - The prototypes' patches, which stop applying. `b_flat_log.patch`
+     spells these names on 29 lines and `d_combined.patch` on 55. B is
+     mostly rewritten, so the cost falls on C, which is then ported by
+     hand.
+2. `CellStore` is removed, as the notes under step 1 say.
+3. `Snapshot` drops its scalar parameter (section 3.5). A snapshot is built
+   at one site, always with `Float64`. `Checkpoint` has no scalar parameter
+   for the same reason.
+4. The rename, if ruled.
 
 1. **B, the log.** The larger gain, and the smaller change of contract. It
    revises D-023's "log = retained snapshot references" and D-137's
@@ -144,6 +149,11 @@ Ahead of step 1, each in a commit of its own:
 
      Recommended: the advisory against total memory and the `show` line,
      with the default left fixed.
+   - The log's name. `SnapshotLog` holds no snapshot once the first ruling
+     above lands (the audit, section 3.6). Until then the name is exact.
+     What the log holds under a selection bears on the choice. The
+     increment writes the new name with the renaming of rows to columns,
+     which rewrites the same lines.
 
    Notes for building the increment, from 2026-12-12:
    - The cells' pages become one `Matrix{T}` per leaf eltype, cells ×
@@ -182,6 +192,12 @@ Ahead of step 1, each in a commit of its own:
      the four arrays the prototype indexes in parallel. The heartbeat stays
      a `Union{Nothing,Float64}`, which an array stores inline and free of
      pointers, so the prototype's `NaN` code is not needed.
+   - B needs no second copy function. Under the audit's section 3.1 the
+     log's write is its own loop over runs. `logged`'s rebuilt snapshot
+     calls `capture_stores` on a bundle of column views. `capture_stores`
+     rebuilds with the source's named-tuple type today, which would be the
+     views' type. It then rebuilds by the bundle's keys. Reasoned from
+     `store.jl`, not run.
 2. **C, publication.** It removes the last per-frame garbage of a quiet
    run. It rewrites D-023's binding rule and moves "preallocated snapshot
    rings" from rejected to adopted. The rulings:
@@ -195,6 +211,13 @@ Ahead of step 1, each in a commit of its own:
      handle's pinned table is worth.
 
    Notes for building the increment, from the audit:
+   - Two copy functions serve every holder of the table (section 3.4).
+     `capture_stores` makes fresh vectors, and a new `capture_stores!`
+     copies between two bundles. It arrives here, with publication into a
+     pooled record as its second caller. Before C its one caller would be
+     the restore in `checkpoint.jl`, whose loop is one line once `CellStore`
+     is gone. That loop and the prototype's copier then go. The name calls
+     a restore a capture, and it follows the ruling on `store`.
    - The source is `d_combined.patch` less A, and not `c_leased.patch`
      (section 3.7). C's own patch carries code that let the log hold a
      snapshot, which has no reader once B has landed.
