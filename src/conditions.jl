@@ -1,16 +1,9 @@
-# The condition algebra and its resolution (§14.1–§14.3, §14.6): the inert lazy
-# tree the condition methods build, the collecting pass that validates it
-# against a `Build`, and the plan §14.4's dynamic walk executes.
-#
-# Two properties carry the section. Composition performs no path arithmetic and
-# no validation — `at` stores a prefix and never applies it — so a condition
-# method is stack-only construction and a misaddressed node fails at
-# resolution, where the build is in hand. And resolution finishes before
-# anything is written, which is what makes `init!` all-or-nothing (§14.6).
+# The condition algebra and its resolution (§14.1–§14.3, §14.6). This file
+# holds the node types the condition methods build, the collecting pass that
+# checks a tree against a `Build`, the plan the dynamic walk executes (§14.4)
+# and the specialized plan. Resolution finishes before anything is written.
 
 # --- the four node kinds (§14.2, §14.6) ---------------------------------------
-# Every node is isbits except the prefix strings: a `Fragment`'s payloads are
-# the author's own values, and the combinators hold their operands in tuples.
 
 # Design: §14.2, Appendix B.
 """
@@ -37,7 +30,6 @@ struct Fragment{X,S,M,L}
 end
 
 # Design: §14.2, §14.3, Appendix B.
-# `at` stores the prefix and never applies it.
 """
     Scoped
 
@@ -56,8 +48,6 @@ struct Scoped{N}
 end
 
 # Design: §14.2, Appendix B.
-# Two nodes that set one leaf are refused as `DuplicateConditionLeaf` when a
-# service resolves the condition. The diagnostic names where each was authored.
 """
     Combined
 
@@ -74,10 +64,7 @@ struct Combined{T<:Tuple}
     nodes::T
 end
 
-# Design: §14.6, Appendix B. The fourth node kind; layering is variadic.
-# A leaf set in several layers takes the last layer's value. Its diagnostics
-# name both layers. Two entries on one leaf within one layer are still refused
-# as `DuplicateConditionLeaf`.
+# Design: §14.6, Appendix B.
 """
     Override
 
@@ -110,8 +97,6 @@ the root node and resolves the tree against its build.
 const ConditionNode = Union{Fragment,Scoped,Combined,Override}
 
 # Design: §8.1, §14.2, Appendix B, D-246.
-# The generic is framework-owned so that the owner's pull crosses a package
-# seam. D-246's shadowing check does not cover it.
 """
     condition(c; kw...) -> ConditionNode
 
@@ -134,7 +119,6 @@ function works.
 function condition end
 
 # Design: §14.1, §14.2, Appendix B.
-# A condition is a tree, and `set` builds its leaf.
 """
     set(; x = (;), s = (;), m = (;), u = (;)) -> Fragment
 
@@ -171,18 +155,13 @@ function set(; x = (;), s = (;), m = (;), u = (;))
     Fragment(x, s, m, u)
 end
 
-# A payload may be bare, its shape known only against a build, so it is checked
-# at resolution (§14.3, D-437, D-438); `nothing` alone is refused here, since it
-# would set nothing.
+# Design: §14.3, D-437, D-438.
+"""Throw `ConditionNodeMisuse` where the payload `p` is `nothing`."""
 _payload(name, p) = p !== nothing ||
     throw(DiagnosticError(ConditionNodeMisuse(
         observed = typeof(p), reason = :set_payload, payload = name)))
 
 # Design: §14.2, §14.3, §14.9, D-277, D-278.
-# Nothing is concatenated here: the prefix is stored, and flattening at
-# resolution is the one place path strings ever join (§14.3).
-# On a read set, a service walks the chain from the root, and rebases every
-# selector onto it.
 """
     at(prefix::AbstractString, node::ConditionNode) -> Scoped
     at(prefix::AbstractString, read_set::Reads) -> Reads
@@ -207,8 +186,6 @@ A second argument of any other type is refused as `ConditionNodeMisuse`.
 at(prefix::AbstractString, node::ConditionNode) =
     isempty(prefix) ? throw(DiagnosticError(ConditionNodeMisuse(
         observed = typeof(prefix), reason = :empty_prefix))) : Scoped(String(prefix), node)
-# A read set is no condition node, and `Scoped` never wraps one: the prefix joins
-# the set's own mount chain, walked at resolution (§14.9, D-277).
 at(prefix::AbstractString, read_set::Reads) =
     isempty(prefix) ? throw(DiagnosticError(ReadSetMisuse(
         observed = typeof(prefix), reason = :empty_prefix))) :
@@ -216,10 +193,7 @@ at(prefix::AbstractString, read_set::Reads) =
 at(::AbstractString, other) = _node_misuse(other, ())
 
 # Design: §14.2, D-065, D-204.
-# Collision-intolerant by design, and the layering spelling is `override`.
-# `Base.merge` is last-writer-wins on NamedTuples, the exact semantics D-065
-# rejects here. `combine` is symmetric and collision-intolerant. It is not
-# `Base.merge` and does not extend it.
+# `combine` does not extend `Base.merge`, which is last-writer-wins.
 """
     combine(nodes::ConditionNode...) -> Combined
 
@@ -238,10 +212,6 @@ condition node is refused the same way.
 """
 combine(nodes::ConditionNode...) = Combined(nodes)
 
-# The blend of a node with a bare NamedTuple, both orders: an error method,
-# raised at composition time — before any resolution pass runs or any origin
-# exists, which is why it carries its own kind rather than a
-# `ConditionResolution` sub-kind (§14.2).
 combine(left::ConditionNode, right::NamedTuple) =
     _node_misuse(right, (nameof(typeof(left)),))
 combine(left::NamedTuple, right::ConditionNode) =
@@ -249,8 +219,6 @@ combine(left::NamedTuple, right::ConditionNode) =
 combine(nodes...) = _misuse_in(nodes)
 
 # Design: §14.6.
-# The use case is "baseline plus tweaks": the collision with `combine`'s
-# duplicate-leaf error is the intent.
 """
     override(base::ConditionNode, patches::ConditionNode...) -> Override
 
@@ -282,24 +250,10 @@ _node_misuse(v, in_hand) = throw(DiagnosticError(ConditionNodeMisuse(
     observed = typeof(v), in_hand = Symbol[in_hand...])))
 
 # --- flattening (§14.3) --------------------------------------------------------
-# The only place path strings are ever concatenated: a recursion with a path
-# accumulator, carrying the origin beside it — the `at` prefixes and
-# the payload position, which is what a collision diagnostic reports.
-#
-# An input entry's *leaf* is the root input its face resolves to, not the face
-# it was written with, so the export chain is walked here, at the same moment
-# the paths join, and the resolved face becomes the entry's key. Two spellings
-# of one root input are then one leaf everywhere it matters: `override` layers
-# them and `combine` collides on them, which is what §14.6's central use case —
-# a root-level baseline under a component-local patch — requires.
-#
-# The recursion carries a third accumulator, the entry's **tree position**
-# (§14.3): the `getfield`/`getindex` step tuple from the root node down to the
-# authored value, in the step form the reader's chains take (`AccessStep`,
-# readers.jl). The dynamic walk ignores it — it bakes the value itself — and
-# the specialized `apply!` lifts it to a type parameter, the lens, which is
-# what lets one compiled plan be applied to every later tree of the same shape.
+# The only place path strings are ever concatenated. The dynamic walk ignores an
+# entry's tree position, and the specialized `apply!` lifts it to its lens.
 
+"""One leaf of a flattened condition, with its origin and its tree position."""
 struct CEntry
     path::String
     store::Symbol        # :x | :s | :m | :input
@@ -319,9 +273,8 @@ function _flat(node::Fragment, path::String, level, origin::String, tree_positio
     out = CEntry[]
     for (store, name, payload) in ((:x, :x, node.x), (:s, :s, node.s),
                                    (:m, :m, node.m), (:input, :u, node.u))
-        # A bare payload is one entry, its tree position the payload itself, its
-        # field the letter where the declaration at `path` is bare (D-437, D-438)
-        # and `nothing` otherwise, for resolution to refuse with the names in hand.
+        # A bare payload takes field `nothing` where `path`'s declaration is not
+        # bare, for resolution to refuse with the names in hand (D-437, D-438).
         bare = !(payload isa NamedTuple)
         for (field, v) in (bare ? (_bare_field(structure, decls, path, store) => payload,) :
                                   pairs(payload))
@@ -361,10 +314,7 @@ _flat(node::Combined, path::String, level, origin::String, tree_position::Tuple,
                         (tree_position..., :nodes, (i,)), structure, decls, diags)
                   for (i, child) in enumerate(node.nodes)); init = CEntry[])
 
-# Layering (§14.6): each layer is flattened and checked on its own — a
-# within-layer collision is still an error — and then folded onto the
-# accumulator, the patch replacing the leaf it overrode and inheriting its
-# origin beside its own.
+# Design: §14.6.
 function _flat(node::Override, path::String, level, origin::String, tree_position::Tuple,
                structure::Structure, decls::Vector{Decls}, diags::Vector{Diagnostic})
     layered = CEntry[]
@@ -385,8 +335,8 @@ function _flat(node::Override, path::String, level, origin::String, tree_positio
     layered
 end
 
-# `combine`'s one collision rule, collected rather than thrown (§13.1): both
-# origins and the directive naming the layering combinator.
+# Design: §13.1.
+"""Collect into `diags` a `DuplicateConditionLeaf` for each leaf `entries` set twice."""
 function _check_duplicates!(entries::Vector{CEntry}, diags::Vector{Diagnostic})
     seen = Dict{Tuple{String,Symbol,Symbol},CEntry}()
     for entry in entries
@@ -405,48 +355,21 @@ end
 
 # --- the compiled plan (§14.3) --------------------------------------------------
 
-"""
-What a resolved condition compiles to (§14.3): per continuous-state leaf its
-`xbuf` offset, per discrete or mode store the whole value the write installs —
-`merge(defaults, overlay)`, the genuine last-wins NamedTuple merge baked here
-(§14.1's fork, not the condition combinator) — and per root input its compiled
-cell address. Every value has been through its leaf's converter already, so
-application is a walk with no decisions left in it.
-
-`faces` is the plan's root-input coverage, in entry order: the resolution-time
-operand of §14.6's totality check.
-
-`T` is the activation the plan was resolved at: the offsets, addresses and
-converters baked here are that activation's, so `apply!` pairs plan and
-executor by dispatch and a mismatch is the internal-invariant refusal build.jl
-raises (§14.4).
-"""
+# Design: §14.1, §14.3, §14.4, §14.6.
+"""The writes of a resolved condition at activation `T`, each value already converted."""
 struct ConditionPlan{T}
     xs::Vector{Tuple{Int,Any}}             # (xbuf offset, value)
     stores::Vector{Tuple{Symbol,Int,Any}}  # (:s | :m, component index, whole store value)
     inputs::Vector{Tuple{Any,Any}}         # (cell address, value)
-    faces::Vector{Symbol}
+    faces::Vector{Symbol}                  # the covered root inputs, in order
 end
 
 # --- resolution (§14.3) ---------------------------------------------------------
 
+# Design: §13.1, §14.3, D-063, D-429.
 """
-    resolve_condition(node, build::Build, T = Float64; bases = nothing) → ConditionPlan
-
-Flatten the condition tree, validate every entry against `build` in §13.1's
-collecting form — full list, violations collected, one `DiagnosticError` — and
-compile what survives to a plan.
-
-The checks are §14.3's: the path resolves to a component, the field is
-declared in that component's `x_init`/`s_init`/`m_init`, the value converts to
-the declared leaf type, an input face resolves through the export chain to a
-root input, and no leaf is written twice — an input entry's leaf being the
-*root input* it resolves to, so two spellings of one root input are one leaf.
-Schema is the
-authority on *may you write this, at what type*; the activation's layout
-supplies the destination. `bases` is the merge base of a partial store entry,
-the declared defaults when `nothing` (D-063) and the stores a door hands,
-`_store_bases`' triples, otherwise (D-429).
+Resolve `node` into a `ConditionPlan`, merging partial stores onto `bases` or,
+where `nothing`, the declared defaults; or throw one `DiagnosticError`.
 """
 function resolve_condition(node::ConditionNode, build::Build, ::Type{T} = Float64;
                            bases = nothing) where {T}
@@ -470,10 +393,7 @@ function resolve_condition(node::ConditionNode, build::Build, ::Type{T} = Float6
         end
     end
 
-    # Overlay partiality baked now (§14.3): the store's write is one whole
-    # value, `merge(base, overlay)`, so application decides nothing. The base is
-    # the declared defaults, `init!`'s, unless the door hands its own, as
-    # `overlay!` hands the stores as they stand (§14.1, D-429).
+    # each partial store merged onto its base now (§14.1, §14.3, D-429)
     stores = Tuple{Symbol,Int,Any}[]
     for (store, ci, base) in (bases === nothing ? _store_bases(build, act) : bases)
         overlay = get(overlays, (store, ci), nothing)
@@ -485,13 +405,8 @@ end
 
 # --- the collecting pass, shared by both (§14.3, §13.1) -------------------------
 
-"""
-One entry that survived §14.3's checks, beside everything either one needs
-to bake from it. The two differ in *what* they bake — the dynamic one
-takes `converted`, the specialized one lifts `entry.position` to a lens and
-keeps `target` as the converter — and in nothing else, which is why the
-checks have one implementation and both paths take the one step.
-"""
+# Design: §14.3.
+"""One entry that passed the checks, with what either plan bakes from it."""
 struct Resolved
     entry::CEntry
     dest::Any   # :x → the `xbuf` offset; :s, :m → the component index; :input → the cell address
@@ -499,12 +414,11 @@ struct Resolved
     converted::Any # the authored value, through that converter
 end
 
-# §14.3's list, run once: the path resolves to a component, the field is
-# declared in that component's `x_init`/`s_init`/`m_init`, the value converts to
-# the declared leaf type, an input face resolves through the export chain to a
-# root input, and no leaf is written twice. Violations are collected (§13.1) and
-# handed back with the survivors, so a service that owns its own setup
-# diagnostic can fold the same list into its kind.
+# Design: §13.1, §14.3.
+"""
+Run the checks on `node` once and return the survivors, the collected
+violations and the activation.
+"""
 function _resolve_entries(node::ConditionNode, build::Build, ::Type{T}) where {T}
     structure = build.structure
     act = activation(build, T)
@@ -559,23 +473,18 @@ function _resolve_entries(node::ConditionNode, build::Build, ::Type{T}) where {T
     (out, diags, act)
 end
 
-# §14.3's converter, its step decided on the types alone: `nothing` where the
-# store's write lifts the value as written (D-238), else the type `convert`
-# meets. A value that carries no `Dual` is a constant and converts at the type
-# its owner declared, `D` at `Float64`; one that carries a `Dual`, of any tag,
-# converts at the cell's or field's type `P`, so `convert` meets a change of
-# type and never a change of scalar alone.
+# Design: §14.3, D-238.
+"""
+The step for a `V` at activation `T`, `nothing` where the write lifts it as
+written, the leaf's type `P` if it carries a `Dual`, else its declared `D`.
+"""
 _conversion_target(::Type{P}, ::Type{D}, ::Type{V}, ::Type{T}) where {P,D,V,T} =
     _accepts(P, V, T) ? nothing : _carries(V, ForwardDiff.Dual) ? P : D
 
-# Whether a type says it holds an `S`: itself, a parameter at any depth, where a
-# `Vector`'s element type sits, or a leaf of a bits type. A `Union` parameter is
-# read through its members, and a `UnionAll` one, such as the abstract
-# `ForwardDiff.Dual`, holds where it is an `S` type; a parameter that is no type,
-# such as a width, holds none (D-509). `leaf_types` alone throws on a type whose
-# fields are abstract and hides a `Vector`'s elements, so it runs only where a
-# bits type's finite fields make it safe. It reads only the type's structure, so
-# it compiles once for every type rather than once per type met.
+# Design: D-509.
+# `leaf_types` throws on abstract fields and hides a `Vector`'s elements, so it
+# runs on bits types alone. Unspecialized, it compiles once for every type.
+"""Whether `V` holds an `S`, as itself, a parameter at any depth or a bits type's leaf."""
 Base.@nospecializeinfer _carries(@nospecialize(V::Type), @nospecialize(S::Type)) =
     V <: S || any(p -> _parameter_carries(p, S), V.parameters) ||
     isbitstype(V) && any(L -> L <: S, leaf_types(V))
@@ -585,9 +494,11 @@ Base.@nospecializeinfer _parameter_carries(p::Union, @nospecialize(S::Type)) =
 Base.@nospecializeinfer _parameter_carries(p::UnionAll, @nospecialize(S::Type)) = p <: S
 Base.@nospecializeinfer _parameter_carries(@nospecialize(p), @nospecialize(S::Type)) = false
 
-# The field a bare payload names (D-437, D-438): the letter where the
-# declaration it addresses at `path` is bare, by the declared shape, or
-# `nothing` where it is named, absent, or the level an assembly.
+# Design: D-437, D-438.
+"""
+The field a bare payload at `path` names, the declaration's letter where it is
+bare and `nothing` where it is named or absent or `path` is an assembly.
+"""
 function _bare_field(structure::Structure, decls::Vector{Decls}, path::String, store::Symbol)
     ci = findfirst(comp_entry -> comp_entry.path == path, structure.components)
     ci === nothing && return nothing
@@ -596,40 +507,38 @@ function _bare_field(structure::Structure, decls::Vector{Decls}, path::String, s
     _supplied_head(declared, _store_letter(store))
 end
 
-# The letter a bare declaration of the register `store` names its entry by, its
-# declaration's `default_name` (D-437, D-438).
+# Design: D-437, D-438.
 _store_letter(store::Symbol) = default_name(store === :x ? x_init : store === :s ? s_init :
                                             store === :m ? m_init : u_types)
 
-# The merge bases, in one order both walk: per component, the discrete
-# store's declared defaults and then the mode store's (§14.3's fork).
+# Design: §14.3.
+"""The merge bases as `(store, ci, defaults)` triples, per component `:s` then `:m`."""
 _store_bases(build::Build, act::Activation) =
     [(store, ci, store === :s ? act.decls[ci].s : m_init(comp_entry.instance))
      for (ci, comp_entry) in enumerate(build.structure.components) for store in (:s, :m)]
 
-# Anything that is not a node reaching a service entry point is the §14.2
-# misuse, not a `MethodError`: the directive is the same one `combine` prints,
-# and a bare NamedTuple handed to `init!` is exactly the slip it addresses.
+# Design: §14.2.
 resolve_condition(other, ::Build, ::Type = Float64; bases = nothing) = _node_misuse(other, ())
 
-# A store's `merge(defaults, overlay)`: field by field for a named store, the
-# overlay's one value for a bare one (§14.1, §14.3).
+# Design: §14.1, §14.3.
 _store_overlay(defaults::NamedTuple, overlay::NamedTuple) = merge(defaults, overlay)
 _store_overlay(defaults, overlay::NamedTuple) = only(overlay)
 
-# An entry's value through its step: as written, or `convert`'s result, asserted,
-# since Base does not hold `convert` to its type and the write reads fields by
-# position. `(false, nothing)` is `:unconvertible`: the activation's `Dual` bound
-# for a type that holds none, refused on the types before any conversion runs, or
-# no `convert` method for the entry's own arguments. A throw from inside a
-# method is its owner's code failing, framed fail-fast as the build frames a
-# `zero` that throws (§13.2, D-507, D-509).
+# Design: §13.2, D-507, D-509.
+# `convert`'s result is asserted, since Base does not hold `convert` to its type
+# and the write reads fields by position.
+"""
+`(true, v)` with the entry's converted value, or `(false, nothing)` if
+unconvertible, and a throw from inside `convert` rethrown framed.
+"""
 _converted(::Nothing, entry::CEntry, ::Type) = (true, entry.value)
 function _converted(::Type{L}, entry::CEntry, ::Type{T}) where {L,T}
     _seeded_into_pinned(typeof(entry.value), L, T) && return (false, nothing)
     try
         (true, convert(L, entry.value)::L)
     catch err
+        # Only a missing `convert` for the entry's own arguments is unconvertible.
+        # A throw from inside a method is its owner's code, framed below.
         err isa MethodError && err.f === convert && err.args === (L, entry.value) &&
             return (false, nothing)
         _passes_frame(err) && rethrow()
@@ -637,24 +546,23 @@ function _converted(::Type{L}, entry::CEntry, ::Type{T}) where {L,T}
     end
 end
 
-# The frame a throw inside a condition's conversion takes, at resolution and in
-# the specialized `apply!` alike: the leaf the value entered and the type.
+"""The `DiagnosticError` that frames a throw inside the conversion of a leaf to `L`."""
 @noinline _conversion_framing(err, ::Type{L}, path::String, store::Symbol,
                               field::Union{Nothing,Symbol}, face::Union{Nothing,Symbol}) where {L} =
     DiagnosticError(UserCodeFraming(path = path, fn = "convert", store = store, field = field,
                                     face = face, inner = L, cause = err))
 
-# One `ConditionResolution` off an entry: the leaf coordinates and the
-# origin are the entry's own, and each arm adds what it observed.
 _condition_violation(entry::CEntry, reason::Symbol; kw...) =
     ConditionResolution(; path = entry.path, store = entry.store, field = entry.field,
                         face = entry.face, reason = reason, origin = entry.origin, kw...)
 
-# The component a non-input entry addresses. Every `at` prefix was walked at its
-# own authoring level (§13.3), so the path names a level of this build: what is
-# left to say is that the level owns no state. Assemblies are virtual for
-# execution (§6.3) and own no state, so an `at` prefix stopping at one has
-# nothing to write — and saying so beats "no such path".
+# Design: §6.3, §13.3.
+# Every `at` prefix was walked at its own level, so a path no component holds
+# names an assembly.
+"""
+The index of the component `entry` addresses, or `nothing` with a violation
+collected into `diags`.
+"""
 function _component(structure::Structure, entry::CEntry, diags::Vector{Diagnostic})
     ci = findfirst(comp_entry -> comp_entry.path == entry.path, structure.components)
     ci === nothing || return ci
@@ -662,13 +570,11 @@ function _component(structure::Structure, entry::CEntry, diags::Vector{Diagnosti
     nothing
 end
 
-# A `u` payload names a face of the authoring level's contract, whatever
-# that level's class; resolution walks the export chain to the root input and
-# errors if the face never surfaces (§14.2). The chain's resolution is a
-# function over the level rows' wires, total under one-level routing (§9.2,
-# D-207): a face's producer is either a root input or an internal port, and a
-# component-fed face reaches none — writing it would be meaningless, because
-# the first sweep overwrites it.
+# Design: §9.2, §14.2, D-207.
+"""
+The root input `entry`'s face resolves to, or `nothing` with a violation
+collected into `diags`.
+"""
 function _root_input(structure::Structure, decls::Vector{Decls}, entry::CEntry,
                      diags::Vector{Diagnostic})
     producer = _face_producer(structure, decls, entry.path, entry.field)
@@ -685,15 +591,11 @@ function _root_input(structure::Structure, decls::Vector{Decls}, entry::CEntry,
     nothing
 end
 
-# The store a condition names has to exist on the component at all: `x` is the
-# continuous tier's state and `s` the discrete one's, disjoint by construction
-# (D-195), and `m` is continuous-only (§3.2).
+# Design: §3.2, D-195.
 _no_store(entry::CEntry, tier::Tier) =
     _condition_violation(entry, :no_store; tier = Symbol(tier_word(tier)))
 
-# An undeclared field, discriminated against the component's other name
-# families: a condition specifies state, modes and root inputs — never outputs,
-# which are derived data, and never workspace (§14.1).
+# Design: §14.1.
 function _undeclared(entry::CEntry, comp, tier::Tier, declared::NamedTuple,
                      ::Type{T}) where {T}
     role = haskey(declared_at(y_types, comp, tier), entry.field) ? :output_port :
@@ -706,11 +608,7 @@ end
 _declared_workspace(comp, tier::Tier, ::Type{T}) where {T} =
     ws_init(comp, tier === CONTINUOUS ? T : Float64)
 
-# The one refusal §14.3's table of steps cannot bake around. Its second clause
-# is the non-nominal case: at a seeded activation the leaves a decision descends
-# into are the ones the activation retyped, and a *frozen* discrete `s` (§9.4,
-# D-263) or a leaf a `Pinned` declaration holds at `Float64` is not one of them —
-# so the value cannot be carried and there is nowhere to put its partials.
+# Design: §9.4, §14.3, D-263.
 function _unconvertible(entry::CEntry, v, ::Type{P}, ::Type{T}) where {P,T}
     _condition_violation(entry, :unconvertible; declared = P, observed = typeof(v), value = v,
                          activation = _seeded_into_pinned(typeof(v), P, T) ? T : nothing)
@@ -719,7 +617,7 @@ end
 _seeded_into_pinned(::Type{V}, ::Type{P}, ::Type{T}) where {V,P,T} =
     T !== Float64 && _carries(V, T) && !(T in leaf_types(P))
 
-# §13.1's collecting form: the full list, every violation, one throw.
+# Design: §13.1.
 function _report_violations(diags::Vector{Diagnostic})
     isempty(diags) && return nothing
     throw(DiagnosticError(diags))
@@ -727,19 +625,10 @@ end
 
 # --- root-input totality (§14.6) ------------------------------------------------
 
-"""
-§14.6's precondition of starting, checked by the service and *not* a property
-of conditions, which are legitimately partial: an application establishing a
-complete world over virgin stores covers every root input. Coverage is a
-plan-level fact — both operands are resolution-time data — so the check is one
-comparison and runs before any evaluation, not merely before any write. A
-shortfall is one declaration-ordered `UninitializedInputs` naming
-every uncovered face (D-068).
-
-The services path contains no call to `probe_value`: a root input gets a
-condition value or the application errors, and there is no third branch. A
-fabricated zero is a fine probe input and a terrible flight condition.
-"""
+# Design: §14.6, D-068.
+# Never fill an uncovered input with `probe_value`. A fabricated zero is a fine
+# probe input and a terrible flight condition.
+"""Throw one `UninitializedInputs` naming every root input `plan` leaves uncovered."""
 function assert_total(plan::ConditionPlan, structure::Structure, op::Symbol)
     covered = Set(plan.faces)
     uncovered = [f for f in structure.root_inputs if !(f in covered)]
@@ -749,19 +638,8 @@ end
 
 # --- the dynamic walk (§14.4) ----------------------------------------------------
 
-"""
-    apply!(exec::Executor, plan)
-    apply!(model, plan)
-    apply!(sim, plan)
-
-§14.4's dynamic walk: execute the validated entry list by runtime dispatch per
-write — microseconds total, allocation permitted, the stopped-sim path never
-having been under §9.8's zero-alloc regime — with no per-shape codegen, so
-fifty structurally different scripted conditions cost fifty walks rather than
-fifty compiles. Which way a service uses is internal, never user-facing:
-the specialized `apply!` below is the other way over the same checks, for
-the services that hold one shape fixed and vary its values.
-"""
+# Design: §9.8, §14.4.
+"""Write `plan` into the executor, the model or the simulation, dispatching per write."""
 function apply!(exec::Executor{T}, plan::ConditionPlan{T}) where {T}
     for (offset, v) in plan.xs
         flatten!(exec.xbuf, offset, v)
@@ -779,26 +657,11 @@ apply!(::Executor{S}, ::ConditionPlan{T}) where {S,T} =
     _activation_mismatch("plan", T, S)
 
 # --- the specialized `apply!` (§14.3, §14.4, D-066) ------------------------------
-# The other way over the same checks. The dynamic walk bakes *values*, so a
-# plan is good for one tree; this one bakes *lenses*, so a plan compiled from a
-# tree's shape applies to every later tree of that shape. That is the trade
-# §14.4 states: codegen once per shape, against a per-iteration
-# write with no strings, no dispatch and no allocation — the shape being fixed
-# and the values varying is exactly what an iterating service does.
-#
-# All string work, addressing and validation are functions of the shape, so all
-# of it happens here, once. What survives into `apply!` is a tuple of baked
-# writes and a tuple of prefix compares.
 
+# Design: §14.3.
 """
-One leaf's compiled read half. `P` is the lens (§14.3, glossary): the entry's
-tree position lifted to a type parameter, which `walk_steps` unrolls into
-static `getfield`/`getindex` steps on any tree of the compiled shape. `L` is
-§14.3's converter, the step resolution took for the leaf, baked once and never
-consulted again: `nothing` for a value the store's write lifts as written, or
-the type `convert` meets, the declared type at `Float64` for a constant and the
-cell's type for a value that carries a `Dual`. The fields name the leaf for the
-frame a throw inside the conversion takes.
+One leaf's compiled read, its lens `P` and its converter `L`, with the leaf's
+name for the frame a conversion's throw takes.
 """
 struct Authored{P,L}
     path::String
@@ -823,9 +686,6 @@ Authored{P,L}(entry::CEntry) where {P,L} = Authored{P,L}(entry.path, entry.store
     end
 end
 
-# The three destinations, one write each: the flat state buffer at a baked
-# offset, a component's own store as one whole value, and a root input's cell.
-
 struct XWrite{A}
     authored::A
     offset::Int
@@ -836,13 +696,13 @@ struct InputWrite{A,D}
     addr::D
 end
 
-# The `s`/`m` fork (§14.3): the store's write is one whole value,
-# `merge(defaults, overlay)`, with the base baked and the overlay's fields read
-# through their lenses; a bare store's overlay is the value itself. `K` is `:s`
-# or `:m` and `S` the store's value type, both in the type — `S` because the
-# stores are held in a `Vector{Any}` and the assertion has to go on the
-# *reference*: asserting the dereferenced value instead leaves the `[]` a
-# dynamic call, which boxes.
+# Design: §14.3.
+# The write asserts `S` on the store's `Ref`, never after `[]` (`code_rules.md`,
+# "Source").
+"""
+One store's whole write, `K` its letter `:s` or `:m`, `S` its value type and
+`F` the overlay's field names.
+"""
 struct StoreWrite{K,S,F,A<:Tuple}
     ci::Int
     defaults::S
@@ -865,39 +725,22 @@ StoreWrite{K,S,F}(ci::Int, defaults::S, authored::A) where {K,S,F,A<:Tuple} =
     nothing
 end
 
-# One store's authored fields can number 32 or more, so their values are an
-# unrolled tuple rather than a `map` (table.jl's `_unrolled_tuple`).
+# Never a `map`, since a store's fields can number 32 or more (`code_rules.md`,
+# "Source").
 @generated _authored_values(authored::Tuple, tree) =
     _unrolled_tuple(i -> :(authored[$i](tree)), fieldcount(authored))
 
-# One `Scoped` node's prefix: the tree type carries the nesting, every field
-# name and every leaf type, but a prefix is a runtime `String` field, so the
-# plan records the one it was compiled from and `apply!` closes the remainder
-# with a `===` compare. On `String` that compare is *content* equality rather
-# than pointer identity — `egal` is specialized for it — so what the sweep tests
-# is that the prefix still spells the same path, whether it was written as a
-# literal or computed afresh per iteration (`at("gear/$i", …)`); the cost is a
-# length check and a short `memcmp`, and in the all-literal case the compiler
-# folds it away.
+# `===` on a `String` compares content, so the sweep accepts a prefix computed
+# afresh per iteration, as `at("gear/$i", …)`.
+"""One `Scoped` node's prefix as compiled, at tree position `P`."""
 struct Prefix{P}
     expected::String
 end
 
+# Design: §14.3, §14.4.
 """
-What a condition *shape* compiles to (§14.3, §14.4): the tree type it was
-compiled from in the plan's own type, and its writes as tuples, so `apply!`
-unrolls into the same machine operations an in-place write would be.
-
-Application is `apply!(exec, plan, tree)` for any tree of that shape. Nothing is
-decided there: the destinations, the converters and the merge bases were all
-settled at compile time, and what is left is the fold-away shape check plus the
-writes.
-
-`T`, the leading parameter, is the activation the plan was compiled at — the
-same identity `Reader` carries, for the same reason: the lenses' converters and
-the writes' destinations are one activation's, and pairing them with another's
-executor is refused as an internal-invariant violation (build.jl, §14.4) rather
-than a wrong slot.
+A condition shape's compiled writes and prefixes, `T` the activation and `NT`
+the tree type it was compiled from.
 """
 struct SpecializedPlan{T,NT,XS<:Tuple,ST<:Tuple,IN<:Tuple,PF<:Tuple}
     xs::XS
@@ -909,19 +752,12 @@ end
 SpecializedPlan{T,NT}(xs::XS, stores::ST, inputs::IN, prefixes::PF) where {T,NT,XS,ST,IN,PF} =
     SpecializedPlan{T,NT,XS,ST,IN,PF}(xs, stores, inputs, prefixes)
 
+# Design: §13.1, §14.3.
+# The tree's values matter to one check alone, convertibility, which refuses a
+# decision variable authored into a frozen or pinned leaf.
 """
-    compile_plan(node, build::Build, T = Float64) → SpecializedPlan
-
-Compile a condition tree's **shape** into the specialized `apply!`'s plan,
-running exactly the checks `resolve_condition` runs — one implementation, in
-§13.1's collecting form, the two differing only in what they bake
-(§14.3).
-
-The tree handed here is a genuine tree, and its values matter to exactly one
-check: convertibility, which is where a decision variable authored into a
-frozen or pinned leaf is refused. Everything else the compile reads is shape —
-paths, field names, tree positions, the destination leaf types at this
-activation.
+Compile the shape of `node` into a `SpecializedPlan`, throwing every violation
+as one `DiagnosticError`.
 """
 function compile_plan(node::ConditionNode, build::Build, ::Type{T} = Float64) where {T}
     resolved, diags, act = _resolve_entries(node, build, T)
@@ -954,9 +790,9 @@ end
 
 compile_plan(other, ::Build, ::Type = Float64) = _node_misuse(other, ())
 
-# Every `Scoped` node's prefix field, positioned, in tree order. A separate walk
-# from `_flat`'s: a prefix belongs to a *node*, not to a leaf, and a scope
-# wrapping no payload at all still has a prefix that can drift.
+# A walk apart from `_flat`'s, since a scope wrapping no payload still has a
+# prefix that can drift.
+"""Every `Scoped` prefix in `node` beside its tree position, in tree order."""
 function _scoped_prefixes(node::ConditionNode)
     out = Tuple{Tuple{Vararg{AccessStep}},String}[]
     _scoped!(node, (), out)
@@ -976,26 +812,11 @@ _scoped!(node::Override, tree_position::Tuple, out::Vector) =
         _scoped!(child, (tree_position..., :layers, (i,)), out)
     end
 
-"""
-    apply!(exec::Executor{T}, plan::SpecializedPlan{T,NT}, tree::NT)
-
-§14.4's specialized walk: write every leaf of `tree` through its baked lens and
-converter — `x` leaves flattened at their offsets, each `s` and `m` store as one
-whole `merge(defaults, overlay)` value, root inputs scattered — with no
-allocation, no string work and no dispatch left in the path.
-
-**The shape check is folded.** The tree type is proven by dispatch: `NT` carries
-the full nesting, every field name and every leaf type, so a tree of another
-shape does not match this method and reaches the fallback below. The `===` sweep
-over the `Scoped` prefixes closes the remainder, those being runtime fields the
-type cannot carry. This is §9.5's mechanism transferred: on conformant code the
-compiler decides it and deletes it, and drift is a structured error rather than
-silent corruption.
-
-The sweep runs before any write, so a refused application leaves the executor
-exactly as it found it. A conversion that throws on a later tree's value runs
-inside the writes, framed as its owner's code, and the writes before it stand.
-"""
+# Design: §9.5, §14.4.
+# The prefix sweep runs before any write, so a refused application writes
+# nothing. A conversion that throws runs inside the writes, and those before it
+# stand.
+"""Write every leaf of `tree` through `plan`'s lenses and converters."""
 function apply!(exec::Executor{T}, plan::SpecializedPlan{T,NT}, tree::NT) where {T,NT}
     _sweep_prefixes(plan.prefixes, tree)
     _writes!(plan.xs, exec, tree)
@@ -1010,8 +831,7 @@ apply!(::Executor{T}, ::SpecializedPlan{T,NT}, tree) where {T,NT} =
 apply!(::Executor{S}, ::SpecializedPlan{T}, tree) where {S,T} =
     _activation_mismatch("plan", T, S)
 
-# A plan's writes and prefixes are as many as the tree authors, so both walks
-# are generated unrolls through table.jl's `_unrolled` (§14.4).
+# Generated unrolls, since the tree sets the width (`code_rules.md`, "Source").
 @generated _writes!(writes::Tuple, exec::Executor, tree) =
     _unrolled(i -> :(_write!(writes[$i], exec, tree)), fieldcount(writes))
 
