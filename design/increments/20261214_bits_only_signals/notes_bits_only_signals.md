@@ -237,6 +237,86 @@ It reverts each fix alone on a scratch copy to show a test goes red.
 - Acceptable survivors: the equivalent mutants and the three unreachable
   pins above, each for the reason given there.
 
+## The cold review's findings
+
+A high-tier agent reviewed the landing commit `e0975711` on 2026-12-14.
+On Julia 1.13.5 its gate passed 13430 of 13430 assertions in 37 files, and
+`Longitudinal` passed 344 of 344. The probes this section cites are in
+`probes/review/`. The reviewer's mutant harness, logs and notes stay in the
+scratch, `../Redstone.jl-worktrees/bits_only_signals/review/`.
+
+- **F1, a type that recurs at a growing parameter. Open.** A port declared
+  `G{Float64}`, with `struct G{T}; x::Float64; g::G{Tuple{T}}; end`, does
+  not build. R8's guard in `_refused_position` compares types by `===`,
+  and no two types on the path `G{Float64}`, `G{Tuple{Float64}}`, … are
+  equal. The walk is specialized on each type and on a path tuple that
+  grows by one level per call. Its inference overflows the stack, and the
+  process dies on signal 4 or hangs and ignores SIGTERM
+  (`probes/review/p04_growing_recursion.jl`, its log beside it). Before
+  D-518 the type was one opaque leaf and built, so this is a defect of the
+  increment. Two guards fail on probes. A guard on the type's name alone
+  refuses the isbits `Wrap{Wrap{Float64}}`. A guard on the name of a type
+  that is not isbits reports `Wrap{Wrap{Vector{Float64}}}` as `:recursive`
+  at `inner`, where the cause is `:mutable` at `inner.inner`. Two rules
+  remain for the user to rule. One caps how often a name recurs on the
+  path. The other refuses a name that recurs at a type no smaller than its
+  earlier occurrence, since a shrinking nest is finite. The coordinator
+  recommends the second, with the walk taking the type and the path
+  unspecialized. A miss would then overflow at run time and fail a test,
+  not hang the gate. The ruling amends R8, so it takes a spec sentence and
+  a log entry.
+- **Four missing tests.** Each is a surviving mutant, and the fixer adds a
+  pin for each from the probe named.
+  - `d520_declared_written`. No test sends an entry marked `NoFeedthrough`
+    through D-520's deferral. Under the mutant, `declared` carries the
+    marked entry, and rendering the message throws a `MethodError`
+    (`p07_nofeedthrough_sized.jl`).
+  - `entry_site_blind`. `_entry_refusal` treats a `:port` like a `:face`.
+    An abstract output entry `AT{Float64}`, with `AT{T<:AbstractFloat}`,
+    must stay `:not_concrete`, and the mutant gives `:scalar_bound`
+    (`p08_abstract_port_bound.jl`).
+  - `kind_sarray_free_refused`. The kind marker's branch for an `SArray`
+    whose size is free is untested, since the suite's `FreeSizeIn`
+    declares `StaticVector` (`p09_sarray_free.jl`).
+  - `store_names_isbits`. No test has an isbits store value that a cause
+    refuses and that opens a misnamed field. Appendix C gives one
+    `IllegalStoreField` alone, and the mutant adds an `IllegalName`
+    (`p05_store_names.jl`).
+- **N1, the comment rules. Ruled by the user on 2026-12-14.** Comments and
+  docstrings the patch added or rewrote break the comment rules, against
+  this file's claim that they meet them. The fixer cuts each to the rules:
+  - the trap above `_walking_leaf` in `src/build.jl`, nine lines;
+  - `src/leaves.jl`'s header, ten lines;
+  - the seed comment in `src/build.jl`, four lines;
+  - the field note on `ReadResolution`'s reasons in `src/diagnostics.jl`,
+    ten lines;
+  - the docstrings of `nleaves`, `leaf_types`, `_accepts`,
+    `_accepts_wire` and `resolve_leaf`, each over one sentence;
+  - the history in `test/test_build.jl` ("where D-237's identity rule
+    refused it at the probe").
+  The comment in `src/build.jl` on a refused root input reported once
+  cites D-519, and the ruling is D-520. That one is a wrong citation, not
+  a matter of length.
+- **N2, the docstrings. Ruled by the user on 2026-12-14.** The docstrings
+  of `Constant`, `UnitDelay`, `u_types` and `y_types` give isbits as the
+  whole rule, so `Constant('a')` reads as admitted, though a cause refuses
+  it. Each is reworded as `s_init` and `m_init` read: isbits and admitted
+  where a port value is.
+- **The mutants.** 51 ran, and 44 went red. `r8_no_guard` went red by a
+  hang and `r8_direct_only` by exhausting memory. Three survivors are
+  accepted. `r8_before_causes` is equivalent, since a type met again
+  passed the causes at its first meeting. `walking_leaf_guard_P_only` is
+  equivalent, since the bound clause at `Float64` admits only an entry
+  whose scalar matches the producer's, and no cause depends on the scalar.
+  `compile_undef_blocks` is unobservable, since `compile` seeds every cell,
+  which is why `initial_blocks` is factored out. The other four are the
+  missing tests above.
+- **Checked and clean.** Each of the seven causes, with its message, at
+  every site; the order on a type that matches two causes; 60 failure
+  descriptors against the schema; `src/assembly.jl`'s rebase against the
+  prototype; and the retired names in `src/`, `test/`, `examples/`,
+  `docs/src/` and `ext/`.
+
 ## Handover
 
 The coordinating session handed over after this record's commit, at about

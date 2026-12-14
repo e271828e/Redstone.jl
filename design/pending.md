@@ -18,7 +18,8 @@ item changes what the spec says, the spec edit is part of the item.
   carries the ruling and the nine points ruled with it, and supersedes
   D-237, D-243, D-264, D-344, D-364, D-513 and D-514. D-519 and D-520 amend
   it with the rulings on the prototype's readings. Stage reached: the
-  patch has landed, and the cold review is next. The record and the patch
+  patch has landed and the cold review is done. Its findings are in the
+  notes file, and its F1 awaits the user's ruling. The record and the patch
   are in `design/increments/20261214_bits_only_signals/`, whose notes file
   holds the handover. The comment sweep starts from the tip that holds the
   review's fixes.

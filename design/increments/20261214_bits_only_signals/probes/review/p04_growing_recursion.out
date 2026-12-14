@@ -1,0 +1,71 @@
+building
+Warning: detected a stack overflow; program state may be corrupted, so further execution might be unreliable.
+Warning: detected a stack overflow; program state may be corrupted, so further execution might be unreliable.
+Warning: detected a stack overflow; program state may be corrupted, so further execution might be unreliable.
+Internal error: during type inference of
+_refused_position(Type{Main.G{<Tuple{...nested...}>, String, NTuple{489, typeof(DataType)})
+Encountered stack overflow.
+This might be caused by recursion over very long tuples or argument lists.
+Warning: detected a stack overflow; program state may be corrupted, so further execution might be unreliable.
+Internal error: during type inference of
+_refused_position(Type{Main.G{<Tuple{...nested...}>, String, NTuple{490, typeof(DataType)})
+Encountered stack overflow.
+This might be caused by recursion over very long tuples or argument lists.
+Warning: detected a stack overflow; program state may be corrupted, so further execution might be unreliable.
+Internal error: during type inference of
+_refused_position(Type{Main.G{<Tuple{...nested...}>, String, NTuple{491, typeof(DataType)})
+Encountered stack overflow.
+This might be caused by recursion over very long tuples or argument lists.
+Warning: detected a stack overflow; program state may be corrupted, so further execution might be unreliable.
+Internal error: during type inference of
+_refused_position(Type{Main.G{<Tuple{...nested...}>, String, NTuple{492, typeof(DataType)})
+Encountered stack overflow.
+This might be caused by recursion over very long tuples or argument lists.
+Warning: detected a stack overflow; program state may be corrupted, so further execution might be unreliable.
+Internal error: during type inference of
+_refused_position(Type{Main.G{<Tuple{...nested...}>, String, NTuple{493, typeof(DataType)})
+Encountered stack overflow.
+This might be caused by recursion over very long tuples or argument lists.
+Warning: detected a stack overflow; program state may be corrupted, so further execution might be unreliable.
+Internal error: during type inference of
+_refused_position(Type{Main.G{<Tuple{...nested...}>, String, NTuple{494, typeof(DataType)})
+Encountered stack overflow.
+This might be caused by recursion over very long tuples or argument lists.
+Warning: detected a stack overflow; program state may be corrupted, so further execution might be unreliable.
+Internal error: during type inference of
+_refused_position(Type{Main.G{<Tuple{...nested...}>, String, NTuple{495, typeof(DataType)})
+Encountered stack overflow.
+This might be caused by recursion over very long tuples or argument lists.
+Warning: detected a stack overflow; program state may be corrupted, so further execution might be unreliable.
+Internal error: during type inference of
+_refused_position(Type{Main.G{<Tuple{...nested...}>, String, NTuple{496, typeof(DataType)})
+Encountered stack overflow.
+This might be caused by recursion over very long tuples or argument lists.
+Warning: detected a stack overflow; program state may be corrupted, so further execution might be unreliable.
+Internal error: during type inference of
+_refused_position(Type{Main.G{<Tuple{...nested...}>, String, NTuple{497, typeof(DataType)})
+Encountered stack overflow.
+This might be caused by recursion over very long tuples or argument lists.
+Warning: detected a stack overflow; program state may be corrupted, so further execution might be unreliable.
+Internal error: during type inference of
+_refused_position(Type{Main.G{<Tuple{...nested...}>, String, NTuple{498, typeof(DataType)})
+Encountered stack overflow.
+This might be caused by recursion over very long tuples or argument lists.
+Warning: detected a stack overflow; program state may be corrupted, so further execution might be unreliable.
+Internal error: during type inference of
+_refused_position(Type{Main.G{<Tuple{...nested...}>, String, NTuple{499, typeof(DataType)})
+Encountered stack overflow.
+This might be caused by recursion over very long tuples or argument lists.
+Warning: detected a stack overflow; program state may be corrupted, so further execution might be unreliable.
+Internal error: during type inference of
+... trimmed
+Internal error: during type inference of
+_refused_position(Type{Main.G{<Tuple{...nested...}>, String, NTuple{752, typeof(DataType)})
+Encountered stack overflow.
+This might be caused by recursion over very long tuples or argument lists.
+
+[28281] signal 4 (1): Illegal instruction: 4
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/bits_only_signals/review/p04_growing_recursion.jl:12
+
+[28281] signal 15: Terminated: 15
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/bits_only_signals/review/p04_growing_recursion.jl:12
