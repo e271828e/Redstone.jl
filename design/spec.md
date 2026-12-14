@@ -8830,14 +8830,25 @@ under `about` ([§14.6][s14-6], [D-149][d-149]).
 #### The frozen roster
 
 **The roster is frozen per run** ([D-106][d-106]). Attach and detach are stopped-sim
-operations. `attach!`/`detach!` are legal in the `built`, `initialized` and
-`stopped` states ([§12.6][s12-6]) and an error while `running`. That error is
+operations. **`attach!`/`detach!` are legal in the `built` and `stopped`
+states alone** ([§12.6][s12-6], [D-522][d-522]). No run is open in either. They are an
+error while `running`, and in `initialized`, where a door has opened a run that
+no advance has ended. That error is
 `ServiceLifecycle` ([Appendix C][sC], [D-108][d-108]), the same kind that gates the [§14][s14]
 services. The list is exhaustive. An `errored` simulation refuses both with the
 same kind. A roster change configures the next run, and an errored simulation
 has none ([§13.6][s13-6], [D-232][d-232]). The prohibition includes pause. Pause is a
 control-plane state *inside* a run ([§12.1][s12-1]), and a surface that could move while
 paused would move mid-run.
+
+A run has one roster, from the door that builds it to the next door ([D-522][d-522]).
+The door fixes the run's recording too, so a run is one build, one roster and
+one recording configuration ([§12.6][s12-6]). Its trace and its log then
+describe one set of writers throughout. A session in progress changes its
+roster between two runs. The caller takes a `checkpoint`, ends the run with
+`stop!(sim)` ([§12.1][s12-1]), changes the roster, and opens the next run from
+the same state with `restore!` ([§12.6][s12-6]). The refusal's message names
+that sequence.
 
 The roster (roster entries, claims, attachment order) is therefore a plain
 immutable value. The loop reads it once at `run!`, and nothing republishes it
@@ -8875,8 +8886,8 @@ claims     face exclusivity: this device's claim set meets a rostered claim
 ```
 
 An already-rostered instance is rejected rather than silently absorbed, because
-rebinding has an explicit spelling, `detach!` then `attach!`, both legal at any
-stopped-sim point. Either a silent no-op or a silent rebind would discard a
+rebinding has an explicit spelling, `detach!` then `attach!`, both legal
+wherever no run is open. Either a silent no-op or a silent rebind would discard a
 binding the caller handed over. Running the claims check after the identity
 check is what makes `ClaimConflict` always name two *distinct* devices, never a
 device colliding with its own earlier attachment. Detaching a device the roster
@@ -10241,6 +10252,18 @@ as its `ControlRequestedStop`'s payload ([§13.5][s13-5], [D-203][d-203]).
 policy is what the caller declares for one advance ([§12.6][s12-6]). The stop
 word is what anyone can issue at any moment.
 
+**`stop!(sim)` closes an open run that no loop is advancing** ([D-523][d-523]). In
+`initialized` a run is open and no loop reads the stop word. `stop!(sim)` then
+ends the run on the calling task, before it returns. The run ends as a `step!`
+under the default stop policy ends when it finds the word set. No frame
+advances, the tail runs, and the simulation is `stopped` ([§12.4][s12-4],
+[§12.6][s12-6]). While a loop runs, `stop!(sim)` sets the word as any issuer
+does, and the loop ends at its next frame top. In `built`, `stopped` and
+`errored` there is no run to end, and the call changes nothing. A device's
+`stop!(handle)` sets the word alone, in every state. A handle can outlive its
+run, and a stop from a front end's task must not run a tail beside the
+caller's own operations.
+
 **The pause is two verbs on the simulation** ([D-268][d-268]). `pause!(sim)`
 sets the pause flag and `resume!(sim)` clears it, from any task and in any
 lifecycle state. `paused(sim)` reads it. The loop consults the flag at frame
@@ -10924,6 +10947,8 @@ of each frame's drained inputs), which is `nothing` under `trace = false`. The
 door that builds the run takes the four recording keywords, `trace`, `log`,
 `log_every` and `log_max` ([Appendix B][sB], [D-261][d-261]). A run's recording is therefore
 that door's declaration, and the next door may declare otherwise ([D-261][d-261]).
+The run's roster is fixed for its life as well, since `attach!` and `detach!`
+are refused while a run is open ([§11.3][s11-3], [D-522][d-522]).
 
 Four fields evolve during the run. `feed` is described above. `termination` is
 the record the loop's tail writes. `frame` and `boundary` are the trajectory's
@@ -11079,9 +11104,10 @@ so the scenario-component doctrine does not absorb them ([§12.5][s12-5]).
 **A stepping session is deviceless by construction** ([D-093][d-093], [D-389][d-389]). Device
 tasks are per-`run!` artifacts ([§11.1][s11-1]), and a device loop's
 `while running(handle)` is false outside a run. Between `step!` calls the
-simulation is in a [stopped-sim](#g-stopped-sim) state, `initialized` (below), so `attach!` is
-legal there and does what it always does. It registers ([§11.3][s11-3]), and
-the task appears at the next `run!`.
+simulation is in a [stopped-sim](#g-stopped-sim) state, `initialized` (below). Its run is open
+there, so `attach!` and `detach!` are refused ([§11.3][s11-3], [D-522][d-522]). A device
+attached before the door stays rostered through the stepping, and its task
+appears at the next `run!`.
 
 The frame-top drain still runs, so `step!` frames stay bit-identical to `run!`
 frames. In a stepping session the staging cell written is the [harness cell](#g-harness-cell) (the
@@ -16142,8 +16168,9 @@ Authoring list above carries it.
   should_abort = false) → DeviceHandle`. A stopped-sim operation that adds a
   [device](#g-device) and its [binding](#g-binding) to the
   [roster](#g-roster) and returns the device's handle ([§11.3][s11-3],
-  [§11.6][s11-6]). It is `ServiceLifecycle` while `running` and on an
-  `errored` simulation. A second roster entry for one instance is
+  [§11.6][s11-6]). It is legal while `built` or `stopped`. It is
+  `ServiceLifecycle` while `running`, in `initialized` and on an `errored`
+  simulation. A second roster entry for one instance is
   `AlreadyAttached`, and an overlapping claim is `ClaimConflict`
   ([§11.3][s11-3]).
 
@@ -16170,7 +16197,8 @@ Authoring list above carries it.
 
 - `TableBinding`. The shipped data-driven binding ([§11.6][s11-6]).
 - `detach!(sim, dev)`. Removes the roster entry and releases the device's
-  claims ([§11.3][s11-3]). Stopped-sim only, like `attach!`.
+  claims ([§11.3][s11-3]). Legal while `built` or `stopped` only, like
+  `attach!`.
 - Device authoring. `MyDevice <: AbstractDevice` (an illustrative name), with
   `loop(dev, handle)` mandatory and `init!(dev)`, `shutdown!(dev)` and
   `unblock!(dev)` optional hooks ([§11.6][s11-6], [D-366][d-366]). A throw
@@ -16320,7 +16348,8 @@ Authoring list above carries it.
   [§9.8][s9-8] [measurement seam](#g-measurement-seam) ([§9.7][s9-7]).
 - Control plane. `pause!(sim)`, `resume!(sim)` and `stop!(sim)` are the
   calling code's spellings and `paused(sim)` the read ([§12.1][s12-1],
-  [D-268][d-268]). `pace!(sim, p)` and `margin!(sim, m)` set the two knobs
+  [D-268][d-268]). `stop!(sim)` also closes an open run that no loop is
+  advancing ([D-523][d-523]). `pace!(sim, p)` and `margin!(sim, m)` set the two knobs
   and `pace(sim)` and `margin(sim)` read them ([D-269][d-269]). A device
   stops through `stop!(handle)` ([§11.6][s11-6], [D-268][d-268]).
 - Termination. The model's state ends a run via stop requests, `StopFlag`
@@ -18302,11 +18331,12 @@ on its statuses `:built`, `:consistent` and `:inconsistent` ([§14][s14],
 `errored` simulation ([§14][s14]).
 
 <a id="g-stopped-sim"></a>**stopped-sim** — said of an operation legal only on a
-simulation that is not running. `attach!` and `detach!` are stopped-sim
-operations, legal while `built`, `initialized` or `stopped` ([§11.3][s11-3]).
+simulation that is not running, one that is `built`, `initialized` or
+`stopped`. `attach!` and `detach!` are stopped-sim operations, legal while
+`built` or `stopped`, where no run is open ([§11.3][s11-3]).
 The stopped-sim services are `init!`, `overlay!`, `trim!`, `linearize`,
 `checkpoint` and `restore!`, and each one's inputs decide its legality among
-those states ([§14][s14]). An `errored` simulation refuses them all. A
+the three states ([§14][s14]). An `errored` simulation refuses them all. A
 simulation's reads, `logged`, `series`, `gather` and the
 [value reads](#g-value-read), are refused while it runs too, and an
 `errored` simulation admits them ([§14.4][s14-4]).
@@ -18433,9 +18463,9 @@ records one settled decision, with the alternatives considered and the reasons
 they were rejected. Entry numbers are stable and never reused ([§1][s1]).
 
 <a id="g-the-freeze"></a>**the freeze** — the [roster](#g-roster) freeze. `attach!`/`detach!` are [stopped-sim](#g-stopped-sim)
-operations, so the roster, its [claims](#g-claim) and the run's partition of the root
-[face](#g-face) set into [write surfaces](#g-write-surface) are static, inspectable facts of each run
-([§11.3][s11-3], [D-106][d-106]).
+operations, refused while a run is open, so the roster, its [claims](#g-claim) and the run's partition of the root
+[face](#g-face) set into [write surfaces](#g-write-surface) are static, inspectable facts of each run,
+from its door to the next ([§11.3][s11-3], [D-106][d-106], [D-522][d-522]).
 
 <a id="g-guarded-addition"></a>**guarded addition** — a capability the design
 admits but does not build. The design weighs each one against the criteria of
@@ -18922,6 +18952,8 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-519]: log.md#d-519--test-input-entries-store-fields-and-recursive-types-by-the-port-causes
 [d-520]: log.md#d-520--report-a-refused-port-type-by-its-cause-once-per-entry
 [d-521]: log.md#d-521--refuse-a-recursive-type-where-its-name-recurs-at-a-type-no-smaller
+[d-522]: log.md#d-522--fix-the-roster-for-the-life-of-a-run
+[d-523]: log.md#d-523--stopsim-closes-an-open-run-that-no-loop-is-advancing
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

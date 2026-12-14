@@ -520,6 +520,8 @@ were derived.
 | [D-519][d-519] | Test input entries, store fields and recursive types by the port causes | ratified |
 | [D-520][d-520] | Report a refused port type by its cause, once per entry | ratified |
 | [D-521][d-521] | Refuse a recursive type where its name recurs at a type no smaller | ratified |
+| [D-522][d-522] | Fix the roster for the life of a run | ratified |
+| [D-523][d-523] | `stop!(sim)` closes an open run that no loop is advancing | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -3849,6 +3851,10 @@ and was barely reachable.
 Annotation (2026-10-13): amended by [D-174][d-174]. The derived interactive surface is
 retired; the GUI is an ordinary enumerated writer, and the harness writer is
 the one derived surface.
+
+Annotation (2026-12-14): amended by [D-522][d-522]. `attach!` and `detach!` are refused
+in `initialized` too, so the roster is fixed from a run's door to the next
+door.
 
 **Rejected.**
 - *The earlier attach-anytime design of record:* [D-087][d-087]'s republished-roster
@@ -16869,6 +16875,9 @@ both. The entry decides nothing new.
 Position does not state. The source's `should_close` is the loop body's
 voluntary exit since [D-373][d-373]. The entry decides nothing new.
 
+Annotation (2026-12-14): amended by [D-522][d-522]. `attach!` is refused between `step!`
+calls, and a stepping session keeps the roster its door found.
+
 **Rejected.** None beyond [D-093][d-093]'s list.
 
 ### D-390 — The harness writer's read half, and `step!`'s duration spelling
@@ -25458,6 +25467,100 @@ at `inner.inner`.
   behind it, and a growing type walks that many levels before it is
   refused.
 
+### D-522 — Fix the roster for the life of a run
+
+**Status.** ratified
+
+**Position.** The roster is fixed from the door that opens a run to the next
+door. `attach!` and `detach!` are legal in `built` and `stopped`, and refused
+as `ServiceLifecycle` in `initialized`, as they are while `running` ([§11.3][s11-3],
+[§12.6][s12-6]).
+
+Amends [D-106][d-106] and [D-389][d-389].
+
+**Spec.** [§11.3][s11-3], [§12.6][s12-6], [Appendix B][sB]
+
+**Rationale.** [D-106][d-106] froze the roster against a running loop. It left attach
+and detach legal in every other state short of `errored`, and it weighed the
+running case alone. In `initialized` a run is open: a door has built it and
+no advance has ended it. A roster change there puts two rosters in one run.
+
+The change bought little. A stepping session is deviceless ([D-389][d-389]), so a
+device attached between two `step!` calls gets no task until the one `run!`
+that ends the run. Before that `run!` its one effect is on the harness
+writer, which loses the faces the device claims.
+
+Three mechanisms paid for it. The trace appends a set of schemas at each
+roster change and tags every batch with an index into them. A log that
+copies each boundary's status needs the roster that boundary was written
+under, and storage for the writers that widens. A reader of one run's
+statuses meets records of differing width, with a writer's place moving
+from one roster to the next.
+
+With the roster fixed, a run is one build, one roster and one recording
+configuration. The handover from a scripted warm-up to a piloted run takes
+a door between two runs: `checkpoint`, `stop!(sim)` ([D-523][d-523]), `attach!`,
+`restore!`. A checkpoint holds no roster and every door installs the
+writers afresh, so `restore!` crosses the change. Each run's trace replays
+from its own checkpoint.
+
+[D-106][d-106]'s own test applies. Attaching before the door is the common order,
+attachments persist across runs ([D-088][d-088]), and the capability dropped has no
+demonstrated customer.
+
+**Rejected.**
+- *Superseded position — the roster frozen per advance, as [D-106][d-106] left it:*
+  two rosters in one run, at the cost above, for one effect on the harness
+  surface that a door between two runs serves.
+- *A roster change in `initialized` that takes effect at the next door:*
+  `init!`, `attach!`, `run!` then runs without the device and says nothing.
+- *`overlay!` as the door after the change:* it settles the state and raises
+  the stepper's notice ([D-429][d-429], [D-452][d-452]), so the trajectory is not the one the
+  uninterrupted run takes. `restore!` does neither.
+- *[D-106][d-106]'s reader exception adopted now:* attach for a device that claims
+  nothing stays a guarded addition. Every rostered device has a diagnostic
+  cell and a status record, so it would put a second roster in a run's
+  statuses.
+
+### D-523 — `stop!(sim)` closes an open run that no loop is advancing
+
+**Status.** ratified
+
+**Position.** With a run open and no loop running, `stop!(sim)` ends the run
+on the calling task before it returns, as a `step!` under the default stop
+policy ends when it finds the stop word set ([§12.1][s12-1]).
+
+- No frame advances, the tail runs, and the simulation is `stopped`.
+- While a loop runs, `stop!(sim)` sets the stop word, and the loop ends at
+  its next frame top.
+- In `built`, `stopped` and `errored` the call changes nothing.
+- `stop!(handle)` sets the stop word alone, in every state.
+
+**Spec.** [§12.1][s12-1], [Appendix B][sB]
+
+**Rationale.** A stop issued in `initialized` did nothing until an advance
+read the word, and the two advances disagreed. A following `step!` ended at
+once with no frame advanced. A following `run!` cleared the word and ran
+([D-398][d-398]). A caller who stops a simulation that is not running expects it
+stopped when the call returns.
+
+[D-522][d-522] needs the same thing. A roster change waits for `stopped`, and a
+session in progress must reach that state without advancing.
+
+The handle's stop stays a request. A handle can outlive its run, as a front
+end's does, and a late stop from that front end's task must not run a tail
+beside the caller's own stopped-sim operations. [D-398][d-398]'s clearing at a run's
+start remains for the word such a stop leaves.
+
+**Rejected.**
+- *Superseded position — the pair `stop!(sim)` then `step!(sim)`:* a step that
+  steps nothing closes the run, and the same stop is dropped when `run!`
+  follows it.
+- *A `close!` verb:* an exported name for what a caller already calls
+  stopping.
+- *The handle's stop closing the run too:* a front end's task would run a
+  tail beside the caller's operations.
+
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
 [d-002]: #d-002--adopt-the-causal-port-based-paradigm
@@ -25954,6 +26057,8 @@ at `inner.inner`.
 [d-519]: #d-519--test-input-entries-store-fields-and-recursive-types-by-the-port-causes
 [d-520]: #d-520--report-a-refused-port-type-by-its-cause-once-per-entry
 [d-521]: #d-521--refuse-a-recursive-type-where-its-name-recurs-at-a-type-no-smaller
+[d-522]: #d-522--fix-the-roster-for-the-life-of-a-run
+[d-523]: #d-523--stopsim-closes-an-open-run-that-no-loop-is-advancing
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property

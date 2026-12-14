@@ -50,9 +50,9 @@ it changes here. In short:
 
 The user ruled on 2026-12-14 that a run fixes its roster. `attach!` and
 `detach!` are legal in `built` and `stopped` and refused in `initialized`,
-and `stop!(sim)` closes an open run that no loop is advancing. The item is
-"A run fixes its roster" in `../pending.md`, and it lands before step 1's
-prototype starts. The notes marked "the roster ruling" below say what it
+and `stop!(sim)` closes an open run that no loop is advancing (D-522,
+D-523). The item is "A run fixes its roster" in `../pending.md`, and it
+lands before step 1's prototype starts. The notes marked "the roster ruling" below say what it
 changes here. In short:
 
 - A log has one roster. The door sizes the writers' storage and nothing
