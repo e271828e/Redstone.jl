@@ -1,22 +1,10 @@
-# The roster and claims (§11.3), with the attach-point slice of §11.6's device
-# contract: the periphery's two roots, the declared sides, the enumeration
-# contract with its bidirectional conformance check, the two-part admission,
-# both claim sources, and the harness writer as the derived remainder. The
-# task side of the contract — the handle, the wrapper and the spawn — lives
-# in devices.jl and the run's bracket and tail in sim.jl, the trace whose
-# schema list the roster's writers grow in trace.jl; the binding conventions
-# live in bindings.jl and the compiled reader in readers.jl.
-#
-# This file holds the types and the pure mechanics; `attach!`/`detach!` and
-# the staging entry points live in sim.jl, beside the loop whose frames they
-# configure.
+# The roster and claims (§11.3), with the attach-point slice of the device
+# contract (§11.6). It holds the roots, the declared sides, the conformance
+# check, both claim sources and the harness writer. `attach!`, `detach!` and
+# staging live in sim.jl, the handle and the spawn in devices.jl, the binding
+# conventions in bindings.jl and the trace in trace.jl.
 
 # Design: §11.3, §11.6.
-# The periphery's two roots, one mandatory word each, buying `attach!`'s
-# dispatch gate. The library's stub devices are mutable structs because an
-# immutable stub would be egal to its field-for-field twin, and `===` would
-# stop meaning identity. The same device binds differently per deployment, and
-# narrowing the binding narrows the claim.
 """
     AbstractDevice
 
@@ -70,10 +58,6 @@ side, a declared side without its `claims` or `reads`, or one of those under a
 abstract type AbstractBinding end
 
 # Design: §11.3, §11.6.
-# The declared sides and the claim source. Sides are declared, never inferred:
-# the root carries the false defaults, so silence means absent. `is_greedy`
-# selects the computed claim source within the input side (§11.3), and has its
-# own docstring below.
 """
     is_input(b::AbstractBinding) -> Bool
 
@@ -132,11 +116,6 @@ also defines `claims`, as `BindingContractMismatch`.
 is_greedy(::AbstractBinding) = false  # COV_EXCL_LINE
 
 # Design: §11.6.
-# The enumeration contract. The root's fallback is error-throwing, so a declared
-# side whose method was never written fails loudly at the attach point rather
-# than degrading into silence. The enumeration contract has one meaning and the
-# `is_greedy` trait carries the other, so the maximal surface stays reachable
-# only through an explicit declaration.
 """
     claims(b::AbstractBinding) -> collection of strings or symbols
 
@@ -159,10 +138,6 @@ claims(b::AbstractBinding) = throw(DiagnosticError(
     BindingContractMismatch(binding = _typename(b), reason = :claims_missing)))
 
 # Design: §11.6, §14.4.
-# The output side's enumeration, compiled at attach to one gather. The root's
-# fallback is error-throwing for the same reason `claims`'s is: a declared side
-# whose method was never written fails loudly at the attach point rather than
-# degrading into silence.
 """
     reads(b::AbstractBinding) -> NamedTuple
 
@@ -188,16 +163,8 @@ as [`series`](@ref) takes.
 reads(b::AbstractBinding) = throw(DiagnosticError(
     BindingContractMismatch(binding = _typename(b), reason = :reads_missing)))
 
-"""
-§11.6's bidirectional conformance check over each (trait, method) pair, run
-at the attach point: the same fact stated twice, in two forms, with the
-framework paid to compare them. The declared-but-missing direction is the
-`claims`/`reads` fallback firing when the attach calls it; the
-defined-but-undeclared direction is one `which` against that fallback — the
-reflection class, run at a stopped-sim service point, never inside a frame.
-Greediness stays orthogonal to `reads`: a greedy front end driving a compiled
-output gather is legal and currently uninstantiated (§11.6).
-"""
+# Design: §11.6.
+"""Throw `BindingContractMismatch` where a binding's traits disagree with its methods."""
 function check_binding(b::AbstractBinding)
     binding_type = typeof(b)
     input_side, output_side, greedy = is_input(b), is_output(b), is_greedy(b)
@@ -216,14 +183,8 @@ function check_binding(b::AbstractBinding)
     nothing
 end
 
-"""
-§11.6's device twin of `check_binding`, run at the same attach point: a
-device with no `loop` method of its own is a build-time configuration
-mistake — `loop`'s fallback exists only as the comparison target this `which`
-check needs, and refusing here (before the device is ever rostered, let alone
-spawned) is what makes `DeviceContractMismatch` `service, fail-fast` rather
-than a task-side `DeviceCrash` (Appendix C).
-"""
+# Design: §11.6, Appendix C.
+"""Throw `DeviceContractMismatch` where a device's type has no `loop` method of its own."""
 function check_device(dev::AbstractDevice, b::AbstractBinding)
     device_type = typeof(dev)
     # against the handle type the wrapper calls with, which carries the binding's
@@ -237,20 +198,10 @@ function check_device(dev::AbstractDevice, b::AbstractBinding)
     nothing
 end
 
-"""
-One roster entry (§11.3): the device instance, the stable id assigned at
-`attach!` — monotonic per `Simulation`, never reused, living exactly as long
-as the entry — the entry's drain thunk, the per-attachment `should_abort`
-policy (§11.6: never a device property — the same joystick is advisory in one
-deployment and essential in another), the loop's account, and the handle
-`attach!` constructed and returned. The binding, the compiled writer over the
-claim set and the device's diagnostic cell are the handle's, read through it
-(D-261): what survives a stop, binding, claims and stable device id (§12.4),
-survives on the entry through its handle.
-Past the attach point nothing distinguishes a computed claim from a returned
-one: the source is exhausted there, and validation, storage and the drain
-treat the two identically.
-"""
+# Design: §11.3, §11.6, §12.4, D-261.
+# `id` is monotonic per `Simulation` and never reused. The binding, the writer
+# and the diagnostic cell are the handle's, read through it.
+"""One attached device, as the roster holds it."""
 struct RosterEntry
     dev::AbstractDevice
     id::Int
@@ -260,69 +211,30 @@ struct RosterEntry
     handle::Any                     # the DeviceHandle; `Any` for include order only
 end
 
-# The entry's handle, read typed: `DeviceHandle` is defined after this file, so
-# the field is `Any` and every reader pays the assert here, on the frame top
-# too. The assert names the handle's family, not one of its types, so a field
-# read behind it is a runtime lookup. It allocates nothing.
+# The assert names the handle's family, not a concrete type, so a field read
+# behind it is a runtime lookup. It allocates nothing.
 _handle(entry::RosterEntry) = entry.handle::DeviceHandle
 
-# The handle's own name, read typed: a fresh string per publication would be
-# an allocation on the quiet frame (§11.8).
+# Design: §11.8.
+# A fresh string per publication would allocate on the quiet frame.
 _who(entry::RosterEntry) = _handle(entry).who
 
-# The stopped-sim compile of one writer's drain (§11.4): a zero-argument thunk
-# capturing the table and the writer *concretely* — this dynamic dispatch is
-# what specializes the closure — so the frame top's call boxes no argument and
-# the drain, empty or populated, stays allocation-free (D-202). The per-entry
-# dispatch this leaves is
-# the iteration §11.4 licenses in place of the tuple specialization the freeze
-# would also permit. The run's trace and this writer's index into its schema
-# list ride along (§11.5, D-260), which is why every thunk is compiled at one
-# site alone — `_install_writers!` below — and recompiled whenever the
-# indices move. `trc` is concrete in the closure, a `Trace` or `nothing`, so
-# the record branch inside `_drain!` folds where there is nothing to record.
+# Design: §11.4, §11.5, D-202, D-260.
+# The dynamic call that builds a thunk captures `table`, `writer` and `trc`
+# concretely, so a drain allocates nothing and its record branch folds. Only
+# `_install_writers!` compiles one, recompiling all when the indices move.
 _drain_thunk(table, writer::Writer, trc, writer_index::Int) =
     () -> _drain!(table, writer, trc, writer_index)
 
-# The thunk a plane and a fresh entry hold before a door or a roster change
-# compiles one (D-261): nothing drains before boundary zero has run, so a call
-# here is a lifecycle invariant broken, not a device's fault.
+# Design: D-261.
 _no_drain() = throw(InternalInvariant("drain thunk called before a door compiled it"))
 
-"""
-The data plane's mutable holder: the roster in attachment order — which is the
-drain's application order — the harness writer and its drain thunk, the
-exclusivity index behind the `ClaimedFaceEntry` payload, and the id counter;
-the §11.3 freeze itself is `Control`'s `running` flag (control.jl), which
-`lifecycle` reads as `:running`.
-Mutable and abstractly typed deliberately: the harness writer's *type*
-changes at every roster change (its schema is recompiled), so it cannot be a
-`Simulation` type parameter, and everything here is stopped-sim configuration
-read behind function barriers.
-
-The harness writer owns a diagnostic cell and its
-account like any other (§11.8, D-200: it is a
-diagnostic writer, its staging diagnostics needing a single-writer home).
-Unlike the writer, the cell
-survives roster changes: its diagnostics are the harness's, whatever surface
-it speaks for. `run_tasks` is the run's device-id → `Task` registry, filled
-at spawn and emptied at run end, which is what lets `publish!` read
-`task_state` off the handles the loop owns (D-193). The emptying runs under
-`wake`'s lock, since the loop reads the registry as it publishes. A device
-absent from it reads `:done` inside a run and `:none` outside one — device
-tasks are run-scoped observables (§12.2, §12.4).
-
-The trace the drain writes into is the run's (§11.5, D-260) and the table it
-scatters into is the executor's: both are closed into every thunk rather than
-held on the plane. The plane compiles no thunk at construction (D-261): a door
-or a roster change compiles them, at `_install_writers!` alone, which takes
-the table and the run's trace as arguments, and `harness_drain` holds the
-`_no_drain` sentinel until the first does.
-
-The loop is a diagnostic writer too, so its cell and account are the plane's
-(§11.8, D-256), and `published` is §11.2's holder, read by `latest(sim)` and
-by every device handle.
-"""
+# Design: §11.2, §11.3, §11.5, §11.8, §12.2, §12.4, D-193, D-200, D-256, D-260,
+# D-261.
+# Mutable and abstractly typed, since the harness writer's type changes at each
+# roster change. `run_tasks` empties under `wake`'s lock, as the loop reads it
+# when it publishes. The table and the trace stay off the plane (code_rules.md).
+"""The data plane's mutable holder of the roster, the writers and their diagnostic cells."""
 mutable struct DataPlane
     roster::Vector{RosterEntry}     # attachment order (§11.3): the drain applies in it
     harness::Writer                 # the derived-surface writer, recompiled at roster changes
@@ -344,15 +256,8 @@ function DataPlane(layout::Layout)
               Dict{Int,Task}(), ClaimIndex(), 1)
 end
 
-"""
-The claim, from its source (§11.3): computed — `is_greedy`, the unclaimed
-complement at this instant, disjoint from every incumbent by construction and
-never recomputed, which is what makes attachment order decisive — or
-returned, the enumeration called once, each face validated against the root
-face set (`AttachUnknownFace`: a mapping drifted onto a nonexistent face is a
-diagnosable anomaly, never a silent write). Duplicates within one enumeration
-collapse; the empty enumeration is the honest may-write-nothing degenerate.
-"""
+# Design: §11.3.
+"""Return the faces `b` claims, greedy or enumerated, throwing at an unknown face."""
 function _claim(plane::DataPlane, layout::Layout, b::AbstractBinding, device::String)
     face_set = Symbol[f for (f, _) in layout.root_inputs]
     is_greedy(b) && return Symbol[f for f in face_set if !haskey(plane.claimedby.incumbents, f)]
@@ -367,30 +272,12 @@ function _claim(plane::DataPlane, layout::Layout, b::AbstractBinding, device::St
     claim
 end
 
+# Design: §11.3, §11.4, §11.5, D-260, D-261, D-498.
+# All of it runs under the roster's lock, which the harness writer's `stage!`
+# takes too, so a concurrent stage lands wholly in the old cell or the new.
 """
-Recompute the exclusivity index and recompile the harness writer
-after a roster change (§11.3, §11.4): the harness surface is the unclaimed
-complement — the faces no rostered device speaks for — so it moves exactly
-when the roster does, and is as fixed within a run as any claim set. Being
-always present, the harness cell gets the compilation unasked.
-
-The whole of it runs under the roster's lock (D-498), which the harness
-writer's `stage!` holds too: a call staged from another task lands wholly
-before the change, in the cell taken below, or wholly after it, in the new
-writer's.
-
-The recompilation has one seam (§11.4): a pending harness batch staged before
-a stopped-sim `attach!` may hold the old shape, or may name a face the new
-claim covers. The batch is taken, reshaped through the new schema and
-re-staged — newly claimed faces discarded with `ClaimedFaceEntry` — so the run
-always starts with cells matching the run's schemas. At `detach!` the surface
-only broadens and every pending entry survives the reshape.
-
-The roster change is also where the trace's schema list grows (§11.5): the
-current writer set is appended and every drain thunk recompiled against its
-new index, which is what `_install_writers!` does at the tail here. The table
-the thunks scatter into and the trace they grow are the executor's and the
-current run's, passed in by `attach!` and `detach!` (D-260, D-261).
+Rebuild the exclusivity index and the harness writer after a roster change,
+recompiling the drain thunks over the executor's `table` and the run's `trc`.
 """
 function reclaim!(plane::DataPlane, layout::Layout, table, trc)
     index = plane.claimedby
@@ -416,9 +303,12 @@ function reclaim!(plane::DataPlane, layout::Layout, table, trc)
     nothing
 end
 
-# The run's writers in the drain's own order (§11.3, §11.4): each rostered
-# device in attachment order, then the harness writer. The tags are §11.8's
-# writer names, so a trace and a published status name a writer identically.
+# Design: §11.3, §11.4, §11.8.
+# The tags are the published writer names, so a trace and a status agree.
+"""
+Each writer's `tag => faces` schema in the drain's order, the rostered devices
+in attachment order and then the harness.
+"""
 function _writer_schemas(plane)
     schemas = Pair{String,Vector{Symbol}}[_who(e) => copy(_handle(e).writer.faces)
                                           for e in plane.roster]
@@ -426,26 +316,11 @@ function _writer_schemas(plane)
     schemas
 end
 
-"""
-The growth rule (§11.5), and the one site a drain thunk is compiled at: append
-the current writer set to the trace's schema list, name the appended range
-`live_writers`, and recompile every thunk with its writer's new index. The list
-grows *in place* (D-255) — a `Trace` a caller holds is a detached value, its
-own copy of the schemas, so the growth cannot reach it.
-
-Reached from four places, all of them stopped-sim: the three doors that build a
-run, `init!`, `restore!` and `replay!`, and `reclaim!`'s two callers, `attach!` and
-`detach!`. With no trace to write into, under the door's `trace = false` or at
-a roster change before the first door, whose placeholder run has no trace
-(D-261), nothing is appended and the indices are provisional. No drain runs
-before a door has, so nothing reads either.
-
-The appended range is a local (D-260): the thunks are compiled against it here
-and nothing reads it afterwards. `table` is the executor's and `trc` the run's
-trace, `nothing` under the switch, both taken as arguments (D-261) and closed
-over concretely — so the record branch inside `_drain!` folds away where there
-is nothing to record.
-"""
+# Design: §11.4, §11.5, D-255, D-260, D-261.
+# The list grows in place, since a `Trace` a caller holds is its own copy.
+# Without a trace the indices are provisional, and no drain reads them before
+# a door has run.
+"""Append the current writers to the trace's schema list and recompile every drain thunk."""
 function _install_writers!(plane, table, trc)
     writer_count = length(plane.roster) + 1
     live_writers = if trc === nothing
@@ -456,8 +331,6 @@ function _install_writers!(plane, table, trc)
         (schema_count + 1):(schema_count + writer_count)
     end
     for (i, entry) in enumerate(plane.roster)
-        # the entry is immutable and its thunk carries the index, so the
-        # recompilation replaces the entry itself (§11.4's stopped-sim compile)
         plane.roster[i] = RosterEntry(
             entry.dev, entry.id,
             _drain_thunk(table, _handle(entry).writer, trc, live_writers[i]),
