@@ -1536,8 +1536,9 @@ function diagnostics_kind_set()
               "or a `NaN` (§4.3)"
         @test message(IllegalPortType(path = "a/b", site = :port, name = :y, declared = Looped,
                                       reason = :recursive, position = "w.inner")) ==
-              "`a/b`: port `y` declares $(Looped), which holds `$(Looped)` at `w.inner`, a struct that " *
-              "holds a field of its own type, and a port value is isbits — use a static array of " *
+              "`a/b`: port `y` declares $(Looped), which holds `$(Looped)` at `w.inner`, a type that " *
+              "holds a field of its own type, or nests its own name more than 32 deep, and a port " *
+              "value is isbits — use a static array of " *
               "fixed capacity and a count, or an index in place of the nested value (§4.3)"
         # An abstract input entry is refused as a function type alone, named once.
         @test message(IllegalPortType(path = "a/b", site = :face, name = :f, declared = Function,

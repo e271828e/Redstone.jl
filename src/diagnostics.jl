@@ -967,7 +967,7 @@ message(d::StatelessWithoutOutputs) =
     "fields and the update law that drives them. Its leaf declarations are " *
     "$(_namelist(d.declarations)) (§8.2)"
 
-# Design: §4.3, §7.3, Appendix C, D-518, D-519.
+# Design: §4.3, §7.3, Appendix C, D-518, D-519, D-521.
 # In the order the walk tests them; `_port_type_cause` words each and its remedy.
 const PORT_TYPE_CAUSES = (:function, :symbol, :big_real, :mutable, :primitive, :not_concrete,
                           :recursive)
@@ -989,7 +989,8 @@ _port_type_cause(reason::Symbol) =
     reason === :not_concrete ?
         ("a type that is not concrete", "declare a concrete type, and carry an optional " *
          "value as a flag beside it or a `NaN` (§4.3)") :
-        ("a struct that holds a field of its own type", "use a static array of fixed " *
+        ("a type that holds a field of its own type, or nests its own name more than " *
+         "$MAX_NAME_OCCURRENCES deep", "use a static array of fixed " *
          "capacity and a count, or an index in place of the nested value (§4.3)")
 
 "The clause naming the type at fault, and the cause's remedy, as two strings."
