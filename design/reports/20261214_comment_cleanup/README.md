@@ -72,9 +72,8 @@ coordinator checks and commits.
    `dropped_reasons.md` under the file's name.
 6. **Close.** `comment_check.jl` prints `OK` over `src/`. The gate passes
    and the Documenter build is green, as `code_rules.md` and
-   `docstring_rules.md` rule 41 state them. Send `reference-signals` the tip
-   hash. Retire the `pending.md` bullet, and leave `dropped_reasons.md` for
-   the user's triage into the log.
+   `docstring_rules.md` rule 41 state them. Retire the `pending.md` bullet,
+   and leave `dropped_reasons.md` for the user's triage into the log.
 
 ## The staffing
 
@@ -120,14 +119,19 @@ item in `pending.md`. Its prototype is an uncommitted diff in the worktree
 `descriptor.json`, `diagnostics.jl`, `leaves.jl`, `library/discrete.jl`,
 `library/sources.jl`, `linearize.jl` and `readers.jl`.
 
-The arrangement, which it relayed as the user's ruling and the user
-confirmed here:
+The arrangement, as the user ruled it last:
 
-- The sweep takes every file, those eleven included.
-- That session rebases its patch onto the swept tip and resolves the comment
-  conflicts on its side. Comments it adds or touches follow the new rule.
-- It commits nothing to `src/` in the main tree until it has the tip hash of
-  the sweep's last `src/` commit. Sending that hash is step 6.
+- The bits-types patch lands first, with its review, and the sweep starts
+  from the tip that holds it. That session sends the tip hash.
+- The patch rebases its hunk in `assembly.jl` onto the swept version.
+  Comments it adds or touches follow the new rule, and it sweeps no other
+  comment.
+- The sweep then takes every file under `src/`, those eleven included, each
+  proven against the code the patch left.
+- Until the hash arrives, the sweep commits nothing to `src/` or to
+  `pending.md`, whose bullet for the sweep still says the patch rebases
+  onto the swept tip. The first commit after the hash corrects that
+  sentence.
 
 ## The pilot's record
 
