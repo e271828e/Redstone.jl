@@ -932,6 +932,7 @@ emitted(::Type{MaybeOffset{Float64}}) = MaybeOffset(1.0, nothing)
 emitted(::Type{WalkedAngle{Float64}}) = WalkedAngle(1.0)
 emitted(::Type{Scaler}) = Scaler(2.0)
 emitted(::Type{Chain}) = Chain()
+emitted(::Type{Wrap{T}}) where {T} = Wrap(T === Float64 ? 1.0 : emitted(T))
 emitted(::Type{Pinned{P}}) where {P} = emitted(P)
 struct Emits{P} <: AbstractComponent end
 x_init(::Emits) = nothing
@@ -1054,6 +1055,11 @@ function build_port_type_refusals()
               Set([("a", :port, :recursive, "next"), ("b", :face, :recursive, "next")])
         d = only(diagnostics(failure(() -> build(fed(Probed{Looped}(), :q)))))
         @test d.site === :face && d.reason === :recursive && d.position == "w.inner"
+        # A name past the cap is refused at its 33rd occurrence (D-521).
+        err = failure(() -> build(Group((; a = Emits{wrap_nest(33)}()))))
+        @test err isa DiagnosticError &&
+              [(typeof(d), d.site, d.reason, d.declared, d.position) for d in diagnostics(err)] ==
+              [(IllegalPortType, :port, :recursive, wrap_nest(33), join(fill("inner", 32), "."))]
 
         # A root input of any legal port type is admitted: a struct of reals and
         # an enum, and a parametric struct whose owner states its probe value,

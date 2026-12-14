@@ -90,30 +90,38 @@ function _refusal_cause(::Type{P}) where {P}
     nothing
 end
 
-# Design: §4.3, §7.3, D-507, D-518, D-519.
+# Design: §4.3, §7.3, D-507, D-518, D-519, D-521.
 """
     refused_position(P)
 
 The cause, dotted position and type of the first type in `P` no port admits, or `nothing`.
 """
-refused_position(::Type{P}) where {P} = _refused_position(P, "", ())
+refused_position(::Type{P}) where {P} = _refused_position(P, "", Any[])
 
 # An abstract input entry is a bound, refused only as a function type (D-078, D-519).
 _entry_refusal(site::Symbol, ::Type{P}) where {P} =
     site === :face && !isconcretetype(P) ? (P <: Function ? (:function, "", P) : nothing) :
     refused_position(P)
 
-# `enclosing` holds the structs the walk is inside of, so a type that recurs is
-# refused where it recurs rather than walked without end (D-519).
-function _refused_position(::Type{P}, prefix, enclosing::Tuple) where {P}
+# The most times one name occurs on the walk's path (§4.3, D-521).
+const MAX_NAME_OCCURRENCES = 32
+
+# `enclosing` holds the structs the walk is inside of, its ancestors alone, so a
+# type that repeats or a name past the cap is refused where it recurs (D-519, D-521).
+# Specialized on the type or the path, a type that grows as it recurs hangs inference.
+Base.@nospecializeinfer function _refused_position(@nospecialize(P), prefix, enclosing::Vector{Any})
     cause = _refusal_cause(P)
     cause === nothing || return (cause, prefix, P)
-    any(T -> T === P, enclosing) && return (:recursive, prefix, P)
+    (any(T -> T === P, enclosing) ||
+     count(T -> Base.typename(T) === Base.typename(P), enclosing) >= MAX_NAME_OCCURRENCES) &&
+        return (:recursive, prefix, P)
     _atom(P) && return nothing
+    push!(enclosing, P)
     for (step, field_type) in _named_parts(P)
-        found = _refused_position(field_type, _joined(prefix, step), (enclosing..., P))
-        found === nothing || return found
+        found = _refused_position(field_type, _joined(prefix, step), enclosing)
+        found === nothing || (pop!(enclosing); return found)
     end
+    pop!(enclosing)
     nothing
 end
 

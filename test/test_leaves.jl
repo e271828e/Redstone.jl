@@ -96,6 +96,17 @@ struct Looped
     w::Wrap{Looped}
     Looped() = new()
 end
+# Structs whose name recurs at another type: one that holds itself at another
+# parameter, and an isbits one holding a larger `Wrap` inside a `Wrap` (D-521).
+struct SelfAtInt{T}
+    x::T
+    s::SelfAtInt{Int}
+end
+struct WrapHolder
+    w::Wrap{SVector{3,Float64}}
+end
+# `Float64` inside `n` nested `Wrap`s.
+wrap_nest(n) = foldl((T, _) -> Wrap{T}, 1:n; init = Float64)
 
 # A mutable callable: a function type first, refused as such (D-518).
 mutable struct MutableScaler <: Function
@@ -270,6 +281,20 @@ function leaves_refusals()
         @test refused_position(Tuple{Float64,Chain}) == (:recursive, "[2].next", Chain)
         # A type met twice side by side is no recursion.
         @test refused_position(Tuple{Wrap{Float64},Wrap{Float64}}) === nothing
+        # A name is refused at its 33rd occurrence on the path, where no type
+        # repeats, and walks as any struct up to the 32nd (D-521).
+        @test refused_position(wrap_nest(33)) == (:recursive, join(fill("inner", 32), "."), Wrap{Float64})
+        @test refused_position(wrap_nest(32)) === nothing
+        @test refused_position(SelfAtInt{Float64}) == (:recursive, "s.s", SelfAtInt{Int})
+        # A nest that ends walks as any struct, its name recurring at a smaller
+        # type or a larger one, and keeps its own cause.
+        @test refused_position(Wrap{Wrap{Float64}}) === nothing
+        @test isbitstype(Wrap{WrapHolder}) && refused_position(Wrap{WrapHolder}) === nothing
+        @test refused_position(Wrap{Wrap{Vector{Float64}}}) == (:mutable, "inner.inner", Vector{Float64})
+        # The path holds a struct's ancestors alone, so 40 siblings of one name pass.
+        siblings = NamedTuple{Tuple(Symbol("w", i) for i in 1:40),
+                              Tuple{(Wrap{SVector{i,Float64}} for i in 1:40)...}}
+        @test isbitstype(siblings) && refused_position(siblings) === nothing
     end
 end
 
