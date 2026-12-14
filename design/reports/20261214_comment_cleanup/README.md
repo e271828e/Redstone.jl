@@ -49,10 +49,10 @@ All the user's, of 2026-12-14.
 The coordinator is the session that runs the sweep. Agents edit, the
 coordinator checks and commits.
 
-1. **Launch.** One high-tier agent per group below, each given the brief's
-   path and its roster and nothing else, as the pilot was. All run in the
-   main working tree on disjoint files and make no commit. Check first for
-   other sessions on the tree.
+1. **Launch.** One agent per group below, at the tier its row names, each
+   given the brief's path and its roster and nothing else, as the pilot was.
+   All run in the main working tree on disjoint files and make no commit.
+   Check first for other sessions on the tree.
 2. **Check each file as its agent reports.** Both commands of the brief's
    "The checks" print `OK`, and the package loads with
    `julia --startup-file=no --project=. -e 'using Redstone'`. The load
@@ -62,7 +62,10 @@ coordinator checks and commits.
    `git diff HEAD -- <file>` for a lost trap, by question 6 of the brief.
    This is the one failure no check sees. The coordinator did it for the
    pilot. For the fan-out a high-tier reviewer takes a few groups each and
-   returns the removed sentences it judges traps.
+   returns the removed sentences it judges traps. For a mid-tier group the
+   reviewer also reads the kept comments for a changed fact and a missed
+   false clause, and drafts each restored trap. The trial below lost three
+   traps and kept one false clause in a file of 1,067 lines.
 4. **Commit one file at a time**, explicit paths, one sentence, no trailer.
 5. **Collect the dropped reasons.** Each agent's hand-back lists the deleted
    sentences that gave an uncited design reason. Append them to
@@ -76,25 +79,30 @@ coordinator checks and commits.
 ## The staffing
 
 Grouped by line count, since an agent reads its files whole. The pilot's
-1,067 lines cost about 136,000 tokens and seven minutes.
+1,067 lines cost a high-tier agent about 136,000 tokens and seven minutes.
 
-| group | files | lines |
-| --- | --- | --- |
-| 1 | `sim.jl` | 3,092 |
-| 2 | `diagnostics.jl` | 2,880 |
-| 3 | `build.jl` | 1,769 |
-| 4 | `model.jl` | 1,537 |
-| 5 | `readers.jl` | 1,230 |
-| 6 | `declare.jl`, `leaves.jl` | 1,696 |
-| 7 | `structure.jl`, `table.jl` | 1,404 |
-| 8 | `conditions.jl`, `checkpoint.jl`, `control.jl` | 1,469 |
-| 9 | `trim.jl`, `linearize.jl` | 1,445 |
-| 10 | `dataplane.jl`, `roster.jl`, `bindings.jl`, `trace.jl` | 1,757 |
-| 11 | `devices.jl`, `deployment.jl` | 1,329 |
-| 12 | `show.jl`, `descriptor.jl`, `library.jl`, `precompile.jl`, `Redstone.jl` | 1,418 |
-| 13 | `executor.jl`, `frame.jl`, `stepper.jl` | 1,409 |
-| 14 | `library/controllers.jl`, `library/linear.jl` | 1,365 |
-| 15 | the other five files under `library/` | 1,699 |
+The tier follows the work, by the trial below. Where most of what is kept
+are traps, chosen and cut by judgment, the agent is high-tier. Where most of
+the work is moving citations and stripping prose under a tag above an API
+docstring, it is mid-tier, and the review restores what it loses.
+
+| group | files | lines | tier |
+| --- | --- | --- | --- |
+| 1 | `sim.jl` | 3,092 | high |
+| 2 | `diagnostics.jl` | 2,880 | mid |
+| 3 | `build.jl` | 1,769 | high |
+| 4 | `model.jl` | 1,537 | high |
+| 5 | `readers.jl` | 1,230 | high |
+| 6 | `declare.jl`, `leaves.jl` | 1,696 | high |
+| 7 | `structure.jl`, `table.jl` | 1,404 | high |
+| 8 | `conditions.jl`, `checkpoint.jl`, `control.jl` | 1,469 | high |
+| 9 | `trim.jl`, `linearize.jl` | 1,445 | high |
+| 10 | `dataplane.jl`, `roster.jl`, `bindings.jl`, `trace.jl` | 1,757 | high |
+| 11 | `devices.jl`, `deployment.jl` | 1,329 | high |
+| 12 | `show.jl`, `descriptor.jl`, `library.jl`, `precompile.jl`, `Redstone.jl` | 1,418 | high |
+| 13 | `executor.jl`, `frame.jl`, `stepper.jl` | 1,409 | high |
+| 14 | `library/controllers.jl`, `library/linear.jl` | 1,365 | mid |
+| 15 | the other five files under `library/` | 1,699 | mid |
 
 Group 1 is the one to watch for context. Its file is three times the
 pilot's.
@@ -149,3 +157,37 @@ The nine findings that amended the brief:
    comment at `_walk!` never stated the hazard.
 9. The spec describes `resolve_terminal` beside three public primitives and
    the API page omits it. The sweep treats it as unexported.
+
+## The mid-tier trial
+
+One mid-tier agent swept `src/assembly.jl` from its text before the pilot,
+in a scratch worktree at `970615cb`, with the brief as amended there and no
+sight of the pilot's result. Its file was compared with `b16026ac`.
+
+| | original | pilot, high-tier | trial, mid-tier |
+| --- | --- | --- | --- |
+| comment lines | 249 | 93 | 96 |
+| prose blocks at three lines | 13 | 3 | 5 |
+| prose blocks over three lines | 23 | 1 | 1 |
+| tokens, time | | 136,000, 7.4 min | 96,000, 3.3 min |
+
+Both checks printed `OK`, and the agent did not cut every block to the
+three-line limit. It lost three of the pilot's fifteen traps:
+
+- `_children`: a bare container field's own name is checked as an
+  identifier, since the rate declaration's sugar keys on it.
+- `check_store_form`: the presence tests in `structure.jl` read `(;)` as a
+  store, so they run only where this check passes.
+- `check_store_names`: a continuous state opens no field, and a value
+  `check_stores` refuses is not walked.
+
+It kept the false clause on `_walked_children`, "`_one_level`, the one
+caller", and reported no false comment, although the brief asks it to
+correct one. It wrote the description of `_elements` and `_element_keys` as
+a `#` comment, against the ruling that a description is a docstring, and
+gave `_passthrough_faces` a docstring of two sentences.
+
+It found one imprecision the pilot missed. `classify`'s docstring says it
+throws an error "naming what makes it unreadable", and it also throws
+`ClassMixed`. The sweep of `assembly.jl` is committed, so the fan-out's
+reviewer or the next edit of the file settles it.
