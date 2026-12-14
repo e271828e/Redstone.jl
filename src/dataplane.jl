@@ -1,53 +1,36 @@
-# The data plane (§11): staging cells with their frame-top drain — planes 1
-# and 2 of §11.1's replacement for the shared mutable model — the diagnostic
-# channel with the published framework status (§11.8, §13.2), snapshot
-# publication, plane 3, and the log riding behind it (§11.2). The cells'
-# owners — the roster's device entries and the harness writer beside them —
-# live in roster.jl, the device tasks that stage into them in devices.jl,
-# the trace the drain feeds in trace.jl. The pacer's frozen record is here
-# beside the status it rides in (§10.7); the pacer itself is control.jl's.
-#
-# This file holds the types and the pure mechanics; the `Simulation`-facing
-# surface — `stage!`, `drain!`, `publish!`, `latest` — lives in sim.jl, beside
-# the loop that calls it, and the channel's kinds are diagnostics.jl's, with
-# every other kind; `KINDS`, the closed set's one home, stays here.
+# The data plane (§10.7, §11, §11.1, §11.2, §11.8, §13.2). It holds the staging
+# cells and their drain, the diagnostic channel and the framework status, and
+# snapshot publication with the log. The cells' owners live in roster.jl, the
+# device tasks in devices.jl, the trace in trace.jl, the pacer in control.jl and
+# the kinds in diagnostics.jl. `stage!`, `drain!`, `publish!` and `latest` live
+# in sim.jl.
 
-"""
-The staging cell (§11.4): one atomic reference holding the pending batch — CAS
-merge on the writer's side, `atomicswap` at the drain. The batch rides boxed in
-a `Ref` so every handoff is one pointer-width atomic operation (§11.1) whatever
-the surface's size, and the CAS compares batch *identity*: a failed replace
-means the loaded batch was intercepted — drained, or merged past by another
-stager — and the retry re-reads exactly what is pending now. The failure case
-is precisely correct: an intercepted batch is already applied (or already
-carries the other stager's entries), and must not be re-staged.
-"""
+# Design: §11.1, §11.4.
+# The batch rides in a `Ref`, so each handoff is one pointer-width atomic
+# operation and the CAS compares identity. A failed replace means the batch was
+# intercepted, so the retry re-reads and never re-stages it.
+"""The staging cell, one atomic reference to a writer's pending batch."""
 mutable struct StagingCell{B}
     @atomic pending::Union{Nothing,Base.RefValue{B}}
 end
 
 # --- the diagnostic channel (§11.8, §13.2, Appendix C) -------------------------
 
-"""
-The closed set's one home (§11.8, Appendix C): the union below is built from
-it, `KindCounts` keeps one field per member in its order and `_kind` one
-method, both written by hand, and a renderer walks it to name a kind no
-retained value carries.
-"""
+# Design: §11.8, Appendix C.
+# `KindCounts` keeps a field per member in this order and `_kind` a method per
+# member, both written by hand.
+"""The closed set of kinds the diagnostic channel carries."""
 const KINDS = (MalformedDatum, OutOfClaimEntry, ClaimedFaceEntry, EntryTypeMismatch,
                ChatteringBudget, FiringBudget, StepFloor, DebtReanchor, UnboundedRun, ThreadBudget,
                DeviceCrash, DeviceJoinTimeout, ReplayDiscardedStaging, EmptyGreedyClaim)
 
-"The closed set as a union: what a ring holds, and what `report_cell!` admits."
+"""The closed set as a union, what a ring holds and `report_cell!` admits."""
 const DiagValue = Union{KINDS...}
 
-"""
-The per-kind counter record (§11.8): a **fixed-shape isbits record, never a
-`Dict`** — licensed by the closed kind set, which makes the counter layout a
-type rather than a lookup. One field per kind, in `KINDS`'s order; the same
-shape serves a batch's suppressed counts and the loop's cumulative totals, and
-`+` is the fold between them.
-"""
+# Design: §11.8.
+# A fixed-shape isbits record, never a `Dict`, with a field per kind in
+# `KINDS`'s order.
+"""The per-kind counts, of a batch's suppressed diagnostics or of a loop's totals."""
 struct KindCounts
     malformed::Int
     out_of_claim::Int
@@ -66,8 +49,7 @@ struct KindCounts
 end
 KindCounts() = KindCounts(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
-# A kind's `KindCounts` field, defined on the type so a renderer names a kind
-# no retained value carries; an occurrence forwards to its type.
+# Defined on the type, so a renderer names a kind no retained value carries.
 _kind(::Type{MalformedDatum})   = :malformed  # COV_EXCL_LINE
 _kind(::Type{OutOfClaimEntry})  = :out_of_claim  # COV_EXCL_LINE
 _kind(::Type{ClaimedFaceEntry}) = :claimed_face  # COV_EXCL_LINE
@@ -90,55 +72,39 @@ Base.:+(a::KindCounts, b::KindCounts) =
     KindCounts((getfield(a, f) + getfield(b, f) for f in fieldnames(KindCounts))...)
 _total(counts::KindCounts) = sum(f -> getfield(counts, f), fieldnames(KindCounts))
 
-"The ring's capacity (§11.8): the channel's normative bound, which *is* the rate limit."
+# Design: §11.8.
+"""The ring's capacity, which is the channel's rate limit."""
 const DIAG_RING = 16
 
+# Design: §11.8.
+# Immutable, since the CAS handoff needs value semantics. An append builds a new
+# batch, and a drained batch is never written again.
 """
-One frame's bounded accumulation (§11.8): a small ring of diagnostic values,
-capacity `DIAG_RING`, plus the per-kind counts of what the ring could not
-hold. The drop policy is earliest-in-frame retained, excess becomes counts:
-the first occurrences are the ones with diagnostic content, the hundredth is
-noise the count already reports. Immutable, because the CAS handoff below
-needs value semantics: an append builds a new batch, and a drained batch is
-frozen — never written again — with the writer allocating afresh at its next
-emission, on its own task (§11.8's GC-over-reuse trade).
+One frame's ring of diagnostics, at most `DIAG_RING`, and the per-kind counts
+of what the ring could not hold.
 """
 struct DiagBatch
     ring::Vector{DiagValue}
     suppressed::KindCounts
 end
 
-"The shared empty sentinel (§11.8): what the drain swaps *in*, and what a quiet frame gets back."
+# Design: §11.8.
+"""The shared empty batch the drain swaps in, and a quiet frame gets back."""
 const EMPTY_DIAG = DiagBatch(DiagValue[], KindCounts())
 
-"""
-The diagnostic cell (§11.8): one per writer — each rostered device's, the
-harness writer's, the loop's own — single-writer, the same ownership
-argument as the staging cells: no locking, no arbitration, no new primitive.
-A `Model` owns one more, its frame's, which the drain folds into the loop's
-account (D-317).
-The CAS mirrors `stage_batch!`'s: a failed replace means the loaded batch was
-intercepted by the drain, and the retry re-reads what is pending now — the
-intercepted entries are already taken, and the entry in hand merges against
-the fresh (sentinel) state.
-
-The liveness heartbeat rides in the same cell (§11.8, §12.2), as the atomic
-timestamp the device task stores on every loop pass from inside the handle
-primitives and the loop acquire-loads where it publishes. It is a field,
-always present, never a diagnostic kind, and never reset after `attach!`.
-Its initial `0.0` makes a cell that has not beaten since attach read stale
-against the §12.2 threshold from the first frame, a failed `init!`'s
-included, with no marking machinery (§12.4, D-138).
-"""
+# Design: §11.8, §12.2, §12.4, D-138, D-317.
+# Single-writer, so it takes no lock. The heartbeat is never reset after
+# `attach!`, and its initial `0.0` reads stale until the first beat.
+"""One writer's diagnostic cell, its pending batch beside its heartbeat."""
 mutable struct DiagCell
     @atomic batch::DiagBatch
     @atomic heartbeat::Float64
 end
 DiagCell(batch::DiagBatch) = DiagCell(batch, 0.0)
 
-# The writer's side (§11.8), on the writer's own task: append under the bound,
-# or count past it by kind. Reached through `report!(handle, …)` (devices.jl)
-# and from the framework's own emission sites.
+# Design: §11.8.
+# A CAS, since the drain swaps the batch out from another task. A failed
+# replace means the batch was taken, so the retry appends to the fresh one.
 function report_cell!(cell::DiagCell, occurrence::DiagValue)
     while true
         current = @atomic cell.batch
@@ -150,31 +116,24 @@ function report_cell!(cell::DiagCell, occurrence::DiagValue)
     end
 end
 
-# The indivisible take (§11.8): one `atomicswap` per cell at frame top, at the
-# same point and under the same argument as the staging drain. A quiet frame
-# swaps the sentinel in and gets the sentinel back — no allocation, and no
-# load-only code path that goes untested on healthy runs.
+# Design: §11.8.
+# Always a swap, never a load first, so no load-only path goes untested on
+# healthy runs. A quiet frame allocates nothing.
 _take!(cell::DiagCell) = @atomicswap cell.batch = EMPTY_DIAG
 
-# The heartbeat's two sides (§11.8, §12.2): the store from inside the handle
-# primitives, the acquire-load where the loop publishes.
+# Design: §11.8, §12.2.
+# Called by every handle primitive a loop pass touches (see `running`).
 _beat!(cell::DiagCell) = (@atomic :release cell.heartbeat = time(); nothing)
 _heartbeat(cell::DiagCell) = @atomic :acquire cell.heartbeat
 
-"The shared empty delta (§11.8): a quiet writer's `recent`, one object for all of them."
+# Design: §11.8.
+"""The shared empty delta, one object for every quiet writer's `recent`."""
 const EMPTY_RECENT = DiagValue[]
 
-"""
-The loop's private account for one writer (§11.8): everything on the loop's
-side of the cell, owned by the loop task alone. `recent` and `suppressed` are
-the pending delta — what the frame-top drain took and no snapshot has carried
-yet; the first publication after the drain takes them, so a reader at any
-cadence sees each occurrence exactly once in `recent`. `totals` is the
-cumulative per-kind record since the door that opened the run, and *copied*
-into every status (`KindCounts` being isbits, the read is the copy): delta plus
-total is what makes the status legible at any reading cadence — nothing is lost
-by not looking.
-"""
+# Design: §11.8.
+# The first publication after a drain takes `recent` and `suppressed`, so a
+# reader at any cadence sees each occurrence once.
+"""The loop's private account of one writer, its pending delta and its totals."""
 mutable struct WriterAccount
     recent::Vector{DiagValue}
     suppressed::KindCounts
@@ -189,10 +148,7 @@ function _reset!(account::WriterAccount)
     nothing
 end
 
-# The frame-top fold (§11.8): the indivisible take, then — the batch
-# exclusively the loop's — retained values into the pending delta and every
-# occurrence, retained and suppressed alike, into the totals. The quiet path
-# is the sentinel coming back: no allocation, nothing touched.
+# Design: §11.8.
 function _fold!(account::WriterAccount, cell::DiagCell)
     batch = _take!(cell)
     batch === EMPTY_DIAG && return nothing
@@ -208,13 +164,6 @@ function _fold!(account::WriterAccount, cell::DiagCell)
 end
 
 # Design: §11.8, §12.2, Appendix B, D-193.
-# `recent` is the ring the frame's drain took, at most `DIAG_RING` entries.
-# `totals` is monotone between resets, so log decimation loses *which*
-# boundary an occurrence fell on, never *how many*. `task_state` is read off the
-# run's `Task` handle at publication (D-193); `:done` without a live task covers
-# a failed `init!`. The records render inside their
-# `FrameworkStatus`'s `show` (show.jl), each kind in full up to `STATUS_MAXLOG`
-# cumulative occurrences and count-only past it (§11.8).
 """
     WriterStatus
 
@@ -261,29 +210,17 @@ struct WriterStatus
     task_state::Union{Nothing,Symbol}
 end
 
-"""
-One writer's share of the tail residue (§11.8, D-203): what the run's-end
-sweep took past the final frame top — the final ring, at most `DIAG_RING`
-entries per diagnostic cell the sweep takes, of which the loop's record folds
-two (D-317), and the per-kind counts the ring refused. A quiet writer
-contributes no record.
-"""
+# Design: §11.8, D-203, D-317.
+"""One writer's share of the tail residue, its final ring and the counts it refused."""
 struct ResidueRecord
     writer::String
     recent::Vector{DiagValue}
     suppressed::KindCounts
 end
 
-"""
-The pacer's record in the published framework status (§10.7, D-269): `pace`,
-the pace the loop's frames run under (`Inf` where no frame waits); `debt`
-and `peak_debt` in seconds; `overruns`, the frames that exceeded their
-budget; `reanchors`, every re-anchor after the run's first, and `forgiven`,
-the seconds of debt they cleared; `waits` and `waited`, the frames that
-waited and their total wall time. Isbits, so the copy is the read, as
-`KindCounts`. `step!` and boundary zero carry no pacer, and their record
-reads `Inf` and zeros. The copy off a live `Pacer` is control.jl's.
-"""
+# Design: §10.7, D-269.
+# Isbits, so the copy is the read. The copy off a live `Pacer` is control.jl's.
+"""The pacer's record in the published framework status, in seconds where timed."""
 struct PacerStatus
     pace::Float64
     debt::Float64
@@ -296,28 +233,20 @@ struct PacerStatus
 end
 PacerStatus(::Nothing) = PacerStatus(Inf, 0.0, 0.0, 0, 0, 0.0, 0, 0.0)
 
-"""
-The published framework status (§11.8, §11.2): a concrete frozen value, never
-a window onto live bookkeeping — per-writer records in the drain's own order,
-each rostered device in attachment order, then the harness writer, then the
-loop itself, and beside them the pacer's record (§10.7). Built fresh in
-`publish!` and frozen into the snapshot; the binding rule holds because
-everything here is either immutable, a copy, or a vector the account has
-released.
-"""
+# Design: §10.7, §11.2, §11.8.
+# Everything it holds is immutable, a copy or a vector the account has
+# released, so nothing published is written again.
+"""The published framework status, a record per writer in drain order and the pacer's."""
 struct FrameworkStatus
     writers::Vector{WriterStatus}
     pacer::PacerStatus
 end
 
-"§12.2's staleness threshold, in seconds of wall clock: advisory, a display rule, never a kill trigger."
+# Design: §12.2.
+"""The staleness threshold, in seconds of wall clock."""
 const STALE_S = 2.0
 
-# Design: §12.2. The never-heartbeated cell holds `0.0`, which reads stale at
-# any wall-clock `now`.
-# The heartbeat is the liveness read. A starved, blocked or crashed device shows
-# as a stale heartbeat with a name on it, not as physics that froze for no
-# visible reason.
+# Design: §12.2.
 """
     stale(record::WriterStatus; now::Float64 = time()) -> Bool
 
@@ -346,34 +275,19 @@ stale(record::WriterStatus; now::Float64 = time()) =
 # The wrapper catches every non-interrupt throw, so a device task never fails.
 _task_state(task::Task) = istaskdone(task) ? :done : :running
 
-"""
-The batch (§11.4, D-202): a pair of positional tuples over one writer's
-surface — a values tuple, concretely typed `Tuple{T₁, …, Tₙ}`, and a parallel
-`Bool` touched-mask. A set mask position means *staged this time*; a clear one
-means *not touched*, never "reset" — its value is the placeholder the writer
-was compiled with, dead behind the mask guard. The concrete layout is the
-point (D-202): a `Union{Nothing,Tᵢ}` carrier reads more directly, but tuple
-covariance makes each touched-face combination its own concrete type, and the
-frame-top scatter would specialize per pattern — mid-run compilation and a
-boxed dispatch where the drain promises pure application.
-"""
+# Design: §11.4, D-202.
+# Never a tuple of `Union{Nothing,Tᵢ}`, whose touched-face patterns would each
+# be a concrete type and make the drain's scatter specialize per pattern.
+"""One writer's staged values and their touched mask, as two positional tuples."""
 struct Batch{V<:Tuple,M<:Tuple}
     staged::V                  # position → the staged (or placeholder) value
     mask::M                  # position → touched this time (NTuple{n,Bool})
 end
 
+# Design: §11.3, §11.4, D-202.
 """
-The compiled writer (§11.4): one write surface's staged representation, fixed
-at a stopped-sim point — a device's compiled at attach against its claim set,
-the harness writer's at deployment binding and at every roster change
-against its *derived* surface, the unclaimed complement (§11.3). The batch is
-the values-plus-mask pair above (D-202), isbits with one concrete layout per
-writer. The face-name → position schema, the root-input types, the per-position
-cell addresses — the compiled scatter's data — and the blank batch the shim
-starts from (placeholders drawn from the layout's probe values, mask all clear)
-live here beside the staging cell they describe; a roster entry carries one of
-these per device (roster.jl), and the harness writer carries the one whose
-shape the framework derives rather than receives.
+One write surface compiled at a stopped-sim point, its schema, types, addresses
+and blank batch beside its staging cell.
 """
 struct Writer{B<:Batch,A<:Tuple}
     faces::Vector{Symbol}    # position → face name: the schema
@@ -395,61 +309,28 @@ function Writer(layout::Layout, faces::Vector{Symbol})
                                         StagingCell{typeof(blank)}(nothing))
 end
 
-"""
-The exclusivity index (§11.3): face → the device that claims it, beside the
-roster's lock (D-498). The lock guards what a roster change derives, this
-table and the harness writer compiled over its complement. `reclaim!`
-(roster.jl) holds it while it rewrites both, and the harness writer's `stage!`
-(sim.jl) holds it from reading the writer to merging its batch, so a staged
-call sees the two wholly before or wholly after a roster change. A device's
-writer is its own and never recompiled, so its staging takes no lock, and
-its reads of the table take it one lookup at a time, through `face_incumbent`.
-The loop never takes it. The plane and every handle share the one index.
-"""
+# Design: §11.3, D-498.
+# `reclaim!` holds it to rewrite this table and the harness writer, and the
+# harness `stage!` from reading the writer to merging (see `reclaim!`). Device
+# staging takes it per lookup, through `face_incumbent`. The loop never does.
+"""The exclusivity index from face to claiming device, beside the roster's lock."""
 struct ClaimIndex
     lock::ReentrantLock
     incumbents::Dict{Symbol,String}
 end
 ClaimIndex() = ClaimIndex(ReentrantLock(), Dict{Symbol,String}())
 
-# One face's incumbent, or `nothing`, read under the roster's lock.
+"""One face's incumbent, or `nothing`."""
 face_incumbent(index::ClaimIndex, face::Symbol) =
     @lock index.lock get(index.incumbents, face, nothing)
 
+# Design: §11.3, §11.4, §11.8, §14.3, Appendix C, D-044, D-492, D-494, D-498.
+# `device` is `nothing` for the harness writer, which alone reads `layout`. Its
+# caller holds the roster's lock, so a root input off its surface has an
+# incumbent in the index.
 """
-§11.4's shim, run at staging on the writer's own side: the author's face ⇒
-value pairs become a batch — name → position, convert to the root input's declared
-type, set the mask. Every diagnostic site follows the compilation here, to
-staging: face validity, surface membership and value convertibility are all
-static facts of the run, so each entry's fate is decided here, once. A
-device's findings are recorded and the rest of its batch stands: a face with no
-position in the schema is discarded under `OutOfClaimEntry` and an
-unconvertible value under `EntryTypeMismatch`. Nothing remains at the drain.
-The findings are written into the writer's own cell (§11.8) on the staging
-task, surfacing in the status at the next frame top's drain; a batch staged
-while stopped waits in the cell exactly as its entries wait in the staging
-cell.
-
-The harness writer's caller stands at the faulty line, so the two findings
-that are facts of the build, a face that names none of the root inputs and a
-value that does not convert to its root input's declared type, are refused
-there as `ArgumentInvalid` — the two checks of a condition's `u` entry
-(§14.3, D-492). A root input off the surface has its value checked before the roster
-is read (D-494). The refusals are collected over the call and thrown together,
-and nothing of the call is staged or recorded. A face a rostered claim covers
-is a fact of the roster: with a value that converts, it is discarded under
-`ClaimedFaceEntry`, naming the incumbent and carrying the value as written,
-and the rest of the batch stands (D-044).
-
-The out-of-schema kind discriminates by writer (§11.3, Appendix C). The
-harness writer's caller holds the roster's lock (D-498), so a root input off
-its surface has an incumbent in the index. `claimed_by` is the exclusivity
-index the roster maintains;
-`device` identifies a device writer and `nothing` the harness; `layout`, the
-one the writers are compiled from, is read for the harness alone, for the root
-inputs and the declared type of a face off the surface; `site` distinguishes
-ordinary staging from an attach's renormalization in the `ClaimedFaceEntry`
-payload. Returns `nothing` for a batch with no surviving entry.
+Return `entries` as a `Batch`, or `nothing` with no entry left, throwing every
+`ArgumentInvalid` together before it reports the other findings into `cell`.
 """
 function _normalize(writer::Writer, entries, claimed_by::ClaimIndex,
                     cell::DiagCell; device::Union{Nothing,String} = nothing,
@@ -497,11 +378,8 @@ function _normalize(writer::Writer, entries, claimed_by::ClaimIndex,
     Batch(convert(typeof(writer.blank.staged), (staged...,)), (mask...,))
 end
 
-# The one coalescing policy (§11.4): merge, newest wins per face. Untouched
-# faces survive; re-staged faces take the newest level — the per-face ZOH.
-# Positional and mask-driven, unrolled by generation: both arguments share the
-# writer's one concrete batch type, and the unroll leans on no small-tuple
-# heuristic, so width does not degrade it (D-202).
+# Design: §11.4, D-202.
+# Generated, so width never degrades the unroll (code_rules.md, "Source").
 @generated function _merge(held::Batch{V,M}, incoming::Batch{V,M}) where {V,M}
     value_exprs = [:(incoming.mask[$i] ? incoming.staged[$i] : held.staged[$i])
                    for i in 1:fieldcount(M)]
@@ -509,7 +387,7 @@ end
     :(Batch{V,M}(($(value_exprs...),), ($(mask_exprs...),)))
 end
 
-# The CAS merge loop (§11.4), on the writer's task.
+# Design: §11.4.
 function stage_batch!(writer::Writer{B}, batch::B) where {B}
     cell = writer.cell
     while true
@@ -520,10 +398,7 @@ function stage_batch!(writer::Writer{B}, batch::B) where {B}
     end
 end
 
-# The drain's application (§11.4): the compiled scatter, position → the root
-# input's cell, statically typed, masked-off positions skipped — pure
-# application, no checks. One specialization per writer, compiled at the
-# stopped-sim point that compiled the writer, whatever the batch touches (D-202).
+# Design: §11.4, D-202.
 @generated function _apply!(table, addrs::Tuple, batch::Batch)
     statements = [:(batch.mask[$i] && scatter_cell!(table, addrs[$i], batch.staged[$i]))
                   for i in 1:fieldcount(fieldtype(batch, :mask))]
@@ -533,14 +408,9 @@ end
     end
 end
 
-# One cell's drain (§11.4): the indivisible take by `atomicswap`, then the
-# compiled scatter. Reached at frame top through the stopped-sim-compiled
-# thunks (roster.jl's `_drain_thunk`), inside which every argument is
-# concrete. The trace's conversion rides here (§11.5): the drained tuple is
-# the *coalesced* truth, so the record is taken at the drain and nowhere
-# earlier, against the writer's own schema index — closed into the thunk with
-# the run's trace (trace.jl, `trc` untyped for include order alone). Under the
-# kill switch that capture is `nothing` and the branch below folds (D-260).
+# Design: §11.4, §11.5, D-260.
+# The trace records here and nowhere earlier, since only the drained batch is
+# the coalesced truth. `trc` is untyped for include order alone.
 function _drain!(table, writer::Writer, trc, writer_index::Int)
     taken = @atomicswap writer.cell.pending = nothing
     taken === nothing && return false
@@ -552,17 +422,9 @@ end
 
 # --- publication (§11.2) -------------------------------------------------------
 
-# Design: §11.2, §11.8, §12.3, Appendix B.
-# The counter-home rule: the index rides *in* the snapshot, so any holder of
-# one — the log, a post-run inspector — indexes it without consulting the loop.
-# The framework status is the per-writer diagnostic account, frozen. Built in
-# private memory by copying the table's blocks, then handed out through one
-# release-store; nothing a published snapshot holds of its own is ever written
-# again, which is what makes the read of its table lock-free. A read by hand
-# also resolves against the build it holds, whose activation lookup takes the
-# build's lock; the nominal activation it reads was settled by the build and
-# never changes (D-489). The state stores (`x`, `s`, `m`) are deliberately not
-# carried (§11.2).
+# Design: §11.2, §11.8, §12.3, Appendix B, D-489.
+# A read by hand resolves against `build`, whose activation lookup takes the
+# build's lock. The nominal activation it reads never changes.
 """
     Snapshot
 
@@ -603,8 +465,6 @@ struct Snapshot{S<:SignalTable}
 end
 
 # Design: §11.2, §14.4, D-437, D-440, D-488, D-489, D-511, D-516.
-# The snapshot holds the build it was published from, so its reads resolve
-# exactly as on the live table, an input's name read at its feeder included (D-489).
 """
     signal(snapshot::Snapshot, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) -> Any
 
@@ -642,11 +502,7 @@ signal(snapshot::Snapshot, path::String, name::Union{Nothing,Symbol,AbstractStri
     gather_cell(snapshot.table, signal_addr(snapshot.build, activation(snapshot.build, Float64).layout, path, name))
 
 # Design: §11.2, §14.4, §14.10, D-406, D-488, D-490.
-# A snapshot is a table source, so the resolution is `_resolve_entries`' for
-# `:table` and refuses a store selector (D-406). The read walks each address as
-# data over the snapshot's table and compiles no `Reader` (D-488). A tap set is
-# its three read sets gathered in turn, the method linearize.jl's, where `Taps`
-# is defined; its `x` list's store selectors are refused here as anywhere.
+# The `Taps` method lives in linearize.jl, where `Taps` is defined.
 """
     gather(snapshot::Snapshot, selector) -> Any
     gather(snapshot::Snapshot, read_set::Reads) -> NamedTuple
@@ -677,53 +533,27 @@ gather(snapshot::Snapshot, @nospecialize(read_set::Reads)) =
     gather_read_set(read_set, snapshot.build, Float64, :table, snapshot.table)
 gather(::Snapshot, @nospecialize(other)) = _not_a_read_set(other)
 
-# A compiled read set's gather over a snapshot's table (§11.2, §14.4): a
-# binding's reads, compiled at attach for a table source, run per snapshot on
-# the device's task. Here rather than in readers.jl for include order alone.
+# Design: §11.2, §14.4.
+# Here rather than in readers.jl for include order alone.
+"""The labeled `NamedTuple` a binding's compiled `reader` gathers from `snapshot`."""
 @inline gather_reads(reader::Reader{Float64,L}, snapshot::Snapshot) where {L} =
     NamedTuple{L}(_read_entries(reader.entries, snapshot.table))
 
-"""
-§11.2's `@atomic latest` reference in a mutable object of its own. The plane is
-a mutable struct whose other fields the loop and the service calls rewrite
-non-atomically, so the one published reference lives apart from them: the
-wait-free exchange shares no struct with loop-owned mutable state, and a
-handle's `latest` is one load off a small object. Release-store at publication,
-acquire-load at `latest(sim)`, wait-free in both directions: a wedged reader
-cannot delay publication, and the loop cannot tear a reader's view.
-"""
+# Design: §11.2.
+# Its own object, apart from the plane's non-atomic fields, so the wait-free
+# exchange shares no struct with loop-owned mutable state.
+"""The `@atomic latest` snapshot reference, release-stored at publication."""
 mutable struct Published
     @atomic latest::Union{Nothing,Snapshot}
 end
 
 # --- the log (§11.2) -----------------------------------------------------------
 
-"""
-The log (§11.2): logging dissolves into publication. What is retained are the
-published snapshots themselves — the same objects, zero extra copies (D-023
-rejected preallocated buffers; unlogged snapshots die young) — under three
-policies the door that builds the run takes (D-261): the plain switch, the keep-every-kth
-stride `log_every`, and the retention bound `log_max` (`Inf` stored as
-`typemax(Int)`). Normative are the guarantees, not the mechanism below: the
-bound is respected *continuously*, the retained count never exceeding
-`log_max`; coverage is global at the effective stride `log_every · 2^k` after
-`k` generations; and the two endpoints are kept unconditionally.
-
-The endpoints ride outside the bounded middle — two extra references, never
-counted against it. `first` is the run's first publication, the boundary-zero
-snapshot under `init!` (§14.5) and the restored one under `restore!` and
-`replay!` (D-274); `last` is the latest published boundary — which at any
-stopped moment is the tail's final snapshot, published before the sticky
-status was set (§12.4), the terminal snapshot the spec retains unconditionally.
-
-The middle re-decimates progressively (D-137: a rolling window was rejected —
-what coarsens is density, never extent), amortized: `snaps` holds one
-generation's retained snapshots, `nothing` marking a released slot until the
-once-per-generation compaction. The arithmetic rests on one invariant — at
-each generation's start the compacted vector holds the boundaries at ordinals
-`stride · (1..log_max)` past `first`'s, index by index — so the entries the
-doubled stride abandons are exactly the odd indices, and `cursor` walks them.
-"""
+# Design: §11.2, §12.4, §14.5, D-023, D-137, D-261, D-274.
+# At each generation's start `snaps` holds the ordinals `stride·(1..log_max)`
+# past `first`'s, index by index, so the doubled stride abandons exactly the
+# odd indices, which `cursor` walks. An unbounded `log_max` is `typemax(Int)`.
+"""The run's log, two endpoints beside a bounded middle that re-decimates by generation."""
 mutable struct SnapshotLog
     enabled::Bool
     log_max::Int                    # what bounds `live`, never the endpoints
@@ -735,26 +565,17 @@ mutable struct SnapshotLog
     cursor::Int                     # the thinning cursor over odd indices; 0 = inactive
 end
 
-# A finite bound hints the middle's capacity, so regrowth is a non-event (§9.8,
-# §11.2). `init!` knows no duration (D-255), so the bound alone sets the hint;
-# a disabled or unbounded log gets none.
+# Design: §9.8, §11.2, D-255.
 function SnapshotLog(enabled::Bool, log_every::Int, log_max::Int)
     snaps = Union{Nothing,Snapshot}[]
     enabled && log_max != typemax(Int) && sizehint!(snaps, log_max)
     SnapshotLog(enabled, log_max, log_every, nothing, nothing, snaps, 0, 0)
 end
 
-"""
-One published boundary enters the log (§11.2), on the loop task, right behind
-the release-store: the run's first publication lands in `first`, a stride
-multiple of the ordinals past it is retained into the middle, and every
-snapshot re-points `last` — one field store, which is all the terminal endpoint
-costs. Off, the switch retains nothing at all: retention is what it gates,
-publication being upstream of it. The snapshot is the box `latest` holds,
-taken unspecialized, so every store here reuses publication's one allocation
-(§9.8). Its concrete type rides beside it and keeps the two `boundary` reads
-static, since a dynamic read boxes an `Int` past 511.
-"""
+# Design: §9.8, §11.2.
+# `snapshot` is taken unspecialized, so each store reuses publication's one box.
+# `snapshot_type` keeps the `boundary` reads static, since a dynamic read boxes
+# an `Int` past 511.
 function log!(snapshot_log::SnapshotLog, @nospecialize(snapshot::Snapshot),
               snapshot_type::Type{<:Snapshot})
     snapshot_log.enabled || return nothing
@@ -772,15 +593,10 @@ function log!(snapshot_log::SnapshotLog, @nospecialize(snapshot::Snapshot),
     nothing
 end
 
-# One retained append (§11.2, D-137), the amortized re-decimation in full. At
-# the fill point — middle at `log_max`, no thinning under way — the stride doubles
-# *immediately*, and the candidate in hand re-tests against it, half the old
-# stride's multiples being no longer retained; the appends that follow continue
-# the surviving even multiples seamlessly. While thinning is active each
-# retained append first releases one predecessor at the cursor, so the bound
-# holds continuously and a generation's thinning completes exactly when its
-# refill does; compaction then runs, once per generation, restoring the
-# index-by-ordinal invariant for the next fill.
+# Design: §11.2, D-137.
+# At the fill point the stride doubles at once and the candidate re-tests
+# against it. Each append while thinning releases one predecessor, so the bound
+# holds continuously, and compaction restores the invariant (see `SnapshotLog`).
 function _retain!(snapshot_log::SnapshotLog, @nospecialize(snapshot::Snapshot), ordinal::Int)
     if snapshot_log.cursor == 0 && snapshot_log.live == snapshot_log.log_max
         snapshot_log.stride *= 2
