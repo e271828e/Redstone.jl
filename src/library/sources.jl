@@ -4,7 +4,6 @@
 # --- the constant (§13.7, D-312) -----------------------------------------------
 
 # Design: §4.3, §11.3, §13.7, D-437, D-518.
-# A constant is never seeded, which is why it carries zero partials.
 """
     Constant(value) -> Constant
 
@@ -38,8 +37,6 @@ y_state(c::Constant, _) = c.value
 # --- the time source (§13.7, D-313) ---------------------------------------------
 
 # Design: §11.3, D-312, D-437.
-# The output depends on neither state nor an input that follows the scalar,
-# which is why it carries zero partials.
 """
     Source{V}(f) -> Source{V}
     Source(f) -> Source{Float64}
@@ -75,13 +72,6 @@ y_state(c::Source, (; t)) = c.f(ForwardDiff.value(t))
 # --- the step (§2.3, §10.4, D-313) ----------------------------------------------
 
 # Design: §2.3, §10.6, D-179, D-312, D-437, D-438.
-# `L` is the `localized` keyword as a type parameter.
-# Localized, the guard is the sign form `t - t_step`. Non-localized, it is the
-# `Bool` `t ≥ t_step`. The policy is the type parameter `L` rather than a
-# field because the build reads it off the guard's return type.
-# The field `m` is written `fired` in the code. The value depends on neither
-# state nor an input that follows the scalar. Boundary zero sets every prior to
-# not-holding, which is why a `t_step` at or before `t₀` fires there.
 """
     Step(; t_step, before = 0.0, after = 1.0, localized::Bool = true) -> Step
 
@@ -134,19 +124,6 @@ step_handler(::Step, _) = (m = true,)
 state_events(::Step) = (fire = StateEvent(step_guard, step_handler),)
 
 # Design: §2.3, §10.4, §10.6, D-179, D-312, D-362, D-437, D-438.
-# `L` is the `localized` keyword as a type parameter.
-# The handler counts every breakpoint at or before `t` rather than adding one.
-# Two breakpoints observed at one boundary, inside one non-localized step or at
-# or before `t₀`, would otherwise strand the count: the first firing leaves
-# the guard holding on the next breakpoint, so the next round sees no fresh edge
-# and the prior is written holding.
-# Localized, the guard is the sign form `t - times[passed + 1]`.
-# Non-localized, it is the `Bool` `t ≥ times[passed + 1]`. The policy is the
-# type parameter `L` rather than a field because the build reads it off the
-# guard's return type.
-# The field `m` is written `passed` in the code. Boundary zero sets every prior
-# to not-holding, which is why the breakpoints at or before `t₀` are passed
-# there.
 """
     Sequence(; times, values, localized::Bool = true) -> Sequence
 
@@ -209,14 +186,15 @@ y_types(::Sequence{V}) where {V} = Pinned{V}
 y_state(c::Sequence, (; m)) = c.values[m + 1]
 advance_guard(c::Sequence{V, true}, (; t, m)) where {V} = m < length(c.times) ? t - c.times[m + 1] : -one(t)
 advance_guard(c::Sequence{V, false}, (; t, m)) where {V} = m < length(c.times) && t >= c.times[m + 1]
+# Counts every breakpoint at or before `t`, never adds one. Two breakpoints seen
+# at one boundary would strand the count: the guard keeps holding, so the next
+# round shows no fresh edge.
 advance_handler(c::Sequence, (; t)) = (m = searchsortedlast(c.times, t),)
 state_events(::Sequence) = (advance = StateEvent(advance_guard, advance_handler),)
 
 # --- the noise source (§7.3, §2.5, D-231, D-313) --------------------------------
 
 # Design: §2.4, §2.5, §6.3, D-231, D-437, D-438.
-# The stage draws with no generator and no workspace. `seed` is held as instance
-# data.
 """
     GaussianWhiteNoise(; seed, μ = nothing, σ = nothing, psd = nothing) -> GaussianWhiteNoise
 
@@ -266,24 +244,21 @@ function GaussianWhiteNoise(; seed, μ = nothing, σ = nothing, psd = nothing)
     GaussianWhiteNoise(UInt64(seed), μ, scale, psd !== nothing)
 end
 
-# SplitMix64's output on the state after `k + 1` advances from `seed`: the
-# stream's `k`-th word, reached without the `k` words before it.
+"""The `k`-th word of the SplitMix64 stream from `seed`, with no walk to it."""
 function splitmix(seed, k)
     z = UInt64(seed) + (UInt64(k) + 1) * 0x9e3779b97f4a7c15
     z = (z ⊻ (z >> 30)) * 0xbf58476d1ce4e5b9
     z = (z ⊻ (z >> 27)) * 0x94d049bb133111eb
     z ⊻ (z >> 31)
 end
-# The `k`-th standard normal sample, by Box–Muller over the words `2k` and
-# `2k + 1`. `u1` lies in `(0, 1]`, so the logarithm never sees zero.
+# `1 - …` keeps `u1` in `(0, 1]`, so the logarithm never sees zero.
+"""The `k`-th standard normal sample, by Box–Muller over the words `2k` and `2k + 1`."""
 function gaussian(seed, k)
     u1 = 1 - (splitmix(seed, 2k) >> 11) * 0x1p-53
     u2 = (splitmix(seed, 2k + 1) >> 11) * 0x1p-53
     sqrt(-2 * log(u1)) * cospi(2 * u2)
 end
 gaussian(seed, k, ::Type{Float64}) = gaussian(seed, k)
-# Over an array of `N` components, component `i` in column-major order reads the
-# sub-counter `k N + i - 1`.
 gaussian(seed, k, ::Type{V}) where {V <: SArray} =
     V(ntuple(i -> gaussian(seed, k * length(V) + i - 1), Val(length(V))))
 
