@@ -1044,6 +1044,9 @@ causes are these.
 - A field whose type is not concrete, such as `Union{Nothing,Float64}`. A
   flag beside the value, or a `NaN`, carries the absence.
 - A primitive type that is neither a `Real` nor an enum, as above.
+- **A struct that holds a field of its own type is refused too, whether
+  directly or through other fields** ([D-519][d-519]). It cannot be built without an
+  undefined field, so it carries no value a port needs.
 
 **A port type that subtypes `Function` is refused too, an isbits closure
 included** ([D-518][d-518]). A callable struct that does not subtype `Function` is an
@@ -2486,7 +2489,9 @@ arithmetic is ever done on them ([D-304][d-304]).
 bare store is one such value, held to the same rule whole ([D-438][d-438]). An
 isbits value is immutable and holds no references, transitively. Enums,
 integers, `Bool`s, `SArray`s and nested isbits structs all qualify. A `String`,
-a `Symbol`, an array, or a struct holding one does not qualify.
+a `Symbol`, an array, or a struct holding one does not qualify. **A store
+field is refused by the causes that refuse a port type** ([§4.3][s4-3], [D-519][d-519]). An
+isbits closure and a `Char` are therefore refused in a store, as at a port.
 
 A mode's label is an enum. Stores and [signals](#g-signal) (the values that
 cells hold) follow one rule ([§4.1][s4-1]), so a mode that a component returns
@@ -3089,7 +3094,11 @@ third is a `StopFlag` entry, which
 places nothing and is left alone ([§13.5][s13-5]). A type that is not
 isbits, met in an entry of either contract, is `IllegalPortType` too, and so
 is one that subtypes `Function` ([§4.3][s4-3], [D-518][d-518]). So is an entry that is no type at all, a tuple of types or
-a number among them, named or bare ([Appendix C][sC]). A `u_types` or
+a number among them, named or bare ([Appendix C][sC]). An abstract `u_types`
+entry is the one exception to the first rule, since it is a bound that a
+producer's concrete type meets ([D-078][d-078]). **Placement tests every `u_types`
+entry, wired or a root input, and refuses an abstract one only when it
+subtypes `Function`** ([D-519][d-519]). A `u_types` or
 `y_types` declared `nothing` is refused the same way, since `nothing` has a
 meaning only on a store's declaration. A contract with no entries is left
 undeclared or written `(;)`.
@@ -5164,8 +5173,8 @@ read the same way ([§8.2][s8-2], [D-437][d-437]). The closed leaf vocabulary is
 checked on every `x_init`, because the walk in [§8.2][s8-2] rests on it. A
 leaf outside it is `IllegalStateLeaf`. `s_init` pins wholesale and answers to the isbits rule of [§7.3][s7-3] instead.
 **The isbits rule is checked on `s_init` and `m_init` field by field**
-([D-231][d-231], [D-518][d-518]). A field that is not isbits is
-`IllegalStoreField`.
+([D-231][d-231], [D-518][d-518]). A field that a cause of [§4.3][s4-3] refuses is
+`IllegalStoreField`, which names the cause ([D-519][d-519]).
 
 The bound check is the first type clause, and it applies at nominal faces.
 **The producer's declaration at `Float64` must be `<:` the entry at
@@ -16616,9 +16625,10 @@ collection ([§9.2][s9-2], [D-250][d-250]).
   `:port` for `y_types`, or `:root_input`), port name (`u` or `y` on a bare
   contract, [D-437][d-437]), the offending type,
   and a `reason` against the leaf vocabulary ([§4.3][s4-3]). The reasons are
-  `:no_leaves` and six causes, tested in this order, for a type that is not
-  isbits or not admitted ([D-518][d-518]). Each carries the dotted position of the type
-  at fault, and its message gives the remedy.
+  `:no_leaves` and seven causes, tested in this order, for a type that is not
+  isbits or not admitted ([D-518][d-518], [D-519][d-519]). Each carries the dotted position of the
+  type at fault, and its message gives the remedy. An abstract `u_types`
+  entry, at the site `:face`, is tested against `:function` alone.
   - `:function`, a type that subtypes `Function`. The remedy is a callable
     struct that does not, or a function held on the instance.
   - `:symbol`, a `Symbol`. The remedy is an enum.
@@ -16631,6 +16641,9 @@ collection ([§9.2][s9-2], [D-250][d-250]).
   - `:not_concrete`, a field whose type is not concrete, such as
     `Union{Nothing,Float64}`. The remedy is a concrete field, or a flag or a
     `NaN` for an optional value.
+  - `:recursive`, a struct that holds a field of its own type, directly or
+    through other fields. The remedy is a static array of fixed capacity and
+    a count, or an index in place of the nested value.
 
   The rest are `:nested_marker` (a
   `Pinned` or `NoFeedthrough` marker below the top of the entry,
@@ -16649,9 +16662,9 @@ collection ([§9.2][s9-2], [D-250][d-250]).
   type's place.
 - **`IllegalStoreField`** ([§7.3][s7-3], [§8.2][s8-2], [§9.1][s9-1]). Error ·
   build · collected. Component path, the store at fault (`s_init`/`m_init`),
-  field name (`s` or `m` on a bare store), the offending type (one that is not isbits). The
-  message states the fix: a label is an enum, and text and bulk data belong
-  on the component instance.
+  field name (`s` or `m` on a bare store), the offending type, and the
+  `reason` and `position` of the cause that refuses it, one of the seven of
+  `IllegalPortType` ([D-519][d-519]). The message gives that cause's remedy.
 
 **Execution order and contract conformance** (the nominal evaluation and
 activation):
@@ -18896,6 +18909,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-516]: log.md#d-516--read-the-cell-behind-an-input-face-and-refuse-a-fed-face-only-where-a-tap-seeds-it
 [d-517]: log.md#d-517--give-every-selector-a-path-and-read-a-levels-inputs-and-outputs-with-get_input-and-get_output
 [d-518]: log.md#d-518--require-every-leaf-of-a-port-value-and-a-store-value-to-be-isbits
+[d-519]: log.md#d-519--test-input-entries-store-fields-and-recursive-types-by-the-port-causes
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

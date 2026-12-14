@@ -517,6 +517,7 @@ were derived.
 | [D-516][d-516] | Read the cell behind an input face, and refuse a fed face only where a tap seeds it | ratified |
 | [D-517][d-517] | Give every selector a path, and read a level's inputs and outputs with `get_input` and `get_output` | ratified |
 | [D-518][d-518] | Require every leaf of a port value and a store value to be isbits | ratified |
+| [D-519][d-519] | Test input entries, store fields and recursive types by the port causes | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -25184,6 +25185,10 @@ an `s` or `m` store value ([§4.1][s4-1], [§7.3][s7-3]). The bundled rulings:
 Supersedes [D-237][d-237], [D-243][d-243], [D-264][d-264], [D-344][d-344], [D-364][d-364], [D-513][d-513] and [D-514][d-514]. Amends
 [D-008][d-008], [D-139][d-139], [D-231][d-231], [D-263][d-263], [D-363][d-363], [D-433][d-433], [D-507][d-507] and [D-512][d-512].
 
+Annotation (2026-12-14): amended by [D-519][d-519]. Placement tests every `u_types`
+entry and every store field by the causes that refuse a port type, and a
+struct that holds itself is a seventh cause, `:recursive`.
+
 **Spec.** [§3.2][s3-2], [§4.1][s4-1], [§4.3][s4-3], [§4.4][s4-4], [§6.1][s6-1], [§7.3][s7-3], [§8.2][s8-2], [§9.1][s9-1], [§9.5][s9-5], [§9.7][s9-7], [§9.8][s9-8], [§11.2][s11-2], [§13.7][s13-7], [§13.9][s13-9], [§14.1][s14-1], [§14.4][s14-4], [§14.9][s14-9], [§14.10][s14-10], [Appendix A][sA], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** A signal carries information between components. A
@@ -25302,6 +25307,66 @@ probes and the full tables are in
 - *Superseded position — "`isbits` is the common case, not the rule"
   ([D-344][d-344]):* the signal requirement was immutability plus frozen references,
   and a port could hold a handle to bulk data.
+
+### D-519 — Test input entries, store fields and recursive types by the port causes
+
+**Status.** ratified
+
+**Position.** Placement tests every `u_types` entry and every field of an
+`s` or `m` store value by the causes that refuse a port type, and a type
+that holds itself is a seventh cause ([§4.3][s4-3], [§7.3][s7-3], [§8.2][s8-2]). The bundled
+rulings:
+
+- Placement tests every `u_types` entry, wired or a root input. A concrete
+  entry answers to every cause. An abstract entry is a bound ([D-078][d-078]), and is
+  refused only when it subtypes `Function`.
+- A field of an `s` or `m` store value is refused by the causes that refuse
+  a port type. `IllegalStoreField` carries the cause and its position, and
+  its message gives the cause's remedy.
+- A struct that holds a field of its own type, directly or through other
+  fields, is refused by the cause `:recursive`, tested last.
+
+Amends [D-518][d-518].
+
+**Spec.** [§4.3][s4-3], [§7.3][s7-3], [§8.2][s8-2], [§9.1][s9-1], [Appendix C][sC]
+
+**Rationale.** The spec already said that a type that is not isbits, met
+in an entry of either contract, is `IllegalPortType`. The code tested a
+`u_types` entry only where it surfaced as a root input. A wired entry
+declared `Vector{Float64}` was refused at its producer's port, or as a
+`WireTypeMismatch`, so the refusal named the wrong site. The test runs at
+placement, after the structure step, so a failure descriptor still carries
+the faces of the component tree ([§13.9][s13-9]).
+
+The test costs little. Measured on 2026-12-14 on two example component trees
+of 5 and 10 primitives, the walk over every input entry takes under 1 µs
+warm, against a warm build of 1.3 to 1.8 ms. A first call compiles the walk
+once per type, 7 to 23 ms for a type the process has never walked. An
+entry wired to a port of its own type pays nothing, since the port's test
+has walked that type already.
+
+[§7.3][s7-3] says stores and signals follow one rule, so that a mode a component
+returns from `y_state` publishes ([§11.2][s11-2]). The isbits test alone admits an
+isbits closure and a `Char` in a store, and the port would refuse either.
+One predicate at every site keeps that remedy whole.
+
+Before [D-518][d-518] a struct that holds itself was one opaque leaf. With the opaque
+leaf gone, the walk descends into it without end, and the build dies on a
+stack overflow that names no position. Such a type cannot be built without
+an undefined field, so it carries no value a port needs. None of [D-518][d-518]'s six
+causes fits it.
+
+**Rejected.**
+- *Testing input entries in the structure step:* the refusal would come
+  before placement, and a failure descriptor would carry no faces.
+- *Testing an abstract input entry against every cause:* every abstract
+  bound would be refused as `:not_concrete`, which [D-078][d-078] admits.
+- *The isbits test alone at a store:* a `Char` or an isbits closure would be
+  legal in a store and refused at the port that publishes it.
+- *A recursive type refused as `:mutable`:* its message would give the
+  remedy for bulk data.
+- *A recursive type left unguarded:* the build would crash on a stack
+  overflow.
 
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
@@ -25796,6 +25861,7 @@ probes and the full tables are in
 [d-516]: #d-516--read-the-cell-behind-an-input-face-and-refuse-a-fed-face-only-where-a-tap-seeds-it
 [d-517]: #d-517--give-every-selector-a-path-and-read-a-levels-inputs-and-outputs-with-get_input-and-get_output
 [d-518]: #d-518--require-every-leaf-of-a-port-value-and-a-store-value-to-be-isbits
+[d-519]: #d-519--test-input-entries-store-fields-and-recursive-types-by-the-port-causes
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property
