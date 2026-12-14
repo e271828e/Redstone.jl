@@ -18,16 +18,13 @@ See also [`PID`](@ref), [`DiscretePID`](@ref), [`LQRTracker`](@ref),
 """
 struct AsPort end
 
-# The PID's parameters, in the order `Fixed` and `parameters` lay them out.
+"""The PID's parameters, in the order `Fixed` and `parameters` lay them out."""
 const PID_PARAMETERS = (:Kp, :Ki, :Kd, :τd, :Tt, :u_min, :u_max, :b, :c)
-# Those only the integral law reads, whose ports are `NoFeedthrough`, and the
-# rest, which `y_feedthrough` fetches.
+"""The parameters only the integral law reads, whose ports are `NoFeedthrough`."""
 const PID_INTEGRAL_PARAMETERS = (:Ki, :Tt)
 const PID_DIRECT_PARAMETERS = filter(∉(PID_INTEGRAL_PARAMETERS), PID_PARAMETERS)
 
-# Design: D-385. The parent carries what reads the axes alone. That is the axis ports,
-# the gate on the integrator's input and the correction's reference. Each family
-# carries its data ports, its parameters and its controllers' stages.
+# Design: D-385.
 """
     AbstractAntiWindupController{Hold, Track}
 
@@ -60,35 +57,21 @@ precedence over the code. `gate(e) = saturation == sign(e) ? 0 : e`.
 """
 abstract type AbstractAntiWindupController{Hold, Track} <: AbstractComponent end
 
-# The axis ports in the order `saturation`, `engaged`, `v`, at the code's type,
-# the flag's and the tracking input's. Only the integral law reads them, so each
-# is `NoFeedthrough` (D-500).
+# Design: D-500.
+"""The axis ports `saturation`, `engaged` and `v` the axes ask for, each `NoFeedthrough`."""
 axis_ports(::AbstractAntiWindupController{Hold, Track}, code_type, flag_type, value_type) where {Hold, Track} =
     merge(Hold ? (saturation = NoFeedthrough{code_type}, engaged = NoFeedthrough{flag_type}) : (;),
           Track ? (v = NoFeedthrough{value_type},) : (;))
-# The gate tests the sign, not `saturation != 0`: integration resumes once the
-# error points back into the range, while the path still reports saturation.
-# The `.!= 0` in front leaves a free channel's zero error ungated, so the
-# derivative at an equilibrium does not depend on how `sign` orders a
-# zero-valued `Dual`. Not engaged, the error is gated off whatever the code. A
-# broadcast `ifelse` selects per channel, over a scalar flag or a vector one.
 gated_error(::AbstractAntiWindupController{false}, e, u) = e
+# The `.!= 0` leaves a free channel's zero error ungated, so the derivative at
+# an equilibrium does not depend on how `sign` orders a zero-valued `Dual`.
 gated_error(::AbstractAntiWindupController{true}, e, u) =
     ifelse.(u.engaged .&& .!(u.saturation .!= 0 .&& u.saturation .== sign.(e)), e, zero(e))
-# With a hold, `v` is the reference only while the channel is not free. Tracking
-# is what to converge to while the path cannot follow or another controller
-# flies the plant; on a free path it would only couple the integrator to the
-# transients downstream.
 correction_reference(::AbstractAntiWindupController{Hold, false}, u, y) where {Hold} = y.u
 correction_reference(::AbstractAntiWindupController{false, true}, u, y) = u.v
 correction_reference(::AbstractAntiWindupController{true, true}, u, y) =
     ifelse.(u.engaged .&& u.saturation .== 0, y.u, u.v)
 
-# Design: The parameter order is the roster `PID_PARAMETERS`.
-# The parent carries what the PIDs' law shares past the gate and the
-# reference. That is the ports picked by the axes and by the scheduled
-# parameters, the outputs and the parameters' fetch. Each PID carries its
-# field `fixed`, its store and its stages.
 """
     AbstractPID{V, Hold, Track, Fixed}
 
@@ -107,8 +90,6 @@ in the order `Kp`, `Ki`, `Kd`, `τd`, `Tt`, `u_min`, `u_max`, `b`, `c`.
 abstract type AbstractPID{V, Hold, Track, Fixed} <: AbstractAntiWindupController{Hold, Track}
 end
 
-# The methods both PIDs share live here: `data_ports`, `u_types`, `y_types`
-# and the parameters' fetch. `DiscretePID` adds its code to `y_types`.
 data_ports(c::AbstractPID{V}) where {V} =
     merge((r = V, y = V), axis_ports(c, saturation_type(V), channel_type(V, Bool), V))
 function u_types(c::AbstractPID{V, Hold, Track, Fixed}) where {V, Hold, Track, Fixed}
@@ -117,31 +98,26 @@ function u_types(c::AbstractPID{V, Hold, Track, Fixed}) where {V, Hold, Track, F
                                                            NoFeedthrough{V} : V, scheduled)))
 end
 y_types(::AbstractPID{V}) where {V} = (u = V, u_raw = V)
-# The nine parameters in roster order, each from the field or from its port,
-# and the direct law's alone for `y_feedthrough`, whose bundle lacks the
-# integral law's ports. No port name is a parameter name, so the whole input
-# bundle merges. The roster is a constant in each body, never an argument, so
-# the selection stays static.
+# The roster is a constant in each body, never an argument, so the selection
+# stays static. No port name is a parameter name, so the whole input bundle
+# merges. `y_feedthrough`'s bundle lacks the integral law's ports.
+"""The nine parameters in roster order, each from the field or from its port."""
 parameters(c::AbstractPID, u) = NamedTuple{PID_PARAMETERS}(merge(c.fixed, u))
 direct_parameters(c::AbstractPID, u) = NamedTuple{PID_DIRECT_PARAMETERS}(merge(c.fixed, u))
 
-# The type of the PID's shape, the keywords given as values broadcast to one;
-# `AsPort()` keywords take no part.
+"""The PID's shape type, the one the keywords given as values broadcast to."""
 function shape_type(given)
     fixed_names = filter(name -> given[name] !== AsPort(), keys(given))
     typeof(shape_zero(given[fixed_names]))
 end
 
-# The keywords given as values, each broadcast against the zero of its type in
-# `types` and made one, in roster order; `AsPort()` keywords are left out. Every
-# PID parameter's type is the shape's, and the tracker's follow its sizes.
+"""The keywords given as values, each broadcast to its type in `types`."""
 function fixed_parameters(given::NamedTuple{names}, types::NamedTuple{names}) where {names}
     fixed_names = filter(name -> given[name] !== AsPort(), names)
     NamedTuple{fixed_names}(map(name -> types[name](given[name] .+ zero(types[name])), fixed_names))
 end
 
-# Tracking follows `v` at rate `1/Tt`, so a `Tt` given infinite in any channel
-# would follow nothing; a scheduled `Tt` is the model's to keep finite.
+"""Throw an `ArgumentError` for tracking over a `Tt` given infinite in any channel."""
 function check_tracking(tracking, Tt)
     tracking && Tt !== AsPort() && any(isinf, Tt) && throw(ArgumentError(
         "`tracking = true` follows `v` at rate `1/Tt`, which an infinite `Tt` switches off; " *
@@ -149,23 +125,14 @@ function check_tracking(tracking, Tt)
     nothing
 end
 
-# A limit given as `AsPort()` is the model's to keep ordered. Equal limits fix
-# the output, which `clamp` computes without trouble.
+"""Throw an `ArgumentError` for a `u_min` above `u_max`, both given as values."""
 function check_output_limits(u_min, u_max)
     u_min === AsPort() || u_max === AsPort() || all(u_min .<= u_max) ||
         throw(ArgumentError("`u_min` must not exceed `u_max`, not $u_min and $u_max"))
     nothing
 end
 
-# Design: §5.4, §8.2.
-# `pid_anti_windup.md` gives the reasoning, its section 4 the two axes and its
-# section 11 standby.
-# `hold` is the parameter `Hold` and `tracking` the parameter `Track`, two
-# independent type parameters. The error gate is
-# `gate(e) = saturation == sign(e) ? 0 : e`. The shape of the broadcast `V` is
-# the sum of the keywords' `zero`s. The limits live inside the component: the
-# variant without tracking needs them, and the integral-law inputs are
-# `NoFeedthrough`, so a clamp of `u` wired to `v` closes no cycle.
+# Design: §5.4, §8.2, `pid_anti_windup.md`.
 """
     PID(; Kp, Ki = 0.0, Kd = 0.0, τd = 0.1, Tt = Inf, u_min = -Inf, u_max = Inf,
           b = 1.0, c = 0.0, hold::Bool = false, tracking::Bool = false) -> PID
@@ -295,13 +262,8 @@ function x_deriv(c::PID, (; x, u, y))
      yf    = (u.y - p.c .* u.r - x.yf) ./ p.τd)
 end
 
-# Design: §6.3, §8.7, §13.8.
-# `pid_anti_windup.md`, sections 9 to 11, gives the reasoning.
-# `PID` publishes no code, since a continuous one would need a mode and events.
-# `hold` is the parameter `Hold` and `tracking` the parameter `Track`. The shape
-# of the broadcast `V` is the sum of the keywords' `zero`s. `y_feedthrough`
-# publishes the code of the tick's own `u_raw` beside it, and the store holds
-# none (D-515). The component never reads its own code, since its own windup is
+# Design: §6.3, §8.7, §13.8, D-515, `pid_anti_windup.md`.
+# The component never reads its own published code, since its own windup is
 # the correction's.
 """
     DiscretePID(; Kp, Ki = 0.0, Kd = 0.0, τd = 0.1, Tt = Inf, u_min = -Inf, u_max = Inf,
@@ -436,18 +398,12 @@ end
 
 # --- the LQR tracker (§13.7, §5.4, D-383) ---------------------------------------
 
-# The tracker's parameters, in the order `Fixed` and `parameters` lay them out.
+"""The tracker's parameters, in the order `Fixed` and `parameters` lay them out."""
 const LQR_PARAMETERS = (:K_fbk, :K_fwd, :K_int, :x_trim, :u_trim, :z_trim, :Tt, :u_min, :u_max)
-# Those only the integral law reads, whose ports are `NoFeedthrough`, and the
-# rest, which `y_feedthrough` fetches.
+"""The parameters only the integral law reads, whose ports are `NoFeedthrough`."""
 const LQR_INTEGRAL_PARAMETERS = (:K_int, :Tt)
 const LQR_DIRECT_PARAMETERS = filter(∉(LQR_INTEGRAL_PARAMETERS), LQR_PARAMETERS)
 
-# Design: The parameter order is the roster `LQR_PARAMETERS`.
-# The parent carries what the trackers' law shares past the gate and the
-# reference. That is the ports picked by the axes and by the scheduled
-# parameters, the outputs and the parameters' fetch. Each tracker carries its
-# field `fixed`, its store and its stages.
 """
     AbstractLQRTracker{NX, NU, NZ, Hold, Track, Fixed}
 
@@ -465,17 +421,13 @@ values, in the order `K_fbk`, `K_fwd`, `K_int`, `x_trim`, `u_trim`, `z_trim`,
 """
 abstract type AbstractLQRTracker{NX, NU, NZ, Hold, Track, Fixed} <: AbstractAntiWindupController{Hold, Track} end
 
-# The nine parameters' types at the sizes, in roster order, each matrix with its
-# length.
+"""The parameters' types at the sizes `NX`, `NU` and `NZ`, in roster order."""
 parameter_types(NX, NU, NZ) =
     NamedTuple{LQR_PARAMETERS}((SMatrix{NU, NX, Float64, NU * NX}, SMatrix{NU, NZ, Float64, NU * NZ},
                                 SMatrix{NU, NZ, Float64, NU * NZ},
                                 SVector{NX, Float64}, SVector{NU, Float64}, SVector{NZ, Float64},
                                 SVector{NU, Float64}, SVector{NU, Float64}, SVector{NU, Float64}))
 
-# The methods both trackers share live here: `data_ports`, `u_types`,
-# `y_types` and the parameters' fetch. `DiscreteLQRTracker` adds its code to
-# `y_types`. Only the integral law reads `z`, so it is `NoFeedthrough`.
 data_ports(c::AbstractLQRTracker{NX, NU, NZ}) where {NX, NU, NZ} =
     merge((x = SVector{NX, Float64}, z = NoFeedthrough{SVector{NZ, Float64}}, z_ref = SVector{NZ, Float64}),
           axis_ports(c, SVector{NU, Int8}, SVector{NU, Bool}, SVector{NU, Float64}))
@@ -487,13 +439,11 @@ function u_types(c::AbstractLQRTracker{NX, NU, NZ}) where {NX, NU, NZ}
                                                    scheduled)))
 end
 y_types(::AbstractLQRTracker{NX, NU}) where {NX, NU} = (u = SVector{NU, Float64}, u_raw = SVector{NU, Float64})
-# The nine parameters in roster order, each from the field or from its port,
-# and the direct law's alone for `y_feedthrough`, as for the PID.
+# The PID's roster traps hold here (see `parameters(::AbstractPID, u)`).
 parameters(c::AbstractLQRTracker, u) = NamedTuple{LQR_PARAMETERS}(merge(c.fixed, u))
 direct_parameters(c::AbstractLQRTracker, u) = NamedTuple{LQR_DIRECT_PARAMETERS}(merge(c.fixed, u))
 
-# The sizes the values given carry, read off `K_fbk` first, then `K_fwd`,
-# `K_int` and the trims; a keyword given as `AsPort()` or left out carries none.
+"""The sizes `(NX, NU, NZ)` the values given carry, or throw an `ArgumentError`."""
 function tracker_sizes(type_name, given)
     function extent(name, axis)
         value = get(given, name, AsPort())
@@ -511,8 +461,10 @@ function tracker_sizes(type_name, given)
     Tuple(sizes)
 end
 
-# Each value given against its type at the sizes: a matrix or a vector of that
-# size, or a real for the three per-channel parameters, as `static_system` checks.
+"""
+Throw an `ArgumentError` for a value whose size is not its type's in `types`; a
+real passes for `Tt`, `u_min` and `u_max`.
+"""
 function check_shapes(types, given)
     for name in LQR_PARAMETERS
         value, shape = given[name], size(types[name])
@@ -524,16 +476,7 @@ function check_shapes(types, given)
     nothing
 end
 
-# Design: D-438. `lqr_tracker.md` gives the derivation and the reasoning. The
-# keyword order is the roster `LQR_PARAMETERS`. The sizeless method forwards
-# `kw...`, so its line shows the sized method's keywords. The component
-# publishes no saturation code because a continuous one would need a mode and
-# events per channel for a consumer that does not exist.
-# `hold` is the parameter `Hold` and `tracking` the parameter `Track`. The error
-# gate is `gate(e) = saturation == sign(e) ? 0 : e`. The first form passes every
-# keyword on to the second. The limits live inside the component, which the
-# variant without tracking needs. The keyword list gives the nine parameters in
-# roster order.
+# Design: D-438, `lqr_tracker.md`.
 """
     LQRTracker(; K_fbk, K_fwd, K_int = zero(SMatrix{NU, NZ, Float64}),
                x_trim = zero(SVector{NX, Float64}), u_trim = zero(SVector{NU, Float64}),
@@ -662,14 +605,9 @@ function x_deriv(c::LQRTracker, (; x, u, y))
     gated_error(c, p.K_int * (u.z_ref - u.z), u) + (correction_reference(c, u, y) - y.u_raw) ./ p.Tt
 end
 
-# Design: §6.3, §13.8.
-# `lqr_tracker.md`, sections 4, 6 and 7, gives the reasoning. The sizeless
-# method forwards `kw...`, so its line shows the sized method's keywords.
-# `hold` is the parameter `Hold` and `tracking` the parameter `Track`.
-# `y_feedthrough` publishes the code of the tick's own `u_raw` beside it, and
-# the store holds none (D-515). The component never reads its own code, since
-# its own windup is the correction's. The keywords are those of `LQRTracker`,
-# with the same meanings and defaults.
+# Design: §6.3, §13.8, D-515, `lqr_tracker.md`.
+# The code of the tick's own `u_raw` is published and never read (see
+# `DiscretePID`).
 """
     DiscreteLQRTracker(; K_fbk, K_fwd, K_int = zero(SMatrix{NU, NZ, Float64}),
                        x_trim = zero(SVector{NX, Float64}), u_trim = zero(SVector{NU, Float64}),
