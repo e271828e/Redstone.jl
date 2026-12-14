@@ -1,0 +1,3 @@
+r8_no_guard exit 1
+r8_as_mutable exit 1
+r8_direct_only exit 1

@@ -1,0 +1,6 @@
+reason_collapsed exit 1
+struct_identity exit 1
+store_symbol exit 1
+root_struct_refused exit 1
+walking_leaf_first_arm exit 1
+walking_leaf_no_guard exit 1

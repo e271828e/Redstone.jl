@@ -81,3 +81,180 @@ on 2026-12-14, with each recommendation as taken.
 - **§8.2's `Table` example.** It walked and built (`p02`), so it no longer
   showed a bound refusing. The docs commit drops it and keeps the
   `AbstractFloat` case. Editorial, no entry.
+
+## The shape built
+
+The patch is `bits_only_signals.patch` beside this file, the worktree's
+`git diff` against `4a7e0a23`: 25 files, +922 −800, 11 under `src/` and 14
+under `test/`. It is the prototype, and the implementation once rebased.
+Two high-tier agents built it, the first stopping at its context ceiling
+with the tests written and unrun, the second running, fixing and
+extending them. Their running notes are `probes/notes.txt`.
+
+- `src/leaves.jl`. `_opaque`, `opaque_position` and `unstorable_position`
+  go. `_atom` is an isbits `Real` or an enum, and `nleaves`, `leaf_types`
+  and `_leaf_values` lose their `isbits` tests. `_refusal_cause(P)` tests
+  `:function`, `:symbol`, `:big_real`, `:mutable`, `:primitive` and
+  `:not_concrete` in order at each type the walk meets.
+  `refused_position(P)` returns `(cause, position, type)`, and its walk
+  carries the enclosing types to refuse `:recursive`. `_entry_refusal(site,
+  P)` is the one rule for an entry: an abstract `:face` entry is refused
+  only as a function type, anything else through `refused_position`.
+  `_accepts` loses `at_wire`, so a store and a wire accept by one relation.
+- `src/build.jl`. `cell_layout`'s `place!` reports the cause, and its pass
+  over the input entries tests each through `_entry_refusal`. The
+  `:handle_at_root` block goes, and the root-input loop skips a refused
+  type (D-520). `initial_blocks(sizes)` starts a real's block at zero and
+  an enum's at its first instance. `_walking_leaf` returns `nothing` on a
+  refused type (R11).
+- `src/assembly.jl`. `check_stores` refuses a store field through
+  `refused_position`, and `check_store_names` skips a refused value. The
+  bound check reports a cause before `:scalar_bound` (D-520).
+- `src/diagnostics.jl`. `PORT_TYPE_CAUSES` and `_port_type_cause` give each
+  of the seven causes its text and remedy, and `_cause_clause` is shared by
+  `IllegalPortType` and `IllegalStoreField`, which gains the required
+  fields `reason` and `position`. `:handle_at_root` and `:opaque_leaf` go.
+- `src/readers.jl`. `resolve_leaf` loses its three opaque arms.
+- `src/descriptor.jl` and `src/descriptor.json`. The kind rows follow §13.9,
+  `refused` ahead of the numeric rows, `abstract`, a trailing `refused`, no
+  `symbol` or `opaque`. The format is 5.0.
+- `src/linearize.jl`. D-514's tap comment goes.
+- Docstrings. `s_init`, `m_init`, `u_types` and `y_types` in
+  `src/declare.jl`, `Constant` in `src/library/sources.jl`, `UnitDelay` in
+  `src/library/discrete.jl`, and `get_mode` in `src/readers.jl` follow the
+  new rules.
+- Tests. The handle fixtures are rewritten on instance data: `HeightField`
+  is the bulk data, `Query(grid)` holds it, and `grid_model` shares one grid
+  between two consumers. `OffsetField{T}` and `FlatTerrain{T}` are isbits
+  fields. The `Symbol` modes become `@enum ModePhase` and
+  `@enum TriggerState` across seven files, and the `Phase*` fixtures stay as
+  `:symbol` refusal fixtures. D-514's testset goes from `test_linearize`.
+
+Every comment the patch adds or rewrites meets the comment rules of
+`c6b30486`. The rest of each file's comments are as at `4a7e0a23`.
+
+## Measurements
+
+- The gate at `4a7e0a23`: 13404 assertions. The gate on the D-518 and
+  D-519 shape: 13430 assertions, all passed, 37 files, 279.9 s. D-520's
+  routed subset (`declare assembly build diagnostics leaves show
+  descriptor`) then passed 3783 of 3783, its two changed assertions
+  rewritten in place.
+- By file, against the baseline: `build` 627 to 651, `descriptor` 936 to
+  942, `diagnostics` 1233 to 1251, `leaves` 222 to 212, `linearize` 234 to
+  230, `readers` 520 to 518, `table` 121 to 115, the rest unchanged. The
+  drops are the opaque round trips, D-514's testset, the `:opaque_leaf`
+  reads and the heap-real loop.
+- The examples: `Longitudinal` 344 of 344.
+- Allocations (`probes/p03_alloc.jl`): `grid_model` and a model with an
+  enum port, mode, discrete store and root input, built at `(Float64,
+  LinearizeDual)`. Every phase body, `boundary!`, `offtick_boundary!` and
+  `evaluate!` read 0 B at both scalars.
+- R5's cost (`probes/r5_cost.jl`): under 1 µs warm per component tree, 7
+  to 23 ms on a first call for a type never walked.
+
+## What the tests pin
+
+Each pin names the mutant that turns it red. The scripts are
+`probes/mutant.py`, `mutant_defs.py` and `mutant_defs_519.py`, and every
+mutant listed went red.
+
+- `test_leaves`, the refusal testset (§4.3, D-518, D-519). Every cause, its
+  position, and the order: `mutable_before_big_real`, `no_function_cause`,
+  `function_after_mutable`, `no_symbol_cause`, `big_real_abstract`,
+  `no_not_concrete`, `r8_no_guard`, `r8_as_mutable`, `r8_direct_only`.
+- `test_leaves`, the wire relation (D-518). One relation at a store and a
+  wire: `struct_identity`.
+- `test_build`, the port-type and input-entry testsets (§4.3, §8.2, D-518
+  to D-520): `reason_collapsed`, `root_struct_refused`,
+  `walking_leaf_no_guard`, `r5_no_face_test`, `r5_root_double`,
+  `r5_abstract_all_causes`, `r5_abstract_none`, `d520_no_deferral`.
+- `test_build`, the walk clause (§8.2): `walking_leaf_first_arm`, R10's pin.
+- `test_build`, the literal lift and the callable struct (D-518):
+  `struct_identity`.
+- `test_build`, the store and the `Symbol` label (§7.3, D-519):
+  `store_symbol`, `r6_store_isbits`.
+- `test_table`, the blocks' start (§9.7): `enum_block_undef`,
+  `enum_block_last`, `real_block_undef`.
+- `test_descriptor`, the failure descriptor's `refused` faces (§9.1,
+  §13.9): `kind_refused_late`, `kind_no_function_row`,
+  `kind_trailing_abstract`, and `refusal_before_structure`, which moves the
+  refusal ahead of placement. The kinds testset: `kind_trailing_refused`.
+  The format: `format_4`.
+- `test_diagnostics`, the rendering testset: `message_remedy_swap`,
+  `r6_message_fixed`.
+
+Equivalent mutants, not run: `:primitive` swapped with `:not_concrete`,
+since a primitive type is concrete, and any two of `:symbol`, `:function`
+and `:big_real` swapped, since no type is two of them. Three pins guard
+deleted code and no mutant reaches them: the `terrain.h0` gather in
+`test_readers`, the bulk-data testset in `test_table`, and `stub` reading
+`struct` in the descriptor's kinds testset.
+
+## Bookkeeping
+
+- At the landing, `design/pending.md`'s bullet "Signals are bits types"
+  retires, and "Publication's garbage" no longer waits on it. The
+  inspector's pin bump to format 5.0 stays in its own `pending.md`.
+- The comment sweep's session is told the files are free once the review
+  has passed.
+- No new test file, so `test/files.jl` and `test/RedstoneTests.jl` are
+  unchanged. The `Dual` sweep's skipped count is unchanged at 64.
+- The scratch goes at the close, `probes/mut/` first. The probes the record
+  cites are kept in this folder's `probes/`.
+
+## Out of scope
+
+- The inspector's pin bump and its release, in
+  `RedstoneInspector.jl/design/pending.md`.
+- The lint findings on comments the patch does not touch, which the
+  comment sweep owns.
+- The Documenter build, which the landing runs once the docstrings rebase.
+
+## The cold review
+
+An independent high-tier agent reviews the rebased landing commit, with an
+open mind, probes outside the tree, and "empty is acceptable". It runs the
+gate on Julia 1.13, the floor `Project.toml` declares, and the examples.
+It reverts each fix alone on a scratch copy to show a test goes red.
+
+- Grep `src/`, `test/`, `examples/` and `docs/src/` for the retired names
+  and entries, and for any comment or docstring that still describes a
+  reference signal or a `Symbol` store.
+- Probe every site that walks a declared type for one the causes refuse
+  and the walk cannot enter, as R11 found in `_walking_leaf`: the
+  descriptor's kind marker on a failure descriptor, `show`, the readers,
+  `retype` and the probe.
+- Check each of the seven causes' messages against Appendix C, at a port,
+  an input entry and a store field, and the order on a type that matches
+  two.
+- Check the rebase: each `src/` file's code against the prototype's with
+  comments and docstrings stripped.
+- Acceptable survivors: the equivalent mutants and the three unreachable
+  pins above, each for the reason given there.
+
+## Handover
+
+The coordinating session handed over after this record's commit, at about
+350k tokens, since the landing would take it past its stopping point. The
+state at the handover:
+
+- The docs half is in: `fbe2f3d7` (D-519) and `7e3707de` (D-520), on top
+  of D-518. Every reading is ruled. Nothing of this increment is pushed.
+- The prototype is the worktree
+  `/Users/miguel/.julia/dev/Redstone.jl-worktrees/bits_only_signals/wt`,
+  detached at `4a7e0a23`, its `git diff` equal to `bits_only_signals.patch`.
+  Its `design/` is checked out at `7e3707de` and staged, so it is out of the
+  diff. The scratch probes, logs and mutant copies are in
+  `/Users/miguel/.julia/dev/Redstone.jl-worktrees/bits_only_signals/probes/`.
+  No agent is running.
+- The landing waits for the comment sweep. That session, named "Verbose
+  comments in source files", sends a line with its tip hash once its last
+  `src/` commit lands. Nothing of this increment touches `src/` on master
+  before then.
+- Next, in order: the rebase by the rules under "Coordination", the
+  routed runners (all of it, since `library` and `leaves` are touched), the
+  examples and the Documenter build, the landing commit, the cold review
+  under "The cold review", the fixes, and the user's diff check before the
+  push. Then the bookkeeping above, the line to the sweep's session, and
+  the clearing of the scratch.

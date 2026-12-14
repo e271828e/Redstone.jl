@@ -1,0 +1,10 @@
+enum_block_undef exit 1
+enum_block_last exit 1
+real_block_undef exit 1
+kind_refused_late exit 1
+kind_no_function_row exit 1
+kind_trailing_abstract exit 1
+kind_trailing_refused exit 1
+format_4 exit 1
+refusal_before_structure exit 1
+message_remedy_swap exit 1

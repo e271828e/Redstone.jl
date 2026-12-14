@@ -1,0 +1,351 @@
+# Notes, bits-only signals prototype (D-518), worktree wt at 4a7e0a23
+
+## 2026-12-14 start
+- Baseline gate launched on the untouched tree, log gate_before.log.
+- Baseline gate at 4a7e0a23: Redstone: 13404 assertions, 13403 passed, 1 errored (precompile only: its cold process loaded src mid-edit, UndefVarError unstorable_position; my edit, not the tree). 37 files, 300.9 s.
+
+## Milestone 1: src shape (before tests)
+- leaves.jl: `_opaque` and `opaque_position`, `unstorable_position` gone; `_atom` = Real or Enum; new
+  `_refusal_cause(P)` (six causes, in order, per node) and `refused_position(P)` -> (cause, position, type).
+  `_leaf_values` without isbits tests; `_accepts` loses `at_wire`; `_pin_hint` loses the opaque arm;
+  `_accepts_wire` calls the one relation.
+- build.jl: `place!` reports `reason = cause`; root input handle refusal gone (any legal type admitted);
+  `_walking_leaf` comment; enum block starts at first instance through new `initial_blocks(sizes)` (a seam
+  for the pin, since the seed overwrites every cell inside `compile`); seed comment loses its second job.
+- diagnostics.jl: `PORT_TYPE_CAUSES` + `_port_type_cause` (what, remedy); `:handle_at_root` and `:opaque_leaf`
+  gone; LEAF_REASONS five; IllegalStoreField text.
+- readers.jl: resolve_leaf loses three `:opaque_leaf` arms; get_mode docstring.
+- descriptor.jl: rows per §13.9 (refused ahead of numeric, abstract, trailing refused); format 5.0; json too.
+- assembly.jl check_stores isbits only; declare.jl s_init/m_init/y_types docstrings; Constant and UnitDelay
+  docstrings; linearize.jl D-514 comment.
+- Probe p01_current.jl (before/after): abstract `Real` port was a ConformanceFailure at the probe; a
+  `Union{Nothing,Float64}` port crashed with a MethodError in `fieldnames`; structs with an abstract or Union
+  field built (abstract `Real` block, or opaque). Now each is IllegalPortType :not_concrete with its position.
+
+## Milestone 2 (stop at the coordinator's context reading, ~406k): tests rewritten, NOTHING RUN YET
+State: the whole src half is in the worktree (see milestone 1) and the test half is written, but no test
+file has been run since the src edits. The only run after the edits is probe p01 (package loads; the
+refusals come out as expected). `git diff --stat`: 25 files, +725 -758.
+
+Test edits done:
+- imports.jl: `_opaque`, `unstorable_position` out; `refused_position`, `initial_blocks` in.
+- fixtures.jl: handle set rewritten on the instance-data pattern (HeightField bulk data + `height_field()`
+  loader; `FlatTerrain{T}` isbits parametric field; `OffsetField{T}(h0::T, slope::Float64)` isbits;
+  `Query(grid)` holds the grid and joins the `datum` input; `grid_model(grid)` = OffsetAtT into two Query
+  holding one grid; OffsetAt*/PinnedOffset*/DiscreteOffset* singletons; TerrainRig stub is
+  `Constant{FlatTerrain{Float64}}`). Terrain, AbstractTerrainQuery, handle_model gone. New enums
+  `@enum ModePhase IDLE RUNNING ON`, `@enum TriggerState ARMED FIRED` replace Symbol modes (ModedSource,
+  ModesNoContract, Trigger, Follower). Phase* fixtures kept as `Symbol` refusal fixtures.
+- Symbol mode literals -> enums in test_events, test_trace, test_table, test_trim, test_conditions
+  (tri_tree args), test_lifecycle, test_readers (PoseModes, readable_condition, gathers, trim check).
+- test_leaves: shape testset on the two leaf kinds; new testset `leaves_refusals` (refused_position, every
+  cause, order pins: BigInt/MutableReal -> :big_real, MutableScaler -> :function, closures -> :function,
+  abstract Real -> :not_concrete, BigFloat not entered); opaque round trips gone; wire relation: one relation.
+- test_table: `table_opaque_leaf` -> `table_bits_only` (two testsets: instance data shared and no copy,
+  table holds Float64 only, Dual, alloc canary, trace replay; `initial_blocks` enum start incl. Gear whose
+  first instance is 1 and StopFlag).
+- test_build: walk-clause field case leaf "h0"; port-type refusal testset rewritten by cause (port + root,
+  order pins, abstract/Union port -> :not_concrete, legal root inputs admitted, collection); stop-flag part
+  split into its own testset; SizedPair pinned -> :mutable at "data"; BoundTable pinned -> :mutable;
+  FloatBound for the "Pinned builds" claim; literal-built field now lifted at D8 (was ConformanceFailure);
+  callable struct `Law{T}` (not <: Function) walks + linearizes; Symbol label testset (port :symbol,
+  PhaseMode -> IllegalStoreField); store testset (Symbol + String refused, enum passes, bare UnitDelay(:a));
+  HandleOut -> :mutable at "x y"; DUAL_PINNED drops :OffsetAtLiteral; skipped 63 -> 64 (Query takes its grid;
+  UNVERIFIED, read the sweep's printed line).
+- test_readers: TupleSource `opaque` port gone; `.h0` step now gathers (h=1.0, s=0.5); SVector{2,Symbol}
+  read gone; `phase.x` -> :no_such_field.
+- test_diagnostics: kinds list (new causes, consistent declared types since the message recomputes the
+  type at a nested position via refused_position); ReadResolution :opaque_leaf gone; rendering: one message
+  per cause, :mutable text, pin hint opaque arm gone, no-tap cases on enums, IllegalStoreField fix text.
+- test_descriptor: format 5.0; kinds_model legal faces only (stub struct, free/dut abstract, tick boolean);
+  new testset: failure descriptor of `refused_kinds_model()` holds `refused` faces and a Char struct reads
+  `struct` (the brief's placement pin). `CharLabel` local fixture.
+- test_linearize: D-514 testset removed (5 assertions).
+
+## Readings (seam / reading / alternative / probe / hunks)
+R1. Order of the six causes. Reading: per node, preorder; at each type the walk meets, test function,
+    symbol, big_real, mutable, primitive, not_concrete, then descend. Alternative: a whole-value pass per
+    cause (all :function positions first, etc.). Probe: p01 + D-518's rationale (closure is a struct,
+    BigFloat holds a Memory) only makes sense per node. Hunks: leaves.jl `_refused_position`.
+R2. `:big_real` only for a concrete Real. Reading: `P <: Real && isconcretetype(P) && !isbitstype(P)`, so an
+    abstract `Real` field is `:not_concrete`. Alternative: drop the concreteness test (abstract Real ->
+    :big_real, wrong remedy). Hunk: `_refusal_cause`.
+R3. A mutable Real (BigInt, user MutableReal) is `:big_real`, not `:mutable`, and a mutable callable is
+    `:function`. Reading: the spec's order decides. Alternative: mutable first for mutable types. Hunks: none
+    beyond the order; tests in test_leaves/test_build pin it.
+R4. An abstract or Union `y_types` entry. Reading: `:not_concrete` at position "" at placement. Before:
+    `Real` failed as ConformanceFailure at the probe, `Union{Nothing,Float64}` crashed with a MethodError in
+    `fieldnames` (p01). Alternative: a separate reason. Hunk: none extra.
+R5. `u_types` entries are checked only where they surface as root inputs (pre-existing; the spec's "met in an
+    entry of either contract" read before D-518 too and the code never checked unwired input entries). A
+    wired `Vector{Float64}` entry is refused at its producer's port; fed a Float64, WireTypeMismatch (p01).
+    Alternative: check every concrete `u_types` entry in `classify_tier` (structure step), which would also
+    move those refusals ahead of placement and lose faces in the failure descriptor. Not done; flag to user.
+R6. Store rule is `isbits` alone (§7.3): an isbits closure or a Char in an `m` store passes and the walk now
+    opens a closure's captures there (before: one opaque leaf). Alternative: apply the port causes to
+    stores. Hunk: assembly.jl check_stores.
+R7. Enum block start pin. The seed overwrites every cell inside `compile`, so the start is unobservable
+    from outside; reading: factor `initial_blocks(sizes)` (build.jl) and unit-test it. Alternative: no
+    helper, no pin (the mutant `Vector{L}(undef, n)` survives every test). Hunk: build.jl `initial_blocks`.
+R8. Self-referential immutable struct (e.g. `struct Node; next::Node; end`): before it was one opaque leaf;
+    now `_refused_position` recurses without end (StackOverflow at build). Unruled; not guarded (no cause of
+    the six fits). Alternative: a seen-set naming it `:mutable` or a new cause. Not probed.
+R9. Docstrings: added a refusal sentence to `y_types` and to `Constant`; fixed false sentences in `s_init`,
+    `m_init`, `get_mode`, `UnitDelay`. Design comments gained §4.3/§7.3/D-518. Alternative: leave y_types and
+    Constant unchanged.
+R10. `_walking_leaf` second arm (first differing leaf) kept: claimed live for a user `Real` atom with a
+    walked parameter (`MyAngle{Float64} <: Real`). NOT probed; if dead, it is now dead code to list.
+
+## Spec observation (not edited)
+- §8.2 ~3450: "`Table{Float64, SVector{8, Float64}}` would walk to a Table of the scalar over an
+  SVector{8, Float64}, which the bound forbids" — `retype` walks the SVector's Float64 too, so that example
+  may not refuse. Not probed; worth one probe.
+
+## Figures
+- Baseline gate 4a7e0a23: 13404 assertions (13403 passed, precompile errored only through my mid-run edit).
+- After: not run.
+
+## Handed on (in order)
+1. Load and run the routed subset first: `declare assembly build diagnostics leaves show descriptor` plus
+   `table readers events conditions trace trim lifecycle linearize library` — then the full gate (row
+   "leaves/diagnostics beyond a new kind" = all of it) and the examples (Pkg.instantiate examples/test once).
+   Expect fixes: skipped count, TupleSource whole-gathers, test_show (grep `Symbol`/handle there was not
+   done), test_conditions `_carries`, test_library (TerrainRig), test_assembly, test_trace header with enums,
+   anything that `===`s a mode tuple, docs doctests.
+2. Grep not yet done: test_show.jl, test_assembly.jl, test_dataplane.jl, test_devices.jl, test_checkpoint,
+   test_log for Symbol modes/handles; docs/src and examples showed none affected.
+3. Mutant scripts (none written yet). Planned, each on a scratch copy: swap :big_real/:mutable (BigInt);
+   drop :function test (closure -> nothing / struct marker); drop `isconcretetype` in :big_real (Real);
+   enum block `Vector{L}(undef,n)` in initial_blocks; move the port-type refusal into classify_tier (the
+   failure-descriptor pin loses `structure`); kind marker rows (refused after numeric -> BigFloat "float";
+   trailing refused -> abstract for Char); restore `_accepts` identity at a store (literal field at D8);
+   IllegalStoreField `|| value isa Symbol`.
+4. Allocation read through `phase_bodies` under (Float64, LinearizeDual) for a Gear model and grid_model.
+5. Pre-existing dead code: none listed yet beyond R10's question.
+6. Assertion total after, by file, against 13404.
+
+# Second half (successor agent, brief prompt_2.md)
+
+## Milestone 3: routed subset run, fixes
+- run1.log: routed subset (16 files) 7050 assertions, 7047 passed, 3 errored, all in build. Every other
+  routed file green on the first run, skipped count 64 confirmed (the Dual sweep passed).
+- Fix 1 (test only, no reading): a root input of a user struct passes placement and then needs its owner's
+  `probe_value` (§9.3, D-507, spec 5923). `OffsetField{Float64}` and `Tuple{Law{Float64},Float64}` gave
+  MissingProbeValue :no_method. The loop now builds `@NamedTuple{x,g::Gear}`, `Tuple{Float64,Gear}` and
+  `WithProbe{Float64}` (has a probe_value), and asserts MissingProbeValue :no_method for the other two,
+  which shows placement admitted them.
+- Fix 2 (test only): `single(UnitDelay(:a))` also reports UnconnectedInput for `u`; now `fed(UnitDelay(:a))`.
+- Fix 3 (wording): FreeSizeIn docstring "kind marker is opaque" -> abstract; table_bits_only's replay
+  comment no longer claims the trace records the datum (it is a product, not a root input).
+- run2_build.log: build 641/641 green after fixes 1-2.
+
+## Readings (successor), same form
+R10 (probed, p02_walking_leaf.jl): `_walking_leaf`'s second arm is live. A user `Real` atom with a walked
+    parameter (`WalkedAngle{Float64} <: Real`) walked into a `Pinned` entry reaches it: leaf "", declared
+    `WalkedAngle{Float64}`, observed `WalkedAngle{Marker}`. The arm's old pin (the opaque `OffsetField`) is
+    now a first-arm case ("h0"), so the arm had no pin: added one in test_build's walk-clause testset
+    (fixture `WalkedAngle`). Not dead code.
+R11. A port type the leaf walk cannot enter, met by the structure step's walk clause. Seam: `_check_wires`
+    calls `_walking_leaf` on a wire whose entry refuses the marker; `leaf_types` of a type with a `Union`
+    field throws ArgumentError ("does not have a definite number of fields"). Before D-518 such a struct was
+    an opaque leaf and walked as one; after the prototype's first half it crashed the build (p04:
+    `Opt{T}(a::T, v::Union{Nothing,T})` walked into `Pinned{Opt{Float64}}`). A struct with an abstract
+    `Real` field did not crash but was refused as WalkingFaceAtFrozenEntry at leaf "a" instead of
+    `:not_concrete`. Reading: `_walking_leaf` returns `nothing` when `refused_position` of either type is
+    not `nothing`, so the clause leaves the type to placement, which names the cause (one line, build.jl).
+    Alternative rejected: make `leaf_types` tolerate a type that is not concrete (it would return a leaf
+    list for a type no cell can hold, and the refusal would still name the wrong cause). Pin: test_build
+    port-type testset, `MaybeOffset{Float64}` into its pinned entry -> :not_concrete at "v".
+    Left as it was: the `:scalar_bound` check (assembly.jl, structure step) still fires ahead of placement
+    on a type that is both bound-coupled and refused (`SizedPair`, `BoundTable{Float64,Vector{Float64}}`),
+    so `Pinned`, its remedy, then meets `:mutable`. It guards the wire pass's retype, so it cannot defer
+    the same way; the prior tests pin that order. Flag to user, no change.
+
+## Spec observation, probed (p02)
+- §8.2 ~3450: `Table{T, A<:AbstractVector{T}}` declared `Table{Float64, SVector{8, Float64}}` walks to
+  `Table{T, SVector{8, T}}` (the walk retypes the SVector's eltype), satisfies the bound, and builds at
+  (Float64, LinearizeDual). Over a `Vector` the walk fails, but D-518 now refuses that as `:mutable`. So
+  the illustrative example no longer has an instance that shows the bound refusing; the code's own case is
+  `FloatBound{T<:AbstractFloat}`. Spec not edited.
+- R8 probed: `refused_position` of `struct Node; next::Node; end` overflows the stack (StackOverflowError).
+
+## Allocation readings (p03_alloc.jl, output p03_alloc.out)
+- Built at (Float64, LinearizeDual); read at Float64 and through `Model(deployment, LinearizeDual)`:
+  sweep_1, sweep_2, rhs, ticks (body() + body(1)), boundary!(m, 1), offtick_boundary!(m), evaluate!(m).
+- grid_model (instance-data pattern, one Float64 block): all 0 B at both scalars.
+- enum model (GearMode's enum port and mode, a discrete enum store, an enum root input `cmd`, a Query on
+  the grid, a continuous reader branching on the enum): blocks Float64 (+Dual) + Gear; all 0 B at both.
+- The enum block's start runs once in `compile`, outside every body; the seed change is a comment only.
+
+## Other edits (successor)
+- src/build.jl `_walking_leaf`: the refused-type guard (R11).
+- src/readers.jl get_mode docstring: rewrapped a line the first half left at 130 columns.
+- test_readers: comment column realigned after `:running` -> `RUNNING`.
+- examples/test instantiated once in wt.
+- examples.log: RedstoneExamples tests passed, Longitudinal 344/344 (after the walk guard).
+- run3_build.log: build 645/645 green after R10's pin and R11's guard and test.
+
+## Mutants (mutant.py + mutant_defs.py; copies in mut/<name>, logs mut/<name>.log), all on the worktree
+## state after R11; each routed only to the files named in its def.
+Stream C (all killed):
+- enum_block_undef: table 2 failed, `initial_blocks` testset (Gear and StopFlag lines).
+- enum_block_last: table 2 failed, same lines.
+- real_block_undef: table 1 failed, same testset (Float64/Int line).
+- kind_refused_late (refused row after the numeric rows): descriptor 1 failed, failure-descriptor testset
+  (the `big` face reads `float`).
+- kind_no_function_row: descriptor 1 failed, same testset (the closure `fn` reads `struct`).
+- kind_trailing_abstract: descriptor 2 failed, same testset (`char` and `none`).
+- kind_trailing_refused: descriptor 2 failed, kinds testset (`free`'s and `dut`'s abstract entries).
+- format_4: descriptor 81 failed (schema round trips and the two format pins).
+- refusal_before_structure (carrier drops the structure on an IllegalPortType): descriptor 1 failed + 13
+  errored, the failure-descriptor testset first (keys lose `structure`).
+- message_remedy_swap: diagnostics 1 failed, the rendering testset's `:symbol` message.
+Stream B (all killed):
+- reason_collapsed (:symbol/:big_real reported as :mutable): build 10 failed, port-type testset (symbol,
+  big_real lines, the collection) and the Symbol-label testset.
+- struct_identity (a user struct accepted by identity alone, D-237 back): leaves 2 failed (shape testset's
+  `_accepts(OffsetField{D8}, OffsetField{Float64}, D8)`, wire relation), build 3 failed + 4 errored
+  (literal-lift testset, callable-struct testset, walk clause, mixed-leaf, the Dual sweep).
+- store_symbol (`|| value isa Symbol` back): build 2 failed + 1 errored, store testset and Symbol-label
+  testset (PhaseMode).
+- root_struct_refused (a struct root input refused, as a handle was): build 21 failed + 13 errored, the
+  port-type testset's admitted-root lines first (WithProbe, OffsetField's MissingProbeValue).
+- walking_leaf_first_arm (R10's arm dropped): build 1 errored, walk-clause testset, the WalkedAngle case
+  builds instead of refusing.
+- walking_leaf_no_guard (R11's guard dropped): build 1 errored, port-type testset, the MaybeOffset case
+  throws ArgumentError out of the structure step.
+Stream A (all killed; routed leaves build diagnostics descriptor):
+- mutable_before_big_real: 4 failed, test_leaves refusals 225/226/229 (BigInt, MutableReal,
+  SVector{2,BigInt}), test_build 1019 (the BigInt root input).
+- no_function_cause: 6 failed + 2 errored, test_leaves 247/248/250 (closures, MutableScaler), test_build
+  port-type testset, test_descriptor failure-descriptor testset (`fn` face), test_diagnostics rendering.
+- function_after_mutable: 2 failed, test_leaves 250 and test_build 997 (MutableScaler).
+- no_symbol_cause: 9 failed, test_leaves 210-212, test_build port-type and Symbol-label testsets,
+  test_descriptor failure-descriptor testset.
+- big_real_abstract: 3 failed, test_leaves 238/239 (Real, AbstractFielded), test_build 1036 (Real port).
+- no_not_concrete: 2 failed + 5 errored, test_leaves 238-241, test_build port-type testset, and
+  test_diagnostics kinds and rendering (the message recomputes the position and finds none).
+Equivalent, not run: `:primitive` and `:not_concrete` swapped (a primitive type is always concrete);
+`:symbol` against `:big_real` or `:function`, and `:function` against `:big_real` (no type is both).
+Pins no mutant can reach, by construction (they guard code that was deleted, and no live branch remains):
+- test_readers: `terrain.h0` and `terrain.slope` gather (was `:opaque_leaf`). A mutant restoring an
+  `isbitstype` refusal in `resolve_leaf` is equivalent, since every built port type is isbits.
+- test_table bulk-data testset: one Float64 block, the grid held `===` by both consumers. No code copies an
+  instance or makes a block for one; the pins guard the pattern, not a branch.
+- test_descriptor kinds testset: `stub` reads `struct`, `free`/`dut` abstract (the latter two are reached
+  by kind_trailing_refused).
+
+## Gate before D-519 (gate_after.log), the D-518 shape with R10/R11
+- Redstone: 13409 assertions, 13409 passed, 0 failed, 0 errored, 37 files, 286.9 s (baseline 13404).
+- By file: build 627 -> 645 (+18), descriptor 936 -> 942 (+6), diagnostics 1233 -> 1240 (+7),
+  leaves 222 -> 208 (-14: opaque round trips gone, the refusal testset added), linearize 234 -> 230
+  (-4: the D-514 tap testset removed, 5 assertions, one elsewhere gained), readers 520 -> 518 (-2),
+  table 121 -> 115 (-6: the handle testset's heap-real loop gone). Every other file unchanged.
+- Examples: Longitudinal 344/344.
+
+## D-519 (coordinator, docs commit fbe2f3d7; worktree design/ checked out at it, staged, not in `git diff`)
+Hunks by ruling:
+- R8 (`:recursive`): src/leaves.jl `refused_position` passes `()`; `_refused_position(P, prefix,
+  enclosing::Tuple)` tests the six causes, then `P` among `enclosing` -> (:recursive, prefix, P), then
+  descends with `(enclosing..., P)`. The position is where the type recurs ("next", "w.inner"), the type
+  the recurring one. src/diagnostics.jl: `PORT_TYPE_CAUSES` gains `:recursive`, `_port_type_cause` its
+  arm (what "a struct that holds a field of its own type", remedy per Appendix C).
+  Tests: test_leaves fixtures `Chain` (direct, `Chain() = new(1.0)`), `Wrap{T}` + `Looped` (through
+  another struct); refusal testset pins "next", "w.inner", "[2].next", and a type met twice side by side
+  is no recursion. test_build: `emitted_to(Chain)` port + face, `Looped` root entry. test_diagnostics:
+  kinds entry and a rendered message.
+- R6 (store by the port causes): src/assembly.jl `check_stores` calls `refused_position(typeof(value))`
+  and pushes `IllegalStoreField(...; reason, position)`; `check_store_names`' guard uses the same predicate
+  so a refused value is not walked. src/diagnostics.jl: `IllegalStoreField` gains `reason`, `position`
+  (required); new `_cause_clause(declared, reason, position)` shared with `IllegalPortType`'s message; store
+  message "`p`: `s_init` field `n::T` <clause>, which a store refuses as a port does (§7.3) — <remedy>".
+  src/declare.jl s_init/m_init docstrings. Tests: test_build `CauseInStore` (Char, isbits closure,
+  `CharTagged`, `Chain` beside an enum), store testset by (name, type, reason, position); test_diagnostics
+  kinds entries and two rendered messages.
+- R5 (every `u_types` entry at placement): src/build.jl `cell_layout`, inside the existing pass over every
+  component's input entries: a concrete entry -> `refused_position`, an abstract one -> `:function` iff
+  `<: Function`; `IllegalPortType(site = :face, path = consumer)`. src/declare.jl u_types docstring;
+  src/diagnostics.jl IllegalPortType docstring.
+R12 (reading under R5). Seam: a root input's type is its concrete consumers' declaration, so with every
+  entry tested at its face the root input's own placement would report the same type a second time,
+  once per root input beside one per consumer. Reading: the root-input loop skips a refused `cell_type`
+  (`refused_position(cell_type) === nothing || continue`), so the causes are named once per entry at
+  `:face`, and `:root_input` keeps `:stop_flag_at_root`, `:no_leaves` and the field-name refusals.
+  Alternative rejected: keep both, a `:face` and a `:root_input` refusal of one declaration. Probe: mutant
+  r5_root_double (the skip dropped) shows the double report. Hunks under the alternative: drop
+  that one line; test_build's root-input cases expect two refusals each; test_diagnostics' kinds list
+  keeps its `:root_input` cause entries.
+  Consequence noted, not a reading: a wire whose entry is refused AND fails the bound clause (a
+  `Vector{Float64}` entry fed a `Float64`) is still a `WireTypeMismatch` at the structure step, which
+  throws before placement; only an entry its producer's type satisfies reaches the face test.
+D-519 mutants (mutant_defs_519.py; same runner):
+- r6_store_isbits (store back to `isbits` alone, a refused field reported :mutable): build 1 failed, the
+  store testset (CauseInStore's Char, closure, CharTagged pass).
+- r6_message_fixed (old fixed store text): diagnostics 2 failed, the rendering testset's two store messages.
+- r5_no_face_test (entries not tested): build 9 failed + 7 errored, the port-type, input-entry, Symbol
+  label, SizedPair, bound, primitive and leafless testsets, and the Dual sweep's tally.
+- r5_abstract_all_causes (an abstract entry against every cause): build 7 errored, abstract-entry and
+  co-consumer testsets (every bound refused :not_concrete) and the input-entry testset (VecReader).
+- r5_abstract_none (a `Function` bound admitted): build 1 failed + 1 errored, the input-entry testset.
+- r5_root_double (the root cell refused beside its entries, R12's alternative): build 1 failed + 4
+  errored, every root-input case of the port-type, primitive, SizedPair and bound testsets.
+
+## Comments (coordinator's constraint: code_rules.md "Comments" at c6b30486, lint comment_check_c6b30486.jl)
+- Linted the patch's src files; conformed every comment the patch adds or rewrites, left the rest:
+  check_stores and initial_blocks: prose -> `# Design:` tags. cell_layout's placement comment: 7 -> 3 lines,
+  the trap kept (barrier before the alias pass, after the structure step). The input-entry comment: one
+  line. The root-input "any legal type is admitted" comment and `_leaf_values`' restating line: removed.
+  `_walking_leaf`: the guard's sentence moved off the block onto one line above the guard. `_kind_marker`:
+  tag + 3-line trap. `PORT_TYPE_CAUSES`: tag + one line. `_cause_clause`: one-sentence docstring.
+  `_atom`: tag + one-line trap. `_refusal_cause`: 2 lines, the order's reason cited not retold.
+  `refused_position`: tag + one-sentence docstring. `enclosing`: 2 lines. `_accepts` block: one line.
+- Remaining lint findings in these files sit on comments the patch does not touch, or on blocks it
+  only corrected in place (leaves.jl header, `_walking_leaf`'s block, diagnostics docstrings that carry
+  citations by the file's convention); left for the comment sweep.
+- Scope: no src file beyond the coordinator's list has been touched.
+- r8_no_guard (the path guard dropped): leaves, build, diagnostics 1 failed + 8 errored (stack overflows
+  in test_leaves 268-270, the port-type and store testsets, test_diagnostics kinds/rendering); 1878 s.
+- r8_as_mutable (a recursive type named :mutable): 6 failed, test_leaves 268-270, test_build port-type
+  (Chain, Looped) and store (`link`) testsets.
+- r8_direct_only (the guard sees the parent alone, so indirect recursion runs on): the leaves and build
+  workers died (ProcessSignaled(9)), the driver reports both files failed.
+
+## Final figures (D-518 + R10/R11 + D-519, comments conformed)
+- Routed run5 (build declare assembly diagnostics leaves show descriptor): 3783/3783.
+- Gate gate_519.log: Redstone: 13430 assertions, 13430 passed, 0 failed, 0 errored, 37 files, 279.9 s.
+  Against 13404: build 627 -> 651 (+24), descriptor 936 -> 942 (+6), diagnostics 1233 -> 1251 (+18),
+  leaves 222 -> 212 (-10), linearize 234 -> 230 (-4), readers 520 -> 518 (-2), table 121 -> 115 (-6).
+  Net +26. D-519's own share over the mid gate (13409): build +6, diagnostics +11, leaves +4.
+- Examples (examples_519.log): Longitudinal 344/344.
+- `git diff --stat`: 25 files, +904 -791 (src 11 files, test 14). design/ sits at fbe2f3d7, staged
+  by the checkout, so outside `git diff`.
+- Not run: the Documenter build (docstring_rules' acceptance test) after the docstring edits in
+  declare.jl, library/sources.jl, library/discrete.jl and readers.jl. No `§` or `D-` entered an exported
+  docstring.
+
+## Handed on
+- Nothing from prompt_2's list. Open to the user: R11's `:scalar_bound` ordering note, R12, the §8.2
+  example observation. The Documenter build is not run.
+
+## D-520 (docs commit 7e3707de; worktree design/ checked out at it, staged)
+Hunks:
+- src/leaves.jl: new `_entry_refusal(site, P)`, the one rule for an entry: an abstract `:face` entry is
+  refused only as a function type (D-078, D-519), anything else by `refused_position`.
+- src/build.jl `cell_layout`: the input-entry test calls `_entry_refusal(:face, input_type)` (the R5 logic
+  moved into the helper, behaviour unchanged).
+- src/assembly.jl, the structure step's bound check: where `_walked_type(Marker, P) === nothing`, it calls
+  `_entry_refusal(site, P)`; a cause found is reported as `IllegalPortType(path, site, name, declared = P,
+  reason = cause, position)`, otherwise `:scalar_bound` as before (declared = the entry as written).
+  One trailing comment `# a cause outranks the bound (D-520)`, so the trap above stays at 3 lines.
+- test_build: the SizedPair testset ("refused at its storage, pinned or not", D-520) expects `:mutable`
+  at "data" at the port and the face for the unpinned wire; the bound testset expects the same for
+  `BoundTable{Float64,Vector{Float64}}`. The `:scalar_bound` pins on `FloatBound{Float64}` (no cause
+  refuses it) stay: the root entry and the `NoFeedthrough` payload.
+- R12 left as it was (D-520 rules the same).
+Mutant d520_no_deferral (`refused = nothing` in the bound check): build 2 failed, test_build 1122 (SizedPair)
+  and 1147 (BoundTable). Killed.
+Subset (declare assembly build diagnostics leaves show descriptor, gate flags, run6_520.log): 3783
+  assertions, 3783 passed; build 651, declare 64, assembly 419, diagnostics 1251, leaves 212, show 244,
+  descriptor 942 (unchanged counts: two assertions rewritten in place). The run loaded the tree before
+  the comment moved onto the trailing line; that edit is comment-only.
+`git diff --stat`: 25 files, +922 -800. Comment lint: no finding on the D-520 hunks.

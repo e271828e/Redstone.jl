@@ -1,0 +1,6 @@
+mutable_before_big_real exit 1
+no_function_cause exit 1
+function_after_mutable exit 1
+no_symbol_cause exit 1
+big_real_abstract exit 1
+no_not_concrete exit 1

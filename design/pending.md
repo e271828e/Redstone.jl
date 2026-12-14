@@ -25,9 +25,10 @@ item changes what the spec says, the spec edit is part of the item.
   carries the ruling and the nine points ruled with it, and supersedes
   D-237, D-243, D-264, D-344, D-364, D-513 and D-514. D-519 and D-520 amend
   it with the rulings on the prototype's readings. Stage reached: the
-  prototype is in the scratch worktree, its readings are ruled, and its
-  record is
-  `design/increments/20261214_bits_only_signals/notes_bits_only_signals.md`.
+  prototype is built and verified, its readings are ruled, and its record
+  and patch are committed in `design/increments/20261214_bits_only_signals/`,
+  whose notes file holds the handover. The landing waits for the comment
+  sweep's last `src/` commit, then rebases the patch onto it.
   The code owes the refusal by seven reasons of `IllegalPortType` with its
   remedies, tested at every `u_types` entry and every store field too
   (D-519), each reported once by its cause (D-520), the removal of the opaque leaf and of

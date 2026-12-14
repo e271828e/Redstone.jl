@@ -1,0 +1,4 @@
+grid        Float64        blocks=(Symbol("Core.Float64"),) [:sweep_1 => 0, :sweep_2 => 0, :rhs => 0, :ticks => 0, :boundary => 0, :offtick => 0, :evaluate => 0]
+grid        LinearizeDual  blocks=(Symbol("Core.Float64"), Symbol("ForwardDiff.Dual{Redstone.LinearizeTag, Core.Float64, 8}")) [:sweep_1 => 0, :sweep_2 => 0, :rhs => 0, :ticks => 0, :boundary => 0, :offtick => 0, :evaluate => 0]
+enum        Float64        blocks=(Symbol("Core.Float64"), Symbol("Main.P03.Gear")) [:sweep_1 => 0, :sweep_2 => 0, :rhs => 0, :ticks => 0, :boundary => 0, :offtick => 0, :evaluate => 0]
+enum        LinearizeDual  blocks=(Symbol("Core.Float64"), Symbol("ForwardDiff.Dual{Redstone.LinearizeTag, Core.Float64, 8}"), Symbol("Main.P03.Gear")) [:sweep_1 => 0, :sweep_2 => 0, :rhs => 0, :ticks => 0, :boundary => 0, :offtick => 0, :evaluate => 0]
