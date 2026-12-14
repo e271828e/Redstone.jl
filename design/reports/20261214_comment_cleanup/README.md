@@ -122,16 +122,15 @@ item in `pending.md`. Its prototype is an uncommitted diff in the worktree
 The arrangement, as the user ruled it last:
 
 - The bits-types patch lands first, with its review, and the sweep starts
-  from the tip that holds it. That session sends the tip hash.
+  from the tip that holds it. Its `pending.md` bullet retired and its code
+  on master are the signal, since the session that lands it may not be the
+  one that runs the sweep. It also sends the tip hash to this file's
+  author where that session still runs.
 - The patch rebases its hunk in `assembly.jl` onto the swept version.
   Comments it adds or touches follow the new rule, and it sweeps no other
   comment.
 - The sweep then takes every file under `src/`, those eleven included, each
   proven against the code the patch left.
-- Until the hash arrives, the sweep commits nothing to `src/` or to
-  `pending.md`, whose bullet for the sweep still says the patch rebases
-  onto the swept tip. The first commit after the hash corrects that
-  sentence.
 
 ## The pilot's record
 

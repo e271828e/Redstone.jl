@@ -12,13 +12,6 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **The comment sweep.** `src/` is cut to the comment rules of
-  `design/rules/code_rules.md`: comments and the docstrings of unexported
-  names, and no code. The rules, the check tool, the brief and the pilot on
-  `assembly.jl` have landed. The fan-out over the other 35 files has not
-  started. The plan, the staffing, the rulings and the arrangement with the
-  next item, whose patch rebases onto the swept tip, are
-  `design/reports/20261214_comment_cleanup/README.md`.
 - **Signals are bits types** (§4.1, §4.3, §4.4, §7.3, §8.2, §13.9, D-518,
   D-519, D-520). The user ruled on 2026-12-14 that every leaf of a port
   value and every field of an `s` or `m` store value is isbits. D-518
@@ -47,6 +40,13 @@ item changes what the spec says, the spec edit is part of the item.
   patterns that replace a reference signal are
   `design/companions/bits_only_signals.md`. It comes first because the log
   of "Publication's garbage" below is built on the table it leaves.
+- **The comment sweep.** `src/` is cut to the comment rules of
+  `design/rules/code_rules.md`: comments and the docstrings of unexported
+  names, and no code. The rules, the check tool, the brief and the pilot on
+  `assembly.jl` have landed. The fan-out over the other 35 files waits for
+  the item above to land, and starts from the tip that holds it. The plan,
+  the staffing and the rulings are
+  `design/reports/20261214_comment_cleanup/README.md`.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
