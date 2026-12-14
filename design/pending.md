@@ -21,8 +21,7 @@ item changes what the spec says, the spec edit is part of the item.
   patch has landed and the cold review is done. Its findings are in the
   notes file, and D-521 rules its F1. The fixes are next. The record and the patch
   are in `design/increments/20261214_bits_only_signals/`, whose notes file
-  holds the handover. The comment sweep starts from the tip that holds the
-  review's fixes.
+  holds the handover.
   The code owes the refusal by seven reasons of `IllegalPortType` with its
   remedies, tested at every `u_types` entry and every store field too
   (D-519), each reported once by its cause (D-520), the removal of the opaque leaf and of
@@ -41,13 +40,6 @@ item changes what the spec says, the spec edit is part of the item.
   patterns that replace a reference signal are
   `design/companions/bits_only_signals.md`. It comes first because the log
   of "Publication's garbage" below is built on the table it leaves.
-- **The comment sweep.** `src/` is cut to the comment rules of
-  `design/rules/code_rules.md`: comments and the docstrings of unexported
-  names, and no code. The rules, the check tool, the brief and the pilot on
-  `assembly.jl` have landed. The fan-out over the other 35 files waits for
-  the item above to land, and starts from the tip that holds it. The plan,
-  the staffing and the rulings are
-  `design/reports/20261214_comment_cleanup/README.md`.
 - **A run fixes its roster** (§11.3, §12.1, §12.6, D-522, D-523). The user
   ruled two things on 2026-12-14, and the spec and the log carry both. By
   D-522 the roster is fixed from the door that opens a run to the next
@@ -71,8 +63,31 @@ item changes what the spec says, the spec edit is part of the item.
   change (§11.5), which can no longer happen inside a run, so its list
   could be fixed at the door. That is a ruling of its own. The inspector's
   `inspect(sim)` attaches, so its design records take one sentence. The
-  item lands before the log's prototype of "Publication's garbage" starts.
-  Whether it goes ahead of the comment sweep is not ruled.
+  item lands before the log's prototype of "Publication's garbage", the
+  next item, starts.
+- **Publication's garbage** (§9.8, §10.7, §11.2, D-023, D-137, D-269). A
+  paced hardware-in-the-loop run needs that no collection pause breaks a
+  frame deadline. Stage reached: the analysis is done, in
+  `design/reports/20261211_publication_garbage/report.md`. The log's
+  retained snapshots cause the long pauses, and two prototypes together
+  remove every collection from a quiet paced run: a log in rows of bits
+  types, and publication into pooled snapshots. The log's nine decisions
+  are ruled, the last on 2026-12-14. Its build starts from a fresh
+  prototype once "Signals are bits types" and "A run fixes its roster",
+  the two items above, have landed. The first removes the log's storage
+  for reference cells, and the second gives a log one roster. The user
+  moved the item into the work order on 2026-12-14, ahead of the comment
+  sweep. The plan, the
+  rulings and what those two items change in them are
+  `design/increments/roadmap_publication_garbage.md`.
+- **The comment sweep.** `src/` is cut to the comment rules of
+  `design/rules/code_rules.md`: comments and the docstrings of unexported
+  names, and no code. The rules, the check tool, the brief and the pilot on
+  `assembly.jl` have landed. The fan-out over the other 35 files waits for
+  the three items above to land, and starts from the tip that holds them.
+  The user set this order on 2026-12-14. The plan, the staffing and the
+  rulings are
+  `design/reports/20261214_comment_cleanup/README.md`.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
@@ -157,19 +172,6 @@ Items with no order among them. Nothing prevents any of them before the
 first release, but each is low priority, additive, and lands without
 breaking user code, and each may benefit from user feedback first.
 
-- **Publication's garbage** (§9.8, §10.7, §11.2, D-023, D-137, D-269). A
-  paced hardware-in-the-loop run needs that no collection pause breaks a
-  frame deadline. Stage reached: the analysis is done, in
-  `design/reports/20261211_publication_garbage/report.md`. The log's
-  retained snapshots cause the long pauses, and two prototypes together
-  remove every collection from a quiet paced run: a log in rows of bits
-  types, and publication into pooled snapshots. The log's nine decisions
-  are ruled, the last on 2026-12-14. Its build starts from a fresh
-  prototype once "Signals are bits types", "A run fixes its roster" and
-  the comment sweep have landed. The first removes the log's storage for
-  reference cells, and the second gives a log one roster. The plan, the
-  rulings and what those two items change in them are
-  `design/increments/roadmap_publication_garbage.md`.
 - **The NLopt fallback** (§14.8, H 4.5): `NLoptBackend(:LN_BOBYQA)` as a
   package extension, the squared and normalized objective at `stopval = 1`,
   and the nominal-activation loop it would run on.

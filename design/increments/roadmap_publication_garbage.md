@@ -563,10 +563,12 @@ Behind them, and no gate on step 1:
         builds in this order and appends its notes at each point: the
         storage with `series`, then the status log with `logged` removed,
         then the kind and the `show` line, then the measurements.
-      - *The start.* The prototype starts once the retirement, the roster
-        item and the comment sweep have landed. The sweep rewrites
-        comments in every `src/` file, and a prototype started ahead of it
-        would conflict in `dataplane.jl` and `sim.jl`. The tree it starts
+      - *The start.* The prototype starts once the retirement and the
+        roster item have landed. The comment sweep rewrites comments in
+        every `src/` file and would conflict with a prototype in flight.
+        It was first ruled to come before the prototype. Later the same
+        day the user put it after this item in `../pending.md`'s work
+        order, so the prototype meets no swept file. The tree it starts
         from has no storage for reference cells, no selection over them,
         and one roster per run.
       - *The docs.* One docs commit after the readings round, ahead of the

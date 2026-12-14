@@ -126,6 +126,10 @@ The arrangement, as the user ruled it last:
   on master are the signal, since the session that lands it may not be the
   one that runs the sweep. It also sends the tip hash to this file's
   author where that session still runs.
+- Later on 2026-12-14 the user put two more items ahead of the sweep in
+  `pending.md`'s work order, "A run fixes its roster" and "Publication's
+  garbage". The sweep starts from the tip that holds all three, and the
+  signal is the three bullets retired with their code on master.
 - The patch rebases its hunk in `assembly.jl` onto the swept version.
   Comments it adds or touches follow the new rule, and it sweeps no other
   comment.
