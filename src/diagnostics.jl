@@ -1,25 +1,11 @@
 # The diagnostic layer (§13.1, §13.2, Appendix C, D-058, D-214, D-215): the
-# closed kind set the build and the services raise, and the one carrier that
-# moves it. A diagnostic is a plain value whose *type* is its kind and whose
-# fields are Appendix C's payload column — paths and names as strings and
-# symbols, never component instances and never model types; the declared and
-# observed *port* types are the payload exception, and they are small. Severity
-# is a property of the kind, read as `severity(d)` and never stored per
-# occurrence (§13.2 as amended, D-214). Where an occurrence surfaces and how it
-# is reported are facts of the site, not of the value, so no kind carries them.
-#
-# Messages are presentation: `message(d)` renders one diagnostic in the didactic
-# style (state the fix, show the list-in-hand) and carries no kind name —
-# the carrier's `showerror` leads each line with it. Tests match on kind plus
-# payload, never on message text (§13.2).
-#
-# The runtime warning stream's kinds sit in their own section below, beside
-# `EmptyGreedyClaim`; the cells that carry them, and the closed set `KINDS`
-# they form, are `src/dataplane.jl`'s.
+# closed kind set the build and the services raise, and the carrier that moves
+# it. A payload holds paths and names as strings and symbols, never component
+# instances or model types. The declared and observed port types are the
+# exception. The runtime warning kinds sit in their own section below, beside
+# `EmptyGreedyClaim`; their cells and `KINDS` are `src/dataplane.jl`'s.
 
 # Design: §13.2, Appendix B, Appendix C.
-# The root of the closed kind set. Every kind is an immutable struct under it,
-# with three methods: `severity(d)`, `path(d)` and `message(d)`.
 """
     Diagnostic
 
@@ -32,45 +18,33 @@ are its [payload](@ref g-payload). [`warnings`](@ref) returns a
 """
 abstract type Diagnostic end
 
-# A user type's name, for a payload field or a writer label: `nameof`, never the
-# type itself. Interpolating a type qualifies it with the module it is defined
-# in unless that module is the printing context, so one component would be named
-# differently from `Main` and from a package or test module — and some of these
-# names are recorded in a trace header (§11.5) and matched on replay.
+# Use `nameof`, never the type itself. Interpolating a type qualifies it by its
+# module unless that module is the printing context, and some of these names
+# ride a trace header (§11.5) matched on replay.
 _typename(value) = string(nameof(typeof(value)))
-# A `Union` has no name of its own: spell it from its members, each unqualified.
 _typename(type::Type) =
     type isa Union ? "Union{" * join(_typename.(Base.uniontypes(type)), ", ") * "}" :
                      string(nameof(type))
-# A plain-data type with its shape, for the two container kinds alone: the outer
-# name through `_typename` and every parameter spelled the same way, so a
-# `Tuple{Gain,Gain}` keeps its arity and stays unqualified. A port type is
-# interpolated whole (§13.2's exception), a label goes through `_typename`.
+
+# Design: §13.2.
+"""A type spelled with its parameters, each unqualified, for the two container kinds."""
 _typespell(type::Type) =
     !(type isa DataType) || isempty(type.parameters) ? _typename(type) :
     _typename(type) * "{" *
     join((p isa Type ? _typespell(p) : string(p) for p in type.parameters), ", ") * "}"
 
-"""
-The kind's severity (§13.2, D-214): `:error` — an occurrence throws, alone or
-within a collection — or `:warning`, which never throws and joins no throw. The
-default is `:error`; the warning kinds override it.
-"""
+# Design: §13.2, D-214.
+"""The kind's severity, `:error` or `:warning`. The default is `:error`."""
 severity(::Diagnostic) = :error  # COV_EXCL_LINE
 
-"""
-The component or assembly path a diagnostic is attributed to, in slash form and
-without decoration — the renderer's sort key within a kind group. Kinds that
-name no path answer `""`.
-"""
+"""The attributed component path in slash form, the sort key within a kind group."""
 path(::Diagnostic) = ""
 
-# `message(d)::String` is the third method; it has no default, so a kind added
-# without one fails loudly at its first rendering rather than printing a stub.
+# `message(d)::String` has no default, so a kind added without one fails at its
+# first rendering, not with a stub. It carries no kind name, since `showerror`
+# and `logline` lead each line with it.
 
 # --- the shared renderings ----------------------------------------------------
-# The framework's own spellings, shared so every rendering spells a component
-# path, a name list and a face set the same way.
 
 _at_path(path::AbstractString) = isempty(path) ? "the root component" : "`$path`"
 _namelist(list) = isempty(list) ? "none" : join(("`$n`" for n in list), ", ")
@@ -78,38 +52,25 @@ _faceset(list) = isempty(list) ? "empty" : "{$(join(list, ", "))}"
 _plainlist(list) = join(list, ", ")
 _symtuple(list) = "(" * join((":$n" for n in list), ", ") * (length(list) == 1 ? ",)" : ")")
 
-# The one spelling of a `(prefix, name)` pair, `x.q` or `plant/out`.
 _named(prefix, name::Symbol, sep::AbstractString = ".") = string(prefix, sep, name)
 
-# A port or face in a message, `plant/integrator/out` in backticks, and one of
-# the root by its name alone.
 _at_port(path::AbstractString, name::Symbol) =
     isempty(path) ? "`$name`" : "`$(_named(path, name, "/"))`"
 
 # --- the carrier (§13.1, §13.2, D-222) ----------------------------------------
 
+# Design: §9.1, §13.1, §13.2, §13.9, D-222, D-250, D-434.
+# The parameter is the policy, a kind for a fail-fast throw or
+# `Vector{Diagnostic}` for a collection. Rendering, `kinds` and `_species`
+# (`model.jl`) dispatch on it, and `_species` falls back silently.
 """
-The one carrier: a fail-fast site throws it holding a single diagnostic, a
-step barrier holding the whole collection its passes returned (§13.1). The
-type parameter is the policy (§13.2, D-222): the diagnostic's kind for a
-fail-fast throw, `Vector{Diagnostic}` for a collected one. Rendering, `kinds`
-and the catch site's species rule dispatch on it.
-
-`warnings` carries the build's warnings so far, and is empty everywhere else: a
-step that throws renders its warnings with the collection it throws, because the
-artifact that would have carried them never returned (§9.1, D-250). A warning
-joins no collection, so `diagnostic`, `diagnostics` and `kinds` never see one.
-
-`structure` is the complete `Structure` when the throw left the build's door
-past the structure step, and `nothing` on every other throw (§13.9, D-434). The
-door fills it where it rewraps the carrier with the warnings, and the failure
-descriptor is its consumer. It is typed `Any` because `Structure` is declared
-after the carrier.
+The one carrier, holding one diagnostic or a collection, the build's warnings so
+far and, past the structure step, its `Structure`.
 """
 struct DiagnosticError{P <: Union{Diagnostic, Vector{Diagnostic}}} <: Exception
     carried::P
     warnings::Vector{Diagnostic}
-    structure::Any
+    structure::Any   # `Structure` is declared after this type
 end
 
 DiagnosticError(d::Diagnostic, warning_list::Vector{Diagnostic} = Diagnostic[],
@@ -119,17 +80,14 @@ DiagnosticError(diags::AbstractVector{<:Diagnostic},
                 warning_list::Vector{Diagnostic} = Diagnostic[], structure = nothing) =
     DiagnosticError{Vector{Diagnostic}}(Vector{Diagnostic}(diags), warning_list, structure)
 
-"The one diagnostic a fail-fast throw, or a `StepError` species, carries."
 diagnostic(carrier::DiagnosticError{<:Diagnostic}) = carrier.carried
 
-"The collection a barrier's throw carries."
 diagnostics(carrier::DiagnosticError{Vector{Diagnostic}}) = carrier.carried
 
-"The kinds present in a collection, in first-appearance order — what a test asks first."
+"""The kinds in the collection, in first-appearance order."""
 kinds(carrier::DiagnosticError{Vector{Diagnostic}}) = unique(typeof.(carrier.carried))
 
-# Groups in first-appearance order, each sorted by path; the sort is stable, so
-# two diagnostics at one path keep the order the pass produced them in.
+# `MergeSort` is stable, so diagnostics at one path keep the pass's order.
 function _groups(diags::Vector{Diagnostic})
     order = DataType[]
     for d in diags
@@ -140,8 +98,7 @@ function _groups(diags::Vector{Diagnostic})
      for kind in order]
 end
 
-# The warnings tail both renderings end with, one line per warning in
-# first-appearance order and in the carrier's own layout (§9.1, D-250).
+# Design: §9.1, D-250.
 function _show_warnings(io::IO, warning_list::Vector{Diagnostic})
     for d in warning_list
         print(io, "\n  ", nameof(typeof(d)), ": ", message(d))
@@ -167,29 +124,22 @@ function Base.showerror(io::IO, carrier::DiagnosticError{Vector{Diagnostic}})
     _show_warnings(io, warning_list)
 end
 
+# Design: §13.2, D-214.
+# Not `logged`, which is `logged(sim)`, the retained-snapshot accessor (§11.4).
 """
-A warning-severity kind's rendering for the log (§13.2, D-214's `logged`
-policy): the same kind-name-leading line the carrier prints, minus the carrier
-— a logged warning never throws, so it has no `showerror` to lead it. Named
-`logline` rather than `logged` because the policy's name is taken here by
-`logged(sim)`, the retained-snapshot accessor (§11.4), and one generic function
-over both would be two unrelated meanings sharing a name.
+The kind-name-leading line the carrier prints, for a warning that is logged and
+never thrown.
 """
 logline(d::Diagnostic) = string(nameof(typeof(d)), ": ", message(d))
 
-"""
-The build's warning channel (§9.1, D-250). `build` binds it around its three
-steps, so a helper raising a warning from inside a declaration body appends to
-the build's list without knowing the build — a declaration body has no artifact
-in hand. Unbound is the honest standalone case, and `_warn!` logs there instead.
-"""
+# Design: §9.1, D-250.
+# A `ScopedValue`, since a declaration body holds no artifact to append to.
+"""The build's warning list, bound by `build` around its steps and `nothing` outside one."""
 const BUILD_WARNINGS = ScopedValue{Union{Nothing,Vector{Diagnostic}}}(nothing)
 
-"""
-Raise a warning (§9.1, D-250): append it to the bound build's list, or, outside
-any build, log it directly. Logging is presentation and never a home, so the
-bound case does not log here — `build` logs each warning once at return.
-"""
+# Design: §9.1, D-250.
+# The bound case does not log, since `build` logs each warning once at return.
+"""Append a warning to the bound build's list, or log it where no build is bound."""
 function _warn!(d::Diagnostic)
     severity(d) === :warning ||
         throw(InternalInvariant("`$(nameof(typeof(d)))` is an error-severity kind: it is " *
@@ -201,47 +151,34 @@ end
 
 # --- the runtime carrier (§13.4, D-059) ---------------------------------------
 
-# Appendix C's time payloads are plain `Float64` (§13.4): a diagnostic is
-# reportage, never a value the model differentiates through. Under a `Dual`
-# activation the clock and the snapshot's stamp are `Dual`s, which `Float64` has
-# no method for, so the seconds are read off the value — recursively, so a
-# nested activation's `Dual{…,Dual}` unwraps too.
+# Design: §13.4, Appendix C.
 _seconds(t::Real) = Float64(t)
 _seconds(t::ForwardDiff.Dual) = _seconds(ForwardDiff.value(t))
 
+# Design: §13.4, D-452.
 """
-An immutable copy of the execution cursor at the catch (§13.4): the frame a
-`StepError` carries. `path` is the component's — `""` for a bare-leaf build's
-own root component — and `nothing` where the cursor named none, which the
-rendering drops rather than spelling as the root. `attempt` is the step's
-attempt ordinal inside integration, and 0 in every other phase, which the
-four-field form spells (D-452).
+An immutable copy of the execution cursor at the catch, the frame a `StepError`
+carries.
 """
 struct CursorFrame
-    path::Union{Nothing,String}
+    path::Union{Nothing,String}   # nothing where the cursor named none
     fn::Symbol
     phase::Symbol
     index::Int
-    attempt::Int
+    attempt::Int   # 0 outside integration
 end
 CursorFrame(path, fn::Symbol, phase::Symbol, index::Int) = CursorFrame(path, fn, phase, index, 0)
 
-# A payload value, compared as one: the default for an immutable holding a
-# `String` is egality, which two equal frames built apart would fail.
 Base.:(==)(a::CursorFrame, b::CursorFrame) =
     a.path == b.path && a.fn === b.fn && a.phase === b.phase && a.index == b.index &&
     a.attempt == b.attempt
 
+# Design: §13.4, D-225.
+# `host` tells a boundary-zero throw, frame one's and a service's apart, the
+# first two sharing pointer 0.
 """
-§13.4's runtime carrier, `DiagnosticError`'s counterpart: the cursor's frame, the
-clock at the failure, the boundary index, the host of the catch, and the cause.
-The index is the frame-entry boundary, the replay pointer, under a frame or a
-door, and the boundary the scratch stands at under a service. The parameter is the cause's type (D-225): the
-diagnostic's kind when the cause is one, the exception model code threw
-otherwise. A *species* is a `StepError` whose `cause` is a typed diagnostic,
-which is what lets a runtime check throw its kind and reach the one catch site
-as a plain thrower. `host` tells a boundary-zero throw from frame one's, since
-the two share pointer 0, and a service's from both.
+The runtime carrier, `DiagnosticError`'s counterpart: the cursor's frame, the
+clock, the boundary index, the host of the catch and the cause.
 """
 struct StepError{C <: Union{Diagnostic, Exception}} <: Exception
     cursor::CursorFrame
@@ -257,15 +194,10 @@ struct StepError{C <: Union{Diagnostic, Exception}} <: Exception
     cause::C
 end
 
-# The species' payload, read as a fail-fast `DiagnosticError`'s is (D-225).
 diagnostic(carrier::StepError{<:Diagnostic}) = carrier.cause
 
-# The phase, spelled per case (§13.4). The index rides only where one applies:
-# an `:integrate` frame at index 0 is the framework's own act inside the
-# integrate — the nonfinite sweep — and not a stage. The attempt rides past the
-# first, so a step its backend accepted at once reads as it always did (D-452).
-# A phase this list does not know renders as its own symbol, never as another
-# phase's spelling.
+# Design: §13.4, D-452.
+# An `:integrate` frame at index 0 is the nonfinite sweep, not a stage.
 _phase_text(cursor::CursorFrame) =
     cursor.phase === :integrate  ? string(cursor.index == 0 ? "integration" :
                                                          "integration stage $(cursor.index)",
@@ -279,19 +211,10 @@ _phase_text(cursor::CursorFrame) =
     cursor.phase === :drain      ? "drain" :
     cursor.phase === :evaluation ? "evaluation $(cursor.index)" : string(cursor.phase)
 
-# Each host's three lines, in one place (§13.2, §13.4): where the throw stood,
-# the call that reproduces it, and the line an interrupt takes in its place.
-# Nothing reproduces an interrupt, so that line names the call that resumes
-# from the pointer or runs the cut sequence again (D-441). A frame's throw takes
-# the halt then `step!` at every pointer, 0 included: the halt restores the
-# header and runs no boundary zero, so frame one's record is still ahead. A
-# boundary-zero throw leaves no trace, so `init!` reproduces it, and an
-# overlay's leaves no header, so `overlay!` on the same stopped state does
-# (D-274, D-429). A restore runs no phase of a frame, so its line names the
-# boundary alone, and `restore!` of the same checkpoint reproduces it. A
-# service runs no frame and is a function of its arguments, so its line names
-# the service and the boundary its scratch stood at, and the same call
-# reproduces it.
+# Design: §13.2, §13.4, D-274, D-429, D-441.
+# A frame's recipe is the halt then `step!` at every pointer, 0 included. The
+# halt restores the header and runs no boundary zero, so frame one's record is
+# still ahead.
 function _host_lines(carrier::StepError)
     host, boundary, phase = carrier.host, carrier.boundary, _phase_text(carrier.cursor)
     host === :boundary_zero ? (
@@ -325,12 +248,8 @@ function _host_lines(carrier::StepError)
      "replay!(sim2, trc; to_boundary = $boundary) resumes from the boundary it started at")
 end
 
-# §13.2's doctrine: the didactic frame first, the raw throw second. The frame
-# line names the path, the function, the phase, the time and the pointer, and
-# states the reproduction; a `Diagnostic` cause renders as its logline. A frame
-# whose cursor named no component drops the "in …" clause entirely: `_at_path`
-# spells the empty path as "the root component", which is a *component* of a
-# bare-leaf build and not "nowhere".
+# Design: §13.2.
+# `nothing` drops the "in …" clause. `""` is a bare-leaf build's root component.
 function Base.showerror(io::IO, carrier::StepError)
     cursor = carrier.cursor
     print(io, "StepError: ")
@@ -348,13 +267,14 @@ function Base.showerror(io::IO, carrier::StepError)
     nothing
 end
 
+# Design: §13.4, D-157.
 """
-A nonfinite continuous-state leaf found by the boundary's first act (§13.4,
-D-157): the sweep over `x` immediately after integrate returns, before
-`x_projection` and before the boundary sweep, so the component whose own block
-diverged is the one named — not the innocent downstream one the NaN would
-reach next. Thrown as a fail-fast `DiagnosticError`, and the frame loop's
-catch site makes it a `StepError` species.
+A nonfinite continuous-state leaf found by the boundary's first act: the sweep
+over `x` immediately after integrate returns, before `x_projection` and before
+the boundary sweep, so the component whose own block diverged is the one named,
+not the innocent downstream one the NaN would reach next. Thrown as a fail-fast
+`DiagnosticError`, and the frame loop's catch site makes it a `StepError`
+species.
 """
 Base.@kwdef struct NonfiniteState <: Diagnostic
     path::String
@@ -371,11 +291,9 @@ message(d::NonfiniteState) = string(
     d.boundary, " — the model diverged; replay to ",
     d.boundary, " and step! to inspect the frame")
 
-"""
-An internal invariant firing (D-215): not a diagnostic and not a kind, because
-it names no failure the user can fix. Its own exception type so the assertions
-stay outside the acceptance-test contract.
-"""
+# Design: D-215.
+# Its own type keeps the assertions outside the acceptance-test contract.
+"""An internal invariant firing, no kind since it names no failure the user can fix."""
 struct InternalInvariant <: Exception
     message::String
 end
@@ -387,7 +305,8 @@ Base.showerror(io::IO, invariant::InternalInvariant) =
 # The structure step — declaration and wiring (§6.1, §8.2, §8.5–§8.8; collected)
 # ==============================================================================
 
-"Appendix C, §8.4 w1: a wire end naming no port of the endpoint it resolved to, with that end's port list."
+# Design: §8.4 w1, Appendix C.
+"""A wire end naming no port of the endpoint it resolved to, with that end's port list."""
 Base.@kwdef struct UnknownPort <: Diagnostic
     entry::String                            # the declaring method and entry
     endpoint::Symbol                         # :source | :destination | :connection (D-210)
@@ -414,7 +333,8 @@ function message(d::UnknownPort)
     "faces are $(_plainlist(d.candidates))"
 end
 
-"§6.1, §8.4 w2: an input no local wire and no `input_wires` chain feeds."
+# Design: §6.1, §8.4 w2.
+"""An input no local wire and no `input_wires` chain feeds."""
 Base.@kwdef struct UnconnectedInput <: Diagnostic
     path::String
     face::Symbol
@@ -432,7 +352,8 @@ message(d::UnconnectedInput) =
     " — every input is fed exactly once, by a local wire or by an `input_wires` chain " *
     "ending at a root input face (§6.1)"
 
-"§6.1, §8.8: an input claimed twice, both producers named with their declarations."
+# Design: §6.1, §8.8.
+"""An input claimed twice, both producers named with their declarations."""
 Base.@kwdef struct TwoProducers <: Diagnostic
     path::String                             # the destination terminal's component
     port::Symbol                             # the destination terminal's port
@@ -447,7 +368,11 @@ message(d::TwoProducers) =
     "and from $(d.producer) by $(d.entry) — every input takes exactly one connection, " *
     "across levels included (§6.1)"
 
-"§6.1, §8.2, §8.4 w4: a wire whose producer's declaration at `Float64` is not `<:` the consumer's entry at `Float64`."
+# Design: §6.1, §8.2, §8.4 w4.
+"""
+A wire whose producer's declaration at `Float64` is not `<:` the consumer's
+entry at `Float64`.
+"""
 Base.@kwdef struct WireTypeMismatch <: Diagnostic
     path::String                             # the consumer
     face::Symbol
@@ -463,7 +388,11 @@ message(d::WireTypeMismatch) =
      _at_port(d.producer_path, d.producer_port)) *
     "::$(d.observed)"
 
-"§6.1, §8.2, D-506: a walking producer leaf feeding a pinned entry leaf of a continuous consumer, or a producer that does not follow the scalar feeding an abstract entry that walks."
+# Design: §6.1, §8.2, D-506.
+"""
+A walking producer leaf feeding a pinned entry leaf of a continuous consumer, or
+a producer that does not follow the scalar feeding an abstract entry that walks.
+"""
 Base.@kwdef struct WalkingFaceAtFrozenEntry <: Diagnostic
     path::String                             # the consumer
     face::Symbol                             # its entry
@@ -474,15 +403,11 @@ Base.@kwdef struct WalkingFaceAtFrozenEntry <: Diagnostic
     observed::Any                            # the producer's declaration there, at the marker
 end
 path(d::WalkingFaceAtFrozenEntry) = d.path
-# Does an entry read at the marker walk? `retype` puts the marker scalar at each
-# position that follows the scalar, so the entry walks where one sits among its
-# parameters.
+# `retype` puts `Marker` at each position that follows the scalar, so an entry
+# walks where one sits among its parameters.
 _entry_walks(P) = P === Marker || P isa DataType && any(_entry_walks, P.parameters) ||
                   P isa Core.TypeofVararg && isdefined(P, :T) && _entry_walks(P.T)
-# The other direction, chosen by the entry: an abstract entry that walks, fed by
-# a producer that does not follow the scalar, pinned with a type that cannot or
-# of a type with no scalar parameter, or by a root input of either kind (D-236,
-# D-506).
+# Design: D-236, D-506.
 function message(d::WalkingFaceAtFrozenEntry)
     d.leaf === nothing && _entry_walks(d.declared) &&
         return _at_port(d.path, d.face) * " is declared $(d.declared), which walks with the " *
@@ -500,15 +425,16 @@ function message(d::WalkingFaceAtFrozenEntry)
     "is genuine (§6.1, §8.2)"
 end
 
-"§8.2: a root input whose consumers all declare abstract entries, so no type determines it."
+# Design: §8.2.
+"""A root input whose consumers all declare abstract entries, so no type determines it."""
 Base.@kwdef struct AbstractAtRoot <: Diagnostic
     face::Symbol
     paths::Vector{String}                    # the consuming leaves
     declared::Vector{Any}                    # their abstract entries
 end
 path(::AbstractAtRoot) = ""
-# A port type is §13.2's one payload exception, so the entry is interpolated
-# whole, as `RootInputTypeConflict` beside it does: `_typename` would strip the
+# Design: §13.2.
+# A port type is interpolated whole, since `_typename` would strip its
 # parameters and print `AbstractVector{Float64}` as `AbstractArray`.
 message(d::AbstractAtRoot) =
     "root input `$(d.face)` is declared " *
@@ -517,16 +443,17 @@ message(d::AbstractAtRoot) =
     "nothing determines its type; wire `$(d.face)` to a concrete producer — in a test " *
     "rig, a stub child (§8.2, §13.7)"
 
+# Design: §8.2, D-168, D-236.
 """
-§8.2: two consumers of one root input face declaring different entry types.
-A root input takes its type from the consumer declaration alone, so under
-fan-out the concrete declaration has to be unique. The comparison is *at
-nominal*, which is what makes a tolerance difference no conflict: `SVector{3,T}`
-and `SVector{3,Float64}` both evaluate to `SVector{3,Float64}` there, and their
-disagreement about partials is the fan-out meet (D-168), a legitimate model.
-The comparison runs in the structure step's wire pass over the *concrete* entries alone;
-an abstract co-consumer names no type to conflict with, and is checked against
-the one the concrete entries fixed by the bound clause (D-236).
+Two consumers of one root input face declaring different entry types. A root
+input takes its type from the consumer declaration alone, so under fan-out the
+concrete declaration has to be unique. The comparison is *at nominal*, which is
+what makes a tolerance difference no conflict: `SVector{3,T}` and
+`SVector{3,Float64}` both evaluate to `SVector{3,Float64}` there, and their
+disagreement about partials is the fan-out meet, a legitimate model. The
+comparison runs in the structure step's wire pass over the *concrete* entries
+alone; an abstract co-consumer names no type to conflict with, and is checked
+against the one the concrete entries fixed by the bound clause.
 """
 Base.@kwdef struct RootInputTypeConflict <: Diagnostic
     face::Symbol                             # the root input face
@@ -540,7 +467,8 @@ message(d::RootInputTypeConflict) =
     "has to be unique across the fan-out; agree the entries, or give the face a " *
     "producer (§8.2, D-168)"
 
-"§6.1, §13.3: a path that resolves to nothing, or reaches past the one level its client admits."
+# Design: §6.1, §13.3.
+"""A path that resolves to nothing, or reaches past the one level its client admits."""
 Base.@kwdef struct PathResolution <: Diagnostic
     entry::String                            # the condition or wiring entry
     spelling::String                         # the path as written
@@ -573,7 +501,11 @@ function message(d::PathResolution)
      "segment where the child is a container element, and nothing further (§6.1, §13.3)")
 end
 
-"§8.2: a declared store, `x_init` or `s_init`, on a primitive that defines neither `x_deriv` nor `s_update`."
+# Design: §8.2.
+"""
+A declared store, `x_init` or `s_init`, on a primitive that defines neither
+`x_deriv` nor `s_update`.
+"""
 Base.@kwdef struct StoreWithoutUpdate <: Diagnostic
     path::String
     store::Symbol                            # :x_init | :s_init
@@ -583,7 +515,8 @@ message(d::StoreWithoutUpdate) =
     "`$(d.path)` declares `$(d.store)` but defines neither `x_deriv` nor " *
     "`s_update` — a store needs its update (§8.2)"
 
-"§8.2: an event declared with one half, or a `state_events` entry that is not a `StateEvent` (D-215)."
+# Design: §8.2, D-215.
+"""An event declared with one half, or a `state_events` entry that is not a `StateEvent`."""
 Base.@kwdef struct EventHalfMissing <: Diagnostic
     path::String
     event::Symbol
@@ -598,7 +531,11 @@ message(d::EventHalfMissing) =
     "`$(d.path)`: event `$(d.event)`'s $(d.reason) has no method for `$(d.found)` — an " *
     "event needs both halves (§8.2)"
 
-"§8.1, D-246: a family name the component's module binds to a function of its own — the forgotten import."
+# Design: §8.1, D-246.
+"""
+A family name the component's module binds to a function of its own — the
+forgotten import.
+"""
 Base.@kwdef struct DeclarationShadowed <: Diagnostic
     path::String
     parent_module::String                    # the parent module, `string(M)`
@@ -611,7 +548,11 @@ message(d::DeclarationShadowed) =
     (length(d.names) == 1 ? "`Redstone.$(only(d.names))`" : "`Redstone`'s") *
     "; add `import Redstone: $(join(d.names, ", "))` (§8.1)"
 
-"§8.5: a component declaring neither family, so its class cannot be read off declaration shape."
+# Design: §8.5.
+"""
+A component declaring neither family, so its class cannot be read off
+declaration shape.
+"""
 Base.@kwdef struct ClassUnreadable <: Diagnostic
     path::String
     type::String                             # the component type's name
@@ -629,7 +570,8 @@ message(d::ClassUnreadable) =
     (d.holds_components ?
      " — it holds components but declares no `local_wires`" : "")
 
-"§8.5: a component declaring both families — an assembly owns no state and no contract."
+# Design: §8.5.
+"""A component declaring both families — an assembly owns no state and no contract."""
 Base.@kwdef struct ClassMixed <: Diagnostic
     path::String
     declarations::Vector{Symbol}             # the offending leaf declarations
@@ -640,7 +582,8 @@ message(d::ClassMixed) =
     "$(_plainlist(d.declarations)) — an assembly owns no state and no contract of its " *
     "own (§8.5)"
 
-"§8.5: a container field mixing components with plain data."
+# Design: §8.5.
+"""A container field mixing components with plain data."""
 Base.@kwdef struct ContainerMixed <: Diagnostic
     path::String
     field::Symbol
@@ -653,7 +596,11 @@ message(d::ContainerMixed) =
     "$(_plainlist(d.types)) at $(_namelist(d.keys)) — a container holds components only " *
     "(§8.5)"
 
-"§8.5: a container whose element is itself a component-bearing container — deeper grouping is what assemblies are for."
+# Design: §8.5.
+"""
+A container whose element is itself a component-bearing container — deeper
+grouping is what assemblies are for.
+"""
 Base.@kwdef struct ContainerNested <: Diagnostic
     path::String
     field::Symbol
@@ -666,7 +613,11 @@ message(d::ContainerNested) =
     "$(_namelist(d.keys)) ($(_plainlist(d.types))) — containers of containers are " *
     "rejected in the first cut; deeper grouping is an assembly (§8.5)"
 
-"§5.2, §8.2, §8.5, D-263: a declaration written in the other tier's form, a `Pinned` entry on a discrete leaf, or `x_projection` on a stateless one."
+# Design: §5.2, §8.2, §8.5, D-263.
+"""
+A declaration written in the other tier's form, a `Pinned` entry on a discrete
+leaf, or `x_projection` on a stateless one.
+"""
 Base.@kwdef struct DeclarationOnWrongTier <: Diagnostic
     path::String
     declaration::Symbol                      # the offending declaration
@@ -686,7 +637,11 @@ message(d::DeclarationOnWrongTier) =
     "$(_at_path(d.path)): `$(d.declaration)` is declared in the $(d.found)-tier form, but this " *
     "component's other declarations announce the $(d.announced) tier (§8.2)"
 
-"§8.2, §8.5, §8.6, §14.4, D-046, D-437, D-511: a declared name that is no Julia identifier — a child name, a face, a contract or store key, or a field of a value the leaf walk opens."
+# Design: §8.2, §8.5, §8.6, §14.4, D-046, D-437, D-511.
+"""
+A declared name that is no Julia identifier — a child name, a face, a contract
+or store key, or a field of a value the leaf walk opens.
+"""
 Base.@kwdef struct IllegalName <: Diagnostic
     path::String
     site::Symbol                             # :child | :face | :contract | :store | :field
@@ -710,8 +665,7 @@ function message(d::IllegalName)
     d.site === :child && d.name == String(d.declaration) &&
         return head * "the field `$(d.name)` holds a child or a container of children, and " *
                "`$(d.name)`$tail — rename the field (§8.5)"
-    # A `Group`'s field `children` is one the author never wrote, so its key goes
-    # unqualified.
+    # A `Group`'s field `children` is no author's, so its key goes unqualified.
     d.site === :child &&
         return head * "the key `$(d.name)`" *
                (d.declaration === :children ? "" : " of container field `$(d.declaration)`") *
@@ -730,7 +684,11 @@ function message(d::IllegalName)
     "`$(d.name)`, which$tail (§8.2, §8.6, §14.4)"
 end
 
-"§8.6: one face name declared twice — across an assembly's two methods, or at a primitive root."
+# Design: §8.6.
+"""
+One face name declared twice — across an assembly's two methods, or at a
+primitive root.
+"""
 Base.@kwdef struct FaceNameCollision <: Diagnostic
     path::String
     faces::Vector{String}
@@ -746,7 +704,8 @@ message(d::FaceNameCollision) =
     "are unique across `input_wires` and `output_wires` together; to route " *
     "one input face to several children, write `name => (path, path, …)` (§8.6)"
 
-"§8.6, D-477: a wire declaration whose value is no collection of pairs, a bare `Pair` included."
+# Design: §8.6, D-477.
+"""A wire declaration whose value is no collection of pairs, a bare `Pair` included."""
 Base.@kwdef struct IllegalWireEntry <: Diagnostic
     path::String
     declaration::Symbol                      # :local_wires | :input_wires | :output_wires
@@ -768,7 +727,8 @@ function message(d::IllegalWireEntry)
     "entries written $shape, and `()` for none (§8.6)"
 end
 
-"§8.6: an entry whose endpoint resolves to a port of the opposite direction."
+# Design: §8.6.
+"""An entry whose endpoint resolves to a port of the opposite direction."""
 Base.@kwdef struct FaceDirectionConflict <: Diagnostic
     entry::String                            # the declaring method and entry
     path::String                             # the child the endpoint resolved to
@@ -782,7 +742,11 @@ message(d::FaceDirectionConflict) =
     (d.found === :input ? "an input" : "an output") * " of $(_at_path(d.path)), but this " *
     "entry's endpoint is a $(d.wanted) — direction is declared by the method (§8.6)"
 
-"§8.8: a passthrough filter naming faces the child does not have, or giving more than one selector."
+# Design: §8.8.
+"""
+A passthrough filter naming faces the child does not have, or giving more than
+one selector.
+"""
 Base.@kwdef struct UnknownFaceSelection <: Diagnostic
     who::String                              # the calling helper
     path::String                             # the child's full path
@@ -799,7 +763,8 @@ message(d::UnknownFaceSelection) =
     "$(length(d.names) == 1 ? "names" : "name") no face of that child — its faces are " *
     "$(_namelist(d.candidates)) (§8.8)"
 
-"§8.8, D-251: a passthrough selector that kept no face of the child."
+# Design: §8.8, D-251.
+"""A passthrough selector that kept no face of the child."""
 Base.@kwdef struct EmptyFaceSelection <: Diagnostic
     who::String                              # the calling helper
     path::String                             # the child's full path
@@ -824,7 +789,11 @@ function message(d::EmptyFaceSelection)
     "of the child, so nothing passes through (§8.8)"
 end
 
-"§6.3, §8.7: a `sample_times` declaration outside the value vocabulary, the residue bounds or the key rule."
+# Design: §6.3, §8.7.
+"""
+A `sample_times` declaration outside the value vocabulary, the residue bounds or
+the key rule.
+"""
 Base.@kwdef struct RatesViolation <: Diagnostic
     path::String
     reason::Symbol   # :declaration_shape|:value_vocabulary|:multiplier|:phase|:range|:period|:offset|:unknown_child|:continuous_child
@@ -860,11 +829,12 @@ function message(d::RatesViolation)
     (isempty(d.candidates) ? "" : "; its children are $(_plainlist(d.candidates))")
 end
 
+# Design: §9.3, D-501, D-507.
 """
-§9.3, D-501, D-507: a root input whose declared type the synthesis chain cannot
-value, built by `cell_layout` from the chain's miss on `inner`, the declared type
-or a part of it. `:no_method` is a struct no `probe_value` method values;
-`:wrong_type` a value of another type, out of a `probe_value` method or a `zero`.
+A root input whose declared type the synthesis chain cannot value, built by
+`cell_layout` from the chain's miss on `inner`, the declared type or a part of
+it. `:no_method` is a struct no `probe_value` method values; `:wrong_type` a
+value of another type, out of a `probe_value` method or a `zero`.
 """
 Base.@kwdef struct MissingProbeValue <: Diagnostic
     face::Symbol                               # the root input face
@@ -874,10 +844,7 @@ Base.@kwdef struct MissingProbeValue <: Diagnostic
     observed::Any = nothing                    # :wrong_type: the value's type
 end
 path(::MissingProbeValue) = ""                 # a root input's path is the root's
-# The remedy spells the type with its parameters, so the types are interpolated
-# directly, as `IllegalPortType` does; `_typename` would strip them. A struct the
-# reader does not own takes no lawful method at the face, so the message names
-# the wrapper beside the method.
+# Interpolated whole, not through `_typename` (see `AbstractAtRoot`).
 function message(d::MissingProbeValue)
     head = "root input `$(d.face)` declares `$(d.declared)`, and the build synthesizes " *
            "no probe value for it: "
@@ -893,7 +860,11 @@ function message(d::MissingProbeValue)
     "your own and define the method on that (§9.3)"
 end
 
-"§8.5, D-211, D-212: two children under one name — a bare container key against the sugar, a sibling field, or a plain duplicate."
+# Design: §8.5, D-211, D-212.
+"""
+Two children under one name — a bare container key against the sugar, a sibling
+field, or a plain duplicate.
+"""
 Base.@kwdef struct ChildNameCollision <: Diagnostic
     path::String
     name::String                             # the colliding child name
@@ -923,7 +894,11 @@ message(d::ChildNameCollision) =
     "$(_declaration(d, 2)); a child name is a path segment, and a path segment " *
     "addresses one component (§8.5, D-211)"
 
-"§8.5, D-211: `transparent_container` returning anything but `nothing` or the name of a `NamedTuple` container field."
+# Design: §8.5, D-211.
+"""
+`transparent_container` returning anything but `nothing` or the name of a
+`NamedTuple` container field.
+"""
 Base.@kwdef struct TransparentContainerUnknown <: Diagnostic
     path::String
     field::Any                               # what the declaration returns, a `Symbol` or not
@@ -942,7 +917,11 @@ message(d::TransparentContainerUnknown) =
     "declaration names one `NamedTuple` field whose elements are all components, the empty " *
     "one included (§8.5, D-211)"
 
-"§8.2, D-263: a primitive declaring neither `x_init` nor `s_init`, the store every leaf declares its tier by."
+# Design: §8.2, D-263.
+"""
+A primitive declaring neither `x_init` nor `s_init`, the store every leaf
+declares its tier by.
+"""
 Base.@kwdef struct TierUnreadable <: Diagnostic
     path::String
     type::String                             # the component type's name
@@ -954,7 +933,11 @@ message(d::TierUnreadable) =
     "store, mandatory even when empty: a stateless leaf writes `x_init(::C) = nothing` or " *
     "`s_init(::C) = nothing`. Its leaf declarations are $(_namelist(d.declarations)) (§8.2)"
 
-"§8.2, §8.3, D-263: a leaf with an empty store and no `y_types`, which produces nothing and stores nothing."
+# Design: §8.2, §8.3, D-263.
+"""
+A leaf with an empty store and no `y_types`, which produces nothing and stores
+nothing.
+"""
 Base.@kwdef struct StatelessWithoutOutputs <: Diagnostic
     path::String
     type::String                             # the component type's name
@@ -1000,7 +983,16 @@ function _cause_clause(declared, reason::Symbol, position)
         what, remedy
 end
 
-"§4.3, §7.1, §8.2, §13.5, D-215, D-265, D-316, D-506, D-507, D-518, D-519: a port type or input entry the leaf walk cannot lay out — no leaves, a type on the walk that is not isbits or not admitted, by its cause, an abstract input entry only as a function type, a walked entry whose parameters cannot follow the scalar, a `Pinned` or `NoFeedthrough` marker below the top of an entry, or `NoFeedthrough` on an output port; a `StopFlag` nested in another port type or at a root input; or an entry that is no type at all."
+# Design: §4.3, §7.1, §8.2, §13.5, D-215, D-265, D-316, D-506, D-507, D-518,
+# D-519.
+"""
+A port type or input entry the leaf walk cannot lay out — no leaves, a type on
+the walk that is not isbits or not admitted, by its cause, an abstract input
+entry only as a function type, a walked entry whose parameters cannot follow the
+scalar, a `Pinned` or `NoFeedthrough` marker below the top of an entry, or
+`NoFeedthrough` on an output port; a `StopFlag` nested in another port type or
+at a root input; or an entry that is no type at all.
+"""
 Base.@kwdef struct IllegalPortType <: Diagnostic
     path::String
     site::Symbol                             # :port | :face | :root_input
@@ -1058,7 +1050,8 @@ function message(d::IllegalPortType)
     "$(_at_path(d.path)): $site declares $(d.declared), which has no leaves"
 end
 
-"§8.2: a store declared `(;)`, a retired spelling of the empty store."
+# Design: §8.2.
+"""A store declared `(;)`, a retired spelling of the empty store."""
 Base.@kwdef struct EmptyStore <: Diagnostic
     path::String
     store::Symbol                            # :x_init | :s_init | :m_init
@@ -1069,7 +1062,12 @@ message(d::EmptyStore) =
     (d.store === :m_init ? "a primitive without modes defines no `m_init`, or returns `nothing`" :
      "a stateless primitive writes `$(d.store)(::C) = nothing`") * " (§8.2)"
 
-"§7.1, §8.2, D-094: an `x_init` field, or a bare `x_init` value, outside the closed vocabulary — a mode value, a real off the common eltype, a nested `NamedTuple`, or a wrapper type."
+# Design: §7.1, §8.2, D-094.
+"""
+An `x_init` field, or a bare `x_init` value, outside the closed vocabulary — a
+mode value, a real off the common eltype, a nested `NamedTuple`, or a wrapper
+type.
+"""
 Base.@kwdef struct IllegalStateLeaf <: Diagnostic
     path::String
     name::Symbol                             # the field, `x` for a bare value (D-438)
@@ -1092,7 +1090,8 @@ function message(d::IllegalStateLeaf)
     "semantics are wanted (§7.1)"
 end
 
-"§7.3, §8.2, D-231, D-518, D-519: a store field, or a bare store value, that a cause refusing a port type refuses."
+# Design: §7.3, §8.2, D-231, D-518, D-519.
+"""A store field, or a bare store value, that a cause refusing a port type refuses."""
 Base.@kwdef struct IllegalStoreField <: Diagnostic
     path::String
     store::Symbol                            # :s_init | :m_init
@@ -1109,15 +1108,15 @@ function message(d::IllegalStoreField)
 end
 
 # ==============================================================================
-# The nominal evaluation and activation — schedule and contract conformance
-# (§5.5, §8.3, §9.3, §9.5)
+# Nominal evaluation and activation: schedule, contract (§5.5, §8.3, §9.3, §9.5)
 # ==============================================================================
 
+# Design: §5.5, §13.8, D-493.
 """
-§5.5, §13.8: one strongly connected cluster of the stage-2 feedthrough graph.
-`members` are component paths in walk order and `wires` the cluster's own
-wires as `producer/port => consumer/face`, in the same order. It carries no
-verdict on the cycle (D-493).
+One strongly connected cluster of the stage-2 feedthrough graph. `members` are
+component paths in walk order and `wires` the cluster's own wires as
+`producer/port => consumer/face`, in the same order. It carries no verdict on
+the cycle.
 """
 Base.@kwdef struct AlgebraicCycle <: Diagnostic
     members::Vector{String}
@@ -1125,10 +1124,9 @@ Base.@kwdef struct AlgebraicCycle <: Diagnostic
 end
 path(d::AlgebraicCycle) = first(d.members)
 
-# The cluster read out: its wires as one loop, then every exit, the delay with
-# its tier caveat, the mark and the ladder's two remedies (§13.8, D-140, D-493).
 _wirelist(wires) = join(("$p → $c" for (p, c) in wires), ", ")
 
+# Design: §13.8, D-140, D-493.
 message(d::AlgebraicCycle) =
     "algebraic loop among $(_namelist(d.members)): $(_wirelist(d.wires)). " *
     "Break it with a state, a `y_state` port, or a `UnitDelay`, which makes the signal " *
@@ -1137,7 +1135,8 @@ message(d::AlgebraicCycle) =
     "in `u_types`. If it reads that input only for an output off the loop, split or " *
     "refactor that member (§5.4, §8.2)"
 
-"§8.3: one port written by both stages."
+# Design: §8.3.
+"""One port written by both stages."""
 Base.@kwdef struct ProducedByTwoStages <: Diagnostic
     path::String
     ports::Vector{Symbol}
@@ -1149,7 +1148,8 @@ message(d::ProducedByTwoStages) =
     " — a port is produced once: drop it from `y_feedthrough`, or from its stage-1 " *
     "producer (§5.3, §8.3)"
 
-"§8.3: a declared port no stage writes — a cell no one fills, reading as a silent zero."
+# Design: §8.3.
+"""A declared port no stage writes — a cell no one fills, reading as a silent zero."""
 Base.@kwdef struct DeclaredNotProduced <: Diagnostic
     path::String
     ports::Vector{Symbol}
@@ -1162,7 +1162,8 @@ message(d::DeclaredNotProduced) =
     "`y_state` returns them, or `y_types` drops them (§5.3, §8.3); the stages " *
     "return $(_namelist(d.products)); the state fields are $(_namelist(d.state_fields))"
 
-"§8.3, §8.4 w5: a stage returning a field `y_types` does not declare."
+# Design: §8.3, §8.4 w5.
+"""A stage returning a field `y_types` does not declare."""
 Base.@kwdef struct UndeclaredReturnField <: Diagnostic
     path::String
     stage::String
@@ -1174,7 +1175,8 @@ message(d::UndeclaredReturnField) =
     "`$(d.path)`: $(d.stage) returns `$(d.name)`, which `y_types` does not declare — " *
     "declare it, or drop it from the return; the declared ports are $(_namelist(d.candidates))"
 
-"§5.2, §9.3: a stage method that returned bare `(;)`, producing no ports."
+# Design: §5.2, §9.3.
+"""A stage method that returned bare `(;)`, producing no ports."""
 Base.@kwdef struct DeadStage <: Diagnostic
     path::String
     stage::String                            # "y_state" | "y_feedthrough"
@@ -1185,12 +1187,13 @@ message(d::DeadStage) =
     "that produces nothing computes nothing any consumer can read; return the ports the " *
     "stage owns, or drop the method so the stage is absent (§5.2, §9.3)"
 
+# Design: §9.5, D-249.
 """
-§9.5: the return laws, probed. `shape` names what the return had to be shaped
-like and `reason` which half of the law failed — the return's own type, its
-field set, or one field's type. `event` is the event name on a handler's
-occurrence, at the probe and at run time alike (D-249); the simulation time of
-a runtime occurrence rides the `StepError` carrier, never the diagnostic.
+The return laws, probed. `shape` names what the return had to be shaped like and
+`reason` which half of the law failed, the return's own type, its field set, or
+one field's type. `event` is the event name on a handler's occurrence, at the
+probe and at run time alike; the simulation time of a runtime occurrence rides
+the `StepError` carrier, never the diagnostic.
 """
 Base.@kwdef struct ConformanceFailure <: Diagnostic
     path::String
@@ -1207,9 +1210,6 @@ Base.@kwdef struct ConformanceFailure <: Diagnostic
 end
 path(d::ConformanceFailure) = d.path
 
-# The function at fault, with its event where it has one: `what` names the
-# handler and `event` the occurrence it belongs to, and the two compose here
-# rather than at each construction site.
 _conformance_what(d::ConformanceFailure) =
     d.event === nothing ? d.what : "event `$(d.event)`'s $(d.what)"
 
@@ -1223,8 +1223,7 @@ _conformance_expect(shape::Symbol) =
                         "must return a NamedTuple"
 _conformance_section(shape::Symbol) = (shape === :stores || shape === :mode) ? " (§5.2)" : ""
 
-# §9.5's didactic hint: `0` where a real was declared names the fix outright.
-# Otherwise the D-263 pin hint, as `_pin` renders it everywhere else.
+# Design: §9.5, D-263.
 _pin(d::ConformanceFailure) =
     d.observed isa Type && d.declared isa Type &&
         d.observed <: Integer && d.declared <: AbstractFloat ?
@@ -1262,7 +1261,8 @@ function message(d::ConformanceFailure)
     "$(d.declared)" * _pin(d)
 end
 
-"§9.5: a guard returning neither of the two admissible forms."
+# Design: §9.5.
+"""A guard returning neither of the two admissible forms."""
 Base.@kwdef struct GuardForm <: Diagnostic
     path::String
     event::Symbol
@@ -1274,7 +1274,12 @@ message(d::GuardForm) =
     "`Bool`-valued (non-localized) or returns the continuous sign value (localized) " *
     "(§2.3, §10.4)"
 
-"§5.2, §8.2, §13.2, D-500: a bundle field a component function destructured that its bundle does not carry, classified against the legal sets, or an input face a `NoFeedthrough` mark withholds from `y_feedthrough`."
+# Design: §5.2, §8.2, §13.2, D-500.
+"""
+A bundle field a component function destructured that its bundle does not carry,
+classified against the legal sets, or an input face a `NoFeedthrough` mark
+withholds from `y_feedthrough`.
+"""
 Base.@kwdef struct BundleFieldError <: Diagnostic
     path::String
     family::String                           # "y_state" | "y_feedthrough" | "x_deriv" | "s_update" | "guard" | "handler"
@@ -1287,9 +1292,9 @@ Base.@kwdef struct BundleFieldError <: Diagnostic
 end
 path(d::BundleFieldError) = d.path
 
-# The declaration that would have put the field in the bundle (§5.2's iff
-# table). `y_x`/`y_s` name no declaration at all, a stage-1 port being a probe
-# discovery. That arm gets its own sentence below.
+# Design: §5.2.
+# `y_x` and `y_s` name no declaration, since a stage-1 port is a probe
+# discovery.
 _bundle_declaration(field::Symbol) =
     field === :x  ? "x_init"  : field === :s ? "s_init" : field === :m ? "m_init" :
     field === :ws ? "ws_init" : field === :u ? "u_types" :
@@ -1314,7 +1319,8 @@ function message(d::BundleFieldError)
     head * ", which no `$(d.family)` bundle carries on the $(d.tier) tier" * tail * ")"
 end
 
-"§5.2, §9.5: a handler key naming no store the component declares."
+# Design: §5.2, §9.5.
+"""A handler key naming no store the component declares."""
 Base.@kwdef struct HandlerReturnKey <: Diagnostic
     path::String
     event::Symbol
@@ -1327,7 +1333,8 @@ message(d::HandlerReturnKey) =
     "the stores it writes, and this component's are " *
     (isempty(d.stores) ? "none" : _namelist(d.stores)) * " (§5.2)"
 
-"§13.2, D-248: a throw out of a user-authored method the build invoked, framed with where it ran."
+# Design: §13.2, D-248.
+"""A throw out of a user-authored method the build invoked, framed with where it ran."""
 Base.@kwdef struct UserCodeFraming <: Diagnostic
     path::String = ""                        # empty until the component frame fills it
     fn::String                               # the method's name
@@ -1341,8 +1348,7 @@ Base.@kwdef struct UserCodeFraming <: Diagnostic
 end
 path(d::UserCodeFraming) = d.path
 
-# The frame first, the raw throw second: the didactic sentence says where the
-# code ran, and `showerror` on the cause says what it said (§13.2).
+# Design: §13.2.
 function message(d::UserCodeFraming)
     head = d.store !== nothing ? _conversion_frame(d) :
         d.inner !== nothing ? _probe_value_frame(d) :
@@ -1353,10 +1359,7 @@ function message(d::UserCodeFraming)
     head * "\n  cause: " * sprint(showerror, d.cause)
 end
 
-# A probe value's frame names the call: an author's `probe_value` at its type, or
-# `zero` on a number, which the framework's own method calls and which is the
-# owner's code (D-501, D-507). Without a face, a component's code called the
-# chain, and the component frame filled in its path.
+# Design: D-501, D-507.
 function _probe_value_frame(d::UserCodeFraming)
     where_ran = d.face === nothing ? "$(_at_path(d.path)): " : "root input `$(d.face)`: "
     during = d.face === nothing ? "the component's code called the probe-value chain" :
@@ -1368,14 +1371,9 @@ function _probe_value_frame(d::UserCodeFraming)
     "`probe_value(::Type{$(d.inner)})` can state its probe value instead (§9.3, §13.2)"
 end
 
-# A condition's conversion names the leaf the value entered, as a condition's
-# refusal does, and the type, `convert`'s owner being the code that threw. A
-# missing method met on a `Dual` the type does not hold gets a clause: where the
-# type holds a `Dual`, the value's is of another tag or width; where it holds
-# none, the value's `Dual` has no place in it, and one its type hid was taken
-# for a constant. The clause has a limit: a `Dual` of the activation's tag and
-# another width throws from inside ForwardDiff's `Partials` conversion, with no
-# `Dual` among the error's arguments, so the frame carries no clause there.
+# A `Dual` of the activation's tag and another width throws from inside
+# ForwardDiff's `Partials` conversion with no `Dual` among the error's
+# arguments, so no clause is added.
 function _conversion_frame(d::UserCodeFraming)
     leaf = d.face !== nothing ? "root input `$(d.face)`" :
                                 "`$(_named(d.store, d.field))` at $(_at_path(d.path))"
@@ -1394,7 +1392,8 @@ end
 # Deployment, periphery and services (§9.1, §11, §12, §13.5, §14)
 # ==============================================================================
 
-"§12.6: an advance entry called before boundary zero has completed."
+# Design: §12.6.
+"""An advance entry called before boundary zero has completed."""
 Base.@kwdef struct MissingInit <: Diagnostic
     op::Symbol                               # the entry point called
     status::Symbol                           # the simulation's status
@@ -1403,31 +1402,25 @@ message(d::MissingInit) =
     "`$(d.op)` before `init!`: boundary zero has not completed and this simulation is " *
     "`$(d.status)` — `init!` is mandatory (§12.6)"
 
-# §12.6's legality table and §11.3's sentence, as the lists a refusal carries.
-# The advance entries admit `:initialized` alone; a reader admits every status
-# but `:running`; a stopped-sim operation adds `:errored` to the refusals
-# (D-232). `checkpoint` and `linearize`'s default form narrow further and name
-# their own list at the site. Each is an immutable tuple and every site fills
-# the payload through `collect`, so no two refusals share one mutable list.
+# Design: §11.3, §12.6, D-232.
+# Each is an immutable tuple and every site fills the payload through `collect`,
+# so no two refusals share one mutable list.
 const ADVANCE_LEGAL = (:initialized,)
 const READER_LEGAL = (:built, :initialized, :stopped, :errored)
 const STOPPED_SIM_LEGAL = (:built, :initialized, :stopped)
 
-"§11.3, §14: a service call against a lifecycle status that does not admit it."
+# Design: §11.3, §14.
+"""A service call against a lifecycle status that does not admit it."""
 Base.@kwdef struct ServiceLifecycle <: Diagnostic
     op::Symbol
     status::Symbol
     legal::Vector{Symbol}                    # the statuses that admit the operation
 end
 
-# `:running` refuses two different operations, and the sentence differs: an
-# advance entry is refused *because the loop is already advancing*, while every
-# other refusal at this status is a stopped-sim operation meeting a running loop.
 _advance_entry(op::Symbol) = op === :run! || op === :step!
 
-# A read with a snapshot form points to the snapshot that serves a running
-# simulation (D-488); `state` and `modes` have none. The four reads freeze no
-# roster, so their refusal gives the loop owning the stores alone.
+# Design: D-488.
+# `state` and `modes` have no snapshot form. The four reads freeze no roster.
 _snapshot_read(op::Symbol) = op === :signal || op === :gather
 _hand_read(op::Symbol) = _snapshot_read(op) || op === :state || op === :modes
 
@@ -1454,7 +1447,8 @@ message(d::ServiceLifecycle) =
     "`$(d.op)` is legal in $(_namelist(d.legal)), and this simulation is `$(d.status)` " *
     "(§12.6, §14)"
 
-"§13.5: an `ignore_stop_requests` path that names no stop requester."
+# Design: §13.5.
+"""An `ignore_stop_requests` path that names no stop requester."""
 Base.@kwdef struct StopRequestInvalid <: Diagnostic
     path::String                             # the path as given
     site::Symbol                             # :run! | :replay! | :step!, the advance (D-316)
@@ -1466,18 +1460,14 @@ message(d::StopRequestInvalid) =
     "request — the list takes `:all` or the component paths of requesters, and this " *
     "model's are $(_namelist(d.candidates)) (§13.5)"
 
-# --- the grid attribution (§9.2, D-187) -----------------------------------------
-# Structure substrate rather than diagnostics: the report is a function of the
-# structure's anchors, filled by `structure.jl`'s `_grid_report` and derived
-# where it is used, held by no artifact (D-466). They are defined here because
-# `DeploymentInvalid`'s payload below names them and this file is included first.
+# --- the grid attribution (§9.2, D-187, D-466) --------------------------------
+# Defined here since `DeploymentInvalid`'s payload names them and this file is
+# included first. `structure.jl`'s `_grid_report` fills them.
 
+# Design: §9.1, §9.2.
 """
-One constraint-pool entry (§9.1, §9.2): an anchor's period or its nonzero offset,
-with the scope path and key of the `sample_times` entry that declared the
-anchor, its leave-one-out refinement factor `Qₚ = gcd(pool ∖ p) / gcd(pool)`
-and, for an offset that drives, the nearest offsets on the grid the rest of
-the pool supports.
+One constraint-pool entry, an anchor's period or its nonzero offset, with its
+leave-one-out refinement factor `Qₚ = gcd(pool ∖ p) / gcd(pool)`.
 """
 struct GridEntry
     kind::Symbol                          # :period | :offset
@@ -1488,18 +1478,17 @@ struct GridEntry
     alternatives::Vector{Rational{Int}}   # a driving offset's nearest non-refining neighbours that fit `Int`; else empty
 end
 
-# A cofactor the trial division left whole, which may be composite (§9.2, D-459).
+# Design: §9.2, D-459.
+# A cofactor the trial division left whole may be composite.
 _unfactored(prime::Int) = prime ≥ PRIME_DIVISOR_CAP^2
 
-# The anchor's declaring entry, as every grid consumer names it.
 _anchor_label(scope::String, key::Symbol) =
     "`sample_times` at $(_at_path(scope)), key `$key`"
 
+# Design: §9.2, D-187.
 """
-The grid attribution (§9.2, D-187): the pool, the coarsest admissible `Δt_base`
-and each prime power of its denominator traced to the entries supplying it. A
-pure function of the structure's anchors, printed by `show(::Structure)` and
-the refusal path's suggestion alike.
+The grid attribution: the pool, the coarsest admissible `Δt_base` and each prime
+power of its denominator traced to its suppliers.
 """
 struct GridReport
     pool::Vector{GridEntry}
@@ -1507,7 +1496,8 @@ struct GridReport
     primes::Vector{@NamedTuple{prime::Int, power::Int, suppliers::Vector{Int}}}  # indices into pool
 end
 
-"§9.1: a deployment parameter outside its constraint, or a grid that does not close."
+# Design: §9.1.
+"""A deployment parameter outside its constraint, or a grid that does not close."""
 Base.@kwdef struct DeploymentInvalid <: Diagnostic
     parameter::Symbol
     reason::Symbol   # :range|:inexact|:not_a_quantity|:missing|:unanchored|:anchor_period|:anchor_offset
@@ -1519,10 +1509,9 @@ Base.@kwdef struct DeploymentInvalid <: Diagnostic
     grid::Union{Nothing,GridReport} = nothing   # the attribution, on the three grid refusals
 end
 
-# The parameter set is Appendix C's row: deployment parameters alone. The
-# materialization's keyword and the doors' recording keywords validate under
-# `ArgumentInvalid` (D-256, D-261), and their constraint text and section moved
-# with them.
+# Design: Appendix C, D-256, D-261.
+# Deployment parameters alone. The other keywords validate under
+# `ArgumentInvalid`.
 _deployment_constraint(parameter::Symbol) =
     parameter === :algorithm           ? "must be an algorithm — `RK4()`, `Heun()` or `BS3()`" :
     parameter === :firing_budget       ? "must be an integer ≥ 1" :
@@ -1541,20 +1530,15 @@ _deployment_section(parameter::Symbol) =
     (parameter === :localization_tol || parameter === :localization_budget) ? " (§10.4)" :
     (parameter === :Δt_frame || parameter === :Δt_base) ? " (§9.2)" : ""
 
-# The grid block (§9.2, D-187), appended to the first line of every consumer that
-# names the grid, the three grid refusals. `show(::Structure)` sets its lines
-# under `grid:` (D-466). Its rows are the admissible set with the
-# coarsest value; the pool table, every entry and not only the drivers, since a
-# ×1 beside a ×10 tells the reader which entry is innocent, with a driving
-# offset's repair on its row's tail; and the prime attribution, one prime power
-# per row naming its suppliers. The block indents two spaces, its rows four. An
-# empty pool renders no block.
 const _SUPERSCRIPTS = collect("⁰¹²³⁴⁵⁶⁷⁸⁹")
 _superscript(power::Int) = power == 1 ? "" : join(_SUPERSCRIPTS[c - '0' + 1] for c in string(power))
 
-# A supplier's short label: the anchor's declaring key and the entry's kind.
 _grid_label(entry::GridEntry) = "$(entry.key) $(entry.kind)"
 
+# Design: §9.2, D-187, D-466.
+# The block opens with a newline, to append to a grid refusal's first line;
+# `show(::Structure)` drops the empty first piece and sets the rows under
+# `grid:`.
 function _grid_block(grid::Union{Nothing,GridReport})
     (grid === nothing || grid.admissible === nothing) && return ""
     labels = [_anchor_label(e.scope, e.key) for e in grid.pool]
@@ -1571,9 +1555,6 @@ function _grid_block(grid::Union{Nothing,GridReport})
                     " keeps $(entry.factor * grid.admissible)")
         push!(rows, rstrip(row))
     end
-    # A whole-second grid has no prime to attribute, so the section is absent.
-    # A cofactor the trial division left at or above its cap's square may be
-    # composite, so it prints as unfactored, never as a prime.
     prime_powers = [_unfactored(p.prime) ? "$(p.prime) unfactored" :
                     "$(p.prime)$(_superscript(p.power))" for p in grid.primes]
     isempty(prime_powers) ||
@@ -1593,13 +1574,11 @@ function message(d::DeploymentInvalid)
         return "the step floor h_min = $(d.value) is above half the step bound h_max = " *
                "$(d.related), resolved against the frame — a step at the floor can be " *
                "up to just under 2·h_min long, past the bound (§9.2, §10.2)"
-    # A `:range` with a related value is the lattices' refusal, `Δt_frame` in hand:
-    # the unit's, on `Δt_base`, or the bound's, on `h_max`.
+    # A `:range` with a related value is the lattices' refusal.
     d.reason === :range && d.related !== nothing && d.parameter === :h_max &&
         return "the step bound h_max = $(d.value) is too fine to count the steps of one " *
                "frame of Δt_frame = $(d.related) in an `Int` — coarsen `h_max` (§9.2, §10.5)"
-    # Under a derived base tick the unit's refusal names the frame, the one
-    # keyword that repairs it, with the derived value related (D-486).
+    # Under a derived base tick the unit's refusal names the frame (D-486).
     d.reason === :range && d.related !== nothing && d.parameter === :Δt_frame &&
         return "Δt_unit = gcd(Δt_frame, Δt_base) for Δt_frame = $(d.value) and the " *
                "Δt_base = $(d.related) the anchors derive, is too fine to index one frame, " *
@@ -1640,7 +1619,8 @@ function message(d::DeploymentInvalid)
     _deployment_section(d.parameter)
 end
 
-"§11.3: a claim naming no root input face."
+# Design: §11.3.
+"""A claim naming no root input face."""
 Base.@kwdef struct AttachUnknownFace <: Diagnostic
     device::String                           # the device type, admission not yet reached
     binding::String                          # the binding type, as a string
@@ -1651,7 +1631,8 @@ message(d::AttachUnknownFace) =
     "$(d.device)'s $(d.binding) claims `$(d.face)`, which names no root input face — the " *
     "root faces are $(_faceset(d.candidates)) (§11.3)"
 
-"§11.3: the same device instance offered to `attach!` twice."
+# Design: §11.3.
+"""The same device instance offered to `attach!` twice."""
 Base.@kwdef struct AlreadyAttached <: Diagnostic
     device::String                           # the candidate's type, as a string
     incumbent::String                        # the existing roster entry's device id
@@ -1661,7 +1642,8 @@ message(d::AlreadyAttached) =
     "this $(d.device) instance is already rostered as $(d.incumbent) under $(d.binding) — " *
     "rebinding is spelled `detach!` then `attach!` (§11.3)"
 
-"§11.3: one root input face claimed by two devices."
+# Design: §11.3.
+"""One root input face claimed by two devices."""
 Base.@kwdef struct ClaimConflict <: Diagnostic
     face::Symbol
     device::String
@@ -1671,7 +1653,8 @@ message(d::ClaimConflict) =
     "`$(d.face)` is claimed by both $(d.device) and $(d.incumbent) — one writer per root " *
     "input at any time (§11.3)"
 
-"§11.3, §11.6: a greedy binding whose computed complement was empty — every face already claimed."
+# Design: §11.3, §11.6.
+"""A greedy binding whose computed complement was empty — every face already claimed."""
 Base.@kwdef struct EmptyGreedyClaim <: Diagnostic
     device::String
     binding::String
@@ -1682,29 +1665,12 @@ message(d::EmptyGreedyClaim) =
     "already claimed (§11.6)"
 
 # --- the runtime channel's kinds (§11.8, §13.2, Appendix C) --------------------
-# The members of dataplane.jl's `KINDS` beside `EmptyGreedyClaim` above: what a
-# diagnostic cell holds and `report_cell!` admits.
 
 # Design: §10.4, §10.6, §10.7, §11.3, §11.4, §11.6, §11.8, §12.4, §13.2,
 # Appendix B, Appendix C, D-203, D-250, D-317.
-# The closed kind set for the runtime warning stream (§13.2, Appendix C): each
-# kind is a Julia type, its identity, and its payload is plain data — paths and
-# names as strings and symbols, never component instances; the declared/observed
-# *port* types are the payload exception, and they are small. `EmptyGreedyClaim`,
-# declared just above, is raised by `attach!` into the roster entry's own cell
-# (§11.3, D-250); the set's one home, `KINDS`, is dataplane.jl's. Writer
-# attribution is never a payload field: the channel is per-writer, so the cell
-# supplies it (§11.8, §12.4: no call passes a device id). `DeviceJoinTimeout`'s
-# `who` is not that attribution — it is the payload's subject per Appendix C,
-# the abandoned device; the *writer* is the loop, whose own cell carries it
-# (§12.4, D-203).
-#
-# `MalformedDatum` is the author's kind (§11.6). The rest are the framework's:
-# the three staging kinds (§11.4 — the write-surface and entry violations, every
-# check at staging), the two budget degradations (§10.4, §10.6, on the model's
-# frame cell, which the loop's account folds, D-317), the pacer's forgiveness
-# (§10.7, on the loop's own cell), and the device crash (§12.4, from the wrapper
-# on the device's task, or from the calling task at the init bracket).
+# No kind carries the writer, since the cell supplies it. `DeviceJoinTimeout`'s
+# `who` is the abandoned device, the payload's subject. The loop's cell is its
+# writer.
 """
     MalformedDatum(cause) -> MalformedDatum
 
@@ -1731,7 +1697,8 @@ struct MalformedDatum <: Diagnostic
     cause::Any
 end
 
-"§11.4's out-of-schema entry: no position in the writer's compiled surface."
+# Design: §11.4.
+"""Out-of-schema entry: no position in the writer's compiled surface."""
 struct OutOfClaimEntry <: Diagnostic
     face::Symbol
     value::Any                      # the discarded value
@@ -1739,7 +1706,11 @@ struct OutOfClaimEntry <: Diagnostic
     incumbent::Union{Nothing,String} # who claims the face, when someone does
 end
 
-"§11.3's harness write to a claimed face, naming the incumbent; `site` is `:staging` or `:renormalization`."
+# Design: §11.3.
+"""
+Harness write to a claimed face, naming the incumbent; `site` is `:staging` or
+`:renormalization`.
+"""
 struct ClaimedFaceEntry <: Diagnostic
     face::Symbol
     incumbent::String
@@ -1747,14 +1718,22 @@ struct ClaimedFaceEntry <: Diagnostic
     site::Symbol
 end
 
-"§11.4's unconvertible value in a device's write, rejected at staging; the harness writer refuses one as `ArgumentInvalid`."
+# Design: §11.4.
+"""
+Unconvertible value in a device's write, rejected at staging; the harness writer
+refuses one as `ArgumentInvalid`.
+"""
 struct EntryTypeMismatch <: Diagnostic
     face::Symbol
     value::Any
     declared::Any                   # the root input's declared type
 end
 
-"§10.4's localization-budget exhaustion: further crossings this frame fire at boundary resolution."
+# Design: §10.4.
+"""
+Localization-budget exhaustion: further crossings this frame fire at boundary
+resolution.
+"""
 struct ChatteringBudget <: Diagnostic
     path::String
     event::Symbol
@@ -1763,7 +1742,8 @@ struct ChatteringBudget <: Diagnostic
     count::Int
 end
 
-"§10.6's firing-budget exhaustion: the event's further edges at this boundary are lost."
+# Design: §10.6.
+"""Firing-budget exhaustion: the event's further edges at this boundary are lost."""
 struct FiringBudget <: Diagnostic
     path::String
     event::Symbol
@@ -1772,12 +1752,13 @@ struct FiringBudget <: Diagnostic
     count::Int
 end
 
+# Design: §10.2, D-460.
 """
-§10.2's floor (D-460): a step an adaptive method took at the floor `h_min`,
-accepted although its error test failed (`reason` `:rejected`), or reached once
-the step spent its attempt budget (`:budget`). `t` is the step's start, `h` the
-floor attempt's length, and `attempts` the attempts the step had made.
-Reported into the model's own cell, at most once per frame.
+The floor: a step an adaptive method took at the floor `h_min`, accepted
+although its error test failed (`reason` `:rejected`), or reached once the step
+spent its attempt budget (`:budget`). `t` is the step's start, `h` the floor
+attempt's length, and `attempts` the attempts the step had made. Reported into
+the model's own cell, at most once per frame.
 """
 struct StepFloor <: Diagnostic
     t::Float64
@@ -1787,47 +1768,54 @@ struct StepFloor <: Diagnostic
     reason::Symbol      # :rejected | :budget
 end
 
-"§10.7's forgiveness: debt past `5·h/p` cleared by a re-anchor, on the loop's own cell."
+# Design: §10.7.
+"""Forgiveness: debt past `5·h/p` cleared by a re-anchor, on the loop's own cell."""
 struct DebtReanchor <: Diagnostic
     forgiven::Float64   # seconds of debt cleared
     t::Float64          # the new anchor's boundary time
     τ::Float64          # the new anchor's wall clock
 end
 
+# Design: §12.4, §13.5, D-255, D-316.
 """
-§13.5's unbounded run: `run!` with `t_end = Inf` and no honoured stop request,
-the interactive shape whose escape is the operator interrupt (§12.4). The model
-has no requester, and `ignored` is empty, or the advance ignores them all, and
+An unbounded run: `run!` with `t_end = Inf` and no honoured stop request, the
+interactive shape whose escape is the operator interrupt. The model has no
+requester, and `ignored` is empty, or the advance ignores them all, and
 `ignored` names them. It is raised once per `run!`, into the loop's own cell,
-and the ring is the rate limit (D-255, D-316).
+and the ring is the rate limit.
 """
 struct UnboundedRun <: Diagnostic
     t_end::Float64              # Inf
     ignored::Vector{String}     # the ignored requester paths; empty with no requester
 end
 
+# Design: §12.2, D-027.
 """
-§12.2's thread-budget tightness: fewer threads than the roster plus one,
-the loop's own task. Raised once per run into the loop's cell, at `run!`
-or `replay!`, against the frozen roster. A warning and a sizing rule,
-never a hard error (D-027).
+Thread-budget tightness: fewer threads than the roster plus one, the loop's own
+task. Raised once per run into the loop's cell, at `run!` or `replay!`, against
+the frozen roster. A warning and a sizing rule, never a hard error.
 """
 struct ThreadBudget <: Diagnostic
     threads::Int        # `Threads.nthreads()` at the run's top
     device_tasks::Int   # the frozen roster's size, one task each
 end
 
-"§12.4's device failure — the wrapper's catch, or the init bracket's; `abort` is the attachment's `should_abort`."
+# Design: §12.4.
+"""
+Device failure — the wrapper's catch, or the init bracket's; `abort` is the
+attachment's `should_abort`.
+"""
 struct DeviceCrash <: Diagnostic
     cause::Any
     abort::Bool
 end
 
+# Design: §12.4(5), Appendix C, D-203.
 """
-§12.4(5)'s join-timeout abandonment, written to the loop's own cell at the
-tail and collected by the run's-end sweep into the termination record
-(D-203). `who` names the abandoned device — Appendix C's payload, beside the
-cap and the final snapshot's boundary time and index at shutdown.
+A join-timeout abandonment, written to the loop's own cell at the tail and
+collected by the run's-end sweep into the termination record. `who` names the
+abandoned device, the payload beside the cap and the final snapshot's boundary
+time and index at shutdown.
 """
 struct DeviceJoinTimeout <: Diagnostic
     who::String
@@ -1836,26 +1824,24 @@ struct DeviceJoinTimeout <: Diagnostic
     boundary::Int
 end
 
+# Design: §11.8, §12.7, D-451.
 """
-§12.7's live staging met by a replay: the trace feeds the drain, so a batch
-found in a cell is taken and dropped rather than applied. The attribution is
-the cell's, as everywhere in this channel — the emitting site knows whose cell
-it writes — and the payload is what the drop cost: the faces the batch touched,
-and the frame it was staged for. A frame top's take names its own frame; the
-take at a replaying advance's halt names the frame after the halt (D-451).
-Rate-limited by construction: the drain takes each cell once per frame, the
-halt once more per advance, and coalescing makes a batch at most one per writer
-per take, which keeps §11.8's per-source limit.
+Live staging met by a replay: the trace feeds the drain, so a batch found in a
+cell is taken and dropped rather than applied. The attribution is the cell's, as
+everywhere in this channel, since the emitting site knows whose cell it writes,
+and the payload is what the drop cost: the faces the batch touched, and the
+frame it was staged for. A frame top's take names its own frame; the take at a
+replaying advance's halt names the frame after the halt. Rate-limited by
+construction: the drain takes each cell once per frame, the halt once more per
+advance, and coalescing makes a batch at most one per writer per take, which
+keeps the per-source limit.
 """
 struct ReplayDiscardedStaging <: Diagnostic
     faces::Vector{Symbol}
     frame::Int
 end
 
-# The channel *is* the warning stream (§13.2, D-214), so every member is a
-# warning by construction. `message(d)` renders what the emitting site
-# interpolates today; the sites still print the value itself (§11.8), so
-# nothing here changes what the stream shows.
+# Every member is a warning by construction (§13.2, D-214).
 severity(::MalformedDatum) = :warning  # COV_EXCL_LINE
 severity(::OutOfClaimEntry) = :warning  # COV_EXCL_LINE
 severity(::ClaimedFaceEntry) = :warning  # COV_EXCL_LINE
@@ -1932,7 +1918,8 @@ message(d::ReplayDiscardedStaging) =
     "after `replay!` (§12.7)"
 
 
-"§11.6: a binding whose traits and whose methods disagree, in either direction."
+# Design: §11.6.
+"""A binding whose traits and whose methods disagree, in either direction."""
 Base.@kwdef struct BindingContractMismatch <: Diagnostic
     binding::String                          # the binding type, by name (§13.2)
     reason::Symbol   # :claims_missing|:reads_missing|:greedy_without_input|:neither_side|
@@ -1970,7 +1957,11 @@ function message(d::BindingContractMismatch)
     "(§14.4) — got $(d.observed)"
 end
 
-"§11.6: the device twin of `BindingContractMismatch` — no `loop` method, `gather` against a binding with no output side, or a write through a detached handle (D-244)."
+# Design: §11.6, D-244.
+"""
+The device twin of `BindingContractMismatch` — no `loop` method, `gather`
+against a binding with no output side, or a write through a detached handle.
+"""
 Base.@kwdef struct DeviceContractMismatch <: Diagnostic
     device::String                           # the device type, or the roster id where that is what the site holds
     reason::Symbol                           # :no_loop | :no_output_side | :detached
@@ -1986,9 +1977,12 @@ function message(d::DeviceContractMismatch)
     "`reads` enumeration (§11.6)"
 end
 
-"§14.4: a read selector that does not resolve against this build (D-406), or a value read that does not (D-488)."
+# Design: §14.4, D-406, D-488.
+"""
+A read selector that does not resolve against this build, or a value read that
+does not.
+"""
 Base.@kwdef struct ReadResolution <: Diagnostic
-    # The payload Appendix C names for the kind.
     label::Union{Nothing,Symbol} = nothing   # the read's label in the set; `nothing` for a lone read (D-488)
     selector::String                         # the selector as authored, or the value read's call
     mount::String = ""                       # the joined mount path it was authored at (D-277)
@@ -2011,22 +2005,19 @@ path(d::ReadResolution) = d.path
 # The value read `signal`, told by the call as `signal_addr` spells it (D-488).
 _signal_call(d::ReadResolution) = startswith(d.selector, "signal(")
 
-# A family's noun: by side and kind of level for the table selectors (a
-# primitive's ports, an assembly's faces), else the store's.
 _declares_noun(declares) = declares === :output_port ? "output port" :
                            declares === :input_port ? "input port" :
                            declares === :output_face ? "output face" :
                            declares === :input_face ? "input face" :
                            declares === :mode_field ? "mode" : "state field"
 
-# The other table selector at the address a wrong-side refusal holds, spelled
-# as the author wrote the one refused (D-517).
+# Design: D-517.
 _other_side_read(d::ReadResolution) = d.reason === :input_not_output ?
     "get_input" * chopprefix(d.selector, "get_output") :
     "get_output" * chopprefix(d.selector, "get_input")
 
+# Design: D-437, D-438, D-488, D-490, D-517.
 function message(d::ReadResolution)
-    # A mode reaches the log only through an output port that returns it (D-490).
     d.reason === :store_selector && d.declares === :mode_field &&
         return _read_message(d, "it is a *store* selector — the store selectors resolve only " *
                            "against live stores, and this reader reads a published snapshot, " *
@@ -2043,7 +2034,6 @@ function message(d::ReadResolution)
                            "no derivative of its state — the `ẋ` buffer holds what the last " *
                            "integrator stage left, or zeros after `init!`; `trim!` and " *
                            "`linearize` evaluate the model before they read one", "§14.4, D-488")
-    # A name asked on the wrong side names the read that reaches it (D-517).
     d.reason === :input_not_output &&
         return _read_message(d, "`$(d.field)` is an *input* of $(_at_path(d.path)), which " *
                            "`get_output` does not read — read it with `$(_other_side_read(d))`",
@@ -2066,8 +2056,6 @@ function message(d::ReadResolution)
         return _read_message(d, "$(_at_path(d.path)) is a discrete component — a discrete `s` " *
                            "has no derivative, and `ẋ` exists on the continuous tier alone",
                            "§7.1, §14.4, D-195")
-    # A headless address, its head left to a bare declaration's letter, against a
-    # declaration that is not bare (D-437, D-438).
     d.reason === :store_shape && d.declares === :mode_field &&
         return _read_message(d, isempty(d.candidates) ?
                            "the address names no mode, and $(_at_path(d.path)) declares no modes" :
@@ -2080,8 +2068,6 @@ function message(d::ReadResolution)
                            "leaves out, and $(_at_path(d.path))'s state is not bare — its state " *
                            "field names are $(_namelist(d.candidates)); name the field at the " *
                            "head of the address", "§14.4, D-438")
-    # `signal` with the name left out speaks of a name, at a primitive and at an
-    # assembly alike, the side read off `declares` (D-437, D-488).
     d.reason === :port_shape && _signal_call(d) &&
         return _read_message(d, isempty(d.candidates) ?
                            "the read leaves the name out, and $(_at_path(d.path)) " *
@@ -2094,7 +2080,6 @@ function message(d::ReadResolution)
                            "the read leaves the name out, which only a bare output admits, " *
                            "and the signals the table holds at $(_at_path(d.path)) are " *
                            "$(_namelist(d.candidates)); name one of them", "§14.4, D-437, D-488")
-    # At an assembly the side's faces are named, whatever the contract below.
     d.reason === :port_shape && d.declares in (:input_face, :output_face) &&
         return _read_message(d, "the address names no $(_declares_noun(d.declares)), which only a " *
                            "primitive's bare contract leaves out, and $(_at_path(d.path)) is an " *
@@ -2114,7 +2099,8 @@ function message(d::ReadResolution)
                 "$(_namelist(d.candidates))")
 end
 
-"§14.2, §14.3: a condition leaf that does not resolve against this build."
+# Design: §14.2, §14.3.
+"""A condition leaf that does not resolve against this build."""
 Base.@kwdef struct ConditionResolution <: Diagnostic
     path::String = ""
     store::Symbol = :input                   # :x | :s | :m | :input
@@ -2203,7 +2189,8 @@ function message(d::ConditionResolution)
      "neither a frozen discrete `s` nor a pinned leaf (§14.3, §9.4)") * _ctail(d)
 end
 
-"§14.2: one leaf written by two fragments of a `combine` — collision-intolerant by design."
+# Design: §14.2.
+"""One leaf written by two fragments of a `combine` — collision-intolerant by design."""
 Base.@kwdef struct DuplicateConditionLeaf <: Diagnostic
     path::String = ""
     store::Symbol = :input
@@ -2219,7 +2206,11 @@ message(d::DuplicateConditionLeaf) =
     "$(_origin(d, 2)). `combine` " *
     "is collision-intolerant by design — use `override(base, patch)` to layer (§14.2, §14.6)"
 
-"§14.2, D-278: a value handed to a condition combinator that is not a condition node, or an empty `at` prefix."
+# Design: §14.2, D-278.
+"""
+A value handed to a condition combinator that is not a condition node, or an
+empty `at` prefix.
+"""
 Base.@kwdef struct ConditionNodeMisuse <: Diagnostic
     observed::Any                            # the offending argument's type
     reason::Symbol = :not_a_node             # :not_a_node | :set_payload | :empty_prefix
@@ -2239,7 +2230,8 @@ message(d::ConditionNodeMisuse) =
     " — wrap the NamedTuple in `set(…)`, or in `at(prefix, set(…))`, and " *
     "combine nodes with nodes (§14.2)"
 
-"§14.6: an application whose condition leaves a root input with no value — nothing is written."
+# Design: §14.6.
+"""An application whose condition leaves a root input with no value — nothing is written."""
 Base.@kwdef struct UninitializedInputs <: Diagnostic
     op::Symbol
     faces::Vector{Symbol}                    # every uncovered root face, in declaration order
@@ -2248,20 +2240,18 @@ message(d::UninitializedInputs) =
     "the condition given to `$(d.op)` covers no value for root input(s) " *
     "$(_namelist(d.faces)); nothing was written (§14.6, D-068)"
 
-"§14.10: a tap the tap set itself refuses, beside the reads' `ReadResolution` values."
+# Design: §14.10.
+"""A tap the tap set itself refuses, beside the reads' `ReadResolution` values."""
 Base.@kwdef struct TapResolution <: Diagnostic
-    # The payload Appendix C names for the kind.
     label::Symbol                            # the read's label in the set
     selector::String                         # the selector as authored
     mount::String = ""                       # the joined mount path it was authored at (D-277)
     reason::Symbol   # the tap set's (§14.10): :tap_kind|:discrete_state|:vector_tap|:unseedable|
                      # :duplicate_site|:internally_wired
     tap::Union{Nothing,Symbol} = nothing     # :x | :u | :y
-    # Both describe the read as authored, at a mount too. `path` is the mount
-    # path joined to the selector's own path. `field` is the name a table
-    # selector asks at its level and a store selector's head; the pinning
-    # meet's `:unseedable`, and one for a leaf that does not follow the scalar,
-    # name the root input instead.
+    # `path` is the mount path joined to the selector's own, `field` the name a
+    # table selector asks or a store selector's head. `:unseedable` names the
+    # root input instead.
     path::String = ""
     field::Union{Nothing,Symbol} = nothing
     leaf::String = ""                        # the leaf address as authored
@@ -2274,14 +2264,15 @@ Base.@kwdef struct TapResolution <: Diagnostic
 end
 path(d::TapResolution) = d.path
 
-# What each tap list admits (§14.10, D-272).
+# Design: §14.10, D-272.
 _tap_list_kinds(list) = list === :x ? "`get_state` alone" :
                         list === :u ? "`get_input` alone" : "`get_output` alone"
 
-# The message both read kinds share. A mounted read names its mount after the
-# selector as authored (D-277). A `TapResolution` carries the tap set, which of
-# `x`/`u`/`y` the read addresses, and the prefix shows it (§14.10); a
-# `ReadResolution` has none. The citation is the clause's own, one group per message.
+# Design: §14.10, D-277.
+"""
+The message both read kinds share, with `what` the clause and `citation` its own
+group.
+"""
 _read_message(d, what, citation = "§14.4") =
     "the read " * (d.label === nothing ? "" : "labeled `$(d.label)` ") * "is $(d.selector)" *
     (isempty(d.mount) ? "" : ", mounted at `$(d.mount)`") *
@@ -2291,9 +2282,8 @@ _read_message(d, what, citation = "§14.4") =
 const LEAF_REASONS = (:leaf_syntax, :no_such_field, :not_indexable, :index_arity,
                       :index_bounds)
 
-# The five leaf-address refusals, one clause each naming the step at fault
-# (§14.4, D-276, D-510), for `ReadResolution`; the caller adds its prefix and the
-# citation.
+# Design: §14.4, D-276, D-510.
+"""The clause for a leaf-address refusal, without the prefix or the citation."""
 function _leaf_clause(d)
     d.reason === :leaf_syntax &&
         return (isempty(d.leaf) ? "its leaf address is empty" :
@@ -2342,9 +2332,6 @@ function message(d::TapResolution)
                 "would overwrite the first", "§14.10, D-272")
 end
 
-# `:vector_tap`'s remedy. A leaf that holds no `Real` a step reaches, an enum,
-# has no tap; an `SArray` of `Real`s splits by index steps; any
-# other leaf is read or seeded down to a scalar field.
 _vector_tap_remedy(d::TapResolution) =
     !any(leaf_type -> leaf_type <: Real, leaf_types(d.declared)) ?
         ", and no step reaches a `Real` inside it, so it has no tap" :
@@ -2352,12 +2339,8 @@ _vector_tap_remedy(d::TapResolution) =
         ", so write one tap per component, each with an index step" :
         ", so step to a scalar field with `.name` and index steps, one tap per scalar"
 
-# `:unseedable`'s clause and citation. A leaf of another real type is its type in
-# hand. A leaf that does not follow the scalar names the part that keeps its
-# type: the type that fixes it beside the steps from that type to it, or no step
-# and the root input's type. A pinning consumer on the continuous tier pins by its
-# declared entry, which the author can promote (D-168, D-263); one on the
-# discrete tier pins by tier, with nothing to promote (§8.2, D-272, D-510).
+# Design: §8.2, D-168, D-263, D-272, D-510.
+"""The clause and its citation group, as a tuple."""
 function _unseedable_clause(d::TapResolution)
     seed = "a seed is a `Float64` direction written into one slot, and only a " *
            "`Float64` leaf that follows the scalar takes one"
@@ -2394,7 +2377,8 @@ function _unseedable_clause(d::TapResolution)
     (join(clauses, "; and "), join(citation, ", "))
 end
 
-"§14.7, §14.8: a `TrimProblem` field that does not meet the problem's closed shape."
+# Design: §14.7, §14.8.
+"""A `TrimProblem` field that does not meet the problem's closed shape."""
 Base.@kwdef struct TrimProblemInvalid <: Diagnostic
     field::Symbol
     reason::Symbol   # :not_a_namedtuple|:key_set|:field_types|:inverted_box|
@@ -2465,7 +2449,11 @@ function message(d::TrimProblemInvalid)
     " (§14.7)"
 end
 
-"§14.8, D-262: boundary zero fired events at the commit, moving the committed stores off the solved point."
+# Design: §14.8, D-262.
+"""
+Boundary zero fired events at the commit, moving the committed stores off the
+solved point.
+"""
 Base.@kwdef struct TrimCommitEvents <: Diagnostic
     events::Vector{Tuple{String,Symbol}}     # component path and event name
 end
@@ -2476,7 +2464,8 @@ message(d::TrimCommitEvents) =
     "fires there moves the committed stores off the solved point, and the committed-state " *
     "residuals are where they actually sit (§14.5, §14.8)"
 
-"§14.8, D-262: a converged solve whose committed-state residuals leave the box."
+# Design: §14.8, D-262.
+"""A converged solve whose committed-state residuals leave the box."""
 Base.@kwdef struct TrimCommitResiduals <: Diagnostic
     residuals::Vector{Tuple{Symbol,Float64,Float64}}   # name, committed value, tolerance
 end
@@ -2488,7 +2477,8 @@ message(d::TrimCommitResiduals) =
     "boundary zero's `x_projection` or a commit-fired handler, and the verdict is not " *
     "re-litigated: it gated the commit, at the solved point (§14.5, §14.8)"
 
-"§14.8: a converged solve whose committed-state checks leave their tolerances."
+# Design: §14.8.
+"""A converged solve whose committed-state checks leave their tolerances."""
 Base.@kwdef struct TrimCommitChecks <: Diagnostic
     checks::Vector{Tuple{Symbol,Float64,Float64}}   # name, committed value, tolerance
 end
@@ -2500,7 +2490,8 @@ message(d::TrimCommitChecks) =
     " — the equilibrium is not the point the problem asked for, which is what a " *
     "params-vs-world mismatch produces under elimination (§14.7, D-262)"
 
-"§14.4: a condition tree whose shape differs from the one its plan was compiled from."
+# Design: §14.4.
+"""A condition tree whose shape differs from the one its plan was compiled from."""
 Base.@kwdef struct ConditionShapeDrift <: Diagnostic
     reason::Symbol                           # :tree_type | :prefix
     compiled::Any = nothing                  # the compiled tree type, or the compiled prefix
@@ -2524,7 +2515,11 @@ message(d::ConditionShapeDrift) =
     "evaluated at — a branch that authors a different field set, a different nesting or a " *
     "different leaf type is a different shape, and needs its own plan (§14.4, §9.5, D-066)"
 
-"§8.7, §10.5, §11.4, §11.6, §12.4, §12.6, §14.7, D-215: an argument outside its constraint — `DeploymentInvalid`'s twin off the deployment surface."
+# Design: §8.7, §10.5, §11.4, §11.6, §12.4, §12.6, §14.7, D-215.
+"""
+An argument outside its constraint — `DeploymentInvalid`'s twin off the
+deployment surface.
+"""
 Base.@kwdef struct ArgumentInvalid <: Diagnostic
     call::Symbol                             # :Model|:Simulation|:init!|:overlay!|:frame!|:apply!|:restore!|:run!|:step!|:stage!|:replay!|:live!|:pace!|:margin!|:trim!|:linearize|:trace|:TableBinding|:Absolute|:Relative|:BS3
     reason::Symbol
@@ -2542,8 +2537,7 @@ function message(d::ArgumentInvalid)
                "not $(repr(d.value)): grid derivation is GCD arithmetic (§8.7)" :
                "an offset is an exact Rational in seconds — write `Absolute(1//50, 1//500)`, " *
                "not $(repr(d.value)): grid derivation is GCD arithmetic (§8.7)"
-    # `Relative`'s two refusals: a fraction, which teaches `Absolute`, and a
-    # count past `Int` (D-459).
+    # `Relative`'s two refusals, a fraction and a count past `Int` (D-459).
     d.reason === :not_a_count &&
         return "`Relative` counts ticks of the enclosing scope, so `Dₛ` and `Φₛ` are integers — " *
                "got $(repr(d.value)). A child that ticks faster than its scope, or at a " *
@@ -2554,8 +2548,7 @@ function message(d::ArgumentInvalid)
     d.reason === :range && d.call === :Absolute &&
         return "`Absolute` holds an exact `Rational{Int}`, and $(repr(d.value)) " *
                "is past `Int` or not finite (§8.7)"
-    # The harness writer's two refusals, the checks of a condition's `u` entry
-    # (§11.4, §14.3, D-492).
+    # The harness writer's two refusals (§11.4, §14.3, D-492).
     d.reason === :unknown_root_input &&
         return "`stage!` writes root inputs, and `$(d.argument)` is no root input face — the " *
                "root's inputs are $(_namelist(d.vocabulary)); nothing of the call is staged (§11.4)"
@@ -2639,17 +2632,13 @@ function message(d::ArgumentInvalid)
                "scalar, or a `ForwardDiff.Dual` over it, into which `Float64` embeds exactly; any " *
                "other scalar would round every pinned value at the wire it crosses " *
                "(§9.2, §9.5, D-320)"
-    # `frame!`'s index past the last frame the run may take: the lattices' `Int`
-    # range, or the clock's resolution at the origin (§10.5, D-445, D-450).
+    # `frame!`'s index past the last frame a run may take (§10.5, D-445, D-450).
     d.call === :frame! && d.argument === :k &&
         return "frame $(d.value) is past frame $(d.related), the last a run of this " *
                "deployment from this origin may take: past it the frame's positions, counted " *
                "in Δt_unit, would leave `Int`, or two of its boundaries " *
                "could take clocks out of order (§10.5)"
-    # The materialization's `join_timeout` (D-256) and the doors' four recording
-    # keywords (D-261): each carries the constraint text and section its
-    # `DeploymentInvalid` row carried before the keywords moved off the
-    # deployment surface. The advances' `t_end` carries its own too (D-255).
+    # The `join_timeout`, recording keywords and `t_end` (D-255, D-256, D-261).
     d.argument === :join_timeout &&
         return "`join_timeout` must be a positive real — the shutdown tail's join cap in " *
                "seconds of wall clock, got $(repr(d.value)) (§12.4)"
@@ -2704,7 +2693,12 @@ function message(d::ArgumentInvalid)
         "spelling — got $(d.value) (§12.6)"
 end
 
-"§11.2, §14.4, §14.10, D-215, D-272, D-278, D-474: a non-selector in a read set or a tap list, a tap list that is no NamedTuple, a non-`Reads` where one is expected, an empty `at` prefix on a read set, or a read `series` is given under a `Series` field's name — `ConditionNodeMisuse`'s twin."
+# Design: §11.2, §14.4, §14.10, D-215, D-272, D-278, D-474.
+"""
+A non-selector in a read set or a tap list, a tap list that is no NamedTuple, a
+non-`Reads` where one is expected, an empty `at` prefix on a read set, or a read
+`series` is given under a `Series` field's name — `ConditionNodeMisuse`'s twin.
+"""
 Base.@kwdef struct ReadSetMisuse <: Diagnostic
     observed::Any                            # the offending argument's type
     reason::Symbol = :not_a_read_set         # :not_a_selector | :not_a_read_set | :tap_set | :not_a_tap_list | :empty_prefix | :reserved_label
@@ -2734,7 +2728,8 @@ message(d::ReadSetMisuse) =
     "$(d.observed) is not a read set — wrap the labeled selectors in `reads(…)`: " *
     "reads(name = get_output(\"path\", :port), …) (§14.4, §14.7)"
 
-"§11.3, D-215: `detach!` offered a device the roster does not hold — `AlreadyAttached`'s mirror."
+# Design: §11.3, D-215.
+"""`detach!` offered a device the roster does not hold — `AlreadyAttached`'s mirror."""
 Base.@kwdef struct NotAttached <: Diagnostic
     device::String
     roster::Vector{String} = String[]        # the roster's device ids
@@ -2745,14 +2740,12 @@ message(d::NotAttached) =
     (isempty(d.roster) ? "no device" : join(("`$(r)`" for r in d.roster), ", ")) * " (§11.3)"
 
 # --- the checkpoint check and replay's entry validation (§12.6, §12.7) ----------
-# The fingerprint check `restore!` and replay's entry pass share, before any
-# state is touched: the checkpoint against the target `Build` and its deployment
-# binding. Replay adds each writer's schema against the target's root-input faces
-# and every record's positions against the schema they were written under. The
-# line the kinds draw is §12.7's: *structural* mismatch is an error, *parametric*
-# difference is the what-if replay and no error at all.
 
-"§11.5, §12.6, §12.7: a checkpoint, a trace's header included, disagrees with the target build, its scalar or its deployment binding."
+# Design: §11.5, §12.6, §12.7.
+"""
+A checkpoint, a trace's header included, disagrees with the target build, its
+scalar or its deployment binding.
+"""
 Base.@kwdef struct CheckpointMismatch <: Diagnostic
     what::Symbol                             # :layout | :root_input | :deployment | :scalar | :frame
                                              # | :clock
@@ -2776,17 +2769,14 @@ _checkpoint_subject(d::CheckpointMismatch) =
     d.name === :x ? "$(_at_path(d.path))'s `x` type" :
     "$(_at_path(d.path))'s $(d.name) store type"
 
-# A port's cell as the fingerprint holds it, `(type, offsets)`, or its absence.
 _checkpoint_value(d::CheckpointMismatch, value) =
     !startswith(String(d.name), "port.") ? repr(value) :
     value === nothing ? "absent" : "a $(value[1]) cell at offsets $(value[2])"
 
 _checkpoint_paths(paths) = isempty(paths) ? "none" : join((_at_path(p) for p in paths), ", ")
 
-# The `:deployment` arms, one per case `_walk_deployment!` in checkpoint.jl
-# emits: the nine parameters and the two lists carry no path, a schedule row and
-# a rate scope carry theirs, and a scope column rides in `name` behind its
-# prefix. The message's "nine" counts that walk's parameters.
+# One arm per case `_walk_deployment!` (`checkpoint.jl`) emits. The message's
+# "nine" counts that walk's parameters.
 _checkpoint_deployment(d::CheckpointMismatch) =
     isempty(d.path) ?
     (d.name === :schedule ?
@@ -2849,7 +2839,12 @@ message(d::CheckpointMismatch) =
     "is compared against the `Build`, structural mismatch being an error and only " *
     "*parametric* difference the what-if replay (§12.7)"
 
-"§12.4, §12.6, §14: `checkpoint` on a simulation or a model, or `restore!` of a state on any of its forms, not at the rest a frame top leaves — the state a stop before a frame top leaves, or a state read off the grid."
+# Design: §12.4, §12.6, §14.
+"""
+`checkpoint` on a simulation or a model, or `restore!` of a state on any of its
+forms, not at the rest a frame top leaves — the state a stop before a frame top
+leaves, or a state read off the grid.
+"""
 Base.@kwdef struct CheckpointMidFrame <: Diagnostic
     t::Float64                               # the clock
     t_frame::Float64                         # the top of the frame it stands in
@@ -2864,7 +2859,8 @@ message(d::CheckpointMidFrame) =
     "request read at a frame top, or `stop!`), and `restore!` takes a `ModelState` read " *
     "at one (§12.4, §12.6, D-274, D-319)"
 
-"§11.5, §12.7: a recorded writer schema naming faces the target model does not export as root inputs."
+# Design: §11.5, §12.7.
+"""A recorded writer schema naming faces the target model does not export as root inputs."""
 Base.@kwdef struct ReplaySchemaMismatch <: Diagnostic
     writer::String                           # the trace's writer tag (§11.8's own name)
     schema::Vector{Symbol}                   # the recorded face-name → position schema
@@ -2878,7 +2874,11 @@ message(d::ReplaySchemaMismatch) =
     "own faces before the first frame, because the positional records mean nothing without " *
     "it (§11.5, §12.7)"
 
-"§12.7: a record position that resolves to no face — no such position in the writer's schema, or no such face here."
+# Design: §12.7.
+"""
+A record position that resolves to no face — no such position in the writer's
+schema, or no such face here.
+"""
 Base.@kwdef struct ReplayUnknownFace <: Diagnostic
     face::Union{Symbol,Int}                  # the name when the schema has one, else the bare position
     frame::Int                               # the frame ordinal the record replays at
