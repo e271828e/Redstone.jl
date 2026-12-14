@@ -24,6 +24,11 @@ item changes what the spec says, the spec edit is part of the item.
   oblige a pin bump and a release of the inspector. The companions and
   the inspector's design records follow D-518 already, and the inspector's
   `pending.md` carries the pin bump. The fixtures follow with the code.
+  The report's section 4 and its list of amended entries predate D-518,
+  which settles the nine points and supersedes D-264 and D-344 as well, so
+  D-518 and the spec win wherever they differ. The port-type refusal must
+  stay in placement, after the structure step, or a failure descriptor
+  carries no faces and the `refused` kind of §13.9 can never appear.
   The inventory at `dae56a98`, the machinery that gets simpler and the
   probes are `design/reports/20261214_bits_only_signals/report.md`, and the
   patterns that replace a reference signal are
