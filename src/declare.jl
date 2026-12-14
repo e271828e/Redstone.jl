@@ -1,13 +1,9 @@
-# The declaration layer (§8.1, §8.2): a plain-Julia trait layer. Declarations
-# are ordinary functions of the *instance*, written at concrete `Float64`; the
-# framework's activation walk (§7.2) retypes them. No macros, no stage tags.
-#
-# Both tiers live here, and so does the event declaration surface (§2.3, §8.2).
+# The declaration layer: the component root type, the declarations of both tiers
+# and of an assembly, rate scopes, state events and the stages, then the readers
+# the build asks them through and the user-code frame.
+# Design: §2.3, §7.2, §8.1, §8.2.
 
 # --- the one root type (§8.5) -------------------------------------------------
-# There is no `AbstractAssembly`: primitives and assemblies share one root, so a
-# field declared `E <: AbstractEngine` accepts either, and class is read off
-# declaration shape (`src/assembly.jl`).
 
 # Design: §8.1, §8.5, D-039, D-117, D-246.
 """
@@ -40,9 +36,8 @@ abstract type AbstractComponent end
 # --- what an author declares --------------------------------------------------
 
 # Design: §7.1, §8.2, §8.5, D-263.
-# The store is the tier marker, as `local_wires` is the class marker. The
-# fallback serves the value readers; the classifier asks whether the method is
-# declared.
+# The classifier asks whether a method is declared, never what this fallback
+# returns (see `_declares`).
 """
     x_init(c) -> NamedTuple, value or nothing
 
@@ -76,9 +71,7 @@ defines both, or an update law of the other [tier](@ref g-tier), as
 x_init(::Any) = nothing
 
 # Design: §7.3, §8.2, D-195, D-231, D-263, D-518, D-519.
-# `s` is the discrete tier's own letter (D-195). The store is the tier marker,
-# and it is disjoint from `x_init`. The fallback serves the value readers; the
-# classifier asks whether the method is declared.
+# The classifier asks whether a method is declared (see `_declares`).
 """
     s_init(c) -> NamedTuple, value or nothing
 
@@ -240,10 +233,7 @@ field whose name is no identifier.
 y_types(::Any) = NamedTuple()
 
 # Design: §8.2, D-263, D-265.
-# Defined in `leaves.jl` beside the entry walk that dispatches on it.
-# The build strips the marker at `Float64`, so no value or layout carries the
-# wrapper itself. The refusals of a misplaced marker, of a walking producer and
-# of a tap on a root input it pins name it.
+# Defined in `leaves.jl`.
 """
     Pinned{P}
 
@@ -267,9 +257,8 @@ discrete [primitive](@ref g-primitive)'s entries never follow the scalar, so a
 Pinned
 
 # Design: §5.2, §5.3, §8.2, D-500.
-# Defined in `leaves.jl` beside `Pinned`, since the entry walk strips it.
-# `withheld_faces` reads the mark, `classify_tier` and the descriptor read and
-# strip it, and `contract_at` and `_seeded_tap` strip it.
+# Defined in `leaves.jl`. Each reader of `u_types` as written strips the mark or
+# reads it, as `contract_at` and `withheld_faces` do.
 """
     NoFeedthrough{P}
 
@@ -296,13 +285,9 @@ so is a `NoFeedthrough` entry of [`y_types`](@ref).
 NoFeedthrough
 
 # --- what an assembly declares (§8.6) -----------------------------------------
-# All three are ordered collections of `Pair`s of strings, and every arrow reads
-# along the signal flow. Direction is declared by the method, never inferred: the
-# resolved endpoints only cross-check it.
 
 # Design: §8.5, §8.6, D-170, D-477.
-# Defining it is the assembly class marker, which is why it has no fallback to
-# match.
+# No fallback, since defining it marks the assembly class.
 """
     local_wires(c) -> collection of Pair
 
@@ -375,8 +360,6 @@ collection of pairs as `IllegalWireEntry`.
 output_wires(::Any) = ()
 
 # Design: §8.5, D-211.
-# "At most one" is the return's shape: one `Symbol` or `nothing`, anything else
-# refused.
 """
     transparent_container(c) -> Symbol or nothing
 
@@ -419,22 +402,9 @@ reason on its [`ModelRequestedStop`](@ref) source.
 """
 stop_reason(::Any) = ""  # COV_EXCL_LINE
 
-# --- rate scopes (§6.3, §8.7) ---------------------------------------------------
-# The two forms of the sample-time declaration are the whole value vocabulary,
-# and a bare number in a `sample_times` entry is a declaration error. They are
-# plain data carriers (D-185): range validation is the structure step's, with
-# path attribution, in the fold. The one constructor-side refusal is floats,
-# because it is a normalization failure rather than a range check: grid
-# derivation is GCD arithmetic, ill-defined over floats, so every period and
-# offset is an exact `Rational{Int}` and a float argument throws the teaching
-# error naming the exact spelling. A value that `Rational{Int}` cannot hold
-# finitely fails the same normalization, and is refused as `:range`: an integer
-# or a part past `Int`.
-# `Relative`'s counts normalize to `Int` alike: a count past it is `:range`, and
-# a float or a rational is `:not_a_count`, the whole ones included (D-459).
+# --- rate scopes (§6.3, §8.7, D-185, D-459) -----------------------------------
 
-# `fn()`, or `nothing` where its exact arithmetic leaves `Int`: the one catch the
-# time surface's doors share, each refusing the `nothing` under its own reason.
+"""`fn()`, or `nothing` where its exact arithmetic leaves `Int`."""
 function _exact_or_nothing(fn)
     try
         fn()
@@ -444,8 +414,7 @@ function _exact_or_nothing(fn)
     end
 end
 
-# A declaration door's exact value, `to_exact(value)` held finitely, or the
-# door's refusal.
+"""`to_exact(value)` where it holds finitely, else an `ArgumentInvalid` throw for `call`."""
 function _declared_quantity(to_exact, call::Symbol, value)
     quantity = _exact_or_nothing(() -> to_exact(value))
     quantity !== nothing && isfinite(quantity) && return quantity
@@ -566,8 +535,6 @@ sample_times(::Any) = (;)
 # --- state events (§2.3, §8.2) -------------------------------------------------
 
 # Design: §5.2, §10.4, D-090, D-179.
-# The policy is read off the probe the build already runs, so the illegal
-# form/policy pairing is unrepresentable rather than merely diagnosed.
 """
     StateEvent(guard, handler) -> StateEvent
 
@@ -621,11 +588,6 @@ as `EventHalfMissing`.
 state_events(::Any) = (;)
 
 # Design: §5.3, §8.2, §9.3.
-# It runs between a state write and its decode, and its return is written back
-# to the buffer wholesale, so the probe holds it complete against the state
-# shape.
-# One store goes in and the same store comes out, which is why it alone stays
-# positional.
 """
     x_projection(c, x) -> NamedTuple or value
 
@@ -648,25 +610,11 @@ state's as `ConformanceFailure`.
 """
 function x_projection end
 
-"""The §2.3 predicate of a guard's return: the `Bool` form itself, or `σ ≥ 0`."""
+# Design: §2.3.
 _holding(σ::Bool) = σ
 _holding(σ) = σ ≥ 0
 
-# --- what an author defines (the §5.2 signatures) -----------------------------
-# Every stage takes the component and exactly one NamedTuple bundle of views,
-# destructured by name: `y_feedthrough(c::MyComp, (; x, u)) = ...`. The
-# framework's call is one fixed shape; the bundle law (below) decides what the
-# tuple carries.
-#
-# The two output stages are one pair of names shared by both tiers (D-220):
-# `y_state`/`y_feedthrough`, whose legal bundle set is tier-dependent —
-# `x, m, t [, ws]`/`x, m, u, y_x, t [, ws]` continuous, `s, t, Δt [, ws]`/
-# `s, u, y_s, t, Δt [, ws]` discrete. "No `feedthrough` in the name" is the
-# no-feedthrough marker within either tier's pair.
-#
-# A component defines the stages it needs. `has_stage` is how the build asks,
-# and it is a question about method existence, not a declaration the author
-# repeats — the definition site is the single source of truth.
+# --- what an author defines (§5.2, D-220) -------------------------------------
 
 # Design: §5.2, §5.3, §6.3, §8.2, D-220, D-252.
 """
@@ -792,20 +740,20 @@ primitive that also defines [`x_deriv`](@ref) or [`x_init`](@ref) is refused as
 function s_update end
 
 # --- the family, and the forgotten import (§8.1, D-246) -----------------------
-# The declaration and stage family, in §8.1's import-list order. Every name here
-# is a generic function this module owns, which is what makes the check below a
-# comparison against `Redstone`'s own object.
 
+# Every name is a generic function this module owns, which
+# `foreign_declarations` compares against.
+"""The declaration and stage names, in the spec's import-list order."""
 const DECLARATION_FAMILY = (:x_init, :s_init, :m_init, :ws_init,
     :u_types, :y_types, :state_events, :y_state, :y_feedthrough,
     :x_deriv, :s_update, :x_projection, :local_wires,
     :input_wires, :output_wires, :sample_times,
     :transparent_container, :stop_reason)
 
+# Design: §8.1, D-246.
 """
 The family names `comp`'s parent module binds to something other than the
-framework's function, in family order — the forgotten-import evidence of
-§8.1 (D-246). Empty for a module that imported what it extends.
+framework's function, in family order.
 """
 function foreign_declarations(@nospecialize(comp))
     author_module = parentmodule(typeof(comp))
@@ -814,36 +762,28 @@ function foreign_declarations(@nospecialize(comp))
               getfield(author_module, name) !== getfield(@__MODULE__, name)]
 end
 
+# Design: §8.2, D-350.
 # Any method on the component's type declares the stage, whatever its last
-# argument's annotation (§8.2, D-350). One that rejects the value fails at the
-# probe, so a typed `x_projection` never vanishes silently.
+# argument's annotation.
 has_stage(fn, @nospecialize(comp)) = !isempty(methods(fn, Tuple{typeof(comp),Any}))
 
-"""
-Is `fn` declared *for this component* in the arity `extra` names, as against
-matching a framework fallback? `hasmethod` cannot tell the two apart, so the
-matched method's own signature is what answers: a fallback carries `Any` in the
-component position.
-"""
+# `hasmethod` also matches a framework fallback, so the matched method's own
+# signature answers: a fallback carries `Any` in the component position.
+"""Whether `fn` is declared for `comp`'s type, with the argument types `extra` after it."""
 _declares(fn, @nospecialize(comp), extra...) =
     hasmethod(fn, Tuple{typeof(comp),extra...}) &&
     Base.unwrap_unionall(which(fn, Tuple{typeof(comp),extra...}).sig).parameters[2] !== Any
 
-# --- tiers (§8.2) -------------------------------------------------------------
-# A tier is never spelled in a signature; the store every leaf declares names it
-# (D-263). The enum is the build's internal answer, not an authoring surface.
+# --- tiers (§8.2, D-263) ------------------------------------------------------
 
 @enum Tier CONTINUOUS DISCRETE
 
 tier_word(tier::Tier) = tier === CONTINUOUS ? "continuous" : "discrete"
 
+# Design: §8.2, D-263, D-265, D-437.
 """
-A contract declaration `fn` as the tier reads it (D-263), in its declared shape:
-on the continuous tier walked at `S`, a `Pinned` entry yielding its type
-(D-265); on the discrete tier as written. A `NoFeedthrough` entry is its
-entry's on both tiers, the mark read by `withheld_faces` (§8.2). `S` is `Float64` for every reader but
-the structure step's wire pass, which also reads it at the marker. A bare
-contract stays its one type, so `is_bare` reads the shape off it (D-437).
+The contract `fn` declares for `comp` in its declared shape, `NoFeedthrough`
+stripped, and walked at `S` on the continuous tier.
 """
 function contract_at(fn, @nospecialize(comp), tier::Tier, ::Type{S} = Float64) where {S}
     _declares(fn, comp) || return NamedTuple()
@@ -852,60 +792,35 @@ function contract_at(fn, @nospecialize(comp), tier::Tier, ::Type{S} = Float64) w
     decl isa NamedTuple ? map(entry_at, decl) : entry_at(decl)
 end
 
-"""
-`contract_at` in the keyed form, a bare contract as its one entry under the
-default face `u` or `y` (D-437): what the bookkeeping past the structure step
-reads by name.
-"""
+# Design: D-437.
+"""`contract_at` in the keyed form, a bare contract as its one entry under `u` or `y`."""
 declared_at(fn, @nospecialize(comp), tier::Tier, ::Type{S} = Float64) where {S} =
     _keyed(contract_at(fn, comp, tier, S), default_name(fn))
 
 # Design: §7.1, §7.3, §8.2, D-437, D-438.
-# The name a bare declaration's one entry takes, the declaration's letter.
 default_name(::typeof(x_init)) = :x  # COV_EXCL_LINE
 default_name(::typeof(s_init)) = :s  # COV_EXCL_LINE
 default_name(::typeof(m_init)) = :m  # COV_EXCL_LINE
 default_name(::typeof(u_types)) = :u  # COV_EXCL_LINE
 default_name(::typeof(y_types)) = :y  # COV_EXCL_LINE
 
-# A declaration's value in the keyed form (§8.2): a `NamedTuple` as declared,
-# `nothing` as no entry, a bare value or type as its one entry under `letter`.
+# Design: §8.2.
 _keyed(@nospecialize(declared::NamedTuple), ::Symbol) = declared
 _keyed(::Nothing, ::Symbol) = NamedTuple()
 _keyed(@nospecialize(declared), letter::Symbol) = NamedTuple{(letter,)}((declared,))
 
-"""
-Is a declaration's value bare (D-437, D-438): a store neither a `NamedTuple`
-nor `nothing`, or a contract declared as one type? The shape is read off the
-declared value, never off the keyed form, whose one name a named declaration
-may also spell.
-"""
+# Design: D-437, D-438.
+# Read off the declared value, never the keyed form, whose one name a named
+# declaration may also spell.
 is_bare(@nospecialize(declared)) = !(declared isa Union{Nothing,NamedTuple})
 
-# The tier's own update law (D-195). Everything downstream asks for it
-# *through* the tier, so no code path ever holds a name that serves both; the
-# output stages are one pair of names shared by both tiers (D-220), so every
-# caller names them directly instead.
+# Design: D-195, D-220.
 update_of(tier::Tier) = tier === CONTINUOUS ? x_deriv : s_update
 
 # --- the bundle law (§5.2) ----------------------------------------------------
-# A name appears in a component's bundle iff the corresponding store or fact
-# exists for that component. Undeclared stores are *absent*, never
-# `nothing`-filled, so a body destructuring what it does not own fails at the
-# destructuring rather than reading a filler.
 
-"""
-Bundle field names for `fn` on component `comp` at tier `tier`, given its discovered
-stage-1 ports.
-
-The by-type declarations are asked at nominal `Float64`: presence is a property
-of the declaration's key set, which is fixed by the declaration and cannot vary
-with the activation scalar, so the bundle shape is the same at every activation.
-
-The per-function, per-tier name sets are closed, and so are the state letters:
-`x`/`y_x` with `m` on the continuous tier, `s`/`y_s` with `Δt` on the discrete
-(D-195).
-"""
+# Design: D-195.
+"""The bundle's field names for `fn` on `comp`, given its stage-1 ports."""
 function bundle_names(fn, @nospecialize(comp), tier::Tier, stage1_ports::Tuple)
     update = update_of(tier)
     bundle_fields = Symbol[]
@@ -933,31 +848,21 @@ end
 
 _declares_workspace(@nospecialize(comp)) = _declares(ws_init, comp, Type{Float64})
 
-"""
-The input faces `y_feedthrough`'s bundle withholds (§5.2, §8.2): the `u_types`
-entries wrapped in `NoFeedthrough`, a marked bare contract's face `u`, in
-declaration order. Read on the declaration as written, since the contract
-readers strip the mark.
-"""
+# Design: §5.2, §8.2.
+# Read on the declaration as written, since the contract readers strip the mark.
+"""The input faces `y_feedthrough`'s bundle withholds, in declaration order."""
 function withheld_faces(@nospecialize(comp))
     _declares(u_types, comp) || return Symbol[]
     Symbol[face for (face, P) in pairs(_keyed(invoke_declaration(u_types, comp), default_name(u_types)))
            if _withholds(P)]
 end
 
-"""
-The input faces `y_feedthrough` receives, the declared ones less the withheld,
-in declaration order (§5.2, §8.2). Stage 2 depends on exactly these.
-"""
+# Design: §5.2, §8.2.
+"""The input faces `y_feedthrough` receives, in declaration order."""
 feedthrough_faces(@nospecialize(comp), tier::Tier) =
     filter(∉(withheld_faces(comp)), collect(keys(declared_at(u_types, comp, tier))))
 
-"""
-Bundle field names for a guard or handler (§5.2): the update law's view of the
-world — `x, m, y, u, t [, ws]` — one closed set shared by both halves, on the
-continuous tier only. The same iff rule as `bundle_names`, without a stage-1
-distinction: guards and handlers run against the complete fresh table.
-"""
+# Design: §5.2.
 function event_bundle_names(@nospecialize(comp))
     bundle_fields = Symbol[]
     invoke_declaration(x_init, comp) !== nothing && push!(bundle_fields, :x)
@@ -969,8 +874,8 @@ function event_bundle_names(@nospecialize(comp))
     tuple(bundle_fields...)
 end
 
-# The maximal legal sets (§5.2, Appendix B), keyed by family and tier. A
-# component's bundle narrows one of these to declared reality.
+# Design: §5.2, Appendix B.
+"""The largest bundle each family may carry at each tier."""
 const LEGAL_BUNDLE = Dict(
     (:y_state, CONTINUOUS)     => (:x, :m, :t, :ws),
     (:y_feedthrough, CONTINUOUS)    => (:x, :m, :u, :y_x, :t, :ws),
@@ -981,16 +886,11 @@ const LEGAL_BUNDLE = Dict(
     (:guard, CONTINUOUS)            => (:x, :m, :y, :u, :t, :ws),
     (:handler, CONTINUOUS)          => (:x, :m, :y, :u, :t, :ws))
 
-# Every name any family may carry at a tier: the wrong-tier test's universe.
 _tier_names(tier::Tier) =
     union((fields for ((_, set_tier), fields) in LEGAL_BUNDLE if set_tier === tier)...)
 
-"""
-§5.2's three classes for a bundle field the component's bundle lacks: a name
-this family may carry that the component did not declare; a name this tier
-never carries but the other does (the state letters included, D-195); or a
-name illegal for this family, which is also every name from nowhere.
-"""
+# Design: §5.2, D-195.
+"""The class of a bundle field the component's bundle lacks."""
 function classify_bundle_field(family::Symbol, tier::Tier, field::Symbol)
     field in get(LEGAL_BUNDLE, (family, tier), ()) && return :undeclared
     field in _tier_names(tier) && return :illegal_for_family
@@ -998,43 +898,32 @@ function classify_bundle_field(family::Symbol, tier::Tier, field::Symbol)
     :illegal_for_family
 end
 
+# Design: §8.2.
 """
-A bundle field read the bundle lacks, classified: `:no_feedthrough` where
-`y_feedthrough` reads `u` and the marks, the `withheld` faces, withhold every
-input (§8.2), and
-`classify_bundle_field`'s class otherwise. The probe and the runtime catch
-site share it.
+The class of a read of `field` the bundle lacks, `:no_feedthrough` where the
+`withheld` faces leave `y_feedthrough` no `u`.
 """
 bundle_read_reason(family::Symbol, tier::Tier, withheld::Vector{Symbol}, field::Symbol) =
     family === :y_feedthrough && field === :u && !isempty(withheld) ?
         :no_feedthrough : classify_bundle_field(family, tier, field)
 
 # --- probe values (§9.3, D-501, D-507) ----------------------------------------
-# Root inputs are the one terminal with no producer; the build synthesizes their
-# values here, at the declared type. The framework's methods value only what
-# holds no invariant of its own: a number, an enum, a singleton type, an
-# `SArray`, a `Tuple` and a `NamedTuple`, each part reached through
-# `synthesize_probe_value`, so an author's method on any type wins at any depth.
-# A struct's probe value is its owner's to state, and the chain calls none of
-# its constructors. A miss throws
-# `ProbeValueMiss` naming the type it failed on; `cell_layout` turns it into
-# `MissingProbeValue` with the face.
 
-# The chain's miss, private to the build: `:no_method`, a struct no method
-# values; `:wrong_type`, a value of type `observed`.
+"""
+The probe chain's miss on the type `inner`: `:no_method`, or `:wrong_type` with
+the type `observed` of the value returned.
+"""
 struct ProbeValueMiss <: Exception
     reason::Symbol
     inner::Any
     observed::Any
 end
 
-# What passes the chain's catches unframed: a miss raised at any depth, beside
-# what passes every frame. Local, so that a miss escaping an author's
-# declaration through `invoke_declaration` is still framed there.
+# Local to the chain, so a miss escaping an author's declaration through
+# `invoke_declaration` is still framed there.
 _passes_chain(err) = err isa ProbeValueMiss || _passes_frame(err)
 
-# A number takes `zero`, its owner's word. A throw out of it is the owner's code
-# failing, framed as such (§13.2, D-507).
+# Design: §13.2, D-507.
 function probe_value(::Type{P}) where {P<:Number}
     try
         zero(P)
@@ -1048,14 +937,15 @@ probe_value(::Type{P}) where {P<:SArray} =
     P(ntuple(_ -> synthesize_probe_value(eltype(P)), Val(length(P))))
 probe_value(::Type{P}) where {P<:Tuple} = map(synthesize_probe_value, fieldtypes(P))
 probe_value(::Type{P}) where {P<:NamedTuple} = P(map(synthesize_probe_value, fieldtypes(P)))
-# A singleton type's one instance is held by the type, read with no constructor
-# (D-508); any other type with no method is a miss.
+# Design: D-508.
 probe_value(::Type{P}) where {P} =
     Base.issingletontype(P) ? P.instance : throw(ProbeValueMiss(:no_method, P, nothing))
 
-# The chain's one call of `probe_value`, at the root and at every part. A throw
-# out of it is an author's method failing, framed (§13.2): the chain's own arms
-# raise only misses and diagnostics. A value of another type is a miss.
+# Design: §13.2.
+# The chain's one call of `probe_value`, at the root and at every part. The
+# chain's own arms raise only misses and diagnostics, so any other throw is an
+# author's method failing.
+"""A probe value of type `P`, throwing `ProbeValueMiss` where the chain has none."""
 function synthesize_probe_value(::Type{P}) where {P}
     value = try
         probe_value(P)
@@ -1068,24 +958,19 @@ function synthesize_probe_value(::Type{P}) where {P}
 end
 
 # --- the user-code frame (§13.2, D-248) ---------------------------------------
-# Every user-authored method the framework invokes is reached through one of the
-# two accessors below, and every per-component body that reads declarations
-# without a path in hand runs under `at_component`, which fills the path in.
+# Every user-authored method the framework invokes goes through one of the two
+# accessors below, and a body without a path in hand runs under `at_component`.
 
-# What passes through a frame unwrapped: none of these is user code failing.
 _passes_frame(err) =
     err isa DiagnosticError || err isa InternalInvariant || err isa InterruptException
 
+# Design: §13.2, D-248.
+# A read may stay bare where the build already invoked the same declaration
+# through here and it returned, as `conditions.jl`, `readers.jl`'s `get_mode`
+# resolution and `establish_defaults!` read `m_init` and `ws_init`.
 """
-The framing accessor for a declaration (§13.2, D-248): `fn(comp, args...)`, a
-throw out of it framed as `UserCodeFraming` naming the method. The path is
-not known here; `at_component` fills it.
-
-A few reads stay bare because the build already invoked the same declaration
-through this accessor and it returned: `conditions.jl`'s `_resolve_entries`,
-`_store_bases` and `_declared_workspace`, readers.jl's `get_mode` resolution
-(`_read_shape` and `_resolve_selector`), build.jl's `establish_defaults!`, and
-`children` reaching `assembly.jl`'s `_children`.
+`fn(comp, args...)`, a throw out of it framed as a `UserCodeFraming` whose path
+`at_component` fills.
 """
 function invoke_declaration(fn, @nospecialize(comp), args...)
     try
@@ -1096,11 +981,10 @@ function invoke_declaration(fn, @nospecialize(comp), args...)
     end
 end
 
+# Design: §5.2, §13.2, D-248.
 """
-The framing accessor for a probed bundle-taking function (§13.2, D-248):
-`fn(comp, bundle)`. A `FieldError` matched against the bundle's own type is the
-bundle-law diagnostic, classified (§5.2); any other throw is the plain frame,
-carrying the bundle's names and the synthesized inputs as a spelling.
+`fn(comp, bundle)`, throwing a read the bundle lacks as a `BundleFieldError` and
+framing any other throw as a `UserCodeFraming`.
 """
 function invoke_probed(fn, family::Symbol, path::String, @nospecialize(comp), tier::Tier,
                        @nospecialize(bundle::NamedTuple))
@@ -1114,8 +998,7 @@ function invoke_probed(fn, family::Symbol, path::String, @nospecialize(comp), ti
                 legal = collect(keys(bundle)),
                 reason = bundle_read_reason(family, tier, withheld_faces(comp), err.field))))
         end
-        # A withheld face read off a `u` that carries the rest, matched against
-        # the bundle's own `u` (§5.2, §8.2).
+        # A withheld face read off a `u` that carries the rest (§5.2, §8.2).
         if err isa FieldError && family === :y_feedthrough && haskey(bundle, :u) &&
            err.type === typeof(bundle.u) && err.field in withheld_faces(comp)
             throw(DiagnosticError(BundleFieldError(path = path, family = String(family),
@@ -1138,17 +1021,14 @@ function _value_spelling(value)
     isempty(spelling) ? "<shows nothing>" : spelling
 end
 
-"""
-The path of the component whose frame is running (§13.2): `at_component` binds
-it around its thunk, so a helper called inside a declaration body can name a
-child by its full path. The root's path, `""`, outside any frame.
-"""
+# Design: §13.2.
+"""The path of the component whose frame is running, `""` outside any frame."""
 const COMPONENT_PATH = ScopedValue{String}("")
 
+# Design: §13.2, D-248.
 """
-The component frame (§13.2, D-248): runs `thunk()` for the component at `path`
-with `COMPONENT_PATH` bound to it, and fills the path into a `UserCodeFraming`
-an accessor raised without one. Every other throw passes.
+Run `thunk()` with `COMPONENT_PATH` bound to `path`, filling `path` into a
+`UserCodeFraming` an accessor raised without one.
 """
 function at_component(thunk, path::String)
     try
