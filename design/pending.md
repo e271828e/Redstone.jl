@@ -102,8 +102,10 @@ breaking user code, and each may benefit from user feedback first.
   `design/reports/20261211_publication_garbage/report.md`. The log's
   retained snapshots cause the long pauses, and two prototypes together
   remove every collection from a quiet paced run: a log in rows of bits
-  types, and publication into pooled snapshots. The rulings they need come
-  next, then the builds. The plan and the rulings are
+  types, and publication into pooled snapshots. The rulings on the log
+  are under way: five of its nine decisions were ruled on 2026-12-13 and
+  2026-12-14, and the door's advisory is next. The builds follow the
+  rulings. The plan and the rulings are
   `design/increments/roadmap_publication_garbage.md`.
 - **The NLopt fallback** (§14.8, H 4.5): `NLoptBackend(:LN_BOBYQA)` as a
   package extension, the squared and normalized objective at `stopval = 1`,

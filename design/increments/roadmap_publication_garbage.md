@@ -31,8 +31,8 @@ The prototypes' worktrees are kept under
 An audit of the signal machinery on 2026-12-12,
 `../reports/20261212_signal_machinery/report.md`, proposes changes ahead of
 both steps and inside each. They are entered below by its section numbers
-as "the audit". Each is proposed and none is ruled, the work ahead of
-step 1 apart.
+as "the audit". Each is proposed. The work ahead of step 1 is ruled and
+landed, and step 1's list says which of the rest are ruled.
 
 Ahead of step 1 came three commits. Each passed the full gate at 13 404
 assertions, the count on the tip before them, and the examples' tests. The
@@ -93,105 +93,289 @@ Behind them, and no gate on step 1:
   holds. The diagnostic's message says "the structural layout" in its
   place, at `f7675bca`.
 
-1. **B, the log.** The larger gain, and the smaller change of contract. It
-   revises D-023's "log = retained snapshot references" and D-137's
-   mechanism sketch (D-368). The rulings:
-   - The log copies each retained boundary into rows, and `logged` builds
-     its snapshots on call.
-   - `log` takes a read set. What `logged` does under a selection, whether
-     `series` matches exact cells only or also leaves of a logged port, and
-     whether a selected log keeps any status. The audit proposes one
-     storage for the whole table and for a selection (section 3.1), in
-     place of the prototype's second kind of rows:
-     - The log keeps, per leaf eltype, the ranges of the live block it
-       copies. The whole table is one range. A boundary's write is one
-       `copyto!` per range. `series` resolves a read against the build as
-       today and translates its address into the log's narrower table.
-     - A leaf of a logged port then reads, which answers the question
-       above. Whether a selected log keeps status becomes a choice, since
-       the storage has a place for it.
-     - The prototype's selection compiles at the door for each new set of
-       labels: 123 ms the first time, and 53 ms for the same cell under a
-       new label. The proposed log's type depends on the model's leaf
-       eltypes alone.
-     - The audit's probe `subtable_log.jl` ran the proposal on ports of
-       mixed leaves, for the whole table and for a selection. Not measured:
-       the cost of publication under a selection of many scattered cells.
-     - The selection is then no longer built from the prototype's patch.
-   - Whether the terminal endpoint is a copy. The prototype copies every
-     boundary into a slot, retained or not, so that the log always holds
-     the newest. The audit proposes to read it from `latest` (section 3.2):
-     - `logged` and `series` run on a stopped simulation, where `latest` is
-       the run's terminal boundary. The log then copies retained boundaries
-       only, and `logged(sim)[end] === latest(sim)` holds again.
-     - It rests on one invariant that is reasoned and not tested: when the
-       log has a first entry, `latest` belongs to the same run. A door that
-       fails before boundary zero and a `replay!` that joins a trajectory
-       are the cases to test.
-   - The memory policy: every row reserved at the door inside Julia's
-     accounting, as built, a reservation outside it by `Mmap`, or commit in
-     pieces. Two more options came up on 2026-12-12, after the report.
-     Neither is prototyped or measured.
-     - Write every row once at the door. A run that cannot fit then fails
-       before it starts, and no frame pays for a row's first touch, which
-       agent B measured at up to 6.2 ms
-       (`../reports/20261211_publication_garbage/prototypes/b_flat_log.md`,
-       section 4). The door gets slower, and the run holds its full memory
-       from the first frame.
-     - Pin the pages with `mlock`, so that the system never swaps out a row
-       that thinning will write again.
+1. **B, the log.** The larger gain. It revises D-023's "log = retained
+   snapshot references" and D-137's mechanism sketch (D-368). By decision 4
+   it also splits the log in two and removes `logged`. Its decisions follow
+   in the order they are taken. Decisions 1 to 5 are ruled, and the rest
+   are open.
 
-     Both answer a hazard that is reasoned and not checked. A reservation
-     takes addresses and no memory. If memory runs short mid-run, a row's
-     write stalls the loop or the system kills the process, with no exception
-     for Julia to catch.
-   - Whether `logged` may cost a full copy of the log, or becomes lazy or
-     windowed. A reading from 2026-12-12, after the report, with nothing
-     built. Under B `series` and `show` no longer call `logged`. Three uses
-     still want whole snapshots:
-     - The status history, which no read set selects.
-     - The comparison of two runs cell by cell, as the replay and restore
-       tests make it.
-     - The inspection of one boundary after a run, or its hand-off to code
-       written for `latest(sim)`.
+   1. **The log copies.** Ruled on 2026-12-13. The log copies each retained
+      boundary's cells, stamps and status into storage it owns, and it
+      never holds a published snapshot.
+      - Rejected: the references kept, with collections scheduled.
+        Prototype A measured 7 to 12 full sweeps where the baseline had 3
+        to 6.
+      - Rejected: a pool of snapshot objects reserved at the door. The old
+        objects remain, and a young pause grows with their count (report,
+        section 3.2).
+      - No reader may hold the log's storage. D-023 rejected preallocated
+        rings for the proof of reader liveness they need, and a reader that
+        held a row would need it again. By decision 4 both readers copy
+        plain vectors out, so none holds one.
+      - `Snapshot` gets no `==`, ruled the same day. No one definition
+        serves. A run and its replay differ in the status, whose heartbeats
+        and pacer record are wall-clock readings. Two simulations of one
+        model hold two builds. A cell that holds `NaN` makes a table
+        unequal to itself. Two runs are compared through `series`, as the
+        tutorial compares them.
+      - The ruling removes one candidate of a question pending in
+        `RedstoneInspector.jl/design/initial_design.md`, the log-tail view
+        as "a per-frame copy of the reference vector". No such vector
+        exists.
+   2. **The newest boundary.** Ruled on 2026-12-13. The log holds it. Every
+      boundary is copied once into a row of the log's storage, retained or
+      not, as the prototype does. A retained boundary keeps its row, and
+      the row of one off the stride is reused at the next publication.
+      - A read of the log then has one source and one address per cell,
+        with or without a selection.
+      - No boundary is copied twice, so a frame of one boundary gets no new
+        worst case. The total grows: a boundary off the stride pays the
+        copy, 2.4 to 5 µs at 10 240 cells for the whole table, and the
+        selected ranges alone under a selection.
+      - The report's figures include this copy. Its `log=small` rows
+        reached a stride of 8.
+      - The row serves both logs of decision 4. §11.2's promise that the
+        run's final counters survive holds through it, and through
+        `latest(sim).status` when the status log is off.
+      - Rejected: the terminal boundary read from `latest` (the audit,
+        section 3.2). It saves the copy off the stride. Every reader then
+        joins two sources, a cell under a selection has two addresses, and
+        the read rests on an invariant across the log and the plane: when
+        the log has a first row, `latest` belongs to the same run.
+      - Rejected: a copy when the loop stops, in the `finally` blocks of
+        `_run_body!` and `step!`. It needs a flag for a row in use, and
+        what an interrupt inside those blocks leaves was not checked.
+   3. **The signal log.** Ruled on 2026-12-13, and its keyword on
+      2026-12-14. `log_signals = true` logs every cell, `false` none, and a
+      read set the cells it names. The selection lands in this increment.
+      Publication does not change, and `latest` still carries the whole
+      table. The selection is a view policy, as `log_max` is, and a replay
+      under another selection recovers what a run did not log. `series`
+      reads the signal log. Its parts:
+      - *The spelling.* `log_signals` takes `true`, `false` or a read set,
+        and the bare `log` is dropped. The ruling of 2026-12-13 gave these
+        values to `log` itself. Decision 4 then split the status off, and
+        `log = false` would have left the status log on. Rejected: a
+        keyword for the selection beside a switch, since the two could
+        contradict each other. A store selector is refused at the door, as
+        `series` refuses it. The log does not need the set's labels, which
+        serve `show` and a refusal's candidates.
+      - *The storage.* One storage for the whole table and for a selection
+        (the audit, section 3.1). Rejected: the prototype's second kind of
+        rows.
+        - The log keeps, per leaf eltype, the ranges of the live block it
+          copies. The whole table is one range. A boundary's write is one
+          `copyto!` per range. `series` resolves a read against the build
+          as today and translates its address into the log's narrower
+          table.
+        - The prototype's selection compiles at the door for each new set
+          of labels: 123 ms the first time, and 53 ms for the same cell
+          under a new label. The log's type now depends on the model's leaf
+          eltypes alone.
+        - The audit's probe `subtable_log.jl` ran this storage on ports of
+          mixed leaves, for the whole table and for a selection.
+        - The selection is then no longer built from the prototype's patch.
+      - *What `series` answers.* The cell is the unit. A selection logs the
+        whole cell of each of its entries. `series` answers any read whose
+        cell is logged, at any leaf and under any label, and refuses the
+        rest in one throw. The prototype refuses a leaf of a logged port.
+        Rejected: logging the selected leaf alone, which makes what is
+        logged finer than the table's addresses.
+      - *The refusals.* Ruled on 2026-12-14. `series` refuses a read whose
+        cell is not logged as `ReadResolution` with the reason
+        `:not_logged`, every miss collected and the logged labels as
+        candidates. Under `log_signals = false` it is refused as
+        `ArgumentInvalid(call = :series, reason = :disabled)`, as
+        `trace(sim)` is under `trace = false`. Rejected: the empty columns
+        that `series` returns today under `log = false`, which hide the
+        cause.
+      - *Owed.* The cost of a boundary's copy under a selection of a few
+        hundred scattered cells. The fresh prototype measures it before the
+        record is written.
+   4. **The status log.** Ruled on 2026-12-14. A snapshot, the logged
+      signals and the status are three things. A snapshot serves devices
+      through `latest`. It is whole, it is built at every boundary, and the
+      log neither holds one nor rebuilds one. The signals and the status
+      are logged apart, each with its switch and its reader.
+      - *The switch.* `log_status` takes `true` or `false` on the four
+        doors. Its default is `true`, since the status history is kept
+        today whenever the log is on.
+      - *One retention policy.* `log_every`, `log_max`, the thinning and
+        decision 2's newest row yield one row number per boundary. Each log
+        that is on writes its own arrays at that number, beside the stamps.
+        Row `i` of one log is the boundary of row `i` of the other. With
+        both off, no row is claimed. Rejected: a stride and a bound of its
+        own for the status.
+      - *The reader.* The status log has a reader of its own. It returns a
+        plain value built on call, as `series` does: the stamps, and one
+        `FrameworkStatus` per retained boundary. Under `log_status = false`
+        it is refused as `ArgumentInvalid` with the reason `:disabled`. Its
+        name and its fields are taken with decision 7. It costs about 50 MB
+        on a full default log, estimated from the record's size and not
+        measured.
+      - *`logged` is removed.* It was ruled on 2026-12-13 to stay, and on
+        2026-12-14 to return a stamped view, a value that behaves as a
+        vector, copies one boundary per access and refuses once its run has
+        moved. Both rulings are withdrawn. A row of a selected log cannot
+        be rebuilt into a whole snapshot, so the status had no reader
+        there. Rejected:
+        - `logged` refused under a selection, with stamps and cells alone
+          in a selected log, as the prototype has it. A selection must not
+          give up the run's record of diagnostics.
+        - A snapshot over narrow blocks under a selection, each block
+          answering the logged indices alone. It adds a second kind of
+          block, and an element type that differs by mode.
+        - The status as a field of `Series`, which every `series` call
+          would build.
+        - A vector of copies, as the prototype built it. It holds the log's
+          memory a second time, 1.9 GB for 20 001 rows at 10 240 cells.
+      - *What is lost.* A past boundary as one whole value. A past cell is
+        read through `series` when it was logged, and by replay when it was
+        not, as §11.2 already answers for the state.
+      - *The tests.* They call `logged` 133 times. The calls move to
+        `series`, to the status reader, and to a helper that builds a read
+        set of every cell for the comparisons of whole tables.
+   5. **The memory policy.** Ruled on 2026-12-14. The log's storage of bits
+      types is memory-mapped, outside the collector's accounting.
+      - Under a finite bound it is reserved whole at the door, and under
+        `log_max = Inf` page by page, one mapping inside the loop each time
+        a page fills. The prototype measures that mapping.
+      - A row is committed at its first write. The report's `log=on` rows
+        for B + C wrote 20 000 fresh rows a run, and the worst frame of
+        three runs was 77 µs late.
+      - A door releases the last run's storage before it reserves. The
+        collector feels no pressure from memory it does not count, so it
+        might never free the old log. The door unmaps the old pages and
+        empties the old log's list of them, so that no array over unmapped
+        memory stays reachable.
+      - Blocks of a reference eltype stay heap arrays, which `Mmap.mmap`
+        refuses and the collector must trace. Every mapped row type is
+        `isbitstype`.
+      - Rejected: the reservation inside Julia's accounting, as the
+        prototype built it. The log's size then sets the collector's
+        rhythm, by the figures below.
+      - Rejected: every row written at the door. No frame then pays a first
+        touch, which agent B measured at up to 6.2 ms in one row of 2000
+        (`../reports/20261211_publication_garbage/prototypes/b_flat_log.md`,
+        section 4), and a run that cannot fit fails before it starts. The
+        run holds its full memory from the first frame, 5.4 GB at this
+        size, and the door takes about a second. It is taken up again if
+        the Linux measurement asks for it.
+      - Rejected: pages pinned with `mlock`. Privilege limits it, and it is
+        a property of the process, as a scheduling class is. It belongs in
+        a deployment note.
+      - Rejected: commit in pieces under a finite bound, which buys nothing
+        once a reservation costs addresses alone.
 
-     Each wants one row, or one row at a time, and none wants every row
-     alive at once. An accessor by index, or an iterator that rebuilds a row
-     per step, would serve all three at one row's copy each. A row is
-     overwritten once the run continues
-     (`../reports/20261211_publication_garbage/prototypes/b_flat_log.md`,
-     section 7). A lazy form therefore copies each row on access and checks
-     the lifecycle at each access, where `logged` checks it once at the
-     call. The audit adds that `signal` and `gather` on a snapshot use its
-     table and its build alone, so a row read in place as a table of
-     column views needs no new read code.
-   - Whether the door warns of a large log. The question came up on
-     2026-12-12, after the report, and nothing is built. Under B a row's
-     size is exact at the door (`_row_bytes` in the patch), so the
-     reservation is known before the first frame. §11.2's "a count, not a
-     memory budget" rests on a snapshot's bytes being fuzzy (D-137, D-368),
-     which no longer holds for the log. The options:
-     - An advisory when the reservation passes a set fraction of
-       `Sys.total_memory()`, a warning of `ThreadBudget`'s kind (D-027),
-       raised once at the door. It names the figure and the three ways out:
-       a smaller `log_max`, a selection, and `log = false`. A fixed figure
-       and `Sys.free_memory()` are the other measures it could compare
-       against.
-     - The reserved and used figures on the simulation's `show` line,
-       whatever their size.
-     - A refusal when the reservation exceeds total memory. It goes past
-       "a warning and a sizing rule, never a hard error", and it matters
-       most if every row is written at the door.
-     - A default bound derived from a byte budget in place of the fixed
-       65 536, which reopens D-137 and D-368.
+      The hazard that remains: a reservation takes addresses and no memory.
+      If memory runs short mid-run, a row's write stalls the loop or the
+      system kills the process, with no exception for Julia to catch.
+      Decision 6 answers it.
 
-     Recommended: the advisory against total memory and the `show` line,
-     with the default left fixed.
-   - The log's name. `SnapshotLog` holds no snapshot once the first ruling
-     above lands (the audit, section 3.6). Until then the name is exact.
-     What the log holds under a selection bears on the choice. The
-     increment writes the new name with the renaming of rows to columns,
-     which rewrites the same lines.
+      Measured on 2026-12-14, on the combined prototype with the GUI
+      stand-in and the churn device at 80% load. The outputs and the probe
+      are in `../Redstone.jl-worktrees/publication_garbage/results_20261214/`.
+      - A reservation inside Julia's accounting sets the collector's
+        rhythm. At the default bound, 5.4 GB, no collection ran in three
+        runs of 20 s. One run of 120 s had 11, the median pause 0.79 ms and
+        the longest 3.26 ms. The report's rows for the same devices have 18
+        collections in 20 s and a longest pause of 0.70 ms under
+        `log=small`, and 103 and 0.40 ms with the log off.
+      - An array from `Mmap.mmap` adds nothing to `Base.gc_live_bytes()`,
+        where a plain array of 800 MB adds all of it. It is an ordinary
+        `Matrix`, filled with zeros, and `finalize` unmaps it in 18 µs.
+        `Mmap.mmap` refuses a reference eltype.
+      - `Mmap.mmap` also refuses a struct with a field of type
+        `Union{Nothing,Float64}`. The struct is free of pointers and is not
+        `isbitstype`. A writer's row of totals, suppressed counts, a
+        `Float64` heartbeat and a `UInt8` task state is 240 bytes and maps.
+        Without the suppressed counts it is the prototype's 128 bytes
+        (decision 8).
+   6. **The door's advisory.** Open. Whether the door warns of a large log.
+      The question came up on 2026-12-12, after the report, and nothing is
+      built. Under B a row's size is exact at the door (`_row_bytes` in the
+      patch), so the reservation is known before the first frame. §11.2's
+      "a count, not a memory budget" rests on a snapshot's bytes being
+      fuzzy (D-137, D-368), which no longer holds for the log. The options:
+      - An advisory when the reservation passes a set fraction of
+        `Sys.total_memory()`, a warning of `ThreadBudget`'s kind (D-027),
+        raised once at the door. It names the figure and the three ways
+        out: a smaller `log_max`, a selection, and `log_signals = false`. A
+        fixed figure and `Sys.free_memory()` are the other measures it
+        could compare against.
+      - The reserved and used figures on the simulation's `show` line,
+        whatever their size.
+      - A refusal when the reservation exceeds total memory. It goes past
+        "a warning and a sizing rule, never a hard error", and it matters
+        most if every row is written at the door.
+      - A default bound derived from a byte budget in place of the fixed
+        65 536, which reopens D-137 and D-368.
+
+      Recommended: the advisory against total memory and the `show` line,
+      with the default left fixed.
+   7. **The log's words.** Open. What the spec calls the log, the status
+      reader's name, and the type's name. The keywords `log_signals` and
+      `log_status` are ruled, under decisions 3 and 4.
+      - The glossary defines the log as "the retained sequence of published
+        snapshots (the same objects, no copies)", and the spec repeats the
+        gloss inline at each use. Decision 1 makes it false.
+      - The status reader's name and the fields of its value (decision 4).
+      - `SnapshotLog` holds no snapshot under decision 1 (the audit,
+        section 3.6). The increment writes the new name with the renaming
+        of rows to columns, which rewrites the same lines.
+   8. **Three build points that touch the contract.** Open. None is in the
+      report's list of rulings. The first two are in the prototype's notes,
+      sections 6 and 7.
+      - The status's storage. Proposed on 2026-12-14 and not ruled, the
+        prototype's shape on mapped arrays:
+        - The numbers are mapped, as the cells are. One row per boundary
+          holds the pacer's record, 64 bytes, and the index of a list of
+          writer names. One row per writer and boundary holds the totals, a
+          `Float64` heartbeat and a `UInt8` task state, 128 bytes.
+        - The writers' names are one list of strings per roster, on the
+          heap. A roster changes between runs alone.
+        - The diagnostic values stay on the heap, in a table keyed by row.
+          A row whose drain took one keeps its `recent` rings and its
+          `suppressed` counts there by reference, until thinning drops the
+          row.
+
+        What was found on 2026-12-14:
+        - The diagnostic values cannot be mapped. Twelve of the fourteen
+          kinds carry a reference, a `String`, a `Symbol`, a vector or a
+          value of type `Any`. `DebtReanchor` and `ThreadBudget` alone are
+          bits types. The check is `status_rows_mmap.jl`, beside decision
+          5's outputs.
+        - The collector's work follows the number of diagnostics and not
+          the run's length. A quiet run holds no heap object for the
+          status. A run that reports at every frame retains records at
+          every retained row, and `log_status = false` is its way out, by
+          decision 4.
+        - `totals` is cumulative, so the difference of two rows counts each
+          kind between them, from the mapped numbers alone. Only `recent`
+          holds a record's content.
+
+        Rejected under the proposal: each record rendered to text in a
+        mapped buffer, since the loop would format strings on a noisy frame
+        and the reader would get text for a typed record. Also the counters
+        alone, which drop the records' content against decision 4.
+
+        Open: where `suppressed` sits. Beside `recent`, as the prototype
+        has it, a writer's row is 128 bytes. In the row it is 240. It is
+        zero unless a ring overflowed, which favours the first.
+
+        The point meets "Diagnostic records" under "Open after both".
+      - Reference-typed cells, a field handle among them, are copied as
+        references into pages that a full collection marks.
+      - The writers' matrices widen inside the loop when a device attached
+        after the door makes the roster outgrow them, at one copy of every
+        page's matrix. Proposed on 2026-12-13: widen at the `run!` door.
+        Not checked against the roster's freeze.
+   9. **Scope and process.** Open. The selection is in this increment by
+      decision 3. Whether it is a stage of its own, and which figures
+      accept the build. `b_flat_log.patch` no longer applies, and the
+      matrix pages and the audit's storage rewrite most of it. The pipeline
+      therefore starts from a fresh prototype
+      (`../rules/increment_rules.md`).
 
    Notes for building the increment, from 2026-12-12:
    - The cells' pages become one `Matrix{T}` per leaf eltype, cells ×
@@ -214,15 +398,13 @@ Behind them, and no gate on step 1:
      row (`TableRows`, `rows_per_page`, `_write_row!`) and stores it as a
      column. This file and the report say "rows" in the prototype's sense.
    - Two smaller points from the audit (section 3.7). One page struct holds
-     the four arrays the prototype indexes in parallel. The heartbeat stays
-     a `Union{Nothing,Float64}`, which an array stores inline and free of
-     pointers, so the prototype's `NaN` code is not needed.
+     the four arrays the prototype indexes in parallel. The audit also
+     kept the heartbeat a `Union{Nothing,Float64}`. Decision 5 overrides
+     that: a mapped row must be `isbitstype`, so the heartbeat is a
+     `Float64` with `NaN` for none, as the prototype has it.
    - B needs no second copy function. Under the audit's section 3.1 the
-     log's write is its own loop over runs. `logged`'s rebuilt snapshot
-     calls `capture_table` on a table of column views. `capture_table`
-     rebuilds with the source's named-tuple type today, which would be the
-     views' type. It then rebuilds by the table's keys. Reasoned from
-     `table.jl`, not run.
+     log's write is its own loop over ranges, and by decision 4 no snapshot
+     is rebuilt from a row.
 2. **C, publication.** It removes the last per-frame garbage of a quiet
    run. It rewrites D-023's binding rule and moves "preallocated snapshot
    rings" from rejected to adopted. The rulings:
