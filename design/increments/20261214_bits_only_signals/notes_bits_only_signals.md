@@ -242,8 +242,8 @@ It reverts each fix alone on a scratch copy to show a test goes red.
 A high-tier agent reviewed the landing commit `e0975711` on 2026-12-14.
 On Julia 1.13.5 its gate passed 13430 of 13430 assertions in 37 files, and
 `Longitudinal` passed 344 of 344. The probes this section cites are in
-`probes/review/`. The reviewer's mutant harness, logs and notes stay in the
-scratch, `../Redstone.jl-worktrees/bits_only_signals/review/`.
+`probes/review/`. The reviewer's mutant harness, logs and notes stayed in
+the scratch and were not kept.
 
 - **F1, a type that recurs at a growing parameter. Ruled by the user on
   2026-12-14, D-521, in its second form.** A port declared
@@ -262,7 +262,7 @@ scratch, `../Redstone.jl-worktrees/bits_only_signals/review/`.
   first form refused a name that recurs at a type no smaller than an
   earlier occurrence. The fixer found it refuses isbits types whose name
   recurs through another struct, such as `Wrap{X}` with `X` holding
-  `Wrap{SVector{3,Float64}}` (`../Redstone.jl-worktrees/bits_only_signals/fix/p10_size_rule.jl`).
+  `Wrap{SVector{3,Float64}}`, by a probe not kept.
   The user then ruled the second form, and D-521 was rewritten in place,
   since it was never pushed. The exact repeat stays, and a name that occurs
   on the path more than 32 times is `:recursive` too. The walk takes the
@@ -337,8 +337,7 @@ Two commits land the fixes, both on 2026-12-14.
   `Wrap` nested 33 deep is refused at 32 `inner` steps, and 32 deep is
   admitted. A type like `G{Float64}` cannot sit in the suite, since
   defining it overflows Julia's own stack in the layout computation, which
-  killed every single-process load of the suite
-  (`../Redstone.jl-worktrees/bits_only_signals/fix/p15_cap.jl`). Its
+  killed every single-process load of the suite, by a probe not kept. Its
   mutants went red by assertion, none by hang: `d521_no_cap`,
   `d521_cap_off_by_one` and `d521_no_pop`. The gate passed 13445
   assertions: `leaves` 212 to 219, `build` 658 to 659.
@@ -385,3 +384,12 @@ state at the handover:
   under "The cold review", the fixes, and the user's diff check before the
   push. Then the bookkeeping above, the line to the sweep's session, and
   the clearing of the scratch.
+
+## Close
+
+The arc was pushed on 2026-12-14 at `29ff1589`, and the item retired from
+`pending.md`. The scratch was cleared the same day: the worktrees, the
+probes and logs beside them, and the reviewer's and fixer's folders. The
+paths above that point into `../Redstone.jl-worktrees/` no longer exist.
+By the user's choice, only the probes in this folder's `probes/` were
+kept, and the build benchmark of the close is not recorded.
