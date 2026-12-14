@@ -8846,8 +8846,9 @@ The door fixes the run's recording too, so a run is one build, one roster and
 one recording configuration ([§12.6][s12-6]). Its trace and its log then
 describe one set of writers throughout. A session in progress changes its
 roster between two runs. The caller takes a `checkpoint`, ends the run with
-`stop!(sim)` ([§12.1][s12-1]), changes the roster, and opens the next run from
-the same state with `restore!` ([§12.6][s12-6]). The refusal's message names
+`stop!(sim)` and a `step!` that advances no frame ([§12.1][s12-1]), changes the
+roster, and opens the next run from the same state with `restore!`
+([§12.6][s12-6]). The refusal's message names
 that sequence.
 
 The roster (roster entries, claims, attachment order) is therefore a plain
@@ -10252,17 +10253,12 @@ as its `ControlRequestedStop`'s payload ([§13.5][s13-5], [D-203][d-203]).
 policy is what the caller declares for one advance ([§12.6][s12-6]). The stop
 word is what anyone can issue at any moment.
 
-**`stop!(sim)` closes an open run that no loop is advancing** ([D-523][d-523]). In
-`initialized` a run is open and no loop reads the stop word. `stop!(sim)` then
-ends the run on the calling task, before it returns. The run ends as a `step!`
-under the default stop policy ends when it finds the word set. No frame
-advances, the tail runs, and the simulation is `stopped` ([§12.4][s12-4],
-[§12.6][s12-6]). While a loop runs, `stop!(sim)` sets the word as any issuer
-does, and the loop ends at its next frame top. In `built`, `stopped` and
-`errored` there is no run to end, and the call changes nothing. A device's
-`stop!(handle)` sets the word alone, in every state. A handle can outlive its
-run, and a stop from a front end's task must not run a tail beside the
-caller's own operations.
+**A `step!` that finds the stop word set advances no frame and ends the run**
+([D-522][d-522]). `run!` clears the word as it starts, and `step!` does not. A stop
+issued between two `step!` calls therefore reaches the next one, which enters
+the tail at its first frame top and leaves the simulation `stopped`
+([§12.4][s12-4], [§12.6][s12-6]). `stop!(sim)` followed by `step!(sim)` is how
+calling code closes an open run without advancing it ([§11.3][s11-3]).
 
 **The pause is two verbs on the simulation** ([D-268][d-268]). `pause!(sim)`
 sets the pause flag and `resume!(sim)` clears it, from any task and in any
@@ -16348,8 +16344,7 @@ Authoring list above carries it.
   [§9.8][s9-8] [measurement seam](#g-measurement-seam) ([§9.7][s9-7]).
 - Control plane. `pause!(sim)`, `resume!(sim)` and `stop!(sim)` are the
   calling code's spellings and `paused(sim)` the read ([§12.1][s12-1],
-  [D-268][d-268]). `stop!(sim)` also closes an open run that no loop is
-  advancing ([D-523][d-523]). `pace!(sim, p)` and `margin!(sim, m)` set the two knobs
+  [D-268][d-268]). `pace!(sim, p)` and `margin!(sim, m)` set the two knobs
   and `pace(sim)` and `margin(sim)` read them ([D-269][d-269]). A device
   stops through `stop!(handle)` ([§11.6][s11-6], [D-268][d-268]).
 - Termination. The model's state ends a run via stop requests, `StopFlag`
@@ -18953,7 +18948,6 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-520]: log.md#d-520--report-a-refused-port-type-by-its-cause-once-per-entry
 [d-521]: log.md#d-521--refuse-a-recursive-type-where-its-name-recurs-at-a-type-no-smaller
 [d-522]: log.md#d-522--fix-the-roster-for-the-life-of-a-run
-[d-523]: log.md#d-523--stopsim-closes-an-open-run-that-no-loop-is-advancing
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

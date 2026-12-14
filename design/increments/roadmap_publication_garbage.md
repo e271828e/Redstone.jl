@@ -49,9 +49,8 @@ it changes here. In short:
   record is not a signal, and its `Symbol`, `String` and `Any` fields stay.
 
 The user ruled on 2026-12-14 that a run fixes its roster. `attach!` and
-`detach!` are legal in `built` and `stopped` and refused in `initialized`,
-and `stop!(sim)` closes an open run that no loop is advancing (D-522,
-D-523). The item is "A run fixes its roster" in `../pending.md`, and it
+`detach!` are legal in `built` and `stopped` and refused in `initialized`
+(D-522). The item is "A run fixes its roster" in `../pending.md`, and it
 lands before step 1's prototype starts. The notes marked "the roster ruling" below say what it
 changes here. In short:
 

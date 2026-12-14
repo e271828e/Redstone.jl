@@ -40,31 +40,29 @@ item changes what the spec says, the spec edit is part of the item.
   patterns that replace a reference signal are
   `design/companions/bits_only_signals.md`. It comes first because the log
   of "Publication's garbage" below is built on the table it leaves.
-- **A run fixes its roster** (§11.3, §12.1, §12.6, D-522, D-523). The user
-  ruled two things on 2026-12-14, and the spec and the log carry both. By
-  D-522 the roster is fixed from the door that opens a run to the next
-  door: `attach!` and `detach!` are legal in `built` and `stopped`, and
-  refused as `ServiceLifecycle` in `initialized`. By D-523 `stop!(sim)`
-  closes an open run that no loop is advancing, and `stop!(handle)` still
-  sets the stop word alone. Stage reached: the docs have landed. The code
-  is next, a small increment whose prototype is the implementation.
+- **A run fixes its roster** (§11.3, §12.1, §12.6, D-522). The user ruled
+  on 2026-12-14 that the roster is fixed from the door that opens a run to
+  the next door, and the spec and the log carry it. `attach!` and `detach!`
+  are legal in `built` and `stopped`, and refused as `ServiceLifecycle` in
+  `initialized`. Stage reached: the docs have landed. The code is next, a
+  small increment whose prototype is the implementation.
   The code owes the refusal in `initialized`, with a message that names
-  the way round it, `checkpoint`, `stop!(sim)`, the roster change and
-  `restore!`, and the closing `stop!(sim)`. What the build settles: `run!`
-  and `step!` set the running flag with a plain store, so `stop!(sim)`
-  needs a claim on it that a starting loop cannot overlap. `stop!`'s
-  docstring says a stop before `run!` is dropped, and `test_lifecycle.jl`
-  pins a stop before `step!`, with a holding stop request reported ahead
-  of the stop word. By a rough count about 24 `attach!` and `detach!`
-  calls of the suite follow a door with no step between, and about 10
-  follow a step. The way round is read from the code and not run: a
-  checkpoint holds no roster, and every door installs the writers afresh.
+  the way round it: `stop!(sim)` and `step!(sim)`, which close the run with
+  no frame advanced, then the roster change and a door, `init!` again or
+  `restore!` of a checkpoint taken first. `stop!(sim)` itself does not
+  change. The user ruled the same day that it would close an open run by
+  itself, and withdrew that for what it costs at the entry of the two
+  advances, which D-522 records among its rejections. A test pins the
+  pair, since the message relies on it. By a rough count about 24
+  `attach!` and `detach!` calls of the suite follow a door with no step
+  between, and about 10 follow a step. The way round is read from the code
+  and not run: a checkpoint holds no roster, and every door installs the
+  writers afresh.
   Open beside it: the trace still appends a set of schemas at a roster
   change (§11.5), which can no longer happen inside a run, so its list
-  could be fixed at the door. That is a ruling of its own. The inspector's
-  `inspect(sim)` attaches, so its design records take one sentence. The
-  item lands before the log's prototype of "Publication's garbage", the
-  next item, starts.
+  could be fixed at the door. That is a ruling of its own. The item lands
+  before the log's prototype of "Publication's garbage", the next item,
+  starts.
 - **Publication's garbage** (§9.8, §10.7, §11.2, D-023, D-137, D-269). A
   paced hardware-in-the-loop run needs that no collection pause breaks a
   frame deadline. Stage reached: the analysis is done, in
