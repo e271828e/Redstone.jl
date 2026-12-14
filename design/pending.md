@@ -20,16 +20,17 @@ item changes what the spec says, the spec edit is part of the item.
   next item, whose patch rebases onto the swept tip, are
   `design/reports/20261214_comment_cleanup/README.md`.
 - **Signals are bits types** (§4.1, §4.3, §4.4, §7.3, §8.2, §13.9, D-518,
-  D-519). The user ruled on 2026-12-14 that every leaf of a port value and
-  every field of an `s` or `m` store value is isbits. D-518 carries the
-  ruling and the nine points ruled with it, and supersedes D-237, D-243,
-  D-264, D-344, D-364, D-513 and D-514. D-519 amends it with three rulings
-  from the prototype's readings. Stage reached: the prototype is in the
-  scratch worktree, and its record is
+  D-519, D-520). The user ruled on 2026-12-14 that every leaf of a port
+  value and every field of an `s` or `m` store value is isbits. D-518
+  carries the ruling and the nine points ruled with it, and supersedes
+  D-237, D-243, D-264, D-344, D-364, D-513 and D-514. D-519 and D-520 amend
+  it with the rulings on the prototype's readings. Stage reached: the
+  prototype is in the scratch worktree, its readings are ruled, and its
+  record is
   `design/increments/20261214_bits_only_signals/notes_bits_only_signals.md`.
   The code owes the refusal by seven reasons of `IllegalPortType` with its
   remedies, tested at every `u_types` entry and every store field too
-  (D-519), the removal of the opaque leaf and of
+  (D-519), each reported once by its cause (D-520), the removal of the opaque leaf and of
   `Symbol` from the stores, an enum block that starts at its first instance,
   and the descriptor's `abstract` and `refused` kinds at format 5.0, which
   oblige a pin bump and a release of the inspector. The companions and

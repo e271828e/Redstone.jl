@@ -3098,7 +3098,9 @@ a number among them, named or bare ([Appendix C][sC]). An abstract `u_types`
 entry is the one exception to the first rule, since it is a bound that a
 producer's concrete type meets ([D-078][d-078]). **Placement tests every `u_types`
 entry, wired or a root input, and refuses an abstract one only when it
-subtypes `Function`** ([D-519][d-519]). A `u_types` or
+subtypes `Function`** ([D-519][d-519]). **A refused root input is reported at each
+consumer's entry, and not again as a root input** ([D-520][d-520]). Its type is its
+consumers' declaration, so one report per entry names the fault. A `u_types` or
 `y_types` declared `nothing` is refused the same way, since `nothing` has a
 meaning only on a store's declaration. A contract with no entries is left
 undeclared or written `(;)`.
@@ -3456,19 +3458,18 @@ concretely typed field is frozen without appearing in the contract
 terrain and a moving deck through one consumer.
 
 A bound among a type's parameters can keep the type from following the
-scalar. The illustrative handle `Table{T, A<:AbstractVector{T}}` is a lookup
-table whose storage type `A` is bounded by its scalar `T`. Declared
-`Table{Float64, SVector{8, Float64}}`, it would walk to a `Table` of the
-activation's scalar over an `SVector{8, Float64}`, which the bound forbids. A
-struct whose scalar parameter is bounded by `AbstractFloat` cannot walk
-either, since the scalar of a `Dual` activation is a `Real` and no
-`AbstractFloat`. **A walked entry whose type parameters cannot follow the
+scalar. A struct whose scalar parameter is bounded by `AbstractFloat` is
+one. It cannot walk, since the scalar of a `Dual` activation is a `Real` and
+no `AbstractFloat`. **A walked entry whose type parameters cannot follow the
 scalar is `IllegalPortType`** ([D-506][d-506]). The structure step tests every unpinned
 entry of a continuous component at the marker scalar, and names the component
 and its face or port ([§9.1][s9-1]). Two cures exist. `Pinned` keeps the entry as
 declared at every activation. Where the type is the author's own and the
 bound only narrows the scalar parameter, widening it to `Real` lets the entry
 walk. That keeps the derivative through the port, which `Pinned` drops.
+**A type that a cause of [§4.3][s4-3] refuses is refused by that cause instead**
+([D-520][d-520]). Neither cure would let it place. A `SizedVector` over a
+`Vector` is therefore refused at its storage, as `:mutable`.
 
 A custom struct is a first-class port type, as in
 `contact = GearContact{Float64}`, under the scoping that [§7.2][s7-2] establishes. Here
@@ -16628,7 +16629,9 @@ collection ([§9.2][s9-2], [D-250][d-250]).
   `:no_leaves` and seven causes, tested in this order, for a type that is not
   isbits or not admitted ([D-518][d-518], [D-519][d-519]). Each carries the dotted position of the
   type at fault, and its message gives the remedy. An abstract `u_types`
-  entry, at the site `:face`, is tested against `:function` alone.
+  entry, at the site `:face`, is tested against `:function` alone. A root
+  input whose type a cause refuses is reported at each consumer's `:face`
+  only ([D-520][d-520]).
   - `:function`, a type that subtypes `Function`. The remedy is a callable
     struct that does not, or a function held on the instance.
   - `:symbol`, a `Symbol`. The remedy is an enum.
@@ -16650,8 +16653,8 @@ collection ([§9.2][s9-2], [D-250][d-250]).
   [D-265][d-265], [D-500][d-500]), `:mark_on_port` (`NoFeedthrough` on an
   entry of `y_types`, [D-500][d-500]), `:marker_without_type` (either
   marker with no one type under it, as `Pinned` written alone) and
-  `:scalar_bound` (a walked entry whose type parameters a bound keeps from
-  following the scalar, [D-506][d-506]). The message of the last names both cures,
+  `:scalar_bound` (a walked entry that no cause refuses, and whose type
+  parameters a bound keeps from following the scalar, [D-506][d-506], [D-520][d-520]). The message of the last names both cures,
   `Pinned` on the entry and a bound widened to `Real`. Two more
   reasons concern stop requests
   ([§13.5][s13-5], [D-316][d-316]): `:stop_flag_nested`, a `StopFlag` leaf inside a
@@ -18910,6 +18913,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-517]: log.md#d-517--give-every-selector-a-path-and-read-a-levels-inputs-and-outputs-with-get_input-and-get_output
 [d-518]: log.md#d-518--require-every-leaf-of-a-port-value-and-a-store-value-to-be-isbits
 [d-519]: log.md#d-519--test-input-entries-store-fields-and-recursive-types-by-the-port-causes
+[d-520]: log.md#d-520--report-a-refused-port-type-by-its-cause-once-per-entry
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop
