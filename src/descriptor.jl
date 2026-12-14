@@ -1,15 +1,13 @@
 # --- the descriptor (§13.9, D-432, D-434, D-467) --------------------------------
-# `descriptor` renders a `Build`, a `Deployment` or a carrier exception to
-# data, beside `show`'s rendering to text: a tree of `NamedTuple`s, vectors, strings, numbers and
-# Booleans whose shape `src/descriptor.json` fixes. A field that does not
-# apply is omitted, never `nothing`, and a collection keyed by data is a vector
-# of objects carrying `name`. The core encodes nothing to text; the consumer
-# does, and the suite validates the round trip (`test_descriptor.jl`).
+# `src/descriptor.json` fixes the shape, and `test_descriptor.jl` validates the
+# round trip. A field that does not apply is omitted, never `nothing`, and a
+# collection keyed by data is a vector of objects carrying `name`.
 
-"The format's own version, independent of the package's (§13.9)."
+# Design: §13.9.
+"""The format's own version, independent of the package's."""
 const DESCRIPTOR_FORMAT = (major = 5, minor = 0)
 
-# The declarations whose method locations a type's row carries, in this order.
+"""The declarations whose method locations a type's row carries, in this order."""
 const LOCATED_DECLARATIONS = (u_types, y_types, x_init, s_init, m_init, sample_times,
                               state_events, local_wires, input_wires, output_wires,
                               stop_reason, transparent_container)
@@ -57,10 +55,8 @@ _build_body(build::Build) =
 
 # --- the deployment body (D-467) ------------------------------------------------
 
-# Flat, in the order of the `Deployment`'s fields: the build, the three time
-# quantities exact, the base tick where one is bound (D-484), the floor where
-# one is set, the algorithm as its token's `show` prints it with whether it
-# proposes, the four budgets, the schedule and the deployment's own warnings.
+# Design: D-484.
+# Flat, in the order of the `Deployment`'s fields, `lattice` left out.
 function _deployment_body(deployment::Deployment)
     body = (build = _build_body(deployment.build), dt_frame = _rational(deployment.Δt_frame))
     deployment.Δt_base === nothing || (body = merge(body, (dt_base = _rational(deployment.Δt_base),)))
@@ -77,10 +73,10 @@ function _deployment_body(deployment::Deployment)
            warnings = [_diagnostic(d) for d in deployment.warnings]))
 end
 
-# The `Schedule`'s rows and scopes, beside each anchor's `(D₀(a), Φ₀(a))` in the order
-# of the structure's anchors, which the writer computes as `bind_schedule` does,
-# the `Schedule` holding none (D-261). A bound schedule fits every count, and a
-# deployment with no base tick has no anchor (D-484).
+# Design: D-261, D-484.
+# The anchors' counts are `bind_schedule`'s, recomputed since the `Schedule`
+# holds none. A bound schedule fits every count, and a deployment with no base
+# tick has no anchor.
 function _schedule_section(deployment::Deployment)
     schedule = deployment.schedule
     anchor_counts = [_anchor_counts(anchor, deployment.Δt_base)
@@ -93,9 +89,6 @@ end
 
 # --- the failure body (D-434) ---------------------------------------------------
 
-# The policy off the type parameter, the structure when the carrier holds one,
-# then the diagnostics and the warnings. The carried value is one diagnostic or
-# the collection; either way the body lists it.
 function _failure_body(err::DiagnosticError)
     body = (policy = err.carried isa Diagnostic ? "fail-fast" : "collected",)
     err.structure === nothing ||
@@ -105,9 +98,8 @@ function _failure_body(err::DiagnosticError)
                  warnings = [_diagnostic(d) for d in err.warnings]))
 end
 
-# A diagnostic as its rendering plus the marks a drawing needs, never its payload
-# (§13.9, D-434): the four fields every kind carries, then `function`, `marks`
-# and `cycle` from the kinds whose payload holds the fact.
+# Design: §13.9, D-434.
+# The marks a drawing needs, never the payload.
 function _diagnostic(d::Diagnostic)
     row = (kind = string(nameof(typeof(d))), severity = string(severity(d)),
            path = path(d), message = message(d))
@@ -118,7 +110,7 @@ function _diagnostic(d::Diagnostic)
     d isa AlgebraicCycle ? merge(row, (cycle = _cycle(d),)) : row
 end
 
-# The user method at fault, for the probe-chain kinds.
+"""The user method at fault for a probe-chain kind, or `nothing`."""
 _function(::Diagnostic) = nothing
 _function(d::UserCodeFraming) = d.fn
 _function(d::ConformanceFailure) = d.what
@@ -126,9 +118,8 @@ _function(d::DeadStage) = d.stage
 _function(d::UndeclaredReturnField) = d.stage
 _function(d::BundleFieldError) = d.family
 
-# The endpoints and wires a kind names beyond its path: the consumer's input as
-# a port, and the producer-to-consumer wire where the payload holds both ends.
-# `TwoProducers` spells its producers as text, so it marks its destination alone.
+# `TwoProducers` spells its producers as text and marks its destination alone.
+"""`(ports, wires)`, the endpoints and wires `d` names beyond its path."""
 _marks(::Diagnostic) = (NamedTuple[], NamedTuple[])
 _marks(d::UnconnectedInput) = ([_endpoint((d.path, d.face))], NamedTuple[])
 _marks(d::TwoProducers) = ([_endpoint((d.path, d.port))], NamedTuple[])
@@ -138,13 +129,13 @@ _consumer_wire(d) =
     ([_endpoint((d.path, d.face))],
      [(from = _endpoint((d.producer_path, d.producer_port)), to = _endpoint((d.path, d.face)))])
 
-# The cluster as data: members, and wires as terminal pairs (§13.8).
+# Design: §13.8.
 _cycle(d::AlgebraicCycle) =
     (members = d.members,
      wires = [(from = _terminal_endpoint(p), to = _terminal_endpoint(c)) for (p, c) in d.wires])
 
-# A cycle wire's end, `path/port`, a bare port's under its default face (D-437):
-# a face holds no `/`, so the last one splits the path from the port.
+# Design: D-437.
+# A face holds no `/`, so the last one splits the path from the port.
 function _terminal_endpoint(terminal::String)
     i = findlast('/', terminal)
     (path = terminal[1:prevind(terminal, i)], port = terminal[nextind(terminal, i):end])
@@ -167,13 +158,11 @@ end
 
 _rational(x::Rational{Int}) = (num = numerator(x), den = denominator(x))
 
-# A fold's timing under the format's ASCII keys, `Φ` written `phi` as the
-# schedule's rows write it (D-478).
+# Design: D-478.
 _timing(timing::Timing) = (anchor = timing.anchor, D = timing.D, phi = timing.Φ)
 
-# The root inputs as primitive faces, typed by the wire pass, each `pinned` by
-# D-168's meet and `pinned_by` its pinning consumers as endpoints (D-468). The
-# fixed type carries no marker, so the face's own flag would read false.
+# Design: D-168, D-468.
+# The fixed type carries no marker, so the face's own flag would read false.
 _root_inputs(structure::Structure) =
     [merge(_primitive_face(face, root_type),
            (pinned = !isempty(consumers),
@@ -181,11 +170,8 @@ _root_inputs(structure::Structure) =
      for (face, root_type, consumers) in
          zip(structure.root_inputs, structure.root_types, pinning_consumers(structure))]
 
-# The grid report as data (D-466, D-467): the coarsest admissible base tick, the
-# pool in the report's order with each entry's anchor by position from 1, and
-# the prime attribution, each supplier a position in the pool from 1. A cofactor
-# the trial division left at or above its cap's square is flagged unfactored, as
-# the grid block prints it. No anchors, no `admissible`.
+# Design: D-466, D-467.
+# Positions count from 1, the pool's anchors and the primes' suppliers alike.
 function _grid_section(anchors::Vector{Anchor})
     report = _grid_report(anchors)
     pool = NamedTuple[]
@@ -207,9 +193,10 @@ function _grid_section(anchors::Vector{Anchor})
     merge(grid, (pool = pool, primes = primes))
 end
 
-# The nodes in walk order, assemblies included: a pre-order walk from the root's
-# level row through each assembly's children, as the structure step walked them.
-# Beside them the instances in the same order, for the `types` table.
+"""
+`(nodes, instances)`, every node in the structure step's pre-order, assemblies
+included, and the instance of each.
+"""
 function _nodes(structure::Structure)
     levels = Dict(level.path => level for level in structure.levels)
     primitives = Dict(entry.path => entry for entry in structure.components)
@@ -235,8 +222,7 @@ function _push_nodes!(nodes::Vector{NamedTuple}, node_instances::Vector{Any},
     end
 end
 
-# A node's `path`, `field` and `key`: the field alone for a component field, the
-# key beside it for a container element (§8.5, D-211).
+# Design: §8.5, D-211.
 function _identity(path::String, child::Child)
     field = String(child.field)
     joined = membership(child)
@@ -255,9 +241,7 @@ function _primitive_node(identity::NamedTuple, entry::ComponentEntry)
            parameters = _parameters(instance)))
 end
 
-# One `sample_times` link of a primitive's chain, as the component row holds it:
-# the declaring scope's path, the key as written, and the entry's own values. The
-# timing does not determine the chain, which an explicit `Relative(1)` or a
+# The timing does not determine the chain, which an explicit `Relative(1)` or a
 # container's bare field key leaves unchanged.
 _rate_link(link::RateLink) =
     link.entry isa Relative ?
@@ -281,10 +265,7 @@ _endpoint((path, port)::Tuple{String,Symbol}) = (path = path, port = String(port
 
 # --- faces and the kind marker --------------------------------------------------
 
-# A primitive's faces as declared, a `Pinned` entry unwrapped and flagged, a bare
-# contract's one face named `u` or `y` (§13.9, D-437). An input face also carries
-# whether a `NoFeedthrough` mark withholds it from `y_feedthrough`, the mark
-# unwrapped first, so a client derives the feedthrough edges exactly (§8.2).
+# Design: §8.2, §13.9, D-437.
 function _primitive_faces(fn, @nospecialize(instance))
     _declares(fn, instance) || return NamedTuple[]
     decl = invoke_declaration(fn, instance)
@@ -325,8 +306,7 @@ function _kind_marker(@nospecialize(face_type::Type))
     isconcretetype(face_type) ? (kind = "refused",) : (kind = "abstract",)
 end
 
-# An `SArray`'s shape as integers, read off its `StaticArray` supertype, or
-# `nothing` where a dimension is a free parameter, as in `SArray{S, Float64}`.
+"""An `SArray` type's shape as integers, or `nothing` where a dimension is free."""
 function _static_shape(@nospecialize(face_type::Type))
     array_type = Base.unwrap_unionall(face_type)
     while array_type.name !== Base.typename(StaticArray)
@@ -337,8 +317,7 @@ function _static_shape(@nospecialize(face_type::Type))
     collect(Int, sizes.parameters)
 end
 
-# The field names of an isbits `NamedTuple`, tuple or struct with fields, what
-# the leaf walk opens; `nothing` for anything else, an abstract type included.
+"""The field names the leaf walk opens in an isbits type with fields, or `nothing`."""
 function _struct_fields(@nospecialize(face_type::Type))
     face_type isa DataType && isbitstype(face_type) && fieldcount(face_type) > 0 || return nothing
     [string(name) for name in fieldnames(face_type)]
@@ -346,7 +325,7 @@ end
 
 # --- type identity and the instance context -------------------------------------
 
-# A node's `type`, `alias` when the type has one, and `signature` (§13.9).
+# Design: §13.9.
 function _type_identity(@nospecialize(component_type::Type))
     alias = _alias(component_type)
     identity = (type = _qualified_name(component_type),)
@@ -354,13 +333,14 @@ function _type_identity(@nospecialize(component_type::Type))
     merge(identity, (signature = _type_string(component_type),))
 end
 
-# The qualified base name (§13.9): the type's module and its unparameterized name.
+# Design: §13.9.
 _qualified_name(@nospecialize(component_type::Type)) =
     string(parentmodule(component_type), ".", nameof(component_type))
 
-# The qualified name of the most specific `const` of the type's own module that
-# binds a parameterization of it, `SumJunction` for a `Junction` at `+`, or
-# `nothing`: the base binding itself never counts, and neither does a supertype.
+"""
+The qualified name of the narrowest `const` of the type's module that binds a
+parameterization of it, as `SumJunction`, or `nothing`.
+"""
 function _alias(@nospecialize(component_type::Type))
     type_module = parentmodule(component_type)
     base = Base.unwrap_unionall(component_type)
@@ -377,8 +357,8 @@ function _alias(@nospecialize(component_type::Type))
     string(type_module, ".", first(isempty(narrowest) ? matches : narrowest).first)
 end
 
-# A module's constant binding by name, or `nothing` for anything else; a binding
-# that is declared but unassigned makes `isconst` throw.
+# A declared but unassigned binding makes `isconst` throw.
+"""The constant `name` binds in `scope`, or `nothing`."""
 _constant(scope::Module, name::Symbol) =
     try
         isconst(scope, name) ? getfield(scope, name) : nothing
@@ -386,12 +366,14 @@ _constant(scope::Module, name::Symbol) =
         nothing
     end
 
-# A type printed in full, parameters included, as the REPL would print it. It is
-# display text: the stable identity is the qualified base name.
+# Display text only. The stable identity is `_qualified_name`.
 _type_string(@nospecialize(printed_type::Type)) = string(printed_type)
 
-# The inert fields of an instance (§8.5): those the walk classifies as neither a
-# component nor a container of components, as `repr` text cut at 80 characters.
+# Design: §8.5.
+"""
+The inert fields of `instance`, those the walk takes for neither a component nor
+a container of components.
+"""
 function _parameters(@nospecialize(instance))
     parameters = NamedTuple[]
     for name in fieldnames(typeof(instance))
@@ -403,9 +385,7 @@ function _parameters(@nospecialize(instance))
     parameters
 end
 
-# One entry of `repr` text cut at 80 characters, or, for a `NamedTuple` with
-# fields, one entry per field named by the dotted path, a nested one opening in
-# turn; an empty one keeps its entry, so no field goes unlisted (D-439).
+# Design: D-439.
 function _summarize!(parameters::Vector{NamedTuple}, name::String, @nospecialize(value))
     if value isa NamedTuple && !isempty(value)
         for field in keys(value)
@@ -418,7 +398,6 @@ function _summarize!(parameters::Vector{NamedTuple}, name::String, @nospecialize
     end
 end
 
-# One row per qualified base name, in first-appearance order over the nodes.
 function _type_rows(node_instances::Vector{Any})
     rows = NamedTuple[]
     seen = Set{String}()
@@ -435,8 +414,10 @@ function _type_rows(node_instances::Vector{Any})
     rows
 end
 
-# The type's docstring as its Markdown source, `nothing` when it has none, each
-# bare `@ref` link that resolves to an exported binding given its target.
+"""
+The type's docstring as Markdown source with its bare `@ref` links targeted, or
+`nothing`.
+"""
 function _docstring(@nospecialize(component_type::Type))
     type_module = parentmodule(component_type)
     doc_binding = Base.Docs.Binding(type_module, nameof(component_type))
@@ -449,11 +430,11 @@ function _docstring(@nospecialize(component_type::Type))
     replace(text, r"\[`([^`]+)`\]\(@ref\)" => link -> _targeted_link(link, type_module))
 end
 
-# A bare `@ref` link, `` [`name`](@ref) ``, with the target its name resolves to
-# from `type_module` when the binding's owner exports it: the owner's qualified
-# name, the text kept (D-467). A dotted name resolves segment by segment. Any
-# other link stays as written: one naming no identifier, a macro's and an
-# operator's among them, or a binding its owner does not export.
+# Design: D-467.
+"""
+`link` with the target its name resolves to from `type_module` where the owner
+exports the binding, or `link` as written.
+"""
 function _targeted_link(link::AbstractString, type_module::Module)
     name = match(r"^\[`([^`]+)`\]", link).captures[1]
     segments = split(name, '.')
@@ -474,8 +455,6 @@ function _targeted_link(link::AbstractString, type_module::Module)
     "[`$name`](@ref $owner.$symbol)"
 end
 
-# The declaration methods the type defines, by the fixed order of
-# `LOCATED_DECLARATIONS`, each as the file and line Julia reports.
 function _locations(@nospecialize(instance))
     rows = NamedTuple[]
     for fn in LOCATED_DECLARATIONS
@@ -495,11 +474,9 @@ _outputs_section(outputs::Outputs) =
 
 # --- the events section (D-467) -------------------------------------------------
 
-# The `Events` as the artifact holds them, one row per primitive in walk order,
-# so a position addresses a row here and in `outputs` alike: the events in
-# declaration order with their policies, and the bundle's field names. The
-# vectors are typed, since an empty comprehension over an empty `NamedTuple`'s
-# pairs is a `Vector{Union{}}`, which JSON encodes as `{}`.
+# Every primitive keeps its row, so a position addresses a row here and in
+# `outputs` alike; `show` drops the empty ones. Typed vectors, since an empty
+# comprehension can be a `Vector{Union{}}`, JSON's `{}` (see `code_rules.md`).
 _events_section(events::Events) =
     (components = [(path = row.path,
                     events = NamedTuple[(name = String(name), policy = String(policy))
