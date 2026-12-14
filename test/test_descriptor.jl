@@ -25,24 +25,35 @@ _structure_of(err) = Redstone._structure_section(err.structure)
 node_at(body, path) = only(node for node in body.structure.nodes if node.path == path)
 face_of(node, side, name) = only(face for face in getfield(node, side) if face.name == name)
 
-# One face of every kind in §13.9's table, with a `Pinned` one and a grouped root
-# face: the constants pin their outputs, the gear is an enum, the phase a
-# `Symbol`, `armed` a `Bool`, the terrain handle `stub` emits, the closure `fn`
-# emits and the `SArray` of `Symbol`s `syms` emits are opaque, and so is `dut`'s
-# abstract `terrain` entry (D-433, D-507). `tup` emits a tuple, `tups` an
-# `SArray` of tuples, and `mixed` a tuple the walk stores whole (D-512). `big`
-# emits a `BigFloat`, a `Real` the walk stores whole (D-513).
+# One face of every kind a build holds in §13.9's table, with a `Pinned` one and
+# a grouped root face: the constants pin their outputs, the gear is an enum,
+# `even` a `Bool`, the field `stub` emits a struct, and `dut`'s `terrain` entry
+# and `free`'s size left free are abstract (D-433, D-507, D-518). `tup` emits a
+# tuple and `tups` an `SArray` of tuples (D-512).
 kinds_model() =
     Group((; i = Constant(Int8(0)), r = Constant(1//2), v = Constant(SVector(1.0, 2.0)),
-             big = Constant(big"1.5"),
-             syms = Constant(SVector(:a, :b)),
-             tups = Constant(SVector((1.0, 2.0), (3.0, 4.0))), mixed = Constant((1.0, :a)),
+             tups = Constant(SVector((1.0, 2.0), (3.0, 4.0))),
              mat = Constant(SMatrix{2,2}(1.0, 2.0, 3.0, 4.0)), nt = Constant((a = 1.0, b = 2.0)),
-             g = GearMode(), s = PhaseSelector(), p = PhaseReader(),
-             stub = Constant(height_field(Terrain(h0 = 1.5))), dut = TerrainGain(),
-             fn = Constant(let k = 2.0; x -> k * x end), tup = TupleOut(), free = FreeSizeIn(), pose = PoseOut());
-          local_wires = ("s/phase" => "p/phase", "stub/y" => "dut/terrain", "v/y" => "free/v"),
+             g = GearMode(), tick = TickCounter(),
+             stub = Constant(FlatTerrain(1.5)), dut = TerrainGain(),
+             tup = TupleOut(), free = FreeSizeIn(), pose = PoseOut());
+          local_wires = ("stub/y" => "dut/terrain", "v/y" => "free/v"),
           input_wires = ("dut_k" => "dut/k",))
+
+# The faces a build refuses as port types, which only a failure descriptor holds
+# (§9.1, §13.9, D-518): a `Real` that is not isbits, a `Symbol` port, an
+# `SArray` and a tuple holding one, bulk data, a closure, a `Char` and the empty
+# tuple, an isbits type with no leaf. A struct holding a `Char` is refused too,
+# and its marker reads `struct`, as its declared type does.
+refused_kinds_model() =
+    Group((; big = Constant(big"1.5"), s = PhaseSelector(), syms = Constant(SVector(:a, :b)),
+             mixed = Constant((1.0, :a)), grid = Constant(height_field()),
+             fn = Constant(let k = 2.0; x -> k * x end), char = Constant('a'), none = Constant(()),
+             tagged = Constant(CharLabel(1.0, 'a'))))
+struct CharLabel
+    x::Float64
+    c::Char
+end
 
 # The junction aliases beside a junction over a user function, all fed by one
 # constant: the first three carry their `const` as `alias`, the last none.
@@ -358,7 +369,7 @@ function test_descriptor()
             value = descriptor(built)
             round_trip(value)
             @test keys(value) == (:format_version, :redstone_version, :kind, :build)
-            @test value.format_version == (major = 4, minor = 0)
+            @test value.format_version == (major = 5, minor = 0)
             @test value.redstone_version == string(pkgversion(Redstone))
             @test value.kind == "build"
             @test value == descriptor(built)
@@ -590,33 +601,51 @@ function test_descriptor()
         marker(path, name) = face_of(node_at(body, path), :outputs, name).kind
         @test marker("i", "y") == (kind = "integer",)
         @test marker("r", "y") == (kind = "number",)
-        @test marker("big", "y") == (kind = "opaque",)        # a `Real` that is not isbits (D-513)
         @test marker("v", "y") == (kind = "vector", shape = [2], element = (kind = "float",))
         @test marker("mat", "y") == (kind = "vector", shape = [2, 2], element = (kind = "float",))
         @test marker("nt", "y") == (kind = "struct", fields = ["a", "b"])
         @test marker("g", "gear") == (kind = "enum", values = ["up", "down"])
         @test marker("g", "y") == (kind = "float",)
-        @test marker("s", "phase") == (kind = "symbol",)
-        @test marker("p", "armed") == (kind = "boolean",)
-        @test marker("stub", "y") == (kind = "opaque",)       # a handle, not isbits
-        @test marker("fn", "y") == (kind = "opaque",)         # a closure with a capture
-        @test marker("syms", "y") == (kind = "opaque",)       # an `SArray` the walk stores whole
+        @test marker("tick", "even") == (kind = "boolean",)
+        @test marker("stub", "y") == (kind = "struct", fields = ["h0"])   # a parametric field
         @test marker("tup", "out") == (kind = "tuple", length = 2)
         @test marker("tups", "y") == (kind = "vector", shape = [2], element = (kind = "tuple", length = 2))
-        @test marker("mixed", "y") == (kind = "opaque",)      # a tuple the walk stores whole
-        @test face_of(node_at(body, "free"), :inputs, "v").kind == (kind = "opaque",)   # size left free
+        @test face_of(node_at(body, "free"), :inputs, "v").kind == (kind = "abstract",)   # size left free
         @test marker("pose", "pose") == (kind = "struct", fields = ["x", "y", "z"])   # a FieldVector
-        @test face_of(node_at(body, "dut"), :inputs, "terrain").kind == (kind = "opaque",)
+        @test face_of(node_at(body, "dut"), :inputs, "terrain").kind == (kind = "abstract",)
         # the pinned flag reads the declaration, and the type string is the unwrapped type's
         @test face_of(node_at(body, "i"), :outputs, "y").pinned
         @test face_of(node_at(body, "i"), :outputs, "y").type == "Int8"
-        @test !face_of(node_at(body, "p"), :inputs, "phase").pinned
+        @test !face_of(node_at(body, "dut"), :inputs, "k").pinned
         pinned_gain = node_at(descriptor(build(fed(PinnedGain(), "e"))).build, "c")
         @test face_of(pinned_gain, :inputs, "e") == (name = "e", type = "Float64", kind = (kind = "float",), pinned = true, no_feedthrough = false)
         # a root face is carried by name, and its wire's endpoint carries the same name
         @test body.structure.root_inputs ==
               [(name = "dut_k", type = "Float64", kind = (kind = "float",), pinned = false, pinned_by = [])]
         @test node_at(body, "").wires[end] == (from = (path = "", port = "dut_k"), to = (path = "dut", port = "k"))
+    end
+
+    @testset "a failure descriptor of a model refused for its port types holds each face, marked `refused` (§9.1, §13.9, D-518)" begin
+        # Placement refuses the types after the structure step, so the failure
+        # carries the structure, and its faces their markers.
+        err = failure(() -> build(refused_kinds_model()))
+        @test Set(d.reason for d in diagnostics(err)) ==
+              Set([:big_real, :symbol, :mutable, :function, :primitive, :no_leaves])
+        value = descriptor(err)
+        round_trip(value)
+        body = value.failure
+        @test keys(body) == (:policy, :structure, :diagnostics, :warnings)
+        marker(path, name) = face_of(node_at(body, path), :outputs, name).kind
+        # A function type and a concrete type that is not isbits meet the
+        # `refused` row ahead of the numeric rows, and an isbits type with no
+        # leaf meets the last row.
+        for (path, name) in (("big", "y"), ("s", "phase"), ("syms", "y"), ("mixed", "y"),
+                             ("grid", "y"), ("fn", "y"), ("char", "y"), ("none", "y"))
+            @test marker(path, name) == (kind = "refused",)
+        end
+        # The marker describes the declared type alone: a struct holding a
+        # `Char` is refused as a port type and reads `struct`.
+        @test marker("tagged", "y") == (kind = "struct", fields = ["x", "c"])
     end
 
     @testset "an input face carries `no_feedthrough`, true where a `NoFeedthrough` mark wraps its entry, and an output face omits it, as the schema requires (§8.2, §13.9)" begin
@@ -718,7 +747,7 @@ function test_descriptor()
     @testset "a bare face's name and a bare endpoint's port are `u` or `y`, from version two (§13.9, D-437)" begin
         value = descriptor(build(bare_ports_world()))
         round_trip(value)
-        @test value.format_version == (major = 4, minor = 0)
+        @test value.format_version == (major = 5, minor = 0)
         body = value.build
         flow = node_at(body, "plant/loop/flow")
         @test [face.name for face in flow.inputs] == ["u"] && [face.name for face in flow.outputs] == ["y"]

@@ -2,36 +2,36 @@
 
 # Malformed event and projection declarations, at top level per D-164.
 struct HalfEvent <: AbstractComponent end
-m_init(::HalfEvent) = (s = :a,)
+m_init(::HalfEvent) = (s = IDLE,)
 x_init(::HalfEvent) = nothing
 y_types(::HalfEvent) = (o = Float64,)
 y_state(::HalfEvent, (; m)) = (o = 1.0,)
-halfevent_guard(::HalfEvent, (; m)) = m.s === :a
+halfevent_guard(::HalfEvent, (; m)) = m.s === IDLE
 function halfevent_handler end                   # a name with no method: the missing half
 state_events(::HalfEvent) = (go = StateEvent(halfevent_guard, halfevent_handler),)
 
 struct NotAnEvent <: AbstractComponent end
-m_init(::NotAnEvent) = (s = :a,)
+m_init(::NotAnEvent) = (s = IDLE,)
 x_init(::NotAnEvent) = nothing
 y_types(::NotAnEvent) = (o = Float64,)
 y_state(::NotAnEvent, (; m)) = (o = 1.0,)
 state_events(::NotAnEvent) = (go = 5,)
 
 struct BadGuardForm <: AbstractComponent end
-m_init(::BadGuardForm) = (s = :a,)
+m_init(::BadGuardForm) = (s = IDLE,)
 x_init(::BadGuardForm) = nothing
 y_types(::BadGuardForm) = (o = Float64,)
 y_state(::BadGuardForm, (; m)) = (o = 1.0,)
 badguard_guard(::BadGuardForm, (; m)) = "high"
-badguard_handler(::BadGuardForm, (; m)) = (m = (; s = :b),)
+badguard_handler(::BadGuardForm, (; m)) = (m = (; s = ON),)
 state_events(::BadGuardForm) = (go = StateEvent(badguard_guard, badguard_handler),)
 
 struct BadHandlerKey <: AbstractComponent end    # writes `x`, owns only modes
-m_init(::BadHandlerKey) = (s = :a,)
+m_init(::BadHandlerKey) = (s = IDLE,)
 x_init(::BadHandlerKey) = nothing
 y_types(::BadHandlerKey) = (o = Float64,)
 y_state(::BadHandlerKey, (; m)) = (o = 1.0,)
-badkey_guard(::BadHandlerKey, (; m)) = m.s === :a
+badkey_guard(::BadHandlerKey, (; m)) = m.s === IDLE
 badkey_handler(::BadHandlerKey, (; m)) = (x = (q = 1.0,),)
 state_events(::BadHandlerKey) = (go = StateEvent(badkey_guard, badkey_handler),)
 
@@ -260,7 +260,7 @@ function test_events()
         @test modes(sim, "c").count == 0
         stage!(sim, "in" => 1.0)                     # the input epoch seam, staged (§11.4)
         step!(sim; t_plus = 0.3)                     # drained at the frame top: the first boundary sees the edge
-        @test modes(sim, "c") === (state = :fired, count = 1)
+        @test modes(sim, "c") === (state = FIRED, count = 1)
         @test signal(sim, "c", :on) === true  # the settled sweep published the new mode
         step!(sim; t_plus = 0.9)                     # sticky: holding presents no further edge
         @test modes(sim, "c").count == 1
@@ -282,7 +282,7 @@ function test_events()
         init!(sim, set(u = (in = 0.0,)))
         stage!(sim, "in" => 1.0)
         step!(sim; frames = 3)                       # fired at frame 1, holding since
-        @test modes(sim, "c") === (state = :fired, count = 1)
+        @test modes(sim, "c") === (state = FIRED, count = 1)
         cp = checkpoint(sim)
         @test cp.state.prior == [true]
 
@@ -291,14 +291,14 @@ function test_events()
         restore!(twin, cp)
         @test twin.model.exec.events.prior == [true] && twin.model.exec.events.last == [true]
         step!(twin)
-        @test modes(twin, "c") === (state = :fired, count = 1)
+        @test modes(twin, "c") === (state = FIRED, count = 1)
 
         # `init!` from the same stores establishes the prior as not-holding, so
         # boundary zero fires the holding guard again (§10.6).
         fresh = Simulation(fed(Trigger(0.5), "sig"); Δt_frame = 1//10)
-        init!(fresh, combine(at("c", set(m = (state = :fired, count = 1))),
+        init!(fresh, combine(at("c", set(m = (state = FIRED, count = 1))),
                              set(u = (in = 1.0,))))
-        @test modes(fresh, "c") === (state = :fired, count = 2)
+        @test modes(fresh, "c") === (state = FIRED, count = 2)
     end
 
     @testset "a cascade settles within one boundary, independently of h (§10.6)" begin
@@ -309,9 +309,9 @@ function test_events()
         for h in (1//10, 1//1000)                    # the latency is rounds, never steps
             sim = Simulation(chain(); Δt_frame = h)
             init!(sim, set(u = (in = 1.0,)))    # one boundary: three rounds to quiescence
-            @test modes(sim, "trig").state === :fired
-            @test modes(sim, "f1").state === :on
-            @test modes(sim, "f2").state === :on
+            @test modes(sim, "trig").state === FIRED
+            @test modes(sim, "f1").state === ON
+            @test modes(sim, "f2").state === ON
             @test signal(sim, "f2", :on) === true
         end
     end
@@ -497,12 +497,12 @@ function test_events()
         sim = Simulation(fed(Trigger(0.5), "sig"); Δt_frame = 1//10)
         init!(sim, set(u = (in = 0.0,)))
         step!(sim; frames = 2)
-        @test modes(sim, "c") === (state = :armed, count = 0)
+        @test modes(sim, "c") === (state = ARMED, count = 0)
         overlay!(sim, set(u = (in = 1.0,)))
         @test signal(sim, "", :in) == 1.0 && latest(sim).t == 0.2
-        @test modes(sim, "c") === (state = :fired, count = 1) && signal(sim, "c", :on) === true
+        @test modes(sim, "c") === (state = FIRED, count = 1) && signal(sim, "c", :on) === true
         step!(sim)
-        @test modes(sim, "c") === (state = :fired, count = 1)
+        @test modes(sim, "c") === (state = FIRED, count = 1)
 
         # An overlaid `x` past the sawtooth's sign-form guard: the handler wraps
         # it at the overlay boundary, and the next frame integrates from there.
@@ -520,12 +520,12 @@ function test_events()
         init!(sim, set(u = (in = 0.0,)))
         stage!(sim, "in" => 1.0)
         step!(sim; frames = 3)                       # fired at frame 1, holding since
-        @test modes(sim, "c") === (state = :fired, count = 1)
+        @test modes(sim, "c") === (state = FIRED, count = 1)
         overlay!(sim, at("c", set(m = (count = 7,))))
-        @test modes(sim, "c") === (state = :fired, count = 7)   # `state` from the current store, not `m_init`
+        @test modes(sim, "c") === (state = FIRED, count = 7)   # `state` from the current store, not `m_init`
         @test sim.model.exec.events.prior == [true]              # kept, so no edge: no re-fire
         step!(sim)
-        @test modes(sim, "c") === (state = :fired, count = 7)
+        @test modes(sim, "c") === (state = FIRED, count = 7)
     end
 
     @testset "an overlaid state off the manifold is projected before publication (§5.3, §12.6, D-429)" begin

@@ -274,7 +274,7 @@ function test_lifecycle()
         sim = Simulation(armed(); Δt_frame = 1//100)
         @test lifecycle(sim) === :built && four_reads(sim, :on) == four_reads(sim.model, :on)
         init!(sim, set(u = (in = 0.0,)))
-        @test lifecycle(sim) === :initialized && four_reads(sim, :on) == (false, nothing, false, (state = :armed, count = 0))
+        @test lifecycle(sim) === :initialized && four_reads(sim, :on) == (false, nothing, false, (state = ARMED, count = 0))
         attach!(sim, TailProbe(), NoClaim())   # the loop yields every frame (§12.2)
         task = Threads.@spawn run!(sim; t_end = 3.0e5)
         while lifecycle(sim) !== :running && !istaskdone(task)   # a missed start fails below, never hangs

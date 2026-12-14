@@ -428,12 +428,24 @@ function diagnostics_kind_set()
             IllegalPortType(path = "a/b", site = :port, name = :y, declared = Nothing),
             IllegalPortType(path = "a/b", site = :port, name = :y, declared = Vector{Float64},
                             reason = :mutable, position = ""),
-            IllegalPortType(path = "a/b", site = :port, name = :y, declared = Float64,
+            IllegalPortType(path = "a/b", site = :port, name = :y,
+                            declared = @NamedTuple{p::@NamedTuple{z::Vector{Float64}}},
                             reason = :mutable, position = "p.z"),
             IllegalPortType(path = "a/b", site = :port, name = :y, declared = Tuple{Float64,Char},
-                            reason = :primitive, position = "2"),
-            IllegalPortType(path = "", site = :root_input, name = :terrain, declared = Nothing,
-                            reason = :handle_at_root, position = ""),
+                            reason = :primitive, position = "[2]"),
+            IllegalPortType(path = "a/b", site = :face, name = :f, declared = typeof(sin),
+                            reason = :function, position = ""),
+            IllegalPortType(path = "a/b", site = :face, name = :f, declared = Function,
+                            reason = :function, position = ""),
+            IllegalPortType(path = "a/b", site = :face, name = :phase, declared = Symbol,
+                            reason = :symbol, position = ""),
+            IllegalPortType(path = "a/b", site = :port, name = :y, declared = BigFloat,
+                            reason = :big_real, position = ""),
+            IllegalPortType(path = "a/b", site = :port, name = :y,
+                            declared = @NamedTuple{v::Union{Nothing,Float64}},
+                            reason = :not_concrete, position = "v"),
+            IllegalPortType(path = "a/b", site = :port, name = :y, declared = Chain,
+                            reason = :recursive, position = "next"),
             IllegalPortType(path = "a/b", site = :face, name = :v, declared = SVector{2,Pinned{Float64}},
                             reason = :nested_marker),
             IllegalPortType(path = "a/b", site = :port, name = :status,
@@ -446,8 +458,12 @@ function diagnostics_kind_set()
                             reason = :scalar_bound),
             EmptyStore(path = "a/b", store = :x_init),
             EmptyStore(path = "a/b", store = :m_init),
-            IllegalStoreField(path = "a/b", store = :s_init, name = :label, declared = String),
-            IllegalStoreField(path = "a/b", store = :m_init, name = :m, declared = String),
+            IllegalStoreField(path = "a/b", store = :s_init, name = :label, declared = String,
+                              reason = :mutable, position = ""),
+            IllegalStoreField(path = "a/b", store = :m_init, name = :m, declared = Char,
+                              reason = :primitive, position = ""),
+            IllegalStoreField(path = "a/b", store = :m_init, name = :tag,
+                              declared = @NamedTuple{c::Char}, reason = :primitive, position = "c"),
             IllegalStateLeaf(path = "a/b", name = :x, declared = Int, reason = :mode_value),
             IllegalStateLeaf(path = "a/b", name = :gear_count, declared = Int, reason = :mode_value),
             IllegalStateLeaf(path = "a/b", name = :q, declared = Float32, reason = :eltype),
@@ -626,9 +642,6 @@ function diagnostics_kind_set()
             ReadResolution(label = :r, selector = "get_state(\"a/b\", \"q.x\")",
                            reason = :no_such_field, path = "a/b", field = :q,
                            leaf = "q.x", step = ".x", declared = SVector{2,Float64}),
-            ReadResolution(label = :r, selector = "get_output(\"a/b\", \"terrain.h0\")",
-                           reason = :opaque_leaf, path = "a/b", field = :terrain,
-                           leaf = "terrain.h0", step = ".h0", declared = OffsetField{Float64}),
             ReadResolution(label = :r, selector = "get_input(\"\", \"q[1]\")", reason = :not_indexable,
                            field = :q, leaf = "q[1]", step = "[1]", declared = Float64),
             ReadResolution(label = :r, selector = "get_output(\"\", \"q[2,3]\")", reason = :index_arity,
@@ -1071,8 +1084,9 @@ function diagnostics_kind_set()
                          "`p/f`'s input face `u` reaches no root input — it is wired internally, to `p/g/y`, and ")
         @test message(IllegalPortType(path = "a", site = :port, name = :y, declared = Vector{Float64},
                                       reason = :mutable, position = "")) ==
-              "`a`: port `y` declares Vector{Float64}, which is mutable — a port value is " *
-              "immutable, bulk data rides behind an immutable handle (§4.4)"
+              "`a`: port `y` declares Vector{Float64}, which is a mutable type, and a port " *
+              "value is isbits — use a static array, or one of fixed capacity beside a count, " *
+              "and hold bulk data on the instance of each component that queries it (§4.3, §4.4)"
         @test startswith(message(TransparentContainerUnknown(path = "a", field = :kids, component = "Duo",
                                                              candidates = [:units])),
                          "`a`: `transparent_container` returns `:kids`, which names no container field of `Duo`")
@@ -1484,50 +1498,59 @@ function diagnostics_kind_set()
                          "`a/b`: `zero(Rational{Int64})` threw while the component's code called " *
                          "the probe-value chain; a method `probe_value(::Type{Rational{Int64}})` " *
                          "can state its probe value instead (§9.3, §13.2)")
-        # A primitive type with no leaf kind names the type, its position and
-        # the cure (§4.3, D-507).
+        # Each cause of a port type that is not isbits names the type at fault,
+        # its position below the top of the entry, and the remedy (§4.3, D-507,
+        # D-518). At the top of the entry the type is named once.
         @test message(IllegalPortType(path = "a/b", site = :port, name = :y,
                                       declared = Tuple{Float64,Char}, reason = :primitive,
-                                      position = "2")) ==
-              "`a/b`: port `y` declares Tuple{Float64, Char}, which holds `Char` at `2` — the leaf " *
-              "walk stores a primitive type as a real or an enum alone, so carry the value as " *
-              "one, a character as its code point `UInt32(c)` (§4.3)"
-        # At the top of the entry the type is itself the primitive one, named once.
+                                      position = "[2]")) ==
+              "`a/b`: port `y` declares Tuple{Float64, Char}, which holds `Char` at `[2]`, a " *
+              "primitive type that is neither a real nor an enum, and a port value is isbits — " *
+              "carry the value as a real or an enum, a character as its code point `UInt32(c)` (§4.3)"
         @test message(IllegalPortType(path = "a/b", site = :port, name = :y, declared = Char,
                                       reason = :primitive, position = "")) ==
-              "`a/b`: port `y` declares Char, which is a primitive type — the leaf walk stores a " *
-              "primitive type as a real or an enum alone, so carry the value as one, a " *
+              "`a/b`: port `y` declares Char, which is a primitive type that is neither a real " *
+              "nor an enum, and a port value is isbits — carry the value as a real or an enum, a " *
               "character as its code point `UInt32(c)` (§4.3)"
-        # An opaque leaf below the top of a root input is named with its position,
-        # and one at the top is named once (§4.3, D-237, D-507).
         @test message(IllegalPortType(path = "", site = :root_input, name = :in,
                                       declared = Tuple{Float64,typeof(sin)},
-                                      reason = :handle_at_root, position = "[2]")) ==
+                                      reason = :function, position = "[2]")) ==
               "the root component: root input `in` declares Tuple{Float64, typeof(sin)}, which " *
-              "holds `typeof(sin)` at `[2]`, an opaque leaf with no synthesis and no producer " *
-              "here — wire a component that emits it, or a stub child in a rig (§8.2, §13.7, " *
-              "D-237, D-364)"
+              "holds `typeof(sin)` at `[2]`, a function type, and a port value is isbits — pass a " *
+              "callable struct that does not subtype `Function`, or hold the function on the " *
+              "component instance (§4.3)"
         @test message(IllegalPortType(path = "", site = :root_input, name = :in, declared = Symbol,
-                                      reason = :handle_at_root, position = "")) ==
-              "the root component: root input `in` declares Symbol, an opaque leaf, which has no " *
-              "synthesis and no producer here — wire a component that emits it, or a stub child " *
-              "in a rig (§8.2, §13.7, D-237, D-364)"
-        # A `Dual` at a pinned leaf has one honest cause. An opaque leaf the
-        # entry walks, built at `Float64`, takes a handle's two cures instead
-        # (§8.2, D-263, D-507).
+                                      reason = :symbol, position = "")) ==
+              "the root component: root input `in` declares Symbol, which is a `Symbol`, and a " *
+              "port value is isbits — an enum is the label that replaces it (§4.3)"
+        @test message(IllegalPortType(path = "a/b", site = :port, name = :y, declared = BigFloat,
+                                      reason = :big_real, position = "")) ==
+              "`a/b`: port `y` declares BigFloat, which is a `Real` that is not isbits, and a port " *
+              "value is isbits — use an isbits number type (§4.3)"
+        @test message(IllegalPortType(path = "a/b", site = :face, name = :q,
+                                      declared = @NamedTuple{v::Union{Nothing,Float64}},
+                                      reason = :not_concrete, position = "v")) ==
+              "`a/b`: input face `q` declares @NamedTuple{v::Union{Nothing, Float64}}, which holds " *
+              "`Union{Nothing, Float64}` at `v`, a type that is not concrete, and a port value is " *
+              "isbits — declare a concrete type, and carry an optional value as a flag beside it " *
+              "or a `NaN` (§4.3)"
+        @test message(IllegalPortType(path = "a/b", site = :port, name = :y, declared = Looped,
+                                      reason = :recursive, position = "w.inner")) ==
+              "`a/b`: port `y` declares $(Looped), which holds `$(Looped)` at `w.inner`, a struct that " *
+              "holds a field of its own type, and a port value is isbits — use a static array of " *
+              "fixed capacity and a count, or an index in place of the nested value (§4.3)"
+        # An abstract input entry is refused as a function type alone, named once.
+        @test message(IllegalPortType(path = "a/b", site = :face, name = :f, declared = Function,
+                                      reason = :function, position = "")) ==
+              "`a/b`: input face `f` declares Function, which is a function type, and a port " *
+              "value is isbits — pass a callable struct that does not subtype `Function`, or " *
+              "hold the function on the component instance (§4.3)"
+        # A `Dual` at a pinned leaf has one honest cause (§8.2, D-263).
         @test endswith(message(ConformanceFailure(path = "a/b", what = "y_state", reason = :field_type,
                                                   shape = :ports, field = :q, observed = D8,
                                                   declared = Float64, activation = D8)),
                        "declared Float64 — if this leaf participates in differentiation, remove " *
                        "its `Pinned`")
-        rendered = message(ConformanceFailure(path = "a/b", what = "y_state", reason = :field_type,
-                                              shape = :ports, field = :terrain,
-                                              observed = OffsetField{Float64},
-                                              declared = OffsetField{D8}, activation = D8))
-        @test endswith(rendered, " — an opaque leaf the entry walks is stored whole and never " *
-                                 "lifted from `Float64`, so build it at the activation's scalar, or " *
-                                 "declare the port `Pinned` if it holds build-time data alone")
-        @test !occursin("remove its `Pinned`", rendered)
         # A whole static array that is no `SArray` is a struct to the tap, read
         # down to a scalar field, never split by index steps (§14.10, D-507).
         rendered = message(TapResolution(label = :r, selector = "get_output(\"a/b\", :pose)",
@@ -1535,13 +1558,13 @@ function diagnostics_kind_set()
                                          field = :pose, declared = Pose3))
         @test endswith(rendered, "— a tap is one scalar, so step to a scalar field with `.name` " *
                                  "and index steps, one tap per scalar (§14.10, D-276)")
-        # A leaf that holds no `Real` a step reaches has no tap: an `SArray` the
-        # walk stores whole, a struct the walk stores whole and an enum. An
-        # `SArray` of structs is read down to a field, not split by index alone.
+        # A leaf that holds no `Real` a step reaches has no tap: an enum, and an
+        # `SArray` or a struct of enums. An `SArray` of structs is read down to a
+        # field, not split by index alone.
         no_tap = "— a tap is one scalar, and no step reaches a `Real` inside it, so it has " *
                  "no tap (§14.10, D-276)"
-        for (tap, declared) in ((:y, SVector{2,Symbol}), (:u, SVector{2,Symbol}),
-                                (:y, OffsetField{Float64}), (:y, Gear))
+        for (tap, declared) in ((:y, SVector{2,Gear}), (:u, SVector{2,Gear}),
+                                (:y, @NamedTuple{g::Gear, s::StopFlag}), (:y, Gear))
             @test endswith(message(TapResolution(label = :r, selector = "get_output(\"a/b\", :h)",
                                                  reason = :vector_tap, tap = tap, path = "a/b",
                                                  field = :h, declared = declared)), no_tap)
@@ -1659,7 +1682,7 @@ function diagnostics_kind_set()
             message(IllegalStateLeaf(path = "a/b", name = :x, declared = Int,
                                      reason = :mode_value)),
             message(IllegalStoreField(path = "a/b", store = :s_init, name = :s,
-                                      declared = String)),
+                                      declared = String, reason = :mutable, position = "")),
             message(ConformanceFailure(path = "a/b", what = "x_deriv", reason = :field_type,
                                        shape = :x_init, field = :x, observed = Int,
                                        declared = Float64, activation = Float64)),
@@ -1677,7 +1700,19 @@ function diagnostics_kind_set()
                    bare_renderings)
         @test startswith(bare_renderings[1], "`a/b`: `x_init` field `x::Int64` is not a " *
                                              "continuous state")
-        @test startswith(bare_renderings[2], "`a/b`: `s_init` field `s::String` is not a store value")
+        # A store field answers to the causes of a port type, and its message
+        # gives the cause's remedy (§7.3, D-519).
+        @test bare_renderings[2] ==
+              "`a/b`: `s_init` field `s::String` is a mutable type, which a store refuses as a " *
+              "port does (§7.3) — use a static array, or one of fixed capacity beside a count, " *
+              "and hold bulk data on the instance of each component that queries it (§4.3, §4.4)"
+        @test message(IllegalStoreField(path = "a/b", store = :m_init, name = :tag,
+                                        declared = @NamedTuple{c::Char}, reason = :primitive,
+                                        position = "c")) ==
+              "`a/b`: `m_init` field `tag::@NamedTuple{c::Char}` holds `Char` at `c`, a primitive " *
+              "type that is neither a real nor an enum, which a store refuses as a port does " *
+              "(§7.3) — carry the value as a real or an enum, a character as its code point " *
+              "`UInt32(c)` (§4.3)"
         @test occursin("derivative field `x` is Int64, state field is Float64 — an integer literal",
                        bare_renderings[3])
         @test occursin("s_update field `s` is Float64, state field is Int64", bare_renderings[4])

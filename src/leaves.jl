@@ -1,55 +1,39 @@
 # Leaf walk over the closed value vocabulary (spec §7.1): real scalars and
 # isbits structs whose fields are drawn from the same vocabulary. A static array
 # is such a struct to the walk, one tuple field, so its leaves are its elements'
-# in index order (D-507). A port value admits two more leaf kinds. An enum
-# (§4.1, §8.2) is a primitive isbits type with no fields, one leaf of its own
-# eltype, pinned. A concrete immutable type that is not isbits is one *opaque*
-# leaf (§4.3, §4.4, D-237), stored whole with its references — the field
-# handle. The walk never looks inside either. A struct is rebuilt with `new`,
-# so the walk calls no constructor of a type it does not own (§7.1, D-507).
+# in index order (D-507). A port value admits one more leaf kind, an enum (§4.1,
+# §8.2), a primitive isbits type with no fields, one leaf of its own eltype,
+# pinned. Every value the walk meets is isbits, so it recurses to a real or an
+# enum (§4.3, D-518). A struct is rebuilt with `new`, so the walk calls no
+# constructor of a type it does not own (§7.1, D-507).
 #
 # The continuous state buffer is flat by decision (§7.1), and the signal
 # table's per-eltype blocks (D-162) reuse the same flatten/reconstruct machinery for cells.
 
-# D-237's opaque leaf: a concrete immutable type that is not isbits — a
-# handle, a struct holding a `Ref` — stored whole. A `Symbol` is one by ruling
-# (D-243): Julia classifies it mutable, but it is interned and never freed.
-# A function type is one too, whatever it captures (§13.9, D-433, D-507): its
-# captures are no value the walk opens. An immutable `Real` that is not isbits,
-# as `BigFloat` or `Rational{BigInt}`, is one as well, and no real leaf (D-513).
-# Abstract types are not leaves and fall through to the struct walk as before;
-# `String` is a mutable type to Julia and is refused as such.
-_opaque(::Type{P}) where {P} =
-    P === Symbol ||
-    (isconcretetype(P) && !ismutabletype(P) && (P <: Function || !isbitstype(P)))
-
-# A type the walk stores whole, as one leaf of its own eltype: a real, an enum,
-# an opaque leaf. Everything else is a struct it descends, a static array included.
-_atom(::Type{P}) where {P} = P <: Real || P <: Enum || _opaque(P)
+# Design: §4.3, D-518.
+# Every walk below assumes placement has refused a type that is not isbits.
+_atom(::Type{P}) where {P} = P <: Real || P <: Enum
 
 """
     nleaves(P)
 
-Number of leaves a value of type `P` occupies in a flat buffer, one per real,
-enum or opaque leaf, whatever its eltype. Layout-time only — never on an
-evaluation path.
+Number of leaves a value of type `P` occupies in a flat buffer, one per real or
+enum, whatever its eltype. Layout-time only — never on an evaluation path.
 """
 nleaves(::Type{<:Real}) = 1  # COV_EXCL_LINE
 nleaves(::Type{<:Enum}) = 1  # COV_EXCL_LINE
-nleaves(::Type{P}) where {P} = _opaque(P) ? 1 : sum(nleaves, fieldtypes(P); init = 0)
+nleaves(::Type{P}) where {P} = sum(nleaves, fieldtypes(P); init = 0)
 
 """
     leaf_types(P)
 
 The element type of each leaf a value of type `P` occupies, in flat order.
 Layout-time only — the shape counterpart of `nleaves`, used to check a declared
-cell against the blocks it has to live in. An opaque leaf is its own eltype: the
-handle type itself, one entry (D-237).
+cell against the blocks it has to live in.
 """
 leaf_types(::Type{P}) where {P<:Real} = Type[P]
 leaf_types(::Type{P}) where {P<:Enum} = Type[P]
 leaf_types(::Type{P}) where {P} =
-    _opaque(P) ? Type[P] :
     reduce(vcat, (leaf_types(FT) for FT in fieldtypes(P)); init = Type[])
 
 """
@@ -102,40 +86,43 @@ _joined(prefix, step) = isempty(prefix) || startswith(step, "[") ? string(prefix
 # would count no leaf for it and `new` would fill it with stray bits (§4.3, D-507).
 _unstored_primitive(::Type{P}) where {P} = isprimitivetype(P) && !(P <: Real) && !(P <: Enum)
 
-"""
-    unstorable_position(P)
-
-The dotted name and type of the first type the leaf walk over `P` meets and
-cannot store, or `nothing`: a mutable type, or a primitive type that is
-neither a real nor an enum. Layout-time only — `place!`'s refusal (D-237, D-507).
-"""
-unstorable_position(::Type{P}) where {P} = _unstorable_position(P, "")
-
-function _unstorable_position(::Type{P}, prefix) where {P}
-    P === Symbol && return nothing               # an opaque leaf by ruling (D-243)
-    ismutabletype(P) && return (prefix, P)       # a mutable `Real` too, such as `BigInt`
-    _unstored_primitive(P) && return (prefix, P)
-    _atom(P) && return nothing                   # the walk never looks inside a leaf or a handle
-    for (step, field_type) in _named_parts(P)
-        position = _unstorable_position(field_type, _joined(prefix, step))
-        position === nothing || return position
-    end
+# Appendix C's order, tested at each type before the walk descends (D-518).
+# `:recursive` needs the walk's path, so `_refused_position` tests it last.
+function _refusal_cause(::Type{P}) where {P}
+    P <: Function && return :function
+    P === Symbol && return :symbol
+    P <: Real && isconcretetype(P) && !isbitstype(P) && return :big_real
+    ismutabletype(P) && return :mutable
+    _unstored_primitive(P) && return :primitive
+    isconcretetype(P) || return :not_concrete
     nothing
 end
 
+# Design: §4.3, §7.3, D-507, D-518, D-519.
 """
-    opaque_position(P)
+    refused_position(P)
 
-The dotted name and type of the first opaque leaf the leaf walk over `P` meets,
-or `nothing`, read off a `P` the walk can store. Layout-time only — the root
-input's refusal (D-237, D-507). Only a function type can sit below the top,
-since a struct holding any other opaque leaf is not isbits and so is opaque
-itself.
+The cause, dotted position and type of the first type in `P` no port admits, or `nothing`.
 """
-function opaque_position(::Type{P}) where {P}
-    leaves = leaf_types(P)
-    k = findfirst(_opaque, leaves)
-    k === nothing ? nothing : (leaf_names(P)[k], leaves[k])
+refused_position(::Type{P}) where {P} = _refused_position(P, "", ())
+
+# An abstract input entry is a bound, refused only as a function type (D-078, D-519).
+_entry_refusal(site::Symbol, ::Type{P}) where {P} =
+    site === :face && !isconcretetype(P) ? (P <: Function ? (:function, "", P) : nothing) :
+    refused_position(P)
+
+# `enclosing` holds the structs the walk is inside of, so a type that recurs is
+# refused where it recurs rather than walked without end (D-519).
+function _refused_position(::Type{P}, prefix, enclosing::Tuple) where {P}
+    cause = _refusal_cause(P)
+    cause === nothing || return (cause, prefix, P)
+    any(T -> T === P, enclosing) && return (:recursive, prefix, P)
+    _atom(P) && return nothing
+    for (step, field_type) in _named_parts(P)
+        found = _refused_position(field_type, _joined(prefix, step), (enclosing..., P))
+        found === nothing || return found
+    end
+    nothing
 end
 
 # The one test of a declared name, a child, a face, a contract or store key, a
@@ -149,7 +136,7 @@ is_identifier(name) = Base.isidentifier(name)
 
 The dotted position and the name of the first field the leaf walk over `P` opens
 whose name is no identifier, or `nothing`. A leaf address could not spell it.
-The walk never looks inside a leaf or a handle, and an `SArray`'s elements and a
+The walk never looks inside a leaf, and an `SArray`'s elements and a
 tuple's are steps by index, which name nothing. Layout-time only — `place!`'s
 refusal, and the store check's for an `s` or `m` value.
 """
@@ -370,8 +357,8 @@ retype_entry(::Type, @nospecialize(entry)) = entry
 
 """
 Value counterpart: the same value with its `Float64` leaves converted to `T`.
-Every other leaf — a `Bool`, an `Int`, an enum, an opaque handle — is pinned
-by the type walk above and passes through untouched.
+Every other leaf — a `Bool`, an `Int`, an enum — is pinned by the type walk
+above and passes through untouched.
 """
 function retype_value(::Type{T}, value) where {T}
     retyped = retype(T, typeof(value))
@@ -380,14 +367,10 @@ end
 
 _leaf_values(value::Real) = (value,)
 _leaf_values(value::Enum) = (value,)
-# An opaque leaf is one value, not a field walk (D-237); the tuple arms agree.
-# The walk stops where `_opaque` holds, so an isbits function type is one value
-# too, as the type walks count it (D-507).
-_leaf_values(value::NamedTuple) = isbits(value) ? Iterators.flatten(map(_leaf_values,
-    values(value))) : (value,)
-_leaf_values(value::Tuple) = isbits(value) ? Iterators.flatten(map(_leaf_values, value)) : (value,)
-_leaf_values(value) = isbits(value) && !_opaque(typeof(value)) ? Iterators.flatten(map(_leaf_values,
-    ntuple(i -> getfield(value, i), fieldcount(typeof(value))))) : (value,)
+_leaf_values(value::NamedTuple) = Iterators.flatten(map(_leaf_values, values(value)))
+_leaf_values(value::Tuple) = Iterators.flatten(map(_leaf_values, value))
+_leaf_values(value) = Iterators.flatten(map(_leaf_values,
+    ntuple(i -> getfield(value, i), fieldcount(typeof(value)))))
 
 # --- embed-accept (D-238) ----------------------
 # The relation is decided on the type, not leaf by leaf: `V` is accepted at `P`
@@ -400,39 +383,26 @@ _leaf_values(value) = isbits(value) && !_opaque(typeof(value)) ? Iterators.flatt
 # constant-branch idiom (`flow > 0 ? f(x) : 0.0`) legal as written at a `Dual`
 # activation. A deliberately pinned `Float64`, an `Int`, a `Bool` lift nowhere,
 # so an observed `Dual` at a pinned leaf is an error with a hint rather than a
-# silent narrowing. An opaque leaf (D-237) is accepted by identity alone at a
-# store: the cell holds it whole, so the lift never enters it, and a handle
-# built from literals at a `Dual` activation is refused rather than converted.
-# At a wire the entry is a bound and nothing is stored, so a frozen opaque
-# arrival is admitted as the producer's cell (D-264).
+# silent narrowing. A store and a wire accept by this one relation (D-518).
 
 """
 Is a value of type `V` a lawful arrival at a cell declared `P`, at activation
 `T` (D-238)? Lift `V`'s `Float64` positions to `T` wherever `P` has `T`, and
-ask whether the result is `P` itself. At a store an opaque leaf is identity
-alone; `at_wire` lets the lift enter it (D-237, D-264).
+ask whether the result is `P` itself.
 """
-function _accepts(::Type{P}, ::Type{V}, ::Type{T}, at_wire::Bool = false) where {P,V,T}
+function _accepts(::Type{P}, ::Type{V}, ::Type{T}) where {P,V,T}
     P === V && return true
     V === Float64 && P === T && return true          # the one embedding
-    _opaque(P) && !at_wire && return false           # a store holds an opaque leaf whole (D-237)
     (P isa DataType && V isa DataType && P.name === V.name &&
      length(P.parameters) == length(V.parameters)) || return false
-    all(declared isa Type && observed isa Type ? _accepts(declared, observed, T, at_wire) :
+    all(declared isa Type && observed isa Type ? _accepts(declared, observed, T) :
                                                  declared === observed
         for (declared, observed) in zip(P.parameters, V.parameters))
 end
 
-# The one honest cause of a `Dual` at a pinned leaf (§8.2, D-263). An arrival
-# the lift would admit were it to enter opaque leaves is an opaque leaf the entry
-# walks, built at `Float64`, and takes §8.2's two cures for a handle (D-237,
-# D-507). A state field is never opaque, so that arm meets a port alone.
+# The one honest cause of a `Dual` at a pinned leaf (§8.2, D-263).
 _pin_hint(::Type{P}, ::Type{V}, ::Type{T}) where {P,V,T} =
     T === Float64 || P === T ? "" :
-    _accepts(P, V, T, true) ?
-    " — an opaque leaf the entry walks is stored whole and never lifted from " *
-    "`Float64`, so build it at the activation's scalar, or declare the port `Pinned` " *
-    "if it holds build-time data alone" :
     " — if this leaf participates in differentiation, remove its `Pinned`"
 
 """
@@ -440,15 +410,14 @@ _pin_hint(::Type{P}, ::Type{V}, ::Type{T}) where {P,V,T} =
 
 Is a producer declaring `V` a lawful feed for an entry declaring `P`, both
 retyped at activation `T` (§8.2, D-236, D-263, D-506)? A concrete entry is `_accepts`,
-decided on the type, with a frozen opaque arrival admitted as the producer's
-cell (D-264). An abstract entry has no leaves to walk, so it is decided on
+decided on the type. An abstract entry has no leaves to walk, so it is decided on
 the whole declaration: `V` as declared, or `V` with every pinned leaf lifted
 to `T`, where that type exists, must be `<:` `P`. The two candidates are exact
 whenever `P`'s parameters are uniformly `T` or uniformly pinned; the mixed case
 is D-236's recorded limit.
 """
 function _accepts_wire(::Type{P}, ::Type{V}, ::Type{T}) where {P,V,T}
-    isconcretetype(P) && return _accepts(P, V, T, true)
+    isconcretetype(P) && return _accepts(P, V, T)
     V <: P && return true
     walked_type = _walked_type(T, V)
     walked_type !== nothing && walked_type <: P

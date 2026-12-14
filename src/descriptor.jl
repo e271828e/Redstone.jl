@@ -7,7 +7,7 @@
 # does, and the suite validates the round trip (`test_descriptor.jl`).
 
 "The format's own version, independent of the package's (§13.9)."
-const DESCRIPTOR_FORMAT = (major = 4, minor = 0)
+const DESCRIPTOR_FORMAT = (major = 5, minor = 0)
 
 # The declarations whose method locations a type's row carries, in this order.
 const LOCATED_DECLARATIONS = (u_types, y_types, x_init, s_init, m_init, sample_times,
@@ -300,36 +300,29 @@ function _primitive_face(name::Symbol, @nospecialize(declared::Type))
     (name = String(name), type = _type_string(face_type), kind = _kind_marker(face_type), pinned = pinned)
 end
 
-# §13.9's table: the first row that matches, tested in order because `Bool` is
-# an `Integer`. The `struct` row is a value the leaf walk opens, an isbits value
-# with fields, any static array but an `SArray` among them; a tuple the walk
-# opens takes the `tuple` row with its element count (D-512); a handle the walk
-# stores whole is opaque, and so is a function type whatever its captures, an
-# `SArray` whose size is left free, and one the walk stores whole, its elements
-# not isbits (D-237, D-433, D-507). A `Real` the walk stores whole, as
-# `BigFloat`, is opaque by the row ahead of the `integer` row (D-513). The
-# `vector` row is the `SArray` cut that an index step of readers.jl's
-# `resolve_leaf` takes, and the two must agree (D-433, D-507).
+# Design: §13.9, D-433, D-507, D-512, D-518.
+# The first row that matches wins: `Bool` is an `Integer`, and `BigFloat` must meet
+# `refused` before the numeric rows. The `vector` row is the `SArray` cut that
+# readers.jl's `resolve_leaf` takes, and the two must agree.
 function _kind_marker(@nospecialize(face_type::Type))
     face_type <: Bool && return (kind = "boolean",)
     face_type <: Enum && isconcretetype(face_type) &&
         return (kind = "enum", values = [string(v) for v in instances(face_type)])
-    face_type <: Symbol && return (kind = "symbol",)
-    face_type <: Real && _opaque(face_type) && return (kind = "opaque",)
+    (face_type <: Function || isconcretetype(face_type) && !isbitstype(face_type)) &&
+        return (kind = "refused",)
     face_type <: Integer && return (kind = "integer",)
     face_type <: AbstractFloat && return (kind = "float",)
     face_type <: Real && return (kind = "number",)
     if face_type <: SArray
-        _opaque(face_type) && return (kind = "opaque",)
         shape = _static_shape(face_type)
-        shape === nothing && return (kind = "opaque",)
-        return (kind = "vector", shape = shape, element = _kind_marker(eltype(face_type)))
+        shape === nothing ||
+            return (kind = "vector", shape = shape, element = _kind_marker(eltype(face_type)))
     end
-    face_type <: Function && return (kind = "opaque",)
     fields = _struct_fields(face_type)
-    fields === nothing && return (kind = "opaque",)
-    face_type <: Tuple ? (kind = "tuple", length = fieldcount(face_type)) :
-                         (kind = "struct", fields = fields)
+    fields === nothing ||
+        return face_type <: Tuple ? (kind = "tuple", length = fieldcount(face_type)) :
+                                    (kind = "struct", fields = fields)
+    isconcretetype(face_type) ? (kind = "refused",) : (kind = "abstract",)
 end
 
 # An `SArray`'s shape as integers, read off its `StaticArray` supertype, or
@@ -345,8 +338,7 @@ function _static_shape(@nospecialize(face_type::Type))
 end
 
 # The field names of an isbits `NamedTuple`, tuple or struct with fields, what
-# the leaf walk opens; `nothing` for anything else, a handle or an abstract type
-# included.
+# the leaf walk opens; `nothing` for anything else, an abstract type included.
 function _struct_fields(@nospecialize(face_type::Type))
     face_type isa DataType && isbitstype(face_type) && fieldcount(face_type) > 0 || return nothing
     [string(name) for name in fieldnames(face_type)]

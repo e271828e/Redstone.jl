@@ -385,20 +385,16 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
     addr = Dict{Tuple{String,Symbol},Any}()
     root_inputs = Tuple{Symbol,Any}[]
     offsets = Dict{DataType,Int}()
-    # Placement collects (§13.1): every leafless declaration in the model is
-    # named, every one holding a type the walk cannot store, mutable or a
-    # primitive type with no leaf kind, every one opening a field no leaf address
-    # can name, and every handle surfacing as a root input (D-237, D-507), one
-    # refusal per entry, and the barrier throws before the alias pass, which
-    # would otherwise look up an address placement never made.
+    # Placement collects every refusal (§13.1), and the barrier throws before the
+    # alias pass, which would look up an address placement never made. It runs
+    # after the structure step, so a failure carries the faces (§13.9, D-519).
     diags = Diagnostic[]
     function place!(path, site::Symbol, name, ::Type{P}) where {P}
-        refused_site = unstorable_position(P)
-        if refused_site !== nothing
-            position, refused_type = refused_site
+        refused = refused_position(P)
+        if refused !== nothing
+            cause, position, _ = refused
             push!(diags, IllegalPortType(path = path, site = site, name = name, declared = P,
-                                         reason = ismutabletype(refused_type) ? :mutable : :primitive,
-                                         position = position))
+                                         reason = cause, position = position))
             return false
         end
         # A leaf address names every field the walk opens (§8.2, §14.4, D-511).
@@ -439,33 +435,26 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
     root_consumers = Dict{Symbol,Vector{Any}}(face => Any[] for face in structure.root_inputs)
     for (ci, entry) in enumerate(structure.components),
         (consumer_face, input_type) in pairs(keyed_ins(decls[ci]))
+        refused = _entry_refusal(:face, input_type)
+        if refused !== nothing
+            cause, position, _ = refused
+            push!(diags, IllegalPortType(path = entry.path, site = :face, name = consumer_face,
+                                         declared = input_type, reason = cause,
+                                         position = position))
+        end
         producer_path, root_face = terminal_producer(structure, (entry.path, consumer_face))
         isempty(producer_path) && push!(root_consumers[root_face], input_type)
     end
     for (i, face) in enumerate(structure.root_inputs)
         cell_type = _root_input_cell(structure, root_consumers[face], i, T)
+        # A refused `cell_type` is its concrete consumers' declaration, which
+        # each consumer's face has named above (D-519).
+        refused_position(cell_type) === nothing || continue
         # A request is the model's, never an operator's (§12.1, §13.5, D-316),
-        # so a root input carrying a `StopFlag` anywhere is refused. A
-        # `cell_type` the walk cannot store is left to `place!`'s own arm, as in
-        # the check below.
-        if unstorable_position(cell_type) === nothing && StopFlag in leaf_types(cell_type)
+        # so a root input carrying a `StopFlag` anywhere is refused.
+        if StopFlag in leaf_types(cell_type)
             push!(diags, IllegalPortType(path = "", site = :root_input, name = face,
                                          declared = cell_type, reason = :stop_flag_at_root))
-            continue
-        end
-        # An opaque leaf at a root input, a handle or a `Symbol`, has no
-        # synthesis and no producer (D-237, D-243), so it is refused here, ahead
-        # of `probe_value`. A `Real` that is not isbits is an opaque leaf too,
-        # refused though its `zero` would value it (D-513). Every other leaf is
-        # an isbits real or an enum, which has a synthesis (§9.3). A function
-        # type is the one opaque leaf a walked type holds, so the refusal
-        # carries the leaf's position (D-507). A `cell_type` the walk cannot
-        # store is left to `place!`'s own arm below, whatever its leaves.
-        handle_site = unstorable_position(cell_type) === nothing ? opaque_position(cell_type) : nothing
-        if handle_site !== nothing
-            push!(diags, IllegalPortType(path = "", site = :root_input, name = face,
-                                         declared = cell_type, reason = :handle_at_root,
-                                         position = first(handle_site)))
             continue
         end
         place!("", :root_input, face, cell_type) || continue
@@ -982,15 +971,16 @@ end
 # The offending leaf, for the walk clause's message. For a concrete entry the
 # bound clause at `Float64` is exact (`V_F === P_F`, D-238), so the two leaf
 # lists align position for position. A walk failure at the marker is a `Marker`
-# in `V_M` where `P_M` has `Float64`, or an opaque leaf the producer walks and
-# the entry pins (`OffsetField{Marker}` against `OffsetField{Float64}`), which is
-# one leaf with no scalar pair, so the first differing leaf names it. Where no
-# leaf differs, the declarations part only where no leaf sits, as in a `Ptr` or
-# a leafless struct whose parameter the marker retyped. Nothing walks there, and
-# the result is `nothing`: placement refuses the port as unstorable or leafless
-# (§8.2, D-507). Failing path only.
+# in `V_M` where `P_M` has `Float64`, or a `Real` leaf whose own parameter the
+# producer walks and the entry pins, which the first differing leaf names.
+# Where no leaf differs, the declarations part only where no leaf sits, as in a
+# `Ptr` or a leafless struct whose parameter the marker retyped. Nothing walks
+# there, and the result is `nothing`: placement refuses the port as not isbits
+# or leafless (§8.2, D-507, D-518). Failing path only.
 function _walking_leaf(::Type{P}, ::Type{V}) where {P,V}
     isconcretetype(P) || return nothing, P, V     # decided on the whole declaration
+    # The leaf walk cannot enter a type placement refuses, so placement names it.
+    refused_position(P) === nothing && refused_position(V) === nothing || return nothing
     entry_leaves, producer_leaves = leaf_types(P), leaf_types(V)
     offending = findfirst(k -> entry_leaves[k] === Float64 && producer_leaves[k] === Marker,
                           eachindex(entry_leaves))
@@ -1475,6 +1465,11 @@ readers being user values, so reaching here is an internal assertion firing.
         "and against another's buffer set they would read and write the wrong slot in " *
         "silence; one product is compiled per activation (§9.2)"))
 
+# Design: §9.7, D-518.
+initial_blocks(sizes::Vector{Pair{DataType,Int}}) =
+    NamedTuple{tuple((_cell_key(L) for (L, _) in sizes)...)}(
+        tuple((L <: Enum ? fill(first(instances(L)), n) : zeros(L, n) for (L, n) in sizes)...))
+
 # `algorithm` takes no default: it is trajectory-determining (§12.7), so a
 # scratch executor silently built on `RK4()` against a `Heun()` deployment would
 # give a wrong answer with no diagnostic. Every caller passes the deployment's
@@ -1497,11 +1492,7 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
     mstores = _mstores(structure)
     workspaces = _workspaces(structure, T)
 
-    # A real leaf's block starts at zero. An opaque leaf's starts unfilled, a
-    # `Real` that is not isbits among them, so its type needs no `zero` (D-513).
-    table = SignalTable(NamedTuple{tuple((_cell_key(L) for (L, _) in layout.sizes)...)}(
-        tuple((L <: Real && !_opaque(L) ? zeros(L, n) : Vector{L}(undef, n)
-               for (L, n) in layout.sizes)...)))
+    table = SignalTable(initial_blocks(layout.sizes))
 
     x_offs = [first(r) - 1 for r in layout.xblocks]
     n_x = sum(length, layout.xblocks; init = 0)
@@ -1528,10 +1519,7 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
     # A cell holds what the build probe populated until a sweep first writes it
     # (§9.3): this is the table's pre-`init!` content, and a frozen
     # component's pinned cells keep this seed until `init!` or a service
-    # establishes them (§9.4, D-481). It is
-    # also what leaves no handle cell unassigned: an opaque-leaf buffer starts
-    # `undef`, every handle port is a component product this seed writes, and a
-    # handle at a root input is refused at layout (D-237).
+    # establishes them (§9.4, D-481).
     for (ci, entry) in enumerate(components)
         isempty(act.products[ci]) ||
             scatter_group!(table, addr_group(entry.path, keys(act.products[ci])),

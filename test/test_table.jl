@@ -89,7 +89,7 @@ function table_discrete_cells()
         # own store, and no store mirrors another.
         @test isempty(sim.model.exec.xbuf)
         @test state(sim, "counter") === (n = 0,)
-        @test modes(sim, "moded") === (phase = :idle,)
+        @test modes(sim, "moded") === (phase = IDLE,)
 
         # `Int` and `Bool` cells force their own blocks, first exercised here.
         # The field names are the eltypes' fully-qualified spellings
@@ -144,7 +144,7 @@ function table_read_refusals()
         # A component with no store of the kind reads `nothing`, never a `MethodError`.
         @test modes(sim, "counter") === nothing
         @test state(sim, "moded") === nothing
-        @test modes(sim, "moded") === (phase = :idle,)
+        @test modes(sim, "moded") === (phase = IDLE,)
     end
 end
 
@@ -307,67 +307,54 @@ function table_successor_type()
     end
 end
 
-# D-237's opaque leaf in the table: a handle type is its own leaf eltype, so it
-# gets one homogeneous vector beside the numeric ones, and the gather and
-# the scatter are one load and one store of the whole struct.
-# An immutable `Real` over heap data with no `zero` method, an opaque leaf (D-513).
-struct HeapReal <: Real
-    digits::Vector{Float64}
-end
+# The table holds isbits values alone (§4.1, §9.7, D-518): bulk data lives on
+# the instance of each consumer, and an enum's block starts at its first
+# instance, so no block starts uninitialized.
+function table_bits_only()
+    @testset "bulk data lives on the instance of each consumer, and the table holds numbers alone (§4.4, §9.7, D-518)" begin
+        grid = height_field()
+        sim = Simulation(grid_model(grid); Δt_frame = 1//10, Δt_base = 1//10)
+        @test Set(keys(sim.model.exec.table.blocks)) == Set([_cell_key(Float64)])
 
-function table_opaque_leaf()
-    @testset "a handle type has its own block (§9.7, D-237)" begin
-        sim = Simulation(handle_model(); Δt_frame = 1//10, Δt_base = 1//10)
-        @test Set(keys(sim.model.exec.table.blocks)) ==
-              Set([_cell_key(Float64), _cell_key(HeightField)])
+        # The build copies no instance: both consumers hold the one grid the
+        # function that builds the tree loaded.
+        held = [entry.instance.terrain for entry in sim.model.deployment.build.structure.components
+                if entry.instance isa Query]
+        @test length(held) == 2 && all(field -> field === grid && field.z === grid.z, held)
 
+        # Each joins the varying datum it receives with the grid it holds.
         init!(sim)
-        @test signal(sim, "src", :terrain) isa HeightField
-        @test signal(sim, "q", :h) == 3.0
+        @test signal(sim, "src", :terrain) === OffsetField(1.0, 0.5)
+        @test signal(sim, "left", :h) == signal(sim, "right", :h) == 1.0 + 1.0 + 2
 
-        # The cell hands out the one reference: the bulk data is shared, never
-        # rebuilt, which is what makes the handle a handle.
-        @test signal(sim, "src", :terrain).z === signal(sim, "src", :terrain).z
-
-        # A `Real` that is not isbits is an opaque leaf, so its block starts
-        # unfilled and its type needs no `zero` (D-513).
-        @test failure(() -> zero(HeapReal)) isa MethodError
-        for value in (HeapReal([1.5]), big"1.5", big(1) // 3)
-            heap_sim = Simulation(Group((; k = Constant(value))); Δt_frame = 1//10)
-            @test _cell_key(typeof(value)) in keys(heap_sim.model.exec.table.blocks)
-            init!(heap_sim)
-            run!(heap_sim; t_end = 0.2)
-            @test signal(heap_sim, "k", :y) === value
-        end
-
-        # The handle's declaration carries no `T`, so its cell is the same type
-        # at every activation while the numeric ports follow the scalar.
-        dual_model = Model(build(handle_model()), D8; Δt_frame = 1//10, Δt_base = 1//10)
+        # The datum follows the scalar, and the grid is read as loaded, so the
+        # consumer's output carries the datum's partials.
+        dual_model = Model(build(grid_model(grid)), D8; Δt_frame = 1//10, Δt_base = 1//10)
         init!(dual_model)
-        @test _cell_key(HeightField) in keys(dual_model.exec.table.blocks)
-        @test signal(dual_model, "src", :terrain) isa HeightField
-        @test signal(dual_model, "q", :h) isa D8
+        @test signal(dual_model, "src", :terrain) isa OffsetField{D8}
+        @test signal(dual_model, "left", :h) isa D8
 
-        # One load and one store: the sweep that gathers and scatters a handle
-        # allocates nothing (§9.7's canary, `test_executor.jl`).
+        # The sweeps allocate nothing, the stage that wraps the grid included.
         bodies_allocate_nothing(sim)
 
-        # The log and the trace: a snapshot copies the block whole, so the
-        # handle cell is one struct copy sharing the bulk reference (§9.7).
+        # A replay of the trace reproduces the consumer's output, the grid read
+        # off the instances the twin holds.
         run!(sim; t_end = 0.5)
-        @test signal(latest(sim), "src", :terrain) isa HeightField
         trc = trace(sim)
-        twin = Simulation(handle_model(); Δt_frame = 1//10, Δt_base = 1//10)
+        twin = Simulation(grid_model(grid); Δt_frame = 1//10, Δt_base = 1//10)
         init!(twin)
         replay!(twin, trc)
-        @test signal(twin, "q", :h) == 3.0
+        @test signal(twin, "left", :h) == signal(sim, "left", :h)
+    end
 
-        # The abstract entry admits the handle by the bound clause (D-236).
-        abstract_model = Group((; src = Terrain(), q = AbstractTerrainQuery());
-                               local_wires = ("src/terrain" => "q/terrain",))
-        abstract_sim = Simulation(abstract_model; Δt_frame = 1//10, Δt_base = 1//10)
-        init!(abstract_sim)
-        @test signal(abstract_sim, "q", :h) == 3.0
+    @testset "a real's block starts at zero and an enum's at its first instance (§9.7, D-518)" begin
+        # `Gear` numbers its instances from 1, so a zeroed block would hold no
+        # instance at all.
+        @test Int(first(instances(Gear))) == 1
+        blocks = initial_blocks([Float64 => 2, Gear => 3, Int => 1, StopFlag => 2])
+        @test blocks[_cell_key(Float64)] == [0.0, 0.0] && blocks[_cell_key(Int)] == [0]
+        @test blocks[_cell_key(Gear)] == [up, up, up]
+        @test blocks[_cell_key(StopFlag)] == [NO_STOP, NO_STOP]
     end
 end
 
@@ -381,5 +368,5 @@ function test_table()
     table_wide_capture()
     table_shared_bodies()
     table_successor_type()
-    table_opaque_leaf()
+    table_bits_only()
 end

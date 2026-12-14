@@ -3,7 +3,7 @@
 
 # --- the constant (§13.7, D-312) -----------------------------------------------
 
-# Design: §11.3, §13.7, D-437.
+# Design: §4.3, §11.3, §13.7, D-437, D-518.
 # A constant is never seeded, which is why it carries zero partials.
 """
     Constant(value) -> Constant
@@ -22,6 +22,9 @@ partials, accepts it as a value that never carries partials.
 
 The value is a field, not an overridable default. A source set from outside is a
 [root input](@ref g-root-input).
+
+The value is isbits, as every port value is. The build refuses a value that is
+not, such as an array or a `Symbol`, as `IllegalPortType`.
 
 See also [`Source`](@ref), [`Step`](@ref).
 """

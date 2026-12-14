@@ -597,17 +597,23 @@ function build_wire_clauses()
         @test d isa WalkingFaceAtFrozenEntry && d.leaf == "p[1]"
         @test d.declared === Float64 && d.observed === Marker
 
-        # A walking handle into a pinned handle entry: the opaque leaf is one leaf
-        # with no scalar pair, and it is named with both whole types.
+        # A `Real` of the author's own is one leaf whose parameter walks, so no
+        # `Float64` leaf meets the marker: the first differing leaf names it.
+        d = only(diagnostics(failure(() -> build(emitted_to(WalkedAngle{Float64},
+                                                            Pinned{WalkedAngle{Float64}})))))
+        @test d isa WalkingFaceAtFrozenEntry && d.path == "b" && d.leaf == ""
+        @test d.declared === WalkedAngle{Float64} && d.observed === WalkedAngle{Marker}
+
+        # A walking field into a pinned field entry: the walk opens the field as
+        # any struct, so the leaf is named as any struct's is (D-518).
         err = failure(() -> build(Group((; src = OffsetAtT(), q = PinnedOffsetQuery());
                                         local_wires = ("src/terrain" => "q/terrain",))))
         d = only(diagnostics(err))
         @test d isa WalkingFaceAtFrozenEntry && d.path == "q" && d.face === :terrain
-        @test d.leaf == "" && d.declared === OffsetField{Float64}
-        @test d.observed === OffsetField{Marker}
+        @test d.leaf == "h0" && d.declared === Float64 && d.observed === Marker
 
-        # The other direction is admitted (D-264): a frozen handle, from a `Pinned`
-        # producer or a discrete one, arrives at a tolerant handle entry as the
+        # The other direction is admitted: a frozen field, from a `Pinned`
+        # producer or a discrete one, arrives at a tolerant field entry as the
         # producer's cell, and the consumer's own arithmetic promotes what it reads.
         for src in (PinnedOffsetSource(), DiscreteOffsetSource())
             frozen_build = build(offset_model(src))
@@ -675,14 +681,12 @@ function build_wire_clauses()
     end
 end
 
-# --- the port type the walk cannot lay out (§4.3, §4.4, D-237) ----------------
-# `IllegalPortType`'s other two arms, both raised by `cell_layout`: a mutable
-# type anywhere the walk visits, and a handle-typed face surfacing as a root
-# input, which has no producer and no synthesis. The fixtures are in
-# `fixtures.jl`, shared with `test_table.jl`.
+# --- the port type the walk cannot lay out (§4.3, §4.4, D-518) ----------------
+# `IllegalPortType`'s causes, raised by `cell_layout`: a type anywhere the walk
+# visits that is not isbits or not admitted, at a port or at a root input. The
+# fixtures are in `fixtures.jl`, shared with `test_table.jl`.
 
-# The synthesis chain (§9.3, D-501), reached by a root input past the handle
-# check. `NoDefault` is a struct with no method, a miss though its fields have
+# The synthesis chain (§9.3, D-501), reached by a root input past placement. `NoDefault` is a struct with no method, a miss though its fields have
 # values; `Positive` is a miss too, its constructor never called; `WithProbe`
 # states its value by the method the message names.
 struct NoDefault{T}
@@ -836,27 +840,33 @@ emitted(::Type{CharTag}) = CharTag(1.0, 'a')
 # the marker differ while no leaf does (§8.2).
 struct LeaflessTag{T} end
 
-# A callable struct, a function type, beside a walked `Float64` in a tuple and
-# in a struct port: one opaque leaf at every activation (§4.3, D-507).
-# `ScalesInput` integrates what the callable returns, so linearization reads it.
-# A `UnionAll`, as `Probed`.
+# A callable struct that subtypes `Function`, a function type the walk refuses
+# wherever it sits, beside one that does not, an ordinary struct whose
+# parameters walk (§4.3, D-518). Each sits beside a walked `Float64` in a tuple
+# and in a struct port. `ScalesInput` integrates what the callable returns, so
+# linearization reads it. A `UnionAll`, as `Probed`.
 struct Scaler <: Function
     k::Float64
 end
 (scaler::Scaler)(x) = scaler.k * x
+struct Law{T}
+    k::T
+end
+(law::Law)(x) = law.k * x
 struct ScalerHolder{F,T}
     f::F
     v::T
 end
 emitted(::Type{Tuple{Scaler,Float64}}) = (Scaler(2.0), 1.0)
-emitted(::Type{ScalerHolder{Scaler,Float64}}) = ScalerHolder(Scaler(2.0), 1.0)
+emitted(::Type{Tuple{Law{Float64},Float64}}) = (Law(2.0), 1.0)
+emitted(::Type{ScalerHolder{Law{Float64},Float64}}) = ScalerHolder(Law(2.0), 1.0)
 struct ScalesInput{P} <: AbstractComponent end
 x_init(::ScalesInput) = (x = 0.0,)
 u_types(::ScalesInput{P}) where {P} = (q = P,)
 y_types(::ScalesInput) = (s = Float64,)
 y_state(::ScalesInput, (; x)) = (s = x.x,)
 x_deriv(::ScalesInput, (; x, u)) = (x = scaled(u.q) - x.x,)
-scaled((scaler, v)::Tuple) = scaler(v)
+scaled((law, v)::Tuple) = law(v)
 scaled(holder::ScalerHolder) = holder.f(holder.v)
 
 # Any type `P` as a `Pinned` entry, which keeps the input at its declared type.
@@ -867,13 +877,13 @@ u_types(::PinnedProbed{P}) where {P} = (q = Pinned{P},)
 y_types(::PinnedProbed) = (s = Float64,)
 y_feedthrough(::PinnedProbed, _) = (s = 1.0,)
 
-# A static array over mutable storage, immutable itself: one opaque leaf whose
+# A static array over mutable storage, immutable itself but not isbits, whose
 # scalar parameter its storage's bound couples to a pinned one (§4.3, §8.2,
-# D-507).
+# D-507, D-518).
 const SizedPair = SizedVector{2,Float64,Vector{Float64}}
-# A field handle whose storage parameter its bound couples to its scalar one,
-# and an isbits struct whose bound refuses every scalar but a float: neither
-# walks to a `Dual` (§8.2).
+# A struct over a `Vector` whose storage parameter its bound couples to its
+# scalar one, and an isbits struct whose bound refuses every scalar but a
+# float: neither walks to a `Dual` (§8.2).
 abstract type AbstractBoundTable{T} end
 struct BoundTable{T,A<:AbstractVector{T}} <: AbstractBoundTable{T}
     data::A
@@ -889,6 +899,23 @@ struct FloatBoundPair{T<:AbstractFloat} <: FieldVector{2,T}
 end
 probe_value(::Type{FloatBoundPair{Float64}}) = FloatBoundPair(0.0, 0.0)
 
+# An optional value carried as a `Union` field, where a flag beside the value
+# belongs (§4.3, D-518).
+struct MaybeReading
+    valid::Bool
+    v::Union{Nothing,Float64}
+end
+# The same, parametric, so the walk clause meets it at the marker.
+struct MaybeOffset{T}
+    h0::T
+    v::Union{Nothing,T}
+end
+# A `Real` of the author's own, one leaf stored whole, whose parameter the walk
+# retypes (§8.2, D-507).
+struct WalkedAngle{T<:Real} <: Real
+    v::T
+end
+
 # A producer of any `P`, its value at `Float64` stated per type, and a discrete
 # consumer. `UnionAll`s, as `Probed`.
 emitted(::Type{SizedPair}) = SizedPair([1.0, 2.0])
@@ -896,6 +923,13 @@ emitted(::Type{BoundTable{Float64,Vector{Float64}}}) = BoundTable{Float64,Vector
 emitted(::Type{FloatBound{Float64}}) = FloatBound(0.5)
 emitted(::Type{BigFloat}) = big"1.5"
 emitted(::Type{Rational{BigInt}}) = big(1) // 3
+emitted(::Type{Real}) = 1.0
+emitted(::Type{Union{Nothing,Float64}}) = 1.0
+emitted(::Type{MaybeReading}) = MaybeReading(true, 1.0)
+emitted(::Type{MaybeOffset{Float64}}) = MaybeOffset(1.0, nothing)
+emitted(::Type{WalkedAngle{Float64}}) = WalkedAngle(1.0)
+emitted(::Type{Scaler}) = Scaler(2.0)
+emitted(::Type{Chain}) = Chain()
 emitted(::Type{Pinned{P}}) where {P} = emitted(P)
 struct Emits{P} <: AbstractComponent end
 x_init(::Emits) = nothing
@@ -908,6 +942,8 @@ y_types(::DProbed) = (s = Float64,)
 y_feedthrough(::DProbed, _) = (s = 1.0,)
 # `P` produced by `a` and consumed as `C` by `b`.
 emitted_to(P, C = P) = Group((; a = Emits{P}(), b = Probed{C}()); local_wires = ("a/o" => "b/q",))
+# Each refusal of a failed build as its path, site, cause and position.
+refusal_sites(err) = Set((path(d), d.site, d.reason, d.position) for d in diagnostics(err))
 # One root input fed to `c` and `d`.
 cofed(c, d) = Group((; c = c, d = d); input_wires = ("in" => ("c/q", "d/q"),))
 
@@ -938,61 +974,127 @@ y_types(::NestedReader) = (stopped = Bool,)
 y_feedthrough(::NestedReader, (; u)) = (stopped = u.status.flag === STOP_REQUESTED,)
 
 function build_port_type_refusals()
-    @testset "a mutable port, a handle at root and a misplaced stop request are refused (§4.4, §13.5, D-237, D-316, D-513)" begin
+    @testset "a port type or input entry that is not isbits is refused at placement by its cause, with its position (§4.3, §8.2, D-518, D-519)" begin
+        # `:mutable`, the port type itself at a port and at an input entry fed by
+        # a root input, and bulk data at its storage. The entry names it at its
+        # own face, and the root input adds no second refusal (D-519).
         d = only(diagnostics(failure(() -> build(Group((; c = MutableSource()))))))
         @test d isa IllegalPortType
         @test d.site === :port && d.reason === :mutable && d.name === :c
         @test d.declared === Cache && d.position == ""      # the port type itself
-
-        # A handle at a root input is refused ahead of `probe_value`, so the
-        # surfacing this replaces — a raw `MethodError` from `HeightField()` —
-        # is gone.
-        err = failure(() -> build(Group((; q = Query()); input_wires = ("terrain" => "q/terrain",))))
-        @test err isa DiagnosticError
+        err = failure(() -> build(Group((; e = MatrixEntry()); input_wires = ("m" => "e/m",))))
         d = only(diagnostics(err))
-        @test d isa IllegalPortType
-        @test d.site === :root_input && d.reason === :handle_at_root
-        @test d.name === :terrain && d.declared === HeightField && d.position == ""
-        # A function type is the one opaque leaf a walked type can hold, so the
-        # refusal names where it sits (D-507).
+        @test d isa IllegalPortType && d.site === :face && path(d) == "e" && d.name === :m
+        @test d.reason === :mutable && d.position == "" && d.declared === Matrix{Float64}
+        d = only(diagnostics(failure(() -> build(fed(Probed{HeightField}(), :q)))))
+        @test d.site === :face && d.reason === :mutable && d.position == "z"
+        @test d.declared === HeightField
+
+        # `:function`, a closure's type or a callable that subtypes `Function`,
+        # wherever it sits, at a port and at an entry. It comes ahead of
+        # `:mutable`, so a mutable callable is named as a function type.
+        @test refusal_sites(failure(() -> build(emitted_to(Tuple{Scaler,Float64})))) ==
+              Set([("a", :port, :function, "[1]"), ("b", :face, :function, "[1]")])
         for (P, position) in ((@NamedTuple{x::Float64, gain::ScalerHolder{Scaler,Float64}}, "gain.f"),
-                              (Tuple{Float64,Scaler}, "[2]"))
+                              (Tuple{Float64,Scaler}, "[2]"), (MutableScaler, ""))
             d = only(diagnostics(failure(() -> build(fed(Probed{P}(), :q)))))
-            @test d isa IllegalPortType && d.site === :root_input && d.reason === :handle_at_root
+            @test d isa IllegalPortType && d.site === :face && d.reason === :function
             @test d.declared === P && d.position == position
         end
-        @test path(d) == ""                                 # the face's own path is the root's
+        closure = let k = 2.0; x -> k * x end
+        d = only(diagnostics(failure(() -> build(single(Constant(closure))))))
+        @test d.site === :port && d.reason === :function && d.declared === typeof(closure)
 
-        # An immutable `Real` that is not isbits is an opaque leaf: refused at a
-        # root input, though `zero` would value it, and carried by a wire (D-513).
-        for heap_real in (BigFloat, Rational{BigInt})
+        # `:symbol`, at a port and at an entry, nested too; an enum is the label
+        # that replaces it.
+        d = only(diagnostics(failure(() -> build(single(PhaseSelector())))))
+        @test d.site === :port && d.reason === :symbol && d.name === :phase && d.position == ""
+        d = only(diagnostics(failure(() -> build(fed(PhaseReader(), "phase")))))
+        @test d.site === :face && d.reason === :symbol && d.declared === Symbol
+        d = only(diagnostics(failure(() -> build(single(Constant((1.0, :a)))))))
+        @test d.reason === :symbol && d.position == "[2]"
+
+        # `:big_real`, a `Real` that is not isbits, at a port and at an entry,
+        # though `zero` would value it. It comes ahead of `:mutable`, so a
+        # `BigInt` is named as a `Real`.
+        for heap_real in (BigFloat, Rational{BigInt}, BigInt)
             d = only(diagnostics(failure(() -> build(fed(Probed{heap_real}(), :q)))))
-            @test d isa IllegalPortType && d.site === :root_input
-            @test d.reason === :handle_at_root && d.declared === heap_real
-            @test build(emitted_to(heap_real)) isa Build
+            @test d isa IllegalPortType && d.site === :face
+            @test d.reason === :big_real && d.declared === heap_real && d.position == ""
+        end
+        for heap_real in (BigFloat, Rational{BigInt})
+            @test refusal_sites(failure(() -> build(emitted_to(heap_real)))) ==
+                  Set([("a", :port, :big_real, ""), ("b", :face, :big_real, "")])
         end
         # An isbits `Real` that is no `Float64` stays a real leaf at a root input.
         @test build(fed(Probed{Rational{Int}}(), :q)) isa Build
 
-        # A mutable root type is a mutable type first, not a handle: its leaves
-        # are not all `Real`, and the reason must still be `:mutable`.
-        err = failure(() -> build(Group((; e = MatrixEntry()); input_wires = ("m" => "e/m",))))
-        d = only(diagnostics(err))
-        @test d isa IllegalPortType && d.site === :root_input
-        @test d.reason === :mutable && d.position == "" && d.declared === Matrix{Float64}
-        # So is a mutable callable, though a function type is an opaque leaf (D-507).
-        d = only(diagnostics(failure(() -> build(fed(Probed{MutableScaler}(), :q)))))
-        @test d isa IllegalPortType && d.site === :root_input
-        @test d.reason === :mutable && d.position == "" && d.declared === MutableScaler
+        # `:not_concrete`, an optional field, and an output declared abstract or
+        # as a `Union`, which a cell has no one type for.
+        @test refusal_sites(failure(() -> build(emitted_to(MaybeReading)))) ==
+              Set([("a", :port, :not_concrete, "v"), ("b", :face, :not_concrete, "v")])
+        d = only(diagnostics(failure(() -> build(fed(Probed{MaybeReading}(), :q)))))
+        @test d.site === :face && d.reason === :not_concrete && d.position == "v"
+        for P in (Real, Union{Nothing,Float64})
+            d = only(diagnostics(failure(() -> build(Group((; a = Emits{P}()))))))
+            @test d.site === :port && d.reason === :not_concrete && d.position == "" && d.declared === P
+        end
+        # Walked into a pinned entry, the walk clause leaves the type to placement,
+        # which names the cause, rather than walking a field it cannot enter.
+        @test refusal_sites(failure(() -> build(emitted_to(MaybeOffset{Float64},
+                                                           Pinned{MaybeOffset{Float64}})))) ==
+              Set([("a", :port, :not_concrete, "v"), ("b", :face, :not_concrete, "v")])
 
-        # Placement collects, so one model reports both and throws once.
-        err = failure(() -> build(Group((; c = MutableSource(), q = Query());
-                                        input_wires = ("terrain" => "q/terrain",))))
+        # `:recursive`, tested last: a struct that holds its own type, at a port, a
+        # wired entry and a root input's entry, named where it recurs, with no
+        # stack overflow (D-519).
+        @test refusal_sites(failure(() -> build(emitted_to(Chain)))) ==
+              Set([("a", :port, :recursive, "next"), ("b", :face, :recursive, "next")])
+        d = only(diagnostics(failure(() -> build(fed(Probed{Looped}(), :q)))))
+        @test d.site === :face && d.reason === :recursive && d.position == "w.inner"
+
+        # A root input of any legal port type is admitted: a struct of reals and
+        # an enum, and a parametric struct whose owner states its probe value,
+        # are each synthesized and placed (§9.3). A struct with no such method
+        # passes placement and asks its owner for one, a field and a callable
+        # struct alike.
+        for P in (@NamedTuple{x::Float64, g::Gear}, Tuple{Float64,Gear}, WithProbe{Float64})
+            @test build(fed(Probed{P}(), :q)) isa Build
+        end
+        for P in (OffsetField{Float64}, Tuple{Law{Float64},Float64})
+            d = only(diagnostics(failure(() -> build(fed(Probed{P}(), :q)))))
+            @test d isa MissingProbeValue && d.face === :in && d.reason === :no_method
+        end
+
+        # Placement collects, so one model reports every refusal and throws once.
+        err = failure(() -> build(Group((; c = MutableSource(), s = PhaseSelector(), q = PhaseReader());
+                                        input_wires = ("ph" => "q/phase",))))
         @test err isa DiagnosticError
-        diags = diagnostics(err)
-        @test length(diags) == 2 && all(d -> d isa IllegalPortType, diags)
-        @test Set(d.reason for d in diags) == Set([:mutable, :handle_at_root])
+        @test Set((d.site, d.reason) for d in diagnostics(err)) ==
+              Set([(:port, :mutable), (:port, :symbol), (:face, :symbol)])
+    end
 
+    @testset "every input entry answers to the causes at placement, wired or a root input, and an abstract one only as a function type (§8.2, §13.9, D-078, D-519)" begin
+        # Wired to a port of its own type, the entry is refused at its own face
+        # beside the port, after the structure step, so the failure carries the
+        # structure.
+        err = failure(() -> build(Group((; c = MutableSource(), r = Probed{Cache}());
+                                        local_wires = ("c/c" => "r/q",))))
+        @test refusal_sites(err) == Set([("c", :port, :mutable, ""), ("r", :face, :mutable, "")])
+        @test err.structure !== nothing
+        # Fanned out from a root input, each consumer's entry is named, and the
+        # root input adds no refusal of its own.
+        err = failure(() -> build(cofed(Probed{Matrix{Float64}}(), Probed{Matrix{Float64}}())))
+        @test refusal_sites(err) == Set([("c", :face, :mutable, ""), ("d", :face, :mutable, "")])
+        # An abstract entry is a bound a producer's concrete type meets: refused
+        # as a function type alone, so an abstract array entry builds.
+        err = failure(() -> build(emitted_to(Scaler, Function)))
+        @test refusal_sites(err) == Set([("a", :port, :function, ""), ("b", :face, :function, "")])
+        @test only(d for d in diagnostics(err) if d.site === :face).declared === Function
+        @test build(Group((; s = VecSource(), r = VecReader()); local_wires = ("s/v" => "r/v",))) isa Build
+    end
+
+    @testset "a stop request nested in another port type or at a root input is refused (§13.5, D-316)" begin
         # The roster is per port, so a `StopFlag` inside another port type is
         # refused, and a request at a root input would be an operator's.
         d = only(diagnostics(failure(() -> build(Group((; c = NestedRequest()))))))
@@ -1012,22 +1114,25 @@ function build_port_type_refusals()
         @test d.declared === @NamedTuple{flag::StopFlag, x::Float64}
     end
 
-    @testset "a static array over mutable storage is one opaque leaf whose parameters walk as a struct's do (§4.3, §8.2, D-237, D-506, D-507)" begin
-        # Unpinned, its storage's bound leaves no walked type: both ends of the
-        # wire are refused at the walk, a `Float64`-only build included.
+    @testset "a static array over mutable storage is refused at its storage, pinned or not (§4.3, §8.2, D-506, D-507, D-518, D-520)" begin
+        # Unpinned, its storage's bound leaves no walked type, and the walk's
+        # check defers to the cause: both ends of the wire are refused at their
+        # storage, a `Float64`-only build included.
         err = failure(() -> build(emitted_to(SizedPair)))
-        @test Set((path(d), d.site, d.name, d.reason, d.declared) for d in diagnostics(err)) ==
-              Set([("a", :port, :o, :scalar_bound, SizedPair), ("b", :face, :q, :scalar_bound, SizedPair)])
-        # `Pinned` on both ends builds at both activations, the cell as declared.
-        pinned_build = build(emitted_to(Pinned{SizedPair}); activations = (Float64, ProbeDual))
-        @test _port_type(activation(pinned_build, ProbeDual).layout.addr[("a", :o)]) === SizedPair
-        # A pinned root input is a handle at the root (D-237). No type walks from
-        # it, so each consumer's own entry names it as pinning, by declaration and
-        # by tier, in the carried structure (D-506).
+        @test Set((path(d), d.site, d.name, d.reason, d.position, d.declared) for d in diagnostics(err)) ==
+              Set([("a", :port, :o, :mutable, "data", SizedPair), ("b", :face, :q, :mutable, "data", SizedPair)])
+        # `Pinned` passes the walk, and placement refuses the port and the entry
+        # at its storage (D-519).
+        err = failure(() -> build(emitted_to(Pinned{SizedPair})))
+        @test refusal_sites(err) == Set([("a", :port, :mutable, "data"), ("b", :face, :mutable, "data")])
+        @test all(d -> d isa IllegalPortType && d.declared === SizedPair, diagnostics(err))
+        # A pinned root input is refused the same way, at its consumer's entry. No
+        # type walks from it, so each consumer's own entry names it as pinning, by
+        # declaration and by tier, in the carried structure (D-506).
         for (consumer, tier) in ((Probed{Pinned{SizedPair}}(), CONTINUOUS), (DProbed{SizedPair}(), DISCRETE))
             err = failure(() -> build(fed(consumer, :q)))
             d = only(diagnostics(err))
-            @test d isa IllegalPortType && d.reason === :handle_at_root && d.declared === SizedPair
+            @test d isa IllegalPortType && d.reason === :mutable && d.declared === SizedPair
             @test pinning_consumers(err.structure) == [[(path = "c", port = :q, tier = tier)]]
         end
     end
@@ -1036,10 +1141,11 @@ function build_port_type_refusals()
         both = (Float64, ProbeDual)
         table = BoundTable{Float64,Vector{Float64}}
         # Both ends of the wire, at the structure step, a `Float64`-only build
-        # included, since the wire pass retypes at the marker.
+        # included, since the wire pass retypes at the marker. Over a `Vector`,
+        # a cause refuses the type, and the refusal names it (D-520).
         err = failure(() -> build(emitted_to(table)))
-        @test Set((path(d), d.site, d.name, d.reason, d.declared) for d in diagnostics(err)) ==
-              Set([("a", :port, :o, :scalar_bound, table), ("b", :face, :q, :scalar_bound, table)])
+        @test Set((path(d), d.site, d.name, d.reason, d.position, d.declared) for d in diagnostics(err)) ==
+              Set([("a", :port, :o, :mutable, "data", table), ("b", :face, :q, :mutable, "data", table)])
         d = only(diagnostics(failure(() -> build(fed(Probed{FloatBound{Float64}}(), :q)))))
         @test d isa IllegalPortType && d.reason === :scalar_bound
         @test path(d) == "c" && d.site === :face && d.declared === FloatBound{Float64}
@@ -1047,8 +1153,13 @@ function build_port_type_refusals()
         d = only(diagnostics(failure(() -> build(fed(Probed{NoFeedthrough{FloatBound{Float64}}}(), :q)))))
         @test d.reason === :scalar_bound && d.declared === NoFeedthrough{FloatBound{Float64}}
         # `Pinned` on both ends builds at both activations, the cell as declared.
-        pinned_build = build(emitted_to(Pinned{table}); activations = both)
-        @test _port_type(activation(pinned_build, ProbeDual).layout.addr[("a", :o)]) === table
+        bound = FloatBound{Float64}
+        pinned_build = build(emitted_to(Pinned{bound}); activations = both)
+        @test _port_type(activation(pinned_build, ProbeDual).layout.addr[("a", :o)]) === bound
+        # Over a `Vector` the walk passes the pinned port, and placement refuses
+        # it and its entry at their storage (D-518, D-519).
+        @test refusal_sites(failure(() -> build(emitted_to(Pinned{table})))) ==
+              Set([("a", :port, :mutable, "data"), ("b", :face, :mutable, "data")])
         # A root input every consumer pins keeps its declared type at the
         # `Dual`, by declaration and by tier, and names its pinning consumer.
         for (model, tier) in ((fed(Probed{Pinned{FloatBound{Float64}}}(), :q), CONTINUOUS),
@@ -1063,7 +1174,7 @@ function build_port_type_refusals()
         @test d isa WalkingFaceAtFrozenEntry && path(d) == "b" && d.face === :q
         # The carried structure of a failed build reads as `show` reads it.
         err = failure(() -> build(fed(Probed{Pinned{table}}(), :q)))
-        @test only(diagnostics(err)).reason === :handle_at_root
+        @test only(diagnostics(err)).reason === :mutable
         @test length(only(pinning_consumers(err.structure))) == 1
     end
 
@@ -1071,7 +1182,7 @@ function build_port_type_refusals()
         both = (Float64, ProbeDual)
         pair, table = FloatBoundPair{Float64}, BoundTable{Float64,Vector{Float64}}
         # Pinned by declaration and by tier, at an abstract array entry and at
-        # the handle's own supertype, and a type with no scalar parameter, at
+        # the table's own supertype, and a type with no scalar parameter, at
         # nominal and at both activations.
         for (pinning, co_consumer, declared, observed) in (
                 (PinnedProbed{pair}(), Probed{AbstractVector{Float64}}(), AbstractVector{Marker}, pair),
@@ -1223,12 +1334,12 @@ function build_port_type_refusals()
     end
 
     @testset "a primitive type that is neither a real nor an enum is refused at placement with its position, spelled as a selector spells it (§4.3, §14.4, D-507)" begin
-        for (model, site, position) in ((emitted_to(CharTag), :port, "c"),
-                                        (fed(Probed{CharTag}(), :q), :root_input, "c"),
-                                        (fed(Probed{Tuple{Float64,Char}}(), :q), :root_input, "[2]"),
-                                        (fed(Probed{Tuple{Float64,Tuple{Int,Char}}}(), :q), :root_input, "[2][2]"))
-            d = only(diagnostics(failure(() -> build(model))))
-            @test d isa IllegalPortType && d.reason === :primitive && d.site === site
+        @test refusal_sites(failure(() -> build(emitted_to(CharTag)))) ==
+              Set([("a", :port, :primitive, "c"), ("b", :face, :primitive, "c")])
+        for (P, position) in ((CharTag, "c"), (Tuple{Float64,Char}, "[2]"),
+                              (Tuple{Float64,Tuple{Int,Char}}, "[2][2]"))
+            d = only(diagnostics(failure(() -> build(fed(Probed{P}(), :q)))))
+            @test d isa IllegalPortType && d.reason === :primitive && d.site === :face
             @test d.position == position
         end
     end
@@ -1236,45 +1347,47 @@ function build_port_type_refusals()
     @testset "a walking producer into a pinned entry where no leaf walks is placement's refusal, not the walk clause's (§8.2, D-507)" begin
         # The marker retypes `Ptr{Float64}` and `LeaflessTag{Float64}` though
         # neither holds a leaf, so the two declarations differ while nothing
-        # walks. Placement refuses the producer's port.
-        for (P, reason, position) in ((Ptr{Float64}, :primitive, ""),
-                                      (@NamedTuple{n::Int, p::Ptr{Float64}}, :primitive, "p"),
-                                      (LeaflessTag{Float64}, :no_leaves, nothing))
-            d = only(diagnostics(failure(() -> build(emitted_to(P, Pinned{P})))))
-            @test d isa IllegalPortType && d.reason === reason
-            @test path(d) == "a" && d.site === :port && d.position == position
+        # walks. Placement refuses the producer's port, and the entry by a cause
+        # (D-519); a leafless entry is no cause, so only the port names it.
+        for (P, sites) in ((Ptr{Float64}, Set([("a", :port, :primitive, ""), ("b", :face, :primitive, "")])),
+                           (@NamedTuple{n::Int, p::Ptr{Float64}},
+                            Set([("a", :port, :primitive, "p"), ("b", :face, :primitive, "p")])),
+                           (LeaflessTag{Float64}, Set([("a", :port, :no_leaves, nothing)])))
+            err = failure(() -> build(emitted_to(P, Pinned{P})))
+            @test all(d -> d isa IllegalPortType, diagnostics(err)) && refusal_sites(err) == sites
         end
     end
 
-    @testset "an opaque leaf is accepted by identity alone (D-237)" begin
-        # Built at `T`, the handle's cell follows the activation and the query
+    @testset "a struct built from literals is lifted at a `Dual` activation as any value is (§4.4, §9.5, D-518)" begin
+        # Built at `T`, the field's cell follows the activation and the query
         # carries partials.
         dual_model = Model(offset_model(OffsetAtT()), D8; Δt_frame = 1//10)
         init!(dual_model)
         @test signal(dual_model, "src", :terrain) isa OffsetField{D8}
         @test signal(dual_model, "q", :h) isa D8
 
-        # Built from a literal, the nominal build runs and the `Dual` activation
-        # is refused at the probe with both types named, where the tip before
-        # D-237's identity rule died in a raw `MethodError` from the embedding.
+        # Built from a literal, the field is lifted into its walked cell, where
+        # D-237's identity rule refused it at the probe: a store and a wire
+        # accept by one relation.
         model = offset_model(OffsetAtLiteral())
         sim = Simulation(model; Δt_frame = 1//10)
         init!(sim)
         @test signal(sim, "q", :h) == 2.0
-        d = only(diagnostics(failure(() -> Model(model, D8; Δt_frame = 1//10))))
-        @test d isa ConformanceFailure && d.reason === :field_type && d.field === :terrain
-        @test d.observed === OffsetField{Float64} && d.declared === OffsetField{D8}
+        dual_model = Model(model, D8; Δt_frame = 1//10)
+        init!(dual_model)
+        @test signal(dual_model, "src", :terrain) === OffsetField(D8(1.0), 0.5)
+        @test signal(dual_model, "q", :h) === D8(2.0)
     end
 
-    @testset "a function type beside a walked `Float64` is one opaque leaf at every activation and under linearization (§4.3, D-507)" begin
-        # The lift pairs each declared leaf with one of the value's, so a
-        # callable the value walk opened would hand its capture to the
-        # function's slot. The callable arrives whole and the `Float64` lifts.
-        for P in (Tuple{Scaler,Float64}, ScalerHolder{Scaler,Float64})
+    @testset "a callable struct that does not subtype `Function` is an ordinary struct, its parameters walked at every activation and under linearization (§4.3, D-518)" begin
+        # The lift pairs each declared leaf with one of the value's, so the
+        # callable's parameter takes the scalar beside the walked `Float64`.
+        for P in (Tuple{Law{Float64},Float64}, ScalerHolder{Law{Float64},Float64})
             model = Group((; a = Emits{P}(), b = ScalesInput{P}()); local_wires = ("a/o" => "b/q",))
             dual_build = build(model; activations = (Float64, ProbeDual))
             @test _port_type(activation(dual_build, ProbeDual).layout.addr[("a", :o)]) ===
                   retype(ProbeDual, P)
+            @test leaf_types(retype(ProbeDual, P)) == Type[ProbeDual, ProbeDual]
             sim = Simulation(model; Δt_frame = 1//10)
             init!(sim)
             lin = linearize(sim, taps(x = (x = get_state("b", :x),), y = (s = get_output("b", :s),)))
@@ -1626,7 +1739,7 @@ s_update(::BothStores, (; s)) = (n = s.n,)
 struct ModesOnDiscrete <: AbstractComponent   # `m_init` is continuous-only
 end
 s_init(::ModesOnDiscrete) = (n = 0,)
-m_init(::ModesOnDiscrete) = (phase = :idle,)
+m_init(::ModesOnDiscrete) = (phase = IDLE,)
 y_types(::ModesOnDiscrete) = (a = Int,)
 y_state(::ModesOnDiscrete, (; s)) = (a = s.n,)
 s_update(::ModesOnDiscrete, (; s)) = (n = s.n,)
@@ -1745,7 +1858,8 @@ y_state(::EmptyNoOutputs, (; t)) = (;)
 
 # --- enum- and Symbol-valued ports (§4.1, §4.3, §8.2, §9.3) --------------------
 # The fixtures are in `fixtures.jl`: a discrete producer, a consumer and a
-# public mode for each of the two label types.
+# public mode for each of the two label types, the `Symbol` ones refused
+# (D-518).
 
 function build_label_ports()
     @testset "an enum port is one pinned leaf of its own eltype (§4.1, §8.2)" begin
@@ -1793,27 +1907,18 @@ function build_label_ports()
         @test signal(dual_model, "c", :gear) === up
     end
 
-    @testset "a Symbol port is one opaque leaf, with no synthesis at a root (§4.3, §8.2, D-243)" begin
+    @testset "a `Symbol` label is refused at a port and in a store, where an enum is the label (§4.3, §7.3, D-518)" begin
+        # Wired, the producer's port and the consumer's entry are each refused at
+        # placement (D-519).
         model = Group((; sel = PhaseSelector(), rd = PhaseReader());
                       local_wires = ("sel/phase" => "rd/phase",))
-        sim = Simulation(build(model); Δt_frame = 1//10, Δt_base = 1//10)
-        init!(sim, set())
-        @test signal(sim, "sel", :phase) === :idle && !signal(sim, "rd", :armed)
-        run!(sim; t_end = 0.1)
-        @test signal(sim, "sel", :phase) === :armed && signal(sim, "rd", :armed)
+        @test refusal_sites(failure(() -> build(model))) ==
+              Set([("sel", :port, :symbol, ""), ("rd", :face, :symbol, "")])
 
-        # The mode label is returned (§11.2's remedy on the idiomatic label).
-        mode_build = build(single(PhaseMode()))
-        ci = index_of(mode_build.structure, "c")
-        @test activation(mode_build, Float64).products[ci][
-                  Tuple(mode_build.outputs.components[ci].stage1)] ===
-              (phase = :idle, y = 0.0)
-
-        # At a root input the leaf has no synthesis, so the refusal is the
-        # opaque leaf's, ahead of `probe_value`.
-        d = only(diagnostics(failure(() -> build(fed(PhaseReader(), "phase")))))
-        @test d isa IllegalPortType && d.site === :root_input
-        @test d.reason === :handle_at_root && d.declared === Symbol
+        # A `Symbol` mode is refused as a store field before placement reads
+        # the port that would publish it (§11.2's remedy takes an enum).
+        d = only(diagnostics(failure(() -> build(single(PhaseMode())))))
+        @test d isa IllegalStoreField && d.store === :m_init && d.name === :phase && d.declared === Symbol
     end
 end
 
@@ -2044,18 +2149,27 @@ x_init(::TupleModes) = (gear_count = 3,)     # `IllegalStateLeaf`, were it read
 m_init(::TupleModes) = (;)
 x_deriv(::TupleModes, (; x)) = (gear_count = 0,)
 
-struct LabelInStore <: AbstractComponent end   # a `String` in `s_init` (D-231)
-s_init(::LabelInStore) = (n = 0, phase = :armed, label = "armed")
+struct LabelInStore <: AbstractComponent end   # a `String` and a `Symbol` in `s_init` (D-231, D-518)
+s_init(::LabelInStore) = (n = 0, gear = up, phase = :armed, label = "armed")
 y_types(::LabelInStore) = (a = Int,)
 y_state(::LabelInStore, (; s)) = (a = s.n,)
-s_update(::LabelInStore, (; s)) = (n = s.n, phase = s.phase, label = s.label)
+s_update(::LabelInStore, (; s)) = (n = s.n, gear = s.gear, phase = s.phase, label = s.label)
 
-struct LabelInModes <: AbstractComponent end   # a `String` in `m_init`
+struct LabelInModes <: AbstractComponent end   # a `String` and a `Symbol` in `m_init`
 x_init(::LabelInModes) = (q = 1.0,)
-m_init(::LabelInModes) = (phase = :idle, label = "x")
+m_init(::LabelInModes) = (gear = up, phase = :idle, label = "x")
 y_types(::LabelInModes) = (a = Float64,)
 y_state(::LabelInModes, (; x)) = (a = x.q,)
 x_deriv(::LabelInModes, (; x)) = (q = 0.0,)
+
+# What `isbits` admits and a port refuses, and a struct that holds itself, in
+# `s_init` beside an enum that passes (D-519).
+struct CauseInStore <: AbstractComponent end
+s_init(::CauseInStore) = (n = 0, gear = up, key = 'a', law = let k = 2.0; x -> k * x end,
+                          tag = CharTagged(1.0, 'b'), link = Chain())
+y_types(::CauseInStore) = (a = Int,)
+y_state(::CauseInStore, (; s)) = (a = s.n,)
+s_update(::CauseInStore, (; s)) = s
 
 # `x_init` fields outside §7.1's closed vocabulary, one per arm. `UnitVec` is
 # D-094's rejected shape: a normalizing inner constructor that would run on
@@ -2183,14 +2297,29 @@ function build_state_leaves()
 end
 
 function build_store_values()
-    @testset "a store field is isbits or a Symbol, checked field by field (§7.3, D-231)" begin
-        # The `String` fields are refused, one throw for both stores; the `Symbol`
-        # modes beside them pass.
+    @testset "a store field is refused by the causes that refuse a port type, checked field by field (§7.3, D-231, D-518, D-519)" begin
+        # The `String` and `Symbol` fields are refused, one throw for both
+        # stores, each by its cause; the enum labels beside them pass.
         err = failure(() -> build(Group((; a = LabelInStore(), b = LabelInModes()))))
         diags = diagnostics(err)
         @test all(d -> d isa IllegalStoreField, diags)
-        @test Set((d.path, d.store, d.name, d.declared) for d in diags) ==
-              Set([("a", :s_init, :label, String), ("b", :m_init, :label, String)])
+        @test Set((d.path, d.store, d.name, d.declared, d.reason, d.position) for d in diags) ==
+              Set([("a", :s_init, :phase, Symbol, :symbol, ""), ("a", :s_init, :label, String, :mutable, ""),
+                   ("b", :m_init, :phase, Symbol, :symbol, ""), ("b", :m_init, :label, String, :mutable, "")])
+        # What `isbits` alone admits is refused as a port would be: a `Char`, an
+        # isbits closure, a `Char` in a field. A struct that holds itself is
+        # refused where it recurs.
+        law_type = typeof(s_init(CauseInStore()).law)
+        @test isbits('a') && isbitstype(law_type)
+        diags = diagnostics(failure(() -> build(single(CauseInStore()))))
+        @test all(d -> d isa IllegalStoreField && d.store === :s_init, diags)
+        @test Set((d.name, d.declared, d.reason, d.position) for d in diags) ==
+              Set([(:key, Char, :primitive, ""), (:law, law_type, :function, ""),
+                   (:tag, CharTagged, :primitive, "c"), (:link, Chain, :recursive, "next")])
+        # A bare store is held to the rule whole.
+        d = only(diagnostics(failure(() -> build(fed(UnitDelay(:a))))))
+        @test d isa IllegalStoreField && d.store === :s_init && d.name === :s && d.declared === Symbol
+        @test d.reason === :symbol && d.position == ""
     end
 end
 
@@ -2523,7 +2652,7 @@ end
 # a test file rebinds is swept as the suite sees it.
 
 # The fixtures pinned on purpose, which `ProbeDual` must refuse (D-263).
-const DUAL_PINNED = (:OffsetAtLiteral, :PinnedGetsDual, :PinnedState, :TypedGain)
+const DUAL_PINNED = (:PinnedGetsDual, :PinnedState, :TypedGain)
 
 # The fixtures whose nominal build throws past the diagnostic channel on
 # purpose: an interrupt passes through unwrapped (§13.2).
@@ -2589,13 +2718,14 @@ function build_dual_sweep()
         @test Tuple(first.(dual_refusals)) == DUAL_PINNED
         @test all(diags -> !isempty(diags) && all(dual_refusal, diags), last.(dual_refusals))
         @test Tuple(passed_through) == NOMINAL_PASSTHROUGH
-        # 90 covered on 2026-09-30, the 4 pinned fixtures among them; a floor, so
+        # 90 covered on 2026-09-30, the pinned fixtures among them; a floor, so
         # a new zero-argument fixture joins without an edit.
         @test length(covered) ≥ 90
-        # 63 argument-taking fixtures on 2026-11-15: a new one is classified
-        # here on purpose, by raising the count. A parametric fixture such as
-        # `BareRoster{U}` is a `UnionAll` the sweep never sees, so it adds none.
-        @test length(skipped) == 63
+        # 64 argument-taking fixtures on 2026-12-14, `Query` holding its grid
+        # among them: a new one is classified here on purpose, by raising the
+        # count. A parametric fixture such as `BareRoster{U}` is a `UnionAll`
+        # the sweep never sees, so it adds none.
+        @test length(skipped) == 64
     end
 end
 
@@ -2981,7 +3111,8 @@ end
 # --- a walked value's field names (§8.2, §14.4) ---------------------------------
 # Every field the leaf walk opens is named in a leaf address, so its name is an
 # identifier: in a port, a root input, an `s` value and an `m` value, at any
-# depth, behind an `SArray` or a tuple index. The walk never opens a handle.
+# depth, behind an `SArray` or a tuple index. A type placement refuses for its
+# cause is not walked for names.
 
 struct OddField{T}
     var"x.y"::T
@@ -2990,7 +3121,7 @@ end
 struct OddDeep{T}
     inner::OddField{T}
 end
-struct OddHandle                                         # an opaque leaf: never opened
+struct OddHandle                                         # refused at its `Vector`: never named
     var"x y"::Vector{Float64}
 end
 struct OddChar{T}                                        # unstorable and misnamed at once
@@ -3047,8 +3178,10 @@ function build_field_names()
         @test only(d for d in diags if d isa IllegalName && d.entry === :p).declared === OddDeep{Float64}
         # A type the walk cannot store is refused for that alone, one refusal per entry.
         @test only(d for d in diags if !(d isa IllegalName)) isa IllegalPortType
-        # A handle is one leaf, so a field inside it is never looked at.
-        @test build(HandleOut()) isa Build
+        # A type refused for its cause is not walked for names, so its misnamed
+        # field is refused as `:mutable` alone.
+        d = only(diagnostics(failure(() -> build(HandleOut()))))
+        @test d isa IllegalPortType && d.reason === :mutable && d.position == "x y"
         # A root input, at a primitive root and at an assembly root.
         for model in (OddRootInput(), Group((; r = OddRootInput()); input_wires = ("w" => "r/w",)))
             d = only(diagnostics(failure(() -> build(model))))

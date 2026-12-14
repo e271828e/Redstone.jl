@@ -967,18 +967,50 @@ message(d::StatelessWithoutOutputs) =
     "fields and the update law that drives them. Its leaf declarations are " *
     "$(_namelist(d.declarations)) (§8.2)"
 
-"§4.3, §7.1, §8.2, §13.5, D-215, D-237, D-243, D-265, D-316, D-506, D-507: a port type the leaf walk cannot lay out — no leaves, a mutable type on the walk, a primitive type on the walk that is neither a real nor an enum, a walked entry whose parameters cannot follow the scalar, an opaque leaf at a root input, a `Pinned` or `NoFeedthrough` marker below the top of an entry, or `NoFeedthrough` on an output port; a `StopFlag` nested in another port type or at a root input; or an entry that is no type at all."
+# Design: §4.3, §7.3, Appendix C, D-518, D-519.
+# In the order the walk tests them; `_port_type_cause` words each and its remedy.
+const PORT_TYPE_CAUSES = (:function, :symbol, :big_real, :mutable, :primitive, :not_concrete,
+                          :recursive)
+
+_port_type_cause(reason::Symbol) =
+    reason === :function ?
+        ("a function type", "pass a callable struct that does not subtype `Function`, or " *
+         "hold the function on the component instance (§4.3)") :
+    reason === :symbol ?
+        ("a `Symbol`", "an enum is the label that replaces it (§4.3)") :
+    reason === :big_real ?
+        ("a `Real` that is not isbits", "use an isbits number type (§4.3)") :
+    reason === :mutable ?
+        ("a mutable type", "use a static array, or one of fixed capacity beside a count, and " *
+         "hold bulk data on the instance of each component that queries it (§4.3, §4.4)") :
+    reason === :primitive ?
+        ("a primitive type that is neither a real nor an enum",
+         "carry the value as a real or an enum, a character as its code point `UInt32(c)` (§4.3)") :
+    reason === :not_concrete ?
+        ("a type that is not concrete", "declare a concrete type, and carry an optional " *
+         "value as a flag beside it or a `NaN` (§4.3)") :
+        ("a struct that holds a field of its own type", "use a static array of fixed " *
+         "capacity and a count, or an index in place of the nested value (§4.3)")
+
+"The clause naming the type at fault, and the cause's remedy, as two strings."
+function _cause_clause(declared, reason::Symbol, position)
+    what, remedy = _port_type_cause(reason)
+    (position == "" ? "is " : "holds `$(last(refused_position(declared)))` at `$position`, ") *
+        what, remedy
+end
+
+"§4.3, §7.1, §8.2, §13.5, D-215, D-265, D-316, D-506, D-507, D-518, D-519: a port type or input entry the leaf walk cannot lay out — no leaves, a type on the walk that is not isbits or not admitted, by its cause, an abstract input entry only as a function type, a walked entry whose parameters cannot follow the scalar, a `Pinned` or `NoFeedthrough` marker below the top of an entry, or `NoFeedthrough` on an output port; a `StopFlag` nested in another port type or at a root input; or an entry that is no type at all."
 Base.@kwdef struct IllegalPortType <: Diagnostic
     path::String
     site::Symbol                             # :port | :face | :root_input
     name::Symbol
     declared::Any                            # the offending type; the value itself under :not_a_type
-    reason::Symbol = :no_leaves              # :no_leaves | :mutable | :primitive | :handle_at_root |
+    reason::Symbol = :no_leaves              # :no_leaves | the seven causes of `PORT_TYPE_CAUSES` |
                                              # :nested_marker | :stop_flag_nested | :stop_flag_at_root |
                                              # :not_a_type | :mark_on_port | :marker_without_type |
                                              # :scalar_bound
-    position::Any = nothing                  # :mutable, :primitive, :handle_at_root — the dotted
-                                             # position of the type refused, "" for the port itself
+    position::Any = nothing                  # the seven causes — the dotted position of the type
+                                             # refused, "" for the port itself
 end
 path(d::IllegalPortType) = d.path
 function message(d::IllegalPortType)
@@ -1002,17 +1034,11 @@ function message(d::IllegalPortType)
     d.reason === :marker_without_type &&
         return "$(_at_path(d.path)): $site declares $(d.declared), a marker with no one type " *
                "under it — a marker wraps the entry's type, as in `NoFeedthrough{Float64}` (§8.2)"
-    d.reason === :mutable &&
-        return "$(_at_path(d.path)): $site declares $(d.declared), which is " *
-               "mutable$(d.position == "" ? "" : " at `$(d.position)`") — a port value is " *
-               "immutable, bulk data rides behind an immutable handle (§4.4)"
-    d.reason === :primitive &&
-        return "$(_at_path(d.path)): $site declares $(d.declared), which " *
-               (d.position == "" ? "is a primitive type" :
-                "holds `$(last(unstorable_position(d.declared)))` at `$(d.position)`") *
-               " — the leaf walk stores a " *
-               "primitive type as a real or an enum alone, so carry the value as one, a " *
-               "character as its code point `UInt32(c)` (§4.3)"
+    if d.reason in PORT_TYPE_CAUSES
+        clause, remedy = _cause_clause(d.declared, d.reason, d.position)
+        return "$(_at_path(d.path)): $site declares $(d.declared), which $clause, and a port " *
+               "value is isbits — $remedy"
+    end
     d.reason === :scalar_bound &&
         return "$(_at_path(d.path)): $site declares $(d.declared), which the leaf walk cannot " *
                "retype: a bound among its type parameters refuses the scalar a `Float64` " *
@@ -1020,13 +1046,6 @@ function message(d::IllegalPortType)
                "bound only narrows that parameter, widen it to admit any `Real` and the entry " *
                "walks, which keeps the derivative through the port; otherwise mark the entry " *
                "`Pinned`, which keeps the type as declared at every activation (§8.2, D-263, D-506)"
-    d.reason === :handle_at_root &&
-        return "$(_at_path(d.path)): root input `$(d.name)` declares $(d.declared), " *
-               (d.position == "" ? "an opaque leaf, which has" :
-                "which holds `$(last(opaque_position(d.declared)))` at `$(d.position)`, an " *
-                "opaque leaf with") *
-               " no synthesis and no producer here — wire a component that " *
-               "emits it, or a stub child in a rig (§8.2, §13.7, D-237, D-364)"
     d.reason === :stop_flag_nested &&
         return "$(_at_path(d.path)): $site declares $(d.declared), which nests a " *
                "`StopFlag` — a stop request is a port of exactly `StopFlag`, rostered per port, " *
@@ -1072,17 +1091,21 @@ function message(d::IllegalStateLeaf)
     "semantics are wanted (§7.1)"
 end
 
-"§7.3, §8.2, D-231: a store field, or a bare store value, that is neither isbits nor a `Symbol`."
+"§7.3, §8.2, D-231, D-518, D-519: a store field, or a bare store value, that a cause refusing a port type refuses."
 Base.@kwdef struct IllegalStoreField <: Diagnostic
     path::String
     store::Symbol                            # :s_init | :m_init
     name::Symbol                             # the field, `s` or `m` for a bare value (D-438)
     declared::Any                            # the offending field type
+    reason::Symbol                           # one of the seven causes of `PORT_TYPE_CAUSES`
+    position::Any                            # the dotted position of the type refused, "" for the field itself
 end
 path(d::IllegalStoreField) = d.path
-message(d::IllegalStoreField) =
-    "$(_at_path(d.path)): `$(d.store)` field `$(d.name)::$(d.declared)` is not a store value — store values are isbits or `Symbol`s; text and bulk data " *
-    "belong on the component instance (§7.3)"
+function message(d::IllegalStoreField)
+    clause, remedy = _cause_clause(d.declared, d.reason, d.position)
+    "$(_at_path(d.path)): `$(d.store)` field `$(d.name)::$(d.declared)` $clause, which a store " *
+        "refuses as a port does (§7.3) — $remedy"
+end
 
 # ==============================================================================
 # The nominal evaluation and activation — schedule and contract conformance
@@ -1972,7 +1995,7 @@ Base.@kwdef struct ReadResolution <: Diagnostic
                      # a name asked on the wrong side (D-517): :input_not_output|:output_not_input|
                      # the source rule's (§14.4): :store_selector|:deriv_at_rest|
                      # the leaf address's (§14.4, D-276): :leaf_syntax|:no_such_field|
-                     # :opaque_leaf|:not_indexable|:index_arity|:index_bounds|
+                     # :not_indexable|:index_arity|:index_bounds|
                      # a headless address against a declaration not bare (D-437, D-438): :port_shape|:store_shape
                      # A missed name is :undeclared under every selector, its
                      # family in `declares`.
@@ -2271,10 +2294,10 @@ _read_message(d, what, citation = "§14.4") =
     (d isa TapResolution && d.tap !== nothing ? " (tap `$(d.tap)`)" : "") *
     ", and $what ($citation)"
 
-const LEAF_REASONS = (:leaf_syntax, :no_such_field, :opaque_leaf, :not_indexable,
-                      :index_arity, :index_bounds)
+const LEAF_REASONS = (:leaf_syntax, :no_such_field, :not_indexable, :index_arity,
+                      :index_bounds)
 
-# The six leaf-address refusals, one clause each naming the step at fault
+# The five leaf-address refusals, one clause each naming the step at fault
 # (§14.4, D-276, D-510), for `ReadResolution`; the caller adds its prefix and the
 # citation.
 function _leaf_clause(d)
@@ -2287,9 +2310,6 @@ function _leaf_clause(d)
         return "`$(d.step)` steps into `$(d.declared)`, which has no " *
                (isempty(d.candidates) ? "fields" :
                 "field `$(d.step[2:end])` — its fields are $(_namelist(d.candidates))")
-    d.reason === :opaque_leaf &&
-        return "`$(d.step)` steps into `$(d.declared)`, an opaque leaf the walk stops at " *
-               "— it is read whole"
     d.reason === :not_indexable &&
         return "`$(d.step)` indexes `$(d.declared)`, which has no components — an index " *
                "step takes an `SArray` or a tuple"
@@ -2328,8 +2348,8 @@ function message(d::TapResolution)
                 "would overwrite the first", "§14.10, D-272")
 end
 
-# `:vector_tap`'s remedy. A leaf that holds no `Real` a step reaches, an opaque
-# leaf or an enum, has no tap; an `SArray` of `Real`s splits by index steps; any
+# `:vector_tap`'s remedy. A leaf that holds no `Real` a step reaches, an enum,
+# has no tap; an `SArray` of `Real`s splits by index steps; any
 # other leaf is read or seeded down to a scalar field.
 _vector_tap_remedy(d::TapResolution) =
     !any(leaf_type -> leaf_type <: Real, leaf_types(d.declared)) ?

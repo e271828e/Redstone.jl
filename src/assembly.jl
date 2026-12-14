@@ -607,7 +607,7 @@ end
 
 # Design: §8.2, §14.4.
 # A continuous state opens no field, and a value `check_stores` refuses is not
-# walked.
+# walked, by the same predicate (D-519).
 function check_store_names(path::String, @nospecialize(comp), diags::Vector{Diagnostic})
     for (store, fn) in ((:x_init, x_init), (:s_init, s_init), (:m_init, m_init))
         for (name, value) in store_fields(invoke_declaration(fn, comp), default_name(fn))
@@ -616,7 +616,7 @@ function check_store_names(path::String, @nospecialize(comp), diags::Vector{Diag
                                          declaration = store))
                 continue
             end
-            (store === :x_init || !isbits(value)) && continue
+            (store === :x_init || refused_position(typeof(value)) !== nothing) && continue
             misnamed = misnamed_position(typeof(value))
             misnamed === nothing && continue
             position, field_name = misnamed
@@ -627,13 +627,16 @@ function check_store_names(path::String, @nospecialize(comp), diags::Vector{Diag
     end
 end
 
-# Design: §7.3, D-231.
+# Design: §7.3, D-231, D-518, D-519.
 function check_stores(path::String, @nospecialize(comp), diags::Vector{Diagnostic})
     for (store, fn) in ((:s_init, s_init), (:m_init, m_init))
         for (name, value) in store_fields(invoke_declaration(fn, comp), default_name(fn))
-            isbits(value) || value isa Symbol ||
-                push!(diags, IllegalStoreField(path = path, store = store,
-                                               name = name, declared = typeof(value)))
+            refused = refused_position(typeof(value))
+            refused === nothing && continue
+            cause, position, _ = refused
+            push!(diags, IllegalStoreField(path = path, store = store, name = name,
+                                           declared = typeof(value), reason = cause,
+                                           position = position))
         end
     end
 end
@@ -719,8 +722,12 @@ function classify_tier(path::String, @nospecialize(comp), diags::Vector{Diagnost
                 push!(diags, IllegalPortType(path = path, site = site, name = entry_name,
                                              declared = written, reason = :nested_marker))
             elseif tier === CONTINUOUS && !_is_marker(P) && _walked_type(Marker, P) === nothing
-                push!(diags, IllegalPortType(path = path, site = site, name = entry_name,
-                                             declared = written, reason = :scalar_bound))
+                refused = _entry_refusal(site, P)       # a cause outranks the bound (D-520)
+                push!(diags, refused === nothing ?
+                    IllegalPortType(path = path, site = site, name = entry_name,
+                                    declared = written, reason = :scalar_bound) :
+                    IllegalPortType(path = path, site = site, name = entry_name, declared = P,
+                                    reason = refused[1], position = refused[2]))
             end
             tier === DISCRETE && _is_marker(P) &&
                 push!(diags, DeclarationOnWrongTier(path = path, declaration = name,

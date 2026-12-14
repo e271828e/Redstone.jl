@@ -49,8 +49,8 @@ function conditions_algebra()
         # trim iteration allocates nothing.
         @test isbits(set(x = (q = 1.0,), u = (u = 2.0,)))
         @test isbits(combine(set(), set()))
-        tri_tree(SVector(9.0, 8.0), 7.0, :armed, 6.0, 5.5); ledger_tree(3.0, 4.0)
-        @test allocated_bytes(tri_tree, SVector(9.0, 8.0), 7.0, :armed, 6.0, 5.5) == 0
+        tri_tree(SVector(9.0, 8.0), 7.0, ARMED, 6.0, 5.5); ledger_tree(3.0, 4.0)
+        @test allocated_bytes(tri_tree, SVector(9.0, 8.0), 7.0, ARMED, 6.0, 5.5) == 0
         @test allocated_bytes(ledger_tree, 3.0, 4.0) == 0
         # It fails at resolution, where the build is finally in hand.
         @test failure(() -> resolve_condition(composition, build(tri()))) isa
@@ -305,7 +305,7 @@ function conditions_algebra()
         # defaults, the overlay being `merge(defaults, overlay)` and nothing more.
         @test signal(sim, "ctl", :u) === 4.0              # `s`, published before `s_update`
         @test state(sim, "plant").q === SVector(0.0, 0.0)
-        @test modes(sim, "trig") === (state = :armed, count = 7)
+        @test modes(sim, "trig") === (state = ARMED, count = 7)
         @test signal(sim, "", :u) === 1.0
     end
 
@@ -316,14 +316,14 @@ function conditions_algebra()
         @test lifecycle(sim) === :stopped
         @test state(sim, "plant").q !== SVector(0.0, 0.0)
         @test state(sim, "ctl").acc != 0.0
-        @test modes(sim, "trig").state === :fired        # the run moved every store
+        @test modes(sim, "trig").state === FIRED        # the run moved every store
 
         # The overlay base is always the declared defaults, never the last
         # trajectory's final state: bitwise the `*_init` values again.
         init!(sim, set(u = (u = 0.0, e = 0.0)))
         @test state(sim, "plant").q === SVector(0.0, 0.0)
         @test signal(sim, "ctl", :u) === 0.0
-        @test modes(sim, "trig") === (state = :armed, count = 0)
+        @test modes(sim, "trig") === (state = ARMED, count = 0)
     end
 
     @testset "boundary zero publishes every output stage, due or not (§14.5, D-205)" begin
@@ -364,7 +364,7 @@ function conditions_algebra()
         sim = Simulation(model; Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim, combine(at("plant", condition(model.children.plant; y = 1.0)),
                            set(u = (u = 0.0, e = 0.0))))
-        @test modes(sim, "trig") === (state = :fired, count = 1)
+        @test modes(sim, "trig") === (state = FIRED, count = 1)
         @test signal(sim, "trig", :on) === true
         @test latest(sim).t == 0.0 && sim.run.frame == 0
     end
@@ -509,8 +509,8 @@ function conditions_specialized_apply()
         dynamic = Simulation(tri(); Δt_frame = 1//10, Δt_base = 1//10)
         # Compiled from one tree, applied to a second of the same shape with other
         # values everywhere: the plan holds lenses, not the values it was shown.
-        plan = compile_plan(tri_tree(SVector(1.0, 2.0), 3.0, :fired, 4.0, 5.0), specialized.model.deployment.build)
-        later = tri_tree(SVector(9.0, 8.0), 7.0, :armed, 6.0, 5.5)
+        plan = compile_plan(tri_tree(SVector(1.0, 2.0), 3.0, FIRED, 4.0, 5.0), specialized.model.deployment.build)
+        later = tri_tree(SVector(9.0, 8.0), 7.0, ARMED, 6.0, 5.5)
 
         apply!(specialized.model.exec, plan, later)
         apply!(dynamic.model.exec, resolve_condition(later, dynamic.model.deployment.build))
@@ -519,7 +519,7 @@ function conditions_specialized_apply()
         # And what it landed is the second tree's values, in all four homes.
         @test specialized.model.exec.xbuf == [9.0, 8.0]
         @test state(specialized, "ctl") === (acc = 7.0,)
-        @test modes(specialized, "trig") === (state = :armed, count = 0)
+        @test modes(specialized, "trig") === (state = ARMED, count = 0)
         @test signal(specialized, "", :u) === 6.0 && signal(specialized, "", :e) === 5.5
 
         # The tree type is the plan's own type parameter, and the positions the
@@ -531,8 +531,8 @@ function conditions_specialized_apply()
 
     @testset "the specialized `apply!` writes without allocating (§14.4, §9.8)" begin
         sim = Simulation(tri(); Δt_frame = 1//10, Δt_base = 1//10)
-        plan = compile_plan(tri_tree(SVector(1.0, 2.0), 3.0, :fired, 4.0, 5.0), sim.model.deployment.build)
-        tree = tri_tree(SVector(9.0, 8.0), 7.0, :armed, 6.0, 5.5)
+        plan = compile_plan(tri_tree(SVector(1.0, 2.0), 3.0, FIRED, 4.0, 5.0), sim.model.deployment.build)
+        tree = tri_tree(SVector(9.0, 8.0), 7.0, ARMED, 6.0, 5.5)
         # The whole path: the prefix sweep, the flat-buffer write, both stores as
         # whole values, and the two root-input scatters. The tree is handed in
         # already built; its construction is measured on its own above.
@@ -576,14 +576,14 @@ function conditions_specialized_apply()
 
     @testset "shape drift is a structured error, and nothing is written (§14.4, §9.5)" begin
         sim = Simulation(tri(); Δt_frame = 1//10, Δt_base = 1//10)
-        plan = compile_plan(tri_tree(SVector(1.0, 2.0), 3.0, :fired, 4.0, 5.0), sim.model.deployment.build)
+        plan = compile_plan(tri_tree(SVector(1.0, 2.0), 3.0, FIRED, 4.0, 5.0), sim.model.deployment.build)
         before = landed(sim)
 
         # A tree of another type never reaches a write: the shape is proven by
         # dispatch, and the fallback method names both types.
         d = carried(@test_throws DiagnosticError{ConditionShapeDrift} apply!(sim.model.exec, plan, at("plant", set(x = (q = SVector(1.0, 2.0),)))))
         @test d.reason === :tree_type
-        @test d.compiled === typeof(tri_tree(SVector(1.0, 2.0), 3.0, :fired, 4.0, 5.0))
+        @test d.compiled === typeof(tri_tree(SVector(1.0, 2.0), 3.0, FIRED, 4.0, 5.0))
         @test d.observed <: Scoped                        # the observed tree's own type
         @test landed(sim) == before
 
@@ -591,7 +591,7 @@ function conditions_specialized_apply()
         # closes the remainder — and it runs before any write.
         drifted = combine(at("plant", set(x = (q = SVector(9.0, 8.0),))),
                           at("plant", set(s = (acc = 7.0,))),   # was "ctl"
-                          at("trig", set(m = (state = :armed,))),
+                          at("trig", set(m = (state = ARMED,))),
                           set(u = (u = 6.0, e = 5.5)))
         d = carried(@test_throws DiagnosticError{ConditionShapeDrift} apply!(sim.model.exec, plan, drifted))
         @test d.reason === :prefix
@@ -607,7 +607,7 @@ function conditions_specialized_apply()
         # service rebuilding its tree per evaluation actually needs, and it is both
         # stronger and truer than "equal literals are one object".
         sim = Simulation(tri(); Δt_frame = 1//10, Δt_base = 1//10)
-        plan = compile_plan(tri_tree(SVector(1.0, 2.0), 3.0, :fired, 4.0, 5.0), sim.model.deployment.build)
+        plan = compile_plan(tri_tree(SVector(1.0, 2.0), 3.0, FIRED, 4.0, 5.0), sim.model.deployment.build)
 
         prefix_words = split("plant ctl trig")       # the prefixes as data, not literals
         fresh(i) = String(prefix_words[i])           # a new `String` object per call
@@ -616,7 +616,7 @@ function conditions_specialized_apply()
 
         computed = combine(at(fresh(1), set(x = (q = SVector(9.0, 8.0),))),
                            at(fresh(2), set(s = (acc = 7.0,))),
-                           at(fresh(3), set(m = (state = :armed,))),
+                           at(fresh(3), set(m = (state = ARMED,))),
                            set(u = (u = 6.0, e = 5.5)))
         apply!(sim.model.exec, plan, computed)             # other objects, same paths: the sweep passes
         @test sim.model.exec.xbuf == [9.0, 8.0]

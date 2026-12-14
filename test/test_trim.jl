@@ -830,7 +830,7 @@ function test_trim()
                                                                 baseline = pend_base())
         @test report.converged
         @test report.fired_events == [("trig", :fire)]
-        @test modes(sim, "trig") === (state = :fired, count = 1)
+        @test modes(sim, "trig") === (state = FIRED, count = 1)
         # This handler writes only modes, so the committed-state residuals are still
         # the solved ones: a fired event is not by itself a residual mover.
         @test abs(report.committed_residuals.torque) ≤ report.tolerances.torque

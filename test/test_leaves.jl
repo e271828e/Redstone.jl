@@ -55,9 +55,8 @@ struct Placement{T}
     y::T
 end
 
-# A struct nesting a handle (`HeightField`, `fixtures.jl`) beside a plain leaf.
-# It is itself concrete, immutable and not isbits, so D-237 stops the walk at
-# `Framed` rather than descending to find the handle inside it.
+# A struct nesting bulk data (`HeightField`, `fixtures.jl`) beside a plain leaf:
+# immutable, but not isbits, and refused where the walk meets the `Matrix`.
 struct Framed
     f::HeightField
     s::Float64
@@ -68,6 +67,14 @@ mutable struct MutableReal <: Real
     value::Float64
 end
 
+# Fields whose types are not concrete: an abstract real and an optional value.
+struct AbstractFielded
+    x::Real
+end
+struct Optional
+    v::Union{Nothing,Float64}
+end
+
 # A primitive type with no leaf kind, at the top and in a field (§4.3, D-507).
 primitive type Bits16 16 end
 struct CharTagged
@@ -75,8 +82,22 @@ struct CharTagged
     c::Char
 end
 
-# A mutable callable: a mutable type to the walk, never an opaque leaf, though
-# it subtypes `Function` (D-237, D-507).
+# Structs that hold their own type, directly and through another struct, each
+# built with the field left undefined, since no value fills it (§4.3, D-519).
+struct Chain
+    x::Float64
+    next::Chain
+    Chain() = new(1.0)
+end
+struct Wrap{T}
+    inner::T
+end
+struct Looped
+    w::Wrap{Looped}
+    Looped() = new()
+end
+
+# A mutable callable: a function type first, refused as such (D-518).
 mutable struct MutableScaler <: Function
     k::Float64
 end
@@ -105,7 +126,7 @@ end
 
 # One round trip at a nonzero offset into an oversized buffer: the value comes
 # back identical, and only the `nleaves` entries it owns were written. `E` is
-# the buffer's eltype: a cell carrying an opaque leaf needs one that holds it.
+# the buffer's eltype: a cell carrying an enum needs one that holds it.
 function roundtrip(v, off; E = Float64)
     n = nleaves(typeof(v))
     buffer = Vector{E}(fill(NaN, off + n + 3))
@@ -158,24 +179,17 @@ function leaves_shape()
         @test leaf_eltypes(Counted) == Type[Int, Float64]
         @test leaf_eltypes(Body) == Type[Float64]
 
-        # D-237's opaque leaf: a concrete immutable type that is not isbits is
-        # one leaf of its own type, and the walk never looks inside it.
-        @test nleaves(HeightField) == 1
-        @test leaf_types(HeightField) == Type[HeightField]
-        @test leaf_names(HeightField) == [""]
-        # The rule reads off the outermost type: a struct carrying a handle is
-        # itself non-isbits, so it is the opaque leaf and its `Float64` field is
-        # not a leaf of its own.
-        @test nleaves(Framed) == 1
-        @test leaf_types(Framed) == Type[Framed]
-        # The relation on an opaque leaf is identity: no lift enters it.
-        @test _accepts(HeightField, HeightField, D8)
-        @test !_accepts(OffsetField{D8}, OffsetField{Float64}, D8)
-        @test !_accepts(HeightField, Framed, D8)
-        # The value walk agrees with the type walk on the tuple arms too.
-        @test length(collect(_leaf_values((1.0, HeightField(zeros(1, 1), 0.0))))) == 1
+        # The walk has two kinds of leaf, a real and an enum, and opens every
+        # struct: a parametric field's leaves are its numbers (§4.3, D-518).
+        @test leaf_types(OffsetField{Float64}) == Type[Float64, Float64]
+        @test leaf_names(OffsetField{Float64}) == ["h0", "slope"]
+        # The relation enters a struct as it enters any value: a field built
+        # from literals is lifted at a store as at a wire (D-518).
+        @test _accepts(OffsetField{D8}, OffsetField{Float64}, D8)
+        @test !_accepts(OffsetField{Float64}, OffsetField{D8}, D8)
+        # The value walk agrees with the type walk, the tuple arms included.
+        @test collect(_leaf_values((1.0, OffsetField(2.0, 0.5)))) == [1.0, 2.0, 0.5]
         @test length(collect(_leaf_values((a = 1.0, b = 2)))) == 2
-        @test leaf_names(Framed) == [""]
 
         # An enum (`Gear`, `fixtures.jl`) is a primitive type with no fields:
         # one leaf of its own eltype, pinned, and the value walk agrees.
@@ -187,7 +201,7 @@ function leaves_shape()
         @test collect(_leaf_values((g = down, x = 1.0))) == Any[down, 1.0]
         @test retype(D8, Gear) === Gear
         @test _accepts(Gear, Gear, D8) && !_accepts(Gear, Int, D8)
-        @test unstorable_position(Gear) === nothing
+        @test refused_position(Gear) === nothing
         @test probe_value(Gear) === up
 
         # `StopFlag` is an enum like any other to the walk: one leaf of its own
@@ -196,69 +210,66 @@ function leaves_shape()
         @test leaf_types(StopFlag) == [StopFlag]
         @test nleaves(StopFlag) == 1
         @test leaf_types(@NamedTuple{flag::StopFlag, x::Float64}) == Type[StopFlag, Float64]
+    end
+end
 
-        # A `Symbol` is an opaque leaf by ruling (D-243), Julia's classification
-        # notwithstanding; a struct nesting one is opaque as a whole, by D-237's
-        # outermost-type rule.
-        @test nleaves(Symbol) == 1
-        @test leaf_types(Symbol) == Type[Symbol]
-        @test unstorable_position(Symbol) === nothing
-        @test leaf_types(@NamedTuple{s::Symbol, x::Float64}) == Type[@NamedTuple{s::Symbol, x::Float64}]
-        @test _accepts(Symbol, Symbol, D8)
-        @test unstorable_position(Vector{Symbol}) == ("", Vector{Symbol})
-
-        # The refusal's walker: the first mutable position the walk meets, the
-        # port type itself spelled `""`. A handle is opaque, so its `Matrix`
-        # field is not a position the walk visits.
-        @test unstorable_position(Matrix{Float64}) == ("", Matrix{Float64})
-        # A static array is a struct to the walk, so one holding a type that is
-        # not isbits is itself one opaque leaf, as `Framed` is (D-237, D-507).
-        @test unstorable_position(SVector{2,Matrix{Float64}}) === nothing
-        @test nleaves(SVector{2,Matrix{Float64}}) == 1
-        @test unstorable_position(HeightField) === nothing
-        @test unstorable_position(Float64) === nothing
-
-        # A mutable `Real` is a mutable type like any other, whether Julia's or
-        # a user's. An immutable `Real` is a leaf the walk never looks inside,
-        # so the `BigInt`s of a `Rational{BigInt}` are not positions it visits.
-        @test unstorable_position(BigInt) == ("", BigInt)
-        @test unstorable_position(MutableReal) == ("", MutableReal)
-        @test unstorable_position(SVector{2,BigInt}) === nothing
-        @test unstorable_position(Rational{BigInt}) === nothing
-        # An immutable `Real` that is not isbits is an opaque leaf, one leaf of
-        # its own type, and an isbits `Real` or a mutable one is none (D-513).
-        @test _opaque(BigFloat) && _opaque(Rational{BigInt})
-        @test !_opaque(Float64) && !_opaque(Rational{Int}) && !_opaque(BigInt)
-        @test leaf_types(Rational{BigInt}) == Type[Rational{BigInt}]
-
-        # A static array is read as any struct is: an `MVector` is a mutable
-        # type, while a `SizedVector` over a `Vector` is immutable and holds
-        # one, so it is one opaque leaf, as a struct holding a `Vector` is (D-237, D-507).
-        @test unstorable_position(MVector{2,Float64}) == ("", MVector{2,Float64})
-        @test unstorable_position(SizedVector{2,Float64,Vector{Float64}}) === nothing
-        @test nleaves(SizedVector{2,Float64,Vector{Float64}}) == 1
-        @test unstorable_position(SizedVector{2,Float64,SVector{2,Float64}}) === nothing
-
-        # A primitive type that is neither a real nor an enum has no leaf kind,
-        # and the walk names where it sits, an `SArray` element by its index.
-        @test unstorable_position(Char) == ("", Char)
-        @test unstorable_position(CharTagged) == ("c", Char)
-        @test unstorable_position(SVector{2,CharTagged}) == ("[1].c", Char)
-        @test unstorable_position(@NamedTuple{p::Ptr{Float64}}) == ("p", Ptr{Float64})
-        @test unstorable_position(Bits16) == ("", Bits16)
-        @test unstorable_position(Bool) === nothing && unstorable_position(UInt8) === nothing
-
-        # A function type is one opaque leaf, whatever it captures (§13.9, D-433, D-507).
+function leaves_refusals()
+    @testset "the walk names the first type that is not isbits or not admitted, by its cause, tested in order (§4.3, D-518)" begin
+        # The port type itself is spelled `""`, a field by its dotted name and an
+        # element by its index.
+        @test refused_position(Float64) === nothing
+        @test refused_position(Bool) === nothing && refused_position(UInt8) === nothing
+        @test refused_position(OffsetField{Float64}) === nothing
+        @test refused_position(SizedVector{2,Float64,SVector{2,Float64}}) === nothing
+        # `:symbol`: a label is an enum.
+        @test refused_position(Symbol) == (:symbol, "", Symbol)
+        @test refused_position(@NamedTuple{s::Symbol, x::Float64}) == (:symbol, "s", Symbol)
+        @test refused_position(SVector{2,Symbol}) == (:symbol, "[1]", Symbol)
+        # `:mutable`: an array, a mutable struct, and bulk data where the walk meets
+        # its storage, a static array over a `Vector` included.
+        @test refused_position(Vector{Symbol}) == (:mutable, "", Vector{Symbol})
+        @test refused_position(Matrix{Float64}) == (:mutable, "", Matrix{Float64})
+        @test refused_position(MVector{2,Float64}) == (:mutable, "", MVector{2,Float64})
+        @test refused_position(HeightField) == (:mutable, "z", Matrix{Float64})
+        @test refused_position(Framed) == (:mutable, "f.z", Matrix{Float64})
+        @test refused_position(SVector{2,Matrix{Float64}}) == (:mutable, "[1]", Matrix{Float64})
+        @test refused_position(SizedVector{2,Float64,Vector{Float64}}) == (:mutable, "data", Vector{Float64})
+        # `:big_real` comes ahead of `:mutable`, so a mutable `Real` is named as a
+        # `Real`, and the walk never enters one, as the `BigInt`s of a
+        # `Rational{BigInt}` or the `Memory` of a `BigFloat`.
+        @test refused_position(BigInt) == (:big_real, "", BigInt)
+        @test refused_position(MutableReal) == (:big_real, "", MutableReal)
+        @test refused_position(BigFloat) == (:big_real, "", BigFloat)
+        @test refused_position(Rational{BigInt}) == (:big_real, "", Rational{BigInt})
+        @test refused_position(SVector{2,BigInt}) == (:big_real, "[1]", BigInt)
+        # `:primitive`: a primitive type that is neither a real nor an enum.
+        @test refused_position(Char) == (:primitive, "", Char)
+        @test refused_position(CharTagged) == (:primitive, "c", Char)
+        @test refused_position(SVector{2,CharTagged}) == (:primitive, "[1].c", Char)
+        @test refused_position(@NamedTuple{p::Ptr{Float64}}) == (:primitive, "p", Ptr{Float64})
+        @test refused_position(Bits16) == (:primitive, "", Bits16)
+        # `:not_concrete`: an abstract type, the abstract `Real` among them, and an
+        # optional value, at the top or in a field.
+        @test refused_position(Real) == (:not_concrete, "", Real)
+        @test refused_position(AbstractFielded) == (:not_concrete, "x", Real)
+        @test refused_position(Union{Nothing,Float64}) == (:not_concrete, "", Union{Nothing,Float64})
+        @test refused_position(Optional) == (:not_concrete, "v", Union{Nothing,Float64})
+        # `:function` comes first: a closure is an isbits struct, and the walk
+        # would otherwise open it, or find nothing in one with no captures. A
+        # mutable callable is a function type before it is a mutable one.
         for fn in (let k = 2.0; x -> k * x end, x -> 2x)
-            @test nleaves(typeof(fn)) == 1 && leaf_types(typeof(fn)) == Type[typeof(fn)]
-            # The value walk stops where the type walk does, so the closure is
-            # one value, whatever it captures, beside a tuple's walked leaf too.
-            @test collect(_leaf_values(fn)) == [fn]
-            @test collect(_leaf_values((fn, 1.0))) == Any[fn, 1.0]
+            @test isbitstype(typeof(fn))
+            @test refused_position(typeof(fn)) == (:function, "", typeof(fn))
+            @test refused_position(Tuple{typeof(fn),Float64}) == (:function, "[1]", typeof(fn))
         end
-        # A mutable callable is a mutable type, refused where it sits (D-237).
-        @test !_opaque(MutableScaler)
-        @test unstorable_position(MutableScaler) == ("", MutableScaler)
+        @test refused_position(MutableScaler) == (:function, "", MutableScaler)
+        # `:recursive`, tested last: a struct met again inside itself, named where
+        # it recurs, directly or through another struct, and inside a port type.
+        @test refused_position(Chain) == (:recursive, "next", Chain)
+        @test refused_position(Looped) == (:recursive, "w.inner", Looped)
+        @test refused_position(Tuple{Float64,Chain}) == (:recursive, "[2].next", Chain)
+        # A type met twice side by side is no recursion.
+        @test refused_position(Tuple{Wrap{Float64},Wrap{Float64}}) === nothing
     end
 end
 
@@ -306,20 +317,9 @@ function leaves_roundtrip()
         # positional constructor: the third branch of the builder.
         roundtrip((1.0, SVector(2.0, 3.0), (q = 4.0, w = 5.0)), 1)
 
-        # An opaque leaf makes the round trip whole: `===` on the reconstructed
-        # `Framed` is `===` on the handle, which is `===` on the one `Matrix`
-        # (D-237). A buffer that holds it is not a `Float64` one.
-        framed = Framed(height_field(Terrain()), 5.0)
-        roundtrip(framed, 2; E = Any)
-        buffer = Vector{Any}(undef, 4)
-        flatten!(buffer, 1, framed)
-        @test reconstruct(Framed, buffer, 1).f.z === framed.f.z
-
-        # An enum leaf rides whole through the same builders, and so does a
-        # `Symbol`.
+        # An enum leaf rides whole through the same builders.
         roundtrip(down, 3; E = Any)
         roundtrip((g = down, x = 2.5), 1; E = Any)
-        roundtrip(:armed, 2; E = Any)
 
         # The store calls no constructor: a struct with none positional, one
         # whose constructor refuses the stored value, one that would normalize
@@ -413,8 +413,8 @@ function leaves_retype()
 
         # The contract marker and the mutable rule (D-263, D-265): `Pinned{P}` at
         # the top of an entry yields `P` at any scalar, which is also how it is
-        # stripped at nominal; a mutable type's parameters pin; an immutable
-        # handle's scalar parameter walks.
+        # stripped at nominal; a mutable type's parameters pin; a parametric
+        # field's scalar parameter walks.
         @test retype_entry(Marker, Pinned{Float64}) === Float64
         @test retype_entry(Float64, Pinned{SVector{3,Float64}}) === SVector{3,Float64}
         @test retype_entry(Marker, OffsetField{Float64}) === OffsetField{Marker}
@@ -497,10 +497,9 @@ function leaves_wire_relation()
         @test !_accepts_wire(AbstractVector{Float64}, SVector{3,Marker}, Marker)
         @test _accepts_wire(AbstractVector{Marker}, SVector{3,Float64}, Marker)
 
-        # An opaque leaf is identity at a store and the producer's cell at a wire
-        # (D-237, D-264): a frozen handle is admitted at a tolerant handle entry,
-        # and a walking one is still refused at a pinned entry.
-        @test !_accepts(OffsetField{D8}, OffsetField{Float64}, D8)
+        # A store and a wire accept by one relation (D-518): a frozen field is
+        # admitted at a tolerant field entry, and a walking one is still refused
+        # at a pinned entry.
         @test _accepts_wire(OffsetField{D8}, OffsetField{Float64}, D8)
         @test _accepts_wire(OffsetField{Marker}, OffsetField{Float64}, Marker)
         @test !_accepts_wire(OffsetField{Float64}, OffsetField{Marker}, Marker)
@@ -547,6 +546,7 @@ end
 function test_leaves()
     leaves_bare_state_write()
     leaves_shape()
+    leaves_refusals()
     leaves_names()
     leaves_roundtrip()
     leaves_mixed()

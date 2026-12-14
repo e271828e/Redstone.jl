@@ -75,7 +75,7 @@ defines both, or an update law of the other [tier](@ref g-tier), as
 """
 x_init(::Any) = nothing
 
-# Design: §8.2, D-195, D-231, D-263.
+# Design: §7.3, §8.2, D-195, D-231, D-263, D-518, D-519.
 # `s` is the discrete tier's own letter (D-195). The store is the tier marker,
 # and it is disjoint from `x_init`. The fallback serves the value readers; the
 # classifier asks whether the method is declared.
@@ -87,17 +87,18 @@ Return the [component](@ref g-component)'s initial discrete state, as a
 
 A discrete [primitive](@ref g-primitive) declares its state by value, as in
 `s_init(::Counter) = (n = 0,)`, or `s_init(::Counter) = 0` for the bare form,
-whose one field is named `s`. Every field, or the bare value, is isbits or a
-`Symbol`. Its type stays as written at every [activation](@ref g-activation).
-Text and bulk data belong on the component instance.
+whose one field is named `s`. Every field, or the bare value, is isbits and
+admitted where a port value is. Its type stays as written at every [activation](@ref g-activation). A label is an
+enum, and text and bulk data belong on the component instance.
 
 Every primitive defines exactly one of [`x_init`](@ref) and `s_init`. The one it
 defines makes it continuous or discrete. A stateless discrete primitive declares
 `s_init(::C) = nothing`. It holds its outputs between its [ticks](@ref g-tick).
 A non-empty state needs an [`s_update`](@ref) method.
 
-The build refuses `(;)` as `EmptyStore`, and a field or bare value that is
-neither isbits nor a `Symbol` as `IllegalStoreField`. It refuses as
+The build refuses `(;)` as `EmptyStore`, and a field or bare value that a port
+type would be refused for, such as a `String`, a `Symbol` or a `Char`, as
+`IllegalStoreField`, which names the cause. It refuses as
 `IllegalName` a field name that is no Julia identifier, and a value that opens
 a field whose name is none. A non-empty state with
 neither update law is refused as `StoreWithoutUpdate`. Past that, a primitive
@@ -105,7 +106,7 @@ that also defines `x_init` or `x_deriv` is refused as `DeclarationOnWrongTier`.
 """
 s_init(::Any) = nothing
 
-# Design: §8.2, D-231.
+# Design: §7.3, §8.2, D-231, D-518, D-519.
 """
     m_init(c) -> NamedTuple, value or nothing
 
@@ -114,8 +115,8 @@ named values or as one [bare](@ref g-bare-store) value.
 
 A continuous [primitive](@ref g-primitive) declares its modes by value, as in
 `m_init(::Engine) = (phase = off,)`, or `m_init(::Switch) = false` for the bare
-form, whose one field is named `m`. Every field, or the bare value, is isbits or
-a `Symbol`, as for [`s_init`](@ref).
+form, whose one field is named `m`. Every field, or the bare value, is isbits
+and admitted where a port value is, as for [`s_init`](@ref).
 
 Within a [frame](@ref g-frame), [event](@ref g-state-event) handlers alone write
 the modes. A [condition](@ref g-condition) sets them at `init!` or `overlay!`. A
@@ -125,7 +126,7 @@ without modes defines no method.
 Modes are continuous-only, because the event system is continuous-side only.
 The build refuses modes declared on a discrete primitive as
 `DeclarationOnWrongTier`, `(;)` as `EmptyStore`, and a field or bare value that
-is neither isbits nor a `Symbol` as `IllegalStoreField`. It refuses names as
+a port type would be refused for as `IllegalStoreField`. It refuses names as
 `s_init`'s are refused, as `IllegalName`.
 """
 m_init(::Any) = nothing
@@ -153,7 +154,7 @@ method.
 """
 function ws_init end
 
-# Design: D-263, D-437.
+# Design: §8.2, D-078, D-263, D-437, D-519.
 """
     u_types(c) -> NamedTuple or Type
 
@@ -187,12 +188,14 @@ The build refuses a wire whose producer type does not fit the entry as
 as `WalkingFaceAtFrozenEntry`. A `Pinned` marker below the top of an entry is
 refused as `IllegalPortType`, and a `Pinned` entry on a discrete primitive as
 `DeclarationOnWrongTier`. An entry that is no type, a tuple of types, a number
-or `nothing`, is refused as `IllegalPortType` too. An entry name that is no
+or `nothing`, is refused as `IllegalPortType` too, and so is a concrete entry
+that is not isbits, as a port type is, and an abstract one that subtypes
+`Function`. An entry name that is no
 Julia identifier, the empty name among them, is refused as `IllegalName`.
 """
 u_types(::Any) = NamedTuple()
 
-# Design: §8.2, §9.3, D-263, D-437.
+# Design: §4.3, §8.2, §9.3, D-263, D-437, D-518.
 """
     y_types(c) -> NamedTuple or Type
 
@@ -226,7 +229,9 @@ A primitive with an empty state and no `y_types` is refused as
 `DeclaredNotProduced`, a returned name the declaration lacks as
 `UndeclaredReturnField`, and a port both stages return as `ProducedByTwoStages`.
 An entry that is no type, a tuple of types, a number or `nothing`, is refused as
-`IllegalPortType`. An entry name that is no Julia identifier, the empty name
+`IllegalPortType`. So is a type that is not isbits, such as a `Vector`, a
+`Symbol` or a struct with a field that is not concrete, and a type that subtypes
+`Function`. An entry name that is no Julia identifier, the empty name
 among them, is refused as `IllegalName`, and so is a port whose value opens a
 field whose name is no identifier.
 """

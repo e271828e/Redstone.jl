@@ -4,7 +4,7 @@
 
 # --- the discrete tier (§6.3, §7.3, D-313) --------------------------------------
 
-# Design: §5.5, §10.6, D-231, D-312, D-437.
+# Design: §5.5, §10.6, D-231, D-312, D-437, D-518.
 """
     UnitDelay(s0) -> UnitDelay
 
@@ -18,8 +18,8 @@ discrete [tier](@ref g-tier). A wire names its input `u` and its output `y` by
 The output publishes the stored value `s` from [stage 1](@ref g-stage-function),
 `y = s`, and `s0` at the first publication. Each tick stores the input for the
 next one, `s⁺ = u`. The [store](@ref g-store) and both [ports](@ref g-port)
-share one type, the parameter `V`, the type of `s0`, an isbits type or a
-`Symbol`, as the store requires.
+share one type, the parameter `V`, the type of `s0`, an isbits type, as the store
+and the ports require.
 
 It breaks an [algebraic loop](@ref g-algebraic-loop), and that is a modelling
 decision. Placed in a continuous loop, it moves the signal onto the discrete

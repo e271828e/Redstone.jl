@@ -18,7 +18,7 @@ readable() = Group((; plant = Plant(), ctl = DiscreteAccumulator(3.0), src = Mod
 readable_condition(q = SVector(0.3, -0.2), acc = 4.0) =
     combine(at("plant", set(x = (q = q,))),
             at("ctl", set(s = (acc = acc,))),
-            at("src", set(m = (phase = :running,))),
+            at("src", set(m = (phase = RUNNING,))),
             set(u = (u = 1.5, e = 0.0)))
 
 # The read set the two activations share.
@@ -57,11 +57,11 @@ x_deriv(::PoseSource, (; x)) = (q = -x.q,)
 
 pose_model() = single(PoseSource())
 
-# Modes holding a struct and a vector beside a name. A mode is any isbits value
-# or a `Symbol`, so `get_mode` takes the full leaf address (§7.3, §14.4, D-490).
+# Modes holding a struct and a vector beside a label. A mode is any isbits value,
+# so `get_mode` takes the full leaf address (§7.3, §14.4, D-490, D-518).
 struct PoseModes <: AbstractComponent end
 x_init(::PoseModes) = (q = 0.5,)
-m_init(::PoseModes) = (phase = :idle, pose = LeafPose(SVector(1.0, 2.0, 3.0), SMatrix{2,2}(5.0, 6.0, 7.0, 8.0)),
+m_init(::PoseModes) = (phase = IDLE, pose = LeafPose(SVector(1.0, 2.0, 3.0), SMatrix{2,2}(5.0, 6.0, 7.0, 8.0)),
                        gains = SVector(2, 3))
 y_types(::PoseModes) = (q = Float64,)
 y_state(::PoseModes, (; x)) = (q = x.q,)
@@ -141,8 +141,7 @@ sibling_fed(; q₀ = SVector(0.0, 0.0)) =
 # A tuple port, a `NamedTuple` port and a struct whose leaves mix eltypes, each
 # leaf distinct, for the tuple's index step and a leaf's location among leaves
 # of other eltypes: a place counted in walk order, where the rank within the
-# leaf's eltype is due, reads another slot (§14.4). A tuple holding a `Symbol`
-# is an opaque leaf, which no index step enters.
+# leaf's eltype is due, reads another slot (§14.4).
 @enum Detent DETENT_A DETENT_B
 struct MixedLeaves{T}
     n::Int
@@ -155,10 +154,9 @@ mixed_leaves(q) = MixedLeaves(7, q, true, (9, 2q, (g = DETENT_B, z = 3q)), SVect
 struct TupleSource <: AbstractComponent end
 x_init(::TupleSource) = (q = 0.5,)
 y_types(::TupleSource) = (t = Tuple{Int,Float64,Tuple{Bool,Float64}},
-                          nt = @NamedTuple{n::Int, v::SVector{2,Float64}}, mixed = MixedLeaves{Float64},
-                          opaque = Tuple{Float64,Symbol})
+                          nt = @NamedTuple{n::Int, v::SVector{2,Float64}}, mixed = MixedLeaves{Float64})
 y_state(::TupleSource, (; x)) = (t = (3, x.q, (true, 2 * x.q)), nt = (n = 4, v = SVector(x.q, -x.q)),
-                                 mixed = mixed_leaves(x.q), opaque = (3 * x.q, :up))
+                                 mixed = mixed_leaves(x.q))
 x_deriv(::TupleSource, (; x)) = (q = -x.q,)
 
 # A port type no other test reads, so the gathers compiled for it are this
@@ -209,7 +207,7 @@ function test_readers()
             @test v.acc === 4.0                      # the discrete store, pinned Float64
             @test v.q̇[1] === v.q[2]                  # `x_deriv`'s own output, out of `ẋbuf`
             @test v.a === v.q̇[2]
-            @test v.phase === :running               # the `m` store, as the condition set it
+            @test v.phase === RUNNING                # the `m` store, as the condition set it
             @test v.y === v.q[1]                     # the stage-1 port's cell
             @test v.u === T(1.5)                     # the root input cell
             @test v.face === v.y                     # the exported face is its producer's cell
@@ -326,8 +324,7 @@ function test_readers()
         column = series(sim, reads(t32 = get_output("c", "t[3][2]"))).t32
         @test column isa Vector{Float64} && column[1] === 1.0
         err = failure(() -> _compile_reads(reads(a = get_output("c", "t[4]"), b = get_output("c", "t[1,1]"),
-                                                 c = get_output("c", "t.x"), d = get_output("c", "t[1][1]"),
-                                                 e = get_output("c", "opaque[1]")),
+                                                 c = get_output("c", "t.x"), d = get_output("c", "t[1][1]")),
                                            model.deployment.build))
         by_label = Dict(d.label => d for d in diagnostics(err))
         port_type = Tuple{Int,Float64,Tuple{Bool,Float64}}
@@ -335,8 +332,6 @@ function test_readers()
         @test by_label[:b].reason === :index_arity && by_label[:b].step == "[1,1]" && by_label[:b].declared === port_type
         @test by_label[:c].reason === :no_such_field && by_label[:c].step == ".x" && isempty(by_label[:c].candidates)
         @test by_label[:d].reason === :not_indexable && by_label[:d].step == "[1]" && by_label[:d].declared === Int
-        @test by_label[:e].reason === :opaque_leaf && by_label[:e].step == "[1]" &&
-              by_label[:e].declared === Tuple{Float64,Symbol}
     end
 
     @testset "a read resolves to a location and gathers that sub-value's leaves alone (§14.4)" begin
@@ -431,10 +426,12 @@ function test_readers()
         # The state is flat (§7.1): a `.name` step on a store selector finds no field.
         @test by_label[:g].reason === :no_such_field && by_label[:g].step == ".x" &&
               by_label[:g].declared === SVector{2,Float64} && isempty(by_label[:g].candidates)
-        # A step never enters an opaque leaf, which is read whole (§4.3).
-        d = only(diagnostics(failure(() -> _compile_reads(reads(h = get_output("c", "terrain.h0")),
-                                                          build(single(OffsetAtT()))))))
-        @test d.reason === :opaque_leaf && d.step == ".h0" && d.declared === OffsetField{Float64}
+        # A parametric field is isbits, so a step enters it as it enters any
+        # struct (§4.4, D-518).
+        field_model = Model(single(OffsetAtT()); Δt_frame = 1//10)
+        init!(field_model)
+        @test gather(field_model, reads(h = get_output("c", "terrain.h0"), s = get_output("c", "terrain.slope"))) ===
+              (h = 1.0, s = 0.5)
         # Every static array but an `SArray` is a struct: a `FieldVector` takes a
         # `.name` step and no index step, and an `SArray` no `.name` step, its
         # storage field included (§14.4, D-507).
@@ -445,11 +442,6 @@ function test_readers()
         d = only(diagnostics(failure(() -> _compile_reads(reads(z = get_output("c", "pose[3]")),
                                                           fielded_model.deployment.build))))
         @test d.reason === :not_indexable && d.step == "[3]" && d.declared === Pose3
-        # An `SArray` of elements that are not isbits is one opaque leaf, so an
-        # index step never enters it, as a tuple of them takes none (D-507).
-        d = only(diagnostics(failure(() -> _compile_reads(reads(s = get_output("c", "[1]")),
-                                                          build(single(Constant(SVector(:a, :b))))))))
-        @test d.reason === :opaque_leaf && d.step == "[1]" && d.declared === SVector{2,Symbol}
         d = only(diagnostics(failure(() -> _compile_reads(reads(v = get_output("c", "pose.v.data")),
                                                           build(pose_model())))))
         @test d.reason === :no_such_field && d.step == ".data" && d.declared === SVector{3,Float64}
@@ -1101,7 +1093,7 @@ function test_gather_by_hand()
         @test gather(model, hand_reads()) ==
               gather_reads(_compile_reads(hand_reads(), model.deployment.build), model.exec)
         @test gather(model, hand_reads()) ==
-              (q = SVector(0.3, -0.2), v = -0.2, acc = 4.0, phase = :running, y = 0.3, u = 1.5, face = 0.3)
+              (q = SVector(0.3, -0.2), v = -0.2, acc = 4.0, phase = RUNNING, y = 0.3, u = 1.5, face = 0.3)
         @test gather(model, get_state("plant", "q[2]")) === -0.2
         wrapped = Model(wrapped_readable(); Δt_frame = 1//10, Δt_base = 1//10)
         init!(wrapped, at("inner", readable_condition()))
@@ -1272,11 +1264,11 @@ function test_gather_by_hand()
         # activation: the `m` store keeps `m_init`'s type under a `Dual` world.
         for T in (Float64, D8)
             model = Model(single(PoseModes()), T; Δt_frame = 1//10)
-            init!(model, at("c", set(m = (phase = :on, gains = SVector(4, 5)))))
+            init!(model, at("c", set(m = (phase = ON, gains = SVector(4, 5)))))
             compiled = gather_reads(_compile_reads(pose_mode_reads(), model.deployment.build, T), model.exec)
             @test gather(model, pose_mode_reads()) == compiled
             @test compiled.whole === compiled.short === LeafPose(SVector(1.0, 2.0, 3.0), SMatrix{2,2}(5.0, 6.0, 7.0, 8.0))
-            @test (compiled.v2, compiled.m12, compiled.g2, compiled.phase) === (2.0, 7.0, 5, :on)
+            @test (compiled.v2, compiled.m12, compiled.g2, compiled.phase) === (2.0, 7.0, 5, ON)
             @test gather(model, get_mode("c", "pose.m[2,1]")) === 6.0
         end
         # A bare `m` store takes a headless address, its head the letter.
@@ -1291,7 +1283,7 @@ function test_gather_by_hand()
         @test allocated_bytes(gather_reads, reader, bare.exec) == 0
         # The refusals, collected: a headless address against named modes, an
         # unknown mode, a component with no modes and a discrete one, an
-        # assembly's path, a step into a `Symbol` and a named head on a bare `m`.
+        # assembly's path, a step into an enum and a named head on a bare `m`.
         model = Model(readable(); Δt_frame = 1//10, Δt_base = 1//10)
         init!(model, readable_condition())
         err = failure(() -> gather(model, reads(a = get_mode("src"), b = get_mode("src", :phse),
@@ -1302,16 +1294,16 @@ function test_gather_by_hand()
               [(:a, :store_shape, :mode_field, [:phase]), (:b, :undeclared, :mode_field, [:phase]),
                (:c, :store_shape, :mode_field, Symbol[]), (:d, :undeclared, :mode_field, Symbol[]),
                (:e, :store_shape, :mode_field, Symbol[]), (:f, :assembly_path, nothing, Symbol[]),
-               (:g, :opaque_leaf, nothing, Symbol[])]
+               (:g, :no_such_field, nothing, Symbol[])]
         d = diagnostic(failure(() -> gather(bare, get_mode("latch", :phase))))
         @test (d.reason, d.declares, d.candidates, d.label) == (:undeclared, :mode_field, [:m], nothing)
         # A simulation reads its model's; every snapshot-bound reader refuses it by source.
         sim = Simulation(readable(); Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim, readable_condition())
-        @test gather(sim, get_mode("src", :phase)) === :running === modes(sim, "src").phase
+        @test gather(sim, get_mode("src", :phase)) === RUNNING === modes(sim, "src").phase
         wrapped = Model(wrapped_readable(); Δt_frame = 1//10, Δt_base = 1//10)
         init!(wrapped, at("inner", readable_condition()))
-        @test gather(wrapped, at("inner", reads(p = get_mode("src", :phase)))) === (p = :running,)
+        @test gather(wrapped, at("inner", reads(p = get_mode("src", :phase)))) === (p = RUNNING,)
         for refused in (() -> gather(latest(sim), reads(p = get_mode("src", :phase))),
                         () -> series(sim, reads(p = get_mode("src", :phase))),
                         () -> attach!(sim, Pad("t"), Readout(p = get_mode("src", :phase))))
@@ -1328,7 +1320,7 @@ function test_gather_by_hand()
                                          condition = d -> readable_condition(),
                                          reads = reads(p = get_mode("src", name), q = get_state("plant", :q)),
                                          residuals = (r, d) -> (z = 0.0 * r.q[1],), tolerances = (z = 1e-9,),
-                                         checks = (r, d) -> (running = r.p === :running ? 0.0 : 1.0,),
+                                         checks = (r, d) -> (running = r.p === RUNNING ? 0.0 : 1.0,),
                                          check_tolerances = (running = 0.5,))
         trimmed = Simulation(readable(); Δt_frame = 1//10, Δt_base = 1//10)
         @test trim!(trimmed, mode_problem(:phase); baseline = readable_condition()).committed_checks === (running = 0.0,)

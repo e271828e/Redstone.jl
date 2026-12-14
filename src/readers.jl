@@ -234,9 +234,9 @@ Return a [selector](@ref g-selector) that reads one leaf of a
 
 `path` names the component, and `leaf` is a [leaf address](@ref g-leaf-address)
 that starts with the mode's name, as in `get_mode("engine", :phase)`. A bare
-`Symbol` is the short form of a plain name. A mode is an isbits value or a
-`Symbol`, so the address takes `.name` and index steps into an isbits one. A
-selector is labeled in a [read set](@ref g-read-set) built with [`reads`](@ref).
+`Symbol` is the short form of a plain name. A mode is an isbits value, so the
+address takes `.name` and index steps into it. A selector is labeled in a
+[read set](@ref g-read-set) built with [`reads`](@ref).
 
 A [bare store](@ref g-bare-store) of modes has the field `m`, which an address
 may leave out. `get_mode("latch")` reads it whole, as `get_mode("latch", "m")`
@@ -366,7 +366,7 @@ names in hand where a `.name` step missed. Not a diagnostic: each caller wraps
 it in its own kind.
 """
 struct LeafRefusal
-    reason::Symbol   # :leaf_syntax|:no_such_field|:opaque_leaf|:not_indexable|
+    reason::Symbol   # :leaf_syntax|:no_such_field|:not_indexable|
                      # :index_arity|:index_bounds
     step::String
     declared::Any
@@ -442,8 +442,8 @@ _supplied_head(declared, letter::Symbol) = is_bare(declared) ? letter : nothing
     resolve_leaf(P, steps) → (chain, leaf_type) | LeafRefusal
 
 Walk the declared type `P` through the steps (§14.4, D-276, D-507, D-510). A `.name`
-step needs an isbits struct or a `NamedTuple` with that field, any static array
-but an `SArray` included, and never enters an opaque leaf; an index step needs
+step needs a struct or a `NamedTuple` with that field, any static array but an
+`SArray` included; an index step needs
 an `SArray` the walk opens, one index or one per dimension, or a tuple, one
 index, within its size or length. descriptor.jl's `vector` row reports this
 same cut.
@@ -458,13 +458,11 @@ function resolve_leaf(::Type{P}, steps) where {P}
                isabstracttype(in_hand)
                 return LeafRefusal(:no_such_field, _step_string(step), in_hand)
             end
-            _opaque(in_hand) && return LeafRefusal(:opaque_leaf, _step_string(step), in_hand)
             field_names = Symbol[name for name in fieldnames(in_hand) if name isa Symbol]
             step in field_names ||
                 return LeafRefusal(:no_such_field, _step_string(step), in_hand, field_names)
             in_hand = fieldtype(in_hand, step)
         elseif in_hand isa DataType && in_hand <: Tuple && isconcretetype(in_hand)
-            _opaque(in_hand) && return LeafRefusal(:opaque_leaf, _step_string(step), in_hand)
             length(step) == 1 || return LeafRefusal(:index_arity, _step_string(step), in_hand)
             only(step) ≤ fieldcount(in_hand) ||
                 return LeafRefusal(:index_bounds, _step_string(step), in_hand)
@@ -472,7 +470,6 @@ function resolve_leaf(::Type{P}, steps) where {P}
         else
             in_hand <: SArray ||
                 return LeafRefusal(:not_indexable, _step_string(step), in_hand)
-            _opaque(in_hand) && return LeafRefusal(:opaque_leaf, _step_string(step), in_hand)
             length(step) == 1 || length(step) == ndims(in_hand) ||
                 return LeafRefusal(:index_arity, _step_string(step), in_hand)
             checkbounds(Bool, LinearIndices(size(in_hand)), step...) ||

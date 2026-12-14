@@ -86,7 +86,7 @@ function trace_recording()
         @test header isa Checkpoint
         # `flat.paths` is ["t", "d"]: boundary zero has fired the trigger's guard
         # and run the integrator's due `s_update`, and the header holds both.
-        @test header.state.m == Any[(state = :fired, count = 1), nothing]
+        @test header.state.m == Any[(state = FIRED, count = 1), nothing]
         @test header.state.s == Any[nothing, (acc = 0.2,)]
         @test header.state.m[1] == modes(sim, "t") && header.state.s[2] == state(sim, "d")
         # the table is the published one, every cell, and the prior the guard's

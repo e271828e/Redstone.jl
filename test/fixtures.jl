@@ -395,6 +395,11 @@ function y_feedthrough(c::WorkGain, (; u, ws))
     (out = ws.tmp[1],)
 end
 
+# The mode labels the fixtures carry: an enum, as a store value is isbits
+# (§7.3, D-518).
+@enum ModePhase IDLE RUNNING ON
+@enum TriggerState ARMED FIRED
+
 """
 A mode-carrying source: modes are continuous-only, read here and written by
 nothing — a component may legitimately declare modes no event of its own
@@ -403,11 +408,11 @@ idiom (D-238).
 """
 struct ModedSource <: AbstractComponent end
 
-m_init(::ModedSource) = (phase = :idle,)
+m_init(::ModedSource) = (phase = IDLE,)
 x_init(::ModedSource) = nothing
 y_types(::ModedSource) = (out = Float64,)
 
-y_state(::ModedSource, (; m)) = (out = m.phase === :idle ? 0.0 : 1.0,)
+y_state(::ModedSource, (; m)) = (out = m.phase === IDLE ? 0.0 : 1.0,)
 
 """
 Modes and a derivative, and no store: `m_init` is no state store, so nothing
@@ -415,7 +420,7 @@ declares a tier — §8.2's `TierUnreadable`.
 """
 struct ModesNoContract <: AbstractComponent end
 
-m_init(::ModesNoContract) = (phase = :idle,)
+m_init(::ModesNoContract) = (phase = IDLE,)
 x_deriv(::ModesNoContract, (; m)) = (;)
 
 # --- the event coverage set (§2.3, §10.6) -------------------------------------
@@ -433,33 +438,33 @@ struct Trigger <: AbstractComponent
     level::Float64
 end
 
-m_init(::Trigger) = (state = :armed, count = 0)
+m_init(::Trigger) = (state = ARMED, count = 0)
 x_init(::Trigger) = nothing
 u_types(::Trigger) = (sig = Float64,)
 y_types(::Trigger) = (on = Bool,)
 
-y_state(::Trigger, (; m)) = (on = m.state === :fired,)
+y_state(::Trigger, (; m)) = (on = m.state === FIRED,)
 
 trigger_guard(c::Trigger, (; u)) = u.sig ≥ c.level
-trigger_handler(::Trigger, (; m)) = (m = (state = :fired, count = m.count + 1),)
+trigger_handler(::Trigger, (; m)) = (m = (state = FIRED, count = m.count + 1),)
 state_events(::Trigger) = (fire = StateEvent(trigger_guard, trigger_handler),)
 
 """
-Cascade follower: goes `:idle → :on` on the rising edge of its `Bool` input. A
+Cascade follower: goes `IDLE → ON` on the rising edge of its `Bool` input. A
 chain of these under a `Trigger` is §10.6's logically-simultaneous cascade —
 settled within one boundary, one iteration round per link, independent of `h`.
 """
 struct Follower <: AbstractComponent end
 
-m_init(::Follower) = (state = :idle,)
+m_init(::Follower) = (state = IDLE,)
 x_init(::Follower) = nothing
 u_types(::Follower) = (go = Bool,)
 y_types(::Follower) = (on = Bool,)
 
-y_state(::Follower, (; m)) = (on = m.state === :on,)
+y_state(::Follower, (; m)) = (on = m.state === ON,)
 
 follower_guard(::Follower, (; u)) = u.go
-follower_handler(::Follower, (; m)) = (m = (state = :on,),)
+follower_handler(::Follower, (; m)) = (m = (state = ON,),)
 state_events(::Follower) = (engage = StateEvent(follower_guard, follower_handler),)
 
 """
@@ -1399,64 +1404,57 @@ output_wires(::MultiRate) =
     ("fcs/y_inner" => "inner", "fcs/y_outer" => "outer", "gnss/out" => "gnss")
 sample_times(::MultiRate) = (fcs = Relative(1), gnss = Absolute(1//50))
 
-# --- the field-handle coverage set (§4.4, D-237) --------------------------------
-# The handle pattern: an immutable struct combining isbits parameters with a
-# reference to bulk data, frozen at build time. Not isbits, so the leaf walk
-# stops there and the table stores the handle whole, references included.
+# --- the instance-data coverage set (§4.4, §7.3, D-518) ------------------------
+# A signal is isbits. Bulk data lives on the instance of each component that
+# queries it: the function that builds the tree loads it once and hands the one
+# object to each consumer. A parametric field is an isbits struct and stays a
+# signal, which the walk opens as any struct, and a part of bulk data that
+# varies travels as one beside the data the consumer holds.
 
 """One stable face over several concrete field types (§4.4, §8.2)."""
 abstract type AbstractTerrain end
 
 """
-A terrain handle: a `2×2` heightmap behind an immutable struct, beside the
-isbits parameter that scales it. The one opaque leaf of D-237.
+Bulk data: a `2×2` heightmap beside the datum it is read against. It holds a
+`Matrix`, so it is not isbits and never a port value; a consumer holds it.
 """
 struct HeightField <: AbstractTerrain
     z::Matrix{Float64}
     h0::Float64
 end
 
-"""
-The field-emitting component (§4.4, §8.2). It owns its resource loading, so the
-heightmap is built once, at construction, and frozen on the instance; the swept
-output stage rebuilds only the immutable struct around that existing reference,
-which is what makes the rebuild allocation-free.
-"""
-struct Terrain <: AbstractComponent
-    z::Matrix{Float64}
-    h0::Float64
+"""The loader the function that builds the tree calls once."""
+height_field(; h0 = 1.0) = HeightField(fill(h0, 2, 2), h0)
+
+"""A parametric field: an isbits handle that stays a signal (§4.4)."""
+struct FlatTerrain{T} <: AbstractTerrain
+    h0::T
 end
 
-Terrain(; h0 = 1.0) = Terrain(fill(h0, 2, 2), h0)
+"""
+A parametric field whose datum `h0` follows the scalar and whose `slope` is
+typed concretely, so it never does (§8.2, D-265). Isbits, so a signal; it is
+also the varying part a consumer joins with the grid it holds.
+"""
+struct OffsetField{T}
+    h0::T
+    slope::Float64
+end
 
 """
-§8.2's value-level constructor: the map (component, input values) → handle,
-plain, pure and public, so condition math can build the same handle outside any
-sweep. `Terrain` takes no inputs, so the component is the whole domain.
+A consumer holding the grid it queries as instance data, joined inside its own
+stage with the datum offset its input carries (§4.4, D-518).
 """
-height_field(c::Terrain) = HeightField(c.z, c.h0)
-
-s_init(::Terrain) = nothing
-y_types(::Terrain) = (terrain = HeightField,)
-y_feedthrough(c::Terrain, args) = (terrain = height_field(c),)
-
-"""The consumer: it evaluates the handle inside its own stage, at its own arguments."""
-struct Query <: AbstractComponent end
+struct Query <: AbstractComponent
+    terrain::HeightField
+end
 
 x_init(::Query) = nothing
-u_types(::Query) = (terrain = HeightField,)
+u_types(::Query) = (datum = OffsetField{Float64},)
 y_types(::Query) = (h = Float64,)
-y_feedthrough(::Query, (; u)) = (h = u.terrain.h0 + size(u.terrain.z, 1),)
+y_feedthrough(q::Query, (; u)) = (h = u.datum.h0 + q.terrain.h0 + size(q.terrain.z, 1),)
 
-"""The same consumer behind an abstract entry: structural substitutability (§8.2)."""
-struct AbstractTerrainQuery <: AbstractComponent end
-
-x_init(::AbstractTerrainQuery) = nothing
-u_types(::AbstractTerrainQuery) = (terrain = AbstractTerrain,)
-y_types(::AbstractTerrainQuery) = (h = Float64,)
-y_feedthrough(::AbstractTerrainQuery, (; u)) = (h = u.terrain.h0 + size(u.terrain.z, 1),)
-
-"""A mutable cache where a handle belongs — the refusal D-237 owes (§4.4)."""
+"""A mutable cache where a port value belongs — refused as `:mutable` (§4.3)."""
 mutable struct Cache
     n::Float64
 end
@@ -1475,58 +1473,42 @@ u_types(::MatrixEntry) = (m = Matrix{Float64},)
 y_types(::MatrixEntry) = (n = Float64,)
 y_feedthrough(::MatrixEntry, (; u)) = (n = float(length(u.m)),)
 
-"""The reference handle model: one field emitter wired into one consumer."""
-handle_model() = Group((; src = Terrain(), q = Query());
-                       local_wires = ("src/terrain" => "q/terrain",))
-
-"""
-A handle carrying `T` among its isbits parameters (D-237): its cell is a
-different type per activation, and the emitter must build it at `T`.
-"""
-struct OffsetField{T}
-    h0::T
-    z::Matrix{Float64}
-end
-
-"""Builds the handle from the clock, so at `T` (D-237's lawful emitter)."""
-struct OffsetAtT <: AbstractComponent
-    z::Matrix{Float64}
-end
-OffsetAtT() = OffsetAtT(zeros(2, 2))
+"""Builds the field from the clock, so at `T`."""
+struct OffsetAtT <: AbstractComponent end
 
 x_init(::OffsetAtT) = nothing
 y_types(::OffsetAtT) = (terrain = OffsetField{Float64},)
-y_feedthrough(c::OffsetAtT, (; t)) = (terrain = OffsetField(t + 1.0, c.z),)
+y_feedthrough(::OffsetAtT, (; t)) = (terrain = OffsetField(t + 1.0, 0.5),)
 
-"""Builds the handle from a literal: a `Float64` handle at every activation."""
-struct OffsetAtLiteral <: AbstractComponent
-    z::Matrix{Float64}
+"""
+The reference instance-data model: one producer of the varying datum wired
+into two consumers that hold one grid, loaded once (§4.4, D-518).
+"""
+function grid_model(grid = height_field())
+    Group((; src = OffsetAtT(), left = Query(grid), right = Query(grid));
+          local_wires = ("src/terrain" => "left/datum", "src/terrain" => "right/datum"))
 end
-OffsetAtLiteral() = OffsetAtLiteral(zeros(2, 2))
+
+"""Builds the field from a literal: a `Float64` field, lifted at every activation (D-518)."""
+struct OffsetAtLiteral <: AbstractComponent end
 
 x_init(::OffsetAtLiteral) = nothing
 y_types(::OffsetAtLiteral) = (terrain = OffsetField{Float64},)
-y_feedthrough(c::OffsetAtLiteral, (; t)) = (terrain = OffsetField(1.0, c.z),)
+y_feedthrough(::OffsetAtLiteral, (; t)) = (terrain = OffsetField(1.0, 0.5),)
 
-"""The same handle from build-time data, declared frozen (D-264's admitted producer)."""
-struct PinnedOffsetSource <: AbstractComponent
-    z::Matrix{Float64}
-end
-PinnedOffsetSource() = PinnedOffsetSource(zeros(2, 2))
+"""The same field from build-time data, declared frozen."""
+struct PinnedOffsetSource <: AbstractComponent end
 
 x_init(::PinnedOffsetSource) = nothing
 y_types(::PinnedOffsetSource) = (terrain = Pinned{OffsetField{Float64}},)
-y_feedthrough(c::PinnedOffsetSource, (; t)) = (terrain = OffsetField(1.0, c.z),)
+y_feedthrough(::PinnedOffsetSource, (; t)) = (terrain = OffsetField(1.0, 0.5),)
 
-"""The same handle from a discrete producer, which pins wholesale with no marker."""
-struct DiscreteOffsetSource <: AbstractComponent
-    z::Matrix{Float64}
-end
-DiscreteOffsetSource() = DiscreteOffsetSource(zeros(2, 2))
+"""The same field from a discrete producer, which pins wholesale with no marker."""
+struct DiscreteOffsetSource <: AbstractComponent end
 
 s_init(::DiscreteOffsetSource) = nothing
 y_types(::DiscreteOffsetSource) = (terrain = OffsetField{Float64},)
-y_feedthrough(c::DiscreteOffsetSource, (; t)) = (terrain = OffsetField(1.0, c.z),)
+y_feedthrough(::DiscreteOffsetSource, (; t)) = (terrain = OffsetField(1.0, 0.5),)
 
 struct OffsetQuery <: AbstractComponent end
 
@@ -1538,7 +1520,7 @@ y_feedthrough(::OffsetQuery, (; u)) = (h = 2 * u.terrain.h0,)
 offset_model(src) = Group((; src = src, q = OffsetQuery());
                           local_wires = ("src/terrain" => "q/terrain",))
 
-"""Pins the handle entry, so a walking handle producer fails the walk clause."""
+"""Pins the field entry, so a walking field producer fails the walk clause."""
 struct PinnedOffsetQuery <: AbstractComponent end
 
 x_init(::PinnedOffsetQuery) = nothing
@@ -1550,7 +1532,7 @@ y_feedthrough(::PinnedOffsetQuery, (; u)) = (h = 2 * u.terrain.h0,)
 
 """
 A leaf with an abstract entry beside a concrete one, so it cannot be the root
-of a build alone (§8.2): `h` is the handle's `h0` scaled by `k`.
+of a build alone (§8.2): `h` is the field's `h0` scaled by `k`.
 """
 struct TerrainGain <: AbstractComponent end
 
@@ -1560,15 +1542,16 @@ y_types(::TerrainGain) = (h = Float64,)
 y_feedthrough(::TerrainGain, (; u)) = (h = u.terrain.h0 * u.k,)
 
 """
-The rig over `TerrainGain`: a `Constant` stub satisfies the abstract entry
-inside the rig, and the concrete remainder surfaces as root inputs (§13.7).
+The rig over `TerrainGain`: a `Constant` stub holding an isbits field
+satisfies the abstract entry inside the rig, and the concrete remainder
+surfaces as root inputs (§13.7, D-518).
 """
 struct TerrainRig <: AbstractComponent
     dut::TerrainGain
-    stub::Constant{HeightField}
+    stub::Constant{FlatTerrain{Float64}}
 end
 
-TerrainRig() = TerrainRig(TerrainGain(), Constant(height_field(Terrain(h0 = 1.5))))
+TerrainRig() = TerrainRig(TerrainGain(), Constant(FlatTerrain(1.5)))
 
 local_wires(::TerrainRig) = ("stub/y" => "dut/terrain",)
 input_wires(rig::TerrainRig) = (input_passthrough(rig, "dut"; except = ("terrain",))...,)
@@ -1576,8 +1559,9 @@ input_wires(rig::TerrainRig) = (input_passthrough(rig, "dut"; except = ("terrain
 # --- the label port coverage set (§4.1, §4.3, §8.2, §9.3) -----------------------
 # An enum is a port value (§4.1) and a pinned leaf (§8.2): one leaf of its own
 # eltype, stored whole, never following the activation scalar. Its probe value
-# is the first instance (§9.3, D-051). A `Symbol` is an opaque leaf (D-243):
-# stored whole too, and with no synthesis, so it is refused at a root input.
+# is the first instance (§9.3, D-051). A `Symbol` is not isbits, so a port, a
+# root input and a store each refuse it, and an enum is the label that replaces
+# it (§4.3, §7.3, D-518).
 
 @enum Gear up = 1 down = 2
 
@@ -1633,7 +1617,7 @@ y_types(::GearMode) = (gear = Gear, y = Float64)
 
 y_state(::GearMode, (; m)) = (gear = m.gear, y = m.gear === up ? 0.0 : 1.0)
 
-"""A discrete producer of a `Symbol` port, the idiomatic label of §7.3."""
+"""A discrete producer of a `Symbol` port, refused as `:symbol` (§4.3, D-518)."""
 struct PhaseSelector <: AbstractComponent end
 
 s_init(::PhaseSelector) = (n = 0,)
@@ -1642,7 +1626,7 @@ y_types(::PhaseSelector) = (phase = Symbol,)
 y_state(::PhaseSelector, (; s)) = (phase = iseven(s.n) ? :idle : :armed,)
 s_update(::PhaseSelector, (; s)) = (n = s.n + 1,)
 
-"""A consumer of a `Symbol` entry; alone under a root, that entry is a root input."""
+"""A consumer of a `Symbol` entry; alone under a root, that entry is a root input refused as `:symbol`."""
 struct PhaseReader <: AbstractComponent end
 
 x_init(::PhaseReader) = nothing
@@ -1652,8 +1636,8 @@ y_types(::PhaseReader) = (armed = Bool,)
 y_feedthrough(::PhaseReader, (; u)) = (armed = u.phase === :armed,)
 
 """
-A `Symbol` mode declared public and returned from stage 1: §11.2's remedy on the
-idiomatic label.
+A `Symbol` mode declared public and returned from stage 1, refused as a store
+field and as a port (§7.3, D-518).
 """
 struct PhaseMode <: AbstractComponent end
 
@@ -1934,8 +1918,8 @@ y_state(::TupleOut, _) = (out = (1.0, 2.0),)
     FreeSizeIn()
 
 A leaf declaring a bare `StaticVector` input, its size a free parameter, which
-a producer of any length satisfies (§8.2) and whose kind marker is opaque
-(D-433).
+a producer of any length satisfies (§8.2) and whose kind marker is abstract
+(D-433, D-518).
 """
 struct FreeSizeIn <: AbstractComponent end
 x_init(::FreeSizeIn) = nothing
