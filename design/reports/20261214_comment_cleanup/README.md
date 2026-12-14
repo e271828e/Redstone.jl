@@ -218,15 +218,6 @@ reviewer or the next edit of the file settles it.
 
 Found by the fan-out's reviewers, each outside what the sweep may change.
 
-- `state(model, path)` in `model.jl` works a component's `x` offset out
-  again from the declarations, so two comments are false on its account:
-  `cell_layout`'s "The one home every `x` offset is read from" in
-  `build.jl`, and `nleaves`'s "at layout only" in `leaves.jl`. The proposed
-  code fix reads `first(model.exec.act.layout.xblocks[ci]) - 1` and drops
-  the loop.
-- The comment above `_advance!` in `sim.jl`, which the sweep may not touch,
-  says only `step!` binds the frame budget `upto` finitely. `replay!` binds
-  it too, and `_run_body!` caps any run in `:replay` by the recording.
 - `sweep_check.jl` ignores whitespace in code, as above.
 - `code_rules.md`'s "Source" caveat counts three kinds of site that print a
   type in full. `descriptor.jl`'s `_type_string`, `string(T)`, is a fourth.
