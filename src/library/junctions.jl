@@ -3,13 +3,14 @@
 
 # --- the junction (§13.7, D-311) -------------------------------------------------
 
-# The names a port parameter stands for, a count's numbered under the prefix
-# and a tuple of names itself (D-504). Generated, so a stage body reads a
-# constant tuple, where names built in the body would allocate at every sweep.
+# Design: D-504.
+# Generated, so a stage body reads a constant tuple. Names built in the body
+# allocate at every sweep.
+"""The names `P` stands for, a count's numbered under `prefix`."""
 @generated resolve_names(::Val{prefix}, ::Val{P}) where {prefix, P} =
     QuoteNode(P isa Int ? ntuple(i -> Symbol(prefix, i), P) : P)
 
-# A port parameter is a count of one or more, or one or more distinct names.
+"""Throw an `ArgumentError` unless `ports` is a positive count or distinct names."""
 check_ports(owner, kind, n::Int) = n ≥ 1 ||
     throw(ArgumentError("$owner takes at least one $kind; got the count $n."))
 check_ports(owner, kind, port_names::Tuple{Symbol, Vararg{Symbol}}) = allunique(port_names) ||
@@ -18,10 +19,6 @@ check_ports(owner, kind, ports) = throw(ArgumentError(
     "$owner takes a count or at least one $kind name; got $(repr(ports))."))
 
 # Design: §2.3, §6.2, D-437.
-# `F` is the fold's type, inferred by the constructor.
-# The fold `f` is instance data.
-# `P` is the inputs' count or their names, checked by the inner constructor,
-# which every other constructor and every alias reaches.
 """
     Junction{In, Out, P}(f) -> Junction{In, Out, P}
 
@@ -108,12 +105,8 @@ const And{P} = Junction{Bool, Bool, P, typeof(&)}
 pack(args...) = SVector(args)
 
 # Design: §13.7, D-437.
-# The fold is the named function `pack` and not `SVector`, whose type is a
-# `UnionAll` that fixes no method, so the sweep would dispatch on it at every
-# call and allocate.
-# The alias carries the vector's length `N` after the inputs' count or names
-# `P`, since an alias cannot compute the length of the names. `Pack{V, P}` is
-# therefore a `UnionAll` over `N`, which the constructor fills.
+# The fold is the named `pack`, not `SVector`, a `UnionAll` that fixes no
+# method, so the sweep would dispatch on it at every call and allocate.
 """
     Pack{V, P}() -> Pack{V, P}
 
@@ -131,8 +124,7 @@ const Pack{V, P, N} = Junction{V, SVector{N, V}, P, typeof(pack)}
 (::Type{SumJunction{V, P}})() where {V, P} = SumJunction{V, P}(+)
 (::Type{Or{P}})() where {P} = Or{P}(|)
 (::Type{And{P}})() where {P} = And{P}(&)
-# The vector's length is the names' count, or the count itself. A `P` that is
-# neither passes through to the junction's check, which refuses it.
+# A `P` that is neither passes through to the junction's check.
 (::Type{Pack{V, P}})() where {V, P} = Pack{V, P, P isa Tuple ? length(P) : P}(pack)
 
 x_init(::Junction) = nothing
@@ -144,10 +136,6 @@ y_types(::Junction{In, Out}) where {In, Out} = Out
 y_feedthrough(j::Junction, (; u)) = j.f(u...)
 
 # Design: §9.7, §13.7, D-033, D-266, D-312, D-437.
-# `F` is the function's type, inferred by the constructor, as `Junction`'s fold.
-# The port types are the spelled parameters and are never read off `f` (D-033).
-# A pinned `Y` is the hand-spelled `Freeze` for a struct (§13.7): `f` must
-# strip, and an `f` that does not is refused at the build's `Dual` probe.
 """
     Fn{U, Y}(f) -> Fn{U, Y}
     Fn{U}(f) -> Fn{U, U}
@@ -196,10 +184,7 @@ y_feedthrough(c::Fn, (; u)) = c.f(u)
 
 # --- the splitting and selecting components (§13.7, D-313) ---------------------
 
-# Design: D-437. The output names come from the generated `resolve_names`,
-# which hands the body a constant tuple, where names built in the body would
-# allocate at every sweep. `P` is the outputs' count or their names, checked
-# by the inner constructor.
+# Design: D-437.
 """
     Unpack{V, P}() -> Unpack{V, P}
 
@@ -231,10 +216,8 @@ end
 y_feedthrough(::Unpack{V, P}, (; u)) where {V, P} = NamedTuple{resolve_names(Val(:out), Val(P))}(Tuple(u))
 
 # Design: §4.3, §8.2, D-276, D-437.
-# `fieldnames(V)` folds to a constant tuple in the body, so no generated helper
-# is needed where `Unpack` needs `resolve_names`. `V` is the nominal type; the
-# leaf walk substitutes the scalar in the field types, so under a `Dual`
-# activation `u` is the walked type and its fields the walked fields.
+# `V` is the nominal type. Under a `Dual` activation `u` is the walked type and
+# its fields the walked fields.
 """
     Fields{V}() -> Fields{V}
 
@@ -299,9 +282,8 @@ u_types(::Switch{V}) where {V} = (in1 = V, in2 = V, select = Bool)
 y_types(::Switch{V}) where {V} = V
 y_feedthrough(::Switch, (; u)) = ifelse(u.select, u.in1, u.in2)
 
-# The chain `select === K1 ? u[1] : … : u[n]`, generated over the instances as a
-# type parameter. Neither `Symbol` of an instance nor a string is formed, either
-# of which allocates, and a generator cannot call the enum's own methods.
+# Generated over the instances as a type parameter. A `Symbol` or a string of an
+# instance allocates, and a generator cannot call the enum's own methods.
 @generated function selected_input(u::NamedTuple, select, ::Val{instance_values}) where {instance_values}
     chain = :(getfield(u, $(length(instance_values))))
     for i in length(instance_values)-1:-1:1
@@ -312,8 +294,7 @@ end
 
 # Design: §2.3, §4.3, §5.3, §14.10, D-179, D-308, D-437.
 # The data inputs come first in `instances(K)` order, `select` last, so the
-# data input of instance `i` is the bundle's field `i`. The selector is an enum,
-# held under every `Dual` activation, so a linearization has no column for it.
+# data input of instance `i` is the bundle's field `i`.
 """
     Select{V, K}() -> Select{V, K}
 
@@ -386,7 +367,6 @@ y_feedthrough(::Freeze, (; u)) = ForwardDiff.value.(u)
 # --- the stop request (§13.5, §13.7, D-316) -------------------------------------
 
 # Design: §13.5, D-316, D-437.
-# The component holds no privilege. `reason` is instance data.
 """
     StopRequest(; reason = "") -> StopRequest
 
