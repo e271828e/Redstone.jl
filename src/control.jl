@@ -1,83 +1,39 @@
-# The control plane (§12.1) and the pacer that rides on it (§10.7): the few
-# atomic words anyone may poke — the stop word, the pause flag, the two pacing
-# knobs — beside §12.3's counter-plus-condition wait, the running flag and
-# §12.4's join cap; the stop word's one write path; the pause block; and the
-# pacer's schedule with its wait, the hybrid sleep-then-spin of §10.7 and
-# §12.2. Included ahead of sim.jl, whose loop consults it at frame top and calls
-# the verbs on it (`stop!`, `pause!`, `pace!`, …, defined there beside
-# `attach!`, with the two lifecycle gates), and of devices.jl, whose handle
-# reads the control plane. The pacer's frozen record, `PacerStatus`, stays in
-# dataplane.jl beside the status it rides in.
+# The control plane (§12.1) and the pacer (§10.7). The control plane holds the
+# atomic words any task may write, the publication wait (§12.3) and the join
+# cap (§12.4). The pacer waits by a hybrid sleep-then-spin (§12.2). sim.jl
+# defines the verbs over both, and `PacerStatus` lives in dataplane.jl.
 
+# Design: §10.7, §11.3, §12.1, §12.3, §12.4, §12.6, §13.5, D-203, D-255, D-256,
+# D-268, D-269, D-317.
 """
-The control surface — §12.1's stop and the running flag. `stop_issuer` is
-the control-plane stop word, and it carries its issuer (D-203): set by
-`stop!` from any task through a compare-and-swap from `nothing` — the first
-writer wins, so the recorded issuer is the request that actually initiated
-the tail — consulted for non-empty by the loop at frame top, cleared at the
-top of the next run (which is what lets an init bracket's `should_abort`
-failure leave a stop *already pending* at the run's start, §12.4) and at
-`init!` (a fresh trajectory owes nothing to the last one's stop). `stopped`
-is §12.4(1)'s sticky status: set only after the final snapshot is published,
-and read by `running(handle)`, which is how loop bodies observe the run's
-end.
-
-`paused` is §12.1's pause flag (D-268): set by `pause!(sim)` and cleared by
-`resume!(sim)`, from any task in any lifecycle state. The loop consults it at
-frame top, before the stop word, and parks on `wake` while it holds and no
-stop is pending: `resume!` and every stop request notify `wake`, so a stop
-issued while paused ends the run at that frame top (§12.4(2)). The tail
-clears it beside `stopped`; a run's start never does, which is what lets a
-`pause!` before `run!` start the run paused.
-
-`running` is the §11.3 freeze (D-317): set as `run!` or `step!` takes the
-loop, and it deliberately spans the whole of the call — tail included, the
-flag clearing in the outermost `finally` — while `stopped` flips at tail
-step (1), so device loops exit while the joins are still ahead. §12.6's
-lifecycle is stored nowhere: `lifecycle(sim)` derives it from this flag, the
-model's status and whether the run is closed. A run's *outcome* is not a
-control surface, so §13.5's termination record is the `Run`'s and not here
-(§12.1, §12.6, D-255); the control plane is what anyone may poke.
-
-`wake` and `counter` are §12.3's two artifacts: the counter counts *published
-boundaries* — grid, `t*`, boundary zero — mirrored under the lock right
-behind each release-store of `latest`, in that normative order, so a waiter
-observing `counter > last_seen` can never wake onto a stale snapshot. The
-counter is monotonic across runs and never re-armed: its absolute value is
-nowhere normative, and monotonicity keeps the predicate sound with no
-per-run reset.
-
-`pace` and `margin` are §10.7's two knobs (D-269): the pace `p`, `Inf` being
-pacer-off rather than a limit value, and the wait's coarse/spin split in
-seconds, 3 ms by default. `pace!(sim, p)` and `margin!(sim, m)` write them
-from any task in any lifecycle state, and `run!` and `replay!` write their
-keywords at entry. The loop reads them at frame top alone, `pace` for the
-anchor and both in the wait, so a change issued while a frame runs or waits
-lands at the next frame top; nothing notifies, since nothing waits on them.
-
-`join_timeout` is §12.4's shutdown cap in seconds, validated at
-materialization and fixed for the simulation's life: the tail runs here, so
-the parameter it waits under is `Control`'s (§12.1, D-256).
+The simulation's control plane, the words any task may write and the wait on
+publications.
 """
 mutable struct Control
+    # Cleared at a run's top, ahead of its init bracket, so a `should_abort`
+    # failure there leaves a stop pending at the run's start. Cleared at a door.
     @atomic stop_issuer::Union{Nothing,Symbol,String}
+    # Flips once the final snapshot is out, and device loops exit on it.
     @atomic stopped::Bool
+    # Cleared by the tail, never at a run's start, so a `pause!` before `run!`
+    # starts the run paused.
     @atomic paused::Bool
     @atomic pace::Float64     # §10.7's p; Inf is pacer-off, never a limit value
     @atomic margin::Float64   # §10.7's one knob, seconds
     wake::Threads.Condition
+    # Never reset, since a waiter compares it with the last value it saw. Bumped
+    # after the release-store of `latest` (see `publish!`).
     counter::Int
+    # Spans the whole `run!` or `step!` call, tail included.
     @atomic running::Bool
-    join_timeout::Float64
+    join_timeout::Float64     # §12.4's shutdown cap, seconds
 end
 Control(join_timeout::Float64) =
     Control(nothing, true, false, Inf, 0.003, Threads.Condition(), 0, false, join_timeout)
 
-# The stop word's one write path (§12.1, D-203): first CAS from empty wins —
-# the same arbitration as the loop reacting to the first holding stop request —
-# and a later issuer is dropped, the tail already having its initiator. The
-# notify wakes a loop parked in the pause block (§12.4(2)); no caller holds
-# the lock.
+# Design: §12.1, §12.4, D-203.
+# The notify wakes a loop parked in `wait_resume!`.
+"""Write `issuer` into an empty stop word, the one path that sets it."""
 function _request_stop!(control::Control, issuer::Union{Symbol,String})
     @atomicreplace control.stop_issuer nothing => issuer
     lock(control.wake)
@@ -89,11 +45,12 @@ function _request_stop!(control::Control, issuer::Union{Symbol,String})
     nothing
 end
 
-# The pause block (§12.1): the loop parks here at frame top while the flag is
-# set and no stop is pending, woken by `resume!` or a stop request. Returns
-# whether it parked, the un-pause being a re-anchor (§10.7). An unmask point
-# (§12.4): an interrupt delivered inside the wait raises out of it, the lock
-# released.
+# Design: §10.7, §12.1, §12.4.
+# An unmask point. An interrupt delivered inside the wait raises out of it.
+"""
+Park while the simulation is paused and no stop is pending, and return whether
+it parked.
+"""
 function wait_resume!(control::Control)
     (@atomic control.paused) || return false
     parked = false
@@ -109,12 +66,10 @@ function wait_resume!(control::Control)
     parked
 end
 
-"""
-§10.7's schedule and counters for one `run!` (D-269): the anchor pair and
-the pace it was set under, the debt, and the account the status freezes.
-Created by the run body, handed to the loop and to every publication as
-the stop policy is, never a field of anything.
-"""
+# Design: §10.7, D-269.
+# Passed to the loop and to each publication as an argument, never held in a
+# field (`code_rules.md`, "Source").
+"""One run's pacing schedule, with its anchor pair, its debt and its counts."""
 mutable struct Pacer
     pace::Float64        # the pace the anchor was set under; Inf while no frame waits
     t_anchor::Float64
@@ -129,11 +84,12 @@ mutable struct Pacer
 end
 Pacer() = Pacer(Inf, 0.0, 0.0, 0.0, 0.0, 0, 0, 0.0, 0, 0.0)
 
-"τ(): the pacer's wall clock, monotonic, in seconds (§10.7)."
+# Design: §10.7.
+"""The pacer's monotonic wall clock τ, in seconds."""
 _wall_now() = time_ns() / 1.0e9
 
-# §10.7's anchor: the map's reference pair set to `(t, τ())` under the pace
-# `p`, the debt cleared. The run's first is taken as its loop starts (D-269).
+# Design: §10.7, D-269.
+# The run's first anchor alone; every later one goes through `reanchor!`.
 function anchor!(pacer::Pacer, t::Float64, p::Float64)
     pacer.pace = p
     pacer.t_anchor = t
@@ -142,23 +98,14 @@ function anchor!(pacer::Pacer, t::Float64, p::Float64)
     nothing
 end
 
-# Every anchor after the run's first: a pace change, an un-pause or the
-# forgiveness, the debt it clears counted as forgiven (§10.7, D-021).
+# Design: §10.7, D-021.
 function reanchor!(pacer::Pacer, t::Float64, p::Float64)
     pacer.forgiven += pacer.debt
     pacer.reanchors += 1
     anchor!(pacer, t, p)
 end
 
-# §10.7's wait, at the frame top after the yield and before the mask (D-269):
-# the deadline off the piecewise-affine map, an overrun left as debt and
-# forgiven past `5·h/p` with `DebtReanchor` on the loop's own cell, otherwise
-# the hybrid sleep-then-spin toward it. It reads the two knobs once each and
-# nothing else on the control plane: a stop or pause issued during it lands at
-# the next frame top. The frame after an anchor has no wait, its deadline
-# being the anchor itself. The `sleep` is the coarse phase's one primitive
-# (§12.2, D-027), task-yielding and an unmask point (§12.4); the spin never
-# yields, and its safepoint lets a collection or a signal through.
+# Design: §10.7, §12.2, §12.4, D-021, D-027, D-269.
 function wait_deadline!(control::Control, pacer::Pacer, loop_diag::DiagCell, t::Float64,
                         h::Float64)
     p = @atomic control.pace
@@ -167,14 +114,12 @@ function wait_deadline!(control::Control, pacer::Pacer, loop_diag::DiagCell, t::
     t == pacer.t_anchor && return nothing               # the anchor is this frame's deadline
     deadline = pacer.τ_anchor + (t - pacer.t_anchor) / p
     now = _wall_now()
-    if now > deadline                                   # late: debt, no wait
-        # An overrun grows the debt; a frame that merely repays debt is not
-        # one (§10.7, D-269).
+    if now > deadline
         debt = now - deadline
         debt > pacer.debt && (pacer.overruns += 1)
         pacer.debt = debt
         pacer.peak_debt = max(pacer.peak_debt, pacer.debt)
-        if pacer.debt > 5 * h / p                       # forgiven: re-anchor plus warning
+        if pacer.debt > 5 * h / p
             forgiven = pacer.debt
             reanchor!(pacer, t, p)
             report_cell!(loop_diag, DebtReanchor(forgiven, t, pacer.τ_anchor))
@@ -192,7 +137,7 @@ function wait_deadline!(control::Control, pacer::Pacer, loop_diag::DiagCell, t::
     nothing
 end
 
-# The record's copy off a live pacer (§10.7): isbits, one read per field.
+# Design: §10.7.
 PacerStatus(pacer::Pacer) =
     PacerStatus(pacer.pace, pacer.debt, pacer.peak_debt, pacer.overruns, pacer.reanchors,
                 pacer.forgiven, pacer.waits, pacer.waited)
