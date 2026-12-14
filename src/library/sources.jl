@@ -23,8 +23,8 @@ partials, accepts it as a value that never carries partials.
 The value is a field, not an overridable default. A source set from outside is a
 [root input](@ref g-root-input).
 
-The value is isbits, as every port value is. The build refuses a value that is
-not, such as an array or a `Symbol`, as `IllegalPortType`.
+The value is isbits and admitted where a port value is. The build refuses any
+other, such as an array, a `Symbol` or a `Char`, as `IllegalPortType`.
 
 See also [`Source`](@ref), [`Step`](@ref).
 """

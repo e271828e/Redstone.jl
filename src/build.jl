@@ -448,7 +448,7 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
     for (i, face) in enumerate(structure.root_inputs)
         cell_type = _root_input_cell(structure, root_consumers[face], i, T)
         # A refused `cell_type` is its concrete consumers' declaration, which
-        # each consumer's face has named above (D-519).
+        # each consumer's face has named above (D-520).
         refused_position(cell_type) === nothing || continue
         # A request is the model's, never an operator's (§12.1, §13.5, D-316),
         # so a root input carrying a `StopFlag` anywhere is refused.
@@ -968,15 +968,9 @@ function _check_wires(draft::StructureDraft, diags::Vector{Diagnostic})
     root_types
 end
 
-# The offending leaf, for the walk clause's message. For a concrete entry the
-# bound clause at `Float64` is exact (`V_F === P_F`, D-238), so the two leaf
-# lists align position for position. A walk failure at the marker is a `Marker`
-# in `V_M` where `P_M` has `Float64`, or a `Real` leaf whose own parameter the
-# producer walks and the entry pins, which the first differing leaf names.
-# Where no leaf differs, the declarations part only where no leaf sits, as in a
-# `Ptr` or a leafless struct whose parameter the marker retyped. Nothing walks
-# there, and the result is `nothing`: placement refuses the port as not isbits
-# or leafless (§8.2, D-507, D-518). Failing path only.
+# The offending leaf, for the walk clause's message, or `nothing` where no leaf
+# differs and placement names the refusal (§8.2, D-518). The leaf lists align,
+# since the bound clause at `Float64` is exact for a concrete entry (D-238).
 function _walking_leaf(::Type{P}, ::Type{V}) where {P,V}
     isconcretetype(P) || return nothing, P, V     # decided on the whole declaration
     # The leaf walk cannot enter a type placement refuses, so placement names it.
@@ -1516,10 +1510,8 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
         is_bare(decl.ins) ? input_addr(ci, default_name(u_types)) :
         NamedTuple{tuple(faces...)}(tuple((input_addr(ci, face) for face in faces)...))
 
-    # A cell holds what the build probe populated until a sweep first writes it
-    # (§9.3): this is the table's pre-`init!` content, and a frozen
-    # component's pinned cells keep this seed until `init!` or a service
-    # establishes them (§9.4, D-481).
+    # The probe's products seed the table, and a frozen component's pinned cells
+    # keep the seed until `init!` or a service writes them (§9.3, §9.4, D-481).
     for (ci, entry) in enumerate(components)
         isempty(act.products[ci]) ||
             scatter_group!(table, addr_group(entry.path, keys(act.products[ci])),

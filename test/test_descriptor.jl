@@ -611,6 +611,7 @@ function test_descriptor()
         @test marker("tup", "out") == (kind = "tuple", length = 2)
         @test marker("tups", "y") == (kind = "vector", shape = [2], element = (kind = "tuple", length = 2))
         @test face_of(node_at(body, "free"), :inputs, "v").kind == (kind = "abstract",)   # size left free
+        @test Redstone._kind_marker(SVector{N,Float64} where {N}) == (kind = "abstract",)   # an `SArray`'s too
         @test marker("pose", "pose") == (kind = "struct", fields = ["x", "y", "z"])   # a FieldVector
         @test face_of(node_at(body, "dut"), :inputs, "terrain").kind == (kind = "abstract",)
         # the pinned flag reads the declaration, and the type string is the unwrapped type's

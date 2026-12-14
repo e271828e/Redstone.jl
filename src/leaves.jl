@@ -1,14 +1,9 @@
-# Leaf walk over the closed value vocabulary (spec §7.1): real scalars and
-# isbits structs whose fields are drawn from the same vocabulary. A static array
-# is such a struct to the walk, one tuple field, so its leaves are its elements'
-# in index order (D-507). A port value admits one more leaf kind, an enum (§4.1,
-# §8.2), a primitive isbits type with no fields, one leaf of its own eltype,
-# pinned. Every value the walk meets is isbits, so it recurses to a real or an
-# enum (§4.3, D-518). A struct is rebuilt with `new`, so the walk calls no
-# constructor of a type it does not own (§7.1, D-507).
-#
-# The continuous state buffer is flat by decision (§7.1), and the signal
-# table's per-eltype blocks (D-162) reuse the same flatten/reconstruct machinery for cells.
+# The leaf walk over a signal's type (§7.1): a value's leaves are its reals and
+# enums (§4.1) in flat order, a static array's elements in index order (D-507). The
+# walk counts, names, flattens and rebuilds a value, the last with `new`, which
+# calls no constructor (D-507). The continuous state and the table's per-eltype
+# blocks (D-162) share the builders. Placement's refusals (§4.3, D-518), the
+# activation walk (§7.2) and the wire relation (D-238) follow.
 
 # Design: §4.3, D-518.
 # Every walk below assumes placement has refused a type that is not isbits.
@@ -17,8 +12,7 @@ _atom(::Type{P}) where {P} = P <: Real || P <: Enum
 """
     nleaves(P)
 
-Number of leaves a value of type `P` occupies in a flat buffer, one per real or
-enum, whatever its eltype. Layout-time only — never on an evaluation path.
+The number of leaves a value of type `P` occupies, one per real or enum, at layout only.
 """
 nleaves(::Type{<:Real}) = 1  # COV_EXCL_LINE
 nleaves(::Type{<:Enum}) = 1  # COV_EXCL_LINE
@@ -27,9 +21,7 @@ nleaves(::Type{P}) where {P} = sum(nleaves, fieldtypes(P); init = 0)
 """
     leaf_types(P)
 
-The element type of each leaf a value of type `P` occupies, in flat order.
-Layout-time only — the shape counterpart of `nleaves`, used to check a declared
-cell against the blocks it has to live in.
+The element type of each leaf of a value of type `P`, in the flat order `nleaves` counts.
 """
 leaf_types(::Type{P}) where {P<:Real} = Type[P]
 leaf_types(::Type{P}) where {P<:Enum} = Type[P]
@@ -386,9 +378,8 @@ _leaf_values(value) = Iterators.flatten(map(_leaf_values,
 # silent narrowing. A store and a wire accept by this one relation (D-518).
 
 """
-Is a value of type `V` a lawful arrival at a cell declared `P`, at activation
-`T` (D-238)? Lift `V`'s `Float64` positions to `T` wherever `P` has `T`, and
-ask whether the result is `P` itself.
+Is `V` a lawful arrival at a cell declared `P` at activation `T`, that is, does lifting
+`V`'s `Float64` positions to `T` wherever `P` has `T` give `P` itself?
 """
 function _accepts(::Type{P}, ::Type{V}, ::Type{T}) where {P,V,T}
     P === V && return true
@@ -405,19 +396,16 @@ _pin_hint(::Type{P}, ::Type{V}, ::Type{T}) where {P,V,T} =
     T === Float64 || P === T ? "" :
     " — if this leaf participates in differentiation, remove its `Pinned`"
 
+# Design: §8.2, D-236, D-263, D-506.
 """
     _accepts_wire(P, V, T)
 
-Is a producer declaring `V` a lawful feed for an entry declaring `P`, both
-retyped at activation `T` (§8.2, D-236, D-263, D-506)? A concrete entry is `_accepts`,
-decided on the type. An abstract entry has no leaves to walk, so it is decided on
-the whole declaration: `V` as declared, or `V` with every pinned leaf lifted
-to `T`, where that type exists, must be `<:` `P`. The two candidates are exact
-whenever `P`'s parameters are uniformly `T` or uniformly pinned; the mixed case
-is D-236's recorded limit.
+Is a producer declaring `V` a lawful feed for an entry `P`, both retyped at activation `T`?
 """
 function _accepts_wire(::Type{P}, ::Type{V}, ::Type{T}) where {P,V,T}
     isconcretetype(P) && return _accepts(P, V, T)
+    # An abstract entry has no leaves. The two candidates below are exact where
+    # `P`'s parameters are all `T` or all pinned, and the mixed case is D-236's limit.
     V <: P && return true
     walked_type = _walked_type(T, V)
     walked_type !== nothing && walked_type <: P

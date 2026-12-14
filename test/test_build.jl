@@ -898,6 +898,8 @@ struct FloatBoundPair{T<:AbstractFloat} <: FieldVector{2,T}
     w::T
 end
 probe_value(::Type{FloatBoundPair{Float64}}) = FloatBoundPair(0.0, 0.0)
+# An abstract type with the same bound, declared as a port.
+abstract type AbstractFloatBound{T<:AbstractFloat} end
 
 # An optional value carried as a `Union` field, where a flag beside the value
 # belongs (§4.3, D-518).
@@ -1126,6 +1128,11 @@ function build_port_type_refusals()
         err = failure(() -> build(emitted_to(Pinned{SizedPair})))
         @test refusal_sites(err) == Set([("a", :port, :mutable, "data"), ("b", :face, :mutable, "data")])
         @test all(d -> d isa IllegalPortType && d.declared === SizedPair, diagnostics(err))
+        # Marked `NoFeedthrough`, the entry is refused at the walk by its cause, and
+        # the payload carries the type under the mark, which the message walks.
+        d = only(diagnostics(failure(() -> build(fed(Probed{NoFeedthrough{SizedPair}}(), :q)))))
+        @test d isa IllegalPortType && d.reason === :mutable && d.position == "data"
+        @test d.declared === SizedPair
         # A pinned root input is refused the same way, at its consumer's entry. No
         # type walks from it, so each consumer's own entry names it as pinning, by
         # declaration and by tier, in the carried structure (D-506).
@@ -1146,6 +1153,10 @@ function build_port_type_refusals()
         err = failure(() -> build(emitted_to(table)))
         @test Set((path(d), d.site, d.name, d.reason, d.position, d.declared) for d in diagnostics(err)) ==
               Set([("a", :port, :o, :mutable, "data", table), ("b", :face, :q, :mutable, "data", table)])
+        # An abstract port is no bound, so a cause names it too.
+        d = only(diagnostics(failure(() -> build(Group((; a = Emits{AbstractFloatBound{Float64}}()))))))
+        @test d isa IllegalPortType && d.site === :port && d.reason === :not_concrete
+        @test d.declared === AbstractFloatBound{Float64}
         d = only(diagnostics(failure(() -> build(fed(Probed{FloatBound{Float64}}(), :q)))))
         @test d isa IllegalPortType && d.reason === :scalar_bound
         @test path(d) == "c" && d.site === :face && d.declared === FloatBound{Float64}
@@ -1366,9 +1377,8 @@ function build_port_type_refusals()
         @test signal(dual_model, "src", :terrain) isa OffsetField{D8}
         @test signal(dual_model, "q", :h) isa D8
 
-        # Built from a literal, the field is lifted into its walked cell, where
-        # D-237's identity rule refused it at the probe: a store and a wire
-        # accept by one relation.
+        # Built from a literal, the field is lifted into its walked cell: a store
+        # and a wire accept by one relation.
         model = offset_model(OffsetAtLiteral())
         sim = Simulation(model; Δt_frame = 1//10)
         init!(sim)
@@ -3168,6 +3178,12 @@ y_types(::OddStoreKey) = (n = Int,)
 y_state(::OddStoreKey, _) = (n = 1,)
 s_update(::OddStoreKey, (; s)) = s
 
+struct OddCharStore <: AbstractComponent end             # an isbits store value a cause refuses
+s_init(::OddCharStore) = (st = OddChar('a', 1.0),)
+y_types(::OddCharStore) = (n = Int,)
+y_state(::OddCharStore, _) = (n = 1,)
+s_update(::OddCharStore, (; s)) = s
+
 function build_field_names()
     @testset "every field a walked value opens is an identifier, refused with its position (§8.2, §14.4)" begin
         named(d) = (d.path, d.site, d.name, d.declaration, d.entry, d.position)
@@ -3195,6 +3211,10 @@ function build_field_names()
         # A store entry refused for its key is not walked for its fields.
         d = only(diagnostics(failure(() -> build(OddStoreKey()))))
         @test d isa IllegalName && named(d) == ("", :store, "q r", :s_init, nothing, nothing)
+        # A store value refused for its cause is not walked for names, isbits or not.
+        @test isbits(OddChar('a', 1.0))
+        d = only(diagnostics(failure(() -> build(OddCharStore()))))
+        @test d isa IllegalStoreField && d.reason === :primitive && d.position == "c"
     end
 end
 

@@ -188,8 +188,9 @@ The build refuses a wire whose producer type does not fit the entry as
 as `WalkingFaceAtFrozenEntry`. A `Pinned` marker below the top of an entry is
 refused as `IllegalPortType`, and a `Pinned` entry on a discrete primitive as
 `DeclarationOnWrongTier`. An entry that is no type, a tuple of types, a number
-or `nothing`, is refused as `IllegalPortType` too, and so is a concrete entry
-that is not isbits, as a port type is, and an abstract one that subtypes
+or `nothing`, is refused as `IllegalPortType` too. A concrete entry is isbits
+and admitted where a port value is. Any other, such as a `Vector` or a `Char`,
+is refused as `IllegalPortType`, and so is an abstract entry that subtypes
 `Function`. An entry name that is no
 Julia identifier, the empty name among them, is refused as `IllegalName`.
 """
@@ -230,9 +231,10 @@ A primitive with an empty state and no `y_types` is refused as
 `UndeclaredReturnField`, and a port both stages return as `ProducedByTwoStages`.
 An entry that is no type, a tuple of types, a number or `nothing`, is refused as
 `IllegalPortType`. So is a type that is not isbits, such as a `Vector`, a
-`Symbol` or a struct with a field that is not concrete, and a type that subtypes
-`Function`. An entry name that is no Julia identifier, the empty name
-among them, is refused as `IllegalName`, and so is a port whose value opens a
+`Symbol` or a struct with a field that is not concrete, and an isbits type a
+port does not admit, such as a `Char` or one that subtypes `Function`. An entry
+name that is no Julia identifier, the empty name among them, is refused as
+`IllegalName`, and so is a port whose value opens a
 field whose name is no identifier.
 """
 y_types(::Any) = NamedTuple()

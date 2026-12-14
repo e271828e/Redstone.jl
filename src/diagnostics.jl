@@ -1991,14 +1991,7 @@ Base.@kwdef struct ReadResolution <: Diagnostic
     label::Union{Nothing,Symbol} = nothing   # the read's label in the set; `nothing` for a lone read (D-488)
     selector::String                         # the selector as authored, or the value read's call
     mount::String = ""                       # the joined mount path it was authored at (D-277)
-    reason::Symbol   # :assembly_path|:undeclared|:discrete_deriv|
-                     # a name asked on the wrong side (D-517): :input_not_output|:output_not_input|
-                     # the source rule's (§14.4): :store_selector|:deriv_at_rest|
-                     # the leaf address's (§14.4, D-276): :leaf_syntax|:no_such_field|
-                     # :not_indexable|:index_arity|:index_bounds|
-                     # a headless address against a declaration not bare (D-437, D-438): :port_shape|:store_shape
-                     # A missed name is :undeclared under every selector, its
-                     # family in `declares`.
+    reason::Symbol   # Appendix C's; a missed name is :undeclared, its family in `declares`
     # Both describe the read as authored, at a mount too. `path` is the mount
     # path joined to the selector's own path. `field` is the name a table
     # selector asks at its level and a store selector's head.

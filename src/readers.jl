@@ -438,17 +438,12 @@ end
 # declaration's letter, or `nothing` where the declaration is named.
 _supplied_head(declared, letter::Symbol) = is_bare(declared) ? letter : nothing
 
+# Design: §14.4, D-276, D-507, D-510.
+# Its index steps cut `SArray` as the descriptor's `vector` row does (see `_kind_marker`).
 """
     resolve_leaf(P, steps) → (chain, leaf_type) | LeafRefusal
 
-Walk the declared type `P` through the steps (§14.4, D-276, D-507, D-510). A `.name`
-step needs a struct or a `NamedTuple` with that field, any static array but an
-`SArray` included; an index step needs
-an `SArray` the walk opens, one index or one per dimension, or a tuple, one
-index, within its size or length. descriptor.jl's `vector` row reports this
-same cut.
-The chain is the steps as a tuple, which `_location` turns into the place the
-sub-value lives; nothing is checked against a value.
+The steps as a tuple and the type they reach in `P`, or the refusal of the first that fails.
 """
 function resolve_leaf(::Type{P}, steps) where {P}
     in_hand = P

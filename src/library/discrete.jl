@@ -18,8 +18,8 @@ discrete [tier](@ref g-tier). A wire names its input `u` and its output `y` by
 The output publishes the stored value `s` from [stage 1](@ref g-stage-function),
 `y = s`, and `s0` at the first publication. Each tick stores the input for the
 next one, `s⁺ = u`. The [store](@ref g-store) and both [ports](@ref g-port)
-share one type, the parameter `V`, the type of `s0`, an isbits type, as the store
-and the ports require.
+share one type, the parameter `V`, the type of `s0`, isbits and admitted where a
+port value is.
 
 It breaks an [algebraic loop](@ref g-algebraic-loop), and that is a modelling
 decision. Placed in a continuous loop, it moves the signal onto the discrete
