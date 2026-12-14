@@ -354,7 +354,9 @@ Two commits land the fixes, both on 2026-12-14.
   refused as `:recursive`, while §4.3 and Appendix C worded the cap for a
   struct. No model nests tuples so deep, so the fix is wording: §4.3,
   Appendix C and D-521 now say the cap counts these names as a struct's.
-  The message of `:recursive` still says "a struct", and is left so.
+  The user then had the message reworded too, in `bfd6d218`: "a type that
+  holds a field of its own type, or nests its own name more than 32 deep".
+  The gate on it passed 13445 assertions, and the arc was pushed.
 
 ## Handover
 

@@ -12,35 +12,6 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **Signals are bits types** (§4.1, §4.3, §4.4, §7.3, §8.2, §13.9, D-518,
-  D-519, D-520, D-521). The user ruled on 2026-12-14 that every leaf of a port
-  value and every field of an `s` or `m` store value is isbits. D-518
-  carries the ruling and the nine points ruled with it, and supersedes
-  D-237, D-243, D-264, D-344, D-364, D-513 and D-514. D-519 and D-520 amend
-  it with the rulings on the prototype's readings. Stage reached: the
-  patch has landed and the cold review is done. Its findings are in the
-  notes file. The fixes and their delta check are in, and the user's diff
-  check of the arc is next. The record and the patch
-  are in `design/increments/20261214_bits_only_signals/`, whose notes file
-  holds the handover.
-  The code owes the refusal by seven reasons of `IllegalPortType` with its
-  remedies, tested at every `u_types` entry and every store field too
-  (D-519), each reported once by its cause (D-520), the removal of the opaque leaf and of
-  `Symbol` from the stores, an enum block that starts at its first instance,
-  and the descriptor's `abstract` and `refused` kinds at format 5.0, which
-  oblige a pin bump and a release of the inspector. The companions and
-  the inspector's design records follow D-518 already, and the inspector's
-  `pending.md` carries the pin bump. The fixtures follow with the code.
-  The report's section 4 and its list of amended entries predate D-518,
-  which settles the nine points and supersedes D-264 and D-344 as well, so
-  D-518 and the spec win wherever they differ. The port-type refusal must
-  stay in placement, after the structure step, or a failure descriptor
-  carries no faces and the `refused` kind of §13.9 can never appear.
-  The inventory at `dae56a98`, the machinery that gets simpler and the
-  probes are `design/reports/20261214_bits_only_signals/report.md`, and the
-  patterns that replace a reference signal are
-  `design/companions/bits_only_signals.md`. It comes first because the log
-  of "Publication's garbage" below is built on the table it leaves.
 - **A run fixes its roster** (§11.3, §12.1, §12.6, D-522). The user ruled
   on 2026-12-14 that the roster is fixed from the door that opens a run to
   the next door, and the spec and the log carry it. `attach!` and `detach!`
@@ -72,9 +43,9 @@ item changes what the spec says, the spec edit is part of the item.
   remove every collection from a quiet paced run: a log in rows of bits
   types, and publication into pooled snapshots. The log's nine decisions
   are ruled, the last on 2026-12-14. Its build starts from a fresh
-  prototype once "Signals are bits types" and "A run fixes its roster",
-  the two items above, have landed. The first removes the log's storage
-  for reference cells, and the second gives a log one roster. The user
+  prototype once "A run fixes its roster", the item above, has landed.
+  "Signals are bits types" landed on 2026-12-14 and removed the log's
+  storage for reference cells, and the roster item gives a log one roster. The user
   moved the item into the work order on 2026-12-14, ahead of the comment
   sweep. The plan, the
   rulings and what those two items change in them are
@@ -83,7 +54,7 @@ item changes what the spec says, the spec edit is part of the item.
   `design/rules/code_rules.md`: comments and the docstrings of unexported
   names, and no code. The rules, the check tool, the brief and the pilot on
   `assembly.jl` have landed. The fan-out over the other 35 files waits for
-  the three items above to land, and starts from the tip that holds them.
+  the two items above to land, and starts from the tip that holds them.
   The user set this order on 2026-12-14. The plan, the staffing and the
   rulings are
   `design/reports/20261214_comment_cleanup/README.md`.
