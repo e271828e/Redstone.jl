@@ -1052,7 +1052,9 @@ causes are these.
   holds itself at its first repeat. The cap refuses a struct that grows as
   it recurs, such as one that holds a field `G{Tuple{T}}` inside `G{T}`,
   whose walk meets a new type at every level. A nest that ends, such as
-  `Wrap{Wrap{Float64}}`, walks as any struct.
+  `Wrap{Wrap{Float64}}`, walks as any struct. The cap counts the name of a
+  `Tuple`, a `NamedTuple` or an `SArray` as it counts a struct's, so 33
+  nested one-tuples are refused too ([D-521][d-521]).
 
 **A port type that subtypes `Function` is refused too, an isbits closure
 included** ([D-518][d-518]). A callable struct that does not subtype `Function` is an
@@ -16676,7 +16678,8 @@ collection ([§9.2][s9-2], [D-250][d-250]).
     `NaN` for an optional value.
   - `:recursive`, a struct that holds a field of its own type, directly or
     through other fields, or whose name occurs more than 32 times on the
-    walk's path ([D-521][d-521]).
+    walk's path, a tuple's, a named tuple's and a static array's name
+    included ([D-521][d-521]).
     The remedy is a static array of fixed capacity and
     a count, or an index in place of the nested value.
 

@@ -25432,7 +25432,8 @@ to a root input alone, such as a stop flag at the root ([D-316][d-316]).
 
 **Position.** A struct is refused as `:recursive` where its type recurs on
 the walk's path, or where its name occurs on the path more than 32 times
-([§4.3][s4-3], [Appendix C][sC]).
+([§4.3][s4-3], [Appendix C][sC]). The name of a `Tuple`, a `NamedTuple` or an `SArray`
+counts as a struct's.
 
 Amends [D-519][d-519].
 
@@ -25452,6 +25453,11 @@ can recur at a larger type through another struct and the walk still ends.
 Thirty-two occurrences of one name on one path lie far past any port type
 a model declares, so the cap refuses nothing a model needs. The walk takes
 its types unspecialized, so a growing type costs it microseconds.
+
+Every `Tuple` shares one name, as does every `NamedTuple` and every
+`SArray`, so the cap counts their nests as it counts a struct's. A port of
+33 nested one-tuples is isbits and is refused. No port nests them so deep,
+and the spec says so rather than leave the cap worded for structs alone.
 
 **Rejected.**
 - *The whole type compared alone:* a type that grows at each level never

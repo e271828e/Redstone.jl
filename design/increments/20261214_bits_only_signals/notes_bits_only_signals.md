@@ -348,11 +348,13 @@ Two commits land the fixes, both on 2026-12-14.
   of one printed name, which count apart. A port declared `G{Float64}`
   now refuses as `:recursive` in 0.8 s, after Julia's own warnings. The
   routed `leaves build descriptor diagnostics` passed 3071 of 3071.
-- **N3, open.** The cap counts `Tuple`, `NamedTuple` and `SArray` names
-  too, since each shares one `typename`. A port of 33 nested one-tuples,
-  which is isbits, is refused as `:recursive`, while §4.3 and Appendix C
-  word the cap for a struct. No model nests tuples so deep, so it is
-  wording only, for the user to rule.
+- **N3, the cap's wording. Ruled by the user on 2026-12-14.** The cap
+  counts `Tuple`, `NamedTuple` and `SArray` names too, since each shares
+  one `typename`. A port of 33 nested one-tuples, which is isbits, is
+  refused as `:recursive`, while §4.3 and Appendix C worded the cap for a
+  struct. No model nests tuples so deep, so the fix is wording: §4.3,
+  Appendix C and D-521 now say the cap counts these names as a struct's.
+  The message of `:recursive` still says "a struct", and is left so.
 
 ## Handover
 
