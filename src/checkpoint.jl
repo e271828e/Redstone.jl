@@ -1,20 +1,12 @@
-# The checkpoint (§12.6, D-274, D-319): a model's state as one value, and that
-# state beside the run's two counters, the value `checkpoint(sim)` returns and
-# `init!` takes for the trace header, put back by `restore!` and `replay!`. This
-# file holds the two values and the restore into an executor. The model-level
-# functions, the fingerprint, the one read, the fingerprint check and the
-# model's restore doors, live in model.jl; the simulation's doors live in
-# sim.jl, beside the loop.
+# The checkpoint (§12.6, D-274, D-319), a model's state as one value and that
+# state beside the run's two counters. This file holds the two values and the
+# restore into an executor. model.jl holds the fingerprint, the one read, the
+# fingerprint check and the model's restore doors, and sim.jl the simulation's.
 
-"""
-The structural fingerprint (§11.5, §12.7): the layout's cell sizes, the root
-input-face list, the flat's component paths, each component's `x`, `s` and `m`
-store types, every address of the table, `(path, name) => (type, offsets)`
-sorted by key, and the events in the priors' order, `(path, name)` each. A
-checkpoint carries it, and a restore compares it against the target's: the
-restore copies `x`, the table and the priors by position, and the store types,
-the addresses and the events are what make the positions mean the same thing.
-"""
+# Design: §11.5, §12.7.
+# `addrs` is sorted by key and `events` follows the priors' order, since a
+# restore copies `x`, the table and the priors by position.
+"""The structural fingerprint a restore compares with its target's."""
 struct Fingerprint
     sizes::Vector{Pair{DataType,Int}}
     root_faces::Vector{Symbol}
@@ -27,11 +19,6 @@ struct Fingerprint
 end
 
 # Design: §10.2, §12.6, D-038, D-273, D-274, D-319, D-429, D-452.
-# The priors are the one event register that crosses a boundary: `last` equals
-# them at rest. The stepper's carried state is the value `checkpoint_stepper`
-# returns, immutable, `nothing` for a method that carries none, so it is typed
-# by no backend. What every frame rewrites before reading it, the derivative
-# buffer, the arrival pair and the localization samples, stays out.
 """
     ModelState{T}
 
@@ -85,8 +72,6 @@ struct ModelState{T}
 end
 
 # Design: §12.6, D-274, D-319.
-# It has no scalar parameter, because a cursor belongs to a trajectory and only
-# a nominal model has one. Only a simulation's model has a run.
 """
     Checkpoint
 
@@ -109,17 +94,19 @@ struct Checkpoint
     boundary::Int
 end
 
-# The inverse: every field copied back into the executor, the clock's `t` and
-# `t₀` written as the state has them, and the stepper's carried state handed
-# back, with no discontinuity notice, so the next step proposes what the
-# original's did (D-452). The counters are the run's, which the door opens from
-# the checkpoint (D-317). Nothing is published here and nothing runs, so a
-# caller that publishes owns the ordinal.
+# Design: D-317, D-452.
+# The stepper's state goes back with no discontinuity notice, so the next step
+# proposes what the original's did.
+"""
+Copy `model_state` into `exec`, publishing nothing and leaving the run's
+counters to the caller.
+"""
 function _restore_state!(exec::Executor{T}, model_state::ModelState{T}) where {T}
     copyto!(exec.xbuf, model_state.x)
     _restore_stores!(exec, model_state)
     foreach(copyto!, values(exec.table.blocks), values(model_state.table.blocks))
     copyto!(exec.events.prior, model_state.prior)
+    # `last` equals the priors at rest, so both come from `prior`
     copyto!(exec.events.last, model_state.prior)
     clock = exec.clock
     # the state's origin on its own lattice, which its door checked (D-457)
@@ -129,9 +116,8 @@ function _restore_state!(exec::Executor{T}, model_state::ModelState{T}) where {T
     nothing
 end
 
-# The `s` and `m` stores by value. A store's type is the same at every
-# activation (build.jl's `declarations`, `_mstores`), so `linearize`'s seeded
-# scratch takes this write as it is.
+# A store's type is the same at every activation (build.jl's `declarations`,
+# `_mstores`), so `linearize`'s seeded scratch takes this write as it is.
 function _restore_stores!(exec::Executor, model_state::ModelState)
     for ci in eachindex(model_state.s)
         model_state.s[ci] === nothing || (exec.sstores[ci][] = model_state.s[ci])
@@ -142,10 +128,13 @@ function _restore_stores!(exec::Executor, model_state::ModelState)
     nothing
 end
 
-# A state for the trace that inherits it (§12.7): every mutable field copied, so
-# nothing the caller still holds is reachable from the new trace. The
-# `Deployment`, the fingerprint and the stepper's carried state are immutable
-# and ride as they are.
+# Design: §12.7.
+# Every field the caller may still write is copied, so a new such field of
+# `ModelState` is copied here too.
+"""
+A copy for a trace to inherit, its buffers, stores, table and priors copied and
+the rest shared.
+"""
 _detach(model_state::ModelState{T}) where {T} =
     ModelState{T}(copy(model_state.x), copy(model_state.s), copy(model_state.m),
                   capture_table(model_state.table), copy(model_state.prior),
@@ -153,10 +142,13 @@ _detach(model_state::ModelState{T}) where {T} =
                   model_state.deployment, model_state.layout)
 _detach(cp::Checkpoint) = Checkpoint(_detach(cp.state), cp.frame, cp.boundary)
 
-# The table's addresses key by key, each named `port.<name>` at its path, with
-# `nothing` for a side that lacks the key: first the cells present and their
-# types, then, only where those all agree, the offsets. A cell more or less
-# shifts every later offset of its type, and the ports behind it are not at fault.
+# Offsets are compared only once every key's presence and type agree. A cell
+# more or less shifts every later offset of its type, and the ports behind it
+# are not at fault.
+"""
+Collect into `diags` one `CheckpointMismatch` per table address that differs
+between the `recorded` and `target` address lists.
+"""
 function _check_addresses!(diags::Vector{Diagnostic}, recorded, target)
     recorded_addrs, target_addrs = Dict(recorded), Dict(target)
     port_keys = sort!(collect(union(keys(recorded_addrs), keys(target_addrs))))
@@ -174,24 +166,18 @@ function _check_addresses!(diags::Vector{Diagnostic}, recorded, target)
     nothing
 end
 
-# The deployment's mismatch, named for `_check_checkpoint!` (model.jl) and
-# replay's entry pass (trace.jl, §12.7): one `==` decides, and the walk below
-# says what it refused.
+# Design: §12.7.
+"""Collect into `diags` a `CheckpointMismatch` when `expected` and `found` differ."""
 _deployment_diff!(diags::Vector{Diagnostic}, path::String, name::Symbol, expected, found) =
     expected == found ? nothing :
     push!(diags, CheckpointMismatch(what = :deployment, path = path, name = name,
                                     expected = expected, found = found))
 
-# What the `==` above refused, named (§12.7, Appendix C): the nine
-# trajectory-determining parameters by name, the bound resolved (D-449), the
-# algorithm compared as one value and named field by field where both tokens
-# are of one type, `algorithm.reltol` for a tolerance, and whole otherwise
-# (D-442, D-462), then the schedule, which the value
-# covers with every column — the anchor and the rates included, so a rate
-# re-declared through a different anchor at the same tick table is a different
-# deployment. The walk covers exactly what `Deployment`'s and `Schedule`'s `==`
-# compare, so a refusal is never silent. diagnostics.jl's
-# `_checkpoint_deployment` spells this count, "nine", in its message.
+# Design: §12.7, Appendix C, D-442, D-449, D-462.
+# The walk covers exactly what `Deployment`'s and `Schedule`'s `==` compare, so
+# a refusal is never silent. diagnostics.jl's `_checkpoint_deployment` spells
+# the parameters' count, "nine", in its message.
+"""Collect into `diags` what `==` refused between two deployments, named field by field."""
 function _walk_deployment!(diags::Vector{Diagnostic}, recorded::Deployment,
                            target::Deployment)
     for name in (:Δt_base, :Δt_frame, :h_max, :h_min, :algorithm, :localization_tol,
@@ -208,8 +194,8 @@ function _walk_deployment!(diags::Vector{Diagnostic}, recorded::Deployment,
         length(diags) == reported && _deployment_diff!(diags, "", name, recorded_value, target_value)
     end
     recorded_schedule, target_schedule = recorded.schedule, target.schedule
-    # the rows, identified by path: a differing row count or path list is the
-    # whole list, since rows past the first difference name different components
+    # a differing path list is reported whole, since rows past the first
+    # difference name different components
     if [r.path for r in recorded_schedule.rows] == [r.path for r in target_schedule.rows]
         for (recorded_row, target_row) in zip(recorded_schedule.rows, target_schedule.rows),
             column in (:anchor, :D, :Φ, :Δt, :rates)
