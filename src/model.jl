@@ -930,13 +930,9 @@ function state(model::Model{T}, path::String) where {T}
     ci = _component_index(model, :state, path)
     ci === nothing && return nothing
     model.exec.sstores[ci] === nothing || return model.exec.sstores[ci][]
-    _tier(i) = model.deployment.build.structure.components[i].tier
-    _decls(i) = declarations(model.deployment.build.structure.components[i].instance, _tier(i), T)
-    x_offset = 0
-    for i in 1:(ci-1)
-        _tier(i) === CONTINUOUS && (x_offset += nleaves(typeof(_decls(i).x)))
-    end
-    reconstruct(typeof(_decls(ci).x), model.exec.xbuf, x_offset)
+    decl = declarations(model.deployment.build.structure.components[ci].instance, CONTINUOUS, T)
+    x_offset = first(model.exec.act.layout.xblocks[ci]) - 1
+    reconstruct(typeof(decl.x), model.exec.xbuf, x_offset)
 end
 
 # Design: §7.3, §11.3, §14.4, Appendix B, D-317, D-440, D-488, D-490.

@@ -1158,6 +1158,16 @@ function test_gather_by_hand()
         @test_throws MethodError state(model, "plant", :q)
         @test_throws MethodError state(sim, "c", "q[2]")
     end
+
+    @testset "`state` reads a continuous component at its layout offset, past a discrete one and another continuous one (§7.1, D-261)" begin
+        group = Group((; k = Constant(1.0), kv = Constant(SVector(0.0, 0.0)), d = UnitDelay(0.0),
+                         a = Integrator(x0 = 1.5), b = Integrator(x0 = SVector(2.0, 3.0)));
+                      local_wires = ("k/y" => "d/u", "k/y" => "a/u", "kv/y" => "b/u"))
+        model = Model(group; Δt_frame = 1//10, Δt_base = 1//10)
+        init!(model, set())
+        @test state(model, "a") === 1.5
+        @test state(model, "b") === SVector(2.0, 3.0)
+    end
     @testset "a value read and `get_input` take an input's name at the cell that feeds it, and `get_output` refuses it naming `get_input` (§14.4, D-488, D-516, D-517)" begin
         sim = Simulation(sibling_fed(q₀ = SVector(0.4, -0.2)); Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim, set(u = (u = 1.0,)))
