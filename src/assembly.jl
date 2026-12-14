@@ -6,9 +6,6 @@
 # that walks the tree into a `Structure` is `structure.jl`.
 
 # --- class (§8.5) -------------------------------------------------------------
-# Class is not announced either: `local_wires` is the assembly marker, any
-# leaf declaration a primitive's, and the rule is total — a component-typed
-# struct declaring neither family has no class to read.
 
 @enum Class PRIMITIVE ASSEMBLY
 
@@ -17,8 +14,7 @@ const LEAF_FAMILY = (:x_init, :s_init, :m_init, :ws_init, :u_types,
                      :y_types, :state_events, :y_state, :y_feedthrough,
                      :x_deriv, :s_update, :x_projection)
 
-# The six `DECLARATION_FAMILY` names no leaf declaration covers: the assembly
-# marker, the two boundary declarations, the two sugars and the stop reason.
+"""The `DECLARATION_FAMILY` names outside `LEAF_FAMILY`, each with its function."""
 const _OTHER_FAMILY = ((:local_wires, local_wires),
                        (:input_wires, input_wires),
                        (:output_wires, output_wires),
@@ -26,7 +22,8 @@ const _OTHER_FAMILY = ((:local_wires, local_wires),
                        (:transparent_container, transparent_container),
                        (:stop_reason, stop_reason))
 
-"""The leaf declarations `comp` defines, in inventory order (§8.2, §8.5)."""
+# Design: §8.2, §8.5.
+"""The leaf declarations `comp` defines, in inventory order."""
 function leaf_declarations(@nospecialize(comp))
     found = Symbol[]
     for (name, fn) in ((:x_init, x_init), (:s_init, s_init), (:m_init, m_init))
@@ -45,7 +42,8 @@ function leaf_declarations(@nospecialize(comp))
     found
 end
 
-"""The `DECLARATION_FAMILY` names `comp` defines, in family order (§8.1, §8.5)."""
+# Design: §8.1, §8.5.
+"""The `DECLARATION_FAMILY` names `comp` defines, in family order."""
 function declarations_found(@nospecialize(comp))
     found = leaf_declarations(comp)
     for (name, fn) in _OTHER_FAMILY
@@ -70,8 +68,7 @@ function classify(path::String, @nospecialize(comp))
                                      holds_components = _holds_components(comp))))
 end
 
-# A producer terminal spelled for a payload string: a component's port, or the
-# root's own input face, whose path is the empty one.
+"""The producer `terminal` spelled for a payload string."""
 _terminal(terminal::Tuple{String,Symbol}) =
     isempty(first(terminal)) ? "root input `$(last(terminal))`" : _at_port(terminal...)
 _join(path::String, segment::String) = isempty(path) ? segment : path * "/" * segment
@@ -87,56 +84,24 @@ function _holds_components(@nospecialize(comp))
     false
 end
 
-# --- children (§8.5) ----------------------------------------------------------
-# Fields whose type is `<: AbstractComponent` are children, the field name their
-# path segment. A `Tuple` or `NamedTuple` field whose elements are *all*
-# components is a container: transparent grouping with no contract and no wiring
-# of its own, contributing its elements as children *of the parent*, path-named
-# `"field/1"…"field/N"` or `"field/key"`. Every other field is inert parameter
-# data.
-#
-# One container field per type may be declared **name-transparent** (D-211), and
-# its elements are then contributed under their bare keys — `"key"` —
-# everywhere a child name appears. Naming is the only thing the declaration
-# changes: the elements are the parent's children exactly as before, in the same
-# declaration order, and the container keeps its transparency of contract. What
-# pays for it is one declaration check — the declared symbol must name a
-# `NamedTuple` container field — and a collision family in three arms: no two children may
-# end up sharing a name, and the two collisions a bare key reaches that no child
-# name can, its own field's name (which the rate declaration's sugar already
-# spells) and a sibling container field's name, where that field contributes
-# children (whose `"field/key"` segment grammar it would shadow).
+# --- children (§8.5, D-211) ---------------------------------------------------
 
 """`segment => instance` for every child of `comp`, in field order."""
 children(path::String, @nospecialize(comp)) = first(_children(path, comp))
 
+# Design: §6.1, §8.5, §8.7, §13.1.
 """
-`(kids, fields)`: the children of `comp` as `segment => instance` pairs, and per
-child the field name that contributed it — the rate declaration's second key
-form, the bare field name applying one entry to every element of a container
-(§8.7). The sugar keys on the *field*, so a name-transparent container keeps it
-unchanged.
+`(kids, fields)`, the children of `comp` as `segment => instance` pairs and the
+field each came from, or a `DiagnosticError` of every naming violation.
 """
 function _children(path::String, @nospecialize(comp))
     transparent_field = invoke_declaration(transparent_container, comp)
     kids = Pair{String,Any}[]
     fields = Symbol[]
     contributors = String[]                    # per child, who contributed it
-    # The child-naming pass collects (§13.1): every field is walked, and the
-    # whole violation list leaves through one throw at the end. A component with
-    # three mixed containers reports three, not the first.
     diags = Diagnostic[]
-    # The sibling fields a bare key could shadow: those that currently contribute
-    # children, because the grammar a key shadows is the one that currently
-    # reaches something. An empty field reserves nothing, and it has to be that
-    # way round: an empty `Tuple` or `NamedTuple` is an empty container and empty
-    # inert parameter data at once — the value cannot tell them apart, and the
-    # walk below already treats them as one case — so reserving every empty
-    # field's name would refuse a bare key over inert data, a false positive
-    # where no shadow exists. Legality is then per-instantiation, which is the
-    # framework's norm: every wire is validated against the instance too.
-    # Collected before the walk, because the shadowed field may be declared
-    # after the transparent one.
+    # Built first, since a shadowed field may follow the transparent one.
+    # An empty field reserves no name, since its value is also inert data.
     # A loop, because a comprehension's closure would capture `comp` (see `_walk!`).
     shadowable = String[]
     for name in fieldnames(typeof(comp))
@@ -157,9 +122,6 @@ function _children(path::String, @nospecialize(comp))
             elements, element_keys = _elements(value), _element_keys(value)
             n_components = count(e -> e isa AbstractComponent, elements)
             if n_components == 0
-                # Inert data, an empty container too — unless an element is
-                # itself a container bearing components, the nesting §8.5
-                # refuses in the first cut.
                 nested = [i for i in eachindex(elements) if _bears_component(elements[i])]
                 isempty(nested) ||
                     push!(diags, ContainerNested(path = path, field = name, keys = element_keys[nested],
@@ -173,18 +135,14 @@ function _children(path::String, @nospecialize(comp))
                 continue
             end
             bare = name === transparent_field
-            # A keyed container's field name is a segment of each child's path, and
-            # a bare key is the child's whole name. A transparent field's name is
-            # checked too, since the rate declaration's sugar keys on it (§8.7). An
-            # index is the one segment that is no name, and appears only behind its
-            # field (§8.5, §6.1).
+            # A bare field's name is checked too, since the rate declaration's
+            # sugar keys on it (§8.7).
             _named_child!(diags, path, name, name) || continue
             for (key, element) in zip(element_keys, elements)
                 key isa Symbol && !_named_child!(diags, path, name, key) && continue
                 contributor = "$(bare ? "name-transparent " : "")container field `$name`, element `$key`"
-                # The collision family's other two arms, both reachable only by a
-                # bare key and neither of them a duplicate *child* name, so
-                # `_check_child_names` below can see neither (§8.5, D-211, D-212).
+                # Neither collision is a duplicate child name, so
+                # `_check_child_names` cannot see it (§8.5, D-211, D-212).
                 hit = false
                 if bare && string(key) == string(name)
                     push!(diags, ChildNameCollision(path = path, name = string(key),
@@ -198,7 +156,7 @@ function _children(path::String, @nospecialize(comp))
                                                    declarations = [contributor]))
                     hit = true
                 end
-                hit && continue                    # a shadowed key names no child
+                hit && continue
                 push!(kids, Pair{String,Any}(bare ? string(key) : string(name, "/", key), element))
                 push!(fields, name)
                 push!(contributors, contributor)
@@ -211,23 +169,20 @@ function _children(path::String, @nospecialize(comp))
     kids, fields
 end
 
-# A child name, or the field name a keyed container's children are named under,
-# is a path segment, and a path segment is an identifier (§8.5). So is a
-# transparent container's field name, a sugar key (§8.7). Returns whether `name`
-# is one; a name that is not names no child.
+# Design: §8.5, §8.7.
+"""Whether `name` is an identifier, with an `IllegalName` recorded in `diags` where not."""
 function _named_child!(diags::Vector{Diagnostic}, path::String, field::Symbol, name::Symbol)
     is_identifier(name) && return true
     push!(diags, IllegalName(path = path, site = :child, name = String(name), declaration = field))
     false
 end
 
-# The container form, the empty one included — it contributes zero children, and
-# parametric code then needs no special case (§8.5).
+# Design: §8.5.
 _is_container(@nospecialize(v)) =
     (v isa NamedTuple || v isa Tuple) && all(e -> e isa AbstractComponent, _elements(v))
 
-# A container's elements and keys (`Symbol`s or indices), as untyped vectors.
-# Loops, because a comprehension's closure would capture `v` (see `_walk!`).
+# A loop, because a comprehension's closure would capture `v` (see `_walk!`).
+"""The elements of container `v`, as a `Vector{Any}`."""
 function _elements(@nospecialize(v))
     elements = Vector{Any}(undef, nfields(v))
     for i in eachindex(elements)
@@ -235,8 +190,9 @@ function _elements(@nospecialize(v))
     end
     elements
 end
-# The names are read once: `fieldname` per element dispatches on the names tuple
-# at a cost that grows with its width, which made the list quadratic.
+# The names are read once. `fieldname` per element dispatches at a cost that
+# grows with the tuple's width, so the list would be quadratic.
+"""The keys of container `v`, `Symbol`s or indices, as a `Vector{Any}`."""
 function _element_keys(@nospecialize(v))
     names = fieldnames(typeof(v))
     element_keys = Vector{Any}(undef, nfields(v))
@@ -246,8 +202,7 @@ function _element_keys(@nospecialize(v))
     element_keys
 end
 
-# The `NamedTuple` container fields of `comp`'s type: what a name-transparent
-# declaration may name, since a tuple's index is no name (D-211).
+# Design: D-211.
 # A loop, because a comprehension's closure would capture `comp` (see `_walk!`).
 function _container_fields(@nospecialize(comp))
     container_fields = Symbol[]
@@ -258,14 +213,12 @@ function _container_fields(@nospecialize(comp))
     container_fields
 end
 
-# A container holding a component at any depth: the shape `ContainerNested` names.
 _bears_component(@nospecialize(v)) = (v isa NamedTuple || v isa Tuple) &&
                       any(e -> e isa AbstractComponent || _bears_component(e), _elements(v))
 
-# The declaration is checked after the walk, so a mixed container it names reports
-# `ContainerMixed` first, then `TransparentContainerUnknown`. A `Tuple` container,
-# the empty one included, is refused by its type: its elements would go by their
-# indices, which are no names (§8.5, D-211).
+# Design: §8.5, D-211.
+# Runs after the walk, so a mixed container the declaration names reports
+# `ContainerMixed` before `TransparentContainerUnknown`.
 function _check_transparent(path::String, @nospecialize(comp), transparent_field, diags::Vector{Diagnostic})
     transparent_field === nothing && return nothing
     container = transparent_field in fieldnames(typeof(comp)) &&
@@ -278,10 +231,6 @@ function _check_transparent(path::String, @nospecialize(comp), transparent_field
     nothing
 end
 
-# General, not transparency-specific: whatever mix of fields and containers
-# produced them, two children may not share a name. Bare keys make the case
-# reachable, but the rule is the older one — a child name is a path segment, and
-# a path segment addresses one component.
 function _check_child_names(path::String, kids, contributors, diags::Vector{Diagnostic})
     for i in eachindex(kids), j in 1:(i - 1)
         first(kids[i]) == first(kids[j]) &&
@@ -292,31 +241,12 @@ function _check_child_names(path::String, kids, contributors, diags::Vector{Diag
     nothing
 end
 
-# --- paths (§8.6, §6.1) -------------------------------------------------------
-# Slash-separated, relative to the declaring assembly, no leading slash: the one
-# canonical form, used verbatim in declarations and in error messages. A terminal
-# path's last segment is a port or face name; the prefix names one child. Deep
-# structural paths survive on the read side — inspection, the face routes, the
-# table accessors — and nowhere in the three wiring declarations (D-207).
+# --- paths (§8.6, §6.1, D-207) ------------------------------------------------
 
+# Design: §6.1, §13.1, §13.3, D-207, D-437.
 """
-Resolve terminal `path` against assembly `assembly` at `base`, returning the component
-it names, that component's absolute path, and the final segment — or recording
-the refusal in `diags` and returning `nothing` (§13.1).
-
-§6.1's one-level rule lives here (D-207): a connection endpoint names an
-**immediate child and one of its faces** — one child segment, plus the key
-segment where the child is a container element (`"units/1/e"` is one level, not
-two), and one face name. Anything deeper is a build error whatever the declared
-field types along it, which is why the generic-holding question never arises in
-wiring resolution: an endpoint stops before any field it could traverse past
-(§13.3). Faces are the only currency crossing a boundary, so a route through
-several levels is declared level by level, each assembly speaking of its own
-children alone.
-
-The child segment alone names a child and no port (D-437), and resolves with
-the name `nothing`, which the caller refuses with the child's faces in hand. An
-empty path, or an empty last segment, names no terminal.
+`(child, its absolute path, face name)` for terminal `path`, the name `nothing`
+where `path` names the child alone, or `nothing` with the refusal in `diags`.
 """
 function resolve_terminal(entry::String, base::String, @nospecialize(assembly), path::AbstractString,
                           diags::Vector{Diagnostic}; owner::String = _at_path(base))
@@ -336,12 +266,13 @@ function resolve_terminal(entry::String, base::String, @nospecialize(assembly), 
     kid, _join(base, segment), alone ? nothing : Symbol(segments[end])
 end
 
-# The child half of the rule, shared by both of §13.3's path primitives: `tail`
-# is how many segments follow the child — one face name for a terminal path,
-# none for `resolve`'s bare child path. Container children match under their
-# D-211 naming, which is what the two-segment lookahead serves: an undeclared
-# container's element spends two segments on the child, a transparent one's
-# spends one, and neither is "deeper".
+# Design: §13.3, D-211.
+# The lookahead matches an element of a container that is not name-transparent,
+# whose child segment spans two path segments and is not deeper.
+"""
+`(child, segment)` for the child `path` names when `tail` segments follow it, or
+`nothing` with the refusal in `diags`.
+"""
 function _one_level(entry::String, base::String, @nospecialize(assembly), path::AbstractString,
                     segments::Vector{String}, tail::Int, diags::Vector{Diagnostic};
                     owner::String = _at_path(base))
@@ -367,15 +298,8 @@ function _one_level(entry::String, base::String, @nospecialize(assembly), path::
 end
 
 # --- §13.3's build primitives -------------------------------------------------
-# The four the declaration surface calls: `resolve` and `resolve_terminal` in
-# their public, entry-less forms, plus the two face-list accessors. Those are the
-# *wiring resolution* of §13.3's table — the one-level rule verbatim, the same
-# walk wiring resolution runs, entered from a declaration body with no wiring
-# entry to attribute the failure to. `resolve_authored`, at the end of
-# `structure.jl`, is *the service walk*, entered by the services with an
-# entry to attribute the refusal to.
 
-# Design: §6.1, D-207, D-211.
+# Design: §6.1, §13.1, D-207, D-211.
 """
     resolve(assembly, path::AbstractString) -> AbstractComponent
 
@@ -400,8 +324,6 @@ function resolve(@nospecialize(assembly), path::AbstractString)
     isempty(path) &&
         throw(DiagnosticError(PathResolution(entry = who, spelling = "", reason = :empty_path,
                                         owner = "the component in hand")))
-    # A declaration body is user code (§13.1), so the one recorded refusal throws
-    # alone here rather than reaching the step's list.
     diags = Diagnostic[]
     resolved = _one_level(who, "", assembly, path, String.(split(path, '/')), 0, diags;
                           owner = "the component in hand")
@@ -409,36 +331,27 @@ function resolve(@nospecialize(assembly), path::AbstractString)
     first(resolved)
 end
 
+# Design: §8.6, D-437.
 """
-    resolve_terminal(assembly, path) → (component, name)
-
-The terminal split: the final segment is the port or face name, the prefix
-resolves through `resolve`. The split is unambiguous because face names may
-contain dots, never slashes (§8.6). A path naming a child alone names no port,
-and its name is the empty one (D-437).
+`(component, face name)` for terminal `path`, the name `""` where it names a
+child alone, or a `DiagnosticError`.
 """
 function resolve_terminal(@nospecialize(assembly), path::AbstractString)
     diags = Diagnostic[]
     resolved = resolve_terminal("`resolve_terminal` on `$(nameof(typeof(assembly)))`",
                                 "", assembly, path, diags;
                                 owner = "the component in hand")
-    resolved === nothing && throw(DiagnosticError(only(diags)))   # declaration code: fail-fast
+    resolved === nothing && throw(DiagnosticError(only(diags)))
     comp, _, name = resolved
     comp, name === nothing ? "" : String(name)
 end
 
-# A contract declaration at nominal, whatever the tier, keyed: the keys are a
-# tier-independent fact, the walk at `Float64` strips every `Pinned` (D-263),
-# and a bare contract is its one entry under the default face (D-437).
+# Design: D-263, D-437.
+# Read at `CONTINUOUS` whatever the tier, since the keys do not depend on it.
+"""The contract `fn` declares on `comp`, keyed, a bare one under its default face."""
 _contract(fn, @nospecialize(comp)) = declared_at(fn, comp, CONTINUOUS)
 
 # Design: §13.3, Appendix C.
-# Inside a walk the walk has already evaluated the body once and this primitive
-# does not evaluate it again; standalone the primitive evaluates it. Called from
-# a declaration body during a build, `input_faces` reuses the build's evaluation
-# of the child's declaration. A leaf's keys are asked at the nominal `Float64`.
-# The list keeps declaration order, so printouts are deterministic and
-# diagnostics stable.
 """
     input_faces(comp) -> Vector{String}
 
@@ -461,10 +374,6 @@ input_faces(@nospecialize(comp)) = classify("", comp) === PRIMITIVE ?
                  _walked_faces(comp, 1, input_wires, first)
 
 # Design: §13.3, Appendix C.
-# Inside a walk the walk has already evaluated the body once and this primitive
-# does not evaluate it again; standalone the primitive evaluates it. Called from
-# a declaration body during a build, `output_faces` reuses the build's evaluation
-# of the child's declaration.
 """
     output_faces(comp) -> Vector{String}
 
@@ -485,14 +394,13 @@ output_faces(@nospecialize(comp)) = classify("", comp) === PRIMITIVE ?
                   String[String(k) for k in keys(_contract(y_types, comp))] :
                   _walked_faces(comp, 2, output_wires, last)
 
-# The walk's list when the walk evaluated this assembly, the one body asked for
-# otherwise — one side per primitive, so that a miss evaluates only the body
-# asked for: outside a walk a caller asks for one side, and evaluating the other
-# for nothing would raise its warnings for nothing. A miss inside a walk has no
-# reader today (children are walked before any parent reads them); the fallback
-# is correctness, not a path. The hit is copied on the way out: the memo is the
-# walk's own record, and a caller sorting or emptying what a primitive handed it
-# would otherwise reorder the boundary the walk goes on to compute.
+# A miss evaluates only `fn`, since the other side's body would raise its
+# warnings for nothing. A hit is copied, since a caller that changes it would
+# change the boundary the walk goes on to compute.
+"""
+The face names of `comp` on `side`, 1 for input and 2 for output, from the
+walk's memo or else picked by `face_of` from the entries `fn` declares.
+"""
 function _walked_faces(@nospecialize(comp), side::Int, fn, face_of)
     memo = WALK_FACES[]
     memo !== nothing && haskey(memo, comp) && return copy(memo[comp][side])
@@ -503,16 +411,7 @@ function _walked_faces(@nospecialize(comp), side::Int, fn, face_of)
     String[String(face_of(pair)) for pair in entries]
 end
 
-# --- §8.8's passthrough helpers -----------------------------------------------
-# `input_wires` and `output_wires` are ordinary functions evaluated
-# at build against the concrete instance, so they may *compute* entries from
-# child contracts. These two are the framework's own sugar over the primitives
-# above — the pass-through case, where an assembly re-exports the faces of a
-# child it does not itself feed. Two helpers rather than one keyword, because
-# after the boundary split a single call cannot emit into two declarations
-# (D-209). Nothing else about computed connections is built here: the entries
-# they return are ordinary pairs, mixing freely with hand-written ones, and
-# every check that meets them is the build's own.
+# --- §8.8's passthrough helpers (D-209) ---------------------------------------
 
 # Design: §8.8, §9.1, D-251.
 """
@@ -576,11 +475,6 @@ function input_passthrough(@nospecialize(assembly), child_path::AbstractString;
 end
 
 # Design: §6.1, §8.8, D-209, D-251.
-# Its consumer is one-level routing: every level re-exports the outputs it
-# surfaces, so the output side needs the computed spelling the input side
-# already has.
-# Each level re-exports the outputs it surfaces, so an output deep in the tree
-# reaches the root only through one entry per level, which this helper computes.
 """
     output_passthrough(assembly, child_path::AbstractString; sep::AbstractString = "_",
                        prefix::AbstractString = replace(child_path, "/" => sep),
@@ -628,16 +522,12 @@ end
 
 _labelled(prefix, sep, n) = isempty(prefix) ? String(n) : string(prefix, sep, n)
 
-# Exclusivity is enforced, not documented, and a filter naming a face the child
-# does not have errors with the list in hand — the same did-you-mean shape every
-# declaration-time refusal takes here (§8.8). The order of the checks is the
-# spec's: exclusivity, the unknown names, the selection, then the warning a
-# selector that kept nothing raises (D-251).
+# Design: §8.8, D-251.
+# The checks run in the spec's order, which decides the refusal a call meets.
+"""The faces in `names` the selection keeps for helper `who`, or a `DiagnosticError`."""
 function _passthrough_faces(who::String, child_path::AbstractString,
                             names::Vector{String}, except_faces::Tuple, only_faces::Tuple, select)
-    # The diagnostics name the child by its full path: the owner's, bound by its
-    # component frame, joined with the child's. A bare call outside a build names
-    # the child alone.
+    # `COMPONENT_PATH` is the owner's path in a build, and empty outside one.
     at = _join(COMPONENT_PATH[], String(child_path))
     given = Symbol[]
     isempty(except_faces) || push!(given, :except)
@@ -655,10 +545,8 @@ function _passthrough_faces(who::String, child_path::AbstractString,
     wanted = !isempty(only_faces) ? String[String(n) for n in only_faces] :
              select !== nothing ? filter(select, names) :
                                   setdiff(names, String[String(n) for n in except_faces])
-    # A selector that kept nothing is almost always a typo the unknown-names check
-    # cannot see; a bare call over a faceless child asked for nothing and is
-    # silent. `only` cannot reach here — a non-empty `only` of known names keeps
-    # them all — so only `except` has names to carry.
+    # A non-empty `only` of known names keeps them all, so only `except` has
+    # names to carry.
     if length(given) == 1 && isempty(wanted)
         selector = given[1]
         _warn!(EmptyFaceSelection(who = who, path = at, selector = selector,
@@ -669,33 +557,16 @@ function _passthrough_faces(who::String, child_path::AbstractString,
     wanted
 end
 
-# --- tier classification (§8.2) -----------------------------------------------
-# Tier is declared by the store every leaf declares, `x_init` continuous against
-# `s_init` discrete, the two disjoint (D-195), and empty on a stateless leaf
-# (D-263). The declaration is asked for by method existence, never by
-# emptiness: a declared `nothing` and the fallback are the same value. A stateful
-# leaf announces its tier in the update law as well, and the update law decides
-# where there is one; the output stages are one pair of names shared by both
-# tiers (D-220) and cast no vote, and no arity carries a tier. Every other
-# tier-implying declaration must then agree, and disagreement names the
-# offending one — including the wrong-tier cases the split state letters make
-# visible, an `x_init` on a leaf whose update law is `s_update`, the
-# converse, both stores on one leaf, and a `Pinned` contract entry on a
-# discrete leaf.
-#
-# The classifier sees primitives only: a component that declares nothing at all
-# has no *class* to read, which §8.5 settles before this runs.
+# --- tier classification (§8.2, §8.5, D-195, D-220, D-263) --------------------
 
+# Design: §8.2, D-438.
 """
-The `name => value` pairs of a store value, the one shape reading of §8.2: a
-`NamedTuple`'s own fields, a bare value's one pair under the store's `letter`
-(D-438), none for `nothing`.
+The `name => value` pairs of store value `contents`, a bare value's one pair
+under `letter`, none for `nothing`.
 """
 store_fields(@nospecialize(contents), letter::Symbol) = pairs(_keyed(contents, letter))
 
-# §7.1, §8.2, D-094: every `x_init` field, or the bare value, is a `Float64` or
-# an `SArray` of them, and the declaration is flat. The arm names where the
-# value belongs instead.
+# Design: §7.1, §8.2, D-094.
 function check_state_leaves(path::String, @nospecialize(comp), diags::Vector{Diagnostic})
     for (name, value) in store_fields(invoke_declaration(x_init, comp), default_name(x_init))
         leaf_eltype = value isa SArray ? eltype(value) : typeof(value)
@@ -708,9 +579,9 @@ function check_state_leaves(path::String, @nospecialize(comp), diags::Vector{Dia
     end
 end
 
-# §8.2: `(;)` no longer spells the empty store, `nothing` does, and the presence
-# tests below read the old spelling as a store. Returns whether this primitive
-# can be read further.
+# Design: §8.2.
+# The presence tests read a `(;)` as a store, so they run only where this passes.
+"""Whether `comp` can be read further, with each store spelled `(;)` recorded in `diags`."""
 function check_store_form(path::String, @nospecialize(comp), diags::Vector{Diagnostic})
     readable = true
     for (name, fn) in ((:x_init, x_init), (:s_init, s_init), (:m_init, m_init))
@@ -721,8 +592,7 @@ function check_store_form(path::String, @nospecialize(comp), diags::Vector{Diagn
     readable
 end
 
-# §8.2, §8.6, D-046, D-437: a contract entry's name is a face name, an identifier. A bare
-# port omits the name, and an empty one is refused.
+# Design: §8.2, §8.6, D-046, D-437.
 function check_contract_names(path::String, @nospecialize(comp), diags::Vector{Diagnostic})
     for fn in (u_types, y_types)
         decl = invoke_declaration(fn, comp)
@@ -735,10 +605,9 @@ function check_contract_names(path::String, @nospecialize(comp), diags::Vector{D
     end
 end
 
-# §8.2, §14.4: a leaf address reads a store field by its name and steps into its
-# value by the names the leaf walk opens, so every one is an identifier. A
-# continuous state is flat and opens no field; a value `check_stores` refuses is
-# not walked.
+# Design: §8.2, §14.4.
+# A continuous state opens no field, and a value `check_stores` refuses is not
+# walked.
 function check_store_names(path::String, @nospecialize(comp), diags::Vector{Diagnostic})
     for (store, fn) in ((:x_init, x_init), (:s_init, s_init), (:m_init, m_init))
         for (name, value) in store_fields(invoke_declaration(fn, comp), default_name(fn))
@@ -758,8 +627,7 @@ function check_store_names(path::String, @nospecialize(comp), diags::Vector{Diag
     end
 end
 
-# §7.3, D-231: every store field, or the bare value, is isbits or a `Symbol`,
-# checked on both stores.
+# Design: §7.3, D-231.
 function check_stores(path::String, @nospecialize(comp), diags::Vector{Diagnostic})
     for (store, fn) in ((:s_init, s_init), (:m_init, m_init))
         for (name, value) in store_fields(invoke_declaration(fn, comp), default_name(fn))
@@ -770,9 +638,12 @@ function check_stores(path::String, @nospecialize(comp), diags::Vector{Diagnosti
     end
 end
 
+# Design: §8.2, §13.1, D-263, D-265, D-506.
+# `x_init` and `s_init` are asked for by method existence, never by value, since
+# a declared `nothing` and the fallback are the same value.
 """
 The tier the primitive at `path` announces, or `nothing` with what disagrees
-recorded in `diags` (§13.1).
+recorded in `diags`.
 """
 function classify_tier(path::String, @nospecialize(comp), diags::Vector{Diagnostic})
     votes = Tuple{Symbol,Tier}[]
@@ -799,8 +670,8 @@ function classify_tier(path::String, @nospecialize(comp), diags::Vector{Diagnost
         return nothing
     end
 
-    # The decider: the update law where there is one, the store otherwise. Of two
-    # stores `x_init` decides, and `s_init` is reported against it.
+    # The update law decides, the store otherwise. Of two stores `x_init`
+    # decides, by its place in `votes`, and `s_init` is reported against it.
     decider = something(update_vote, findfirst(v -> first(v) === :x_init || first(v) === :s_init,
                                                votes))
     tier = last(votes[decider])
@@ -812,9 +683,6 @@ function classify_tier(path::String, @nospecialize(comp), diags::Vector{Diagnost
         push!(diags, DeclarationOnWrongTier(path = path, declaration = :x_projection,
                                            reason = :no_manifold))
 
-    # The vote loop collects (§13.1): a leaf written half in each tier's spelling
-    # names every declaration that disagrees, not the first one found. The tier
-    # is announced only if none does.
     for (name, vote_tier) in votes
         vote_tier === tier && continue
         push!(diags, DeclarationOnWrongTier(path = path, declaration = name,
@@ -822,13 +690,6 @@ function classify_tier(path::String, @nospecialize(comp), diags::Vector{Diagnost
                                            found = Symbol(tier_word(vote_tier)),
                                            announced = Symbol(tier_word(tier))))
     end
-    # Both contracts read on the declaration as written, one report per entry:
-    # an entry that is no type is refused and read no further (§8.2), a
-    # `NoFeedthrough` on an output is refused, either marker below the top of
-    # an entry is refused on both tiers (§8.2, D-265), a walked entry whose
-    # parameters cannot follow the scalar is refused, and a top `Pinned` says
-    # nothing where every leaf pins (§8.2, D-263). An input's top
-    # `NoFeedthrough` is legal on both tiers, and the rest is read under it.
     for (name, fn) in ((:u_types, u_types), (:y_types, y_types))
         _declares(fn, comp) || continue
         site = name === :u_types ? :face : :port
@@ -858,9 +719,6 @@ function classify_tier(path::String, @nospecialize(comp), diags::Vector{Diagnost
                 push!(diags, IllegalPortType(path = path, site = site, name = entry_name,
                                              declared = written, reason = :nested_marker))
             elseif tier === CONTINUOUS && !_is_marker(P) && _walked_type(Marker, P) === nothing
-                # The wire pass retypes a walked entry at the marker: a bound
-                # among its parameters that refuses the scalar leaves no type to
-                # walk to, and `Pinned` keeps the entry as declared (§8.2, D-506).
                 push!(diags, IllegalPortType(path = path, site = site, name = entry_name,
                                              declared = written, reason = :scalar_bound))
             end
@@ -875,34 +733,23 @@ end
 
 # --- the walk's memos (§9.7, §13.3, Appendix C) -------------------------------
 
+# Design: §8.8, §13.3, Appendix C.
 """
-The running walk's evaluated face lists (§13.3, Appendix C): `flatten_tree!` binds it
-around the walk, so a primitive asked for an assembly's faces while the walk runs
-— by a passthrough helper inside a parent's body, or by endpoint resolution
-building a did-you-mean list — reads the lists the walk already evaluated rather
-than evaluating the body again. Unbound outside a walk, where the primitives
-evaluate the body themselves. Keyed by instance because the helpers name a child
-by a path relative to the assembly, never absolutely, and a face list is a
-function of the instance's value (§8.8).
+The face lists of each assembly the running walk evaluated, keyed by instance,
+`nothing` outside a walk.
 """
 const WALK_FACES = ScopedValue{Union{Nothing,IdDict{Any,Tuple{Vector{String},Vector{String}}}}}(nothing)
 
+# Design: §9.7.
+# The key omits the path, which only the derivation's diagnostics read.
 """
-The running walk's child lists (§9.7): `flatten_tree!` binds a fresh one around the
-walk, so endpoint resolution, which asks for an assembly's children once per
-endpoint, derives each list once rather than once per endpoint. Unbound outside
-a walk. Keyed by instance, so two instances equal by value share one list. That
-is sound: a child list is a function of the value, and the path reaches the
-derivation for its diagnostics only.
+The child lists the running walk derived, keyed by instance, `nothing` outside a
+walk.
 """
 const WALK_CHILDREN = ScopedValue{Union{Nothing,IdDict{Any,Vector{Pair{String,Any}}}}}(nothing)
 
-# The walk's list for `assembly`, derived on the first ask; `children` itself
-# outside a walk. A derivation that throws stores nothing. The hit is the cached
-# vector itself, shared and read-only: `_walked_faces` copies on the way out, but
-# a copy per endpoint would bring back the cost the cache removes, and
-# `_one_level`, the one caller, only searches it. Not `get!`, whose closure
-# would capture `assembly` (see `_walk!`).
+# A hit is the cached vector itself, shared and uncopied, so a caller only
+# searches it. Not `get!`, whose closure would capture `assembly` (see `_walk!`).
 function _walked_children(base::String, @nospecialize(assembly))
     memo = WALK_CHILDREN[]
     memo === nothing && return children(base, assembly)
@@ -911,18 +758,9 @@ function _walked_children(base::String, @nospecialize(assembly))
     memo[assembly] = children(base, assembly)
 end
 
-# --- the anonymous assembly (§8.5, D-211, D-472) ------------------------------
-# `Group` is written as a user's assembly is: a struct, its constructors and
-# the assembly declarations. No build step names it, here or in any other
-# file, so it stays an ordinary component (§13.7, D-472).
+# --- the anonymous assembly (§8.5, §13.7, D-211, D-472) -----------------------
 
-# Design: D-184, D-211, D-472.
-# It needs no new rule: the container-children rule makes the `children`
-# field's elements children of the `Group` itself.
-# The type parameters carry the children's concrete types, so the executor
-# specializes on them as on a named assembly. Every ad-hoc topology is a value
-# of the one type. What a `Group` gives up against a named type is dispatch on
-# the assembly.
+# Design: §8.7, D-184, D-211, D-472.
 """
     Group
 
@@ -948,16 +786,14 @@ field rather than on a path segment, keeps working as
 `(children = Relative(2),)` for the uniform case.
 """
 struct Group{C <: NamedTuple, W, I, O, R <: NamedTuple} <: AbstractComponent
-    children::C       # component-typed elements → children by the container rule
-    local_wires::W    # inert parameter data: the entries, or a function of the `Group`
+    children::C
+    local_wires::W
     input_wires::I
     output_wires::O
-    sample_times::R   # the ad-hoc rate scope, keyed by bare element name (§8.7)
+    sample_times::R
 end
 
 # Design: §8.5, D-303, D-473.
-# This is the convenience form. The declarations are ordered collections
-# of pairs, and a single wire should not have to be written `("a/x" => "b/y",)`.
 """
     Group(children; local_wires = (), input_wires = (), output_wires = (),
           sample_times = (;)) -> Group
@@ -1036,9 +872,6 @@ Group(children; local_wires = (), input_wires = (), output_wires = (),
           _entries(output_wires), sample_times)
 
 # Design: §8.5, D-473.
-# The copy is how a `Group` gets a variant, where a named assembly dispatches.
-# Every field defaults to the original's, so a keyword left out carries its
-# field and never empties it.
 Group(g::Group; children = g.children, local_wires = g.local_wires,
       input_wires = g.input_wires, output_wires = g.output_wires,
       sample_times = g.sample_times) =
@@ -1047,16 +880,10 @@ Group(g::Group; children = g.children, local_wires = g.local_wires,
 _entries(wires::Pair) = (wires,)
 _entries(wires) = wires
 
-# Design: §8.5, §8.8, D-473.
-# A wire field holds the entries or a function of the `Group`. The function is
-# called here, at the read, so it runs in the build's walk as a named
-# assembly's declaration body does: the passthrough helpers get the assembly
-# they take, and their warnings reach the build's list. `g` is untyped so that
-# no function of the package but the five declarations dispatches on a `Group`.
-# The three wire declarations and `_declared` take the group unspecialized, so
-# they compile once for every `Group`, and a short wire function is inlined
-# into `_declared` with the group opaque. `getfield` reads the field without a
-# `getproperty` compiled for the group's type (§9.7, D-289).
+# Design: §8.5, §8.8, §9.7, D-289, D-473.
+# `g` is unspecialized, here and in the three wire declarations, so each
+# compiles once for every `Group`. `getfield` avoids a `getproperty` compiled
+# per group type.
 _declared(fn::Function, @nospecialize(g)) = _entries(fn(g))
 _declared(wires, @nospecialize(g)) = wires
 
