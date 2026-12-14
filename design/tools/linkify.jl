@@ -81,6 +81,7 @@ const ROSTER = ["log.md",
                 "companions/lqr_tracker.md",
                 "companions/feedthrough_table.md",
                 "companions/linear_systems.md",
+                "companions/bits_only_signals.md",
                 "companions/fused_evaluation_lineage.md",
                 "companions/dual_model_uses.md",
                 "companions/time_quantities.md"]

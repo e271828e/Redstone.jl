@@ -34,6 +34,20 @@ both steps and inside each. They are entered below by its section numbers
 as "the audit". Each is proposed. The work ahead of step 1 is ruled and
 landed, and step 1's list says which of the rest are ruled.
 
+The user ruled on 2026-12-14 that a signal is a bits type. The ruling and
+its inventory are `../reports/20261214_bits_only_signals/report.md`. The
+retirement is the first item of `../pending.md`'s work order, and it lands
+before step 1 continues. The notes marked "the retirement" below say what
+it changes here. In short:
+
+- Every block of the signal table is then a bits type, so the log maps all
+  of its cells. Decision 5's heap blocks and decision 8's second point go.
+- A row's size is a sum of `sizeof` over its leaves (decision 6).
+- The fresh prototype of decision 9 starts on the tree the retirement
+  leaves.
+- The status's storage of decision 8 keeps its heap share. A diagnostic
+  record is not a signal, and its `Symbol`, `String` and `Any` fields stay.
+
 Ahead of step 1 came three commits. Each passed the full gate at 13 404
 assertions, the count on the tip before them, and the examples' tests. The
 user agreed to the list and its order on 2026-12-13. Two of the audit's
@@ -96,8 +110,9 @@ Behind them, and no gate on step 1:
 1. **B, the log.** The larger gain. It revises D-023's "log = retained
    snapshot references" and D-137's mechanism sketch (D-368). By decision 4
    it also splits the log in two and removes `logged`. Its decisions follow
-   in the order they are taken. Decisions 1 to 5 are ruled, and the rest
-   are open.
+   in the order they are taken. Decisions 1 to 6 and the first point of
+   decision 8 are ruled. The second point of decision 8 is withdrawn by
+   the retirement, and the rest are open.
 
    1. **The log copies.** Ruled on 2026-12-13. The log copies each retained
       boundary's cells, stamps and status into storage it owns, and it
@@ -251,6 +266,9 @@ Behind them, and no gate on step 1:
       - Blocks of a reference eltype stay heap arrays, which `Mmap.mmap`
         refuses and the collector must trace. Every mapped row type is
         `isbitstype`.
+        - The retirement removes the first sentence. No block of cells
+          has a reference eltype then, and every one is mapped. The
+          status's heap table of decision 8 is the log's only heap share.
       - Rejected: the reservation inside Julia's accounting, as the
         prototype built it. The log's size then sets the collector's
         rhythm, by the figures below.
@@ -291,28 +309,57 @@ Behind them, and no gate on step 1:
         `Float64` heartbeat and a `UInt8` task state is 240 bytes and maps.
         Without the suppressed counts it is the prototype's 128 bytes
         (decision 8).
-   6. **The door's advisory.** Open. Whether the door warns of a large log.
-      The question came up on 2026-12-12, after the report, and nothing is
-      built. Under B a row's size is exact at the door (`_row_bytes` in the
-      patch), so the reservation is known before the first frame. §11.2's
-      "a count, not a memory budget" rests on a snapshot's bytes being
-      fuzzy (D-137, D-368), which no longer holds for the log. The options:
-      - An advisory when the reservation passes a set fraction of
-        `Sys.total_memory()`, a warning of `ThreadBudget`'s kind (D-027),
-        raised once at the door. It names the figure and the three ways
-        out: a smaller `log_max`, a selection, and `log_signals = false`. A
-        fixed figure and `Sys.free_memory()` are the other measures it
-        could compare against.
-      - The reserved and used figures on the simulation's `show` line,
-        whatever their size.
-      - A refusal when the reservation exceeds total memory. It goes past
-        "a warning and a sizing rule, never a hard error", and it matters
-        most if every row is written at the door.
-      - A default bound derived from a byte budget in place of the fixed
-        65 536, which reopens D-137 and D-368.
-
-      Recommended: the advisory against total memory and the `show` line,
-      with the default left fixed.
+   6. **The door's advisory.** Ruled on 2026-12-14. A door warns of a large
+      log, and the simulation's `show` prints the log's memory. The default
+      bound stays the fixed 65 536. Nothing is built.
+      - *The ceiling.* Under B a row's size is exact at the door
+        (`_row_bytes` in the patch), the heap blocks of decision 5
+        included. Under decision 5 the reservation costs nothing there. It
+        is a ceiling of `log_max + 2` rows, which a run reaches when the
+        log first fills. Thinning reuses rows from then on.
+        - After the retirement a row has no heap share, and its size is a
+          sum of `sizeof` over its leaves. The prototype's `_cell_bytes`
+          counts one pointer for any type that is not a bits type. That
+          undercounted a handle, which Julia stores inline at its own
+          size, 16 bytes for the suite's terrain fixture. The arm goes.
+      - *The advisory.* A door reports a new diagnostic kind when the
+        ceiling passes one half of `Sys.total_memory()`. It is a warning
+        with a bits payload, the reserved bytes and the total. The door
+        reports it once into the loop's cell, as `run!` reports
+        `ThreadBudget` (D-027), and the first frame top drains it. Its
+        message names the figure and the three ways out: a smaller
+        `log_max`, a selection, and `log_signals = false`. Under
+        `log_max = Inf` there is no ceiling and the door is silent. The
+        kind's name is taken with decision 7.
+      - *The `show` line.* The log's line gives the bytes written and the
+        bytes reserved, whatever their size. Written is a high-water mark,
+        since a row that thinning frees stays committed.
+      - *The spec.* §11.2's bound stays "a count, not a memory budget". Its
+        reason goes, since it rests on a snapshot's bytes being fuzzy
+        (D-137, D-368), which no longer holds for the log. The count
+        converts to memory through the row's size, which `show` prints,
+        and no longer through `Base.summarysize` of a snapshot.
+      - *What the kind costs.* Appendix C's set gains a fifteenth kind and
+        `KindCounts` a fifteenth `Int`. A writer's row of decision 8 is
+        then 136 bytes where the prototype's is 128. The inspector's
+        source names no kind and reads no counter, by a grep on
+        2026-12-14.
+      - Rejected: `Sys.free_memory()` as the measure. It read 0.83 GB of
+        16 GB on the development machine on 2026-12-14, since macOS counts
+        its file cache as used, and it changes from run to run.
+      - Rejected: a fixed figure, which is wrong on a small machine and on
+        a large one.
+      - Rejected: one quarter as the fraction. The default bound at 10 240
+        cells, 5.4 GB, would warn on a 16 GB machine, where decision 5's
+        runs fit.
+      - Rejected: a refusal when the reservation exceeds total memory.
+        Under decision 5 such a run is legal, and a short one succeeds: 10 s
+        at 1 kHz writes 10 000 rows of 65 538. It also goes past "a warning
+        and a sizing rule, never a hard error". It is taken up again with
+        "every row written at the door".
+      - Rejected: a default bound derived from a byte budget, which reopens
+        D-137 and D-368. A count gives a coverage in time, and a byte
+        budget changes the retained density when a model gains a cell.
    7. **The log's words.** Open. What the spec calls the log, the status
       reader's name, and the type's name. The keywords `log_signals` and
       `log_status` are ruled, under decisions 3 and 4.
@@ -323,49 +370,117 @@ Behind them, and no gate on step 1:
       - `SnapshotLog` holds no snapshot under decision 1 (the audit,
         section 3.6). The increment writes the new name with the renaming
         of rows to columns, which rewrites the same lines.
-   8. **Three build points that touch the contract.** Open. None is in the
-      report's list of rulings. The first two are in the prototype's notes,
-      sections 6 and 7.
-      - The status's storage. Proposed on 2026-12-14 and not ruled, the
-        prototype's shape on mapped arrays:
+   8. **Three build points that touch the contract.** The first is ruled,
+      the second is withdrawn by the retirement, and the third is open.
+      None is in the report's list of rulings.
+      The first two are in the prototype's notes, sections 6 and 7.
+      - The status's storage. Ruled on 2026-12-14, the prototype's shape on
+        mapped arrays. `FrameworkStatus` keeps its shape. The log stores a
+        projection of one, and decision 4's reader rebuilds it on call.
         - The numbers are mapped, as the cells are. One row per boundary
           holds the pacer's record, 64 bytes, and the index of a list of
           writer names. One row per writer and boundary holds the totals, a
-          `Float64` heartbeat and a `UInt8` task state, 128 bytes.
+          `Float64` heartbeat and a `UInt8` task state, 136 bytes with
+          decision 6's kind.
         - The writers' names are one list of strings per roster, on the
           heap. A roster changes between runs alone.
         - The diagnostic values stay on the heap, in a table keyed by row.
           A row whose drain took one keeps its `recent` rings and its
-          `suppressed` counts there by reference, until thinning drops the
-          row.
+          `suppressed` counts there, until thinning drops the row. A quiet
+          run holds no heap object for the status.
+        - `suppressed` sits beside `recent`. `report_cell!` counts an
+          occurrence as suppressed only when the ring is full, so a row
+          with a count has a ring, and its heap entry exists already. In
+          the row the counts would take 120 bytes per writer and boundary
+          and be zero on every quiet row. `totals` counts the suppressed
+          occurrences too.
+        - The log shares the `recent` rings with the snapshots that
+          published them, which decision 1's "storage it owns" excepts. A
+          drained ring is never written again (D-369), and a copy would
+          allocate once more per noisy row. C must therefore never reuse a
+          `recent` vector in a pooled snapshot. The status reader returns
+          the shared vectors. Decision 1's rule that no reader holds the
+          log's storage guards mapped rows against a door's unmapping, and
+          the collector keeps a heap vector alive.
+        - A noisy boundary off the stride loses its `recent` when the
+          newest row is rewritten, as its snapshot dies unretained today.
+          `totals` still counts it.
 
         What was found on 2026-12-14:
         - The diagnostic values cannot be mapped. Twelve of the fourteen
-          kinds carry a reference, a `String`, a `Symbol`, a vector or a
-          value of type `Any`. `DebtReanchor` and `ThreadBudget` alone are
-          bits types. The check is `status_rows_mmap.jl`, beside decision
-          5's outputs.
+          kinds carry a reference. Five of them carry a value of type
+          `Any`, the user's value or an exception, and seven a `String`, a
+          `Symbol` or a vector of them. `DebtReanchor` and `ThreadBudget`
+          alone are bits types. The check is `status_rows_mmap.jl`, beside
+          decision 5's outputs.
         - The collector's work follows the number of diagnostics and not
-          the run's length. A quiet run holds no heap object for the
-          status. A run that reports at every frame retains records at
-          every retained row, and `log_status = false` is its way out, by
-          decision 4.
+          the run's length. A run that reports at every frame retains
+          records at every retained row, and `log_status = false` is its
+          way out, by decision 4.
         - `totals` is cumulative, so the difference of two rows counts each
           kind between them, from the mapped numbers alone. Only `recent`
           holds a record's content.
+        - What a retained table costs, by `status_retention_gc.jl` beside
+          decision 5's outputs. With 65 538 noisy rows of one `StepFloor`
+          each, 38 MB, the median young pause goes from 0.08 to 0.10 ms and
+          the median full pause from 8.2 to 16.8 ms. With 16
+          `OutOfClaimEntry` a row they are 0.13 and 29.3 ms.
+        - What retention does to the collector's rhythm, by
+          `status_promotion_gc.jl`. It reports one `StepFloor` per boundary
+          through a real cell and account, unpaced, under §11.2's doubling
+          stride. Over 1 000 000 boundaries the ring retained gives 6
+          collections, 2 of them full, and 55 to 60 ms of pause in all.
+          The ring dropped gives 7, none full, and 3 ms. Over 4 000 000
+          they are 9, 3 full and 99 to 115 ms against 29, none and 11 ms.
+          The first fill alone costs one collection of 4.9 ms. Promotion
+          fades as the stride doubles. A paced figure is owed from the
+          fresh prototype.
 
-        Rejected under the proposal: each record rendered to text in a
-        mapped buffer, since the loop would format strings on a noisy frame
-        and the reader would get text for a typed record. Also the counters
-        alone, which drop the records' content against decision 4.
-
-        Open: where `suppressed` sits. Beside `recent`, as the prototype
-        has it, a writer's row is 128 bytes. In the row it is 240. It is
-        zero unless a ring overflowed, which favours the first.
+        Rejected:
+        - Each record rendered to text in a mapped buffer. The loop would
+          format strings on a noisy frame, and the reader would get text
+          for a typed record.
+        - The counters alone, which drop the records' content against
+          decision 4.
+        - `FrameworkStatus` as a bits type. A tuple of writers needs the
+          roster's size as a type parameter, which changes between runs and
+          would reach `Snapshot`'s type. A static vector of `DiagValue`
+          holds pointers, since a `Union` is stored inline only when every
+          member is a bits type.
+        - A bits form of the seven kinds that hold names. It needs a second
+          form of each and a mapped store of variable length with a free
+          list under thinning, and the five kinds that hold `Any` stay on
+          the heap.
+        - A cap on the content the log keeps, the first 25 occurrences of a
+          kind per writer. `log_max` already bounds the heap share and the
+          doubling stride already makes promotion fade. The cap would only
+          shorten the pauses of a run that reports at every boundary, which
+          `log_status = false` covers, and it loses content.
+        - A leaner heap entry than the prototype's, which holds one tuple
+          with a `KindCounts` per writer on a noisy row, 586 bytes a row.
+          A pause follows the count of live objects and not their bytes
+          (report, section 3.2). An entry for the noisy writers alone saves
+          bytes and at most two objects in five.
 
         The point meets "Diagnostic records" under "Open after both".
-      - Reference-typed cells, a field handle among them, are copied as
-        references into pages that a full collection marks.
+      - Reference-typed cells. Withdrawn on 2026-12-14 by the retirement.
+        No cell holds a reference, so the log copies none. The prototype
+        copies such a cell as a reference into pages that a full
+        collection marks. What was found before the ruling, by
+        `reference_pages_gc.jl` in the retirement report's `probes/`:
+        - A handle over data frozen at build costs little. With 10 handle
+          cells over 65 538 rows a young pause stays at 0.08 ms and a full
+          pause goes from 7.4 to 7.8 ms. With 1000 cells the pages are
+          500 MB of counted heap and a full pause is 40 ms.
+        - A reference rebuilt at each boundary makes the collector rescan
+          the whole block at every young collection, since the write
+          stores a young reference into an old array. With 10 cells in
+          one block a young pause is 1.37 ms. In pages of 512 rows it is
+          0.11 ms.
+        - Every retained boundary keeps its own copy of what a rebuilt
+          reference points at, and the door's advisory does not see it.
+
+        These findings are among the retirement's reasons.
       - The writers' matrices widen inside the loop when a device attached
         after the door makes the roster outgrow them, at one copy of every
         page's matrix. Proposed on 2026-12-13: widen at the `run!` door.
@@ -375,7 +490,9 @@ Behind them, and no gate on step 1:
       accept the build. `b_flat_log.patch` no longer applies, and the
       matrix pages and the audit's storage rewrite most of it. The pipeline
       therefore starts from a fresh prototype
-      (`../rules/increment_rules.md`).
+      (`../rules/increment_rules.md`). The retirement lands first, and the
+      prototype starts from its tip, with no storage for reference cells
+      and no selection over them.
 
    Notes for building the increment, from 2026-12-12:
    - The cells' pages become one `Matrix{T}` per leaf eltype, cells ×
@@ -405,6 +522,10 @@ Behind them, and no gate on step 1:
    - B needs no second copy function. Under the audit's section 3.1 the
      log's write is its own loop over ranges, and by decision 4 no snapshot
      is rebuilt from a row.
+   - After the retirement the table could be one byte buffer, each cell
+     loaded whole, and a log row one byte range. Step 1 does not take it
+     up and keeps one matrix per leaf eltype. The retirement report's
+     section 8 has the case for and against, with a probe.
 2. **C, publication.** It removes the last per-frame garbage of a quiet
    run. It rewrites D-023's binding rule and moves "preallocated snapshot
    rings" from rejected to adopted. The rulings:
@@ -424,7 +545,8 @@ Behind them, and no gate on step 1:
      pooled record as its second caller. Before C its one caller would be
      the restore in `checkpoint.jl`, whose loop is one line now that
      `CellStore` is gone. That loop and the prototype's copier then go. The
-     name calls a restore a capture.
+     name calls a restore a capture. After the retirement every block is a
+     bits type, so either copy is a plain memory move.
    - The source is `d_combined.patch` less A, and not `c_leased.patch`
      (section 3.7). C's own patch carries code that let the log hold a
      snapshot, which has no reader once B has landed.

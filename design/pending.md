@@ -12,6 +12,27 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
+- **Signals are bits types** (§4.1, §4.3, §4.4, §7.3, §8.2, D-008, D-237,
+  D-243, D-344, D-364, D-507, D-513, D-514). The user ruled on 2026-12-14
+  that every leaf of a port value is a bits type. A bulk-data handle, a
+  `Symbol`, a `Real` that is not a bits type and a static array over
+  mutable storage are refused as port types, and so is any type that
+  subtypes `Function`. The opaque leaf goes as a leaf kind. Bulk data
+  lives on the component instance, shared by construction, and a
+  parametric field handle stays a signal. Stage reached: ruled, nothing
+  landed, the spec and the log unchanged. The spec edit and one log entry
+  are the item's docs commit, and the code follows it. Nine points still
+  need a ruling or a check, `Symbol` in the `s` and `m` stores first among
+  them, since D-231 admits it there and a `Symbol` mode could not be
+  published. The ruling, the nine points, the inventory at `dae56a98`, the machinery that gets
+  simpler and the probes are
+  `design/reports/20261214_bits_only_signals/report.md`, and the patterns
+  that replace a reference signal are
+  `design/companions/bits_only_signals.md`. The item retires the
+  sub-bullet on field-handle summarization under "Log and trace
+  persistence" below, with §11.2's skip-or-summarize rule. It comes first
+  because the log of "Publication's garbage" below is built on the table
+  it leaves.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
@@ -103,9 +124,11 @@ breaking user code, and each may benefit from user feedback first.
   retained snapshots cause the long pauses, and two prototypes together
   remove every collection from a quiet paced run: a log in rows of bits
   types, and publication into pooled snapshots. The rulings on the log
-  are under way: five of its nine decisions were ruled on 2026-12-13 and
-  2026-12-14, and the door's advisory is next. The builds follow the
-  rulings. The plan and the rulings are
+  are under way: six of its nine decisions and the first point of the
+  eighth were ruled on 2026-12-13 and 2026-12-14. The rest and the builds
+  wait for "Signals are bits types", the work order's first item, which
+  removes the log's storage for reference cells. The plan, the rulings
+  and what that item changes in them are
   `design/increments/roadmap_publication_garbage.md`.
 - **The NLopt fallback** (§14.8, H 4.5): `NLoptBackend(:LN_BOBYQA)` as a
   package extension, the squared and normalized objective at `stopval = 1`,

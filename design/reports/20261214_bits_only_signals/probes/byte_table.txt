@@ -1,0 +1,4 @@
+Float64    leaves=1 blocks=1 sizeof=8  ns/cell blocks=0.24 bytes=1.27  first call s blocks=0.011 bytes=0.008  alloc=(0, 0)
+SArray     leaves=3 blocks=1 sizeof=24  ns/cell blocks=1.86 bytes=1.55  first call s blocks=0.06 bytes=0.004  alloc=(0, 0)
+Mixed      leaves=6 blocks=3 sizeof=48  ns/cell blocks=1.2 bytes=1.97  first call s blocks=0.067 bytes=0.004  alloc=(0, 0)
+Wide       leaves=80 blocks=3 sizeof=584  ns/cell blocks=8.86 bytes=9.1  first call s blocks=0.146 bytes=0.004  alloc=(0, 0)

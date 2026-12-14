@@ -1,0 +1,6 @@
+Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}, var"Main.Probe.HeightField"::Vector{Main.Probe.HeightField}}}
+Vector{Float64} length=1 elsize=8 isbits=true
+Vector{Main.Probe.HeightField} length=1 elsize=16 isbits=false
+the snapshot's handle shares the grid: true
+Vector{Main.Probe.HeightField} length=11 all share the grid: true h=401.0
+summarysize of the blocks: 1280168, of the grid: 1280048
