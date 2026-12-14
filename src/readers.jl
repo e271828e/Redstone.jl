@@ -1,45 +1,11 @@
-# The read-selector family and the compiled reader (§14.4, §14.7): the closed
-# set of deferred reads every reader of the model addresses through, the
-# declared read set they are labeled in, and the compiled gather that runs one
-# such set against an executor, or over a snapshot's table through
-# dataplane.jl's `gather_reads`.
-#
-# The reader is `apply!`'s **gather twin** (§14.4): one primitive family run in
-# both directions over the same layout tables. What the condition algebra
-# resolves to a plan of baked destinations, a read set resolves to a tuple of
-# baked sources — the same resolve-once/execute-many shape, the same §13.1
-# collecting form on the way in, and the same rule that all string work is
-# a function of the *shape* and none of it survives into the read.
-#
-# This file sits above the data plane because the selectors are its vocabulary
-# too: an output binding's `reads` (§11.2, bindings.jl) names the two table
-# members of the family declared here. Every member takes a leaf address
-# (§14.4, D-276): a linearization tap on a vector leaf needs it (linearize.jl),
-# and a binding read takes it as every reader does. What it needs from the
-# condition algebra — the `x`-offset walk and the "is this path a level of the
-# build at all" predicate — it calls at resolution time, which is long after
-# conditions.jl has been read.
+# The read-selector family, the declared read set and the compiled reader
+# (§11.2, §13.1, §14.4, §14.7, D-276). The reader gathers one read set over an
+# executor, or over a snapshot's table through dataplane.jl's `gather_reads`.
+# It sits before the data plane, which takes these selectors as its vocabulary.
 
 # --- the selector family (§14.4), closed --------------------------------------
 
-# Design: §5.2, §8.3, §11.2, §14.4, Appendix B, D-276, D-406, D-517.
-# The family is closed (§14.4): five selectors of one shape, `(path, leaf)`,
-# the empty path naming the level the read stands at (D-517). The names carry a
-# deliberate `get_` prefix. A selector is a value describing the read the
-# compiled gather will perform. The prefix names that action, and it keeps short
-# common nouns out of the namespace user declarations share with domain code.
-#
-# The family splits by **source**, not by client (§14.4's source rule). The
-# store selectors resolve only against live stores, which here means an
-# `Executor`, the only live-store holder there is; the table selectors resolve
-# against a table source, an executor's own signal table or a published
-# snapshot. The resolver takes the source it resolves for, and under a table
-# source a store selector is refused as `ReadResolution`'s `:store_selector`,
-# by source rather than by client (D-406). A `get_input` or a `get_output` with
-# the empty path is the integration read of §11.2 (D-517). Only cells and stores
-# are addressable (§4.2, §8.3).
-# The address is the component's path and a leaf address into its state. A bare
-# `Symbol` is the short form of a plain name.
+# Design: §4.2, §5.2, §8.3, §11.2, §14.4, Appendix B, D-276, D-406, D-517.
 """
     GetState
 
@@ -62,8 +28,6 @@ struct GetState
 end
 
 # Design: §14.4, Appendix B, D-276, D-406.
-# The address is the component's path and a leaf address into its continuous
-# state, with `[k]` or `[k,l]` steps only.
 """
     GetDeriv
 
@@ -84,8 +48,6 @@ struct GetDeriv
 end
 
 # Design: §14.4, Appendix B, D-276, D-406, D-490.
-# The address is the component's path and a leaf address into its `m` store,
-# read as `get_state` reads a discrete `s`.
 """
     GetMode
 
@@ -106,9 +68,6 @@ struct GetMode
 end
 
 # Design: §11.2, §14.4, §14.9, Appendix B, D-276, D-277, D-517.
-# The address is a level's path and a leaf address that starts with the output's
-# name, or headless for a primitive's bare port. At an assembly the read lands
-# on the port that produces the face.
 """
     GetOutput
 
@@ -131,9 +90,6 @@ struct GetOutput
 end
 
 # Design: §14.4, §14.9, Appendix B, D-276, D-516, D-517.
-# The address is a level's path and a leaf address that starts with the input's
-# name, or headless for a primitive's bare input. It reads the cell the input's
-# export chain lands on, a root input or the port of the component that feeds it.
 """
     GetInput
 
@@ -222,10 +178,6 @@ get_deriv(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") =
     GetDeriv(String(path), _authored_leaf(leaf))
 
 # Design: §7.3, §14.4, §14.7, §14.10, D-276, D-406, D-438, D-490.
-# A trim problem's read set takes it, validated against `m_init`; `linearize`
-# refuses it in a tap list, since a mode has no derivative, and `gather` on a
-# tap set checks no list's membership. A snapshot's refusal names an output port
-# as the way to a mode's history in the log.
 """
     get_mode(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") -> GetMode
 
@@ -337,10 +289,7 @@ See also [`get_output`](@ref), [`taps`](@ref).
 get_input(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") =
     GetInput(String(path), _authored_leaf(leaf))
 
-# The selector as authored, for the diagnostics: a refusal names the read the
-# way its author wrote it, which is what makes a collected list readable. A
-# `Symbol` leaf prints as `:θ`, a string one in quotes, and the headless one is
-# left out, as its author wrote it.
+"""The call that builds `selector`, spelled as its author wrote it."""
 _spell(selector::GetState) = "get_state(\"$(selector.path)\"$(_spell_leaf(selector.leaf)))"
 _spell(selector::GetDeriv) = "get_deriv(\"$(selector.path)\"$(_spell_leaf(selector.leaf)))"
 _spell(selector::GetMode) = "get_mode(\"$(selector.path)\"$(_spell_leaf(selector.leaf)))"
@@ -348,22 +297,18 @@ _spell_leaf(leaf) = isempty(String(leaf)) ? "" : ", $(repr(leaf))"
 _spell(selector::GetInput) = "get_input(\"$(selector.path)\"$(_spell_leaf(selector.leaf)))"
 _spell(selector::GetOutput) = "get_output(\"$(selector.path)\"$(_spell_leaf(selector.leaf)))"
 
-# The address as authored, without the quotes: the payloads' `leaf`.
 _leaf_string(selector) = String(selector.leaf)
 
 # --- the leaf address (§14.4, D-276) --------------------------------------------
-# Parsed and resolved once, in the collecting form; nothing here runs per read.
-# A step is a `Symbol` for `.name` and an `Int` tuple for `[k]` or `[k,l]`, so a
-# resolved chain of steps is a legal type parameter. A condition's tree position
-# is a tuple of the same steps (conditions.jl).
 
+# A step is a `Symbol` or an `Int` tuple so a resolved chain is a legal type
+# parameter. A condition's tree position takes the same steps (conditions.jl).
 const AccessStep = Union{Symbol,Tuple{Vararg{Int}}}
 
+# Design: §14.4, D-276.
 """
-One step a leaf address cannot take (§14.4, D-276): the reason, the step as
-spelled (`".q"`, `"[2,3]"`), the type in hand at that step, and the field
-names in hand where a `.name` step missed. Not a diagnostic: each caller wraps
-it in its own kind.
+One step a leaf address cannot take, with the type and the field names in hand
+at that step.
 """
 struct LeafRefusal
     reason::Symbol   # :leaf_syntax|:no_such_field|:not_indexable|
@@ -379,20 +324,13 @@ LeafRefusal(reason::Symbol, step::AbstractString, declared = nothing) =
 _step_string(name::Symbol) = ".$name"
 _step_string(index::Tuple{Vararg{Int}}) = "[" * join(index, ",") * "]"
 
-# Where a name run starting at `start` ends: the first `.` or `[`, or past the end.
 _name_end(leaf::String, start::Int) =
     something(findnext(c -> c == '.' || c == '[', leaf, start), ncodeunits(leaf) + 1)
 
+# Design: D-437, D-438.
 """
-    parse_leaf(leaf) → (head, steps) | LeafRefusal
-
-Split a leaf address into its head name and its steps, `"pose.q[2,3]"` into
-`(:pose, [:q, (2, 3)])`. A `Symbol` is its string. A name is a Julia
-identifier; an index step is one or more decimal integers of at least one,
-separated by `,`. A headless address has no head, `nothing`: `""` is
-`(nothing, [])` and `"[2]"` is `(nothing, [(2,)])`, the head supplied at
-resolution where the store or port is bare (D-437, D-438). Anything else is
-`:leaf_syntax` with the fragment it stopped at.
+Split a leaf address such as `"pose.q[2,3]"` into `(:pose, [:q, (2, 3)])`, the
+head `nothing` where headless, or return the `:leaf_syntax` refusal.
 """
 parse_leaf(leaf::Symbol) = parse_leaf(String(leaf))
 
@@ -404,8 +342,7 @@ function parse_leaf(leaf::String)
     steps isa LeafRefusal ? steps : (isempty(head) ? nothing : Symbol(head), steps)
 end
 
-# The steps from `start` to the end of the address, as `parse_leaf` reads them
-# after the head, or the refusal of the first that does not parse.
+"""The steps from `start` on, or the refusal of the first that does not parse."""
 function parse_steps(leaf::String, start::Int)
     steps = AccessStep[]
     while start <= ncodeunits(leaf)
@@ -433,17 +370,16 @@ function parse_steps(leaf::String, start::Int)
     steps
 end
 
-# The head a headless address takes where the declaration it addresses is bare,
-# by the declared shape and never by the count of its names (D-437, D-438): the
-# declaration's letter, or `nothing` where the declaration is named.
+# Design: D-437, D-438.
+# Bare by `is_bare`, never by a count of names
+# (code_rules.md, "Declarations and shapes").
 _supplied_head(declared, letter::Symbol) = is_bare(declared) ? letter : nothing
 
 # Design: §14.4, D-276, D-507, D-510.
 # Its index steps cut `SArray` as the descriptor's `vector` row does (see `_kind_marker`).
 """
-    resolve_leaf(P, steps) → (chain, leaf_type) | LeafRefusal
-
-The steps as a tuple and the type they reach in `P`, or the refusal of the first that fails.
+Return the steps as a tuple and the type they reach in `P`, or the refusal of
+the first that fails.
 """
 function resolve_leaf(::Type{P}, steps) where {P}
     in_hand = P
@@ -475,17 +411,12 @@ function resolve_leaf(::Type{P}, steps) where {P}
     (Tuple(steps), in_hand)
 end
 
+# Design: §14.4, D-510.
+# A read gathers and a linearization seed writes at this location. The flat
+# method counts every leaf before, so it holds only for a one-eltype buffer.
 """
-    _location(addr::CellAddr, chain) → CellAddr
-    _location(offset, P, chain) → (Q, offset)
-
-Where the sub-value a resolved chain lands on lives (§14.4, D-510). The build fixes a
-cell's address and the cell's type fixes the slot of each of its leaves, so
-the sub-value of type `Q` has an address of its own in the table: for each leaf
-eltype of `Q`, the cell's offset for it plus the leaves of that eltype the walk
-lays out before the sub-value. In a flat buffer of one eltype, the state's, it
-sits at the offset plus every leaf before it. Resolution computes it once, and
-a read gathers there and a seed writes there, so no chain is left to walk.
+Where the sub-value a resolved chain lands on lives, as its own `CellAddr` in a
+cell or as its type and offset in a flat buffer holding a `P` at `offset`.
 """
 function _location(@nospecialize(addr::CellAddr), @nospecialize(chain::Tuple))
     P = typeof(addr).parameters[1]
@@ -501,10 +432,10 @@ function _location(offset::Int, @nospecialize(P::Type), @nospecialize(chain::Tup
     (sub_type, offset + length(before))
 end
 
-# The type a resolved chain lands on under `P`, and the eltype of each leaf the
-# walk lays out before it, in walk order. Each step picks one part of the type
-# in hand: a `.name` step a field, a tuple's index step a position, and an
-# `SArray`'s index step an element of its one tuple field, in linear order.
+"""
+The type a resolved chain lands on under `P`, and the eltype of each leaf the
+walk lays out before it, in walk order.
+"""
 function _leaves_before(@nospecialize(P::Type), @nospecialize(chain::Tuple))
     in_hand, before = P, Type[]
     for step in chain
@@ -525,16 +456,8 @@ function _leaves_before(@nospecialize(P::Type), @nospecialize(chain::Tuple))
     (in_hand, before)
 end
 
-"""
-    walk_steps(value, Val(chain))
-
-Run a resolved chain on a value: a `Symbol` step is `getfield`, an index step
-`getindex`, unrolled at generation so the read carries no loop and no branch.
-The empty chain is the value itself. A discrete store's read runs through it,
-since a store is a value held by reference and laid out as no slots, and the
-specialized `apply!` runs a condition entry's tree position through it too
-(conditions.jl, §14.4).
-"""
+# Design: §14.4.
+"""Run the resolved chain `C` on `value`, unrolled so the read has no loop or branch."""
 @generated function walk_steps(value, ::Val{C}) where {C}
     expr = :value
     for step in C
@@ -550,12 +473,7 @@ end
 # --- the declared read set (§14.7) ---------------------------------------------
 
 # Design: §5.2, §8.3, §14.2, §14.4, §14.7, §14.9, Appendix B, D-277.
-# The labeled selectors sit in one type so that a bare NamedTuple of selectors
-# reaching a service is refused with a directive rather than a `MethodError`,
-# exactly as `combine` refuses one in the condition algebra (§14.2). Nothing is
-# joined until the mount step walks the chain (§14.9, D-277). The chain is
-# outermost first and empty at the root. A service that takes the set walks the
-# chain from the root and resolves each selector there.
+# `prefixes` is the mount chain, outermost first and empty at the root.
 """
     Reads
 
@@ -585,8 +503,6 @@ struct Reads{NT<:NamedTuple}
 end
 
 # Design: §9.5, §14.7.
-# `series` takes a read set, a trim problem holds one, and `at` mounts one below
-# the root.
 """
     reads(; selectors...) -> Reads
 
@@ -621,16 +537,9 @@ function _reads(selectors::NamedTuple)
 end
 
 # --- the compiled reader (§14.4) ------------------------------------------------
-# One entry per selector, its leaf type in the entry's *type*, so the gather is
-# a tuple walk the compiler unrolls: no dictionary, no address arithmetic and no
-# branch survives resolution. The four entry kinds are the four homes a read can
-# come from — the flat state buffer, the derivative buffer beside it, a
-# component's own `s` or `m` store, and the signal table. A buffer or table
-# entry holds the location its address resolved to (`_location`): `P` and the
-# offset of the sub-value read there, or its own cell address, so the read
-# gathers that sub-value's leaves alone. A store entry keeps its chain `C`,
-# which `walk_steps` runs on the store's field, the empty chain reading it whole.
 
+# An entry carries its leaf type in its type, so the gather is a tuple walk the
+# compiler unrolls and infers.
 struct StateRead{P}
     offset::Int
 end
@@ -639,7 +548,10 @@ struct DerivRead{P}
     offset::Int
 end
 
-# `K` is the store's letter, `:s` or `:m`, as on conditions.jl's `StoreWrite`.
+"""
+A read of component `ci`'s store `K`, `:s` or `:m`, of type `S`, its field `F`
+or the whole store where bare, walked by the chain `C`.
+"""
 struct StoreRead{K,S,F,C}
     ci::Int
 end
@@ -650,36 +562,21 @@ end
 
 @inline _read(entry::StateRead{P}, exec::Executor) where {P} = reconstruct(P, exec.xbuf, entry.offset)
 @inline _read(entry::DerivRead{P}, exec::Executor) where {P} = reconstruct(P, exec.ẋbuf, entry.offset)
-# The `s` and `m` stores are held by component index in a `Vector{Any}` — one
-# store type per component type, not per model — so the baked store type is what
-# keeps the read inferable. The assertion goes on the *reference*: asserting
-# the dereferenced value instead leaves the `[]` a dynamic call, which boxes.
+# The stores sit in a `Vector{Any}`. Assert the type on the `Ref`, never after
+# `[]`, which boxes (code_rules.md).
 @inline _read(entry::StoreRead{K,S,F,C}, exec::Executor) where {K,S<:NamedTuple,F,C} =
     walk_steps(getfield((_stores(exec, K)[entry.ci]::Base.RefValue{S})[], F), Val(C))
 # A bare store, its field `F` the letter, is read whole before the chain (D-438).
 @inline _read(entry::StoreRead{K,S,F,C}, exec::Executor) where {K,S,F,C} =
     walk_steps((_stores(exec, K)[entry.ci]::Base.RefValue{S})[], Val(C))
-# The executor's stores of the letter `K`, a constant once `K` is in the type.
 @inline _stores(exec::Executor, K::Symbol) = K === :s ? exec.sstores : exec.mstores
-# The signal table's read is store-level, so every gather over a table shares it.
 @inline _read(entry::CellRead, table::SignalTable) = gather_cell(table, entry.addr)
 @inline _read(entry::CellRead, exec::Executor) = _read(entry, exec.table)
 
-"""
-One compiled read set (§14.4): the labels as a type parameter, the resolved
-entries as a tuple carrying their leaf types. `gather_reads(reader, executor)` is the
-gather twin of `apply!` — a stack-only NamedTuple per evaluation, type-stable
-and allocation-free for scalar and `SVector` leaves, which is what lets a
-service's per-iteration read cost nothing beyond the sweep it follows.
-
-A reader is compiled at one activation and resolves against an executor at that
-activation: store selectors reach live stores (§14.4's source rule), and the
-executor is the only live-store holder here. That activation is `T`, the first
-type parameter — the entries bake offsets, store types and cell addresses that
-are one activation's, so the pairing is dispatch and a mismatch is the
-internal-invariant refusal build.jl raises (§14.4) rather than a silent read of
-another cell's slot.
-"""
+# Design: §14.4.
+# The entries bake one activation's offsets and store types, so `T` must match
+# the executor's. A mismatch is refused, never read from another cell's slot.
+"""A compiled read set for the activation `T`, its labels `L` and its typed entries."""
 struct Reader{T,L,E<:Tuple}
     entries::E
 end
@@ -691,38 +588,17 @@ Reader{T,L}(entries::E) where {T,L,E<:Tuple} = Reader{T,L,E}(entries)
 
 gather_reads(::Reader{T}, ::Executor{S}) where {T,S} = _activation_mismatch("reader", T, S)
 
-# One `_read` per entry over an executor or a snapshot's table, shared with
-# dataplane.jl's `gather_reads` over a snapshot. A read set can name 32 or more
-# labels, so the walk is an unrolled tuple rather than a `map` (table.jl's
-# `_unrolled_tuple`).
+# A read set can pass 32 labels, where a `map` allocates (code_rules.md).
+# `source` is an executor or, from dataplane.jl's `gather_reads`, a table.
 @generated _read_entries(entries::Tuple, source) =
     _unrolled_tuple(i -> :(_read(entries[$i], source)), fieldcount(entries))
 
 # --- resolution (§14.4, §13.1) --------------------------------------------------
 
+# Design: §11.2, §13.1, §13.2, §14.4, §14.8, §14.10, Appendix C, D-406, D-407.
 """
-    _compile_reads(read_set::Reads, build::Build, T = Float64; source = :executor) → Reader
-
-Resolve a declared read set against a build and compile it, validating every
-selector in §13.1's collecting form — full list, violations collected, one
-`DiagnosticError`. Schema is the authority on *may you read this, at what type*, and
-the activation's layout supplies the source: an `xbuf` offset for a continuous
-state field, the `ẋbuf` offset beside it for its derivative, a component index
-for a discrete `s`, a cell address for a port, a root input or a root-exported
-face. `source` is what the reader will run over: `:executor`, live stores, or
-`:table`, a signal table alone, under which a store selector is refused
-(§14.4's source rule).
-
-The standalone entry point is internal, because a read set is only ever
-compiled inside a client. The sites are trim, linearization, attach and the
-series, each surfacing the collected list its own way: `trim!` splices it into
-its own throw beside the problem's `TrimProblemInvalid` values (§14.8),
-`linearize` beside the tap set's own `TapResolution` values (§14.10), and
-`attach!` throws it whole, for a table source (§11.2), as `series` does, a table
-source over the log (§11.2, D-407). That is why the collecting
-pass is factored apart from the throw. The violations are `ReadResolution`
-values at every site — the kind is the read's own, and it is the *site* that
-decides where they surface (§13.2, Appendix C, D-406).
+Compile `read_set` against `build` for a reader over `source`, `:executor` or
+`:table`, and throw every refusal in one `DiagnosticError`.
 """
 function _compile_reads(@nospecialize(read_set::Reads), build::Build, ::Type{T} = Float64;
                         source::Symbol = :executor) where {T}
@@ -731,17 +607,14 @@ function _compile_reads(@nospecialize(read_set::Reads), build::Build, ::Type{T} 
     reader
 end
 
-# A bare NamedTuple of selectors is the §14.2 misuse in the read side: the
-# same slip, the same directive, and not a `MethodError`.
+# Design: §14.2.
 _compile_reads(other, ::Build, ::Type = Float64) = throw(DiagnosticError(
     ReadSetMisuse(observed = typeof(other), reason = :not_a_read_set)))
 
+# Design: §14.8, §14.9, D-277.
 """
-The collecting half of `_compile_reads`, shared with the services that own their
-own setup diagnostic (§14.8): returns the compiled reader and the violation
-list, the reader being `nothing` when anything failed. It takes the same
-`source`. The mount step runs first, and the resolvers read what it rebased
-(§14.9, D-277).
+Return the compiled reader and the collected refusals, the reader `nothing`
+when any read was refused.
 """
 function _resolve_reads(@nospecialize(read_set::Reads), build::Build, ::Type{T};
                         source::Symbol = :executor) where {T}
@@ -749,18 +622,19 @@ function _resolve_reads(@nospecialize(read_set::Reads), build::Build, ::Type{T};
     (isempty(diags) ? Reader{T,keys(read_set.selectors)}(Tuple(entries)) : nothing, diags)
 end
 
-# A read set's labeled selectors as `(label, selector)` pairs in a plain vector:
-# iterating `pairs` of the `NamedTuple` would compile once per label set (D-407).
+# Design: D-407.
+# Iterating the `NamedTuple`'s `pairs` would compile once per label set.
+"""The `(label, selector)` pairs of `selectors`, in a plain vector."""
 _labeled(@nospecialize(selectors::NamedTuple)) =
     Any[(label, getfield(selectors, label)) for label in keys(selectors)]
 
-# The loop every reader of the family shares, the compiled reader's and the
-# evaluation by hand's (D-488): the mount chain walked once, then each labeled
-# selector rebased, held to the source rule and resolved, in the authored order.
-# `labeled` yields `(label, selector)` pairs, a lone selector's label `nothing`.
-# `source` is what the entries will be read from: `:executor`, a service's live
-# stores; `:table`, a signal table alone, which refuses a store selector; or
-# `:model`, a model at rest, whose `ẋ` buffer holds no derivative of its state.
+# Design: §13.1, D-488.
+# Each read is resolved before the next is rebased, so the refusals keep the
+# authored order.
+"""
+Resolve the `(label, selector)` pairs in `labeled` for `source`, `:executor`,
+`:table` or `:model`, and return the entries and the collected refusals.
+"""
 Base.@nospecializeinfer function _resolve_entries(@nospecialize(labeled), prefixes::Tuple{Vararg{String}}, build::Build,
                           ::Type{T}, source::Symbol) where {T}
     act = activation(build, T)
@@ -771,8 +645,7 @@ Base.@nospecializeinfer function _resolve_entries(@nospecialize(labeled), prefix
     for (label, authored) in labeled
         read = _rebase(authored, label, mount_point..., build, diags)
         read === nothing && continue
-        # §14.4's source rule: a table source holds no stores (§11.2), so a
-        # store selector is refused before any state resolution.
+        # A table source holds no stores (§11.2, §14.4).
         if source === :table && read.selector isa StoreSelector
             push!(diags, _reader_violation(read, :store_selector;
                                            declares = _store_family(read.selector)))
@@ -780,8 +653,7 @@ Base.@nospecializeinfer function _resolve_entries(@nospecialize(labeled), prefix
         end
         entry = _resolve_selector(read.selector, read, build, act, diags)
         entry === nothing && continue
-        # A model at rest refuses the derivative it does not hold, once the read
-        # resolved, so a wrong address keeps its own reason (D-488).
+        # Checked after resolving, so a wrong address keeps its reason (D-488).
         if source === :model && read.selector isa GetDeriv
             push!(diags, _reader_violation(read, :deriv_at_rest))
             continue
@@ -791,18 +663,10 @@ Base.@nospecializeinfer function _resolve_entries(@nospecialize(labeled), prefix
     (entries, diags)
 end
 
-# --- the mount step (§14.9, D-277) ----------------------------------------------
-# §14.3's flattening on the read side. The chain a read set carries is walked
-# here, and every selector is rebased into the root-authored selector it
-# denotes, so the resolvers and linearization's seeding see root-authored
-# selectors only. The mount step answers where a selector reads and owns the
-# face-level checks; the resolvers answer what is declared there.
+# --- the mount step (§14.3, §14.9, D-277) -------------------------------------
 
-"""
-One read after §14.3's flattening on the read side: the selector rebased to
-the root with its leaf parsed, beside the selector as authored
-and the mount it was authored at, which is what a refusal spells (D-277).
-"""
+# Design: §14.3, D-277.
+"""One read rebased to the root, beside the selector and the mount its author wrote."""
 struct MountedRead
     label::Union{Nothing,Symbol}  # `nothing` for a lone selector (D-488)
     authored::ReadSelector   # as written
@@ -813,16 +677,10 @@ struct MountedRead
     steps::Vector{AccessStep}  # the leaf's steps after the head
 end
 
+# Design: §13.1, §13.3.
 """
-    _mount(prefixes, build, diags) → (mount, level) | nothing
-
-Walk a read set's mount chain from the root, each prefix from the level the
-previous one reached (§13.3): the joined mount path and the component at it,
-or `nothing` when the chain fails, the chain being the one offender, reported
-once. `_rebase` then rebases each selector there, the one place a leaf address
-is parsed. Its callers run it read by read, each read resolved
-before the next is rebased, so the collected list keeps the authored order
-(§13.1); a selector that fails is skipped and the others go on.
+Walk the mount chain from the root and return the joined mount path and the
+level it reaches, or `nothing` with the chain's one refusal collected.
 """
 function _mount(prefixes::Tuple{Vararg{String}}, build::Build, diags::Vector{Diagnostic})
     mount, level, description = "", first(build.structure.levels).instance, ""
@@ -835,12 +693,13 @@ function _mount(prefixes::Tuple{Vararg{String}}, build::Build, diags::Vector{Dia
     (mount, level)
 end
 
-# A path below the mount; the empty path names the mount level itself.
 _mounted_path(mount::String, path::String) = isempty(path) ? mount : _join(mount, path)
 
-# A selector's path walked from the mount level (§13.3), the walk owning the
-# unknown-segment refusal, and its leaf address parsed (§14.4, D-276): the
-# joined path, the head and the steps, or `nothing` with the refusal collected.
+# Design: §13.3, §14.4, D-276.
+"""
+Walk a selector's path from the mount level and parse its leaf, returning the
+joined path, the head and the steps, or `nothing` with the refusal collected.
+"""
 function _walked_address(authored::ReadSelector, label::Union{Nothing,Symbol}, mount::String,
                          level, build::Build, diags::Vector{Diagnostic})
     description = (label === nothing ? "the read " : "the read labeled `$label`, ") * _spell(authored) *
@@ -853,9 +712,9 @@ function _walked_address(authored::ReadSelector, label::Union{Nothing,Symbol}, m
     (_mounted_path(mount, authored.path), parsed...)
 end
 
-# A store selector: the rebased selector is the same kind at the joined path,
-# the leaf address as authored. A headless address takes its head here where the
-# store it reads is bare (D-438), so every later step reads a name.
+# Design: D-438.
+# A headless address takes its head here, since every later step reads a name.
+"""The read rebased to the root, or `nothing` with the refusal collected."""
 function _rebase(authored::StoreSelector, label::Union{Nothing,Symbol},
                  mount::String, level, build::Build, diags::Vector{Diagnostic})
     walked = _walked_address(authored, label, mount, level, build, diags)
@@ -874,10 +733,11 @@ function _rebase(authored::StoreSelector, label::Union{Nothing,Symbol},
     MountedRead(label, authored, mount, selector, nothing, head, steps)
 end
 
-# What a headless store selector's head depends on (D-438): the store it reads,
-# its letter, and the shape refusal with the names in hand. `nothing` where the
-# resolver refuses the read first, at an assembly or for a discrete component's
-# derivative.
+# Design: D-438.
+"""
+The store a headless selector reads, its letter, the refusal's reason and
+family and the names in hand, or `nothing` where the resolver refuses first.
+"""
 function _read_shape(selector::GetState, build::Build)
     ci = findfirst(component -> component.path == selector.path, build.structure.components)
     ci === nothing && return nothing
@@ -895,8 +755,7 @@ function _read_shape(selector::GetDeriv, build::Build)
     (declared, letter, :store_shape, :state_field, _store_names(declared, letter))
 end
 
-# A component with no modes has `nothing` declared, so a headless address there
-# is the shape's refusal with no names (D-438, D-490).
+# Design: D-438, D-490.
 function _read_shape(selector::GetMode, build::Build)
     ci = findfirst(component -> component.path == selector.path, build.structure.components)
     ci === nothing && return nothing
@@ -905,17 +764,7 @@ function _read_shape(selector::GetMode, build::Build)
     (declared, letter, :store_shape, :mode_field, _store_names(declared, letter))
 end
 
-# A table selector names an input or an output of the level its path reaches, a
-# primitive's port or an assembly's face, and is rebased to the cell the read
-# lands on (§14.4, §14.9, D-277, D-516, D-517). A primitive's output is its own
-# port. Every other name follows its chain through `terminal_producer`, an
-# assembly's output face to the port that produces it and an input to the root
-# input or the port that feeds it. A headless address takes the default name of
-# a primitive's bare contract on the side read (D-437); at an assembly or a named
-# contract it is the shape's refusal, the names in hand. A name the level carries
-# on the other side only is refused as such, its spelling naming the other
-# selector (D-517). A plain miss is `:undeclared`, its family the side by kind
-# of level.
+# Design: §14.4, §14.9, D-277, D-437, D-516, D-517.
 function _rebase(authored::Union{GetInput,GetOutput}, label::Union{Nothing,Symbol},
                  mount::String, level, build::Build, diags::Vector{Diagnostic})
     walked = _walked_address(authored, label, mount, level, build, diags)
@@ -927,8 +776,6 @@ function _rebase(authored::Union{GetInput,GetOutput}, label::Union{Nothing,Symbo
     outputs = ci === nothing ? _exported_faces(structure, path) : _ports(build.outputs.components[ci])
     reads_input = authored isa GetInput
     names, other_names = reads_input ? (inputs, outputs) : (outputs, inputs)
-    # The family searched, by side and kind of level: a primitive's ports, an
-    # assembly's faces.
     side = ci === nothing ? (reads_input ? :input_face : :output_face) :
                             (reads_input ? :input_port : :output_port)
     if head === nothing
@@ -948,27 +795,16 @@ function _rebase(authored::Union{GetInput,GetOutput}, label::Union{Nothing,Symbo
         return nothing
     end
     producer = !reads_input && ci !== nothing ? (path, head) : terminal_producer(structure, (path, head))
-    # An input that lands on a root input stays a `get_input`, which linearization's
-    # `u` list seeds; one a component feeds reads as the `get_output` of its port.
+    # A root input stays a `get_input`, since linearization's `u` list seeds it.
     selector = reads_input && isempty(first(producer)) ? GetInput(producer...) : GetOutput(producer...)
     MountedRead(label, authored, mount, selector, head, last(producer), steps)
 end
 
-# The output faces the assembly at `path` exports, the names a `get_output` may
-# take there, off its row's wires; at the root, the root-exported faces.
 function _exported_faces(structure::Structure, path::String)
     row = _level_index(structure, path)
     row === nothing ? Symbol[] : _boundary_outputs(structure.levels[row])
 end
 
-# The export chain's lookup, shared by the mount step's table rebase, the value
-# read `signal` and a condition's `u` entry (conditions.jl, D-277), each side
-# pushing its own kind.
-# The chain is `terminal_producer` over the declared wires, total at every
-# level (§9.2, D-207, D-315).
-
-# The input faces of the level at `path`: the root inputs at the root, a
-# primitive's declared ones, and an assembly's the boundary inputs of its row.
 function _input_faces_at(structure::Structure, decls::Vector{Decls}, path::String)
     isempty(path) && return structure.root_inputs
     ci = findfirst(entry -> entry.path == path, structure.components)
@@ -977,20 +813,21 @@ function _input_faces_at(structure::Structure, decls::Vector{Decls}, path::Strin
     row === nothing ? Symbol[] : _boundary_inputs(structure.levels[row])
 end
 
-# The producer the input face `face` of the level at `path` lands on, `("", root
-# input)` when the chain reaches the root, or `nothing` when the level has no
-# such face.
+# Design: §9.2, D-207, D-277, D-315.
+# Shared with conditions.jl's `u` entry, so it collects nothing and each
+# caller refuses with its own kind.
+"""
+The producer the input `face` of the level at `path` lands on, `("", name)` at
+a root input, or `nothing` when the level has no such face.
+"""
 _face_producer(structure::Structure, decls::Vector{Decls}, path::String, face::Symbol) =
     face in _input_faces_at(structure, decls, path) ? terminal_producer(structure, (path, face)) :
                                                       nothing
 
 # --- the resolvers (§14.4) ------------------------------------------------------
 
-# The component a store selector's read names. The mount step walked its path from
-# the mount level (§13.3, D-277), and the walk owns the unknown-segment refusal
-# and its candidates. What stays here is
-# `_component`'s residue, one case over — a level the walk admitted that owns
-# no state of its own.
+# Design: §13.3, D-277.
+"""The index of the component `read` names, or `nothing` with `:assembly_path` collected."""
 function _read_component(read::MountedRead, structure::Structure, diags::Vector{Diagnostic})
     ci = findfirst(component -> component.path == read.selector.path, structure.components)
     ci === nothing || return ci
@@ -998,24 +835,18 @@ function _read_component(read::MountedRead, structure::Structure, diags::Vector{
     nothing
 end
 
-# One `ReadResolution` off a read, describing the read as authored (D-277): the
-# label, the selector and its mount make a collected list readable, and the path
-# below the mount and the leaf address are the authored selector's. `field` is
-# the name a table selector asks at its level and a store selector's head; each
-# arm adds what it observed.
+# Design: D-277.
+"""The `ReadResolution` that refuses a read, spelled as its author wrote it."""
 _reader_violation(read::MountedRead, reason::Symbol; kw...) =
     _reader_violation(read.label, read.authored, read.mount, reason;
                       field = read.face === nothing ? read.head : read.face, kw...)
 
-# The mount step's form, before the selector is rebased, its path read below the
-# mount.
 _reader_violation(label::Union{Nothing,Symbol}, authored, mount::String, reason::Symbol; kw...) =
     ReadResolution(; label = label, selector = _spell(authored), reason = reason,
                    mount = mount, path = _mounted_path(mount, authored.path),
                    leaf = _leaf_string(authored), kw...)
 
-# A step the leaf address cannot take, with what `resolve_leaf` or `parse_leaf`
-# had in hand (§14.4, D-276).
+# Design: §14.4, D-276.
 _leaf_violation(label::Union{Nothing,Symbol}, authored, mount::String, refusal::LeafRefusal) =
     _reader_violation(label, authored, mount, refusal.reason; step = refusal.step,
                       declared = refusal.declared, candidates = refusal.candidates)
@@ -1024,12 +855,11 @@ _leaf_violation(read::MountedRead, refusal::LeafRefusal) =
     _reader_violation(read, refusal.reason; step = refusal.step,
                       declared = refusal.declared, candidates = refusal.candidates)
 
-# The family a store selector reads, a refusal's `declares`.
 _store_family(::Union{GetState,GetDeriv}) = :state_field
 _store_family(::GetMode) = :mode_field
 
-# The chain the read's steps resolve to under the declared type `P`, or
-# `nothing` with the refusal collected. The schema's types decide everything (§14.4).
+# Design: §14.4.
+"""The chain `read`'s steps reach under `P`, or `nothing` with the refusal collected."""
 function _leaf_chain(read::MountedRead, ::Type{P}, diags::Vector{Diagnostic}) where {P}
     resolved = resolve_leaf(P, read.steps)
     resolved isa LeafRefusal || return first(resolved)
@@ -1037,27 +867,26 @@ function _leaf_chain(read::MountedRead, ::Type{P}, diags::Vector{Diagnostic}) wh
     nothing
 end
 
-# A store's names in hand: a named store's fields, its letter for a bare one,
-# none for `nothing` (D-438).
+# Design: D-438.
+"""The names a store declares, its letter where it is bare and none for `nothing`."""
 _store_names(declared, letter::Symbol) = Symbol[keys(_keyed(declared, letter))...]
 
 
-# The declared type a store read's head lands on, or `nothing` where the store
-# has no such field.
+"""The declared type of the store's field `head`, or `nothing` where it has none."""
 function _store_field_type(declared, head::Symbol, letter::Symbol)
     fields = _keyed(declared, letter)
     haskey(fields, head) ? typeof(fields[head]) : nothing
 end
 
-# The names in hand are a fresh vector the payload is free to hold, the
-# `Outputs`' row concatenated by `_ports` or a store's names (D-253).
+# Design: D-253.
+# The payload holds `declared`, so it must be a fresh vector.
 _undeclared_violation(read::MountedRead, declares::Symbol, declared::Vector{Symbol}) =
     _reader_violation(read, :undeclared; declares = declares, candidates = declared)
 
-# A store read's head looked up in `declared`, the store of the letter `letter`,
-# and its steps resolved, for `get_state`, `get_deriv` and `get_mode` alike: the
-# field's type and the chain, or `nothing` with the refusal collected, an unknown
-# head `:undeclared` under the family `declares`.
+"""
+Look up `read`'s head in the store `declared` and resolve its steps, returning
+the field's type and the chain, or `nothing` with the refusal collected.
+"""
 function _store_leaf(read::MountedRead, declared, letter::Symbol, declares::Symbol,
                      diags::Vector{Diagnostic})
     field_type = _store_field_type(declared, read.head, letter)
@@ -1068,15 +897,13 @@ function _store_leaf(read::MountedRead, declared, letter::Symbol, declares::Symb
     chain === nothing ? nothing : (field_type, chain)
 end
 
+# Design: §7.1, §14.4, D-276.
 function _resolve_selector(selector::GetState, read::MountedRead, build::Build,
                            act::Activation, diags::Vector{Diagnostic})
     ci = _read_component(read, build.structure, diags)
     ci === nothing && return nothing
     decl, tier = act.decls[ci], build.structure.components[ci].tier
     letter = tier === CONTINUOUS ? default_name(x_init) : default_name(s_init)
-    # A continuous field is flat, a scalar or an `SArray` (§7.1), so a `.name`
-    # step falls out of the walk as `:no_such_field`. A discrete `s` field is any
-    # isbits value and takes the full chain (§14.4, D-276).
     resolved = _store_leaf(read, state_decls(decl, tier), letter, :state_field, diags)
     resolved === nothing && return nothing
     tier === CONTINUOUS || return StoreRead{:s,typeof(decl.s),read.head,last(resolved)}(ci)
@@ -1084,16 +911,17 @@ function _resolve_selector(selector::GetState, read::MountedRead, build::Build,
     StateRead{sub_type}(offset)
 end
 
-# A state leaf's location in the flat buffer: the component's block, then the
-# leaves its `x` lays out before the sub-value, a bare `x` keyed by its letter
-# (§7.1, D-438). `ẋ` has `x`'s shape (§7.1), so a derivative sits at the same
-# offset in the other buffer.
+# Design: §7.1, D-438.
+# `DerivRead` reads `ẋbuf` at this offset, since `ẋ` has `x`'s shape.
+"""
+The type and the `xbuf` offset of the sub-value `chain` reaches in component
+`ci`'s state.
+"""
 _state_location(decl::Decls, layout::Layout, ci::Int, chain::Tuple) =
     _location(first(layout.xblocks[ci]) - 1, typeof(_keyed(decl.x, default_name(x_init))), chain)
 
-# A mode is read as a discrete `s` field is, from its component's own store,
-# whose type is `m_init`'s on every activation (§7.3, D-490). A component with no
-# modes declares `nothing`, so any head is `:undeclared` with no candidates.
+# Design: §7.3, D-490.
+# The `m` store's type is `m_init`'s on every activation.
 function _resolve_selector(selector::GetMode, read::MountedRead, build::Build,
                            act::Activation, diags::Vector{Diagnostic})
     ci = _read_component(read, build.structure, diags)
@@ -1119,9 +947,7 @@ function _resolve_selector(selector::GetDeriv, read::MountedRead, build::Build,
     DerivRead{sub_type}(offset)
 end
 
-# The mount step found the name and followed its chain, so the head names a
-# cell, a primitive's port or a root input, and what is left is the address's
-# steps against the cell's type.
+# `_rebase` resolved the name to a cell, so the head names one.
 function _resolve_selector(selector::Union{GetInput,GetOutput}, read::MountedRead, build::Build,
                            act::Activation, diags::Vector{Diagnostic})
     addr = act.layout.addr[(selector.path, read.head)]
@@ -1131,14 +957,9 @@ function _resolve_selector(selector::Union{GetInput,GetOutput}, read::MountedRea
 end
 
 # --- reads evaluated by hand (§14.4, D-488) -----------------------------------
-# `gather` on a source evaluates its reads now. It resolves them through the
-# loop above and builds no `Reader`: each entry's value is read at its home, at
-# the location its address resolved to, and a store's chain is walked as data,
-# so a new address compiles no reader.
 
-# The value an entry reads at its home: the sub-value at its location in the
-# state buffer or a cell, or an `s` or `m` store's field with its chain walked.
-# A snapshot's holder is its store, which serves cells alone.
+# These build no `Reader` and walk a store's chain as data, so a new address
+# compiles nothing.
 _home_value(@nospecialize(entry::StateRead), exec::Executor) =
     reconstruct(first(typeof(entry).parameters), exec.xbuf, entry.offset)
 function _home_value(@nospecialize(entry::StoreRead), exec::Executor)
@@ -1149,7 +970,6 @@ end
 _home_value(@nospecialize(entry::CellRead), exec::Executor) = gather_cell(exec.table, entry.addr)
 _home_value(@nospecialize(entry::CellRead), table::SignalTable) = gather_cell(table, entry.addr)
 
-# A resolved chain run on a value as data, the dynamic twin of `walk_steps`.
 function _walk_data(@nospecialize(value), chain::Tuple)
     for step in chain
         value = step isa Symbol ? getfield(value, step) : value[step...]
@@ -1157,12 +977,10 @@ function _walk_data(@nospecialize(value), chain::Tuple)
     value
 end
 
+# Design: D-488.
 """
-    gather_labeled(labeled, prefixes, build, T, source, holder) → (read_values, diags)
-
-Evaluate labeled selectors now on `holder`, an executor or a snapshot's table,
-through `_resolve_entries` for `source` (D-488). The values come in the authored
-order, and are empty when anything was refused.
+Read the labeled selectors on `holder`, an executor or a snapshot's table, and
+return their values in authored order, empty on any refusal, and the refusals.
 """
 Base.@nospecializeinfer function gather_labeled(@nospecialize(labeled), prefixes::Tuple{Vararg{String}},
                                                 build::Build, ::Type{T}, source::Symbol, holder) where {T}
@@ -1171,8 +989,7 @@ Base.@nospecializeinfer function gather_labeled(@nospecialize(labeled), prefixes
     (Any[_home_value(entry, holder) for entry in entries], diags)
 end
 
-# One selector, refused alone; a read set, its refusals collected and its values
-# labeled as it labels them (D-488).
+# Design: D-488.
 function gather_selector(selector::ReadSelector, build::Build, ::Type{T}, source::Symbol, holder) where {T}
     read_values, diags = gather_labeled(((nothing, selector),), (), build, T, source, holder)
     isempty(diags) || throw(DiagnosticError(only(diags)))
@@ -1185,19 +1002,13 @@ Base.@nospecializeinfer function gather_read_set(@nospecialize(read_set::Reads),
     NamedTuple{keys(read_set.selectors)}(Tuple(read_values))
 end
 
-# What `gather` on a source refuses as no selector and no read set, a bare
-# `NamedTuple` of selectors among them, as `series` does (D-407).
+# Design: D-407.
 _not_a_read_set(@nospecialize(other)) = throw(DiagnosticError(
     ReadSetMisuse(observed = typeof(other), reason = :not_a_read_set)))
 
-# The value read `signal` (§11.2, D-488): the cell the table holds at `path`
-# under `name`, looked up exactly among the layout's names there, or a bare
-# output's face `y` where the name is left out (D-437). The name of an input
-# below the root reads the cell its export chain lands on, a root input or the
-# feeding port (D-516). A value read takes no leaf address, so a string is the
-# name itself, never parsed; the refusal spells the call with the name as given.
-# A path naming no component is `PathResolution`; every other miss is a
-# `ReadResolution` with no label, its candidates the path's names, inputs included.
+# Design: §11.2, D-437, D-488, D-516.
+# A value read takes no leaf address, so `name` is never parsed.
+"""Return the cell address `signal` reads at `path` under `name`, or throw its refusal."""
 function signal_addr(build::Build, layout::Layout, path::String, name::Union{Nothing,Symbol,AbstractString})
     refuse_path(:signal, layout.component_paths, path)
     signal_names = sort!(Symbol[last(key) for key in keys(layout.addr) if first(key) == path])
