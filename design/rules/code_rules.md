@@ -2,8 +2,8 @@
 
 The rules `src/` and `test/` are written to, read whole before editing
 either: what holds across every file, the traps the code does not warn
-about, the naming rules, and how the suite runs. What the code still owes
-the spec is `pending.md`.
+about, the comment rules, the naming rules, and how the suite runs. What
+the code still owes the spec is `pending.md`.
 
 ## Every file
 
@@ -117,7 +117,8 @@ Traps the code does not warn about, each hit more than once while building.
   and how a mask is verified. Those above `interrupt_self`
   (`test/fixtures.jl`) and `interrupt_parked` (`test/test_devices.jl`) say
   where a real SIGINT lands and what an injected one cannot prove. Read them
-  before moving a mask or writing an interrupt test;
+  before moving a mask or writing an interrupt test. They are the long trap
+  comments the comment rules admit;
 - **"every call site" takes two greps**, the direct call and the function
   passed as an argument, and a field's readers likewise (`\.id\b`). `\b` does
   not close after `!`, so grep `run!\(`. `set` is an English word in half
@@ -191,6 +192,39 @@ Traps the code does not warn about, each hit more than once while building.
   argument and raises the sweep's pinned skipped count;
 - a store counter reads `N + 1` after `N` steps, since the `t₀` boundary
   runs the first tick.
+
+## Comments
+
+Rules for comments and for the docstrings of unexported names, applied to
+new and touched code and checked by the cold review. The reader has the code
+open. The spec carries the design and the log its reasons.
+
+- **a comment says what the code cannot.** It restates neither the code
+  under it, the spec, the log nor another comment. It carries no history:
+  what the code did before, which increment changed it, who ruled it. A
+  design reason is cited, never retold;
+- **a citation tag is `# Design:` and a list**, the sections and entries a
+  definition implements and the companions that explain it, above its
+  docstring or its first line. It holds no prose. A one-line comment in a
+  body may end in a citation of its own;
+- **a trap is what an editor of the code would likely get wrong**, such as a
+  shape chosen for a cost the code does not show, an order that matters or
+  an invariant another file holds. It states the hazard in three lines at
+  most and has one home, and a second site points there, as
+  ``(see `_walk!`)``. A trap that spans files is an authoring caveat above.
+  A longer one stands only where this file names it, as the interrupt
+  mask's;
+- **a label takes one line**, whether a section banner, a phase label in a
+  long body or a trailing note on a field. A file's header takes six at
+  most, for what the file holds and where its neighbours begin;
+- **an unexported name takes a docstring only where a call site needs it**,
+  for a return shape the signature hides, whether a check collects or
+  throws, or an argument whose name does not say what it holds. A type
+  usually needs one. The docstring is one sentence with no citation, and
+  what concerns the body is a trap comment;
+- **an edit that makes a comment false corrects or removes it** in the same
+  commit. `design/tools/comment_check.jl` prints every comment and
+  docstring over these limits.
 
 ## Naming
 

@@ -16,15 +16,16 @@ are examples of what a docstring must not contain.
     hybrid simulation, have never opened `spec.md` or `log.md`, and do
     not know what `§12.6` or `D-255` means. Every rule below follows from that
     reader.
-3. **What a docstring may not carry goes to the `# Design:` comment above the
-    opening quotes.** That is every citation, maintainer prose, mechanism the
-    user does not need, and the whole docstring of an internal-type method of a
-    public function, which would render under the public name with a type the
-    reader cannot construct. A sentence the user needs joins the docstring of
-    the public type it concerns, as the simulation's frame hooks join
-    `FrameHooks`. The comment cannot sit between the closing quotes and the
-    definition, since Julia attaches a docstring only to the expression that
-    immediately follows it.
+3. **What a docstring may not carry leaves it.** Its citations go to the
+    `# Design:` line above the opening quotes, and a trap becomes a comment
+    there, both under the comment rules of `code_rules.md`. Maintainer prose
+    and mechanism the user does not need are dropped. An internal-type method
+    of a public function takes no docstring, since it would render under the
+    public name with a type the reader cannot construct. A sentence the user
+    needs joins the docstring of the public type it concerns, as the
+    simulation's frame hooks join `FrameHooks`. No comment sits between the
+    closing quotes and the definition, since Julia attaches a docstring only
+    to the expression that immediately follows it.
 
 ## The shape
 
@@ -128,7 +129,7 @@ closed(run::Run) = run.termination !== nothing
     how the pacer's wait is implemented does not. That a library component
     declares its one port bare belongs in `u_types`'s docstring and the glossary;
     at the component, the reader needs the port's name and type, which the wire
-    example gives. The rest goes to the comment or the companion.
+    example gives. The rest leaves the docstring under rule 3.
 23. **A sentence that states a behaviour is checked against the code.** The
     other rules govern form, and a rewrite that keeps every sentence keeps
     every error in them. A claim the code does not show on its face is settled
@@ -166,7 +167,8 @@ closed(run::Run) = run.termination !== nothing
     condition, never a component.
 29. **No `§`, no `D-nnn`, no FlightCore, no Flight.jl, no companion `*.md`
     pointer.** A docstring cites neither the spec, the log, the predecessor nor
-    a design file such as `linear_systems.md`. All of it goes to the comment.
+    a design file such as `linear_systems.md`. All of it goes to the
+    `# Design:` line.
 30. **`Model` is the type; the authored tree is the component tree or the
     root.** As in `spec_rules.md`.
 31. **A type parameter is named in prose only where the docstring defines
@@ -177,20 +179,17 @@ closed(run::Run) = run.termination !== nothing
     `Float64.(x0)`, an array converted to an `SArray`". A later sentence may
     then say "pinned at `V`". A
     parameter the user never writes, such as the `R` that `reset = true`
-    fixes, is mechanism under rule 22 and goes to the comment; the prose
+    fixes, is mechanism under rule 22 and leaves the docstring; the prose
     names the keyword. A signature defines a parameter the user writes, as
     `Junction`'s `V`.
 
 ## What moves and what stays
 
-32. **An edit deletes nothing but a false sentence.** Every other sentence it
-    takes out of the docstring moves into the comment, rewritten or as it was.
-    A false sentence is replaced by its correction, and the comment does not
-    keep it.
-33. **Every citation moves to the comment**, whose first line lists the
-    sections and entries the docstring cited. Maintainer prose with content of
-    its own, such as which policy an advance declares and where it lives
-    afterwards, follows on further lines.
+32. **An edit removes only what a rule here excludes.** A sentence the user
+    needs stays, or moves to the docstring of the type it concerns. A false
+    sentence is replaced by its correction.
+33. **Every citation moves to the `# Design:` line**, which lists the
+    sections and entries the docstring cited. No prose follows it.
 34. **The check is mechanical.** The set of `§` and `D-` citations before the
     edit equals the set after it, the comment counted. A citation that vanished
     is a finding.
