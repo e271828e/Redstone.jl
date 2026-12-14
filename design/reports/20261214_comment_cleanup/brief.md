@@ -133,8 +133,13 @@ A docstring that hides a trap. `CursorFn` in `executor.jl` becomes:
   closure created per component never captures the instance.
 - **The admitted long comment stays.** The comment above `_advance!` in
   `sim.jl` is untouched.
-- **In `diagnostics.jl`, `#` comments only.** Its docstrings wait for the
-  exported-name audit.
+- **In `diagnostics.jl`, a kind's docstring keeps its sentences.** A kind is
+  a struct under `Diagnostic`. Its citations move to a `# Design:` tag above
+  it and its text stays, whatever its length, since the exported-name audit
+  decides whether the kinds are API. A docstring that opens
+  `"§6.1, §13.3: a path that …"` becomes that tag and
+  `"""A path that …"""`. Every other docstring and every `#` comment in
+  the file follows the ordinary rule.
 - **Wrap what you write at 80 columns**, and rewrap nothing you did not
   change. A deleted block leaves one blank line between definitions.
 - Use `/bin/ls` or `fd`, never `ls`.

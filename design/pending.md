@@ -12,6 +12,13 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
+- **The comment sweep.** `src/` is cut to the comment rules of
+  `design/rules/code_rules.md`: comments and the docstrings of unexported
+  names, and no code. The rules, the check tool, the brief and the pilot on
+  `assembly.jl` have landed. The fan-out over the other 35 files has not
+  started. The plan, the staffing, the rulings and the arrangement with the
+  next item, whose patch rebases onto the swept tip, are
+  `design/reports/20261214_comment_cleanup/README.md`.
 - **Signals are bits types** (§4.1, §4.3, §4.4, §7.3, §8.2, §13.9, D-518,
   D-519). The user ruled on 2026-12-14 that every leaf of a port value and
   every field of an `s` or `m` store value is isbits. D-518 carries the
@@ -83,8 +90,8 @@ item changes what the spec says, the spec edit is part of the item.
   and the boundary cases, `peek` among them (D-270). The scope and the
   items are `design/increments/roadmap_api_audit.md`.
 - **The API docstrings' two later passes**, under
-  `design/rules/docstring_rules.md`. Unexported names keep their docstrings
-  as they are.
+  `design/rules/docstring_rules.md`. An unexported name's docstring follows
+  the comment rules of `design/rules/code_rules.md`.
   - The examples pass gives each entry point that earns one a `jldoctest`
     block under rules 35 to 38. `output_passthrough` earns one, since no
     example calls it. The pilot is on `Group`'s constructor (D-473). It

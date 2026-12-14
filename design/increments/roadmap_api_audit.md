@@ -340,7 +340,7 @@ the list names it.
   And D-226 makes a name public by standing on B, so a diagnostic kind is
   public only where B names it; whether Appendix C's kind set is public
   as a whole is the audit's to settle.
-- **Six boundary cases** the convention does not settle are flagged for
+- **Seven boundary cases** the convention does not settle are flagged for
   the sweep, none a defect of its list:
   - `input_faces`/`output_faces` (§13.3), build primitives named by nouns
     where class (4) asks for plain verbs, mitigated by being
@@ -362,4 +362,9 @@ the list names it.
     instance, the panel kit's verb beside `Base.peek`;
   - `labeled` (§14.10, D-475), a participle where every class asks for a
     noun phrase or a verb; it converts a `Linearization` to its labeled
-    form and mutates nothing.
+    form and mutates nothing;
+  - `resolve_terminal(assembly, path)` (§13.3), which the section describes
+    beside its three normative primitives and Appendix B omits. No file
+    under `src/` or `examples/` calls the two-argument method, and three
+    assertions of `test_assembly.jl` do. Whether a declaration body or a
+    tool needs it decides whether it joins the API page or goes.

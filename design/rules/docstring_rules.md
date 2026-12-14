@@ -11,7 +11,8 @@ are examples of what a docstring must not contain.
     audit (`pending.md`) fixes that set. Until it runs, the set is the API page,
     `docs/src/api.md`, which lists Appendix B's surface and the extension-only
     surface (the stage family, the binding traits, the device contract) with
-    it. Unexported names keep their docstrings as they are.
+    it. An unexported name's docstring follows the comment rules of
+    `code_rules.md`.
 2. **The reader is at `?name` or on the reference page.** They know Julia and
     hybrid simulation, have never opened `spec.md` or `log.md`, and do
     not know what `§12.6` or `D-255` means. Every rule below follows from that
