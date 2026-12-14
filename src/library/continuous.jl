@@ -4,11 +4,6 @@
 # --- the continuous dynamics (§13.7, D-313) -------------------------------------
 
 # Design: §2.3, §3.1, §5.3, §7.2, §10.6, D-082, D-141, D-437.
-# The reset event's guard is `reset` itself, a `Bool` predicate, which is why it
-# is non-localized. An event fires only when its predicate turns from
-# not-holding to holding.
-# Boundary zero sets every prior to not-holding, so a `reset` already holding at
-# `t₀` fires there.
 """
     Integrator(; x0 = 0.0, reset::Bool = false) -> Integrator
 
@@ -66,11 +61,7 @@ x_deriv(::Integrator, (; u)) = data_input(u)
 reset_handler(c::Integrator, _) = (x = c.x0,)
 state_events(::Integrator{V, true}) where {V} = (reset = StateEvent(reset_guard, reset_handler),)
 
-# Design: §7.2, D-313, commit `9c75324`, D-437.
-# The sentence on the scalar case is the user's ruling of 2026-10-27, which
-# landed as the inventory's `FirstOrderLag` row in `9c75324`.
-# Under a `Dual` activation a hand-written lag whose scratch is kept at
-# `Float64` fails, where this component linearizes.
+# Design: §7.2, D-313, D-437.
 """
     FirstOrderLag(; τ, x0 = 0.0) -> FirstOrderLag
 
@@ -117,24 +108,11 @@ x_deriv(c::FirstOrderLag, (; x, u)) = (u - x) ./ c.τ
 
 # --- the limited integrators (§10.4, §10.6, D-313) -----------------------------
 
-# A hit guard reads the leading term of the motion against the limit: the first
-# nonzero of `q - limit`, then its time derivatives.
 first_nonzero(a, b) = a != 0 ? a : b
 first_nonzero(a, b, c) = first_nonzero(a, first_nonzero(b, c))
 
-# Design: §2.3, §10.4, §10.6, D-179, D-437, D-438.
-# `limited_integrator_variants.md` gives the reasoning.
-# The bare mode is read by the derivative. The hit guards read the sign of the
-# position error to leading order, `x - limit` when it is nonzero, else `u`, the
-# first terms of the error's expansion a moment ahead. A component freed on a
-# limit therefore does not hold its hit predicate, and an outward input presents
-# a fresh edge. Localized leave guards are sign forms gated by the mode;
-# non-localized ones are the `Bool` predicates. A localized departure pays
-# about 22 trial sweeps and a boundary. The policy is the type parameter `L`
-# rather than a field because the build reads it off the guard's return type;
-# `R` is the reset form. Boundary zero sets every prior to not-holding, which is
-# why an out-of-limits `x0` is clamped there. `V` is the keywords' broadcast type.
-# Each guard reads its one component and each handler writes it.
+# Design: §2.3, §10.4, §10.6, D-179, D-437, D-438,
+# `limited_integrator_variants.md`.
 """
     LimitedIntegrator(; lower, upper, x0 = zero(lower), localized::Bool = true, reset::Bool = false) -> LimitedIntegrator
 
@@ -224,26 +202,18 @@ u_types(::LimitedIntegrator{V, L, R}) where {V, L, R} = reset_ports(V, Val(R))
 y_types(::LimitedIntegrator{V}) where {V} = (out = V, saturation = saturation_type(V))
 y_state(::LimitedIntegrator, (; x, m)) = (out = x, saturation = m)
 x_deriv(::LimitedIntegrator, (; u, m)) = (v = data_input(u); ifelse.(m .== 0, v, zero(v)))
-# The hit guards are not gated by the free code on purpose. Gated, one on
-# `x - limit` alone would read `0` the instant a leave handler frees the mode,
-# present a fresh edge and saturate the component again. On the limit they read
-# `u`. Reading `x - limit` alone, a component freed on the limit holds at `0`,
-# so a return within one step shows no edge and it runs past the stop.
+# Gating the hit guards by the mode would re-saturate the component once a
+# leave handler frees it. They read `u` on the limit, where `x - limit` alone
+# holds at `0` and a return within one step runs past the stop.
 hit_upper_guard(c::LimitedIntegrator, (; x, u)) = first_nonzero(x - c.upper, data_input(u))
 hit_lower_guard(c::LimitedIntegrator, (; x, u)) = first_nonzero(c.lower - x, -data_input(u))
 # The leave guards gate on strictly inward input. Gated on the mode alone, an
 # input of exactly zero reads `-0.0`, which holds, and frees the mode with `x`
-# on the limit. The gate `u < 0` reads a wired signal, so §10.4's argument
-# that gates stay fixed through a localization does not cover it: σ jumps from
-# `-1` to a small positive value at the input's zero crossing. The bracket still
-# converges on that crossing, since only the sign drives it, but ITP falls back
-# to about bisection's count, some 15 extra interior sweeps per leave.
+# on the limit.
 leave_upper_guard(::LimitedIntegrator{V, true}, (; m, u)) where {V} =
     (v = data_input(u); m == 1 && v < 0 ? -v : -one(v))
 leave_lower_guard(::LimitedIntegrator{V, true}, (; m, u)) where {V} =
     (v = data_input(u); m == -1 && v > 0 ? v : -one(v))
-# The `Bool` forms are the same predicates, non-localized and strict by
-# construction.
 leave_upper_guard(::LimitedIntegrator{V, false}, (; m, u)) where {V} =
     m == 1 && data_input(u) < 0
 leave_lower_guard(::LimitedIntegrator{V, false}, (; m, u)) where {V} =
@@ -251,8 +221,8 @@ leave_lower_guard(::LimitedIntegrator{V, false}, (; m, u)) where {V} =
 hit_upper_handler(c::LimitedIntegrator, _) = (x = c.upper, m = Int8(1))
 hit_lower_handler(c::LimitedIntegrator, _) = (x = c.lower, m = Int8(-1))
 leave_handler(::LimitedIntegrator, _) = (m = Int8(0),)
-# The reset lands `x0` clamped, with the code it earns: a reset onto a limit
-# whose hit guard already holds would otherwise leave `x` beyond it, free.
+# Clamped, with the code it earns: a reset onto a limit whose hit guard already
+# holds would otherwise leave `x` beyond it, free.
 reset_handler(c::LimitedIntegrator, _) =
     (x = clamp.(c.x0, c.lower, c.upper), m = saturation_code.(c.x0, c.lower, c.upper))
 state_events(c::LimitedIntegrator{V, L, false}) where {V, L} = limit_events(c)
@@ -263,9 +233,8 @@ limit_events(::LimitedIntegrator{V}) where {V <: Real} =
      hit_lower = StateEvent(hit_lower_guard, hit_lower_handler),
      leave_upper = StateEvent(leave_upper_guard, leave_handler),
      leave_lower = StateEvent(leave_lower_guard, leave_handler))
-# The events are per component, not reductions over the vector, so the scalar
-# reasoning holds component by component. A reduced hit guard holds for good
-# once one component sits clamped on its limit, so a second arrival makes no
+# Per component, never a reduction over the vector. A reduced hit guard holds
+# for good once one component sits on its limit, so a second arrival makes no
 # edge, and gating it by the mode brings back the re-saturation above.
 function limit_events(::LimitedIntegrator{V, L}) where {V <: StaticArray, L}
     N = length(V)
@@ -294,20 +263,8 @@ function limit_events(::LimitedIntegrator{V, L}) where {V <: StaticArray, L}
     NamedTuple{names}((hit_upper..., hit_lower..., leave_upper..., leave_lower...))
 end
 
-# Design: §2.3, §10.4, §10.6, D-179, D-437, D-438.
-# `limited_integrator_variants.md` gives the reasoning, which carries over
-# from the single integrator.
-# The bare mode is read by the derivative. The hit guards read the sign of the
-# position error to leading order, `q - limit` when it is nonzero, else `v`, else
-# `u`, the first terms of the error's expansion a moment ahead. A component
-# freed on a limit therefore does not hold its hit predicate, and an outward
-# input presents a fresh edge. Localized leave guards are sign forms gated by
-# the mode; non-localized ones are the `Bool` predicates. The policy is the type
-# parameter `L` rather than a field because the build reads it off the guard's
-# return type. Boundary zero sets every prior to not-holding, which is why an
-# out-of-limits `q0` is clamped there. `V` is the keywords' broadcast type.
-# Each guard reads its one component, each hit handler writes its one component
-# of `q`, `v` and the code, and each leave handler its one code.
+# Design: §2.3, §10.4, §10.6, D-179, D-437, D-438,
+# `limited_integrator_variants.md`.
 """
     LimitedDoubleIntegrator(; lower, upper, q0 = zero(lower), v0 = zero(lower), localized::Bool = true) -> LimitedDoubleIntegrator
 
@@ -398,13 +355,12 @@ function x_deriv(::LimitedDoubleIntegrator, (; x, u, m))
     free = m .== 0
     (q = ifelse.(free, x.v, zero(x.v)), v = ifelse.(free, u, zero(u)))
 end
-# The guards are `LimitedIntegrator`'s on `q`, ungated, and on `u`, strict, for
-# its reasons. The hit handlers zero `v`: the stop is inelastic.
-# On the limit a hit guard also reads `v` before `u`. Reading `u` at rest alone, a
-# slow departure whose `q` rounds back onto the limit holds at `0` with `v` nonzero,
-# and the hit re-fires each step, erasing `v`.
+# On the limit a hit guard reads `v` before `u`. Reading `u` at rest alone, a
+# slow departure whose `q` rounds back onto the limit holds at `0` with `v`
+# nonzero, and the hit re-fires each step, erasing `v`.
 hit_upper_guard(c::LimitedDoubleIntegrator, (; x, u)) = first_nonzero(x.q - c.upper, x.v, u)
 hit_lower_guard(c::LimitedDoubleIntegrator, (; x, u)) = first_nonzero(c.lower - x.q, -x.v, -u)
+# Strict leave guards and ungated hit guards (see `LimitedIntegrator`).
 leave_upper_guard(::LimitedDoubleIntegrator{V, true}, (; m, u)) where {V} =
     m == 1 && u < 0 ? -u : -one(u)
 leave_lower_guard(::LimitedDoubleIntegrator{V, true}, (; m, u)) where {V} =
@@ -422,7 +378,7 @@ limit_events(::LimitedDoubleIntegrator{V}) where {V <: Real} =
      hit_lower = StateEvent(hit_lower_guard, hit_lower_handler),
      leave_upper = StateEvent(leave_upper_guard, leave_handler),
      leave_lower = StateEvent(leave_lower_guard, leave_handler))
-# Per component, as `LimitedIntegrator`'s, for the same reasons.
+# Per component (see `limit_events(::LimitedIntegrator)`).
 function limit_events(::LimitedDoubleIntegrator{V, L}) where {V <: StaticArray, L}
     N = length(V)
     hit_upper = ntuple(N) do i
