@@ -5,8 +5,6 @@
 # --- the linear systems (§13.7, §5.3, D-313) ------------------------------------
 
 # Design: §5.3, D-437.
-# Every stage is defined here, once, over the system's `realization`.
-# No linear system declares a stage of its own.
 """
     AbstractLinearSystem{FT}
 
@@ -25,8 +23,6 @@ See also [`StateSpace`](@ref), [`TransferFunction`](@ref),
 """
 abstract type AbstractLinearSystem{FT} <: AbstractComponent end
 
-# The port edges. A port one wide is a `Float64` and a wider one an `SVector`,
-# while the bodies always take matrix products over vectors.
 port_type(width) = width == 1 ? Float64 : SVector{width, Float64}
 as_vector(v::Real) = SVector(v)
 as_vector(v::SVector) = v
@@ -46,12 +42,7 @@ function y_feedthrough(c::AbstractLinearSystem{true}, (; x, u))
     as_port(C * x + D * as_vector(u))
 end
 
-# Design: §5.3, §5.5, §7.2, D-437.
-# `FT` is the feedthrough class, the parent's parameter.
-# `linear_systems.md` gives the reasoning: the storage, the realization a
-# transfer function goes through, and why the name is the one
-# ControlSystemsBase exports. The positional method over static matrices is
-# the struct's own, which `TransferFunction` calls.
+# Design: §5.3, §5.5, §7.2, D-437, `linear_systems.md`.
 """
     StateSpace(; A::AbstractMatrix, B::AbstractMatrix, C::AbstractMatrix,
                D::AbstractMatrix = zeros(size(C, 1), size(B, 2)),
@@ -111,9 +102,10 @@ StateSpace(; A::AbstractMatrix, B::AbstractMatrix, C::AbstractMatrix,
            D::AbstractMatrix = zeros(size(C, 1), size(B, 2)), x0 = zeros(size(A, 1))) =
     StateSpace(static_system(A, B, C, D, x0)...)
 
-# The keyword constructors' matrices and initial state, checked against each
-# other and made static. `DiscreteStateSpace` shares it, its initial state
-# keyword `s0`.
+"""
+Check the matrices and the initial state against each other and return them
+static, or throw an `ArgumentError`.
+"""
 function static_system(A, B, C, D, x0, initial_keyword = "x0")
     size(A, 1) == 0 && throw(ArgumentError(
         "a state space with no state is a gain, which is written in a stage body, not a library component"))
@@ -130,13 +122,10 @@ function static_system(A, B, C, D, x0, initial_keyword = "x0")
 end
 realization(c::StateSpace) = c
 
+# Design: `linear_systems.md`.
 """
-    realize(num, den)
-
-The controllable canonical form of the transfer function `num / den`, its
-coefficients highest power first and `num` no longer than `den`:
-`(; A, B, C, D)`, each an `SMatrix` of `Float64`, the denominator made monic
-and the direct term split off. `linear_systems.md`, section 2, derives it.
+The controllable canonical form `(; A, B, C, D)` of `num / den`, coefficients
+highest power first.
 """
 function realize(num, den)
     order = length(den) - 1
@@ -152,12 +141,13 @@ function realize(num, den)
     (; A, B, C, D)
 end
 
-# The coefficients, highest power first, of the monic polynomial with the given
-# roots. Each complex root is paired with its conjugate before the expansion,
-# by a tolerance relative to the root, and one with no partner is refused. A
-# check on the expanded coefficients' imaginary parts instead misreads the
-# rounding of a long product: discrete poles spread around a circle sum to
-# small coefficients, and exact conjugate sets of ten pairs were refused.
+# The pairing is by a tolerance relative to the root. A check on the expanded
+# coefficients' imaginary parts misreads the rounding of a long product, and
+# exact conjugate sets of ten pairs were refused.
+"""
+The coefficients, highest power first, of the monic polynomial with `roots`, or
+throw an `ArgumentError` for a complex root with no conjugate.
+"""
 function coefficients_from_roots(roots, name)
     unpaired = collect(Complex{Float64}, roots)
     while !isempty(unpaired)
@@ -175,12 +165,12 @@ function coefficients_from_roots(roots, name)
     real.(coefficients)
 end
 
-# The two spellings of a transfer function, `num` and `den` or `zeros`, `poles`
-# and `gain`, resolved to the coefficients. Each refusal names the spelling it
-# saw, and the counting refusals follow on the coefficients. The constructors'
-# keyword `zeros` is a public spelling, outside the naming rule, and shadows
-# `Base.zeros` in bodies that never call it; this helper's parameters take
-# other names.
+# The constructors' keyword `zeros` shadows `Base.zeros` in their bodies, so
+# they never call it. This helper's parameters take other names.
+"""
+Resolve the two spellings of a transfer function to `(num, den)`, or throw an
+`ArgumentError`.
+"""
 function transfer_coefficients(num, den, zero_roots, pole_roots, gain)
     by_coefficients = num !== nothing || den !== nothing
     by_roots = zero_roots !== nothing || pole_roots !== nothing || gain !== nothing
@@ -197,14 +187,9 @@ function transfer_coefficients(num, den, zero_roots, pole_roots, gain)
     something(gain, 1.0) .* coefficients_from_roots(zero_roots, "zeros"), coefficients_from_roots(pole_roots, "poles")
 end
 
-# Design: §5.3, D-437.
-# `FT` is the feedthrough class, the parent's parameter.
-# `linear_systems.md` gives the realization in section 2 and the initial
-# condition in section 5.
-# There is no `x0` because a realization's state means nothing to a user who
-# knows only `G(s)`. The component shares the stages of its `StateSpace`.
-# The sentinel defaults tell the two spellings apart; `gain` is `1.0` in the
-# root spelling.
+# Design: §5.3, D-437, `linear_systems.md`.
+# The `nothing` defaults tell the two spellings apart; the root spelling's
+# `gain` is `1.0`.
 """
     TransferFunction(; num, den, u0 = 0.0) -> TransferFunction
     TransferFunction(; zeros = (), poles, gain = 1.0, u0 = 0.0) -> TransferFunction
@@ -287,12 +272,9 @@ realization(c::TransferFunction) = c.realization
 # --- the discrete linear systems (§13.7, §5.3, D-313) ---------------------------
 
 # Design: §5.3, D-437.
-# Two accessors serve every stage, defined here once: `held(c)` returns the
-# stored system, whose shapes, `C`, `D` and initial state do not depend on the
-# period, and `realization(c, Δt)` returns the update matrices at the period `Δt`. Only
-# the update discretizes, so the declarations and the output read `held` alone.
-# No discrete linear system declares a stage of its own, and only the state
-# update depends on the period.
+# `held(c)` gives the shapes, `C`, `D` and the initial state, which no period
+# changes; its `A` and `B` are continuous for a discretized system. Only the
+# state update reads `realization(c, Δt)`.
 """
     AbstractDiscreteLinearSystem{FT}
 
@@ -327,8 +309,7 @@ function y_feedthrough(c::AbstractDiscreteLinearSystem{true}, (; s, u))
     as_port(C * s + D * as_vector(u))
 end
 
-# Design: §5.3, §5.5, §8.7, §9.4, D-263, D-437, D-438.
-# `linear_systems.md`, section 9, gives the reasoning.
+# Design: §5.3, §5.5, §8.7, §9.4, D-263, D-437, D-438, `linear_systems.md`.
 """
     DiscreteStateSpace(; A::AbstractMatrix, B::AbstractMatrix, C::AbstractMatrix,
                        D::AbstractMatrix = zeros(size(C, 1), size(B, 2)),
@@ -385,14 +366,11 @@ DiscreteStateSpace(; A::AbstractMatrix, B::AbstractMatrix, C::AbstractMatrix,
                    D::AbstractMatrix = zeros(size(C, 1), size(B, 2)), s0 = zeros(size(A, 1))) =
     DiscreteStateSpace(static_system(A, B, C, D, s0, "s0")...)
 
-# The initial state of a held system, under each tier's keyword.
 initial_state(system::DiscreteStateSpace) = system.s0
 initial_state(system::StateSpace) = system.x0
 held(c::DiscreteStateSpace) = c
 realization(c::DiscreteStateSpace, _) = c
 
-# Design: The component shares the stages of its `DiscreteStateSpace`. The
-# steady state for `u0` solves `(I - A) s = B u0`.
 """
     DiscreteTransferFunction(; num, den, u0 = 0.0) -> DiscreteTransferFunction
     DiscreteTransferFunction(; zeros = (), poles, gain = 1.0, u0 = 0.0) -> DiscreteTransferFunction
@@ -465,10 +443,7 @@ end
 held(c::DiscreteTransferFunction) = c.realization
 realization(c::DiscreteTransferFunction, _) = c.realization
 
-# Design: §6.3, §8.7, §9.4, D-263.
-# `linear_systems.md`, section 9.2, gives the reasoning.
-# `A_d` and `B_d` are the top row of one exponential of the augmented matrix
-# `[A B; 0 0] Δt`.
+# Design: §6.3, §8.7, §9.4, D-263, `linear_systems.md`.
 """
     DiscretizedStateSpace(continuous::StateSpace) -> DiscretizedStateSpace
     DiscretizedStateSpace(; A::AbstractMatrix, B::AbstractMatrix, C::AbstractMatrix,
@@ -525,10 +500,7 @@ function realization(c::DiscretizedStateSpace{NX, NU}, Δt) where {NX, NU}
     (; A = exponential[SOneTo(NX), SOneTo(NX)], B = exponential[SOneTo(NX), SUnitRange(NX + 1, NX + NU)], C, D)
 end
 
-# Design: §6.3.
-# `linear_systems.md`, section 9.2, gives the reasoning.
-# The component keeps the coefficients and holds the realization wrapped for the
-# hold. Tustin's method would give every component feedthrough.
+# Design: §6.3, `linear_systems.md`.
 """
     DiscretizedTransferFunction(; num, den, u0 = 0.0) -> DiscretizedTransferFunction
     DiscretizedTransferFunction(; zeros = (), poles, gain = 1.0, u0 = 0.0) -> DiscretizedTransferFunction
