@@ -28,16 +28,18 @@ Take every `#` comment and every docstring of an unexported name in your
 files, sentence by sentence, through these questions in order. The first that
 answers yes decides.
 
-1. **Is it false on the face of the code?** Leave the whole comment as it is
-   and report it.
+1. **Is it false on the face of the code?** Where the code in your file shows
+   the truth, correct the clause, carry on through the questions and report
+   it. Where it does not, leave the whole comment as it is and report it.
 2. **Does the code under it say the same** to a reader who knows Julia and the
    spec's vocabulary? Delete it.
 3. **Does it retell the spec or the log**, what a section rules or why a
-   design is as it is? Delete it. Its citation stays, on the tag.
+   design is as it is? Delete it. Its citation stays, on the tag. A one-line
+   body comment that marks where a cited rule is enforced may stay as a label.
 4. **Is it history or defense**, what the code did before, which increment or
    ruling changed it, why it is not a defect? Delete it.
-5. **Does the file say it elsewhere?** Keep one home and delete the others, or
-   make them a pointer, as ``(see `_walk!`)``.
+5. **Does the file say it elsewhere**, an API docstring included? Keep one
+   home and delete the others, or make them a pointer, as ``(see `_walk!`)``.
 6. **Would an editor of this code likely get it wrong without the sentence?**
    It is a trap. Keep it, cut to the hazard, three lines at most per trap.
 7. **Does a caller need it and the signature not say it?** It belongs in a
@@ -60,13 +62,15 @@ doubt costs little.
   sections ascending, then appendices, then entries ascending, then companion
   files, a full stop, wrapped at 80 columns under `# `. A definition with no
   tag gains one when a deleted sentence leaves a citation behind. A citation
-  from a body comment you delete goes to the tag of the enclosing definition.
+  from a body comment you delete goes to the tag of the enclosing definition,
+  and one from prose under a banner goes to the banner.
 - **An API docstring** stays byte-identical. The `# Design:` block above it is
   yours: its citations stay, a trap stays as a comment, the rest goes.
 - **An unexported docstring** is one sentence with no citation, as
-  `"""The class of `comp` at `path`."""`, or the three-line block form where
-  it passes 92 columns. A name whose signature tells a caller enough takes
-  none, so delete the one it has. A type usually keeps one. A trap inside a
+  `"""The class of `comp` at `path`."""`. The one-line form runs to 92
+  columns at most, and a longer sentence takes the block form, wrapped at 80.
+  A name whose signature tells a caller enough takes none, so delete the one
+  it has. A type or a constant table usually keeps one. A trap inside a
   docstring moves to a comment above it. A method of an API function, or of a
   Base function, takes no docstring.
 - **A `#` description above an unexported definition** follows question 7. It
@@ -86,7 +90,10 @@ the signature hides. It becomes:
 
 ```julia
 # Design: §9.1, §9.3, D-253, D-259.
-"""Run the nominal evaluation and return its `Outputs`, its `Events` and the `Float64` activation."""
+"""
+Run the nominal evaluation and return its `Outputs`, its `Events` and the
+`Float64` activation.
+"""
 function _nominal(structure::Structure)
 ```
 
@@ -114,12 +121,16 @@ A docstring that hides a trap. `CursorFn` in `executor.jl` becomes:
   `restore`. `git diff -- <file>` and `git show HEAD:<file>` are how you read
   your own change.
 - **Change no fact.** Every sentence you write comes from the comment it
-  replaces or from the code under it. You run no probe.
+  replaces or from the code under it. You run no probe. You may read an
+  excerpt of another file to check a trap you keep.
 - **A file's citations are a fixed set.** Every `§`, `D-` and `Appendix`
   citation in a file before your edit is in it after, and none is new.
 - **A pointer's home keeps its hazard.** Before you cut a comment on or in a
   definition `X`, run ``rg -n 'see `X`' src test``. If another site points
-  there, the hazard stays stated at `X`.
+  there, the hazard stays stated at `X`. The closure trap's home is `_walk!`
+  in `structure.jl`, and `probe_stage1` in `build.jl` for the probes. The
+  agent that owns each states there, from the authoring caveat, that a
+  closure created per component never captures the instance.
 - **The admitted long comment stays.** The comment above `_advance!` in
   `sim.jl` is untouched.
 - **In `diagnostics.jl`, `#` comments only.** Its docstrings wait for the
