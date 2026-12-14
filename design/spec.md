@@ -13268,12 +13268,15 @@ the build gives the cell its producer's concrete type ([§8.2][s8-2]). An abstra
 declaration that a row matches, such as `AbstractFloat`, takes that row
 ([D-433][d-433]).
 
-**A type the build refuses as a port type is `refused`** ([D-518][d-518]). The third
-row takes a function type and every concrete type that is not isbits, so
+**A function type, a concrete type that is not isbits and an isbits type
+with no leaf are `refused`** ([D-518][d-518]). The third row takes the first two, so
 `BigInt` and `BigFloat` meet it ahead of the numeric rows. The last row takes
-what remains, an isbits type with no leaf, such as an empty tuple, a struct
-with no fields or a `Char`. A build that succeeds has refused no face, so
-only a failure descriptor holds a `refused` marker ([§9.1][s9-1]).
+what remains, such as an empty tuple, a struct with no fields or a `Char`.
+The build refuses each of these as a port type, so only a failure descriptor
+holds a `refused` marker ([§9.1][s9-1]). The converse does not hold. The marker
+describes the declared type alone, and a face the build refuses for another
+cause takes the row its type matches. A struct with a `Char` field reads
+`struct`, and an `AbstractString` entry reads `abstract`.
 
 A type's locations include a declaration method it inherits from an abstract
 supertype, the method that applies ([D-433][d-433]).

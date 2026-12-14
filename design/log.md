@@ -18360,7 +18360,8 @@ such as `BigFloat`, is opaque, tested ahead of the `integer` row.
 
 Annotation (2026-12-14): amended by [D-518][d-518]. The `opaque` kind goes. A
 declaration that is not a concrete type, and that no earlier row matches, is
-`abstract`, and a type the build refuses as a port type is `refused`.
+`abstract`. A function type, a concrete type that is not isbits and an
+isbits type with no leaf are `refused`.
 
 **Spec.** [§13.9][s13-9]
 
@@ -25176,8 +25177,9 @@ an `s` or `m` store value ([§4.1][s4-1], [§7.3][s7-3]). The bundled rulings:
   instance.
 - The kind marker loses its `symbol` and `opaque` kinds. A declaration that
   is not a concrete type, and that no earlier row matches, is `abstract`. A
-  type the build refuses as a port type is `refused`, which only a failure
-  descriptor holds. The format moves to version 5.0.
+  function type, a concrete type that is not isbits and an isbits type with
+  no leaf are `refused`. The build refuses each as a port type, so only a
+  failure descriptor holds one. The format moves to version 5.0.
 
 Supersedes [D-237][d-237], [D-243][d-243], [D-264][d-264], [D-344][d-344], [D-364][d-364], [D-513][d-513] and [D-514][d-514]. Amends
 [D-008][d-008], [D-139][d-139], [D-231][d-231], [D-263][d-263], [D-363][d-363], [D-433][d-433], [D-507][d-507] and [D-512][d-512].
