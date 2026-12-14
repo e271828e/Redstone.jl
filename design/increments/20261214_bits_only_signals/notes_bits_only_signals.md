@@ -323,6 +323,37 @@ scratch, `../Redstone.jl-worktrees/bits_only_signals/review/`.
   prototype; and the retired names in `src/`, `test/`, `examples/`,
   `docs/src/` and `ext/`.
 
+## The fixes and the delta check
+
+Two commits land the fixes, both on 2026-12-14.
+
+- **`6b1a4bcc`, everything but F1.** The four missing tests, N1 and N2.
+  Each new pin turned red under its mutant. The gate passed 13437
+  assertions: `build` 651 to 657, `descriptor` 942 to 943.
+- **`38a94741`, F1 under D-521.** `_refused_position` keeps the exact
+  repeat first, refuses the 33rd occurrence of a `Base.typename` among the
+  ancestors, pops the path on every way out, and runs unspecialized with
+  the path in a `Vector{Any}`. The cap is pinned with a finite nest:
+  `Wrap` nested 33 deep is refused at 32 `inner` steps, and 32 deep is
+  admitted. A type like `G{Float64}` cannot sit in the suite, since
+  defining it overflows Julia's own stack in the layout computation, which
+  killed every single-process load of the suite
+  (`../Redstone.jl-worktrees/bits_only_signals/fix/p15_cap.jl`). Its
+  mutants went red by assertion, none by hang: `d521_no_cap`,
+  `d521_cap_off_by_one` and `d521_no_pop`. The gate passed 13445
+  assertions: `leaves` 212 to 219, `build` 658 to 659.
+- **The delta check.** The reviewer, resumed, found every fix sound. It
+  probed the cap at a port, a wired entry, a root input, an `s_init`
+  field, a bare store and an `m_init` field, and two modules' structs
+  of one printed name, which count apart. A port declared `G{Float64}`
+  now refuses as `:recursive` in 0.8 s, after Julia's own warnings. The
+  routed `leaves build descriptor diagnostics` passed 3071 of 3071.
+- **N3, open.** The cap counts `Tuple`, `NamedTuple` and `SArray` names
+  too, since each shares one `typename`. A port of 33 nested one-tuples,
+  which is isbits, is refused as `:recursive`, while §4.3 and Appendix C
+  word the cap for a struct. No model nests tuples so deep, so it is
+  wording only, for the user to rule.
+
 ## Handover
 
 The coordinating session handed over after this record's commit, at about

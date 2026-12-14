@@ -19,7 +19,8 @@ item changes what the spec says, the spec edit is part of the item.
   D-237, D-243, D-264, D-344, D-364, D-513 and D-514. D-519 and D-520 amend
   it with the rulings on the prototype's readings. Stage reached: the
   patch has landed and the cold review is done. Its findings are in the
-  notes file. The fixes other than F1 are in, and F1's, under D-521, is next. The record and the patch
+  notes file. The fixes and their delta check are in, and the user's diff
+  check of the arc is next. The record and the patch
   are in `design/increments/20261214_bits_only_signals/`, whose notes file
   holds the handover.
   The code owes the refusal by seven reasons of `IllegalPortType` with its
