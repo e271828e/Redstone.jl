@@ -1,0 +1,11 @@
+mode	boundaries	collections	full	total_ms
+drop	65536	0	0	0.0
+retain	65536	1	0	4.89
+drop	1000000	7	0	2.58
+retain	1000000	6	2	59.85
+rolling	1000000	17	4	147.24
+drop	4000000	29	0	11.16
+retain	4000000	9	3	115.48
+rolling	4000000	52	2	433.94
+retain	1000000	6	2	54.65
+retain	4000000	9	3	99.36

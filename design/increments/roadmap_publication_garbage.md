@@ -23,10 +23,16 @@ report.
 
 ## The plan
 
-Each step is a ruling, landed docs first, then an increment built from its
-prototype's patch in `../reports/20261211_publication_garbage/patches/`.
-The prototypes' worktrees are kept under
-`../Redstone.jl-worktrees/publication_garbage/` until the rulings land.
+Each step is a set of rulings and then an increment, with the docs landed
+ahead of the code. Step 1's rulings are complete. By its decision 9 it is
+built from a fresh prototype, since `b_flat_log.patch` no longer applies,
+and its docs land in one commit after the readings round. Step 2's rulings
+are open, and its source is `d_combined.patch` in
+`../reports/20261211_publication_garbage/patches/`. The prototypes'
+worktrees are kept under `../Redstone.jl-worktrees/publication_garbage/`
+until step 2's rulings land too. The probes behind step 1's rulings of
+2026-12-14 are committed in `20261214_run_log/probes/`, the folder step 1's
+increment takes.
 
 An audit of the signal machinery on 2026-12-12,
 `../reports/20261212_signal_machinery/report.md`, proposes changes ahead of
@@ -304,8 +310,8 @@ Behind them, and no gate on step 1:
       Decision 6 answers it.
 
       Measured on 2026-12-14, on the combined prototype with the GUI
-      stand-in and the churn device at 80% load. The outputs and the probe
-      are in `../Redstone.jl-worktrees/publication_garbage/results_20261214/`.
+      stand-in and the churn device at 80% load. The outputs and the probe,
+      `acct.jl`, are in `20261214_run_log/probes/`.
       - A reservation inside Julia's accounting sets the collector's
         rhythm. At the default bound, 5.4 GB, no collection ran in three
         runs of 20 s. One run of 120 s had 11, the median pause 0.79 ms and

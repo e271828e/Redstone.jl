@@ -1,0 +1,8 @@
+rows	per_row	kind	live_MB	young_med_ms	young_max_ms	full_med_ms	full_max_ms	n
+0	1	step_floor	0.1	0.078	0.123	8.22	10.36	0
+4096	1	step_floor	2.5	0.082	0.123	8.67	10.25	4096
+65538	1	step_floor	38.4	0.098	0.128	16.76	17.54	65538
+65538	16	step_floor	91.4	0.125	0.182	23.21	24.07	65538
+65538	16	out_of_claim	107.4	0.132	0.207	29.31	31.31	65538
+0	1	step_floor	0.1	0.08	0.137	8.55	9.25	0
+65538	1	step_floor	38.4	0.097	0.139	15.89	16.39	65538
