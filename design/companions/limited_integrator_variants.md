@@ -248,7 +248,8 @@ a constant factor by the non-localized policy.
 On 2026-10-07 the modes were recoded from `Symbol` labels to the signed `Int8`
 codes `-1`, `0` and `+1`, so that the vector form could share them under
 [D-231][d-231]'s rule, and the sketches and the prose above keep the
-labels.
+labels. Since [D-518][d-518] a `Symbol` is refused in a store, so the labels read
+as names for the codes and the sketches would not build as written.
 
 ## 7. What the episode says about the framework
 
@@ -320,6 +321,7 @@ case, since `u` is already negative when `x` rounds back.
 [d-231]: ../log.md#d-231--require-isbits-store-values-checked-at-build
 [d-290]: ../log.md#d-290--localizations-exact-detection-left-end-discriminator-endpoint-and-t-boundary
 [d-313]: ../log.md#d-313--admit-a-library-block-by-judgement-against-three-guidelines
+[d-518]: ../log.md#d-518--require-every-leaf-of-a-port-value-and-a-store-value-to-be-isbits
 [s10-4]: ../spec.md#104-localization-mechanics
 [s10-6]: ../spec.md#106-event-iteration-at-boundaries-to-quiescence-budgeted
 [s13-5]: ../spec.md#135-termination-is-a-state-not-an-exception

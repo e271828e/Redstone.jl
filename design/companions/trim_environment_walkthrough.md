@@ -10,7 +10,17 @@ the arguments, and the two shapes that were kept as legitimate options rather
 than decided between. Part II, added 2026-09-24 after decision [D-262][d-262]
 landed the post-commit checks, takes the same problem up again from the
 other end: what a check should check, and how the problem would be posed
-from scratch. If this document and the spec ever disagree, the spec wins.*
+from scratch. If this document and the spec ever disagree, the spec wins.
+On 2026-12-14 [D-518][d-518] changed three things the discussion assumed. A handle
+to bulk data is no longer a signal. A heightmap or a wind grid lives on the
+instance of each component that queries it, so the constant-source rig for
+bulk data that [D-364][d-364] ruled is gone. Every field handle is now isbits.
+Any of them may be a root input, and the walk opens it, so its numbers
+follow the activation scalar. [D-518][d-518] also adopted resource injection for
+frozen data. The section on the rejected shape still calls it rejected, as
+[D-008][d-008] had it. The history below is kept as it was, and two sentences
+that stated a rule are corrected. `bits_only_signals.md` gives the
+patterns.*
 
 Everything here answers one question: **the aircraft's trim assignment needs
 to know the air density and the wind before anything has been evaluated —
@@ -121,7 +131,8 @@ is an ISA hydrostatic layer plus an arbitrary wind model,
 has re-created the drift class. For bulk-data components the obligation is
 weaker but the same in kind — the query math must be *reachable* as a plain
 function; building a handle outside a build may then cost a resource load,
-which is acceptable because condition authoring is design-time code.
+which is acceptable because condition authoring is design-time code. [D-518][d-518]
+later took bulk data out of every handle, and this case with it ([§8.2][s8-2]).
 
 With that in hand, [§14.1][s14-1]'s first escape stretches to cover the case: the
 condition constructs the sweep's exact handle from the same values its
@@ -150,10 +161,11 @@ tasks, `design_world(ac)`. No source ships it.
 the ordinary rules, each becomes a root input — one whose *value* is a
 handle. The `baseline` writes it like any other root input. Nothing new is
 required: [§4.4][s4-4] handles are immutable values carried by ordinary ports, and a
-root input holds a value. That holds for an isbits handle, such as the
-parametric atmosphere and the horizontal terrain below. A handle that
-references bulk data, such as a terrain heightmap, enters a rig through a
-constant source instead, never as a root input ([§4.4][s4-4], [D-364][d-364]).
+root input holds a value. That holds for every handle, such as the
+parametric atmosphere and the horizontal terrain below, since every handle
+is isbits. Bulk data, such as a terrain heightmap, travels in no handle. It
+lives on the instance of each component that queries it
+([§4.4][s4-4], [D-518][d-518]).
 
 Three things are worth stating about the pair.
 
@@ -899,6 +911,7 @@ with the whole spectrum in view.
 [d-139]: ../log.md#d-139--give-environment-field-handles-a-value-level-constructor-to-prevent-drift
 [d-262]: ../log.md#d-262--post-commit-checks-on-the-trim-problem
 [d-364]: ../log.md#d-364--hold-a-bulk-data-rig-environment-in-a-constant-source
+[d-518]: ../log.md#d-518--require-every-leaf-of-a-port-value-and-a-store-value-to-be-isbits
 [s14-1]: ../spec.md#141-conditions-are-path-addressed-overlays-on-the-declared-defaults
 [s14-7]: ../spec.md#147-the-trim-problem-namedtuple-decisions-declared-reads-named-residuals
 [s14-8]: ../spec.md#148-the-trim-service-solver-seam-scratch-stores-commit-and-report

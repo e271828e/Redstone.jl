@@ -29,7 +29,7 @@ machinery specified here:
 | `get_wr_b`/`get_mp_b`/`get_hr_b` generated tree-walk sums | Summing junctions at ownership boundaries, one explicit wire per contributor, exported totals ([§6.2][s6-2]) |
 | `f_step!` quaternion renorm + engine-phase/stall-latch checks | `x_projection` hook + non-localized events with defined semantics |
 | `Aircraft.f_ode!` runs avionics before the vehicle → continuous avionics reads one-stage-stale `vehicle.y` (implicit delay) | Avionics ordered inside the sweep, after the stage-1 outputs avionics consumes — no delay. Or avionics declared periodic, sampling post-step by stated semantics |
-| `atmosphere`/`terrain` threaded as arguments through every signature | Field-handle signals through ordinary ports ([§4.4][s4-4]) |
+| `atmosphere`/`terrain` threaded as arguments through every signature | Field-handle signals through ordinary ports, bulk data held by each consumer ([§4.4][s4-4]) |
 
 Three of those rows carry detail a cell cannot hold. The artificial loop in
 `VehicleDynamics` pairs a state-only velocity output with
@@ -445,8 +445,9 @@ Each finding fixes one ruling of [§12.5][s12-5].
   component rather than a device. The `dt = 0.02` callbacks become periodic
   discrete components with `Dₛ = 1`.
 - The `Ref(:init)` closure becomes honest `s`, which a port can publish to
-  snapshots, logs and plots. The component reads its inputs fresh from the
-  same boundary, where the post-step callback read them one boundary staler.
+  snapshots, logs and plots. Its `Symbol` phase becomes an enum. The
+  component reads its inputs fresh from the same boundary, where the
+  post-step callback read them one boundary staler.
 - In a scenario configuration the script drives the avionics' input ports,
   and [§11.7][s11-7] renders the GUI's widgets for them read-only. That port
   resolution ends FlightCore's demo-vs-GUI dead-slider fight, a widget that
@@ -476,7 +477,7 @@ math, the service loop and the failure behavior in turn.
   `atmosphere::Model` argument becomes a field handle ([§4.4][s4-4],
   [D-139][d-139]). The handle is built at value level by the atmosphere's
   value-level constructor, or, being isbits, held directly as a rig
-  root-input value ([§14.1][s14-1], [§14.9][s14-9], [D-364][d-364]).
+  root-input value ([§14.1][s14-1], [§14.9][s14-9], [D-518][d-518]).
 - The generic service loop replaces today's per-aircraft NLopt plumbing
   ([§14.8][s14-8]).
 - A failed trim leaves the simulation's stores untouched. That is an
@@ -518,8 +519,8 @@ ladder. The items below take the three claims in turn.
 [d-072]: ../log.md#d-072--linearization-surface-three-selector-lists-one-chunked-dual-pass
 [d-139]: ../log.md#d-139--give-environment-field-handles-a-value-level-constructor-to-prevent-drift
 [d-143]: ../log.md#d-143--add-a-constant-source-block-for-zero-contributor-aggregates
-[d-364]: ../log.md#d-364--hold-a-bulk-data-rig-environment-in-a-constant-source
 [d-475]: ../log.md#d-475--return-plain-arrays-from-linearize-and-label-them-through-a-componentarrays-extension
+[d-518]: ../log.md#d-518--require-every-leaf-of-a-port-value-and-a-store-value-to-be-isbits
 [s10-2]: ../spec.md#102-the-stepper-seam
 [s10-4]: ../spec.md#104-localization-mechanics
 [s11]: ../spec.md#11-runtime-periphery-the-data-plane

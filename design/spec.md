@@ -1108,9 +1108,10 @@ stays unbuilt.
 
 Atmosphere and terrain are query-shaped. Consumers evaluate them at arguments of
 their own choosing, such as each landing-gear strut at the point where its wheel
-meets the ground, or airflow at the vehicle pose. **Ordinary [ports](#g-port) carry them as immutable query objects**,
-called [field handles](#g-field-handle), because of that shape ([D-008][d-008]). A port is one declared name
-with its cell.
+meets the ground, or airflow at the vehicle pose. **Ordinary [ports](#g-port) carry a parametric field as an isbits query object**,
+called a [field handle](#g-field-handle), because of that shape ([D-008][d-008], [D-518][d-518]). A port is one declared name
+with its cell. A field built on bulk data, such as a terrain heightmap,
+stays on the instance of each component that queries it instead.
 
 - An environment [component](#g-component) (the unit of modeling, primitive or
   assembly) emits a field value, such as the illustrative
@@ -3155,7 +3156,7 @@ Entries come in three forms.
 |---|---|---|
 | `Float64`, alone or as a type parameter (`SVector{3, Float64}`, `RQuat{Float64}`) | tolerant | the activation scalar or a frozen `Float64` |
 | `Pinned{Float64}`, or `Pinned{P}` around any leaf type | demanding frozen | never partials |
-| `Int`/`Bool`/enum leaves, abstract reference-typed entries | as it always was | what the declared bound admits |
+| `Int`/`Bool`/enum leaves, abstract entries | as it always was | what the declared bound admits |
 
 `RQuat` is a domain wrapper type ([§7.1][s7-1]), an illustrative unit
 rotation quaternion. It takes its scalar as a type parameter, as in
@@ -3179,7 +3180,7 @@ implementation that must participate keeps its entry tolerant and supplies a
 local derivative rule ([§14.10][s14-10]). A walking producer feeds a pinned
 entry through the `Freeze` component ([§13.7][s13-7]).
 
-`Int`/`Bool`/enum leaves and abstract reference-typed entries stand as they always
+`Int`/`Bool`/enum leaves and abstract entries stand as they always
 were, admitting what their declared bound admits. **[Abstract entries](#g-abstract-entry) state
 structural substitutability** ([D-078][d-078], [D-296][d-296]). Several concrete producer types are
 admissible behind one stable face. The field handles ([§4.4][s4-4]) are the
@@ -3435,7 +3436,8 @@ per evaluation.
 
 A producer pins a field handle when it builds the handle from build-time
 data alone, as for a static sloped terrain. It leaves the handle walking
-when its numbers come from state, as the deck's heave and pitch do. A field that must never follow the scalar is typed concretely in its
+when its numbers come from state. The deck's `DeckState` walks for the same
+reason, since its heave and pitch are continuous state. A field that must never follow the scalar is typed concretely in its
 struct, `b::Float64` beside `a::T`, which freezes it for every user of the
 type. The marker pins a whole leaf, and a pin on one parameter of one
 declaration is not offered ([D-265][d-265]). The rule "every `Float64`
