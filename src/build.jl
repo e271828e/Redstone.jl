@@ -1,19 +1,7 @@
-# The build pipeline (§9.2, §9.3, §5.5). Plain printable data in, a compiled
-# executor out. Three jobs, in order, because each needs the previous one's
-# answer:
-#
-#   1. probe stage 1 — needs no wiring at all (an `y_state` bundle carries
-#      no `u`), which is what makes it the fixed point the rest of the build
-#      stands on;
-#   2. derive the feedthrough graph and schedule stage 2 topologically, since a
-#      stage-1 port carries no dependence and therefore breaks would-be loops;
-#   3. probe stage 2 in that order (real upstream values available by
-#      construction) and the update law last, against the now-complete table.
-#
-# Its input is the `Structure` (`src/structure.jl`): primitives by absolute
-# path, and each assembly's wires as declared, a face's terminal producer
-# resolved over them where it is read (D-315). Assemblies are virtual for
-# execution from here on.
+# The build pipeline, from the `Structure` (`structure.jl`) to a compiled
+# executor: the declarations, the probes, the execution order, the cell layout,
+# the `Build` and its activations, and entry compilation per deployment.
+# Design: §5.5, §9.2, §9.3, D-315.
 
 # --- 1. declarations at the activation scalar ---------------------------------
 
@@ -24,19 +12,15 @@ struct Decls
     outs::Any              # port => type, retyped at the activation scalar (D-263); one type when bare (D-437)
 end
 
-# A row's contracts by name, a bare one's port under its default face (D-437);
-# `is_bare` reads the shape off the fields themselves.
+# Design: D-437.
+"""A row's input contracts by face name, a bare one's under its default face."""
 keyed_ins(decl::Decls) = _keyed(decl.ins, default_name(u_types))
+"""A row's output contracts by port name, a bare one's under its default face."""
 keyed_outs(decl::Decls) = _keyed(decl.outs, default_name(y_types))
 
-"""The tier's own state register: at most one of the two is ever other than `nothing`."""
 state_decls(decl::Decls, tier::Tier) = tier === CONTINUOUS ? decl.x : decl.s
 
-# One walk on the continuous tier (D-263): `x_init` by value and the contracts by
-# type are all retyped at the activation scalar, every `Float64` position
-# following it, a `Pinned` contract leaf the one exception. On the discrete tier
-# the same declarations pin wholesale, so `s_init` does not walk and the
-# contracts are read as written.
+# Design: D-263.
 function declarations(@nospecialize(comp), tier::Tier, ::Type{T}) where {T}
     tier === CONTINUOUS ?
         Decls(retype_value(T, invoke_declaration(x_init, comp)), nothing,
@@ -47,23 +31,18 @@ end
 
 # --- 2. probing ---------------------------------------------------------------
 
+# Design: §5.3, §9.3, §9.4, D-220.
+# The bundles' `Δt = 1.0` is a placeholder, since `Δt` in seconds does not exist
+# until the `Deployment` binds `Δt_base`, and the probe checks types.
 """
-Probe the stage-1 function — `y_state`, on either tier (D-220) — for
-every component in this activation's executable set: no wiring
-is needed, so this runs first and tells the rest of the build which ports are
-stage-1 — the ones that carry no dependence on inputs and therefore break loops
-(§5.3). A frozen component's stages are outside the set (§9.4), so it probes
-nothing here; `probe_stage2` carries its complete product across from the
-nominal activation.
-
-The `Δt` the discrete bundles carry is a fabricated, probe-scoped placeholder
-(§9.3): `Δt` in seconds does not exist until the `Deployment` binds `Δt_base`, and
-the probe checks types, not physics.
+Probe `y_state` for every component and return its stage-1 products, empty
+where the component is frozen or has no `y_state`.
 """
 function probe_stage1(structure::Structure, decls::Vector{Decls},
                       workspaces::Vector, mstores::Vector, ::Type{T}) where {T}
-    # The instance is read inside the frame, never captured: a closure capturing it
-    # would be a type, and a compile, per component type.
+    # A closure created per component never captures the instance, which would
+    # make it a type, and a compile, per component type. It reads it in the
+    # frame.
     map(enumerate(structure.components)) do (ci, entry)
         path, decl = entry.path, decls[ci]
         at_component(path) do
@@ -76,9 +55,7 @@ function probe_stage1(structure::Structure, decls::Vector{Decls},
                                      _bundle_values(bundle_fields, decl, NamedTuple(), NamedTuple(),
                                                     T; ws = workspaces[ci], m = mstores[ci],
                                                     Δt = 1.0))
-            # The declared shape picks the law (§9.3, D-437): a named contract's
-            # return is a `NamedTuple` of ports, a bare one's the port's value,
-            # held to its type by the port check like any port.
+            # The declared shape picks the law (§9.3, D-437).
             if !is_bare(decl.outs)
                 returned isa NamedTuple ||
                     throw(DiagnosticError(ConformanceFailure(path = path, what = stage,
@@ -93,8 +70,8 @@ function probe_stage1(structure::Structure, decls::Vector{Decls},
     end
 end
 
-# The probe bundle from keyed values: `u`, `y1` and `y` arrive keyed as the
-# products are, and a bare side's field carries its one value (§5.2, D-437).
+# Design: §5.2, D-437.
+"""The probe bundle, from `u`, `y1` and `y` keyed as the products are."""
 function _bundle_values(bundle_fields, decl::Decls, u, y1, ::Type{T}; y = NamedTuple(),
                         ws = nothing, m = nothing, Δt = 0.0) where {T}
     field_values = map(bundle_fields) do field
@@ -112,25 +89,23 @@ function _bundle_values(bundle_fields, decl::Decls, u, y1, ::Type{T}; y = NamedT
     NamedTuple{bundle_fields}(field_values)
 end
 
-# A keyed side as its bundle field carries it: a bare side's one value, a named
-# side's `NamedTuple` (§5.2, D-437). The declared shape decides, never the keys.
+# Design: §5.2, D-437.
 _bundle_side(@nospecialize(contract), side_values::NamedTuple) =
     is_bare(contract) ? only(side_values) : side_values
 
-# A stage's return in the products' keyed form, a bare port's value under its
-# default face `y` (D-437): the bookkeeping keys every port by name.
+# Design: D-437.
 _keyed_return(@nospecialize(outs), returned) =
     is_bare(outs) ? NamedTuple{(default_name(y_types),)}((returned,)) : returned
 
-# The per-port loop collects (§13.1): a stage returning three wrong types names
-# all three.
+# Design: §13.1.
+"""Check a stage's returned ports `y` against `outs`, throwing every mismatch at once."""
 function _check_ports(path, stage, y::NamedTuple, outs::NamedTuple, ::Type{T}) where {T}
     diags = Diagnostic[]
     for (name, value) in pairs(y)
         if !haskey(outs, name)
             push!(diags, UndeclaredReturnField(path = path, stage = stage, name = name,
                                               candidates = collect(keys(outs))))
-            continue                               # nothing declared to compare against
+            continue
         end
         _accepts(outs[name], typeof(value), T) ||
             push!(diags, ConformanceFailure(path = path, what = stage, reason = :field_type,
@@ -142,16 +117,13 @@ function _check_ports(path, stage, y::NamedTuple, outs::NamedTuple, ::Type{T}) w
     nothing
 end
 
+# Design: §7.1, §9.3, D-507.
+# The probe hands downstream this value, not the stage's literal, or its product
+# types diverge from the runtime gather's. It calls no constructor, so it runs
+# no user code.
 """
-What the cell will hold: an accepted `Float64` arrival stored into the
-activation buffer *is* a zero-partial, so the probe hands downstream the
-embedded value rather than the literal the stage returned. Without this the
-probe's product types diverge from the ones the runtime gather produces. The
-layout lifts a root input's probe value, synthesized at the declared type, the
-same way (§9.3). The lift is leaf by leaf, exactly where `_accepts` admitted
-it: a `Float64` leaf at a position `P` declares `T`; every other leaf, a pinned
-`Float64`, a `Bool`, an enum, passes through. It rebuilds the value as a gather
-does, calling no constructor, so it runs no user code (§7.1, D-507).
+The value a cell holds for an accepted `v` at port type `P`, each `Float64` leaf
+at a position `P` declares `T` lifted to `T`.
 """
 _embed(::Type{P}, v, ::Type{T}) where {P,T} =
     typeof(v) === P ? v :
@@ -162,40 +134,27 @@ _embed_ports(y::NamedTuple, outs::NamedTuple, ::Type{T}) where {T} =
     NamedTuple{keys(y)}(map(n -> _embed(outs[n], y[n], T), keys(y)))
 
 # --- 2b. the store homes (§7.1, §8.3, D-252) ----------------------------------
-# All that is left of the port classification's store side: `DeclaredNotProduced`
-# names the declared port no stage returns, and the store fields are the context
-# that points at the remedy.
 
+# Design: §5.3, §7.1, §7.3.
 """
-The tier's state homes, in merge order: `x` then `m` on the continuous tier, `s`
-on the discrete (§5.3, §7.1, §7.3), each `nothing` where the component has none.
-`m` arrives as the probe-scoped `Ref`, or `nothing` where the component declares
-no modes.
+The tier's state homes in merge order, `(x, m)` or `(s,)`, each `nothing` where
+the component has none, given `m` as the probe-scoped `Ref` or `nothing`.
 """
 _homes(decl::Decls, tier::Tier, m) =
     tier === CONTINUOUS ? (x = decl.x, m = m === nothing ? nothing : m[]) : (s = decl.s,)
 
-"""
-The tier's store field names, for `DeclaredNotProduced`'s list-in-hand (§8.3), a
-bare store's field its letter (D-438).
-"""
+# Design: §8.3, D-438.
 _state_fields(homes::NamedTuple) =
     Symbol[name for (letter, home) in pairs(homes) for (name, _) in store_fields(home, letter)]
 
 # --- 3. the nominal evaluation's products -------------------------------------
 
+# Design: §5.3, §8.2, §9.1, §13.8, D-012, D-253, D-261, D-500.
+# `edges` keeps each dependence's port and face, which Kahn discards, for the
+# cycle diagnostics.
 """
-The `Outputs` (§9.1, D-253, D-261): every component's declared ports split into
-the stage-1 names and the stage-2 remainder, and the execution order Kahn takes
-over the feedthrough graph. The artifact carries the two name lists and the
-order; the graph stays the builder's scratch. Edges run producer → consumer for
-every consumed **stage-2** port; consuming a stage-1 port adds no edge, which is
-the whole structural payoff of the split — a stage-1 port takes no input and so
-carries no input dependence (§5.3). A face a `NoFeedthrough` mark withholds
-from `y_feedthrough` adds none either, since stage 2 never receives it (§8.2, D-500). A stall is not reported as its residue: the
-residue is *decomposed* into one `AlgebraicCycle` per strongly connected cluster
-below (§13.8, D-012), which is why `edges` keeps each dependence's port and face,
-which Kahn itself discards.
+The `Outputs` and its execution order, throwing one `AlgebraicCycle` per
+strongly connected cluster on a stall.
 """
 function _outputs(structure::Structure, decls::Vector{Decls}, stage1::Vector)
     n_components = length(structure.components)
@@ -240,14 +199,8 @@ function _outputs(structure::Structure, decls::Vector{Decls}, stage1::Vector)
              for (ci, entry) in enumerate(structure.components)], order)
 end
 
-"""
-§13.8, D-012: the stalled subgraph decomposed. Every nontrivial strongly connected
-component of the subgraph induced on the unplaced components is one cluster and
-one diagnostic; the innocent downstream cone the residue also holds lies in no
-such component and is reported nowhere. `members` is the depth-first preorder
-along the cluster's own wires from its lowest flatten index, neighbours taken in
-flatten order, and `wires` follows the members.
-"""
+# Design: §13.8, D-012.
+"""One `AlgebraicCycle` per nontrivial strongly connected cluster of `remaining`."""
 function _cycle_diagnostics(structure::Structure, edges::Vector{Vector{Tuple{Int,Symbol,Symbol}}},
                             remaining::Set{Int})
     nodes = sort!(collect(remaining))
@@ -272,7 +225,6 @@ function _cycle_diagnostics(structure::Structure, edges::Vector{Vector{Tuple{Int
         end
         sort!(wires)
         path_at(ci) = structure.components[ci].path
-        # Slash form, `path/port`.
         cycle = AlgebraicCycle(members = String[path_at(ci) for ci in order],
                                wires = [_named(path_at(order[producer_position]), port_name, "/") =>
                                         _named(path_at(order[consumer_position]), face_name, "/")
@@ -316,6 +268,7 @@ function _tarjan(nodes::Vector{Int}, successors::Vector{Vector{Int}})
     sccs
 end
 
+# Its order relies on `_cycle_diagnostics` sorting each `successors` list.
 "The cluster's members in walk order: a cluster is strongly connected, so one walk reaches all."
 function _cluster_walk(scc::Vector{Int}, successors::Vector{Vector{Int}}, member_set::Set{Int})
     order, seen = Int[], Set{Int}()
@@ -330,22 +283,10 @@ function _cluster_walk(scc::Vector{Int}, successors::Vector{Vector{Int}}, member
     order
 end
 
-# --- 4. cell layout -----------------------------------------------------------
-# Every declared port gets a cell; so does every root input face, the one
-# terminal legitimately fed by no component, its initial value synthesized by
-# `probe_value` (§6.1, §9.3, §11.3). A root input's *type* is the structure
-# step's, fixed once by the wire pass and carried on the `Structure`; the layout
-# picks its cells per activation from that type, by the meet below (D-168, D-236).
-#
-# An assembly's faces get no cells of their own. A face *is* its ultimate
-# internal endpoint (§8.6), so it is entered as an alias onto that endpoint's
-# address — which is what makes a face's type and tier derived rather than
-# declared.
+# --- 4. cell layout (§6.1, §8.6, §9.3, §11.3, D-168, D-236) -------------------
 
-"""
-One stop request (§13.5, D-316): the publishing component, its `StopFlag`
-port, and the component's `stop_reason`.
-"""
+# Design: §13.5, D-316.
+"""A stop request's publishing component, its `StopFlag` port and its `stop_reason`."""
 struct Requester
     path::String
     port::Symbol
@@ -362,11 +303,11 @@ struct Layout
     component_paths::Vector{String}          # every component's path, assemblies and the root included, what a read's path resolves against (D-440)
 end
 
-# A value read's path against the paths in hand (Appendix B, D-440): a path
-# naming none is refused as `PathResolution`, the did-you-mean computed from the
-# longest known prefix and the children it has, so a typo never reads as a
-# `KeyError` or as a framework fault. Every source passes its layout's paths, a
-# snapshot those of the build it holds (D-489).
+# Design: Appendix B, D-440, D-489.
+"""
+Throw `PathResolution` unless `path` is one of `paths`, its did-you-mean from
+the longest known prefix and the children it has.
+"""
 function refuse_path(call::Symbol, paths::Vector{String}, path::String)
     path in paths && return nothing
     segments = split(path, '/')
@@ -381,13 +322,14 @@ function refuse_path(call::Symbol, paths::Vector{String}, path::String)
                                          candidates = candidates)))
 end
 
+# Design: §13.1, §13.9, D-507, D-519.
+"""The cell `Layout` at `T`, throwing every placement refusal at once."""
 function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) where {T}
     addr = Dict{Tuple{String,Symbol},Any}()
     root_inputs = Tuple{Symbol,Any}[]
     offsets = Dict{DataType,Int}()
-    # Placement collects every refusal (§13.1), and the barrier throws before the
-    # alias pass, which would look up an address placement never made. It runs
-    # after the structure step, so a failure carries the faces (§13.9, D-519).
+    # The barrier throws before the alias pass, which would look up an address
+    # placement never made.
     diags = Diagnostic[]
     function place!(path, site::Symbol, name, ::Type{P}) where {P}
         refused = refused_position(P)
@@ -411,8 +353,7 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
             push!(diags, IllegalPortType(path = path, site = site, name = name, declared = P))
             return false
         end
-        # The roster is per port, so a request nested in another port type
-        # would have no entry of its own (§13.5, D-316).
+        # A nested `StopFlag` would have no roster entry (§13.5, D-316).
         if P !== StopFlag && StopFlag in leaves
             push!(diags, IllegalPortType(path = path, site = site, name = name, declared = P,
                                          reason = :stop_flag_nested))
@@ -450,19 +391,15 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
         # A refused `cell_type` is its concrete consumers' declaration, which
         # each consumer's face has named above (D-520).
         refused_position(cell_type) === nothing || continue
-        # A request is the model's, never an operator's (§12.1, §13.5, D-316),
-        # so a root input carrying a `StopFlag` anywhere is refused.
+        # A root input carrying a `StopFlag` is refused (§12.1, §13.5, D-316).
         if StopFlag in leaf_types(cell_type)
             push!(diags, IllegalPortType(path = "", site = :root_input, name = face,
                                          declared = cell_type, reason = :stop_flag_at_root))
             continue
         end
         place!("", :root_input, face, cell_type) || continue
-        # §9.3, D-501: synthesized at the declared type, so user code never
-        # meets the activation's scalar, then lifted to the cell. The chain
-        # knows no face: its miss becomes the diagnostic here, collected beside
-        # the placement refusals above, and its framed throw gets the face
-        # filled in, fail-fast.
+        # Synthesized at the declared type, never the cell's, so user code never
+        # meets the activation's scalar (§9.3, D-501).
         declared = structure.root_types[i]
         value = try
             synthesize_probe_value(declared)
@@ -480,8 +417,7 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
             end
             rethrow()
         end
-        # The lift calls no constructor, so it runs no user code and has no frame
-        # (D-507).
+        # The lift runs no user code, so it takes no frame (see `_embed`).
         push!(root_inputs, (face, _embed(cell_type, value, T)))
     end
     isempty(diags) || throw(DiagnosticError(diags))
@@ -491,17 +427,15 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
         addr[(level.path, face)] = addr[terminal_producer(structure, (level.path, face))]
     end
     sizes = sort!([L => n for (L, n) in offsets]; by = p -> string(first(p)))
-    # The flat buffer's layout is the declaration walk (§7.1): one range per
-    # component, the one home every `x` offset is read from (§13.4, D-261).
+    # The one home every `x` offset is read from (§7.1, §13.4, D-261).
     xblocks, n_x = UnitRange{Int}[], 0
     for (decl, entry) in zip(decls, structure.components)
         width = entry.tier === CONTINUOUS ? nleaves(typeof(decl.x)) : 0
         push!(xblocks, (n_x+1):(n_x+width))
         n_x += width
     end
-    # The stop-request roster (§13.5, D-316): one entry per `StopFlag` port,
-    # each written at the slot its cell's offset names rather than assumed from
-    # the walk, so entry `i` owns offset `i - 1` of the buffer.
+    # The stop-request roster (§13.5, D-316). Each entry sits at the slot its
+    # cell's offset names, never at its place in the walk.
     requesters = Vector{Requester}(undef, get(offsets, StopFlag, 0))
     for (entry, decl) in zip(structure.components, decls)
         flag_ports = Symbol[port_name for (port_name, P) in pairs(keyed_outs(decl)) if P === StopFlag]
@@ -521,31 +455,23 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
     Layout(addr, root_inputs, sizes, xblocks, requesters, bare_outputs, component_paths)
 end
 
-# A root input's cells at an activation: D-168's meet, at the level of the whole
-# root input, with D-236's two candidates — the root-input type with every leaf
-# following `T` when every consumer's entry at `T` admits it, the root-input type
-# itself otherwise. The structure step fixed the type and checked the entries, so nothing
-# is recorded here; at nominal the two candidates coincide.
+# Design: D-168, D-236.
+"""
+The cell type of the root input at `root_index`, its type walked to `T` where
+every consumer admits that, its own type otherwise.
+"""
 function _root_input_cell(structure::Structure, consumer_types::Vector{Any}, root_index::Int,
                           ::Type{T}) where {T}
     P_F = structure.root_types[root_index]
     walked_type = _walked_type(T, P_F)
-    # No type walks to `T`: the structure walk refused every walked entry, so
-    # every consumer pins the root input.
     walked_type === nothing && return P_F
     all(input_type -> _accepts_wire(input_type, walked_type, T), consumer_types) ? walked_type : P_F
 end
 
 # Design: §8.2, §13.7, §13.9, §14.10, D-168, D-468, D-506.
-# Each root input's pinning consumers, in the order of `structure.root_inputs`:
-# the consumer faces the root input feeds whose entry refuses its type walked to
-# `T`, D-168's meet, or refuses its own declaration retyped to `T` where no type
-# walks from the root input, in walk order and declaration order. A discrete
-# consumer pins by tier, its entry read as written, and a continuous one by
-# declaration, a `Pinned` entry or an abstract one that admits no `T`. It reads
-# the `Structure` alone, so `show`, the descriptor and a failure past the
-# structure step share it. `ProbeDual` stands for "a `Dual`"; `linearize`
-# passes its own scalar, the one its activation's cells follow.
+# It reads the `Structure` alone, so `show`, the descriptor and a failure past
+# the structure step share it.
+"""Each root input's pinning consumers at `T`, in the order of `structure.root_inputs`."""
 function pinning_consumers(structure::Structure, ::Type{T} = ProbeDual) where {T}
     pinning = [@NamedTuple{path::String, port::Symbol, tier::Tier}[] for _ in structure.root_inputs]
     walked_types = [_walked_type(T, root_type) for root_type in structure.root_types]
@@ -554,11 +480,7 @@ function pinning_consumers(structure::Structure, ::Type{T} = ProbeDual) where {T
             producer_path, root_face = terminal_producer(structure, (entry.path, face))
             isempty(producer_path) || continue
             k = findfirst(==(root_face), structure.root_inputs)
-            # Where no type walks to `T`, the entry's own walk stands in: an entry
-            # pins when it refuses its own declaration retyped to `T`. An entry
-            # the walk leaves unchanged is never named, so neither an abstract
-            # entry whose bound excludes the scalar nor a `Union` is, the
-            # recorded limit (D-506).
+            # With no walked type, the entry's own walk stands in (D-506).
             candidate = walked_types[k] !== nothing ? walked_types[k] :
                         _walked_type(T, declared_at(u_types, entry.instance, entry.tier)[face])
             pins = candidate === nothing || !_accepts_wire(input_type, candidate, T)
@@ -570,37 +492,26 @@ end
 
 # --- 5. the Build artifact and its activations (§9.2, §9.4) ---------------------
 
-"""
-One activation: the typed products at a concrete scalar `T` (§9.1) —
-declarations retyped at `T`, the probe chain run over exactly the function
-set this activation can execute (§9.4), cells laid out. Immutable once
-constructed; the probe products are what a cell holds until first written
-(§9.3).
-"""
+# Design: §9.1, §9.3, §9.4.
+"""One activation's declarations, probe products and cell layout at a scalar `T`."""
 struct Activation{T}
     decls::Vector{Decls}
     products::Vector{NamedTuple}   # complete probe products, per component, a bare port's keyed `y`
     layout::Layout
 end
 
-"""
-One component's outputs (§9.1): the port names each stage produces, `stage1`
-in the return's order, `stage2` the declared remainder in `y_types`
-order. Their concatenation is the products' order, stage 1 then stage 2.
-"""
+# Design: §9.1.
+"""One component's entry in an `Outputs`."""
 struct ComponentOutputs
     path::String
     stage1::Vector{Symbol}
     stage2::Vector{Symbol}
 end
 
-"The output port names in the products' order (§8.3): stage 1, then stage 2."
+# Design: §8.3.
 _ports(entry::ComponentOutputs) = vcat(entry.stage1, entry.stage2)
 
 # Design: §9.1, D-253, D-261.
-# The feedthrough graph the order was computed over is not carried. Where it is
-# shown, it is derived from the `Structure`'s connections and the producers'
-# `stage2`.
 """
     Outputs
 
@@ -633,11 +544,8 @@ struct Outputs
     order::Vector{Int}                     # the execution order over `ci`
 end
 
-"""
-One component's events (§9.1, §10.4): the detection policy each guard's return
-form fixes, by event name in declaration order, and the event bundle's field
-names, `()` where the component declares no events.
-"""
+# Design: §9.1, §10.4.
+"""One component's entry in an `Events`."""
 struct ComponentEvents
     path::String
     policies::NamedTuple   # event name => :non_localized | :localized
@@ -645,9 +553,6 @@ struct ComponentEvents
 end
 
 # Design: §9.1, D-253.
-# Built last, after the stage probes. It is separate from `Outputs` because a
-# different input fixes it, the event declarations, read after the probes, so a
-# consumer of the execution order never carries the event tables.
 """
     Events
 
@@ -679,13 +584,6 @@ struct Events
 end
 
 # Design: §9.1, §9.2, §9.4.
-# The activations are one dictionary keyed by scalar type, the nominal
-# `Float64` entry included like any other, and the lock makes its insertion
-# torn-state-free. The schedule the structure carries is anchor-relative, each
-# component entry's `timing` against `structure.anchors`, because final
-# divisors for anchored entries do not exist until `Δt_base` binds.
-# The build's steps produce these fields. They do not depend on the scalar type,
-# by construction.
 """
     Build
 
@@ -724,11 +622,11 @@ struct Build
     warnings::Vector{Diagnostic}      # the warnings the build raised (§9.1, D-250)
 end
 
-"The probe scalar's own tag (§9.4): what keeps a probe activation distinguishable from trim's (`TrimTag`) and from a user's own."
+# Design: §9.4.
+"""The probe scalar's tag, which keeps its activation apart from trim's and a user's."""
 struct ProbeTag end
 
 # Design: §9.4, §14.10, D-099, D-272.
-# `LinearizeDual` is the scalar of `linearize`'s default width.
 """
     ProbeDual
 
@@ -747,9 +645,7 @@ its `width` keyword.
 """
 const ProbeDual = ForwardDiff.Dual{ProbeTag,Float64,1}
 
-# Design: §9.1, §9.4, D-253, D-259.
-# The nominal activation is the nominal evaluation's own product, never a
-# separate pass. `activations` is the opt-in exhaustive mode.
+# Design: §9.1, §9.4, §9.7, §13.9, D-250, D-253, D-259, D-289, D-434.
 """
     build(root::AbstractComponent; activations::Tuple = ()) -> Build
 
@@ -781,14 +677,10 @@ See also [`ProbeDual`](@ref), [`descriptor`](@ref), [`Model`](@ref),
 """
 Base.@nospecializeinfer function build(@nospecialize(root::AbstractComponent);
                                        activations::Tuple = ())
-    # Unspecialized, as the whole declaration layer is, so a new root type
-    # compiles none of it again (§9.7, D-289).
-    # One binding around all three steps, and one list (§9.1, D-250): a helper
-    # inside a declaration body appends to it without knowing the build, the
-    # completed `Build` carries it, and a throw leaving the build takes it along.
+    # One `BUILD_WARNINGS` binding around all three steps (§9.1, D-250).
     raised_warnings = Diagnostic[]
-    # The structure, hoisted out of the closure so the catch below can attach it
-    # to a carrier leaving past the structure step (§13.9, D-434).
+    # Hoisted out of the closure so the catch below can attach it to a carrier
+    # leaving past the structure step.
     structure = nothing
     built = try
         with(BUILD_WARNINGS => raised_warnings) do
@@ -797,14 +689,10 @@ Base.@nospecializeinfer function build(@nospecialize(root::AbstractComponent);
             flatten_tree!(draft, root, diags)    # structure, tiers, claims, the obligation check
             _check_trial_binding(draft, diags)   # some deployment binds it (§9.1, D-465)
             _check_event_declarations(draft, diags)
-            # The dependency rule (§13.1, D-229): the wire pass reads the wiring, which a
-            # dirty walk never produced, so it runs on a clean walk alone.
+            # The wire pass needs a clean walk's wiring (§13.1, D-229).
             isempty(diags) || throw(DiagnosticError(diags))
             root_types = _check_wires(draft, diags)
-            # The structure step's barrier (§13.1, D-229): every pass that ran merges here, and
-            # nothing derived from the wiring is computed before it. No cascade
-            # suppression — a typo'd wire reports its unknown port *and* the input it
-            # left unfed.
+            # The structure step's barrier (§13.1, D-229).
             isempty(diags) || throw(DiagnosticError(diags))
             structure = Structure(draft, root_types)   # the artifact, complete at construction (D-261)
             outputs, events, nominal = _nominal(structure)
@@ -816,32 +704,23 @@ Base.@nospecializeinfer function build(@nospecialize(root::AbstractComponent);
             built
         end
     catch err
-        # The rewrap sits here, not at each barrier: a barrier throws the
-        # collection its own passes produced and stays ignorant of the channel,
-        # and only the entry point knows the whole build's warnings (D-250) and
-        # whether the structure step completed (D-434). A requested activation
-        # throws past that step too, so its carrier takes the structure as well.
+        # Only the entry point knows the build's warnings and whether the
+        # structure step completed, so the rewrap sits here, not at a barrier.
         err isa DiagnosticError &&
             throw(DiagnosticError(err.carried, raised_warnings, structure))
         rethrow()
     end
-    # The completed build carries the record; the entry point logs each warning
-    # once at return, through the standard backend (Appendix C's `logged`).
+    # Each warning is logged once, at return (Appendix C, `logged`).
     for warning in raised_warnings
         @warn logline(warning)
     end
     built
 end
 
-# An event needs both halves (§8.2): a guard or handler with no method for the
-# component type is caught by method lookup at declaration-reading time, rather
-# than as a `MethodError` at the first firing — an event firing only in a corner
-# of the envelope would otherwise hide the omission indefinitely.
+# Design: §8.2, §13.1.
+"""Check that every event has a guard and a handler method, collecting into `diags`."""
 function _check_event_declarations(draft::StructureDraft, diags::Vector{Diagnostic})
-    # The pass runs before the `Structure` is built, so it reads the draft's
-    # own columns. It collects (§13.1): every malformed entry in the model is
-    # named, not the first one the walk reaches, and the list merges into the step's.
-    # By index: a closure capturing the instance would be a type per component type.
+    # By index, since a closure must not capture the instance (see `_walk!`).
     for (ci, path) in enumerate(draft.paths)
         at_component(path) do
             comp = draft.instances[ci]
@@ -867,28 +746,19 @@ end
 
 # --- The structure step's wire pass (§6.1, §9.1, D-236) -----------------------
 
-"""
-The marker scalar (§8.2, §9.1): the continuous contracts are retyped at it to
-tell a walking leaf from a pinned one — a leaf typed `Marker` walks with the
-activation, anything else is pinned. It never enters arithmetic.
-"""
+# Design: §8.2, §9.1.
+# It never enters arithmetic.
+"""The scalar that tells a contract's walking leaf, typed `Marker`, from a pinned one."""
 struct Marker <: Real end
 Base.show(io::IO, ::Type{Marker}) = print(io, "T")   # a declaration at the marker prints as written
 
-# The two type clauses on every resolved wire, and the root-input type with its
-# two refusals and both clauses on its abstract co-consumers. Pure declaration
-# reading — the contracts are retyped at `Float64` for the bound clause and at
-# the marker for the walk clause; no stage runs. The pass collects (§13.1):
-# every wire is checked, and the barrier throws once. Runs on the clean draft,
-# ahead of the `Structure`, and returns the root-input types the artifact takes
-# at construction (D-236, D-261). The list holds `nothing` only on the
-# abstract-at-root arm below, which records a diagnostic, so the barrier throws
-# before the `Structure` narrows it.
+# Design: §6.1, §13.1, D-236, D-261, D-289, D-315.
+"""
+Check every resolved wire and root input, collecting into `diags`, and return
+the root-input types, `nothing` where every consumer's entry is abstract.
+"""
 function _check_wires(draft::StructureDraft, diags::Vector{Diagnostic})
-    # Each primitive's input faces with their producers, off the claims of a walk
-    # that fed every input once (§6.1). The pass's own list: the artifact holds
-    # none, and resolves through `terminal_producer` (D-315). By index: a closure
-    # taking the instance would compile once per component type (D-289).
+    # By index, since a closure must not capture the instance (see `_walk!`).
     conns = [[face => draft.feeds[(draft.paths[ci], face)]
               for face in keys(_contract(u_types, draft.instances[ci]))]
              for ci in eachindex(draft.paths)]
@@ -923,8 +793,7 @@ function _check_wires(draft::StructureDraft, diags::Vector{Diagnostic})
                                               observed = observed))
     end
     root_types = Any[]
-    # Each root input's consumers, grouped in one pass over the connections, with
-    # their entries at `Float64` and at the marker.
+    # Each root input's consumers, grouped in one pass over the connections.
     consumers_by_face = Dict(face => (String[], Symbol[], Any[], Any[]) for face in draft.root_inputs)
     for (ci, consumer_conns) in enumerate(conns), (consumer_face, producer) in consumer_conns
         isempty(first(producer)) || continue
@@ -953,9 +822,8 @@ function _check_wires(draft::StructureDraft, diags::Vector{Diagnostic})
                                               declared = consumer_types[k], producer_path = "",
                                               producer_port = face, observed = P_F))
             elseif !_accepts_wire(marker_types[k], P_F, Marker)
-                # The walk clause, against the declared type, which the cells keep
-                # where no type walks from it (D-506). A `Pinned` or discrete entry
-                # reads at the marker as declared, which the bound clause has just
+                # The walk clause (D-506). A `Pinned` or discrete entry reads
+                # at the marker as declared, which the bound clause has just
                 # admitted, so only an unpinned continuous entry is refused here.
                 push!(diags, WalkingFaceAtFrozenEntry(path = paths[k], face = faces[k],
                                                       producer_path = "", producer_port = face,
@@ -968,9 +836,13 @@ function _check_wires(draft::StructureDraft, diags::Vector{Diagnostic})
     root_types
 end
 
-# The offending leaf, for the walk clause's message, or `nothing` where no leaf
-# differs and placement names the refusal (§8.2, D-518). The leaf lists align,
-# since the bound clause at `Float64` is exact for a concrete entry (D-238).
+# Design: §8.2, D-238, D-518.
+# The leaf lists align, since the bound clause at `Float64` is exact for a
+# concrete entry.
+"""
+The offending leaf as `(name, declared, observed)`, its name `nothing` for an
+abstract entry, or `nothing` where placement names the refusal.
+"""
 function _walking_leaf(::Type{P}, ::Type{V}) where {P,V}
     isconcretetype(P) || return nothing, P, V     # decided on the whole declaration
     # The leaf walk cannot enter a type placement refuses, so placement names it.
@@ -985,17 +857,10 @@ function _walking_leaf(::Type{P}, ::Type{V}) where {P,V}
     leaf_names(P)[offending], entry_leaves[offending], producer_leaves[offending]
 end
 
-"""
-    activation(build, T) → Activation{T}
-
-The activation at `T`, from the build's dictionary or derived at first request
-(§9.4). The nominal `Float64` entry is one key there like any other, put in by
-the nominal evaluation. An activation is a pure function of the build and the
-concrete scalar type, so caching is invisible. The lookup and the insertion each
-hold the build's lock and the re-run happens between them, so concurrent first
-requests never see a torn dictionary: the worst race is a duplicated re-run, and
-the first writer's activation is the one every caller gets.
-"""
+# Design: §9.4.
+# The lock is held for the lookup and the insertion, never the derivation, so
+# racing first requests may derive twice. Every caller gets the first writer's.
+"""The activation at `T`, from the build's cache or derived at first request."""
 function activation(build::Build, ::Type{T}) where {T}
     hit = @lock build.lock get(build.activations, T, nothing)
     hit === nothing || return hit::Activation{T}
@@ -1004,10 +869,7 @@ function activation(build::Build, ::Type{T}) where {T}
     (@lock build.lock get!(build.activations, T, derived))::Activation{T}
 end
 
-# Design: §9.2, D-250. The build produces artifacts, so its warnings live on
-# them; the log line each one got at return is presentation, never the home.
-# `Deployment`, `Model` and `Simulation` answer the same generic
-# (`deployment.jl`, `model.jl`, `sim.jl`).
+# Design: §9.2, D-250.
 """
     warnings(build::Build) -> Vector{Diagnostic}
 
@@ -1020,20 +882,14 @@ deployment's, a model's or a simulation's list, see the other methods of
 """
 warnings(build::Build) = build.warnings
 
-# The nominal evaluation (§9.1, D-253, D-259): the build's one
-# evaluation-feeds-structure step, a function of the structure alone. It runs the
-# whole nominal probe chain once and returns its three products — the outputs,
-# the events and the nominal `Float64` activation — so the structure and the
-# `Float64` typing are fixed together rather than in two passes. Every stage is
-# probed (§9.3's probe-everything scope), the classification and the execution
-# order fall out between the two probe passes, and the event declarations are read
-# last, against every component's complete nominal product and the layout.
+# Design: §9.1, §9.3, D-253, D-259.
+"""
+Run the nominal evaluation and return its `Outputs`, its `Events` and the
+`Float64` activation.
+"""
 function _nominal(structure::Structure)
     decls = _declarations(structure, Float64)
 
-    # Probe-scoped mode stores and workspaces (§9.3): the probes need `m` and
-    # `ws` to build bundles, and everything these hold is garbage once the
-    # build finishes — each `Model` materializes its own.
     mstores = _mstores(structure)
     workspaces = _workspaces(structure, Float64)
 
@@ -1046,17 +902,12 @@ function _nominal(structure::Structure)
     outputs, probe_events(structure, nominal), nominal
 end
 
-# Every component's declarations at `T`, each read under its component frame (§13.2, D-248).
+# Design: §13.2, D-248.
 _declarations(structure::Structure, ::Type{T}) where {T} =
     [at_component(() -> declarations(entry.instance, entry.tier, T), entry.path)
      for entry in structure.components]
 
-# Activation at another scalar (§9.1, §9.4): the nominal evaluation's typed half
-# re-run at `T`, with nothing structural recomputed. Declarations are retyped at
-# `T`, the probe chain runs and the cells are laid out, over the `Outputs`'
-# execution order, which is `T`-independent. A frozen component's products are
-# carried across from the nominal activation rather than probed, its stages being
-# outside this activation's executable set.
+# Design: §9.1, §9.4.
 function _activate(structure::Structure, outputs::Outputs, nominal::Activation{Float64},
                    ::Type{T}) where {T}
     decls = _declarations(structure, T)
@@ -1070,15 +921,13 @@ function _activate(structure::Structure, outputs::Outputs, nominal::Activation{F
     Activation{T}(decls, products, layout)
 end
 
-# Probe-scoped mode stores (§9.3). One read of `m_init` per component, under the
-# component frame (§13.2, D-248).
+# Design: §9.3, §13.2, D-248.
 _mstores(structure::Structure) =
     Any[at_component(() -> (m = invoke_declaration(m_init, entry.instance);
                             m === nothing ? nothing : Ref(m)), entry.path)
         for entry in structure.components]
 
-# Declaration by allocation (§8.2, D-077): sizes from the instance, eltypes from
-# the activation. Called once per probe and once per `Model`.
+# Design: §8.2, D-077.
 _workspaces(structure::Structure, ::Type{T}) where {T} =
     Any[_workspace(entry, T) for entry in structure.components]
 
@@ -1089,38 +938,25 @@ _workspace(entry::ComponentEntry, ::Type{T}) where {T} =
         invoke_declaration(ws_init, comp, entry.tier === CONTINUOUS ? T : Float64)
     end
 
-# A discrete component's stages never run at a non-nominal activation: its
-# cells are frozen `Float64` constants with zero partials. `init!`, `trim!` and
-# `linearize` under `about` establish them by a round at `Float64` over the
-# authored state, and `linearize`'s default form takes them from the state it
-# restores (§7.2, §9.4, §14.8, D-213, D-274, D-481;
-# `frozen_discrete_walkthrough.md`).
+# Design: §7.2, §9.4, §14.8, D-213, D-274, D-481,
+# `frozen_discrete_walkthrough.md`.
 _frozen(tier::Tier, ::Type{T}) where {T} = tier === DISCRETE && T !== Float64
 
+# Design: §9.1, §9.3, §9.4, D-213, D-253, D-481,
+# `frozen_discrete_walkthrough.md`.
+# The bundles' `Δt = 1.0` is a placeholder (see `probe_stage1`).
 """
-Probe stage 2 in topological order — real upstream values available by
-construction — then the declaration-completeness check, for every component,
-then the update laws and last `x_projection`, checking every return against the
-declaration (§9.3). Frozen components are not probed: their complete products come from
-`carry`, the nominal activation (§9.4). The discrete bundles' `Δt` is the
-probe-scoped placeholder of `probe_stage1`. Returns the complete probe
-products.
+Probe stage 2 in execution order, then the update laws and `x_projection`, and
+return the complete products, a frozen component's taken from `carry`.
 """
 function probe_stage2(structure::Structure, decls::Vector{Decls},
                       stage1, order::Vector{Int}, layout::Layout,
                       workspaces::Vector, mstores::Vector, carry, ::Type{T}) where {T}
-    # The complete product is a value table read by name, never sliced: a reader
-    # wanting a name list takes it from the `Outputs` instead (§9.1, D-253).
+    # A product is read by name, never sliced for a name list, which the
+    # `Outputs` holds.
     products = NamedTuple[s1 for s1 in stage1]
 
-    # A frozen component's stages never run at this activation, so its complete
-    # product is the *nominal* activation's, carried across (§9.4). It seeds
-    # the cells until `init!`, a service or a restore writes them (D-213,
-    # D-481). They are pinned `Float64` constants, which
-    # downstream continuous consumers embed as zero-partials. The dependence
-    # through it is temporal, not instantaneous
-    # (`frozen_discrete_walkthrough.md`), so nothing here needs to gather the
-    # `Dual` cell its pinned input declaration would otherwise have to refuse.
+    # A frozen component's product is the nominal activation's (§9.4).
     for (ci, entry) in enumerate(structure.components)
         _frozen(entry.tier, T) && (products[ci] = carry.products[ci])
     end
@@ -1152,8 +988,7 @@ function probe_stage2(structure::Structure, decls::Vector{Decls},
             end
             y2 = _keyed_return(decl.outs, returned)
             _check_ports(path, stage, y2, keyed_outs(decl), T)
-            # Stage-1 position is the stage's: a stage-2 return of a port stage 1
-            # already returned writes it twice (§5.3, §8.3).
+            # A port both stages return is written twice (§5.3, §8.3).
             twice = intersect(keys(s1), keys(y2))
             isempty(twice) ||
                 throw(DiagnosticError(ProducedByTwoStages(path = path, ports = collect(twice))))
@@ -1161,11 +996,7 @@ function probe_stage2(structure::Structure, decls::Vector{Decls},
         end
     end
 
-    # Completeness of the declaration set (§8.2), for every component and not
-    # only the stateful ones: an unproduced port would otherwise own a cell that
-    # no stage ever writes, and read as a silent zero forever. The pass collects
-    # (§13.1): every component with an unproduced port is named, and the barrier
-    # throws once for the whole model — as the two below it do.
+    # Completeness of the declaration set, for every component (§8.2, §13.1).
     diags = Diagnostic[]
     for (ci, entry) in enumerate(structure.components)
         missing_ports = setdiff(keys(keyed_outs(decls[ci])), keys(products[ci]))
@@ -1178,9 +1009,7 @@ function probe_stage2(structure::Structure, decls::Vector{Decls},
     end
     isempty(diags) || throw(DiagnosticError(diags))
 
-    # The update laws, probed against the now-complete table: `x_deriv`
-    # for shape, `s_update` for the store's own type. A frozen component's
-    # `s_update` is outside the executable set like its output stages (§9.4).
+    # The update laws, against the complete table, a frozen one skipped (§9.4).
     empty!(diags)
     for (ci, entry) in enumerate(structure.components)
         path, decl, tier = entry.path, decls[ci], entry.tier
@@ -1202,9 +1031,7 @@ function probe_stage2(structure::Structure, decls::Vector{Decls},
     end
     isempty(diags) || throw(DiagnosticError(diags))
 
-    # `x_projection`, probed at every activation it runs at — its result is
-    # written back to the buffer wholesale at both schedule positions (§5.3), so
-    # the check holds it *complete* against `X`'s own shape at `T` (§9.3).
+    # `x_projection`, held complete against `X`'s shape at `T` (§5.3, §9.3).
     empty!(diags)
     for (ci, entry) in enumerate(structure.components)
         comp = entry.instance
@@ -1219,14 +1046,10 @@ function probe_stage2(structure::Structure, decls::Vector{Decls},
     products
 end
 
-# The complete state write-back (§9.3, D-438): the same predicate for
-# `x_projection`'s return and a handler's `x` key, both written to the flat
-# buffer wholesale.
-#
-# It returns its violation list rather than throwing, so its two callers — the
-# `x_projection` pass and the handler check — can put it under their own
-# barrier (§13.1). The two shape checks are sequential: neither later one is
-# meaningful once an earlier one fails.
+# Design: §9.3, §13.1, D-438.
+# The shape checks return early: a later one means nothing once an earlier one
+# fails.
+"""Check the state write-back `x⁺` against `x` at `T`, returning its violations."""
 function _check_state_write(path, what, x⁺, x, ::Type{T}; event = nothing) where {T}
     # The declared shape picks the law: a bare state is one arrival at its type.
     is_bare(x) &&
@@ -1257,17 +1080,8 @@ function _check_state_write(path, what, x⁺, x, ::Type{T}; event = nothing) whe
     diags
 end
 
-"""
-Probe the event system, at the nominal activation only (§9.3, D-052): guards
-and handlers never run at a non-nominal activation (§9.4), so nothing here is
-parametric in the scalar. Each guard runs against real probed values and its
-return type *is* the detection policy (§10.4, D-179) — `Bool` non-localized, the
-nominal scalar localized, anything else an error naming both admissible
-forms. Each handler runs once and its return is held to the §5.2 return law,
-key by key. Returns the `Events`, the nominal evaluation's last product (§9.1,
-D-253): one row per component, its policy register beside the bundle names its
-guards and handlers are called with.
-"""
+# Design: §5.2, §9.1, §9.3, §9.4, §10.4, D-052, D-179, D-253.
+"""Probe every guard and handler at the nominal activation and return the `Events`."""
 function probe_events(structure::Structure, act::Activation{Float64})
     decls, layout, products = act.decls, act.layout, act.products
     mstores = _mstores(structure)
@@ -1285,8 +1099,8 @@ function probe_events(structure::Structure, act::Activation{Float64})
                  for face in keys(keyed_ins(decl)))...))
             bundle = _bundle_values(bundle_fields, decl, u, NamedTuple(), Float64;
                                     y = products[ci], ws = workspaces[ci], m = mstores[ci])
-            # A loop, not a `map` closure, which would capture the instance and its
-            # events and so be a type per component type.
+            # A loop, because a `map` closure would capture the instance (see
+            # `probe_stage1`).
             declared_names = tuple(keys(declared_events)...)
             event_policies = Symbol[]
             for name in declared_names
@@ -1309,14 +1123,8 @@ function probe_events(structure::Structure, act::Activation{Float64})
     Events(rows)
 end
 
-# The handler return law (§5.2, §9.3): a key is present iff the store exists on
-# the component and the handler updates it. Key set first — an unknown key, or a
-# key naming a store the component does not declare, names the stores that
-# exist. Then per key: `x` complete (the flat buffer is written back wholesale),
-# `m` a names-subset with matching types (per-field stores merge naturally).
-#
-# The key loops collect under one barrier per handler (§13.1): a handler naming
-# three stores it does not own names all three.
+# Design: §5.2, §9.3, §13.1.
+"""Check a handler's return against the component's stores, throwing every violation."""
 function _check_handler(path, name, returned, decl::Decls, @nospecialize(comp))
     what = "handler"        # the event rides beside it, and the renderer composes the two
     returned isa NamedTuple ||
@@ -1332,9 +1140,8 @@ function _check_handler(path, name, returned, decl::Decls, @nospecialize(comp))
         key in stores ||
             push!(diags, HandlerReturnKey(path = path, event = name, key = key, stores = stores))
     end
-    # Per key, but only for a store the component actually declares: the key set
-    # is the outer fact, and holding a write to `x` against an empty state would
-    # report the same omission twice in different words.
+    # Only for a declared store, or the key check's omission is reported twice
+    # in different words.
     haskey(returned, :x) && :x in stores &&
         append!(diags, _check_state_write(path, "$what `x`", returned.x, decl.x, Float64;
                                           event = name))
@@ -1372,23 +1179,13 @@ function _check_handler(path, name, returned, decl::Decls, @nospecialize(comp))
     nothing
 end
 
-# --- 7. entry compilation, per deployment ---------------------------------------
-# What moves behind deployment binding: `Δt`, `D₀` and `Φ₀` are entry data (§9.7),
-# so the executor cannot exist until `Δt_base` does. Each call materializes its
-# own stores and buffers — the `Build` stays immutable and backs many
-# `Model`s (§9.2). No user stage runs here: every check already ran at the
-# probe, and what compiles is the checked shape.
+# --- 7. entry compilation, per deployment (§9.2, §9.7) ------------------------
 
-"""
-The declared defaults, established into the three state homes (§7.3, §8.2):
-`x` into the flat buffer by the declaration walk, `s` and `m` into the
-component stores they were allocated for. The stores' *types* are fixed by
-their allocation; this only ever writes values into them.
-
-Construction and `init!` share this one path, which is what makes an
-application "fresh run from the `*_init` defaults, with these overrides"
-(D-063) rather than an overlay on whatever the last trajectory left behind.
-"""
+# Design: §7.3, §8.2, D-063.
+# Construction and `init!` share this one path. The compiled entries hold these
+# `Ref`s, so it writes into each and never replaces one; a store's type stays
+# its allocation's.
+"""Write the declared defaults into `xbuf` and the allocated `sstores` and `mstores`."""
 function establish_defaults!(xbuf::Vector{T}, sstores::Vector, mstores::Vector,
                              components::Vector{ComponentEntry}, decls::Vector{Decls}) where {T}
     offset = 0
@@ -1405,20 +1202,10 @@ function establish_defaults!(xbuf::Vector{T}, sstores::Vector, mstores::Vector,
     nothing
 end
 
-"""
-One executor (§9.7, glossary): the compiled execution form of the schedule over
-its own buffers, at one scalar — the entries' concretely-typed tuples closed
-into the phase bodies, beside the store set they read and write.
-
-Buffers are never cached, because every buffer set has exactly one owner
-(§9.2): a `Model` owns its executor, and every service invocation
-instantiates its own from the same cached layouts.
-
-The stepper, the arrival buffers, `chunk_size` and the localized-event key are
-the executor's too (§12.6, D-256): it is the one thing that writes them. The
-stepper's type is the parameter `M` because `stepper.jl` is included after this
-file, which a call tolerates and a field type would not.
-"""
+# Design: §9.2, §9.7, §12.6, D-256.
+# The stepper's type is the parameter `M` because `stepper.jl` is included after
+# this file, which a call tolerates and a field type would not.
+"""One executor, the compiled schedule over its own buffers at one scalar."""
 struct Executor{T,S,B,CL,EV,M}
     act::Activation{T}     # the layout and probe products it was materialized from
     table::S               # the signal table: cells and root inputs
@@ -1438,19 +1225,10 @@ struct Executor{T,S,B,CL,EV,M}
     has_localized::Bool    # any localized event compiled in: the frame loop's fast-path key
 end
 
-"""
-The refusal every product compiled *against one activation* owes the executor
-it is handed. A reader's `xbuf` offsets and store types and a plan's cell
-addresses and converters are one activation's (§9.4), so running one against
-another's buffer set would read and write the wrong slot in silence rather than
-fail. The scalar rides in each product's own type and the executor carries it
-too, so the pairing is dispatch — the fallback method, never a runtime test on
-the hot path.
-
-It carries no kind name, because it names no user-facing failure: §14.4 makes
-the pairing a framework invariant the services uphold, neither plans nor
-readers being user values, so reaching here is an internal assertion firing.
-"""
+# Design: §9.4, §14.4.
+# A mismatched pairing reaches this fallback method by dispatch, never by a
+# runtime test on the hot path.
+"""Throw for a product compiled at `T` and handed an executor running at `S`."""
 @noinline _activation_mismatch(what::String, ::Type{T}, ::Type{S}) where {T,S} =
     throw(InternalInvariant(
         "this $what was compiled at $T and the executor " *
@@ -1464,23 +1242,17 @@ initial_blocks(sizes::Vector{Pair{DataType,Int}}) =
     NamedTuple{tuple((_cell_key(L) for (L, _) in sizes)...)}(
         tuple((L <: Enum ? fill(first(instances(L)), n) : zeros(L, n) for (L, n) in sizes)...))
 
-# `algorithm` takes no default: it is trajectory-determining (§12.7), so a
-# scratch executor silently built on `RK4()` against a `Heun()` deployment would
-# give a wrong answer with no diagnostic. Every caller passes the deployment's
-# token, which `bind_stepper` (stepper.jl) binds over this buffer set.
-# `schedule` is the deployment's `Schedule`, untyped here because `deployment.jl` is
-# included after this file; the per-component gates are derived from its rows
-# by `_gates` there (§9.2, D-261).
+# Design: §9.2, §12.7, D-261.
+# `algorithm` takes no default, or a scratch executor built on `RK4()` against a
+# `Heun()` deployment would answer wrong with no diagnostic.
+# `schedule` is untyped because `deployment.jl` is included after this file.
 function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 16,
                  algorithm) where {T}
     structure, outputs, decls, layout = build.structure, build.outputs, act.decls, act.layout
     components = structure.components
     D_c, Φ_c, Δt_c = _gates(schedule, structure)
 
-    # Three homes for state, and no store mirrors another (§5.2): the flat
-    # buffer for continuous `x`, one store per discrete `s`, one per mode set.
-    # A store's *type* is shared by every instance of a component type, so
-    # instances still compile to one body; only the reference varies.
+    # Three homes for state, and no store mirrors another (§5.2).
     sstores = Any[entry.tier === DISCRETE && decl.s !== nothing ? Ref(decl.s) : nothing
                   for (decl, entry) in zip(decls, components)]
     mstores = _mstores(structure)
@@ -1498,9 +1270,7 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
 
     addr_group(path, names) =
         NamedTuple{tuple(names...)}(tuple((layout.addr[(path, n)] for n in names)...))
-    # What an entry gathers or writes on one side: a bare side's one address, read
-    # and written as the value itself, or a named side's group (§5.2, D-437). The
-    # declared shape decides, never the names.
+    # A bare side's one address, or a named side's group (§5.2, D-437).
     entry_addrs(decl, path, names) =
         is_bare(decl.outs) && !isempty(names) ? layout.addr[(path, only(names))] :
                                                 addr_group(path, names)
@@ -1510,8 +1280,7 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
         is_bare(decl.ins) ? input_addr(ci, default_name(u_types)) :
         NamedTuple{tuple(faces...)}(tuple((input_addr(ci, face) for face in faces)...))
 
-    # The probe's products seed the table, and a frozen component's pinned cells
-    # keep the seed until `init!` or a service writes them (§9.3, §9.4, D-481).
+    # The probe's products seed the table (§9.3, §9.4, D-481).
     for (ci, entry) in enumerate(components)
         isempty(act.products[ci]) ||
             scatter_group!(table, addr_group(entry.path, keys(act.products[ci])),
@@ -1547,8 +1316,7 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
         (has_stage(y_feedthrough, comp) && !frozen(ci)) || continue
         stage1_names = outputs.components[ci].stage1
         bundle_fields = bundle_names(y_feedthrough, comp, entry.tier, tuple(stage1_names...))
-        # The stage gathers its unmarked faces alone; a bundle without `u`
-        # gathers none (§5.2, §8.2).
+        # The stage gathers its unmarked faces alone (§5.2, §8.2).
         received = feedthrough_faces(comp, entry.tier)
         push!(stage2_entries, StageEntry{typeof(decl.x),bundle_fields}(
             y_feedthrough, comp, :u in bundle_fields ? in_group(ci, decl, received) : NamedTuple(),
@@ -1558,9 +1326,7 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
         push!(stage2_gates, gate(ci))
     end
 
-    # The update law, one block per tier: `x_deriv` into the flat
-    # derivative buffer, `s_update` into the component's own store. Both
-    # read the complete fresh table.
+    # The update law, one block per tier.
     for (ci, entry) in enumerate(components)
         comp, path, decl, tier = entry.instance, entry.path, decls[ci], entry.tier
         (state_decls(decl, tier) === nothing || frozen(ci)) && continue
@@ -1581,13 +1347,9 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
         end
     end
 
-    # The event system compiles at the nominal activation only: guards and
-    # handlers are outside every other activation's executable set (§9.4,
-    # D-052), so the event phase there is the bare sweep. Entries carry a global
-    # index into the register vectors, in executor component order then
-    # declaration order within a component (§10.6), and each carries the policy
-    # its component's `Events` row fixes into the compiled mask — which is what
-    # the frame loop's trigger check reads (§10.4).
+    # Events compile at the nominal activation only (§9.4, D-052). The global
+    # index runs in component order, then declaration order (§10.6). Each
+    # entry's policy feeds the frame loop's trigger mask (§10.4).
     event_entries, event_owner = Any[], Int[]
     event_names = Tuple{String,Symbol}[]
     event_localized = Bool[]
@@ -1615,9 +1377,7 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
         end
     end
 
-    # Projection runs at every activation — it is continuous machinery, inside
-    # every executable set — between the integrate's state write and its decode
-    # (§5.3).
+    # Projection runs at every activation (§5.3).
     projection_entries = Any[ProjectEntry{typeof(decls[ci].x)}(entry.instance, x_offs[ci], clock,
                                                                entry.path, ci)
                              for (ci, entry) in enumerate(components)
@@ -1625,8 +1385,7 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
                                 has_stage(x_projection, entry.instance)]
 
     body(entries, gates) = chunked_body(entries, gates, table, xbuf, ẋbuf, cursor; chunk_size)
-    # Beside the four blocks ride the per-event and per-projection callables,
-    # keyed by the roster (§9.7): (path, event name) and path.
+    # The per-event and per-projection callables, keyed by the roster (§9.7).
     event_bodies = Dict{Tuple{String,Symbol},NamedTuple}(
         event_names[i] => _event_bodies(event_entries[i], table, xbuf, cursor)
         for i in eachindex(event_entries))
@@ -1641,27 +1400,19 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
 
     event_set = EventSet(event_entries, projection_entries, event_owner, event_names,
                          event_localized, length(components); chunk_size)
-    # The seam's backend and the arrival pair are this buffer set's, so they are
-    # built here rather than by the caller (§12.6, D-256).
+    # The stepper and the arrival pair are this buffer set's (§12.6, D-256).
     Executor(act, table, xbuf, ẋbuf, sstores, mstores, clock, bodies, event_set, cursor,
              chunk_size, bind_stepper(algorithm, T, n_x), zeros(T, n_x), zeros(T, n_x),
              any(event_localized))
 end
 
-# A probed input value: the producer's product, or the synthesized value of the
-# root input the obligation chain ends at. Stage-2 probing runs in topological
-# order, so upstream products exist by construction.
-#
-# The entry is a *bound*, read permissively (D-263): an unpinned entry is tolerant
-# of both lawful arrivals, a `Pinned` entry demands a frozen one. The value
-# passed on is the producer's, unembedded — the consumer gathers the producer's
-# cell at runtime, so the cell's type is what its bundle carries.
-#
-# Both wire clauses were decided in the structure step (D-236). The products
-# `_embed_ports` hands down carry exactly the producer's declared type at `T`,
-# and a root input's cell is admitted by every entry by the meet, so a refusal
-# here is a framework bug rather than a model error — hence the fence, not a
-# diagnostic.
+# Design: D-236, D-263.
+# The value passed on is the producer's, unembedded, since the consumer gathers
+# the producer's cell at runtime.
+"""
+The probed value at `face` of component `ci`, the producer's product or the
+synthesized value of the root input it ends at.
+"""
 function _probe_input(structure::Structure, layout::Layout, products, ci, face, entry_type,
                       ::Type{T}) where {T}
     entry = structure.components[ci]
@@ -1678,11 +1429,10 @@ function _probe_input(structure::Structure, layout::Layout, products, ci, face, 
     value
 end
 
-# §7.1: `Ẋ` has exactly `X`'s shape at the activation scalar. Checked
-# structurally here so the runtime `flatten!` into the derivative block is safe.
+# Design: §7.1.
+"""Check `ẋ` against the shape of `x` at `T`, returning its violations."""
 function _check_derivative(path, ẋ, x, ::Type{T}) where {T}
-    # The declared shape picks the law: a bare state's derivative is one value,
-    # and its failure names the field by the letter (D-438).
+    # A bare state's failure names the field by the letter (D-438).
     is_bare(x) &&
         return _accepts(typeof(x), typeof(ẋ), T) ? Diagnostic[] :
                Diagnostic[ConformanceFailure(path = path, what = "x_deriv",
@@ -1713,11 +1463,10 @@ function _check_derivative(path, ẋ, x, ::Type{T}) where {T}
     diags
 end
 
-# §7.3, §9.5: a discrete store is overwritten wholesale with what `s_update`
-# returns, so the successor must hold the store's fields, at the store's own
-# types exactly and in any order (D-151). The discrete world is pinned — no
-# walk, no embedding — which makes the store assignment type-stable and the ban
-# on arithmetic over stores enforceable by construction.
+# Design: §7.3, §9.5, D-151.
+# Types match exactly, with no walk and no embedding, which keeps the store
+# assignment type-stable.
+"""Check the successor `s⁺` against the store `s`, returning its violations."""
 function _check_update(path, s⁺, s)
     # A bare store's failure names the field by the letter (D-438).
     is_bare(s) &&
