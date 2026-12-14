@@ -756,8 +756,8 @@ changes only when that component's events fire.
 
 A periodic discrete component has these facets.
 
-- Discrete state `s`, one leaf or a NamedTuple of leaves, each isbits or a
-  `Symbol` ([§7.3][s7-3], [D-231][d-231], [D-438][d-438]).
+- Discrete state `s`, one leaf or a NamedTuple of leaves, each isbits
+  ([§7.3][s7-3], [D-231][d-231], [D-438][d-438], [D-518][d-518]).
 - Update $s^{+} = g(s, u, t)$ at a declared rate.
 - Two output stages, with [feedthrough](#g-feedthrough) (an instantaneous
   input→output dependence) applying at update instants. A proportional path is
@@ -892,8 +892,8 @@ function-valued signals for environment access.
 
 ### 4.1 Immutable value semantics
 
-**[Ports](#g-port) exchange immutable values** ([D-004][d-004]). The values are typically isbits structs
-(floats, `SVector`s, enums, nested immutables). The framework owns a [signal table](#g-signal-table),
+**[Ports](#g-port) exchange immutable values** ([D-004][d-004]). The values are numbers, enums,
+and structs and static arrays of these. The framework owns a [signal table](#g-signal-table),
 with one concretely typed [cell](#g-cell) per output port in the flattened model. A
 producer's output [stage function](#g-stage-function) (`y_state`/`y_feedthrough`, the two output
 stages a primitive may define, on either [tier](#g-tier), continuous or discrete) returns a
@@ -911,17 +911,22 @@ These names are binding throughout this document.
   [periphery](#g-periphery) (everything outside the loop that exchanges data
   with it) rather than by a producer ([§11.3][s11-3]).
 
-Stated precisely, **the signal requirement is immutability plus frozen
-references** ([D-344][d-344]). [Signals](#g-signal) (the values that cells
-hold) may reference bulk data ([§4.4][s4-4]) provided that data is read-only
-for the duration of the run
-([D-231][d-231], [D-344][d-344]). `isbits` is the common case, not the rule.
+Stated precisely, **the signal requirement is that every leaf of a
+[signal](#g-signal) is isbits** ([D-518][d-518]). A signal is the value a cell holds.
+Its leaves are numbers, `Bool`s and enums, and a struct, tuple or static
+array of these is isbits too. A type that is not isbits holds a reference
+or has no fixed layout, and a port refuses it ([§4.3][s4-3]). Bulk data that a
+consumer queries lives on the component instance instead ([§4.4][s4-4],
+[§7.3][s7-3]).
 
-The signal requirement has four consequences.
+The signal requirement has five consequences.
 
 - There is no aliasing, ever. Nothing can be mutated under a consumer's feet.
 - Concurrent reads from devices and logging tasks are safe by construction.
-- Isbits payloads allocate nothing, because NamedTuples of isbits are isbits.
+- A payload allocates nothing, because a NamedTuple of isbits values is
+  isbits.
+- Every signal can be recorded by value, in a trace, a checkpoint or a log,
+  and a root input of any legal type can be traced.
 - Each cell has a definite freshness, tied to its producer's position in the
   [execution order](#g-execution-order), the order in which the stage
   functions run ([D-004][d-004], [D-363][d-363]).
@@ -1002,8 +1007,9 @@ are rejected ([D-036][d-036], [D-363][d-363]). A bare contract's return is one
 cell, never a splat ([D-437][d-437]).
 
 A port value's leaves are what the [leaf walk](#g-leaf-walk) (the framework's derivation of
-per-activation types) reaches through `Real`s, static arrays and isbits structs
-([D-237][d-237]). **A static array is a struct to the walk** ([D-507][d-507]). An `SArray` is
+per-activation types) reaches through structs, tuples and static arrays.
+**The walk has two kinds of leaf, an isbits `Real` and an enum** ([D-518][d-518]).
+**A static array is a struct to the walk** ([D-507][d-507]). An `SArray` is
 one tuple of its elements, so its leaves are its elements in index order. An
 enum is one leaf, pinned ([§8.2][s8-2], [D-316][d-316]). `StopFlag` is the one enum
 with a framework meaning. An output port of that type is a
@@ -1022,25 +1028,27 @@ leaf for leaf, whatever the struct's constructor would refuse or project. A
 therefore runs where an author calls it, in a stage, a handler or a `convert`,
 and never on a read ([§7.1][s7-1]).
 
-**The walk stops at an immutable type that is not isbits and treats it as one
-[opaque leaf](#g-opaque-leaf)** ([D-237][d-237]). The table stores an opaque leaf whole,
-references included. A [field handle](#g-field-handle) (an immutable query
-object a consumer evaluates at arguments of its own choosing, [§4.4][s4-4]) is
-such a leaf. **A function type is one opaque leaf too, whatever it captures**
-([D-507][d-507]). A closure that captures a number is isbits, and the walk still does
-not open it. **A `Symbol` is an opaque leaf too** ([§7.3][s7-3],
-[D-243][d-243]). So a `Symbol` mode publishes like any other. **An immutable
-`Real` that is not isbits is an opaque leaf, and no real leaf** ([D-513][d-513]).
-`BigFloat` and `Rational{BigInt}` are such types. Each is an immutable value
-over heap data, as a handle is. A real leaf is isbits as a result. **A mutable
-type the walk meets in a port value is refused, and so is an opaque leaf
-surfacing as a root input** ([§4.4][s4-4], [D-237][d-237]). A
-[root input](#g-root-input) is a source cell the periphery feeds. A static
-array takes these rules as any struct does. An `MVector` is a mutable type.
-StaticArrays' `SizedVector` over a `Vector` is immutable and holds one, so it
-is an opaque leaf, stored whole by reference. The bound on its storage keeps
-its scalar from walking, so a continuous entry of it is declared `Pinned`
-([§8.2][s8-2]).
+**Placement refuses a port type that is not isbits, and names the cause**
+([D-518][d-518]). The refusal gives the first position inside the port value where
+the walk meets the cause, and the remedy for it ([Appendix C][sC]). The
+causes are these.
+
+- A mutable type, such as a `Vector`, a `String` or an `MVector`. A query
+  object that holds a bulk-data array, such as a terrain grid, is refused at
+  that array, and the grid belongs on the component instance ([§4.4][s4-4]).
+  StaticArrays' `SizedVector` over a `Vector` is refused at its storage,
+  where an `SVector` is not.
+- A `Symbol`. An enum is the label that replaces it.
+- A `Real` that is not isbits, such as `BigFloat` or `Rational{BigInt}`.
+  Each is an immutable value over heap data.
+- A field whose type is not concrete, such as `Union{Nothing,Float64}`. A
+  flag beside the value, or a `NaN`, carries the absence.
+- A primitive type that is neither a `Real` nor an enum, as above.
+
+**A port type that subtypes `Function` is refused too, an isbits closure
+included** ([D-518][d-518]). A callable struct that does not subtype `Function` is an
+ordinary struct to the walk, so its parameters are leaves. A static array
+takes these rules as any struct does.
 
 #### Granularity, read side
 
@@ -1112,28 +1120,34 @@ with its cell.
   [stage functions](#g-stage-function) (`y_state`/`y_feedthrough`) they call query
   functions on it, such as the illustrative `airdata(field, pos, vel)` and
   `ray_intersect(field, p, u)`.
-- Parametric environment models are isbits. Examples are the International
-  Standard Atmosphere (ISA), uniform wind and horizontal terrain. Bulk-data
-  environment models use the handle pattern. The handle is an immutable struct
-  combining isbits parameters with references to bulk data loaded at build
-  time and frozen. Such bulk data includes heightmaps, wind grids and the geoid
-  undulation grid (the height of mean sea level above the ellipsoid that
-  approximates the Earth's shape).
-- Bulk data reaches a [signal](#g-signal) (the value a cell holds) only
-  through a component that emits its handle, never through a
-  [root input](#g-root-input) (a source cell the
-  periphery feeds, [D-237][d-237], [D-364][d-364]). The emitter loads the data when the model
-  is built and freezes it there. A root input instead comes from outside the
-  model and is recorded with the run by value. A bulk-data handle can be
-  neither recorded faithfully that way nor kept frozen in a writer's hands.
-  An isbits handle, such as a parametric atmosphere, may be a root input like
-  any other value. Lookup tables and other instance data are not signals, and
+- **A field handle is isbits, as every [signal](#g-signal) is** ([D-518][d-518]). A
+  signal is the value a cell holds. Parametric environment models are such
+  handles. Examples are the International Standard Atmosphere (ISA), uniform
+  wind and horizontal terrain. The walk opens a handle as it opens any
+  struct, so its numbers follow the scalar of each
+  [activation](#g-activation) (the build's typed products at one scalar
+  type), and a linearization sees their effect.
+- **Bulk data lives on the instance of each component that queries it, and
+  never in a signal** ([D-518][d-518]). Such bulk data includes heightmaps, wind grids
+  and the geoid undulation grid (the height of mean sea level above the
+  ellipsoid that approximates the Earth's shape). The function that builds
+  the component tree loads it once and hands the one object to each
+  consumer. Several instances then hold it by reference, and nothing is
+  copied. Lookup tables and other instance data are not signals either, and
   [§7.2][s7-2] and [§7.3][s7-3] state where they live.
-- **A field object must hold no mutable cache**, such as a memoizing
-  interpolator or a lazy loader ([§4.1][s4-1], [D-344][d-344]). Concurrent
-  consumers, devices among them, would race on it. The remedy is to restructure
-  the interpolant to be pure. The rule is the author's, because the build does
-  not look inside a field handle ([D-237][d-237]).
+- A part of a bulk field that varies during the run, such as a storm's
+  position over a forecast wind grid, travels as an isbits signal. The
+  consumer joins it with the grid it holds, inside its own stage.
+- Instance data is frozen for the run ([§7.3][s7-3], [D-518][d-518]). A memoizing
+  interpolator or a lazy loader inside it is a write, and concurrent
+  consumers, devices among them, would race on it. The remedy is to
+  restructure the interpolant to be pure.
+- A bulk field whose own data evolves, such as soil that deforms under a
+  wheel or a map that a sensor builds, is a
+  [guarded addition](#g-guarded-addition) (a capability the design admits
+  but does not build, [§7.3][s7-3], [D-518][d-518]). Until it is built, the field and its consumer are one
+  component, or the field publishes a small fixed patch around a point the
+  consumer sends.
 
 Each field-emitting component also exposes a
 [value-level constructor](#g-value-level-constructor) (a plain public function
@@ -1780,7 +1794,8 @@ as authoring guidance, with no check behind it ([§14.2][s14-2], [D-414][d-414])
 The sketch below shows such routing in an illustrative aircraft. Its root `Aircraft` holds a
 systems assembly `Systems`, which holds the landing gear `Ldg`, whose three legs
 are `left`, `right` and `nose`. The root's input `trn` is a terrain [field handle](#g-field-handle)
-(an immutable query object its consumers evaluate, [§4.4][s4-4]). `Aircraft` hands its
+(an isbits query object its consumers evaluate, such as a sloped plane,
+[§4.4][s4-4]). `Aircraft` hands its
 `trn` input to `systems`, `Systems` hands it to `ldg`, and `Ldg` fans it out to
 its three legs. The fan-out is declared at the level where the paths diverge.
 
@@ -1824,13 +1839,6 @@ activation. A discrete consumer takes the bound law alone, so a continuous
 producer feeding a discrete consumer is unconditionally legal. The discrete
 tier never runs at another scalar, so no partials can reach it
 ([D-295][d-295], [D-263][d-263]).
-
-An [opaque leaf](#g-opaque-leaf) ([§4.3][s4-3]), a handle stored whole, passes the walk clause
-as its producer's [cell](#g-cell) (the signal-table entry holding its output),
-and the consumer's own arithmetic promotes what it reads ([D-264][d-264]). A
-discrete producer of a handle is admitted the same way. A component that
-re-emits a frozen handle pins that output too, so a handle's pin is a property
-of its chain ([D-264][d-264], [D-321][d-321]).
 
 #### Connections per port
 
@@ -2453,8 +2461,8 @@ what that asks of an interpolation package.
 
 Two homes sit outside the continuous [buffer](#g-buffer) (the framework-owned contiguous
 vector backing all continuous state), and the rules they obey are opposites.
-Discrete state and modes are state in the full sense. They are isbits or
-`Symbol` values, field by field under a `NamedTuple` or whole as a
+Discrete state and modes are state in the full sense. They are isbits
+values, field by field under a `NamedTuple` or whole as a
 [bare store](#g-bare-store) (a store declared as one leaf, the field `s` or `m`).
 The framework owns them, and a checkpoint copies
 them wholesale. A [workspace](#g-workspace) is mutable scratch, deliberately not state at all,
@@ -2473,30 +2481,37 @@ An `s` or `m` store keeps the same immutable-value discipline as the
 store as a cell ([D-302][d-302]). The `s` and `m` stores never touch the buffer, and no
 arithmetic is ever done on them ([D-304][d-304]).
 
-**Every field of an `s` or `m` store value is isbits or a `Symbol`** ([D-231][d-231]). A
+**Every field of an `s` or `m` store value is isbits** ([D-231][d-231], [D-518][d-518]). A
 bare store is one such value, held to the same rule whole ([D-438][d-438]). An
 isbits value is immutable and holds no references, transitively. Enums,
 integers, `Bool`s, `SArray`s and nested isbits structs all qualify. A `String`,
-an array, or a struct holding either does not qualify.
+a `Symbol`, an array, or a struct holding one does not qualify.
 
-A `Symbol` is admitted as the idiomatic label. It is interned, immutable and
-never freed, so it copies as a pointer to permanent data and serializes as its
-name. The table admits it on the same grounds, as an [opaque leaf](#g-opaque-leaf) (a non-isbits
-immutable the leaf walk stores whole) ([§4.3][s4-3]). A struct nesting a `Symbol` does not
-qualify ([D-304][d-304]).
+A mode's label is an enum. Stores and [signals](#g-signal) (the values that
+cells hold) follow one rule ([§4.1][s4-1]), so a mode that a component returns
+from `y_state` publishes like any other value ([§11.2][s11-2]).
 
 The rule rests on what state is. State is what changes between [ticks](#g-tick) (the
 instants a discrete component runs). Bulk data and text do not, and their home
-is the [component](#g-component) instance. **The frozen-reference latitude stays with [signals](#g-signal)**
-(the values that cells hold) ([§4.1][s4-1], [D-231][d-231], [D-344][d-344]). It
-exists for field handles ([§4.4][s4-4]), and no store needs it.
+is the [component](#g-component) instance. **A component instance is frozen for the run**
+([D-518][d-518]). No stage, device or other component writes the data an instance
+holds. A memoizing cache or a lazy loader inside it counts as a write.
+Several instances may hold one object, which the function that builds the
+component tree loads once and passes down ([§4.4][s4-4]). The build does not look
+inside an instance, so the rule is a contract and not a check, as a
+workspace's rules are.
+
 Isbits is what makes the rest of this section literal. Copying an `s` or `m` store
 copies bits. So checkpoint and [replay](#g-replay) (the ordinary loop re-driven from the
 trace) of the entire discrete side is "copy the store values", and a stored
 value has one fixed layout per component.
 
 Double-buffered mutable state is a possible future extension only, deferred
-([D-013][d-013], [D-306][d-306]).
+([D-013][d-013], [D-306][d-306]). **A bulk field whose own data evolves is a
+[guarded addition](#g-guarded-addition) on that extension** ([D-518][d-518]). A guarded
+addition is a capability the design admits but does not build. One component
+would own such a field and publish it to its consumers by double buffer
+([§4.4][s4-4]).
 
 #### Workspace
 
@@ -3070,9 +3085,9 @@ admits three pieces of framework vocabulary. One is the `Pinned{P}` marker
 below the top of an entry is `IllegalPortType`** ([D-265][d-265]). The second
 is the `NoFeedthrough{P}` marker, which `u_types` alone admits (below). The
 third is a `StopFlag` entry, which
-places nothing and is left alone ([§13.5][s13-5]). A mutable type the walk
-meets in an entry of either contract is `IllegalPortType` too ([§4.3][s4-3],
-[D-237][d-237]). So is an entry that is no type at all, a tuple of types or
+places nothing and is left alone ([§13.5][s13-5]). A type that is not
+isbits, met in an entry of either contract, is `IllegalPortType` too, and so
+is one that subtypes `Function` ([§4.3][s4-3], [D-518][d-518]). So is an entry that is no type at all, a tuple of types or
 a number among them, named or bare ([Appendix C][sC]). A `u_types` or
 `y_types` declared `nothing` is refused the same way, since `nothing` has a
 meaning only on a store's declaration. A contract with no entries is left
@@ -3168,12 +3183,11 @@ entry through the `Freeze` component ([§13.7][s13-7]).
 were, admitting what their declared bound admits. **[Abstract entries](#g-abstract-entry) state
 structural substitutability** ([D-078][d-078], [D-296][d-296]). Several concrete producer types are
 admissible behind one stable face. The field handles ([§4.4][s4-4]) are the
-demonstrated client. A field handle is an immutable query object a consumer
+demonstrated client. A field handle is an isbits query object a consumer
 evaluates at arguments of its own choosing. The entry
-`terrain = AbstractTerrainField` admits any concrete terrain handle. Field
-handles carry no scalar position,
-because they are references rather than numbers. They are still never the tool
-for eltype genericity. That tool is exactly an unpinned entry, a promoting
+`terrain = AbstractTerrainField` admits any concrete terrain handle. A
+handle's numbers follow the scalar, as any struct's do, but an abstract
+bound is still never the tool for eltype genericity. That tool is exactly an unpinned entry, a promoting
 consumer writing `SVector{3, Float64}` rather than an abstract bound.
 
 Inputs are the component's *requirements*. Only against them are the
@@ -3206,17 +3220,6 @@ types have no lifted form, because a bound among their parameters refuses the
 scalar (below). **Such a producer is decided on its declaration alone**
 ([D-506][d-506]). An abstract entry that walks then refuses it, and the diagnostic says
 which side walks.
-
-The walk clause admits an [opaque leaf](#g-opaque-leaf) ([§4.3][s4-3]), a handle stored whole,
-on the same terms as a pinned or walking leaf. An opaque leaf has no scalar
-position to embed through, and the clause does not need one. **A frozen handle
-arriving at an unpinned entry is the producer's cell**, gathered as stored
-([D-264][d-264]). The consumer's own arithmetic promotes whatever it reads
-from it ([D-264][d-264]). A discrete producer of a handle, which pins
-wholesale, is admitted the same way. **The identity rule for an opaque leaf
-governs a store, never a wire** ([§9.5][s9-5], [D-264][d-264]). That rule
-accepts an opaque leaf into a store by identity alone, and the leaf embeds
-nothing.
 
 A violation of the walk clause is `WalkingFaceAtFrozenEntry`, naming both
 endpoints, the leaf and both declared leaf types ([Appendix C][sC]). The
@@ -3289,15 +3292,9 @@ child in a test rig. The [component test rig](#g-component-test-rig) (a one-chil
 exporting its child's whole input face set, [§13.7][s13-7]) is the idiom for that
 case. It satisfies the entry with a stub child *inside* the rig ([D-120][d-120]).
 
-A root input whose type is an opaque leaf, a non-isbits immutable stored whole
-([§4.3][s4-3]), is `IllegalPortType` ([D-237][d-237]). It has no synthesis
-through `probe_value` ([§9.3][s9-3]) and no producer. It would also be a
-second way for bulk data to enter a model, beside the field-emitting
-component ([§4.4][s4-4], [D-008][d-008]). And a trace could neither record it
-faithfully nor keep its data frozen ([D-364][d-364]). **A `Real` that is an
-opaque leaf is refused at a root input with the rest** ([D-513][d-513]). Its `zero`
-would give it a probe value, and its writer could still change the heap data
-under a value the trace holds.
+A root input of any legal port type is admitted, since every port type is
+isbits ([§4.3][s4-3], [D-518][d-518]). A trace records it by value, and `probe_value`
+gives it a synthesis ([§9.3][s9-3]).
 
 Under fan-out the root-input type is the unique concrete declaration among its
 consumers, and abstract co-consumers are checked against it ([D-236][d-236]).
@@ -3410,26 +3407,23 @@ leaf and legible on the page. The leaf forms read as follows.
   `ForwardDiff.value` inside the stage ([D-286][d-286]). The stop-gradient is
   then stated in the contract instead of buried mid-expression. The marker
   sits at the top of the entry and nowhere below it ([D-265][d-265]).
-- `Int`/`Bool`/enum leaves and reference-typed fields pin ([D-079][d-079]).
-  The grid of a bulk-data handle ([§4.4][s4-4]) is frozen build-time data,
-  never activation-dependent. The walk never reaches it, because references
-  are fields and the walk substitutes type parameters alone. A handle
-  carrying a scalar *parameter* walks like any type, and one built from
-  build-time data is declared `Pinned` ([D-237][d-237], [D-263][d-263]).
-- A mutable type's parameters pin by rule ([D-263][d-263]). No stage can
-  produce a `Vector{Dual}` inside a handle without copying the grid at every
-  evaluation, so there is no choice for a marker to record.
+- `Int`/`Bool`/enum leaves pin ([D-079][d-079]).
+- A mutable type's parameters pin by rule ([D-263][d-263]).
 
-**A handle keeps its bulk at `Float64` and its activation-dependent part in
-the parameter** ([D-263][d-263]). The rule reads off the shape. References are
-fields, so a grid typed `Matrix{Float64}` stays frozen at every activation,
-and a pose typed `T` follows the scalar. The `DeckField` sketch has both.
+The grid of a bulk field is instance data, so no activation retypes it
+([§4.4][s4-4], [§7.3][s7-3], [D-518][d-518]). Its activation-dependent part travels as an isbits
+signal, which walks as any struct does. The sketch splits a moving ship
+deck that way. The signal `DeckState` carries the deck's heave and pitch,
+which follow the scalar. A landing-gear component `Gear` holds the deck's
+geometry as loaded.
 
 ```julia
-struct DeckField{T}
-    heave::T                 # pose: follows the activation scalar
+struct DeckState{T}          # a signal: follows the activation scalar
+    heave::T
     pitch::T
-    grid::Matrix{Float64}    # geometry: frozen build-time data, never re-typed
+end
+struct Gear{G} <: AbstractComponent
+    deck_grid::G             # instance data: frozen build-time geometry
 end
 ```
 
@@ -3439,10 +3433,9 @@ pose's partials and the interpolant's slope, while the grid is read as it was
 loaded. A `Matrix{T}` grid would give the same numbers at the cost of a copy
 per evaluation.
 
-The producer pins the handle when it is built from build-time data alone, as
-for a static terrain. It leaves the handle walking when its parameters come
-from state, as for a moving ship deck, whose heave and pitch are continuous
-state. A field that must never follow the scalar is typed concretely in its
+A producer pins a field handle when it builds the handle from build-time
+data alone, as for a static sloped terrain. It leaves the handle walking
+when its numbers come from state, as the deck's heave and pitch do. A field that must never follow the scalar is typed concretely in its
 struct, `b::Float64` beside `a::T`, which freezes it for every user of the
 type. The marker pins a whole leaf, and a pin on one parameter of one
 declaration is not offered ([D-265][d-265]). The rule "every `Float64`
@@ -3454,9 +3447,8 @@ terrain and a moving deck through one consumer.
 A bound among a type's parameters can keep the type from following the
 scalar. The illustrative handle `Table{T, A<:AbstractVector{T}}` is a lookup
 table whose storage type `A` is bounded by its scalar `T`. Declared
-`Table{Float64, Vector{Float64}}`, it would walk to a `Table` of the
-activation's scalar over a `Vector{Float64}`, which the bound forbids.
-StaticArrays' `SizedVector` over a `Vector` is bounded the same way ([§4.3][s4-3]). A
+`Table{Float64, SVector{8, Float64}}`, it would walk to a `Table` of the
+activation's scalar over an `SVector{8, Float64}`, which the bound forbids. A
 struct whose scalar parameter is bounded by `AbstractFloat` cannot walk
 either, since the scalar of a `Dual` activation is a `Real` and no
 `AbstractFloat`. **A walked entry whose type parameters cannot follow the
@@ -3528,8 +3520,7 @@ carries the didactic hint ("if this leaf participates in differentiation, remove
 its `Pinned`"), because an observed `Dual` at a pinned leaf has exactly one honest
 cause. A didactic diagnostic is one that states its fix ([§13.2][s13-2]). The second
 bug fails at the same activation. It fails inside the stage where the frozen
-internals meet a `Dual`, or at the identity comparison on an opaque leaf built
-from build-time data ([§9.5][s9-5]).
+internals meet a `Dual` ([§9.5][s9-5]).
 
 Both lurks are contained by policy rather than machinery. The test suite
 builds a `Dual` activation of every component ([D-280][d-280]). That is the
@@ -3563,7 +3554,7 @@ show. In the second, `q` is an attitude-quaternion field.
   scalar or `SArray`; split it into fields, structure comes from the component
   tree ([§7.1][s7-1])";
 - "`s_init` field `label::String` is not a store value — store values are
-  isbits or `Symbol`s; text and bulk data belong on the component instance
+  isbits; a label is an enum, and text and bulk data belong on the component instance
   ([§7.3][s7-3])".
 
 A bare store is held to the same vocabulary as one leaf, and its message
@@ -3607,7 +3598,7 @@ store in and returns the same store out, so there is nothing to select.
 #### Field handles: the value-level constructor
 
 A field-emitting component publishes a [field handle](#g-field-handle) (an
-immutable query object a consumer evaluates at arguments of its own choosing,
+isbits query object a consumer evaluates at arguments of its own choosing,
 [§4.4][s4-4]). **Every field-emitting component must expose the map
 (component, input values) → handle as a plain, pure, public function**, its [value-level constructor](#g-value-level-constructor)
 ([D-139][d-139]). Take `SimpleAtmosphere`, an illustrative parametric
@@ -3628,10 +3619,10 @@ drift that [§5.3][s5-3] exists to kill. The value-level constructor is a
 the component's author can write it. The component composes environment
 sub-models, and anyone else reconstructing the map has re-created that drift.
 
-For bulk-data components the obligation is only that the query math be
-reachable as a plain function ([D-139][d-139], [D-363][d-363]). They own their
-resource loading, so building a handle outside a build may cost a load. That
-cost is acceptable, because condition authoring is design-time code.
+Bulk data travels in no handle, so the obligation does not reach it
+([§4.4][s4-4], [D-518][d-518]). A script that queries the data, as condition math or a
+device may, receives the same object from the function that builds the
+component tree, and calls the same query functions on it.
 
 The sketch below shows the map as a plain function, and the stage that does
 nothing but call it.
@@ -5171,7 +5162,7 @@ read the same way ([§8.2][s8-2], [D-437][d-437]). The closed leaf vocabulary is
 checked on every `x_init`, because the walk in [§8.2][s8-2] rests on it. A
 leaf outside it is `IllegalStateLeaf`. `s_init` pins wholesale and answers to the isbits rule of [§7.3][s7-3] instead.
 **The isbits rule is checked on `s_init` and `m_init` field by field**
-([D-231][d-231]). A field that is neither isbits nor a `Symbol` is
+([D-231][d-231], [D-518][d-518]). A field that is not isbits is
 `IllegalStoreField`.
 
 The bound check is the first type clause, and it applies at nominal faces.
@@ -6295,17 +6286,11 @@ declared: return `zero(…)` of a value at the activation, not `0`".
 
 Under a non-nominal activation (the build's typed products at a given scalar
 type), the two tiers the declaration ([§8.2][s8-2]) distinguishes,
-walking and pinned, are checked differently. An [opaque leaf](#g-opaque-leaf) (a non-isbits
-immutable the leaf walk stores whole) has a rule of its own. **A walking leaf, one
+walking and pinned, are checked differently. **A walking leaf, one
 the author left unpinned, accepts exactly two types**, the activation scalar or
 `Float64` ([D-053][d-053]). The activation scalar is the fast path, the
 straight store. The executor embeds a `Float64` as a zero-partial constant
 (`convert` through the leaf).
-
-**An opaque leaf ([§4.3][s4-3]) embeds nothing into a store**, and it is
-accepted there by identity alone ([D-237][d-237]). At a wire the entry is a
-bound, and a frozen opaque arrival is admitted as the producer's cell
-([§8.2][s8-2], [D-264][d-264]).
 
 Nothing else is accepted. **The check is decided on the type**, not leaf by
 leaf ([D-238][d-238]). The arrival with its `Float64` positions lifted to
@@ -6508,12 +6493,9 @@ index in the type domain, compiles one body per instance. It also grows the
 store type with the model. The choice was measured rather than argued
 ([D-162][d-162], `design/prototypes/cellstore_bench`).
 
-An [opaque leaf](#g-opaque-leaf) ([§4.3][s4-3]), such as a field handle, is stored whole in its
-element type's block, references included. Julia keeps an immutable struct
-with reference fields inline in an array, so its gather and its scatter are
-one load and one store ([D-237][d-237]). A handle is therefore rebuilt per
-evaluation without allocation, as an immutable struct holding existing
-references. It is never a `Ref`, whose mutable box allocates.
+**A real's block starts at zero, and an enum's at the enum's first
+instance** ([D-518][d-518]). No block starts uninitialized, so every cell holds a
+valid value before the build's probe first writes it ([§9.3][s9-3]).
 
 #### Phase bodies, arities and seams
 
@@ -6801,15 +6783,8 @@ The policy sets three budgets.
   one slot per retained boundary and makes no copy. `sizehint!` to the
   retention bound makes regrowth a non-event.
 
-  The allocation claim is about the snapshot's *fields*, not about everything
-  reachable from them. A model carrying [§4.4][s4-4] [field handles](#g-field-handle) (immutable query
-  objects consumers evaluate at their own arguments, such as heightmap terrain
-  or wind grids) has a snapshot type with reference fields. Those fields ride as
-  references to build-time-frozen data, with no copy and no per-boundary
-  garbage. That is what the allocation claim asserts. The claim does not assert
-  that the snapshot is `isbits`. The reference fields add no per-boundary
-  allocation either way. The summarize-or-skip rule ([§11.2][s11-2]) governs what such a
-  field contributes on export.
+  Every cell is isbits ([§4.1][s4-1], [D-518][d-518]), so a snapshot's cells reach no
+  other object.
 
 Two tools serve where garbage is unavoidable. Arena allocation, in the style of
 the Julia package Bumper.jl, serves scoped temporaries. A scheduled
@@ -8492,9 +8467,7 @@ init!(sim, condition; trace = true, log = true, log_every = 1, log_max = 65536)
 ```
 
 **The bound is a count, not a memory budget** ([D-137][d-137], [D-368][d-368]). Snapshots are
-immutable object graphs ([§4.1][s4-1]) with internal sharing. A [field handle](#g-field-handle) (an
-immutable query object consumers evaluate at their own arguments, [§4.4][s4-4]) rides as
-a reference to build-time-frozen data ([§9.8][s9-8]). Byte accounting over snapshots is
+immutable object graphs ([§4.1][s4-1]) with internal sharing. Byte accounting over snapshots is
 therefore fuzzy and platform-dependent. A count is exact. It converts to memory
 through one number the user can measure once, `Base.summarysize` of a single
 snapshot.
@@ -8616,8 +8589,7 @@ instead of performing its own path lookups. A model substitution that breaks a
 binding therefore fails at attach, not with silent garbage on the wire ([D-130][d-130]).
 **Attach refuses such a binding as `PathResolution` where a read's path names
 no component and as `ReadResolution` otherwise, every violation collected**
-([§13.1][s13-1], [§13.3][s13-3], [D-406][d-406]). An exporting logger
-treats field-handle signals specially. It skips or summarizes them.
+([§13.1][s13-1], [§13.3][s13-3], [D-406][d-406]).
 
 An output device's read of the snapshot is inspection ([§13.5][s13-5], [D-083][d-083]). It is
 human-facing, with no effect on run semantics. It is observation of the same
@@ -12941,10 +12913,9 @@ required aggregate input has no physical contributor, and the zero total must be
 spelled as a wire. The rig stub below is the other. The component's value is
 instance data, like junction arity, not an overridable default ([D-143][d-143]). A
 configuration wanting an externally settable source uses a root input ([§11.3][s11-3]),
-which keeps the component from drifting into a back-door input default. A handle
-that references bulk data never surfaces as a root input ([D-237][d-237]); a rig holds
-such a handle through a [constant source](#g-constant-source) (a `Constant`, publishing the value its
-instance holds) instead ([§14.9][s14-9], [D-364][d-364]).
+which keeps the component from drifting into a back-door input default. A
+[constant source](#g-constant-source) (a `Constant`, publishing the value its
+instance holds) holds an isbits `V`, as every port type is ([§4.3][s4-3], [D-518][d-518]).
 
 `Freeze{V}` feeds a walking producer into a pinned entry, which the [walk clause](#g-bound-law)
 ([§6.1][s6-1]) otherwise refuses ([D-266][d-266]).
@@ -13117,10 +13088,12 @@ as of that release, and the two bump rules bind from then. The released page
 is the first reader that a commit to the core cannot keep in step. Until
 then the schema requires each section the format gains, and a reader keeps
 no path for an older file. That release has been made, and the rules bind.
-**The format stands at version 4.0, which gives a tuple a kind marker of
-its own** ([D-512][d-512]). A reader of version 3.0 knows no `tuple` kind. It would
-accept the file and read a tuple as an opaque value, so the bump is major.
-Version 3.0 added `no_feedthrough` to a primitive's input face
+**The format stands at version 5.0, which replaces the `opaque` kind
+marker by `abstract` and `refused` and drops the `symbol` kind** ([D-518][d-518]). A
+reader of version 4.0 knows neither new kind. It would accept the file and
+could not read either, so the bump is major. Version 4.0 gave a tuple a kind
+marker of its own ([D-512][d-512]). A reader of version 3.0 would read a tuple as an
+opaque value. Version 3.0 added `no_feedthrough` to a primitive's input face
 ([D-500][d-500]). A reader of version 2.0 derives the feedthrough edges from
 the stage lists alone, and would draw edges into marked faces. Version 2.0
 dropped the cycle's verdict, its dead hops and its tracing modes
@@ -13264,40 +13237,44 @@ matches, tested in this order because `Bool` is an `Integer`:
 | the declared type `T` | marker |
 |---|---|
 | `T <: Bool` | `{"kind": "boolean"}` |
-| `T <: Enum` | `{"kind": "enum", "values": […]}`, the instance names |
-| `T <: Symbol` | `{"kind": "symbol"}` |
-| `T <: Real`, immutable, concrete and not isbits ([D-513][d-513]) | `{"kind": "opaque"}` |
+| `T <: Enum`, concrete | `{"kind": "enum", "values": […]}`, the instance names |
+| `T <: Function`, or a concrete type that is not isbits | `{"kind": "refused"}` |
 | `T <: Integer` | `{"kind": "integer"}` |
 | `T <: AbstractFloat` | `{"kind": "float"}` |
 | `T <: Real` | `{"kind": "number"}` |
-| `T <: SArray` the leaf walk opens | `{"kind": "vector", "shape": […], "element": …}`, the element's marker recursing |
-| `T <: Function`, or a field handle, a concrete immutable type that is not isbits ([D-237][d-237]) | `{"kind": "opaque"}` |
+| `T <: SArray` with a known shape | `{"kind": "vector", "shape": […], "element": …}`, the element's marker recursing |
 | an isbits tuple with elements | `{"kind": "tuple", "length": …}`, the element count |
 | an isbits `NamedTuple` or struct with fields | `{"kind": "struct", "fields": […]}`, the field names |
-| anything else | `{"kind": "opaque"}` |
+| `T` not a concrete type | `{"kind": "abstract"}` |
+| anything else | `{"kind": "refused"}` |
 
 The `struct` row is a value the leaf walk opens ([§4.3][s4-3]), and `fields` is
-its first level; the function-valued signals and field handles of [§4.4][s4-4]
-are opaque by the row above it, the walk's own cut ([D-433][d-433], [D-507][d-507]).
-**A tuple the leaf walk opens takes the `tuple` row, and `length` is its
-element count** ([D-512][d-512]). A [leaf address](#g-leaf-address) (the string that
+its first level. **A tuple the leaf walk opens takes the `tuple` row, and
+`length` is its element count** ([D-512][d-512]). A [leaf address](#g-leaf-address) (the string that
 names one leaf of a port) reaches a tuple's element by an index step, `[2]`
 for the second, and no selector takes a position spelled as a field name
 ([§14.4][s14-4]). A client composes the steps from 1 to `length`. The marker describes
-no element, as `fields` describes no field. An empty tuple is opaque, as a
-struct with no fields is. A tuple that holds an element that is not isbits
-is opaque by the row above the `tuple` row. **A `Real` the
-leaf walk stores whole is opaque**, by the row above the `integer` row
-([D-513][d-513]). `BigFloat` is one, and the `float` row would otherwise match it. A static
-array that is no `SArray`, such as a `FieldVector` subtype, takes the row the
-walk gives any struct ([D-507][d-507]). `String`,
-`Any` and an abstract declaration no row matches are opaque too, and an
-abstract declaration a row matches, `AbstractFloat`, takes that row. Three
-edges of the table ([D-433][d-433]): an `SArray` whose size is a free parameter and an
-abstract `Enum` are opaque, having no shape and no instances to carry; an
-`SArray` of elements that are not isbits is opaque, since the walk stores it
-whole ([D-507][d-507]); and a type's locations include a declaration method it inherits from an abstract
-supertype, the method that applies.
+no element, as `fields` describes no field. A static array that is no
+`SArray`, such as a `FieldVector` subtype, takes the row the walk gives any
+struct ([D-507][d-507]).
+
+**A declaration that is not a concrete type, and that no earlier row
+matches, is `abstract`** ([D-518][d-518]). `Any`, an abstract `Enum`, an abstract
+field-handle type such as `AbstractTerrainField`, and an `SArray` whose size
+is a free parameter are such declarations. An input entry may be one, since
+the build gives the cell its producer's concrete type ([§8.2][s8-2]). An abstract
+declaration that a row matches, such as `AbstractFloat`, takes that row
+([D-433][d-433]).
+
+**A type the build refuses as a port type is `refused`** ([D-518][d-518]). The third
+row takes a function type and every concrete type that is not isbits, so
+`BigInt` and `BigFloat` meet it ahead of the numeric rows. The last row takes
+what remains, an isbits type with no leaf, such as an empty tuple, a struct
+with no fields or a `Char`. A build that succeeds has refused no face, so
+only a failure descriptor holds a `refused` marker ([§9.1][s9-1]).
+
+A type's locations include a declaration method it inherits from an abstract
+supertype, the method that applies ([D-433][d-433]).
 
 **A type is described once, by its qualified base name, and an instance by
 a parameter summary** ([D-432][d-432]). The name joins the type's parent module,
@@ -13530,8 +13507,8 @@ calls. There are two routes to that handle. One is the [value-level constructor]
 (the plain public function building a field handle from the component and input
 values) of [§8.2][s8-2]. The condition applies it to the same values the [`baseline`](#g-baseline) (the
 full-coverage condition `trim!` takes as a keyword) writes into the environment
-[component](#g-component)'s root inputs. The other applies in a rig where an isbits handle
-itself is a root-input value ([§4.4][s4-4], [D-364][d-364]). There the condition simply holds the
+[component](#g-component)'s root inputs. The other applies in a rig where a field handle
+itself is a root-input value ([§4.4][s4-4], [§8.2][s8-2]). There the condition simply holds the
 value the `baseline` wrote. Either way there is one implementation of the field
 math, evaluated one level up, with no pre-sweep and no new mechanism. Where
 closed-form enforcement of a target is not wanted at all, the doctrine's second
@@ -13977,13 +13954,11 @@ the descriptor** ([§13.9][s13-9], [D-507][d-507]). A `.name` step reaches a fie
 `FieldVector` subtype, and an index step is refused there. **Every leaf has
 exactly one address** ([D-510][d-510]). **Every name the framework prints for a
 leaf resolves as a leaf address** ([D-511][d-511]), since the build refuses a field
-name that is no identifier ([§8.2][s8-2]). A step never
-enters an [opaque leaf](#g-opaque-leaf) (a field handle, a `Symbol` or an
-`SArray` of elements that are not isbits), which is read whole. **`get_deriv`, and `get_state` on the continuous
+name that is no identifier ([§8.2][s8-2]). **`get_deriv`, and `get_state` on the continuous
 tier, take at most an index step**, since a continuous state field is flat ([§7.1][s7-1],
-[D-276][d-276]). A discrete `s` field is isbits or a `Symbol` ([§3.2][s3-2]), and `get_state` on
+[D-276][d-276]). A discrete `s` field is isbits ([§3.2][s3-2]), and `get_state` on
 it takes the full address. So does `get_mode`, since an
-`m` field is isbits or a `Symbol` too ([§7.3][s7-3]). Only a continuous
+`m` field is isbits too ([§7.3][s7-3]). Only a continuous
 component declares modes, so on a discrete one `get_mode` meets a component
 with no modes. **The address resolves once to a location** ([D-510][d-510]). The
 location is the place in the signal table or the state buffer of the value the
@@ -15137,11 +15112,10 @@ and runs the identical loop. It never knows where its paths are mounted.
 **A problem never authors the environment** ([D-139][d-139], [D-417][d-417]). The environment is
 the business of the world and of the [`baseline`](#g-baseline) (the
 full-coverage condition `trim!` takes as a keyword). In a full world it is a
-sibling component's root inputs. In a thin rig it is a root input holding an
-isbits [handle](#g-field-handle) (an immutable query object carried on an
-ordinary port). In a thin rig it can also be a [constant
-source](#g-constant-source) (a [library component](#g-library-component) publishing a value its instance
-holds) holding a bulk-data handle ([D-364][d-364]). The problem *receives* its
+sibling component's root inputs. In a thin rig it is a root input holding a
+[field handle](#g-field-handle) (an isbits query object carried on an
+ordinary port). Bulk data is no input in either form, since the components
+that query it hold it ([§4.4][s4-4], [D-518][d-518]). The problem *receives* its
 handles through the user parameter record ([§14.7][s14-7]), and only queries
 them.
 
@@ -15168,14 +15142,12 @@ wind model `NoWind`, and `HorizontalTerrain` an illustrative level terrain.
 There is one mechanism. The "root" case is the shallowest world, and
 the trim problem mounts at `"aircraft"` like anywhere else.
 
-Leaving an environment face *unconnected* is legal by construction, though, for an
-isbits handle ([D-364][d-364]). The face becomes an ordinary root input holding the
+Leaving an environment face *unconnected* is legal by construction, though
+([§8.2][s8-2], [D-518][d-518]). The face becomes an ordinary root input holding the
 handle *value*, written by the `baseline` like any other root input. That is the
-test-rig idiom. It is the function-valued sibling of a constant source, with
-zero ceremony for a frozen environment. **A handle that references bulk data is
-never a root input**, and the rig wires a constant source holding it ([D-364][d-364]). Root
-inputs are traced and checkpointed by value, and [§4.4][s4-4] states why such a handle
-cannot be one ([D-237][d-237]). For design tasks the rig stays `design_world(ac)`. That
+test-rig idiom. It is the function-valued sibling of a
+[constant source](#g-constant-source) (a library component publishing a value
+its instance holds), with zero ceremony for a frozen environment. For design tasks the rig stays `design_world(ac)`. That
 keeps the environment's tunables in the root-input vocabulary that conditions,
 linearization's input surface and the [trace header](#g-trace-header) (the trace's fixed preamble)
 already speak.
@@ -15375,10 +15347,7 @@ arrays in the order of the taps** ([D-475][d-475]). `ẋ₀`, `x₀`, `u₀` and
 vectors of `Float64`, and `A`, `B`, `C` and `D` are matrices of `Float64`.
 The three label tuples of the taps stand beside them and name each position
 ([D-272][d-272]). **A `y` tap on a `Real` leaf that is not a `Float64` reads into `y₀`
-as a `Float64`** ([D-475][d-475]), and its rows of `C` and `D` are zero. **A `y` tap reads a
-`Real` that is an opaque leaf the same way** ([D-514][d-514]). `BigFloat` is such a
-leaf ([§4.3][s4-3]). A row is a read, and the tap converts the value and keeps no
-reference to it. No other opaque leaf has a tap. On plain arrays the
+as a `Float64`** ([D-475][d-475]), and its rows of `C` and `D` are zero. On plain arrays the
 affine model computes as written, `ẋ₀ + A * (x - x₀) + B * (u - u₀)`.
 
 **The labeled form comes from a package extension** ([D-475][d-475]). ComponentArrays
@@ -15713,13 +15682,13 @@ For component authors:
   written to be stable at every period a deployment may assign, since the
   component cannot know its period at construction and no check compares the
   law against it.
-- **No mutable cache in a field handle** ([§4.4][s4-4], [§4.1][s4-1];
-  [D-344][d-344]). A [field handle](#g-field-handle) must hold no mutable
-  cache, such as a memoizing interpolator or a lazy loader. Concurrent
-  consumers, devices among them, would race on it. The remedy is to
-  restructure the interpolant to be pure. The rule is the author's, because
-  the build does not look inside a field handle. The bulk data a handle
-  references stays read-only for the duration of the run.
+- **Frozen instance data** ([§7.3][s7-3], [§4.4][s4-4]; [D-518][d-518]). Nothing
+  writes the data a component instance holds during a run, a memoizing
+  interpolator or a lazy loader included. Several instances may hold one
+  object, such as a terrain grid, so concurrent consumers, devices among
+  them, would race on a write. The remedy is to restructure the interpolant
+  to be pure. The rule is the author's, because the build does not look
+  inside an instance.
 - **Contracts by type** ([§8.1][s8-1], [§9.7][s9-7]; [D-297][d-297]). A
   primitive's [contract](#g-contract) declarations must be determined by the
   component's type, its type parameters included, and never by its field
@@ -16642,12 +16611,23 @@ collection ([§9.2][s9-2], [D-250][d-250]).
   `:port` for `y_types`, or `:root_input`), port name (`u` or `y` on a bare
   contract, [D-437][d-437]), the offending type,
   and a `reason` against the leaf vocabulary ([§4.3][s4-3]). The reasons are
-  `:no_leaves`, `:mutable` (with the dotted position of the mutable type),
-  `:primitive` (with the dotted position of a primitive type that is neither
-  a `Real` nor an enum, such as `Char`, [D-507][d-507]),
-  `:handle_at_root` (an [opaque leaf](#g-opaque-leaf) at a root input, with
-  the leaf's dotted position),
-  `:nested_marker` (a
+  `:no_leaves` and six causes, tested in this order, for a type that is not
+  isbits or not admitted ([D-518][d-518]). Each carries the dotted position of the type
+  at fault, and its message gives the remedy.
+  - `:function`, a type that subtypes `Function`. The remedy is a callable
+    struct that does not, or a function held on the instance.
+  - `:symbol`, a `Symbol`. The remedy is an enum.
+  - `:big_real`, a `Real` that is not isbits, such as `BigFloat`. The remedy
+    is an isbits number type.
+  - `:mutable`, a mutable type. The remedy is a static array, or one of fixed
+    capacity and a count, or bulk data held on the instance.
+  - `:primitive`, a primitive type that is neither a `Real` nor an enum, such
+    as `Char` ([D-507][d-507]). The remedy is a real or an enum.
+  - `:not_concrete`, a field whose type is not concrete, such as
+    `Union{Nothing,Float64}`. The remedy is a concrete field, or a flag or a
+    `NaN` for an optional value.
+
+  The rest are `:nested_marker` (a
   `Pinned` or `NoFeedthrough` marker below the top of the entry,
   [D-265][d-265], [D-500][d-500]), `:mark_on_port` (`NoFeedthrough` on an
   entry of `y_types`, [D-500][d-500]), `:marker_without_type` (either
@@ -16664,9 +16644,9 @@ collection ([§9.2][s9-2], [D-250][d-250]).
   type's place.
 - **`IllegalStoreField`** ([§7.3][s7-3], [§8.2][s8-2], [§9.1][s9-1]). Error ·
   build · collected. Component path, the store at fault (`s_init`/`m_init`),
-  field name (`s` or `m` on a bare store), the offending type (one neither isbits nor `Symbol`). The
-  message states the fix: text and bulk data belong on the component
-  instance.
+  field name (`s` or `m` on a bare store), the offending type (one that is not isbits). The
+  message states the fix: a label is an enum, and text and bulk data belong
+  on the component instance.
 
 **Execution order and contract conformance** (the nominal evaluation and
 activation):
@@ -16706,9 +16686,7 @@ activation):
   fields pairing by name). A `reason` names the failed clause, `:return_type`,
   `:field_set` or `:field_type`, and a `shape` the form it was held to:
   `:ports`, `:namedtuple`, `:state`, `:x_init`, `:s_init`, `:stores` or
-  `:mode`. The activation scalar rides for the pin hint. Where an opaque leaf
-  the entry walks arrived built at `Float64`, the hint names a handle's two
-  cures instead ([§8.2][s8-2]). Simulation time rides the runtime carrier ([D-249][d-249]).
+  `:mode`. The activation scalar rides for the pin hint. Simulation time rides the runtime carrier ([D-249][d-249]).
 - **`GuardForm`** ([§9.5][s9-5]). Error · build · fail-fast. Component path,
   event name, observed probe return type; the message names both admissible
   forms.
@@ -16858,7 +16836,7 @@ activation):
     `:input_not_output` or `:output_not_input` ([D-517][d-517]), or `get_deriv`
     on a discrete component, `:discrete_deriv`;
   - a step the leaf address cannot take ([D-276][d-276]), `:leaf_syntax`,
-    `:no_such_field`, `:opaque_leaf`, `:not_indexable`, `:index_arity` or
+    `:no_such_field`, `:not_indexable`, `:index_arity` or
     `:index_bounds`;
   - a store selector, `get_state`, `get_deriv` or `get_mode`, under a table
     source, `:store_selector` (the source rule, [§14.4][s14-4]), its message
@@ -17359,28 +17337,19 @@ a [port](#g-port) and by which inputs that stage receives. Every stage-2
 output is conservatively presumed dependent on every input except the
 [no-feedthrough inputs](#g-no-feedthrough-input) ([§5.3][s5-3]).
 
-<a id="g-field-handle"></a>**field handle / function-valued signal** — an immutable query object carried
+<a id="g-field-handle"></a>**field handle / function-valued signal** — an isbits query object carried
 on an ordinary [port](#g-port) that consumers evaluate at arguments of their own
 choosing. Illustrative ones are `ISAField`, a standard atmosphere model, and
-`TerrainField`, a terrain surface. Bulk data rides as build-time-frozen
-references, never as mutable caches ([§4.4][s4-4]).
+a horizontal terrain. Bulk data is never a field handle. It lives, frozen,
+on the instance of each [component](#g-component) that queries it ([§4.4][s4-4]).
 
 <a id="g-immutable-value-semantics"></a>**immutable value semantics** — the [signal](#g-signal) rule, stated precisely as
-immutability *plus frozen references* (`isbits` is the common case, not the
-rule). It gives no aliasing, safe concurrent reads, and a definite per-[cell](#g-cell)
+every leaf of a signal being isbits. It gives no aliasing, safe concurrent reads, and a definite per-[cell](#g-cell)
 freshness tied to the producer's position in the [execution order](#g-execution-order) ([§4.1][s4-1]).
 
 <a id="g-one-home-per-datum"></a>**one home per datum** — the [buffer](#g-buffer) holds `x`, the `s` and `m` [stores](#g-store) hold
 `s` and `m`, and the table holds each [signal](#g-signal) once, where it originates. No store
 mirrors another, and the table never holds transported data ([§5.2][s5-2], [§7.1][s7-1]).
-
-<a id="g-opaque-leaf"></a>**opaque leaf** — an immutable type that is not
-isbits, where the [leaf walk](#g-leaf-walk) stops and treats it as one leaf. The
-table stores it whole, references included. A [field handle](#g-field-handle)
-and a `Symbol` are opaque leaves, and so is a function type, whatever it
-captures. An immutable `Real` that is not isbits, such as `BigFloat`, is one
-too. An opaque leaf may not surface as a [root input](#g-root-input)
-([§4.3][s4-3]).
 
 <a id="g-port"></a>**port** — the addressable unit of the model: one declared name, one [cell](#g-cell), one
 [root input](#g-root-input), one staged write, one [device](#g-device) [claim](#g-claim), one [trace](#g-trace) address, one GUI
@@ -17418,7 +17387,7 @@ table [cell](#g-cell) ([§4.1][s4-1]).
 
 <a id="g-store"></a>**store** — the framework-owned home of one of a [component's](#g-component)
 state letters, `x`, `s` or `m`. An `x` store is a range of the
-[buffer](#g-buffer). An `s` or `m` store is a typed value, isbits or `Symbol`
+[buffer](#g-buffer). An `s` or `m` store is a typed value, isbits
 field by field or whole as a [bare store](#g-bare-store). The framework overwrites it when a handler or update returns a new value
 ([§7.3][s7-3]). A store is never a [cell](#g-cell) ([§4.1][s4-1]).
 
@@ -18384,8 +18353,8 @@ payload, never on message text ([§13.2][s13-2]). Not a [component](#g-component
 
 <a id="g-kind-marker"></a>**kind marker** — the small object beside a [primitive](#g-primitive)
 [face's](#g-face) printed type in a [descriptor](#g-descriptor), telling a client with no Julia what the
-type is: boolean, enum, symbol, integer, float, number, vector, tuple, struct
-or opaque, each with the fields it needs ([§13.9][s13-9]). Not a diagnostic's
+type is: boolean, enum, integer, float, number, vector, tuple, struct,
+abstract or refused, each with the fields it needs ([§13.9][s13-9]). Not a diagnostic's
 [kind](#g-kind).
 
 <a id="g-payload"></a>**payload** — the structured data a diagnostic carries beside its [kind](#g-kind):
@@ -18692,12 +18661,10 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-233]: log.md#d-233--retire-the-termination-records-absent-time-arm
 [d-235]: log.md#d-235--realize-the-always-on-check-at-the-generated-write-against-the-cell-type
 [d-236]: log.md#d-236--type-check-a-wire-by-one-relation-with-embedding-in-stratum-a
-[d-237]: log.md#d-237--classify-a-non-isbits-immutable-port-type-as-one-opaque-leaf
 [d-238]: log.md#d-238--decide-embed-accept-on-the-type-lift-the-arrival-compare-exactly
 [d-239]: log.md#d-239--report-a-typod-return-field-alone-without-the-unproduced-port
 [d-240]: log.md#d-240--read-the-heartbeat-at-publication-beside-the-task-state
 [d-241]: log.md#d-241--keep-the-status-a-vector-of-records-one-small-allocation-per-publication
-[d-243]: log.md#d-243--classify-symbol-as-an-opaque-port-leaf
 [d-244]: log.md#d-244--refuse-the-write-primitives-of-a-detached-handle-by-name
 [d-246]: log.md#d-246--diagnose-a-foreign-declaration-binding-as-its-own-fail-fast-kind
 [d-248]: log.md#d-248--frame-every-user-authored-method-the-build-invokes-declarations-included
@@ -18716,7 +18683,6 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-261]: log.md#d-261--three-ownership-rules-for-fields-with-the-placements-they-settle
 [d-262]: log.md#d-262--post-commit-checks-on-the-trim-problem
 [d-263]: log.md#d-263--one-arity-on-both-tiers-plain-contracts-the-pinned-marker-and-the-mandatory-store
-[d-264]: log.md#d-264--admit-a-frozen-opaque-leaf-at-a-tolerant-entry
 [d-265]: log.md#d-265--read-the-pinned-marker-at-the-top-of-an-entry-alone
 [d-266]: log.md#d-266--two-doors-for-an-ad-opaque-implementation-the-local-rule-and-the-freeze-block
 [d-267]: log.md#d-267--name-the-leaf-declarations-by-the-bundle-field-they-define
@@ -18779,7 +18745,6 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-341]: log.md#d-341--the-bundle-law-the-closed-name-sets-and-per-key-return-checks
 [d-342]: log.md#d-342--pure-output-stages-the-dependence-class-names-and-supervisory-resets
 [d-343]: log.md#d-343--the-remedy-ladders-content-the-closed-loop-remedies-and-the-traces-reach
-[d-344]: log.md#d-344--the-signal-requirement-immutable-values-and-frozen-references
 [d-345]: log.md#d-345--the-rule-of-meaning-and-mode-changes-during-a-run
 [d-346]: log.md#d-346--write-side-port-granularity-and-field-addressed-staging
 [d-347]: log.md#d-347--evaluating-the-rhs-runs-the-sweep
@@ -18788,7 +18753,6 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-361]: log.md#d-361--time-and-state-events-and-the-opposite-crossing-direction
 [d-362]: log.md#d-362--reset-maps-the-continuous-only-mode-store-and-the-rejected-all-in-one-component
 [d-363]: log.md#d-363--cell-freshness-closed-port-alternatives-write-side-atomicity-and-bulk-data-handles
-[d-364]: log.md#d-364--hold-a-bulk-data-rig-environment-in-a-constant-source
 [d-365]: log.md#d-365--narrow-exact-boundary-detection-to-guards-over-modes-root-inputs-and-held-discrete-outputs
 [d-366]: log.md#d-366--make-loop-the-device-contracts-one-mandatory-function
 [d-367]: log.md#d-367--replace-the-start-gate-with-spawning-inside-run
@@ -18924,10 +18888,9 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-510]: log.md#d-510--resolve-a-leaf-address-to-a-location-for-a-read-and-a-seed-alike
 [d-511]: log.md#d-511--make-every-declared-name-a-julia-identifier
 [d-512]: log.md#d-512--give-a-tuple-a-kind-marker-of-its-own-carrying-its-length
-[d-513]: log.md#d-513--classify-an-immutable-real-that-is-not-isbits-as-an-opaque-leaf
-[d-514]: log.md#d-514--keep-a-y-taps-read-of-a-real-that-is-an-opaque-leaf
 [d-516]: log.md#d-516--read-the-cell-behind-an-input-face-and-refuse-a-fed-face-only-where-a-tap-seeds-it
 [d-517]: log.md#d-517--give-every-selector-a-path-and-read-a-levels-inputs-and-outputs-with-get_input-and-get_output
+[d-518]: log.md#d-518--require-every-leaf-of-a-port-value-and-a-store-value-to-be-isbits
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

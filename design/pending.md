@@ -12,27 +12,22 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **Signals are bits types** (§4.1, §4.3, §4.4, §7.3, §8.2, D-008, D-237,
-  D-243, D-344, D-364, D-507, D-513, D-514). The user ruled on 2026-12-14
-  that every leaf of a port value is a bits type. A bulk-data handle, a
-  `Symbol`, a `Real` that is not a bits type and a static array over
-  mutable storage are refused as port types, and so is any type that
-  subtypes `Function`. The opaque leaf goes as a leaf kind. Bulk data
-  lives on the component instance, shared by construction, and a
-  parametric field handle stays a signal. Stage reached: ruled, nothing
-  landed, the spec and the log unchanged. The spec edit and one log entry
-  are the item's docs commit, and the code follows it. Nine points still
-  need a ruling or a check, `Symbol` in the `s` and `m` stores first among
-  them, since D-231 admits it there and a `Symbol` mode could not be
-  published. The ruling, the nine points, the inventory at `dae56a98`, the machinery that gets
-  simpler and the probes are
-  `design/reports/20261214_bits_only_signals/report.md`, and the patterns
-  that replace a reference signal are
-  `design/companions/bits_only_signals.md`. The item retires the
-  sub-bullet on field-handle summarization under "Log and trace
-  persistence" below, with §11.2's skip-or-summarize rule. It comes first
-  because the log of "Publication's garbage" below is built on the table
-  it leaves.
+- **Signals are bits types** (§4.1, §4.3, §4.4, §7.3, §8.2, §13.9, D-518).
+  The user ruled on 2026-12-14 that every leaf of a port value and every
+  field of an `s` or `m` store value is isbits. D-518 carries the ruling and
+  the nine points ruled with it, and supersedes D-237, D-243, D-264, D-344,
+  D-364, D-513 and D-514. Stage reached: the docs commit has landed, and the
+  code follows it. The code owes the refusal by six reasons of
+  `IllegalPortType` with its remedies, the removal of the opaque leaf and of
+  `Symbol` from the stores, an enum block that starts at its first instance,
+  and the descriptor's `abstract` and `refused` kinds at format 5.0, which
+  oblige a pin bump and a release of the inspector. The fixtures, the
+  companions built on bulk handles and the inspector's design files follow.
+  The inventory at `dae56a98`, the machinery that gets simpler and the
+  probes are `design/reports/20261214_bits_only_signals/report.md`, and the
+  patterns that replace a reference signal are
+  `design/companions/bits_only_signals.md`. It comes first because the log
+  of "Publication's garbage" below is built on the table it leaves.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
@@ -136,9 +131,6 @@ breaking user code, and each may benefit from user feedback first.
 - **Log and trace persistence.** The in-memory artifacts are settled (§11.2,
   §11.5) and nothing on-disk is. These questions wait for real users:
   - the HDF5 export scope, the whole snapshot log or selected subtrees;
-  - field-handle summarization over retained snapshots, as
-    `getproperty`-style navigation of a run's history, with §11.2's
-    skip-or-summarize rule for field handles, which has no entry;
   - the trace file format, which doubles as the reproducibility carrier and
     whose positions the replay pointers name (§13.4);
   - whether the trace header holds the build-free half of the `Deployment`,

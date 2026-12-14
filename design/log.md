@@ -261,13 +261,13 @@ were derived.
 | [D-234][d-234] | Rename the deployment keyword `n` to `N_base` | superseded → [D-443][d-443] |
 | [D-235][d-235] | Realize the always-on check at the generated write, against the cell type | ratified |
 | [D-236][d-236] | Type-check a wire by one relation with embedding, in Stratum A | ratified |
-| [D-237][d-237] | Classify a non-isbits immutable port type as one opaque leaf | ratified |
+| [D-237][d-237] | Classify a non-isbits immutable port type as one opaque leaf | superseded → [D-518][d-518] |
 | [D-238][d-238] | Decide embed-accept on the type: lift the arrival, compare exactly | ratified |
 | [D-239][d-239] | Report a typo'd return field alone, without the unproduced port | ratified |
 | [D-240][d-240] | Read the heartbeat at publication, beside the task state | ratified |
 | [D-241][d-241] | Keep the status a vector of records, one small allocation per publication | ratified |
 | [D-242][d-242] | Name the resolution cases wiring, service and inspection, and retire "register" and "load-bearing" as spec vocabulary | ratified |
-| [D-243][d-243] | Classify `Symbol` as an opaque port leaf | ratified |
+| [D-243][d-243] | Classify `Symbol` as an opaque port leaf | superseded → [D-518][d-518] |
 | [D-244][d-244] | Refuse the write primitives of a detached handle by name | ratified |
 | [D-245][d-245] | Classify a cycle cluster by a surviving traced cycle and carry each member's tracing mode | superseded → [D-493][d-493] |
 | [D-246][d-246] | Diagnose a foreign declaration binding as its own fail-fast kind | ratified |
@@ -288,7 +288,7 @@ were derived.
 | [D-261][d-261] | Three ownership rules for fields, with the placements they settle | ratified |
 | [D-262][d-262] | Post-commit checks on the trim problem | ratified |
 | [D-263][d-263] | One arity on both tiers: plain contracts, the `Pinned` marker and the mandatory store | ratified |
-| [D-264][d-264] | Admit a frozen opaque leaf at a tolerant entry | ratified |
+| [D-264][d-264] | Admit a frozen opaque leaf at a tolerant entry | superseded → [D-518][d-518] |
 | [D-265][d-265] | Read the `Pinned` marker at the top of an entry alone | ratified |
 | [D-266][d-266] | Two doors for an AD-opaque implementation: the local rule and the `Freeze` block | ratified |
 | [D-267][d-267] | Name the leaf declarations by the bundle field they define | ratified |
@@ -352,7 +352,7 @@ were derived.
 | [D-341][d-341] | The bundle law, the closed name sets and per-key return checks | ratified |
 | [D-342][d-342] | Pure output stages, the dependence-class names and supervisory resets | ratified |
 | [D-343][d-343] | The remedy ladder's content, the closed loop remedies and the trace's reach | ratified |
-| [D-344][d-344] | The signal requirement: immutable values and frozen references | ratified |
+| [D-344][d-344] | The signal requirement: immutable values and frozen references | superseded → [D-518][d-518] |
 | [D-345][d-345] | The rule of meaning, and mode changes during a run | ratified |
 | [D-346][d-346] | Write-side port granularity and field-addressed staging | ratified |
 | [D-347][d-347] | Evaluating the RHS runs the sweep | ratified |
@@ -362,7 +362,7 @@ were derived.
 | [D-361][d-361] | Time and state events, and the opposite crossing direction | ratified |
 | [D-362][d-362] | Reset maps, the continuous-only mode store and the rejected all-in-one component | ratified |
 | [D-363][d-363] | Cell freshness, closed port alternatives, write-side atomicity and bulk-data handles | ratified |
-| [D-364][d-364] | Hold a bulk-data rig environment in a constant source | ratified |
+| [D-364][d-364] | Hold a bulk-data rig environment in a constant source | superseded → [D-518][d-518] |
 | [D-365][d-365] | Narrow exact boundary detection to guards over modes, root inputs and held discrete outputs | ratified |
 | [D-366][d-366] | Make `loop` the device contract's one mandatory function | ratified |
 | [D-367][d-367] | Replace the start gate with spawning inside `run!` | ratified |
@@ -511,11 +511,12 @@ were derived.
 | [D-510][d-510] | Resolve a leaf address to a location, for a read and a seed alike | ratified |
 | [D-511][d-511] | Make every declared name a Julia identifier | ratified |
 | [D-512][d-512] | Give a tuple a kind marker of its own, carrying its length | ratified |
-| [D-513][d-513] | Classify an immutable `Real` that is not isbits as an opaque leaf | ratified |
-| [D-514][d-514] | Keep a `y` tap's read of a `Real` that is an opaque leaf | ratified |
+| [D-513][d-513] | Classify an immutable `Real` that is not isbits as an opaque leaf | superseded → [D-518][d-518] |
+| [D-514][d-514] | Keep a `y` tap's read of a `Real` that is an opaque leaf | superseded → [D-518][d-518] |
 | [D-515][d-515] | Publish the discrete controllers' saturation code from stage 2, off the tick's own command | ratified |
 | [D-516][d-516] | Read the cell behind an input face, and refuse a fed face only where a tap seeds it | ratified |
 | [D-517][d-517] | Give every selector a path, and read a level's inputs and outputs with `get_input` and `get_output` | ratified |
+| [D-518][d-518] | Require every leaf of a port value and a store value to be isbits | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -656,6 +657,10 @@ through the bundle.
 **Status.** ratified
 
 **Position.** Function-valued environment signals + handle pattern.
+
+Annotation (2026-12-14): amended by [D-518][d-518]. A field handle is isbits. Bulk
+data travels in no handle, and lives on the instance of each component that
+queries it.
 
 **Spec.** [§4.4][s4-4]
 
@@ -5373,6 +5378,10 @@ author can write it: the real component composes sub-models, and anyone else
 reconstructing the map has re-created the silent-drift class [§5.3][s5-3] exists to
 kill.
 
+Annotation (2026-12-14): amended by [D-518][d-518]. Bulk data travels in no handle,
+so the obligation does not reach it. A script that queries the data receives
+the object from the function that builds the component tree.
+
 **Spec.** [§4.4][s4-4], [§5.3][s5-3], [§8.2][s8-2], [§14.1][s14-1], [§14.2][s14-2], [§14.7][s14-7], [§14.9][s14-9], Appendices A/D
 
 **Rationale.** Bulk-data components owe only that the query math be *reachable*
@@ -9803,6 +9812,10 @@ leaf's `m` — is isbits or a `Symbol`, and Stratum A checks every
 latitude of [§4.1][s4-1] stays with signals. A PRNG object is workspace; the values
 that determine its next draw are the state.
 
+Annotation (2026-12-14): amended by [D-518][d-518]. A `Symbol` is no longer a store
+value, and signals keep no frozen-reference latitude. Every field of a store
+value is isbits.
+
 **Spec.** [§2.5][s2-5], [§3.2][s3-2], [§7.3][s7-3], [§8.2][s8-2], [§9.1][s9-1], [§13.7][s13-7], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** The three sources disagreed and the code checked nothing:
@@ -10065,7 +10078,7 @@ producer.
 
 ### D-237 — Classify a non-isbits immutable port type as one opaque leaf
 
-**Status.** ratified
+**Status.** superseded → [D-518][d-518]
 
 **Position.** The leaf walk over a port type descends through `Real`s, static
 arrays and isbits structs, and stops at an immutable type that is not isbits,
@@ -10339,7 +10352,7 @@ extraction by series resolve on the service side; GUI panels are parked
 
 ### D-243 — Classify `Symbol` as an opaque port leaf
 
-**Status.** ratified
+**Status.** superseded → [D-518][d-518]
 
 **Position.** The port walk treats a `Symbol` as one opaque leaf: stored
 whole in a cell of its own eltype, accepted by identity, never descended.
@@ -11726,6 +11739,10 @@ tier is never spelled in a signature.
   a primitive declaring neither store, and an empty-store leaf with no
   `output_types` is `StatelessWithoutOutputs`.
 
+Annotation (2026-12-14): amended by [D-518][d-518]. No port holds a mutable type or a
+reference, so the third bullet's rules on a mutable type's parameters and on
+a handle's data references have no client left.
+
 **Spec.** [§3.4][s3-4], [§4.3][s4-3], [§6.1][s6-1], [§6.2][s6-2], [§7.2][s7-2], [§7.3][s7-3], [§8.1][s8-1], [§8.2][s8-2], [§8.3][s8-3], [§8.5][s8-5], [§8.6][s8-6], [§9.1][s9-1],
 [§9.4][s9-4], [§9.5][s9-5], [§13.7][s13-7], [§14.10][s14-10], [Appendix A][sA], [Appendix C][sC], [Appendix D][sD]
 
@@ -11866,7 +11883,7 @@ storage that is itself immutable is an opaque leaf, and [D-506][d-506]'s
 
 ### D-264 — Admit a frozen opaque leaf at a tolerant entry
 
-**Status.** ratified
+**Status.** superseded → [D-518][d-518]
 
 **Position.** The wire relation admits a pinned or discrete producer of an
 opaque leaf at an unpinned entry of that leaf's type, as the producer's cell.
@@ -15730,7 +15747,7 @@ The author still selects the remedy.
 
 ### D-344 — The signal requirement: immutable values and frozen references
 
-**Status.** ratified
+**Status.** superseded → [D-518][d-518]
 
 **Position.** Two rulings on what a signal may hold, which [§4.1][s4-1] and [§4.4][s4-4]
 state, are fixed here.
@@ -16028,6 +16045,10 @@ list. The mode store was recorded in [D-231][d-231]'s annotation and follows fro
   inverts the dependency at the struts. Resource injection is rejected as
   a second, invisible composition mechanism.
 
+Annotation (2026-12-14): amended by [D-518][d-518]. The bullet on bulk-data
+components falls with bulk handles, and resource injection is adopted for
+frozen data.
+
 **Spec.** [§4.1][s4-1], [§4.2][s4-2], [§4.3][s4-3], [§4.4][s4-4], [§8.2][s8-2], [§8.3][s8-3]
 
 **Rationale.** Each bullet restates what an existing entry recorded
@@ -16041,7 +16062,7 @@ bulk-data obligation was recorded in [D-139][d-139]'s Rationale.
 
 ### D-364 — Hold a bulk-data rig environment in a constant source
 
-**Status.** ratified
+**Status.** superseded → [D-518][d-518]
 
 **Position.** A thin rig holds its environment as a root input only when the
 handle is isbits. A handle that references bulk data enters the rig through a
@@ -18336,6 +18357,10 @@ the annotation of 2026-10-26 below had it.
 
 Annotation (2026-12-07): amended by [D-513][d-513]. A `Real` the walk stores whole,
 such as `BigFloat`, is opaque, tested ahead of the `integer` row.
+
+Annotation (2026-12-14): amended by [D-518][d-518]. The `opaque` kind goes. A
+declaration that is not a concrete type, and that no earlier row matches, is
+`abstract`, and a type the build refuses as a port type is `refused`.
 
 **Spec.** [§13.9][s13-9]
 
@@ -23979,6 +24004,10 @@ The bundled rulings:
 Supersedes [D-428][d-428], [D-503][d-503] and [D-505][d-505]. Amends [D-051][d-051], [D-094][d-094], [D-237][d-237], [D-248][d-248], [D-263][d-263],
 [D-433][d-433], [D-501][d-501] and [D-506][d-506].
 
+Annotation (2026-12-14): amended by [D-518][d-518]. A `SizedVector` over a `Vector`
+and a function type are refused as port types, and neither is an opaque
+leaf.
+
 **Spec.** [§4.3][s4-3], [§7.1][s7-1], [§8.2][s8-2], [§9.3][s9-3], [§13.2][s13-2], [§13.9][s13-9], [§14.4][s14-4], [§14.10][s14-10], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** The framework ran the code of types it does not own at three
@@ -24676,6 +24705,9 @@ bundled rulings:
 
 Amends [D-433][d-433].
 
+Annotation (2026-12-14): amended by [D-518][d-518]. An empty tuple is `refused`, and
+so is a tuple that holds an element that is not isbits.
+
 **Spec.** [§13.9][s13-9]
 
 **Rationale.** [D-433][d-433]'s annotation of 2026-10-26 made a tuple a struct whose
@@ -24717,7 +24749,7 @@ in words.
 
 ### D-513 — Classify an immutable `Real` that is not isbits as an opaque leaf
 
-**Status.** ratified
+**Status.** superseded → [D-518][d-518]
 
 **Position.** An immutable `Real` that is not isbits, such as `BigFloat` or
 `Rational{BigInt}`, is an opaque leaf and no real leaf ([§4.3][s4-3]). The bundled
@@ -24786,7 +24818,7 @@ The descriptor gains no kind and no field. A face that read `float` reads
 
 ### D-514 — Keep a `y` tap's read of a `Real` that is an opaque leaf
 
-**Status.** ratified
+**Status.** superseded → [D-518][d-518]
 
 **Position.** A `y` tap on a `Real` that is an opaque leaf ([D-513][d-513]) reads
 into `y₀` as a `Float64`, with zero rows of `C` and `D`, as a `y` tap on any
@@ -25106,6 +25138,168 @@ The cost is the empty string in a read of the level itself, as in
 - *An integration read as a `get_output` alone:* a `get_input` with the
   empty path keeps its meaning under substitution and under a mount as
   well, and it would have no name.
+
+### D-518 — Require every leaf of a port value and a store value to be isbits
+
+**Status.** ratified
+
+**Position.** Every leaf of a port value is isbits, and so is every field of
+an `s` or `m` store value ([§4.1][s4-1], [§7.3][s7-3]). The bundled rulings:
+
+- A port type that is not isbits is refused at placement. A bulk-data
+  handle, a `Symbol`, a `Real` that is not isbits, a static array over
+  mutable storage and a struct with a field of a type that is not concrete
+  are among them.
+- A port type that subtypes `Function` is refused, an isbits closure
+  included. A callable struct that does not subtype `Function` is an
+  ordinary struct to the walk.
+- The walk has two kinds of leaf, an isbits `Real` and an enum. The opaque
+  leaf goes, and with it the identity rule at a store and the frozen opaque
+  arrival at a wire. A store and a wire accept by one relation.
+- A root input of any legal port type is admitted, and traced by value.
+- Bulk data lives on the instance of each component that queries it. A
+  parametric field handle is isbits and stays a signal, and the walk opens
+  it as any struct. A part of a bulk field that varies travels as an isbits
+  signal beside the data the consumer holds.
+- A component instance is frozen for the run. No stage, device or other
+  component writes the data it holds, a memoizing cache or a lazy loader
+  included. Several instances may hold one object. The build does not look
+  inside an instance, so the rule is the author's obligation.
+- A bulk field whose own data evolves is a guarded addition on the deferred
+  double-buffered state of [§7.3][s7-3].
+- `IllegalPortType` names the cause of a refusal by six reasons, tested in
+  order, `:function`, `:symbol`, `:big_real`, `:mutable`, `:primitive` and
+  `:not_concrete`. Each carries the position of the type at fault, and its
+  message gives the remedy. `:handle_at_root` goes, and so does the read
+  refusal `:opaque_leaf`.
+- A real's block starts at zero, and an enum's at the enum's first
+  instance.
+- The kind marker loses its `symbol` and `opaque` kinds. A declaration that
+  is not a concrete type, and that no earlier row matches, is `abstract`. A
+  type the build refuses as a port type is `refused`, which only a failure
+  descriptor holds. The format moves to version 5.0.
+
+Supersedes [D-237][d-237], [D-243][d-243], [D-264][d-264], [D-344][d-344], [D-364][d-364], [D-513][d-513] and [D-514][d-514]. Amends
+[D-008][d-008], [D-139][d-139], [D-231][d-231], [D-263][d-263], [D-363][d-363], [D-433][d-433], [D-507][d-507] and [D-512][d-512].
+
+**Spec.** [§3.2][s3-2], [§4.1][s4-1], [§4.3][s4-3], [§4.4][s4-4], [§6.1][s6-1], [§7.3][s7-3], [§8.2][s8-2], [§9.1][s9-1], [§9.5][s9-5], [§9.7][s9-7], [§9.8][s9-8], [§11.2][s11-2], [§13.7][s13-7], [§13.9][s13-9], [§14.1][s14-1], [§14.4][s14-4], [§14.9][s14-9], [§14.10][s14-10], [Appendix A][sA], [Appendix C][sC], [Appendix D][sD]
+
+**Rationale.** A signal carries information between components. A
+reference to constant data carries none, and logged, it is one reference
+repeated at every boundary. A varying entity can stay inside its component
+and answer queries through ports, so no reference needs to travel. And a
+reference cell forces a second storage shape on the log. A mapped log
+refuses a reference, and the collector rescans a block of rebuilt
+references at every young collection.
+
+The spec already drew this line for stores. [§7.3][s7-3] required an `s` or `m`
+store to hold isbits values, placed bulk data on the component instance, and
+kept "the frozen-reference latitude" for signals alone ([D-231][d-231]). Signals were
+the one place a reference was allowed. [§4.4][s4-4] defined a bulk handle as isbits
+parameters plus a frozen reference, so a handle splits without loss. The
+parameters stay a signal, the reference becomes instance data, and the
+consumer still holds something it can query at any point it likes.
+
+A table of isbits values is plain bytes. A row's size is a sum of `sizeof`,
+every signal can be a root input, be traced and be checkpointed by value,
+and a snapshot can cross a process boundary as bytes. Four pieces of the
+build lose a shape that references forced. The acceptance relation loses its
+`at_wire` mode, which existed because an opaque leaf was accepted by
+identity at a store and lifted at a wire. The value walk no longer tests
+`isbits` at each level to find where to stop. Storability stops depending on
+the site, since a handle was legal in a port and refused at a root input.
+And the build's seed loses its second job, leaving no handle cell
+unassigned. A handle built from literals under a `Dual` activation was
+refused at the probe, and an isbits struct is lifted as any value is.
+
+[D-008][d-008] and [D-363][d-363] rejected resource injection as a second, invisible
+composition mechanism. This entry adopts it for frozen data. Sharing is a
+backdoor only if the shared data is mutable, so the frozen rule moves from
+the signal to the instance. The wire guaranteed one source for every
+consumer and showed the dependency in the face graph. Instance data keeps
+neither by rule. The function that builds the component tree passes one
+object down, and its signature shows the dependency.
+
+The losses are small. A bulk handle becomes instance data, and a handle with
+a varying number becomes an isbits signal beside it, which loses the pairing
+in one value. A `Symbol` becomes an enum, which loses an undeclared label.
+`BigFloat` and `Rational{BigInt}` have no replacement and nothing in use. A
+function type becomes a callable struct, which loses the anonymous closure.
+A struct with an optional field becomes a flag beside the value, or a `NaN`.
+A large payload that changes has no replacement. It was legal only as a new
+array per update, which allocates at every update. The case with no good
+answer is a field whose bulk state evolves and which a consumer queries
+repeatedly inside one stage. [D-344][d-344] already required the data behind a handle
+to be frozen, so today's contract served it only through that new array.
+Double-buffered state is its named way back.
+
+A function type is refused even when it is isbits. A closure's type has no
+name to declare, and a reassigned capture turns silently into a
+`Core.Box`. A callable struct gives the parameters a declared type, and a
+choice among laws at run time is an enum beside them.
+
+`Symbol` goes from the stores as well as from the ports. With signals
+isbits, a `Symbol` mode could not be published, and [§11.2][s11-2]'s remedy for
+seeing a mode in the log is to return it from `y_state`. One rule for both
+homes keeps that remedy whole. The library's selector already takes an
+enum.
+
+The refusal names a cause because a type fails to be isbits in a few
+distinct ways, and each has its own remedy. The walk tests in order because
+a closure is also a struct and `BigFloat` holds a mutable `Memory`. A
+widened `:mutable` would have one message for a `Symbol`, a closure and an
+optional field.
+
+An enum has no zero, so its block started uninitialized, and a cell held
+stray bits until the probe's seed wrote it. The enum's first instance is
+what `probe_value` already gives an enum ([D-507][d-507]).
+
+The descriptor writes a face from its declaration, and an input entry may
+be an abstract bound ([D-236][d-236]). A declaration such as `SVector{N, Float64}
+where N` therefore has no shape to report, though the built cell is
+concrete. A failure descriptor also carries the faces of a component tree
+whose types the build refused. With `opaque` renamed `abstract` alone, a
+refused `Vector{Float64}` would read `abstract` there. Two kinds keep the
+two cases apart. A reader of version 4.0 knows neither, so the bump is
+major ([D-432][d-432], [D-483][d-483], [D-512][d-512]).
+
+Measured on 2026-12-14 on Julia 1.13.5, the suite's terrain fixture has one
+`Float64` cell and one handle cell of 16 bytes, stored inline, and every
+logged element shares the component's 1.28 MB grid. A heap block of
+reference cells over 65 538 boundaries costs little when the references are
+frozen. Rebuilt at each boundary, 100 cells raise the young pause's median
+from 0.08 ms to 12.8 ms, since the collector rescans the whole block. The
+probes and the full tables are in
+`design/reports/20261214_bits_only_signals/`.
+
+**Rejected.**
+- *A log that skips reference cells, the contract untouched:* `series`
+  would refuse a declared port, a `Symbol` mode would go unlogged, and all
+  of the classification machinery would stay.
+- *Handles refused, `Symbol` kept:* `Mmap` refuses a `Symbol` too, so the
+  heap blocks and the opaque leaf would survive for one client.
+- *Constant ports:* the build evaluates a port of a reference type once and
+  delivers it from outside the table. It keeps the single source and the
+  visibility, but it is a new port class with its own evaluation tier, which
+  is resource injection done by the framework.
+- *Query by wire as the pattern:* a primitive that takes a position and
+  returns the data. Its interface depends on the number of consumers, and a
+  consumer cannot query inside its own computation. It stays available as
+  ordinary modeling.
+- *Letting the walk open a function type as any struct:* a closure's type
+  has no name to declare, and a reassigned capture becomes a `Core.Box`.
+- *`Symbol` kept in the `s` and `m` stores:* stores and signals would follow
+  two rules, and a `Symbol` mode could not be published.
+- *A struct with a `Union{Nothing,T}` field kept as an opaque leaf:* it is
+  the one opaque leaf that would remain, and a flag or a `NaN` carries the
+  absence.
+- *A widened `:mutable` for every type that is not isbits:* one message
+  could not name the remedy for a `Symbol`, a closure and an optional field.
+- *`opaque` renamed `abstract`, with no second kind:* a failure descriptor
+  would call a refused concrete type abstract.
+- *Superseded position — "`isbits` is the common case, not the rule"
+  ([D-344][d-344]):* the signal requirement was immutability plus frozen references,
+  and a port could hold a handle to bulk data.
 
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
@@ -25599,6 +25793,7 @@ The cost is the empty string in a read of the level itself, as in
 [d-515]: #d-515--publish-the-discrete-controllers-saturation-code-from-stage-2-off-the-ticks-own-command
 [d-516]: #d-516--read-the-cell-behind-an-input-face-and-refuse-a-fed-face-only-where-a-tap-seeds-it
 [d-517]: #d-517--give-every-selector-a-path-and-read-a-levels-inputs-and-outputs-with-get_input-and-get_output
+[d-518]: #d-518--require-every-leaf-of-a-port-value-and-a-store-value-to-be-isbits
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property
