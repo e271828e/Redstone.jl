@@ -1,17 +1,15 @@
-# Deployment binding (§9.1, §9.2, D-254): the artifact the grid parameters fix,
-# standing between the `Build` and the `Model`. Everything here post-dates
-# the build's three steps and precedes materialization: it exists per
-# `Deployment`, not per `Build` and not per scalar type. Grid arithmetic is
-# exact — GCD over `Rational{Int}` — and floats are refused at the door.
-#
-# The file sits after `build.jl` and `readers.jl` because the binding consumes the
-# `Build`, and before `checkpoint.jl` because `ModelState.deployment` is a typed field.
-# The algorithm tokens live here, since the `Deployment` holds one in a typed
-# field; the steppers they bind to, and `bind_stepper`, are `stepper.jl`'s.
+# The deployment (§9.1, §9.2, D-254), which fixes a `Build` to its grid before a
+# `Model` materializes it, with its schedule, its lattices and the algorithm
+# tokens. Grid arithmetic is exact over `Rational{Int}`, and a float is refused.
+# The file follows `build.jl` and `readers.jl`, and precedes `checkpoint.jl`,
+# whose `ModelState.deployment` is a typed field. The steppers the tokens bind
+# to, and `bind_stepper`, are `stepper.jl`'s.
 
-# Records and returns `nothing` on its three refusing arms; the call's list
-# carries it. An integer or a `Rational` of any integer type is taken at its
-# value, refused as `:range` where `Rational{Int}` cannot hold it (D-459).
+# Design: D-459.
+"""
+Return `value` as a `Rational{Int}`, or record its refusal in `diags` and return
+`nothing`.
+"""
 function _exact(name::Symbol, value::Union{Integer,Rational{<:Integer}},
                 diags::Vector{Diagnostic})
     exact = _exact_or_nothing(() -> Rational{Int}(value))
@@ -28,23 +26,20 @@ _exact(name::Symbol, value, diags::Vector{Diagnostic}) =
 
 # --- the typed schedule (§6.3, §8.7, §9.2, D-254) -------------------------------
 
-"""
-One discrete component's row of the schedule (§9.2): its `(D₀, Φ₀, Δt)` with the
-anchor it resolved against (0 is the base grid `A₀`) and its `rates`, the
-`sample_times` links met on the way down.
-"""
+# Design: §9.2.
+"""One discrete component's row of the schedule, its `(D₀, Φ₀, Δt)` with its anchor."""
 struct ScheduleEntry
     path::String
-    anchor::Int
+    anchor::Int                 # 0 is the base grid `A₀`
     D::Int
     Φ::Int
     Δt::Float64
-    rates::Vector{RateLink}
+    rates::Vector{RateLink}     # the `sample_times` links met on the way down
 end
 
-# `rates` is a vector, so the `===` fallback would make two rows of two
-# builds of one model unequal. Value equality is what §12.7's header check
-# needs, so both are spelled field-wise here (`hash` alongside, consistently).
+# Design: §12.7.
+# Spelled field-wise with `hash`, since the `===` fallback would make two rows
+# of two builds of one model unequal through `rates`.
 Base.:(==)(a::ScheduleEntry, b::ScheduleEntry) =
     a.path == b.path && a.anchor == b.anchor && a.D == b.D && a.Φ == b.Φ &&
     a.Δt == b.Δt && a.rates == b.rates
@@ -52,9 +47,10 @@ Base.hash(entry::ScheduleEntry, seed::UInt) =
     hash(entry.rates, hash(entry.Δt, hash(entry.Φ, hash(entry.D,
         hash(entry.anchor, hash(entry.path, seed))))))
 
+# Design: §6.3, §9.2.
 """
-One rate scope's row (§6.3, §9.2): the assembly an explicit `sample_times` key
-opened, resolved to its own `(D₀, Φ₀)` by the same multiply-add its members use.
+One rate scope's row, the assembly an explicit `sample_times` key opened,
+resolved to its own `(D₀, Φ₀)`.
 """
 struct ScopeEntry
     path::String
@@ -64,9 +60,7 @@ struct ScopeEntry
     Φ::Int
 end
 
-# Design: §6.3, §8.7, §9.2, D-254, D-261, D-478. The per-component
-# `(D₀, Φ₀, Δt)` the executor compiles over are derived from the rows at
-# `compile`, never stored beside them (D-261). The component rows sit in walk order.
+# Design: §6.3, §8.7, §9.2, D-254, D-261, D-478.
 """
     Schedule
 
@@ -89,9 +83,11 @@ end
 Base.:(==)(a::Schedule, b::Schedule) = a.rows == b.rows && a.scopes == b.scopes
 Base.hash(schedule::Schedule, seed::UInt) = hash(schedule.scopes, hash(schedule.rows, seed))
 
-# The per-component `(D₀, Φ₀, Δt)` the executor compiles over, derived from the
-# rows by path at `compile` (§9.2, D-261); a component with no row is the
-# continuous tier's `(1, 0, 0.0)`.
+# Design: §9.2, D-261.
+"""
+Return the vectors of `D₀`, `Φ₀` and `Δt` over the components of `structure`,
+with `(1, 0, 0.0)` for a component with no row.
+"""
 function _gates(schedule::Schedule, structure::Structure)
     row_by_path = Dict(row.path => row for row in schedule.rows)
     D_c, Φ_c, Δt_c = Int[], Int[], Float64[]
@@ -106,47 +102,24 @@ end
 
 # --- the lattices (§2.1, §10.5, D-445, D-449) -----------------------------------
 
-# Design: §10.5, D-445, D-449, D-479. The frame tops and the base ticks stand in
-# no required ratio, so the loop reads them as integer multiples of one exact
-# unit, `Δt_unit = gcd(Δt_frame, Δt_base)`: the nearest mandatory instant and
-# every coincidence are integer comparisons, never float ones. A tree with no
-# discrete component has no due instant, so `Δt_base` then constrains nothing,
-# bound or not (D-484), and the unit is the frame. The bound `h_max` is no
-# lattice: it stays a ratio to the unit, and a span's step count is one `cld`.
-# The instants themselves are written by model.jl's grid, each from its own
-# index and stride.
-"""
-The index-to-time map of a deployment's lattices (§2.1, §10.5, D-445, D-449):
-the exact `unit`, the frame period and the base tick as whole units (`base`
-is 0 when no discrete component exists), the step bound `bound` as an exact
-ratio to the unit, `max_frame`, the last frame index whose positions and next
-due index fit an `Int`, and `reach`, the clock bound's `2^50·δ` in seconds,
-`δ` the least gap between two boundaries (D-450).
-"""
+# Design: §2.1, §10.5, D-445, D-449, D-450, D-479, D-484.
+"""The index-to-time map of a deployment's lattices, counted in its exact `unit`."""
 struct Lattice
     unit::Rational{Int}
-    frame::Int
-    base::Int
-    bound::Rational{Int}
-    max_frame::Int
-    reach::Float64
+    frame::Int              # the frame period in units
+    base::Int               # the base tick in units, 0 with nothing discrete
+    bound::Rational{Int}    # the step bound as a ratio to the unit
+    max_frame::Int          # the last frame whose positions all fit `Int`
+    reach::Float64          # `2^50·δ` in seconds, δ the least boundary gap
 end
 
-# The positions run on `Int`. Inside frame `k` the largest one the loop forms is a
-# due index's, at most a period past the frame top, so `max_frame` bounds `k` by
-# that margin. Everything is computed once, here, in `Int128`: the gcd of two
-# `Int` rationals, each period in units and each product of two `Int`s fit it,
-# and every factor is checked against `Int` before it multiplies. Returns
-# `:Δt_base` when the unit or one frame's positions leave `Int`, and `:h_max`
-# when a frame's step count, or that count times the unit's denominator, would,
-# which `bind_schedule` refuses (§9.2, D-229). A span of `units` takes
-# `cld(units·q, p)` steps, `bound = p/q`, so the products checked are the
-# frame's `units·q` and its step count times the unit's denominator. The second
-# keeps the clock's products `scale·steps` and `origin·steps` below `2^126`
-# from any origin a `Rational{Int}` holds (table.jl's `_instant`). The origin's
-# door checks the clock's whole formula (model.jl's `_clock_integers`, D-457),
-# so this check refuses some bounds whose clocks `Int128` would carry from a
-# zero origin.
+# Design: §9.2, D-229, D-457.
+# Every value is formed in `Int128`, where the gcd and each product of two
+# `Int`s fit, and every factor is checked against `Int` before it multiplies.
+"""
+Return the `Lattice`, or `:Δt_base` or `:h_max` for the parameter under which a
+count leaves `Int`.
+"""
 function _lattice(Δt_frame::Rational{Int}, Δt_base::Union{Nothing,Rational{Int}}, h_max::Rational{Int},
                   h_min::Union{Nothing,Rational{Int}}, rows::Vector{ScheduleEntry})
     wide(value) = Rational{Int128}(value)
@@ -161,21 +134,23 @@ function _lattice(Δt_frame::Rational{Int}, Δt_base::Union{Nothing,Rational{Int
     (fits(numerator(bound)) && fits(denominator(bound)) &&
      fits(frame * denominator(bound))) || return :h_max
     frame_steps = cld(frame * denominator(bound), numerator(bound))
+    # This check keeps the clock's products `scale·steps` and `origin·steps` in
+    # `_instant` (table.jl) below `2^126` from any `Rational{Int}` origin.
     fits(frame_steps * denominator(unit)) || return :h_max
-    # The least gap between two boundaries (D-450): a unit between two mandatory
-    # instants, and more than half the bound between two equal steps, since
-    # `N = ⌈l / h_max⌉ ≥ 2` steps of a span `l` are each longer than `h_max / 2`.
-    # A bound at the frame splits no span. Under a proposing method, `h_min`
-    # passed in, the shaping rule cuts no step below the floor, and a span
-    # shorter than it is one step at least a unit long (D-460).
+    # The least gap between two boundaries (D-450, D-460). It holds while a span
+    # splits into equal steps each over `h_max / 2`, none when the bound is the
+    # frame, and the shaping rule cuts no step below `h_min`.
     gap = h_min !== nothing ? min(unit, wide(h_min)) :
           frame_steps == 1 ? unit : min(unit, wide(h_max) / 2)
     Lattice(Rational{Int}(unit), Int(frame), Int(base), Rational{Int}(bound), Int(max_frame),
             exp2(50) * Float64(gap))
 end
 
-# A period checked on its own premise (§9.2, D-229, D-445): positive and finite,
-# recorded under its parameter otherwise.
+# Design: §9.2, D-229, D-445.
+"""
+Return `value` when it is positive and finite, or record a `:range` refusal in
+`diags` and return `nothing`.
+"""
 function _positive_finite(parameter::Symbol, value, diags::Vector{Diagnostic})
     value === nothing && return nothing
     value > 0 && isfinite(value) && return value
@@ -183,37 +158,11 @@ function _positive_finite(parameter::Symbol, value, diags::Vector{Diagnostic})
     nothing
 end
 
+# Design: §9.1, §9.2, §10.5, D-229, D-445, D-449, D-450, D-454, D-460, D-463,
+# D-465, D-484, D-486.
 """
-Deployment binding (§9.1, §9.2): `Δt_frame`, `Δt_base` and the step bound
-`h_max`, each a premise of its own, then the anchors against `Δt_base`, the
-`Schedule` and the lattices. `Δt_base` comes from the keyword or from the
-anchors, never from `Δt_frame` (D-484). Absent, it is refused as
-`:unanchored` where an unanchored discrete component exists, derived as
-`gcd(pool)` where an anchor exists, and left unbound otherwise. Given, it is
-checked against the pool whatever the structure holds. `h_max` is resolved
-to the lesser of itself and `Δt_frame`, and to `Δt_frame` when absent, since
-a bound at the frame splits no span (D-449). Returns the bound grid:
-`Δt_frame`, `Δt_base` and the resolved `h_max`, each exact (D-454), `Δt_base`
-`nothing` where none binds, the `Schedule` (§9.2's typed artifact) and the
-`Lattice`.
-
-Every check whose premise holds runs, and the pass records into the call's list
-and returns `nothing` on any fault; the caller owns the one throw per
-`Deployment` call (§9.1, D-229). Nothing relates the three quantities, and the
-anchor loop reads `Δt_base` alone (D-445, D-449). The lattices come last,
-every check above their premise: a unit too fine to index one frame in an
-`Int`, or under which a component's period in units leaves `Int`, is
-`Δt_base`'s `:range`, `Δt_frame` its related value, and a bound
-whose step counts or exact steps leave `Int` is `h_max`'s (§10.5, D-445).
-Under a derived `Δt_base` the first is `Δt_frame`'s `:range`, the derived
-value related (D-486).
-
-The floor `h_min` takes the door `h_max` takes, and is required where the
-method proposes, `proposing` the token's trait. One above half the resolved
-`h_max` is `:range` with `h_max` as its related value, since a step at the
-floor can be up to just under `2·h_min` long (D-463). Under a proposing
-method it enters the lattices' least gap, so the doors refuse a run whose
-clock cannot resolve it (D-450, D-460). A fixed-step method leaves it unused.
+Return the bound `(; Δt_frame, Δt_base, h_max, h_min, schedule, lattice)`, or
+record every fault in `diags` and return `nothing`.
 """
 function bind_schedule(build::Build, Δt_frame, Δt_base, h_max, h_min, proposing::Bool,
                        diags::Vector{Diagnostic})
@@ -222,16 +171,14 @@ function bind_schedule(build::Build, Δt_frame, Δt_base, h_max, h_min, proposin
         push!(diags, DeploymentInvalid(parameter = :Δt_frame, reason = :missing))
     Δt_frame_r = _positive_finite(:Δt_frame,
         Δt_frame === nothing ? nothing : _exact(:Δt_frame, Δt_frame, diags), diags)
-    # The step bound, exact and positive on its own premise, then resolved
-    # against the frame when both are sound (D-449).
+    # The step bound, resolved against the frame (D-449).
     h_max_r = _positive_finite(:h_max,
         h_max === nothing ? nothing : _exact(:h_max, h_max, diags), diags)
     h_max === nothing && (h_max_r = Δt_frame_r)
     Δt_frame_r === nothing || h_max_r === nothing || (h_max_r = min(h_max_r, Δt_frame_r))
-    # The floor, through the same door, required by a proposing method and
-    # refused above half the resolved bound (D-460, D-463). The half is taken
-    # in `Int128`, since halving a `Rational{Int}` with an odd numerator
-    # doubles its denominator, which can leave `Int`.
+    # The floor (D-460, D-463). The half is taken in `Int128`, since halving a
+    # `Rational{Int}` with an odd numerator doubles its denominator, which can
+    # leave `Int`.
     proposing && h_min === nothing &&
         push!(diags, DeploymentInvalid(parameter = :h_min, reason = :missing))
     h_min_r = _positive_finite(:h_min,
@@ -243,18 +190,11 @@ function bind_schedule(build::Build, Δt_frame, Δt_base, h_max, h_min, proposin
 
     structure = build.structure
     anchors = structure.anchors
-    # The attribution over the constraint pool — every anchor's period and every
-    # nonzero offset (§9.1) — computed once, ahead of the branch, and handed to
-    # every refusal that names the grid (§9.2, D-187, D-466). The build's trial
-    # binding fits its arithmetic in `Int` (D-465), so the call needs no catch.
+    # The pool's attribution, for every refusal naming the grid (D-187, D-466).
     grid = _grid_report(anchors)
 
-    # The Δt_base branch is its own premise, and never reads `Δt_frame` (D-484):
-    # the keyword reads only itself, and its absence reads the tiers and the
-    # anchors. Absent, an unanchored discrete component refuses; otherwise the
-    # base tick is `gcd(pool)`, which is `nothing` for an empty pool, where no
-    # component is discrete and nothing binds. A `nothing` base tick is then a
-    # bound one, so the branch's refusal is read off the list's growth.
+    # The base tick, which never reads `Δt_frame` (D-484). A `nothing` base tick
+    # can be a bound one, so the branch's refusal is read off the list's growth.
     base_on_entry = length(diags)
     unanchored = [entry.path for entry in structure.components
                   if entry.tier === DISCRETE && entry.timing.anchor == 0]
@@ -268,13 +208,8 @@ function bind_schedule(build::Build, Δt_frame, Δt_base, h_max, h_min, proposin
         grid.admissible                                   # the coarsest admissible value
     end
 
-    # Per anchor, one exact division pair; anchor 0 is the base grid itself. The
-    # loop collects into the call's list (§13.1): every anchor the chosen base
-    # grid cannot express is named, so the coarsest admissible value is chosen
-    # against the whole list. It reads `Δt_base` alone (D-229). A count of base
-    # ticks past `Int` is refused as its anchor, never as a raw `OverflowError`
-    # (`_anchor_counts`, structure.jl's, the trial binding's too). An unbound
-    # base tick has no anchor to count.
+    # The anchors' counts in base ticks, anchor 0 the base grid (§13.1, D-229).
+    # An unbound base tick has no anchor to count.
     length(diags) == base_on_entry || return nothing
     anchors_on_entry = length(diags)
     D_anchors, Φ_anchors = [1], [0]
@@ -292,14 +227,8 @@ function bind_schedule(build::Build, Δt_frame, Δt_base, h_max, h_min, proposin
     end
     length(diags) == anchors_on_entry || return nothing
 
-    # Per component, one multiply-add; the canonical residue 0 ≤ Φ₀ < D₀ survives
-    # composition (§6.3), which is what the gate's truncated rem relies on. The
-    # rate scopes resolve by the same law, off the timing the fold left them.
-    # The law runs in checked `Int`, and a schedule it cannot hold is `nothing`:
-    # `Φ₀ < D₀`, so a divisor past `Int` counts a period in base ticks, and so in
-    # units, past it, the lattices' refusal below (D-459). `_timing_counts` is the
-    # trial binding's law too (structure.jl). A row's `Δt` is the float nearest
-    # its exact period `D₀·Δt_base` (D-454), the product of two `Int`s in `Int128`.
+    # The schedule (§6.3, D-454, D-459). The gate's truncated `rem` relies on
+    # the canonical residue `0 ≤ Φ₀ < D₀` surviving composition.
     schedule = _exact_or_nothing() do
         rows = ScheduleEntry[]
         for entry in structure.components
@@ -316,15 +245,13 @@ function bind_schedule(build::Build, Δt_frame, Δt_base, h_max, h_min, proposin
     end
     # Every other premise's fault is on the list by now.
     length(diags) == count_on_entry || return nothing
-    # The lattices' premise is all of the above. A unit too fine to index one
-    # frame in an `Int`, a period in units past it, or a bound too fine to count
-    # a frame's steps in one, joins the event parameters' faults in the one throw.
+    # A schedule past `Int` is the lattices' `:Δt_base`, since `Φ₀ < D₀` puts a
+    # period in units past it too.
     lattice = schedule === nothing ? :Δt_base :
               _lattice(Δt_frame_r, Δt_r, h_max_r, proposing ? h_min_r : nothing, schedule.rows)
     if lattice === :Δt_base
-        # A derived base tick is the coarsest the pool admits, and the structure
-        # binds at `Δt_frame = gcd(pool)` (D-465). The frame is then the one
-        # keyword that repairs the refusal, which names it (D-486).
+        # Under a derived base tick, the refusal names the frame, the one
+        # keyword that repairs it (D-465, D-486).
         push!(diags, Δt_base === nothing ?
                      DeploymentInvalid(parameter = :Δt_frame, reason = :range,
                                        value = Δt_frame_r, related = Δt_r) :
@@ -342,12 +269,11 @@ end
 
 # --- the integration algorithm (§10.2, D-442, D-449) ---------------------------
 
-# Design: §10.2, D-442, D-449. A token names the method and carries what the
-# deployment fixes for it, which for a fixed-step method is nothing: the step
-# bound is the deployment's `h_max`, under every method. The stepper it binds to
-# at `Model` construction owns scratch sized by the state and typed by the
-# scalar, which the deployment does not know; `bind_stepper` (stepper.jl) builds
-# it.
+# Design: §10.2, D-442, D-449.
+"""
+The token that names an integration method, which `bind_stepper` (stepper.jl)
+binds to a stepper at `Model` construction.
+"""
 abstract type AbstractAlgorithm end
 
 # Design: §10.2, D-442, D-449.
@@ -376,14 +302,7 @@ Pass it as the `algorithm` keyword of [`Deployment`](@ref). It steps as
 """
 struct Heun <: AbstractAlgorithm end
 
-# Design: §10.2, §10.7, D-442, D-460, D-461. The tolerances are the identity of the choice, so
-# the token holds them and the deployment compares them as part of the value.
-# The controller's constants are the backend's, fixed in stepper.jl and never
-# keywords. Each tolerance is refused at the token, so no deployment holds a
-# token that cannot run. If the error test rejects the first attempt, the
-# backend's proposal for the retry is at most the step over which the initial
-# derivative changes the state by `0.8·reltol^(1/3)` of its scale,
-# `max(|xᵢ|, abstol/reltol)`. A zero derivative sets no such limit.
+# Design: §10.2, §10.7, D-442, D-460, D-461.
 """
     BS3(; reltol = 1e-3, abstol = 1e-6) -> BS3
 
@@ -436,42 +355,23 @@ end
 BS3(; reltol::Real = 1e-3, abstol::Real = 1e-6) = BS3(reltol, abstol)
 
 # Design: §10.2, D-460.
-# Whether a method proposes its steps' lengths, read by the `Deployment`
-# constructor, which then requires `h_min`. No default: a proposing method that
-# forgot it would deploy with no floor, and a fixed-step one would be refused
-# for a floor it never reads.
+# No default. Under one, a token that forgot its method would deploy with no
+# floor if it proposes, or be refused for a floor it never reads if it does not.
+"""Whether the method proposes its steps' lengths, and so requires `h_min`."""
 proposes(::RK4) = false
 proposes(::Heun) = false
 proposes(::BS3) = true
 
-# The token prints as it is spelled, by its bare name, so a trace header or a
-# mismatch message reads the same from any module. `==` and `hash` are the
-# fallbacks': a token is an immutable value, compared field by field.
+# The token prints by its bare name, so a trace header or a mismatch message
+# reads the same from any module. `==` and `hash` are the field-wise fallbacks.
 Base.show(io::IO, algorithm::Union{RK4,Heun}) = print(io, nameof(typeof(algorithm)), "()")
 Base.show(io::IO, algorithm::BS3) =
     print(io, "BS3(reltol = ", repr(algorithm.reltol), ", abstol = ", repr(algorithm.abstol), ")")
 
 # --- the artifact (§9.1, §9.2, D-254) -------------------------------------------
 
-# Design: §9.1, §9.2, §10.2, §10.4, §10.6, §12.7, D-254, D-442, D-443, D-449, D-454,
-# D-460, D-463, D-484.
-# `Δt_base` comes from the keyword or from GCD derivation over the anchors'
-# constraint pool, never from `Δt_frame`, and is `nothing` where neither gives
-# one (D-484). `Δt_frame` is required because a domain rate is not a framework
-# default, and so is `Δt_base` under an unanchored discrete component. The
-# algorithm, the step bound and the three event parameters are
-# trajectory-determining: each validates on its own terms, and nothing relates
-# the bound to either period (§10.2, D-449). The bound is recorded resolved,
-# the lesser of itself and `Δt_frame`, so an absent bound and any bound at or
-# above the frame deploy as one value. The defaults: a legitimate re-enable is
-# one or two firings deep and a toggling FSM pair chatters without bound, so 4
-# separates them; the event time is only as accurate as the O(h⁴) interpolant,
-# so a tolerance tighter than 1e-6 buys nothing while each trial evaluation
-# costs a full sweep; a multi-event frame needs three or four localizations and
-# chattering needs tens, so 8; a step's error test fails at most seven times
-# before the floor, the limit of error-test failures per step SUNDIALS' CVODE
-# and ARKODE keep, so 7. The `Lattice` is the loop's index-to-time map, derived
-# here from the exact periods once (§10.5, D-445).
+# Design: §9.1, §9.2, §10.2, §10.4, §10.5, §10.6, §12.7, D-254, D-442, D-443,
+# D-445, D-449, D-454, D-460, D-463, D-484.
 """
     Deployment(build::Build; Δt_frame, Δt_base = nothing, h_max = nothing,
                h_min = nothing, algorithm = RK4(), firing_budget = 4,
@@ -574,8 +474,7 @@ end
 function Deployment(build::Build; Δt_frame = nothing, Δt_base = nothing, h_max = nothing,
                     h_min = nothing, algorithm = RK4(), firing_budget = 4,
                     localization_tol = 1e-6, localization_budget = 8, attempt_budget = 7)
-    # The event parameters and the algorithm validate on their own terms, ahead
-    # of the grid; all of it lands in one list and one throw (§9.1, D-229).
+    # The event parameters and the algorithm, ahead of the grid (§9.1, D-229).
     diags = Diagnostic[]
     algorithm isa AbstractAlgorithm ||
         push!(diags, DeploymentInvalid(parameter = :algorithm, reason = :range, value = algorithm))
@@ -592,28 +491,21 @@ function Deployment(build::Build; Δt_frame = nothing, Δt_base = nothing, h_max
     bound = bind_schedule(build, Δt_frame, Δt_base, h_max, h_min, proposing, diags)
     # One throw per call (§9.1, D-229).
     isempty(diags) || throw(DiagnosticError(diags))
-    # Derivation prints nothing and raises no warning (§9.2, D-484, D-485). The
-    # list stays the home of a deployment warning, which no diagnostic is today
-    # (D-250), so a completed constructor carries it empty and logs nothing.
+    # No diagnostic is a deployment warning, so the list is empty (§9.2, D-250,
+    # D-484, D-485).
     Deployment(build, bound.Δt_frame, bound.Δt_base, bound.h_max, bound.h_min,
                algorithm, Int(firing_budget), Float64(localization_tol),
                Int(localization_budget), Int(attempt_budget), bound.schedule,
                bound.lattice, Diagnostic[])
 end
 
-# The root's form, *defined as* the composition, as `Model`'s and `Simulation`'s
-# are (§9.2, D-254).
+# Design: §9.2, D-254.
 Deployment(root::AbstractComponent; kw...) = Deployment(build(root); kw...)
 
-# §12.7's header check is the consumer, and a what-if replay re-drives a
-# recording against a *modified model of the same structure*, so **the build is
-# not compared**: comparing it would refuse what the spec admits. `lattice`
-# and `warnings` are not compared either — both are functions of the
-# rest. The three periods compare exact, so two that round
-# to one `Float64` are two deployments (D-454). The algorithm compares as a
-# value (D-442), and the bound resolved, so no `h_max` and one at or above the
-# frame deploy alike (D-449). The floor and the attempt budget compare whatever
-# the method, as `localization_budget` does in a model with no localized event.
+# Design: §12.7, D-442, D-449, D-454.
+# The build is not compared, since a what-if replay re-drives a recording
+# against a modified model of the same structure. `lattice` and `warnings` are
+# not compared either, since both are functions of the rest.
 Base.:(==)(a::Deployment, b::Deployment) =
     a.Δt_frame == b.Δt_frame && a.Δt_base == b.Δt_base && a.h_max == b.h_max &&
     a.h_min == b.h_min && a.algorithm == b.algorithm && a.firing_budget == b.firing_budget &&
@@ -627,9 +519,7 @@ Base.hash(deployment::Deployment, seed::UInt) =
                 hash(deployment.h_min, hash(deployment.h_max, hash(deployment.Δt_base,
                     hash(deployment.Δt_frame, seed))))))))))
 
-# Design: §9.2, D-250, D-485. The constructor produces an artifact, so its
-# warnings live on it. No diagnostic is a deployment warning today, so the
-# list stays empty and the constructor logs nothing.
+# Design: §9.2, D-250, D-485.
 """
     warnings(deployment::Deployment) -> Vector{Diagnostic}
 
