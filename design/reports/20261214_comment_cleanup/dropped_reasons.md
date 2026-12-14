@@ -168,3 +168,289 @@ Swept in `c8b921fc`. The full comments are in `a9df978b`.
   on boundary zero, as under `continuous.jl`.
 - `GaussianWhiteNoise`: "The stage draws with no generator and no
   workspace. `seed` is held as instance data."
+
+## `src/show.jl`
+
+Swept in `72c5004d`. The full comments are in `4d8bc482`.
+
+No citation in the block:
+
+- `_steps_line`, in the body: "Where a row splits frames, the count is
+  labelled as the unsplit frame's, which holds even when every frame is
+  split."
+- `_writer_lines`: "and `stale(record)` stays the GUI's question."
+- `_value_label`: "A number in a table cell, as a REPL prints it inside a
+  container: six significant digits."
+- `_number_column`: "aligned on the decimal point as a REPL aligns a
+  matrix."
+
+The block had a citation, and the reason may not be in what it cites:
+
+- The header: "The grid block itself stays in `diagnostics.jl`, since the
+  messages use it."
+- `_activations_label`: "since the dictionary has no order of its own".
+- `_steps_line`: "No frame is walked, so the line costs one check per row."
+- `_lines(structure)`: "The level rows and their wires are fields, printed
+  by no method here."
+- `_lines(deployment)`: "the build in its compact form (a reader wanting it
+  evaluates `deployment.build`)".
+
+## `src/library.jl`
+
+Swept in `1e839e1d`. The full comments are in `ecd33cf7`.
+
+- `check_limits`: "A limited integrator needs a range to move in, so equal
+  limits are refused."
+- `check_time_constant`: "A zero `τ`, `τd` or `Tt` divides the continuous
+  law by zero at the first step, and a negative one diverges silently."
+- `check_time_constant`: "One given as `AsPort()` is the model's to keep
+  so."
+- The header, with a citation: "so every library component here is an
+  ordinary one the framework knows nothing of".
+
+## `src/precompile.jl`
+
+Swept in `cb338f49`. The full comments are in `1e839e1d`.
+
+The block had a citation, and the reason may not be in what it cites:
+
+- The header: "runs through the generic machinery a cold process pays, so
+  the package image carries it".
+- The header: "The workload sees those components alone, so a user's
+  component types still pay their own stage methods, the chunks they fill
+  and their `Dual` activation."
+
+## `src/build.jl`
+
+Swept in `20558f01`. The full comments are in `d12425db`.
+
+- The banner above `_homes`: "All that is left of the port
+  classification's store side: `DeclaredNotProduced` names the declared
+  port no stage returns, and the store fields are the context that points
+  at the remedy."
+- `_root_input_cell`, in the body: "No type walks to `T`: the structure walk
+  refused every walked entry, so every consumer pins the root input."
+
+## `src/conditions.jl`
+
+Swept in `06c91959`. The full comments are in `b3531707`.
+
+- `Prefix`: "the tree type carries the nesting, every field name and every
+  leaf type, but a prefix is a runtime `String` field, so the plan records
+  the one it was compiled from and `apply!` closes the remainder with a
+  `===` compare."
+- `Prefix`: "the cost is a length check and a short `memcmp`, and in the
+  all-literal case the compiler folds it away."
+- `_scoped_prefixes`: "a prefix belongs to a *node*, not to a leaf."
+
+## `src/declare.jl`
+
+Swept in `f736ba8f`. The full comments are in `9eb69a8e`.
+
+- `_exact_or_nothing`: "the one catch the time surface's doors share, each
+  refusing the `nothing` under its own reason."
+- `_passes_frame`: "none of these is user code failing."
+- `bundle_names`: "The by-type declarations are asked at nominal `Float64`:
+  presence is a property of the declaration's key set … so the bundle shape
+  is the same at every activation."
+
+## `src/diagnostics.jl`
+
+Swept in `6e760f7f`. The full comments are in `8c3642ec`.
+
+No citation in the block:
+
+- `_conversion_frame`: why a `Dual` the type does not hold is flagged, since
+  one hidden by its type was taken for a constant.
+- `ReadResolution`'s `message`: "a mode reaches the log only through an
+  output port that returns it", and three notes on why a headless address
+  names a name.
+
+The block had a citation, and the reason may not be in what it cites:
+
+- `DiagnosticError`: "a step that throws renders its warnings with the
+  collection, because the artifact that would have carried them never
+  returned".
+- `_probe_value_frame`: "`zero` on a number, which the framework's own
+  method calls and which is the owner's code".
+- `_snapshot_read`: "a read with a snapshot form points to the snapshot
+  that serves a running simulation".
+- `_grid_block`: the pool table lists every entry, not only the drivers,
+  since a ×1 beside a ×10 shows which entry is innocent.
+
+## `src/executor.jl`
+
+Swept in `80dd23f6`. The full comments are in `6e760f7f`.
+
+- `_cursor_fn`: "A stage entry's function, read off its type: a constant in
+  each compiled walk."
+- `StageEntry{XT,BN}`'s outer constructors: "only `XT`/`BN` cannot be
+  inferred from the arguments."
+- `run_at!`: "Every caller passes a concrete `Int` or `ESTABLISH`, so each
+  specializes exactly as it did when the annotation was `::Int`."
+- `(body::PhaseBody{I,I})(tick)`: "a body without a gated entry walks the
+  same list in both variants, so the boundary reuses the interior's
+  compiled walk."
+
+## `src/leaves.jl`
+
+Swept in `ab484200`. The full comments are in `3ebe1ee0`.
+
+- `misnamed_position`: "A leaf address could not spell it."
+- `_marker_without_type`: "Unrefused, it would read as an abstract entry."
+- `_retype_parameter`, the `Vararg` method: "A variadic tuple's tail … is no
+  type but carries one, which follows the scalar like any parameter."
+- `leaf_eltypes`: "`K = length(leaf_eltypes(P))` is a pure function of
+  `P`."
+- `reconstruct`: "Fully unrolled; register-level for isbits `P`."
+
+## `src/linearize.jl`
+
+Swept in `be9ab9be`. The full comments are in `ab484200`.
+
+- `_check_seedable`: "A seed is a `Float64` direction written into one slot,
+  so a seeded tap lands on a `Float64` leaf."
+- `_seeded_tap(::Val{:y}, …)`: "any `Real` leaf is readable, `Float64` or
+  not, since a row is a read and not a seed."
+
+## `src/model.jl`
+
+Swept in `660659b6`. The full comments are in `be9ab9be`.
+
+- `integrate!`: "The seam is never entered empty: with no continuous state
+  the step degenerates to advancing `t`, the backend is simply not called,
+  and no backend contract has to say what it would do at N = 0."
+- `_check_checkpoint!`, in the body: "otherwise the comparison would be by
+  position between two different models, and the path mismatch above is the
+  honest fact".
+
+## `src/readers.jl`
+
+Swept in `d8bce11f`. The full comments are in `660659b6`.
+
+- `GetState`: "The names carry a deliberate `get_` prefix… The prefix names
+  that action, and it keeps short common nouns out of the namespace user
+  declarations share with domain code."
+- `_spell`: "a refusal names the read the way its author wrote it, which is
+  what makes a collected list readable."
+- `LeafRefusal`: "Not a diagnostic: each caller wraps it in its own kind."
+- `walk_steps`: "A discrete store's read runs through it, since a store is a
+  value held by reference and laid out as no slots."
+- `Reader`: "type-stable and allocation-free for scalar and `SVector`
+  leaves, which is what lets a service's per-iteration read cost nothing
+  beyond the sweep it follows."
+- `_read`, the store methods: "one store type per component type, not per
+  model, so the baked store type is what keeps the read inferable."
+- `_stores`: "a constant once `K` is in the type."
+- `_read(::CellRead, ::SignalTable)`: "The signal table's read is
+  store-level, so every gather over a table shares it."
+- `_compile_reads`: "The standalone entry point is internal, because a read
+  set is only ever compiled inside a client."
+- `_compile_reads`: "That is why the collecting pass is factored apart from
+  the throw."
+- The mount-step banner: "The mount step answers where a selector reads and
+  owns the face-level checks; the resolvers answer what is declared there."
+- `_read_component`: "What stays here is `_component`'s residue, one case
+  over: a level the walk admitted that owns no state of its own."
+- `_home_value`: "A snapshot's holder is its store, which serves cells
+  alone."
+
+## `src/roster.jl`
+
+Swept in `e75922e1`. The full comments are in `d8bce11f`.
+
+- `_handle`: "`DeviceHandle` is defined after this file, so the field is
+  `Any` and every reader pays the assert here, on the frame top too."
+
+## `src/sim.jl`
+
+Swept in `cfa8c982`. The full comments are in `e75922e1`.
+
+No citation in the block:
+
+- `_replay_drain!`, the re-record comment: "re-recording is not a
+  re-conversion, the prefix is bit-identical by construction".
+- `_replay_drain!`, the keyed-cursor comment: "the entry pass has validated
+  every ordinal into the recording's frames", and "the records past a
+  `to_boundary` truncation are correctly left unapplied".
+
+The block had a tag, and the reason may not be in what it cites:
+
+- `mode`: "the recording is attached for exactly as long as the mode is
+  `:replay`, so one field states both and the two cannot drift apart."
+- `checkpoint`: "the loop integrates whole frames, so a checkpoint there
+  would have no next frame to continue on."
+- `logged`: "the log is loop-task bookkeeping, so reading it beside a
+  running loop is the same hazard class as a mid-run `attach!`."
+- `detach!`: "A pending undrained batch is discarded with the entry, detach
+  being a deliberate reconfiguration."
+
+## `src/stepper.jl`
+
+Swept in `c7747c43`. The full comments are in `cfa8c982`.
+
+- `BS3Stepper`: "Bound with the proposal infinite, so the first step takes
+  what the bound and the span allow."
+- `discontinuity!(::BS3Stepper)`: "A discontinuity clears the history and
+  keeps the proposal, so the step after it is controlled by the integral
+  gain alone."
+
+## `src/structure.jl`
+
+Swept in `be185bcf`. The full comments are in `c7747c43`.
+
+- `_fanout`: "Called by the declaring level alone, on its own children's
+  endpoints: a parent reading the face reads the level wires this
+  recorded."
+- `_check_sample_times`, in the body: "The residue bound is stated against
+  the multiplier, so an invalid `Dₛ` (or `Δt`) leaves `Φₛ` (or `τ`) with
+  nothing to be measured against: the dependent check is skipped, not
+  doubled up."
+- `_child_scope`, in the body: "A sound one keeps `Φₐ < Dₐ`, so a phase past
+  `Int` needs a multiplier past it first."
+- `_walk!`, in the body: "only the root's input faces *feed* anything,
+  there being no parent above them to claim the obligation."
+- `_walk!`, in the body: "the readers are a parent's own body and its wire
+  resolution, both later, so nothing below this line reads the row just
+  written."
+- `_as_int`: "a wide quotient past `Int` is `nothing` too, so its refusal is
+  the caller's, never an `InexactError`."
+- `_prime_powers`: "the integers factored here are grid denominators, lcms
+  of a handful of declared ones, so no prime table is worth a dependency."
+
+## `src/table.jl`
+
+Swept in `ac6082b5`. The full comments are in `be185bcf`.
+
+- `gather_input_barrier`: "Behind the barrier the value arrives from a call
+  and nothing is tracked. The call returns the value on the stack,
+  allocating nothing, and costs about 3 ns per gathered side."
+
+## `src/trace.jl`
+
+Swept in `f9e0565c`. The full comments are in `ac6082b5`.
+
+- `_replay_writer`: "The schema check above already proved every face
+  addressable, so the guard here never fires; it is kept because `Writer`
+  would answer an absent face with a `KeyError` rather than with the kind
+  that names it."
+- `_compile_records!`, in the body: "the drain visits every frame after the
+  header's up to `frames` exactly once, so an ordinal outside them names a
+  frame that never comes round".
+- The entry-pass banner, with a citation: the pass is two-staged, the header
+  and the schemas failing fast as a collection, and only then the records
+  resolved.
+
+## `src/trim.jl`
+
+Swept in `78c603a5`. The full comments are in `f9e0565c`.
+
+- `solve(::LevenbergMarquardt, …)`, at the break on a step too small to
+  represent: "A step the decisions cannot represent is the end of the
+  descent, whatever the residuals still are: reported as its own status,
+  not dressed up as convergence or as an exhausted iteration count."
+- `_check_decisions!`, in the body: "an inverted pair is a box no projection
+  can honor: `clamp` would answer the upper bound and the report would name
+  a saturation nobody authored."
+- `_solve_problem`, before the verdict's `eval!`: "one residual evaluation,
+  noise against the solve that produced it."

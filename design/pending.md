@@ -50,14 +50,6 @@ item changes what the spec says, the spec edit is part of the item.
   sweep. The plan, the
   rulings and what those two items change in them are
   `design/increments/roadmap_publication_garbage.md`.
-- **The comment sweep.** `src/` is cut to the comment rules of
-  `design/rules/code_rules.md`: comments and the docstrings of unexported
-  names, and no code. The rules, the check tool, the brief and the pilot on
-  `assembly.jl` have landed. The fan-out over the other 35 files waits for
-  the two items above to land, and starts from the tip that holds them.
-  The user set this order on 2026-12-14. The plan, the staffing and the
-  rulings are
-  `design/reports/20261214_comment_cleanup/README.md`.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,

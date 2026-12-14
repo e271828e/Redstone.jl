@@ -17,12 +17,27 @@ Landed, in order.
 | `c6b30486` | the comment rules, `design/tools/comment_check.jl`, the brief, `sweep_check.jl`, and the docstring sheet's rules 3, 22, 29, 31, 32 and 33 amended so removed prose is dropped |
 | `970615cb` | the brief amended with the pilot's nine findings |
 | `b16026ac` | the pilot, `src/assembly.jl` |
+| `8502f88b` to `c8b921fc` | the seven files under `src/library/`, one commit each |
+| `72c5004d` to `51d8827d` | group 12's five files, one commit each |
+| `d12425db` to `78c603a5` | the other 23 files, one commit each |
 
-Not started: the fan-out over the other 35 files, the cold review, the gate
-and the Documenter build.
+The user ruled on 2026-12-14 that the fan-out start without waiting for "A
+run fixes its roster" and "Publication's garbage". It started from
+`bfd6d218`, the tip that holds "Signals are bits types". Those two items'
+prototypes rebase onto the swept files.
 
-`comment_check.jl` over `src/` printed 901 findings before the pilot and
-prints 854 now. The sweep is done when it prints `OK`.
+Each file was reviewed for lost traps before its commit, by a high-tier
+reviewer over one to five files. Every review found some, mostly pointers
+between related definitions and hazards whose reason was cut. The reviewers
+applied the drafts the coordinator accepted. `comment_check.jl` over `src/`
+prints `OK`. The gate passed on `78c603a5`, 13,445 assertions, and the
+Documenter build is green with its doctests.
+
+`sweep_check.jl` compares code with its whitespace stripped, so it missed one
+change: an agent's edit turned `r = Float64[` into `r =Float64[` in
+`trim.jl`, since the Edit tool drops a trailing space at the end of a
+replacement. A scan of every swept file's changed code lines for
+whitespace-only differences found that one, and it was restored.
 
 ## The rulings
 
@@ -198,3 +213,25 @@ It found one imprecision the pilot missed. `classify`'s docstring says it
 throws an error "naming what makes it unreadable", and it also throws
 `ClassMixed`. The sweep of `assembly.jl` is committed, so the fan-out's
 reviewer or the next edit of the file settles it.
+
+## Left open
+
+Found by the fan-out's reviewers, each outside what the sweep may change.
+
+- `state(model, path)` in `model.jl` works a component's `x` offset out
+  again from the declarations, so two comments are false on its account:
+  `cell_layout`'s "The one home every `x` offset is read from" in
+  `build.jl`, and `nleaves`'s "at layout only" in `leaves.jl`. The proposed
+  code fix reads `first(model.exec.act.layout.xblocks[ci]) - 1` and drops
+  the loop.
+- The comment above `_advance!` in `sim.jl`, which the sweep may not touch,
+  says only `step!` binds the frame budget `upto` finitely. `replay!` binds
+  it too, and `_run_body!` caps any run in `:replay` by the recording.
+- `sweep_check.jl` ignores whitespace in code, as above.
+- `code_rules.md`'s "Source" caveat counts three kinds of site that print a
+  type in full. `descriptor.jl`'s `_type_string`, `string(T)`, is a fourth.
+- The stepper seam in `stepper.jl` (`bind_stepper`, `propose`, `attempt!`
+  and the rest) is on no API page, so the sweep cut its docstrings to one
+  sentence each. If the exported-name audit makes the seam API, they need
+  the API docstring rules.
+- `classify`'s docstring in `assembly.jl`, from the trial above.
