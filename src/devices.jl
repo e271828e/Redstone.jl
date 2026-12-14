@@ -1,35 +1,12 @@
-# The device contract and its task machinery (§11.6, §11.1): the handle every
-# attached device receives, the authoring contract's four functions, the
-# framework wrapper around the author-owned loop body, and the spawn. The
-# control plane the handle reads — the stop word, the sticky status, §12.3's
-# counter and condition — is control.jl's, with the pause block and the pacer.
-# A device failure reports as `DeviceCrash` into the device's own diagnostic
-# cell (§11.8, §12.4).
-#
-# This file holds the handle, the contract, the wrapper and §11.7's panel kit,
-# the framework's half of the panel convention: the baked port views, the peek
-# and the orphan fact, all reads off the handle and a snapshot (D-270). §12.4's
-# run bracket around the spawn — the init bracket, the tail and the run's-end
-# sweep — is sim.jl's, beside `run!`'s frame anatomy and the Simulation-typed
-# surface (`attach!`, `stop!(sim)`); nothing here names a `Simulation`, so the
-# file precedes sim.jl.
+# The device contract (§11.1, §11.6). The file holds the handle, the four
+# authoring functions, the handle primitives, the panel kit (§11.7, D-270), and
+# the wrapper and spawn of the device tasks. The control plane the handle reads
+# is control.jl's (§12.3), and the run bracket around the spawn is sim.jl's
+# (§12.4). Nothing here names a `Simulation`, so the file precedes sim.jl.
 
 # Design: §11.6, §11.7, §12.3, §12.4, D-244, D-261, D-270.
-# What a device may touch is what the handle holds, so it deliberately does not
-# hold the `Simulation`. Of the plane it holds the exclusivity index alone, the
-# `Dict` `stage!` checks a face against, never the plane itself (D-261). The
-# stable device id is the roster entry's (§12.4), and the handle's `who`
-# renders it. `last_seen` is the §12.3 waiter's private register, refreshed at
-# spawn so a run's first wait observes that run's boundaries. `detached` is
-# D-244's flag, set by `detach!`: one atomic load per stage, no roster scan.
-# The handle holds the build's `Structure` and the nominal `Layout` by
-# reference, like the index, for the panel kit's bake alone: `port_views` reads
-# the wiring, the claim, the exclusivity index and the addresses off the handle
-# (§11.7, D-270). The type's second parameter is the gatherer's, the compiled
-# reads. The type carrying the binding's type and the type of its compiled reads
-# is what makes `binding(handle)` type-stable, and `gather(handle, snapshot)`
-# type-stable and allocation-free behind a function barrier that takes the
-# snapshot.
+# The parameters `B` and `G` make `binding(handle)` type-stable, and `gather`
+# type-stable and allocation-free behind a function barrier on the snapshot.
 """
     DeviceHandle
 
@@ -75,7 +52,7 @@ mutable struct DeviceHandle{B<:AbstractBinding,G<:Union{Nothing,Reader}}
     @atomic detached::Bool                      # set by detach! (D-244), read by the write primitives
 end
 
-# D-244's guard, on the write primitives alone.
+# Design: D-244.
 _assert_attached(handle::DeviceHandle) =
     (@atomic :acquire handle.detached) && throw(DiagnosticError(
         DeviceContractMismatch(device = handle.who, reason = :detached)))
@@ -83,13 +60,6 @@ _assert_attached(handle::DeviceHandle) =
 # --- the authoring contract (§11.6) --------------------------------------------
 
 # Design: §11.6, §12.4, §12.4(3), Appendix C, D-366.
-# The authoring contract opens here, its four functions in a row: `loop` is the
-# one mandatory function, and `init!`, `shutdown!` and `unblock!` are optional
-# hooks with no-op defaults, since a stub device holds nothing (D-366).
-# `unblock!` is §12.4(3)'s hook, and `attach!` refuses a device with no `loop`
-# (Appendix C); each of the three carries its own docstring below. `init!` and
-# `shutdown!` are the per-run resource bracket, and `init!` runs in §12.4's
-# pre-spawn bracket on the calling task.
 """
     init!(dev::AbstractDevice) -> Nothing
 
@@ -113,9 +83,6 @@ initialized device. The run goes on without the device. If its attachment set
 init!(::AbstractDevice) = nothing
 
 # Design: §11.6, §12.4, D-138, D-268, D-372.
-# The release is guaranteed on every exit path, the failed-`init!` bracket
-# included. A throw out of it is caught by `_shutdown!` below, so it cannot
-# wreck the bracket or the tail around it.
 """
     shutdown!(dev::AbstractDevice) -> Nothing
 
@@ -136,8 +103,7 @@ may leak, and the run's shutdown goes on.
 shutdown!(::AbstractDevice) = nothing
 
 # Design: §11.6, §12.4, §12.4(3), D-402.
-# Tail step (3), after step (2) has woken every framework wait. The wrapper
-# reads an override as `_unblocks` does, against the default method.
+# `_unblocks` compares with this default through `which` to find an override.
 """
     unblock!(dev::AbstractDevice) -> Nothing
 
@@ -165,13 +131,8 @@ still blocked then holds the shutdown until the `join_timeout` of its
 unblock!(::AbstractDevice) = nothing
 
 # Design: §11.6, §12.4, Appendix C, D-102, D-366.
-# A device whose loop was never written would otherwise present as "attached,
-# nothing happens", the hidden-bug class §11.6 tolerates nowhere, so `attach!`
-# refuses it by name (`check_device`, roster.jl) before it is ever rostered:
-# `DeviceContractMismatch`, service, fail-fast (Appendix C). This fallback
-# exists only as the comparison target `which` needs to detect a device with no
-# method of its own. It is unreachable, `attach!` having already refused, and
-# its own throw says so. The body is the device's own code.
+# This fallback is unreachable, but `check_device` (roster.jl) compares with it
+# through `which` to find a device with no `loop` method of its own.
 """
     loop(dev::AbstractDevice, handle) -> Any
 
@@ -208,11 +169,8 @@ loop(dev::AbstractDevice, handle) =
 # --- the handle primitives (§11.6) ---------------------------------------------
 
 # Design: §11.6, §11.8, §12.2, §12.4.
-# §12.4's exit predicate. Tail step (1) sets the sticky stopped status after
-# the final snapshot. Every handle primitive a loop pass touches, this one,
-# `latest`, `pending`, `stage!`, `wait_next_snapshot`, `gather` and `report!`,
-# stores the liveness heartbeat on its way through (§11.8, §12.2): the
-# framework observes activity without owning the loop body.
+# Every handle primitive a loop pass touches calls `_beat!`, so a device
+# blocked in none of them reads as alive. A new primitive does too.
 """
     running(handle::DeviceHandle) -> Bool
 
@@ -233,8 +191,6 @@ running(handle::DeviceHandle) =
     (_beat!(handle.diag_cell); !(@atomic handle.control.stopped))
 
 # Design: §12.1, §12.4, D-203.
-# The device's spelling of `stop!(sim)`, the device's name riding as the issuer.
-# A second request loses the first-wins CAS.
 """
     stop!(handle::DeviceHandle) -> Nothing
 
@@ -256,8 +212,6 @@ next `step!` at once, and `run!` drops it.
 stop!(handle::DeviceHandle) = _request_stop!(handle.control, handle.who)
 
 # Design: §11.6.
-# The handle carrying the binding is what keeps the device struct free of its
-# per-deployment configuration.
 """
     binding(handle::DeviceHandle) -> AbstractBinding
 
@@ -273,8 +227,6 @@ own calls.
 binding(handle::DeviceHandle) = handle.b
 
 # Design: §11.6.
-# An acquire load of the holder `latest(sim)` reads, through the capability the
-# handle carries.
 """
     latest(handle::DeviceHandle) -> Snapshot or nothing
 
@@ -288,9 +240,8 @@ handle. To block until a newer one is published, use
 latest(handle::DeviceHandle) = (_beat!(handle.diag_cell); @atomic :acquire handle.published.latest)
 
 # Design: §11.7, D-244.
-# One acquire load of the staging cell, never a take. A batch is never mutated
-# after it is published into the cell, since the CAS merge builds a new one, so
-# the load sees a complete batch or none.
+# One acquire load of the staging cell, never a take. It sees a complete batch
+# or none, since the CAS merge never mutates a published batch.
 """
     pending(handle::DeviceHandle, slot::Int) -> Some or nothing
 
@@ -315,8 +266,6 @@ function pending(handle::DeviceHandle, slot::Int)
 end
 
 # Design: §11.4, §11.6, §12.7, D-244, D-451.
-# The same compiled shim, CAS merge and per-face newest-wins as every writer's,
-# against this attachment's claim set, with every check at staging.
 """
     stage!(handle::DeviceHandle, writes::Pair...) -> Nothing
 
@@ -349,8 +298,6 @@ function stage!(handle::DeviceHandle, writes::Pair...)
 end
 
 # Design: §11.2, §11.6, §12.3.
-# The compiled reads run over the frozen table. No name is resolved per call,
-# and nothing here touches the running loop.
 """
     gather(handle::DeviceHandle, snapshot::Snapshot) -> NamedTuple
 
@@ -375,11 +322,6 @@ function gather(handle::DeviceHandle, snapshot::Snapshot)
 end
 
 # Design: §11.6, §11.8.
-# The single-writer entry point into the device's own diagnostic cell, bounded
-# by `DIAG_RING`. No writer can starve another, since the cells are disjoint.
-# The status record is delta plus totals (§11.8), and the run's-end sweep takes
-# whatever landed past the last frame top. A peer flooding malformed data costs
-# sixteen retained values and a counter, whatever it sends.
 """
     report!(handle::DeviceHandle, occurrence::MalformedDatum) -> Nothing
 
@@ -406,21 +348,14 @@ report!(handle::DeviceHandle, occurrence::MalformedDatum) =
      report_cell!(handle.diag_cell, occurrence))
 
 # Design: §12.4.
-# `report!(entry, DeviceCrash(cause, abort))`, the framework's crash report,
-# addressed by the roster entry. `RosterEntry` is internal, so the method has no
-# docstring on the public `report!` page. The pre-spawn bracket holds no handle,
-# and the wrapper writes the same cell. The report lands in the entry's own
-# diagnostic cell. It asserts no attachment and beats no heartbeat: the device
-# did not run or has just died, and a beat would claim life. `DeviceCrash` is
-# the one kind filed this way.
+# No attachment check and no heartbeat. The device did not run or has just
+# died, and a beat would claim life.
 report!(entry::RosterEntry, occurrence::DeviceCrash) =
     report_cell!(_handle(entry).diag_cell, occurrence)
 
 # Design: §12.3.
-# The predicate loop is the canonical idiom: the condition carries no facts, and
-# the two that matter, the counter and the stopped status, are re-tested at
-# every wake. That is what makes shutdown work: tail step (2) wakes every waiter
-# and the predicate routes it out.
+# The predicate re-tests `stopped` at every wake. Shutdown relies on it, since
+# its tail step (2) wakes every waiter.
 """
     wait_next_snapshot(handle::DeviceHandle) -> Snapshot or nothing
 
@@ -452,9 +387,6 @@ end
 # --- the panel kit (§11.7, D-270) ----------------------------------------------
 
 # Design: §11.7, Appendix B.
-# The port's terminal producer, baked with the producer's cell address for the
-# snapshot read. Built by `port_views` at each call; nothing here resolves a
-# name at render.
 """
     PortView
 
@@ -489,12 +421,6 @@ struct PortView
 end
 
 # Design: §11.7, D-270, D-315.
-# An input face's producer is the terminal one off `terminal_producer` (D-315).
-# The loop's top is after the roster freeze, so the incumbents read off the
-# exclusivity index are the run's. At `attach!` a face a later attach claims
-# would still name the harness, and repairing that at render means reading the
-# index at render, which §11.7 forbids (D-270). Nothing is resolved by name
-# after the `port_views` call.
 """
     port_views(handle::DeviceHandle) -> Dict{Tuple{String,Symbol},PortView}
 
@@ -554,8 +480,6 @@ function port_views(handle::DeviceHandle)
 end
 
 # Design: §11.7, D-270.
-# §11.7's peek rule. The window after the drain is the rule's own consequence
-# (D-270).
 """
     peek(view::PortView, handle::DeviceHandle, snapshot::Snapshot) -> Any
 
@@ -597,8 +521,6 @@ function incumbent_status(view::PortView, snapshot::Snapshot)
 end
 
 # Design: §11.7, §12.2.
-# The record's `task_state` reads `:done`. `:none` outside a run is not
-# orphaned, nor the harness's or the loop's `nothing`.
 """
     orphaned(record::WriterStatus) -> Bool
 
@@ -615,10 +537,8 @@ orphaned(record::WriterStatus) = record.task_state === :done
 
 # --- the wrapper and the spawn (§11.6, §12.4) -----------------------------------
 
-# The guarded release: `shutdown!` is guaranteed on every exit path, and a
-# throw out of it must not wreck the bracket or the tail around it (§11.6). An
-# interrupt cutting it short is the operator's stop, forwarded through the stop
-# word as the wrapper forwards one (§12.4, D-268).
+# Design: §11.6, §12.4, D-268.
+"""Run the device's `shutdown!`, logging a throw and forwarding an interrupt as a stop."""
 function _shutdown!(entry::RosterEntry)
     try
         shutdown!(entry.dev)
@@ -634,38 +554,24 @@ function _shutdown!(entry::RosterEntry)
     nothing
 end
 
-# Does the device override `unblock!`? Read as `check_device` reads `loop`
-# (roster.jl): the default method is the comparison target.
+"""Whether `dev` has an `unblock!` method of its own."""
 _unblocks(dev::AbstractDevice) =
     which(unblock!, Tuple{typeof(dev)}) !== which(unblock!, Tuple{AbstractDevice})
 
+# Design: §11.6, §11.8, §12.2, §12.4.
 """
-The framework wrapper (§11.6): the author owns the loop body, the framework
-owns the bracket. Every exit path — voluntary return, a crash, the
-stop-drained predicate — runs `shutdown!` and then consults the attachment's
-`should_abort`; a crash is caught here and reported as `DeviceCrash` into
-the device's own diagnostic cell (§11.8, §12.4(6)) — on the device's task,
-the cell's writer — the run continuing with the device's task absent and its
-claims held to run end. Death is marked nowhere beyond the record: the task has
-ended, `task_state` says so at the next publication, and the heartbeat goes
-stale (§12.2).
+Run the entry's `loop`, report a crash as `DeviceCrash` instead of throwing,
+and run `shutdown!` and the abort check on every exit.
 """
 function _wrap(entry::RosterEntry)
     try
         loop(entry.dev, entry.handle)
     catch err
         if err isa InterruptException
-            # The wrapper's first discrimination (§11.6, D-132): the operator's
-            # stop, raised inside a body that did nothing wrong, is forwarded
-            # through the stop word — an earlier issuer keeps it — and never
-            # reported as a crash. The abort consult below is inert after it.
+            # The operator's stop, forwarded and never a crash (§11.6, D-132).
             _request_stop!(entry.handle.control, :interrupt)
         else
-            # A raise after the sticky stop, from a device overriding `unblock!`,
-            # is the one the override provoked — its blocking call returning by
-            # throwing — and is shutdown, not a crash (§12.4(3)). A device with
-            # no override has nothing to provoke it, so its raise is a crash
-            # whenever it lands.
+            # A throw an override of `unblock!` provoked is shutdown (§12.4(3)).
             unblocked = (@atomic entry.handle.control.stopped) && _unblocks(entry.dev)
             unblocked || report!(entry, DeviceCrash(err, entry.should_abort))
         end
@@ -676,8 +582,10 @@ function _wrap(entry::RosterEntry)
     nothing
 end
 
-# The spawn (§12.4): each handle's `last_seen` refreshed so the run's first wait
-# observes that run's boundaries, then one task per live entry running the wrapper.
+# Design: §12.4.
+# `last_seen` is refreshed before the spawn, so a run's first wait observes that
+# run's boundaries.
+"""Spawn one task per entry running `_wrap`, and return the tasks."""
 function _spawn!(entries::Vector{RosterEntry})
     for entry in entries
         entry.handle.last_seen = entry.handle.control.counter
