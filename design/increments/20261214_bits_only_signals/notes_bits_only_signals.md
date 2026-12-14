@@ -246,7 +246,7 @@ On Julia 1.13.5 its gate passed 13430 of 13430 assertions in 37 files, and
 scratch, `../Redstone.jl-worktrees/bits_only_signals/review/`.
 
 - **F1, a type that recurs at a growing parameter. Ruled by the user on
-  2026-12-14 as recommended, D-521.** A port declared
+  2026-12-14, D-521, in its second form.** A port declared
   `G{Float64}`, with `struct G{T}; x::Float64; g::G{Tuple{T}}; end`, does
   not build. R8's guard in `_refused_position` compares types by `===`,
   and no two types on the path `G{Float64}`, `G{Tuple{Float64}}`, … are
@@ -258,15 +258,19 @@ scratch, `../Redstone.jl-worktrees/bits_only_signals/review/`.
   increment. Two guards fail on probes. A guard on the type's name alone
   refuses the isbits `Wrap{Wrap{Float64}}`. A guard on the name of a type
   that is not isbits reports `Wrap{Wrap{Vector{Float64}}}` as `:recursive`
-  at `inner`, where the cause is `:mutable` at `inner.inner`. Two rules
-  remain for the user to rule. One caps how often a name recurs on the
-  path. The other refuses a name that recurs at a type no smaller than its
-  earlier occurrence, since a shrinking nest is finite. The coordinator
-  recommends the second, with the walk taking the type and the path
-  unspecialized. A miss would then overflow at run time and fail a test,
-  not hang the gate. D-521 carries the rule and amends D-519. The
-  unspecialized walk is implementation, by `code_rules.md`'s rule on code
-  that runs once per build, so it has no entry.
+  at `inner`, where the cause is `:mutable` at `inner.inner`. D-521's
+  first form refused a name that recurs at a type no smaller than an
+  earlier occurrence. The fixer found it refuses isbits types whose name
+  recurs through another struct, such as `Wrap{X}` with `X` holding
+  `Wrap{SVector{3,Float64}}` (`../Redstone.jl-worktrees/bits_only_signals/fix/p10_size_rule.jl`).
+  The user then ruled the second form, and D-521 was rewritten in place,
+  since it was never pushed. The exact repeat stays, and a name that occurs
+  on the path more than 32 times is `:recursive` too. The walk takes the
+  type and the path unspecialized, so a miss overflows at run time and
+  fails a test, not hangs the gate. That is implementation, by
+  `code_rules.md`'s rule on code that runs once per build, so it has no
+  entry. The fixes other than F1 landed in `6b1a4bcc`, the gate at 13437
+  assertions.
 - **Four missing tests.** Each is a surviving mutant, and the fixer adds a
   pin for each from the probe named.
   - `d520_declared_written`. No test sends an entry marked `NoFeedthrough`

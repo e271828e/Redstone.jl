@@ -519,7 +519,7 @@ were derived.
 | [D-518][d-518] | Require every leaf of a port value and a store value to be isbits | ratified |
 | [D-519][d-519] | Test input entries, store fields and recursive types by the port causes | ratified |
 | [D-520][d-520] | Report a refused port type by its cause, once per entry | ratified |
-| [D-521][d-521] | Refuse a recursive type where its name recurs at a type no smaller | ratified |
+| [D-521][d-521] | Refuse a recursive type at its repeat, or past 32 uses of its name | ratified |
 | [D-522][d-522] | Fix the roster for the life of a run | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
@@ -25344,9 +25344,8 @@ Amends [D-518][d-518].
 Annotation (2026-12-14): amended by [D-520][d-520]. A root input whose type a cause
 refuses is reported at each consumer's entry alone.
 
-Annotation (2026-12-14): amended by [D-521][d-521]. A struct is `:recursive` where
-its name recurs on the walk's path at a type no smaller than an earlier
-occurrence.
+Annotation (2026-12-14): amended by [D-521][d-521]. A struct is also `:recursive`
+where its name occurs on the walk's path more than 32 times.
 
 **Spec.** [§4.3][s4-3], [§7.3][s7-3], [§8.2][s8-2], [§9.1][s9-1], [Appendix C][sC]
 
@@ -25427,14 +25426,13 @@ to a root input alone, such as a stop flag at the root ([D-316][d-316]).
 - *Both reports for a refused root input:* one fault in one declaration
   would be reported twice.
 
-### D-521 — Refuse a recursive type where its name recurs at a type no smaller
+### D-521 — Refuse a recursive type at its repeat, or past 32 uses of its name
 
 **Status.** ratified
 
-**Position.** A struct is refused as `:recursive` where its name recurs on
-the walk's path at a type no smaller than an earlier occurrence ([§4.3][s4-3],
-[Appendix C][sC]). A type's size counts the names and values its written form
-nests.
+**Position.** A struct is refused as `:recursive` where its type recurs on
+the walk's path, or where its name occurs on the path more than 32 times
+([§4.3][s4-3], [Appendix C][sC]).
 
 Amends [D-519][d-519].
 
@@ -25447,24 +25445,31 @@ g::G{Tuple{T}}; end`. The walk meets a new type at each level,
 and the walk never ends. The build died on a stack overflow, the crash
 [D-519][d-519] set out to remove.
 
-A name that recurs at a smaller type is a finite nest, since a chain of
-ever smaller types ends. The walk enters it as any struct, so the isbits
-`Wrap{Wrap{Float64}}` is admitted. A name that recurs at an equal or larger
-type never ends, since a struct's field types follow from its definition.
-The rule refuses exactly the types that can hold no value. A finite nest
-keeps its own cause, so `Wrap{Wrap{Vector{Float64}}}` is still `:mutable`
-at `inner.inner`.
+The exact repeat stays the first test, so a struct that holds itself is
+refused at its first repeat. The cap catches a type that grows as it
+recurs. No sharper test is known to be both sound and total, since a name
+can recur at a larger type through another struct and the walk still ends.
+Thirty-two occurrences of one name on one path lie far past any port type
+a model declares, so the cap refuses nothing a model needs. The walk takes
+its types unspecialized, so a growing type costs it microseconds.
 
 **Rejected.**
-- *The whole type compared, as [D-519][d-519]'s guard did:* a type that grows at
-  each level never repeats, and the build crashes.
+- *The whole type compared alone:* a type that grows at each level never
+  repeats, and the build crashes.
 - *The name alone:* it refuses `Wrap{Wrap{Float64}}`, which is isbits.
 - *The name, for a type that is not isbits:* it reports
   `Wrap{Wrap{Vector{Float64}}}` as `:recursive` at `inner`, where the fault
   is `:mutable` at `inner.inner`, and its message gives the wrong remedy.
-- *A cap on how often a name recurs:* the cap is a number with no reason
-  behind it, and a growing type walks that many levels before it is
-  refused.
+- *A name that recurs at a type no smaller than an earlier occurrence:*
+  `Wrap{X}` with `struct X; w::Wrap{SVector{3,Float64}}; end` recurs at a
+  larger type and ends, as does a `Tuple` or a `NamedTuple` whose element
+  struct holds a larger one. The rule refuses each, though each is isbits.
+- *A name whose definition reaches itself through its field types:* a name
+  in a type parameter need not reach a field, as in `struct P; x::Val{P};
+  end`, which is isbits. A sound test follows which parameters reach
+  fields, and none has been shown sound.
+- *A name that recurs with parameters that embed its earlier ones:* it
+  sorts every case known, but its soundness is unshown.
 
 ### D-522 — Fix the roster for the life of a run
 
@@ -26032,7 +26037,7 @@ demonstrated customer.
 [d-518]: #d-518--require-every-leaf-of-a-port-value-and-a-store-value-to-be-isbits
 [d-519]: #d-519--test-input-entries-store-fields-and-recursive-types-by-the-port-causes
 [d-520]: #d-520--report-a-refused-port-type-by-its-cause-once-per-entry
-[d-521]: #d-521--refuse-a-recursive-type-where-its-name-recurs-at-a-type-no-smaller
+[d-521]: #d-521--refuse-a-recursive-type-at-its-repeat-or-past-32-uses-of-its-name
 [d-522]: #d-522--fix-the-roster-for-the-life-of-a-run
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
