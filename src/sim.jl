@@ -1605,7 +1605,7 @@ settled!(hooks::LoopHooks) =
 # The frame loop, shared by both advance entries (§12.6: a stepped frame is
 # bit-identical to a run frame because this is the same code) — returns
 # `(source, frames advanced)`, the §13.5 source `nothing` exactly when the
-# frame budget `upto` ran out, which only `step!` binds finitely. The
+# frame budget `upto` ran out, finite under `step!` and in `:replay`. The
 # consultation order is normative (D-203; the recorded source of a boundary
 # where two sources hold is the first in it): the stop word at frame top
 # (§12.1 — the loop never stops mid-frame, so a stop observed here leaves the
