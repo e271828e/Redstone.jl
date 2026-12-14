@@ -21,8 +21,9 @@ item changes what the spec says, the spec edit is part of the item.
   `IllegalPortType` with its remedies, the removal of the opaque leaf and of
   `Symbol` from the stores, an enum block that starts at its first instance,
   and the descriptor's `abstract` and `refused` kinds at format 5.0, which
-  oblige a pin bump and a release of the inspector. The fixtures, the
-  companions built on bulk handles and the inspector's design files follow.
+  oblige a pin bump and a release of the inspector. The companions and
+  the inspector's design records follow D-518 already, and the inspector's
+  `pending.md` carries the pin bump. The fixtures follow with the code.
   The inventory at `dae56a98`, the machinery that gets simpler and the
   probes are `design/reports/20261214_bits_only_signals/report.md`, and the
   patterns that replace a reference signal are
