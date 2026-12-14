@@ -1,20 +1,11 @@
-# The precompile workload (§9.7, D-289). A closed loop of library components
-# under a `Group` runs through the generic machinery a cold process pays, so the
-# package image carries it. The workload sees those components alone, so a user's
-# component types still pay their own stage methods, the chunks they fill and
-# their `Dual` activation. `test/test_precompile.jl` runs `workload` in a fresh
-# process and bounds what it still compiles.
+# The precompile workload (§9.7, D-289), a closed loop of library components
+# under a `Group` that `@compile_workload` runs while the package precompiles.
+# `test/test_precompile.jl` runs `workload` in a fresh process and bounds what
+# it still compiles.
 
 # COV_EXCL_START
 
-"""
-    workload_loop()
-
-The workload's model: a `Step` reference into a `DiscretePID` at 50 Hz, a
-`FirstOrderLag` actuator, a `SumJunction` adding the root input `disturbance`,
-a second-order `TransferFunction` plant whose output is the root output `y`,
-and a `LimitedIntegrator` on that output, for the event machinery.
-"""
+# `integral` is there to run the event machinery.
 workload_loop() = Group((
         reference = Library.Step(t_step = 0.5, after = 1.0),
         controller = Library.DiscretePID(Kp = 2.0, Ki = 1.0, Tt = 1.0, u_min = -1.0, u_max = 1.0),
@@ -29,15 +20,6 @@ workload_loop() = Group((
     output_wires = ("plant/y" => "y",),
     sample_times = (controller = Absolute(1//50),))
 
-"""
-    workload()
-
-The workload's body: `workload_loop` through `build`, the build's `show`,
-`Simulation`, `init!`, `step!`, `run!`, `signal`, `state`, `series` and a
-`checkpoint` restored, a run under `BS3`, then `trim!` and `linearize` on a
-further simulation of the same build. `@compile_workload` runs it once while
-the package precompiles.
-"""
 function workload()
     loop_build = build(workload_loop())
     sprint(show, MIME"text/plain"(), loop_build)
