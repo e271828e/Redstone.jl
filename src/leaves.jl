@@ -1,9 +1,8 @@
-# The leaf walk over a signal's type (§7.1): a value's leaves are its reals and
-# enums (§4.1) in flat order, a static array's elements in index order (D-507). The
-# walk counts, names, flattens and rebuilds a value, the last with `new`, which
-# calls no constructor (D-507). The continuous state and the table's per-eltype
-# blocks (D-162) share the builders. Placement's refusals (§4.3, D-518), the
-# activation walk (§7.2) and the wire relation (D-238) follow.
+# The leaf walk over a signal's type: it counts, names, flattens and rebuilds a
+# value, and its builders serve the continuous state and the table's per-eltype
+# blocks. Placement's refusals, the activation walk and the wire relation
+# follow.
+# Design: §4.1, §4.3, §7.1, §7.2, D-162, D-238, D-507, D-518.
 
 # Design: §4.3, D-518.
 # Every walk below assumes placement has refused a type that is not isbits.
@@ -18,37 +17,19 @@ nleaves(::Type{<:Real}) = 1  # COV_EXCL_LINE
 nleaves(::Type{<:Enum}) = 1  # COV_EXCL_LINE
 nleaves(::Type{P}) where {P} = sum(nleaves, fieldtypes(P); init = 0)
 
-"""
-    leaf_types(P)
-
-The element type of each leaf of a value of type `P`, in the flat order `nleaves` counts.
-"""
 leaf_types(::Type{P}) where {P<:Real} = Type[P]
 leaf_types(::Type{P}) where {P<:Enum} = Type[P]
 leaf_types(::Type{P}) where {P} =
     reduce(vcat, (leaf_types(FT) for FT in fieldtypes(P)); init = Type[])
 
-"""
-    leaf_eltypes(P)
-
-The distinct leaf eltypes of `P`, in first-appearance order over the flat
-walk — the one canonical order, shared by layout (which allocates one cursor
-per entry) and by the signal table's generated gather/scatter (which bind one
-block per entry). `K = length(leaf_eltypes(P))` is a pure function of `P`.
-"""
+# Layout's cursors and the signal table's generated blocks both index by this
+# order, one per entry.
 leaf_eltypes(::Type{P}) where {P} = unique(leaf_types(P))
 
-"""
-    leaf_names(P)
-
-The dotted spelling of each leaf a value of type `P` occupies, in flat order:
-`"q"`, `"v[2]"`, `"m[1,2]"`, `"pose.x"`, `"t[2]"`. The naming counterpart of
-`leaf_types`, walking the same leaves; an `SArray`'s elements and a tuple's are
-spelled by index, as a selector's index step spells them, so every name resolves
-as a leaf address, the build having refused a field name that is no identifier
-(§14.4, D-276, D-510, D-511). Cold path only — §13.4's nonfinite
-sweep calls it once, at throw time, to name the offending state leaf.
-"""
+# Design: §13.4, §14.4, D-276, D-510, D-511.
+# Cold path: it allocates a string per leaf, so the nonfinite sweep calls it
+# once, at throw time.
+"""The dotted name of each leaf of `P` in flat order, as `"pose.x"` or `"m[1,2]"`."""
 leaf_names(::Type{P}) where {P} = _leaf_names!(String[], P, "")
 
 function _leaf_names!(out, ::Type{P}, prefix) where {P}
@@ -59,10 +40,10 @@ function _leaf_names!(out, ::Type{P}, prefix) where {P}
     out
 end
 
-# The parts the walk descends into, each with its step: an `SArray`'s elements
-# and a tuple's positions by index, any other struct's fields by name (§14.4,
-# D-507). The walk's leaves are the same either way, since an `SArray` stores its
-# elements as one tuple in index order.
+# Design: §14.4, D-507.
+# The walk opens an `SArray` by index here and by its one tuple field in the
+# builders. The leaves agree, since the tuple holds the elements in index order.
+"""Each part the walk descends into, as a pair of its step's spelling and its type."""
 _named_parts(::Type{P}) where {P} =
     P <: SArray ?
         ((string("[", join(Tuple(i), ","), "]"), eltype(P)) for i in CartesianIndices(size(P))) :
@@ -73,13 +54,12 @@ _named_parts(::Type{P}) where {P} =
 _joined(prefix, step) = isempty(prefix) || startswith(step, "[") ? string(prefix, step) :
                         string(prefix, ".", step)
 
-# A primitive type the walk has no leaf kind for: neither a real nor an enum, as
-# `Char`, a `Ptr` or a user's `primitive type`. It has no fields, so the walk
-# would count no leaf for it and `new` would fill it with stray bits (§4.3, D-507).
+# Design: §4.3, D-507.
 _unstored_primitive(::Type{P}) where {P} = isprimitivetype(P) && !(P <: Real) && !(P <: Enum)
 
-# Appendix C's order, tested at each type before the walk descends (D-518).
-# `:recursive` needs the walk's path, so `_refused_position` tests it last.
+# Design: Appendix C, D-518.
+# The tests run in Appendix C's order. `:recursive` needs the walk's path, so
+# `_refused_position` tests it last.
 function _refusal_cause(::Type{P}) where {P}
     P <: Function && return :function
     P === Symbol && return :symbol
@@ -92,23 +72,24 @@ end
 
 # Design: §4.3, §7.3, D-507, D-518, D-519, D-521.
 """
-    refused_position(P)
-
-The cause, dotted position and type of the first type in `P` no port admits, or `nothing`.
+The cause, dotted position and type of the first type in `P` no port admits, or
+`nothing`.
 """
 refused_position(::Type{P}) where {P} = _refused_position(P, "", Any[])
 
-# An abstract input entry is a bound, refused only as a function type (D-078, D-519).
+# Design: D-078, D-519.
 _entry_refusal(site::Symbol, ::Type{P}) where {P} =
     site === :face && !isconcretetype(P) ? (P <: Function ? (:function, "", P) : nothing) :
     refused_position(P)
 
-# The most times one name occurs on the walk's path (§4.3, D-521).
+# Design: §4.3, D-521.
+"""The most times one name occurs on the walk's path."""
 const MAX_NAME_OCCURRENCES = 32
 
-# `enclosing` holds the structs the walk is inside of, its ancestors alone, so a
-# type that repeats or a name past the cap is refused where it recurs (D-519, D-521).
-# Specialized on the type or the path, a type that grows as it recurs hangs inference.
+# Design: D-519, D-521.
+# Specialized on the type or the path, a type that grows as it recurs hangs
+# inference. `enclosing` holds the walk's ancestors alone, so a type that
+# repeats or a name past the cap is refused where it recurs.
 Base.@nospecializeinfer function _refused_position(@nospecialize(P), prefix, enclosing::Vector{Any})
     cause = _refusal_cause(P)
     cause === nothing || return (cause, prefix, P)
@@ -125,20 +106,14 @@ Base.@nospecializeinfer function _refused_position(@nospecialize(P), prefix, enc
     nothing
 end
 
-# The one test of a declared name, a child, a face, a contract or store key, a
-# field the walk opens, and of each name a leaf address spells: a Julia
-# identifier, `Base.isidentifier` as it stands, so every name the build admits
-# parses (§14.4, D-511).
+# Design: §14.4, D-511.
+# The one test of every name the build admits and of each name a leaf address
+# spells.
 is_identifier(name) = Base.isidentifier(name)
 
 """
-    misnamed_position(P)
-
-The dotted position and the name of the first field the leaf walk over `P` opens
-whose name is no identifier, or `nothing`. A leaf address could not spell it.
-The walk never looks inside a leaf, and an `SArray`'s elements and a
-tuple's are steps by index, which name nothing. Layout-time only — `place!`'s
-refusal, and the store check's for an `s` or `m` value.
+The dotted position and the name of the first field the walk over `P` opens
+whose name is no identifier, or `nothing`.
 """
 misnamed_position(::Type{P}) where {P} = _misnamed_position(P, "")
 
@@ -156,8 +131,10 @@ end
 
 # --- expression builders (compile time) --------------------------------------
 
-# Returns (expr, next_base): `expr` reconstructs a `P` from `buffer` starting at
-# `offset + base + 1`, with all indices static relative to `offset`.
+"""
+The expression rebuilding a `P` from `buffer` at `offset + base + 1`, and the
+next base.
+"""
 function _reconstruct_expr(::Type{P}, base::Int) where {P}
     _atom(P) && return :(@inbounds buffer[offset + $(base + 1)]), base + 1
     args = Expr[]
@@ -169,17 +146,18 @@ function _reconstruct_expr(::Type{P}, base::Int) where {P}
     _rebuild_expr(P, args), next_base
 end
 
-# A value of `P` from its parts' expressions: a tuple is its own literal and a
-# NamedTuple takes its fields as one tuple, Base's own forms; any other struct is
-# rebuilt with `new`, which calls none of its constructors, so a gather returns
-# the value its producer stored (§7.1, D-507).
+# Design: §7.1, D-507.
+# `new` calls none of `P`'s constructors, so a gather returns the value its
+# producer stored.
 _rebuild_expr(::Type{P}, args) where {P} =
     P <: Tuple ? Expr(:tuple, args...) :
     P <: NamedTuple ? Expr(:call, P, Expr(:tuple, args...)) :
     Expr(:new, P, args...)
 
-# Returns (block, next_base): statements storing the leaves of the value
-# denoted by expression `value_expr` into `buffer` starting at `offset + base + 1`.
+"""
+The block storing the leaves of the expression `value_expr` into `buffer` at
+`offset + base + 1`, and the next base.
+"""
 function _flatten_expr(::Type{P}, value_expr, base::Int) where {P}
     statements = Expr[]
     if _atom(P)
@@ -196,13 +174,11 @@ function _flatten_expr(::Type{P}, value_expr, base::Int) where {P}
 end
 
 # --- mixed-cell expression builders (compile time) ----------------------------
-# The per-eltype generalization of the two builders above: a cell whose leaves
-# span several eltypes lives split across the per-eltype blocks, so leaf i is
-# drawn from the block bound as `block<k>` for its own eltype, at
-# `offsets[k] + <static index>` — one running base per eltype, all indices static
-# relative to the offsets. The homogeneous cell is the `K = 1` case, where
-# these emit exactly the single-base expressions above.
 
+"""
+The expression rebuilding a `P` from the blocks `block<k>` at `offsets[k]`,
+advancing `bases`, one per eltype.
+"""
 function _mreconstruct_expr(::Type{P}, eltypes::Vector, bases::Vector{Int}) where {P}
     if _atom(P)
         eltype_index = findfirst(==(P), eltypes)
@@ -213,6 +189,10 @@ function _mreconstruct_expr(::Type{P}, eltypes::Vector, bases::Vector{Int}) wher
     _rebuild_expr(P, [_mreconstruct_expr(field_type, eltypes, bases) for field_type in fieldtypes(P)])
 end
 
+"""
+The block storing the leaves of `value_expr` into the blocks `block<k>` at
+`offsets[k]`, advancing `bases`, one per eltype.
+"""
 function _mflatten_expr(::Type{P}, value_expr, eltypes::Vector, bases::Vector{Int}) where {P}
     statements = Expr[]
     if _atom(P)
@@ -232,12 +212,7 @@ end
 
 # --- evaluation-path entry points --------------------------------------------
 
-"""
-    reconstruct(P, buffer, offset)
-
-Materialize a `P` from `nleaves(P)` consecutive entries of `buffer` starting at
-`offset + 1`. Fully unrolled; register-level for isbits `P`.
-"""
+"""Rebuild a `P` from the `nleaves(P)` entries of `buffer` from `offset + 1` on."""
 @generated function reconstruct(::Type{P}, buffer::AbstractVector, offset::Int) where {P}
     expr, _ = _reconstruct_expr(P, 0)
     quote
@@ -246,28 +221,19 @@ Materialize a `P` from `nleaves(P)` consecutive entries of `buffer` starting at
     end
 end
 
-# --- the activation walk (§7.2) ----------------------------------------------
-# Declarations are written at concrete `Float64`; cell and view types per
-# activation come from this walk over them, never from inference through user
-# code. `Float64` leaves and `Float64` type parameters follow the activation
-# scalar; everything else (`Int`, `Bool`, sizes) is pinned and passes through,
-# and so is a mutable type's parameters (D-263) and a whole entry wrapped in
-# `Pinned`, which `retype_entry` strips at the top alone (D-265).
+# --- the activation walk (§7.2, D-263, D-265) ---------------------------------
 
-# The contract markers, documented with the declarations (`declare.jl`); defined
-# here because the entry walk dispatches on them. `NoFeedthrough` marks an input
-# no output stage reads, outermost over `Pinned` (§8.2).
+# Design: §8.2.
+# Documented in `declare.jl` and defined here, since the entry walk dispatches
+# on them.
 struct Pinned{P} end
 struct NoFeedthrough{P} end
 
 _is_marker(::Type{P}) where {P} = P isa DataType && P.name === Base.typename(Pinned)
 _withholds(@nospecialize(P)) = P isa DataType && P.name === Base.typename(NoFeedthrough)
 
-# An entry with its top `NoFeedthrough` stripped, any other entry as written.
 _unmarked(@nospecialize(P)) = _withholds(P) ? P.parameters[1] : P
 
-# Either marker with no one type under it, as `Pinned` alone or
-# `NoFeedthrough{<:Real}`. Unrefused, it would read as an abstract entry.
 function _marker_without_type(@nospecialize(P))
     P isa UnionAll || return false
     body = Base.unwrap_unionall(P)
@@ -275,8 +241,7 @@ function _marker_without_type(@nospecialize(P))
                           body.name === Base.typename(NoFeedthrough))
 end
 
-# Either marker below the top of an entry, in a type parameter at any depth: the
-# parameter-position pin D-263 rejected, refused as `IllegalPortType` (D-265).
+# Design: D-263, D-265.
 # Read on the declaration as written, so a top `Pinned{Q}` is checked on `Q`.
 _holds_marker(::Type{P}) where {P} =
     P isa DataType && any(p isa Type && (_is_marker(p) || _withholds(p) || _holds_marker(p))
@@ -303,15 +268,12 @@ An input port of this type is an ordinary input.
 """
 @enum StopFlag NO_STOP STOP_REQUESTED
 
+# Design: D-263, D-265.
+# A contract entry goes through `retype_entry`, which strips a top marker:
+# `retype` walks into one, turning `Pinned{Float64}` into `Pinned{T}`.
 """
-    retype(T, P)
-
-`P` with every `Float64` position replaced by `T`; a position already at `T`
-stays, so the walk is idempotent. A mutable type's parameters pin by rule
-(D-263). A bound among `P`'s parameters that refuses `T` throws a `TypeError`,
-which `_walked_type` reads as no walked type. The marker is not this walk's
-business: `retype_entry` strips it at the top of an entry, and one below the
-top never reaches a walk (D-265). Build time only.
+`P` with every `Float64` position replaced by `T`, throwing a `TypeError` where a
+bound among `P`'s parameters refuses `T`.
 """
 retype(::Type{T}, ::Type{Float64}) where {T} = T
 function retype(::Type{T}, ::Type{P}) where {T,P}
@@ -320,10 +282,8 @@ function retype(::Type{T}, ::Type{P}) where {T,P}
     P.name.wrapper{(_retype_parameter(T, p) for p in P.parameters)...}
 end
 
-# `retype(T, P)`, or `nothing` where a bound among `P`'s parameters refuses the
-# scalar, as `Table{T, A<:AbstractVector{T}}` with its storage pinned does: no
-# type walks to `T`. The structure walk refuses a walked entry so (§8.2), and a
-# root input whose consumers all pin keeps its declared type.
+# Design: §8.2.
+"""`retype(T, P)`, or `nothing` where a bound among `P`'s parameters refuses `T`."""
 function _walked_type(::Type{T}, ::Type{P}) where {T,P}
     try
         retype(T, P)
@@ -334,32 +294,18 @@ function _walked_type(::Type{T}, ::Type{P}) where {T,P}
 end
 
 _retype_parameter(::Type{T}, p::Type) where {T} = retype(T, p)
-# A variadic tuple's tail, `Vararg{Float64}` or `Vararg{Float64, N}`, is no
-# type but carries one, which follows the scalar like any parameter.
 _retype_parameter(::Type{T}, p::Core.TypeofVararg) where {T} =
     isdefined(p, :N) ? Vararg{retype(T, p.T), p.N} : Vararg{retype(T, p.T)}
 _retype_parameter(::Type{T}, p) where {T} = p
 
-"""
-    retype_entry(T, P)
-
-A contract entry at `T`: a `NoFeedthrough{P}` at its top is `P`'s entry, a
-`Pinned{P}` at its top yields `P`, which is also how the markers are stripped at
-nominal, and any other entry is `retype` (D-263, D-265).
-"""
+# Design: §8.2, D-263, D-265.
 retype_entry(::Type{T}, ::Type{NoFeedthrough{P}}) where {T,P} = retype_entry(T, P)
 retype_entry(::Type{T}, ::Type{Pinned{P}}) where {T,P} = P
 retype_entry(::Type{T}, ::Type{P}) where {T,P} = retype(T, P)
-# A value where a type goes, a tuple of types or a number, is left as written:
-# the walk refuses it as `IllegalPortType` `:not_a_type` (§8.2), and the
-# structure barrier throws before anything reads the entry as a type.
+# A value where a type goes passes as written: the structure walk refuses it
+# as `:not_a_type`, and the barrier throws before anything reads it as a type.
 retype_entry(::Type, @nospecialize(entry)) = entry
 
-"""
-Value counterpart: the same value with its `Float64` leaves converted to `T`.
-Every other leaf — a `Bool`, an `Int`, an enum — is pinned by the type walk
-above and passes through untouched.
-"""
 function retype_value(::Type{T}, value) where {T}
     retyped = retype(T, typeof(value))
     reconstruct(retyped, Any[l isa Float64 ? T(l) : l for l in _leaf_values(value)], 0)
@@ -372,18 +318,7 @@ _leaf_values(value::Tuple) = Iterators.flatten(map(_leaf_values, value))
 _leaf_values(value) = Iterators.flatten(map(_leaf_values,
     ntuple(i -> getfield(value, i), fieldcount(typeof(value)))))
 
-# --- embed-accept (D-238) ----------------------
-# The relation is decided on the type, not leaf by leaf: `V` is accepted at `P`
-# when lifting `V`'s `Float64` positions to `T` exactly where `P` has `T` yields
-# `P` itself, compared by identity. Deciding it walks the two parameter lists in
-# parallel and constructs no type, so a field name, a non-numeric parameter and
-# an array's mutability are refused like any other mismatch; a parameterless
-# type compares by identity. A `Float64` lifts to `T` where `P` has `T` and
-# nowhere else — **embedded as a zero-partial**, which is what keeps the
-# constant-branch idiom (`flow > 0 ? f(x) : 0.0`) legal as written at a `Dual`
-# activation. A deliberately pinned `Float64`, an `Int`, a `Bool` lift nowhere,
-# so an observed `Dual` at a pinned leaf is an error with a hint rather than a
-# silent narrowing. A store and a wire accept by this one relation (D-518).
+# --- embed-accept (D-238, D-518) ----------------------------------------------
 
 """
 Is `V` a lawful arrival at a cell declared `P` at activation `T`, that is, does lifting
@@ -399,31 +334,26 @@ function _accepts(::Type{P}, ::Type{V}, ::Type{T}) where {P,V,T}
         for (declared, observed) in zip(P.parameters, V.parameters))
 end
 
-# The one honest cause of a `Dual` at a pinned leaf (§8.2, D-263).
+# Design: §8.2, D-263.
 _pin_hint(::Type{P}, ::Type{V}, ::Type{T}) where {P,V,T} =
     T === Float64 || P === T ? "" :
     " — if this leaf participates in differentiation, remove its `Pinned`"
 
 # Design: §8.2, D-236, D-263, D-506.
 """
-    _accepts_wire(P, V, T)
-
-Is a producer declaring `V` a lawful feed for an entry `P`, both retyped at activation `T`?
+Is a producer declaring `V` a lawful feed for an entry `P`, both retyped at
+activation `T`?
 """
 function _accepts_wire(::Type{P}, ::Type{V}, ::Type{T}) where {P,V,T}
     isconcretetype(P) && return _accepts(P, V, T)
-    # An abstract entry has no leaves. The two candidates below are exact where
-    # `P`'s parameters are all `T` or all pinned, and the mixed case is D-236's limit.
+    # The two candidates below are exact where `P`'s parameters are all `T` or
+    # all pinned. The mixed case is D-236's limit.
     V <: P && return true
     walked_type = _walked_type(T, V)
     walked_type !== nothing && walked_type <: P
 end
 
-"""
-    flatten!(buffer, offset, value)
-
-Store the leaves of `value` into `buffer` starting at `offset + 1`. Returns `nothing`.
-"""
+"""Store the leaves of `value` into `buffer` from `offset + 1` on."""
 @generated function flatten!(buffer::AbstractVector, offset::Int, value::P) where {P}
     block, _ = _flatten_expr(P, :value, 0)
     quote
@@ -433,17 +363,11 @@ Store the leaves of `value` into `buffer` starting at `offset + 1`. Returns `not
     end
 end
 
+# Design: §9.5, D-235, D-249.
+# Fields pair by name, never by position, since the key sets match only as sets.
 """
-    flatten_state!(buffer, offset, value, XT, T, path, what, shape, event)
-
-The wholesale state write with §9.5's always-on check decided at generation
-(D-235): `value`'s key set must equal the state's, and each field must be a lawful
-arrival at the state's field type under embed-accept. Fields pair by name,
-never by position. A bare state, an `XT` that is no `NamedTuple`, takes the
-whole return as one arrival at `XT`, whatever the return's type. `shape` is the
-diagnostic's shape: `:x_init` for a derivative, `:state` for a projection or a
-handler's `x` key. `event` names the event on a handler's write and is
-`nothing` everywhere else (D-249).
+Write the state `value` into `buffer` from `offset + 1` on, or throw a
+`ConformanceFailure` of `shape`, `:x_init` for a derivative, `:state` otherwise.
 """
 @generated function flatten_state!(buffer::AbstractVector, offset::Int, value::NamedTuple{Vs},
                                    ::Type{XT}, ::Type{T}, path::String, what::Symbol,
@@ -474,9 +398,7 @@ handler's `x` key. `event` names the event on a handler's write and is
     end
 end
 
-# The declared shape picks the law. Against a named state a return that is no
-# NamedTuple is the law's first clause failing; a bare state is one arrival,
-# decided at generation like the named fields (D-438).
+# Design: D-438.
 @generated function flatten_state!(buffer::AbstractVector, offset::Int, value::V,
                                    ::Type{XT}, ::Type{T}, path::String, what::Symbol,
                                    shape::Symbol,
