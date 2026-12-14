@@ -48,6 +48,44 @@ item changes what the spec says, the spec edit is part of the item.
   the item above to land, and starts from the tip that holds it. The plan,
   the staffing and the rulings are
   `design/reports/20261214_comment_cleanup/README.md`.
+- **A run fixes its roster** (§11.3, §12.1, §12.6, D-106, D-389, D-398).
+  The user ruled two things on 2026-12-14. The roster is fixed from the
+  door that opens a run to the next door: `attach!` and `detach!` are legal
+  in `built` and `stopped`, and refused as `ServiceLifecycle` in
+  `initialized`, as they are while `running`. And `stop!(sim)` closes an
+  open run: with no loop running it ends the run before it returns, as
+  `stop!(sim)` followed by a `step!` of no frame does today. A running loop
+  still ends at its next frame top, and `stop!(handle)` still sets the stop
+  word alone. Stage reached: ruled. The spec edit and the log entry come
+  first, then a small increment whose prototype is the implementation.
+  The reasons: a run is then one build, one roster and one recording
+  configuration, and the trace's schema list, the log's writers and the
+  status reader lose their paths for a second roster. A stepping session is
+  deviceless, so a roster change inside a run changes one thing, what the
+  harness may stage before the single `run!`, and a door serves that. D-106
+  froze the roster against a running loop for want of a customer, and
+  never weighed `initialized`. A session in progress changes its roster by
+  `checkpoint`, `stop!(sim)`, `attach!` and `restore!`, which the refusal's
+  message names. Rejected, until the log entry carries them: a roster
+  change in `initialized` that takes effect at the next door, under which
+  `init!`, `attach!`, `run!` runs without the device and says nothing; a
+  `close!` verb, an exported name for what a user calls stopping; and
+  `overlay!` as the remedy, which settles the state and raises the
+  stepper's notice. What the build settles: `run!` and `step!` set the
+  running flag with a plain store, so `stop!(sim)` needs a claim on it that
+  a starting loop cannot overlap, and the termination record of a run
+  closed this way takes the default stop policy. `stop!`'s docstring says
+  a stop before `run!` is dropped, and `test_lifecycle.jl` pins a stop
+  before `step!`, both of which change. By a rough count about 24
+  `attach!` and `detach!` calls of the suite follow a door with no step
+  between, and about 10 follow a step. Read from the code and not run: a
+  checkpoint holds no roster and every door installs the writers afresh,
+  so `restore!` crosses a roster change. D-106's addition on record,
+  attach for pure readers, stays open, and it would bring a second roster
+  back to the status log. The inspector's `inspect(sim)` attaches, so its
+  design records take one sentence. The item lands before the log's
+  prototype of "Publication's garbage" starts. Whether it goes ahead of the
+  comment sweep is not ruled.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
@@ -138,12 +176,12 @@ breaking user code, and each may benefit from user feedback first.
   `design/reports/20261211_publication_garbage/report.md`. The log's
   retained snapshots cause the long pauses, and two prototypes together
   remove every collection from a quiet paced run: a log in rows of bits
-  types, and publication into pooled snapshots. The rulings on the log
-  are under way: six of its nine decisions and the first point of the
-  eighth were ruled on 2026-12-13 and 2026-12-14. The rest and the builds
-  wait for "Signals are bits types", the work order's first item, which
-  removes the log's storage for reference cells. The plan, the rulings
-  and what that item changes in them are
+  types, and publication into pooled snapshots. The log's nine decisions
+  are ruled, the last on 2026-12-14. Its build starts from a fresh
+  prototype once "Signals are bits types", "A run fixes its roster" and
+  the comment sweep have landed. The first removes the log's storage for
+  reference cells, and the second gives a log one roster. The plan, the
+  rulings and what those two items change in them are
   `design/increments/roadmap_publication_garbage.md`.
 - **The NLopt fallback** (§14.8, H 4.5): `NLoptBackend(:LN_BOBYQA)` as a
   package extension, the squared and normalized objective at `stopval = 1`,

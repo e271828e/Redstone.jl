@@ -48,6 +48,20 @@ it changes here. In short:
 - The status's storage of decision 8 keeps its heap share. A diagnostic
   record is not a signal, and its `Symbol`, `String` and `Any` fields stay.
 
+The user ruled on 2026-12-14 that a run fixes its roster. `attach!` and
+`detach!` are legal in `built` and `stopped` and refused in `initialized`,
+and `stop!(sim)` closes an open run that no loop is advancing. The item is
+"A run fixes its roster" in `../pending.md`, and it lands before step 1's
+prototype starts. The notes marked "the roster ruling" below say what it
+changes here. In short:
+
+- A log has one roster. The door sizes the writers' storage and nothing
+  widens it, so decision 8's third point goes.
+- A row holds no roster index, and the log holds one list of writer names
+  (decision 8).
+- Every status that decision 7's reader returns has the same writers in
+  the same order.
+
 Ahead of step 1 came three commits. Each passed the full gate at 13 404
 assertions, the count on the tip before them, and the examples' tests. The
 user agreed to the list and its order on 2026-12-13. Two of the audit's
@@ -110,9 +124,9 @@ Behind them, and no gate on step 1:
 1. **B, the log.** The larger gain. It revises D-023's "log = retained
    snapshot references" and D-137's mechanism sketch (D-368). By decision 4
    it also splits the log in two and removes `logged`. Its decisions follow
-   in the order they are taken. Decisions 1 to 6 and the first point of
-   decision 8 are ruled. The second point of decision 8 is withdrawn by
-   the retirement, and the rest are open.
+   in the order they are taken. All nine are ruled. The second point of
+   decision 8 is withdrawn by the retirement, and the third by the roster
+   ruling.
 
    1. **The log copies.** Ruled on 2026-12-13. The log copies each retained
       boundary's cells, stamps and status into storage it owns, and it
@@ -225,7 +239,7 @@ Behind them, and no gate on step 1:
         plain value built on call, as `series` does: the stamps, and one
         `FrameworkStatus` per retained boundary. Under `log_status = false`
         it is refused as `ArgumentInvalid` with the reason `:disabled`. Its
-        name and its fields are taken with decision 7. It costs about 50 MB
+        name and its fields are in decision 7. It costs about 50 MB
         on a full default log, estimated from the record's size and not
         measured.
       - *`logged` is removed.* It was ruled on 2026-12-13 to stay, and on
@@ -330,7 +344,7 @@ Behind them, and no gate on step 1:
         message names the figure and the three ways out: a smaller
         `log_max`, a selection, and `log_signals = false`. Under
         `log_max = Inf` there is no ceiling and the door is silent. The
-        kind's name is taken with decision 7.
+        kind's name is in decision 7.
       - *The `show` line.* The log's line gives the bytes written and the
         bytes reserved, whatever their size. Written is a high-water mark,
         since a row that thinning frees stays committed.
@@ -360,18 +374,49 @@ Behind them, and no gate on step 1:
       - Rejected: a default bound derived from a byte budget, which reopens
         D-137 and D-368. A count gives a coverage in time, and a byte
         budget changes the retained density when a model gains a cell.
-   7. **The log's words.** Open. What the spec calls the log, the status
-      reader's name, and the type's name. The keywords `log_signals` and
-      `log_status` are ruled, under decisions 3 and 4.
-      - The glossary defines the log as "the retained sequence of published
-        snapshots (the same objects, no copies)", and the spec repeats the
-        gloss inline at each use. Decision 1 makes it false.
-      - The status reader's name and the fields of its value (decision 4).
-      - `SnapshotLog` holds no snapshot under decision 1 (the audit,
-        section 3.6). The increment writes the new name with the renaming
-        of rows to columns, which rewrites the same lines.
+   7. **The log's words.** Ruled on 2026-12-14. The keywords `log_signals`
+      and `log_status` are ruled under decisions 3 and 4.
+      - *The spec's word.* "Log" stays the one term, with two named parts,
+        the signal log and the status log. The glossary defines the log
+        today as "the retained sequence of published snapshots (the same
+        objects, no copies)", which decision 1 makes false. The docs commit
+        starts from this draft of the entry:
+
+        > **log** — the run's record of its retained boundaries, in storage
+        > it owns: for each, its stamps, the values of the logged cells (the
+        > signal log) and the framework status (the status log).
+        > `log_signals` and `log_status` switch the parts. `log_every` and
+        > `log_max` choose the boundaries, for both. It holds no snapshot.
+        > It is derived data, recomputable from the trace by replay.
+
+        The inline gloss at the spec's six uses becomes "(the retained
+        record of published boundaries)". The unit is a "retained boundary"
+        in the spec and never a "row", since the code stores it as a
+        column. §11.2 defines the stamps in one sentence: `t`, `frame` and
+        `boundary`.
+      - *The status reader.* `status_series(sim)` returns a `StatusSeries`
+        of four fields: `t`, `frame` and `boundary`, and `status`, one
+        `FrameworkStatus` per retained boundary. The three stamps are
+        `Series`'s own, under the same names. With both logs on,
+        `series(sim, r).boundary == status_series(sim).boundary`, which a
+        test pins. The reader is refused as `ServiceLifecycle` while
+        running, as `series` is, and as
+        `ArgumentInvalid(call = :status_series, reason = :disabled)` under
+        `log_status = false`. Rejected: `status_log(sim)`, which reads as
+        the keyword `log_status` reversed and gives "status log" to both
+        the storage and the copy handed out.
+      - *The type.* `SnapshotLog` becomes `RunLog`. A `Run` owns it, and
+        its life is the run's, from one door to the next. Rejected:
+        `BoundaryLog`, which names what any log here retains, and a bare
+        `Log`. The increment writes the name with the renaming of rows to
+        columns, which rewrites the same lines (the audit, section 3.6).
+      - *The kind.* Decision 6's kind is `LogMemory`, with `reserved::Int`
+        and `total::Int` in bytes, and `log_memory` in `KindCounts`.
+        Rejected: `LogBudget`, since §11.2 says the bound is not a memory
+        budget.
    8. **Three build points that touch the contract.** The first is ruled,
-      the second is withdrawn by the retirement, and the third is open.
+      the second is withdrawn by the retirement, and the third by the
+      roster ruling.
       None is in the report's list of rulings.
       The first two are in the prototype's notes, sections 6 and 7.
       - The status's storage. Ruled on 2026-12-14, the prototype's shape on
@@ -382,8 +427,13 @@ Behind them, and no gate on step 1:
           writer names. One row per writer and boundary holds the totals, a
           `Float64` heartbeat and a `UInt8` task state, 136 bytes with
           decision 6's kind.
+          - The roster ruling removes the index. The row holds the pacer's
+            record alone.
         - The writers' names are one list of strings per roster, on the
           heap. A roster changes between runs alone.
+          - The roster ruling makes it one list per log, set at the door.
+            A writer's place in a row is then its identity for the whole
+            run.
         - The diagnostic values stay on the heap, in a table keyed by row.
           A row whose drain took one keeps its `recent` rings and its
           `suppressed` counts there, until thinning drops the row. A quiet
@@ -481,18 +531,72 @@ Behind them, and no gate on step 1:
           reference points at, and the door's advisory does not see it.
 
         These findings are among the retirement's reasons.
-      - The writers' matrices widen inside the loop when a device attached
-        after the door makes the roster outgrow them, at one copy of every
-        page's matrix. Proposed on 2026-12-13: widen at the `run!` door.
-        Not checked against the roster's freeze.
-   9. **Scope and process.** Open. The selection is in this increment by
-      decision 3. Whether it is a stage of its own, and which figures
-      accept the build. `b_flat_log.patch` no longer applies, and the
-      matrix pages and the audit's storage rewrite most of it. The pipeline
-      therefore starts from a fresh prototype
-      (`../rules/increment_rules.md`). The retirement lands first, and the
-      prototype starts from its tip, with no storage for reference cells
-      and no selection over them.
+      - The writers' matrices. Withdrawn on 2026-12-14 by the roster
+        ruling. A log has one roster, so the door sizes the writers'
+        storage and nothing widens it. The prototype widens inside the
+        loop when a device attached after the door makes the roster
+        outgrow the matrices, at one copy of every page's matrix. What was
+        found before the ruling:
+        - `run!` is not a door. A log lives from one door to the next, and
+          before the ruling the roster could change between two advances
+          of one run, as in `init!`, `step!`, `attach!`, `step!`. It never
+          changes inside a loop (§11.3).
+        - The trace grows its schema list at each roster change, in
+          `_install_writers!`. The log would have widened at the same
+          site, with a roster index in every row.
+        - A row before the change keeps its narrower roster, and the
+          reader stops at that roster's length. A writer's place in a row
+          then differs from one roster to the next, and the statuses of
+          one run differ in width.
+
+        These findings are among the roster ruling's reasons.
+   9. **Scope and process.** Ruled on 2026-12-14.
+      - *One increment.* The selection is inside it, by decision 3, and is
+        no stage of its own. Under the audit's storage the whole table is
+        the one-range case of a selection. A whole-table stage would build
+        `log_signals::Bool`, and the next would touch the same doors and
+        docstrings again.
+      - *The prototype is the implementation*
+        (`../rules/increment_rules.md`): one record, no brief, one patch.
+        `b_flat_log.patch` no longer applies, and the matrix pages and the
+        audit's storage rewrite most of it, so the prototype is fresh. It
+        builds in this order and appends its notes at each point: the
+        storage with `series`, then the status log with `logged` removed,
+        then the kind and the `show` line, then the measurements.
+      - *The start.* The prototype starts once the retirement, the roster
+        item and the comment sweep have landed. The sweep rewrites
+        comments in every `src/` file, and a prototype started ahead of it
+        would conflict in `dataplane.jl` and `sim.jl`. The tree it starts
+        from has no storage for reference cells, no selection over them,
+        and one roster per run.
+      - *The docs.* One docs commit after the readings round, ahead of the
+        patch. The owed measurements can still move sentences in §11.2 and
+        §9.8, and until then this file holds the rulings.
+      - *The inspector.* Its source and tests call neither `logged` nor
+        the log's keywords, by a grep on 2026-12-14. One tutorial page,
+        `docs/src/tutorial/approach.md`, and one example test,
+        `examples/test/test_longitudinal.jl`, name them.
+      - *The accepting figures.* They come from the report's harness at
+        10 240 cells and 1 kHz, against the baseline and the log-off row
+        of the same tree. Four pass or fail:
+        1. The full gate and the examples' tests pass.
+        2. No full collection runs in any of the five configurations.
+        3. The log allocates nothing in the loop under a finite bound,
+           measured through `phase_bodies`.
+        4. With the log on, the collection count and the live heap match
+           the log-off row. This tests decision 5. The prototype's counted
+           reservation gave 1 to 4 collections and 5.2 GB under `log=on`.
+           The prototyper proposes the tolerance from three repeats, since
+           the count's spread from run to run is not known.
+
+        The rest are reported and not gated:
+        - Lateness, which young pauses set until C lands.
+        - A boundary's copy under a few hundred scattered cells
+          (decision 3).
+        - The mapping inside the loop under `log_max = Inf` (decision 5).
+        - The paced promotion figure (decision 8).
+        - The status reader's cost on a full default log (decision 4).
+        - The compile cost of a new selection at a door (decision 3).
 
    Notes for building the increment, from 2026-12-12:
    - The cells' pages become one `Matrix{T}` per leaf eltype, cells ×
