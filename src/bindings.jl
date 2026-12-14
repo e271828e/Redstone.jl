@@ -1,27 +1,9 @@
-# The binding's runtime half (§11.6): the shipped `TableBinding` with its
-# generic `map_input` — the one data-driven binding the framework writes, and
-# the owner of the shared pure conditioning helper (§11.4) — and the output
-# side: the contract checks on an attachment's `reads`, which then resolve
-# through §14.4's one read resolver (readers.jl) into the compiled reader
-# whose labeled NamedTuple is what `map_output` receives (§11.2, D-406).
-# `map_input`/`map_output` are *conventions of the author-owned loop idiom*:
-# the framework never calls them, so what is enforced here is only what
-# construction and attach can check — the table's own shape, and the
-# enumerated `reads`. Everything the mappings touch at runtime is bounded
-# elsewhere: `map_input` by the staging checks (§11.4), on the writer's own
-# task; `map_output` by receiving exactly the gather's NamedTuple, what it puts
-# on the wire being the peer's business.
-#
-# The framework-legible half of the binding vocabulary — the roots, the
-# declared sides, `claims`/`reads` and the conformance check — lives in
-# roster.jl.
+# The binding's runtime half (§11.4, §11.6, D-406). It holds the shipped
+# `TableBinding` with its `map_input` and conditioning, and the contract check
+# on an attachment's `reads`. The declared half, with `claims`, `reads` and the
+# conformance check, lives in roster.jl, and the read resolver in readers.jl.
 
 # Design: §11.6.
-# The framework writes `map_input` once for every table. The entry tuple rides
-# in the type, so the mapping specializes per table with no dynamic dispatch.
-# A code-driven binding looks the same to the framework, for example a JSON
-# telecommand peer whose `claims` returns its vocabulary and whose `map_input`
-# parses bytes.
 """
     TableBinding(; entries...) -> TableBinding
 
@@ -94,10 +76,6 @@ is_input(::TableBinding) = true  # COV_EXCL_LINE
 claims(b::TableBinding) = String[String(e.face) for e in values(b.table)]
 
 # Design: §11.4, §11.6.
-# `TableBinding`'s generic mapping, the shared pure conditioning helper with an
-# owner. A datum field naming no table channel is configuration drift, not a
-# bad datum: the mapping and the datum are written by the same author, so the
-# throw is deliberate.
 """
     map_input(datum::NamedTuple, b::TableBinding) -> Tuple
 
@@ -125,10 +103,10 @@ reaches the framework from the device's loop as the `DeviceCrash` it is.
 @generated map_input(datum::NamedTuple{K}, b::TableBinding) where {K} =
     _unrolled_tuple(i -> :(_map_channel(datum, b, $(QuoteNode(K[i])))), length(K))
 
-# One datum field's pair. `map_input` unrolls one call per field, since `map`
-# over 32 or more fields allocates and returns a type that is not concrete.
-# Inlined, so each call sees its channel as a constant and reads the table
-# and the datum by a fixed field instead of a runtime name.
+# `map_input` unrolls a call per field, never a `map`, which allocates from 32
+# fields (code_rules.md, "Source"). Inlined, so each call sees its channel as a
+# constant and reads the table and the datum by a fixed field.
+"""The `"face" => value` pair `map_input` returns for one datum field."""
 @inline function _map_channel(datum::NamedTuple, b::TableBinding, channel::Symbol)
     haskey(b.table, channel) || error(
         "map_input: the datum carries `$channel`, which names no channel of this " *
@@ -137,31 +115,10 @@ reaches the framework from the device's loop as the `DeviceCrash` it is.
     String(entry.face) => _condition(datum[channel], entry)
 end
 
-# --- the output side: the contract checks and the one resolver (§14.4, §11.2) --
+# --- the output side's contract check (§11.2, §11.6, §14.4, D-406, D-517) ---
 
-# The selectors themselves are §14.4's closed family, declared in readers.jl
-# above this file, and a binding's reads resolve through the family's one
-# collecting resolver, the one trim and linearization use (D-406). What stays
-# here is §11.6's shape check on the enumeration. The resolver runs for a table
-# source at the root, so a store selector is refused by source, and the
-# compiled `Reader` runs over a snapshot's table (dataplane.jl's
-# `gather_reads`). `get_output` with a path is an inspection read — deep paths,
-# zero promises, free access, right for looking at *this* build — and with the
-# empty path an integration read: a root-exported output face, named, curated,
-# meaning-stable under substitution (§11.2, D-517). `get_input("", …)` reads a
-# root input back, the source cell it is.
-
-"""
-Check one attachment's `reads` against its contract and compile them —
-`attach!`'s output-side work (§11.2), run once at the attach point so a
-binding that drifted from its model fails there, not with silent garbage on
-the wire. The contract is §11.6's: a NamedTuple of labeled selectors,
-`(; label = get_output(...), ...)`, whose labels key the NamedTuple
-`map_output` receives. Resolution is the family's one collecting pass
-(readers.jl, §14.4), run for a table source at the root, so every violation
-surfaces together, the read's own as `ReadResolution` and the path walk's as
-`PathResolution`.
-"""
+# Design: §11.2, §11.6, §14.4.
+"""Compile one attachment's `reads` into a `Reader`, throwing at a contract violation."""
 function _compile_binding_reads(selectors, binding_type::Type, build::Build)
     selectors isa NamedTuple || throw(DiagnosticError(
         BindingContractMismatch(binding = _typename(binding_type),
@@ -177,8 +134,6 @@ function _compile_binding_reads(selectors, binding_type::Type, build::Build)
 end
 
 # Design: §11.6.
-# The output side's convention name, declared here for the loop idiom and never
-# called by the framework.
 """
     map_output(nt, b) -> Any
 
@@ -198,14 +153,7 @@ and ships no method.
 """
 function map_output end
 
-# The conditioning (§11.4): axis-convention values in [-1, 1], symmetric about
-# zero. The deadzone zeroes the band and rescales the remainder so the
-# endpoints stay fixed; expo blends linear into cubic — magnitude =
-# (1-expo)·magnitude + expo·magnitude³ — attenuating the midrange with the
-# endpoints again fixed. An entry declaring neither passes its value through
-# untouched, which is what carries a throttle's [0, 1] level or a press
-# counter (the levels doctrine): faces take post-conditioning semantics, and
-# only where conditioning is declared does the axis convention bind.
+# Design: §11.4.
 function _condition(value, entry)
     deadzone = get(entry, :deadzone, nothing)
     expo = get(entry, :expo, nothing)
