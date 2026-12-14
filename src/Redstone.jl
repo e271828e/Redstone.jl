@@ -4,9 +4,8 @@ using StaticArrays, LinearAlgebra, ForwardDiff
 using Base.ScopedValues: ScopedValue, with
 using PrecompileTools: @setup_workload, @compile_workload
 
-# The model layer, model.jl to linearize.jl, sits between the executor layer and
-# the runtime (D-317). A file that names a `Model` in a signature comes after
-# model.jl, and one that names no `Simulation` in a signature comes before sim.jl.
+# model.jl to linearize.jl are the model layer (D-317). A file in it names no
+# `Simulation` in a signature, so it comes before sim.jl.
 include("leaves.jl")
 include("diagnostics.jl")
 include("declare.jl")
