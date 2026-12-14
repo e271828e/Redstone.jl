@@ -1046,7 +1046,13 @@ causes are these.
 - A primitive type that is neither a `Real` nor an enum, as above.
 - **A struct that holds a field of its own type is refused too, whether
   directly or through other fields** ([D-519][d-519]). It cannot be built without an
-  undefined field, so it carries no value a port needs.
+  undefined field, so it carries no value a port needs. **The walk refuses a
+  struct whose name recurs on its path at a type no smaller than an earlier
+  occurrence** ([D-521][d-521]). A type's size counts the names and values its
+  written form nests, so `G{Tuple{Float64}}` is larger than `G{Float64}`. A
+  nest that shrinks, such as `Wrap{Wrap{Float64}}`, ends, and the walk
+  enters it as any struct. A field `G{Tuple{T}}` inside `G{T}` grows at
+  every level and never ends.
 
 **A port type that subtypes `Function` is refused too, an isbits closure
 included** ([D-518][d-518]). A callable struct that does not subtype `Function` is an
@@ -16645,7 +16651,8 @@ collection ([§9.2][s9-2], [D-250][d-250]).
     `Union{Nothing,Float64}`. The remedy is a concrete field, or a flag or a
     `NaN` for an optional value.
   - `:recursive`, a struct that holds a field of its own type, directly or
-    through other fields. The remedy is a static array of fixed capacity and
+    through other fields, its name recurring at a type no smaller ([D-521][d-521]).
+    The remedy is a static array of fixed capacity and
     a count, or an index in place of the nested value.
 
   The rest are `:nested_marker` (a
@@ -18914,6 +18921,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-518]: log.md#d-518--require-every-leaf-of-a-port-value-and-a-store-value-to-be-isbits
 [d-519]: log.md#d-519--test-input-entries-store-fields-and-recursive-types-by-the-port-causes
 [d-520]: log.md#d-520--report-a-refused-port-type-by-its-cause-once-per-entry
+[d-521]: log.md#d-521--refuse-a-recursive-type-where-its-name-recurs-at-a-type-no-smaller
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

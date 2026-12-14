@@ -13,13 +13,13 @@ is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
 - **Signals are bits types** (§4.1, §4.3, §4.4, §7.3, §8.2, §13.9, D-518,
-  D-519, D-520). The user ruled on 2026-12-14 that every leaf of a port
+  D-519, D-520, D-521). The user ruled on 2026-12-14 that every leaf of a port
   value and every field of an `s` or `m` store value is isbits. D-518
   carries the ruling and the nine points ruled with it, and supersedes
   D-237, D-243, D-264, D-344, D-364, D-513 and D-514. D-519 and D-520 amend
   it with the rulings on the prototype's readings. Stage reached: the
   patch has landed and the cold review is done. Its findings are in the
-  notes file, and its F1 awaits the user's ruling. The record and the patch
+  notes file, and D-521 rules its F1. The fixes are next. The record and the patch
   are in `design/increments/20261214_bits_only_signals/`, whose notes file
   holds the handover. The comment sweep starts from the tip that holds the
   review's fixes.

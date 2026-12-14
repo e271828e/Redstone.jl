@@ -245,7 +245,8 @@ On Julia 1.13.5 its gate passed 13430 of 13430 assertions in 37 files, and
 `probes/review/`. The reviewer's mutant harness, logs and notes stay in the
 scratch, `../Redstone.jl-worktrees/bits_only_signals/review/`.
 
-- **F1, a type that recurs at a growing parameter. Open.** A port declared
+- **F1, a type that recurs at a growing parameter. Ruled by the user on
+  2026-12-14 as recommended, D-521.** A port declared
   `G{Float64}`, with `struct G{T}; x::Float64; g::G{Tuple{T}}; end`, does
   not build. R8's guard in `_refused_position` compares types by `===`,
   and no two types on the path `G{Float64}`, `G{Tuple{Float64}}`, … are
@@ -263,8 +264,9 @@ scratch, `../Redstone.jl-worktrees/bits_only_signals/review/`.
   earlier occurrence, since a shrinking nest is finite. The coordinator
   recommends the second, with the walk taking the type and the path
   unspecialized. A miss would then overflow at run time and fail a test,
-  not hang the gate. The ruling amends R8, so it takes a spec sentence and
-  a log entry.
+  not hang the gate. D-521 carries the rule and amends D-519. The
+  unspecialized walk is implementation, by `code_rules.md`'s rule on code
+  that runs once per build, so it has no entry.
 - **Four missing tests.** Each is a surviving mutant, and the fixer adds a
   pin for each from the probe named.
   - `d520_declared_written`. No test sends an entry marked `NoFeedthrough`
