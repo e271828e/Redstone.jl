@@ -38,11 +38,6 @@ y_state(::UnitDelay, (; s)) = s
 s_update(::UnitDelay, (; u)) = u
 
 # Design: §5.5, §6.3, D-437.
-# `Taps` is the `taps` keyword as a type parameter, so the output side stays
-# bare without it.
-# The slot under the cursor holds the value from `K` ticks ago. Each tick
-# overwrites it with `u` and advances, with no shift of the other slots. The
-# taps read the ring backwards from the slot before the cursor.
 """
     Delay(; K::Int, v0 = 0.0, taps::Bool = false) -> Delay
 
@@ -104,9 +99,6 @@ s_update(::Delay{V, K}, (; s, u)) where {V, K} =
     (ring = Base.setindex(s.ring, u, s.cursor), cursor = s.cursor == K ? 1 : s.cursor + 1)
 
 # Design: §5.5, §6.3, §9.4, D-263, D-437, D-438.
-# `R` is the `reset` keyword as a type parameter.
-# A same-tick reset would read the flag in an output stage, which makes every
-# input a feedthrough edge and costs the loop break, so it is not offered.
 """
     DiscreteIntegrator(; s0 = 0.0, reset::Bool = false) -> DiscreteIntegrator
 
@@ -162,9 +154,6 @@ s_update(::DiscreteIntegrator{V, false}, (; s, u, Δt)) where {V} = s + Δt * u
 s_update(c::DiscreteIntegrator{V, true}, (; s, u, Δt)) where {V} = ifelse(u.reset, c.s0, s + Δt * data_input(u))
 
 # Design: D-437, D-438.
-# `R` is the `reset` keyword as a type parameter.
-# This one `clamp` does the work of the mode and four events of the continuous
-# `LimitedIntegrator`, with no mode store and no localization.
 """
     DiscreteLimitedIntegrator(; lower, upper, s0 = zero(lower), reset::Bool = false) -> DiscreteLimitedIntegrator
 
@@ -224,9 +213,6 @@ s_update(c::DiscreteLimitedIntegrator{V, true}, (; s, u, Δt)) where {V} =
     clamp.(ifelse(u.reset, c.s0, s + Δt * data_input(u)), c.lower, c.upper)
 
 # Design: §5.3, §5.5, §6.3, D-437, D-438.
-# A form publishing the stored value from stage 1 would break that loop, but it
-# lags its input by one tick at every rate. That form is this component followed
-# by a `UnitDelay`, a modelling decision the model makes by placing the delay.
 """
     RateLimiter(; rising, falling = rising, s0 = 0.0) -> RateLimiter
 
@@ -279,8 +265,6 @@ y_feedthrough(c::RateLimiter, (; s, u, Δt)) = s + clamp.(u - s, -c.falling * Δ
 s_update(::RateLimiter, (; y)) = y
 
 # Design: §5.3, §5.5, §6.3, D-437, D-438.
-# The continuous backlash needs the sign of the input's rate, which no stage
-# sees, so the component lives on the discrete tier alone.
 """
     Backlash(; width, s0 = 0.0) -> Backlash
 
