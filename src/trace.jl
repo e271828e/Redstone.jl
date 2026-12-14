@@ -1,52 +1,27 @@
-# The input trace (§11.5): the header, the checkpoint `init!` takes at the end of
-# boundary zero (checkpoint.jl, D-274), and behind it the writers' schemas and one
-# sparse record per drained batch, in the one record format D-176 unified on.
-# The trace is *primary* data (D-029, D-038): the log is recomputable from it,
-# and what recomputes it is replay (§12.7), whose entry pass — the validation
-# and normalization a trace is admitted through — lives at the tail of this file.
-#
-# This file holds the trace itself and the pure mechanics; the `Simulation`-facing
-# surface — the header's placement in `init!`, the drain's frame stamp,
-# `trace(sim)`, `_compile_feed`, `replay!` and the drain
-# substitution — lives in sim.jl, beside the loop that runs it. The drain
-# thunks, which carry the writer's schema index, are compiled at one site,
-# roster.jl's `_install_writers!`, the one place that grows the schema list.
+# The input trace (§11.5, §12.7, D-029, D-038, D-176, D-274), and replay's
+# entry pass at the tail of this file. The trace's `Simulation`-facing surface,
+# with `trace(sim)`, `_compile_feed` and `replay!`, lives in sim.jl. The drain
+# thunks that carry a writer's schema index compile in roster.jl's
+# `_install_writers!`, the one place that grows the schema list.
 
-"""
-One drained batch, retained sparse (§11.5, D-176): the masked (touched)
-positions as `position ⇒ value` pairs against the writer's schema, which is
-`trace.schemas[writer]`. `frame` is the frame ordinal the batch was drained
-at the top of. The top hook advances the run's frame index to `k` before it
-runs the drain, and the drain advances the trace's own count to `k` before it
-records. So a batch drained at the top of frame `k` carries `frame = k` and
-replays there.
-"""
+# Design: §11.5, D-176.
+# `frame` is the frame at whose top the batch drained. The top hook and the
+# drain each advance their count to that frame before the drain records.
+"""One drained batch, its touched positions as `position => value` pairs."""
 struct TraceBatch
     frame::Int
     writer::Int                       # index into the trace's schema list
     entries::Vector{Pair{Int,Any}}
 end
 
-# A record is a *value*, and the claim replay makes about a continuation — the
-# recording is a bit-identical prefix of what the continued session records
-# (§12.7) — is an equality between records built by two different drains.
-# The default `==` on a mutable-free struct with a `Vector` field is egal, which
-# would make that claim untestable, so the field-wise one is defined here, and
-# `hash` with it as Julia's convention requires.
+# Design: §12.7.
+# Field-wise, since the default `==` is egal and compares `entries` by identity.
 Base.:(==)(a::TraceBatch, b::TraceBatch) =
     a.frame == b.frame && a.writer == b.writer && a.entries == b.entries
 Base.hash(record::TraceBatch, seed::UInt) =
     hash(record.entries, hash(record.writer, hash(record.frame, seed)))
 
 # Design: §11.5, §11.8, §12.7, Appendix B, D-255, D-260, D-274, D-317, D-319.
-# The header is `nothing` only between the run's opening and boundary zero's
-# first publication, where `init!` writes it; `restore!` and `replay!` open
-# their run with the checkpoint they restore (D-274). `Run.trace` is the live
-# one, `nothing` under the kill switch; `trace(sim)` hands back a detached value
-# of the same type, which no drain ever advances. Replay does not reconstruct
-# claims (§12.7). The tags are §11.8's own writer names, `_who(entry)` and
-# `"harness"`. The recording is the nominal simulation's, and a `Checkpoint` is
-# nominal by type (D-317, D-319).
 """
     Trace
 
@@ -84,27 +59,19 @@ mutable struct Trace
     frames::Int
 end
 
+# Design: §12.7.
 """
-One normalized record (§12.7): the frame ordinal it applies at, the compiled
-scatter as a zero-argument thunk, and the `TraceBatch` it came from — carried
-beside the thunk so a replayed frame re-records exactly what the recording
-held, under the recording's own writer index (§12.7: "the new trace inherits
-the old header").
+One normalized record, the frame it applies at, its compiled scatter as a thunk
+and the `TraceBatch` a replayed frame re-records.
 """
 const ReplayRecord = @NamedTuple{frame::Int, thunk::Function, record::TraceBatch}
 
+# Design: §12.7, D-101, D-218.
+# `frames` is the recording's own length, the cap on every advance in
+# `:replay`, held here so `step!` and `run!` cap without the `Trace`.
 """
-What `_compile_feed` hands the loop (§12.7): the whole recording normalized to
-compiled scatters against the *target* layout, in drain order — by frame, then
-by the recording's writer index — with a cursor into it.
-
-The conversion is paid here, once, off the loop: the replay drain applies
-compiled scatters exactly as the live drain does, and no face name is resolved
-per frame under replay either (D-101). `next` is the first record not yet
-applied. `frames` is the recording's own length — the bound every advance in
-`:replay` is capped at (D-218), carried here so `step!` and `run!` can cap
-without holding the `Trace`; `to_boundary` caps `replay!`'s own advance
-earlier, and `replay!` computes that one from the `Trace` in hand.
+The recording as `_compile_feed` hands it to the loop, its records in drain
+order with `next` the first not yet applied.
 """
 mutable struct ReplayFeed
     records::Vector{ReplayRecord}
@@ -112,14 +79,9 @@ mutable struct ReplayFeed
     frames::Int
 end
 
-# The conversion at the drain (§11.5, D-176), inside the drain thunk so nothing
-# on the frame path boxes an argument: two O(surface-width) scans of the mask —
-# one to count the touched positions, one to fill — so the `entries` vector is
-# allocated once at its final length rather than grown. The cost of a drained
-# batch is then that vector and the values boxed into it, and nothing
-# width-dependent beyond them — the cost D-176 records rather than argues away.
-# A drained batch always carries at least one touched position (`_normalize`
-# returns `nothing` for one that would not), so no record here is empty.
+# Design: §11.5, D-176.
+# Two scans of the mask, so `entries` is allocated once at its final length.
+# `_normalize` drops a batch with no touched position, so no record is empty.
 function _record!(trc::Trace, writer_index::Int, batch::Batch)
     mask = batch.mask
     touched = 0
@@ -135,23 +97,14 @@ function _record!(trc::Trace, writer_index::Int, batch::Batch)
     nothing
 end
 
-# ==============================================================================
-# Replay's entry pass (§12.7): validation, then normalization
-# ==============================================================================
-# "Validation is loud and up front" — the whole trace is checked and converted
-# before the first frame, so every refusal precedes every write and the replay
-# drain resolves no name. The pass is two-staged: the header's own disagreements
-# with the target build (`_check_checkpoint!`, model.jl) and the schemas'
-# fail fast as a collection, and only then are the records
-# resolved through the schemas the first stage just validated. `sim` is untyped
-# throughout for include order alone; the scalar gate that dispatches into this
-# is `_compile_feed` in sim.jl, beside the loop it feeds.
+# --- replay's entry pass, validation then normalization (§12.7) ---
 
-# Each recorded writer's schema against the target's root-input faces (§12.7):
-# a recorded name this model does not export is a replay error, reported per
-# writer with the whole schema and the list-in-hand beside it. Superseded schema
-# entries are checked with the live ones — a batch may still reference them, and
-# the compiled scatters below are built from whatever a batch names.
+# `sim` is untyped for include order alone. Its scalar gate is `_compile_feed`
+# in sim.jl.
+
+# Design: §12.7.
+# Superseded schema entries are checked too, since a batch may still reference
+# them and the scatters are built from whatever a batch names.
 function _check_schemas!(diags::Vector{Diagnostic}, faces::Vector{Symbol},
                          schemas::Vector{Pair{String,Vector{Symbol}}})
     for (tag, schema) in schemas
@@ -163,16 +116,14 @@ function _check_schemas!(diags::Vector{Diagnostic}, faces::Vector{Symbol},
     nothing
 end
 
-# The compiled scatter as a zero-argument thunk, the `_drain_thunk` idiom: the
-# table, the address tuple and the batch are captured *concretely*, so the
-# `@generated` `_apply!` specializes once per writer at this stopped-sim compile
-# and the replayed frame calls through a barrier with nothing left to infer.
+# Captures its arguments concretely, so `_apply!` specializes once per writer
+# off the loop (see `_drain_thunk`).
 _apply_thunk(table, addrs::Tuple, batch::Batch) = () -> _apply!(table, addrs, batch)
 
-# One recorded writer's compiled scatter against the *target* layout. The
-# schema check above already proved every face addressable, so the guard here
-# never fires; it is kept because `Writer` would answer an absent face with a
-# `KeyError` rather than with the kind that names it.
+"""
+The target's `Writer` for one recorded schema, or `nothing` with each absent
+face collected into `diags`.
+"""
 function _replay_writer(layout::Layout, diags::Vector{Diagnostic}, tag::String,
                         schema::Vector{Symbol}, frame::Int, faces::Vector{Symbol})
     absent = Symbol[f for f in schema if !haskey(layout.addr, ("", f))]
@@ -184,17 +135,10 @@ function _replay_writer(layout::Layout, diags::Vector{Diagnostic}, tag::String,
     nothing
 end
 
+# Design: §12.7, Appendix C, D-176.
 """
-The trace-record conversion in reverse (§12.7, D-176), paid once and off the
-loop: every sparse record's positions are resolved through the writer's schema,
-the values converted to the target's declared types, and the whole batch
-rebuilt as the positional `Batch` the compiled scatter takes. The recorded
-`TraceBatch` rides beside its thunk, because a replay re-records.
-
-Everything here is *collected* — Appendix C gives `ReplayUnknownFace` the
-`collected` policy — so a trace with three bad entries reports three. A batch
-that produced a diagnostic contributes no record: a partially applied frame is
-not a replay of anything.
+The `ReplayRecord`s of every trace batch, in drain order, collecting each
+failure into `diags` and skipping the batch it came from.
 """
 function _compile_records!(diags::Vector{Diagnostic}, sim, trc::Trace, faces::Vector{Symbol})
     layout, table, schemas = sim.model.exec.act.layout, sim.model.exec.table, trc.schemas
@@ -203,11 +147,7 @@ function _compile_records!(diags::Vector{Diagnostic}, sim, trc::Trace, faces::Ve
     recorded_frames = (trc.header.frame + 1):trc.frames
     for record in trc.batches
         if !(record.frame in recorded_frames)
-            # the batch disagrees with the trace's *own* frames: the drain visits
-            # every frame after the header's up to `frames` exactly once, so an
-            # ordinal outside them names a frame that never comes round and the
-            # record would silently never apply. Named by the writer's tag where
-            # the schema list has one
+            # an ordinal outside the trace's frames would never apply
             push!(diags, CheckpointMismatch(
                 what = :frame,
                 name = 1 ≤ record.writer ≤ length(schemas) ?
@@ -217,8 +157,7 @@ function _compile_records!(diags::Vector{Diagnostic}, sim, trc::Trace, faces::Ve
             continue
         end
         if !(1 ≤ record.writer ≤ length(schemas))
-            # no schema to resolve the positions through, and the writer index is
-            # what is missing — the tag §11.8 cannot supply is spelled positionally
+            # no schema, so the writer's tag is spelled by index (§11.8)
             for (face_position, _) in record.entries
                 push!(diags, ReplayUnknownFace(face = face_position, frame = record.frame,
                                                writer = "writer #$(record.writer)",
@@ -260,9 +199,7 @@ function _compile_records!(diags::Vector{Diagnostic}, sim, trc::Trace, faces::Ve
               (frame = record.frame, thunk = _apply_thunk(table, writer.addrs, batch),
                record = record))
     end
-    # the drain's own order (§11.5): by frame, then by the recording's writer
-    # index. Stable, so a trace already in drain order — every trace the drain
-    # produces — keeps exactly the order it was recorded in.
+    # stable, so a trace already in drain order keeps its recorded order (§11.5)
     sort!(replay_records; by = r -> (r.frame, r.record.writer), alg = MergeSort)
     replay_records
 end
