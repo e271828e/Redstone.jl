@@ -7,20 +7,24 @@ prototypers' notes beside it in `probes/`.
 
 ## Coordination
 
-On 2026-12-14 the user ruled that the session sweeping `src/` comments
-(brief at `design/reports/20261214_comment_cleanup/brief.md`) sweeps all of
-`src/` first, this patch's files included, and that the patch is rebased
-onto the swept tip. The comments the patch adds or touches meet the
-"Comments" section of `design/rules/code_rules.md` (`c6b30486`).
+On 2026-12-14 the user first ruled that the session sweeping `src/`
+comments (brief at `design/reports/20261214_comment_cleanup/brief.md`)
+sweeps all of `src/` first, and later that day reversed it. This patch
+lands first, and the sweep starts from the tip that holds it and its
+review. The only swept file on master is `src/assembly.jl` (`b16026ac`), so
+the patch's hunk there is rebased onto that version, and every other file
+applies at its base. The comments the patch adds or touches meet the
+"Comments" section of `design/rules/code_rules.md` (`c6b30486`). The patch
+sweeps no comment it does not touch, since the sweep proves each file
+against this code afterwards.
 
-The rebase commits the patch on a scratch branch at `4a7e0a23` and rebases
-it onto the tip that session names. A comment conflict resolves by three
-rules. A comment the patch deletes goes. A comment the patch rewrites keeps
-the patch's text. A comment the patch leaves alone keeps the sweep's text.
-Each resolved `src/` file, comments and docstrings stripped, must parse to
-the same syntax tree as the prototype's, and a grep for the retired names
-(`_opaque`, `opaque_position`, `:handle_at_root`, `:opaque_leaf`, D-237,
-D-243, D-264, D-344, D-513, D-514) finds no stale comment.
+The `src/assembly.jl` hunk resolves by three rules. A comment the patch
+deletes goes. A comment the patch rewrites keeps the patch's text. A
+comment the patch leaves alone keeps the sweep's text. The resolved file,
+comments and docstrings stripped, must parse to the same syntax tree as the
+prototype's. A grep of `src/` for the retired names (`_opaque`,
+`opaque_position`, `:handle_at_root`, `:opaque_leaf`, D-237, D-243, D-264,
+D-344, D-513, D-514) finds no stale comment.
 
 ## Rulings
 
@@ -86,7 +90,7 @@ on 2026-12-14, with each recommendation as taken.
 
 The patch is `bits_only_signals.patch` beside this file, the worktree's
 `git diff` against `4a7e0a23`: 25 files, +922 −800, 11 under `src/` and 14
-under `test/`. It is the prototype, and the implementation once rebased.
+under `test/`. It is the prototype, and the implementation as it lands.
 Two high-tier agents built it, the first stopping at its context ceiling
 with the tests written and unrun, the second running, fixing and
 extending them. Their running notes are `probes/notes.txt`.
@@ -196,8 +200,8 @@ deleted code and no mutant reaches them: the `terrain.h0` gather in
 - At the landing, `design/pending.md`'s bullet "Signals are bits types"
   retires, and "Publication's garbage" no longer waits on it. The
   inspector's pin bump to format 5.0 stays in its own `pending.md`.
-- The comment sweep's session is told the files are free once the review
-  has passed.
+- The comment sweep's session gets one line with the tip hash once the
+  patch and its review have landed.
 - No new test file, so `test/files.jl` and `test/RedstoneTests.jl` are
   unchanged. The `Dual` sweep's skipped count is unchanged at 64.
 - The scratch goes at the close, `probes/mut/` first. The probes the record
@@ -209,11 +213,11 @@ deleted code and no mutant reaches them: the `terrain.h0` gather in
   `RedstoneInspector.jl/design/pending.md`.
 - The lint findings on comments the patch does not touch, which the
   comment sweep owns.
-- The Documenter build, which the landing runs once the docstrings rebase.
+- The Documenter build, which the landing runs.
 
 ## The cold review
 
-An independent high-tier agent reviews the rebased landing commit, with an
+An independent high-tier agent reviews the landing commit, with an
 open mind, probes outside the tree, and "empty is acceptable". It runs the
 gate on Julia 1.13, the floor `Project.toml` declares, and the examples.
 It reverts each fix alone on a scratch copy to show a test goes red.
@@ -228,8 +232,8 @@ It reverts each fix alone on a scratch copy to show a test goes red.
 - Check each of the seven causes' messages against Appendix C, at a port,
   an input entry and a store field, and the order on a type that matches
   two.
-- Check the rebase: each `src/` file's code against the prototype's with
-  comments and docstrings stripped.
+- Check `src/assembly.jl`'s rebased hunk: its code against the
+  prototype's, comments and docstrings stripped.
 - Acceptable survivors: the equivalent mutants and the three unreachable
   pins above, each for the reason given there.
 
@@ -248,11 +252,13 @@ state at the handover:
   diff. The scratch probes, logs and mutant copies are in
   `/Users/miguel/.julia/dev/Redstone.jl-worktrees/bits_only_signals/probes/`.
   No agent is running.
-- The landing waits for the comment sweep. That session, named "Verbose
-  comments in source files", sends a line with its tip hash once its last
-  `src/` commit lands. Nothing of this increment touches `src/` on master
-  before then.
-- Next, in order: the rebase by the rules under "Coordination", the
+- The landing can start. The comment sweep's session, named "Verbose
+  comments in source files", holds its sweep until this patch and its
+  review are on master, and commits nothing to `src/` or
+  `design/pending.md` meanwhile. Once they are, it gets one line with the
+  tip hash.
+- Next, in order: the patch applied, its `src/assembly.jl` hunk rebased
+  by the rules under "Coordination", the
   routed runners (all of it, since `library` and `leaves` are touched), the
   examples and the Documenter build, the landing commit, the cold review
   under "The cold review", the fixes, and the user's diff check before the

@@ -27,8 +27,8 @@ item changes what the spec says, the spec edit is part of the item.
   it with the rulings on the prototype's readings. Stage reached: the
   prototype is built and verified, its readings are ruled, and its record
   and patch are committed in `design/increments/20261214_bits_only_signals/`,
-  whose notes file holds the handover. The landing waits for the comment
-  sweep's last `src/` commit, then rebases the patch onto it.
+  whose notes file holds the handover. The landing is next, ahead of the
+  comment sweep, which starts from the tip that holds it.
   The code owes the refusal by seven reasons of `IllegalPortType` with its
   remedies, tested at every `u_types` entry and every store field too
   (D-519), each reported once by its cause (D-520), the removal of the opaque leaf and of
