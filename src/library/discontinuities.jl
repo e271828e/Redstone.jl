@@ -2,15 +2,6 @@
 # comparator.
 
 # Design: §5.3, §10.4, §10.6, D-312, D-437, D-438.
-# Both guards are sign forms gated by the mode, which makes both events
-# localized. The component is the library's reference mode-switching primitive.
-# The field `m` is written `state` in the code. The fall is strict, since at
-# `lower == upper` an input on the threshold would otherwise switch back and
-# forth until the firing budget runs out. `y` depends on the mode and the
-# instance alone, which is why it carries zero partials. Each guard reads its
-# one component and each handler writes it. Boundary zero sets every prior to
-# not-holding, which is why an input already at or above `upper` at `t₀` turns
-# the relay on there.
 """
     Relay(; lower, upper, off = zero(lower), on = one.(lower)) -> Relay
 
@@ -72,6 +63,7 @@ u_types(::Relay{V}) where {V} = V
 y_types(::Relay{V}) where {V} = Pinned{V}
 y_state(c::Relay, (; m)) = ifelse.(m .== 1, c.on, c.off)
 switch_on_guard(c::Relay, (; m, u)) = m == 0 ? u - c.upper : -one(u)
+# The fall is strict (see `switch_off_guard` under `Comparator`).
 switch_off_guard(c::Relay, (; m, u)) = m == 1 ? prevfloat(c.lower) - u : -one(u)    # `u < lower`, as the comparator's
 switch_on_handler(::Relay, _) = (m = Int8(1),)
 switch_off_handler(::Relay, _) = (m = Int8(0),)
@@ -93,14 +85,6 @@ function state_events(::Relay{V}) where {V <: StaticArray}
 end
 
 # Design: §2.3, §3.1, §10.4, §10.6, D-179, D-312, D-437, D-438.
-# `L` is the `localized` keyword as a type parameter.
-# Localized, the guards are sign forms gated by the mode. Non-localized,
-# they are the `Bool` predicates. The policy is the type parameter `L` rather
-# than a field because the build reads it off the guard's return type.
-# The field `m` is written `state` in the code. Each guard reads its one
-# component and each handler writes it. Boundary zero sets every prior to
-# not-holding, which is why an input already at or above `upper` at `t₀`
-# switches the component on there.
 """
     Comparator(; threshold = nothing, lower = nothing, upper = nothing,
                localized::Bool = true) -> Comparator
@@ -175,10 +159,9 @@ m_init(c::Comparator) = Int8.(zero(c.lower))    # the state: 0 below, 1 above
 u_types(::Comparator{V}) where {V} = V
 y_types(::Comparator{V}) where {V} = Pinned{channel_type(V, Bool)}
 y_state(::Comparator, (; m)) = m .== 1
-# The fall is strict. At `lower == upper` both non-strict predicates hold at an
-# input exactly on the threshold, and each switch would re-enable the other
-# until the firing budget runs out. `prevfloat(lower) - u ≥ 0` is `u < lower`
-# in sign form, continuous in `u`, so the bracket converges as on any crossing.
+# The fall is strict, `prevfloat(lower) - u ≥ 0` being `u < lower`. At
+# `lower == upper` both non-strict predicates hold on the threshold, and each
+# switch would re-enable the other until the firing budget runs out.
 switch_on_guard(c::Comparator{V, true}, (; m, u)) where {V} = m == 0 ? u - c.upper : -one(u)
 switch_off_guard(c::Comparator{V, true}, (; m, u)) where {V} = m == 1 ? prevfloat(c.lower) - u : -one(u)
 switch_on_guard(c::Comparator{V, false}, (; m, u)) where {V} = m == 0 && u >= c.upper
