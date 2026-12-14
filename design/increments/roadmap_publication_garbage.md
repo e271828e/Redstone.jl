@@ -637,6 +637,27 @@ Behind them, and no gate on step 1:
      loaded whole, and a log row one byte range. Step 1 does not take it
      up and keeps one matrix per leaf eltype. The retirement report's
      section 8 has the case for and against, with a probe.
+
+   Notes for the prototyper's prompt, from 2026-12-14. None is a gap in
+   the rulings. Each is a point the prototype reads and reports:
+   - `Mmap` becomes a dependency. It is a standard library, and
+     `Project.toml` does not list it today. Nothing was checked on Linux or
+     on Windows.
+   - A trim commit builds a log too. The glossary says the four doors and
+     a trim commit build the recorders anew. Every one of them goes through
+     `_open_run!`, so the release of the last run's storage has one site.
+     Decision 5 speaks of doors alone.
+   - The placeholder run. A new `Simulation` holds a log before any door,
+     and that log reserves nothing.
+   - Pages under a finite bound. Decision 5 reserves the storage whole at
+     the door, and the notes above speak of pages. Whether a finite log is
+     one page is the build's to settle.
+   - The docs and the examples. `docs/src/tutorial/approach.md` and
+     `examples/test/test_longitudinal.jl` use `logged` or the old keywords,
+     and the increment carries them.
+   - The harness. The report's `harness/` passes `log=on` and
+     `init:log=…`. It takes `log_signals` before decision 9's accepting
+     figures are run on the new tree.
 2. **C, publication.** It removes the last per-frame garbage of a quiet
    run. It rewrites D-023's binding rule and moves "preallocated snapshot
    rings" from rejected to adopted. The rulings:
