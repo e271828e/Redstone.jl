@@ -1,136 +1,62 @@
-# The stepper seam (§10.2, D-452): loop ownership stops at one operation, *one
-# step of the continuous state from the clock*, delegated across this narrow
-# interface so the integration method can be replaced without the loop changing.
-# The backend's side is eight calls, each answered by dispatch on the stepper:
-#
-#   - `propose(stepper)`, the length the backend asks for next, `nothing` for a
-#     method that proposes none, which takes each span in equal steps (D-449);
-#   - `attempt!(stepper, model, h)`, one try at a step of length `h`, returning
-#     whether the backend accepts it;
-#   - `discontinuity!(stepper)`, the notice that the next step starts at a
-#     discontinuity, which a backend may ignore;
-#   - `startpoint(stepper)` and `dense!`, the dense output over the last
-#     accepted step, built lazily, because only event localization (§10.4) asks;
-#   - `checkpoint_stepper`/`restore_stepper!`, what the backend carries across a
-#     frame top, read into a model's state and written back from it;
-#   - `reset_stepper!(stepper)`, that carried state put back as bound, which
-#     `init!` asks for.
-#
-# The Model's side is model.jl's `integrate_step!`: it shapes the proposal into
-# a length between the deployment's `h_min` and `h_max`, counts the attempts,
-# discards a rejected one, accepts one at the floor whatever its verdict,
-# checks and commits an accepted one, and writes the clock. The Model raises the
-# notice elsewhere, at `run_boundary!`, `overlay!` and the frame top. One-step
-# methods only: handlers reset state discontinuously, and a one-step method
-# restarts from a new state for free (D-017). The seam is never entered empty
-# (§10.2): an empty state never reaches `attempt!`, so no backend faces N = 0.
-# `RK4` and `Heun` are fixed-step and always accept, and `BS3` adapts under
-# error control; all three are zero-allocation and generic in the scalar. The
-# backend is a deployment binding (`algorithm = RK4()`, the default), and
-# nothing outside this file knows which one ran.
-#
-# Each backend is two types (D-442): the token the deployment records, `RK4()`
-# (deployment.jl), and the stepper it binds to here, which owns scratch sized by
-# the state and typed by the scalar, both known only at `Model` construction.
+# The stepper seam (§10.2, §10.4, D-017, D-442, D-449, D-452) and its backends
+# `RK4`, `Heun` and `BS3`. A backend is the token `deployment.jl` records and
+# the stepper it binds to here at `Model` construction. The Model's side of the
+# seam is `integrate_step!` in `model.jl`.
 
 abstract type AbstractStepper end
 
-"""
-    bind_stepper(algorithm, T, n_x) -> AbstractStepper
-
-The stepper an algorithm token binds to at `Model` construction (§10.2, D-442):
-its scratch over the model's flat state buffer of `n_x` scalars of type `T`.
-A fixed step's length is the frame loop's, from the deployment's lattices and
-its bound `h_max` (D-449), so neither the token nor the stepper holds one.
-"""
+# Design: §10.2, D-442, D-449.
+"""The stepper `algorithm` binds to, its scratch over `n_x` scalars of type `T`."""
 function bind_stepper end
 
+# Design: §10.2, D-449, D-452, D-460.
+# A default would let a forgotten method change the stepping rule silently.
+# The Model asks again after every rejected attempt (see `integrate_step!`).
 """
-    propose(stepper) -> Union{Float64, Nothing}
-
-The length, in seconds, the backend asks for its next attempt (§10.2, D-452),
-or `nothing` for a method that proposes none. The Model asks before every step
-and after every rejected attempt. It takes a span in equal steps no longer than
-`h_max` under `nothing` (D-449), and otherwise clamps the proposal into
-`[h_min, h_max]` and takes the distance to the span's end in equal steps no
-longer than that (D-460). Every backend states its answer; there is no
-default, since a forgotten one would change the stepping rule in silence.
+The length in seconds the backend asks for its next attempt, or `nothing` for a
+method that proposes none.
 """
 function propose end
 
+# Design: §10.2, D-452, D-460.
+# The state is never empty. A backend may use the state buffer and the clock as
+# scratch, and the Model rewrites both. A method that proposes nothing must
+# always accept.
 """
-    attempt!(stepper, model, h) -> Bool
-
-One try at a step of length `h` from the clock (§10.2, D-452). The backend
-reads the state at the step's start from the model's state buffer, writes the
-state at the step's end into the trial buffer `model.exec.xnext`, and returns
-whether it accepts the step. Its stages may write the state buffer and the
-clock as scratch, through `evaluate!(model)`. The Model then writes both: on an
-acceptance it commits the trial and the clock at the step's end, and on a
-rejection it puts back the step's start, the state from `startpoint` and the
-clock as it was, and asks `propose` for the next attempt's length. An attempt
-at the floor, which no proposal could shape shorter, it accepts whatever the
-verdict (D-460). A method that proposes nothing always accepts.
+Try a step of length `h` from the clock, write its end state into
+`model.exec.xnext`, and return whether the backend accepts it.
 """
 function attempt! end
 
-"""
-    discontinuity!(stepper) -> Nothing
-
-The notice that the next step starts at a discontinuity (§10.2, D-452): a
-boundary where a handler fired or a tick ran, a frame top whose drain wrote a
-value, or the settling of `overlay!`. A notice arrives when its boundary
-settles, so a checkpoint taken there holds what the backend did with it. Two
-notices before a step mean one. What the backend does with it is its own, and
-the default does nothing, which is a fixed-step method's answer.
-"""
+# Design: §10.2, D-452.
+# A notice arrives as its boundary settles, so a checkpoint there holds its
+# effect. Two notices before a step must act as one.
+"""The notice that the next step starts at a discontinuity."""
 discontinuity!(::AbstractStepper) = nothing
 
-"""
-    startpoint(stepper)
-
-The seam's retained pair `(xₙ, ẋₙ)`: the state and derivative at the start of
-the last attempt, surviving in the backend's own scratch. This is the data
-clause of the dense-output obligation. The frame loop's θ = 0 validation reads
-the state half directly, the generic `dense!` builds on both halves, and the
-Model puts the state half back into the state buffer when it discards a
-rejected attempt.
-"""
+# It returns the backend's own vectors, which the frame loop, `dense!` and the
+# Model's discard of a rejected attempt read after the attempt.
+"""The pair `(xₙ, ẋₙ)` at the start of the last attempt."""
 function startpoint end
 
+# Design: §12.6, D-274, D-452.
+# The value is immutable, since a detached state shares it. A restore raises no
+# notice, so the restored run proposes what the original did. A default would
+# let a forgotten pair lose the backend's state at a restore silently.
 """
-    checkpoint_stepper(stepper)
-    restore_stepper!(stepper, carried)
-
-The seam's checkpoint pair (§12.6, D-274, D-452): what a backend carries across
-a frame top, such as its proposal and its controller's memory, read into the
-model's state when a checkpoint is taken and written back when one is restored.
-The value is immutable, so a detached state can share it. A restore writes it
-back and raises no notice, so the restored run proposes what the original
-proposed. Every backend states its pair; there is no default, since a forgotten
-one would lose the backend's state at a restore in silence. A fixed-step method
-carries nothing, its `startpoint` being rewritten by every attempt before
-anything reads it, so both first-cut backends carry `nothing`.
+The value the backend carries across a frame top, which `restore_stepper!`
+writes back.
 """
 function checkpoint_stepper end
 function restore_stepper! end
 
-"""
-    reset_stepper!(stepper) -> Nothing
-
-Put the backend's carried state back as it was bound (§10.2, D-452). `init!`
-calls it before boundary zero, so a run it opens is a function of its condition
-and never of what the model ran before. Every backend states it; there is no
-default, since a forgotten one would carry one run's proposal into the next. A
-fixed-step method carries nothing and does nothing.
-"""
+# Design: §10.2, D-452.
+# A default would let a forgotten method carry one run's proposal into the next.
+"""Put the backend's carried state back as it was bound."""
 function reset_stepper! end
 
 # Design: §10.2, D-442, D-452.
-# The classical fourth-order Runge–Kutta method, `RK4`'s stepper. It owns
-# exactly its own scratch, the state at the start of the step and the four
-# stage derivatives, over the model's flat state buffer of `n_x` scalars of
-# type `T`.
+"""The classical fourth-order Runge–Kutta method, `RK4`'s stepper."""
 struct RK4Stepper{T} <: AbstractStepper
     x₀::Vector{T}
     k₁::Vector{T}
@@ -170,9 +96,7 @@ end
 startpoint(stepper::RK4Stepper) = (stepper.x₀, stepper.k₁)
 
 # Design: §10.2, D-442, D-452.
-# Heun's second-order method, the explicit trapezoidal rule, `Heun`'s stepper.
-# It owns exactly its own scratch, the state at the start of the step and the
-# two stage derivatives.
+"""Heun's second-order method, the explicit trapezoidal rule, `Heun`'s stepper."""
 struct HeunStepper{T} <: AbstractStepper
     x₀::Vector{T}
     k₁::Vector{T}
@@ -212,58 +136,26 @@ startpoint(stepper::HeunStepper) = (stepper.x₀, stepper.k₁)
 end
 
 # Design: §10.2, §14.10, D-461.
-# The Bogacki–Shampine 3(2) pair, `BS3`'s stepper: the third-order solution
-# advances, and its distance from the embedded second-order one is the error
-# estimate, whose local order is 3. The fourth stage is the derivative at the
-# step's end, paid in full at every attempt and used by the estimate alone. The
-# next step's first stage is evaluated again, the `x_deriv` block alone over a
-# fresh table, since a boundary may move the state or the table (§10.3).
-#
-# The controller is proportional-integral, its constants fixed below as the
-# method's identity, never keywords. An accepted step proposes
-# `h·SAFETY·err^(-PI_ERROR)·last^PI_MEMORY`, `last` the previous accepted step's
-# error, and with no history, after `reset_stepper!` or a notice, the
-# elementary `h·SAFETY·err^(-1/3)`, the integral gain alone; the factor lies in
-# `[SHRINK, GROWTH]`. A rejected step proposes `h·max(STRONGEST,
-# SAFETY·err^(-1/3))`, and a nonfinite estimate or trial is a rejection at
-# `STRONGEST`, so the proposal never becomes `NaN`. The error is the maximum
-# over the state of `|errᵢ| / (abstol + reltol·max(|xₙᵢ|, |xₙ₊₁ᵢ|))`, on values
-# alone, so a `Dual` model takes the steps its `Float64` twin takes.
-#
-# The first attempt after `reset_stepper!` runs under the infinite proposal,
-# whole. A rejection of it proposes at most the starting bound
-# `_starting_bound`, from that attempt's first stage. The proposal is finite
-# after any attempt, so the infinite one is the starting state, and the
-# checkpoint pair carries it with no field of its own.
-#
-# The constants are OrdinaryDiffEqCore's defaults (`alg_utils.jl`,
-# `integrators/controllers.jl`) at the order `k = 3`: the PI gains
-# `PI_ERROR = 7/(10k)` and `PI_MEMORY = 2/(5k)`, `SAFETY = 9/10`, the limits
-# `SHRINK = 1/5` and `GROWTH = 10`, and `MEMORY_FLOOR = 1/10^4`, its `qoldinit`,
-# so an exact step leaves the next proposal finite. One departure: after a
-# rejection the factor is the elementary `SAFETY·err^(-1/3)`, where
-# OrdinaryDiffEq takes `err^(-PI_ERROR)`, so at a scaled error of 8 the step
-# shrinks by 0.45 against 0.55. `STRONGEST` is `SHRINK`, the bound on that
-# factor. OrdinaryDiffEq starts from the memory floor; this backend starts
-# under the elementary controller.
+# OrdinaryDiffEqCore's controller defaults at order 3. Two departures take the
+# elementary factor `SAFETY·err^(-1/3)`: after a rejection, where it takes
+# `err^(-PI_ERROR)`, and with no history, where it starts from the memory floor.
 const BS3_SAFETY = 0.9
 const BS3_GROWTH = 10.0
 const BS3_SHRINK = 0.2
 const BS3_STRONGEST = 0.2
 const BS3_PI_ERROR = 0.7 / 3
 const BS3_PI_MEMORY = 0.4 / 3
-const BS3_MEMORY_FLOOR = 1e-4
+const BS3_MEMORY_FLOOR = 1e-4     # an exact step leaves the proposal finite
 const BS3_START_FRACTION = 0.8
 
-# The tableau: the nodes `c`, the stage weights `a`, the third-order weights
-# `b`, and `e = b − b̂`, the difference from the embedded second-order weights.
+# The tableau. `E` is `b − b̂`, the third-order weights less the embedded ones.
 const BS3_A21, BS3_A32 = 1 / 2, 3 / 4
 const BS3_B1, BS3_B2, BS3_B3 = 2 / 9, 1 / 3, 4 / 9
 const BS3_E1, BS3_E2, BS3_E3, BS3_E4 = -5 / 72, 1 / 12, 1 / 9, -1 / 8
 
-# The stepper owns its five scratch vectors and its carried state, the
-# proposal and the controller's memory, `0.0` for none. Bound with the
-# proposal infinite, so the first step takes what the bound and the span allow.
+# `memory` is `0.0` for no history. The proposal is finite after any attempt,
+# so `Inf` marks the first attempt since binding or `reset_stepper!`.
+"""The Bogacki–Shampine 3(2) pair, `BS3`'s stepper."""
 mutable struct BS3Stepper{T} <: AbstractStepper
     const reltol::Float64
     const abstol::Float64
@@ -283,11 +175,11 @@ checkpoint_stepper(stepper::BS3Stepper) = (stepper.proposal, stepper.memory)
 restore_stepper!(stepper::BS3Stepper, (proposal, memory)::Tuple{Float64,Float64}) =
     (stepper.proposal = proposal; stepper.memory = memory; nothing)
 reset_stepper!(stepper::BS3Stepper) = (stepper.proposal = Inf; stepper.memory = 0.0; nothing)
-# A discontinuity clears the history and keeps the proposal, so the step after
-# it is controlled by the integral gain alone.
 discontinuity!(stepper::BS3Stepper) = (stepper.memory = 0.0; nothing)
 startpoint(stepper::BS3Stepper) = (stepper.x₀, stepper.k₁)
 
+# The fourth stage is paid at every attempt. The next step evaluates its first
+# stage again, since a boundary may move the state or the table (§10.3).
 function attempt!(stepper::BS3Stepper, model::Model, h)
     exec = model.exec
     x, ẋ, xtrial = exec.xbuf, exec.ẋbuf, exec.xnext
@@ -332,10 +224,11 @@ function attempt!(stepper::BS3Stepper, model::Model, h)
     true
 end
 
-# The starting bound (D-461), the rule of MATLAB's `ode23`: the step over which
-# the first stage changes the state by `START_FRACTION·reltol^(1/3)` of its
-# scale `max(|xᵢ|, abstol/reltol)`, over the values alone. A vanishing
-# derivative, or one that is not a number, gives no bound.
+# Design: D-461.
+"""
+The starting bound of MATLAB's `ode23`, the step over which the first stage
+changes the state by `START_FRACTION·reltol^(1/3)` of its scale, or `Inf`.
+"""
 function _starting_bound(stepper::BS3Stepper)
     (; x₀, k₁, reltol, abstol) = stepper
     least_scale = abstol / reltol
@@ -347,17 +240,12 @@ function _starting_bound(stepper::BS3Stepper)
     rate > 0 ? 1 / rate : Inf
 end
 
+# Design: §10.2.
+# The cubic Hermite is accurate to O(h⁴), so a backend of order above 4 needs
+# its own method.
 """
-    dense!(stepper, x̂, x₁, ẋ₁, θ, h′)
-
-Dense output over the last accepted step (§10.2): write x̂(θ), θ ∈ [0, 1],
-into `x̂`, from the seam's retained `startpoint` pair and the arrival pair
-`(x₁, ẋ₁)` the caller holds — the caller pays ẋₙ₊₁ lazily, which is why it is
-an argument rather than a retention. The generic method is the cubic Hermite
-over those four, derivatives scaled by the segment width: uniform accuracy
-O(h⁴), the standard pairing for a one-step method of order ≤ 4, and why
-nothing more expensive is worth running trials against. `RK4`, `Heun` and
-`BS3` inherit it; a higher-order backend would override with its own formula.
+Write x̂(θ) over the last accepted step of length `h′` into `x̂`, from
+`startpoint` and the arrival pair `(x₁, ẋ₁)`.
 """
 function dense!(stepper::AbstractStepper, x̂, x₁, ẋ₁, θ::Float64, h′)
     (x₀, ẋ₀) = startpoint(stepper)
