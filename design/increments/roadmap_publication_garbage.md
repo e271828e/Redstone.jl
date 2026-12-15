@@ -25,8 +25,8 @@ report.
 
 Each step is a set of rulings and then an increment, with the docs landed
 ahead of the code. Step 1's rulings are complete. By its decision 9 it is
-built from a fresh prototype, since `b_flat_log.patch` no longer applies,
-and its docs land in one commit after the readings round. Step 2's rulings
+built from a fresh prototype, since `b_flat_log.patch` no longer applies.
+Its docs land in one commit after the readings round, and its code in two. Step 2's rulings
 are open, and its source is `d_combined.patch` in
 `../reports/20261211_publication_garbage/patches/`. The prototypes'
 worktrees are kept under `../Redstone.jl-worktrees/publication_garbage/`
@@ -277,11 +277,30 @@ Behind them, and no gate on step 1:
       - A row is committed at its first write. The report's `log=on` rows
         for B + C wrote 20 000 fresh rows a run, and the worst frame of
         three runs was 77 µs late.
-      - A door releases the last run's storage before it reserves. The
-        collector feels no pressure from memory it does not count, so it
-        might never free the old log. The door unmaps the old pages and
-        empties the old log's list of them, so that no array over unmapped
-        memory stays reachable.
+      - A door reserves the new log's storage after its checks and before
+        its first write, installs the new run, and then releases the last
+        run's storage. Ruled on 2026-12-15, in place of a release before the
+        reservation. The collector feels no pressure from memory it does not
+        count, so it might never free the old log. The door unmaps the old
+        pages and empties the old log's list of them, so that no array over
+        unmapped memory stays reachable.
+        - A reservation that fails is then one more refusal, with nothing
+          written and the old run intact. Released first, the old run stays
+          installed with an emptied log. From `stopped` the finished run's
+          log is lost. From `initialized` the next boundary publishes into a
+          log with no pages. A Ctrl-C between the two steps leaves the same.
+        - The cost is that the two reservations are held at once. Where the
+          system counts them together, a log above about half the limit
+          opens once and the next door is refused. A door with the log off
+          releases it. The new rows are not touched before boundary zero,
+          after the release, so physical memory does not double.
+        - On the development machine, 16 GB under macOS, seven mappings of
+          1070 GB in all were held at once. Windows commits a mapping's
+          whole size when it is made, by a reading of `Mmap`'s source. Linux
+          checks each mapping alone by default, and their sum under strict
+          overcommit or `ulimit -v`. Neither was run.
+        - Rejected: on a failure, a release of the old log and a second try.
+          It loses the old log when the request is simply too large.
       - Blocks of a reference eltype stay heap arrays, which `Mmap.mmap`
         refuses and the collector must trace. Every mapped row type is
         `isbitstype`.
@@ -556,8 +575,8 @@ Behind them, and no gate on step 1:
 
         These findings are among the roster ruling's reasons.
    9. **Scope and process.** Ruled on 2026-12-14.
-      - *One increment.* The selection is inside it, by decision 3, and is
-        no stage of its own. Under the audit's storage the whole table is
+      - *One increment, two commits.* The selection is inside it, by
+        decision 3, and is no stage of its own. Under the audit's storage the whole table is
         the one-range case of a selection. A whole-table stage would build
         `log_signals::Bool`, and the next would touch the same doors and
         docstrings again.
@@ -565,9 +584,24 @@ Behind them, and no gate on step 1:
         (`../rules/increment_rules.md`): one record, no brief, one patch.
         `b_flat_log.patch` no longer applies, and the matrix pages and the
         audit's storage rewrite most of it, so the prototype is fresh. It
-        builds in this order and appends its notes at each point: the
-        storage with `series`, then the status log with `logged` removed,
-        then the kind and the `show` line, then the measurements.
+        appends its notes at each point.
+      - *The build order.* Ruled on 2026-12-15, in place of the storage
+        first. The prototype is one, and it lands as two commits, each with
+        the full gate green.
+        1. The readers, over today's log of snapshots. `status_series`
+           arrives, `logged` goes, and the tests move. The `log` keyword and
+           what `series` answers under `log = false` do not change.
+        2. The storage with `series`, the two keywords and their refusals,
+           then the status log, then the kind and the `show` line, then the
+           measurements.
+
+        The suite calls `logged` 168 times in 14 files, and many of the
+        calls compare a replay or a restore bit for bit. The moved tests
+        pass first over a log already trusted, and then judge the new
+        storage with few changes. The cost is a few lines of
+        `status_series` and `series` written twice, and a spec one commit
+        ahead of the code. Rejected: a multi-stage increment, whose brief
+        and fresh agents would rebuild a prototype that works.
       - *The start.* The prototype starts once the retirement and the
         roster item have landed. The comment sweep rewrites comments in
         every `src/` file and would conflict with a prototype in flight.
@@ -647,6 +681,12 @@ Behind them, and no gate on step 1:
      a trim commit build the recorders anew. Every one of them goes through
      `_open_run!`, so the release of the last run's storage has one site.
      Decision 5 speaks of doors alone.
+   - A reservation the system refuses. Decision 6 calls a reservation above
+     total memory legal. Linux by default refuses one mapping larger than
+     memory and swap together unless it is made with `MAP_NORESERVE`, which
+     `Mmap` does not pass. That is from knowledge of the kernel and was not
+     run. The prototype proposes what the door throws and what its message
+     names, for the readings round.
    - The placeholder run. A new `Simulation` holds a log before any door,
      and that log reserves nothing.
    - Pages under a finite bound. Decision 5 reserves the storage whole at

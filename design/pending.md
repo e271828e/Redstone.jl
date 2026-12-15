@@ -19,8 +19,9 @@ item changes what the spec says, the spec edit is part of the item.
   retained snapshots cause the long pauses, and two prototypes together
   remove every collection from a quiet paced run: a log in rows of bits
   types, and publication into pooled snapshots. The log's nine decisions
-  are ruled, the last on 2026-12-14. Its build starts from a fresh
-  prototype, which nothing holds back any more. "Signals are bits types"
+  are ruled, the last on 2026-12-14. Its prototype is in flight since
+  2026-12-15, fresh, and lands as two commits, the readers and then the
+  storage. "Signals are bits types"
   landed on 2026-12-14 and removed the log's storage for reference cells.
   "A run fixes its roster" landed on 2026-12-15 and gives a log one roster,
   under `design/increments/20261215_fixed_roster/`. The user
