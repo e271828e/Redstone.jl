@@ -301,6 +301,9 @@ Behind them, and no gate on step 1:
           overcommit or `ulimit -v`. Neither was run.
         - Rejected: on a failure, a release of the old log and a second try.
           It loses the old log when the request is simply too large.
+      - A door collects when the logs not yet released pass one half of
+        memory. Ruled on 2026-12-16, with its reason and figures in
+        `20261214_run_log/notes_run_log.md`.
       - Blocks of a reference eltype stay heap arrays, which `Mmap.mmap`
         refuses and the collector must trace. Every mapped row type is
         `isbitstype`.
@@ -581,7 +584,7 @@ Behind them, and no gate on step 1:
         `log_signals::Bool`, and the next would touch the same doors and
         docstrings again.
       - *The prototype is the implementation*
-        (`../rules/increment_rules.md`): one record, no brief, one patch.
+        (`../rules/increment_rules.md`): one record, no brief, two patches.
         `b_flat_log.patch` no longer applies, and the matrix pages and the
         audit's storage rewrite most of it, so the prototype is fresh. It
         appends its notes at each point.

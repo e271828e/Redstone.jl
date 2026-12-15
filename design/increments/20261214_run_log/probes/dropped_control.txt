@@ -1,0 +1,7 @@
+# dropped_control.jl, 2026-12-15, macOS, 16 GB, julia -t auto: the process's
+# footprint after each of eight simulations of 5000 frames at 10 240 cells,
+# each dropped before the next. In the third row the figure in brackets is the
+# time of the GC.gc() ahead of each simulation.
+old log (509b54f7)        start 317 MB | 686 | 806 | 1080 | 1329 | 1330 | 1330 | 1330 | 1330 MB
+run log (14e65e96)        start 321 MB | 724 | 1142 | 1542 | 1938 | 2331 | 2724 | 3117 | 3513 MB
+run log, `collect`        start 323 MB | 736 (11.2 ms) | 769 (26.2) | 778 (18.8) | 786 (27.2) | 793 (21.6) | 796 (19.7) | 796 (40.0) | 797 MB (19.5)

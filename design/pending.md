@@ -21,7 +21,8 @@ item changes what the spec says, the spec edit is part of the item.
   types, and publication into pooled snapshots. The log's nine decisions
   are ruled, the last on 2026-12-14. Its prototype is in flight since
   2026-12-15, fresh, and lands as two commits, the readers and then the
-  storage. "Signals are bits types"
+  storage. Both are built in the worktree, and the round of rulings on them
+  is in `design/increments/20261214_run_log/notes_run_log.md`. "Signals are bits types"
   landed on 2026-12-14 and removed the log's storage for reference cells.
   "A run fixes its roster" landed on 2026-12-15 and gives a log one roster,
   under `design/increments/20261215_fixed_roster/`. The user
