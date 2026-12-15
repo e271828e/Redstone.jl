@@ -452,9 +452,9 @@ function test_linearize()
         # `running` is the §11.3 freeze for both forms, as in test_trim. Both ends
         # of the run are test-controlled.
         running_sim = Simulation(armed(); Δt_frame = 1//100)
-        init!(running_sim, set(u = (in = 0.0,)))
         attach!(running_sim, TailProbe(), NoClaim())   # a rostered device makes the loop yield every
                                                 # frame (§12.2), so the spin gets its turn on one thread
+        init!(running_sim, set(u = (in = 0.0,)))
         task = Threads.@spawn run!(running_sim; t_end = 3.0e5)
         while lifecycle(running_sim) !== :running && !istaskdone(task)   # a missed start fails below, never hangs
             yield()

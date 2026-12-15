@@ -258,10 +258,11 @@ end
 # A `Staller` under the root input `in`, its paced loop compiled by a short
 # fast-paced run and then re-initialized, so a pacing test measures the wait and
 # never the JIT (§10.7). Staging `in` afterwards arms the stall for frame 1.
-function warm_staller()
+function warm_staller(devices...)
     sim = Simulation(fed(Staller(), "stall"); Δt_frame = 1//100)
     init!(sim, set(u = (in = 0.0,)))
     run!(sim; t_end = 0.03, pace = 1.0e6)
+    foreach(dev -> attach!(sim, dev, NoClaim()), devices)
     init!(sim, set(u = (in = 0.0,)))
     sim
 end
@@ -645,8 +646,7 @@ function test_devices()
     end
 
     @testset "a live pace! re-anchors and applies forward (§10.7, §12.1)" begin
-        sim = warm_staller()
-        attach!(sim, TailProbe(), NoClaim())    # the loop yields every frame (§12.2)
+        sim = warm_staller(TailProbe())         # the loop yields every frame (§12.2)
         task = Threads.@spawn run!(sim; t_end = 1.0e6, pace = 1)
         started = timedwait(() -> latest(sim).frame ≥ 2, 10.0; pollint = 0.001) === :ok
         pace!(sim, 100)
@@ -660,12 +660,11 @@ function test_devices()
     end
 
     @testset "a live switch to pace = Inf re-anchors and clears the debt (§10.7, D-269)" begin
-        sim = warm_staller()
+        sim = warm_staller(TailProbe())         # the loop yields every frame (§12.2)
         # Past the switch the loop free-runs until the stop below, so the test
         # task's timing sets the run's length, and a thinned log would drop the
         # two frames read below (§11.2).
         init!(sim, set(u = (in = 0.0,)); log_max = Inf)
-        attach!(sim, TailProbe(), NoClaim())    # the loop yields every frame (§12.2)
         task = Threads.@spawn run!(sim; t_end = 1.0e6, pace = 1)
         started = timedwait(() -> lifecycle(sim) === :running &&   # anchored at pace 1
                                   latest(sim).status.pacer.pace == 1, 10.0; pollint = 0.001) === :ok
@@ -706,8 +705,7 @@ function test_devices()
     end
 
     @testset "un-pause re-anchors and clears the debt (§10.7, §12.1)" begin
-        sim = warm_staller()
-        attach!(sim, TailProbe(), NoClaim())
+        sim = warm_staller(TailProbe())
         task = Threads.@spawn run!(sim; t_end = 1.0e6, pace = 1)
         started = timedwait(() -> latest(sim).frame ≥ 2, 10.0; pollint = 0.001) === :ok
         pause!(sim)
@@ -724,8 +722,7 @@ function test_devices()
     end
 
     @testset "a stop issued during a wait lands at the next frame top (§12.1, D-269)" begin
-        sim = warm_staller()
-        attach!(sim, TailProbe(), NoClaim())
+        sim = warm_staller(TailProbe())
         task = Threads.@spawn run!(sim; t_end = 1.0e6, pace = 0.01)  # 1 s budgets
         started = timedwait(() -> latest(sim).frame ≥ 1, 10.0; pollint = 0.001) === :ok
         seen = latest(sim).frame
@@ -748,8 +745,8 @@ function test_devices()
         @test same_trajectory(logs[1], logs[2])
 
         # retuned mid-run: legal, and no re-anchor
-        init!(sim, set(u = (in = 0.0,)))
         attach!(sim, TailProbe(), NoClaim())
+        init!(sim, set(u = (in = 0.0,)))
         task = Threads.@spawn run!(sim; t_end = 1.0e6, pace = 1)
         started = timedwait(() -> latest(sim).frame ≥ 2, 10.0; pollint = 0.001) === :ok
         margin!(sim, 0.0)
@@ -1170,6 +1167,7 @@ function test_devices()
         handle = attach!(sim, dev, Enumerated("a"))
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         stage!(handle, "a" => 1.0)                    # attached: the ordinary path
+        stop!(sim); step!(sim)                        # closes the run (§12.1)
         detach!(sim, dev)
         d = carried(@test_throws DiagnosticError{DeviceContractMismatch} stage!(handle, "a" => 2.0))
         @test d.reason === :detached && d.device == "device 1 (Pad)"

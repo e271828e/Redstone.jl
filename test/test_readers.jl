@@ -684,14 +684,15 @@ function test_readers()
 
         # A step the address cannot take is refused at attach with the family's
         # reason, the step named as spelled.
-        d = only(diagnostics(failure(() -> attach!(pose_sim, Pad("t"), Readout(q = get_output("c", "pose.q"))))))
+        built_sim = Simulation(pose_model(); Δt_frame = 1//10)
+        d = only(diagnostics(failure(() -> attach!(built_sim, Pad("t"), Readout(q = get_output("c", "pose.q"))))))
         @test d isa ReadResolution && d.reason === :no_such_field && d.step == ".q" &&
               d.candidates == [:v, :m] && d.declared === LeafPose{Float64} &&
               d.leaf == "pose.q" && d.field === :pose
-        d = only(diagnostics(failure(() -> attach!(pose_sim, Pad("t"), Readout(v = get_output("c", "pose.v[4]"))))))
+        d = only(diagnostics(failure(() -> attach!(built_sim, Pad("t"), Readout(v = get_output("c", "pose.v[4]"))))))
         @test d isa ReadResolution && d.reason === :index_bounds && d.step == "[4]" &&
               d.declared === SVector{3,Float64}
-        @test length(pose_sim.plane.roster) == 1     # the two rejections left the roster as it was
+        @test isempty(built_sim.plane.roster)        # the two rejections left the roster as it was
     end
 
     @testset "an address's head is parsed the same way at an assembly's faces as at a primitive's ports (§14.4, D-276, D-511)" begin
@@ -737,14 +738,15 @@ function test_readers()
         @test b_.reason === :undeclared && b_.declares === :output_face && b_.field === :att &&
               b_.candidates == [:att_theta, :pose, :v]
         @test c.reason === :undeclared && c.field === :left
-        d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(v = get_output("", "att.th"))))))
+        built_sim = Simulation(parsed_model(); Δt_frame = 1//10)
+        d = only(diagnostics(failure(() -> attach!(built_sim, Pad("t"), Readout(v = get_output("", "att.th"))))))
         @test d isa ReadResolution && d.reason === :undeclared && d.field === :att &&
               d.candidates == [:att_theta, :pose, :v]
         # A face refuses its steps under its own name, and a head that is no
         # identifier is the address's syntax, as at a primitive.
-        d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(v = get_output("", "att_theta.x"))))))
+        d = only(diagnostics(failure(() -> attach!(built_sim, Pad("t"), Readout(v = get_output("", "att_theta.x"))))))
         @test d isa ReadResolution && d.reason === :no_such_field && d.field === :att_theta && d.step == ".x"
-        d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(v = get_output("", "1st.x"))))))
+        d = only(diagnostics(failure(() -> attach!(built_sim, Pad("t"), Readout(v = get_output("", "1st.x"))))))
         @test d isa ReadResolution && d.reason === :leaf_syntax && d.step == "1st" && d.field === nothing
         # A headless address is parsed first too, so its syntax error is the
         # syntax's at a named contract, never the shape's, and at a bare one it
@@ -1314,13 +1316,14 @@ function test_gather_by_hand()
         wrapped = Model(wrapped_readable(); Δt_frame = 1//10, Δt_base = 1//10)
         init!(wrapped, at("inner", readable_condition()))
         @test gather(wrapped, at("inner", reads(p = get_mode("src", :phase)))) === (p = RUNNING,)
+        built_sim = Simulation(readable(); Δt_frame = 1//10, Δt_base = 1//10)
         for refused in (() -> gather(latest(sim), reads(p = get_mode("src", :phase))),
                         () -> series(sim, reads(p = get_mode("src", :phase))),
-                        () -> attach!(sim, Pad("t"), Readout(p = get_mode("src", :phase))))
+                        () -> attach!(built_sim, Pad("t"), Readout(p = get_mode("src", :phase))))
             d = only(diagnostics(failure(refused)))
             @test d isa ReadResolution && (d.reason, d.declares, d.field) == (:store_selector, :mode_field, :phase)
         end
-        @test isempty(sim.plane.roster)
+        @test isempty(built_sim.plane.roster)
         # No tap list takes it, a mode having no derivative.
         err = failure(() -> linearize(sim, taps(x = (a = get_mode("src", :phase),), y = (b = get_mode("src", :phase),))))
         @test [(d.label, d.reason, d.list, d.tap) for d in diagnostics(err)] ==

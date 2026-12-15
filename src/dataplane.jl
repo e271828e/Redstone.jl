@@ -334,7 +334,7 @@ Return `entries` as a `Batch`, or `nothing` with no entry left, throwing every
 """
 function _normalize(writer::Writer, entries, claimed_by::ClaimIndex,
                     cell::DiagCell; device::Union{Nothing,String} = nothing,
-                    layout = nothing, site::Symbol = :staging)
+                    layout = nothing)
     staged = Any[writer.blank.staged...]
     mask = fill(false, length(writer.faces))
     findings = Diagnostic[]
@@ -365,7 +365,7 @@ function _normalize(writer::Writer, entries, claimed_by::ClaimIndex,
             continue
         end
         if face_position === nothing    # a root input off the surface: a rostered device claims it
-            push!(findings, ClaimedFaceEntry(face, claimed_by.incumbents[face], value, site))
+            push!(findings, ClaimedFaceEntry(face, claimed_by.incumbents[face], value))
             continue
         end
         staged[face_position] = converted

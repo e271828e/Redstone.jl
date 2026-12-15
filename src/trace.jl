@@ -2,7 +2,7 @@
 # entry pass at the tail of this file. The trace's `Simulation`-facing surface,
 # with `trace(sim)`, `_compile_feed` and `replay!`, lives in sim.jl. The drain
 # thunks that carry a writer's schema index compile in roster.jl's
-# `_install_writers!`, the one place that grows the schema list.
+# `_compile_drains!`.
 
 # Design: §11.5, D-176.
 # `frame` is the frame at whose top the batch drained. The top hook and the
@@ -21,7 +21,8 @@ Base.:(==)(a::TraceBatch, b::TraceBatch) =
 Base.hash(record::TraceBatch, seed::UInt) =
     hash(record.entries, hash(record.writer, hash(record.frame, seed)))
 
-# Design: §11.5, §11.8, §12.7, Appendix B, D-255, D-260, D-274, D-317, D-319.
+# Design: §11.5, §11.8, §12.7, Appendix B, D-255, D-260, D-274, D-317, D-319,
+# D-524.
 """
     Trace
 
@@ -41,8 +42,9 @@ later [frames](@ref g-frame) never reach it. A trace holds these fields.
 - `frames`: the frame index of the last drain, which is the frame every record
   of that drain carries.
 
-Every change to the [roster](@ref g-roster) appends one `schemas` pair per
-current writer, and the list only grows. A writer is named as in a
+The call that opens the run builds `schemas`, one pair per writer of the run,
+and nothing changes the list after. A trace that `replay!` recorded lists the
+writers of the recording first. A writer is named as in a
 [`WriterStatus`](@ref), and the [harness writer](@ref g-harness-writer) is
 `"harness"`.
 
@@ -103,8 +105,8 @@ end
 # in sim.jl.
 
 # Design: §12.7.
-# Superseded schema entries are checked too, since a batch may still reference
-# them and the scatters are built from whatever a batch names.
+# The schemas a replay inherited are checked too, since the batches it
+# re-recorded reference them.
 function _check_schemas!(diags::Vector{Diagnostic}, faces::Vector{Symbol},
                          schemas::Vector{Pair{String,Vector{Symbol}}})
     for (tag, schema) in schemas

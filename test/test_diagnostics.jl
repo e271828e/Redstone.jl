@@ -255,7 +255,7 @@ function diagnostics_channel()
         cell = DiagCell(EMPTY_DIAG)
         report_cell!(cell, MalformedDatum("m1"))
         report_cell!(cell, OutOfClaimEntry(:flaps, 1.0, [:a, :b], nothing))
-        report_cell!(cell, ClaimedFaceEntry(:a, "device 1 (Pad)", 2.0, :staging))
+        report_cell!(cell, ClaimedFaceEntry(:a, "device 1 (Pad)", 2.0))
         report_cell!(cell, EntryTypeMismatch(:b, "high", Float64))
         report_cell!(cell, ChatteringBudget("c", :pop, 0.1, 8, 8))
         report_cell!(cell, FiringBudget("e", :up, 0.0, 4, 4))
@@ -519,7 +519,8 @@ function diagnostics_kind_set()
                             inner = Rational{Int}, cause = ErrorException("boom")),
             # Deployment, periphery and services
             MissingInit(op = :run!, status = :built),
-            ServiceLifecycle(op = :attach!, status = :running, legal = [:built, :initialized]),
+            ServiceLifecycle(op = :attach!, status = :running, legal = [:built, :stopped]),
+            ServiceLifecycle(op = :attach!, status = :initialized, legal = [:built, :stopped]),
             ServiceLifecycle(op = :checkpoint, status = :errored, legal = [:initialized, :stopped]),
             ServiceLifecycle(op = :run!, status = :stopped, legal = [:initialized]),
             ServiceLifecycle(op = :checkpoint, status = :built, legal = [:initialized, :stopped]),
@@ -799,7 +800,7 @@ function diagnostics_kind_set()
             # the runtime stream's nine, re-parented (§11.8)
             MalformedDatum(ArgumentError("bad")),
             OutOfClaimEntry(:a, 1.0, [:b], "device 1 (Pad)"),
-            ClaimedFaceEntry(:a, "device 1 (Pad)", 1.0, :staging),
+            ClaimedFaceEntry(:a, "device 1 (Pad)", 1.0),
             EntryTypeMismatch(:a, "x", Float64),
             ChatteringBudget("a/b", :snap, 1.0, 8, 9),
             FiringBudget("a/b", :snap, 1.0, 4, 5),
@@ -1949,6 +1950,12 @@ function diagnostics_kind_set()
                                          "(§11.3, §12.5, §12.6)")
         @test !occursin("latest", mid_run(:state)) && !occursin("latest", mid_run(:modes)) &&
               !occursin("latest", mid_run(:series))
+
+        # A roster change in an open run names the pair that closes it (§11.3, D-522).
+        rendered = message(ServiceLifecycle(op = :detach!, status = :initialized, legal = [:built, :stopped]))
+        @test startswith(rendered, "`detach!` while the simulation is `initialized`") &&
+              occursin("`stop!(sim)` then `step!(sim)`", rendered) &&
+              occursin("`init!`", rendered) && occursin("`restore!`", rendered)
 
         # Every report names the trait at fault (§11.6).
         for (reason, traits) in ((:claims_missing, ("is_input",)), (:reads_missing, ("is_output",)),

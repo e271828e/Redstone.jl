@@ -143,50 +143,38 @@ function trace_recording()
         @test table_inputs(sim, trc.header) == Pair{Symbol,Any}[:a => 5.0, :b => 0.0, :c => 0.0]
     end
 
-    @testset "a roster change appends the writer set; earlier records keep their schema (§11.5)" begin
+    @testset "the door fixes the writer set, and a closed run's trace stays as it ended (§11.5, D-524)" begin
         sim = Simulation(three_root_inputs(); Δt_frame = 1//10)
+        dev = Pad("d")
+        handle = attach!(sim, dev, Enumerated("a"))
         init!(sim, set(u = (a = 0.0, b = 0.0, c = 0.0)))
         stage!(sim, "b" => 1.0)
-        step!(sim)                                   # frame 1, against the whole surface
-
-        handle = attach!(sim, Pad("d"), Enumerated("a"))  # a stopped-sim roster change
-        stage!(sim, "b" => 2.0)                      # the harness surface is {b, c} now
+        step!(sim)
+        stage!(sim, "b" => 2.0)
         stage!(handle, "a" => 5.0)
         step!(sim)                                   # frame 2, in the drain's own order
-
         trc = trace(sim)
-        # The list only grows: the first set stays, the new one is appended whole.
-        @test length(trc.schemas) == 3
-        @test trc.schemas[1] == ("harness" => [:a, :b, :c])
-        @test trc.schemas[2] == ("device 1 (Pad)" => [:a])
-        @test trc.schemas[3] == ("harness" => [:b, :c])
+        @test trc.schemas == ["device 1 (Pad)" => [:a], "harness" => [:b, :c]]
+        # A position counts from the writer's own schema: 1 is `a` and then `b`.
+        @test trc.batches == [TraceBatch(1, 2, Pair{Int,Any}[1 => 1.0]),
+                              TraceBatch(2, 1, Pair{Int,Any}[1 => 5.0]),
+                              TraceBatch(2, 2, Pair{Int,Any}[1 => 2.0])]
+        @test [recorded_faces(trc, batch) for batch in trc.batches] == [[:b], [:a], [:b]]
+        # The ordinal a record carries is the trace's own drain count (D-260):
+        # advanced at the top of the drain, one per frame, so after two frames
+        # it is the clock's frame and the last batch's `frame` is it.
+        @test trc.frames == 2 == sim.run.frame
 
-        (batch1, batch2, batch3) = trc.batches
-        # `b` is position 2 of the old schema and position 1 of the new one, and both
-        # records resolve to the same face — which is why the list may not be rewritten.
-        @test batch1.frame == 1 && batch1.writer == 1 &&
-              batch1.entries == Pair{Int,Any}[2 => 1.0]
-        @test batch2.frame == 2 && batch2.writer == 2 &&
-              batch2.entries == Pair{Int,Any}[1 => 5.0]
-        @test batch3.frame == 2 && batch3.writer == 3 &&
-              batch3.entries == Pair{Int,Any}[1 => 2.0]
-        @test recorded_faces(trc, batch1) == [:b] && recorded_faces(trc, batch3) == [:b]
-        @test recorded_faces(trc, batch2) == [:a]
-
-        # A detach appends again, and the batches recorded under the wider set stand.
-        detach!(sim, sim.plane.roster[1].dev)
+        # A roster change after the run leaves its trace alone, and the next
+        # door builds a list of its own.
+        stop!(sim); step!(sim)
+        detach!(sim, dev)
+        @test trace(sim).schemas == trc.schemas && trace(sim).batches == trc.batches
+        init!(sim, set(u = (a = 0.0, b = 0.0, c = 0.0)))
         stage!(sim, "a" => 7.0)
         step!(sim)
-        trc = trace(sim)
-        @test length(trc.schemas) == 4
-        batch4 = last(trc.batches)
-        @test batch4.frame == 3 && batch4.writer == 4 && recorded_faces(trc, batch4) == [:a]
-        @test trc.batches[1:3] ==
-              [batch1, batch2, batch3]        # the earlier records, untouched
-        # The ordinal a record carries is the trace's own drain count (D-260):
-        # advanced at the top of the drain, one per frame, so after three frames
-        # it is the clock's frame and the last batch's `frame` is it.
-        @test trc.frames == 3 == sim.run.frame
+        @test trace(sim).schemas == ["harness" => [:a, :b, :c]]
+        @test only(trace(sim).batches) == TraceBatch(1, 1, Pair{Int,Any}[1 => 7.0])
     end
 end
 
@@ -450,17 +438,21 @@ function trace_entry_pass()
         feed.records[2].thunk()
         @test cells() == (2.0, 1.0, 3.0)
 
-        # A superseded schema entry is compiled against the target's layout like any
-        # other, so a recording that outlived a roster change replays whole.
-        sim = Simulation(three_root_inputs(); Δt_frame = 1//10)
-        init!(sim, set(u = (a = 0.0, b = 0.0, c = 0.0)))
-        stage!(sim, "b" => 1.0)
-        step!(sim)
-        attach!(sim, Pad("d"), Enumerated("a"))
-        stage!(sim, "b" => 2.0)
-        step!(sim)
-        grown = _compile_feed(replay_target(), trace(sim))
-        @test [record.record.writer for record in grown.records] == [1, 3]   # both schema entries live
+        # A continuation's trace holds two schema sets, the recording's and its own
+        # run's, and each record resolves through its own (D-524): `b` is position
+        # 2 of the first set's harness and position 1 of the second's.
+        session = Simulation(three_root_inputs(); Δt_frame = 1//10)
+        attach!(session, Pad("d"), Enumerated("a"))
+        replay!(session, trc)
+        stage!(session, "b" => 2.0)
+        step!(session)
+        continued = trace(session)
+        @test continued.schemas == ["harness" => [:a, :b, :c], "device 1 (Pad)" => [:a], "harness" => [:b, :c]]
+        feed = _compile_feed(target, continued)
+        @test [record.record.writer for record in feed.records] == [1, 1, 3]
+        @test cells() == (2.0, 1.0, 3.0)
+        last(feed.records).thunk()
+        @test cells() == (2.0, 2.0, 3.0)
     end
 end
 
@@ -536,8 +528,9 @@ end
 # A fresh target of that build, initialized from a *different* condition — so
 # nothing but the header can put it on the recorded trajectory. The keywords
 # are `init!`'s recording keywords, for this door alone (D-261).
+built_twin(k = 4.0) = Simulation(replay_model(k); Δt_frame = 1//10, Δt_base = 1//10)
 function replay_twin(k = 4.0; kw...)
-    sim = Simulation(replay_model(k); Δt_frame = 1//10, Δt_base = 1//10)
+    sim = built_twin(k)
     init!(sim, set(u = (ref = 0.0, rate = 0.0)); kw...)
     sim
 end
@@ -930,7 +923,7 @@ function trace_replay_loop()
         # roster as `run!` does. One claimless probe per thread makes the run
         # tight on every layout.
         (_, trc) = recorded_run()
-        sim2 = replay_twin()
+        sim2 = built_twin()
         for _ in 1:Threads.nthreads()
             attach!(sim2, TailProbe(), NoClaim())
         end
@@ -959,7 +952,7 @@ discard_reports(sim, logs, who::String) =
 function trace_discarded_staging()
     @testset "live staging met by a replay is discarded, and reported (§12.7, §11.8)" begin
         (sim, trc) = recorded_run()
-        sim2 = replay_twin()
+        sim2 = built_twin()
         dev = Nudge("rate", 99.0)                   # a value that would move the trajectory
         attach!(sim2, dev, Enumerated("rate"))
         logs, _ = Test.collect_test_logs() do
@@ -998,7 +991,7 @@ loop(dev::ExitNudge, handle) = (while running(handle); wait_next_snapshot(handle
 function trace_discarded_late_staging()
     @testset "staging past a replay's last frame top is discarded at the halt (§12.7, D-451)" begin
         (sim, trc) = recorded_run()
-        sim2 = replay_twin()
+        sim2 = built_twin()
         handle = attach!(sim2, ExitNudge("rate", 99.0), Enumerated("rate"))
         logs, _ = Test.collect_test_logs() do
             replay!(sim2, trc)
@@ -1083,7 +1076,7 @@ function trace_discarded_harness()
         step!(sim; frames = 400)
         trc = trace(sim)
 
-        sim2 = replay_twin()
+        sim2 = built_twin()
         dev = HarnessPoker()
         attach!(sim2, dev, Enumerated("rate"))     # the device claims `rate`; `ref` stays the harness's
         dev.sim = sim2
@@ -1391,8 +1384,8 @@ function trace_checkpoints()
         # `running` is the §11.3 freeze, reached with `test_lifecycle.jl`'s idiom:
         # both ends of the run are test-controlled.
         spinning = Simulation(armed(); Δt_frame = 1//100)
-        init!(spinning, set(u = (in = 0.0,)))
         attach!(spinning, TailProbe(), NoClaim())
+        init!(spinning, set(u = (in = 0.0,)))
         task = Threads.@spawn run!(spinning; t_end = 3.0e5)
         while lifecycle(spinning) !== :running && !istaskdone(task)
             yield()

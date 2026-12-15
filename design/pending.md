@@ -12,28 +12,6 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **A run fixes its roster** (§11.3, §11.4, §11.5, §12.1, §12.6, D-522,
-  D-524, D-525). The user ruled
-  on 2026-12-14 that the roster is fixed from the door that opens a run to
-  the next door, and the spec and the log carry it. `attach!` and `detach!`
-  are legal in `built` and `stopped`, and refused as `ServiceLifecycle` in
-  `initialized`. Stage reached: the docs have landed. The code is next, a
-  small increment whose prototype is the implementation.
-  The code owes the refusal in `initialized`, with a message that names
-  the way round it: `stop!(sim)` and `step!(sim)`, which close the run with
-  no frame advanced, then the roster change and a door, `init!` again or
-  `restore!` of a checkpoint taken first. `stop!(sim)` itself does not
-  change. The user ruled the same day that it would close an open run by
-  itself, and withdrew that for what it costs at the entry of the two
-  advances, which D-522 records among its rejections. A test pins the
-  pair, since the message relies on it. The way round was run on 2026-12-15 and
-  is bit-identical to the uninterrupted run. 38 call sites of the suite attach
-  or detach in `initialized`, 5 of them after a step.
-  Two rulings of 2026-12-15 join it. A door alone writes the trace's schemas
-  and compiles the drain thunks (D-524). A roster change drops a pending
-  harness batch, so the renormalization goes, and `ClaimedFaceEntry.site` with
-  it (D-525). The item lands before the log's prototype of "Publication's
-  garbage", the next item, starts.
 - **Publication's garbage** (§9.8, §10.7, §11.2, D-023, D-137, D-269). A
   paced hardware-in-the-loop run needs that no collection pause breaks a
   frame deadline. Stage reached: the analysis is done, in
@@ -42,9 +20,10 @@ item changes what the spec says, the spec edit is part of the item.
   remove every collection from a quiet paced run: a log in rows of bits
   types, and publication into pooled snapshots. The log's nine decisions
   are ruled, the last on 2026-12-14. Its build starts from a fresh
-  prototype once "A run fixes its roster", the item above, has landed.
-  "Signals are bits types" landed on 2026-12-14 and removed the log's
-  storage for reference cells, and the roster item gives a log one roster. The user
+  prototype, which nothing holds back any more. "Signals are bits types"
+  landed on 2026-12-14 and removed the log's storage for reference cells.
+  "A run fixes its roster" landed on 2026-12-15 and gives a log one roster,
+  under `design/increments/20261215_fixed_roster/`. The user
   moved the item into the work order on 2026-12-14, ahead of the comment
   sweep. The plan, the
   rulings and what those two items change in them are

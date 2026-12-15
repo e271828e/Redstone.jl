@@ -391,9 +391,9 @@ Any task may read the state. The five states are these.
   a [`restore!`](@ref).
 - `:initialized`: consistent at a [boundary](@ref g-boundary) and ready to
   advance. [`init!`](@ref) establishes it, and a completed [`step!`](@ref)
-  returns to it.
-- `:running`: [`run!`](@ref), [`replay!`](@ref) or `step!` holds the loop. The
-  [roster](@ref g-roster) is frozen with it.
+  returns to it. A run is open, and its [roster](@ref g-roster) is fixed until
+  it ends.
+- `:running`: [`run!`](@ref), [`replay!`](@ref) or `step!` holds the loop.
 - `:stopped`: the run has ended, and its
   [termination record](@ref g-termination-record) is written.
 - `:errored`: a failure inside the loop left the model's state inconsistent.
@@ -492,13 +492,12 @@ assert_stopped(sim::Simulation, op::Symbol) =
     throw(DiagnosticError(ServiceLifecycle(op = op, status = :running,
                                            legal = collect(READER_LEGAL)))) : nothing
 
-"""Throw `ServiceLifecycle` while `sim` is `:running` or `:errored`."""
+# Design: §11.3, §12.6, D-232, D-522.
+"""Throw `ServiceLifecycle` unless `sim` is `:built` or `:stopped`, where no run is open."""
 function assert_configurable(sim::Simulation, op::Symbol)
     lifecycle_state = lifecycle(sim)
-    lifecycle_state === :running && throw(DiagnosticError(ServiceLifecycle(
-        op = op, status = :running, legal = collect(STOPPED_SIM_LEGAL))))
-    lifecycle_state === :errored && throw(DiagnosticError(ServiceLifecycle(
-        op = op, status = :errored, legal = collect(STOPPED_SIM_LEGAL))))
+    lifecycle_state in ROSTER_LEGAL || throw(DiagnosticError(ServiceLifecycle(
+        op = op, status = lifecycle_state, legal = collect(ROSTER_LEGAL))))
     nothing
 end
 
@@ -544,20 +543,21 @@ function _check_recording(call::Symbol, trace_switch, log_switch, log_every, log
     nothing
 end
 
-# Design: §12.6, D-255, D-260, D-261, D-274, D-317.
+# Design: §11.5, §12.6, D-255, D-260, D-261, D-274, D-317, D-524.
 # The trace's length starts at `frame`, so its records carry the trajectory's
 # own frame ordinals.
 """
-Install the run a door opens, with `header` the checkpoint it opens from, or
-`nothing` where the door takes it later.
+Install the run a door opens, with `inherited` a replayed recording's schemas
+and `header` its checkpoint, or `nothing` where the door takes it later.
 """
-function _open_run!(sim::Simulation, header, schemas, feed, frame::Int, boundary::Int,
+function _open_run!(sim::Simulation, header, inherited, feed, frame::Int, boundary::Int,
                     trace_switch::Bool, log_switch::Bool, log_every::Int, log_max)
+    schemas = vcat(inherited, _writer_schemas(sim.plane))
     trc = trace_switch ? Trace(header, schemas, TraceBatch[], frame) : nothing
     sim.run = Run(SnapshotLog(log_switch, log_every,
                                  log_max === Inf ? typemax(Int) : Int(log_max)),
                      trc, feed, nothing, frame, boundary)
-    _install_writers!(sim.plane, sim.model.exec.table, trc)
+    _compile_drains!(sim.plane, sim.model.exec.table, trc, length(inherited))
     nothing
 end
 
@@ -777,12 +777,12 @@ end
 # A checkpoint is taken after its boundary's publication, so its ordinal is one
 # past that boundary's, and the step back re-publishes under the same ordinal.
 """Open a run from `cp` and copy its state back, publishing one snapshot."""
-function _enter_checkpoint!(sim::Simulation, cp::Checkpoint, schemas, feed,
+function _enter_checkpoint!(sim::Simulation, cp::Checkpoint, inherited, feed,
                             trace_switch::Bool, log_switch::Bool, log_every::Int,
                             log_max)
     _reset_periphery!(sim)
-    _open_run!(sim, trace_switch ? _detach(cp) : nothing, schemas, feed, cp.frame, cp.boundary,
-               trace_switch, log_switch, log_every, log_max)
+    _open_run!(sim, trace_switch ? _detach(cp) : nothing, inherited, feed, cp.frame,
+               cp.boundary, trace_switch, log_switch, log_every, log_max)
     sim.run.boundary -= 1
     _restore_state!(sim.model, cp.state; hooks = LoopHooks(sim, sim.plane.roster, nothing, Bool[]))
     nothing
@@ -1114,11 +1114,8 @@ function replay!(sim::Simulation, trc::Trace; to_boundary = nothing,
                             value = to_time)))
     end
     (policy, ignore_mask) = _bind_policy(sim, t_end, ignore_stop_requests, :replay!)
-    # The schemas are copied, so neither the growth below nor a continuation's
-    # writes reach the `Trace` the caller holds.
     cp = restore ? trc.header : Checkpoint(checkpoint(sim.model), sim.run.frame, sim.run.boundary)
-    _enter_checkpoint!(sim, cp, trace ? copy(trc.schemas) : Pair{String,Vector{Symbol}}[],
-                       feed, trace, log, Int(log_every), log_max)
+    _enter_checkpoint!(sim, cp, trc.schemas, feed, trace, log, Int(log_every), log_max)
     feed.next = something(findfirst(record -> record.frame > cp.frame, feed.records),
                           length(feed.records) + 1)
     upto = to_boundary === nothing ? trc.frames : Int(to_boundary)
@@ -1731,9 +1728,9 @@ model and checks its response one step at a time.
 [batch](@ref g-batch) staged into a [rostered](@ref g-roster) device's cell
 while stopped is applied as usual.
 
-Between calls the simulation stays `initialized`, so [`attach!`](@ref) is legal
-there and `run!` may follow, continuing from the current
-[boundary](@ref g-boundary).
+Between calls the simulation stays `initialized`, so `run!` may follow,
+continuing from the current [boundary](@ref g-boundary). The run stays open, so
+[`attach!`](@ref) and [`detach!`](@ref) are refused there.
 
 A termination source that fires inside the call ends the run there. The
 simulation is left `stopped` with its
@@ -1846,7 +1843,7 @@ function step!(sim::Simulation; frames = nothing, t_plus = nothing,
     advanced
 end
 
-# Design: §12.1, §12.4, §12.4(2), D-203.
+# Design: §12.1, §12.4, §12.4(2), D-203, D-522.
 """
     stop!(sim::Simulation) -> Nothing
 
@@ -1865,7 +1862,8 @@ simulation `stop!` has no effect, since the word is cleared before the next run
 starts. A stop issued before [`run!`](@ref) is dropped too, since `run!` clears
 the word as it starts. One issued before [`step!`](@ref) ends that call at once,
 with 0 frames advanced and the simulation `stopped`, since `step!` never clears
-the word.
+the word. Calling `stop!(sim)` and then `step!(sim)` therefore closes an open run
+without advancing it.
 """
 stop!(sim::Simulation) = _request_stop!(sim.control, :code)
 
@@ -1979,7 +1977,7 @@ margin(sim::Simulation) = @atomic sim.control.margin
 # --- the roster (§11.3): stopped-sim configuration -----------------------------
 
 # Design: §11.1, §11.2, §11.3, §11.4, §11.6, §11.8, §12.4(6), §14.4, D-232,
-# D-250.
+# D-250, D-522.
 """
     attach!(sim::Simulation, dev::AbstractDevice, new_binding::AbstractBinding;
             should_abort::Bool = false) -> DeviceHandle
@@ -1987,10 +1985,16 @@ margin(sim::Simulation) = @atomic sim.control.margin
 Add a [device](@ref g-device) to the [roster](@ref g-roster) under a
 [binding](@ref g-binding), and return the device's handle.
 
-The roster is fixed for each run. `attach!` is therefore a
-[stopped-sim](@ref g-stopped-sim) operation. It registers the device and spawns
-nothing. The device's task starts with the next [`run!`](@ref) or
-[`replay!`](@ref).
+The roster is fixed from the call that opens a run until the run ends. `attach!`
+is therefore legal only while the simulation is `built` or `stopped`. It
+registers the device and spawns nothing. The device's task starts with the next
+[`run!`](@ref) or [`replay!`](@ref).
+
+To attach in the middle of a session, take a [`checkpoint`](@ref), close the run
+with [`stop!`](@ref) and [`step!`](@ref), attach, and continue with
+[`restore!`](@ref). `restore!` drops every [batch](@ref g-batch) still waiting
+and opens a new [log](@ref g-log) and [trace](@ref g-trace), so read the old
+ones before it and stage after it.
 
 The binding declares the device's sides. On the input side, the device's
 [claim](@ref g-claim) is what the binding's [`claims`](@ref) returns, or, for a
@@ -2015,16 +2019,16 @@ With [`should_abort`](@ref g-should_abort) set, the device's loop returning, a
 crash or a failed `init!` requests a stop. With it clear, the run continues
 without the device's task, and its claim holds until [`detach!`](@ref).
 
-`attach!` is refused as `ServiceLifecycle` while `running`, and once `errored`,
-since no run follows an errored simulation. A binding or device that breaks its
-contract is refused as `BindingContractMismatch` or `DeviceContractMismatch`,
-and a device instance already on the roster as `AlreadyAttached`. To rebind one,
-[`detach!`](@ref) it first. A claimed name that is not a
-[root input](@ref g-root-input) face is refused as `AttachUnknownFace`. A face
-another device already claims is refused as `ClaimConflict`, a
-[selector](@ref g-selector) whose path names no [component](@ref g-component) as
-`PathResolution`, and any other selector that does not resolve as
-`ReadResolution`.
+`attach!` is refused as `ServiceLifecycle` while `initialized` or `running`, and
+once `errored`, since no run follows an errored simulation. A binding or device
+that breaks its contract is refused as `BindingContractMismatch` or
+`DeviceContractMismatch`, and a device instance already on the roster as
+`AlreadyAttached`. To rebind one, [`detach!`](@ref) it first. A claimed name
+that is not a [root input](@ref g-root-input) face is refused as
+`AttachUnknownFace`. A face another device already claims is refused as
+`ClaimConflict`, a [selector](@ref g-selector) whose path names no
+[component](@ref g-component) as `PathResolution`, and any other selector that
+does not resolve as `ReadResolution`.
 
 # Keywords
 
@@ -2064,9 +2068,7 @@ function attach!(sim::Simulation, dev::AbstractDevice, new_binding::AbstractBind
                           sim.control.counter, false)
     push!(plane.roster,
           RosterEntry(dev, device_id, _no_drain, should_abort, WriterAccount(), handle))
-    # the thunk above is the sentinel: `reclaim!` appends the new writer set to
-    # the trace's schema list and compiles every thunk against it (§11.5, D-261)
-    reclaim!(plane, sim.model.exec.act.layout, sim.model.exec.table, sim.run.trace)
+    reclaim!(plane, sim.model.exec.act.layout)
     if is_greedy(new_binding) && isempty(claim)
         # The entry's own cell holds the warning, which every status from the
         # first drain carries, and the logged line is presentation (§11.3,
@@ -2079,7 +2081,7 @@ function attach!(sim::Simulation, dev::AbstractDevice, new_binding::AbstractBind
     handle
 end
 
-# Design: D-244.
+# Design: D-244, D-522.
 """
     detach!(sim::Simulation, dev::AbstractDevice) -> Nothing
 
@@ -2094,8 +2096,9 @@ last applied values. The device's id retires with its entry and is never reused.
 The handle [`attach!`](@ref) returned stays valid for reads and for `stop!`. Its
 `stage!` and `report!` are refused as `DeviceContractMismatch` from here on.
 
-`detach!` is refused as `ServiceLifecycle` while `running`, and once `errored`,
-as `attach!` is. A device not on the roster is refused as `NotAttached`.
+`detach!` is refused as `ServiceLifecycle` while `initialized` or `running`, and
+once `errored`, as `attach!` is. A device not on the roster is refused as
+`NotAttached`.
 """
 function detach!(sim::Simulation, dev::AbstractDevice)
     plane = sim.plane
@@ -2105,7 +2108,7 @@ function detach!(sim::Simulation, dev::AbstractDevice)
         device = _typename(dev), roster = [_who(e) for e in plane.roster])))
     @atomic :release plane.roster[slot].handle.detached = true   # D-244
     deleteat!(plane.roster, slot)
-    reclaim!(plane, sim.model.exec.act.layout, sim.model.exec.table, sim.run.trace)
+    reclaim!(plane, sim.model.exec.act.layout)
     nothing
 end
 

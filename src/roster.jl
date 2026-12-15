@@ -222,7 +222,7 @@ _who(entry::RosterEntry) = _handle(entry).who
 # Design: §11.4, §11.5, D-202, D-260.
 # The dynamic call that builds a thunk captures `table`, `writer` and `trc`
 # concretely, so a drain allocates nothing and its record branch folds. Only
-# `_install_writers!` compiles one, recompiling all when the indices move.
+# `_compile_drains!` compiles one.
 _drain_thunk(table, writer::Writer, trc, writer_index::Int) =
     () -> _drain!(table, writer, trc, writer_index)
 
@@ -238,7 +238,7 @@ _no_drain() = throw(InternalInvariant("drain thunk called before a door compiled
 mutable struct DataPlane
     roster::Vector{RosterEntry}     # attachment order (§11.3): the drain applies in it
     harness::Writer                 # the derived-surface writer, recompiled at roster changes
-    harness_drain::Function         # its drain thunk, recompiled with it
+    harness_drain::Function         # its drain thunk, compiled at each door
     harness_diag::DiagCell          # the harness writer's diagnostic cell (§11.8)
     harness_account::WriterAccount  # and the account behind it
     loop_diag::DiagCell             # the loop's own diagnostic cell (§11.8)
@@ -272,33 +272,22 @@ function _claim(plane::DataPlane, layout::Layout, b::AbstractBinding, device::St
     claim
 end
 
-# Design: §11.3, §11.4, §11.5, D-260, D-261, D-498.
+# Design: §11.3, §11.4, D-261, D-498, D-525.
 # All of it runs under the roster's lock, which the harness writer's `stage!`
 # takes too, so a concurrent stage lands wholly in the old cell or the new.
 """
 Rebuild the exclusivity index and the harness writer after a roster change,
-recompiling the drain thunks over the executor's `table` and the run's `trc`.
+dropping the batch pending in the old writer's cell.
 """
-function reclaim!(plane::DataPlane, layout::Layout, table, trc)
+function reclaim!(plane::DataPlane, layout::Layout)
     index = plane.claimedby
     @lock index.lock begin
         empty!(index.incumbents)
         for entry in plane.roster, face in _handle(entry).writer.faces
             index.incumbents[face] = _who(entry)
         end
-        old = plane.harness
-        taken = @atomicswap old.cell.pending = nothing
-        harness = Writer(layout, Symbol[f for (f, _) in layout.root_inputs
-                                        if !haskey(index.incumbents, f)])
-        plane.harness = harness
-        _install_writers!(plane, table, trc)   # §11.5: the schema list grows, the thunks follow
-        if taken !== nothing
-            batch = taken[]
-            entries = [old.faces[i] => batch.staged[i] for i in 1:length(old.faces) if batch.mask[i]]
-            renormalized = _normalize(plane.harness, entries, index, plane.harness_diag;
-                                      layout, site = :renormalization)
-            renormalized === nothing || stage_batch!(plane.harness, renormalized)
-        end
+        plane.harness = Writer(layout, Symbol[f for (f, _) in layout.root_inputs
+                                              if !haskey(index.incumbents, f)])
     end
     nothing
 end
@@ -316,27 +305,18 @@ function _writer_schemas(plane)
     schemas
 end
 
-# Design: §11.4, §11.5, D-255, D-260, D-261.
-# The list grows in place, since a `Trace` a caller holds is its own copy.
-# Without a trace the indices are provisional, and no drain reads them before
-# a door has run.
-"""Append the current writers to the trace's schema list and recompile every drain thunk."""
-function _install_writers!(plane, table, trc)
-    writer_count = length(plane.roster) + 1
-    live_writers = if trc === nothing
-        1:writer_count
-    else
-        schema_count = length(trc.schemas)
-        append!(trc.schemas, _writer_schemas(plane))
-        (schema_count + 1):(schema_count + writer_count)
-    end
+# Design: §11.4, §11.5, D-255, D-260, D-261, D-524.
+# The indices follow `_writer_schemas`' order, behind the `inherited_count`
+# schemas of a replayed recording.
+"""Compile every writer's drain thunk for the run whose trace is `trc`."""
+function _compile_drains!(plane, table, trc, inherited_count::Int)
     for (i, entry) in enumerate(plane.roster)
         plane.roster[i] = RosterEntry(
             entry.dev, entry.id,
-            _drain_thunk(table, _handle(entry).writer, trc, live_writers[i]),
+            _drain_thunk(table, _handle(entry).writer, trc, inherited_count + i),
             entry.should_abort, entry.account, entry.handle)
     end
     plane.harness_drain =
-        _drain_thunk(table, plane.harness, trc, live_writers[writer_count])
+        _drain_thunk(table, plane.harness, trc, inherited_count + length(plane.roster) + 1)
     nothing
 end

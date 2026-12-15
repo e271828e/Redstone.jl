@@ -1402,12 +1402,13 @@ message(d::MissingInit) =
     "`$(d.op)` before `init!`: boundary zero has not completed and this simulation is " *
     "`$(d.status)` — `init!` is mandatory (§12.6)"
 
-# Design: §11.3, §12.6, D-232.
+# Design: §11.3, §12.6, D-232, D-522.
 # Each is an immutable tuple and every site fills the payload through `collect`,
 # so no two refusals share one mutable list.
 const ADVANCE_LEGAL = (:initialized,)
 const READER_LEGAL = (:built, :initialized, :stopped, :errored)
 const STOPPED_SIM_LEGAL = (:built, :initialized, :stopped)
+const ROSTER_LEGAL = (:built, :stopped)
 
 # Design: §11.3, §14.
 """A service call against a lifecycle status that does not admit it."""
@@ -1441,6 +1442,11 @@ message(d::ServiceLifecycle) =
     d.status === :stopped ?
     "`$(d.op)` on a stopped simulation: re-running is the `stopped → init! → run!` cycle " *
     "— `init!` re-runs boundary zero and opens a fresh trajectory (§12.6)" :
+    d.status === :initialized ?     # the roster's two operations alone are refused here
+    "`$(d.op)` while the simulation is `initialized` — a run is open, and its roster is " *
+    "fixed until the next door. Close it with `stop!(sim)` then `step!(sim)`, which advances " *
+    "no frame, change the roster, and open the next run with `init!`, or with `restore!` of " *
+    "a checkpoint taken first (§11.3, §12.6)" :
     d.legal == [:consistent] ?
     "`$(d.op)` on a model whose status is `:$(d.status)` — a model's state is read at " *
     "`:consistent`, after `init!` or a restore and before any throw (§12.6, D-319)" :
@@ -1707,15 +1713,11 @@ struct OutOfClaimEntry <: Diagnostic
 end
 
 # Design: §11.3.
-"""
-Harness write to a claimed face, naming the incumbent; `site` is `:staging` or
-`:renormalization`.
-"""
+"""Harness write to a claimed face, naming the incumbent."""
 struct ClaimedFaceEntry <: Diagnostic
     face::Symbol
     incumbent::String
     value::Any
-    site::Symbol
 end
 
 # Design: §11.4.
@@ -1867,7 +1869,7 @@ message(d::OutOfClaimEntry) =
     (d.incumbent === nothing ? "" : "; the face is claimed by $(d.incumbent)") * " (§11.4)"
 message(d::ClaimedFaceEntry) =
     "`$(d.face)` is claimed by $(d.incumbent) — the harness write $(repr(d.value)) is " *
-    "discarded at $(d.site) (§11.3, §11.4)"
+    "discarded at staging (§11.3, §11.4)"
 message(d::EntryTypeMismatch) =
     "`$(d.face)` is declared $(d.declared), and $(repr(d.value)) does not convert — the " *
     "entry is discarded at staging (§11.4)"

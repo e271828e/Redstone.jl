@@ -640,14 +640,15 @@ function test_show()
         @test plain(sim) == join(["Simulation: built", "  input mode: live", deployment_line, "  log: no snapshots",
                                   "  devices: none", "  warnings: none"], "\n")
         @test compact(sim) == "Simulation(built)"
-        init!(sim, set(u = (in = 1.0,)); log = false)
         attach!(sim, TailProbe(), NoClaim())
-        # The status is the last published one, boundary zero's here, from
-        # before the attach: a built simulation has none to print.
-        quiet_line = "  status: FrameworkStatus(2 writers, no occurrences, unpaced)"
+        init!(sim, set(u = (in = 1.0,)); log = false)
+        # The status is the last published one, boundary zero's here: a built
+        # simulation has none to print.
         @test plain(sim) == join(["Simulation: initialized, frame 0 at t = 0.0", "  input mode: live", deployment_line,
-                                  "  log: off", "  devices: device 1 (TailProbe)", quiet_line,
+                                  "  log: off", "  devices: device 1 (TailProbe)",
+                                  "  status: FrameworkStatus(3 writers, no occurrences, unpaced)",
                                   "  warnings: none"], "\n")
+        quiet_line = "  status: FrameworkStatus(2 writers, no occurrences, unpaced)"
         # Each termination source with what it holds; `HookedRamp` and `Tripwire`
         # are test_failures.jl's.
         requested = Simulation(tick_alarmed(); Δt_frame = 1//10, Δt_base = 1//10)
@@ -684,8 +685,8 @@ function test_show()
         # A running loop's log goes unread; a rostered device makes the loop yield
         # every frame, as in test_log.jl's gate.
         racing = Simulation(fed(Plant(), "u"); Δt_frame = 1//100000)
-        init!(racing, set(u = (in = 0.0,)); log_max = 16)
         attach!(racing, TailProbe(), NoClaim())
+        init!(racing, set(u = (in = 0.0,)); log_max = 16)
         # A `t_end` no run reaches: the test's own stop ends the run, after the read.
         task = Threads.@spawn run!(racing; t_end = 1.0e6)
         while lifecycle(racing) !== :running && !istaskdone(task)

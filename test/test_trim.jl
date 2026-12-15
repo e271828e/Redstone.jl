@@ -1024,9 +1024,9 @@ function test_trim()
         # `running` is the §11.3 freeze, as for every other §14 service. Both ends
         # of the run are test-controlled, exactly as in test_lifecycle.
         live = Simulation(armed(); Δt_frame = 1//100)
-        init!(live, set(u = (in = 0.0,)))
         attach!(live, TailProbe(), NoClaim())   # a rostered device makes the loop yield every
                                                 # frame (§12.2), so the spin gets its turn on one thread
+        init!(live, set(u = (in = 0.0,)))
         task = Threads.@spawn run!(live; t_end = 3.0e5)
         while lifecycle(live) !== :running && !istaskdone(task)   # a missed start fails below, never hangs
             yield()

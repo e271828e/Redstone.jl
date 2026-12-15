@@ -56,8 +56,8 @@ it changes here. In short:
 
 The user ruled on 2026-12-14 that a run fixes its roster. `attach!` and
 `detach!` are legal in `built` and `stopped` and refused in `initialized`
-(D-522). The item is "A run fixes its roster" in `../pending.md`, and it
-lands before step 1's prototype starts. The notes marked "the roster ruling" below say what it
+(D-522). The item landed on 2026-12-15, and its record is
+`20261215_fixed_roster/notes_fixed_roster.md`. The notes marked "the roster ruling" below say what it
 changes here. In short:
 
 - A log has one roster. The door sizes the writers' storage and nothing

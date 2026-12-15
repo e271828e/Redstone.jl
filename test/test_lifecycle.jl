@@ -245,9 +245,9 @@ function test_lifecycle()
         # costs — and reaching it fails the source assertion instead of hanging.
         sim = Simulation(armed(); Δt_frame = 1//100)
         total = set(u = (in = 0.0,))           # below the trigger: the run holds
-        init!(sim, total)
         attach!(sim, TailProbe(), NoClaim())   # a rostered device makes the loop yield every
                                                # frame (§12.2), so the spin gets its turn on one thread
+        init!(sim, total)
         task = Threads.@spawn run!(sim; t_end = 3.0e5)
         while lifecycle(sim) !== :running && !istaskdone(task)   # a missed start fails below, never hangs
             yield()
@@ -273,9 +273,9 @@ function test_lifecycle()
         # the freeze's testset above, so the reads made while it runs race nothing.
         sim = Simulation(armed(); Δt_frame = 1//100)
         @test lifecycle(sim) === :built && four_reads(sim, :on) == four_reads(sim.model, :on)
+        attach!(sim, TailProbe(), NoClaim())   # the loop yields every frame (§12.2)
         init!(sim, set(u = (in = 0.0,)))
         @test lifecycle(sim) === :initialized && four_reads(sim, :on) == (false, nothing, false, (state = ARMED, count = 0))
-        attach!(sim, TailProbe(), NoClaim())   # the loop yields every frame (§12.2)
         task = Threads.@spawn run!(sim; t_end = 3.0e5)
         while lifecycle(sim) !== :running && !istaskdone(task)   # a missed start fails below, never hangs
             yield()
@@ -840,7 +840,7 @@ function test_lifecycle()
         # run, and there is none. The post-mortem read above stays admitted.
         d = carried(@test_throws DiagnosticError{ServiceLifecycle} attach!(sim, TailProbe(), NoClaim()))
         @test d.op === :attach! && d.status === :errored
-        @test d.legal == [:built, :initialized, :stopped]   # §11.3, D-232: no next run
+        @test d.legal == [:built, :stopped]   # §11.3, D-232: no next run
         d = carried(@test_throws DiagnosticError{ServiceLifecycle} detach!(sim, probe))
         @test d.op === :detach! && d.status === :errored
     end

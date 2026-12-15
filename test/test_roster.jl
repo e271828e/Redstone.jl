@@ -132,6 +132,7 @@ function test_roster()
               out_of_claim.surface == [:a]
         @test only(d for d in status.recent if d.face === :flaps).incumbent === nothing
         # The empty enumeration: an honest may-write-nothing degenerate (§11.6).
+        stop!(sim); step!(sim)                                      # closes the run (§12.1)
         handle_c = attach!(sim, Pad("dc"), Enumerated())
         stage!(handle_c, "a" => 9.0)
         entry = only((@atomic handle_c.diag_cell.batch).ring)       # pending in the cell until the next drain
@@ -192,10 +193,12 @@ function test_roster()
         @test signal(sim, "", :b) === 2.0
         entry = only(writer_status(latest(sim), "harness").recent)
         @test entry isa ClaimedFaceEntry && entry.face === :a
-        @test entry.incumbent == "device 1 (Pad)" && entry.site === :staging
-        # Detach releases the claims: the surface regains the face from the next frame.
+        @test entry.incumbent == "device 1 (Pad)"
+        # Detach releases the claims: the surface regains the face for the next run.
+        stop!(sim); step!(sim)
         detach!(sim, dev)
         @test sim.plane.harness.faces == [:a, :b]
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
         stage!(sim, "a" => 3.0)
         step!(sim; frames = 1)
         @test signal(sim, "", :a) === 3.0
@@ -250,7 +253,6 @@ function test_roster()
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         dev = Pad("d")
         attach!(sim, dev, Enumerated("a"))
-        init!(sim, set(u = (a = 0.0, b = 0.0)))
         roster_lock = sim.plane.claimedby.lock
         # The shim converts a staged value while `stage!` holds the lock, and
         # the call releases it, a refused one included.
@@ -270,40 +272,30 @@ function test_roster()
             @test timedwait(() -> istaskdone(change), 0.2; pollint = 0.01) === :timed_out
             @test sim.plane.harness === old_harness
             @test sim.plane.claimedby.incumbents == Dict(:a => "device 1 (Pad)")
-            stage!(sim, "b" => 3.0)     # this task's own call passes, into the cell the change will take
+            stage!(sim, "b" => 3.0)     # this task's own call passes, into the cell the change will replace
         finally
             unlock(roster_lock)
         end
         @test timedwait(() -> istaskdone(change), 60.0; pollint = 0.01) === :ok
         @test sim.plane.harness !== old_harness && isempty(sim.plane.claimedby.incumbents)
-        # The write staged ahead of the change waits in the new writer's cell.
-        step!(sim; frames = 1)
-        @test signal(sim, "", :b) === 3.0
+        # The write staged ahead of the change landed whole, in the old writer's cell.
+        @test (@atomic old_harness.cell.pending)[].staged == (3.0,)
     end
 
-    @testset "the recompilation seam: a pending harness batch is renormalized at attach (§11.4)" begin
+    @testset "a roster change drops a pending harness batch (§11.4, D-525)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
-        init!(sim, set(u = (a = 0.0, b = 0.0)))  # first: a pre-init! batch would clear (§12.6)
-        stage!(sim, "a" => 1.0, "b" => 2.0)              # staged while stopped, roster still empty
-        # The attach reshapes the pending batch through the new schema, discarding
-        # the newly claimed face into the harness cell with the incumbent and the
-        # site named.
-        attach!(sim, Pad("d"), Enumerated("a"))
-        run!(sim; t_end = 0.1)
-        @test signal(sim, "", :a) === 0.0                  # discarded at the attach, never drained
-        @test signal(sim, "", :b) === 2.0                  # reshaped, re-staged, drained
-        entry = only(writer_status(latest(sim), "harness").recent)
-        @test entry isa ClaimedFaceEntry && entry.face === :a
-        @test entry.incumbent == "device 1 (Pad)" && entry.site === :renormalization
-        # At detach the surface only broadens: every pending entry survives.
-        sim2 = Simulation(two_root_inputs(); Δt_frame = 1//10)
-        init!(sim2, set(u = (a = 0.0, b = 0.0)))
-        dev = Pad("d2")
-        attach!(sim2, dev, Enumerated("a"))
-        stage!(sim2, "b" => 4.0)
-        detach!(sim2, dev)
-        run!(sim2; t_end = 0.1)
-        @test signal(sim2, "", :b) === 4.0
+        pending_batch() = @atomic sim.plane.harness.cell.pending
+        dev = Pad("d")
+        # The whole batch goes, the write to the face still unclaimed too, and
+        # nothing is recorded, as at a door (§12.6).
+        stage!(sim, "a" => 1.0, "b" => 2.0)
+        @test pending_batch() !== nothing
+        attach!(sim, dev, Enumerated("a"))
+        @test sim.plane.harness.faces == [:b] && pending_batch() === nothing
+        stage!(sim, "b" => 4.0)
+        detach!(sim, dev)
+        @test sim.plane.harness.faces == [:a, :b] && pending_batch() === nothing
+        @test isempty((@atomic sim.plane.harness_diag.batch).ring)
     end
 
     @testset "device ids are monotonic per Simulation and never reused (§11.3)" begin
@@ -320,30 +312,57 @@ function test_roster()
         @test sim.plane.roster[end].id == 3                                # not 1, and no id burned
     end
 
-    @testset "the roster is frozen per run: attach and detach are stopped-sim operations (§11.3)" begin
+    @testset "the roster is fixed from a run's door to its end: attach and detach are refused while it is open (§11.3, D-522)" begin
         sim = Simulation(chain3(); Δt_frame = 1//100000)
-        init!(sim, set(u = (u = 0.0,)))
         dev = Pad("d")
         attach!(sim, dev, Enumerated("u"))
         @test sim.plane.roster[end].id == 1
         detach!(sim, dev)
-        attach!(sim, TailProbe(), NoClaim())   # a rostered device makes the loop yield every
+        probe = TailProbe()
+        attach!(sim, probe, NoClaim())         # a rostered device makes the loop yield every
                                                # frame (§12.2), so the spin gets its turn on one thread
+        init!(sim, set(u = (u = 0.0,)))
+        refusals() = (failure(() -> attach!(sim, dev, Enumerated("u"))), failure(() -> detach!(sim, probe)))
+        opened = refusals()
+        step!(sim)
+        stepped = refusals()
         # A `t_end` no run reaches: the test's own stop ends the run, after the checks.
         task = Threads.@spawn run!(sim; t_end = 1.0e6)
         while lifecycle(sim) !== :running && !istaskdone(task)   # a missed start fails below, never hangs
             yield()
         end
-        attach_err = failure(() -> attach!(sim, dev, Enumerated("u")))
-        detach_err = failure(() -> detach!(sim, dev))
+        running = refusals()
         stop!(sim)
         wait(task)
-        @test attach_err isa DiagnosticError && diagnostic(attach_err) isa ServiceLifecycle
-        @test detach_err isa DiagnosticError && diagnostic(detach_err) isa ServiceLifecycle
+        for (pair, status) in ((opened, :initialized), (stepped, :initialized), (running, :running))
+            @test all(err -> err isa DiagnosticError{ServiceLifecycle}, pair)
+            @test [(diagnostic(err).op, diagnostic(err).status) for err in pair] ==
+                  [(:attach!, status), (:detach!, status)]
+            @test all(err -> diagnostic(err).legal == [:built, :stopped], pair)
+        end
+        @test only(sim.plane.roster).dev === probe       # every refusal left it as it was
         # The freeze lifts with the run: the same operations are legal again.
         attach!(sim, dev, Enumerated("u"))
         @test sim.plane.roster[end].id == 3              # the probe took 2: ids are never reused
         detach!(sim, dev)
+    end
+
+    @testset "stop! then step! closes an open run, and restore! carries the session over a roster change (§11.3, §12.1, D-522)" begin
+        start!(sim) = (init!(sim, set(u = (ref = 1.0, rate = 0.5))); sim)
+        whole = start!(Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10))
+        step!(whole; frames = 9)
+        sim = start!(Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10))
+        step!(sim; frames = 4)
+        cp = checkpoint(sim)
+        boundary = latest(sim).boundary
+        stop!(sim)
+        @test step!(sim) == 0 && lifecycle(sim) === :stopped
+        @test termination(sim).source === ControlRequestedStop(:code)
+        @test sim.run.frame == 4 && latest(sim).boundary == boundary   # no frame, no publication
+        attach!(sim, Pad("d"), Enumerated("rate"))
+        restore!(sim, cp)
+        step!(sim; frames = 5)
+        @test latest(sim).frame == 9 && snap_cells(latest(sim)) == snap_cells(latest(whole))
     end
 
     @testset "the run drains and reports the roster it read at run!, not the plane's (§11.3)" begin

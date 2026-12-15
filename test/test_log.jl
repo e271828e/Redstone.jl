@@ -168,9 +168,9 @@ function test_log()
 
     @testset "logged is a stopped-sim read behind the §11.3 gate" begin
         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//100000)
-        init!(sim, set(u = (in = 0.0,)); log_max = 16)
         attach!(sim, TailProbe(), NoClaim())   # a rostered device makes the loop yield every
                                                # frame (§12.2), so the spin gets its turn on one thread
+        init!(sim, set(u = (in = 0.0,)); log_max = 16)
         # A `t_end` no run reaches: the test's own stop ends the run, after a
         # frame published and the check.
         task = Threads.@spawn run!(sim; t_end = 1.0e6)
@@ -344,11 +344,11 @@ function test_log()
 
     @testset "series is a stopped-sim read behind the §11.3 gate" begin
         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//100000)
+        attach!(sim, TailProbe(), NoClaim())   # a rostered device makes the loop yield every
+                                               # frame (§12.2), so the spin gets its turn on one thread
         init!(sim, set(u = (in = 0.0,)); log_max = 16)
         read_set = reads(y = get_output("c", :y))
         reserved = reads(t = get_output("c", :y))
-        attach!(sim, TailProbe(), NoClaim())   # a rostered device makes the loop yield every
-                                               # frame (§12.2), so the spin gets its turn on one thread
         # A `t_end` no run reaches: the test's own stop ends the run, after a
         # frame published and the checks.
         task = Threads.@spawn run!(sim; t_end = 1.0e6)
