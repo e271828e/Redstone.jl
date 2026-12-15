@@ -1,0 +1,7 @@
+references: Robertson a(1e4) = 0.10730042705816287, Van der Pol p(2000) = 1.7061677655798553
+Robertson, frame 1 s   BS3    min  6886.507 ms  max  7433.083 ms  error 7.5e-06  
+Robertson, frame 1 s   ROS23  min     4.780 ms  max     8.325 ms  error 1.7e-09  10273 attempts, 1 rejected
+Robertson, frame 1000 s BS3    min  7419.111 ms  max  7547.785 ms  error 7.6e-06  
+Robertson, frame 1000 s ROS23  min     0.070 ms  max     0.084 ms  error 4.6e-06  196 attempts, 1 rejected
+Van der Pol, 10 s      BS3    min   340.514 ms  max   357.809 ms  error 6.7e-06  
+Van der Pol, 10 s      ROS23  min     1.167 ms  max     3.784 ms  error 6.2e-05  3996 attempts, 7 rejected

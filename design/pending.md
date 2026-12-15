@@ -182,6 +182,13 @@ breaking user code, and each may benefit from user feedback first.
   never steps. Stage reached: design notes only, in
   `design/increments/20261216_model_stepper/notes_model_stepper.md`. It starts
   after the run log lands.
+- **An implicit method for stiff models** (§7.2, §10.2, §14.10, D-017, D-266,
+  D-461). Open, and it waits for a model that needs it. A prototype shows
+  that the step protocol suffices, and that the `Dual` sweep gives the
+  Jacobian except through a declared stop-gradient. Under frequent ticks it
+  beats RK4 only at high fast rates. The analysis, the prototype and the open
+  questions are `design/reports/20261216_implicit_methods/report.md`. It
+  needs the stepper on the `Model` first, the item above.
 - **A component backed by an external library, demonstrated** (§8.2,
   §14.10, D-266). The FFI door of §8.2 is designed and has never been
   exercised. Add to the examples package the twin of one discrete

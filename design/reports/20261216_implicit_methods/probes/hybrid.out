@@ -1,0 +1,7 @@
+mode (hot = true,), J == linearize's A: true
+ROS23 and BS3, both tight, differ by 3.6012010373731584e-8
+a warm frame: ROS23 368 B, BS3 0 B
+one attempt with the second executor's type known: 0 B
+a restored run is bit-identical: true
+a throw of `x_deriv` in the Jacobian pass reports: Redstone.CursorFrame(nothing, :none, :integrate, 1, 1), cause MethodError
+a component that is not generic: Redstone.StepError{Redstone.UserCodeFraming}, cursor Redstone.CursorFrame(nothing, :none, :integrate, 0, 1), cause Redstone.UserCodeFraming("", "x_deriv", [:x, :y, :t], "", nothing, nothing, nothing, nothing, MethodError(Main

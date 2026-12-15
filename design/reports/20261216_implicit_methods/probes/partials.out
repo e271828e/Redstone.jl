@@ -1,0 +1,25 @@
+-- a loop of rate 1e4 closed through a block
+plain Fn               J = -10000.0, 27 adaptive attempts in 2 s; fixed h = 10 ms: x = 0.4999999999999999
+Freeze                 J = 0.0, 10019 adaptive attempts in 2 s; fixed h = 10 ms: throws NonfiniteState
+strip hidden in an Fn  J = -0.0, 10019 adaptive attempts in 2 s; fixed h = 10 ms: throws NonfiniteState
+-- a lag of rate 1e5 driven by Source(cos), 1 s
+∂ẋ/∂t by difference: 32 attempts
+∂ẋ/∂t left at zero : 2588 attempts
+-- Source, pinned as shipped and walking
+pinned   linearize's A = -100000.0, ∂ẋ/∂t from a seeded clock = -0.0, exact -47942.5538604203
+walking  linearize's A = -100000.0, ∂ẋ/∂t from a seeded clock = -47942.5538604203, exact -47942.5538604203
+walking into a Pinned entry:   WalkingFaceAtFrozenEntry: `p/u` is declared Float64, frozen, but `s/y` declares T there, which walks with the activation — remove the entry's `Pinne
+walking over a Float64-only f, at a Dual:   cause: MethodError: no method matching only64(::ForwardDiff.Dual{Redstone.LinearizeTag, Float64, 8})
+-- the static check: a pinned output whose stage can read continuous state or a walking input
+Freeze       ["f/y"]
+hidden strip String[]
+Source       String[]
+Constant     String[]
+Step         String[]
+Sequence     String[]
+Relay        String[]
+Comparator   String[]
+-- J*v against a difference of ẋ along v = (1, …)
+Freeze       J*v = [0.0], difference = [-1.0]
+hidden strip J*v = [0.0], difference = [-1.0]
+Source       J*v = [-100000.0], difference = [-100000.0]

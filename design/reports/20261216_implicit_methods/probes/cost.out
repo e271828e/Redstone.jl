@@ -1,0 +1,8 @@
+n = 4   RK4 0.060 µs a step, ROS23 0.22 µs, ratio 4; its Jacobian 0.08 µs, its LU 0.02 µs
+n = 12  RK4 0.088 µs a step, ROS23 1.06 µs, ratio 12; its Jacobian 0.51 µs, its LU 0.24 µs
+n = 24  RK4 0.146 µs a step, ROS23 3.79 µs, ratio 26; its Jacobian 1.60 µs, its LU 1.47 µs
+n = 48  RK4 0.304 µs a step, ROS23 15.97 µs, ratio 53; its Jacobian 6.22 µs, its LU 8.00 µs
+fresh process, n = 4, RK4: model, init! and first frame 0.88 s
+fresh process, n = 4, ROS23: model, init! and first frame 2.02 s
+fresh process, n = 48, RK4: model, init! and first frame 0.59 s
+fresh process, n = 48, ROS23: model, init! and first frame 2.02 s

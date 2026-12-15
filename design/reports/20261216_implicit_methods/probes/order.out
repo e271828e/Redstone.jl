@@ -1,0 +1,12 @@
+explicit t, ∂ẋ/∂t by difference: order 2.0, 2.0, 2.0
+explicit t, ∂ẋ/∂t left at zero : order 2.02, 2.01, 2.0
+stiff plant, mild loop plain: order 1.97, 1.99, 1.99, adaptive attempts 200
+stiff plant, mild loop through Freeze: order 2.13, 2.07, 2.03, adaptive attempts 203
+t* at h = 0.1, λ = 1e+01, method's quadratic: error +8.5e-04
+t* at h = 0.1, λ = 1e+01, cubic Hermite     : error +8.9e-04
+t* at h = 0.1, λ = 1e+03, method's quadratic: error +7.4e-04
+t* at h = 0.1, λ = 1e+03, cubic Hermite     : error +1.9e-03
+t* at h = 0.1, λ = 1e+05, method's quadratic: error +7.5e-04
+t* at h = 0.1, λ = 1e+05, cubic Hermite     : error +4.5e-03
+t* at h = 0.1, λ = 1e+07, method's quadratic: error +7.5e-04
+t* at h = 0.1, λ = 1e+07, cubic Hermite     : error +4.6e-03

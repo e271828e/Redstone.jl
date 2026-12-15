@@ -1,0 +1,6 @@
+fixed: values bit-identical to the Float64 run: true
+  partials against central differences, largest gap: 2.5343104221101087e-10
+adaptive: values bit-identical to the Float64 run: true
+  partials against central differences, largest gap: 4.1142307529579147e-10
+Source at the nested scalar: DiagnosticError: 1 diagnostics
+  ConformanceFailure: `s`: y_state returns `y`::ForwardDiff.Dual{UsesTag, Float64, 3}, declared Float64 — if this leaf participates in differentiation, remove its `Pinned`
