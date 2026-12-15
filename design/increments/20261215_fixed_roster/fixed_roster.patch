@@ -1,0 +1,1082 @@
+diff --git a/src/dataplane.jl b/src/dataplane.jl
+index e037651d..a4aa5b7c 100644
+--- a/src/dataplane.jl
++++ b/src/dataplane.jl
+@@ -334,7 +334,7 @@ Return `entries` as a `Batch`, or `nothing` with no entry left, throwing every
+ """
+ function _normalize(writer::Writer, entries, claimed_by::ClaimIndex,
+                     cell::DiagCell; device::Union{Nothing,String} = nothing,
+-                    layout = nothing, site::Symbol = :staging)
++                    layout = nothing)
+     staged = Any[writer.blank.staged...]
+     mask = fill(false, length(writer.faces))
+     findings = Diagnostic[]
+@@ -365,7 +365,7 @@ function _normalize(writer::Writer, entries, claimed_by::ClaimIndex,
+             continue
+         end
+         if face_position === nothing    # a root input off the surface: a rostered device claims it
+-            push!(findings, ClaimedFaceEntry(face, claimed_by.incumbents[face], value, site))
++            push!(findings, ClaimedFaceEntry(face, claimed_by.incumbents[face], value))
+             continue
+         end
+         staged[face_position] = converted
+diff --git a/src/diagnostics.jl b/src/diagnostics.jl
+index c815b59c..c929f405 100644
+--- a/src/diagnostics.jl
++++ b/src/diagnostics.jl
+@@ -1402,12 +1402,13 @@ message(d::MissingInit) =
+     "`$(d.op)` before `init!`: boundary zero has not completed and this simulation is " *
+     "`$(d.status)` — `init!` is mandatory (§12.6)"
+ 
+-# Design: §11.3, §12.6, D-232.
++# Design: §11.3, §12.6, D-232, D-522.
+ # Each is an immutable tuple and every site fills the payload through `collect`,
+ # so no two refusals share one mutable list.
+ const ADVANCE_LEGAL = (:initialized,)
+ const READER_LEGAL = (:built, :initialized, :stopped, :errored)
+ const STOPPED_SIM_LEGAL = (:built, :initialized, :stopped)
++const ROSTER_LEGAL = (:built, :stopped)
+ 
+ # Design: §11.3, §14.
+ """A service call against a lifecycle status that does not admit it."""
+@@ -1441,6 +1442,11 @@ message(d::ServiceLifecycle) =
+     d.status === :stopped ?
+     "`$(d.op)` on a stopped simulation: re-running is the `stopped → init! → run!` cycle " *
+     "— `init!` re-runs boundary zero and opens a fresh trajectory (§12.6)" :
++    d.status === :initialized ?     # the roster's two operations alone are refused here
++    "`$(d.op)` while the simulation is `initialized` — a run is open, and its roster is " *
++    "fixed until the next door. Close it with `stop!(sim)` then `step!(sim)`, which advances " *
++    "no frame, change the roster, and open the next run with `init!`, or with `restore!` of " *
++    "a checkpoint taken first (§11.3, §12.6)" :
+     d.legal == [:consistent] ?
+     "`$(d.op)` on a model whose status is `:$(d.status)` — a model's state is read at " *
+     "`:consistent`, after `init!` or a restore and before any throw (§12.6, D-319)" :
+@@ -1707,15 +1713,11 @@ struct OutOfClaimEntry <: Diagnostic
+ end
+ 
+ # Design: §11.3.
+-"""
+-Harness write to a claimed face, naming the incumbent; `site` is `:staging` or
+-`:renormalization`.
+-"""
++"""Harness write to a claimed face, naming the incumbent."""
+ struct ClaimedFaceEntry <: Diagnostic
+     face::Symbol
+     incumbent::String
+     value::Any
+-    site::Symbol
+ end
+ 
+ # Design: §11.4.
+@@ -1867,7 +1869,7 @@ message(d::OutOfClaimEntry) =
+     (d.incumbent === nothing ? "" : "; the face is claimed by $(d.incumbent)") * " (§11.4)"
+ message(d::ClaimedFaceEntry) =
+     "`$(d.face)` is claimed by $(d.incumbent) — the harness write $(repr(d.value)) is " *
+-    "discarded at $(d.site) (§11.3, §11.4)"
++    "discarded at staging (§11.3, §11.4)"
+ message(d::EntryTypeMismatch) =
+     "`$(d.face)` is declared $(d.declared), and $(repr(d.value)) does not convert — the " *
+     "entry is discarded at staging (§11.4)"
+diff --git a/src/roster.jl b/src/roster.jl
+index cbbc0eb4..59e89618 100644
+--- a/src/roster.jl
++++ b/src/roster.jl
+@@ -222,7 +222,7 @@ _who(entry::RosterEntry) = _handle(entry).who
+ # Design: §11.4, §11.5, D-202, D-260.
+ # The dynamic call that builds a thunk captures `table`, `writer` and `trc`
+ # concretely, so a drain allocates nothing and its record branch folds. Only
+-# `_install_writers!` compiles one, recompiling all when the indices move.
++# `_compile_drains!` compiles one.
+ _drain_thunk(table, writer::Writer, trc, writer_index::Int) =
+     () -> _drain!(table, writer, trc, writer_index)
+ 
+@@ -238,7 +238,7 @@ _no_drain() = throw(InternalInvariant("drain thunk called before a door compiled
+ mutable struct DataPlane
+     roster::Vector{RosterEntry}     # attachment order (§11.3): the drain applies in it
+     harness::Writer                 # the derived-surface writer, recompiled at roster changes
+-    harness_drain::Function         # its drain thunk, recompiled with it
++    harness_drain::Function         # its drain thunk, compiled at each door
+     harness_diag::DiagCell          # the harness writer's diagnostic cell (§11.8)
+     harness_account::WriterAccount  # and the account behind it
+     loop_diag::DiagCell             # the loop's own diagnostic cell (§11.8)
+@@ -272,33 +272,22 @@ function _claim(plane::DataPlane, layout::Layout, b::AbstractBinding, device::St
+     claim
+ end
+ 
+-# Design: §11.3, §11.4, §11.5, D-260, D-261, D-498.
++# Design: §11.3, §11.4, D-261, D-498, D-525.
+ # All of it runs under the roster's lock, which the harness writer's `stage!`
+ # takes too, so a concurrent stage lands wholly in the old cell or the new.
+ """
+ Rebuild the exclusivity index and the harness writer after a roster change,
+-recompiling the drain thunks over the executor's `table` and the run's `trc`.
++dropping the batch pending in the old writer's cell.
+ """
+-function reclaim!(plane::DataPlane, layout::Layout, table, trc)
++function reclaim!(plane::DataPlane, layout::Layout)
+     index = plane.claimedby
+     @lock index.lock begin
+         empty!(index.incumbents)
+         for entry in plane.roster, face in _handle(entry).writer.faces
+             index.incumbents[face] = _who(entry)
+         end
+-        old = plane.harness
+-        taken = @atomicswap old.cell.pending = nothing
+-        harness = Writer(layout, Symbol[f for (f, _) in layout.root_inputs
+-                                        if !haskey(index.incumbents, f)])
+-        plane.harness = harness
+-        _install_writers!(plane, table, trc)   # §11.5: the schema list grows, the thunks follow
+-        if taken !== nothing
+-            batch = taken[]
+-            entries = [old.faces[i] => batch.staged[i] for i in 1:length(old.faces) if batch.mask[i]]
+-            renormalized = _normalize(plane.harness, entries, index, plane.harness_diag;
+-                                      layout, site = :renormalization)
+-            renormalized === nothing || stage_batch!(plane.harness, renormalized)
+-        end
++        plane.harness = Writer(layout, Symbol[f for (f, _) in layout.root_inputs
++                                              if !haskey(index.incumbents, f)])
+     end
+     nothing
+ end
+@@ -316,27 +305,18 @@ function _writer_schemas(plane)
+     schemas
+ end
+ 
+-# Design: §11.4, §11.5, D-255, D-260, D-261.
+-# The list grows in place, since a `Trace` a caller holds is its own copy.
+-# Without a trace the indices are provisional, and no drain reads them before
+-# a door has run.
+-"""Append the current writers to the trace's schema list and recompile every drain thunk."""
+-function _install_writers!(plane, table, trc)
+-    writer_count = length(plane.roster) + 1
+-    live_writers = if trc === nothing
+-        1:writer_count
+-    else
+-        schema_count = length(trc.schemas)
+-        append!(trc.schemas, _writer_schemas(plane))
+-        (schema_count + 1):(schema_count + writer_count)
+-    end
++# Design: §11.4, §11.5, D-255, D-260, D-261, D-524.
++# The indices follow `_writer_schemas`' order, behind the `inherited_count`
++# schemas of a replayed recording.
++"""Compile every writer's drain thunk for the run whose trace is `trc`."""
++function _compile_drains!(plane, table, trc, inherited_count::Int)
+     for (i, entry) in enumerate(plane.roster)
+         plane.roster[i] = RosterEntry(
+             entry.dev, entry.id,
+-            _drain_thunk(table, _handle(entry).writer, trc, live_writers[i]),
++            _drain_thunk(table, _handle(entry).writer, trc, inherited_count + i),
+             entry.should_abort, entry.account, entry.handle)
+     end
+     plane.harness_drain =
+-        _drain_thunk(table, plane.harness, trc, live_writers[writer_count])
++        _drain_thunk(table, plane.harness, trc, inherited_count + length(plane.roster) + 1)
+     nothing
+ end
+diff --git a/src/sim.jl b/src/sim.jl
+index cce2177d..d1fcf777 100644
+--- a/src/sim.jl
++++ b/src/sim.jl
+@@ -391,9 +391,9 @@ Any task may read the state. The five states are these.
+   a [`restore!`](@ref).
+ - `:initialized`: consistent at a [boundary](@ref g-boundary) and ready to
+   advance. [`init!`](@ref) establishes it, and a completed [`step!`](@ref)
+-  returns to it.
+-- `:running`: [`run!`](@ref), [`replay!`](@ref) or `step!` holds the loop. The
+-  [roster](@ref g-roster) is frozen with it.
++  returns to it. A run is open, and its [roster](@ref g-roster) is fixed until
++  it ends.
++- `:running`: [`run!`](@ref), [`replay!`](@ref) or `step!` holds the loop.
+ - `:stopped`: the run has ended, and its
+   [termination record](@ref g-termination-record) is written.
+ - `:errored`: a failure inside the loop left the model's state inconsistent.
+@@ -492,13 +492,12 @@ assert_stopped(sim::Simulation, op::Symbol) =
+     throw(DiagnosticError(ServiceLifecycle(op = op, status = :running,
+                                            legal = collect(READER_LEGAL)))) : nothing
+ 
+-"""Throw `ServiceLifecycle` while `sim` is `:running` or `:errored`."""
++# Design: §11.3, §12.6, D-232, D-522.
++"""Throw `ServiceLifecycle` unless `sim` is `:built` or `:stopped`, where no run is open."""
+ function assert_configurable(sim::Simulation, op::Symbol)
+     lifecycle_state = lifecycle(sim)
+-    lifecycle_state === :running && throw(DiagnosticError(ServiceLifecycle(
+-        op = op, status = :running, legal = collect(STOPPED_SIM_LEGAL))))
+-    lifecycle_state === :errored && throw(DiagnosticError(ServiceLifecycle(
+-        op = op, status = :errored, legal = collect(STOPPED_SIM_LEGAL))))
++    lifecycle_state in ROSTER_LEGAL || throw(DiagnosticError(ServiceLifecycle(
++        op = op, status = lifecycle_state, legal = collect(ROSTER_LEGAL))))
+     nothing
+ end
+ 
+@@ -544,20 +543,21 @@ function _check_recording(call::Symbol, trace_switch, log_switch, log_every, log
+     nothing
+ end
+ 
+-# Design: §12.6, D-255, D-260, D-261, D-274, D-317.
++# Design: §11.5, §12.6, D-255, D-260, D-261, D-274, D-317, D-524.
+ # The trace's length starts at `frame`, so its records carry the trajectory's
+ # own frame ordinals.
+ """
+-Install the run a door opens, with `header` the checkpoint it opens from, or
+-`nothing` where the door takes it later.
++Install the run a door opens, with `inherited` a replayed recording's schemas
++and `header` its checkpoint, or `nothing` where the door takes it later.
+ """
+-function _open_run!(sim::Simulation, header, schemas, feed, frame::Int, boundary::Int,
++function _open_run!(sim::Simulation, header, inherited, feed, frame::Int, boundary::Int,
+                     trace_switch::Bool, log_switch::Bool, log_every::Int, log_max)
++    schemas = vcat(inherited, _writer_schemas(sim.plane))
+     trc = trace_switch ? Trace(header, schemas, TraceBatch[], frame) : nothing
+     sim.run = Run(SnapshotLog(log_switch, log_every,
+                                  log_max === Inf ? typemax(Int) : Int(log_max)),
+                      trc, feed, nothing, frame, boundary)
+-    _install_writers!(sim.plane, sim.model.exec.table, trc)
++    _compile_drains!(sim.plane, sim.model.exec.table, trc, length(inherited))
+     nothing
+ end
+ 
+@@ -777,12 +777,12 @@ end
+ # A checkpoint is taken after its boundary's publication, so its ordinal is one
+ # past that boundary's, and the step back re-publishes under the same ordinal.
+ """Open a run from `cp` and copy its state back, publishing one snapshot."""
+-function _enter_checkpoint!(sim::Simulation, cp::Checkpoint, schemas, feed,
++function _enter_checkpoint!(sim::Simulation, cp::Checkpoint, inherited, feed,
+                             trace_switch::Bool, log_switch::Bool, log_every::Int,
+                             log_max)
+     _reset_periphery!(sim)
+-    _open_run!(sim, trace_switch ? _detach(cp) : nothing, schemas, feed, cp.frame, cp.boundary,
+-               trace_switch, log_switch, log_every, log_max)
++    _open_run!(sim, trace_switch ? _detach(cp) : nothing, inherited, feed, cp.frame,
++               cp.boundary, trace_switch, log_switch, log_every, log_max)
+     sim.run.boundary -= 1
+     _restore_state!(sim.model, cp.state; hooks = LoopHooks(sim, sim.plane.roster, nothing, Bool[]))
+     nothing
+@@ -1114,11 +1114,8 @@ function replay!(sim::Simulation, trc::Trace; to_boundary = nothing,
+                             value = to_time)))
+     end
+     (policy, ignore_mask) = _bind_policy(sim, t_end, ignore_stop_requests, :replay!)
+-    # The schemas are copied, so neither the growth below nor a continuation's
+-    # writes reach the `Trace` the caller holds.
+     cp = restore ? trc.header : Checkpoint(checkpoint(sim.model), sim.run.frame, sim.run.boundary)
+-    _enter_checkpoint!(sim, cp, trace ? copy(trc.schemas) : Pair{String,Vector{Symbol}}[],
+-                       feed, trace, log, Int(log_every), log_max)
++    _enter_checkpoint!(sim, cp, trc.schemas, feed, trace, log, Int(log_every), log_max)
+     feed.next = something(findfirst(record -> record.frame > cp.frame, feed.records),
+                           length(feed.records) + 1)
+     upto = to_boundary === nothing ? trc.frames : Int(to_boundary)
+@@ -1731,9 +1728,9 @@ model and checks its response one step at a time.
+ [batch](@ref g-batch) staged into a [rostered](@ref g-roster) device's cell
+ while stopped is applied as usual.
+ 
+-Between calls the simulation stays `initialized`, so [`attach!`](@ref) is legal
+-there and `run!` may follow, continuing from the current
+-[boundary](@ref g-boundary).
++Between calls the simulation stays `initialized`, so `run!` may follow,
++continuing from the current [boundary](@ref g-boundary). The run stays open, so
++[`attach!`](@ref) and [`detach!`](@ref) are refused there.
+ 
+ A termination source that fires inside the call ends the run there. The
+ simulation is left `stopped` with its
+@@ -1846,7 +1843,7 @@ function step!(sim::Simulation; frames = nothing, t_plus = nothing,
+     advanced
+ end
+ 
+-# Design: §12.1, §12.4, §12.4(2), D-203.
++# Design: §12.1, §12.4, §12.4(2), D-203, D-522.
+ """
+     stop!(sim::Simulation) -> Nothing
+ 
+@@ -1865,7 +1862,8 @@ simulation `stop!` has no effect, since the word is cleared before the next run
+ starts. A stop issued before [`run!`](@ref) is dropped too, since `run!` clears
+ the word as it starts. One issued before [`step!`](@ref) ends that call at once,
+ with 0 frames advanced and the simulation `stopped`, since `step!` never clears
+-the word.
++the word. Calling `stop!(sim)` and then `step!(sim)` therefore closes an open run
++without advancing it.
+ """
+ stop!(sim::Simulation) = _request_stop!(sim.control, :code)
+ 
+@@ -1979,7 +1977,7 @@ margin(sim::Simulation) = @atomic sim.control.margin
+ # --- the roster (§11.3): stopped-sim configuration -----------------------------
+ 
+ # Design: §11.1, §11.2, §11.3, §11.4, §11.6, §11.8, §12.4(6), §14.4, D-232,
+-# D-250.
++# D-250, D-522.
+ """
+     attach!(sim::Simulation, dev::AbstractDevice, new_binding::AbstractBinding;
+             should_abort::Bool = false) -> DeviceHandle
+@@ -1987,10 +1985,16 @@ margin(sim::Simulation) = @atomic sim.control.margin
+ Add a [device](@ref g-device) to the [roster](@ref g-roster) under a
+ [binding](@ref g-binding), and return the device's handle.
+ 
+-The roster is fixed for each run. `attach!` is therefore a
+-[stopped-sim](@ref g-stopped-sim) operation. It registers the device and spawns
+-nothing. The device's task starts with the next [`run!`](@ref) or
+-[`replay!`](@ref).
++The roster is fixed from the call that opens a run until the run ends. `attach!`
++is therefore legal only while the simulation is `built` or `stopped`. It
++registers the device and spawns nothing. The device's task starts with the next
++[`run!`](@ref) or [`replay!`](@ref).
++
++To attach in the middle of a session, take a [`checkpoint`](@ref), close the run
++with [`stop!`](@ref) and [`step!`](@ref), attach, and continue with
++[`restore!`](@ref). `restore!` drops every [batch](@ref g-batch) still waiting
++and opens a new [log](@ref g-log) and [trace](@ref g-trace), so read the old
++ones before it and stage after it.
+ 
+ The binding declares the device's sides. On the input side, the device's
+ [claim](@ref g-claim) is what the binding's [`claims`](@ref) returns, or, for a
+@@ -2015,16 +2019,16 @@ With [`should_abort`](@ref g-should_abort) set, the device's loop returning, a
+ crash or a failed `init!` requests a stop. With it clear, the run continues
+ without the device's task, and its claim holds until [`detach!`](@ref).
+ 
+-`attach!` is refused as `ServiceLifecycle` while `running`, and once `errored`,
+-since no run follows an errored simulation. A binding or device that breaks its
+-contract is refused as `BindingContractMismatch` or `DeviceContractMismatch`,
+-and a device instance already on the roster as `AlreadyAttached`. To rebind one,
+-[`detach!`](@ref) it first. A claimed name that is not a
+-[root input](@ref g-root-input) face is refused as `AttachUnknownFace`. A face
+-another device already claims is refused as `ClaimConflict`, a
+-[selector](@ref g-selector) whose path names no [component](@ref g-component) as
+-`PathResolution`, and any other selector that does not resolve as
+-`ReadResolution`.
++`attach!` is refused as `ServiceLifecycle` while `initialized` or `running`, and
++once `errored`, since no run follows an errored simulation. A binding or device
++that breaks its contract is refused as `BindingContractMismatch` or
++`DeviceContractMismatch`, and a device instance already on the roster as
++`AlreadyAttached`. To rebind one, [`detach!`](@ref) it first. A claimed name
++that is not a [root input](@ref g-root-input) face is refused as
++`AttachUnknownFace`. A face another device already claims is refused as
++`ClaimConflict`, a [selector](@ref g-selector) whose path names no
++[component](@ref g-component) as `PathResolution`, and any other selector that
++does not resolve as `ReadResolution`.
+ 
+ # Keywords
+ 
+@@ -2064,9 +2068,7 @@ function attach!(sim::Simulation, dev::AbstractDevice, new_binding::AbstractBind
+                           sim.control.counter, false)
+     push!(plane.roster,
+           RosterEntry(dev, device_id, _no_drain, should_abort, WriterAccount(), handle))
+-    # the thunk above is the sentinel: `reclaim!` appends the new writer set to
+-    # the trace's schema list and compiles every thunk against it (§11.5, D-261)
+-    reclaim!(plane, sim.model.exec.act.layout, sim.model.exec.table, sim.run.trace)
++    reclaim!(plane, sim.model.exec.act.layout)
+     if is_greedy(new_binding) && isempty(claim)
+         # The entry's own cell holds the warning, which every status from the
+         # first drain carries, and the logged line is presentation (§11.3,
+@@ -2079,7 +2081,7 @@ function attach!(sim::Simulation, dev::AbstractDevice, new_binding::AbstractBind
+     handle
+ end
+ 
+-# Design: D-244.
++# Design: D-244, D-522.
+ """
+     detach!(sim::Simulation, dev::AbstractDevice) -> Nothing
+ 
+@@ -2094,8 +2096,9 @@ last applied values. The device's id retires with its entry and is never reused.
+ The handle [`attach!`](@ref) returned stays valid for reads and for `stop!`. Its
+ `stage!` and `report!` are refused as `DeviceContractMismatch` from here on.
+ 
+-`detach!` is refused as `ServiceLifecycle` while `running`, and once `errored`,
+-as `attach!` is. A device not on the roster is refused as `NotAttached`.
++`detach!` is refused as `ServiceLifecycle` while `initialized` or `running`, and
++once `errored`, as `attach!` is. A device not on the roster is refused as
++`NotAttached`.
+ """
+ function detach!(sim::Simulation, dev::AbstractDevice)
+     plane = sim.plane
+@@ -2105,7 +2108,7 @@ function detach!(sim::Simulation, dev::AbstractDevice)
+         device = _typename(dev), roster = [_who(e) for e in plane.roster])))
+     @atomic :release plane.roster[slot].handle.detached = true   # D-244
+     deleteat!(plane.roster, slot)
+-    reclaim!(plane, sim.model.exec.act.layout, sim.model.exec.table, sim.run.trace)
++    reclaim!(plane, sim.model.exec.act.layout)
+     nothing
+ end
+ 
+diff --git a/src/trace.jl b/src/trace.jl
+index 1bf98349..7327e48f 100644
+--- a/src/trace.jl
++++ b/src/trace.jl
+@@ -2,7 +2,7 @@
+ # entry pass at the tail of this file. The trace's `Simulation`-facing surface,
+ # with `trace(sim)`, `_compile_feed` and `replay!`, lives in sim.jl. The drain
+ # thunks that carry a writer's schema index compile in roster.jl's
+-# `_install_writers!`, the one place that grows the schema list.
++# `_compile_drains!`.
+ 
+ # Design: §11.5, D-176.
+ # `frame` is the frame at whose top the batch drained. The top hook and the
+@@ -21,7 +21,8 @@ Base.:(==)(a::TraceBatch, b::TraceBatch) =
+ Base.hash(record::TraceBatch, seed::UInt) =
+     hash(record.entries, hash(record.writer, hash(record.frame, seed)))
+ 
+-# Design: §11.5, §11.8, §12.7, Appendix B, D-255, D-260, D-274, D-317, D-319.
++# Design: §11.5, §11.8, §12.7, Appendix B, D-255, D-260, D-274, D-317, D-319,
++# D-524.
+ """
+     Trace
+ 
+@@ -41,8 +42,9 @@ later [frames](@ref g-frame) never reach it. A trace holds these fields.
+ - `frames`: the frame index of the last drain, which is the frame every record
+   of that drain carries.
+ 
+-Every change to the [roster](@ref g-roster) appends one `schemas` pair per
+-current writer, and the list only grows. A writer is named as in a
++The call that opens the run builds `schemas`, one pair per writer of the run,
++and nothing changes the list after. A trace that `replay!` recorded lists the
++writers of the recording first. A writer is named as in a
+ [`WriterStatus`](@ref), and the [harness writer](@ref g-harness-writer) is
+ `"harness"`.
+ 
+@@ -103,8 +105,8 @@ end
+ # in sim.jl.
+ 
+ # Design: §12.7.
+-# Superseded schema entries are checked too, since a batch may still reference
+-# them and the scatters are built from whatever a batch names.
++# The schemas a replay inherited are checked too, since the batches it
++# re-recorded reference them.
+ function _check_schemas!(diags::Vector{Diagnostic}, faces::Vector{Symbol},
+                          schemas::Vector{Pair{String,Vector{Symbol}}})
+     for (tag, schema) in schemas
+diff --git a/test/test_devices.jl b/test/test_devices.jl
+index ebb47b57..6e97923a 100644
+--- a/test/test_devices.jl
++++ b/test/test_devices.jl
+@@ -258,10 +258,11 @@ end
+ # A `Staller` under the root input `in`, its paced loop compiled by a short
+ # fast-paced run and then re-initialized, so a pacing test measures the wait and
+ # never the JIT (§10.7). Staging `in` afterwards arms the stall for frame 1.
+-function warm_staller()
++function warm_staller(devices...)
+     sim = Simulation(fed(Staller(), "stall"); Δt_frame = 1//100)
+     init!(sim, set(u = (in = 0.0,)))
+     run!(sim; t_end = 0.03, pace = 1.0e6)
++    foreach(dev -> attach!(sim, dev, NoClaim()), devices)
+     init!(sim, set(u = (in = 0.0,)))
+     sim
+ end
+@@ -645,8 +646,7 @@ function test_devices()
+     end
+ 
+     @testset "a live pace! re-anchors and applies forward (§10.7, §12.1)" begin
+-        sim = warm_staller()
+-        attach!(sim, TailProbe(), NoClaim())    # the loop yields every frame (§12.2)
++        sim = warm_staller(TailProbe())         # the loop yields every frame (§12.2)
+         task = Threads.@spawn run!(sim; t_end = 1.0e6, pace = 1)
+         started = timedwait(() -> latest(sim).frame ≥ 2, 10.0; pollint = 0.001) === :ok
+         pace!(sim, 100)
+@@ -660,12 +660,11 @@ function test_devices()
+     end
+ 
+     @testset "a live switch to pace = Inf re-anchors and clears the debt (§10.7, D-269)" begin
+-        sim = warm_staller()
++        sim = warm_staller(TailProbe())         # the loop yields every frame (§12.2)
+         # Past the switch the loop free-runs until the stop below, so the test
+         # task's timing sets the run's length, and a thinned log would drop the
+         # two frames read below (§11.2).
+         init!(sim, set(u = (in = 0.0,)); log_max = Inf)
+-        attach!(sim, TailProbe(), NoClaim())    # the loop yields every frame (§12.2)
+         task = Threads.@spawn run!(sim; t_end = 1.0e6, pace = 1)
+         started = timedwait(() -> lifecycle(sim) === :running &&   # anchored at pace 1
+                                   latest(sim).status.pacer.pace == 1, 10.0; pollint = 0.001) === :ok
+@@ -706,8 +705,7 @@ function test_devices()
+     end
+ 
+     @testset "un-pause re-anchors and clears the debt (§10.7, §12.1)" begin
+-        sim = warm_staller()
+-        attach!(sim, TailProbe(), NoClaim())
++        sim = warm_staller(TailProbe())
+         task = Threads.@spawn run!(sim; t_end = 1.0e6, pace = 1)
+         started = timedwait(() -> latest(sim).frame ≥ 2, 10.0; pollint = 0.001) === :ok
+         pause!(sim)
+@@ -724,8 +722,7 @@ function test_devices()
+     end
+ 
+     @testset "a stop issued during a wait lands at the next frame top (§12.1, D-269)" begin
+-        sim = warm_staller()
+-        attach!(sim, TailProbe(), NoClaim())
++        sim = warm_staller(TailProbe())
+         task = Threads.@spawn run!(sim; t_end = 1.0e6, pace = 0.01)  # 1 s budgets
+         started = timedwait(() -> latest(sim).frame ≥ 1, 10.0; pollint = 0.001) === :ok
+         seen = latest(sim).frame
+@@ -748,8 +745,8 @@ function test_devices()
+         @test same_trajectory(logs[1], logs[2])
+ 
+         # retuned mid-run: legal, and no re-anchor
+-        init!(sim, set(u = (in = 0.0,)))
+         attach!(sim, TailProbe(), NoClaim())
++        init!(sim, set(u = (in = 0.0,)))
+         task = Threads.@spawn run!(sim; t_end = 1.0e6, pace = 1)
+         started = timedwait(() -> latest(sim).frame ≥ 2, 10.0; pollint = 0.001) === :ok
+         margin!(sim, 0.0)
+@@ -1170,6 +1167,7 @@ function test_devices()
+         handle = attach!(sim, dev, Enumerated("a"))
+         init!(sim, set(u = (a = 0.0, b = 0.0)))
+         stage!(handle, "a" => 1.0)                    # attached: the ordinary path
++        stop!(sim); step!(sim)                        # closes the run (§12.1)
+         detach!(sim, dev)
+         d = carried(@test_throws DiagnosticError{DeviceContractMismatch} stage!(handle, "a" => 2.0))
+         @test d.reason === :detached && d.device == "device 1 (Pad)"
+diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
+index dc4b49a6..2b914f7c 100644
+--- a/test/test_diagnostics.jl
++++ b/test/test_diagnostics.jl
+@@ -255,7 +255,7 @@ function diagnostics_channel()
+         cell = DiagCell(EMPTY_DIAG)
+         report_cell!(cell, MalformedDatum("m1"))
+         report_cell!(cell, OutOfClaimEntry(:flaps, 1.0, [:a, :b], nothing))
+-        report_cell!(cell, ClaimedFaceEntry(:a, "device 1 (Pad)", 2.0, :staging))
++        report_cell!(cell, ClaimedFaceEntry(:a, "device 1 (Pad)", 2.0))
+         report_cell!(cell, EntryTypeMismatch(:b, "high", Float64))
+         report_cell!(cell, ChatteringBudget("c", :pop, 0.1, 8, 8))
+         report_cell!(cell, FiringBudget("e", :up, 0.0, 4, 4))
+@@ -519,7 +519,8 @@ function diagnostics_kind_set()
+                             inner = Rational{Int}, cause = ErrorException("boom")),
+             # Deployment, periphery and services
+             MissingInit(op = :run!, status = :built),
+-            ServiceLifecycle(op = :attach!, status = :running, legal = [:built, :initialized]),
++            ServiceLifecycle(op = :attach!, status = :running, legal = [:built, :stopped]),
++            ServiceLifecycle(op = :attach!, status = :initialized, legal = [:built, :stopped]),
+             ServiceLifecycle(op = :checkpoint, status = :errored, legal = [:initialized, :stopped]),
+             ServiceLifecycle(op = :run!, status = :stopped, legal = [:initialized]),
+             ServiceLifecycle(op = :checkpoint, status = :built, legal = [:initialized, :stopped]),
+@@ -799,7 +800,7 @@ function diagnostics_kind_set()
+             # the runtime stream's nine, re-parented (§11.8)
+             MalformedDatum(ArgumentError("bad")),
+             OutOfClaimEntry(:a, 1.0, [:b], "device 1 (Pad)"),
+-            ClaimedFaceEntry(:a, "device 1 (Pad)", 1.0, :staging),
++            ClaimedFaceEntry(:a, "device 1 (Pad)", 1.0),
+             EntryTypeMismatch(:a, "x", Float64),
+             ChatteringBudget("a/b", :snap, 1.0, 8, 9),
+             FiringBudget("a/b", :snap, 1.0, 4, 5),
+@@ -1950,6 +1951,12 @@ function diagnostics_kind_set()
+         @test !occursin("latest", mid_run(:state)) && !occursin("latest", mid_run(:modes)) &&
+               !occursin("latest", mid_run(:series))
+ 
++        # A roster change in an open run names the pair that closes it (§11.3, D-522).
++        rendered = message(ServiceLifecycle(op = :detach!, status = :initialized, legal = [:built, :stopped]))
++        @test startswith(rendered, "`detach!` while the simulation is `initialized`") &&
++              occursin("`stop!(sim)` then `step!(sim)`", rendered) &&
++              occursin("`init!`", rendered) && occursin("`restore!`", rendered)
++
+         # Every report names the trait at fault (§11.6).
+         for (reason, traits) in ((:claims_missing, ("is_input",)), (:reads_missing, ("is_output",)),
+                                  (:neither_side, ("is_input", "is_output")),
+diff --git a/test/test_lifecycle.jl b/test/test_lifecycle.jl
+index 55ce23f7..b7614d10 100644
+--- a/test/test_lifecycle.jl
++++ b/test/test_lifecycle.jl
+@@ -245,9 +245,9 @@ function test_lifecycle()
+         # costs — and reaching it fails the source assertion instead of hanging.
+         sim = Simulation(armed(); Δt_frame = 1//100)
+         total = set(u = (in = 0.0,))           # below the trigger: the run holds
+-        init!(sim, total)
+         attach!(sim, TailProbe(), NoClaim())   # a rostered device makes the loop yield every
+                                                # frame (§12.2), so the spin gets its turn on one thread
++        init!(sim, total)
+         task = Threads.@spawn run!(sim; t_end = 3.0e5)
+         while lifecycle(sim) !== :running && !istaskdone(task)   # a missed start fails below, never hangs
+             yield()
+@@ -273,9 +273,9 @@ function test_lifecycle()
+         # the freeze's testset above, so the reads made while it runs race nothing.
+         sim = Simulation(armed(); Δt_frame = 1//100)
+         @test lifecycle(sim) === :built && four_reads(sim, :on) == four_reads(sim.model, :on)
++        attach!(sim, TailProbe(), NoClaim())   # the loop yields every frame (§12.2)
+         init!(sim, set(u = (in = 0.0,)))
+         @test lifecycle(sim) === :initialized && four_reads(sim, :on) == (false, nothing, false, (state = ARMED, count = 0))
+-        attach!(sim, TailProbe(), NoClaim())   # the loop yields every frame (§12.2)
+         task = Threads.@spawn run!(sim; t_end = 3.0e5)
+         while lifecycle(sim) !== :running && !istaskdone(task)   # a missed start fails below, never hangs
+             yield()
+@@ -840,7 +840,7 @@ function test_lifecycle()
+         # run, and there is none. The post-mortem read above stays admitted.
+         d = carried(@test_throws DiagnosticError{ServiceLifecycle} attach!(sim, TailProbe(), NoClaim()))
+         @test d.op === :attach! && d.status === :errored
+-        @test d.legal == [:built, :initialized, :stopped]   # §11.3, D-232: no next run
++        @test d.legal == [:built, :stopped]   # §11.3, D-232: no next run
+         d = carried(@test_throws DiagnosticError{ServiceLifecycle} detach!(sim, probe))
+         @test d.op === :detach! && d.status === :errored
+     end
+diff --git a/test/test_linearize.jl b/test/test_linearize.jl
+index 0133435c..f0ed3132 100644
+--- a/test/test_linearize.jl
++++ b/test/test_linearize.jl
+@@ -452,9 +452,9 @@ function test_linearize()
+         # `running` is the §11.3 freeze for both forms, as in test_trim. Both ends
+         # of the run are test-controlled.
+         running_sim = Simulation(armed(); Δt_frame = 1//100)
+-        init!(running_sim, set(u = (in = 0.0,)))
+         attach!(running_sim, TailProbe(), NoClaim())   # a rostered device makes the loop yield every
+                                                 # frame (§12.2), so the spin gets its turn on one thread
++        init!(running_sim, set(u = (in = 0.0,)))
+         task = Threads.@spawn run!(running_sim; t_end = 3.0e5)
+         while lifecycle(running_sim) !== :running && !istaskdone(task)   # a missed start fails below, never hangs
+             yield()
+diff --git a/test/test_log.jl b/test/test_log.jl
+index 59c7f630..afe3fca2 100644
+--- a/test/test_log.jl
++++ b/test/test_log.jl
+@@ -168,9 +168,9 @@ function test_log()
+ 
+     @testset "logged is a stopped-sim read behind the §11.3 gate" begin
+         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//100000)
+-        init!(sim, set(u = (in = 0.0,)); log_max = 16)
+         attach!(sim, TailProbe(), NoClaim())   # a rostered device makes the loop yield every
+                                                # frame (§12.2), so the spin gets its turn on one thread
++        init!(sim, set(u = (in = 0.0,)); log_max = 16)
+         # A `t_end` no run reaches: the test's own stop ends the run, after a
+         # frame published and the check.
+         task = Threads.@spawn run!(sim; t_end = 1.0e6)
+@@ -344,11 +344,11 @@ function test_log()
+ 
+     @testset "series is a stopped-sim read behind the §11.3 gate" begin
+         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//100000)
++        attach!(sim, TailProbe(), NoClaim())   # a rostered device makes the loop yield every
++                                               # frame (§12.2), so the spin gets its turn on one thread
+         init!(sim, set(u = (in = 0.0,)); log_max = 16)
+         read_set = reads(y = get_output("c", :y))
+         reserved = reads(t = get_output("c", :y))
+-        attach!(sim, TailProbe(), NoClaim())   # a rostered device makes the loop yield every
+-                                               # frame (§12.2), so the spin gets its turn on one thread
+         # A `t_end` no run reaches: the test's own stop ends the run, after a
+         # frame published and the checks.
+         task = Threads.@spawn run!(sim; t_end = 1.0e6)
+diff --git a/test/test_readers.jl b/test/test_readers.jl
+index b666ce8b..8b4568a6 100644
+--- a/test/test_readers.jl
++++ b/test/test_readers.jl
+@@ -684,14 +684,15 @@ function test_readers()
+ 
+         # A step the address cannot take is refused at attach with the family's
+         # reason, the step named as spelled.
+-        d = only(diagnostics(failure(() -> attach!(pose_sim, Pad("t"), Readout(q = get_output("c", "pose.q"))))))
++        built_sim = Simulation(pose_model(); Δt_frame = 1//10)
++        d = only(diagnostics(failure(() -> attach!(built_sim, Pad("t"), Readout(q = get_output("c", "pose.q"))))))
+         @test d isa ReadResolution && d.reason === :no_such_field && d.step == ".q" &&
+               d.candidates == [:v, :m] && d.declared === LeafPose{Float64} &&
+               d.leaf == "pose.q" && d.field === :pose
+-        d = only(diagnostics(failure(() -> attach!(pose_sim, Pad("t"), Readout(v = get_output("c", "pose.v[4]"))))))
++        d = only(diagnostics(failure(() -> attach!(built_sim, Pad("t"), Readout(v = get_output("c", "pose.v[4]"))))))
+         @test d isa ReadResolution && d.reason === :index_bounds && d.step == "[4]" &&
+               d.declared === SVector{3,Float64}
+-        @test length(pose_sim.plane.roster) == 1     # the two rejections left the roster as it was
++        @test isempty(built_sim.plane.roster)        # the two rejections left the roster as it was
+     end
+ 
+     @testset "an address's head is parsed the same way at an assembly's faces as at a primitive's ports (§14.4, D-276, D-511)" begin
+@@ -737,14 +738,15 @@ function test_readers()
+         @test b_.reason === :undeclared && b_.declares === :output_face && b_.field === :att &&
+               b_.candidates == [:att_theta, :pose, :v]
+         @test c.reason === :undeclared && c.field === :left
+-        d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(v = get_output("", "att.th"))))))
++        built_sim = Simulation(parsed_model(); Δt_frame = 1//10)
++        d = only(diagnostics(failure(() -> attach!(built_sim, Pad("t"), Readout(v = get_output("", "att.th"))))))
+         @test d isa ReadResolution && d.reason === :undeclared && d.field === :att &&
+               d.candidates == [:att_theta, :pose, :v]
+         # A face refuses its steps under its own name, and a head that is no
+         # identifier is the address's syntax, as at a primitive.
+-        d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(v = get_output("", "att_theta.x"))))))
++        d = only(diagnostics(failure(() -> attach!(built_sim, Pad("t"), Readout(v = get_output("", "att_theta.x"))))))
+         @test d isa ReadResolution && d.reason === :no_such_field && d.field === :att_theta && d.step == ".x"
+-        d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(v = get_output("", "1st.x"))))))
++        d = only(diagnostics(failure(() -> attach!(built_sim, Pad("t"), Readout(v = get_output("", "1st.x"))))))
+         @test d isa ReadResolution && d.reason === :leaf_syntax && d.step == "1st" && d.field === nothing
+         # A headless address is parsed first too, so its syntax error is the
+         # syntax's at a named contract, never the shape's, and at a bare one it
+@@ -1314,13 +1316,14 @@ function test_gather_by_hand()
+         wrapped = Model(wrapped_readable(); Δt_frame = 1//10, Δt_base = 1//10)
+         init!(wrapped, at("inner", readable_condition()))
+         @test gather(wrapped, at("inner", reads(p = get_mode("src", :phase)))) === (p = RUNNING,)
++        built_sim = Simulation(readable(); Δt_frame = 1//10, Δt_base = 1//10)
+         for refused in (() -> gather(latest(sim), reads(p = get_mode("src", :phase))),
+                         () -> series(sim, reads(p = get_mode("src", :phase))),
+-                        () -> attach!(sim, Pad("t"), Readout(p = get_mode("src", :phase))))
++                        () -> attach!(built_sim, Pad("t"), Readout(p = get_mode("src", :phase))))
+             d = only(diagnostics(failure(refused)))
+             @test d isa ReadResolution && (d.reason, d.declares, d.field) == (:store_selector, :mode_field, :phase)
+         end
+-        @test isempty(sim.plane.roster)
++        @test isempty(built_sim.plane.roster)
+         # No tap list takes it, a mode having no derivative.
+         err = failure(() -> linearize(sim, taps(x = (a = get_mode("src", :phase),), y = (b = get_mode("src", :phase),))))
+         @test [(d.label, d.reason, d.list, d.tap) for d in diagnostics(err)] ==
+diff --git a/test/test_roster.jl b/test/test_roster.jl
+index f4d482d5..e19af738 100644
+--- a/test/test_roster.jl
++++ b/test/test_roster.jl
+@@ -132,6 +132,7 @@ function test_roster()
+               out_of_claim.surface == [:a]
+         @test only(d for d in status.recent if d.face === :flaps).incumbent === nothing
+         # The empty enumeration: an honest may-write-nothing degenerate (§11.6).
++        stop!(sim); step!(sim)                                      # closes the run (§12.1)
+         handle_c = attach!(sim, Pad("dc"), Enumerated())
+         stage!(handle_c, "a" => 9.0)
+         entry = only((@atomic handle_c.diag_cell.batch).ring)       # pending in the cell until the next drain
+@@ -192,10 +193,12 @@ function test_roster()
+         @test signal(sim, "", :b) === 2.0
+         entry = only(writer_status(latest(sim), "harness").recent)
+         @test entry isa ClaimedFaceEntry && entry.face === :a
+-        @test entry.incumbent == "device 1 (Pad)" && entry.site === :staging
+-        # Detach releases the claims: the surface regains the face from the next frame.
++        @test entry.incumbent == "device 1 (Pad)"
++        # Detach releases the claims: the surface regains the face for the next run.
++        stop!(sim); step!(sim)
+         detach!(sim, dev)
+         @test sim.plane.harness.faces == [:a, :b]
++        init!(sim, set(u = (a = 0.0, b = 0.0)))
+         stage!(sim, "a" => 3.0)
+         step!(sim; frames = 1)
+         @test signal(sim, "", :a) === 3.0
+@@ -250,7 +253,6 @@ function test_roster()
+         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+         dev = Pad("d")
+         attach!(sim, dev, Enumerated("a"))
+-        init!(sim, set(u = (a = 0.0, b = 0.0)))
+         roster_lock = sim.plane.claimedby.lock
+         # The shim converts a staged value while `stage!` holds the lock, and
+         # the call releases it, a refused one included.
+@@ -270,40 +272,30 @@ function test_roster()
+             @test timedwait(() -> istaskdone(change), 0.2; pollint = 0.01) === :timed_out
+             @test sim.plane.harness === old_harness
+             @test sim.plane.claimedby.incumbents == Dict(:a => "device 1 (Pad)")
+-            stage!(sim, "b" => 3.0)     # this task's own call passes, into the cell the change will take
++            stage!(sim, "b" => 3.0)     # this task's own call passes, into the cell the change will replace
+         finally
+             unlock(roster_lock)
+         end
+         @test timedwait(() -> istaskdone(change), 60.0; pollint = 0.01) === :ok
+         @test sim.plane.harness !== old_harness && isempty(sim.plane.claimedby.incumbents)
+-        # The write staged ahead of the change waits in the new writer's cell.
+-        step!(sim; frames = 1)
+-        @test signal(sim, "", :b) === 3.0
++        # The write staged ahead of the change landed whole, in the old writer's cell.
++        @test (@atomic old_harness.cell.pending)[].staged == (3.0,)
+     end
+ 
+-    @testset "the recompilation seam: a pending harness batch is renormalized at attach (§11.4)" begin
++    @testset "a roster change drops a pending harness batch (§11.4, D-525)" begin
+         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+-        init!(sim, set(u = (a = 0.0, b = 0.0)))  # first: a pre-init! batch would clear (§12.6)
+-        stage!(sim, "a" => 1.0, "b" => 2.0)              # staged while stopped, roster still empty
+-        # The attach reshapes the pending batch through the new schema, discarding
+-        # the newly claimed face into the harness cell with the incumbent and the
+-        # site named.
+-        attach!(sim, Pad("d"), Enumerated("a"))
+-        run!(sim; t_end = 0.1)
+-        @test signal(sim, "", :a) === 0.0                  # discarded at the attach, never drained
+-        @test signal(sim, "", :b) === 2.0                  # reshaped, re-staged, drained
+-        entry = only(writer_status(latest(sim), "harness").recent)
+-        @test entry isa ClaimedFaceEntry && entry.face === :a
+-        @test entry.incumbent == "device 1 (Pad)" && entry.site === :renormalization
+-        # At detach the surface only broadens: every pending entry survives.
+-        sim2 = Simulation(two_root_inputs(); Δt_frame = 1//10)
+-        init!(sim2, set(u = (a = 0.0, b = 0.0)))
+-        dev = Pad("d2")
+-        attach!(sim2, dev, Enumerated("a"))
+-        stage!(sim2, "b" => 4.0)
+-        detach!(sim2, dev)
+-        run!(sim2; t_end = 0.1)
+-        @test signal(sim2, "", :b) === 4.0
++        pending_batch() = @atomic sim.plane.harness.cell.pending
++        dev = Pad("d")
++        # The whole batch goes, the write to the face still unclaimed too, and
++        # nothing is recorded, as at a door (§12.6).
++        stage!(sim, "a" => 1.0, "b" => 2.0)
++        @test pending_batch() !== nothing
++        attach!(sim, dev, Enumerated("a"))
++        @test sim.plane.harness.faces == [:b] && pending_batch() === nothing
++        stage!(sim, "b" => 4.0)
++        detach!(sim, dev)
++        @test sim.plane.harness.faces == [:a, :b] && pending_batch() === nothing
++        @test isempty((@atomic sim.plane.harness_diag.batch).ring)
+     end
+ 
+     @testset "device ids are monotonic per Simulation and never reused (§11.3)" begin
+@@ -320,32 +312,59 @@ function test_roster()
+         @test sim.plane.roster[end].id == 3                                # not 1, and no id burned
+     end
+ 
+-    @testset "the roster is frozen per run: attach and detach are stopped-sim operations (§11.3)" begin
++    @testset "the roster is fixed from a run's door to its end: attach and detach are refused while it is open (§11.3, D-522)" begin
+         sim = Simulation(chain3(); Δt_frame = 1//100000)
+-        init!(sim, set(u = (u = 0.0,)))
+         dev = Pad("d")
+         attach!(sim, dev, Enumerated("u"))
+         @test sim.plane.roster[end].id == 1
+         detach!(sim, dev)
+-        attach!(sim, TailProbe(), NoClaim())   # a rostered device makes the loop yield every
++        probe = TailProbe()
++        attach!(sim, probe, NoClaim())         # a rostered device makes the loop yield every
+                                                # frame (§12.2), so the spin gets its turn on one thread
++        init!(sim, set(u = (u = 0.0,)))
++        refusals() = (failure(() -> attach!(sim, dev, Enumerated("u"))), failure(() -> detach!(sim, probe)))
++        opened = refusals()
++        step!(sim)
++        stepped = refusals()
+         # A `t_end` no run reaches: the test's own stop ends the run, after the checks.
+         task = Threads.@spawn run!(sim; t_end = 1.0e6)
+         while lifecycle(sim) !== :running && !istaskdone(task)   # a missed start fails below, never hangs
+             yield()
+         end
+-        attach_err = failure(() -> attach!(sim, dev, Enumerated("u")))
+-        detach_err = failure(() -> detach!(sim, dev))
++        running = refusals()
+         stop!(sim)
+         wait(task)
+-        @test attach_err isa DiagnosticError && diagnostic(attach_err) isa ServiceLifecycle
+-        @test detach_err isa DiagnosticError && diagnostic(detach_err) isa ServiceLifecycle
++        for (pair, status) in ((opened, :initialized), (stepped, :initialized), (running, :running))
++            @test all(err -> err isa DiagnosticError{ServiceLifecycle}, pair)
++            @test [(diagnostic(err).op, diagnostic(err).status) for err in pair] ==
++                  [(:attach!, status), (:detach!, status)]
++            @test all(err -> diagnostic(err).legal == [:built, :stopped], pair)
++        end
++        @test only(sim.plane.roster).dev === probe       # every refusal left it as it was
+         # The freeze lifts with the run: the same operations are legal again.
+         attach!(sim, dev, Enumerated("u"))
+         @test sim.plane.roster[end].id == 3              # the probe took 2: ids are never reused
+         detach!(sim, dev)
+     end
+ 
++    @testset "stop! then step! closes an open run, and restore! carries the session over a roster change (§11.3, §12.1, D-522)" begin
++        start!(sim) = (init!(sim, set(u = (ref = 1.0, rate = 0.5))); sim)
++        whole = start!(Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10))
++        step!(whole; frames = 9)
++        sim = start!(Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10))
++        step!(sim; frames = 4)
++        cp = checkpoint(sim)
++        boundary = latest(sim).boundary
++        stop!(sim)
++        @test step!(sim) == 0 && lifecycle(sim) === :stopped
++        @test termination(sim).source === ControlRequestedStop(:code)
++        @test sim.run.frame == 4 && latest(sim).boundary == boundary   # no frame, no publication
++        attach!(sim, Pad("d"), Enumerated("rate"))
++        restore!(sim, cp)
++        step!(sim; frames = 5)
++        @test latest(sim).frame == 9 && snap_cells(latest(sim)) == snap_cells(latest(whole))
++    end
++
+     @testset "the run drains and reports the roster it read at run!, not the plane's (§11.3)" begin
+         sim = Simulation(chain3(); Δt_frame = 1//100)
+         emptier = RosterEmptier(sim)
+diff --git a/test/test_show.jl b/test/test_show.jl
+index cf449dcf..281091a2 100644
+--- a/test/test_show.jl
++++ b/test/test_show.jl
+@@ -640,14 +640,15 @@ function test_show()
+         @test plain(sim) == join(["Simulation: built", "  input mode: live", deployment_line, "  log: no snapshots",
+                                   "  devices: none", "  warnings: none"], "\n")
+         @test compact(sim) == "Simulation(built)"
+-        init!(sim, set(u = (in = 1.0,)); log = false)
+         attach!(sim, TailProbe(), NoClaim())
+-        # The status is the last published one, boundary zero's here, from
+-        # before the attach: a built simulation has none to print.
+-        quiet_line = "  status: FrameworkStatus(2 writers, no occurrences, unpaced)"
++        init!(sim, set(u = (in = 1.0,)); log = false)
++        # The status is the last published one, boundary zero's here: a built
++        # simulation has none to print.
+         @test plain(sim) == join(["Simulation: initialized, frame 0 at t = 0.0", "  input mode: live", deployment_line,
+-                                  "  log: off", "  devices: device 1 (TailProbe)", quiet_line,
++                                  "  log: off", "  devices: device 1 (TailProbe)",
++                                  "  status: FrameworkStatus(3 writers, no occurrences, unpaced)",
+                                   "  warnings: none"], "\n")
++        quiet_line = "  status: FrameworkStatus(2 writers, no occurrences, unpaced)"
+         # Each termination source with what it holds; `HookedRamp` and `Tripwire`
+         # are test_failures.jl's.
+         requested = Simulation(tick_alarmed(); Δt_frame = 1//10, Δt_base = 1//10)
+@@ -684,8 +685,8 @@ function test_show()
+         # A running loop's log goes unread; a rostered device makes the loop yield
+         # every frame, as in test_log.jl's gate.
+         racing = Simulation(fed(Plant(), "u"); Δt_frame = 1//100000)
+-        init!(racing, set(u = (in = 0.0,)); log_max = 16)
+         attach!(racing, TailProbe(), NoClaim())
++        init!(racing, set(u = (in = 0.0,)); log_max = 16)
+         # A `t_end` no run reaches: the test's own stop ends the run, after the read.
+         task = Threads.@spawn run!(racing; t_end = 1.0e6)
+         while lifecycle(racing) !== :running && !istaskdone(task)
+diff --git a/test/test_trace.jl b/test/test_trace.jl
+index 1fd2b31c..0b51f9ab 100644
+--- a/test/test_trace.jl
++++ b/test/test_trace.jl
+@@ -143,50 +143,38 @@ function trace_recording()
+         @test table_inputs(sim, trc.header) == Pair{Symbol,Any}[:a => 5.0, :b => 0.0, :c => 0.0]
+     end
+ 
+-    @testset "a roster change appends the writer set; earlier records keep their schema (§11.5)" begin
++    @testset "the door fixes the writer set, and a closed run's trace stays as it ended (§11.5, D-524)" begin
+         sim = Simulation(three_root_inputs(); Δt_frame = 1//10)
++        dev = Pad("d")
++        handle = attach!(sim, dev, Enumerated("a"))
+         init!(sim, set(u = (a = 0.0, b = 0.0, c = 0.0)))
+         stage!(sim, "b" => 1.0)
+-        step!(sim)                                   # frame 1, against the whole surface
+-
+-        handle = attach!(sim, Pad("d"), Enumerated("a"))  # a stopped-sim roster change
+-        stage!(sim, "b" => 2.0)                      # the harness surface is {b, c} now
++        step!(sim)
++        stage!(sim, "b" => 2.0)
+         stage!(handle, "a" => 5.0)
+         step!(sim)                                   # frame 2, in the drain's own order
+-
+-        trc = trace(sim)
+-        # The list only grows: the first set stays, the new one is appended whole.
+-        @test length(trc.schemas) == 3
+-        @test trc.schemas[1] == ("harness" => [:a, :b, :c])
+-        @test trc.schemas[2] == ("device 1 (Pad)" => [:a])
+-        @test trc.schemas[3] == ("harness" => [:b, :c])
+-
+-        (batch1, batch2, batch3) = trc.batches
+-        # `b` is position 2 of the old schema and position 1 of the new one, and both
+-        # records resolve to the same face — which is why the list may not be rewritten.
+-        @test batch1.frame == 1 && batch1.writer == 1 &&
+-              batch1.entries == Pair{Int,Any}[2 => 1.0]
+-        @test batch2.frame == 2 && batch2.writer == 2 &&
+-              batch2.entries == Pair{Int,Any}[1 => 5.0]
+-        @test batch3.frame == 2 && batch3.writer == 3 &&
+-              batch3.entries == Pair{Int,Any}[1 => 2.0]
+-        @test recorded_faces(trc, batch1) == [:b] && recorded_faces(trc, batch3) == [:b]
+-        @test recorded_faces(trc, batch2) == [:a]
+-
+-        # A detach appends again, and the batches recorded under the wider set stand.
+-        detach!(sim, sim.plane.roster[1].dev)
+-        stage!(sim, "a" => 7.0)
+-        step!(sim)
+         trc = trace(sim)
+-        @test length(trc.schemas) == 4
+-        batch4 = last(trc.batches)
+-        @test batch4.frame == 3 && batch4.writer == 4 && recorded_faces(trc, batch4) == [:a]
+-        @test trc.batches[1:3] ==
+-              [batch1, batch2, batch3]        # the earlier records, untouched
++        @test trc.schemas == ["device 1 (Pad)" => [:a], "harness" => [:b, :c]]
++        # A position counts from the writer's own schema: 1 is `a` and then `b`.
++        @test trc.batches == [TraceBatch(1, 2, Pair{Int,Any}[1 => 1.0]),
++                              TraceBatch(2, 1, Pair{Int,Any}[1 => 5.0]),
++                              TraceBatch(2, 2, Pair{Int,Any}[1 => 2.0])]
++        @test [recorded_faces(trc, batch) for batch in trc.batches] == [[:b], [:a], [:b]]
+         # The ordinal a record carries is the trace's own drain count (D-260):
+-        # advanced at the top of the drain, one per frame, so after three frames
++        # advanced at the top of the drain, one per frame, so after two frames
+         # it is the clock's frame and the last batch's `frame` is it.
+-        @test trc.frames == 3 == sim.run.frame
++        @test trc.frames == 2 == sim.run.frame
++
++        # A roster change after the run leaves its trace alone, and the next
++        # door builds a list of its own.
++        stop!(sim); step!(sim)
++        detach!(sim, dev)
++        @test trace(sim).schemas == trc.schemas && trace(sim).batches == trc.batches
++        init!(sim, set(u = (a = 0.0, b = 0.0, c = 0.0)))
++        stage!(sim, "a" => 7.0)
++        step!(sim)
++        @test trace(sim).schemas == ["harness" => [:a, :b, :c]]
++        @test only(trace(sim).batches) == TraceBatch(1, 1, Pair{Int,Any}[1 => 7.0])
+     end
+ end
+ 
+@@ -450,17 +438,21 @@ function trace_entry_pass()
+         feed.records[2].thunk()
+         @test cells() == (2.0, 1.0, 3.0)
+ 
+-        # A superseded schema entry is compiled against the target's layout like any
+-        # other, so a recording that outlived a roster change replays whole.
+-        sim = Simulation(three_root_inputs(); Δt_frame = 1//10)
+-        init!(sim, set(u = (a = 0.0, b = 0.0, c = 0.0)))
+-        stage!(sim, "b" => 1.0)
+-        step!(sim)
+-        attach!(sim, Pad("d"), Enumerated("a"))
+-        stage!(sim, "b" => 2.0)
+-        step!(sim)
+-        grown = _compile_feed(replay_target(), trace(sim))
+-        @test [record.record.writer for record in grown.records] == [1, 3]   # both schema entries live
++        # A continuation's trace holds two schema sets, the recording's and its own
++        # run's, and each record resolves through its own (D-524): `b` is position
++        # 2 of the first set's harness and position 1 of the second's.
++        session = Simulation(three_root_inputs(); Δt_frame = 1//10)
++        attach!(session, Pad("d"), Enumerated("a"))
++        replay!(session, trc)
++        stage!(session, "b" => 2.0)
++        step!(session)
++        continued = trace(session)
++        @test continued.schemas == ["harness" => [:a, :b, :c], "device 1 (Pad)" => [:a], "harness" => [:b, :c]]
++        feed = _compile_feed(target, continued)
++        @test [record.record.writer for record in feed.records] == [1, 1, 3]
++        @test cells() == (2.0, 1.0, 3.0)
++        last(feed.records).thunk()
++        @test cells() == (2.0, 2.0, 3.0)
+     end
+ end
+ 
+@@ -536,8 +528,9 @@ end
+ # A fresh target of that build, initialized from a *different* condition — so
+ # nothing but the header can put it on the recorded trajectory. The keywords
+ # are `init!`'s recording keywords, for this door alone (D-261).
++built_twin(k = 4.0) = Simulation(replay_model(k); Δt_frame = 1//10, Δt_base = 1//10)
+ function replay_twin(k = 4.0; kw...)
+-    sim = Simulation(replay_model(k); Δt_frame = 1//10, Δt_base = 1//10)
++    sim = built_twin(k)
+     init!(sim, set(u = (ref = 0.0, rate = 0.0)); kw...)
+     sim
+ end
+@@ -930,7 +923,7 @@ function trace_replay_loop()
+         # roster as `run!` does. One claimless probe per thread makes the run
+         # tight on every layout.
+         (_, trc) = recorded_run()
+-        sim2 = replay_twin()
++        sim2 = built_twin()
+         for _ in 1:Threads.nthreads()
+             attach!(sim2, TailProbe(), NoClaim())
+         end
+@@ -959,7 +952,7 @@ discard_reports(sim, logs, who::String) =
+ function trace_discarded_staging()
+     @testset "live staging met by a replay is discarded, and reported (§12.7, §11.8)" begin
+         (sim, trc) = recorded_run()
+-        sim2 = replay_twin()
++        sim2 = built_twin()
+         dev = Nudge("rate", 99.0)                   # a value that would move the trajectory
+         attach!(sim2, dev, Enumerated("rate"))
+         logs, _ = Test.collect_test_logs() do
+@@ -998,7 +991,7 @@ loop(dev::ExitNudge, handle) = (while running(handle); wait_next_snapshot(handle
+ function trace_discarded_late_staging()
+     @testset "staging past a replay's last frame top is discarded at the halt (§12.7, D-451)" begin
+         (sim, trc) = recorded_run()
+-        sim2 = replay_twin()
++        sim2 = built_twin()
+         handle = attach!(sim2, ExitNudge("rate", 99.0), Enumerated("rate"))
+         logs, _ = Test.collect_test_logs() do
+             replay!(sim2, trc)
+@@ -1083,7 +1076,7 @@ function trace_discarded_harness()
+         step!(sim; frames = 400)
+         trc = trace(sim)
+ 
+-        sim2 = replay_twin()
++        sim2 = built_twin()
+         dev = HarnessPoker()
+         attach!(sim2, dev, Enumerated("rate"))     # the device claims `rate`; `ref` stays the harness's
+         dev.sim = sim2
+@@ -1391,8 +1384,8 @@ function trace_checkpoints()
+         # `running` is the §11.3 freeze, reached with `test_lifecycle.jl`'s idiom:
+         # both ends of the run are test-controlled.
+         spinning = Simulation(armed(); Δt_frame = 1//100)
+-        init!(spinning, set(u = (in = 0.0,)))
+         attach!(spinning, TailProbe(), NoClaim())
++        init!(spinning, set(u = (in = 0.0,)))
+         task = Threads.@spawn run!(spinning; t_end = 3.0e5)
+         while lifecycle(spinning) !== :running && !istaskdone(task)
+             yield()
+diff --git a/test/test_trim.jl b/test/test_trim.jl
+index af593d08..53eab04a 100644
+--- a/test/test_trim.jl
++++ b/test/test_trim.jl
+@@ -1024,9 +1024,9 @@ function test_trim()
+         # `running` is the §11.3 freeze, as for every other §14 service. Both ends
+         # of the run are test-controlled, exactly as in test_lifecycle.
+         live = Simulation(armed(); Δt_frame = 1//100)
+-        init!(live, set(u = (in = 0.0,)))
+         attach!(live, TailProbe(), NoClaim())   # a rostered device makes the loop yield every
+                                                 # frame (§12.2), so the spin gets its turn on one thread
++        init!(live, set(u = (in = 0.0,)))
+         task = Threads.@spawn run!(live; t_end = 3.0e5)
+         while lifecycle(live) !== :running && !istaskdone(task)   # a missed start fails below, never hangs
+             yield()
