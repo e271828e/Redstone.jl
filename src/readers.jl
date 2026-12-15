@@ -146,6 +146,22 @@ path that names an [assembly](@ref g-assembly), a field the component does not
 declare, or a step the field's type cannot take is refused as `ReadResolution`
 when the read set is resolved.
 
+# Examples
+
+```jldoctest
+julia> import Redstone: Group, Simulation, gather, get_state
+
+julia> import Redstone.Library: Integrator
+
+julia> root = Group((; integrator = Integrator(; x0 = [1.0, 2.0]));
+                    input_wires = "rate" => "integrator/u");
+
+julia> sim = Simulation(root; Δt_frame = 1//10);
+
+julia> gather(sim, get_state("integrator", "[2]"))
+2.0
+```
+
 See also [`get_deriv`](@ref), [`get_mode`](@ref), [`get_input`](@ref),
 [`get_output`](@ref).
 """

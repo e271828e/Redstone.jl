@@ -310,11 +310,16 @@ tests read `deployment.h`, and no doc lists the fields of `KindCounts`, which
 `TraceBatch`, the record of `Trace.batches` (CV7a-038 there). It comes after the library has added its names;
 the examples are a package of their own and add none.
 
-Two things wait on it. The descriptor writer's `@ref` pass targets exported
+Three things wait on it. The descriptor writer's `@ref` pass targets exported
 bindings alone, so it rewrites no link until the audit exports some (§13.9,
 D-467). And `docs/make.jl` lists `modules = [Redstone]`, so
 `checkdocs = :exports` checks nothing in `Redstone.Library` even then, until
-the list names it.
+the list names it. And every `jldoctest` block of a docstring opens on
+`import` lines for the names it uses. Once the audit exports a name, each
+block drops it from its imports, and drops a line left empty or a `using`
+line the export makes redundant, under rules 41 and 51 of
+`design/rules/docstring_rules.md`. The blocks still pass with the stale
+lines, so only that sweep finds them.
 
 - **The extension-only surface**, where *unexported* is preferred. It has
   three parts: the declaration and stage family of the import list (§8.1),

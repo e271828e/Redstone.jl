@@ -233,7 +233,8 @@ closed(run::Run) = run.termination !== nothing
     tuple or a `NamedTuple`. A construction ends on `;`, so no type of the
     package prints, and no block shows a diagnostic's message. Both texts
     change on their own schedule, and the prose names a refusal by its kind
-    under rule 21.
+    under rule 21. A static array prints its type qualified, so a block reads
+    one element of it.
 43. **The output is the same on every machine.** A block picks values that are
     exact in floating point or rounds its result, since the last digits of an
     integrated state are not. Nothing in it depends on timing or allocation.
@@ -273,7 +274,8 @@ closed(run::Run) = run.termination !== nothing
     exported name missing from the reference page fails the build.
     `doctest(Redstone; manual = false)`, after the `setdocmeta!` line of
     `docs/make.jl`, runs the docstrings' blocks alone in a few seconds, for
-    work on a block.
+    work on a block. It reaches the library's docstrings. Its summary counts
+    the whole run as one test, so a pass does not say how many blocks ran.
 51. **The mechanical checks are the second test, over the API page's
     docstrings.** `§`, `D-[0-9]`, a predecessor's name and a companion pointer
     come back empty, and no summary reaches twenty words. After a rewrite,

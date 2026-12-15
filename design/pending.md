@@ -99,12 +99,17 @@ item changes what the spec says, the spec edit is part of the item.
   the comment rules of `design/rules/code_rules.md`.
   - The examples pass gives each docstring that earns one a `jldoctest`
     block under rules 35 to 46. The rules were settled on 2026-12-15, ahead
-    of the order, and stay provisional until the pilot of rule 48, which is
-    next.
-    One block exists, on `Group`'s constructor (D-473). The order placed the
-    pass after the tutorial and the exported-name audit, since a block
-    written earlier imports every name it uses. Rule 51's check removes
-    those imports after the audit.
+    of the order, and the pilot of rule 48 is done. Eight blocks exist, on
+    `Group`'s constructor (D-473), `signal`, `set`, `get_state`,
+    `AbstractComponent`, `Fn`, `SumJunction` and `input_passthrough`, whose
+    block calls `output_passthrough` too. The rest of the pass is next. One
+    question is open from the pilot: `AbstractComponent`'s block fits rule
+    45's ten prompts only with every store and port bare, so it shows no
+    named one. The order placed the pass after the tutorial and the
+    exported-name audit, since a block written earlier imports every name
+    it uses. After the audit each block drops the imports the exports make
+    redundant, which `design/increments/roadmap_api_audit.md` lists among
+    what waits on it.
   - The signature-and-link pass follows the audit's renames, since a rename
     costs a signature line and the Documenter build catches a stale link.
 - **The first release.** Registration in General, the tag, the inspector's

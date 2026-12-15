@@ -30,6 +30,36 @@ The build refuses a type that defines neither family as `ClassUnreadable`, and
 one that defines both as `ClassMixed`. A module that binds a declaration name
 to a function of its own, the sign of a missing import, is refused as
 `DeclarationShadowed`.
+
+# Examples
+
+```jldoctest
+julia> import Redstone: AbstractComponent, Simulation, init!, set, signal, step!,
+                        u_types, x_deriv, x_init, y_state, y_types
+
+julia> struct Lag <: AbstractComponent
+           τ::Float64
+       end
+
+julia> x_init(::Lag) = 0.0;
+
+julia> u_types(::Lag) = Float64;
+
+julia> y_types(::Lag) = Float64;
+
+julia> y_state(::Lag, (; x)) = x;
+
+julia> x_deriv(lag::Lag, (; x, u)) = (u - x) / lag.τ;
+
+julia> sim = Simulation(Lag(0.5); Δt_frame = 1//10);
+
+julia> init!(sim, set(u = 1.0));
+
+julia> step!(sim; frames = 10);
+
+julia> round(signal(sim, ""); digits = 3)
+0.865
+```
 """
 abstract type AbstractComponent end
 

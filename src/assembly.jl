@@ -463,6 +463,22 @@ child without faces is silent.
 - `select`: a predicate that receives each face name as a `String` and keeps
   the ones it accepts.
 
+# Examples
+
+```jldoctest
+julia> import Redstone: Group, input_passthrough, output_passthrough
+
+julia> import Redstone.Library: Integrator
+
+julia> g = Group((; integrator = Integrator(; x0 = 0.0)));
+
+julia> input_passthrough(g, "integrator")
+("integrator_u" => "integrator/u",)
+
+julia> output_passthrough(g, "integrator")
+("integrator/y" => "integrator_y",)
+```
+
 See also [`output_passthrough`](@ref).
 """
 function input_passthrough(@nospecialize(assembly), child_path::AbstractString;

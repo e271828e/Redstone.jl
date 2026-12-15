@@ -892,6 +892,30 @@ A simulation's `signal(sim, path, name)` reads its model's, and is refused as
 `ServiceLifecycle` while the simulation runs. A published
 [snapshot](@ref g-snapshot) serves a running simulation, as in
 `signal(latest(sim), path, name)`.
+
+# Examples
+
+```jldoctest
+julia> import Redstone: Group, Simulation, init!, set, signal, step!
+
+julia> import Redstone.Library: Integrator
+
+julia> tank = Group((; integrator = Integrator(; x0 = 0.0));
+                    input_wires = "rate" => "integrator/u",
+                    output_wires = "integrator/y" => "level");
+
+julia> sim = Simulation(tank; Δt_frame = 1//4);
+
+julia> init!(sim, set(u = (rate = 2.0,)));
+
+julia> step!(sim; frames = 2);
+
+julia> signal(sim, "integrator")
+1.0
+
+julia> signal(sim, "", :level)
+1.0
+```
 """
 signal(model::Model, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) =
     gather_cell(model.exec.table, signal_addr(model.deployment.build, model.exec.act.layout, path, name))

@@ -149,6 +149,24 @@ the condition against its build.
   [faces](@ref g-face), or a bare input's value, the face `u`, at a
   [primitive](@ref g-primitive) level whose `u_types` is
   [bare](@ref g-bare-contract).
+
+# Examples
+
+```jldoctest
+julia> import Redstone: Simulation, init!, set, signal, state
+
+julia> import Redstone.Library: Integrator
+
+julia> sim = Simulation(Integrator(; x0 = 0.0); Δt_frame = 1//10);
+
+julia> init!(sim, set(x = 1.0, u = 0.5));
+
+julia> state(sim, "")
+1.0
+
+julia> signal(sim, "", :u)
+0.5
+```
 """
 function set(; x = (;), s = (;), m = (;), u = (;))
     _payload(:x, x); _payload(:s, s); _payload(:m, m); _payload(:u, u)

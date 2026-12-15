@@ -70,6 +70,23 @@ It is the [`Junction`](@ref) at `+`, with the inputs and the output `y` all
 typed `V`. `P` is the inputs' count or their names, as there, so
 `SumJunction{Float64, (:aero, :thrust)}()` takes the wires `"sum/aero"` and
 `"sum/thrust"`.
+
+# Examples
+
+```jldoctest
+julia> import Redstone: Simulation, init!, set, signal
+
+julia> import Redstone.Library: SumJunction
+
+julia> junction = SumJunction{Float64, (:aero, :thrust)}();
+
+julia> sim = Simulation(junction; Δt_frame = 1//10);
+
+julia> init!(sim, set(u = (aero = 1.0, thrust = 2.5)));
+
+julia> signal(sim, "")
+3.5
+```
 """
 const SumJunction{V, P} = Junction{V, V, P, typeof(+)}
 
@@ -168,6 +185,21 @@ under a `Dual` activation.
 The function holds no state and declares no [events](@ref g-state-event), so a
 discontinuity written into it lands wherever it falls inside a step, as in a
 `Junction`.
+
+# Examples
+
+```jldoctest
+julia> import Redstone: Simulation, init!, set, signal
+
+julia> import Redstone.Library: Fn
+
+julia> sim = Simulation(Fn{Float64, Bool}(>(0.0)); Δt_frame = 1//10);
+
+julia> init!(sim, set(u = 1.5));
+
+julia> signal(sim, "")
+true
+```
 """
 struct Fn{U, Y, F} <: AbstractComponent
     f::F
