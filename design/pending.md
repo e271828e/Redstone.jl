@@ -177,6 +177,11 @@ breaking user code, and each may benefit from user feedback first.
   is. Only the model's entry points write its status (D-317), and the model's
   `overlay!` refuses any status but `:consistent`. The probes are in
   `design/increments/20261215_fixed_roster/probes/`.
+- **The stepper belongs on the `Model`** (§10.2, §12.6, D-256, D-317, D-442).
+  The `Executor` holds the bound stepper, so every scratch model binds one it
+  never steps. Stage reached: design notes only, in
+  `design/increments/20261216_model_stepper/notes_model_stepper.md`. It starts
+  after the run log lands.
 - **A component backed by an external library, demonstrated** (§8.2,
   §14.10, D-266). The FFI door of §8.2 is designed and has never been
   exercised. Add to the examples package the twin of one discrete
