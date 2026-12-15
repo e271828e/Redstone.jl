@@ -97,11 +97,14 @@ item changes what the spec says, the spec edit is part of the item.
 - **The API docstrings' two later passes**, under
   `design/rules/docstring_rules.md`. An unexported name's docstring follows
   the comment rules of `design/rules/code_rules.md`.
-  - The examples pass gives each entry point that earns one a `jldoctest`
-    block under rules 35 to 38. `output_passthrough` earns one, since no
-    example calls it. The pilot is on `Group`'s constructor (D-473). It
-    follows the tutorial and the exported-name audit, since a block written
-    earlier imports every name it uses.
+  - The examples pass gives each docstring that earns one a `jldoctest`
+    block under rules 35 to 46. `output_passthrough` earns one, since no
+    example calls it. The rules were settled on 2026-12-15, ahead of the
+    order, and stay provisional until the pilot of rule 48, which is next.
+    One block exists, on `Group`'s constructor (D-473). The order placed the
+    pass after the tutorial and the exported-name audit, since a block
+    written earlier imports every name it uses. Rule 51's check removes
+    those imports after the audit.
   - The signature-and-link pass follows the audit's renames, since a rename
     costs a signature line and the Documenter build catches a stale link.
 - **The first release.** Registration in General, the tag, the inspector's

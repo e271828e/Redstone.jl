@@ -197,33 +197,83 @@ closed(run::Run) = run.termination !== nothing
 
 ## Examples
 
-35. **A `jldoctest` block only where it shows the call's shape in a few lines
-    with stable output.** Under ten lines, a run of a few frames at most, and
-    output that does not depend on timing or allocation.
-36. **Tiny inline components only, never the examples package**, which changes
+35. **A docstring earns a `jldoctest` block by one of two tests.** An argument
+    has a spelling the signature line cannot show, such as a wire entry, an
+    address, a condition, a selector, a rate or a type parameter the user
+    writes. Or the return value has a shape the reader indexes into, such as a
+    `NamedTuple`, a tuple of pairs or a series. A library component takes the
+    same tests, so `Fn` earns a block and `UnitDelay` does not.
+36. **A type with no constructor line takes none.** A record, a diagnostic and
+    an abstract parent take none, and an algorithm tag such as `RK4` is shown
+    by the example of the call that takes it. A docstring on a struct that
+    documents its constructor, as a library component's and `Group`'s do, is
+    the constructor's.
+37. **A call takes none where its signature and summary say everything, or
+    where its effect needs a second task or the wall clock.** `closed` and
+    `is_input` are of the first kind, `pause!`, `pace!` and
+    `wait_next_snapshot` of the second.
+38. **A family takes one example, on one member, and the others link to it.**
+    `get_state` holds the selectors'. The functions a component author extends
+    are one family, and their example is a complete tiny component on
+    `AbstractComponent`, the one type that takes a block without a
+    constructor. The device contract's follows on `AbstractDevice` only if its
+    output can be made the same on every run.
+39. **One block per docstring.** It shows the forms that differ in shape, not
+    every signature line.
+40. **A block is in REPL form and runs as pasted into a fresh session after
+    `using Redstone`.** No block shares state with another, and none takes a
+    filter or a setup of its own. `using Redstone` comes from the doctest
+    setup, declared once in the `DocTestSetup` meta of `docs/make.jl`, so no
+    block repeats it.
+41. **A block opens on its imports, one line per module.** Until the
+    exported-name audit a block imports every name it uses. After it, a block
+    imports only the names left unexported.
+42. **The output is a plain Julia value.** A number, a `Bool`, a string, a
+    tuple or a `NamedTuple`. A construction ends on `;`, so no type of the
+    package prints, and no block shows a diagnostic's message. Both texts
+    change on their own schedule, and the prose names a refusal by its kind
+    under rule 21.
+43. **The output is the same on every machine.** A block picks values that are
+    exact in floating point or rounds its result, since the last digits of an
+    integrated state are not. Nothing in it depends on timing or allocation.
+44. **Library components are the cast, and an inline struct appears only where
+    authoring is the subject.** Never the examples package, which changes
     shape on its own schedule and rots any doctest that imports it.
-37. **`using Redstone` comes from the doctest setup, declared once** in the
-    `DocTestSetup` meta of `docs/make.jl`, so no block repeats it.
-38. **One example per entry point at most, and none for a type.** A type's
-    example is its constructor's.
+45. **At most ten prompts, the imports not counted, and a run of a few
+    frames.** The call the docstring documents is the last prompt or the one
+    before it.
+46. **A block adds to the docstring and changes no prose.** An inline sketch
+    stays, since it anchors its sentence where the reader meets it. A block
+    shows what the sketch cannot, the call running and its result, and one
+    that would only repeat a sketch is not written. It reuses the names of the
+    docstring's sketches, as `Group`'s reuses `inner`.
 
 ## Procedure and review
 
-39. **A sweep is staffed one large source file per agent, the small files
+47. **A sweep is staffed one large source file per agent, the small files
     grouped by word count, this sheet as the brief's rule set, after a pilot
     file** on the stable core, whose lessons land here first. Each agent
     rewrites every docstring in scope in its files and reports every finding
     from the rules instead of resolving it. A cold review follows.
-40. **The reviewer's checklist is the numbered headlines, read in order.** A
+48. **The examples pass opens on a pilot of six to eight blocks of different
+    kinds, whose lessons land here first.** The pilot avoids a call with an
+    open item in the friction list of
+    `design/increments/roadmap_api_audit.md`. It breaks one block of a library
+    component on purpose, to show that the build fails on it. A sentence a
+    block makes redundant is a finding, reported and left in place.
+49. **The reviewer's checklist is the numbered headlines, read in order.** A
     rule is its headline, so the list cannot drift from the rules, and a brief
     cites a rule by its number.
 
 ## The battery
 
-41. **The Documenter build is the acceptance test.** `makedocs` with
+50. **The Documenter build is the acceptance test.** `makedocs` with
     `doctest = true` and `checkdocs = :exports`, green. A failing doctest or an
     exported name missing from the reference page fails the build.
-42. **The mechanical checks are the second test, over the API page's
+    `doctest(Redstone; manual = false)`, after the `setdocmeta!` line of
+    `docs/make.jl`, runs the docstrings' blocks alone in a few seconds, for
+    work on a block.
+51. **The mechanical checks are the second test, over the API page's
     docstrings.** `§`, `D-[0-9]`, a predecessor's name and a companion pointer
     come back empty, and no summary reaches twenty words. After a rewrite,
     each file's citation set is unchanged with its comments counted, and its
@@ -233,4 +283,6 @@ closed(run::Run) = run.termination !== nothing
     signature and keyword candidates for a reader, and `ast_check.jl` in
     `design/reports/20261104_docstring_audit/` compares the ASTs. The grep
     traps in `code_rules.md` that read docstring text are re-checked after a
-    file's rewrite.
+    file's rewrite. After the examples pass, each docstring's change is one
+    added `# Examples` section. After the exported-name audit, no block
+    imports an exported name.
