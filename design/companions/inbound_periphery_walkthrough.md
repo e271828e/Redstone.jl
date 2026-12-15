@@ -250,12 +250,10 @@ structurally cannot arise: every claim is exclusive whatever its source, the
 unclaimed remainder admits only the harness, and drain order is a diagnostic
 fact, not an arbitration policy.
 
-One seam remains, and it lives at the attach, not the drain: `stage!` works
-while stopped, so a pending harness batch may predate a stopped-sim
-`attach!` that reshapes the unclaimed set. The attach renormalizes it —
-reshape to the new schema, discard entries on newly-claimed faces with
-`ClaimedFaceEntry` — so every run starts with cells matching the run's
-schemas. The enumeration's other enforcement point is `attach!` itself
+`stage!` works while stopped, so a pending harness batch may predate an
+`attach!` that reshapes the unclaimed set. The attach drops it with the old
+cell, as the next door would have, so every run starts with empty cells
+matching the run's schemas. The enumeration's other enforcement point is `attach!` itself
 (`AttachUnknownFace`, `ClaimConflict`); the frozen roster is what extends
 its authority, unchanged, to every frame of the run.
 

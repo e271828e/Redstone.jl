@@ -12,7 +12,8 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **A run fixes its roster** (§11.3, §12.1, §12.6, D-522). The user ruled
+- **A run fixes its roster** (§11.3, §11.4, §11.5, §12.1, §12.6, D-522,
+  D-524, D-525). The user ruled
   on 2026-12-14 that the roster is fixed from the door that opens a run to
   the next door, and the spec and the log carry it. `attach!` and `detach!`
   are legal in `built` and `stopped`, and refused as `ServiceLifecycle` in
@@ -25,16 +26,14 @@ item changes what the spec says, the spec edit is part of the item.
   change. The user ruled the same day that it would close an open run by
   itself, and withdrew that for what it costs at the entry of the two
   advances, which D-522 records among its rejections. A test pins the
-  pair, since the message relies on it. By a rough count about 24
-  `attach!` and `detach!` calls of the suite follow a door with no step
-  between, and about 10 follow a step. The way round is read from the code
-  and not run: a checkpoint holds no roster, and every door installs the
-  writers afresh.
-  Open beside it: the trace still appends a set of schemas at a roster
-  change (§11.5), which can no longer happen inside a run, so its list
-  could be fixed at the door. That is a ruling of its own. The item lands
-  before the log's prototype of "Publication's garbage", the next item,
-  starts.
+  pair, since the message relies on it. The way round was run on 2026-12-15 and
+  is bit-identical to the uninterrupted run. 38 call sites of the suite attach
+  or detach in `initialized`, 5 of them after a step.
+  Two rulings of 2026-12-15 join it. A door alone writes the trace's schemas
+  and compiles the drain thunks (D-524). A roster change drops a pending
+  harness batch, so the renormalization goes, and `ClaimedFaceEntry.site` with
+  it (D-525). The item lands before the log's prototype of "Publication's
+  garbage", the next item, starts.
 - **Publication's garbage** (§9.8, §10.7, §11.2, D-023, D-137, D-269). A
   paced hardware-in-the-loop run needs that no collection pause breaks a
   frame deadline. Stage reached: the analysis is done, in

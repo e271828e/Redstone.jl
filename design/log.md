@@ -521,6 +521,8 @@ were derived.
 | [D-520][d-520] | Report a refused port type by its cause, once per entry | ratified |
 | [D-521][d-521] | Refuse a recursive type at its repeat, or past 32 uses of its name | ratified |
 | [D-522][d-522] | Fix the roster for the life of a run | ratified |
+| [D-524][d-524] | Fix the trace's schemas at the door | ratified |
+| [D-525][d-525] | Drop a pending harness batch at a roster change | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -7239,6 +7241,9 @@ arbitration rationale being objectless once surfaces are disjoint.
 
 Supersedes the interactive-writer halves of [D-044][d-044], [D-104][d-104] and [D-106][d-106].
 
+Annotation (2026-12-15): amended by [D-525][d-525]. A roster change drops a pending harness
+batch, so the renormalization seam is gone.
+
 **Rejected.**
 - *`UserInput`-as-device:* a taskless degenerate inside a loop-body device
   contract, a claim-totality precondition on every other device, and an engine
@@ -9124,6 +9129,9 @@ Annotation (2026-10-15): `ReplayHeaderMismatch` is `CheckpointMismatch`
 
 Annotation (2026-11-26): the header records no stop policy, and a run's
 effective bound is reported by its termination record, [D-255][d-255].
+
+Annotation (2026-12-15): the second bullet is amended by [D-524][d-524]. A door alone
+writes the schema list, and the list is fixed for the run.
 
 **Rejected.**
 - *A mutable termination slot in the header, rewritten at every advance:* one
@@ -11126,6 +11134,9 @@ its own cursor. The stop policy is built and validated by each advance and
 passed to the loop as that advance's argument, and its one lasting home is the
 termination record.
 
+Annotation (2026-12-15): the third bullet is amended by [D-524][d-524]. `schemas` is
+fixed at the door, and `attach!` and `detach!` leave it alone.
+
 **Rejected.**
 - *Constructor defaults for `t_end` and `stop_on` ([D-091][d-091]):* two homes for
   one fact, with a precedence rule to reconcile them.
@@ -11453,6 +11464,9 @@ its exact value. The rest stands.
 
 Annotation (2026-11-26): `init!`, `overlay!`, `restore!` and `replay!` construct
 a run and rebind `sim.run`, and nothing else rebinds it ([§12.6][s12-6], [D-274][d-274], [D-429][d-429]).
+
+Annotation (2026-12-15): amended by [D-524][d-524]. A door alone compiles the drain
+thunks, and a roster change compiles none.
 
 **Rejected.**
 - *A run per advance, owning its policy:* the log and the trace span
@@ -23247,6 +23261,10 @@ index as `OutOfClaimEntry` with no incumbent, the by-product of the race.
 [§11.8][s11-8] and [Appendix C][sC] give that kind to a device alone, and the arm goes with
 the race.
 
+Annotation (2026-12-15): amended by [D-525][d-525]. A batch staged ahead of a roster
+change is dropped with the old cell, so the lost write is no longer a
+reason for the lock. The throw on the index is, and the rulings stand.
+
 **Rejected.**
 - *A fresh index swapped in whole at each change:* it cures the throw and not
   the lost write.
@@ -25548,6 +25566,74 @@ demonstrated customer.
   cell and a status record, so it would put a second roster in a run's
   statuses.
 
+### D-524 — Fix the trace's schemas at the door
+
+**Status.** ratified
+
+**Position.** The door that opens a run builds the trace's `schemas` list, and
+nothing changes it after ([§11.5][s11-5]).
+
+- The list holds one schema per writer of the run, in the drain's order.
+- `replay!` puts the recording's own list ahead of its run's set, and a record
+  keeps its index into the whole.
+- A door alone compiles the drain thunks. A roster change touches neither the
+  trace nor the thunks.
+
+Amends [D-217][d-217], [D-255][d-255] and [D-260][d-260].
+
+**Spec.** [§11.5][s11-5], [§12.7][s12-7]
+
+**Rationale.** [D-217][d-217] made the list grow at every roster change, since one could
+come between two advances of a run and move a face to another position.
+[D-522][d-522] fixes the roster from a run's door to the next, so no record is ever
+written under a set appended after the door. What was left was an append by an
+`attach!` in `stopped` to the trace of the run that had just ended. That trace
+then listed writers its run never had.
+
+A replay is why a record still names its writer by index. The recording's
+records are written again as they were, against the recording's schemas, and a
+live continuation's against its own run's.
+
+With one writing site the list is complete before the trace is built, which is
+[D-261][d-261]'s rule that an object is built after its inputs exist.
+
+**Rejected.**
+- *Superseded position — the list growing at each roster change, as [D-217][d-217] left
+  it:* it serves a change inside a run, which [D-522][d-522] refuses.
+- *One set per trace, with no index on the record:* a replay would have to
+  rewrite the recording's positions against its own roster, and the replayed
+  prefix would no longer equal the recording.
+
+### D-525 — Drop a pending harness batch at a roster change
+
+**Status.** ratified
+
+**Position.** A roster change gives the harness writer a new, empty staging cell,
+and a batch pending in the old one is dropped ([§11.4][s11-4]).
+`ClaimedFaceEntry` loses its site, since staging is the only one left.
+
+Amends [D-174][d-174] and [D-498][d-498].
+
+**Spec.** [§11.3][s11-3], [§11.4][s11-4], [§13.2][s13-2], [Appendix C][sC]
+
+**Rationale.** The renormalization reshaped the pending batch to the new surface
+and discarded its newly claimed faces as `ClaimedFaceEntry`. It served
+`init!`, `stage!`, `attach!`, `run!`, where the surviving writes reached the
+model. [D-522][d-522] refuses that `attach!`. A roster change now always has a door
+between it and the next frame, and every door empties the staging cells
+([§12.6][s12-6]), so no renormalized write could reach the model. Its one effect left
+was the warning for the claimed face, while the batch's other writes vanished
+at the door with none.
+
+The lock of [D-498][d-498] stays. A `stage!` on another task can still read the index
+of claims while a roster change rewrites it.
+
+**Rejected.**
+- *Superseded position — the renormalization kept:* a mechanism that cannot
+  affect a run, and a warning for half of what the door drops.
+- *A warning for the whole dropped batch:* a door drops a pending batch with
+  none, and the door is where this one would have gone.
+
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
 [d-002]: #d-002--adopt-the-causal-port-based-paradigm
@@ -26045,6 +26131,8 @@ demonstrated customer.
 [d-520]: #d-520--report-a-refused-port-type-by-its-cause-once-per-entry
 [d-521]: #d-521--refuse-a-recursive-type-at-its-repeat-or-past-32-uses-of-its-name
 [d-522]: #d-522--fix-the-roster-for-the-life-of-a-run
+[d-524]: #d-524--fix-the-traces-schemas-at-the-door
+[d-525]: #d-525--drop-a-pending-harness-batch-at-a-roster-change
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property

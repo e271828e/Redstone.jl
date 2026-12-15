@@ -8787,8 +8787,7 @@ roster change, and is therefore as fixed within a run as any claim set. A
 naming the incumbent, [D-174][d-174], [D-370][d-370]). A rostered greedy claimant empties that
 surface outright. The greedy claim is itself a rostered claim, so the complement
 it leaves is empty and every `stage!` in such a session is rejected that way
-([D-192][d-192]). There is one edge case, a batch staged while stopped whose face a
-subsequent `attach!` claims, and the attach itself renormalizes it away ([§11.4][s11-4]).
+([D-192][d-192]).
 
 **A roster change and a `stage!` through the harness writer exclude each
 other under the roster's lock** ([D-498][d-498]). A roster change rewrites the index
@@ -8797,7 +8796,7 @@ new staging cell. `stage!(sim, …)` may run on any task, a roster change's
 included. The roster change holds the lock while it rewrites the two, and the
 `stage!` holds it from reading the writer to merging its batch. So the call
 lands wholly before the change or wholly after it. A batch that lands before
-waits in the cell the change takes and renormalizes ([§11.4][s11-4]). A device's
+goes with the cell the change replaces ([§11.4][s11-4]). A device's
 staging takes no lock, since its writer and its cell are its own and no roster
 change recompiles them. A device takes the lock only to look up who claims a
 face. The loop never takes it, since the drain is one atomic take per cell.
@@ -9088,11 +9087,12 @@ All staging cells share one representation and one mechanism. The name-keyed
 dynamic path does not exist, and no face name is ever resolved inside the loop's
 frame.
 
-The recompilation has one edge case. A pending harness batch staged *before* a
-stopped-sim `attach!` may hold the old shape, or may name a face the new claim
-covers. The attach renormalizes that batch. It is reshaped, and newly-claimed
-faces are discarded with `ClaimedFaceEntry`. So the run always starts with
-staging cells matching the run's schemas.
+**A roster change drops a pending harness batch** ([D-525][d-525]). The
+recompiled writer has a new, empty staging cell, and the old cell goes with its
+shape. No write that could reach the model is lost. A roster change needs a door
+before the next frame ([§11.3][s11-3]), and every door empties the staging cells
+([§12.6][s12-6]). So the run always starts with staging cells matching the run's
+schemas, and empty.
 
 #### Diagnostic sites
 
@@ -9336,13 +9336,12 @@ recomputable" (below) requires.
 
 #### The `Trace` value
 
-**`Trace` is that fixed header plus two append-only lists**, `schemas` and
-`batches`, and its length ([D-255][d-255]). A trace records a `Simulation`, which runs
+**`Trace` is that fixed header, the fixed list `schemas`, the append-only list
+`batches` and its length** ([D-524][d-524]). A trace records a `Simulation`, which runs
 only a `Model{Float64}`, so `Trace` takes no scalar parameter ([D-317][d-317]). The
 header is written once, by the [door](#g-door) that builds the run (`init!`, `overlay!`,
 `restore!` or `replay!`, [§12.6][s12-6]), and never again, which is what makes it an artifact. The
-lists grow in place, the batches at every drain and the schemas at every change
-to the [roster](#g-roster) (the immutable list of attached devices). The length is the frame
+batches grow in place at every drain. The length is the frame
 index of the last drain on the live trace ([D-217][d-217], [D-260][d-260]), frozen into the value
 `trace(sim)` hands back. It advances at the top of each drain, and the frame
 ordinal every record of that drain carries is this frame index ([D-260][d-260]). Under
@@ -9354,12 +9353,24 @@ recording's last frame ([§12.7][s12-7], [D-218][d-218]).
 
 Each writer's face-name → position schema lives in the `schemas` list.
 Positional records are meaningless without it, and replay does not reconstruct
-claims ([§12.7][s12-7]). **The list only grows** ([D-217][d-217]). `attach!` and `detach!` push
-the current writer set onto it in place ([D-255][d-255]). They do so because a roster
-change between advances ([§12.6][s12-6]) recompiles the harness writer and the
-same face moves position.
-Earlier records keep their index, and a record resolves only through its own
-schema entry.
+claims ([§12.7][s12-7]). **The door that opens the run builds the list, and nothing
+changes it after** ([D-524][d-524]). The list holds one schema per writer of the run,
+in the drain's order, the [roster](#g-roster)'s devices (the immutable list of attached
+devices) and then the harness writer. The roster is fixed until the next door
+([§11.3][s11-3]), so that one set serves the whole run, and an `attach!` or a
+`detach!` after the run has ended leaves its trace as it was.
+
+`replay!` puts the recording's own schemas ahead of its run's set. The records it
+re-records keep their index into the recording's schemas, and a live
+continuation's records index its own set ([§12.7][s12-7]). The same face may sit at
+another position in each, so a record names its writer by index and resolves only
+through that schema entry.
+
+```julia
+# a replay's list: the recording's one writer, then this run's two
+schemas = ["harness" => [:a, :b, :c],
+           "device 1 (Pad)" => [:a], "harness" => [:b, :c]]
+```
 
 #### Recording is on by default
 
@@ -11931,8 +11942,7 @@ The committed runtime warnings, in one place, are these.
   nothing. `OutOfClaimEntry` ([§11.3][s11-3]) is a
   device's name with no position in its attach-compiled schema. `ClaimedFaceEntry` ([§11.3][s11-3],
   [§11.4][s11-4]) is a harness write to a face claimed in the run's frozen partition, and
-  it names the incumbent. The stopped-sim attach also fires it when it
-  renormalizes a pending [batch](#g-batch). `EntryTypeMismatch` ([§11.4][s11-4]) is a device's value
+  it names the incumbent. `EntryTypeMismatch` ([§11.4][s11-4]) is a device's value
   unconvertible to the declared type of its [root input](#g-root-input) (the root component's own
   input face), rejected at staging. The harness writer refuses its own two
   such faults at its caller as `ArgumentInvalid`, an error and no warning
@@ -13472,7 +13482,7 @@ diagnostic read ([D-232][d-232]). It may not become a checkpoint
 
 A violation is `ServiceLifecycle` ([Appendix C][sC], [D-108][d-108]). Its
 payload is the operation, the current status and the legal statuses ([D-415][d-415]). It
-is the same kind `attach!`/`detach!` raise while `running` ([§11.3][s11-3]), so there
+is the same kind `attach!`/`detach!` raise while a run is open ([§11.3][s11-3]), so there
 is one error form for "this operation is illegal in the current lifecycle
 state." `MissingInit` is distinct, and names a missing prior step. The
 `checkpoint` and `overlay!` rows' two refusals, after a `t*` stop and after an
@@ -17092,8 +17102,7 @@ activation):
   and `τ`.
 - **`ClaimedFaceEntry`** ([§11.3][s11-3], [§11.4][s11-4]). Warning · runtime
   · rate-limited. Face name, the incumbent (claiming) device id, the
-  discarded value, the site (staging, or a stopped-sim attach's
-  renormalization). Harness writer only. A device's out-of-surface entry
+  discarded value. Harness writer only. A device's out-of-surface entry
   is `OutOfClaimEntry`.
 - **`OutOfClaimEntry`** ([§11.3][s11-3]). Warning · runtime · rate-limited.
   Face name, the discarded value, the writer's surface (a device's claim set,
@@ -18952,6 +18961,8 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-520]: log.md#d-520--report-a-refused-port-type-by-its-cause-once-per-entry
 [d-521]: log.md#d-521--refuse-a-recursive-type-at-its-repeat-or-past-32-uses-of-its-name
 [d-522]: log.md#d-522--fix-the-roster-for-the-life-of-a-run
+[d-524]: log.md#d-524--fix-the-traces-schemas-at-the-door
+[d-525]: log.md#d-525--drop-a-pending-harness-batch-at-a-roster-change
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop
