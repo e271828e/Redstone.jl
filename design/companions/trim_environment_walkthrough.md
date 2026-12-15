@@ -646,7 +646,7 @@ asked for, spelled as one line:
 
 ```julia
     reads            = reads(…, EAS = get_output("vehicle/airflow", :EAS),
-                             γ = get_output("vehicle/kinematics", :γ)),
+                             γ = get_output("vehicle/airflow", :γ_wb_n)),
     checks           = (r, d) -> (EAS = r.EAS - params.EAS, γ = r.γ - params.γ),
     check_tolerances = (EAS = 0.1, γ = 1e-3))
 ```
