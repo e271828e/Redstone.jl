@@ -1,25 +1,50 @@
 # --- the precompile workload (§9.7) ----------------------------------------------
-# The claim is the image's, not a function's: a fresh process finds the
-# workload in the package image, its generic compile already paid. The child
-# is this process's `julia` under its flags and project, so it loads the
-# image this run compiled, and it calls `workload` itself. The measure is the
-# child's compile trace, the methods it still compiles, and never its compile
-# time, which a loaded machine sets. The bound is wide: it tells an image
-# that carries the workload from one that does not. The coverage flag is
-# dropped, because an instrumented process ignores the image's native code
-# and would measure the bare path.
+# A fresh process declares component types of its own, as a user's file does, then
+# runs the call that built the package image. A Redstone method it still compiles
+# is one the image lacks or one the declarations invalidated. `test_build.jl`'s
+# specialization counts hold the other half, that a new type needs no new code.
+
+const DECLARE_THEN_WORKLOAD = """
+using Redstone, StaticArrays
+import Redstone: AbstractComponent, StateEvent, x_init, s_init, m_init, u_types, y_types,
+    y_state, y_feedthrough, x_deriv, s_update, state_events
+
+struct Oscillator <: AbstractComponent end
+x_init(::Oscillator) = SVector(0.0, 0.0)
+u_types(::Oscillator) = Float64
+y_types(::Oscillator) = Float64
+y_state(::Oscillator, (; x)) = x[1]
+x_deriv(::Oscillator, (; x, u)) = SVector(x[2], u - x[1] - 0.6x[2])
+
+struct Regulator <: AbstractComponent end
+s_init(::Regulator) = 0.0
+u_types(::Regulator) = (r = Float64, y = Float64)
+y_types(::Regulator) = (u = Float64,)
+y_feedthrough(::Regulator, (; s, u)) = (u = 2.0 * (u.r - u.y) + s,)
+s_update(::Regulator, (; s, u)) = s + 0.02 * (u.r - u.y)
+
+struct Crossings <: AbstractComponent end
+x_init(::Crossings) = nothing
+m_init(::Crossings) = (count = 0,)
+u_types(::Crossings) = Float64
+y_types(::Crossings) = (count = Int,)
+y_state(::Crossings, (; m)) = (count = m.count,)
+state_events(::Crossings) =
+    (cross = StateEvent((_, (; u)) -> u - 0.02, (_, (; m)) -> (m = (count = m.count + 1,),)),)
+
+Redstone.workload()
+"""
 
 function test_precompile()
-    @testset "a cold process runs the workload off the package image (§9.7, D-289)" begin
+    @testset "declaring components costs a cold process none of the package image (§9.7, D-289)" begin
+        # An instrumented process ignores the image's native code.
         julia = filter(flag -> !startswith(flag, "--code-coverage"), Base.julia_cmd().exec)
         compiled = mktempdir() do dir
             trace_file = joinpath(dir, "trace.jl")
-            child = `$julia --project=$(Base.active_project()) --trace-compile=$trace_file`
-            run(`$child -e "using Redstone; Redstone.workload()"`)
+            run(`$julia --project=$(Base.active_project()) --trace-compile=$trace_file -e $DECLARE_THEN_WORKLOAD`)
             filter(contains("Redstone"), readlines(trace_file))
         end
-        # An image leaves none, whichever flags its builder ran under. A bare
-        # image leaves 873.
-        @test length(compiled) ≤ 100
+        foreach(statement -> println(first(statement, 200)), first(compiled, 20))
+        @test length(compiled) == 0
     end
 end
