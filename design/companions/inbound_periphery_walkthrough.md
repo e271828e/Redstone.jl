@@ -49,9 +49,9 @@ consumers address table cells by path or face, [§11.2][s11-2]/[§14.4][s14-4].)
 ## 2. The roster, attaching, claiming: *who* may write
 
 The **roster** is the registry of attached devices, and the first thing to
-know about it is *when* it can change: **only while the simulation is
-stopped** (`built`, `initialized` or `stopped` — never `running`, and pause
-is inside a run). `attach!` and `detach!` are configuration operations in
+know about it is *when* it can change: **only while no run is open**
+(`built` or `stopped` — never `initialized` or `running`, and pause is
+inside a run). `attach!` and `detach!` are configuration operations in
 the same family as `init!` and trim; a run begins by reading the roster
 once, as a plain immutable value, and nothing about it moves until the run
 ends. One entry per device:
@@ -232,7 +232,7 @@ that only the drain could know. Two warning kinds cover the violations:
   produce them, since liveness renders out-of-claim root inputs read-only.
 - `ClaimedFaceEntry` — a harness-writer violation, and only that:
   `stage!` named a face some device claims in this run's partition. Face,
-  incumbent device id, discarded value, the site.
+  incumbent device id, discarded value.
 
 Worked illustration: attach a UDP telecommand peer whose binding enumerates
 `("brake",)`; its remote peer sends `{"flaps": 0.5}` — a face it never

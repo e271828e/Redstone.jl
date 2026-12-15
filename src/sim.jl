@@ -547,8 +547,8 @@ end
 # The trace's length starts at `frame`, so its records carry the trajectory's
 # own frame ordinals.
 """
-Install the run a door opens, with `inherited` a replayed recording's schemas
-and `header` its checkpoint, or `nothing` where the door takes it later.
+Install the run a door opens, with `header` the checkpoint it opens from, or
+`nothing` where the door takes it later, and `inherited` a recording's schemas.
 """
 function _open_run!(sim::Simulation, header, inherited, feed, frame::Int, boundary::Int,
                     trace_switch::Bool, log_switch::Bool, log_every::Int, log_max)

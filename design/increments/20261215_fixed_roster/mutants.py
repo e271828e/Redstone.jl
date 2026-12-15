@@ -7,6 +7,8 @@ M=[
 ("inherited schemas dropped","src/sim.jl","schemas = vcat(inherited, _writer_schemas(sim.plane))","schemas = _writer_schemas(sim.plane)","trace"),
 ("caller's recording grown in place","src/sim.jl","schemas = vcat(inherited, _writer_schemas(sim.plane))","schemas = append!(inherited, _writer_schemas(sim.plane))","trace"),
 ("roster change appends to the closed trace","src/sim.jl","    deleteat!(plane.roster, slot)\n","    deleteat!(plane.roster, slot)\n    sim.run.trace === nothing || append!(sim.run.trace.schemas, _writer_schemas(plane))\n","trace"),
+("a door skips a thunk already compiled","src/roster.jl","    for (i, entry) in enumerate(plane.roster)\n","    for (i, entry) in enumerate(plane.roster)\n        entry.drain === _no_drain || continue\n","trace"),
+("restore = false inherits no schemas","src/sim.jl","_enter_checkpoint!(sim, cp, trc.schemas, feed,","_enter_checkpoint!(sim, cp, restore ? trc.schemas : Pair{String,Vector{Symbol}}[], feed,","trace"),
 ("pending batch carried over","src/roster.jl","    @lock index.lock begin\n        empty!(index.incumbents)\n","    old = plane.harness\n    @lock index.lock begin\n        empty!(index.incumbents)\n","roster"),
 ("step! clears the stop word","src/sim.jl","    _assert_advanceable(sim, :step!)\n    # own keywords","    _assert_advanceable(sim, :step!)\n    @atomic control.stop_issuer = nothing\n    # own keywords","roster"),
 ("no message of its own","src/diagnostics.jl","    d.status === :initialized ?     #","    d.status === :never ?     #","diagnostics"),

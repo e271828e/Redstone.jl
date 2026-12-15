@@ -165,6 +165,13 @@ function trace_recording()
         # it is the clock's frame and the last batch's `frame` is it.
         @test trc.frames == 2 == sim.run.frame
 
+        # A device that stays rostered records into the next run's trace.
+        init!(sim, set(u = (a = 0.0, b = 0.0, c = 0.0)))
+        stage!(handle, "a" => 6.0)
+        step!(sim)
+        @test trace(sim).batches == [TraceBatch(1, 1, Pair{Int,Any}[1 => 6.0])]
+        trc = trace(sim)
+
         # A roster change after the run leaves its trace alone, and the next
         # door builds a list of its own.
         stop!(sim); step!(sim)
@@ -453,6 +460,17 @@ function trace_entry_pass()
         @test cells() == (2.0, 1.0, 3.0)
         last(feed.records).thunk()
         @test cells() == (2.0, 2.0, 3.0)
+
+        # `restore = false` inherits the recording's schemas too, so the trace it
+        # leaves replays under any roster.
+        joined = Simulation(three_root_inputs(); Δt_frame = 1//10)
+        attach!(joined, Pad("d"), Enumerated("a"))
+        init!(joined, set(u = (a = 0.0, b = 0.0, c = 0.0)))
+        replay!(joined, trc; restore = false)
+        @test trace(joined).schemas == continued.schemas && trace(joined).batches == trc.batches
+        twin = replay_target()
+        replay!(twin, trace(joined))
+        @test signal(twin, "", :b) === 1.0 && signal(twin, "", :c) === 3.0
     end
 end
 
@@ -829,11 +847,10 @@ function trace_replay_loop()
         @test continuation.frames == 14 > trc.frames
         @test continuation.batches[1:length(trc.batches)] == trc.batches
         @test same_table(continuation.header.state.table, trc.header.state.table)   # the header inherited
-        # the recording's schema entries stand, this session's appended behind them
+        # the recording's schema entries stand, this run's behind them
         @test continuation.schemas[1:length(trc.schemas)] == trc.schemas
-        # the continuation's own drains write under the appended set, never the
-        # recording's (D-260: the range is local to the recompile, so the batch
-        # index is what names it)
+        # the continuation's own drains index this run's set, behind the
+        # recording's (D-524)
         @test last(continuation.batches).writer > length(trc.schemas)
     end
 

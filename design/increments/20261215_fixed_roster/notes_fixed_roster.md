@@ -39,8 +39,8 @@ patch is `fixed_roster.patch`, against `a807a805`.
 
 ## What the tests pin
 
-`mutants.py` applies each mutant alone to a copy of the worktree. All eight
-went red.
+`mutants.py` applies each mutant alone to a copy of the worktree. All ten
+go red, the last two since the review's fixes.
 
 | mutant | file that goes red |
 |---|---|
@@ -52,6 +52,8 @@ went red.
 | a roster change carries the pending batch over | `roster` |
 | `step!` clears the stop word | `roster` |
 | the refusal in `initialized` has no message of its own | `diagnostics` |
+| a door skips a thunk already compiled | `trace` |
+| `replay!` under `restore = false` drops the inherited schemas | `trace` |
 
 The sequence `checkpoint`, `stop!`, `step!`, `attach!`, `restore!` is a test of
 `test_roster.jl`, bit-identical to the run without it.
@@ -74,3 +76,20 @@ Read the patch against D-522, D-524 and D-525, with an open mind on the shape.
 Look for a path from a roster change to a drain with no door between, for a
 thunk that outlives its run, and for a sentence of `docs/`, `src/` or the spec
 that still lets a roster change inside a run. Empty is acceptable.
+
+## The cold review
+
+The review of `df7cd728` passed the gate and kept the shape. Its findings:
+
+- Ctrl-C between the run's install and the thunks' compilation leaves stale
+  thunks. The user ruled on 2026-12-15 that it is not fixed here. It is weighed
+  with an older cut of the same window, in one unordered item of `pending.md`.
+- Two mutants survived the whole suite, the last two rows of the table. Each
+  has a test now.
+- Two sentences of the inbound walkthrough, a comment of `test_trace.jl` and
+  `_open_run!`'s docstring were stale or wrong, and are corrected.
+- `stop!` then `step!` is refused as `ArgumentInvalid` on the last frame the
+  clock can carry, since `step!` checks its frame count first. It takes an
+  origin near 2^50 at `Δt_frame = 1`, and it is accepted.
+
+The gate passed with the fixes, 13462 assertions.
