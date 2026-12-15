@@ -1190,15 +1190,22 @@ function checkpoint(model::Model{T}) where {T}
                   _fingerprint(model))
 end
 
+# Design: §12.6, §14, D-319, D-526.
+"""Throw `ServiceLifecycle` unless `model` is `:consistent`."""
+function _assert_consistent(model::Model, op::Symbol)
+    model_status = @atomic :acquire model.status
+    model_status === :consistent || throw(DiagnosticError(ServiceLifecycle(
+        op = op, status = model_status, legal = [:consistent])))
+    nothing
+end
+
 # Design: §12.6, D-274, D-429.
 """
 Throw unless `model` is `:consistent` with its clock on a frame top, and return
 that frame.
 """
 function _assert_at_rest(model::Model, op::Symbol)
-    model_status = @atomic :acquire model.status
-    model_status === :consistent || throw(DiagnosticError(ServiceLifecycle(
-        op = op, status = model_status, legal = [:consistent])))
+    _assert_consistent(model, op)
     clock = model.exec.clock
     k = _frames_to(model.deployment, clock.t, clock.t₀)
     t_frame = _grid_time(model, k)

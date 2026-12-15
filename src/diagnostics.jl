@@ -1448,8 +1448,8 @@ message(d::ServiceLifecycle) =
     "no frame, change the roster, and open the next run with `init!`, or with `restore!` of " *
     "a checkpoint taken first (§11.3, §12.6)" :
     d.legal == [:consistent] ?
-    "`$(d.op)` on a model whose status is `:$(d.status)` — a model's state is read at " *
-    "`:consistent`, after `init!` or a restore and before any throw (§12.6, D-319)" :
+    "`$(d.op)` on a model whose status is `:$(d.status)` — it takes a `:consistent` model, " *
+    "which `init!` or `restore!` establishes and a throw undoes (§12.6, §14)" :
     "`$(d.op)` is legal in $(_namelist(d.legal)), and this simulation is `$(d.status)` " *
     "(§12.6, §14)"
 

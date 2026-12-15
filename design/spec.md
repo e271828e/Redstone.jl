@@ -11048,6 +11048,14 @@ points, since the model's entry points refuse a direct call on a claimed model
 | clear | `:consistent` | no | initialized |
 | clear | `:consistent` | yes | stopped |
 
+**`frame!` steps only a `:consistent` model** ([D-526][d-526]). At `:built` or
+`:inconsistent` it is refused as `ServiceLifecycle`, before the frame's first
+hook runs and with the model untouched. A frame starts from a settled boundary.
+A model never initialized has none, and neither does one that a throw cut inside
+a frame or an entry point. `init!` or `restore!` establishes one. The rule
+concerns a `Model` stepped on its own, since a simulation's advance already
+requires `initialized`.
+
 **`errored` is terminal** ([D-059][d-059]). Reproduction is trace
 [replay](#g-replay), not resurrection ([§12.7][s12-7], [D-387][d-387]). Replay is the ordinary
 loop re-driven from the trace.
@@ -16080,8 +16088,9 @@ Authoring list above carries it.
     [frame](#g-frame) `k` and settles every [boundary](#g-boundary) in it, the frame top last
     ([§10.5][s10-5], [§13.4][s13-4], [D-445][d-445]). It returns
     `true` when a hook abandoned the frame's remainder ([§13.5][s13-5],
-    [D-317][d-317]). A `k` whose positions on the lattices leave `Int` is
-    refused as `ArgumentInvalid` with reason `:range`. `FrameHooks` is the hooks' type. `frame_top!(hooks) → Bool` runs
+    [D-317][d-317]). At a status other than `:consistent` it is
+    `ServiceLifecycle` ([§12.6][s12-6], [D-526][d-526]). A `k` whose
+    positions on the lattices leave `Int` is refused as `ArgumentInvalid` with reason `:range`. `FrameHooks` is the hooks' type. `frame_top!(hooks) → Bool` runs
     before the frame touches any state. It returns whether it wrote a value
     into the model. A value written raises the stepper's
     [discontinuity notice](#g-discontinuity-notice), and the frame's first
@@ -16791,7 +16800,8 @@ activation):
 - **`ServiceLifecycle`** ([§11.3][s11-3], [§12.7][s12-7], [§14][s14]). Error ·
   service · fail-fast. The operation
   (`attach!`/`detach!`/`init!`/`restore!`/`overlay!`/`trim!`/`checkpoint`/`linearize`,
-  the advances `run!`/`step!`/`replay!`/`live!`, or the readers
+  the advances `run!`/`step!`/`replay!`/`live!`, a model's `frame!`
+  ([D-526][d-526]), or the readers
   `logged`/`series`/`gather`/`signal`/`state`/`modes` on a simulation,
   [D-488][d-488]), the current status, the legal statuses.
 - **`StopRequestInvalid`** ([§13.5][s13-5]). Error · service · collected,
@@ -18963,6 +18973,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-522]: log.md#d-522--fix-the-roster-for-the-life-of-a-run
 [d-524]: log.md#d-524--fix-the-traces-schemas-at-the-door
 [d-525]: log.md#d-525--drop-a-pending-harness-batch-at-a-roster-change
+[d-526]: log.md#d-526--step-only-a-consistent-model
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

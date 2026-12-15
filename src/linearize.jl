@@ -247,9 +247,7 @@ function linearize(model::Model{Float64}, tap_set::Taps; about = nothing,
     # Gated here so the refusal names `linearize`, and `checkpoint` is left the
     # mid-frame one.
     if about === nothing
-        model_status = @atomic :acquire model.status
-        model_status === :consistent || throw(DiagnosticError(ServiceLifecycle(
-            op = :linearize, status = model_status, legal = [:consistent])))
+        _assert_consistent(model, :linearize)
         operating_point = checkpoint(model)
     else
         operating_point = nothing

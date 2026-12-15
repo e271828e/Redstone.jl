@@ -474,6 +474,39 @@ function failures_runtime()
         refused_then_restored(hooked, before)
     end
 
+    @testset "`frame!` refuses a model that is not :consistent, before its top hook (§12.6, D-526)" begin
+        function refused(model, k, status)
+            t, x = model.exec.clock.t, copy(model.exec.xbuf)
+            # `ThrowingTop` would arrive as a `StepError`, so its hook never ran
+            d = carried(@test_throws DiagnosticError{ServiceLifecycle} frame!(model, k, ThrowingTop()))
+            @test d.op === :frame! && d.status === status && d.legal == [:consistent]
+            @test model.status === status && model.exec.clock.t == t && model.exec.xbuf == x
+        end
+        calm = set(u = (in = false,))
+        model = Model(fed(Interrupter(), "arm"); Δt_frame = 1//10)
+        refused(model, 1, :built)                       # never initialized
+        # `init!` lets its hook's throw through bare
+        @test failure(() -> init!(model, calm; hooks = InterruptingSettle())) isa InterruptException
+        refused(model, 1, :built)                       # a door that threw
+
+        # A cut frame whose clock already stands on the next frame's start, and
+        # the two ways back.
+        init!(model, calm)
+        frame!(model, 1)
+        before = checkpoint(model)
+        @test failure(() -> frame!(model, 2, InterruptingSettle())) isa StepError
+        @test model.exec.clock.t == 0.2
+        refused(model, 3, :inconsistent)
+        restore!(model, before)
+        frame!(model, 2)
+        @test model.status === :consistent && model.exec.clock.t == 0.2
+        @test failure(() -> frame!(model, 3, InterruptingSettle())) isa StepError
+        refused(model, 4, :inconsistent)
+        init!(model, calm)
+        frame!(model, 1)
+        @test model.status === :consistent && model.exec.clock.t == 0.1
+    end
+
     @testset "a restore an interrupt cuts returns the model to :built under host :restore (§12.6, §13.4)" begin
         model = Model(fed(Interrupter(), "arm"); Δt_frame = 1//10)
         init!(model, set(u = (in = false,)))

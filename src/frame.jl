@@ -4,7 +4,7 @@
 # stepper seam begins in `stepper.jl`, and the boundary in `model.jl`.
 
 # Design: §10.3, §10.4, §10.5, §13.4, §13.5, D-261, D-268, D-317, D-444, D-445,
-# D-447, D-449, D-450, D-455, D-456.
+# D-447, D-449, D-450, D-455, D-456, D-526.
 """
     frame!(model::Model, k::Int, hooks::FrameHooks = NoHooks()) -> Bool
 
@@ -33,6 +33,10 @@ boundary, where the [stores](@ref g-store) are, and the frame top is never
 reached. See [`FrameHooks`](@ref) for the hooks, and [`NoHooks`](@ref) for a
 model stepped on its own.
 
+A model that is not `:consistent` is refused as `ServiceLifecycle` before
+`frame_top!(hooks)` runs. [`init!`](@ref) or [`restore!`](@ref) makes it
+`:consistent`, and a throw inside a frame or a door undoes that.
+
 A model claimed by a [`Simulation`](@ref) is refused as `ArgumentInvalid`, and
 so is a `k` past the last frame the run may take. That is the last frame whose
 positions the deployment's lattices index in an `Int` and whose clocks the
@@ -42,9 +46,9 @@ Its `boundary` is `k - 1`, the boundary the frame started from.
 """
 frame!(model::Model, k::Int, hooks::FrameHooks = NoHooks()) = run_frame!(model, k, hooks, false)
 
-# Design: §10.3, §13.4, D-447, D-452.
+# Design: §10.3, §12.6, §13.4, D-447, D-452, D-526.
 # Only the loop that runs the frames can pass `continued`, and `frame!` never
-# does. The gate and the index bound run before `_hosted`, so their refusals
+# does. The two gates and the index bound run before `_hosted`, so their refusals
 # arrive bare and never as a `StepError` that marks the model `:inconsistent`.
 """
 Run frame `k` as `frame!` does, where `continued` says that nothing wrote the
@@ -52,6 +56,7 @@ model since the last frame's top boundary.
 """
 function run_frame!(model::Model, k::Int, hooks::FrameHooks, continued::Bool)
     _claimed_gate(model, hooks, :frame!)
+    _assert_consistent(model, :frame!)
     last_frame = _last_frame(model)
     k ≤ last_frame ||
         throw(DiagnosticError(ArgumentInvalid(call = :frame!, reason = :range, argument = :k,
