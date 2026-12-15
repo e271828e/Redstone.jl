@@ -82,7 +82,8 @@ that still lets a roster change inside a run. Empty is acceptable.
 The review of `df7cd728` passed the gate and kept the shape. Its findings:
 
 - Ctrl-C between the run's install and the thunks' compilation leaves stale
-  thunks. The user ruled on 2026-12-15 that it is not fixed here. It is weighed
+  thunks. It did harm before this increment too, and does more since. The user
+  ruled on 2026-12-15 that it is not fixed here. It is weighed
   with an older cut of the same window, in one unordered item of `pending.md`.
 - Two mutants survived the whole suite, the last two rows of the table. Each
   has a test now.
@@ -93,3 +94,6 @@ The review of `df7cd728` passed the gate and kept the shape. Its findings:
   origin near 2^50 at `Δt_frame = 1`, and it is accepted.
 
 The gate passed with the fixes, 13462 assertions.
+
+The reviewer checked `03fceff7` and found nothing against a push. The entry of
+`pending.md` was corrected on its reading.

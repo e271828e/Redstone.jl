@@ -151,14 +151,17 @@ breaking user code, and each may benefit from user feedback first.
   `_inputs_spelling` in `src/declare.jl` (§13.2).
 - **A door cut by Ctrl-C before the model's first write** (§12.4, §12.6,
   §13.4, D-223, D-441). A door installs the new run, compiles its drain
-  thunks, and only then does the model write `built`. An interrupt in between
-  leaves the simulation `initialized` with a run that never opened, so `step!`
-  and `run!` are admitted. Two cuts differ in what follows.
-  - Before the thunks are compiled, they are the last run's. After an
-    `attach!` the next `step!` throws `InternalInvariant` and ends `errored`.
-    After a `detach!` it runs and loses the staged harness writes in silence.
-    This cut does harm since 2026-12-15, when a roster change stopped
-    compiling the thunks (D-524).
+  thunks, and only then does the model write `built`. An interrupt in between,
+  in a door called from `initialized` or `stopped`, leaves the simulation
+  `initialized` with a run that never opened, so `step!` and `run!` are
+  admitted. From `built` it stays `built`, and does no harm. Two cuts differ in
+  what follows.
+  - Before the thunks are compiled, they are the last run's, so the next
+    frames apply their batches and record them in that run's trace. Since a
+    roster change stopped compiling the thunks (D-524), two cases are worse.
+    After an `attach!` the next `step!` throws `InternalInvariant` and ends
+    `errored`. After a `detach!` it runs and loses the staged harness writes
+    in silence.
   - After them, the clock and the stores are still the old run's under the
     new run's counters. A cut `init!` or `overlay!` leaves a trace with no
     header, and `trace(sim)` throws a `MethodError`. A cut `restore!` steps on,

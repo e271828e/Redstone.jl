@@ -1,17 +1,41 @@
-# The same window without a signal race: `_compile_drains!` raises where an interrupt would.
-# Run with `--project=<tree>/test` and the tree's absolute path as the argument.
-include(joinpath(ARGS[1], "test", "repl.jl"))
-using Redstone: set
-two_root_inputs() = Group((s = Sum(),); input_wires = ("a" => "s/a", "b" => "s/b"), output_wires = ("s/e" => "e",))
-u0 = set(u = (a = 0.0, b = 0.0))
-name = isdefined(Redstone, :_compile_drains!) ? :_compile_drains! : :_install_writers!
-s = Simulation(two_root_inputs(); Δt_frame = 1//10)
-init!(s, u0); step!(s); stop!(s); step!(s)
-d = Pad("d"); s = Simulation(two_root_inputs(); Δt_frame = 1//10); attach!(s, d, Enumerated("a")); init!(s, u0); step!(s); stop!(s); step!(s); detach!(s, d)
-name === :_compile_drains! ? (@eval Redstone _compile_drains!(plane, table, trc, inherited_count::Int) = throw(InterruptException())) :
-    (@eval Redstone _install_writers!(plane, table, trc) = throw(InterruptException()))
-try; init!(s, u0); catch e; println("door: ", typeof(e)); end
-println(lifecycle(s))
-stage!(s, "b" => 7.0, "a" => 5.0)
-try; Base.invokelatest(step!, s); println("ran a=", signal(s,"",:a), " b=", signal(s,"",:b)); catch e; println(sprint(showerror,e)[1:200]); end
-println(lifecycle(s))
+# `init!` cut between the run's install and the drain thunks' compilation:
+# `_compile_drains!` raises where an interrupt would. Run with
+# `--project=<tree>/test` and the tree's absolute path as the argument.
+include(joinpath(ARGS[1], "test", "RedstoneTests.jl"))
+@eval RedstoneTests begin
+    const CUT = Ref(false)
+    function probe()
+        condition = set(u = (a = 0.0, b = 0.0))
+        for change in (:none, :attach!, :detach!)
+            sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+            dev = Pad("d")
+            change === :detach! && attach!(sim, dev, Enumerated("a"))
+            init!(sim, condition); step!(sim); stop!(sim); step!(sim)
+            previous = sim.run.trace
+            change === :attach! && attach!(sim, dev, Enumerated("a"))
+            change === :detach! && detach!(sim, dev)
+            CUT[] = true
+            try init!(sim, condition) catch end
+            CUT[] = false
+            print(change, ": ", lifecycle(sim))
+            stage!(sim, "b" => 7.0)
+            try
+                step!(sim)
+                println(", b = ", signal(sim, "", :b), ", batches in the previous run's trace ",
+                        length(previous.batches), " and in the new one's ", length(sim.run.trace.batches))
+            catch err
+                println(", ", first(sprint(showerror, err), 90), ", then ", lifecycle(sim))
+            end
+        end
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        CUT[] = true
+        try init!(sim, condition) catch end
+        CUT[] = false
+        println("a first init!: ", lifecycle(sim))
+    end
+end
+@eval RedstoneTests.Redstone function _compile_drains!(plane::DataPlane, table, trc, inherited_count::Int)
+    $(RedstoneTests.CUT)[] && throw(InterruptException())
+    invoke(_compile_drains!, Tuple{Any,Any,Any,Int}, plane, table, trc, inherited_count)
+end
+Base.invokelatest(RedstoneTests.probe)
