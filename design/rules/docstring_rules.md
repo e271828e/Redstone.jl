@@ -213,7 +213,8 @@ closed(run::Run) = run.termination !== nothing
     `is_input` are of the first kind, `pause!`, `pace!` and
     `wait_next_snapshot` of the second.
 38. **A family takes one example, on one member, and the others link to it.**
-    `get_state` holds the selectors'. The functions a component author extends
+    `get_state` holds the selectors', and `input_passthrough` holds
+    `output_passthrough`'s. The functions a component author extends
     are one family, and their example is a complete tiny component on
     `AbstractComponent`, the one type that takes a block without a
     constructor. The device contract's follows on `AbstractDevice` only if its
