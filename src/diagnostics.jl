@@ -125,7 +125,6 @@ function Base.showerror(io::IO, carrier::DiagnosticError{Vector{Diagnostic}})
 end
 
 # Design: §13.2, D-214.
-# Not `logged`, which is `logged(sim)`, the retained-snapshot accessor (§11.4).
 """
 The kind-name-leading line the carrier prints, for a warning that is logged and
 never thrown.

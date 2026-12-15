@@ -91,10 +91,10 @@ function diagnostics_channel()
         @test !any(occursin("DeviceCrash", rendered) for rendered in msgs)
         @test accounted(sim, logs, "device 1 (Parser)", :malformed, "MalformedDatum")
         # The author's cause survives wherever the record landed: in some logged
-        # snapshot's recent, or in the sweep's presentation.
+        # status's recent, or in the sweep's presentation.
         survived = any(d isa MalformedDatum && occursin("unparseable", string(d.cause))
-                       for snapshot in logged(sim)
-                       for d in writer_status(snapshot, "device 1 (Parser)").recent)
+                       for status in status_series(sim).status
+                       for d in writer_status(status, "device 1 (Parser)").recent)
         @test survived ⊻ any(occursin("unparseable", rendered) for rendered in msgs)
         # The stream's good datums survived — newest wins within the staged batch —
         # applied by a drain the stop did not beat, or still pending in the cell:
@@ -149,18 +149,18 @@ function diagnostics_channel()
         @test !stale(writer_status(latest(sim), "harness"))
         report!(handle, MalformedDatum("one"))       # pending before the run: folded at frame 1's top
         run!(sim; t_end = 0.5)
-        snapshots = logged(sim)                      # boundary zero, then frames 1..5
-        writer(s) = writer_status(s, "device 1 (Pad)")
+        statuses = status_series(sim).status         # boundary zero, then frames 1..5
+        writer(status) = writer_status(status, "device 1 (Pad)")
         # Exactly one snapshot carries the occurrence in `recent` — the first
         # published after the fold — while `totals` is monotone from there on:
         # a 60 Hz reader sees it once, an occasional sampler still reads the
         # complete account, and log decimation loses *which* boundary, never
         # *how many* (§11.8).
-        @test [length(writer(snapshot).recent) for snapshot in snapshots] ==
+        @test [length(writer(status).recent) for status in statuses] ==
               [0, 1, 0, 0, 0, 0]
-        @test [writer(snapshot).totals.malformed for snapshot in snapshots] ==
+        @test [writer(status).totals.malformed for status in statuses] ==
               [0, 1, 1, 1, 1, 1]
-        @test only(writer(snapshots[2]).recent).cause == "one"
+        @test only(writer(statuses[2]).recent).cause == "one"
     end
 
     @testset "liveness: heartbeat and task_state ride the device's record (§11.8, §12.2, §12.4)" begin
@@ -213,7 +213,7 @@ function diagnostics_channel()
         run!(sim; t_end = 0.5)                       # the same run goes on
         @test writer_status(latest(sim), "device 1 (Pad)").totals.malformed == 1
         # Monotone across the run's log (§11.8).
-        @test issorted([writer_status(snapshot, "device 1 (Pad)").totals.malformed for snapshot in logged(sim)])
+        @test issorted([writer_status(status, "device 1 (Pad)").totals.malformed for status in status_series(sim).status])
     end
 
     @testset "the run's-end sweep presents what the ring refused as a count (§11.8, §12.4)" begin

@@ -377,9 +377,9 @@ function test_roster()
         @test lifecycle(sim) === :stopped
         @test termination(sim).source isa ControlRequestedStop
         @test :shutdown in emptier.log
-        @test length(logged(sim)) > 1
-        @test all([w.who for w in snapshot.status.writers] == [rostered; "harness"; "loop"]
-                  for snapshot in logged(sim))
+        @test length(series(sim, reads()).t) > 1
+        @test all([w.who for w in status.writers] == [rostered; "harness"; "loop"]
+                  for status in status_series(sim).status)
         @test writer_status(latest(sim), rostered[1]).totals.malformed == 1   # drained
     end
 

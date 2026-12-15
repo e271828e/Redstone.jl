@@ -4,6 +4,18 @@
 # publications: the switch, the stride, the bound with its progressive
 # re-decimation, and the two unconditional endpoints outside it.
 
+# The snapshots a run publishes from its boundary zero over `frames` frames,
+# taken off `latest` one step at a time: the oracle the log's columns are
+# checked against, for a run with no boundary inside a frame.
+function published!(sim, frames)
+    snapshots = [latest(sim)]
+    for _ in 1:frames
+        step!(sim; frames = 1)
+        push!(snapshots, latest(sim))
+    end
+    snapshots
+end
+
 function test_log()
     @testset "every boundary publishes: t* included, boundary-consistent (§11.2, §10.6)" begin
         model = Group((; src = Sawtooth(1.0), s = Stamper(0.315));
@@ -11,34 +23,35 @@ function test_log()
         sim = Simulation(model; Δt_frame = 1//10)
         init!(sim)
         run!(sim; t_end = 0.5)
-        snapshots = logged(sim)
+        history = series(sim, reads(armed = get_output("s", :armed)))
         t★ = modes(sim, "s").t_fired
-        i = findfirst(snapshot -> snapshot.t == t★,
-                       snapshots)   # bitwise: a snapshot published at t* itself
+        i = findfirst(==(t★), history.t)   # bitwise: a boundary published at t* itself
         @test i !== nothing
-        @test length(snapshots) == 7               # boundary zero + 5 frame tops + one t*
-        @test [snapshot.frame for snapshot in snapshots] == [0, 1, 2, 3, 4, 4, 5]   # t* shares its frame's ordinal
-        # The t* snapshot is the settled boundary's: the re-sweep after the firing
+        @test length(history.t) == 7               # boundary zero + 5 frame tops + one t*
+        @test history.frame == [0, 1, 2, 3, 4, 4, 5]   # t* shares its frame's ordinal
+        # The t* boundary is the settled one: the re-sweep after the firing
         # is what it captures, so `armed` has already dropped — while the boundary
         # before it still shows the armed value. Boundary-consistency at t*.
-        @test signal(snapshots[i], "s", :armed) === false
-        @test signal(snapshots[i-1], "s", :armed) === true
-        ts = [snapshot.t for snapshot in snapshots]
-        @test issorted(ts) && allunique(ts)    # t never decreases, t* strictly inside
+        @test history.armed[i] === false
+        @test history.armed[i-1] === true
+        @test issorted(history.t) && allunique(history.t)    # t never decreases, t* strictly inside
     end
 
-    @testset "the log is the publications themselves: full density, zero copies (§11.2)" begin
+    @testset "the log holds every boundary at full density, the latest last (§11.2)" begin
         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
         init!(sim, set(u = (in = 1.0,)))
         step!(sim; t_plus = 1.0)
-        snapshots = logged(sim)
-        @test [snapshot.frame for snapshot in snapshots] == collect(0:10)      # boundary zero + every frame top
-        @test snapshots[end] === latest(sim)                     # the same object publication handed out
-        ys = [signal(snapshot, "c", :y) for snapshot in snapshots]
+        cells = logged_cells(sim)
+        @test cells.frame == collect(0:10)                   # boundary zero + every frame top
+        # the terminal endpoint is the latest publication, stamps and every cell
+        @test (cells.t[end], cells.frame[end], cells.boundary[end]) ===
+              (latest(sim).t, latest(sim).frame, latest(sim).boundary)
+        @test cells_at(cells, length(cells.t)) == gather(latest(sim), every_cell(sim))
+        ys = series(sim, reads(y = get_output("c", :y))).y
         @test issorted(ys) && allunique(ys)                  # the step response, one value per boundary
         @test ys[end] === signal(sim, "c", :y)        # the terminal endpoint is the live boundary
         step!(sim; t_plus = 1.0)
-        @test length(logged(sim)) == 21                      # the session accumulates: one trajectory, one log
+        @test length(series(sim, reads()).t) == 21           # the session accumulates: one trajectory, one log
     end
 
     @testset "the log allocates nothing beyond publication (§9.8, §11.2)" begin
@@ -58,34 +71,21 @@ function test_log()
         @test logged_bytes == unlogged_bytes
     end
 
-    @testset "logged is typed by the run's snapshot type, empty or not (§11.2)" begin
-        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
-        unpublished = eltype(logged(sim))                    # before the first `init!`
-        init!(sim, set(u = (in = 0.0,)))
-        run!(sim; t_end = 0.5)
-        @test eltype(logged(sim)) === typeof(latest(sim))
-        @test unpublished === typeof(latest(sim))
-        init!(sim, set(u = (in = 0.0,)); log = false)
-        run!(sim; t_end = 0.5)
-        @test isempty(logged(sim)) && eltype(logged(sim)) === typeof(latest(sim))
-    end
-
     @testset "log_every thins retention, never publication (§11.2)" begin
         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
         init!(sim, set(u = (in = 0.0,)); log_every = 3)
         step!(sim; frames = 1)
         @test latest(sim).frame == 1                         # published to live readers…
-        @test [snapshot.frame for snapshot in logged(sim)] == [0, 1]       # …not retained: `last` alone holds it
+        @test series(sim, reads()).frame == [0, 1]           # …not retained: `last` alone holds it
         step!(sim; t_plus = 0.9)
-        @test [snapshot.frame for snapshot in logged(sim)] == [0, 3, 6, 9, 10]
+        @test series(sim, reads()).frame == [0, 3, 6, 9, 10]
     end
 
     @testset "the endpoints are unconditional and outside the bound (§11.2)" begin
         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
         init!(sim, set(u = (in = 0.0,)); log_every = 4, log_max = 2)
         run!(sim; t_end = 4.0)
-        snapshots = logged(sim)
-        @test [snapshot.frame for snapshot in snapshots] ==
+        @test series(sim, reads()).frame ==
               [0, 16, 32, 40]    # two generations in
         @test sim.run.log.live == 2                              # the bound counts the middle alone
     end
@@ -97,10 +97,9 @@ function test_log()
         for k in 1:128                                       # one frame at a time: every
             step!(sim; frames = 1)                           # intermediate state is checked
             ok_bound &= sim.run.log.live ≤ 8
-            snapshots = logged(sim)
-            ok_ends &= snapshots[1].frame == 0 && snapshots[end].frame == k
-            ts = [snapshot.t for snapshot in snapshots]
-            ok_sorted &= issorted(ts) && allunique(ts)
+            stamps = series(sim, reads())
+            ok_ends &= stamps.frame[1] == 0 && stamps.frame[end] == k
+            ok_sorted &= issorted(stamps.t) && allunique(stamps.t)
         end
         @test ok_bound && ok_ends && ok_sorted
         # 128 = 16·8 boundaries, four generations in: the middle sits at exactly
@@ -108,13 +107,13 @@ function test_log()
         # and the retained final boundary dedups against the terminal endpoint.
         @test sim.run.log.stride == 16
         @test [snapshot.frame for snapshot in sim.run.log.snaps] == collect(16:16:128)
-        @test length(logged(sim)) == 9
+        @test length(series(sim, reads()).t) == 9
 
         # The effective stride composes with the authored one: log_every · 2^k.
         sim2 = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
         init!(sim2, set(u = (in = 0.0,)); log_every = 2, log_max = 4)
         run!(sim2; t_end = 4.0)
-        @test [snapshot.frame for snapshot in logged(sim2)] == [0, 8, 16, 24, 32, 40]
+        @test series(sim2, reads()).frame == [0, 8, 16, 24, 32, 40]
         @test sim2.run.log.stride == 16                          # 2 · 2³
     end
 
@@ -122,7 +121,7 @@ function test_log()
         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
         init!(sim, set(u = (in = 0.0,)); log = false)
         run!(sim; t_end = 0.5)
-        @test isempty(logged(sim))
+        @test isempty(series(sim, reads()).t) && isempty(status_series(sim).t)
         @test latest(sim).frame == 5
     end
 
@@ -149,9 +148,9 @@ function test_log()
         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
         init!(sim, set(u = (in = 0.0,)))
         run!(sim; t_end = 1.0)
-        @test length(logged(sim)) == 11
+        @test length(series(sim, reads()).t) == 11
         init!(sim, set(u = (in = 0.0,)))
-        @test [snapshot.frame for snapshot in logged(sim)] ==
+        @test series(sim, reads()).frame ==
               [0]          # the new boundary zero, alone
     end
 
@@ -163,10 +162,10 @@ function test_log()
         restore!(restored, checkpoint(sim); log_every = 3)
         step!(restored; frames = 9)
         # the first endpoint re-publishes boundary 4, and every third past it is kept
-        @test [snapshot.boundary for snapshot in logged(restored)] == [4, 7, 10, 13]
+        @test series(restored, reads()).boundary == [4, 7, 10, 13]
     end
 
-    @testset "logged is a stopped-sim read behind the §11.3 gate" begin
+    @testset "status_series is a stopped-sim read behind the §11.3 gate" begin
         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//100000)
         attach!(sim, TailProbe(), NoClaim())   # a rostered device makes the loop yield every
                                                # frame (§12.2), so the spin gets its turn on one thread
@@ -177,13 +176,28 @@ function test_log()
         while latest(sim).frame == 0 && !istaskdone(task)   # a missed start fails below, never hangs
             yield()
         end
-        err = try logged(sim) catch err; err end
+        err = try status_series(sim) catch err; err end
         stop!(sim)
         wait(task)
         @test err isa DiagnosticError && diagnostic(err) isa ServiceLifecycle
         # the readers' gate refuses `:running` alone, post-mortem reads included (§13.6)
+        @test diagnostic(err).op === :status_series
         @test diagnostic(err).legal == [:built, :initialized, :stopped, :errored]
-        @test length(logged(sim)) ≥ 2                        # the gate lifts with the run
+        @test length(status_series(sim).t) ≥ 2               # the gate lifts with the run
+    end
+
+    @testset "status_series stamps the boundaries series stamps, the latest status last (§11.2, §11.8)" begin
+        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        init!(sim, set(u = (in = 0.0,)); log_every = 3, log_max = 2)
+        run!(sim; t_end = 2.0)
+        stamps, statuses = series(sim, reads(y = get_output("c", :y))), status_series(sim)
+        @test statuses.t == stamps.t && statuses.frame == stamps.frame
+        @test statuses.boundary == stamps.boundary
+        @test length(statuses.status) == length(stamps.t) && stamps.frame[[1, end]] == [0, 20]
+        # The terminal status carries the run's final counters, field by field.
+        fields(status) = ([(w.who, w.recent, w.suppressed, w.totals, w.heartbeat, w.task_state)
+                           for w in status.writers], status.pacer)
+        @test fields(statuses.status[end]) == fields(latest(sim).status)
     end
 
     @testset "the retention keywords are validated with their siblings (§11.2)" begin
@@ -203,7 +217,7 @@ function test_log()
         init!(sim, authored; log_max = Inf)                         # the explicit opt-out
         @test length(sim.run.log.snaps.ref.mem) < 1024              # no bound, no hint
         run!(sim; t_end = 1.0)
-        @test length(logged(sim)) == 11
+        @test length(series(sim, reads()).t) == 11
         # A finite bound hints the middle's capacity at `init!` (§9.8, §11.2).
         init!(sim, authored; log_max = 4096)
         @test isempty(sim.run.log.snaps)
@@ -215,42 +229,41 @@ function test_log()
     @testset "columns are the comprehension's values, typed by the leaf (§11.2, D-407)" begin
         sim = Simulation(fed(VectorPlant(), "u"); Δt_frame = 1//10)
         init!(sim, set(u = (in = 1.0,)))
-        run!(sim; t_end = 1.0)
-        snapshots = logged(sim)
+        snapshots = published!(sim, 10)
         columns = series(sim, reads(q = get_output("c", :q), power = get_output("c", :power))).columns
         @test columns.q == [signal(snapshot, "c", :q) for snapshot in snapshots]
         @test columns.power == [signal(snapshot, "c", :power) for snapshot in snapshots]
         @test allunique(columns.power)                       # the stage-2 port moves with the state
         @test typeof(columns.q) === Vector{SVector{2,Float64}}
         @test typeof(columns.power) === Vector{Float64}
-        # The stamps are the snapshots' own, read on a run whose t* boundary
+        @test series(sim, reads()).t == [snapshot.t for snapshot in snapshots]
+        @test series(sim, reads()).boundary == [snapshot.boundary for snapshot in snapshots]
+        # The stamps are the boundaries' own, read on a run whose t* boundary
         # shares its frame's ordinal, so the frame and boundary columns differ.
         stamped = Simulation(Group((; src = Sawtooth(1.0), s = Stamper(0.315));
                                    local_wires = ("src/q" => "s/sig",)); Δt_frame = 1//10)
         init!(stamped)
         run!(stamped; t_end = 0.5)
-        snapshots = logged(stamped)
+        t★ = modes(stamped, "s").t_fired
         stamped_series = series(stamped, reads(armed = get_output("s", :armed)))
-        @test stamped_series.t == [snapshot.t for snapshot in snapshots]
+        @test stamped_series.t == [0.0, 0.1, 0.2, 0.3, t★, 0.4, 0.5]
         @test stamped_series.frame == [0, 1, 2, 3, 4, 4, 5]
-        @test stamped_series.boundary == [snapshot.boundary for snapshot in snapshots] == 0:6
-        @test stamped_series.columns.armed == [signal(snapshot, "s", :armed) for snapshot in snapshots]
+        @test stamped_series.boundary == 0:6
+        @test stamped_series.columns.armed == [true, true, true, true, false, false, false]
         @test typeof(stamped_series.columns.armed) === Vector{Bool}
     end
 
     @testset "a leaf step reads one component (§14.4, D-276, D-407)" begin
         sim = Simulation(fed(VectorPlant(), "u"); Δt_frame = 1//10)
         init!(sim, set(u = (in = 1.0,)))
-        run!(sim; t_end = 1.0)
-        qs = [signal(snapshot, "c", :q) for snapshot in logged(sim)]
+        qs = [signal(snapshot, "c", :q) for snapshot in published!(sim, 10)]
         columns = series(sim, reads(q2 = get_output("c", "q[2]"))).columns
         @test columns.q2 == getindex.(qs, 2)
         @test typeof(columns.q2) === Vector{Float64}
         # A `.name` step and a two-index step on a struct port.
         posed = Simulation(pose_model(); Δt_frame = 1//10)
         init!(posed)
-        run!(posed; t_end = 0.5)
-        poses = [signal(snapshot, "c", :pose) for snapshot in logged(posed)]
+        poses = [signal(snapshot, "c", :pose) for snapshot in published!(posed, 5)]
         columns = series(posed, reads(v = get_output("c", "pose.v"), m12 = get_output("c", "pose.m[1,2]"))).columns
         @test columns.v == getfield.(poses, :v)
         @test typeof(columns.v) === Vector{SVector{3,Float64}}
@@ -304,11 +317,11 @@ function test_log()
     @testset "a mount reads what its root-authored twin reads (§14.9, D-277)" begin
         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
         init!(sim, set(u = (in = 1.0,)))
-        run!(sim; t_end = 1.0)
+        ys = [signal(snapshot, "c", :y) for snapshot in published!(sim, 10)]
         mounted = series(sim, at("c", reads(h = get_output("", :y), p = get_output("", :power)))).columns
         rooted = series(sim, reads(h = get_output("c", :y), p = get_output("c", :power))).columns
         @test mounted == rooted
-        @test mounted.h == [signal(snapshot, "c", :y) for snapshot in logged(sim)]
+        @test mounted.h == ys
     end
 
     @testset "refusals are the resolver's, collected (§14.4, §13.1, D-406, D-407)" begin
@@ -338,7 +351,7 @@ function test_log()
         init!(sim, set(u = (in = 1.0,)); log_every = 3)
         run!(sim; t_end = 1.0)
         thinned = series(sim, reads(q = get_output("c", :q)))
-        @test length(thinned.t) == length(thinned.columns.q) == length(logged(sim))
+        @test length(thinned.t) == length(thinned.columns.q) == length(status_series(sim).t)
         @test thinned.frame == [0, 3, 6, 9, 10]
     end
 

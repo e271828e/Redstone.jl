@@ -138,10 +138,10 @@ function dataplane_exchange()
         init!(sim, set(u = (u = 1.0,)))
         @test latest(sim).status.pacer === idle          # boundary zero runs no pacer
         step!(sim; frames = 3)                            # nor does step! (D-269)
-        @test all(snapshot.status.pacer === idle for snapshot in logged(sim))
+        @test all(status.pacer === idle for status in status_series(sim).status)
         run!(sim; t_end = 0.06, pace = 100)               # three more frames, paced
-        paced = logged(sim)[end-2:end]
-        @test all(snapshot.status.pacer.pace == 100 for snapshot in paced)
+        paced = status_series(sim).status[end-2:end]
+        @test all(status.pacer.pace == 100 for status in paced)
         @test isbitstype(PacerStatus)                     # the copy is the read
     end
 

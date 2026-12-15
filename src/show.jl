@@ -426,7 +426,7 @@ _lines(status::FrameworkStatus) =
          _indented(mapreduce(_writer_lines, vcat, status.writers; init = String[])),
          ["  " * _pacer_line(status.pacer)])
 
-# --- Simulation, Series, TrimReport, Linearization (§11.2, §14.10, D-476) ---------
+# --- Simulation, Series, StatusSeries, TrimReport, Linearization (§11.2, §14.10, D-476)
 
 _value_label(value) = sprint(show, value; context = :compact => true)
 
@@ -462,10 +462,10 @@ function _termination_line(record::TerminationRecord)
     isempty(record.residue) ? line : line * ", " * _count(length(record.residue), "residue record")
 end
 
-# `logged` refuses a running loop.
+# A running loop owns the log, so the caller skips the line then.
 function _log_line(sim::Simulation)
     sim.run.log.enabled || return "log: off"
-    "log: " * _count(length(logged(sim)), "snapshot")
+    "log: " * _count(length(_retained_snapshots(sim)), "snapshot")
 end
 
 function _devices_line(sim::Simulation)
@@ -497,11 +497,12 @@ function _lines(sim::Simulation)
          _indented(_warning_lines(warnings(sim))))
 end
 
-function _series_counts(log_series::Series)
-    count_label = _count(length(log_series.t), "snapshot")
-    isempty(log_series.t) ? count_label :
-    count_label * ", t = $(first(log_series.t)) to $(last(log_series.t))"
+"""The count of retained boundaries stamped `t`, and the span of `t` they cover."""
+function _series_counts(t::Vector{Float64})
+    count_label = _count(length(t), "snapshot")
+    isempty(t) ? count_label : count_label * ", t = $(first(t)) to $(last(t))"
 end
+_series_counts(log_series::Series) = _series_counts(log_series.t)
 
 Base.show(io::IO, log_series::Series) =
     print(io, "Series(", _series_counts(log_series), "; ", _names_label(keys(log_series.columns)), ")")
@@ -511,6 +512,11 @@ _lines(log_series::Series) =
          isempty(log_series.columns) ? String[] :
          _table("  ", ["column", "eltype"],
                 [[String(label), string(eltype(column))] for (label, column) in pairs(log_series.columns)]))
+
+Base.show(io::IO, statuses::StatusSeries) =
+    print(io, "StatusSeries(", _series_counts(statuses.t), ")")
+
+_lines(statuses::StatusSeries) = ["StatusSeries: " * _series_counts(statuses.t)]
 
 _verdict_label(report::TrimReport) =
     (report.converged ? "converged" : "not converged") * ", " *
@@ -592,7 +598,7 @@ end
 # --- the REPL forms ---------------------------------------------------------------
 
 for Artifact in (Structure, Outputs, Events, Schedule, Build, Deployment, FrameworkStatus,
-                 Simulation, Series, TrimReport, Linearization)
+                 Simulation, Series, StatusSeries, TrimReport, Linearization)
     @eval Base.show(io::IO, ::MIME"text/plain", artifact::$Artifact) =
         join(io, _lines(artifact), "\n")
 end

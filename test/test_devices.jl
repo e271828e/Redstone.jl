@@ -270,9 +270,9 @@ end
 # Wall seconds `run!` takes under the keywords given.
 timed_run!(sim; kw...) = (start = time_ns(); run!(sim; kw...); (time_ns() - start) / 1.0e9)
 
-# The `DebtReanchor`s the loop's own records carried across a run's snapshots.
+# The `DebtReanchor`s the loop's own records carried across a run's retained boundaries.
 loop_reanchors(sim) =
-    [d for snapshot in logged(sim) for d in writer_status(snapshot, "loop").recent
+    [d for status in status_series(sim).status for d in writer_status(status, "loop").recent
      if d isa DebtReanchor]
 
 # One round of the pacing knobs, each read back after its write.
@@ -341,7 +341,7 @@ function test_devices()
         run!(sim; t_end = 0.5)
         @test latest(sim).boundary == 5
         @test latest(sim).t ≈ 0.5
-        @test logged(sim)[1].boundary == 0
+        @test series(sim, reads()).boundary[1] == 0
 
         # A second trajectory restarts the ordinal at boundary zero (D-230); the
         # §12.3 wait counter keeps counting across it, never re-armed.
@@ -349,7 +349,7 @@ function test_devices()
         @test latest(sim).boundary == 0
         run!(sim; t_end = 0.5)
         @test latest(sim).boundary == 5
-        @test logged(sim)[1].boundary == 0
+        @test series(sim, reads()).boundary[1] == 0
         @test sim.control.counter == 12
     end
 
@@ -565,7 +565,7 @@ function test_devices()
         end
         (unpaced, paced) = runs
         @test latest(paced).status.pacer.pace == 5 && latest(paced).status.pacer.waits > 0
-        @test same_trajectory(logged(paced), logged(unpaced))
+        @test same_trajectory(logged_cells(paced), logged_cells(unpaced))
         @test trace(paced).frames == trace(unpaced).frames == 20
         @test trace(paced).batches == trace(unpaced).batches
     end
@@ -587,7 +587,7 @@ function test_devices()
         sim = warm_staller()
         stage!(sim, "in" => 0.06)                # past five 10 ms budgets at pace 1
         run!(sim; t_end = 0.1)
-        @test all(snapshot.status.pacer === PacerStatus(nothing) for snapshot in logged(sim))
+        @test all(status.pacer === PacerStatus(nothing) for status in status_series(sim).status)
         @test latest(sim).status.pacer.pace == Inf
         @test isempty(loop_reanchors(sim))
         @test writer_status(latest(sim), "loop").totals.reanchor == 0
@@ -672,12 +672,12 @@ function test_devices()
         landed = timedwait(() -> latest(sim).status.pacer.pace == Inf, 10.0; pollint = 0.001) === :ok
         stop!(sim)
         wait(task)
-        snapshots = logged(sim)
-        i = findfirst(snapshot -> snapshot.frame > 0 && snapshot.status.pacer.pace == Inf,
-                      snapshots)
-        (before, after) = (snapshots[i-1].status.pacer, snapshots[i].status.pacer)
+        history = status_series(sim)
+        i = findfirst(k -> history.frame[k] > 0 && history.status[k].pacer.pace == Inf,
+                      eachindex(history.frame))
+        (before, after) = (history.status[i-1].pacer, history.status[i].pacer)
         @test started && landed
-        @test snapshots[i].frame == snapshots[i-1].frame + 1 && before.pace == 1
+        @test history.frame[i] == history.frame[i-1] + 1 && before.pace == 1
         @test after.debt == 0
         @test after.reanchors == before.reanchors + 1
         @test after.forgiven == before.forgiven + before.debt   # the cleared debt, counted
@@ -715,10 +715,11 @@ function test_devices()
         advanced = timedwait(() -> latest(sim).frame > before.frame, 10.0; pollint = 0.001) === :ok
         stop!(sim)
         wait(task)
-        after = first(snapshot for snapshot in logged(sim) if snapshot.frame == before.frame + 1)
+        history = status_series(sim)
+        after = history.status[findfirst(==(before.frame + 1), history.frame)]
         @test started && parked && advanced
-        @test after.status.pacer.reanchors == before.status.pacer.reanchors + 1
-        @test after.status.pacer.debt == 0
+        @test after.pacer.reanchors == before.status.pacer.reanchors + 1
+        @test after.pacer.debt == 0
     end
 
     @testset "a stop issued during a wait lands at the next frame top (§12.1, D-269)" begin
@@ -740,7 +741,7 @@ function test_devices()
             init!(sim, set(u = (in = 0.0,)))
             @test timed_run!(sim; t_end = 0.05, pace = 1, margin = seconds) ≥ 4 * 0.01
             @test margin(sim) == seconds
-            logged(sim)
+            logged_cells(sim)
         end
         @test same_trajectory(logs[1], logs[2])
 
@@ -768,7 +769,7 @@ function test_devices()
         pace!(sim, 1.0e-3)                       # a 10 s budget, were step! paced
         @test step!(sim; frames = 3) == 3
         @test pace(sim) == 1.0e-3
-        @test all(snapshot.status.pacer === PacerStatus(nothing) for snapshot in logged(sim))
+        @test all(status.pacer === PacerStatus(nothing) for status in status_series(sim).status)
     end
 
     @testset "the pacing keywords and verbs validate, and every lifecycle state admits the verbs (§12.1, D-269)" begin
@@ -845,7 +846,7 @@ function test_devices()
         # snapshot carries the delta, the terminal status the totals.
         status = writer_status(latest(sim), "device 1 (BadInit)")
         @test status.totals.crash == 1
-        crash = only(writer_status(logged(sim)[2], "device 1 (BadInit)").recent)
+        crash = only(writer_status(status_series(sim).status[2], "device 1 (BadInit)").recent)
         @test crash isa DeviceCrash && crash.cause isa ErrorException &&
               crash.abort === false
         # Dead from boundary zero, with no marking machinery (§12.4): the cell was

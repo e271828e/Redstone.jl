@@ -436,8 +436,8 @@ A [snapshot](@ref g-snapshot) holds the whole signal table at its boundary,
 snapshot is ever written again, so a reader on any task may hold one for as long
 as it likes.
 
-[`latest`](@ref) returns the newest snapshot, [`wait_next_snapshot`](@ref) the
-newest once an unseen one is published and [`logged`](@ref) the retained ones.
+[`latest`](@ref) returns the newest snapshot and [`wait_next_snapshot`](@ref) the
+newest once an unseen one is published.
 Read a root input or an output off a snapshot with `signal(snapshot, path, name)`,
 a method of [`signal`](@ref) addressed exactly as the live table. Evaluate a
 [selector](@ref g-selector), a [read set](@ref g-read-set) or a
@@ -496,7 +496,7 @@ miss as `ReadResolution`, as on the live table.
 
 A snapshot carries no state, only ports. For a signal's live value, see
 `signal(sim, path, name)` and `signal(model, path, name)`, and for snapshots
-themselves, [`latest`](@ref) and [`logged`](@ref).
+themselves, [`latest`](@ref).
 """
 signal(snapshot::Snapshot, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) =
     gather_cell(snapshot.table, signal_addr(snapshot.build, activation(snapshot.build, Float64).layout, path, name))

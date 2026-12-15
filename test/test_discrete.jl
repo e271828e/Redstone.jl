@@ -1132,14 +1132,14 @@ function discrete_deployment()
 
         @test state(twin, "plant").q === state(sim, "plant").q
         @test state(twin, "ctl") === state(sim, "ctl")
-        from_checkpoint = [x for x in logged(sim) if x.boundary ≥ cp.boundary - 1]
-        @test same_trajectory(logged(twin), from_checkpoint)
-        @test [x.boundary for x in logged(twin)] == [x.boundary for x in from_checkpoint]
+        cells = logged_cells(sim)
+        from_checkpoint = retained_part(cells, cells.boundary .≥ cp.boundary - 1)
+        @test same_trajectory(logged_cells(twin), from_checkpoint)
+        @test series(twin, reads()).boundary == from_checkpoint.boundary
         # the held output moves at the controller's own ticks alone: the lattice
         # came with the checkpoint, never re-anchored at the restore
-        snapshots = logged(twin)
-        moves = [later.frame for (earlier, later) in zip(snapshots, snapshots[2:end])
-                 if signal(later, "ctl", :u) != signal(earlier, "ctl", :u)]
+        held = series(twin, reads(u = get_output("ctl", :u)))
+        moves = [held.frame[i] for i in 2:length(held.u) if held.u[i] != held.u[i-1]]
         @test moves == collect(8:4:40)
     end
 
@@ -1188,9 +1188,8 @@ function discrete_deployment()
         overlay!(sim, at("ctl", set(s = (acc = 0.0,))))
         @test signal(sim, "ctl", :u) === held && state(sim, "ctl").acc == 0.0
         @test step!(sim; frames = 34) == 34
-        snapshots = logged(sim)
-        moves = [later.frame for (earlier, later) in zip(snapshots, snapshots[2:end])
-                 if signal(later, "ctl", :u) != signal(earlier, "ctl", :u)]
+        held = series(sim, reads(u = get_output("ctl", :u)))
+        moves = [held.frame[i] for i in 2:length(held.u) if held.u[i] != held.u[i-1]]
         @test moves == collect(8:4:40)
     end
 end

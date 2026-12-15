@@ -126,16 +126,17 @@ function test_adaptive()
         resumed = adaptive_sim()
         restore!(resumed, cp)
         feed!(resumed)
-        from_cp = filter(s -> s.boundary ≥ first(logged(resumed)).boundary, logged(original))
-        @test first(from_cp).t === cp.state.t
-        @test length(from_cp) > 2 * 5 + 1                               # sub-step boundaries
-        @test any(s -> s.t == 27/32, from_cp)                          # a due instant inside a frame
-        @test same_snapshots(logged(resumed), from_cp)
+        cells = logged_cells(original)
+        from_cp = retained_part(cells, cells.boundary .≥ first(series(resumed, reads()).boundary))
+        @test first(from_cp.t) === cp.state.t
+        @test length(from_cp.t) > 2 * 5 + 1                             # sub-step boundaries
+        @test any(==(27/32), from_cp.t)                                # a due instant inside a frame
+        @test same_snapshots(logged_cells(resumed), from_cp)
         @test resumed.model.exec.stepper.attempts == after
         # Its recording, whose header is the checkpoint, replays bit for bit.
         replayed = adaptive_sim()
         replay!(replayed, trace(resumed))
-        @test same_snapshots(logged(replayed), logged(resumed))
+        @test same_snapshots(logged_cells(replayed), logged_cells(resumed))
         @test state(replayed, "plant").q === state(original, "plant").q
     end
 
@@ -153,7 +154,7 @@ function test_adaptive()
                              algorithm = BS3(reltol = 1e6, abstol = 1e6))
             init!(sim, set(u = (ref = r,)))
             run!(sim; t_end = 2.0)
-            @test length(logged(sim)) == 2 / h + 1
+            @test length(series(sim, reads()).t) == 2 / h + 1
             norm(state(sim, "plant").q - exact(2.0))
         end
         errs = [stepped_error(h) for h in (1//10, 1//20, 1//40, 1//80)]
@@ -288,8 +289,8 @@ function test_adaptive()
         @test !any(a -> a[3], attempts)                       # the backend accepted none
         steps = [count(a -> a[1] == t, attempts) for t in unique(a[1] for a in attempts)]
         @test length(steps) == 50 && maximum(steps) == 1 + 1 && all(==(1), steps[2:end])
-        reports = [only(writer_status(s, "loop").recent) for s in logged(sim)
-                   if !isempty(writer_status(s, "loop").recent)]
+        reports = [only(writer_status(status, "loop").recent) for status in status_series(sim).status
+                   if !isempty(writer_status(status, "loop").recent)]
         @test length(reports) == 4                             # frames 1 to 4, folded at the next top
         @test reports[1] == StepFloor(0.0, 0.01, 0.01, 1, :budget)
         @test all(d -> d.reason === :rejected && d.attempts == 1 && d.h_min == 0.01, reports[2:end])
@@ -399,7 +400,7 @@ function test_adaptive()
         init!(again, set(u = (ref = 0.7,)))
         @test trace(again).header.state.stepper === (Inf, 0.0)
         step!(again; frames = 3)
-        @test same_snapshots(logged(again), logged(sim))
+        @test same_snapshots(logged_cells(again), logged_cells(sim))
     end
 
     @testset "the shaping rule: equal division to the next mandatory instant, clamped into [h_min, h_max], the count capped at the floor (§10.2, §10.5, D-460)" begin

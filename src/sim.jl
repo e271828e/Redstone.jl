@@ -163,8 +163,8 @@ It is open from then until its termination record is written, and closed after.
 A call that throws after replacing the run leaves it unopened, and
 [`lifecycle`](@ref) reads `:built`.
 
-The run's contents are read through the simulation. [`logged`](@ref) returns
-the log. [`trace`](@ref) returns a copy of the trace, and [`termination`](@ref)
+The run's contents are read through the simulation. [`series`](@ref) and
+[`status_series`](@ref) read the log. [`trace`](@ref) returns a copy of the trace, and [`termination`](@ref)
 the record of how the run ended. [`mode`](@ref) says whether a recording is
 attached. The two counters are the [frame](@ref g-frame) index and the
 [boundary](@ref g-boundary) ordinal, which [`checkpoint`](@ref) returns beside
@@ -2344,25 +2344,9 @@ methods of [`signal`](@ref), and evaluate a [selector](@ref g-selector) or a
 """
 latest(sim::Simulation) = @atomic :acquire sim.plane.published.latest
 
-# Design: §11.2, §11.3.
-"""
-    logged(sim::Simulation) -> Vector of Snapshot
-
-Return the [log](@ref g-log)'s retained [snapshots](@ref g-snapshot), oldest
-first.
-
-The log keeps the run's first snapshot, a middle thinned to every `log_every`-th
-[boundary](@ref g-boundary) or coarser once `log_max` is reached, and the latest
-published snapshot, each once. The element type is the run's concrete snapshot
-type, the type [`latest`](@ref) returns, whether the vector is empty or not. The
-vector is empty before anything is published, and under `log = false`.
-
-`logged` is refused as `ServiceLifecycle` while the simulation is `running`. A
-reader beside a running loop reads `latest(sim)` instead, and keeps the
-snapshots it needs itself. To gather the log into columns, see [`series`](@ref).
-"""
-function logged(sim::Simulation)
-    assert_stopped(sim, :logged)
+# Design: §11.2.
+"""The log's retained snapshots, oldest first, typed as `latest` is, empty under `log = false`."""
+function _retained_snapshots(sim::Simulation)
     snapshot_log = sim.run.log
     retained = Snapshot{typeof(sim.model.exec.table)}[]
     snapshot_log.first === nothing && return retained
@@ -2381,8 +2365,8 @@ end
 The [log](@ref g-log) gathered into columns, with the
 [snapshots](@ref g-snapshot)' stamps and one typed vector per labeled read.
 
-[`series`](@ref) returns it, gathered over the snapshots that [`logged`](@ref)
-returns, oldest first. A series holds these fields. Each vector in it, every
+[`series`](@ref) returns it, gathered over the log's retained boundaries,
+oldest first. A series holds these fields. Each vector in it, every
 column included, has one entry per snapshot.
 
 - `t`: the snapshots' [boundary](@ref g-boundary) times.
@@ -2423,12 +2407,12 @@ typed column per entry of a [read set](@ref g-read-set).
 
 The read set comes from [`reads`](@ref), or [mounted](@ref g-mounting) under a
 prefix with [`at`](@ref). It resolves against the build, and each entry is
-gathered over the snapshots [`logged`](@ref) returns into a plain vector of the
+gathered over the retained boundaries, oldest first, into a plain vector of the
 entry's type. The returned [`Series`](@ref) holds the snapshots' `t`, `frame`
 and `boundary` beside `columns`, a `NamedTuple` keyed as the read set labels its
 entries. Before anything is published the columns are empty, typed all the same.
 
-`series` is refused as `ServiceLifecycle` while `running`, as `logged` is. A
+`series` is refused as `ServiceLifecycle` while `running`. A
 bare `NamedTuple` of [selectors](@ref g-selector) or a whole
 [tap set](@ref g-taps) in place of a read set is refused as `ReadSetMisuse`,
 and so is a read labeled `t`, `frame`, `boundary` or `columns`, the names of
@@ -2445,7 +2429,7 @@ function series(sim::Simulation, @nospecialize(read_set::Reads))
     end
     assert_stopped(sim, :series)
     reader = _compile_reads(read_set, sim.model.deployment.build, Float64; source = :table)
-    snapshots = logged(sim)
+    snapshots = _retained_snapshots(sim)
     columns = Any[_column(snapshots, entry) for entry in reader.entries]
     Series([s.t for s in snapshots], [s.frame for s in snapshots], [s.boundary for s in snapshots],
            NamedTuple{keys(read_set.selectors)}(Tuple(columns)))
@@ -2462,6 +2446,50 @@ function _column(snapshots::Vector, entry::CellRead)
         column[i] = _read(entry, snapshot.table)
     end
     column
+end
+
+# Design: §11.2, §11.8.
+"""
+    StatusSeries
+
+The [log](@ref g-log)'s [framework status](@ref g-framework-status), one record
+per retained [boundary](@ref g-boundary), beside the boundaries' stamps.
+
+[`status_series`](@ref) returns it, oldest first. A status series holds these
+fields, each a vector with one entry per retained boundary.
+
+- `t`, `frame`, `boundary`: the stamps, as in a [`Series`](@ref).
+- `status`: the `FrameworkStatus` published at the boundary, with one
+  [`WriterStatus`](@ref) per writer in `status.writers` and the pacer's record
+  in `status.pacer`.
+"""
+struct StatusSeries
+    t::Vector{Float64}
+    frame::Vector{Int}
+    boundary::Vector{Int}
+    status::Vector{FrameworkStatus}
+end
+
+# Design: §11.2, §11.3, §11.8.
+"""
+    status_series(sim::Simulation) -> StatusSeries
+
+Return the [framework status](@ref g-framework-status) of each of the
+[log](@ref g-log)'s retained [boundaries](@ref g-boundary), oldest first.
+
+The returned [`StatusSeries`](@ref) holds the stamps that [`series`](@ref)
+returns, beside one status per boundary. The last is the status of the latest
+published boundary, so its `totals` are the run's final counters. Before
+anything is published the vectors are empty.
+
+`status_series` is refused as `ServiceLifecycle` while `running`, as `series`
+is.
+"""
+function status_series(sim::Simulation)
+    assert_stopped(sim, :status_series)
+    snapshots = _retained_snapshots(sim)
+    StatusSeries([s.t for s in snapshots], [s.frame for s in snapshots],
+                 [s.boundary for s in snapshots], [s.status for s in snapshots])
 end
 
 # Design: §11.5, §12.6, §12.7, §13.4, D-029, D-038, D-261, D-274.

@@ -96,7 +96,7 @@ function test_localization()
         ramp = Simulation(Group((; src = Sawtooth(1.0))); Δt_frame = 1//10)
         init!(ramp; t0)
         step!(ramp; frames = 4)
-        q = [signal(snapshot, "src", :q) for snapshot in logged(ramp)]
+        q = series(ramp, reads(q = get_output("src", :q))).q
         top_3, top_4 = Float64(t0 + 3//10), Float64(t0 + 4//10)
         for level in (q[4] + 1e-11, q[5] - 1e-7)
             sim = Simulation(Group((; src = Sawtooth(1.0), s = Stamper(level));
@@ -105,7 +105,7 @@ function test_localization()
             run!(sim; t_end = Float64(t0) + 0.5)
             @test modes(sim, "s").count == 1
             @test top_3 < modes(sim, "s").t_fired ≤ top_4
-            times = [snapshot.t for snapshot in logged(sim)]
+            times = series(sim, reads()).t
             @test allunique(times)
         end
         # A root exactly at the step's end folds into its boundary even where
@@ -117,14 +117,16 @@ function test_localization()
                                 local_wires = ("src/q" => "s/sig",)); Δt_frame = 1//10)
         init!(base; t0)
         run!(base; t_end = Float64(t0) + 0.5)
-        top_3 = only(snapshot for snapshot in logged(base) if snapshot.frame == 3)
+        history = series(base, reads(q = get_output("src", :q)))
+        top_3 = (; t = history.t[only(findall(==(3), history.frame))],
+                 q = history.q[only(findall(==(3), history.frame))])
         @test Float64(-1//10 + 1//100_000) + (top_3.t - Float64(-1//10 + 1//100_000)) < top_3.t
-        sim = Simulation(Group((; src = Sawtooth(1.0), s = Stamper(signal(top_3, "src", :q)));
+        sim = Simulation(Group((; src = Sawtooth(1.0), s = Stamper(top_3.q));
                                local_wires = ("src/q" => "s/sig",)); Δt_frame = 1//10)
         init!(sim; t0)
         run!(sim; t_end = Float64(t0) + 0.5)
         @test modes(sim, "s").t_fired == top_3.t
-        @test length(logged(sim)) == length(logged(base))
+        @test length(series(sim, reads()).t) == length(series(base, reads()).t)
     end
 
     @testset "multiple crossings in one frame: earliest first, re-localized on the remainder" begin

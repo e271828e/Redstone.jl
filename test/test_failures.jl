@@ -975,7 +975,8 @@ function failures_pointer_twin()
         @test lifecycle(sim2) === :initialized
         @test sim2.run.frame == 3                # the halt is at `k`, never at `k · n`
         @test 3 * sim2.model.deployment.Δt_frame / sim2.model.deployment.Δt_base ≈ 1.5   # an off-tick frame top here
-        @test same_trajectory(logged(sim2), [s for s in logged(sim) if s.frame ≤ 3])
+        cells = logged_cells(sim)
+        @test same_trajectory(logged_cells(sim2), retained_part(cells, cells.frame .≤ 3))
 
         # `to_time` counts the same boundaries: 0.3 is boundary 3's own time here,
         # off-tick and three grid steps in, not the base tick three ticks in (D-219).

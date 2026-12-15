@@ -628,7 +628,7 @@ function test_show()
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         report!(handle, MalformedDatum("one"))       # folded at frame 1's top
         run!(sim; t_end = 0.5)
-        first_frame, final = plain(logged(sim)[2].status), plain(latest(sim).status)
+        first_frame, final = plain(status_series(sim).status[2]), plain(latest(sim).status)
         rendered = logline(MalformedDatum("one"))
         @test occursin("\n    MalformedDatum: 1 occurrence\n      $rendered\n", first_frame)
         @test occursin("\n    MalformedDatum: 1 occurrence\n", final) && !occursin(rendered, final)
@@ -732,12 +732,15 @@ function test_show()
               join(["Series: no snapshots", "  column  eltype", "  y       Float64", "  input   Float64"], "\n")
         @test plain(series(sim, reads())) == "Series: no snapshots"          # no columns, no table
         @test compact(series(sim, read_set)) == "Series(no snapshots; y, input)"
+        @test plain(status_series(sim)) == "StatusSeries: no snapshots"
         init!(sim, set(u = (in = 1.0,)))
         run!(sim; t_end = 0.5)
         @test plain(series(sim, read_set)) ==
               join(["Series: 6 snapshots, t = 0.0 to 0.5", "  column  eltype", "  y       Float64",
                     "  input   Float64"], "\n")
         @test compact(series(sim, read_set)) == "Series(6 snapshots, t = 0.0 to 0.5; y, input)"
+        @test plain(status_series(sim)) == "StatusSeries: 6 snapshots, t = 0.0 to 0.5"
+        @test compact(status_series(sim)) == "StatusSeries(6 snapshots, t = 0.0 to 0.5)"
         stamped = Simulation(Group((; src = Sawtooth(1.0), s = Stamper(0.315));
                                    local_wires = ("src/q" => "s/sig",)); Δt_frame = 1//10)
         init!(stamped)

@@ -189,9 +189,9 @@ ModelRequestedStop
 ControlRequestedStop
 LoopError
 StopFlag
-logged
 reads
 series
+status_series
 trace
 replay!
 warnings
@@ -204,6 +204,7 @@ Run
 TerminationRecord
 Trace
 Series
+StatusSeries
 Diagnostic
 ```
 

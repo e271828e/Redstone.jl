@@ -46,6 +46,49 @@ poke!(sim, face, v) =
 same_table(a::SignalTable, b::SignalTable) =
     all(x == y for (x, y) in zip(values(a.blocks), values(b.blocks)))
 
+# A read set of every cell of `sim`'s build, each primitive's output ports and
+# each root input once, labeled by path and name: the whole table, read as a
+# series for the comparisons of two logs.
+function every_cell(sim)
+    build = sim.model.deployment.build
+    labeled = Pair{Symbol,Any}[]
+    for (entry, decl) in zip(build.structure.components, activation(build, Float64).decls),
+        port_name in keys(keyed_outs(decl))
+        push!(labeled, Symbol("out ", entry.path, "/", port_name) => get_output(entry.path, port_name))
+    end
+    for face in build.structure.root_inputs
+        push!(labeled, Symbol("in ", face) => get_input("", face))
+    end
+    Redstone._reads(NamedTuple(labeled))
+end
+
+# The log over every cell.
+logged_cells(sim) = series(sim, every_cell(sim))
+
+# The retained boundaries `keep` selects, a mask or a range, as a series of their own.
+retained_part(cells::Series, keep) =
+    Series(cells.t[keep], cells.frame[keep], cells.boundary[keep], map(c -> c[keep], cells.columns))
+
+# One retained boundary's cells, labeled as `every_cell` labels them, the value
+# `gather(snapshot, every_cell(sim))` returns.
+cells_at(cells::Series, i::Int) = map(c -> c[i], cells.columns)
+
+# The last retained boundary of frame `frame`: a frame with a `t*` boundary
+# publishes more than once under the same ordinal, and the frame's own is last.
+at_frame(cells::Series, frame::Int) = findlast(==(frame), cells.frame)
+
+# Two sessions' logs over every cell, boundary for boundary: the `t` and frame
+# stamps and every cell.
+same_trajectory(candidate::Series, reference::Series) =
+    length(candidate.t) == length(reference.t) && candidate.t == reference.t &&
+    candidate.frame == reference.frame && candidate.columns == reference.columns
+
+# Two logs over every cell, bitwise: the clock by `===`, the frame and the
+# boundary ordinal, and every cell.
+same_snapshots(a::Series, b::Series) =
+    length(a.t) == length(b.t) && all(a.t .=== b.t) && a.frame == b.frame &&
+    a.boundary == b.boundary && a.columns == b.columns
+
 # The structure's component paths in walk order, off its rows.
 paths(structure::Structure) = [entry.path for entry in structure.components]
 
@@ -69,6 +112,8 @@ carried(p::Test.Pass) = diagnostic(p.value)
 # "loop".
 writer_status(snapshot, who::String) =
     only(w for w in snapshot.status.writers if w.who == who)
+writer_status(status::FrameworkStatus, who::String) =
+    only(w for w in status.writers if w.who == who)
 
 # A device-task diagnostic's single account, wherever timing put it (§11.8,
 # §12.4): the reporting task may or may not beat the run's last frame top, so

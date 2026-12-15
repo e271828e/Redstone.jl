@@ -237,7 +237,7 @@ function test_lifecycle()
         placeholder = sim.run
         @test !(@atomic placeholder.opened)
         @test mode(sim) === :live && placeholder.feed === nothing && !closed(placeholder)
-        @test isempty(logged(sim)) && termination(sim) === nothing
+        @test isempty(series(sim, reads()).t) && termination(sim) === nothing
         @test placeholder.trace === nothing
         d = carried(@test_throws DiagnosticError{MissingInit} trace(sim))
         @test d.op === :trace && d.status === :built
@@ -587,7 +587,9 @@ function test_lifecycle()
         @test record.t ≈ 0.315 atol = 1e-6                    # the analytic crossing, not a frame top
         @test record.t == sim.model.exec.clock.t                         # the frame's remainder was abandoned
         @test latest(sim).t === record.t
-        @test logged(sim)[end] === latest(sim)           # the log's terminal endpoint is the t* boundary
+        cells = logged_cells(sim)                        # the log's terminal endpoint is the t* boundary
+        @test cells.t[end] === latest(sim).t && cells.boundary[end] == latest(sim).boundary
+        @test cells_at(cells, length(cells.t)) == gather(latest(sim), every_cell(sim))
     end
 
     @testset "ignore_stop_requests binds per advance, like t_end (§13.5, D-316)" begin
@@ -664,19 +666,18 @@ function test_lifecycle()
         free = Simulation(tick_alarmed(); Δt_frame = 1//10, Δt_base = 1//10)
         init!(free)
         step!(free; frames = 12, ignore_stop_requests = :all)
-        snapshots = logged(free)
-        first_alarm = findfirst(snapshot -> signal(snapshot, "counter", :alarm), snapshots)
-        tick = snapshots[first_alarm]
-        @test tick.frame == 9
-        @test signal(tick, "stop") === STOP_REQUESTED
-        @test signal(snapshots[first_alarm - 1], "stop") === NO_STOP
+        history = series(free, reads(alarm = get_output("counter", :alarm), stop = get_output("stop")))
+        first_alarm = findfirst(history.alarm)
+        @test history.frame[first_alarm] == 9
+        @test history.stop[first_alarm] === STOP_REQUESTED
+        @test history.stop[first_alarm - 1] === NO_STOP
         # Honoured, the run ends at that boundary, not one later.
         sim = Simulation(tick_alarmed(); Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim)
         run!(sim; t_end = 5.0)
         record = termination(sim)
         @test record.source === ModelRequestedStop("stop", :y, "three ticks counted")
-        @test record.t === tick.t && sim.run.frame == 9
+        @test record.t === history.t[first_alarm] && sim.run.frame == 9
     end
 
     @testset "the record carries the terminating advance's policy (§13.5, D-255)" begin
@@ -706,8 +707,8 @@ function test_lifecycle()
         run!(sim)
         @test termination(sim).source === ControlRequestedStop(:code)
         @test writer_status(latest(sim), "loop").totals.unbounded == 1
-        advisory = only(d for snapshot in logged(sim)
-                          for d in writer_status(snapshot, "loop").recent if d isa UnboundedRun)
+        advisory = only(d for status in status_series(sim).status
+                          for d in writer_status(status, "loop").recent if d isa UnboundedRun)
         @test advisory.t_end == Inf && isempty(advisory.ignored)
 
         # A requester honoured bounds the run, though it never holds.
@@ -726,8 +727,8 @@ function test_lifecycle()
         init!(all_ignored)
         run!(all_ignored; ignore_stop_requests = :all)
         @test writer_status(latest(all_ignored), "loop").totals.unbounded == 1
-        advisory = only(d for snapshot in logged(all_ignored)
-                          for d in writer_status(snapshot, "loop").recent if d isa UnboundedRun)
+        advisory = only(d for status in status_series(all_ignored).status
+                          for d in writer_status(status, "loop").recent if d isa UnboundedRun)
         @test advisory.t_end == Inf && advisory.ignored == ["r/stop"]
 
         # A bound of either kind is the advisory's absence.
@@ -769,7 +770,7 @@ function test_lifecycle()
         end
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         run!(sim; t_end = 0.5)
-        records = [writer_status(snapshot, "loop") for snapshot in logged(sim)[2:end]]
+        records = [writer_status(status, "loop") for status in status_series(sim).status[2:end]]
         @test length(records) == 5                   # frames 1..5 after boundary zero
         @test all(record.totals.thread_budget == 1 for record in records)
         @test [length(record.recent) for record in records] == [1, 0, 0, 0, 0]
@@ -848,7 +849,7 @@ function test_lifecycle()
         # The failed boundary published nothing: boundary zero is the promoted
         # final snapshot, and the published record ends at it.
         @test record.t == 0.0 && latest(sim).t == 0.0
-        @test [snapshot.frame for snapshot in logged(sim)] ==
+        @test series(sim, reads()).frame ==
               [0]      # a post-mortem read, admitted (§13.6)
         @test probe.log == [:init, :shutdown]            # the device took the ordinary tail
         # The stores may hold mid-boundary values — retained for inspection,
@@ -943,9 +944,10 @@ function test_lifecycle()
         @test state(twin, "c") === state(sim, "c") && state(twin, "ctl") === state(sim, "ctl")
         @test snap_cells(latest(twin)) == snap_cells(latest(sim))
         # the logged trajectory from 0.3, ordinals included
-        from_checkpoint = [x for x in logged(sim) if x.boundary ≥ cp.boundary - 1]
-        @test same_trajectory(logged(twin), from_checkpoint)
-        @test [x.boundary for x in logged(twin)] == [x.boundary for x in from_checkpoint]
+        cells = logged_cells(sim)
+        from_checkpoint = retained_part(cells, cells.boundary .≥ cp.boundary - 1)
+        @test same_trajectory(logged_cells(twin), from_checkpoint)
+        @test series(twin, reads()).boundary == from_checkpoint.boundary
         @test signal(sim, "ctl", :u) ≈ 4.30 && signal(twin, "ctl", :u) === signal(sim, "ctl", :u)
     end
 
@@ -985,7 +987,7 @@ function test_lifecycle()
         d = only(diagnostics(failure(() -> overlay!(sim, at("ctl", set(s = (nope = 1.0,)))))))
         @test d isa ConditionResolution && d.reason === :undeclared_field
         @test diagnostic(failure(() -> overlay!(sim, (; s = 1)))) isa ConditionNodeMisuse
-        @test lifecycle(sim) === :initialized && length(logged(sim)) == 1
+        @test lifecycle(sim) === :initialized && length(series(sim, reads()).t) == 1
         @test checkpoint(sim).state.s == before.state.s && checkpoint(sim).state.x == before.state.x
 
         # After a `t*` stop the clock sits mid-frame: refused as `checkpoint` is.

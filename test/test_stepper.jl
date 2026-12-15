@@ -263,12 +263,6 @@ function test_stepper()
     test_seam_protocol()
 end
 
-# Two logs snapshot by snapshot: the clock bitwise, the counters, the table
-# buffer by buffer.
-same_snapshots(a, b) =
-    length(a) == length(b) &&
-    all(s.t === r.t && s.frame == r.frame && s.boundary == r.boundary && same_table(s.table, r.table)
-        for (s, r) in zip(a, b))
 
 function test_seam_protocol()
     @testset "a rejected attempt leaves no trace: the retry starts from the step's start, and the run publishes the unrejected one bit for bit (§10.2, §10.3, D-452)" begin
@@ -290,7 +284,7 @@ function test_seam_protocol()
                   stepper.starts[n + 1][2] == stepper.starts[n][2]
                   for n in 3:3:(stepper.attempts - 1))
         @test stepper.lengths == plain.model.exec.stepper.lengths
-        @test same_snapshots(logged(rejecting), logged(plain))
+        @test same_snapshots(logged_cells(rejecting), logged_cells(plain))
         @test state(rejecting, "plant").q === state(plain, "plant").q
         # A model with localized events: the rejections land in whole steps and
         # in the steps shaped from `t*` alike.
@@ -301,7 +295,7 @@ function test_seam_protocol()
             run!(sim; t_end = 0.5)
         end
         @test modes(localized[1], "s").t_fired ≈ 0.315 atol = 1e-6
-        @test same_snapshots(logged(localized[2]), logged(localized[1]))
+        @test same_snapshots(logged_cells(localized[2]), logged_cells(localized[1]))
         # A retry from `t*` never passes the end of its span (D-446, D-460).
         # Over dyadic periods the stamper's `t*` ends step 11, and the span's
         # rest to 3/8 takes two equal steps. Attempt 12, the first of them, is
@@ -314,8 +308,8 @@ function test_seam_protocol()
             run!(sim; t_end = 0.5)
         end
         @test grown.model.exec.stepper.attempts == straight.model.exec.stepper.attempts == 17
-        @test [s.t for s in logged(grown)] == [s.t for s in logged(straight)][[1:12; 14:end]]
-        @test logged(grown)[13].t == 3/8
+        @test series(grown, reads()).t == series(straight, reads()).t[[1:12; 14:end]]
+        @test series(grown, reads()).t[13] == 3/8
     end
 
     @testset "a proposal is clamped to h_max and the span divided equally, a rejection's proposal is the retry's, and a shortened step ends at the clock plus its length (§10.2, §10.5, D-452, D-460)" begin
@@ -369,7 +363,7 @@ function test_seam_protocol()
         stage!(stepped, "ref" => 1.0)
         foreach(_ -> step!(stepped), 1:3)
         @test once.model.exec.stepper.notices == stepped.model.exec.stepper.notices == notices
-        @test same_snapshots(logged(stepped), logged(once))
+        @test same_snapshots(logged_cells(stepped), logged_cells(once))
         # `overlay!` notifies; a restore hands the carried state back and does not.
         cp = checkpoint(once)
         overlay!(once, set(u = (ref = 0.5,)))
@@ -403,8 +397,9 @@ function test_seam_protocol()
         resumed_stepper = resumed.model.exec.stepper
         @test resumed_stepper.attempts == stepper.attempts > attempts_at_cp
         @test resumed_stepper.lengths == stepper.lengths[(accepted_at_cp + 1):end]
-        after = filter(s -> s.boundary ≥ first(logged(resumed)).boundary, logged(original))
-        @test same_snapshots(logged(resumed), after)
+        cells = logged_cells(original)
+        after = retained_part(cells, cells.boundary .≥ first(series(resumed, reads()).boundary))
+        @test same_snapshots(logged_cells(resumed), after)
         # The model's own pair: a state taken from a standalone model and
         # restored into a fresh one.
         model = Model(seam_rig(); Δt_frame = 1//8, Δt_base = 1//32, h_min = 1//2^20, algorithm)
@@ -423,7 +418,9 @@ function test_seam_protocol()
         init!(replayed, set(u = (ref = 0.7,)))
         replay!(replayed, trace(original))
         @test replayed.model.exec.stepper.lengths == stepper.lengths
-        @test same_snapshots(logged(replayed)[2:end], logged(original)[2:end])
+        replayed_cells, original_cells = logged_cells(replayed), logged_cells(original)
+        @test same_snapshots(retained_part(replayed_cells, 2:length(replayed_cells.t)),
+                             retained_part(original_cells, 2:length(original_cells.t)))
     end
 
     @testset "a cursor frame names the attempt, rendered past the first (§13.4, D-452)" begin
@@ -449,7 +446,7 @@ function test_seam_protocol()
             step!(sim; frames = 4)
         end
         @test lifecycle(poisoned) === :initialized
-        @test same_snapshots(logged(poisoned), logged(clean))
+        @test same_snapshots(logged_cells(poisoned), logged_cells(clean))
     end
 
     @testset "a step that reaches the span's end takes its clock where the float sum would miss it (§10.2, §10.5, D-452)" begin
@@ -513,9 +510,9 @@ function test_seam_protocol()
                 sim
             end
             @test localized.model.exec.has_localized && !bare.model.exec.has_localized
-            ends = [snapshot.t for snapshot in logged(bare)]
+            ends = series(bare, reads()).t
             @test any(!=(h), diff(ends))
-            @test same_snapshots(logged(localized), logged(bare))
+            @test same_snapshots(logged_cells(localized), logged_cells(bare))
             @test state(localized, "lag") === state(bare, "lag")
         end
     end
@@ -544,7 +541,7 @@ function test_seam_protocol()
         @test trace(again).header.state.stepper == trace(fresh).header.state.stepper == (1/16, 0)
         step!(again; frames = 3)
         @test again.model.exec.stepper.attempts == fresh.model.exec.stepper.attempts
-        @test same_snapshots(logged(again), logged(fresh))
+        @test same_snapshots(logged_cells(again), logged_cells(fresh))
     end
 
     @testset "a model with no continuous state never asks its stepper for a proposal (§10.2, D-156, D-452)" begin

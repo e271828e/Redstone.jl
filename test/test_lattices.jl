@@ -273,7 +273,8 @@ function test_lattices()
         stage!(sim, "in" => 3.0)                  # frame 2's drain
         step!(sim)
         Δt_frame, Δt_base = sim.model.deployment.Δt_frame, sim.model.deployment.Δt_base
-        samples = [(s.t, signal(s, "", :in), signal(s, "z", :out)) for s in logged(sim)]
+        history = series(sim, reads(in = get_input("", :in), out = get_output("z", :out)))
+        samples = collect(zip(history.t, history.in, history.out))
         @test samples == [(0.0, 1.0, 1.0), (Float64(7 * Δt_base), 2.0, 2.0),
                           (Float64(1 * Δt_frame), 2.0, 2.0), (Float64(14 * Δt_base), 3.0, 3.0),
                           (Float64(2 * Δt_frame), 3.0, 3.0)]
@@ -283,12 +284,12 @@ function test_lattices()
         sim = Simulation(split_rig(); Δt_frame = 1//10, Δt_base = 1//100, h_max = 1//20)
         init!(sim, set(u = (in = 0.0,)))
         step!(sim; frames = 3)
-        snapshots = logged(sim)
-        @test [s.frame for s in snapshots] == [0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3]
-        @test [s.boundary for s in snapshots] == collect(0:10)
-        @test [s.t for s in snapshots] ==
+        history = series(sim, reads(n = get_output("a", :n)))
+        @test history.frame == [0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3]
+        @test history.boundary == collect(0:10)
+        @test history.t ==
               [0.0, 0.035, 0.07, 0.1, 0.14, 0.17, 0.2, 0.21, 0.245, 0.28, 0.3]
-        @test [signal(s, "a", :n) for s in snapshots] == [0, 0, 1, 1, 2, 2, 2, 3, 3, 4, 4]
+        @test history.n == [0, 0, 1, 1, 2, 2, 2, 3, 3, 4, 4]
     end
 
     @testset "a first stage over a fresh table is the sweep's, bitwise, and a continued frame whose drain wrote nothing arms it (§10.3, D-447, D-452)" begin
@@ -349,9 +350,11 @@ function test_lattices()
         # The frame's report folds at frame 5's top, so the first publication
         # after it carries it, frame 5's first step end.
         @test writer_status(latest(sim), "loop").totals.chattering == 1
-        reporting = only(s for s in logged(sim) if !isempty(writer_status(s, "loop").recent))
-        @test reporting.t === 0.425
-        d = only(writer_status(reporting, "loop").recent)
+        history = status_series(sim)
+        i = only(k for k in eachindex(history.status)
+                 if !isempty(writer_status(history.status[k], "loop").recent))
+        @test history.t[i] === 0.425
+        d = only(writer_status(history.status[i], "loop").recent)
         @test d isa ChatteringBudget && d.path == "s3" && d.budget == 2 && d.count == 2 &&
               d.t === 0.375
     end
@@ -496,7 +499,7 @@ function test_lattices()
         @test d.call === :frame! && d.value == 10 && d.related == 9
         @test sim.run.frame == 9 && lifecycle(sim) === :stopped
         # The clocks it wrote are strictly increasing.
-        clocks = [snapshot.t for snapshot in logged(sim)]
+        clocks = series(sim, reads()).t
         @test issorted(clocks; lt = ≤) && length(clocks) == 10
     end
 
@@ -698,9 +701,9 @@ function test_lattices()
             sim = Simulation(Group((; s = Step(; t_step = 0.9, localized))); Δt_frame = 3//10)
             init!(sim)
             run!(sim; t_end = 1.2)
-            snapshots = logged(sim)
-            @test [snapshot.t for snapshot in snapshots] == [0.0, 0.3, 0.6, 0.9, 1.2]
-            @test [signal(snapshot, "s") for snapshot in snapshots] == [0.0, 0.0, 0.0, 1.0, 1.0]
+            history = series(sim, reads(y = get_output("s")))
+            @test history.t == [0.0, 0.3, 0.6, 0.9, 1.2]
+            @test history.y == [0.0, 0.0, 0.0, 1.0, 1.0]
         end
     end
 
