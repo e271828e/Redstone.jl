@@ -91,6 +91,62 @@ bind_stepper(algorithm::Tallied, ::Type{T}, n_x::Int) where {T} =
     (algorithm.binds[] += 1; bind_stepper(Heun(), T, n_x))
 proposes(::Tallied) = false
 
+# A backend that records what `dense!` is handed: the wrapped method, every call
+# forwarded. Each `dense!` call keeps `θ` and copies of `ẋ₁` and of the end
+# point before it delegates. Under `alternate` the wrapper returns copies of the
+# inner pair and trial, two sets used in turn, so `start_point` and `end_point`
+# return other vectors after each attempt.
+struct Recorded{A} <: AbstractAlgorithm
+    inner::A
+    alternate::Bool
+end
+mutable struct RecordedStepper{T,S} <: AbstractStepper
+    const inner::S
+    const alternate::Bool
+    const copies::NTuple{2,NTuple{3,Vector{T}}}    # (xₙ, ẋₙ, xₙ₊₁), a set an attempt
+    turn::Int
+    const calls::Vector{Tuple{Float64,Vector{T},Vector{T}}}   # (θ, ẋ₁, x₁)
+end
+function bind_stepper(algorithm::Recorded, ::Type{T}, n_x::Int) where {T}
+    inner = bind_stepper(algorithm.inner, T, n_x)
+    RecordedStepper{T,typeof(inner)}(inner, algorithm.alternate,
+                                     ntuple(_ -> ntuple(_ -> zeros(T, n_x), 3), 2), 1,
+                                     Tuple{Float64,Vector{T},Vector{T}}[])
+end
+proposes(algorithm::Recorded) = proposes(algorithm.inner)
+propose(stepper::RecordedStepper) = propose(stepper.inner)
+checkpoint_stepper(stepper::RecordedStepper) = checkpoint_stepper(stepper.inner)
+restore_stepper!(stepper::RecordedStepper, carried) = restore_stepper!(stepper.inner, carried)
+reset_stepper!(stepper::RecordedStepper) = reset_stepper!(stepper.inner)
+discontinuity!(stepper::RecordedStepper) = discontinuity!(stepper.inner)
+function attempt!(stepper::RecordedStepper, model::Model, h)
+    accepted = attempt!(stepper.inner, model, h)
+    if stepper.alternate
+        stepper.turn = 3 - stepper.turn
+        (x₀, ẋ₀, x₁) = stepper.copies[stepper.turn]
+        copyto!(x₀, first(start_point(stepper.inner)))
+        copyto!(ẋ₀, last(start_point(stepper.inner)))
+        copyto!(x₁, end_point(stepper.inner))
+    end
+    accepted
+end
+start_point(stepper::RecordedStepper) =
+    stepper.alternate ? stepper.copies[stepper.turn][1:2] : start_point(stepper.inner)
+end_point(stepper::RecordedStepper) =
+    stepper.alternate ? stepper.copies[stepper.turn][3] : end_point(stepper.inner)
+function dense!(stepper::RecordedStepper, x̂, ẋ₁, θ::Float64, h′)
+    push!(stepper.calls, (θ, copy(ẋ₁), copy(end_point(stepper))))
+    dense!(stepper.inner, x̂, ẋ₁, θ, h′)
+end
+
+# A recharger whose `q = 1 - exp(-t)` crosses 0.47 at -ln 0.53 and 0.49 at
+# -ln 0.51, both inside the step from 0.6 to 0.7 s at a 0.1 s frame, and its
+# own reset at 0.6 only past 0.9 s. Its flow is a function of the state alone,
+# `recharger_flow`.
+recharger_stamped() = Group((; src = Recharger(), a = Stamper(0.47), b = Stamper(0.49));
+                            local_wires = ("src/q" => "a/sig", "src/q" => "b/sig"))
+recharger_flow(x) = [1.0 - x[1]]
+
 # The closed loop beside a counter due at 3/32 s, off the 1/8 s frame tops: the
 # plant's derivative reads a cell the sweep computes from its state, and every
 # period is dyadic, so a clock written as the clock plus a length is exact.
@@ -627,5 +683,41 @@ function test_seam_protocol()
         first_frame = DIAG_RING + 1
         @test sum(k -> allocated_bytes(frame!, model, k), first_frame:first_frame + 7) == 0
         @test model.stepper.attempts > attempts
+    end
+
+    @testset "dense! is handed the flow at the step's end through every root-finding of a step, and the default reads each derivative at its own end (§10.2, §10.4, D-534)" begin
+        # The step from 0.6 to 0.7 s root-finds both events in its first segment
+        # and fires `a`, and its rest from `t*` localizes `b`: two end points.
+        sim = Simulation(recharger_stamped(); Δt_frame = 1//10, algorithm = Recorded(RK4(), false))
+        init!(sim)
+        run!(sim; t_end = 0.8)
+        @test modes(sim, "a").count == modes(sim, "b").count == 1
+        @test 0.6 < modes(sim, "a").t_fired < modes(sim, "b").t_fired < 0.7
+        calls = sim.model.stepper.calls
+        @test length(unique(last.(calls))) == 2
+        @test all(isequal(ẋ₁, recharger_flow(x₁)) for (_, ẋ₁, x₁) in calls)
+        # The default over literal ends of `t³` and `1 + t - t³/4` on a step of
+        # 2 s, whose cubic Hermite is each cubic itself.
+        stepper = bind_stepper(RK4(), Float64, 2)
+        (x₀, ẋ₀) = start_point(stepper)
+        copyto!(x₀, [0.0, 1.0]); copyto!(ẋ₀, [0.0, 1.0]); copyto!(end_point(stepper), [8.0, 1.0])
+        x̂ = zeros(2)
+        dense!(stepper, x̂, [12.0, -2.0], 0.25, 2.0)
+        @test x̂ ≈ [0.125, 1.46875] atol = 1e-14
+        dense!(stepper, x̂, [12.0, -2.0], 0.75, 2.0)
+        @test x̂ ≈ [3.375, 1.65625] atol = 1e-14
+    end
+
+    @testset "a backend may return other vectors from start_point and end_point after each attempt, and localizes bit for bit as one that keeps its own (§10.2, §10.4, D-534)" begin
+        (kept, alternating) = map((false, true)) do alternate
+            sim = Simulation(recharger_stamped(); Δt_frame = 1//10, algorithm = Recorded(RK4(), alternate))
+            init!(sim)
+            run!(sim; t_end = 0.8)
+            sim
+        end
+        @test !isempty(alternating.model.stepper.calls)
+        @test isequal(alternating.model.stepper.calls, kept.model.stepper.calls)
+        @test modes(alternating, "a") === modes(kept, "a") && modes(alternating, "b") === modes(kept, "b")
+        @test same_snapshots(logged_cells(alternating), logged_cells(kept))
     end
 end

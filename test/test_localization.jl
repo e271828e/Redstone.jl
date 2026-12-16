@@ -64,14 +64,23 @@ function test_localization()
         # frame top without crossing anything, σ₀ re-measured under the frame's own
         # u holds, and not localizing is the action — the event falls through to
         # the frame top's ordinary iteration and stamps the indexed grid time.
-        sim = Simulation(fed(Stamper(0.5), "sig"); Δt_frame = 1//10)
-        init!(sim, set(u = (in = 0.0,)))
-        step!(sim; t_plus = 0.3)
-        @test modes(sim, "c").count == 0
-        stage!(sim, "in" => 1.0)                     # staged, drained at the next frame top (§11.4)
-        step!(sim; t_plus = 0.3)
+        # A ramp beside it holds a continuous state, which the edge's step leaves
+        # where the same run without the edge does.
+        ramped(staged) = begin
+            sim = Simulation(Group((; c = Stamper(0.5), r = BareRamp()); input_wires = ("in" => "c/sig",));
+                             Δt_frame = 1//10)
+            init!(sim, set(u = (in = 0.0,)))
+            step!(sim; t_plus = 0.3)
+            @test modes(sim, "c").count == 0
+            stage!(sim, "in" => staged)              # staged, drained at the next frame top (§11.4)
+            step!(sim; t_plus = 0.3)
+            sim
+        end
+        sim, unfired = ramped(1.0), ramped(0.0)
         @test modes(sim, "c").count == 1
         @test modes(sim, "c").t_fired == Float64(4 * sim.model.deployment.Δt_frame)     # the grid point itself
+        @test modes(unfired, "c").count == 0
+        @test state(sim, "r") === state(unfired, "r")
     end
 
     @testset "t* = tₙ₊₁ exactly degenerates to the grid boundary (§10.4)" begin

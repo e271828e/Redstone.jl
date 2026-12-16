@@ -150,8 +150,7 @@ function _localized_step!(model::Model, h, t_to, t_limit, k::Int, hooks::FrameHo
     exec = model.exec
     events, cursor = exec.events, exec.cursor
     n_events = length(events.prior)
-    (x₀, _) = start_point(model.stepper)       # the seam's retained pair (§10.2):
-    h′ = h                                     # x₀ = x(t_seg) after each attempt
+    h′ = h
     while true
         t_seg = exec.clock.t
         h_accepted = integrate_step!(model, h′, t_limit, k, fresh)
@@ -193,8 +192,9 @@ function _localized_step!(model::Model, h, t_to, t_limit, k::Int, hooks::FrameHo
         # xₙ₊₁ stays in the trial buffer the step was committed from (D-452),
         # which the trials below never write.
 
-        # The θ = 0 validation (§10.4).
-        copyto!(exec.xbuf, x₀)
+        # The θ = 0 validation (§10.4), at x(t_seg), the start of the last
+        # attempt, which the seam retains (§10.2).
+        copyto!(exec.xbuf, first(start_point(model.stepper)))
         exec.clock.t = t_seg
         _phase!(cursor, :validation)
         exec.bodies.sweep_1(); exec.bodies.sweep_2()

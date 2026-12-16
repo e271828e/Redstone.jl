@@ -34,14 +34,16 @@ function attempt! end
 """The notice that the next step starts at a discontinuity."""
 discontinuity!(::AbstractStepper) = nothing
 
-# It returns the backend's own vectors, which the frame loop, `dense!` and the
-# Model's discard of a rejected attempt read after the attempt.
+# Design: §10.2, §10.4, D-452, D-534.
+# It returns the backend's own vectors, which may be others after each attempt,
+# so the frame loop, `dense!` and the Model's discard of a rejected attempt read
+# them after the attempt, never across one.
 """The pair `(xₙ, ẋₙ)` at the start of the last attempt."""
 function start_point end
 
 # Design: §10.2, §10.4, D-452, D-534.
-# It returns the backend's own vector, which the frame loop and `dense!` read
-# after the attempt.
+# It returns the backend's own vector, which may be another after each attempt,
+# so the frame loop and `dense!` read it after the attempt, never across one.
 """
 The backend's own vector for the end of the last attempt, accepted or not, which
 the Model commits on acceptance.
