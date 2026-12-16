@@ -148,20 +148,13 @@ breaking user code, and each may benefit from user feedback first.
   `_inputs_spelling` in `src/declare.jl` (§13.2).
   No interrupt handling is added before then, since the new delivery replaces
   it all.
-- **The stepper belongs on the `Model`** (§10.2, §12.6, D-256, D-317, D-442).
-  The `Executor` holds the bound stepper and the arrival pair, so every scratch
-  model carries what it never steps with. The stepper moves to the `Model`, the
-  trial's end into the stepper, and `ẋnext` goes. Stage reached: the prototype
-  is done, measured and reviewed, and its record is
-  `design/increments/20261216_model_stepper/notes_model_stepper.md`. The
-  landing is next.
 - **An implicit method for stiff models** (§7.2, §10.2, §14.10, D-017, D-266,
   D-461). Open, and it waits for a model that needs it. A prototype shows
   that the step protocol suffices, and that the `Dual` sweep gives the
   Jacobian except through a declared stop-gradient. Under frequent ticks it
   beats RK4 only at high fast rates. The analysis, the prototype and the open
-  questions are `design/reports/20261216_implicit_methods/report.md`. It
-  needs the stepper on the `Model` first, the item above.
+  questions are `design/reports/20261216_implicit_methods/report.md`. The
+  move it needed first, the stepper onto the `Model`, is done (D-534).
 - **A component backed by an external library, demonstrated** (§8.2,
   §14.10, D-266). The FFI door of §8.2 is designed and has never been
   exercised. Add to the examples package the twin of one discrete

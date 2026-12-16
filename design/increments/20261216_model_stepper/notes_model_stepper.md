@@ -6,12 +6,9 @@ methods on 2026-12-15 and 2026-12-16. It stands without them.
 
 ## State, 2026-12-16
 
-- The shape is ruled, the prototype is done, and the cold review's findings are
-  fixed. The arc is in `../Redstone.jl-worktrees/model_stepper/wt_land`, in
-  landing order: the design text, this record, the three code commits and the
-  review's fix.
-- Left: the reviewer's check of the fixes, the gate on the tip, the user's
-  reading and the landing.
+- Done: ruled, built, reviewed and fixed. It lands as seven commits: the design
+  text, this record, the three code commits, the review's fix and the retired
+  item.
 - `prototype.patch` is the three code commits' diff over `e3896a4a`, before the
   review.
 
@@ -265,8 +262,8 @@ It runs the gate on the Julia floor of `Project.toml`.
 
 It found no fault in the behaviour. Its own comparison, with two localized
 events in one step, is bit-identical to the base. Every hot path is inferred as
-on the base, and its first `trim!` costs 12 ms more on another model. Seven
-findings, all fixed with the user's approval:
+on the base, and its first `trim!` costs 12 ms more on another model. Its probes
+and mutants are in `review/`. Seven findings, all fixed with the user's approval:
 
 1. Nothing pinned the derivative `dense!` is handed. A trial that wrote `ẋbuf`
    turned one assertion red by 1% of its tolerance, and a dropped arrival
@@ -291,10 +288,17 @@ After the fixes the gate passes with 13 650 assertions and the examples with
 allocations read 0 B. The fixes' six mutants each turn red the test meant for
 them.
 
-Seen on the way and left alone: where a component's `x_projection` moves the
-state at a `t*` boundary, an event that has just fired can localize once more,
-about 3e-6 s later, without firing. It spends localization budget. It predates
-the increment.
+The reviewer then checked the fixes and rejected none. Their six mutants and the
+early read turn red again in its own runs. One mutant of its own, an arrival
+evaluation that reads a stale table, passes the `stepper` and `localization`
+files, since the new test's flow reads the state alone. The gate catches it, at
+`test_library_continuous.jl:528`, so no test is added.
+
+Seen on the way, and no defect: where a component's `x_projection` moves the
+state back across a guard at a `t*` boundary, the event does not fire there, as
+§10.4 says. It fires at a second localization, 1e-7 to 1e-6 s later on the
+reviewer's rig, which spends one more unit of the localization budget. The base
+does the same, bit for bit.
 
 ## What it enables
 
