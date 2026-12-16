@@ -515,12 +515,17 @@ function failures_runtime()
         err = failure(() -> restore!(model, before; hooks = InterruptingSettle()))
         @test err isa StepError{InterruptException}
         @test err.host === :restore && err.boundary == 2 && err.t == 0.2
-        @test err.cursor.path === nothing && err.cursor.fn === :none   # a restore runs no component
+        # a restore runs no component, and its phase is its own, never the last frame's
+        @test err.cursor == CursorFrame(nothing, :none, :restore, 0)
         @test !model.consistent                   # a door's throw, as `init!`'s
         d = carried(@test_throws DiagnosticError{ServiceLifecycle} checkpoint(model))
         @test d.status === :inconsistent
         restore!(model, before)
         @test model.consistent && checkpoint(model).t == 0.2
+        # …nor the drain a fresh model's cursor starts at
+        fresh = Model(fed(Interrupter(), "arm"); Δt_frame = 1//10)
+        err = failure(() -> restore!(fresh, before; hooks = InterruptingSettle()))
+        @test err.cursor == CursorFrame(nothing, :none, :restore, 0)
     end
 
     @testset "a door's catch wraps an interrupt and leaves the model not consistent (§13.4, §12.6, D-441, D-527)" begin

@@ -1332,6 +1332,7 @@ function _restore_state!(model::Model, model_state::ModelState; hooks::FrameHook
     k = _frames_to(model_state.deployment, model_state.t, model_state.t₀)
     @atomic :release model.consistent = false   # the door's first write (D-527)
     _hosted(model, k, :restore) do model      # a restore runs no component
+        _phase!(model.exec.cursor, :restore)
         _restore_state!(model.exec, model_state)
         settled!(hooks)               # the restored boundary's snapshot (§11.2, §12.6)
     end

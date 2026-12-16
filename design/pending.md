@@ -163,13 +163,6 @@ breaking user code, and each may benefit from user feedback first.
   beats RK4 only at high fast rates. The analysis, the prototype and the open
   questions are `design/reports/20261216_implicit_methods/report.md`. It
   needs the stepper on the `Model` first, the item above.
-- **The cursor of a failed restore names a stale phase** (§13.4, D-441,
-  D-502). A restore runs no component and writes no phase, so the `StepError`
-  of a throw inside its copy or settling carries the phase the cursor last
-  held. On a fresh model that is the drain, and after a frame the frame's last
-  phase. The printed error leaves the phase out for the host `:restore`, so
-  only a reader of `err.cursor.phase` meets it. The choice is a phase of the
-  restore's own or a cursor that names none.
 - **A component backed by an external library, demonstrated** (§8.2,
   §14.10, D-266). The FFI door of §8.2 is designed and has never been
   exercised. Add to the examples package the twin of one discrete

@@ -12160,7 +12160,9 @@ one of the frame-top drain, integration stage *k*, the arrival [sweep](#g-sweep)
 through the execution order), the θ = 0 validation, a localization trial,
 projection, event round *r*, or the ticks. A service's evaluation outside any
 boundary stands at a phase of its own, evaluation *n*, where *n* counts the
-evaluations on the stretch's model ([D-482][d-482]). **Inside integration the cursor also
+evaluations on the stretch's model ([D-482][d-482]). **A restore stands at a phase of
+its own too** ([D-533][d-533]), since it runs no component and enters no other
+phase. **Inside integration the cursor also
 records the [attempt](#g-attempt) (one try at a step, which the backend accepts or
 rejects), by its ordinal in the step** ([§10.2][s10-2], [D-452][d-452]). A
 rendered frame names the attempt past the first, so a step its backend accepted
@@ -17132,8 +17134,8 @@ activation):
   Cursor frame (the component by its path, the function, and
   the boundary phase: the frame-top drain, an integration stage, the arrival
   sweep, the θ = 0 validation, a localization trial, projection, an event
-  round, the ticks or a service's evaluation, with the stage, trial, round or
-  evaluation ordinal), the clock at the failure, frame-entry boundary index (the replay pointer,
+  round, the ticks, a service's evaluation or a restore, with the stage, trial,
+  round or evaluation ordinal), the clock at the failure, frame-entry boundary index (the replay pointer,
   or under a service the boundary its scratch stands at), the host of
   the catch (`:loop`, `:boundary_zero`, `:overlay`, `:restore`, `:trim` or `:linearize`), and the `cause`, a species'
   diagnostic or the original exception, its type the parameter.
@@ -19024,6 +19026,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-525]: log.md#d-525--drop-a-pending-harness-batch-at-a-roster-change
 [d-526]: log.md#d-526--step-only-a-consistent-model
 [d-527]: log.md#d-527--mark-a-run-opened-at-its-doors-last-write-and-make-the-models-status-a-boolean
+[d-533]: log.md#d-533--give-a-restore-a-phase-of-its-own-in-the-execution-cursor
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop
