@@ -377,7 +377,7 @@ The storage commit also takes what the review of the first fixes left.
 
 ## Found beside the increment
 
-Neither is this increment's. Both are bullets of `pending.md`.
+Neither is this increment's. The first is a bullet of `pending.md`.
 
 - With one default thread and an unpaced run without devices on a spawned task,
   `exit` hangs under `--threads=1,1`, and under `-t 1` the caller never gets
@@ -385,3 +385,21 @@ Neither is this increment's. Both are bullets of `pending.md`.
 - After an interrupt, `init!` with `t0 = 0` was once refused as
   `ArgumentInvalid` by `_check_origin`. It was seen once in about 1000
   interrupts and not reproduced.
+
+That refusal and the lost mapping above shared a bullet of `pending.md`, retired
+on 2026-12-16 as not worth pursuing. Both come before the door's first write, so
+they leave the simulation as it was. A further hunt for the refusal found nothing.
+Its processes hung in Julia's safepoint code, or crashed in its collector, and a
+plain Julia loop under the same signals hung there too.
+
+The same look found two more places an interrupt can spoil, left alone for the
+same reason. Nobody reaches for Ctrl-C on a call this short, and its delivery
+changes on Julia 1.15.
+
+- An interrupt inside `attach!` or `detach!`, between the roster's change and the
+  end of `reclaim!`, leaves the claims disagreeing with the roster until the next
+  roster change. Of 21 real interrupts timed to land in `attach!`, 12 did so.
+- Three bare `catch` blocks take an interrupt for a failed conversion or lookup,
+  in `_normalize` (`src/dataplane.jl`), in the compilation of a replayed record
+  (`src/trace.jl`) and in `_constant` (`src/descriptor.jl`). The first was
+  probed, the other two were read.
