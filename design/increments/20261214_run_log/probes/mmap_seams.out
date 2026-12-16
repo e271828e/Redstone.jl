@@ -1,0 +1,11 @@
+Julia 1.13.5, Darwin, total memory 16.0 GiB
+shared = true: 5.0 GiB mapped, live heap +0.00030517578125 MiB, zero = true
+  finalize unmaps in 1.0 µs
+shared = false: 5.0 GiB mapped, live heap +0.00030517578125 MiB, zero = true
+  finalize unmaps in 0.2 µs
+140737488355328 bytes: SystemError: SystemError: memory mapping failed: Cannot allocate memory
+1125899906842624 bytes: SystemError: SystemError: memory mapping failed: Cannot allocate memory
+1152921504606846976 bytes: SystemError: SystemError: memory mapping failed: Cannot allocate memory
+held 7 mappings of 128 GiB at once
+bits struct maps: 4
+String: ArgumentError

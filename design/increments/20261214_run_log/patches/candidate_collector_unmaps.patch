@@ -1,0 +1,424 @@
+diff --git a/src/dataplane.jl b/src/dataplane.jl
+index b7f11ca3..4762bbb9 100644
+--- a/src/dataplane.jl
++++ b/src/dataplane.jl
+@@ -591,6 +591,9 @@ const LOG_PAGE_BYTES = 64 * 2^20
+ """The bytes the process's logs hold mapped."""
+ const LOG_MAPPED = Threads.Atomic{Int}(0)
+ 
++"""The bytes the logs held mapped after the last collection a door ran, lowered as they are freed."""
++const LOG_KEPT = Threads.Atomic{Int}(0)
++
+ """Set by an exit hook, after which no log's storage is unmapped."""
+ const LOG_EXITING = Ref(false)
+ 
+@@ -600,26 +603,28 @@ const LOG_EXITING = Ref(false)
+ _keep_logs_mapped() = (LOG_EXITING[] = true; nothing)
+ 
+ # Design: §9.8, §11.2.
+-# Mapped outside the collector's accounting, and private, since no other process
+-# reads it. An empty array maps nothing. The count falls in a finalizer, which
+-# may neither lock nor yield, hence the atomic.
+-"""A zeroed array of `dims` mapped for a log, and entered in its `mapped` list."""
+-function _reserved(mapped::Vector{Array}, ::Type{A}, dims::Tuple) where {A<:Array}
++# Mapped outside the collector's accounting, and private. An empty array maps
++# nothing. Only the collector unmaps, so a reader holding a log never meets
++# unmapped memory. The counts fall in a finalizer, which may not lock.
++"""A zeroed array of `dims` mapped for a log."""
++function _reserved(::Type{A}, dims::Tuple) where {A<:Array}
+     prod(dims) == 0 && return A(undef, dims)
+     bytes = prod(dims) * sizeof(eltype(A))         # bounded by `RunLog`'s checks
+     array = _mapped(A, dims, bytes)
+-    push!(mapped, array)
+     Threads.atomic_add!(LOG_MAPPED, bytes)
+     array
+ end
+ 
+-# The finalizer sits on the array's `Memory`, as `_unmap!` expects.
++# The mark follows the count down, so a log freed elsewhere never delays a door's collection.
++_count_unmapped(bytes::Int) =
++    (Threads.atomic_min!(LOG_KEPT, Threads.atomic_sub!(LOG_MAPPED, bytes) - bytes); nothing)
++
+ @static if Sys.iswindows()
+     # `Mmap`'s own finalizer unmaps, at exit too, so a run on another thread
+     # when the process exits is not covered here.
+     function _mapped(::Type{A}, dims::Tuple, bytes::Int) where {A<:Array}
+         array = Mmap.mmap(A, dims; shared = false)
+-        finalizer(_ -> (Threads.atomic_sub!(LOG_MAPPED, bytes); nothing), array.ref.mem)
++        finalizer(_ -> _count_unmapped(bytes), array.ref.mem)
+         array
+     end
+ else
+@@ -630,7 +635,7 @@ else
+         systemerror("memory mapping failed", reinterpret(Int, address) == -1)
+         array = unsafe_wrap(A, Ptr{eltype(A)}(address), dims)
+         finalizer(array.ref.mem) do _
+-            Threads.atomic_sub!(LOG_MAPPED, bytes)
++            _count_unmapped(bytes)
+             LOG_EXITING[] || ccall(:munmap, Cint, (Ptr{Cvoid}, Csize_t), address, bytes)
+             nothing
+         end
+@@ -638,9 +643,6 @@ else
+     end
+ end
+ 
+-# Finalizing the `Array` itself would unmap nothing.
+-_unmap!(array::Array) = finalize(array.ref.mem)
+-
+ # Design: §11.2, §11.8, D-137.
+ # The thinning moves slot numbers, never rows. The `k`-th retained append of a
+ # generation releases `order[2k - 1]`, moves `order[2k]` to `next[k]` and takes
+@@ -658,8 +660,7 @@ mutable struct RunLog{C<:NamedTuple,R<:NamedTuple}
+     const log_max::Int                  # what bounds `live`, never the endpoints; `typemax(Int)` for `Inf`
+     const per_page::Int
+     const slot_bytes::Int
+-    const pages::Vector{LogPage{C}}     # emptied once released, so no array over unmapped memory stays reachable
+-    const mapped::Vector{Array}         # every array mapped for the log, a page's that failed midway included
++    const pages::Vector{LogPage{C}}
+     const noisy::Dict{Int,Vector{Tuple{Vector{DiagValue},KindCounts}}}   # by slot
+     stride::Int                         # log_every · 2^generation
+     n_slots::Int                        # the slots ever claimed
+@@ -677,9 +678,8 @@ end
+ 
+ # Design: §11.2.
+ """The log's cell storage per leaf eltype, `rows` kept leaves by `slots`."""
+-@generated _cell_pages(mapped::Vector{Array}, ranges::NamedTuple{K}, blocks::NamedTuple{K},
+-                      slots::Int) where {K} =
+-    _unrolled_tuple(i -> :(_reserved(mapped, Matrix{eltype(fieldtype(typeof(blocks), $i))},
++@generated _cell_pages(ranges::NamedTuple{K}, blocks::NamedTuple{K}, slots::Int) where {K} =
++    _unrolled_tuple(i -> :(_reserved(Matrix{eltype(fieldtype(typeof(blocks), $i))},
+                                      (sum(length, getfield(ranges, $i); init = 0), slots))),
+                     length(K)) |> e -> :(NamedTuple{$K}($e))
+ 
+@@ -708,9 +708,9 @@ function RunLog(signals::Bool, status::Bool, ranges::NamedTuple, labels::Vector{
+     per_page = bounded ? Base.Checked.checked_add(log_max, 2) : max(1, LOG_PAGE_BYTES ÷ slot_bytes)
+     bounded && Base.Checked.checked_add(Base.Checked.checked_mul(per_page, slot_bytes),
+                                         Base.Checked.checked_mul(2 * sizeof(Int), log_max))
+-    C = typeof(_cell_pages(Array[], ranges, table.blocks, 0))
++    C = typeof(_cell_pages(ranges, table.blocks, 0))
+     RunLog{C,typeof(ranges)}(signals, status, ranges, labels, names, log_max, per_page,
+-                             slot_bytes, LogPage{C}[], Array[],
++                             slot_bytes, LogPage{C}[],
+                              Dict{Int,Vector{Tuple{Vector{DiagValue},KindCounts}}}(),
+                              log_every, 0, sizehint!(Int[], 4), 0, 0, 0, false,
+                              Int[], 0, Int[], 0, 0)
+@@ -730,53 +730,32 @@ function _reservation_bytes(run_log::RunLog)
+ end
+ 
+ # Design: §9.8, §11.2, D-137.
+-# A finite bound is one page of every slot it can hold, reserved here.
++# A finite bound is one page of every slot it can hold, reserved here. A
++# refusal leaves what it mapped to the collector.
+ """
+ Map a finite log's index lists and its page, or throw the `SystemError` or
+-`OutOfMemoryError` of a reservation the system refuses, with nothing left mapped.
++`OutOfMemoryError` of a reservation the system refuses.
+ """
+ function _reserve!(run_log::RunLog, table::SignalTable)
+     _reservation_bytes(run_log) == 0 && return nothing
+-    try
+-        run_log.order = _reserved(run_log.mapped, Vector{Int}, (run_log.log_max,))
+-        run_log.next = _reserved(run_log.mapped, Vector{Int}, (run_log.log_max,))
+-        _add_page!(run_log, table)
+-    catch
+-        _release!(run_log)
+-        rethrow()
+-    end
++    run_log.order = _reserved(Vector{Int}, (run_log.log_max,))
++    run_log.next = _reserved(Vector{Int}, (run_log.log_max,))
++    _add_page!(run_log, table)
+     nothing
+ end
+ 
+ # Design: §11.2.
+ function _add_page!(run_log::RunLog{C}, table::SignalTable) where {C}
+-    slots, mapped = run_log.per_page, run_log.mapped
++    slots = run_log.per_page
+     status_slots, n_writers = run_log.status ? (slots, length(run_log.names)) : (0, 0)
+-    page = LogPage{C}(_reserved(mapped, Vector{LogStamp}, (slots,)),
+-                      _cell_pages(mapped, run_log.ranges, table.blocks, run_log.signals ? slots : 0),
+-                      _reserved(mapped, Vector{PacerStatus}, (status_slots,)),
+-                      _reserved(mapped, Matrix{WriterRow}, (n_writers, status_slots)))
++    page = LogPage{C}(_reserved(Vector{LogStamp}, (slots,)),
++                      _cell_pages(run_log.ranges, table.blocks, run_log.signals ? slots : 0),
++                      _reserved(Vector{PacerStatus}, (status_slots,)),
++                      _reserved(Matrix{WriterRow}, (n_writers, status_slots)))
+     push!(run_log.pages, page)
+     nothing
+ end
+ 
+-# Design: §11.2, §12.6.
+-# A reader holds no array of the log (see `_column`), so after this nothing
+-# reaches the unmapped memory.
+-"""Unmap the log's storage and empty its list of pages."""
+-function _release!(run_log::RunLog)
+-    foreach(_unmap!, run_log.mapped)
+-    empty!(run_log.mapped)
+-    empty!(run_log.pages)
+-    empty!(run_log.noisy)
+-    if run_log.log_max != typemax(Int)       # mapped under a finite bound
+-        run_log.order, run_log.next, run_log.n_order = Int[], Int[], 0
+-    end
+-    nothing
+-end
+-
+-_mapped_bytes(run_log::RunLog) = sum(sizeof, run_log.mapped; init = 0)
+-
+ @inline _page_column(run_log::RunLog, slot::Int) = divrem(slot - 1, run_log.per_page) .+ 1
+ 
+ # Design: §9.8, §11.2, §12.3, D-230, D-274.
+diff --git a/src/linearize.jl b/src/linearize.jl
+index 35781e32..bb71d036 100644
+--- a/src/linearize.jl
++++ b/src/linearize.jl
+@@ -163,7 +163,7 @@ function labeled end
+ # Design: §11.2, D-475.
+ # The image holds whatever count the precompile workload left.
+ function __init__()
+-    LOG_MAPPED[] = 0
++    LOG_MAPPED[] = LOG_KEPT[] = 0
+     atexit(_keep_logs_mapped)
+     Base.Experimental.register_error_hint(MethodError) do io, err, argument_types, kwargs
+         err.f === labeled || return
+diff --git a/src/sim.jl b/src/sim.jl
+index 17caca73..adbf06d9 100644
+--- a/src/sim.jl
++++ b/src/sim.jl
+@@ -629,7 +629,6 @@ Base.@nospecializeinfer function _reserve_log(sim::Simulation, call::Symbol, rec
+     try
+         run_log = RunLog(log_signals !== false, log_status, ranges, labels, names, Int(log_every),
+                          bound, sim.model.exec.table)
+-        _collect_dropped_logs(sim.run.log, _reservation_bytes(run_log), Sys.total_memory())
+         _reserve!(run_log, sim.model.exec.table)
+         run_log
+     catch err
+@@ -640,16 +639,17 @@ Base.@nospecializeinfer function _reserve_log(sim::Simulation, call::Symbol, rec
+ end
+ 
+ # Design: §9.8, §11.2.
+-# The collector does not count mapped memory, so only a collection finds the log
+-# of a dropped simulation. `old_log` is left out, since the door releases it.
++# The collector does not count mapped memory, so only a collection finds a log
++# nothing holds. What survives it is the mark the next one is measured from.
+ # `total` is an argument so a test can drive the check (see `_report_log_memory!`).
+ """
+-Run a full collection when the logs' mapped bytes, `old_log`'s aside, and `bytes`
+-more pass half of `total`, and return whether it ran.
++Run a full collection when the logs have mapped a sixteenth of `total` more than
++the last collection a door ran left, and return whether it ran.
+ """
+-function _collect_dropped_logs(old_log::RunLog, bytes::Int, total::Integer)
+-    bytes > Int(total) ÷ 2 - (LOG_MAPPED[] - _mapped_bytes(old_log)) || return false
++function _collect_dropped_logs(total::Integer)
++    LOG_MAPPED[] - LOG_KEPT[] ≥ Int(total) ÷ 16 || return false
+     GC.gc()
++    LOG_KEPT[] = LOG_MAPPED[]
+     true
+ end
+ 
+@@ -666,18 +666,17 @@ end
+ # Design: §11.2, §11.5, §12.6, D-255, D-260, D-261, D-274, D-317, D-524, D-527.
+ # The trace's length starts at `frame`, so its records carry the trajectory's
+ # own frame ordinals. A door calls it first among its writes, so a throw past it
+-# leaves an unopened run. The old log is released after the install, never before.
++# leaves an unopened run. Only the collector unmaps the replaced log.
+ """
+ Install the run a door opens, with `run_log` its log, `header` its checkpoint or `nothing`
+-where the door takes it later and `inherited` a recording's schemas; release the last log.
++where the door takes it later and `inherited` a recording's schemas.
+ """
+ function _open_run!(sim::Simulation, run_log::RunLog, header, inherited, feed, frame::Int,
+                     boundary::Int, trace_switch::Bool)
+     schemas = vcat(inherited, _writer_schemas(sim.plane))
+     trc = trace_switch ? Trace(header, schemas, TraceBatch[], frame) : nothing
+-    old_log = sim.run.log
+     sim.run = Run(run_log, trc, feed, nothing, frame, boundary, false)
+-    _release!(old_log)
++    _collect_dropped_logs(Sys.total_memory())
+     _take!(sim.plane.loop_diag)              # a replaced log's advisory, which no frame drained
+     _report_log_memory!(sim.plane, run_log, Sys.total_memory())
+     _compile_drains!(sim.plane, sim.model.exec.table, trc, length(inherited))
+@@ -2595,7 +2594,7 @@ series(::Simulation, other) = _not_a_read_set(other)
+ 
+ # One column, the function barrier: specialized on the entry's location alone,
+ # the eltype read off it so an empty log yields a typed empty vector. The
+-# column views die here, so no reader holds the log's storage (see `_release!`).
++# column views die here, so a series holds none of the log's storage.
+ function _column(run_log::RunLog, slots::Vector{Int}, entry::CellRead)
+     column = Vector{_port_type(entry.addr)}(undef, length(slots))
+     for (i, slot) in enumerate(slots)
+diff --git a/test/test_log.jl b/test/test_log.jl
+index 045d3c44..844406f0 100644
+--- a/test/test_log.jl
++++ b/test/test_log.jl
+@@ -82,6 +82,20 @@ function mapped_after(f)
+     end
+ end
+ 
++# Opens `door` on `sim` with the replaced log held in `DROPPED`, as a reader on
++# another task would hold it, and checks it maps and reads as it was through a
++# collection. Its own frame, so no root of the caller's keeps the log.
++@noinline function held_through_door(sim, door)
++    DROPPED[] = sim.run.log
++    before = status_series(sim).boundary
++    mapped = Redstone.LOG_MAPPED[]
++    opened = mapped_after(door) == mapped + Redstone._reservation_bytes(sim.run.log)
++    GC.gc()
++    reads = [Redstone._stamp_at(DROPPED[], slot).boundary
++             for slot in Redstone._retained_slots(DROPPED[])] == before
++    opened && reads && sim.run.log !== DROPPED[], Redstone._reservation_bytes(DROPPED[])
++end
++
+ # A simulation's log, left to the collector in the old generation, where no
+ # young collection frees it. Returns its mapped bytes. A global holds the
+ # simulation through the collections, since the compiler elides a local `Ref`.
+@@ -90,7 +104,7 @@ function dropped_log()
+     DROPPED[] = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+     init!(DROPPED[], set(u = (in = 1.0,)))
+     step!(DROPPED[]; frames = 2)
+-    bytes = Redstone._mapped_bytes(DROPPED[].run.log)
++    bytes = Redstone._reservation_bytes(DROPPED[].run.log)
+     GC.gc(); GC.gc()
+     DROPPED[] = nothing
+     bytes
+@@ -354,7 +368,6 @@ function test_log()
+                     ok &= same_status(Redstone._status_at(run_log, slot), status_at(boundary, writers))
+                 end
+             end
+-            Redstone._release!(run_log)
+         end
+         @test ok
+     end
+@@ -410,19 +423,20 @@ function test_log()
+         # an overflow of the size, a size no address space holds, and index lists
+         # that may map ahead of a page that cannot
+         for log_max in (typemax(Int) - 1, 2^54, 2^40)
+-            local d
++            GC.gc()
+             mapped = Redstone.LOG_MAPPED[]
+-            @test mapped_after(() -> d = diagnostic(failure(() ->
+-                      init!(sim, set(u = (in = 0.0,)); log_max)))) == mapped
++            d = diagnostic(failure(() -> init!(sim, set(u = (in = 0.0,)); log_max)))
+             @test d isa ArgumentInvalid && d.call === :init! && d.reason === :reservation &&
+                   d.argument === :log_max && d.value == log_max
++            GC.gc()                      # what a refused reservation mapped, nothing holds
++            @test Redstone.LOG_MAPPED[] == mapped
+         end
+         @test sim.run === old_run && lifecycle(sim) === :stopped
+         @test same_snapshots(logged_cells(sim), before)
+         @test status_series(sim).boundary == before.boundary
+     end
+ 
+-    @testset "each door releases the last run's log and empties its list of pages (§11.2, §12.6)" begin
++    @testset "each door leaves the last run's log mapped while held, and the collector unmaps it once dropped (§11.2, §12.6)" begin
+         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+         init!(sim, set(u = (in = 1.0,)))
+         step!(sim; frames = 3)
+@@ -433,53 +447,55 @@ function test_log()
+                  () -> init!(sim, set(u = (in = 1.0,)); log_signals = false, log_status = false))
+         for door in doors
+             step!(sim; frames = 2)
+-            old_log = sim.run.log
+-            @test !isempty(old_log.pages)
+-            mapped, old_bytes = Redstone.LOG_MAPPED[], Redstone._mapped_bytes(old_log)
+-            @test mapped_after(door) == mapped - old_bytes + Redstone._mapped_bytes(sim.run.log)
+-            @test isempty(old_log.pages) && isempty(old_log.noisy)
+-            @test sim.run.log !== old_log
++            held, old_bytes = held_through_door(sim, door)
++            @test held
++            mapped = Redstone.LOG_MAPPED[]
++            DROPPED[] = nothing
++            GC.gc()
++            @test Redstone.LOG_MAPPED[] ≤ mapped - old_bytes
+         end
+         @test isempty(sim.run.log.pages)                     # both parts off reserve nothing
+         # an unbounded log maps its first page at boundary zero's write, as the
+         # loop maps the next, and counts it
+         mapped = Redstone.LOG_MAPPED[]
+         @test mapped_after(() -> init!(sim, set(u = (in = 1.0,)); log_max = Inf)) ==
+-              mapped + Redstone._mapped_bytes(sim.run.log)
+-        @test length(sim.run.log.pages) == 1 && Redstone._mapped_bytes(sim.run.log) > 0
++              mapped + Redstone._reservation_bytes(sim.run.log)
++        @test length(sim.run.log.pages) == 1 && Redstone._reservation_bytes(sim.run.log) > 0
+     end
+ 
+-    @testset "a door collects ahead of its reservation when the logs pass half of memory, its old log aside (§11.2, §9.8)" begin
++    @testset "a door collects after its install once the logs map a sixteenth of memory past the last door collection's mark (§11.2, §9.8)" begin
+         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+         init!(sim, set(u = (in = 1.0,)))
+         step!(sim; frames = 2)
+-        old_bytes, bytes = Redstone._mapped_bytes(sim.run.log), 1000
+-        # at the limit and past it, the old log aside; with no collection run
++        # at the limit and below it, measured from the mark; with no collection run
+         GC.enable(false)
+-        local held, past
++        local below, at, mark
+         try
+-            others = Redstone.LOG_MAPPED[] - old_bytes
+-            held = Redstone._collect_dropped_logs(sim.run.log, bytes, 2(others + bytes))
+-            past = Redstone._collect_dropped_logs(sim.run.log, bytes, 2(others + bytes) - 2)
++            grown = Redstone.LOG_MAPPED[] - Redstone.LOG_KEPT[]
++            below = Redstone._collect_dropped_logs(16(grown + 1))
++            at = Redstone._collect_dropped_logs(16grown)
++            mark = Redstone.LOG_KEPT[]
+         finally
+             GC.enable(true)
+         end
+-        @test !held && past
++        @test !below && at && mark == Redstone.LOG_MAPPED[]       # the mark is what survived
+         # the collection unmaps a dropped simulation's log before it returns
+         dropped = dropped_log()
+         mapped = Redstone.LOG_MAPPED[]
+-        @test Redstone._collect_dropped_logs(sim.run.log, 0, 0)
++        @test Redstone._collect_dropped_logs(0)
+         @test Redstone.LOG_MAPPED[] ≤ mapped - dropped
+-        # a door collects when the others hold half of memory
++        # a freed log lowers the mark with the count, never below it
+         dropped = dropped_log()
+-        Threads.atomic_add!(Redstone.LOG_MAPPED, Int(Sys.total_memory()) ÷ 2)
+-        try
+-            mapped, old_bytes = Redstone.LOG_MAPPED[], Redstone._mapped_bytes(sim.run.log)
+-            init!(sim, set(u = (in = 1.0,)))
+-            @test Redstone.LOG_MAPPED[] ≤ mapped - dropped - old_bytes + Redstone._mapped_bytes(sim.run.log)
+-        finally
+-            Threads.atomic_sub!(Redstone.LOG_MAPPED, Int(Sys.total_memory()) ÷ 2)
+-        end
++        Threads.atomic_add!(Redstone.LOG_KEPT, 2^40)
++        GC.gc()
++        @test Redstone.LOG_KEPT[] == Redstone.LOG_MAPPED[]
++        # a door collects past the limit, the log it replaced and a dropped one
++        dropped = dropped_log()
++        Redstone.LOG_KEPT[] = Redstone.LOG_MAPPED[] - Int(Sys.total_memory()) ÷ 16
++        mapped, old_bytes = Redstone.LOG_MAPPED[], Redstone._reservation_bytes(sim.run.log)
++        init!(sim, set(u = (in = 1.0,)))
++        @test Redstone.LOG_MAPPED[] ≤ mapped - dropped - old_bytes + Redstone._reservation_bytes(sim.run.log)
++        @test Redstone.LOG_KEPT[] == Redstone.LOG_MAPPED[]
+     end
+ 
+     # At exit Julia runs every finalizer while the loop still writes. `Mmap`'s
+@@ -501,14 +517,14 @@ function test_log()
+         @test success(child)
+     end
+ 
+-    @testset "a door that throws after its install leaves the reads on its unopened run's log, the old log released (§11.2, §12.6, D-527)" begin
++    @testset "a door that throws after its install leaves the reads on its unopened run's log, the old log replaced (§11.2, §12.6, D-527)" begin
+         # Thrown in boundary zero, before its publication: both reads are empty.
+         sim = Simulation(fed(Mine(), "sig"); Δt_frame = 1//10)
+         init!(sim, set(u = (in = false,)))
+         step!(sim; frames = 2)
+         old_log = sim.run.log
+         @test failure(() -> init!(sim, set(u = (in = true,)))) isa StepError
+-        @test lifecycle(sim) === :built && isempty(old_log.pages) && sim.run.log !== old_log
++        @test lifecycle(sim) === :built && !isempty(old_log.pages) && sim.run.log !== old_log
+         @test isempty(series(sim, reads(sig = get_input("", :in))).t) && isempty(status_series(sim).t)
+         # Thrown after the model's door, before the trace header: boundary zero is read.
+         rig = Rigged()
+@@ -520,7 +536,7 @@ function test_log()
+         rig.at_checkpoint[] = () -> error("cut before the header")
+         failure(() -> init!(sim, point))
+         rig.at_checkpoint[] = Returns(nothing)
+-        @test lifecycle(sim) === :built && isempty(old_log.pages)
++        @test lifecycle(sim) === :built && sim.run.log !== old_log
+         @test series(sim, reads(e = get_output("sum", :e))).boundary == [0] == status_series(sim).boundary
+     end
+ 

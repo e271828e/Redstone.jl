@@ -1,0 +1,65 @@
+=== step1_mapped device=gui busy=0.5 seconds=60 load { 2.67 2.46 2.34 }
+NOTE garbage and live growth MB 5733  live at start MB 20  footprint at end 514 MB
+PAUSES ms(MB): 0.29(44) 0.25(21) 0.23(16) 0.24(12) 0.19(9) 0.21(8) 0.16(7) 0.18(6) 0.20(5) 0.18(5) 0.13(5) 0.18(5) 0.20(5) 0.14(5) 0.14(5) 0.21(5) 0.20(5) 0.17(5) 0.13(5) 0.18(5) 0.13(5) 0.14(5) 0.14(5) 0.12(5) 0.13(5) 0.16(5) 0.16(5) 0.13(5) 0.15(5) 0.16(5) 0.17(5) 0.15(5) 0.15(5) 0.16(5) 0.19(5) 0.13(5) 0.19(5) 0.13(5) 0.13(5) 0.16(5)
+RESULT label=step1_mapped cells=10240 hz=1000 log=on device=gui busy=0.5 threads=10 gcthreads=10 frames=60000 B_per_frame=100225 gcs=997 full=0 gc_total_ms=157.63 heap_mb=43 maxrss_mb=660 late_p50_us=1.3 late_p99_us=16.4 late_p999_us=29.5 late_max_us=586.7 late_over_tol=3 tol_us=200.0 compute_p50_us=243.0 compute_max_us=404.8 overruns=2 peak_debt_us=585.0 reanchors=0 shifts=0 renders=3340 pause_n=997 pause_full=0 pause_p50_ms=0.160 pause_max_ms=0.290
+=== step1_plain device=gui busy=0.5 seconds=60 load { 2.27 2.39 2.32 }
+NOTE garbage and live growth MB 5733  live at start MB 5188  footprint at end 855 MB
+PAUSES ms(MB): 1.00(264) 0.63(265) 0.77(265) 0.69(265) 1.01(265) 1.24(265) 0.57(265) 1.23(265) 0.73(265) 1.23(265) 0.85(265) 0.70(265) 1.25(265) 0.82(265) 0.66(265) 0.70(265) 0.78(265) 0.71(265) 0.58(265) 0.58(265) 1.21(265)
+RESULT label=step1_plain cells=10240 hz=1000 log=on device=gui busy=0.5 threads=10 gcthreads=10 frames=60000 B_per_frame=100223 gcs=21 full=0 gc_total_ms=17.92 heap_mb=5396 maxrss_mb=1023 late_p50_us=0.2 late_p99_us=15.5 late_p999_us=35.0 late_max_us=822.3 late_over_tol=24 tol_us=200.0 compute_p50_us=246.6 compute_max_us=399.5 overruns=22 peak_debt_us=821.5 reanchors=0 shifts=0 renders=3344 pause_n=21 pause_full=0 pause_p50_ms=0.770 pause_max_ms=1.250
+=== step1_mapped device=gui busy=0.8 seconds=60 load { 2.16 2.33 2.30 }
+NOTE garbage and live growth MB 5733  live at start MB 20  footprint at end 541 MB
+PAUSES ms(MB): 0.26(43) 0.21(21) 0.21(16) 0.18(11) 0.19(9) 0.17(7) 0.17(6) 0.12(5) 0.12(5) 0.19(5) 0.17(5) 0.12(5) 0.15(5) 0.18(5) 0.11(5) 0.12(5) 0.11(5) 0.11(5) 0.11(5) 0.15(5) 0.16(5) 0.15(5) 0.17(5) 0.16(5) 0.13(5) 0.18(5) 0.13(5) 0.11(5) 0.17(5) 0.11(5) 0.11(5) 0.13(5) 0.13(5) 0.18(5) 0.12(5) 0.13(5) 0.12(5) 0.16(5) 0.18(5) 0.12(5)
+RESULT label=step1_mapped cells=10240 hz=1000 log=on device=gui busy=0.8 threads=10 gcthreads=10 frames=60000 B_per_frame=100223 gcs=1009 full=0 gc_total_ms=150.57 heap_mb=42 maxrss_mb=647 late_p50_us=1.0 late_p99_us=19.8 late_p999_us=45.3 late_max_us=167.7 late_over_tol=0 tol_us=200.0 compute_p50_us=399.0 compute_max_us=509.8 overruns=230 peak_debt_us=145.7 reanchors=0 shifts=0 renders=3344 pause_n=1009 pause_full=0 pause_p50_ms=0.150 pause_max_ms=0.260
+=== step1_plain device=gui busy=0.8 seconds=60 load { 2.03 2.26 2.27 }
+NOTE garbage and live growth MB 5733  live at start MB 5173  footprint at end 862 MB
+LATE frame:us 47059:1118
+PAUSES ms(MB): 0.76(264) 0.75(264) 0.67(264) 0.82(264) 0.83(264) 1.02(264) 0.77(264) 0.56(264) 0.90(264) 0.79(264) 0.86(264) 0.83(264) 0.80(264) 0.79(264) 0.82(264) 0.70(264) 1.26(264) 0.70(264) 0.88(264) 0.84(264) 0.68(264)
+RESULT label=step1_plain cells=10240 hz=1000 log=on device=gui busy=0.8 threads=10 gcthreads=10 frames=60000 B_per_frame=100226 gcs=21 full=0 gc_total_ms=17.01 heap_mb=5399 maxrss_mb=970 late_p50_us=0.2 late_p99_us=18.9 late_p999_us=263.2 late_max_us=1118.5 late_over_tol=64 tol_us=200.0 compute_p50_us=398.0 compute_max_us=545.0 overruns=22 peak_debt_us=1118.0 reanchors=0 shifts=0 renders=3344 pause_n=21 pause_full=0 pause_p50_ms=0.800 pause_max_ms=1.260
+=== step1_mapped device=gui busy=0.5 seconds=60 load { 1.85 2.15 2.23 }
+NOTE garbage and live growth MB 5733  live at start MB 20  footprint at end 499 MB
+LATE frame:us 28326:1057
+PAUSES ms(MB): 0.27(43) 0.27(21) 0.20(16) 0.16(11) 0.16(9) 0.16(7) 0.11(6) 0.16(5) 0.15(5) 0.13(5) 0.16(5) 0.16(5) 0.14(5) 0.16(5) 0.19(5) 0.18(5) 0.14(5) 0.13(5) 0.15(5) 0.12(5) 0.18(5) 0.18(5) 0.17(5) 0.18(5) 0.14(5) 0.16(5) 0.16(5) 0.11(5) 0.16(5) 0.17(5) 0.12(5) 0.15(5) 0.18(5) 0.13(5) 0.15(5) 0.16(5) 0.17(5) 0.15(5) 0.13(5) 0.13(5)
+RESULT label=step1_mapped cells=10240 hz=1000 log=on device=gui busy=0.5 threads=10 gcthreads=10 frames=60000 B_per_frame=100223 gcs=1008 full=0 gc_total_ms=154.93 heap_mb=43 maxrss_mb=652 late_p50_us=1.4 late_p99_us=16.3 late_p999_us=30.5 late_max_us=1057.4 late_over_tol=2 tol_us=200.0 compute_p50_us=250.8 compute_max_us=448.8 overruns=2 peak_debt_us=1055.7 reanchors=0 shifts=0 renders=3344 pause_n=1008 pause_full=0 pause_p50_ms=0.150 pause_max_ms=0.310
+=== step1_plain device=gui busy=0.5 seconds=60 load { 1.98 2.13 2.22 }
+NOTE garbage and live growth MB 5731  live at start MB 5188  footprint at end 875 MB
+PAUSES ms(MB): 0.85(264) 0.74(264) 0.54(264) 1.21(264) 0.67(264) 1.16(264) 0.70(264) 0.76(264) 1.27(264) 0.77(264) 0.81(264) 0.86(264) 0.66(264) 0.56(264) 0.55(264) 0.83(264) 0.78(264) 0.74(264) 0.77(264) 1.23(264) 0.56(264)
+RESULT label=step1_plain cells=10240 hz=1000 log=on device=gui busy=0.5 threads=10 gcthreads=10 frames=60000 B_per_frame=100194 gcs=21 full=0 gc_total_ms=17.03 heap_mb=5409 maxrss_mb=1012 late_p50_us=1.1 late_p99_us=16.0 late_p999_us=32.9 late_max_us=833.2 late_over_tol=22 tol_us=200.0 compute_p50_us=251.6 compute_max_us=416.5 overruns=22 peak_debt_us=831.6 reanchors=0 shifts=0 renders=3186 pause_n=21 pause_full=0 pause_p50_ms=0.770 pause_max_ms=1.270
+=== step1_mapped device=gui busy=0.8 seconds=60 load { 1.96 2.09 2.19 }
+NOTE garbage and live growth MB 5733  live at start MB 20  footprint at end 502 MB
+PAUSES ms(MB): 0.28(43) 0.24(21) 0.24(16) 0.18(11) 0.21(9) 0.20(7) 0.23(6) 0.17(5) 0.20(5) 0.21(5) 0.19(5) 0.16(5) 0.18(5) 0.14(5) 0.12(5) 0.17(5) 0.14(5) 0.14(5) 0.16(5) 0.13(5) 0.16(5) 0.17(5) 0.17(5) 0.15(5) 0.20(5) 0.19(5) 0.22(5) 0.15(5) 0.16(5) 0.15(5) 0.19(5) 0.15(5) 0.19(5) 0.18(5) 0.16(5) 0.16(5) 0.19(5) 0.17(5) 0.15(5) 0.16(5)
+RESULT label=step1_mapped cells=10240 hz=1000 log=on device=gui busy=0.8 threads=10 gcthreads=10 frames=60000 B_per_frame=100227 gcs=1006 full=0 gc_total_ms=158.55 heap_mb=45 maxrss_mb=648 late_p50_us=0.5 late_p99_us=21.7 late_p999_us=66.3 late_max_us=533.6 late_over_tol=16 tol_us=200.0 compute_p50_us=388.6 compute_max_us=654.6 overruns=122 peak_debt_us=531.2 reanchors=0 shifts=0 renders=3344 pause_n=1006 pause_full=0 pause_p50_ms=0.160 pause_max_ms=0.330
+=== step1_plain device=gui busy=0.8 seconds=60 load { 2.12 2.10 2.18 }
+NOTE garbage and live growth MB 5733  live at start MB 5173  footprint at end 869 MB
+LATE frame:us 27683:1131 58131:1054
+PAUSES ms(MB): 0.77(264) 0.63(264) 0.75(264) 0.91(264) 0.89(264) 0.81(264) 0.77(264) 0.86(264) 0.58(264) 1.27(264) 0.73(264) 0.70(264) 0.60(264) 0.84(264) 0.71(264) 0.75(264) 0.90(264) 0.66(264) 0.80(264) 0.90(264) 1.20(264)
+RESULT label=step1_plain cells=10240 hz=1000 log=on device=gui busy=0.8 threads=10 gcthreads=10 frames=60000 B_per_frame=100226 gcs=21 full=0 gc_total_ms=17.03 heap_mb=5399 maxrss_mb=982 late_p50_us=2.2 late_p99_us=23.8 late_p999_us=290.2 late_max_us=1131.5 late_over_tol=78 tol_us=200.0 compute_p50_us=399.4 compute_max_us=634.6 overruns=32 peak_debt_us=1128.9 reanchors=0 shifts=0 renders=3344 pause_n=21 pause_full=0 pause_p50_ms=0.770 pause_max_ms=1.270
+=== step1_mapped_gcoff device=gui busy=0.5 seconds=30 gc=off load { 2.05 2.09 2.17 }
+NOTE garbage and live growth MB 2867  live at start MB 20  footprint at end 3400 MB
+NOTE the collection after a run with the collector off: 16.9 ms
+PAUSES ms(MB): 
+RESULT label=step1_mapped_gcoff cells=10240 hz=1000 log=on device=gui busy=0.5 threads=10 gcthreads=10 frames=30000 B_per_frame=100278 gcs=0 full=0 gc_total_ms=0.0 heap_mb=48 maxrss_mb=3494 late_p50_us=0.1 late_p99_us=16.1 late_p999_us=37.6 late_max_us=109.0 late_over_tol=0 tol_us=200.0 compute_p50_us=243.7 compute_max_us=437.5 overruns=0 peak_debt_us=0.0 reanchors=0 shifts=0 renders=1677
+=== step2_plain_gcoff device=gui gui_reps=10 busy=0.5 seconds=60 gc=off load { 2.07 2.09 2.17 }
+NOTE garbage and live growth MB 295  live at start MB 5202  footprint at end 829 MB
+NOTE the collection after a run with the collector off: 24.8 ms
+PAUSES ms(MB): 
+RESULT label=step2_plain_gcoff cells=10240 hz=1000 log=on device=gui busy=0.5 threads=10 gcthreads=10 frames=60000 B_per_frame=5185 gcs=0 full=0 gc_total_ms=0.0 heap_mb=5248 maxrss_mb=994 late_p50_us=1.4 late_p99_us=16.3 late_p999_us=28.5 late_max_us=91.7 late_over_tol=0 tol_us=200.0 compute_p50_us=250.0 compute_max_us=414.5 overruns=0 peak_debt_us=0.0 reanchors=0 shifts=0 renders=3343
+=== step2_mapped device=gui+churn busy=0.5 seconds=120 load { 1.92 2.04 2.14 }
+NOTE garbage and live growth MB 3821  live at start MB 63  footprint at end 655 MB
+PAUSES ms(MB): 0.42(29) 0.41(20) 0.32(16) 0.24(12) 0.25(10) 0.22(8) 0.27(7) 0.20(7) 0.24(7) 0.28(7) 0.17(7) 0.27(7) 0.20(7) 0.18(7) 0.21(7) 0.23(7) 0.27(7) 0.19(7) 0.23(7) 0.26(7) 0.35(7) 0.80(7) 0.25(7) 0.21(7) 0.25(7) 0.23(7) 0.25(7) 0.29(7) 0.33(7) 0.24(7) 0.24(7) 0.25(7) 0.25(7) 0.24(7) 0.34(7) 0.21(7) 0.21(7) 0.24(7) 0.22(7) 0.22(7)
+RESULT label=step2_mapped cells=10240 hz=1000 log=on device=gui+churn busy=0.5 threads=10 gcthreads=10 frames=120000 B_per_frame=33405 gcs=491 full=0 gc_total_ms=108.94 heap_mb=74 maxrss_mb=787 late_p50_us=1.3 late_p99_us=16.0 late_p999_us=24.5 late_max_us=396.5 late_over_tol=1 tol_us=200.0 compute_p50_us=244.5 compute_max_us=324.8 overruns=0 peak_debt_us=0.0 reanchors=0 shifts=0 renders=6673 pause_n=491 pause_full=0 pause_p50_ms=0.220 pause_max_ms=0.800
+=== step2_plain device=gui+churn busy=0.5 seconds=120 load { 2.37 2.19 2.19 }
+NOTE garbage and live growth MB 3836  live at start MB 5203  footprint at end 706 MB
+LATE frame:us 20901:1345 42352:2166 42353:1680 42354:1202 65087:3381 65088:3443 65089:3588 65090:3462 65091:4551 65092:4947 65093:4872 65094:4779 65095:5035 65100:1695 65101:2284 65102:2050 65103:1673 65104:1432 65105:1292 65106:1324 65107:1041 92199:1053
+PAUSES ms(MB): 1.71(666) 2.51(685) 0.75(266) 0.76(265) 0.71(265) 0.72(265) 0.84(265) 1.32(265) 0.85(265) 0.79(265) 0.73(265)
+RESULT label=step2_plain cells=10240 hz=1000 log=on device=gui+churn busy=0.5 threads=10 gcthreads=10 frames=120000 B_per_frame=33533 gcs=11 full=0 gc_total_ms=11.7 heap_mb=5376 maxrss_mb=863 late_p50_us=1.9 late_p99_us=106.6 late_p999_us=134.7 late_max_us=5034.5 late_over_tol=52 tol_us=200.0 compute_p50_us=251.6 compute_max_us=1111.0 overruns=20 peak_debt_us=5126.0 reanchors=1 shifts=1 renders=6676 pause_n=11 pause_full=0 pause_p50_ms=0.790 pause_max_ms=2.510
+=== step2_mapped device=gui gui_reps=10 busy=0.5 seconds=240 load { 2.70 2.39 2.27 }
+NOTE garbage and live growth MB 1054  live at start MB 56  footprint at end 851 MB
+LATE frame:us 6859:1321
+PAUSES ms(MB): 1.64(31) 0.65(17) 0.58(12) 0.45(9) 0.31(7) 0.46(7) 0.31(7) 0.32(7) 0.31(7) 0.61(7) 0.72(7) 0.37(7) 0.61(7) 0.33(7) 0.60(7) 0.38(7) 0.44(7) 0.71(7) 0.33(7) 0.31(7) 0.61(7) 0.52(7) 0.30(7) 0.38(7) 0.29(7) 0.37(7) 0.60(7) 0.37(7) 0.63(7) 0.32(7) 0.32(7) 0.33(7) 0.68(7) 0.66(7) 0.32(7) 0.65(7) 0.31(7) 0.42(7) 0.55(7) 0.30(7)
+RESULT label=step2_mapped cells=10240 hz=1000 log=on device=gui busy=0.5 threads=10 gcthreads=10 frames=240000 B_per_frame=4610 gcs=134 full=0 gc_total_ms=63.51 heap_mb=77 maxrss_mb=998 late_p50_us=1.4 late_p99_us=17.0 late_p999_us=40.8 late_max_us=1320.7 late_over_tol=51 tol_us=200.0 compute_p50_us=250.1 compute_max_us=709.2 overruns=4 peak_debt_us=833.6 reanchors=0 shifts=0 renders=13338 pause_n=134 pause_full=0 pause_p50_ms=0.470 pause_max_ms=1.640
+=== step2_plain device=gui gui_reps=10 busy=0.5 seconds=240 load { 1.83 2.08 2.15 }
+NOTE garbage and live growth MB 1051  live at start MB 5202  footprint at end 1184 MB
+LATE frame:us 114387:1659 114388:1524 114389:1418 114390:1276 144776:32366
+PAUSES ms(MB): 32.68(665)
+RESULT label=step2_plain cells=10240 hz=1000 log=on device=gui busy=0.5 threads=10 gcthreads=10 frames=240000 B_per_frame=4600 gcs=1 full=0 gc_total_ms=32.68 heap_mb=5734 maxrss_mb=1744 late_p50_us=1.3 late_p99_us=16.3 late_p999_us=32.7 late_max_us=32365.6 late_over_tol=10 tol_us=200.0 compute_p50_us=251.5 compute_max_us=1345.0 overruns=5 peak_debt_us=31899.9 reanchors=1 shifts=1 renders=13343 pause_n=1 pause_full=0 pause_p50_ms=32.680 pause_max_ms=32.680
+DONE

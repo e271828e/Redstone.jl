@@ -1,0 +1,4 @@
+== wt load averages: 2.46 2.44 2.65
+run 1.2 s; first call 257.1 ms; 65537 boundaries; series of one 64-wide port: min 7.2 ms, median 11.6 ms, 38.7 MiB; footprint 5637 MB
+== wt_base load averages: 2.58 2.46 2.66
+run 1.1 s; first call 228.4 ms; 65537 boundaries; series of one 64-wide port: min 15.2 ms, median 16.1 ms, 75.6 MiB; footprint 6101 MB

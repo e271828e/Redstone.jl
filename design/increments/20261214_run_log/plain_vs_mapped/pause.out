@@ -1,0 +1,15 @@
+1 kB objects, young collection, ms.  columns: garbage MB 0 10 50 200 800
+  array  0.00 GB:    0.08    0.09    1.55    5.80   29.10
+  array  0.05 GB:    0.08    0.09    0.42    5.72   26.51
+  array  5.40 GB:    0.07    0.09    0.44    5.48   25.19
+  array 12.00 GB:    0.08    0.09    0.57    7.69   34.00
+80 kB arrays, young collection, ms.  columns: garbage MB 0 10 50 200 800
+  array  0.00 GB:    0.08    0.09    0.10    0.19    0.45
+  array  0.05 GB:    0.08    0.08    0.10    0.17    0.45
+  array  5.40 GB:    0.07    0.07    0.09    0.16    0.53
+  array 12.00 GB:    0.07    0.06    0.11    0.17    0.47
+2 GB array written whole, no garbage: young 0.07, full 1.59; unwritten: young 0.11, full 1.92
+0 live old objects, no garbage: young 0.13, full 1.98
+100000 live old objects, no garbage: young 0.09, full 2.95
+1000000 live old objects, no garbage: young 0.10, full 16.25
+4000000 live old objects, no garbage: young 0.17, full 57.73

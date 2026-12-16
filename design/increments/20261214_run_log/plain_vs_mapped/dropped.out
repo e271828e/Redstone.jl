@@ -1,0 +1,9 @@
+longest pause before anything is measured: 1.7 ms
+mapped log alone             young 263: median 0.17, max 1.16 ms, median 18 MB, max 36 MB | full 0: 
+mapped log + 0.05 GB plain   young 147: median 0.20, max 0.88 ms, median 27 MB, max 43 MB | full 0: 
+mapped log + 5.4 GB plain    young   9: median 15.13, max 53.93 ms, median 279 MB, max 1680 MB | full 0: 
+frees a written    0 MB array: young 0.09 ms (max 0.81), full 1.93 ms (max 2.07)
+frees a written   50 MB array: young 0.09 ms (max 1.14), full 1.85 ms (max 2.00)
+frees a written  500 MB array: young 0.10 ms (max 0.87), full 1.93 ms (max 2.11)
+frees a written 2000 MB array: young 0.12 ms (max 0.90), full 1.93 ms (max 1.97)
+724775731

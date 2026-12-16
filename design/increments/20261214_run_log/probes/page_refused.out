@@ -1,0 +1,9 @@
+per page 10 slots
+run! threw: StepError{SystemError}
+StepError: event round 1 of the frame from boundary 19 (t = 2.0):
+  replay!(sim2, trc; to_boundary = 19) then step!(sim2) reproduces it
+  cause: SystemError: memory mapping failed: Undefined error: 0
+lifecycle: errored, frame 20, termination TerminationRecord(2.0, Redstone.StopPolicy(100.0, String[]), LoopError(StepError{SystemError}(CursorFrame(nothing, :none, :round, 1, 0), 2.0, 19, :loop, SystemError("memory mapping failed", 0, nothing))), ResidueRecord[])
+read: 20 boundaries, last t 1.9
+read: 20 boundaries, last t 1.9
+init! after threw DiagnosticError{ServiceLifecycle}: DiagnosticError: ServiceLifecycle: `init!` on a simulation that ended `errored` — terminally stopped, never resumable or re-initialized; reproduction is replaying its trace on a fresh `Simulation` (§13.6, §12.7)

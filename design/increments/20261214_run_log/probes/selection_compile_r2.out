@@ -1,0 +1,6 @@
+first whole             0.16 ms
+first selection         98.82 ms
+same set again          0.09 ms
+same cell, new label    11.48 ms
+another cell            10.93 ms
+ 0:21  up 1 day, 11:29, 9 users, load averages: 2.91 2.51 2.69

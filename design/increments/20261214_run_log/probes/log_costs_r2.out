@@ -1,0 +1,5 @@
+ 1:14  up 1 day, 12:21, 9 users, load averages: 3.12 3.91 4.19
+log! whole                                      ranges 1  alloc 0 B  min 3.54 µs  p50 4.08 µs  slot 82288 B
+log! every other port, 80 cells of 64 leaves    ranges 80  alloc 0 B  min 1.62 µs  p50 2.29 µs  slot 41320 B
+log! one port                                   ranges 1  alloc 0 B  min 0.04 µs  p50 0.08 µs  slot 872 B
+log! status only                                ranges 1  alloc 0 B  min 0.04 µs  p50 0.08 µs  slot 360 B

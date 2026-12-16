@@ -1,0 +1,1648 @@
+diff --git a/docs/src/api.md b/docs/src/api.md
+index 01e1305b..093acd2a 100644
+--- a/docs/src/api.md
++++ b/docs/src/api.md
+@@ -189,9 +189,9 @@ ModelRequestedStop
+ ControlRequestedStop
+ LoopError
+ StopFlag
+-logged
+ reads
+ series
++status_series
+ trace
+ replay!
+ warnings
+@@ -204,6 +204,7 @@ Run
+ TerminationRecord
+ Trace
+ Series
++StatusSeries
+ Diagnostic
+ ```
+ 
+diff --git a/src/dataplane.jl b/src/dataplane.jl
+index a4aa5b7c..236cb04e 100644
+--- a/src/dataplane.jl
++++ b/src/dataplane.jl
+@@ -436,8 +436,8 @@ A [snapshot](@ref g-snapshot) holds the whole signal table at its boundary,
+ snapshot is ever written again, so a reader on any task may hold one for as long
+ as it likes.
+ 
+-[`latest`](@ref) returns the newest snapshot, [`wait_next_snapshot`](@ref) the
+-newest once an unseen one is published and [`logged`](@ref) the retained ones.
++[`latest`](@ref) returns the newest snapshot and [`wait_next_snapshot`](@ref) the
++newest once an unseen one is published.
+ Read a root input or an output off a snapshot with `signal(snapshot, path, name)`,
+ a method of [`signal`](@ref) addressed exactly as the live table. Evaluate a
+ [selector](@ref g-selector), a [read set](@ref g-read-set) or a
+@@ -496,7 +496,7 @@ miss as `ReadResolution`, as on the live table.
+ 
+ A snapshot carries no state, only ports. For a signal's live value, see
+ `signal(sim, path, name)` and `signal(model, path, name)`, and for snapshots
+-themselves, [`latest`](@ref) and [`logged`](@ref).
++themselves, [`latest`](@ref).
+ """
+ signal(snapshot::Snapshot, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) =
+     gather_cell(snapshot.table, signal_addr(snapshot.build, activation(snapshot.build, Float64).layout, path, name))
+diff --git a/src/diagnostics.jl b/src/diagnostics.jl
+index 0a55385f..d3dae3b5 100644
+--- a/src/diagnostics.jl
++++ b/src/diagnostics.jl
+@@ -125,7 +125,6 @@ function Base.showerror(io::IO, carrier::DiagnosticError{Vector{Diagnostic}})
+ end
+ 
+ # Design: §13.2, D-214.
+-# Not `logged`, which is `logged(sim)`, the retained-snapshot accessor (§11.4).
+ """
+ The kind-name-leading line the carrier prints, for a warning that is logged and
+ never thrown.
+diff --git a/src/show.jl b/src/show.jl
+index 386e673c..6aacc66d 100644
+--- a/src/show.jl
++++ b/src/show.jl
+@@ -426,7 +426,7 @@ _lines(status::FrameworkStatus) =
+          _indented(mapreduce(_writer_lines, vcat, status.writers; init = String[])),
+          ["  " * _pacer_line(status.pacer)])
+ 
+-# --- Simulation, Series, TrimReport, Linearization (§11.2, §14.10, D-476) ---------
++# --- Simulation, Series, StatusSeries, TrimReport, Linearization (§11.2, §14.10, D-476)
+ 
+ _value_label(value) = sprint(show, value; context = :compact => true)
+ 
+@@ -462,10 +462,10 @@ function _termination_line(record::TerminationRecord)
+     isempty(record.residue) ? line : line * ", " * _count(length(record.residue), "residue record")
+ end
+ 
+-# `logged` refuses a running loop.
++# A running loop owns the log, so the caller skips the line then.
+ function _log_line(sim::Simulation)
+     sim.run.log.enabled || return "log: off"
+-    "log: " * _count(length(logged(sim)), "snapshot")
++    "log: " * _count(length(_retained_snapshots(sim)), "snapshot")
+ end
+ 
+ function _devices_line(sim::Simulation)
+@@ -497,11 +497,12 @@ function _lines(sim::Simulation)
+          _indented(_warning_lines(warnings(sim))))
+ end
+ 
+-function _series_counts(log_series::Series)
+-    count_label = _count(length(log_series.t), "snapshot")
+-    isempty(log_series.t) ? count_label :
+-    count_label * ", t = $(first(log_series.t)) to $(last(log_series.t))"
++"""The count of retained boundaries stamped `t`, and the span of `t` they cover."""
++function _series_counts(t::Vector{Float64})
++    count_label = _count(length(t), "snapshot")
++    isempty(t) ? count_label : count_label * ", t = $(first(t)) to $(last(t))"
+ end
++_series_counts(log_series::Series) = _series_counts(log_series.t)
+ 
+ Base.show(io::IO, log_series::Series) =
+     print(io, "Series(", _series_counts(log_series), "; ", _names_label(keys(log_series.columns)), ")")
+@@ -512,6 +513,11 @@ _lines(log_series::Series) =
+          _table("  ", ["column", "eltype"],
+                 [[String(label), string(eltype(column))] for (label, column) in pairs(log_series.columns)]))
+ 
++Base.show(io::IO, statuses::StatusSeries) =
++    print(io, "StatusSeries(", _series_counts(statuses.t), ")")
++
++_lines(statuses::StatusSeries) = ["StatusSeries: " * _series_counts(statuses.t)]
++
+ _verdict_label(report::TrimReport) =
+     (report.converged ? "converged" : "not converged") * ", " *
+     (report.committed_residuals === nothing ? "nothing committed" : "committed")
+@@ -592,7 +598,7 @@ end
+ # --- the REPL forms ---------------------------------------------------------------
+ 
+ for Artifact in (Structure, Outputs, Events, Schedule, Build, Deployment, FrameworkStatus,
+-                 Simulation, Series, TrimReport, Linearization)
++                 Simulation, Series, StatusSeries, TrimReport, Linearization)
+     @eval Base.show(io::IO, ::MIME"text/plain", artifact::$Artifact) =
+         join(io, _lines(artifact), "\n")
+ end
+diff --git a/src/sim.jl b/src/sim.jl
+index f59fb6d4..70385bb9 100644
+--- a/src/sim.jl
++++ b/src/sim.jl
+@@ -163,8 +163,8 @@ It is open from then until its termination record is written, and closed after.
+ A call that throws after replacing the run leaves it unopened, and
+ [`lifecycle`](@ref) reads `:built`.
+ 
+-The run's contents are read through the simulation. [`logged`](@ref) returns
+-the log. [`trace`](@ref) returns a copy of the trace, and [`termination`](@ref)
++The run's contents are read through the simulation. [`series`](@ref) and
++[`status_series`](@ref) read the log. [`trace`](@ref) returns a copy of the trace, and [`termination`](@ref)
+ the record of how the run ended. [`mode`](@ref) says whether a recording is
+ attached. The two counters are the [frame](@ref g-frame) index and the
+ [boundary](@ref g-boundary) ordinal, which [`checkpoint`](@ref) returns beside
+@@ -2344,25 +2344,9 @@ methods of [`signal`](@ref), and evaluate a [selector](@ref g-selector) or a
+ """
+ latest(sim::Simulation) = @atomic :acquire sim.plane.published.latest
+ 
+-# Design: §11.2, §11.3.
+-"""
+-    logged(sim::Simulation) -> Vector of Snapshot
+-
+-Return the [log](@ref g-log)'s retained [snapshots](@ref g-snapshot), oldest
+-first.
+-
+-The log keeps the run's first snapshot, a middle thinned to every `log_every`-th
+-[boundary](@ref g-boundary) or coarser once `log_max` is reached, and the latest
+-published snapshot, each once. The element type is the run's concrete snapshot
+-type, the type [`latest`](@ref) returns, whether the vector is empty or not. The
+-vector is empty before anything is published, and under `log = false`.
+-
+-`logged` is refused as `ServiceLifecycle` while the simulation is `running`. A
+-reader beside a running loop reads `latest(sim)` instead, and keeps the
+-snapshots it needs itself. To gather the log into columns, see [`series`](@ref).
+-"""
+-function logged(sim::Simulation)
+-    assert_stopped(sim, :logged)
++# Design: §11.2.
++"""The log's retained snapshots, oldest first, typed as `latest` is, empty under `log = false`."""
++function _retained_snapshots(sim::Simulation)
+     snapshot_log = sim.run.log
+     retained = Snapshot{typeof(sim.model.exec.table)}[]
+     snapshot_log.first === nothing && return retained
+@@ -2381,8 +2365,8 @@ end
+ The [log](@ref g-log) gathered into columns, with the
+ [snapshots](@ref g-snapshot)' stamps and one typed vector per labeled read.
+ 
+-[`series`](@ref) returns it, gathered over the snapshots that [`logged`](@ref)
+-returns, oldest first. A series holds these fields. Each vector in it, every
++[`series`](@ref) returns it, gathered over the log's retained boundaries,
++oldest first. A series holds these fields. Each vector in it, every
+ column included, has one entry per snapshot.
+ 
+ - `t`: the snapshots' [boundary](@ref g-boundary) times.
+@@ -2423,12 +2407,12 @@ typed column per entry of a [read set](@ref g-read-set).
+ 
+ The read set comes from [`reads`](@ref), or [mounted](@ref g-mounting) under a
+ prefix with [`at`](@ref). It resolves against the build, and each entry is
+-gathered over the snapshots [`logged`](@ref) returns into a plain vector of the
++gathered over the retained boundaries, oldest first, into a plain vector of the
+ entry's type. The returned [`Series`](@ref) holds the snapshots' `t`, `frame`
+ and `boundary` beside `columns`, a `NamedTuple` keyed as the read set labels its
+ entries. Before anything is published the columns are empty, typed all the same.
+ 
+-`series` is refused as `ServiceLifecycle` while `running`, as `logged` is. A
++`series` is refused as `ServiceLifecycle` while `running`. A
+ bare `NamedTuple` of [selectors](@ref g-selector) or a whole
+ [tap set](@ref g-taps) in place of a read set is refused as `ReadSetMisuse`,
+ and so is a read labeled `t`, `frame`, `boundary` or `columns`, the names of
+@@ -2445,7 +2429,7 @@ function series(sim::Simulation, @nospecialize(read_set::Reads))
+     end
+     assert_stopped(sim, :series)
+     reader = _compile_reads(read_set, sim.model.deployment.build, Float64; source = :table)
+-    snapshots = logged(sim)
++    snapshots = _retained_snapshots(sim)
+     columns = Any[_column(snapshots, entry) for entry in reader.entries]
+     Series([s.t for s in snapshots], [s.frame for s in snapshots], [s.boundary for s in snapshots],
+            NamedTuple{keys(read_set.selectors)}(Tuple(columns)))
+@@ -2464,6 +2448,50 @@ function _column(snapshots::Vector, entry::CellRead)
+     column
+ end
+ 
++# Design: §11.2, §11.8.
++"""
++    StatusSeries
++
++The [log](@ref g-log)'s [framework status](@ref g-framework-status), one record
++per retained [boundary](@ref g-boundary), beside the boundaries' stamps.
++
++[`status_series`](@ref) returns it, oldest first. A status series holds these
++fields, each a vector with one entry per retained boundary.
++
++- `t`, `frame`, `boundary`: the stamps, as in a [`Series`](@ref).
++- `status`: the `FrameworkStatus` published at the boundary, with one
++  [`WriterStatus`](@ref) per writer in `status.writers` and the pacer's record
++  in `status.pacer`.
++"""
++struct StatusSeries
++    t::Vector{Float64}
++    frame::Vector{Int}
++    boundary::Vector{Int}
++    status::Vector{FrameworkStatus}
++end
++
++# Design: §11.2, §11.3, §11.8.
++"""
++    status_series(sim::Simulation) -> StatusSeries
++
++Return the [framework status](@ref g-framework-status) of each of the
++[log](@ref g-log)'s retained [boundaries](@ref g-boundary), oldest first.
++
++The returned [`StatusSeries`](@ref) holds the stamps that [`series`](@ref)
++returns, beside one status per boundary. The last is the status of the latest
++published boundary, so its `totals` are the run's final counters. Before
++anything is published the vectors are empty.
++
++`status_series` is refused as `ServiceLifecycle` while `running`, as `series`
++is.
++"""
++function status_series(sim::Simulation)
++    assert_stopped(sim, :status_series)
++    snapshots = _retained_snapshots(sim)
++    StatusSeries([s.t for s in snapshots], [s.frame for s in snapshots],
++                 [s.boundary for s in snapshots], [s.status for s in snapshots])
++end
++
+ # Design: §11.5, §12.6, §12.7, §13.4, D-029, D-038, D-261, D-274.
+ """
+     trace(sim::Simulation) -> Trace
+diff --git a/test/imports.jl b/test/imports.jl
+index bdad677d..c6459c46 100644
+--- a/test/imports.jl
++++ b/test/imports.jl
+@@ -33,7 +33,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
+     RatesViolation, ReadResolution,
+     ReadSetMisuse, Reader, Reads, Relative, ReplayDiscardedStaging, ReplayFeed,
+     ReplaySchemaMismatch, ReplayUnknownFace, Requester, ResidueRecord,
+-    RootInputTypeConflict, Run, STATUS_MAXLOG, STOP_REQUESTED, Schedule, ScheduleEntry, ScopeEntry, Scoped, Series,
++    RootInputTypeConflict, Run, STATUS_MAXLOG, STOP_REQUESTED, Schedule, ScheduleEntry, ScopeEntry, Scoped, Series, StatusSeries,
+     ServiceLifecycle, SignalTable, Simulation, Snapshot,
+     SpecializedPlan, StageEntry, StateEvent, StatelessWithoutOutputs, StepError,
+     StopFlag, StopRequestInvalid,
+@@ -65,7 +65,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
+     initial_blocks, invoke_declaration, invoke_probed,
+     input_wires, input_faces, input_passthrough, linearize,
+     is_bare, is_greedy, is_input, is_output, keyed_ins, keyed_outs, kinds,
+-    labeled, latest, leaf_declarations, leaf_eltypes, leaf_names, leaf_types, lifecycle, live!, logged,
++    labeled, latest, leaf_declarations, leaf_eltypes, leaf_names, leaf_types, lifecycle, live!,
+     logline, loop, m_init, map_input, map_output, margin, margin!, membership, message, mode, modes,
+     nleaves, offtick_boundary!, orphaned, pinning_consumers,
+     output_wires, output_faces, output_passthrough, overlay!,
+@@ -74,7 +74,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
+     reconstruct, replay!, report!, resolve, resolve_condition, resolve_dest, restore!,
+     resolve_source, resolve_terminal, resume!, retype, retype_entry, retype_value, run!, run_frame!, running,
+     s_init, s_update, sample_times,
+-    scatter_cell!, series, set, settled!, severity, shutdown!, signal, solve, stage!, stale, state,
++    scatter_cell!, series, set, settled!, severity, shutdown!, signal, solve, stage!, stale, state, status_series,
+     state_events, step!, taps,
+     stop!, stop_reason, terminal_producer, termination, trace, transparent_container, trim!, u_types, unblock!,
+     refused_position, wait_deadline!, wait_next_snapshot, warnings, withheld_faces, ws_init,
+diff --git a/test/test_adaptive.jl b/test/test_adaptive.jl
+index c04f3b98..0af0128f 100644
+--- a/test/test_adaptive.jl
++++ b/test/test_adaptive.jl
+@@ -126,16 +126,17 @@ function test_adaptive()
+         resumed = adaptive_sim()
+         restore!(resumed, cp)
+         feed!(resumed)
+-        from_cp = filter(s -> s.boundary ≥ first(logged(resumed)).boundary, logged(original))
+-        @test first(from_cp).t === cp.state.t
+-        @test length(from_cp) > 2 * 5 + 1                               # sub-step boundaries
+-        @test any(s -> s.t == 27/32, from_cp)                          # a due instant inside a frame
+-        @test same_snapshots(logged(resumed), from_cp)
++        cells = logged_cells(original)
++        from_cp = retained_part(cells, cells.boundary .≥ first(series(resumed, reads()).boundary))
++        @test first(from_cp.t) === cp.state.t
++        @test length(from_cp.t) > 2 * 5 + 1                             # sub-step boundaries
++        @test any(==(27/32), from_cp.t)                                # a due instant inside a frame
++        @test same_snapshots(logged_cells(resumed), from_cp)
+         @test resumed.model.exec.stepper.attempts == after
+         # Its recording, whose header is the checkpoint, replays bit for bit.
+         replayed = adaptive_sim()
+         replay!(replayed, trace(resumed))
+-        @test same_snapshots(logged(replayed), logged(resumed))
++        @test same_snapshots(logged_cells(replayed), logged_cells(resumed))
+         @test state(replayed, "plant").q === state(original, "plant").q
+     end
+ 
+@@ -153,7 +154,7 @@ function test_adaptive()
+                              algorithm = BS3(reltol = 1e6, abstol = 1e6))
+             init!(sim, set(u = (ref = r,)))
+             run!(sim; t_end = 2.0)
+-            @test length(logged(sim)) == 2 / h + 1
++            @test length(series(sim, reads()).t) == 2 / h + 1
+             norm(state(sim, "plant").q - exact(2.0))
+         end
+         errs = [stepped_error(h) for h in (1//10, 1//20, 1//40, 1//80)]
+@@ -288,8 +289,8 @@ function test_adaptive()
+         @test !any(a -> a[3], attempts)                       # the backend accepted none
+         steps = [count(a -> a[1] == t, attempts) for t in unique(a[1] for a in attempts)]
+         @test length(steps) == 50 && maximum(steps) == 1 + 1 && all(==(1), steps[2:end])
+-        reports = [only(writer_status(s, "loop").recent) for s in logged(sim)
+-                   if !isempty(writer_status(s, "loop").recent)]
++        reports = [only(writer_status(status, "loop").recent) for status in status_series(sim).status
++                   if !isempty(writer_status(status, "loop").recent)]
+         @test length(reports) == 4                             # frames 1 to 4, folded at the next top
+         @test reports[1] == StepFloor(0.0, 0.01, 0.01, 1, :budget)
+         @test all(d -> d.reason === :rejected && d.attempts == 1 && d.h_min == 0.01, reports[2:end])
+@@ -399,7 +400,7 @@ function test_adaptive()
+         init!(again, set(u = (ref = 0.7,)))
+         @test trace(again).header.state.stepper === (Inf, 0.0)
+         step!(again; frames = 3)
+-        @test same_snapshots(logged(again), logged(sim))
++        @test same_snapshots(logged_cells(again), logged_cells(sim))
+     end
+ 
+     @testset "the shaping rule: equal division to the next mandatory instant, clamped into [h_min, h_max], the count capped at the floor (§10.2, §10.5, D-460)" begin
+diff --git a/test/test_dataplane.jl b/test/test_dataplane.jl
+index 34bcab94..ff920676 100644
+--- a/test/test_dataplane.jl
++++ b/test/test_dataplane.jl
+@@ -138,10 +138,10 @@ function dataplane_exchange()
+         init!(sim, set(u = (u = 1.0,)))
+         @test latest(sim).status.pacer === idle          # boundary zero runs no pacer
+         step!(sim; frames = 3)                            # nor does step! (D-269)
+-        @test all(snapshot.status.pacer === idle for snapshot in logged(sim))
++        @test all(status.pacer === idle for status in status_series(sim).status)
+         run!(sim; t_end = 0.06, pace = 100)               # three more frames, paced
+-        paced = logged(sim)[end-2:end]
+-        @test all(snapshot.status.pacer.pace == 100 for snapshot in paced)
++        paced = status_series(sim).status[end-2:end]
++        @test all(status.pacer.pace == 100 for status in paced)
+         @test isbitstype(PacerStatus)                     # the copy is the read
+     end
+ 
+diff --git a/test/test_devices.jl b/test/test_devices.jl
+index 6e97923a..e80f3772 100644
+--- a/test/test_devices.jl
++++ b/test/test_devices.jl
+@@ -270,9 +270,9 @@ end
+ # Wall seconds `run!` takes under the keywords given.
+ timed_run!(sim; kw...) = (start = time_ns(); run!(sim; kw...); (time_ns() - start) / 1.0e9)
+ 
+-# The `DebtReanchor`s the loop's own records carried across a run's snapshots.
++# The `DebtReanchor`s the loop's own records carried across a run's retained boundaries.
+ loop_reanchors(sim) =
+-    [d for snapshot in logged(sim) for d in writer_status(snapshot, "loop").recent
++    [d for status in status_series(sim).status for d in writer_status(status, "loop").recent
+      if d isa DebtReanchor]
+ 
+ # One round of the pacing knobs, each read back after its write.
+@@ -341,7 +341,7 @@ function test_devices()
+         run!(sim; t_end = 0.5)
+         @test latest(sim).boundary == 5
+         @test latest(sim).t ≈ 0.5
+-        @test logged(sim)[1].boundary == 0
++        @test series(sim, reads()).boundary[1] == 0
+ 
+         # A second trajectory restarts the ordinal at boundary zero (D-230); the
+         # §12.3 wait counter keeps counting across it, never re-armed.
+@@ -349,7 +349,7 @@ function test_devices()
+         @test latest(sim).boundary == 0
+         run!(sim; t_end = 0.5)
+         @test latest(sim).boundary == 5
+-        @test logged(sim)[1].boundary == 0
++        @test series(sim, reads()).boundary[1] == 0
+         @test sim.control.counter == 12
+     end
+ 
+@@ -565,7 +565,7 @@ function test_devices()
+         end
+         (unpaced, paced) = runs
+         @test latest(paced).status.pacer.pace == 5 && latest(paced).status.pacer.waits > 0
+-        @test same_trajectory(logged(paced), logged(unpaced))
++        @test same_trajectory(logged_cells(paced), logged_cells(unpaced))
+         @test trace(paced).frames == trace(unpaced).frames == 20
+         @test trace(paced).batches == trace(unpaced).batches
+     end
+@@ -587,7 +587,7 @@ function test_devices()
+         sim = warm_staller()
+         stage!(sim, "in" => 0.06)                # past five 10 ms budgets at pace 1
+         run!(sim; t_end = 0.1)
+-        @test all(snapshot.status.pacer === PacerStatus(nothing) for snapshot in logged(sim))
++        @test all(status.pacer === PacerStatus(nothing) for status in status_series(sim).status)
+         @test latest(sim).status.pacer.pace == Inf
+         @test isempty(loop_reanchors(sim))
+         @test writer_status(latest(sim), "loop").totals.reanchor == 0
+@@ -672,12 +672,12 @@ function test_devices()
+         landed = timedwait(() -> latest(sim).status.pacer.pace == Inf, 10.0; pollint = 0.001) === :ok
+         stop!(sim)
+         wait(task)
+-        snapshots = logged(sim)
+-        i = findfirst(snapshot -> snapshot.frame > 0 && snapshot.status.pacer.pace == Inf,
+-                      snapshots)
+-        (before, after) = (snapshots[i-1].status.pacer, snapshots[i].status.pacer)
++        history = status_series(sim)
++        i = findfirst(k -> history.frame[k] > 0 && history.status[k].pacer.pace == Inf,
++                      eachindex(history.frame))
++        (before, after) = (history.status[i-1].pacer, history.status[i].pacer)
+         @test started && landed
+-        @test snapshots[i].frame == snapshots[i-1].frame + 1 && before.pace == 1
++        @test history.frame[i] == history.frame[i-1] + 1 && before.pace == 1
+         @test after.debt == 0
+         @test after.reanchors == before.reanchors + 1
+         @test after.forgiven == before.forgiven + before.debt   # the cleared debt, counted
+@@ -715,10 +715,11 @@ function test_devices()
+         advanced = timedwait(() -> latest(sim).frame > before.frame, 10.0; pollint = 0.001) === :ok
+         stop!(sim)
+         wait(task)
+-        after = first(snapshot for snapshot in logged(sim) if snapshot.frame == before.frame + 1)
++        history = status_series(sim)
++        after = history.status[findfirst(==(before.frame + 1), history.frame)]
+         @test started && parked && advanced
+-        @test after.status.pacer.reanchors == before.status.pacer.reanchors + 1
+-        @test after.status.pacer.debt == 0
++        @test after.pacer.reanchors == before.status.pacer.reanchors + 1
++        @test after.pacer.debt == 0
+     end
+ 
+     @testset "a stop issued during a wait lands at the next frame top (§12.1, D-269)" begin
+@@ -740,7 +741,7 @@ function test_devices()
+             init!(sim, set(u = (in = 0.0,)))
+             @test timed_run!(sim; t_end = 0.05, pace = 1, margin = seconds) ≥ 4 * 0.01
+             @test margin(sim) == seconds
+-            logged(sim)
++            logged_cells(sim)
+         end
+         @test same_trajectory(logs[1], logs[2])
+ 
+@@ -768,7 +769,7 @@ function test_devices()
+         pace!(sim, 1.0e-3)                       # a 10 s budget, were step! paced
+         @test step!(sim; frames = 3) == 3
+         @test pace(sim) == 1.0e-3
+-        @test all(snapshot.status.pacer === PacerStatus(nothing) for snapshot in logged(sim))
++        @test all(status.pacer === PacerStatus(nothing) for status in status_series(sim).status)
+     end
+ 
+     @testset "the pacing keywords and verbs validate, and every lifecycle state admits the verbs (§12.1, D-269)" begin
+@@ -845,7 +846,7 @@ function test_devices()
+         # snapshot carries the delta, the terminal status the totals.
+         status = writer_status(latest(sim), "device 1 (BadInit)")
+         @test status.totals.crash == 1
+-        crash = only(writer_status(logged(sim)[2], "device 1 (BadInit)").recent)
++        crash = only(writer_status(status_series(sim).status[2], "device 1 (BadInit)").recent)
+         @test crash isa DeviceCrash && crash.cause isa ErrorException &&
+               crash.abort === false
+         # Dead from boundary zero, with no marking machinery (§12.4): the cell was
+diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
+index 8c80fb00..b39d6151 100644
+--- a/test/test_diagnostics.jl
++++ b/test/test_diagnostics.jl
+@@ -91,10 +91,10 @@ function diagnostics_channel()
+         @test !any(occursin("DeviceCrash", rendered) for rendered in msgs)
+         @test accounted(sim, logs, "device 1 (Parser)", :malformed, "MalformedDatum")
+         # The author's cause survives wherever the record landed: in some logged
+-        # snapshot's recent, or in the sweep's presentation.
++        # status's recent, or in the sweep's presentation.
+         survived = any(d isa MalformedDatum && occursin("unparseable", string(d.cause))
+-                       for snapshot in logged(sim)
+-                       for d in writer_status(snapshot, "device 1 (Parser)").recent)
++                       for status in status_series(sim).status
++                       for d in writer_status(status, "device 1 (Parser)").recent)
+         @test survived ⊻ any(occursin("unparseable", rendered) for rendered in msgs)
+         # The stream's good datums survived — newest wins within the staged batch —
+         # applied by a drain the stop did not beat, or still pending in the cell:
+@@ -149,18 +149,18 @@ function diagnostics_channel()
+         @test !stale(writer_status(latest(sim), "harness"))
+         report!(handle, MalformedDatum("one"))       # pending before the run: folded at frame 1's top
+         run!(sim; t_end = 0.5)
+-        snapshots = logged(sim)                      # boundary zero, then frames 1..5
+-        writer(s) = writer_status(s, "device 1 (Pad)")
++        statuses = status_series(sim).status         # boundary zero, then frames 1..5
++        writer(status) = writer_status(status, "device 1 (Pad)")
+         # Exactly one snapshot carries the occurrence in `recent` — the first
+         # published after the fold — while `totals` is monotone from there on:
+         # a 60 Hz reader sees it once, an occasional sampler still reads the
+         # complete account, and log decimation loses *which* boundary, never
+         # *how many* (§11.8).
+-        @test [length(writer(snapshot).recent) for snapshot in snapshots] ==
++        @test [length(writer(status).recent) for status in statuses] ==
+               [0, 1, 0, 0, 0, 0]
+-        @test [writer(snapshot).totals.malformed for snapshot in snapshots] ==
++        @test [writer(status).totals.malformed for status in statuses] ==
+               [0, 1, 1, 1, 1, 1]
+-        @test only(writer(snapshots[2]).recent).cause == "one"
++        @test only(writer(statuses[2]).recent).cause == "one"
+     end
+ 
+     @testset "liveness: heartbeat and task_state ride the device's record (§11.8, §12.2, §12.4)" begin
+@@ -213,7 +213,7 @@ function diagnostics_channel()
+         run!(sim; t_end = 0.5)                       # the same run goes on
+         @test writer_status(latest(sim), "device 1 (Pad)").totals.malformed == 1
+         # Monotone across the run's log (§11.8).
+-        @test issorted([writer_status(snapshot, "device 1 (Pad)").totals.malformed for snapshot in logged(sim)])
++        @test issorted([writer_status(status, "device 1 (Pad)").totals.malformed for status in status_series(sim).status])
+     end
+ 
+     @testset "the run's-end sweep presents what the ring refused as a count (§11.8, §12.4)" begin
+diff --git a/test/test_discrete.jl b/test/test_discrete.jl
+index ad5bdd78..a1586100 100644
+--- a/test/test_discrete.jl
++++ b/test/test_discrete.jl
+@@ -1132,14 +1132,14 @@ function discrete_deployment()
+ 
+         @test state(twin, "plant").q === state(sim, "plant").q
+         @test state(twin, "ctl") === state(sim, "ctl")
+-        from_checkpoint = [x for x in logged(sim) if x.boundary ≥ cp.boundary - 1]
+-        @test same_trajectory(logged(twin), from_checkpoint)
+-        @test [x.boundary for x in logged(twin)] == [x.boundary for x in from_checkpoint]
++        cells = logged_cells(sim)
++        from_checkpoint = retained_part(cells, cells.boundary .≥ cp.boundary - 1)
++        @test same_trajectory(logged_cells(twin), from_checkpoint)
++        @test series(twin, reads()).boundary == from_checkpoint.boundary
+         # the held output moves at the controller's own ticks alone: the lattice
+         # came with the checkpoint, never re-anchored at the restore
+-        snapshots = logged(twin)
+-        moves = [later.frame for (earlier, later) in zip(snapshots, snapshots[2:end])
+-                 if signal(later, "ctl", :u) != signal(earlier, "ctl", :u)]
++        held = series(twin, reads(u = get_output("ctl", :u)))
++        moves = [held.frame[i] for i in 2:length(held.u) if held.u[i] != held.u[i-1]]
+         @test moves == collect(8:4:40)
+     end
+ 
+@@ -1188,9 +1188,8 @@ function discrete_deployment()
+         overlay!(sim, at("ctl", set(s = (acc = 0.0,))))
+         @test signal(sim, "ctl", :u) === held && state(sim, "ctl").acc == 0.0
+         @test step!(sim; frames = 34) == 34
+-        snapshots = logged(sim)
+-        moves = [later.frame for (earlier, later) in zip(snapshots, snapshots[2:end])
+-                 if signal(later, "ctl", :u) != signal(earlier, "ctl", :u)]
++        held = series(sim, reads(u = get_output("ctl", :u)))
++        moves = [held.frame[i] for i in 2:length(held.u) if held.u[i] != held.u[i-1]]
+         @test moves == collect(8:4:40)
+     end
+ end
+diff --git a/test/test_failures.jl b/test/test_failures.jl
+index ec18e16b..8c670ac0 100644
+--- a/test/test_failures.jl
++++ b/test/test_failures.jl
+@@ -970,7 +970,8 @@ function failures_pointer_twin()
+         @test lifecycle(sim2) === :initialized
+         @test sim2.run.frame == 3                # the halt is at `k`, never at `k · n`
+         @test 3 * sim2.model.deployment.Δt_frame / sim2.model.deployment.Δt_base ≈ 1.5   # an off-tick frame top here
+-        @test same_trajectory(logged(sim2), [s for s in logged(sim) if s.frame ≤ 3])
++        cells = logged_cells(sim)
++        @test same_trajectory(logged_cells(sim2), retained_part(cells, cells.frame .≤ 3))
+ 
+         # `to_time` counts the same boundaries: 0.3 is boundary 3's own time here,
+         # off-tick and three grid steps in, not the base tick three ticks in (D-219).
+diff --git a/test/test_lattices.jl b/test/test_lattices.jl
+index 516109fe..4f36bc55 100644
+--- a/test/test_lattices.jl
++++ b/test/test_lattices.jl
+@@ -273,7 +273,8 @@ function test_lattices()
+         stage!(sim, "in" => 3.0)                  # frame 2's drain
+         step!(sim)
+         Δt_frame, Δt_base = sim.model.deployment.Δt_frame, sim.model.deployment.Δt_base
+-        samples = [(s.t, signal(s, "", :in), signal(s, "z", :out)) for s in logged(sim)]
++        history = series(sim, reads(in = get_input("", :in), out = get_output("z", :out)))
++        samples = collect(zip(history.t, history.in, history.out))
+         @test samples == [(0.0, 1.0, 1.0), (Float64(7 * Δt_base), 2.0, 2.0),
+                           (Float64(1 * Δt_frame), 2.0, 2.0), (Float64(14 * Δt_base), 3.0, 3.0),
+                           (Float64(2 * Δt_frame), 3.0, 3.0)]
+@@ -283,12 +284,12 @@ function test_lattices()
+         sim = Simulation(split_rig(); Δt_frame = 1//10, Δt_base = 1//100, h_max = 1//20)
+         init!(sim, set(u = (in = 0.0,)))
+         step!(sim; frames = 3)
+-        snapshots = logged(sim)
+-        @test [s.frame for s in snapshots] == [0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3]
+-        @test [s.boundary for s in snapshots] == collect(0:10)
+-        @test [s.t for s in snapshots] ==
++        history = series(sim, reads(n = get_output("a", :n)))
++        @test history.frame == [0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3]
++        @test history.boundary == collect(0:10)
++        @test history.t ==
+               [0.0, 0.035, 0.07, 0.1, 0.14, 0.17, 0.2, 0.21, 0.245, 0.28, 0.3]
+-        @test [signal(s, "a", :n) for s in snapshots] == [0, 0, 1, 1, 2, 2, 2, 3, 3, 4, 4]
++        @test history.n == [0, 0, 1, 1, 2, 2, 2, 3, 3, 4, 4]
+     end
+ 
+     @testset "a first stage over a fresh table is the sweep's, bitwise, and a continued frame whose drain wrote nothing arms it (§10.3, D-447, D-452)" begin
+@@ -349,9 +350,11 @@ function test_lattices()
+         # The frame's report folds at frame 5's top, so the first publication
+         # after it carries it, frame 5's first step end.
+         @test writer_status(latest(sim), "loop").totals.chattering == 1
+-        reporting = only(s for s in logged(sim) if !isempty(writer_status(s, "loop").recent))
+-        @test reporting.t === 0.425
+-        d = only(writer_status(reporting, "loop").recent)
++        history = status_series(sim)
++        i = only(k for k in eachindex(history.status)
++                 if !isempty(writer_status(history.status[k], "loop").recent))
++        @test history.t[i] === 0.425
++        d = only(writer_status(history.status[i], "loop").recent)
+         @test d isa ChatteringBudget && d.path == "s3" && d.budget == 2 && d.count == 2 &&
+               d.t === 0.375
+     end
+@@ -496,7 +499,7 @@ function test_lattices()
+         @test d.call === :frame! && d.value == 10 && d.related == 9
+         @test sim.run.frame == 9 && lifecycle(sim) === :stopped
+         # The clocks it wrote are strictly increasing.
+-        clocks = [snapshot.t for snapshot in logged(sim)]
++        clocks = series(sim, reads()).t
+         @test issorted(clocks; lt = ≤) && length(clocks) == 10
+     end
+ 
+@@ -698,9 +701,9 @@ function test_lattices()
+             sim = Simulation(Group((; s = Step(; t_step = 0.9, localized))); Δt_frame = 3//10)
+             init!(sim)
+             run!(sim; t_end = 1.2)
+-            snapshots = logged(sim)
+-            @test [snapshot.t for snapshot in snapshots] == [0.0, 0.3, 0.6, 0.9, 1.2]
+-            @test [signal(snapshot, "s") for snapshot in snapshots] == [0.0, 0.0, 0.0, 1.0, 1.0]
++            history = series(sim, reads(y = get_output("s")))
++            @test history.t == [0.0, 0.3, 0.6, 0.9, 1.2]
++            @test history.y == [0.0, 0.0, 0.0, 1.0, 1.0]
+         end
+     end
+ 
+diff --git a/test/test_lifecycle.jl b/test/test_lifecycle.jl
+index 86f637bf..36b73b0d 100644
+--- a/test/test_lifecycle.jl
++++ b/test/test_lifecycle.jl
+@@ -237,7 +237,7 @@ function test_lifecycle()
+         placeholder = sim.run
+         @test !(@atomic placeholder.opened)
+         @test mode(sim) === :live && placeholder.feed === nothing && !closed(placeholder)
+-        @test isempty(logged(sim)) && termination(sim) === nothing
++        @test isempty(series(sim, reads()).t) && termination(sim) === nothing
+         @test placeholder.trace === nothing
+         d = carried(@test_throws DiagnosticError{MissingInit} trace(sim))
+         @test d.op === :trace && d.status === :built
+@@ -587,7 +587,9 @@ function test_lifecycle()
+         @test record.t ≈ 0.315 atol = 1e-6                    # the analytic crossing, not a frame top
+         @test record.t == sim.model.exec.clock.t                         # the frame's remainder was abandoned
+         @test latest(sim).t === record.t
+-        @test logged(sim)[end] === latest(sim)           # the log's terminal endpoint is the t* boundary
++        cells = logged_cells(sim)                        # the log's terminal endpoint is the t* boundary
++        @test cells.t[end] === latest(sim).t && cells.boundary[end] == latest(sim).boundary
++        @test cells_at(cells, length(cells.t)) == gather(latest(sim), every_cell(sim))
+     end
+ 
+     @testset "ignore_stop_requests binds per advance, like t_end (§13.5, D-316)" begin
+@@ -664,19 +666,18 @@ function test_lifecycle()
+         free = Simulation(tick_alarmed(); Δt_frame = 1//10, Δt_base = 1//10)
+         init!(free)
+         step!(free; frames = 12, ignore_stop_requests = :all)
+-        snapshots = logged(free)
+-        first_alarm = findfirst(snapshot -> signal(snapshot, "counter", :alarm), snapshots)
+-        tick = snapshots[first_alarm]
+-        @test tick.frame == 9
+-        @test signal(tick, "stop") === STOP_REQUESTED
+-        @test signal(snapshots[first_alarm - 1], "stop") === NO_STOP
++        history = series(free, reads(alarm = get_output("counter", :alarm), stop = get_output("stop")))
++        first_alarm = findfirst(history.alarm)
++        @test history.frame[first_alarm] == 9
++        @test history.stop[first_alarm] === STOP_REQUESTED
++        @test history.stop[first_alarm - 1] === NO_STOP
+         # Honoured, the run ends at that boundary, not one later.
+         sim = Simulation(tick_alarmed(); Δt_frame = 1//10, Δt_base = 1//10)
+         init!(sim)
+         run!(sim; t_end = 5.0)
+         record = termination(sim)
+         @test record.source === ModelRequestedStop("stop", :y, "three ticks counted")
+-        @test record.t === tick.t && sim.run.frame == 9
++        @test record.t === history.t[first_alarm] && sim.run.frame == 9
+     end
+ 
+     @testset "the record carries the terminating advance's policy (§13.5, D-255)" begin
+@@ -706,8 +707,8 @@ function test_lifecycle()
+         run!(sim)
+         @test termination(sim).source === ControlRequestedStop(:code)
+         @test writer_status(latest(sim), "loop").totals.unbounded == 1
+-        advisory = only(d for snapshot in logged(sim)
+-                          for d in writer_status(snapshot, "loop").recent if d isa UnboundedRun)
++        advisory = only(d for status in status_series(sim).status
++                          for d in writer_status(status, "loop").recent if d isa UnboundedRun)
+         @test advisory.t_end == Inf && isempty(advisory.ignored)
+ 
+         # A requester honoured bounds the run, though it never holds.
+@@ -726,8 +727,8 @@ function test_lifecycle()
+         init!(all_ignored)
+         run!(all_ignored; ignore_stop_requests = :all)
+         @test writer_status(latest(all_ignored), "loop").totals.unbounded == 1
+-        advisory = only(d for snapshot in logged(all_ignored)
+-                          for d in writer_status(snapshot, "loop").recent if d isa UnboundedRun)
++        advisory = only(d for status in status_series(all_ignored).status
++                          for d in writer_status(status, "loop").recent if d isa UnboundedRun)
+         @test advisory.t_end == Inf && advisory.ignored == ["r/stop"]
+ 
+         # A bound of either kind is the advisory's absence.
+@@ -769,7 +770,7 @@ function test_lifecycle()
+         end
+         init!(sim, set(u = (a = 0.0, b = 0.0)))
+         run!(sim; t_end = 0.5)
+-        records = [writer_status(snapshot, "loop") for snapshot in logged(sim)[2:end]]
++        records = [writer_status(status, "loop") for status in status_series(sim).status[2:end]]
+         @test length(records) == 5                   # frames 1..5 after boundary zero
+         @test all(record.totals.thread_budget == 1 for record in records)
+         @test [length(record.recent) for record in records] == [1, 0, 0, 0, 0]
+@@ -848,7 +849,7 @@ function test_lifecycle()
+         # The failed boundary published nothing: boundary zero is the promoted
+         # final snapshot, and the published record ends at it.
+         @test record.t == 0.0 && latest(sim).t == 0.0
+-        @test [snapshot.frame for snapshot in logged(sim)] ==
++        @test series(sim, reads()).frame ==
+               [0]      # a post-mortem read, admitted (§13.6)
+         @test probe.log == [:init, :shutdown]            # the device took the ordinary tail
+         # The stores may hold mid-boundary values — retained for inspection,
+@@ -943,9 +944,10 @@ function test_lifecycle()
+         @test state(twin, "c") === state(sim, "c") && state(twin, "ctl") === state(sim, "ctl")
+         @test snap_cells(latest(twin)) == snap_cells(latest(sim))
+         # the logged trajectory from 0.3, ordinals included
+-        from_checkpoint = [x for x in logged(sim) if x.boundary ≥ cp.boundary - 1]
+-        @test same_trajectory(logged(twin), from_checkpoint)
+-        @test [x.boundary for x in logged(twin)] == [x.boundary for x in from_checkpoint]
++        cells = logged_cells(sim)
++        from_checkpoint = retained_part(cells, cells.boundary .≥ cp.boundary - 1)
++        @test same_trajectory(logged_cells(twin), from_checkpoint)
++        @test series(twin, reads()).boundary == from_checkpoint.boundary
+         @test signal(sim, "ctl", :u) ≈ 4.30 && signal(twin, "ctl", :u) === signal(sim, "ctl", :u)
+     end
+ 
+@@ -985,7 +987,7 @@ function test_lifecycle()
+         d = only(diagnostics(failure(() -> overlay!(sim, at("ctl", set(s = (nope = 1.0,)))))))
+         @test d isa ConditionResolution && d.reason === :undeclared_field
+         @test diagnostic(failure(() -> overlay!(sim, (; s = 1)))) isa ConditionNodeMisuse
+-        @test lifecycle(sim) === :initialized && length(logged(sim)) == 1
++        @test lifecycle(sim) === :initialized && length(series(sim, reads()).t) == 1
+         @test checkpoint(sim).state.s == before.state.s && checkpoint(sim).state.x == before.state.x
+ 
+         # After a `t*` stop the clock sits mid-frame: refused as `checkpoint` is.
+diff --git a/test/test_localization.jl b/test/test_localization.jl
+index 6e73fd88..03cc512f 100644
+--- a/test/test_localization.jl
++++ b/test/test_localization.jl
+@@ -96,7 +96,7 @@ function test_localization()
+         ramp = Simulation(Group((; src = Sawtooth(1.0))); Δt_frame = 1//10)
+         init!(ramp; t0)
+         step!(ramp; frames = 4)
+-        q = [signal(snapshot, "src", :q) for snapshot in logged(ramp)]
++        q = series(ramp, reads(q = get_output("src", :q))).q
+         top_3, top_4 = Float64(t0 + 3//10), Float64(t0 + 4//10)
+         for level in (q[4] + 1e-11, q[5] - 1e-7)
+             sim = Simulation(Group((; src = Sawtooth(1.0), s = Stamper(level));
+@@ -105,7 +105,7 @@ function test_localization()
+             run!(sim; t_end = Float64(t0) + 0.5)
+             @test modes(sim, "s").count == 1
+             @test top_3 < modes(sim, "s").t_fired ≤ top_4
+-            times = [snapshot.t for snapshot in logged(sim)]
++            times = series(sim, reads()).t
+             @test allunique(times)
+         end
+         # A root exactly at the step's end folds into its boundary even where
+@@ -117,14 +117,16 @@ function test_localization()
+                                 local_wires = ("src/q" => "s/sig",)); Δt_frame = 1//10)
+         init!(base; t0)
+         run!(base; t_end = Float64(t0) + 0.5)
+-        top_3 = only(snapshot for snapshot in logged(base) if snapshot.frame == 3)
++        history = series(base, reads(q = get_output("src", :q)))
++        top_3 = (; t = history.t[only(findall(==(3), history.frame))],
++                 q = history.q[only(findall(==(3), history.frame))])
+         @test Float64(-1//10 + 1//100_000) + (top_3.t - Float64(-1//10 + 1//100_000)) < top_3.t
+-        sim = Simulation(Group((; src = Sawtooth(1.0), s = Stamper(signal(top_3, "src", :q)));
++        sim = Simulation(Group((; src = Sawtooth(1.0), s = Stamper(top_3.q));
+                                local_wires = ("src/q" => "s/sig",)); Δt_frame = 1//10)
+         init!(sim; t0)
+         run!(sim; t_end = Float64(t0) + 0.5)
+         @test modes(sim, "s").t_fired == top_3.t
+-        @test length(logged(sim)) == length(logged(base))
++        @test length(series(sim, reads()).t) == length(series(base, reads()).t)
+     end
+ 
+     @testset "multiple crossings in one frame: earliest first, re-localized on the remainder" begin
+diff --git a/test/test_log.jl b/test/test_log.jl
+index afe3fca2..c33acadd 100644
+--- a/test/test_log.jl
++++ b/test/test_log.jl
+@@ -4,6 +4,18 @@
+ # publications: the switch, the stride, the bound with its progressive
+ # re-decimation, and the two unconditional endpoints outside it.
+ 
++# The snapshots a run publishes from its boundary zero over `frames` frames,
++# taken off `latest` one step at a time: the oracle the log's columns are
++# checked against, for a run with no boundary inside a frame.
++function published!(sim, frames)
++    snapshots = [latest(sim)]
++    for _ in 1:frames
++        step!(sim; frames = 1)
++        push!(snapshots, latest(sim))
++    end
++    snapshots
++end
++
+ function test_log()
+     @testset "every boundary publishes: t* included, boundary-consistent (§11.2, §10.6)" begin
+         model = Group((; src = Sawtooth(1.0), s = Stamper(0.315));
+@@ -11,34 +23,35 @@ function test_log()
+         sim = Simulation(model; Δt_frame = 1//10)
+         init!(sim)
+         run!(sim; t_end = 0.5)
+-        snapshots = logged(sim)
++        history = series(sim, reads(armed = get_output("s", :armed)))
+         t★ = modes(sim, "s").t_fired
+-        i = findfirst(snapshot -> snapshot.t == t★,
+-                       snapshots)   # bitwise: a snapshot published at t* itself
++        i = findfirst(==(t★), history.t)   # bitwise: a boundary published at t* itself
+         @test i !== nothing
+-        @test length(snapshots) == 7               # boundary zero + 5 frame tops + one t*
+-        @test [snapshot.frame for snapshot in snapshots] == [0, 1, 2, 3, 4, 4, 5]   # t* shares its frame's ordinal
+-        # The t* snapshot is the settled boundary's: the re-sweep after the firing
++        @test length(history.t) == 7               # boundary zero + 5 frame tops + one t*
++        @test history.frame == [0, 1, 2, 3, 4, 4, 5]   # t* shares its frame's ordinal
++        # The t* boundary is the settled one: the re-sweep after the firing
+         # is what it captures, so `armed` has already dropped — while the boundary
+         # before it still shows the armed value. Boundary-consistency at t*.
+-        @test signal(snapshots[i], "s", :armed) === false
+-        @test signal(snapshots[i-1], "s", :armed) === true
+-        ts = [snapshot.t for snapshot in snapshots]
+-        @test issorted(ts) && allunique(ts)    # t never decreases, t* strictly inside
++        @test history.armed[i] === false
++        @test history.armed[i-1] === true
++        @test issorted(history.t) && allunique(history.t)    # t never decreases, t* strictly inside
+     end
+ 
+-    @testset "the log is the publications themselves: full density, zero copies (§11.2)" begin
++    @testset "the log holds every boundary at full density, the latest last (§11.2)" begin
+         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+         init!(sim, set(u = (in = 1.0,)))
+         step!(sim; t_plus = 1.0)
+-        snapshots = logged(sim)
+-        @test [snapshot.frame for snapshot in snapshots] == collect(0:10)      # boundary zero + every frame top
+-        @test snapshots[end] === latest(sim)                     # the same object publication handed out
+-        ys = [signal(snapshot, "c", :y) for snapshot in snapshots]
++        cells = logged_cells(sim)
++        @test cells.frame == collect(0:10)                   # boundary zero + every frame top
++        # the terminal endpoint is the latest publication, stamps and every cell
++        @test (cells.t[end], cells.frame[end], cells.boundary[end]) ===
++              (latest(sim).t, latest(sim).frame, latest(sim).boundary)
++        @test cells_at(cells, length(cells.t)) == gather(latest(sim), every_cell(sim))
++        ys = series(sim, reads(y = get_output("c", :y))).y
+         @test issorted(ys) && allunique(ys)                  # the step response, one value per boundary
+         @test ys[end] === signal(sim, "c", :y)        # the terminal endpoint is the live boundary
+         step!(sim; t_plus = 1.0)
+-        @test length(logged(sim)) == 21                      # the session accumulates: one trajectory, one log
++        @test length(series(sim, reads()).t) == 21           # the session accumulates: one trajectory, one log
+     end
+ 
+     @testset "the log allocates nothing beyond publication (§9.8, §11.2)" begin
+@@ -58,34 +71,21 @@ function test_log()
+         @test logged_bytes == unlogged_bytes
+     end
+ 
+-    @testset "logged is typed by the run's snapshot type, empty or not (§11.2)" begin
+-        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+-        unpublished = eltype(logged(sim))                    # before the first `init!`
+-        init!(sim, set(u = (in = 0.0,)))
+-        run!(sim; t_end = 0.5)
+-        @test eltype(logged(sim)) === typeof(latest(sim))
+-        @test unpublished === typeof(latest(sim))
+-        init!(sim, set(u = (in = 0.0,)); log = false)
+-        run!(sim; t_end = 0.5)
+-        @test isempty(logged(sim)) && eltype(logged(sim)) === typeof(latest(sim))
+-    end
+-
+     @testset "log_every thins retention, never publication (§11.2)" begin
+         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+         init!(sim, set(u = (in = 0.0,)); log_every = 3)
+         step!(sim; frames = 1)
+         @test latest(sim).frame == 1                         # published to live readers…
+-        @test [snapshot.frame for snapshot in logged(sim)] == [0, 1]       # …not retained: `last` alone holds it
++        @test series(sim, reads()).frame == [0, 1]           # …not retained: `last` alone holds it
+         step!(sim; t_plus = 0.9)
+-        @test [snapshot.frame for snapshot in logged(sim)] == [0, 3, 6, 9, 10]
++        @test series(sim, reads()).frame == [0, 3, 6, 9, 10]
+     end
+ 
+     @testset "the endpoints are unconditional and outside the bound (§11.2)" begin
+         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+         init!(sim, set(u = (in = 0.0,)); log_every = 4, log_max = 2)
+         run!(sim; t_end = 4.0)
+-        snapshots = logged(sim)
+-        @test [snapshot.frame for snapshot in snapshots] ==
++        @test series(sim, reads()).frame ==
+               [0, 16, 32, 40]    # two generations in
+         @test sim.run.log.live == 2                              # the bound counts the middle alone
+     end
+@@ -97,10 +97,9 @@ function test_log()
+         for k in 1:128                                       # one frame at a time: every
+             step!(sim; frames = 1)                           # intermediate state is checked
+             ok_bound &= sim.run.log.live ≤ 8
+-            snapshots = logged(sim)
+-            ok_ends &= snapshots[1].frame == 0 && snapshots[end].frame == k
+-            ts = [snapshot.t for snapshot in snapshots]
+-            ok_sorted &= issorted(ts) && allunique(ts)
++            stamps = series(sim, reads())
++            ok_ends &= stamps.frame[1] == 0 && stamps.frame[end] == k
++            ok_sorted &= issorted(stamps.t) && allunique(stamps.t)
+         end
+         @test ok_bound && ok_ends && ok_sorted
+         # 128 = 16·8 boundaries, four generations in: the middle sits at exactly
+@@ -108,13 +107,13 @@ function test_log()
+         # and the retained final boundary dedups against the terminal endpoint.
+         @test sim.run.log.stride == 16
+         @test [snapshot.frame for snapshot in sim.run.log.snaps] == collect(16:16:128)
+-        @test length(logged(sim)) == 9
++        @test length(series(sim, reads()).t) == 9
+ 
+         # The effective stride composes with the authored one: log_every · 2^k.
+         sim2 = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+         init!(sim2, set(u = (in = 0.0,)); log_every = 2, log_max = 4)
+         run!(sim2; t_end = 4.0)
+-        @test [snapshot.frame for snapshot in logged(sim2)] == [0, 8, 16, 24, 32, 40]
++        @test series(sim2, reads()).frame == [0, 8, 16, 24, 32, 40]
+         @test sim2.run.log.stride == 16                          # 2 · 2³
+     end
+ 
+@@ -122,7 +121,7 @@ function test_log()
+         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+         init!(sim, set(u = (in = 0.0,)); log = false)
+         run!(sim; t_end = 0.5)
+-        @test isempty(logged(sim))
++        @test isempty(series(sim, reads()).t) && isempty(status_series(sim).t)
+         @test latest(sim).frame == 5
+     end
+ 
+@@ -149,9 +148,9 @@ function test_log()
+         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+         init!(sim, set(u = (in = 0.0,)))
+         run!(sim; t_end = 1.0)
+-        @test length(logged(sim)) == 11
++        @test length(series(sim, reads()).t) == 11
+         init!(sim, set(u = (in = 0.0,)))
+-        @test [snapshot.frame for snapshot in logged(sim)] ==
++        @test series(sim, reads()).frame ==
+               [0]          # the new boundary zero, alone
+     end
+ 
+@@ -163,10 +162,10 @@ function test_log()
+         restore!(restored, checkpoint(sim); log_every = 3)
+         step!(restored; frames = 9)
+         # the first endpoint re-publishes boundary 4, and every third past it is kept
+-        @test [snapshot.boundary for snapshot in logged(restored)] == [4, 7, 10, 13]
++        @test series(restored, reads()).boundary == [4, 7, 10, 13]
+     end
+ 
+-    @testset "logged is a stopped-sim read behind the §11.3 gate" begin
++    @testset "status_series is a stopped-sim read behind the §11.3 gate" begin
+         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//100000)
+         attach!(sim, TailProbe(), NoClaim())   # a rostered device makes the loop yield every
+                                                # frame (§12.2), so the spin gets its turn on one thread
+@@ -177,13 +176,28 @@ function test_log()
+         while latest(sim).frame == 0 && !istaskdone(task)   # a missed start fails below, never hangs
+             yield()
+         end
+-        err = try logged(sim) catch err; err end
++        err = try status_series(sim) catch err; err end
+         stop!(sim)
+         wait(task)
+         @test err isa DiagnosticError && diagnostic(err) isa ServiceLifecycle
+         # the readers' gate refuses `:running` alone, post-mortem reads included (§13.6)
++        @test diagnostic(err).op === :status_series
+         @test diagnostic(err).legal == [:built, :initialized, :stopped, :errored]
+-        @test length(logged(sim)) ≥ 2                        # the gate lifts with the run
++        @test length(status_series(sim).t) ≥ 2               # the gate lifts with the run
++    end
++
++    @testset "status_series stamps the boundaries series stamps, the latest status last (§11.2, §11.8)" begin
++        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
++        init!(sim, set(u = (in = 0.0,)); log_every = 3, log_max = 2)
++        run!(sim; t_end = 2.0)
++        stamps, statuses = series(sim, reads(y = get_output("c", :y))), status_series(sim)
++        @test statuses.t == stamps.t && statuses.frame == stamps.frame
++        @test statuses.boundary == stamps.boundary
++        @test length(statuses.status) == length(stamps.t) && stamps.frame[[1, end]] == [0, 20]
++        # The terminal status carries the run's final counters, field by field.
++        fields(status) = ([(w.who, w.recent, w.suppressed, w.totals, w.heartbeat, w.task_state)
++                           for w in status.writers], status.pacer)
++        @test fields(statuses.status[end]) == fields(latest(sim).status)
+     end
+ 
+     @testset "the retention keywords are validated with their siblings (§11.2)" begin
+@@ -203,7 +217,7 @@ function test_log()
+         init!(sim, authored; log_max = Inf)                         # the explicit opt-out
+         @test length(sim.run.log.snaps.ref.mem) < 1024              # no bound, no hint
+         run!(sim; t_end = 1.0)
+-        @test length(logged(sim)) == 11
++        @test length(series(sim, reads()).t) == 11
+         # A finite bound hints the middle's capacity at `init!` (§9.8, §11.2).
+         init!(sim, authored; log_max = 4096)
+         @test isempty(sim.run.log.snaps)
+@@ -215,42 +229,41 @@ function test_log()
+     @testset "columns are the comprehension's values, typed by the leaf (§11.2, D-407)" begin
+         sim = Simulation(fed(VectorPlant(), "u"); Δt_frame = 1//10)
+         init!(sim, set(u = (in = 1.0,)))
+-        run!(sim; t_end = 1.0)
+-        snapshots = logged(sim)
++        snapshots = published!(sim, 10)
+         columns = series(sim, reads(q = get_output("c", :q), power = get_output("c", :power))).columns
+         @test columns.q == [signal(snapshot, "c", :q) for snapshot in snapshots]
+         @test columns.power == [signal(snapshot, "c", :power) for snapshot in snapshots]
+         @test allunique(columns.power)                       # the stage-2 port moves with the state
+         @test typeof(columns.q) === Vector{SVector{2,Float64}}
+         @test typeof(columns.power) === Vector{Float64}
+-        # The stamps are the snapshots' own, read on a run whose t* boundary
++        @test series(sim, reads()).t == [snapshot.t for snapshot in snapshots]
++        @test series(sim, reads()).boundary == [snapshot.boundary for snapshot in snapshots]
++        # The stamps are the boundaries' own, read on a run whose t* boundary
+         # shares its frame's ordinal, so the frame and boundary columns differ.
+         stamped = Simulation(Group((; src = Sawtooth(1.0), s = Stamper(0.315));
+                                    local_wires = ("src/q" => "s/sig",)); Δt_frame = 1//10)
+         init!(stamped)
+         run!(stamped; t_end = 0.5)
+-        snapshots = logged(stamped)
++        t★ = modes(stamped, "s").t_fired
+         stamped_series = series(stamped, reads(armed = get_output("s", :armed)))
+-        @test stamped_series.t == [snapshot.t for snapshot in snapshots]
++        @test stamped_series.t == [0.0, 0.1, 0.2, 0.3, t★, 0.4, 0.5]
+         @test stamped_series.frame == [0, 1, 2, 3, 4, 4, 5]
+-        @test stamped_series.boundary == [snapshot.boundary for snapshot in snapshots] == 0:6
+-        @test stamped_series.columns.armed == [signal(snapshot, "s", :armed) for snapshot in snapshots]
++        @test stamped_series.boundary == 0:6
++        @test stamped_series.columns.armed == [true, true, true, true, false, false, false]
+         @test typeof(stamped_series.columns.armed) === Vector{Bool}
+     end
+ 
+     @testset "a leaf step reads one component (§14.4, D-276, D-407)" begin
+         sim = Simulation(fed(VectorPlant(), "u"); Δt_frame = 1//10)
+         init!(sim, set(u = (in = 1.0,)))
+-        run!(sim; t_end = 1.0)
+-        qs = [signal(snapshot, "c", :q) for snapshot in logged(sim)]
++        qs = [signal(snapshot, "c", :q) for snapshot in published!(sim, 10)]
+         columns = series(sim, reads(q2 = get_output("c", "q[2]"))).columns
+         @test columns.q2 == getindex.(qs, 2)
+         @test typeof(columns.q2) === Vector{Float64}
+         # A `.name` step and a two-index step on a struct port.
+         posed = Simulation(pose_model(); Δt_frame = 1//10)
+         init!(posed)
+-        run!(posed; t_end = 0.5)
+-        poses = [signal(snapshot, "c", :pose) for snapshot in logged(posed)]
++        poses = [signal(snapshot, "c", :pose) for snapshot in published!(posed, 5)]
+         columns = series(posed, reads(v = get_output("c", "pose.v"), m12 = get_output("c", "pose.m[1,2]"))).columns
+         @test columns.v == getfield.(poses, :v)
+         @test typeof(columns.v) === Vector{SVector{3,Float64}}
+@@ -304,11 +317,11 @@ function test_log()
+     @testset "a mount reads what its root-authored twin reads (§14.9, D-277)" begin
+         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+         init!(sim, set(u = (in = 1.0,)))
+-        run!(sim; t_end = 1.0)
++        ys = [signal(snapshot, "c", :y) for snapshot in published!(sim, 10)]
+         mounted = series(sim, at("c", reads(h = get_output("", :y), p = get_output("", :power)))).columns
+         rooted = series(sim, reads(h = get_output("c", :y), p = get_output("c", :power))).columns
+         @test mounted == rooted
+-        @test mounted.h == [signal(snapshot, "c", :y) for snapshot in logged(sim)]
++        @test mounted.h == ys
+     end
+ 
+     @testset "refusals are the resolver's, collected (§14.4, §13.1, D-406, D-407)" begin
+@@ -338,7 +351,7 @@ function test_log()
+         init!(sim, set(u = (in = 1.0,)); log_every = 3)
+         run!(sim; t_end = 1.0)
+         thinned = series(sim, reads(q = get_output("c", :q)))
+-        @test length(thinned.t) == length(thinned.columns.q) == length(logged(sim))
++        @test length(thinned.t) == length(thinned.columns.q) == length(status_series(sim).t)
+         @test thinned.frame == [0, 3, 6, 9, 10]
+     end
+ 
+diff --git a/test/test_roster.jl b/test/test_roster.jl
+index e19af738..083d4ef0 100644
+--- a/test/test_roster.jl
++++ b/test/test_roster.jl
+@@ -377,9 +377,9 @@ function test_roster()
+         @test lifecycle(sim) === :stopped
+         @test termination(sim).source isa ControlRequestedStop
+         @test :shutdown in emptier.log
+-        @test length(logged(sim)) > 1
+-        @test all([w.who for w in snapshot.status.writers] == [rostered; "harness"; "loop"]
+-                  for snapshot in logged(sim))
++        @test length(series(sim, reads()).t) > 1
++        @test all([w.who for w in status.writers] == [rostered; "harness"; "loop"]
++                  for status in status_series(sim).status)
+         @test writer_status(latest(sim), rostered[1]).totals.malformed == 1   # drained
+     end
+ 
+diff --git a/test/test_show.jl b/test/test_show.jl
+index 281091a2..01767073 100644
+--- a/test/test_show.jl
++++ b/test/test_show.jl
+@@ -628,7 +628,7 @@ function test_show()
+         init!(sim, set(u = (a = 0.0, b = 0.0)))
+         report!(handle, MalformedDatum("one"))       # folded at frame 1's top
+         run!(sim; t_end = 0.5)
+-        first_frame, final = plain(logged(sim)[2].status), plain(latest(sim).status)
++        first_frame, final = plain(status_series(sim).status[2]), plain(latest(sim).status)
+         rendered = logline(MalformedDatum("one"))
+         @test occursin("\n    MalformedDatum: 1 occurrence\n      $rendered\n", first_frame)
+         @test occursin("\n    MalformedDatum: 1 occurrence\n", final) && !occursin(rendered, final)
+@@ -732,12 +732,15 @@ function test_show()
+               join(["Series: no snapshots", "  column  eltype", "  y       Float64", "  input   Float64"], "\n")
+         @test plain(series(sim, reads())) == "Series: no snapshots"          # no columns, no table
+         @test compact(series(sim, read_set)) == "Series(no snapshots; y, input)"
++        @test plain(status_series(sim)) == "StatusSeries: no snapshots"
+         init!(sim, set(u = (in = 1.0,)))
+         run!(sim; t_end = 0.5)
+         @test plain(series(sim, read_set)) ==
+               join(["Series: 6 snapshots, t = 0.0 to 0.5", "  column  eltype", "  y       Float64",
+                     "  input   Float64"], "\n")
+         @test compact(series(sim, read_set)) == "Series(6 snapshots, t = 0.0 to 0.5; y, input)"
++        @test plain(status_series(sim)) == "StatusSeries: 6 snapshots, t = 0.0 to 0.5"
++        @test compact(status_series(sim)) == "StatusSeries(6 snapshots, t = 0.0 to 0.5)"
+         stamped = Simulation(Group((; src = Sawtooth(1.0), s = Stamper(0.315));
+                                    local_wires = ("src/q" => "s/sig",)); Δt_frame = 1//10)
+         init!(stamped)
+diff --git a/test/test_stepper.jl b/test/test_stepper.jl
+index 1db4ba5e..0b67bbc5 100644
+--- a/test/test_stepper.jl
++++ b/test/test_stepper.jl
+@@ -263,12 +263,6 @@ function test_stepper()
+     test_seam_protocol()
+ end
+ 
+-# Two logs snapshot by snapshot: the clock bitwise, the counters, the table
+-# buffer by buffer.
+-same_snapshots(a, b) =
+-    length(a) == length(b) &&
+-    all(s.t === r.t && s.frame == r.frame && s.boundary == r.boundary && same_table(s.table, r.table)
+-        for (s, r) in zip(a, b))
+ 
+ function test_seam_protocol()
+     @testset "a rejected attempt leaves no trace: the retry starts from the step's start, and the run publishes the unrejected one bit for bit (§10.2, §10.3, D-452)" begin
+@@ -290,7 +284,7 @@ function test_seam_protocol()
+                   stepper.starts[n + 1][2] == stepper.starts[n][2]
+                   for n in 3:3:(stepper.attempts - 1))
+         @test stepper.lengths == plain.model.exec.stepper.lengths
+-        @test same_snapshots(logged(rejecting), logged(plain))
++        @test same_snapshots(logged_cells(rejecting), logged_cells(plain))
+         @test state(rejecting, "plant").q === state(plain, "plant").q
+         # A model with localized events: the rejections land in whole steps and
+         # in the steps shaped from `t*` alike.
+@@ -301,7 +295,7 @@ function test_seam_protocol()
+             run!(sim; t_end = 0.5)
+         end
+         @test modes(localized[1], "s").t_fired ≈ 0.315 atol = 1e-6
+-        @test same_snapshots(logged(localized[2]), logged(localized[1]))
++        @test same_snapshots(logged_cells(localized[2]), logged_cells(localized[1]))
+         # A retry from `t*` never passes the end of its span (D-446, D-460).
+         # Over dyadic periods the stamper's `t*` ends step 11, and the span's
+         # rest to 3/8 takes two equal steps. Attempt 12, the first of them, is
+@@ -314,8 +308,8 @@ function test_seam_protocol()
+             run!(sim; t_end = 0.5)
+         end
+         @test grown.model.exec.stepper.attempts == straight.model.exec.stepper.attempts == 17
+-        @test [s.t for s in logged(grown)] == [s.t for s in logged(straight)][[1:12; 14:end]]
+-        @test logged(grown)[13].t == 3/8
++        @test series(grown, reads()).t == series(straight, reads()).t[[1:12; 14:end]]
++        @test series(grown, reads()).t[13] == 3/8
+     end
+ 
+     @testset "a proposal is clamped to h_max and the span divided equally, a rejection's proposal is the retry's, and a shortened step ends at the clock plus its length (§10.2, §10.5, D-452, D-460)" begin
+@@ -369,7 +363,7 @@ function test_seam_protocol()
+         stage!(stepped, "ref" => 1.0)
+         foreach(_ -> step!(stepped), 1:3)
+         @test once.model.exec.stepper.notices == stepped.model.exec.stepper.notices == notices
+-        @test same_snapshots(logged(stepped), logged(once))
++        @test same_snapshots(logged_cells(stepped), logged_cells(once))
+         # `overlay!` notifies; a restore hands the carried state back and does not.
+         cp = checkpoint(once)
+         overlay!(once, set(u = (ref = 0.5,)))
+@@ -403,8 +397,9 @@ function test_seam_protocol()
+         resumed_stepper = resumed.model.exec.stepper
+         @test resumed_stepper.attempts == stepper.attempts > attempts_at_cp
+         @test resumed_stepper.lengths == stepper.lengths[(accepted_at_cp + 1):end]
+-        after = filter(s -> s.boundary ≥ first(logged(resumed)).boundary, logged(original))
+-        @test same_snapshots(logged(resumed), after)
++        cells = logged_cells(original)
++        after = retained_part(cells, cells.boundary .≥ first(series(resumed, reads()).boundary))
++        @test same_snapshots(logged_cells(resumed), after)
+         # The model's own pair: a state taken from a standalone model and
+         # restored into a fresh one.
+         model = Model(seam_rig(); Δt_frame = 1//8, Δt_base = 1//32, h_min = 1//2^20, algorithm)
+@@ -423,7 +418,9 @@ function test_seam_protocol()
+         init!(replayed, set(u = (ref = 0.7,)))
+         replay!(replayed, trace(original))
+         @test replayed.model.exec.stepper.lengths == stepper.lengths
+-        @test same_snapshots(logged(replayed)[2:end], logged(original)[2:end])
++        replayed_cells, original_cells = logged_cells(replayed), logged_cells(original)
++        @test same_snapshots(retained_part(replayed_cells, 2:length(replayed_cells.t)),
++                             retained_part(original_cells, 2:length(original_cells.t)))
+     end
+ 
+     @testset "a cursor frame names the attempt, rendered past the first (§13.4, D-452)" begin
+@@ -449,7 +446,7 @@ function test_seam_protocol()
+             step!(sim; frames = 4)
+         end
+         @test lifecycle(poisoned) === :initialized
+-        @test same_snapshots(logged(poisoned), logged(clean))
++        @test same_snapshots(logged_cells(poisoned), logged_cells(clean))
+     end
+ 
+     @testset "a step that reaches the span's end takes its clock where the float sum would miss it (§10.2, §10.5, D-452)" begin
+@@ -513,9 +510,9 @@ function test_seam_protocol()
+                 sim
+             end
+             @test localized.model.exec.has_localized && !bare.model.exec.has_localized
+-            ends = [snapshot.t for snapshot in logged(bare)]
++            ends = series(bare, reads()).t
+             @test any(!=(h), diff(ends))
+-            @test same_snapshots(logged(localized), logged(bare))
++            @test same_snapshots(logged_cells(localized), logged_cells(bare))
+             @test state(localized, "lag") === state(bare, "lag")
+         end
+     end
+@@ -544,7 +541,7 @@ function test_seam_protocol()
+         @test trace(again).header.state.stepper == trace(fresh).header.state.stepper == (1/16, 0)
+         step!(again; frames = 3)
+         @test again.model.exec.stepper.attempts == fresh.model.exec.stepper.attempts
+-        @test same_snapshots(logged(again), logged(fresh))
++        @test same_snapshots(logged_cells(again), logged_cells(fresh))
+     end
+ 
+     @testset "a model with no continuous state never asks its stepper for a proposal (§10.2, D-156, D-452)" begin
+diff --git a/test/test_trace.jl b/test/test_trace.jl
+index 197a1bed..b8e06573 100644
+--- a/test/test_trace.jl
++++ b/test/test_trace.jl
+@@ -502,16 +502,6 @@ snap_cells(s::Snapshot) =
+     (addr = activation(s.build, Float64).layout.addr;
+      Any[gather_cell(s.table, addr[k]) for k in sort!(collect(keys(addr)))])
+ 
+-# Two sessions' logs, boundary for boundary: the `t` stamps and every cell.
+-same_trajectory(candidate, reference) =
+-    length(candidate) == length(reference) &&
+-    all(x.t == y.t && x.frame == y.frame && snap_cells(x) == snap_cells(y)
+-        for (x, y) in zip(candidate, reference))
+-
+-# The frame-top publication of frame `frame`: a frame with a `t*` boundary publishes
+-# more than once under the same ordinal, and the frame's own boundary is last.
+-at_frame(snapshots, frame::Int) =
+-    last(snapshot for snapshot in snapshots if snapshot.frame == frame)
+ 
+ # A recorded session over `replay_model()`, staged from the harness across
+ # frames: eight frames, batches at 1 and 4, two localized resets inside.
+@@ -567,10 +557,10 @@ function trace_replay_loop()
+         # records are exhausted, so whatever advances next is a live frame (D-218).
+         @test mode(sim2) === :live && sim2.run.feed === nothing
+         @test sim2.run.frame == trc.frames
+-        @test same_trajectory(logged(sim2), logged(sim))
++        @test same_trajectory(logged_cells(sim2), logged_cells(sim))
+         # …including the localized boundaries the recording never stored: `t*` is
+         # derived from state (§10.4), so reproducing the state reproduces the timing.
+-        @test length(logged(sim)) == trc.frames + 3     # boundary zero + two resets
++        @test length(series(sim, reads()).t) == trc.frames + 3     # boundary zero + two resets
+         # the live stores agree too, the snapshots deliberately not carrying them
+         @test state(sim2, "plant").q === state(sim, "plant").q
+         @test state(sim2, "acc") === state(sim, "acc") && modes(sim2, "b") === modes(sim, "b")
+@@ -593,7 +583,7 @@ function trace_replay_loop()
+         @test table_inputs(sim2, recording.header) == table_inputs(sim, trc.header)
+         # …and the replay's snapshots carry the recording's ordinals, the first
+         # one re-published under the header's own boundary (D-230, D-274)
+-        @test [x.boundary for x in logged(sim2)] == [x.boundary for x in logged(sim)]
++        @test series(sim2, reads()).boundary == series(sim, reads()).boundary
+         @test recording.schemas !== trc.schemas
+ 
+         # §12.7's own door — `Simulation(world)` then `replay!`, no `init!` at
+@@ -602,7 +592,7 @@ function trace_replay_loop()
+         @test lifecycle(raw) === :built
+         replay!(raw, trc)
+         @test lifecycle(raw) === :initialized
+-        @test same_trajectory(logged(raw), logged(sim))
++        @test same_trajectory(logged_cells(raw), logged_cells(sim))
+     end
+ 
+     @testset "replay! paces, bit-identical to the unpaced replay (§12.7, §10.7)" begin
+@@ -616,8 +606,8 @@ function trace_replay_loop()
+         @test elapsed ≥ (trc.frames - 1) * 0.1 / 10     # the first frame has no wait (D-269)
+         @test pace(paced) == 10 && latest(paced).status.pacer.pace == 10
+         @test latest(paced).status.pacer.waits > 0
+-        @test same_trajectory(logged(paced), logged(unpaced))
+-        @test same_trajectory(logged(paced), logged(sim))
++        @test same_trajectory(logged_cells(paced), logged_cells(unpaced))
++        @test same_trajectory(logged_cells(paced), logged_cells(sim))
+     end
+ 
+     @testset "a device's recorded batches replay on a deviceless twin (§12.7)" begin
+@@ -634,7 +624,7 @@ function trace_replay_loop()
+         sim2 = replay_twin()
+         replay!(sim2, trc)
+         @test lifecycle(sim2) === :initialized
+-        @test same_trajectory(logged(sim2), logged(sim))
++        @test same_trajectory(logged_cells(sim2), logged_cells(sim))
+         @test state(sim2, "acc") === state(sim, "acc")
+         @test trace(sim2).batches == trc.batches
+     end
+@@ -646,8 +636,8 @@ function trace_replay_loop()
+         @test lifecycle(sim2) === :initialized      # the replay pointer: ready to advance
+         @test sim2.run.frame == 5     # the halt is at `k` itself (§12.7, §13.4)
+         @test trace(sim2).frames == 5
+-        @test same_trajectory(logged(sim2),
+-                              [snapshot for snapshot in logged(sim) if snapshot.frame ≤ 5])
++        cells = logged_cells(sim)
++        @test same_trajectory(logged_cells(sim2), retained_part(cells, cells.frame .≤ 5))
+ 
+         # §12.6's register, read beside the lifecycle: the halt is short of the
+         # recording's end, so the recording is still attached and still the source
+@@ -657,21 +647,22 @@ function trace_replay_loop()
+         # §13.4's workflow minus the error: step the next frame under whatever
+         # instrumentation is wanted, and it is the recording's frame 6 bitwise.
+         @test step!(sim2) == 1
+-        @test snap_cells(latest(sim2)) == snap_cells(at_frame(logged(sim), 6))
+-        @test latest(sim2).t == at_frame(logged(sim), 6).t
++        @test gather(latest(sim2), every_cell(sim2)) == cells_at(cells, at_frame(cells, 6))
++        @test latest(sim2).t == cells.t[at_frame(cells, 6)]
+         @test mode(sim2) === :replay                # two frames of the recording left
+     end
+ 
+     @testset "`to_time` addresses the same halt by time (§12.7, D-219)" begin
+         (sim, trc) = recorded_run()
+-        prefix(frame) = [snapshot for snapshot in logged(sim) if snapshot.frame ≤ frame]
++        cells = logged_cells(sim)
++        prefix(frame) = retained_part(cells, cells.frame .≤ frame)
+ 
+         # On grid: the time of boundary 5 halts *at* 5, never at the one below it.
+         on = replay_twin()
+         replay!(on, trc; to_time = 0.5)
+         @test lifecycle(on) === :initialized && on.run.frame == 5
+         @test mode(on) === :replay                  # short of the end, so still attached
+-        @test same_trajectory(logged(on), prefix(5))
++        @test same_trajectory(logged_cells(on), prefix(5))
+ 
+         # …and on grid means on the grid the caller *names*, not the one binary
+         # floats compute: `0.3 / 0.1` is `2.9999999999999996`, so the plain floor
+@@ -687,7 +678,7 @@ function trace_replay_loop()
+         between = replay_twin()
+         replay!(between, trc; to_time = 0.55)
+         @test between.run.frame == 5
+-        @test same_trajectory(logged(between), prefix(5))
++        @test same_trajectory(logged_cells(between), prefix(5))
+ 
+         # `t₀` itself is the empty halt: boundary zero and no frame.
+         zero = replay_twin()
+@@ -710,7 +701,7 @@ function trace_replay_loop()
+         exact = Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
+         init!(exact, set(u = (ref = 1.0, rate = 0.0)); t0 = 3//10)
+         step!(exact; frames = 3)
+-        @test first(logged(exact)).t === 0.3 < 3//10
++        @test first(series(exact, reads()).t) === 0.3 < 3//10
+         at_origin = replay_twin()
+         replay!(at_origin, trace(exact); to_time = 0.3)
+         @test at_origin.run.frame == 0
+@@ -725,12 +716,12 @@ function trace_replay_loop()
+         wide = Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
+         init!(wide, set(u = (ref = 1.0, rate = 0.0)); t0 = wide_origin)
+         step!(wide; frames = 3)
+-        @test first(logged(wide)).t === prevfloat(Float64(wide_origin))
++        @test first(series(wide, reads()).t) === prevfloat(Float64(wide_origin))
+         at_wide_origin = replay_twin()
+-        replay!(at_wide_origin, trace(wide); to_time = first(logged(wide)).t)
++        replay!(at_wide_origin, trace(wide); to_time = first(series(wide, reads()).t))
+         @test at_wide_origin.run.frame == 0
+         at_wide_three = replay_twin()
+-        replay!(at_wide_three, trace(wide); to_time = last(logged(wide)).t)
++        replay!(at_wide_three, trace(wide); to_time = last(series(wide, reads()).t))
+         @test at_wide_three.run.frame == 3
+     end
+ 
+@@ -789,9 +780,9 @@ function trace_replay_loop()
+         # §12.6: the mode is read off the feed, so the flip is a *write* to the
+         # run — the same object, with the same log and the same trace (D-260)
+         @test sim2.run === run && sim2.run.log === run.log && sim2.run.trace === run.trace
+-        @test same_trajectory(logged(sim2), logged(sim))    # the recording's own trajectory
++        @test same_trajectory(logged_cells(sim2), logged_cells(sim))    # the recording's own trajectory
+         @test signal(sim2, "", :ref) == 2.0                   # never the 99.0 staged into it
+-        seen = [d for snapshot in logged(sim2) for w in snapshot.status.writers
++        seen = [d for status in status_series(sim2).status for w in status.writers
+                   if w.who == "harness" for d in w.recent if d isa ReplayDiscardedStaging]
+         @test length(seen) == 1 && only(seen).faces == [:ref] && only(seen).frame == 6
+ 
+@@ -881,9 +872,10 @@ function trace_replay_loop()
+         @test termination(sim2).source === EndTimeReached()
+         @test signal(sim2, "", :rate) == 9.0
+         @test sim2.run.frame == trc.frames
+-        @test snap_cells(at_frame(logged(sim2), 8)) != snap_cells(at_frame(logged(sim), 8))
+-        @test same_trajectory([snapshot for snapshot in logged(sim2) if snapshot.frame ≤ 5],
+-                              [snapshot for snapshot in logged(sim) if snapshot.frame ≤ 5])
++        cells, cells2 = logged_cells(sim), logged_cells(sim2)
++        @test cells_at(cells2, at_frame(cells2, 8)) != cells_at(cells, at_frame(cells, 8))
++        @test same_trajectory(retained_part(cells2, cells2.frame .≤ 5),
++                              retained_part(cells, cells.frame .≤ 5))
+ 
+         # …and the trace left behind is one seamless recording of the session: the
+         # replayed prefix bit for bit, then the frames flown live after it.
+@@ -946,7 +938,7 @@ function trace_replay_loop()
+         end
+         replay!(sim2, trc)
+         @test lifecycle(sim2) === :initialized
+-        records = [writer_status(snapshot, "loop") for snapshot in logged(sim2)[2:end]]
++        records = [writer_status(status, "loop") for status in status_series(sim2).status[2:end]]
+         @test all(record.totals.thread_budget == 1 for record in records)
+         @test [length(record.recent) for record in records] ==
+               [1; zeros(Int, length(records) - 1)]
+@@ -960,7 +952,7 @@ end
+ # top (§12.4) — a replay ends `initialized`, so the sweep has no termination
+ # record to file its residue in and the log is where it surfaces.
+ discard_reports(sim, logs, who::String) =
+-    vcat(String[message(d) for snapshot in logged(sim) for w in snapshot.status.writers
++    vcat(String[message(d) for status in status_series(sim).status for w in status.writers
+                 if w.who == who for d in w.recent if d isa ReplayDiscardedStaging],
+          String[string(l.message) for l in logs
+                 if occursin("ReplayDiscardedStaging from $who, past the final",
+@@ -979,7 +971,7 @@ function trace_discarded_staging()
+ 
+         # The property the discard exists to protect: the trajectory is still the
+         # recording's, bit for bit, with a live writer staging into the run.
+-        @test same_trajectory(logged(sim2), logged(sim))
++        @test same_trajectory(logged_cells(sim2), logged_cells(sim))
+         @test state(sim2, "acc") === state(sim, "acc")
+         @test trace(sim2).batches == trc.batches    # and nothing of the device's is recorded
+ 
+@@ -990,7 +982,7 @@ function trace_discarded_staging()
+         @test accounted(sim2, logs, who, :replay_discarded, "ReplayDiscardedStaging")
+         report = only(discard_reports(sim2, logs, who))
+         @test occursin("{rate}", report)
+-        seen = [d for snapshot in logged(sim2) for w in snapshot.status.writers
++        seen = [d for status in status_series(sim2).status for w in status.writers
+                   if w.who == who for d in w.recent if d isa ReplayDiscardedStaging]
+         @test all(d -> d.faces == [:rate] && 1 ≤ d.frame ≤ trc.frames, seen)
+     end
+@@ -1014,7 +1006,7 @@ function trace_discarded_late_staging()
+             replay!(sim2, trc)
+         end
+         @test lifecycle(sim2) === :initialized && mode(sim2) === :live
+-        @test same_trajectory(logged(sim2), logged(sim))
++        @test same_trajectory(logged_cells(sim2), logged_cells(sim))
+ 
+         # The batch reaches no snapshot: the halt's take reports it, and the sweep
+         # presents it once.
+@@ -1064,8 +1056,9 @@ function trace_discarded_stepped_staging()
+         step!(sim2)
+         @test length(trace(sim2).batches) == batch_count
+         @test writer_status(latest(sim2), "harness").totals.replay_discarded == 1
+-        seen = [d for snapshot in logged(sim2) if snapshot.boundary > boundary
+-                  for d in writer_status(snapshot, "harness").recent
++        history = status_series(sim2)
++        seen = [d for (b, status) in zip(history.boundary, history.status) if b > boundary
++                  for d in writer_status(status, "harness").recent
+                   if d isa ReplayDiscardedStaging]
+         @test only(seen).faces == [:in] && only(seen).frame == trc.frames + 1
+     end
+@@ -1112,13 +1105,13 @@ function trace_discarded_harness()
+         # The same property the device arm buys, through the other writer: the
+         # trajectory is the recording's bit for bit, and none of the poker's 99.0 is
+         # recorded — the header's `ref` survives to the end.
+-        @test same_trajectory(logged(sim2), logged(sim))
++        @test same_trajectory(logged_cells(sim2), logged_cells(sim))
+         @test trace(sim2).batches == trc.batches
+         @test signal(sim2, "", :ref) == 2.0
+ 
+         # …and the drop is loud on the *harness* cell (§11.8's attribution), naming
+         # the faces it cost — the device's own account untouched, it never staged.
+-        seen = [d for snapshot in logged(sim2) for w in snapshot.status.writers
++        seen = [d for status in status_series(sim2).status for w in status.writers
+                   if w.who == "harness" for d in w.recent if d isa ReplayDiscardedStaging]
+         @test !isempty(discard_reports(sim2, logs, "harness"))
+         @test all(d -> d.faces == [:ref] && 1 ≤ d.frame ≤ trc.frames, seen)
+@@ -1148,8 +1141,8 @@ function trace_discarded_harness()
+         # Deterministic: the same what-if twice is the same trajectory.
+         second_run = what_if()
+         replay!(second_run, trc; restore = false)
+-        @test same_trajectory(logged(second_run), logged(first_run))
+-        @test [x.boundary for x in logged(second_run)] == [x.boundary for x in logged(first_run)]
++        @test same_trajectory(logged_cells(second_run), logged_cells(first_run))
++        @test series(second_run, reads()).boundary == series(first_run, reads()).boundary
+ 
+         # The entry pass runs under this form too: a deployment change is never a
+         # what-if (§12.7).
+@@ -1208,7 +1201,7 @@ function trace_discarded_harness()
+         off = replay_twin(; trace = false)
+         replay!(off, trc; trace = false)       # the replay's own run takes the switch (D-261); the feed
+         @test lifecycle(off) === :initialized   # is compiled from the `Trace` in hand, never the target's
+-        @test same_trajectory(logged(off), logged(sim))
++        @test same_trajectory(logged_cells(off), logged_cells(sim))
+         @test off.run.trace === nothing        # the switch rides on the run (D-260)
+         d = carried(@test_throws DiagnosticError{ArgumentInvalid} trace(off))
+         @test d.reason === :disabled
+@@ -1329,7 +1322,7 @@ function trace_checkpoints()
+ 
+         # One snapshot, at the checkpoint's `t`, re-publishing the checkpoint's
+         # boundary under its own ordinal: the clock reads `cp.boundary` after it.
+-        @test length(logged(twin)) == 1
++        @test length(series(twin, reads()).t) == 1
+         @test latest(twin).t === cp.state.t && latest(twin).frame == cp.frame
+         @test latest(twin).boundary == cp.boundary - 1 == latest(sim).boundary
+         @test snap_cells(latest(twin)) == snap_cells(latest(sim))
+@@ -1349,8 +1342,8 @@ function trace_checkpoints()
+         @test lifecycle(twin) === :stopped
+         third = Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
+         replay!(third, trace(twin))
+-        @test same_trajectory(logged(third), logged(twin))
+-        @test [x.boundary for x in logged(third)] == [x.boundary for x in logged(twin)]
++        @test same_trajectory(logged_cells(third), logged_cells(twin))
++        @test series(third, reads()).boundary == series(twin, reads()).boundary
+ 
+         # Under the door's kill switch the run has no trace at all (§11.5, D-261).
+         untraced = Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
+@@ -1364,7 +1357,7 @@ function trace_checkpoints()
+         twin = Simulation(mixed_bare_model(); Δt_frame = 1//10, Δt_base = 1//10)
+         init!(twin, set(u = (u = 0.0, p = 0.0)))
+         replay!(twin, trace(sim))
+-        @test same_trajectory(logged(twin), logged(sim))
++        @test same_trajectory(logged_cells(twin), logged_cells(sim))
+         @test (state(twin, "stores/acc"), state(twin, "stores/latch"), state(twin, "stores/tick")) ===
+               (state(sim, "stores/acc"), state(sim, "stores/latch"), state(sim, "stores/tick"))
+         @test state(twin, "stores/plant").q === state(sim, "stores/plant").q
+@@ -1505,9 +1498,10 @@ function trace_checkpoints()
+         @test lifecycle(seeker) === :initialized && mode(seeker) === :live
+         @test seeker.run.frame == trc.frames
+         # bitwise the original from 0.5, ordinals included
+-        from_seek = [x for x in logged(sim) if x.boundary ≥ cp.boundary - 1]
+-        @test same_trajectory(logged(seeker), from_seek)
+-        @test [x.boundary for x in logged(seeker)] == [x.boundary for x in from_seek]
++        cells = logged_cells(sim)
++        from_seek = retained_part(cells, cells.boundary .≥ cp.boundary - 1)
++        @test same_trajectory(logged_cells(seeker), from_seek)
++        @test series(seeker, reads()).boundary == from_seek.boundary
+         @test state(seeker, "plant").q === state(sim, "plant").q
+         @test state(seeker, "acc") === state(sim, "acc")
+         # the re-recorded trace holds the records from frame 6 on
+@@ -1796,12 +1790,12 @@ function trace_checkpoints()
+         for frame in (4, 8, 9)
+             outside = replay_twin()
+             replay!(outside, long_trc; to_boundary = frame)
+-            before, old_run, old_log = checkpoint(outside), outside.run, logged(outside)
++            before, old_run, old_log = checkpoint(outside), outside.run, logged_cells(outside)
+             d = only(diagnostics(failure(() -> replay!(outside, late; restore = false))))
+             @test d isa CheckpointMismatch && d.what === :clock && d.name === :frame
+             @test d.expected == 5:7 && d.found == frame
+             assert_unwritten(outside, before)
+-            @test outside.run === old_run && logged(outside) == old_log
++            @test outside.run === old_run && same_snapshots(logged_cells(outside), old_log)
+         end
+         for frame in (5, 7)
+             inside = replay_twin()
+@@ -1853,7 +1847,7 @@ function trace_overlay()
+ 
+         # One snapshot at the stopped run's `t`, under its last ordinal as
+         # `restore!` re-publishes: the discrete cell held, the continuous refreshed.
+-        @test length(logged(sim)) == 1
++        @test length(series(sim, reads()).t) == 1
+         @test latest(sim).t === 0.3 && latest(sim).frame == 3
+         @test latest(sim).boundary == last_ordinal && sim.run.boundary == last_ordinal + 1
+         @test signal(sim, "ctl", :u) ≈ 4.15 && state(sim, "ctl").acc == 9.0
+@@ -1879,8 +1873,8 @@ function trace_overlay()
+         # record of the overlay: the header carries the settled state.
+         twin = Simulation(resume_pend(); Δt_frame = 1//10, Δt_base = 1//10)
+         replay!(twin, trace(sim))
+-        @test same_trajectory(logged(twin), logged(sim))
+-        @test [x.boundary for x in logged(twin)] == [x.boundary for x in logged(sim)]
++        @test same_trajectory(logged_cells(twin), logged_cells(sim))
++        @test series(twin, reads()).boundary == series(sim, reads()).boundary
+ 
+         # Under the door's kill switch the run has no trace at all (§11.5, D-261).
+         untraced = Simulation(resume_pend(); Δt_frame = 1//10, Δt_base = 1//10)
+diff --git a/test/utils.jl b/test/utils.jl
+index e21d7b6a..667ff774 100644
+--- a/test/utils.jl
++++ b/test/utils.jl
+@@ -46,6 +46,49 @@ poke!(sim, face, v) =
+ same_table(a::SignalTable, b::SignalTable) =
+     all(x == y for (x, y) in zip(values(a.blocks), values(b.blocks)))
+ 
++# A read set of every cell of `sim`'s build, each primitive's output ports and
++# each root input once, labeled by path and name: the whole table, read as a
++# series for the comparisons of two logs.
++function every_cell(sim)
++    build = sim.model.deployment.build
++    labeled = Pair{Symbol,Any}[]
++    for (entry, decl) in zip(build.structure.components, activation(build, Float64).decls),
++        port_name in keys(keyed_outs(decl))
++        push!(labeled, Symbol("out ", entry.path, "/", port_name) => get_output(entry.path, port_name))
++    end
++    for face in build.structure.root_inputs
++        push!(labeled, Symbol("in ", face) => get_input("", face))
++    end
++    Redstone._reads(NamedTuple(labeled))
++end
++
++# The log over every cell.
++logged_cells(sim) = series(sim, every_cell(sim))
++
++# The retained boundaries `keep` selects, a mask or a range, as a series of their own.
++retained_part(cells::Series, keep) =
++    Series(cells.t[keep], cells.frame[keep], cells.boundary[keep], map(c -> c[keep], cells.columns))
++
++# One retained boundary's cells, labeled as `every_cell` labels them, the value
++# `gather(snapshot, every_cell(sim))` returns.
++cells_at(cells::Series, i::Int) = map(c -> c[i], cells.columns)
++
++# The last retained boundary of frame `frame`: a frame with a `t*` boundary
++# publishes more than once under the same ordinal, and the frame's own is last.
++at_frame(cells::Series, frame::Int) = findlast(==(frame), cells.frame)
++
++# Two sessions' logs over every cell, boundary for boundary: the `t` and frame
++# stamps and every cell.
++same_trajectory(candidate::Series, reference::Series) =
++    length(candidate.t) == length(reference.t) && candidate.t == reference.t &&
++    candidate.frame == reference.frame && candidate.columns == reference.columns
++
++# Two logs over every cell, bitwise: the clock by `===`, the frame and the
++# boundary ordinal, and every cell.
++same_snapshots(a::Series, b::Series) =
++    length(a.t) == length(b.t) && all(a.t .=== b.t) && a.frame == b.frame &&
++    a.boundary == b.boundary && a.columns == b.columns
++
+ # The structure's component paths in walk order, off its rows.
+ paths(structure::Structure) = [entry.path for entry in structure.components]
+ 
+@@ -69,6 +112,8 @@ carried(p::Test.Pass) = diagnostic(p.value)
+ # "loop".
+ writer_status(snapshot, who::String) =
+     only(w for w in snapshot.status.writers if w.who == who)
++writer_status(status::FrameworkStatus, who::String) =
++    only(w for w in status.writers if w.who == who)
+ 
+ # A device-task diagnostic's single account, wherever timing put it (§11.8,
+ # §12.4): the reporting task may or may not beat the run's last frame top, so

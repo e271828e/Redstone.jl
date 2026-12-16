@@ -1,0 +1,16 @@
+diff --git a/src/dataplane.jl b/src/dataplane.jl
+index 4762bbb9..d4762f80 100644
+--- a/src/dataplane.jl
++++ b/src/dataplane.jl
+@@ -609,10 +609,7 @@ _keep_logs_mapped() = (LOG_EXITING[] = true; nothing)
+ """A zeroed array of `dims` mapped for a log."""
+ function _reserved(::Type{A}, dims::Tuple) where {A<:Array}
+     prod(dims) == 0 && return A(undef, dims)
+-    bytes = prod(dims) * sizeof(eltype(A))         # bounded by `RunLog`'s checks
+-    array = _mapped(A, dims, bytes)
+-    Threads.atomic_add!(LOG_MAPPED, bytes)
+-    array
++    A(undef, dims)                                 # scratch: plain storage, for the comparison
+ end
+ 
+ # The mark follows the count down, so a log freed elsewhere never delays a door's collection.

@@ -1,0 +1,48 @@
+base log=off device=none busy=0.5
+    gcs=284/325/322 full=0/0/0 heap_mb=41/31/35 B_per_frame=99184/99184/99184 pause_max_ms=0.420/0.220/0.240 late_p999_us=2830.7/29.6/25.2 late_max_us=7159.5/128.0/504.7 late_over_tol=165/0/1 | load1=5.77>5.98 2.89>2.57 3.39>3.26
+    median gcs 322 heap 35
+runlog log=off device=none busy=0.5
+    gcs=268/316/322 full=0/0/0 heap_mb=40/27/26 B_per_frame=99232/99232/99232 pause_max_ms=0.740/0.290/1.530 late_p999_us=2656.5/32.9/21.8 late_max_us=18420.2/552.5/1036.1 late_over_tol=111/1/6 | load1=5.98>5.84 2.57>2.76 3.26>3.84
+    median gcs 316 heap 27
+base log=off device=gui+churn busy=0.8
+    gcs=326/400/425 full=0/0/0 heap_mb=46/41/43 B_per_frame=135750/132810/133199 pause_max_ms=0.730/0.290/0.540 late_p999_us=9958.8/111.8/146.0 late_max_us=14455.3/232.0/1870.2 late_over_tol=19321/3/16 renders=1307/1119/1121 | load1=5.84>5.57 2.76>2.61 3.84>4.36
+    median gcs 400 heap 43
+runlog log=off device=gui+churn busy=0.8
+    gcs=323/409/425 full=0/0/0 heap_mb=39/41/39 B_per_frame=135844/133289/132504 pause_max_ms=1.650/0.320/0.330 late_p999_us=10213.7/157.6/122.2 late_max_us=21707.1/617.3/241.9 late_over_tol=19302/8/1 renders=1309/1122/1112 | load1=5.57>5.91 2.61>3.05 4.36>4.72
+    median gcs 409 heap 39
+base log=on device=gui busy=0.5
+    gcs=10/10/10 full=3/3/3 heap_mb=1945/1945/1944 B_per_frame=100095/100073/100081 pause_max_ms=15.880/11.340/13.700 late_p999_us=9581.1/85.7/1057.0 late_max_us=28964.9/10960.8/13291.0 late_over_tol=831/19/28 renders=1148/1114/1123 | load1=5.91>6.19 3.05>2.63 4.72>4.62
+    median gcs 10 heap 1945
+runlog log=on device=gui busy=0.5
+    gcs=255/321/327 full=0/0/0 heap_mb=42/42/40 B_per_frame=100176/100133/100162 pause_max_ms=3.160/0.280/0.290 late_p999_us=9840.9/20.4/22.2 late_max_us=49302.5/43.3/38.1 late_over_tol=484/0/0 renders=1148/1077/1121 | load1=6.19>6.66 2.63>2.42 4.62>5.04
+    median gcs 321 heap 42
+base log=off device=gui busy=0.5
+    gcs=307/327/327 full=0/0/0 heap_mb=36/43/40 B_per_frame=100075/100075/100082 pause_max_ms=0.460/0.380/0.430 late_p999_us=1214.0/1402.5/21.8 late_max_us=4862.7/2695.9/84.4 late_over_tol=76/60/0 renders=1121/1122/1121 | load1=6.66>5.46 2.42>2.28 5.04>5.07
+    median gcs 327 heap 40
+runlog log=off device=gui busy=0.5
+    gcs=319/324/327 full=0/0/0 heap_mb=41/29/39 B_per_frame=100135/100154/100159 pause_max_ms=0.420/0.360/0.330 late_p999_us=2356.4/27.4/17.5 late_max_us=6454.3/51.5/31.9 late_over_tol=165/0/0 renders=1082/1117/1120 | load1=5.46>4.62 2.28>2.43 5.07>5.66
+    median gcs 324 heap 39
+base log=small device=gui busy=0.8
+    gcs=53/53/53 full=4/4/4 heap_mb=526/544/519 B_per_frame=100098/100090/100091 pause_max_ms=12.710/14.770/14.600 late_p999_us=7112.6/2573.3/2199.3 late_max_us=13693.4/14631.2/14457.9 late_over_tol=757/104/78 renders=1134/1122/1122 | load1=4.62>4.05 2.43>2.27 5.66>5.57
+    median gcs 53 heap 526
+runlog log=small device=gui busy=0.8
+    gcs=307/322/330 full=0/0/0 heap_mb=34/42/41 B_per_frame=100171/100159/100157 pause_max_ms=0.940/0.310/0.280 late_p999_us=7277.8/98.3/55.5 late_max_us=12674.0/468.9/189.3 late_over_tol=1210/7/0 renders=1139/1121/1120 | load1=4.05>3.84 2.27>2.64 5.57>5.91
+    median gcs 322 heap 41
+base log=off device=gui busy=0.8
+    gcs=317/321/328 full=0/0/0 heap_mb=43/41/40 B_per_frame=100084/100077/100075 pause_max_ms=0.410/0.350/0.340 late_p999_us=5091.4/64.0/47.6 late_max_us=7057.5/228.3/212.9 late_over_tol=1288/1/1 renders=1130/1121/1122 | load1=3.84>3.93 2.64>2.28 5.91>5.46
+    median gcs 321 heap 41
+runlog log=off device=gui busy=0.8
+    gcs=309/321/321 full=0/0/0 heap_mb=45/40/41 B_per_frame=100175/100155/100155 pause_max_ms=0.510/0.370/0.370 late_p999_us=5155.3/39.5/41.2 late_max_us=7957.7/197.2/176.9 late_over_tol=2762/0/0 renders=1146/1122/1122 | load1=3.93>3.54 2.28>2.25 5.46>4.62
+    median gcs 321 heap 41
+base log=small device=gui+churn busy=0.8
+    gcs=80/79/80 full=7/6/6 heap_mb=445/543/527 B_per_frame=133183/133015/133199 pause_max_ms=13.140/13.710/13.240 late_p999_us=2256.5/2894.2/2710.4 late_max_us=12994.8/13570.6/13186.0 late_over_tol=101/118/127 renders=1124/1122/1124 | load1=3.54>3.11 2.25>2.29 4.62>4.49
+    median gcs 80 heap 527
+runlog log=small device=gui+churn busy=0.8
+    gcs=407/412/403 full=0/0/0 heap_mb=40/42/43 B_per_frame=133289/133289/133289 pause_max_ms=0.310/0.310/0.290 late_p999_us=91.0/121.7/120.0 late_max_us=171.5/223.5/183.5 late_over_tol=0/1/0 renders=1122/1122/1122 | load1=3.11>2.60 2.29>2.76 4.49>3.90
+    median gcs 407 heap 42
+promotion log=on device=noisy busy=0.5
+    gcs=252/248/261 full=0/0/0 heap_mb=51/41/53 B_per_frame=100218/100218/100218 pause_max_ms=0.440/0.390/0.810 late_p999_us=24.8/23.9/86.3 late_max_us=59.1/39.6/6396.8 late_over_tol=0/0/17 reports=20198/20198/20198 | load1=2.60>2.84 2.76>3.06 3.90>3.60
+    median gcs 252 heap 51
+promotion log=on device=noisy busy=0.5 init:log_status=false
+    gcs=326/324/329 full=0/0/0 heap_mb=32/38/39 B_per_frame=99664/99664/99664 pause_max_ms=0.210/0.250/0.250 late_p999_us=19.7/22.8/25.3 late_max_us=40.0/41.0/45.7 late_over_tol=0/0/0 reports=20198/20198/20198 | load1=2.84>2.89 3.06>3.39 3.60>3.33
+    median gcs 326 heap 38

@@ -1,0 +1,6 @@
+LOAD { 1.71 1.90 2.18 } runlog log=on device=gui busy=0.5 rep=1
+RESULT label=runlog cells=10240 hz=1000 log=on device=gui busy=0.5 threads=10 gcthreads=10 frames=20000 B_per_frame=100155 gcs=321 full=0 gc_total_ms=49.54 heap_mb=27 maxrss_mb=2134 late_p50_us=0.1 late_p99_us=14.2 late_p999_us=31.7 late_max_us=47.9 late_over_tol=0 tol_us=200.0 compute_p50_us=251.6 compute_max_us=361.9 overruns=0 peak_debt_us=0.0 reanchors=0 shifts=0 renders=1122 pause_n=321 pause_full=0 pause_p50_ms=0.160 pause_max_ms=0.310
+LOADAFTER { 1.88 1.92 2.18 } runlog log=on device=gui busy=0.5 rep=1
+LOAD { 1.88 1.92 2.18 } runlog log=off device=gui busy=0.5 rep=1
+RESULT label=runlog cells=10240 hz=1000 log=off device=gui busy=0.5 threads=10 gcthreads=10 frames=20000 B_per_frame=100155 gcs=326 full=0 gc_total_ms=49.62 heap_mb=38 maxrss_mb=589 late_p50_us=0.1 late_p99_us=16.7 late_p999_us=31.0 late_max_us=45.2 late_over_tol=0 tol_us=200.0 compute_p50_us=251.6 compute_max_us=327.7 overruns=0 peak_debt_us=0.0 reanchors=0 shifts=0 renders=1122 pause_n=326 pause_full=0 pause_p50_ms=0.150 pause_max_ms=0.240
+LOADAFTER { 2.15 1.98 2.19 } runlog log=off device=gui busy=0.5 rep=1

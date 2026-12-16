@@ -1,0 +1,28 @@
+--- a/src/dataplane.jl
++++ b/src/dataplane.jl
+@@ -938,12 +938,24 @@
+ function _add_page!(rows::SelectedRows{R,C}, ::StoreBundle, rows_per_page::Int, ::Int) where {R,C}
+     push!(rows.pages, C(Tuple(V(undef, rows_per_page) for V in fieldtypes(C))))
+     nothing
++end
++
++# scratch: the cells' pages mapped, for the comparison
++function _scratch_mapped(buffer::Vector{T}, n::Int) where {T}
++    isbitstype(T) && n > 0 || return similar(buffer, n)
++    bytes = n * sizeof(T)
++    address = ccall(:jl_mmap, Ptr{Cvoid}, (Ptr{Cvoid}, Csize_t, Cint, Cint, Cint, Int64),
++                    C_NULL, bytes, 3, 0x1002, -1, 0)
++    systemerror("mmap", reinterpret(Int, address) == -1)
++    array = unsafe_wrap(Vector{T}, Ptr{T}(address), n)
++    finalizer(_ -> (ccall(:munmap, Cint, (Ptr{Cvoid}, Csize_t), address, bytes); nothing), array.ref.mem)
++    array
+ end
+ 
+ # A page's stores: each eltype's buffer `rows_per_page` rows long. The
+ # bundle's width is the model's count of leaf eltypes, so the walk is unrolled.
+ @generated _page_stores(stores::NT, rows_per_page::Int) where {NT<:NamedTuple} =
+-    :(NT($(Expr(:tuple, (:(CellStore(similar(getfield(stores, $i).buffer,
++    :(NT($(Expr(:tuple, (:(CellStore(_scratch_mapped(getfield(stores, $i).buffer,
+                                               length(getfield(stores, $i).buffer) * rows_per_page)))
+                          for i in 1:fieldcount(NT))...))))
+ 
