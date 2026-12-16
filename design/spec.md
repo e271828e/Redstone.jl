@@ -8944,13 +8944,15 @@ it leaves is empty and every `stage!` in such a session is rejected that way
 ([D-192][d-192]).
 
 **A roster change and a `stage!` through the harness writer exclude each
-other under the roster's lock** ([D-498][d-498]). A roster change rewrites the index
-of claims and recompiles the harness writer, and a recompiled writer has a
-new staging cell. `stage!(sim, …)` may run on any task, a roster change's
-included. The roster change holds the lock while it rewrites the two, and the
-`stage!` holds it from reading the writer to merging its batch. So the call
-lands wholly before the change or wholly after it. A batch that lands before
-goes with the cell the change replaces ([§11.4][s11-4]). A device's
+other under the roster's lock** ([D-498][d-498]). A roster change replaces the index
+of claims and the harness writer, and a new writer has a new staging cell.
+**The change derives both before its first write** ([D-536][d-536]), and then
+installs them with the roster in one step. A throw while it derives them
+therefore leaves the old roster whole. `stage!(sim, …)` may run on any task, a
+roster change's included. The roster change holds the lock for the installation
+alone, and the `stage!` holds it from reading the writer to merging its batch.
+So the call lands wholly before the change or wholly after it. A batch that
+lands before goes with the cell the change replaces ([§11.4][s11-4]). A device's
 staging takes no lock, since its writer and its cell are its own and no roster
 change recompiles them. A device takes the lock only to look up who claims a
 face. The loop never takes it, since the drain is one atomic take per cell.
@@ -19293,6 +19295,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-533]: log.md#d-533--give-a-restore-a-phase-of-its-own-in-the-execution-cursor
 [d-534]: log.md#d-534--put-the-stepper-on-the-model-with-both-ends-of-its-last-attempt
 [d-535]: log.md#d-535--yield-every-10-ms-of-wall-time-in-a-loop-without-devices
+[d-536]: log.md#d-536--derive-a-roster-change-whole-then-install-it-in-one-step
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop
