@@ -332,6 +332,13 @@ lines, so only that sweep finds them.
   joined it with D-507: `probe_value`, the method an author writes for a
   struct root input, is in neither Appendix A, Appendix B nor the API
   page and has no docstring.
+- **Whether the stepper seam is public** (§10.2), so that a user can write a
+  backend. If it is, `bind_stepper` widens before the release from
+  `(algorithm, T, n_x)` to `(algorithm, deployment, exec)`, which an
+  implicit method needs
+  (`design/reports/20261216_implicit_methods/report.md`, section 4). If it
+  stays internal, the change waits for that method. Ruled on 2026-12-16, in
+  `design/increments/20261216_model_stepper/notes_model_stepper.md`.
 - **The operator side.** `condition`, `set`, `at` and `combine`
   (§14.2) are generic names that share a namespace with user domain code,
   and whether the condition algebra ships behind a submodule is the

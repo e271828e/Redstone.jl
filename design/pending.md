@@ -152,10 +152,11 @@ breaking user code, and each may benefit from user feedback first.
   the item covers those sites: `_passes_frame` and the guard of
   `_inputs_spelling` in `src/declare.jl` (§13.2).
 - **The stepper belongs on the `Model`** (§10.2, §12.6, D-256, D-317, D-442).
-  The `Executor` holds the bound stepper, so every scratch model binds one it
-  never steps. Stage reached: design notes only, in
-  `design/increments/20261216_model_stepper/notes_model_stepper.md`. It starts
-  after the run log lands.
+  The `Executor` holds the bound stepper and the arrival pair, so every scratch
+  model carries what it never steps with. The stepper moves to the `Model`, the
+  trial's end into the stepper, and `ẋnext` goes. Stage reached: the shape is
+  ruled, and the prototype is in flight since 2026-12-16, under
+  `design/increments/20261216_model_stepper/`. It lands after the run log.
 - **An implicit method for stiff models** (§7.2, §10.2, §14.10, D-017, D-266,
   D-461). Open, and it waits for a model that needs it. A prototype shows
   that the step protocol suffices, and that the `Dual` sweep gives the
