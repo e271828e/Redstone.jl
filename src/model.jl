@@ -733,11 +733,12 @@ accepted length, `k` the frame a nonfinite report names, `fresh` a fresh table.
                      (accepted = _report_floor!(model, t, h, attempt, :rejected)))
         if accepted
             clock.t = t + h
-            _check_finite!(model, exec.xnext, k)
-            copyto!(exec.xbuf, exec.xnext)
+            xnext = end_point(model.stepper)
+            _check_finite!(model, xnext, k)
+            copyto!(exec.xbuf, xnext)
             return h
         end
-        copyto!(exec.xbuf, first(startpoint(model.stepper)))
+        copyto!(exec.xbuf, first(start_point(model.stepper)))
         clock.t = t
         fresh = false
         if attempt == model.deployment.attempt_budget

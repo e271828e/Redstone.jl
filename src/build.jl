@@ -1217,7 +1217,6 @@ struct Executor{T,S,B,CL,EV}
     cursor::ExecutionCursor          # §13.4: where execution is, written per dispatch
     chunk_size::Int        # the unroll width it was compiled at, retained so a service
                            # can compile one of its own exactly as this was
-    xnext::Vector{T}       # xₙ₊₁, the last attempt's trial end (§10.4)
     has_localized::Bool    # any localized event compiled in: the frame loop's fast-path key
 end
 
@@ -1393,9 +1392,8 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
 
     event_set = EventSet(event_entries, projection_entries, event_owner, event_names,
                          event_localized, length(components); chunk_size)
-    # The trial end is this buffer set's (§12.6, D-256).
     Executor(act, table, xbuf, ẋbuf, sstores, mstores, clock, bodies, event_set, cursor,
-             chunk_size, zeros(T, n_x), any(event_localized))
+             chunk_size, any(event_localized))
 end
 
 # Design: D-236, D-263.

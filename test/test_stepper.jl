@@ -37,6 +37,7 @@ mutable struct ScheduledStepper{T,N} <: AbstractStepper
     const x₀::Vector{T}
     const k₁::Vector{T}
     const k₂::Vector{T}
+    const xnext::Vector{T}
     proposal::Float64
     attempts::Int
     const starts::Vector{Tuple{Float64,Vector{T}}}
@@ -44,12 +45,14 @@ mutable struct ScheduledStepper{T,N} <: AbstractStepper
     const notices::Vector{Int}
 end
 bind_stepper(algorithm::Scheduled{N}, ::Type{T}, n_x::Int) where {T,N} =
-    ScheduledStepper{T,N}(algorithm, zeros(T, n_x), zeros(T, n_x), zeros(T, n_x), algorithm.h, 0,
+    ScheduledStepper{T,N}(algorithm, zeros(T, n_x), zeros(T, n_x), zeros(T, n_x), zeros(T, n_x),
+                          algorithm.h, 0,
                         Tuple{Float64,Vector{T}}[], Float64[], Int[])
 propose(stepper::ScheduledStepper) = stepper.proposal
 discontinuity!(stepper::ScheduledStepper) =
     (stepper.algorithm.record && push!(stepper.notices, stepper.attempts); nothing)
-startpoint(stepper::ScheduledStepper) = (stepper.x₀, stepper.k₁)
+start_point(stepper::ScheduledStepper) = (stepper.x₀, stepper.k₁)
+end_point(stepper::ScheduledStepper) = stepper.xnext
 proposes(::Scheduled) = true
 checkpoint_stepper(stepper::ScheduledStepper) = (stepper.proposal, stepper.attempts)
 restore_stepper!(stepper::ScheduledStepper, (proposal, attempts)::Tuple{Float64,Int}) =
@@ -67,13 +70,13 @@ function attempt!(stepper::ScheduledStepper, model::Model, h)
     evaluate!(model); copyto!(k₁, ẋ)
     x .= x₀ .+ h .* k₁; exec.clock.t = t + h
     evaluate!(model); copyto!(k₂, ẋ)
-    exec.xnext .= x₀ .+ (h / 2) .* (k₁ .+ k₂)
+    stepper.xnext .= x₀ .+ (h / 2) .* (k₁ .+ k₂)
     if ordinal in algorithm.rejected || (algorithm.every > 0 && ordinal % algorithm.every == 0)
-        algorithm.poison && fill!(exec.xnext, NaN)
+        algorithm.poison && fill!(stepper.xnext, NaN)
         stepper.proposal = algorithm.factor * ForwardDiff.value(h)
         return false
     end
-    ordinal == algorithm.spoil && fill!(exec.xnext, Inf)
+    ordinal == algorithm.spoil && fill!(stepper.xnext, Inf)
     algorithm.record && push!(stepper.lengths, ForwardDiff.value(h))
     stepper.proposal = algorithm.h
     true

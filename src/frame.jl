@@ -150,7 +150,7 @@ function _localized_step!(model::Model, h, t_to, t_limit, k::Int, hooks::FrameHo
     exec = model.exec
     events, cursor = exec.events, exec.cursor
     n_events = length(events.prior)
-    (x₀, _) = startpoint(model.stepper)        # the seam's retained pair (§10.2):
+    (x₀, _) = start_point(model.stepper)       # the seam's retained pair (§10.2):
     h′ = h                                     # x₀ = x(t_seg) after each attempt
     while true
         t_seg = exec.clock.t
@@ -207,13 +207,13 @@ function _localized_step!(model::Model, h, t_to, t_limit, k::Int, hooks::FrameHo
         end
         if !remaining
             # epoch-caused only: fall through to the step's end
-            copyto!(exec.xbuf, exec.xnext)
+            copyto!(exec.xbuf, end_point(model.stepper))
             return (false, localizations, t_to, false)
         end
 
         # ẋₙ₊₁ at the arrival state, paid only past a validated trigger (§10.4).
         # It stays in `ẋbuf` through the trials, since only the flow writes it.
-        copyto!(exec.xbuf, exec.xnext)
+        copyto!(exec.xbuf, end_point(model.stepper))
         exec.clock.t = t_seg + h′
         _phase!(cursor, :arrival)        # never a stage: `evaluate!` counts within the phase
         evaluate!(model)
@@ -231,12 +231,12 @@ function _localized_step!(model::Model, h, t_to, t_limit, k::Int, hooks::FrameHo
             # Degenerate, the crossing at the step's end (§10.4, D-446). That is
             # a root at θ★ = 1, whose `t_seg + h′` can fall an ulp short of
             # `t_to`, or one whose clock rounds onto the end.
-            copyto!(exec.xbuf, exec.xnext)
+            copyto!(exec.xbuf, end_point(model.stepper))
             return (false, localizations, t_to, false)
         end
 
         # The t* boundary, where no tick is due (§10.4, §10.6, §11.2).
-        dense!(model.stepper, exec.xbuf, exec.xnext, exec.ẋbuf, θ★, h′)
+        dense!(model.stepper, exec.xbuf, exec.ẋbuf, θ★, h′)
         exec.clock.t = t★
         run_boundary!(model, nothing)
 
@@ -253,7 +253,7 @@ end
 # Design: §10.4.
 function _trial!(model::Model, θ::Float64, t_seg, h′)
     exec = model.exec
-    dense!(model.stepper, exec.xbuf, exec.xnext, exec.ẋbuf, θ, h′)
+    dense!(model.stepper, exec.xbuf, exec.ẋbuf, θ, h′)
     exec.clock.t = t_seg + θ * h′
     exec.bodies.sweep_1(); exec.bodies.sweep_2()
     _guards!(exec.events, exec.table, exec.xbuf, exec.cursor)

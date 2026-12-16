@@ -23,11 +23,12 @@ struct Recorder <: AbstractAlgorithm end
 struct RecorderStepper{T} <: AbstractStepper
     x₀::Vector{T}
     k₁::Vector{T}
+    xnext::Vector{T}
     lengths::Vector{Float64}
     fresh::Vector{Bool}
 end
 bind_stepper(::Recorder, ::Type{T}, n_x::Int) where {T} =
-    RecorderStepper{T}(zeros(T, n_x), zeros(T, n_x), Float64[], Bool[])
+    RecorderStepper{T}(zeros(T, n_x), zeros(T, n_x), zeros(T, n_x), Float64[], Bool[])
 propose(::RecorderStepper) = nothing
 checkpoint_stepper(::RecorderStepper) = nothing
 restore_stepper!(::RecorderStepper, ::Nothing) = nothing
@@ -36,10 +37,11 @@ function attempt!(stepper::RecorderStepper, model::Model, h)
     push!(stepper.lengths, ForwardDiff.value(h)); push!(stepper.fresh, model.fresh)
     copyto!(stepper.x₀, model.exec.xbuf)
     evaluate!(model); copyto!(stepper.k₁, model.exec.ẋbuf)
-    model.exec.xnext .= stepper.x₀ .+ h .* stepper.k₁
+    stepper.xnext .= stepper.x₀ .+ h .* stepper.k₁
     true
 end
-startpoint(stepper::RecorderStepper) = (stepper.x₀, stepper.k₁)
+start_point(stepper::RecorderStepper) = (stepper.x₀, stepper.k₁)
+end_point(stepper::RecorderStepper) = stepper.xnext
 proposes(::Recorder) = false
 
 # The R2 rig: a continuous plant beside two counters at 0.1 s and 0.1001 s.

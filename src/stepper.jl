@@ -18,13 +18,13 @@ method that proposes none.
 """
 function propose end
 
-# Design: §10.2, D-452, D-460.
+# Design: §10.2, D-452, D-460, D-534.
 # The state is never empty. A backend may use the state buffer and the clock as
 # scratch, and the Model rewrites both. A method that proposes nothing must
 # always accept.
 """
-Try a step of length `h` from the clock, write its end state into
-`model.exec.xnext`, and return whether the backend accepts it.
+Try a step of length `h` from the clock, write its end state into the trial
+vector `end_point` returns, and return whether the backend accepts it.
 """
 function attempt! end
 
@@ -37,7 +37,16 @@ discontinuity!(::AbstractStepper) = nothing
 # It returns the backend's own vectors, which the frame loop, `dense!` and the
 # Model's discard of a rejected attempt read after the attempt.
 """The pair `(xₙ, ẋₙ)` at the start of the last attempt."""
-function startpoint end
+function start_point end
+
+# Design: §10.2, §10.4, D-452, D-534.
+# It returns the backend's own vector, which the frame loop and `dense!` read
+# after the attempt.
+"""
+The backend's own vector for the end of the last attempt, accepted or not, which
+the Model commits on acceptance.
+"""
+function end_point end
 
 # Design: §12.6, D-274, D-452.
 # The value is immutable, since a detached state shares it. A restore raises no
@@ -63,9 +72,10 @@ struct RK4Stepper{T} <: AbstractStepper
     k₂::Vector{T}
     k₃::Vector{T}
     k₄::Vector{T}
+    xnext::Vector{T}
 end
 bind_stepper(::RK4, ::Type{T}, n_x::Int) where {T} =
-    RK4Stepper{T}(ntuple(_ -> zeros(T, n_x), 5)...)
+    RK4Stepper{T}(ntuple(_ -> zeros(T, n_x), 6)...)
 
 propose(::RK4Stepper) = nothing
 checkpoint_stepper(::RK4Stepper) = nothing
@@ -74,7 +84,7 @@ reset_stepper!(::RK4Stepper) = nothing
 
 function attempt!(stepper::RK4Stepper, model::Model, h)
     exec = model.exec
-    x, ẋ, xtrial = exec.xbuf, exec.ẋbuf, exec.xnext
+    x, ẋ, xtrial = exec.xbuf, exec.ẋbuf, stepper.xnext
     (; x₀, k₁, k₂, k₃, k₄) = stepper
     t = exec.clock.t
     copyto!(x₀, x)
@@ -93,7 +103,8 @@ function attempt!(stepper::RK4Stepper, model::Model, h)
     true
 end
 
-startpoint(stepper::RK4Stepper) = (stepper.x₀, stepper.k₁)
+start_point(stepper::RK4Stepper) = (stepper.x₀, stepper.k₁)
+end_point(stepper::RK4Stepper) = stepper.xnext
 
 # Design: §10.2, D-442, D-452.
 """Heun's second-order method, the explicit trapezoidal rule, `Heun`'s stepper."""
@@ -101,9 +112,10 @@ struct HeunStepper{T} <: AbstractStepper
     x₀::Vector{T}
     k₁::Vector{T}
     k₂::Vector{T}
+    xnext::Vector{T}
 end
 bind_stepper(::Heun, ::Type{T}, n_x::Int) where {T} =
-    HeunStepper{T}(ntuple(_ -> zeros(T, n_x), 3)...)
+    HeunStepper{T}(ntuple(_ -> zeros(T, n_x), 4)...)
 
 propose(::HeunStepper) = nothing
 checkpoint_stepper(::HeunStepper) = nothing
@@ -112,7 +124,7 @@ reset_stepper!(::HeunStepper) = nothing
 
 function attempt!(stepper::HeunStepper, model::Model, h)
     exec = model.exec
-    x, ẋ, xtrial = exec.xbuf, exec.ẋbuf, exec.xnext
+    x, ẋ, xtrial = exec.xbuf, exec.ẋbuf, stepper.xnext
     (; x₀, k₁, k₂) = stepper
     t = exec.clock.t
     copyto!(x₀, x)
@@ -127,7 +139,8 @@ function attempt!(stepper::HeunStepper, model::Model, h)
     true
 end
 
-startpoint(stepper::HeunStepper) = (stepper.x₀, stepper.k₁)
+start_point(stepper::HeunStepper) = (stepper.x₀, stepper.k₁)
+end_point(stepper::HeunStepper) = stepper.xnext
 
 @inline function _stage_point!(x, x₀, k, h)
     @inbounds for i in eachindex(x)
@@ -164,11 +177,12 @@ mutable struct BS3Stepper{T} <: AbstractStepper
     const k₂::Vector{T}
     const k₃::Vector{T}
     const k₄::Vector{T}
+    const xnext::Vector{T}
     proposal::Float64
     memory::Float64
 end
 bind_stepper(algorithm::BS3, ::Type{T}, n_x::Int) where {T} =
-    BS3Stepper{T}(algorithm.reltol, algorithm.abstol, ntuple(_ -> zeros(T, n_x), 5)..., Inf, 0.0)
+    BS3Stepper{T}(algorithm.reltol, algorithm.abstol, ntuple(_ -> zeros(T, n_x), 6)..., Inf, 0.0)
 
 propose(stepper::BS3Stepper) = stepper.proposal
 checkpoint_stepper(stepper::BS3Stepper) = (stepper.proposal, stepper.memory)
@@ -176,13 +190,14 @@ restore_stepper!(stepper::BS3Stepper, (proposal, memory)::Tuple{Float64,Float64}
     (stepper.proposal = proposal; stepper.memory = memory; nothing)
 reset_stepper!(stepper::BS3Stepper) = (stepper.proposal = Inf; stepper.memory = 0.0; nothing)
 discontinuity!(stepper::BS3Stepper) = (stepper.memory = 0.0; nothing)
-startpoint(stepper::BS3Stepper) = (stepper.x₀, stepper.k₁)
+start_point(stepper::BS3Stepper) = (stepper.x₀, stepper.k₁)
+end_point(stepper::BS3Stepper) = stepper.xnext
 
 # The fourth stage is paid at every attempt. The next step evaluates its first
 # stage again, since a boundary may move the state or the table (§10.3).
 function attempt!(stepper::BS3Stepper, model::Model, h)
     exec = model.exec
-    x, ẋ, xtrial = exec.xbuf, exec.ẋbuf, exec.xnext
+    x, ẋ, xtrial = exec.xbuf, exec.ẋbuf, stepper.xnext
     (; x₀, k₁, k₂, k₃, k₄, reltol, abstol) = stepper
     t = exec.clock.t
     starting = stepper.proposal == Inf      # the first attempt since `reset_stepper!`
@@ -240,16 +255,17 @@ function _starting_bound(stepper::BS3Stepper)
     rate > 0 ? 1 / rate : Inf
 end
 
-# Design: §10.2.
+# Design: §10.2, D-534.
 # The cubic Hermite is accurate to O(h⁴), so a backend of order above 4 needs
 # its own method. A method never evaluates the model, since `ẋ₁` is the
 # executor's `ẋbuf`, which an evaluation overwrites.
 """
-Write x̂(θ) over the last accepted step of length `h′` into `x̂`, from
-`startpoint` and the arrival pair `(x₁, ẋ₁)`.
+Write x̂(θ) over the last accepted step of length `h′` into `x̂`, from the pair
+`start_point` returns, `x₁ = end_point(stepper)` and the arrival derivative `ẋ₁`.
 """
-function dense!(stepper::AbstractStepper, x̂, x₁, ẋ₁, θ::Float64, h′)
-    (x₀, ẋ₀) = startpoint(stepper)
+function dense!(stepper::AbstractStepper, x̂, ẋ₁, θ::Float64, h′)
+    (x₀, ẋ₀) = start_point(stepper)
+    x₁ = end_point(stepper)
     θ² = θ * θ; θ³ = θ² * θ
     w_x₀ = 2θ³ - 3θ² + 1
     w_x₁ = 3θ² - 2θ³

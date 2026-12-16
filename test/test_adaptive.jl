@@ -25,7 +25,8 @@ checkpoint_stepper(stepper::WatchedStepper) = checkpoint_stepper(stepper.inner)
 restore_stepper!(stepper::WatchedStepper, carried) = restore_stepper!(stepper.inner, carried)
 reset_stepper!(stepper::WatchedStepper) = reset_stepper!(stepper.inner)
 discontinuity!(stepper::WatchedStepper) = discontinuity!(stepper.inner)
-startpoint(stepper::WatchedStepper) = startpoint(stepper.inner)
+start_point(stepper::WatchedStepper) = start_point(stepper.inner)
+end_point(stepper::WatchedStepper) = end_point(stepper.inner)
 function attempt!(stepper::WatchedStepper, model::Model, h)
     length(stepper.attempts) ≥ 10_000 && error("the watched backend ran past 10 000 attempts")
     inner, t = stepper.inner, ForwardDiff.value(model.exec.clock.t)
@@ -251,7 +252,7 @@ function test_adaptive()
             stepper = model.stepper
             restore_stepper!(stepper, (h, 0.0))
             @test !attempt!(stepper, model, h)
-            @test model.exec.xnext[1] ≈ x1 rtol = 1e-14
+            @test end_point(stepper)[1] ≈ x1 rtol = 1e-14
             # The rejection shrinks by the integral gain alone, 0.9 · (3/2)^(-1/3).
             @test stepper.proposal ≈ h * 0.9 * 1.5^(-1/3) rtol = 1e-9
         end
@@ -325,7 +326,7 @@ function test_adaptive()
         stepper = model.stepper
         restore_stepper!(stepper, (10.0, 0.0))
         @test !attempt!(stepper, model, 10.0)
-        @test model.exec.xnext[1] == Inf && stepper.proposal == 0.2 * 10.0
+        @test end_point(stepper)[1] == Inf && stepper.proposal == 0.2 * 10.0
     end
 
     @testset "a rejected first attempt proposes at most the starting bound, from its first stage, and a vanishing derivative or one that is not a number gives none (§10.2, D-461)" begin
