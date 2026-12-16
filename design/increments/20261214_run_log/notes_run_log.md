@@ -10,7 +10,9 @@ The increment is four commits, the design text, this record, the readers and
 the storage. The storage commit holds both reviews' fixes and the ruling on
 who unmaps a log, so no commit has the crash of a read beside a door. The crash
 at exit with a run on another thread stays open on Windows. The gate passes with
-13 626 assertions, the examples with 344, and the docs build is clean.
+13 626 assertions, the examples with 344, and the docs build is clean. CI ran the
+gate on Linux and on Windows at `4c0bf2c4`, and both pass. Linux runs the same
+assertions, and Windows 7 fewer, the three testsets that skip it.
 
 The hashes below are of the worktrees' commits, which the four replace. The
 patches are the prototype's, and `candidate_collector_unmaps.patch` is the
@@ -154,7 +156,7 @@ The review closed the first two.
   since a writer's report made while stopped waits for the first frame.
 - `LOG_MAPPED` is a constant of a precompiled module, and the precompile
   workload maps logs. It reads 0 at load today. Nothing guarantees it.
-- Neither Linux nor Windows was run.
+- Neither Linux nor Windows was run. CI has run both since the landing.
 
 ## Bookkeeping
 
@@ -346,6 +348,7 @@ place.
 
 The reviewer then checked the fixes and closed findings 2 to 6. It sent real
 interrupts to the doors, and two faults remain. Neither comes from the fixes.
+Its probes are in `review2/`.
 
 - An interrupt inside `_mapped`, after the mapping and before its finalizer is
   registered, loses that array's addresses for the life of the process. It is
@@ -378,7 +381,7 @@ Neither is this increment's. Both are bullets of `pending.md`.
 
 - With one default thread and an unpaced run without devices on a spawned task,
   `exit` hangs under `--threads=1,1`, and under `-t 1` the caller never gets
-  its thread back. Both happen on `913f2a93` too.
+  its thread back. Both happen on `913f2a93` too (`probes/exit_where.jl`).
 - After an interrupt, `init!` with `t0 = 0` was once refused as
   `ArgumentInvalid` by `_check_origin`. It was seen once in about 1000
   interrupts and not reproduced.
