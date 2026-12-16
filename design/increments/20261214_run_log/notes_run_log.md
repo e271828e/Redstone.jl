@@ -374,10 +374,11 @@ The storage commit also takes what the review of the first fixes left.
 
 ## Found beside the increment
 
-Neither is recorded elsewhere, and neither is this increment's.
+Neither is this increment's. Both are bullets of `pending.md`.
 
-- With one default thread, `--threads=1,1` or `-t 1`, `exit` hangs while an
-  unpaced run with no device goes on. It does so on `913f2a93` too.
+- With one default thread and an unpaced run without devices on a spawned task,
+  `exit` hangs under `--threads=1,1`, and under `-t 1` the caller never gets
+  its thread back. Both happen on `913f2a93` too.
 - After an interrupt, `init!` with `t0 = 0` was once refused as
   `ArgumentInvalid` by `_check_origin`. It was seen once in about 1000
   interrupts and not reproduced.

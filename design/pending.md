@@ -145,6 +145,29 @@ breaking user code, and each may benefit from user feedback first.
   `InterruptException` too, outside §12.4 and outside both reports, and
   the item covers those sites: `_passes_frame` and the guard of
   `_inputs_spelling` in `src/declare.jl` (§13.2).
+- **Two rare faults of an interrupt around a door** (§9.8, §12.4, D-530).
+  Both are harmless so far, and the new delivery of Ctrl-C in the item above
+  may remove them, so they are looked at again with it. The record is
+  `design/increments/20261214_run_log/notes_run_log.md`.
+  - An interrupt inside `_mapped`, between the mapping of a log's array and
+    the registration of its finalizer, leaves the array mapped until the
+    process ends. A hit at a valid door cost 0.5 MB of addresses and no
+    memory. `disable_sigint` around `_mapped` cured it in about 500
+    interrupts.
+  - `init!` with `t0 = 0` was once refused as `ArgumentInvalid` after an
+    interrupt, in about 1000, and not since. The cause is unknown.
+    `_exact_or_nothing`, which the check runs under, rethrows an interrupt.
+- **One default thread cannot serve a spawned unpaced run and anything else**
+  (§12.4). The loop of an unpaced run without devices never yields its thread.
+  Both faults are older than the run log, and neither occurs with two default
+  threads.
+  - Where Julia has an interactive thread, `--threads=1,1` and the default of
+    Julia 1.13, `exit` never returns while such a run goes on. The likely
+    cause, not confirmed, is that it waits for the loop's thread. `stop!` and
+    a wait for the run ahead of `exit` avoid it.
+  - Under `-t 1` the spawned run shares the caller's one thread, so the caller
+    does not come back until the run ends. With `t_end = Inf` it never does,
+    and nothing can call `stop!`.
 - **The stepper belongs on the `Model`** (§10.2, §12.6, D-256, D-317, D-442).
   The `Executor` holds the bound stepper and the arrival pair, so every scratch
   model carries what it never steps with. The stepper moves to the `Model`, the
