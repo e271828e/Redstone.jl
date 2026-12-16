@@ -342,7 +342,9 @@ Behind them, and no gate on step 1:
         `log=small`, and 103 and 0.40 ms with the log off.
       - An array from `Mmap.mmap` adds nothing to `Base.gc_live_bytes()`,
         where a plain array of 800 MB adds all of it. It is an ordinary
-        `Matrix`, filled with zeros, and `finalize` unmaps it in 18 µs.
+        `Matrix`, filled with zeros. Corrected on 2026-12-16: `finalize` on
+        the array, timed here at 18 µs, unmaps nothing. `Mmap` attaches its
+        finalizer to the array's `Memory`, which the release has to finalize.
         `Mmap.mmap` refuses a reference eltype.
       - `Mmap.mmap` also refuses a struct with a field of type
         `Union{Nothing,Float64}`. The struct is free of pointers and is not

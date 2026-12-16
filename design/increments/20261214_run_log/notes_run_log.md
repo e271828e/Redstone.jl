@@ -9,10 +9,13 @@ record and there is no brief. It is in progress.
 - The worktree is `../Redstone.jl-worktrees/run_log/wt`, from `509b54f7`,
   with two commits. `aae6520b` is the readers, 13 471 assertions. `14e65e96`
   is the storage, 13 522. The examples pass on both.
-- The prototyper reported near its context stop. A successor takes the
-  round below from `run_log/notes_prototype.md`.
-- Another session's change to `frame!` lands first, and the patches are
-  rebased onto it.
+- The prototyper reported near its context stop, and a successor took the
+  round below. `376042e6` is its commit over the storage, 13 539 assertions
+  and the examples. It is folded into the storage commit at landing. The two
+  rulings on its report follow as one more commit.
+- The change to the doors' order lands first, as D-527 from another session,
+  and the commits are rebased over it. The log's own entries start at D-528.
+  What the rebase meets is in `run_log/rebase_notes.txt`.
 
 ## Rulings of the readings round, 2026-12-16
 
@@ -37,6 +40,21 @@ record and there is no brief. It is in progress.
   `ArgumentInvalid(call = door, reason = :reservation, argument = :log_max)`,
   with the old run intact. A finite log is one page, its index lists mapped
   too. The mappings are private. `StatusSeries` has a `show`.
+- **The reset follows the install.** A door's order is the checks, the
+  reservation with its collection, the install of the run with the release of
+  the old log and the advisory, the reset of the accounts and the staging
+  cells, the model's door, and the mark that the run opened. It is agreed
+  with the session that changes the doors, and the user confirmed it there.
+  The reset came first only because the code had it so.
+- **A page refused mid-run under `log_max = Inf` ends the run `errored`**,
+  as built, and the docstring says so. `series` and `status_series` read what
+  was logged. Rejected: a warning with the log frozen or thinned, which adds
+  a second retention policy and a diagnostic for a rare case. `Inf` is the
+  explicit opt-out, and a finite bound reserves everything at the door.
+- **The `LogMemory` test's door half is skipped on Windows**, where it would
+  commit about half of memory at once. The threshold is tested on every
+  system with a small total. Rejected: a test-only override of the total, and
+  no change.
 - **`Series` prints "boundaries"** in place of "snapshots", by decision 7.
 - **A new selection's compile cost at a door**, 58 ms, gets one bounded
   attempt, and is accepted if that fails.
@@ -50,7 +68,30 @@ record and there is no brief. It is in progress.
   fifteenth counter of `KindCounts` in the published status. A vector of
   `WriterStatus` grows by 48 B for two writers and by 80 B for three or four
   (`probes/status_bytes.jl`). The log allocates nothing in the loop.
-- The harness's GUI stand-in reads `snapshot.store`, renamed `table` at
-  `a64b005d`, and crashes at its first render. The first paced matrix ran
-  three of its five configurations without it, so figures 2 and 4 are
-  measured again.
+- The harness's GUI stand-in read `snapshot.store`, renamed `table` at
+  `a64b005d`, and crashed at its first render, so the first paced matrix is
+  void. The harness is fixed, and a crashed device now fails the run.
+- `Mmap` attaches its finalizer to an array's `Memory`. `finalize(array)`
+  runs none, so the first storage commit released nothing. `_release!` now
+  finalizes `array.ref.mem`, and a test reads the mapped bytes at each door.
+- A new selection costs 5.5 to 5.9 ms at a door, from 58 ms.
+- `series` of one 64-wide port over 65 537 boundaries takes 11.6 ms at the
+  median, where the old tree takes 16.1 ms.
+- The eight dropped simulations level at 744 MB under `376042e6`.
+
+## The accepting figures
+
+Measured on 2026-12-16 at `376042e6`, 48 paced runs of 20 s at 10 240 cells
+and 1 kHz, three repeats, on a shared machine whose lateness is not read.
+
+1. The gate and the examples pass.
+2. No full collection ran in any row. The old tree has 3 to 7 with the log on.
+3. `log!` allocates 0 B at every configuration under a finite bound.
+4. The median collections with the log on and off, and the live heaps, are
+   321 and 324 with 42 and 39 MB under `log=on` and the GUI stand-in, 322 and
+   321 with 41 and 41 MB under the small bound, and 407 and 409 with 42 and
+   39 MB with churn added.
+
+Reported: a run that reports at every boundary has 252 collections with the
+status log on and 326 with it off, at the median, none full, and longest
+pauses of 0.81 and 0.25 ms.
