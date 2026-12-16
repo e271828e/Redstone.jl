@@ -1,0 +1,1205 @@
+diff --git a/src/build.jl b/src/build.jl
+index 901b3477..9eb08fd8 100644
+--- a/src/build.jl
++++ b/src/build.jl
+@@ -1202,11 +1202,9 @@ function establish_defaults!(xbuf::Vector{T}, sstores::Vector, mstores::Vector,
+     nothing
+ end
+ 
+-# Design: §9.2, §9.7, §12.6, D-256.
+-# The stepper's type is the parameter `M` because `stepper.jl` is included after
+-# this file, which a call tolerates and a field type would not.
++# Design: §9.2, §9.7, §12.6, D-256, D-534.
+ """One executor, the compiled schedule over its own buffers at one scalar."""
+-struct Executor{T,S,B,CL,EV,M}
++struct Executor{T,S,B,CL,EV}
+     act::Activation{T}     # the layout and probe products it was materialized from
+     table::S               # the signal table: cells and root inputs
+     xbuf::Vector{T}        # continuous state, the flat buffer (§7.1)
+@@ -1219,9 +1217,6 @@ struct Executor{T,S,B,CL,EV,M}
+     cursor::ExecutionCursor          # §13.4: where execution is, written per dispatch
+     chunk_size::Int        # the unroll width it was compiled at, retained so a service
+                            # can compile one of its own exactly as this was
+-    stepper::M             # the seam's backend (§10.2), with its own scratch
+-    xnext::Vector{T}       # the retained arrival pair (§10.4), xₙ₊₁ saved
+-    ẋnext::Vector{T}       # ẋₙ₊₁, paid only past a validated trigger
+     has_localized::Bool    # any localized event compiled in: the frame loop's fast-path key
+ end
+ 
+@@ -1242,12 +1237,9 @@ initial_blocks(sizes::Vector{Pair{DataType,Int}}) =
+     NamedTuple{tuple((_cell_key(L) for (L, _) in sizes)...)}(
+         tuple((L <: Enum ? fill(first(instances(L)), n) : zeros(L, n) for (L, n) in sizes)...))
+ 
+-# Design: §9.2, §12.7, D-261.
+-# `algorithm` takes no default, or a scratch executor built on `RK4()` against a
+-# `Heun()` deployment would answer wrong with no diagnostic.
++# Design: §9.2, §12.7, D-261, D-534.
+ # `schedule` is untyped because `deployment.jl` is included after this file.
+-function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 16,
+-                 algorithm) where {T}
++function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 16) where {T}
+     structure, outputs, decls, layout = build.structure, build.outputs, act.decls, act.layout
+     components = structure.components
+     D_c, Φ_c, Δt_c = _gates(schedule, structure)
+@@ -1400,10 +1392,8 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
+ 
+     event_set = EventSet(event_entries, projection_entries, event_owner, event_names,
+                          event_localized, length(components); chunk_size)
+-    # The stepper and the arrival pair are this buffer set's (§12.6, D-256).
+     Executor(act, table, xbuf, ẋbuf, sstores, mstores, clock, bodies, event_set, cursor,
+-             chunk_size, bind_stepper(algorithm, T, n_x), zeros(T, n_x), zeros(T, n_x),
+-             any(event_localized))
++             chunk_size, any(event_localized))
+ end
+ 
+ # Design: D-236, D-263.
+diff --git a/src/checkpoint.jl b/src/checkpoint.jl
+index 3c3b5219..c59a44cb 100644
+--- a/src/checkpoint.jl
++++ b/src/checkpoint.jl
+@@ -94,9 +94,8 @@ struct Checkpoint
+     boundary::Int
+ end
+ 
+-# Design: D-317, D-452.
+-# The stepper's state goes back with no discontinuity notice, so the next step
+-# proposes what the original's did.
++# Design: D-317, D-534.
++# The `Model`'s method restores the stepper, since a scratch has none.
+ """
+ Copy `model_state` into `exec`, publishing nothing and leaving the run's
+ counters to the caller.
+@@ -112,7 +111,6 @@ function _restore_state!(exec::Executor{T}, model_state::ModelState{T}) where {T
+     # the state's origin on its own lattice, which its door checked (D-457)
+     _set_origin!(clock, model_state.t₀, model_state.deployment.lattice.unit)
+     clock.t = model_state.t
+-    restore_stepper!(exec.stepper, model_state.stepper)
+     nothing
+ end
+ 
+diff --git a/src/frame.jl b/src/frame.jl
+index 8ed4ede6..abc4de37 100644
+--- a/src/frame.jl
++++ b/src/frame.jl
+@@ -64,7 +64,7 @@ function run_frame!(model::Model, k::Int, hooks::FrameHooks, continued::Bool)
+     _hosted(model, k - 1, :loop) do model
+         _phase!(model.exec.cursor, :drain)
+         wrote = frame_top!(hooks)
+-        wrote && discontinuity!(model.exec.stepper)
++        wrote && discontinuity!(model.stepper)
+         _frame_steps!(model, k, hooks, continued && !wrote)
+     end
+ end
+@@ -100,7 +100,7 @@ function _frame_steps!(model::Model, k::Int, hooks::FrameHooks, fresh::Bool)
+             i += 1
+             t = exec.clock.t
+             # a model with no continuous state attempts no step and asks no proposal (D-156)
+-            proposal = isempty(exec.xbuf) ? nothing : propose(exec.stepper)
++            proposal = isempty(exec.xbuf) ? nothing : propose(model.stepper)
+             if proposal === nothing
+                 span_end = i == steps
+                 t_next = span_end ? t_to : _instant(exec.clock, origin + position, i, units, steps)
+@@ -150,7 +150,7 @@ function _localized_step!(model::Model, h, t_to, t_limit, k::Int, hooks::FrameHo
+     exec = model.exec
+     events, cursor = exec.events, exec.cursor
+     n_events = length(events.prior)
+-    (x₀, _) = startpoint(exec.stepper)         # the seam's retained pair (§10.2):
++    (x₀, _) = start_point(model.stepper)       # the seam's retained pair (§10.2):
+     h′ = h                                     # x₀ = x(t_seg) after each attempt
+     while true
+         t_seg = exec.clock.t
+@@ -207,16 +207,16 @@ function _localized_step!(model::Model, h, t_to, t_limit, k::Int, hooks::FrameHo
+         end
+         if !remaining
+             # epoch-caused only: fall through to the step's end
+-            copyto!(exec.xbuf, exec.xnext)
++            copyto!(exec.xbuf, end_point(model.stepper))
+             return (false, localizations, t_to, false)
+         end
+ 
+         # ẋₙ₊₁ at the arrival state, paid only past a validated trigger (§10.4).
+-        copyto!(exec.xbuf, exec.xnext)
++        # It stays in `ẋbuf` through the trials, since only the flow writes it.
++        copyto!(exec.xbuf, end_point(model.stepper))
+         exec.clock.t = t_seg + h′
+         _phase!(cursor, :arrival)        # never a stage: `evaluate!` counts within the phase
+         evaluate!(model)
+-        copyto!(exec.ẋnext, exec.ẋbuf)
+ 
+         # The boundary fires at the earliest validated crossing (§10.4).
+         θ★ = 1.0
+@@ -231,12 +231,12 @@ function _localized_step!(model::Model, h, t_to, t_limit, k::Int, hooks::FrameHo
+             # Degenerate, the crossing at the step's end (§10.4, D-446). That is
+             # a root at θ★ = 1, whose `t_seg + h′` can fall an ulp short of
+             # `t_to`, or one whose clock rounds onto the end.
+-            copyto!(exec.xbuf, exec.xnext)
++            copyto!(exec.xbuf, end_point(model.stepper))
+             return (false, localizations, t_to, false)
+         end
+ 
+         # The t* boundary, where no tick is due (§10.4, §10.6, §11.2).
+-        dense!(exec.stepper, exec.xbuf, exec.xnext, exec.ẋnext, θ★, h′)
++        dense!(model.stepper, exec.xbuf, exec.ẋbuf, θ★, h′)
+         exec.clock.t = t★
+         run_boundary!(model, nothing)
+ 
+@@ -253,7 +253,7 @@ end
+ # Design: §10.4.
+ function _trial!(model::Model, θ::Float64, t_seg, h′)
+     exec = model.exec
+-    dense!(exec.stepper, exec.xbuf, exec.xnext, exec.ẋnext, θ, h′)
++    dense!(model.stepper, exec.xbuf, exec.ẋbuf, θ, h′)
+     exec.clock.t = t_seg + θ * h′
+     exec.bodies.sweep_1(); exec.bodies.sweep_2()
+     _guards!(exec.events, exec.table, exec.xbuf, exec.cursor)
+diff --git a/src/model.jl b/src/model.jl
+index 65c71230..c46ba96a 100644
+--- a/src/model.jl
++++ b/src/model.jl
+@@ -6,7 +6,7 @@
+ # in `_hosted`, which frame.jl, trim.jl and linearize.jl call too.
+ 
+ # Design: §9.1, §9.2, §9.4, §9.5, §9.7, §11.8, §12.1, §12.6, §14.3, Appendix C,
+-# D-254, D-256, D-317, D-318, D-320, D-527.
++# D-254, D-256, D-317, D-318, D-320, D-527, D-534.
+ """
+     Model(deployment::Deployment, ::Type{T} = Float64; chunk_size = 16) -> Model{T}
+     Model(build::Build, ::Type{T} = Float64; Δt_frame, Δt_base = nothing,
+@@ -39,10 +39,12 @@ there. [`Δt_frame`](@ref g-dt_frame) is required, as for [`Deployment`](@ref).
+ `chunk_size` that is not an integer of at least 1 is refused as
+ `ArgumentInvalid`.
+ 
+-A model holds seven values, each a field.
++A model holds eight values, each a field.
+ 
+ - `deployment`: the deployment it materializes, and through it the build.
+-- `exec`: the executor this model owns, with its stepper and its buffers.
++- `exec`: the executor this model owns, with its buffers.
++- `stepper`: the integration method bound from the deployment's algorithm, with
++  its own working buffers.
+ - `consistent`: whether the [stores](@ref g-store) hold a settled
+   [boundary](@ref g-boundary).
+ - `claimed`: whether a `Simulation` has taken the model.
+@@ -76,9 +78,10 @@ such as [`init!`](@ref), [`frame!`](@ref), [`restore!`](@ref),
+ See also [`Deployment`](@ref), [`Simulation`](@ref), [`init!`](@ref),
+ [`frame!`](@ref).
+ """
+-mutable struct Model{T,E}
++mutable struct Model{T,E,S}
+     const deployment::Deployment
+     const exec::E
++    const stepper::S   # the seam's backend (§10.2), `nothing` on a service's scratch
+     @atomic consistent::Bool
+     @atomic claimed::Bool
+     const frame_diag::DiagCell
+@@ -91,7 +94,7 @@ _embeds_float64(::Type{Float64}) = true  # COV_EXCL_LINE
+ _embeds_float64(::Type{ForwardDiff.Dual{Tag,V,N}}) where {Tag,V,N} = _embeds_float64(V)
+ _embeds_float64(::Type) = false  # COV_EXCL_LINE
+ 
+-# Design: Appendix C, D-256.
++# Design: Appendix C, D-256, D-534.
+ function Model(deployment::Deployment, ::Type{T} = Float64; chunk_size = 16) where {T}
+     _embeds_float64(T) || throw(DiagnosticError(
+         ArgumentInvalid(call = :Model, reason = :scalar, argument = :T, value = T)))
+@@ -100,11 +103,21 @@ function Model(deployment::Deployment, ::Type{T} = Float64; chunk_size = 16) whe
+         push!(diags, ArgumentInvalid(call = :Model, reason = :range,
+                                      argument = :chunk_size, value = chunk_size))
+     isempty(diags) || throw(DiagnosticError(diags))
+-    act = activation(deployment.build, T)
+-    exec = compile(deployment.build, act, deployment.schedule; chunk_size = Int(chunk_size),
+-                   algorithm = deployment.algorithm)
++    _materialize(deployment, T, Int(chunk_size), deployment.algorithm)
++end
++
++# Design: §9.2, §10.2, D-442, D-534.
++"""
++A model of `deployment` at `T` with a zero origin, its stepper bound from
++`algorithm`, or none for `nothing`.
++"""
++function _materialize(deployment::Deployment, ::Type{T}, chunk_size::Int, algorithm) where {T}
++    exec = compile(deployment.build, activation(deployment.build, T), deployment.schedule;
++                   chunk_size)
+     _set_origin!(exec.clock, 0//1, deployment.lattice.unit)   # a zero origin until `init!` (D-457)
+-    Model{T,typeof(exec)}(deployment, exec, false, false, DiagCell(EMPTY_DIAG), false, false)
++    stepper = algorithm === nothing ? nothing : bind_stepper(algorithm, T, length(exec.xbuf))
++    Model{T,typeof(exec),typeof(stepper)}(deployment, exec, stepper, false, false,
++                                          DiagCell(EMPTY_DIAG), false, false)
+ end
+ 
+ # Design: §9.2, D-254.
+@@ -115,9 +128,9 @@ Model(root::AbstractComponent, ::Type{T} = Float64; kw...) where {T} =
+ 
+ # --- the seeded-half scratch world (§14.8, D-213, D-481) ----------------------
+ 
+-# Design: §9.2, §14.8, D-317.
++# Design: §9.2, §14.8, D-317, D-534.
+ _scratch(model::Model, ::Type{T}) where {T} =
+-    Model(model.deployment, T; chunk_size = model.exec.chunk_size)
++    _materialize(model.deployment, T, model.exec.chunk_size, nothing)
+ 
+ # Design: §9.4, §14.3, D-213.
+ # A discrete producer's cells are pinned `Float64` at every activation, so this
+@@ -326,7 +339,7 @@ function init!(model::Model{T}, plan::ConditionPlan; t0 = 0,
+     _set_origin!(exec.clock, origin, model.deployment.lattice.unit)
+     fill!(exec.events.prior, false)   # every prior not-holding (§10.6)
+     # the stepper's carried state as bound, so the run is a function of the condition (D-452)
+-    reset_stepper!(exec.stepper)
++    reset_stepper!(model.stepper)
+     _establish_frozen!(model, origin)   # a non-nominal scalar's frozen cells, hosted on its scratch (D-481)
+     _hosted(boundary_zero!, model, 0, :boundary_zero)
+     settled!(hooks)                   # the boundary-zero snapshot (§11.2, §14.5)
+@@ -455,7 +468,7 @@ function overlay!(model::Model, plan::ConditionPlan; hooks::FrameHooks = NoHooks
+     k = _assert_at_rest(model, :overlay!)
+     @atomic :release model.consistent = false   # the door's first write (D-527)
+     _apply_plan!(model, plan)
+-    discontinuity!(model.exec.stepper)       # the overlaid state is a discontinuity (D-452)
++    discontinuity!(model.stepper)       # the overlaid state is a discontinuity (D-452)
+     _hosted(offtick_boundary!, model, k, :overlay)   # the settling: the empty due set
+     settled!(hooks)                   # the overlay boundary's snapshot (§11.2, §12.6)
+     @atomic :release model.consistent = true
+@@ -602,7 +615,7 @@ is due, or `ESTABLISH` at boundary zero.
+     _projects!(model.exec.events, model.exec.xbuf, model.exec.cursor)
+     fired = event_phase!(model, due)
+     run_ticks!(model, due)
+-    (fired || due !== nothing) && discontinuity!(model.exec.stepper)
++    (fired || due !== nothing) && discontinuity!(model.stepper)
+     nothing
+ end
+ 
+@@ -713,25 +726,26 @@ accepted length, `k` the frame a nonfinite report names, `fresh` a fresh table.
+         _phase!(cursor, :integrate)     # §13.4: `evaluate!` counts the stages from here
+         cursor.attempt = attempt
+         model.fresh = fresh
+-        accepted = attempt!(exec.stepper, model, h)
++        accepted = attempt!(model.stepper, model, h)
+         model.fresh = false
+         # no shorter step is allowed, so the floor's attempt is taken (D-460)
+         accepted || (_at_floor(model, h, t, t_limit) &&
+                      (accepted = _report_floor!(model, t, h, attempt, :rejected)))
+         if accepted
+             clock.t = t + h
+-            _check_finite!(model, exec.xnext, k)
+-            copyto!(exec.xbuf, exec.xnext)
++            xnext = end_point(model.stepper)
++            _check_finite!(model, xnext, k)
++            copyto!(exec.xbuf, xnext)
+             return h
+         end
+-        copyto!(exec.xbuf, first(startpoint(exec.stepper)))
++        copyto!(exec.xbuf, first(start_point(model.stepper)))
+         clock.t = t
+         fresh = false
+         if attempt == model.deployment.attempt_budget
+             h = _shaped(model, Float64(model.deployment.h_min), t, t_limit)
+             _report_floor!(model, t, h, attempt, :budget)
+         else
+-            h = _shaped(model, propose(exec.stepper), t, t_limit)
++            h = _shaped(model, propose(model.stepper), t, t_limit)
+         end
+     end
+ end
+@@ -1186,7 +1200,7 @@ function checkpoint(model::Model{T}) where {T}
+     s = Any[st === nothing ? nothing : st[] for st in exec.sstores]
+     m = Any[st === nothing ? nothing : st[] for st in exec.mstores]
+     ModelState{T}(copy(exec.xbuf), s, m, capture_table(exec.table), copy(exec.events.prior),
+-                  checkpoint_stepper(exec.stepper), clock.t, clock.t₀, model.deployment,
++                  checkpoint_stepper(model.stepper), clock.t, clock.t₀, model.deployment,
+                   _fingerprint(model))
+ end
+ 
+@@ -1325,15 +1339,17 @@ end
+ restore!(::Model{T}, ::ModelState{S}; kw...) where {T,S} =
+     throw(DiagnosticError(CheckpointMismatch(what = :scalar, expected = S, found = T)))
+ 
+-# Design: D-318, D-319, D-527.
++# Design: D-318, D-319, D-452, D-527, D-534.
+ # Ungated, and it trusts the state's grid, so a caller runs the door's checks
+-# first.
++# first. The stepper's state goes back with no discontinuity notice, so the next
++# step proposes what the original's did.
+ function _restore_state!(model::Model, model_state::ModelState; hooks::FrameHooks = NoHooks())
+     k = _frames_to(model_state.deployment, model_state.t, model_state.t₀)
+     @atomic :release model.consistent = false   # the door's first write (D-527)
+     _hosted(model, k, :restore) do model      # a restore runs no component
+         _phase!(model.exec.cursor, :restore)
+         _restore_state!(model.exec, model_state)
++        restore_stepper!(model.stepper, model_state.stepper)
+         settled!(hooks)               # the restored boundary's snapshot (§11.2, §12.6)
+     end
+     @atomic :release model.consistent = true
+diff --git a/src/sim.jl b/src/sim.jl
+index aea0e77e..7e851d46 100644
+--- a/src/sim.jl
++++ b/src/sim.jl
+@@ -194,7 +194,7 @@ why it ended, see [`termination`](@ref).
+ closed(run::Run) = run.termination !== nothing
+ 
+ # Design: §9.2, §11.2, §11.3, §12.1, §12.3, §12.4, §12.6, §14.3, D-255, D-256,
+-# D-260, D-317, D-532.
++# D-260, D-317, D-532, D-534.
+ """
+     Simulation
+ 
+@@ -227,8 +227,8 @@ there once it has returned. Any other overlap is outside the contract, and a
+ read that overlaps an advance can return values of other
+ [boundaries](@ref g-boundary) with no error.
+ """
+-mutable struct Simulation{E}
+-    const model::Model{Float64,E}
++mutable struct Simulation{M<:Model{Float64}}
++    const model::M
+     const plane::DataPlane
+     const control::Control
+     run::Run
+@@ -287,7 +287,7 @@ are keywords of the calls that open a run, [`init!`](@ref), [`overlay!`](@ref),
+ - `join_timeout`: the limit, in seconds of wall clock, on joining the device
+   tasks when a run shuts down.
+ """
+-function Simulation(model::Model{Float64,E}; join_timeout = 5.0) where {E}
++function Simulation(model::M; join_timeout = 5.0) where {M<:Model{Float64}}
+     # The claim's compare-and-swap follows the collection and precedes the
+     # simulation's allocations, so a race lost there throws `:claimed` alone
+     # (§9.2, D-318).
+@@ -307,7 +307,7 @@ function Simulation(model::Model{Float64,E}; join_timeout = 5.0) where {E}
+     table = model.exec.table
+     run = Run(RunLog(true, true, _whole_ranges(table.blocks), Symbol[], String[], 1, typemax(Int), table),
+               nothing, nothing, nothing, 0, 0, false)
+-    Simulation{E}(model, DataPlane(model.exec.act.layout),
++    Simulation{M}(model, DataPlane(model.exec.act.layout),
+                   Control(Float64(join_timeout)), run)
+ end
+ 
+diff --git a/src/stepper.jl b/src/stepper.jl
+index 45f9f849..48dc5ab0 100644
+--- a/src/stepper.jl
++++ b/src/stepper.jl
+@@ -18,13 +18,13 @@ method that proposes none.
+ """
+ function propose end
+ 
+-# Design: §10.2, D-452, D-460.
++# Design: §10.2, D-452, D-460, D-534.
+ # The state is never empty. A backend may use the state buffer and the clock as
+ # scratch, and the Model rewrites both. A method that proposes nothing must
+ # always accept.
+ """
+-Try a step of length `h` from the clock, write its end state into
+-`model.exec.xnext`, and return whether the backend accepts it.
++Try a step of length `h` from the clock, write its end state into the trial
++vector `end_point` returns, and return whether the backend accepts it.
+ """
+ function attempt! end
+ 
+@@ -37,7 +37,16 @@ discontinuity!(::AbstractStepper) = nothing
+ # It returns the backend's own vectors, which the frame loop, `dense!` and the
+ # Model's discard of a rejected attempt read after the attempt.
+ """The pair `(xₙ, ẋₙ)` at the start of the last attempt."""
+-function startpoint end
++function start_point end
++
++# Design: §10.2, §10.4, D-452, D-534.
++# It returns the backend's own vector, which the frame loop and `dense!` read
++# after the attempt.
++"""
++The backend's own vector for the end of the last attempt, accepted or not, which
++the Model commits on acceptance.
++"""
++function end_point end
+ 
+ # Design: §12.6, D-274, D-452.
+ # The value is immutable, since a detached state shares it. A restore raises no
+@@ -63,9 +72,10 @@ struct RK4Stepper{T} <: AbstractStepper
+     k₂::Vector{T}
+     k₃::Vector{T}
+     k₄::Vector{T}
++    xnext::Vector{T}
+ end
+ bind_stepper(::RK4, ::Type{T}, n_x::Int) where {T} =
+-    RK4Stepper{T}(ntuple(_ -> zeros(T, n_x), 5)...)
++    RK4Stepper{T}(ntuple(_ -> zeros(T, n_x), 6)...)
+ 
+ propose(::RK4Stepper) = nothing
+ checkpoint_stepper(::RK4Stepper) = nothing
+@@ -74,7 +84,7 @@ reset_stepper!(::RK4Stepper) = nothing
+ 
+ function attempt!(stepper::RK4Stepper, model::Model, h)
+     exec = model.exec
+-    x, ẋ, xtrial = exec.xbuf, exec.ẋbuf, exec.xnext
++    x, ẋ, xtrial = exec.xbuf, exec.ẋbuf, stepper.xnext
+     (; x₀, k₁, k₂, k₃, k₄) = stepper
+     t = exec.clock.t
+     copyto!(x₀, x)
+@@ -93,7 +103,8 @@ function attempt!(stepper::RK4Stepper, model::Model, h)
+     true
+ end
+ 
+-startpoint(stepper::RK4Stepper) = (stepper.x₀, stepper.k₁)
++start_point(stepper::RK4Stepper) = (stepper.x₀, stepper.k₁)
++end_point(stepper::RK4Stepper) = stepper.xnext
+ 
+ # Design: §10.2, D-442, D-452.
+ """Heun's second-order method, the explicit trapezoidal rule, `Heun`'s stepper."""
+@@ -101,9 +112,10 @@ struct HeunStepper{T} <: AbstractStepper
+     x₀::Vector{T}
+     k₁::Vector{T}
+     k₂::Vector{T}
++    xnext::Vector{T}
+ end
+ bind_stepper(::Heun, ::Type{T}, n_x::Int) where {T} =
+-    HeunStepper{T}(ntuple(_ -> zeros(T, n_x), 3)...)
++    HeunStepper{T}(ntuple(_ -> zeros(T, n_x), 4)...)
+ 
+ propose(::HeunStepper) = nothing
+ checkpoint_stepper(::HeunStepper) = nothing
+@@ -112,7 +124,7 @@ reset_stepper!(::HeunStepper) = nothing
+ 
+ function attempt!(stepper::HeunStepper, model::Model, h)
+     exec = model.exec
+-    x, ẋ, xtrial = exec.xbuf, exec.ẋbuf, exec.xnext
++    x, ẋ, xtrial = exec.xbuf, exec.ẋbuf, stepper.xnext
+     (; x₀, k₁, k₂) = stepper
+     t = exec.clock.t
+     copyto!(x₀, x)
+@@ -127,7 +139,8 @@ function attempt!(stepper::HeunStepper, model::Model, h)
+     true
+ end
+ 
+-startpoint(stepper::HeunStepper) = (stepper.x₀, stepper.k₁)
++start_point(stepper::HeunStepper) = (stepper.x₀, stepper.k₁)
++end_point(stepper::HeunStepper) = stepper.xnext
+ 
+ @inline function _stage_point!(x, x₀, k, h)
+     @inbounds for i in eachindex(x)
+@@ -164,11 +177,12 @@ mutable struct BS3Stepper{T} <: AbstractStepper
+     const k₂::Vector{T}
+     const k₃::Vector{T}
+     const k₄::Vector{T}
++    const xnext::Vector{T}
+     proposal::Float64
+     memory::Float64
+ end
+ bind_stepper(algorithm::BS3, ::Type{T}, n_x::Int) where {T} =
+-    BS3Stepper{T}(algorithm.reltol, algorithm.abstol, ntuple(_ -> zeros(T, n_x), 5)..., Inf, 0.0)
++    BS3Stepper{T}(algorithm.reltol, algorithm.abstol, ntuple(_ -> zeros(T, n_x), 6)..., Inf, 0.0)
+ 
+ propose(stepper::BS3Stepper) = stepper.proposal
+ checkpoint_stepper(stepper::BS3Stepper) = (stepper.proposal, stepper.memory)
+@@ -176,13 +190,14 @@ restore_stepper!(stepper::BS3Stepper, (proposal, memory)::Tuple{Float64,Float64}
+     (stepper.proposal = proposal; stepper.memory = memory; nothing)
+ reset_stepper!(stepper::BS3Stepper) = (stepper.proposal = Inf; stepper.memory = 0.0; nothing)
+ discontinuity!(stepper::BS3Stepper) = (stepper.memory = 0.0; nothing)
+-startpoint(stepper::BS3Stepper) = (stepper.x₀, stepper.k₁)
++start_point(stepper::BS3Stepper) = (stepper.x₀, stepper.k₁)
++end_point(stepper::BS3Stepper) = stepper.xnext
+ 
+ # The fourth stage is paid at every attempt. The next step evaluates its first
+ # stage again, since a boundary may move the state or the table (§10.3).
+ function attempt!(stepper::BS3Stepper, model::Model, h)
+     exec = model.exec
+-    x, ẋ, xtrial = exec.xbuf, exec.ẋbuf, exec.xnext
++    x, ẋ, xtrial = exec.xbuf, exec.ẋbuf, stepper.xnext
+     (; x₀, k₁, k₂, k₃, k₄, reltol, abstol) = stepper
+     t = exec.clock.t
+     starting = stepper.proposal == Inf      # the first attempt since `reset_stepper!`
+@@ -240,15 +255,17 @@ function _starting_bound(stepper::BS3Stepper)
+     rate > 0 ? 1 / rate : Inf
+ end
+ 
+-# Design: §10.2.
++# Design: §10.2, D-534.
+ # The cubic Hermite is accurate to O(h⁴), so a backend of order above 4 needs
+-# its own method.
++# its own method. A method never evaluates the model, since `ẋ₁` is the
++# executor's `ẋbuf`, which an evaluation overwrites.
+ """
+-Write x̂(θ) over the last accepted step of length `h′` into `x̂`, from
+-`startpoint` and the arrival pair `(x₁, ẋ₁)`.
++Write x̂(θ) over the last accepted step of length `h′` into `x̂`, from the pair
++`start_point` returns, `x₁ = end_point(stepper)` and the arrival derivative `ẋ₁`.
+ """
+-function dense!(stepper::AbstractStepper, x̂, x₁, ẋ₁, θ::Float64, h′)
+-    (x₀, ẋ₀) = startpoint(stepper)
++function dense!(stepper::AbstractStepper, x̂, ẋ₁, θ::Float64, h′)
++    (x₀, ẋ₀) = start_point(stepper)
++    x₁ = end_point(stepper)
+     θ² = θ * θ; θ³ = θ² * θ
+     w_x₀ = 2θ³ - 3θ² + 1
+     w_x₁ = 3θ² - 2θ³
+diff --git a/test/imports.jl b/test/imports.jl
+index 01c326e7..bd3f7059 100644
+--- a/test/imports.jl
++++ b/test/imports.jl
+@@ -3,7 +3,7 @@
+ # including module, so the same file imports into `RedstoneTests` and into `Main`.
+ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, AbstractComponent,
+     AbstractStepper, attempt!, bind_stepper, checkpoint_stepper, discontinuity!, propose,
+-    reset_stepper!, restore_stepper!, startpoint, proposes, BS3, BS3Stepper,
++    reset_stepper!, restore_stepper!, start_point, end_point, proposes, BS3, BS3Stepper,
+     StepFloor, _at_floor, _seed, _seeded, _shaped,
+     AbstractDevice, AlgebraicCycle, AlreadyAttached, Anchor, ArgumentInvalid,
+     AbstractAtRoot, AttachUnknownFace, Authored, BUILD_WARNINGS, BindingContractMismatch,
+diff --git a/test/test_adaptive.jl b/test/test_adaptive.jl
+index 0af0128f..aeb40ac7 100644
+--- a/test/test_adaptive.jl
++++ b/test/test_adaptive.jl
+@@ -25,7 +25,8 @@ checkpoint_stepper(stepper::WatchedStepper) = checkpoint_stepper(stepper.inner)
+ restore_stepper!(stepper::WatchedStepper, carried) = restore_stepper!(stepper.inner, carried)
+ reset_stepper!(stepper::WatchedStepper) = reset_stepper!(stepper.inner)
+ discontinuity!(stepper::WatchedStepper) = discontinuity!(stepper.inner)
+-startpoint(stepper::WatchedStepper) = startpoint(stepper.inner)
++start_point(stepper::WatchedStepper) = start_point(stepper.inner)
++end_point(stepper::WatchedStepper) = end_point(stepper.inner)
+ function attempt!(stepper::WatchedStepper, model::Model, h)
+     length(stepper.attempts) ≥ 10_000 && error("the watched backend ran past 10 000 attempts")
+     inner, t = stepper.inner, ForwardDiff.value(model.exec.clock.t)
+@@ -115,11 +116,11 @@ function test_adaptive()
+         step!(original; frames = 3)
+         cp = checkpoint(original)
+         @test cp.state.stepper isa Tuple{Float64,Float64} && isfinite(cp.state.stepper[1])
+-        attempts_at_cp = length(original.model.exec.stepper.attempts)
++        attempts_at_cp = length(original.model.stepper.attempts)
+         feed!(sim) = (stage!(sim, "ref" => -0.4); step!(sim; frames = 2);
+                       stage!(sim, "ref" => 0.2); step!(sim; frames = 3))
+         feed!(original)
+-        after = original.model.exec.stepper.attempts[(attempts_at_cp + 1):end]
++        after = original.model.stepper.attempts[(attempts_at_cp + 1):end]
+         @test any(attempt -> !attempt[3], after)                       # rejected attempts
+         # Restored from the checkpoint and fed the same, the run is the original's,
+         # from the restore's own publication at the checkpoint's clock.
+@@ -132,7 +133,7 @@ function test_adaptive()
+         @test length(from_cp.t) > 2 * 5 + 1                             # sub-step boundaries
+         @test any(==(27/32), from_cp.t)                                # a due instant inside a frame
+         @test same_snapshots(logged_cells(resumed), from_cp)
+-        @test resumed.model.exec.stepper.attempts == after
++        @test resumed.model.stepper.attempts == after
+         # Its recording, whose header is the checkpoint, replays bit for bit.
+         replayed = adaptive_sim()
+         replay!(replayed, trace(resumed))
+@@ -168,8 +169,8 @@ function test_adaptive()
+                           algorithm = BS3(reltol = tol, abstol = tol))
+             init!(model, set(u = (ref = r,)))
+             while model.exec.clock.t < 2.0
+-                discontinuity!(model.exec.stepper)
+-                integrate!(model, min(propose(model.exec.stepper), 0.25, 2.0 - model.exec.clock.t))
++                discontinuity!(model.stepper)
++                integrate!(model, min(propose(model.stepper), 0.25, 2.0 - model.exec.clock.t))
+             end
+             norm(state(model, "plant").q - exact(2.0))
+         end
+@@ -192,7 +193,7 @@ function test_adaptive()
+             # step offered too much, which retries.
+             model = deployed()
+             init!(model, set(u = (ref = T(0.7),)))
+-            stepper = model.exec.stepper
++            stepper = model.stepper
+             h_long, h_short = T(1//8), T(1//1024)
+             @test !attempt!(stepper, model, h_long) && attempt!(stepper, model, h_short)
+             @test allocated_bytes(attempt!, stepper, model, h_long) == 0
+@@ -207,7 +208,7 @@ function test_adaptive()
+         init!(sim)
+         run!(sim; t_end = 3.0)
+         @test modes(sim, "c").count == 3
+-        attempts = sim.model.exec.stepper.attempts
++        attempts = sim.model.stepper.attempts
+         accepted = [a for a in attempts if a[3] && a[5] > 1e-4]
+         # The first attempt is rejected, and from a zero state the starting
+         # bound is 1 / (1 / 1e-3 / (0.8 · 1e-6^(1/3))) = 8e-6 s. That step's
+@@ -230,8 +231,8 @@ function test_adaptive()
+         # its floor.
+         exact = Model(Group((; r = BareRamp())); Δt_frame = 1, h_min = 1//2^20, algorithm = BS3())
+         init!(exact)
+-        @test attempt!(exact.exec.stepper, exact, 0.01)
+-        @test exact.exec.stepper.proposal == 10 * 0.01 && exact.exec.stepper.memory == 1e-4
++        @test attempt!(exact.stepper, exact, 0.01)
++        @test exact.stepper.proposal == 10 * 0.01 && exact.stepper.memory == 1e-4
+     end
+ 
+     @testset "an attempt's error estimate, its scale max(|xₙ|, |xₙ₊₁|) and its rejection's shrink are the tableau's, in literals (§10.2, D-461)" begin
+@@ -248,10 +249,10 @@ function test_adaptive()
+             model = Model(Group((; e = Expo(λ))); Δt_frame = 1, h_min = 1//2^20,
+                           algorithm = BS3(reltol = reltol, abstol = 1e-300))
+             init!(model)
+-            stepper = model.exec.stepper
++            stepper = model.stepper
+             restore_stepper!(stepper, (h, 0.0))
+             @test !attempt!(stepper, model, h)
+-            @test model.exec.xnext[1] ≈ x1 rtol = 1e-14
++            @test end_point(stepper)[1] ≈ x1 rtol = 1e-14
+             # The rejection shrinks by the integral gain alone, 0.9 · (3/2)^(-1/3).
+             @test stepper.proposal ≈ h * 0.9 * 1.5^(-1/3) rtol = 1e-9
+         end
+@@ -285,7 +286,7 @@ function test_adaptive()
+                          algorithm = Watched(BS3(reltol = 1e-12, abstol = 1e-12)))
+         init!(sim, set(u = (ref = 0.7,)))
+         @test_logs (:warn, r"^StepFloor from loop, past the final snapshot's account") run!(sim; t_end = 0.5)
+-        attempts = sim.model.exec.stepper.attempts
++        attempts = sim.model.stepper.attempts
+         @test !any(a -> a[3], attempts)                       # the backend accepted none
+         steps = [count(a -> a[1] == t, attempts) for t in unique(a[1] for a in attempts)]
+         @test length(steps) == 50 && maximum(steps) == 1 + 1 && all(==(1), steps[2:end])
+@@ -303,7 +304,7 @@ function test_adaptive()
+         init!(sim)
+         err = @test_logs (:warn, r"^StepFloor") failure(() -> run!(sim; t_end = 4.0))
+         @test err isa StepError{NonfiniteState} && err.cause.path == "c"
+-        attempts = sim.model.exec.stepper.attempts
++        attempts = sim.model.stepper.attempts
+         # The first attempt crosses the cliff, and the retry is the starting
+         # bound: over a scale of 1 at a rate of 1, 0.8 · 1e-3^(1/3) = 0.08 s.
+         @test attempts[1][1:3] == (0.0, 2.0, false) && attempts[2][1:3] == (0.0, 0.08, true)
+@@ -322,10 +323,10 @@ function test_adaptive()
+         # pass it. The attempt runs past the starting state.
+         model = Model(single(Overflowing()); Δt_frame = 10, h_min = 1//1000, algorithm = BS3())
+         init!(model)
+-        stepper = model.exec.stepper
++        stepper = model.stepper
+         restore_stepper!(stepper, (10.0, 0.0))
+         @test !attempt!(stepper, model, 10.0)
+-        @test model.exec.xnext[1] == Inf && stepper.proposal == 0.2 * 10.0
++        @test end_point(stepper)[1] == Inf && stepper.proposal == 0.2 * 10.0
+     end
+ 
+     @testset "a rejected first attempt proposes at most the starting bound, from its first stage, and a vanishing derivative or one that is not a number gives none (§10.2, D-461)" begin
+@@ -337,7 +338,7 @@ function test_adaptive()
+         init!(sim)
+         @test_logs min_level = Base.CoreLogging.Warn run!(sim; t_end = 2.0)
+         @test writer_status(latest(sim), "loop").totals.step_floor == 0
+-        attempts = sim.model.exec.stepper.attempts
++        attempts = sim.model.stepper.attempts
+         @test attempts[1][2:3] == (2.0, false) && isapprox(attempts[1][6], 3.2e-7; rtol = 1e-12)
+         @test attempts[2][3]                                  # the bounded step passes
+         # A lag driven from rest by a sine starts with no derivative: the
+@@ -348,7 +349,7 @@ function test_adaptive()
+                          algorithm = Watched(BS3(reltol = 1e-6, abstol = 1e-9)))
+         init!(sim)
+         step!(sim)
+-        attempts = sim.model.exec.stepper.attempts
++        attempts = sim.model.stepper.attempts
+         @test attempts[1][2:3] == (2.0, false) && attempts[1][6] ≥ 0.2 * 2.0
+         # A derivative that is not a number at the start gives none either: the
+         # retries shrink to the floor, whose acceptance throws NonfiniteState,
+@@ -358,7 +359,7 @@ function test_adaptive()
+         init!(model)
+         err = failure(() -> frame!(model, 1))
+         @test err isa StepError{NonfiniteState} && err.cause.path == "e"
+-        @test all(a -> !isnan(a[6]), model.exec.stepper.attempts)
++        @test all(a -> !isnan(a[6]), model.stepper.attempts)
+     end
+ 
+     @testset "a Dual run takes the steps the Float64 run takes, the error over the values alone (§9.4, §14.10, D-461)" begin
+@@ -380,7 +381,7 @@ function test_adaptive()
+                          algorithm = Watched(BS3(reltol = 1e-6, abstol = 1e-9)))
+         init!(sim)
+         run!(sim; t_end = 2.0)
+-        accepted = [a for a in sim.model.exec.stepper.attempts if a[3]]
++        accepted = [a for a in sim.model.stepper.attempts if a[3]]
+         @test length(accepted) > 10
+         @test accepted[1][4] == 0.0 && all(a -> a[4] > 0.0, accepted[2:end])
+     end
+@@ -390,7 +391,7 @@ function test_adaptive()
+         init!(sim, set(u = (ref = 0.7,)))
+         @test trace(sim).header.state.stepper === (Inf, 0.0)
+         step!(sim; frames = 3)
+-        stepper = sim.model.exec.stepper.inner
++        stepper = sim.model.stepper.inner
+         @test checkpoint(sim).state.stepper === (stepper.proposal, stepper.memory)
+         @test isfinite(stepper.proposal)
+         @test stepper.memory == 0.0          # the counter's tick at 3/8 cleared the history
+diff --git a/test/test_failures.jl b/test/test_failures.jl
+index a78d448d..4ab7f6b8 100644
+--- a/test/test_failures.jl
++++ b/test/test_failures.jl
+@@ -528,6 +528,25 @@ function failures_runtime()
+         @test err.cursor == CursorFrame(nothing, :none, :restore, 0)
+     end
+ 
++    @testset "a throw from the stepper's restore is the restore's, before the restored boundary settles (§12.6, §13.4, D-527, D-534)" begin
++        # `Rigged` (test_lifecycle.jl) calls out inside the stepper's restore,
++        # and the hooks' `settled!` throws a kind of its own after it.
++        rig = Rigged()
++        model = Model(fed(Interrupter(), "arm"); Δt_frame = 1//10, algorithm = rig)
++        init!(model, set(u = (in = false,)))
++        frames!(model, 2)
++        before = checkpoint(model)
++        rig.at_restore[] = () -> throw(DomainError(0.0, "the stepper's restore"))
++        err = failure(() -> restore!(model, before; hooks = ThrowingSettle()))
++        @test err isa StepError{DomainError}
++        @test err.host === :restore && err.boundary == 2 && err.t == 0.2
++        @test err.cursor == CursorFrame(nothing, :none, :restore, 0)
++        @test !model.consistent
++        rig.at_restore[] = Returns(nothing)
++        restore!(model, before)
++        @test model.consistent
++    end
++
+     @testset "a door's catch wraps an interrupt and leaves the model not consistent (§13.4, §12.6, D-441, D-527)" begin
+         # The condition starts `q` past the handler's level, so the event fires in
+         # boundary zero's first round, and in the overlay's settling likewise.
+diff --git a/test/test_lattices.jl b/test/test_lattices.jl
+index f17ead30..ad04b89c 100644
+--- a/test/test_lattices.jl
++++ b/test/test_lattices.jl
+@@ -23,11 +23,12 @@ struct Recorder <: AbstractAlgorithm end
+ struct RecorderStepper{T} <: AbstractStepper
+     x₀::Vector{T}
+     k₁::Vector{T}
++    xnext::Vector{T}
+     lengths::Vector{Float64}
+     fresh::Vector{Bool}
+ end
+ bind_stepper(::Recorder, ::Type{T}, n_x::Int) where {T} =
+-    RecorderStepper{T}(zeros(T, n_x), zeros(T, n_x), Float64[], Bool[])
++    RecorderStepper{T}(zeros(T, n_x), zeros(T, n_x), zeros(T, n_x), Float64[], Bool[])
+ propose(::RecorderStepper) = nothing
+ checkpoint_stepper(::RecorderStepper) = nothing
+ restore_stepper!(::RecorderStepper, ::Nothing) = nothing
+@@ -36,10 +37,11 @@ function attempt!(stepper::RecorderStepper, model::Model, h)
+     push!(stepper.lengths, ForwardDiff.value(h)); push!(stepper.fresh, model.fresh)
+     copyto!(stepper.x₀, model.exec.xbuf)
+     evaluate!(model); copyto!(stepper.k₁, model.exec.ẋbuf)
+-    model.exec.xnext .= stepper.x₀ .+ h .* stepper.k₁
++    stepper.xnext .= stepper.x₀ .+ h .* stepper.k₁
+     true
+ end
+-startpoint(stepper::RecorderStepper) = (stepper.x₀, stepper.k₁)
++start_point(stepper::RecorderStepper) = (stepper.x₀, stepper.k₁)
++end_point(stepper::RecorderStepper) = stepper.xnext
+ proposes(::Recorder) = false
+ 
+ # The R2 rig: a continuous plant beside two counters at 0.1 s and 0.1001 s.
+@@ -119,8 +121,8 @@ function test_lattices()
+         model = Model(fed(Plant(), "u"); Δt_frame = 3//10, h_max = 1//10, algorithm = Recorder())
+         init!(model, set(u = (in = 0.0,)))
+         frames!(model, 4)
+-        @test all(h -> abs(h - 0.1) ≤ eps(1.2), model.exec.stepper.lengths)
+-        @test length(model.exec.stepper.lengths) == 12
++        @test all(h -> abs(h - 0.1) ≤ eps(1.2), model.stepper.lengths)
++        @test length(model.stepper.lengths) == 12
+         # A due instant at every span's end: two spans a frame, two steps each.
+         rig = Group((; c = Plant(), a = TickCounter()); input_wires = ("in" => "c/u",),
+                     sample_times = (; a = Relative(1)))
+@@ -128,8 +130,8 @@ function test_lattices()
+                       algorithm = Recorder())
+         init!(model, set(u = (in = 0.0,)))
+         frames!(model, 10)
+-        @test all(h -> abs(h - 1//200) ≤ eps(0.2), model.exec.stepper.lengths)
+-        @test length(model.exec.stepper.lengths) == 40
++        @test all(h -> abs(h - 1//200) ≤ eps(0.2), model.stepper.lengths)
++        @test length(model.stepper.lengths) == 40
+         @test state(model, "a").n == 1 + 20
+     end
+ 
+@@ -143,7 +145,7 @@ function test_lattices()
+             frame!(model, k)
+             push!(settled_at, model.exec.clock.t)
+         end
+-        @test model.exec.stepper.lengths == diff([0.25, 0.32, 0.35, 0.39, 0.45])
++        @test model.stepper.lengths == diff([0.25, 0.32, 0.35, 0.39, 0.45])
+         @test settled_at == [0.35, 0.45]
+         @test state(model, "a").n == 1 + 2
+         # The tick's instant, written from its base-tick index.
+@@ -159,13 +161,13 @@ function test_lattices()
+                           algorithm = Recorder())
+         init!(localized)
+         frame!(localized, 1)
+-        @test localized.exec.stepper.lengths == diff([0.0, 0.07, 0.1])
++        @test localized.stepper.lengths == diff([0.0, 0.07, 0.1])
+         # The split follows the schedule, not the state: at a `Dual` the frozen
+         # discrete tier still splits the same steps (D-444).
+         dual = Model(split_rig(), D8; Δt_frame = 1//10, Δt_base = 1//100, algorithm = Recorder())
+         init!(dual, set(u = (in = D8(0.0),)); t0 = 0.25)
+         frames!(dual, 2)
+-        @test dual.exec.stepper.lengths == model.exec.stepper.lengths
++        @test dual.stepper.lengths == model.stepper.lengths
+     end
+ 
+     @testset "a due instant cuts a span, and each piece takes its own equal steps, written from the span's start (§10.5, D-449)" begin
+@@ -184,7 +186,7 @@ function test_lattices()
+         # exact steps, the mandatory instants from their own indices, and each
+         # length the difference of two clocks (D-445, D-449, D-455, D-456).
+         @test clocks == [0.285, 0.32, 0.35, 0.39, 0.42, 0.45]
+-        @test model.exec.stepper.lengths == diff([0.25; clocks])
++        @test model.stepper.lengths == diff([0.25; clocks])
+     end
+ 
+     @testset "a bound that divides neither the frame nor a span still takes each span in equal steps no longer than it, to the clock's round-off (§10.5, D-449, D-455)" begin
+@@ -194,7 +196,7 @@ function test_lattices()
+         model = Model(split_rig(); Δt_frame = 1//10, Δt_base = 1//100, h_max, algorithm = Recorder())
+         init!(model, set(u = (in = 0.0,)))
+         frames!(model, 2)
+-        lengths = model.exec.stepper.lengths
++        lengths = model.stepper.lengths
+         @test all(abs.(lengths .- Float64[7//300, 7//300, 7//300, 3//200, 3//200,
+                                           1//50, 1//50, 1//50, 1//50, 1//50]) .≤ eps(0.2))
+         @test all(h -> h / 2 < h_max && h ≤ Float64(h_max) + eps(0.2), lengths)
+@@ -204,7 +206,7 @@ function test_lattices()
+                      algorithm = Recorder())
+         init!(dual, set(u = (in = D8(0.0),)))
+         frames!(dual, 2)
+-        @test dual.exec.stepper.lengths == lengths
++        @test dual.stepper.lengths == lengths
+     end
+ 
+     @testset "a bound at or above the frame bounds nothing: one step a span, the unbounded trajectory (§10.5, D-449)" begin
+@@ -213,7 +215,7 @@ function test_lattices()
+                           algorithm = Recorder())
+             init!(model, set(u = (in = 0.0,)))
+             frames!(model, 2)
+-            model.exec.stepper.lengths
++            model.stepper.lengths
+         end
+         @test lengths[1] == lengths[2] == lengths[3] == diff([0.0, 0.07, 0.1, 0.14, 0.2])
+     end
+@@ -325,13 +327,13 @@ function test_lattices()
+         flags = [false, true, true, true, true, true,     # frames 1 to 3, one advance
+                  false, true, true, true,                 # frames 4 and 5, the batch at 4
+                  false, true, true, true]                 # frames 6 and 7, the batch at 6
+-        @test sim.model.exec.stepper.fresh == flags
++        @test sim.model.stepper.fresh == flags
+         # A replay's drain reports the recorded batches it applies.
+         twin = recorded()
+         init!(twin, set(u = (in = 0.0,)))
+-        before = length(twin.model.exec.stepper.fresh)
++        before = length(twin.model.stepper.fresh)
+         replay!(twin, trace(sim))
+-        @test twin.model.exec.stepper.fresh[(before + 1):end] == flags
++        @test twin.model.stepper.fresh[(before + 1):end] == flags
+         @test state(twin, "c") == state(sim, "c")
+     end
+ 
+@@ -557,7 +559,7 @@ function test_lattices()
+         for frame in 1:30
+             frame!(model, frame, hooks)
+         end
+-        lengths = model.exec.stepper.lengths
++        lengths = model.stepper.lengths
+         @test length(lengths) == length(clocks) - 1
+         @test lengths == diff(clocks)
+         @test any(!=(Float64(3//100)), lengths)   # the float distances are not one length
+@@ -572,7 +574,7 @@ function test_lattices()
+         for frame in 1:5
+             frame!(model, frame, hooks)
+         end
+-        lengths = model.exec.stepper.lengths
++        lengths = model.stepper.lengths
+         stars = findall(t -> t !== Float64(round(Int, 40t)//40), clocks)
+         @test length(stars) == 3 && length(lengths) == length(clocks) - 1
+         @test all(lengths[i] == clocks[i + 1] - clocks[i] for i in stars)
+diff --git a/test/test_lifecycle.jl b/test/test_lifecycle.jl
+index 34ac9240..fd8c3f8d 100644
+--- a/test/test_lifecycle.jl
++++ b/test/test_lifecycle.jl
+@@ -59,7 +59,8 @@ bind_stepper(rig::Rigged, ::Type{T}, n_x::Int) where {T} =
+ proposes(::Rigged) = false
+ propose(stepper::RiggedStepper) = propose(stepper.inner)
+ attempt!(stepper::RiggedStepper, model::Model, h) = attempt!(stepper.inner, model, h)
+-startpoint(stepper::RiggedStepper) = startpoint(stepper.inner)
++start_point(stepper::RiggedStepper) = start_point(stepper.inner)
++end_point(stepper::RiggedStepper) = end_point(stepper.inner)
+ reset_stepper!(stepper::RiggedStepper) = reset_stepper!(stepper.inner)
+ discontinuity!(stepper::RiggedStepper) = discontinuity!(stepper.inner)
+ checkpoint_stepper(stepper::RiggedStepper) =
+diff --git a/test/test_stepper.jl b/test/test_stepper.jl
+index 0402e12e..fb0f212c 100644
+--- a/test/test_stepper.jl
++++ b/test/test_stepper.jl
+@@ -37,6 +37,7 @@ mutable struct ScheduledStepper{T,N} <: AbstractStepper
+     const x₀::Vector{T}
+     const k₁::Vector{T}
+     const k₂::Vector{T}
++    const xnext::Vector{T}
+     proposal::Float64
+     attempts::Int
+     const starts::Vector{Tuple{Float64,Vector{T}}}
+@@ -44,12 +45,14 @@ mutable struct ScheduledStepper{T,N} <: AbstractStepper
+     const notices::Vector{Int}
+ end
+ bind_stepper(algorithm::Scheduled{N}, ::Type{T}, n_x::Int) where {T,N} =
+-    ScheduledStepper{T,N}(algorithm, zeros(T, n_x), zeros(T, n_x), zeros(T, n_x), algorithm.h, 0,
++    ScheduledStepper{T,N}(algorithm, zeros(T, n_x), zeros(T, n_x), zeros(T, n_x), zeros(T, n_x),
++                          algorithm.h, 0,
+                         Tuple{Float64,Vector{T}}[], Float64[], Int[])
+ propose(stepper::ScheduledStepper) = stepper.proposal
+ discontinuity!(stepper::ScheduledStepper) =
+     (stepper.algorithm.record && push!(stepper.notices, stepper.attempts); nothing)
+-startpoint(stepper::ScheduledStepper) = (stepper.x₀, stepper.k₁)
++start_point(stepper::ScheduledStepper) = (stepper.x₀, stepper.k₁)
++end_point(stepper::ScheduledStepper) = stepper.xnext
+ proposes(::Scheduled) = true
+ checkpoint_stepper(stepper::ScheduledStepper) = (stepper.proposal, stepper.attempts)
+ restore_stepper!(stepper::ScheduledStepper, (proposal, attempts)::Tuple{Float64,Int}) =
+@@ -67,18 +70,27 @@ function attempt!(stepper::ScheduledStepper, model::Model, h)
+     evaluate!(model); copyto!(k₁, ẋ)
+     x .= x₀ .+ h .* k₁; exec.clock.t = t + h
+     evaluate!(model); copyto!(k₂, ẋ)
+-    exec.xnext .= x₀ .+ (h / 2) .* (k₁ .+ k₂)
++    stepper.xnext .= x₀ .+ (h / 2) .* (k₁ .+ k₂)
+     if ordinal in algorithm.rejected || (algorithm.every > 0 && ordinal % algorithm.every == 0)
+-        algorithm.poison && fill!(exec.xnext, NaN)
++        algorithm.poison && fill!(stepper.xnext, NaN)
+         stepper.proposal = algorithm.factor * ForwardDiff.value(h)
+         return false
+     end
+-    ordinal == algorithm.spoil && fill!(exec.xnext, Inf)
++    ordinal == algorithm.spoil && fill!(stepper.xnext, Inf)
+     algorithm.record && push!(stepper.lengths, ForwardDiff.value(h))
+     stepper.proposal = algorithm.h
+     true
+ end
+ 
++# A backend that counts its bindings: Heun's stepper, bound through a token that
++# keeps the count, so that a service's scratch that bound one would show.
++struct Tallied <: AbstractAlgorithm
++    binds::Base.RefValue{Int}
++end
++bind_stepper(algorithm::Tallied, ::Type{T}, n_x::Int) where {T} =
++    (algorithm.binds[] += 1; bind_stepper(Heun(), T, n_x))
++proposes(::Tallied) = false
++
+ # The closed loop beside a counter due at 3/32 s, off the 1/8 s frame tops: the
+ # plant's derivative reads a cell the sweep computes from its state, and every
+ # period is dyadic, so a clock written as the clock plus a length is exact.
+@@ -96,9 +108,9 @@ stamped() = Group((; src = Sawtooth(1.0), s = Stamper(0.315)); local_wires = ("s
+ function test_stepper()
+     @testset "the method is a deployment binding by instance, RK4() the default (§10.2, D-442, D-449)" begin
+         sim = Simulation(feedback_model(); Δt_frame = 1//100)
+-        @test sim.model.exec.stepper isa RK4Stepper{Float64}
++        @test sim.model.stepper isa RK4Stepper{Float64}
+         heun_sim = Simulation(feedback_model(); Δt_frame = 1//100, algorithm = Heun())
+-        @test heun_sim.model.exec.stepper isa HeunStepper{Float64}
++        @test heun_sim.model.stepper isa HeunStepper{Float64}
+         @test sim.model.deployment.algorithm == RK4() && heun_sim.model.deployment.algorithm == Heun()
+         @test sim.model.deployment != heun_sim.model.deployment
+         # A token carries no step: the bound is the deployment's `h_max` (D-449).
+@@ -116,6 +128,23 @@ function test_stepper()
+         @test repr(RK4()) == "RK4()" && repr(Heun()) == "Heun()"
+     end
+ 
++    @testset "a service's scratch binds no stepper: trim!, linearize and an init! at a Dual bind the model's own alone (§10.2, §14.8, D-534)" begin
++        # Each service builds two scratches from the model's deployment, and an
++        # `init!` at a `Dual` a nominal one for the held cells.
++        algorithm = Tallied(Ref(0))
++        model = Model(fed(Pendulum(), :u); Δt_frame = 1//10, algorithm)
++        @test algorithm.binds[] == 1
++        @test trim!(model, u_problem(); baseline = pend_base()).converged
++        @test linearize(model, taps(x = (θ = get_state("c", :θ),),
++                                    u = (in = get_input("", :in),))) isa Linearization
++        @test algorithm.binds[] == 1
++        dual = Model(lin_sampled(), D8; Δt_frame = 1//10, Δt_base = 1//10, algorithm)
++        @test algorithm.binds[] == 2
++        init!(dual, lin_sampled_point())
++        frame!(dual, 1)
++        @test algorithm.binds[] == 2
++    end
++
+     @testset "h_max bounds the step, divides nothing, and is recorded resolved against the frame (§9.2, §10.5, D-449)" begin
+         feedback_build = build(feedback_model())
+         multirate_build = build(MultiRate())   # discrete work: three rows
+@@ -277,13 +306,13 @@ function test_seam_protocol()
+             stage!(sim, "ref" => 1.0)
+             step!(sim; frames = 6)
+         end
+-        stepper = rejecting.model.exec.stepper
+-        @test length(stepper.lengths) == plain.model.exec.stepper.attempts ≥ 2 * stepper.attempts ÷ 3
++        stepper = rejecting.model.stepper
++        @test length(stepper.lengths) == plain.model.stepper.attempts ≥ 2 * stepper.attempts ÷ 3
+         # each retry found the clock and the state its rejected attempt found
+         @test all(stepper.starts[n + 1][1] === stepper.starts[n][1] &&
+                   stepper.starts[n + 1][2] == stepper.starts[n][2]
+                   for n in 3:3:(stepper.attempts - 1))
+-        @test stepper.lengths == plain.model.exec.stepper.lengths
++        @test stepper.lengths == plain.model.stepper.lengths
+         @test same_snapshots(logged_cells(rejecting), logged_cells(plain))
+         @test state(rejecting, "plant").q === state(plain, "plant").q
+         # A model with localized events: the rejections land in whole steps and
+@@ -307,7 +336,7 @@ function test_seam_protocol()
+             init!(sim)
+             run!(sim; t_end = 0.5)
+         end
+-        @test grown.model.exec.stepper.attempts == straight.model.exec.stepper.attempts == 17
++        @test grown.model.stepper.attempts == straight.model.stepper.attempts == 17
+         @test series(grown, reads()).t == series(straight, reads()).t[[1:12; 14:end]]
+         @test series(grown, reads()).t[13] == 3/8
+     end
+@@ -325,7 +354,7 @@ function test_seam_protocol()
+         hooks = RecordingHooks(model, 0, Float64[], false)
+         frame!(model, 1, hooks)
+         frame!(model, 2, hooks)
+-        stepper = model.exec.stepper
++        stepper = model.stepper
+         @test hooks.boundaries == [3/64, 15/256, 3/32, 1/8, 3/16, 1/4]
+         @test stepper.lengths == [3/64, 3/256, 9/256, 1/32, 1/16, 1/16]
+         @test stepper.attempts == 7
+@@ -339,7 +368,7 @@ function test_seam_protocol()
+                          h_min = 1//2^20, algorithm = Scheduled(1/40; rejected = (13,), factor = 0.8))
+         init!(sim)
+         run!(sim; t_end = 0.5)
+-        stepper = sim.model.exec.stepper
++        stepper = sim.model.stepper
+         @test first(stepper.starts[13]) === first(stepper.starts[14]) === 0.3
+         @test modes(sim, "s").count == 1
+         @test modes(sim, "s").t_fired ≈ 0.315 atol = 1e-6
+@@ -362,20 +391,20 @@ function test_seam_protocol()
+         foreach(_ -> step!(stepped), 1:3)
+         stage!(stepped, "ref" => 1.0)
+         foreach(_ -> step!(stepped), 1:3)
+-        @test once.model.exec.stepper.notices == stepped.model.exec.stepper.notices == notices
++        @test once.model.stepper.notices == stepped.model.stepper.notices == notices
+         @test same_snapshots(logged_cells(stepped), logged_cells(once))
+         # `overlay!` notifies; a restore hands the carried state back and does not.
+         cp = checkpoint(once)
+         overlay!(once, set(u = (ref = 0.5,)))
+-        @test once.model.exec.stepper.notices == [notices; 12]
++        @test once.model.stepper.notices == [notices; 12]
+         restore!(once, cp)
+-        @test once.model.exec.stepper.notices == [notices; 12]
++        @test once.model.stepper.notices == [notices; 12]
+         # A handler that fires notifies at its boundary: the stamper's `t*`, in
+         # frame 4's one step.
+         sim = Simulation(stamped(); Δt_frame = 1//10, h_min = 1//2^20, algorithm = Scheduled(0.2))
+         init!(sim)
+         run!(sim; t_end = 0.5)
+-        @test sim.model.exec.stepper.notices == [0, 4]
++        @test sim.model.stepper.notices == [0, 4]
+     end
+ 
+     @testset "a checkpoint carries the stepper's state, and a restore followed by a step is the unrestored run bit for bit (§12.6, D-274, D-452)" begin
+@@ -387,14 +416,14 @@ function test_seam_protocol()
+         @test trace(original).header.state.stepper == (1/16, 0)
+         step!(original; frames = 3)
+         cp = checkpoint(original)
+-        stepper = original.model.exec.stepper
++        stepper = original.model.stepper
+         @test cp.state.stepper == (stepper.proposal, stepper.attempts) && stepper.attempts > 9
+         attempts_at_cp, accepted_at_cp = stepper.attempts, length(stepper.lengths)
+         step!(original; frames = 4)
+         resumed = seam_sim(algorithm)
+         restore!(resumed, cp)
+         step!(resumed; frames = 4)
+-        resumed_stepper = resumed.model.exec.stepper
++        resumed_stepper = resumed.model.stepper
+         @test resumed_stepper.attempts == stepper.attempts > attempts_at_cp
+         @test resumed_stepper.lengths == stepper.lengths[(accepted_at_cp + 1):end]
+         cells = logged_cells(original)
+@@ -406,18 +435,18 @@ function test_seam_protocol()
+         init!(model, set(u = (ref = 0.7,)))
+         frames!(model, 3)
+         model_state = checkpoint(model)
+-        @test model_state.stepper == (model.exec.stepper.proposal, model.exec.stepper.attempts)
++        @test model_state.stepper == (model.stepper.proposal, model.stepper.attempts)
+         twin = Model(seam_rig(); Δt_frame = 1//8, Δt_base = 1//32, h_min = 1//2^20, algorithm)
+         restore!(twin, model_state)
+         frames!(model, 4)
+         frames!(twin, 4)
+         @test state(twin, "plant").q === state(model, "plant").q
+-        @test twin.exec.stepper.lengths == model.exec.stepper.lengths[(end - length(twin.exec.stepper.lengths) + 1):end]
++        @test twin.stepper.lengths == model.stepper.lengths[(end - length(twin.stepper.lengths) + 1):end]
+         # The trace's header is detached and replays through the same attempts.
+         replayed = seam_sim(algorithm)
+         init!(replayed, set(u = (ref = 0.7,)))
+         replay!(replayed, trace(original))
+-        @test replayed.model.exec.stepper.lengths == stepper.lengths
++        @test replayed.model.stepper.lengths == stepper.lengths
+         replayed_cells, original_cells = logged_cells(replayed), logged_cells(original)
+         @test same_snapshots(retained_part(replayed_cells, 2:length(replayed_cells.t)),
+                              retained_part(original_cells, 2:length(original_cells.t)))
+@@ -474,7 +503,7 @@ function test_seam_protocol()
+             hooks = RecordingHooks(model, 0, Float64[], false)
+             frame!(model, 1, hooks)
+             @test hooks.boundaries == [short, Δt] && model.exec.clock.t === Δt
+-            @test model.exec.stepper.attempts == 3
++            @test model.stepper.attempts == 3
+         end
+         # A localized step's first retry is clamped to the span's end, not to the
+         # end it was first offered: rejected at 1/32 for four times that, it takes
+@@ -483,13 +512,13 @@ function test_seam_protocol()
+                           h_min = 1//2^20, algorithm = Scheduled(1/32; rejected = (1,), factor = 4.0))
+         init!(localized)
+         frame!(localized, 1)
+-        @test localized.exec.stepper.lengths == [1/8]
++        @test localized.stepper.lengths == [1/8]
+         # The bare primitive's retry never passes the length it was given.
+         bare = Model(Group((; r = BareRamp())); Δt_frame = 1//8,
+                      h_min = 1//2^20, algorithm = Scheduled(1/16; rejected = (1,), factor = 4.0))
+         init!(bare)
+         integrate!(bare, 1/16)
+-        @test bare.exec.stepper.lengths == [1/16] && bare.exec.clock.t === 1/16
++        @test bare.stepper.lengths == [1/16] && bare.exec.clock.t === 1/16
+     end
+ 
+     @testset "a localized event that never fires leaves the trajectory bit-identical to the same model without it, under a bound and under a proposal (§10.4, §10.5, D-455)" begin
+@@ -540,7 +569,7 @@ function test_seam_protocol()
+         init!(again, set(u = (ref = 0.7,)))
+         @test trace(again).header.state.stepper == trace(fresh).header.state.stepper == (1/16, 0)
+         step!(again; frames = 3)
+-        @test again.model.exec.stepper.attempts == fresh.model.exec.stepper.attempts
++        @test again.model.stepper.attempts == fresh.model.stepper.attempts
+         @test same_snapshots(logged_cells(again), logged_cells(fresh))
+     end
+ 
+@@ -550,7 +579,7 @@ function test_seam_protocol()
+         init!(model)
+         hooks = RecordingHooks(model, 0, Float64[], false)
+         frame!(model, 1, hooks)
+-        @test hooks.boundaries == [Float64(1//10)] && model.exec.stepper.attempts == 0
++        @test hooks.boundaries == [Float64(1//10)] && model.stepper.attempts == 0
+     end
+ 
+     @testset "a proposal that would not advance the clock is lifted to the floor, and one that is not a number is refused as the backend's bug (§10.2, D-452, D-460)" begin
+@@ -562,13 +591,13 @@ function test_seam_protocol()
+             model = Model(Group((; r = BareRamp())); Δt_frame = 1//8, h_min = 1//32, algorithm = Scheduled(proposal))
+             init!(model; t0 = 1.0)
+             frame!(model, 1)
+-            @test model.exec.stepper.lengths == fill(1/32, 4) && model.exec.clock.t == 1.125
++            @test model.stepper.lengths == fill(1/32, 4) && model.exec.clock.t == 1.125
+         end
+         model = Model(Group((; r = BareRamp())); Δt_frame = 1//8, h_min = 1//32, algorithm = Scheduled(NaN))
+         init!(model; t0 = 1.0)
+         err = failure(() -> frame!(model, 1))
+         @test err isa StepError && err.cause isa InternalInvariant
+-        @test err.t == 1.0 && model.exec.stepper.attempts == 0
++        @test err.t == 1.0 && model.stepper.attempts == 0
+         @test err.cursor == CursorFrame(nothing, :none, :integrate, 0, 0)
+         # A retry is shaped the same way: rejected for none of its length, it
+         # takes the floor, and the next step the span's rest in two.
+@@ -576,13 +605,13 @@ function test_seam_protocol()
+                       h_min = 1//2^20, algorithm = Scheduled(1/16; rejected = (1,), factor = 0.0))
+         init!(model)
+         frame!(model, 1)
+-        @test model.exec.stepper.attempts == 4 && model.exec.stepper.lengths[1] == 1/2^20
++        @test model.stepper.attempts == 4 && model.stepper.lengths[1] == 1/2^20
+         @test model.exec.clock.t == 1/8
+         # An infinite proposal asks for all it may have, and takes the span.
+         model = Model(Group((; r = BareRamp())); Δt_frame = 1//8, h_min = 1//2^20, algorithm = Scheduled(Inf))
+         init!(model)
+         frame!(model, 1)
+-        @test model.exec.stepper.lengths == [1/8]
++        @test model.stepper.lengths == [1/8]
+     end
+ 
+     @testset "the attempt loop allocates nothing, rejections included (§9.8, D-452)" begin
+@@ -594,9 +623,9 @@ function test_seam_protocol()
+         # Nothing drains a standalone model's ring, so past `DIAG_RING` frames
+         # the attempt loop is read alone.
+         frames!(model, DIAG_RING)
+-        attempts = model.exec.stepper.attempts
++        attempts = model.stepper.attempts
+         first_frame = DIAG_RING + 1
+         @test sum(k -> allocated_bytes(frame!, model, k), first_frame:first_frame + 7) == 0
+-        @test model.exec.stepper.attempts > attempts
++        @test model.stepper.attempts > attempts
+     end
+ end
+diff --git a/test/test_trim.jl b/test/test_trim.jl
+index 385df816..c611ad04 100644
+--- a/test/test_trim.jl
++++ b/test/test_trim.jl
+@@ -961,8 +961,7 @@ function test_trim()
+         build = sim.model.deployment.build
+         TD = ForwardDiff.Dual{TrimTag,Float64,1}
+         exec = compile(build, activation(build, TD), sim.model.deployment.schedule;
+-                       chunk_size = sim.model.exec.chunk_size,
+-                       algorithm = sim.model.deployment.algorithm)
++                       chunk_size = sim.model.exec.chunk_size)
+         seeded(v) = (θ = ForwardDiff.Dual{TrimTag}(v, 1.0),)
+         plan = compile_plan(override(pend_base(), decide_θ(seeded(0.1))), build, TD)
+         reader = _compile_reads(torque_reads(), build, TD)

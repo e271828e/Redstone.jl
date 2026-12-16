@@ -151,9 +151,10 @@ breaking user code, and each may benefit from user feedback first.
 - **The stepper belongs on the `Model`** (§10.2, §12.6, D-256, D-317, D-442).
   The `Executor` holds the bound stepper and the arrival pair, so every scratch
   model carries what it never steps with. The stepper moves to the `Model`, the
-  trial's end into the stepper, and `ẋnext` goes. Stage reached: the shape is
-  ruled, and the prototype is in flight since 2026-12-16, under
-  `design/increments/20261216_model_stepper/`. It lands after the run log.
+  trial's end into the stepper, and `ẋnext` goes. Stage reached: the prototype
+  is done, measured and reviewed, and its record is
+  `design/increments/20261216_model_stepper/notes_model_stepper.md`. The
+  landing is next.
 - **An implicit method for stiff models** (§7.2, §10.2, §14.10, D-017, D-266,
   D-461). Open, and it waits for a model that needs it. A prototype shows
   that the step protocol suffices, and that the `Dual` sweep gives the
