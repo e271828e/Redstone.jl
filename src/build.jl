@@ -1220,8 +1220,7 @@ struct Executor{T,S,B,CL,EV,M}
     chunk_size::Int        # the unroll width it was compiled at, retained so a service
                            # can compile one of its own exactly as this was
     stepper::M             # the seam's backend (§10.2), with its own scratch
-    xnext::Vector{T}       # the retained arrival pair (§10.4), xₙ₊₁ saved
-    ẋnext::Vector{T}       # ẋₙ₊₁, paid only past a validated trigger
+    xnext::Vector{T}       # xₙ₊₁, the last attempt's trial end (§10.4)
     has_localized::Bool    # any localized event compiled in: the frame loop's fast-path key
 end
 
@@ -1400,10 +1399,9 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
 
     event_set = EventSet(event_entries, projection_entries, event_owner, event_names,
                          event_localized, length(components); chunk_size)
-    # The stepper and the arrival pair are this buffer set's (§12.6, D-256).
+    # The stepper and the trial end are this buffer set's (§12.6, D-256).
     Executor(act, table, xbuf, ẋbuf, sstores, mstores, clock, bodies, event_set, cursor,
-             chunk_size, bind_stepper(algorithm, T, n_x), zeros(T, n_x), zeros(T, n_x),
-             any(event_localized))
+             chunk_size, bind_stepper(algorithm, T, n_x), zeros(T, n_x), any(event_localized))
 end
 
 # Design: D-236, D-263.

@@ -242,7 +242,8 @@ end
 
 # Design: §10.2.
 # The cubic Hermite is accurate to O(h⁴), so a backend of order above 4 needs
-# its own method.
+# its own method. A method never evaluates the model, since `ẋ₁` is the
+# executor's `ẋbuf`, which an evaluation overwrites.
 """
 Write x̂(θ) over the last accepted step of length `h′` into `x̂`, from
 `startpoint` and the arrival pair `(x₁, ẋ₁)`.

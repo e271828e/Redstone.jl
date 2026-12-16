@@ -212,11 +212,11 @@ function _localized_step!(model::Model, h, t_to, t_limit, k::Int, hooks::FrameHo
         end
 
         # ẋₙ₊₁ at the arrival state, paid only past a validated trigger (§10.4).
+        # It stays in `ẋbuf` through the trials, since only the flow writes it.
         copyto!(exec.xbuf, exec.xnext)
         exec.clock.t = t_seg + h′
         _phase!(cursor, :arrival)        # never a stage: `evaluate!` counts within the phase
         evaluate!(model)
-        copyto!(exec.ẋnext, exec.ẋbuf)
 
         # The boundary fires at the earliest validated crossing (§10.4).
         θ★ = 1.0
@@ -236,7 +236,7 @@ function _localized_step!(model::Model, h, t_to, t_limit, k::Int, hooks::FrameHo
         end
 
         # The t* boundary, where no tick is due (§10.4, §10.6, §11.2).
-        dense!(exec.stepper, exec.xbuf, exec.xnext, exec.ẋnext, θ★, h′)
+        dense!(exec.stepper, exec.xbuf, exec.xnext, exec.ẋbuf, θ★, h′)
         exec.clock.t = t★
         run_boundary!(model, nothing)
 
@@ -253,7 +253,7 @@ end
 # Design: §10.4.
 function _trial!(model::Model, θ::Float64, t_seg, h′)
     exec = model.exec
-    dense!(exec.stepper, exec.xbuf, exec.xnext, exec.ẋnext, θ, h′)
+    dense!(exec.stepper, exec.xbuf, exec.xnext, exec.ẋbuf, θ, h′)
     exec.clock.t = t_seg + θ * h′
     exec.bodies.sweep_1(); exec.bodies.sweep_2()
     _guards!(exec.events, exec.table, exec.xbuf, exec.cursor)
